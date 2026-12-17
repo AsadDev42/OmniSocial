@@ -88,7 +88,7 @@ function jsonResponse(body, { status = 200, headers = {} } = {}) {
 // 1. Capabilities Matrix & Platform Normalization
 // ============================================================================
 
-test('DIRECT_PUBLISH_CAPABILITIES exposes 10 zero-audit $0 adapters and honest manual/BYO boundaries', () => {
+test('DIRECT_PUBLISH_CAPABILITIES exposes 11 zero-audit $0 adapters and honest manual/BYO boundaries', () => {
   assert.deepEqual(SUPPORTED_DIRECT_PLATFORMS, [
     'bluesky',
     'mastodon',
@@ -100,8 +100,9 @@ test('DIRECT_PUBLISH_CAPABILITIES exposes 10 zero-audit $0 adapters and honest m
     'listmonk',
     'slack',
     'lemmy',
+    'nostr',
   ]);
-  assert.equal(SUPPORTED_DIRECT_PLATFORMS.length, 10);
+  assert.equal(SUPPORTED_DIRECT_PLATFORMS.length, 11);
   assert.ok(Object.isFrozen(DIRECT_PUBLISH_CAPABILITIES));
 
   for (const slug of SUPPORTED_DIRECT_PLATFORMS) {

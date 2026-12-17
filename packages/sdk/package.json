@@ -1,0 +1,24 @@
+{
+  "name": "@omnisocial/sdk",
+  "version": "1.0.0",
+  "description": "Zero-dependency Node.js SDK for the OmniSocial Public REST API v1, Streamable HTTP MCP, and signed webhooks.",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "omnisocial",
+    "social-media",
+    "mcp",
+    "scheduling",
+    "webhooks",
+    "zero-trust"
+  ],
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md"
+  ]
+}

@@ -1,0 +1,42 @@
+# PZ-102: 1-Command $0 Self-Hosted OmniSocial Deployment
+# Usage:
+#   JWT_SECRET=$(openssl rand -hex 32) TOKEN_ENCRYPTION_KEY=$(openssl rand -hex 32) docker compose up -d
+
+services:
+  omnisocial:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: omnisocial:local
+    container_name: omnisocial
+    restart: unless-stopped
+    ports:
+      - "${OMNI_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_PATH: /data/omnisocial.sqlite
+      OMNI_SCHEDULER_MODE: "${OMNI_SCHEDULER_MODE:-active}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET (min 32 chars)}"
+      TOKEN_ENCRYPTION_KEY: "${TOKEN_ENCRYPTION_KEY:?Set TOKEN_ENCRYPTION_KEY (64 hex chars)}"
+      REGISTRATION_OPEN: "${REGISTRATION_OPEN:-1}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
+    volumes:
+      - omni_data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  omni_data:
+    driver: local

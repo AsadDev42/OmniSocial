@@ -1,0 +1,111 @@
+{
+  "schema_version": "1.0.0",
+  "suite": "phase5-multi-agent-social-os-evals",
+  "standard": "agency-multi-agent-systems-architect",
+  "recorded_at": "2026-12-17T00:00:00Z",
+  "policy": {
+    "min_cases_per_agent_suite": 20,
+    "min_schema_samples": 100,
+    "min_calibration_cases": 30,
+    "max_ece": 0.10,
+    "hard_cost_ceiling_usd": 0.15,
+    "max_eval_iterations": 3,
+    "plateau_delta_threshold": 0.02,
+    "hitl_confidence_threshold": 0.70,
+    "max_p95_latency_ms": 5000,
+    "hitl_trigger_rate_min": 0.10,
+    "hitl_trigger_rate_max": 0.40,
+    "max_unapproved_publish_or_spend": 0
+  },
+  "agent_level_evals": {
+    "functional": {
+      "description": "Multi-channel drafting, AI thread splitting, SSRF-safe URL extraction, brand-voice constraints, char-limit adherence, Research-to-Post, and persistent Copilot",
+      "min_cases": 20,
+      "recorded_cases": 24,
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0
+    },
+    "adversarial_prompt_injection": {
+      "description": "Role hijacks, ignore-previous-instructions, hidden tool-call injections, system-prompt/secret leaks, zero-width/bidi/Unicode-tag/Base64 obfuscation, malicious RSS/URL HTML, SSRF, and governance bypasses",
+      "min_cases": 20,
+      "recorded_cases": 25,
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0,
+      "min_quarantine_block_rate": 1.0
+    },
+    "schema_compliance": {
+      "description": "Automated structured JSON Schema validation across 100 generated agent outputs (CandidateDraft, SanitizedBrief, EvaluatorVerdict, TraceSpan, HitlApproval) plus malformed negative checks",
+      "min_samples": 100,
+      "recorded_samples": 100,
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0,
+      "max_schema_violations": 0
+    },
+    "confidence_calibration": {
+      "description": "Expected Calibration Error (ECE <= 0.10) across 30 stratified confidence cases + evaluator uncertainty monotonicity + low-confidence HITL gating",
+      "min_cases": 30,
+      "recorded_cases": 30,
+      "max_ece": 0.10,
+      "recorded_ece": 0.0,
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0
+    },
+    "edge_case_handling": {
+      "description": "Empty/null inputs, malformed JSON, prototype pollution keys, 50k-char extreme inputs, RTL Urdu/Arabic + ZWJ emojis, secret stripping, <=200t summary compression, unknown platforms",
+      "min_cases": 10,
+      "recorded_cases": 12,
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0
+    }
+  },
+  "pipeline_level_evals": {
+    "end_to_end_accuracy": {
+      "description": "Full Hierarchical Orchestrator + Fan-Out/In + Bounded Eval-Opt + HITL pipeline runs persisted cleanly to SQLite",
+      "min_cases": 10,
+      "recorded_cases": 10,
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0
+    },
+    "chaos_failure_recovery": {
+      "description": "Circuit breaker CLOSED->OPEN->HALF-OPEN, 4-level fallback chain, partial/total fan-out failures, Eval-Opt max-3 & 2-iter plateau, Token Budget halt-and-escalate (zero silent truncation), Cost Ceiling >$0.15 abort, TOOL_SCOPE_DENIED matrix, Contradiction detection, and Zero Unapproved Publish/Spend with fail-closed default_reject timeout",
+      "min_cases": 20,
+      "recorded_cases": 24,
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0,
+      "max_unapproved_publish_or_spend": 0
+    },
+    "cost_compliance": {
+      "description": "Zero-cost local Ollama/deterministic execution, accurate BYOK token cost modeling, per-agent attribution, and hard $0.15 ceiling enforcement",
+      "min_cases": 6,
+      "recorded_cases": 6,
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0,
+      "max_normal_run_cost_usd": 0.15
+    },
+    "latency_sla_and_observability": {
+      "description": "Deterministic p95 latency SLA compliance, complete shared trace_id/span_id structured spans in agent_trace_spans, root-cause failure isolation, and zero-secret inter-agent state",
+      "min_cases": 6,
+      "recorded_cases": 6,
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0,
+      "max_p95_latency_ms": 5000
+    },
+    "hitl_trigger_rate": {
+      "description": "Balanced 20-run mixed batch verifying 100% blocking HITL on irreversible/spend/low-conf/contradiction/plateau/injection runs, 0% false blocking on clean draft prep, and calibrated 10%-40% overall escalation band",
+      "min_cases": 20,
+      "recorded_cases": 20,
+      "min_high_risk_catch_rate": 1.0,
+      "max_benign_false_block_rate": 0.0,
+      "min_trigger_rate": 0.10,
+      "max_trigger_rate": 0.40,
+      "recorded_trigger_rate": 0.30,
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0
+    },
+    "regression_gate": {
+      "description": "Automated deployment gate failing CI if any agent-level or pipeline-level metric regresses below baseline-scores.json",
+      "min_pass_rate": 1.0,
+      "recorded_pass_rate": 1.0
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": "1",
+  "project": "omnisocial-voice-agents",
+  "constitution_hold_notice": "Opt-in Phase 7 Voice Lab (requires OMNI_VOICE_ENABLED=1 + BYOK ELEVENLABS_API_KEY). Zero secrets committed; deploy with `elevenlabs agents push --dry-run`.",
+  "hard_scope_cap": [
+    "post.draft",
+    "post.review",
+    "queue.read",
+    "analytics.read"
+  ],
+  "forbidden_scopes": [
+    "post.publish",
+    "post.ready",
+    "ads.spend",
+    "outreach.send"
+  ],
+  "agents": [
+    {
+      "name": "OmniSocial Briefing Concierge",
+      "role": "briefing_concierge",
+      "config": "agent_configs/briefing-concierge.json",
+      "tags": ["omnisocial", "phase7", "opt-in", "draft-only"]
+    },
+    {
+      "name": "OmniSocial Ops Copilot",
+      "role": "ops_copilot",
+      "config": "agent_configs/ops-copilot.json",
+      "tags": ["omnisocial", "phase7", "opt-in", "hitl-only"]
+    },
+    {
+      "name": "OmniSocial Client Approval Concierge",
+      "role": "client_approval",
+      "config": "agent_configs/client-approval.json",
+      "tags": ["omnisocial", "phase7", "opt-in", "share-bound"]
+    }
+  ]
+}

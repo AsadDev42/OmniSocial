@@ -361,7 +361,8 @@ test('M11 & M6: versioned migrations upgrade legacy whatsapp_thread_meta, GDPR e
     rmSync(dir, { recursive: true, force: true });
   });
   const file = path.join(dir, 'legacy.sqlite');
-  const legacy = historicalDb(file, MIGRATIONS.length - 1);
+  const preThreadMetaVersion = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
+  const legacy = historicalDb(file, preThreadMetaVersion);
   legacy.exec(`CREATE TABLE whatsapp_thread_meta (
     workspace_id INTEGER NOT NULL, conversation_id TEXT NOT NULL,
     assignee TEXT NOT NULL DEFAULT '', human_takeover INTEGER NOT NULL DEFAULT 0,

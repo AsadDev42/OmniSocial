@@ -152,9 +152,9 @@
   const CAMP_TABS = ["ads", "aidm", "mcp"];
   const MCP_TOOLS = [
     { name: "list_posts", access: "Read-only", cls: "", desc: "List posts with optional status filter (draft, review, ready, posted)" },
-    { name: "create_post", access: "Write", cls: "accent", desc: "Draft or schedule a post with platform limits and workspace role checks" },
-    { name: "update_post_status", access: "Write", cls: "accent", desc: "Move a post between draft, review, ready, and posted" },
-    { name: "delete_post", access: "Destructive", cls: "danger", desc: "Delete a post by ID after verifying workspace permission" },
+    { name: "create_post", access: "Write", cls: "accent", desc: "Draft or schedule a post with platform limits, workspace role checks, and trust gate" },
+    { name: "update_post_status", access: "Write", cls: "accent", desc: "Move a post between draft, review, ready, and posted with trust verification" },
+    { name: "delete_post", access: "Destructive", cls: "danger", desc: "Delete a post by ID after verifying workspace permission and trust gate" },
     { name: "list_accounts", access: "Read-only", cls: "", desc: "List saved social handles and connection status" },
     { name: "list_outreach", access: "Read-only", cls: "", desc: "List brand outreach records by follow-up status" },
     { name: "add_outreach", access: "Write", cls: "accent", desc: "Add a brand outreach record with date and status" },
@@ -164,7 +164,19 @@
     { name: "list_team_members", access: "Read-only", cls: "", desc: "List active teammates and roles for a workspace ID" },
     { name: "list_inbox", access: "Read-only", cls: "", desc: "List manual inbox comments and DMs by status" },
     { name: "update_post_result", access: "Write", cls: "accent", desc: "Record reach, saves, and clicks for a published post" },
-    { name: "publish_queue", access: "Read-only", cls: "", desc: "Check publish queue status, copy-paste items, and failures" }
+    { name: "publish_queue", access: "Read-only", cls: "", desc: "Check publish queue status, copy-paste items, and failures" },
+    { name: "get_platform_schema", access: "Read-only", cls: "", desc: "Inspect supported channel tiers, limits, direct fields, and platform_meta schemas" },
+    { name: "get_post", access: "Read-only", cls: "", desc: "Fetch full details, thread items, and platform_meta for a single post ID" },
+    { name: "update_post", access: "Write", cls: "accent", desc: "Edit post text, schedule, thread items, or platform_meta with trust gate checks" },
+    { name: "reschedule_post", access: "Write", cls: "accent", desc: "Move a scheduled post date/time while keeping published posts locked" },
+    { name: "find_next_slot", access: "Read-only", cls: "", desc: "Find the next open channel posting slot honoring timezone and cadence" },
+    { name: "list_channel_sets", access: "Read-only", cls: "", desc: "List reusable multi-channel sets for the active workspace" },
+    { name: "list_rss_feeds", access: "Read-only", cls: "", desc: "List configured RSS and Atom auto-post feeds and poll status" },
+    { name: "create_rss_feed", access: "Write", cls: "accent", desc: "Register an SSRF-safe RSS or Atom auto-post feed (defaults to draft/review)" },
+    { name: "list_webhooks", access: "Read-only", cls: "", desc: "List outbound HMAC-SHA256 webhooks without returning signing secrets" },
+    { name: "create_short_link", access: "Write", cls: "accent", desc: "Create a self-hosted /r/:slug or BYOK shortlink with privacy-safe click tracking" },
+    { name: "get_posting_streak", access: "Read-only", cls: "", desc: "Return server-synced current and longest posting streak metrics" },
+    { name: "get_agent_trust_status", access: "Read-only", cls: "", desc: "Inspect an agent's Ed25519 identity status, penalty trust score, and ledger health" }
   ];
 
   let campaigns = [];
@@ -292,7 +304,15 @@
 
   function reportAiSaveFailure(message) {
     const status = $("dm-save-status");
-    if (status) status.textContent = message;
+    if (status) {
+      status.textContent = message;
+      status.setAttribute("role", "alert");
+    }
+    const err = $("camp-error-banner");
+    if (err) {
+      err.textContent = message;
+      err.hidden = !message;
+    }
     toast(message);
     return false;
   }
@@ -749,6 +769,7 @@
             <p class="sub">Draft ad campaigns with owner spend approval, map Comment-to-DM flows, and connect local AI agents over MCP</p>
           </div>
         </div>
+        <div class="mod-notice" id="camp-error-banner" role="alert" hidden></div>
         <div class="mod-tabs" role="tablist" aria-label="Campaigns and AI modules">
           <button type="button" role="tab" id="camp-tab-ads" aria-controls="camp-pane-ads" data-camp-tab="ads" aria-selected="true">Ad campaigns &amp; spend approval</button>
           <button type="button" role="tab" id="camp-tab-aidm" aria-controls="camp-pane-aidm" data-camp-tab="aidm" aria-selected="false" tabindex="-1">AI DM assistant (Draft-first)</button>
@@ -1608,13 +1629,19 @@
       }
 
       const mode = aiConfig.llm?.provider || "local";
-      statusBox.innerHTML = `<div class="sandbox-result"><p class="desc">Testing ${escH(LLM_PROVIDERS[mode]?.short || mode)} draft...</p></div>`;
-      const res = await requestProviderDraft({
-        incoming: sampleMsg,
-        channel: aiConfig.channel,
-        contextNote: "Playbook test sample",
-        baseReply: baseEval.reply
-      });
+      statusBox.setAttribute("aria-busy", "true");
+      statusBox.innerHTML = `<div class="sandbox-result"><p class="desc">Loading ${escH(LLM_PROVIDERS[mode]?.short || mode)} draft...</p></div>`;
+      let res;
+      try {
+        res = await requestProviderDraft({
+          incoming: sampleMsg,
+          channel: aiConfig.channel,
+          contextNote: "Playbook test sample",
+          baseReply: baseEval.reply
+        });
+      } finally {
+        statusBox.removeAttribute("aria-busy");
+      }
       if (reqId !== providerTestSeq || $("ai-llm-status") !== statusBox) return;
       const badgeCls = res.ok && !res.fallback ? "ok" : "warn";
       const badgeText = res.ok && !res.fallback ? `${res.providerLabel} · Draft ready` : `${res.providerLabel} · Local fallback`;
@@ -1757,7 +1784,7 @@
 
     const cliArg = shellQuoteArg(serverPath);
     const cliAndWebhookSnippet = [
-      "# 1. List all 14 local MCP tools over stdio",
+      "# 1. List all 26 MCP tools over stdio",
       `printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\\n' | OMNI_USER_ID=${userId} node ${cliArg}`,
       "",
       "# 2. Call your local or self-hosted API from n8n or Make (set env vars in your runner)",
@@ -1892,7 +1919,7 @@
     const clients = buildMcpClients();
     pane.innerHTML = `
       <div id="mcp-hub-root">
-        <div class="mod-notice"><b>Built-in local MCP server:</b> OmniSocial runs directly against your local <code>backend/mcp-server.js</code> (14 stdio JSON-RPC tools) with zero paid subscription required. Desktop clients can use local stdio once the backend and account are set up. This catalog does not configure a hosted MCP endpoint. <b>Voice notes and audio call agents remain paused and on hold per owner request.</b></div>
+        <div class="mod-notice"><b>Built-in MCP server:</b> OmniSocial runs directly against <code>backend/mcp-server.js</code> (26 stdio &amp; Streamable HTTP JSON-RPC tools + 4 sandboxed <code>ui://</code> widgets) with zero paid subscription required. Every write passes through the Ed25519 Trust Gate and SHA-256 Evidence Ledger. <b>Voice notes and audio call agents remain paused and on hold per owner request.</b></div>
 
         <div class="mod-card mb4">
           <div class="mod-card-head">
@@ -1924,7 +1951,7 @@
 
         <div class="mod-card mt4">
           <details class="mcp-tools-details">
-            <summary>Built-in MCP tool catalog (14 stdio JSON-RPC tools in backend/mcp-server.js)</summary>
+            <summary>Built-in MCP tool catalog (${MCP_TOOLS.length} JSON-RPC tools shared by stdio &amp; Streamable HTTP)</summary>
             <p class="hintline mt2 mb3">Workspace permissions apply on every call: editors can only save draft or review posts, and list_connections never returns provider tokens.</p>
             <div class="mcp-tool-list">
               ${MCP_TOOLS.map(t => `

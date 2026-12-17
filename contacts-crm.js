@@ -431,8 +431,11 @@
   }
 
   function syncFromWorkspace() {
-    load();
-    let imported = 0;
+    const rootEl = $("crm-mounted");
+    rootEl?.setAttribute("aria-busy", "true");
+    try {
+      load();
+      let imported = 0;
     let scanned = 0;
     let optOutSet = new Set();
     try {
@@ -516,16 +519,20 @@
       }
     } catch {}
 
-    if (!save()) {
-      load();
+      if (!save()) {
+        load();
+        render();
+        setImportStatus("Could not save synced contacts. Check browser storage and try again.", true);
+        return;
+      }
       render();
-      return;
+      if (!scanned) notify("Nothing in Outreach, Manual Inbox, or local WhatsApp to sync yet");
+      else notify(imported
+        ? "Synced " + imported + " new " + (imported === 1 ? "contact" : "contacts") + " from workspace activity"
+        : "Everything from Outreach, Manual Inbox, and local WhatsApp is already in Contacts");
+    } finally {
+      rootEl?.removeAttribute("aria-busy");
     }
-    render();
-    if (!scanned) notify("Nothing in Outreach, Manual Inbox, or local WhatsApp to sync yet");
-    else notify(imported
-      ? "Synced " + imported + " new " + (imported === 1 ? "contact" : "contacts") + " from workspace activity"
-      : "Everything from Outreach, Manual Inbox, and local WhatsApp is already in Contacts");
   }
 
   function stageInfo(id) {
@@ -674,12 +681,13 @@
     return rows;
   }
 
-  function setImportStatus(msg) {
+  function setImportStatus(msg, isError = false) {
     lastImportStatus = String(msg || "");
     const el = $("crm-import-status");
     if (el) {
       el.textContent = lastImportStatus;
       el.hidden = !lastImportStatus;
+      el.setAttribute("role", isError ? "alert" : "status");
     }
   }
 

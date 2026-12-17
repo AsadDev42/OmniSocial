@@ -13,8 +13,27 @@ const {normalizeHandle, normalizeSearchText} = require('./db');
 const {MAX_PPTX_ROWS, PPTX_TYPE, powerpointReport} = require('./analytics-powerpoint');
 const {MAX_XLSX_ROWS, XLSX_TYPE, excelReport} = require('./analytics-excel');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
-const { publishingHoldLookup, karachiNowString, getSchedulerState, POST_TIMEZONES, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish, STUCK_QUEUED_MINUTES } = require('./scheduler'); // Cycle 15 (399/409)
+const { publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState, POST_TIMEZONES, normalizeTimeZone, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish, findNextOpenSlot, addDaysToIsoDate, STUCK_QUEUED_MINUTES } = require('./scheduler'); // Cycle 15 (399/409)
+const { PLATFORM_NAMES, PLATFORM_LIMITS, CREATION_METHODS, normalizePlatformName, validatePlatformMeta, getAdapter, getAdaptersMap } = require('./channels/registry');
+const { createJobStore, VALID_STATES: WORKFLOW_JOB_STATES } = require('./job-store');
 const { loadKey } = require('./crypto-box');
+const { createAgentTrustEngine } = require('./agent-trust');
+const { createMcpEngine } = require('./mcp-core');
+const { registerOAuthProvider } = require('./oauth-provider');
+const { registerPublicApiV1 } = require('./public-api-v1');
+const { createRssFeed, listRssFeeds, updateRssFeed, deleteRssFeed, pollFeedById } = require('./rss-poller');
+const { createWebhook, listWebhooks, updateWebhook, deleteWebhook, testWebhook, listWebhookDeliveries } = require('./webhooks-dispatcher');
+const { createShortLink, listShortLinks, deleteShortLink, getShortLinkStats, recordClickAndResolve } = require('./shortlinks');
+const { createMediaStorageDriver } = require('./media-storage');
+const { createMediaRouter } = require('./media-routes');
+const { createOAuthChannelsRouter } = require('./channels/oauth-routes');
+const { createPlugsAutomationsRouter } = require('./plugs-routes');
+const { createLiveAnalyticsRouter } = require('./live-analytics-routes');
+const { createLlmRouter } = require('./agents/llm-providers');
+const { createSocialOsOrchestrator } = require('./agents/orchestrator');
+const { createAiSocialOsRouter } = require('./agents/ai-routes');
+const { createEnterpriseRouter } = require('./enterprise-routes');
+const { createVoiceRouter } = require('./voice-bridge');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
 const { registerYouTubeComments } = require('./youtube-comments');
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
@@ -23,32 +42,8 @@ const { requestLogger, logUnexpectedRequest } = require('./request-log');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
-const PLATFORM_ALIASES = { facebook: 'Facebook Page', fb: 'Facebook Page', linkedin: 'LinkedIn Profile', li: 'LinkedIn Profile', 'linkedin profile': 'LinkedIn Profile', 'linkedin page': 'LinkedIn Page', 'facebook page': 'Facebook Page', 'facebook group': 'Facebook Group', instagram: 'Instagram', ig: 'Instagram', insta: 'Instagram', youtube: 'YouTube', yt: 'YouTube', tiktok: 'TikTok', tt: 'TikTok', x: 'X (Twitter)', twitter: 'X (Twitter)', 'x (twitter)': 'X (Twitter)', threads: 'Threads', pinterest: 'Pinterest', snapchat: 'Snapchat', telegram: 'Telegram Channel', 'telegram channel': 'Telegram Channel', whatsapp: 'WhatsApp Business', 'whatsapp business': 'WhatsApp Business', discord: 'Discord', reddit: 'Reddit', googlebusiness: 'Google Business Profile', 'google business': 'Google Business Profile', 'google business profile': 'Google Business Profile', 'x twitter': 'X (Twitter)', 'you tube': 'YouTube', 'tik tok': 'TikTok', 'whats app': 'WhatsApp Business', 'whats app business': 'WhatsApp Business', 'linked in': 'LinkedIn Profile', 'linked in profile': 'LinkedIn Profile', 'linked in page': 'LinkedIn Page', 'face book': 'Facebook Page', 'face book page': 'Facebook Page', 'face book group': 'Facebook Group', 'fb page': 'Facebook Page', 'fb group': 'Facebook Group', 'li profile': 'LinkedIn Profile', 'li page': 'LinkedIn Page', bluesky: 'Bluesky', mastodon: 'Mastodon', tumblr: 'Tumblr' }; // Cycle 37 (897): tool walay chhotay naam backend par bhi chaltay hain
-const normPlatform = (v) => {
-  if (typeof v !== 'string') return null;
-  // Cycle 39 (940): @instagram, instagram.com, x.com, threads.net
-  // bhi wahi platform hain, aakhir wala dot bhi rukawat nahi
-  const dom39 = { 'instagram.com': 'instagram', 'facebook.com': 'facebook',
-    'fb.com': 'fb', 'linkedin.com': 'linkedin', 'youtube.com': 'youtube',
-    'youtu.be': 'youtube', 'tiktok.com': 'tiktok', 'x.com': 'x',
-    'twitter.com': 'twitter', 'threads.net': 'threads',
-    'pinterest.com': 'pinterest', 'snapchat.com': 'snapchat',
-    'whatsapp.com': 'whatsapp', 'telegram.org': 'telegram', 't.me': 'telegram',
-    'discord.com': 'discord', 'reddit.com': 'reddit', 'bsky.app': 'bluesky',
-    'mastodon.social': 'mastodon', 'tumblr.com': 'tumblr' };
-  let pre39 = v.trim().toLowerCase().replace(/^@+/, '').replace(/\.+$/, '');
-  // Cycle 40 (962): profile link bhi wahi platform hai
-  pre39 = pre39.replace(/^https?:\/\//, '').replace(/^www\./, '');
-  if (Object.hasOwn(dom39, pre39.split('/')[0])) pre39 = pre39.split('/')[0];
-  if (Object.hasOwn(dom39, pre39)) pre39 = dom39[pre39];
-  const raw = pre39.replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim(); // Cycle 37 (898) + Cycle 38 (918): Google-Business, X/Twitter, fb_page bhi wahi platform hain
-  // Cycle 25 (652): 'constructor'/'__proto__' alias nahi hain, warna
-  // inherited function platform ban kar 500 deta tha
-  const key = raw.toLowerCase();
-  return PLATFORMS.find((x) => x.toLowerCase().replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim() === key)
-    || (Object.hasOwn(PLATFORM_ALIASES, key) ? PLATFORM_ALIASES[key] : null);
-};
+const PLATFORMS = PLATFORM_NAMES;
+const normPlatform = (v) => normalizePlatformName(v);
 // Cycle 25 (656): control/bidi-override harf pehchan ulta kar sakte
 // hain. Tab/newline caption mein chaltay hain, baqi control nahi.
 // ZWNJ/ZWJ (Urdu/emoji) jaan boojh kar mehfooz hain.
@@ -89,14 +84,25 @@ const RESOURCES = {
   posts: {
     table: 'posts',
     fields: {
-      platform: ['platform', 40, true], account: ['string', 120], text: ['string', 70000, true], comment: ['string', 5000],
+      platform: ['platform', 40, true], account: ['string', 120], text: ['string', 100000, true], comment: ['string', 5000],
       media: ['url', 500], date: ['date', 20], time: ['time', 10],
       status: ['enum', ['draft', 'review', 'ready', 'posted']], recycle: ['enumNum', [0, 7, 14, 30]], workspace_id: ['int', 1000000000], assignee_member_id: ['int', 1000000000], sort_order: ['int', 100000000],
       // Cycle 15 (399): qism aur timezone asal field hain, sync in par nahi girta
       post_type: ['enum', ['post', 'reel', 'story', 'carousel', 'video', 'text']],
       youtube_title: ['youtubeTitle'], recycle_until: ['repeatEnd'],
-      timezone: ['enum', POST_TIMEZONES],
+      timezone: ['timezone'],
       history: ['jsonText', 20000], variants: ['jsonText', 200000], // Cycle 17 (453): Facebook wali lambi variant sync par nahi girti
+      platform_meta: ['jsonText', 16384],
+      creation_method: ['enum', CREATION_METHODS],
+      thread_items: ['jsonText', 100000],
+      alt_texts: ['jsonText', 20000],
+      post_group_id: ['string', 120],
+      signature_id: ['string', 64],
+      customer_id: ['string', 64],
+      release_id: ['string', 120],
+      automation_id: ['string', 120],
+      repeat_every_days: ['int', 30],
+      thread_delay_minutes: ['int', 120],
       result_reach: ['int', 1000000000000], result_saves: ['int', 1000000000000],
       result_clicks: ['int', 1000000000000],
     },
@@ -266,6 +272,7 @@ function cleanValue(rule, value, opts = {}) { // Cycle 31 (780)
     return n > arg ? null : s;
   }
   if (type === 'platform') return typeof value === 'string' && value.trim() === '' ? '' : normPlatform(value);
+  if (type === 'timezone') return normalizeTimeZone(value);
   if (type === 'date') return normDate39(value); // Cycle 39 (937)
   if (type === 'time') return normTime39(value); // Cycle 38 (922) + Cycle 39 (938)
   if (type === 'url') {
@@ -502,6 +509,38 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
         && (body[field] === null || body[field] === 0)) {
       out[field] = null; continue;
     }
+    if (resourceName === 'posts' && field === 'platform_meta' && (body[field] === null || body[field] === '')) {
+      out[field] = '{}'; continue;
+    }
+    if (resourceName === 'posts' && field === 'creation_method' && (body[field] === null || body[field] === '')) {
+      out[field] = 'ui'; continue;
+    }
+    if (resourceName === 'posts' && ['post_group_id', 'signature_id', 'customer_id', 'release_id', 'automation_id'].includes(field)
+        && (body[field] === null || body[field] === '')) {
+      out[field] = null; continue;
+    }
+    if (resourceName === 'posts' && field === 'repeat_every_days') {
+      const rv = body[field];
+      if (rv === null || rv === '' || rv === 0 || rv === '0') {
+        out[field] = null; continue;
+      }
+      const n = typeof rv === 'number' ? rv : (typeof rv === 'string' && /^\d+$/.test(rv.trim()) ? Number(rv.trim()) : NaN);
+      if (!Number.isInteger(n) || n < 1 || n > 30) {
+        return { error: 'repeat_every_days must be an integer between 1 and 30, or null.' };
+      }
+      out[field] = n; continue;
+    }
+    if (resourceName === 'posts' && field === 'thread_delay_minutes') {
+      const tv = body[field];
+      if (tv === null || tv === '') {
+        out[field] = 0; continue;
+      }
+      const n = typeof tv === 'number' ? tv : (typeof tv === 'string' && /^\d+$/.test(tv.trim()) ? Number(tv.trim()) : NaN);
+      if (!Number.isInteger(n) || n < 0 || n > 120) {
+        return { error: 'thread_delay_minutes must be an integer between 0 and 120.' };
+      }
+      out[field] = n; continue;
+    }
     if(resourceName==='analytics'&&['reach','engagement','posts_count'].includes(field)&&body[field]===null){
       out[field]=null;continue;
     }
@@ -509,7 +548,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       outreach: ['note', 'website_issue', 'reply', 'next_action'],
       inbox: ['message', 'reply'], library: ['content'] }; // Cycle 31 (780)
     const preserve31 = (PRESERVE31[resourceName] || []).includes(field);
-    const v = cleanValue(rule, body[field], { preserve: preserve31, bio: resourceName === 'bio-links', emptyDefault: field === 'history' ? '[]' : '{}' }); // Cycle 33 (821) + Cycle 39 (943)
+    const v = cleanValue(rule, body[field], { preserve: preserve31, bio: resourceName === 'bio-links', emptyDefault: ['history', 'thread_items', 'alt_texts'].includes(field) ? '[]' : '{}' }); // Cycle 33 (821) + Cycle 39 (943)
     // Cycle 31 (780): preserve field mein na-dikhne wala text bhi
     // mana hai, sirf spaces khali bantay hain.
     if (preserve31 && typeof v === 'string' && v.trim() !== '' && !hasVisible(v)) {
@@ -753,12 +792,55 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     if (merged.youtube_title && (merged.workspace_id || merged.platform !== 'YouTube'
         || !['video', 'reel'].includes(merged.post_type)))
       return { error: 'An explicit YouTube title is only available for Personal Long video or Reel / Short posts.' };
-    const LIMITS = { Instagram: 2200, 'Facebook Page': 63206, 'Facebook Group': 63206,
-      'LinkedIn Profile': 3000, 'LinkedIn Page': 3000, YouTube: 5000, TikTok: 2200,
-      'X (Twitter)': 280, Threads: 500, Pinterest: 500, Snapchat: 250,
-      'WhatsApp Business': 4096, 'Telegram Channel': 4096, Discord: 2000,
-      Reddit: 40000, 'Google Business Profile': 1500, Bluesky: 300,
-      Mastodon: 500, Tumblr: 4096 };
+    if (body.platform_meta !== undefined || (body.platform !== undefined && merged.platform_meta && merged.platform_meta !== '{}')) {
+      const pm = validatePlatformMeta(merged.platform, body.platform_meta !== undefined ? out.platform_meta : merged.platform_meta);
+      if (!pm.ok) return { error: pm.error };
+      if (body.platform_meta !== undefined) {
+        out.platform_meta = pm.json;
+        merged.platform_meta = pm.json;
+      }
+    }
+    if (body.thread_items !== undefined) {
+      let parsedThreads = null;
+      try { parsedThreads = JSON.parse(out.thread_items || '[]'); } catch { parsedThreads = null; }
+      if (!Array.isArray(parsedThreads)) return { error: 'thread_items must be a JSON array' };
+      if (parsedThreads.length > 25) return { error: 'thread_items allows at most 25 items' };
+      for (const item of parsedThreads) {
+        if (typeof item === 'string') {
+          if (badChars(item) || !hasVisible(item) || [...item].length > 10000) {
+            return { error: 'Each thread_items string must be visible text of at most 10,000 characters' };
+          }
+        } else if (isPlainObject(item)) {
+          const allowedKeys = new Set(['text', 'media', 'alt_text', 'delay_minutes']);
+          if (Object.keys(item).some((k) => !allowedKeys.has(k))) {
+            return { error: 'thread_items objects only support text, media, alt_text, and delay_minutes' };
+          }
+          if (typeof item.text !== 'string' || badChars(item.text) || !hasVisible(item.text) || [...item.text].length > 10000) {
+            return { error: 'Each thread_items object must include visible text (<= 10,000 chars)' };
+          }
+          if (item.media !== undefined && item.media !== '' && cleanValue(['url', 500], item.media) === null) {
+            return { error: 'thread_items.media must be a valid http/https URL' };
+          }
+          if (item.alt_text !== undefined && (typeof item.alt_text !== 'string' || badChars(item.alt_text) || [...item.alt_text].length > 2000)) {
+            return { error: 'thread_items.alt_text must be a string of at most 2,000 characters' };
+          }
+          if (item.delay_minutes !== undefined && (!Number.isInteger(item.delay_minutes) || item.delay_minutes < 0 || item.delay_minutes > 120)) {
+            return { error: 'thread_items.delay_minutes must be an integer between 0 and 120' };
+          }
+        } else {
+          return { error: 'thread_items must contain strings or thread item objects' };
+        }
+      }
+    }
+    if (body.alt_texts !== undefined) {
+      let parsedAlts = null;
+      try { parsedAlts = JSON.parse(out.alt_texts || '[]'); } catch { parsedAlts = null; }
+      if (!Array.isArray(parsedAlts) || parsedAlts.length > 25
+          || parsedAlts.some((x) => typeof x !== 'string' || badChars(x) || [...x].length > 2000)) {
+        return { error: 'alt_texts must be a JSON array of up to 25 strings (<= 2,000 chars each)' };
+      }
+    }
+    const LIMITS = PLATFORM_LIMITS;
     const seg = typeof Intl !== 'undefined' && Intl.Segmenter
       ? new Intl.Segmenter('ur', { granularity: 'grapheme' }) : null;
     const count = (t) => seg ? [...seg.segment(String(t || ''))].length : [...String(t || '')].length;
@@ -961,8 +1043,8 @@ function createApp(db, options = {}) {
     const origin = req.headers.origin;
     if (origin && origins.includes(origin)) {
       res.set({ 'Access-Control-Allow-Origin': origin, Vary: 'Origin' });
-      res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key');
-      res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key, X-Omni-Agent-Sig, X-Omni-Nonce, X-Omni-Agent-Id, X-Omni-Delegation-Chain, Mcp-Session-Id');
+      res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.set('Access-Control-Max-Age', '86400');
     }
     // Cycle 35 (870): ijazat na ho to preflight par jhoota 204
@@ -978,7 +1060,11 @@ function createApp(db, options = {}) {
       const wantMethod = String(req.headers['access-control-request-method'] || '').trim().toUpperCase();
       const wantHeaders = String(req.headers['access-control-request-headers'] || '')
         .split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
-      if (wantHeaders.some((h) => !['content-type', 'authorization', 'idempotency-key'].includes(h))) {
+      const allowedCorsHeaders = [
+        'content-type', 'authorization', 'idempotency-key',
+        'x-omni-agent-sig', 'x-omni-nonce', 'x-omni-agent-id', 'x-omni-delegation-chain', 'mcp-session-id',
+      ];
+      if (wantHeaders.some((h) => !allowedCorsHeaders.includes(h))) {
         return res.status(403).json({ error: 'Ye header ijazat wali list mein nahi hai' });
       }
       const pathOnly = (req.path || '').replace(/\/+$/, '') || '/';
@@ -993,6 +1079,8 @@ function createApp(db, options = {}) {
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)$/, ['GET', 'POST']],
         [/^\/api\/outreach\/opt-outs$/, ['GET', 'POST']],
         [/^\/api\/posts\/due$/, ['GET']],
+        [/^\/api\/posts\/streak$/, ['GET']],
+        [/^\/api\/posts\/[^/]+\/reschedule$/, ['PATCH']],
         [/^\/api\/posts\/[^/]+\/share$/, ['POST']],
         [/^\/api\/posts\/[^/]+\/repeat$/, ['POST']],
         [/^\/api\/posts\/[^/]+\/review-decision$/, ['POST']],
@@ -1003,10 +1091,59 @@ function createApp(db, options = {}) {
         [/^\/api\/queue\/[^/]+\/retry$/, ['POST']],
         [/^\/api\/sync$/, ['GET', 'POST']],
         [/^\/api\/share\/[^/]+\/comment$/, ['POST']],
+        [/^\/api\/share\/[^/]+\/comments$/, ['GET', 'POST']],
         [/^\/api\/share\/[^/]+$/, ['GET', 'DELETE']],
         [/^\/api\/share-links$/, ['GET']],
         [/^\/api\/share-links\/[^/]+\/comments$/, ['GET']],
+        [/^\/api\/channels\/catalog$/, ['GET']],
         [/^\/api\/connections$/, ['GET']],
+        [/^\/api\/connections\/direct$/, ['GET', 'POST']],
+        [/^\/api\/connections\/direct\/capabilities$/, ['GET']],
+        [/^\/api\/connections\/direct\/[^/]+$/, ['PATCH', 'DELETE']],
+        [/^\/api\/connections\/direct\/[^/]+\/test$/, ['POST']],
+        [/^\/api\/customers$/, ['GET', 'POST']],
+        [/^\/api\/customers\/[^/]+$/, ['PATCH', 'DELETE']],
+        [/^\/api\/channel-sets$/, ['GET', 'POST']],
+        [/^\/api\/channel-sets\/[^/]+$/, ['PATCH', 'DELETE']],
+        [/^\/api\/signatures$/, ['GET', 'POST']],
+        [/^\/api\/signatures\/[^/]+$/, ['PATCH', 'DELETE']],
+        [/^\/api\/tags$/, ['GET', 'POST']],
+        [/^\/api\/tags\/[^/]+$/, ['PATCH', 'DELETE']],
+        [/^\/api\/channel-slots\/[^/]+$/, ['GET', 'PUT']],
+        [/^\/api\/slots\/find-next$/, ['POST']],
+        [/^\/api\/workflow-jobs$/, ['GET']],
+        [/^\/api\/workflow-jobs\/dead-letters$/, ['GET']],
+        [/^\/\.well-known\/oauth-(?:authorization-server|protected-resource)$/, ['GET']],
+        [/^\/api\/oauth\/register$/, ['POST']],
+        [/^\/api\/oauth\/authorize$/, ['GET', 'POST']],
+        [/^\/api\/oauth\/(?:token|revoke)$/, ['POST']],
+        [/^\/api\/oauth\/apps$/, ['GET']],
+        [/^\/api\/oauth\/apps\/[^/]+$/, ['DELETE']],
+        [/^\/api\/mcp$/, ['GET', 'POST']],
+        [/^\/api\/mcp\/sse$/, ['GET']],
+        [/^\/api\/mcp\/relays$/, ['GET', 'POST']],
+        [/^\/api\/mcp\/relays\/heartbeat$/, ['POST']],
+        [/^\/api\/mcp\/relays\/[^/]+$/, ['DELETE']],
+        [/^\/api\/api-keys$/, ['GET', 'POST']],
+        [/^\/api\/api-keys\/[^/]+$/, ['DELETE']],
+        [/^\/api\/rss-feeds$/, ['GET', 'POST']],
+        [/^\/api\/rss-feeds\/[^/]+$/, ['PATCH', 'DELETE']],
+        [/^\/api\/rss-feeds\/[^/]+\/poll$/, ['POST']],
+        [/^\/api\/webhooks$/, ['GET', 'POST']],
+        [/^\/api\/webhooks\/[^/]+$/, ['PATCH', 'DELETE']],
+        [/^\/api\/webhooks\/[^/]+\/test$/, ['POST']],
+        [/^\/api\/webhooks\/[^/]+\/deliveries$/, ['GET']],
+        [/^\/api\/short-links$/, ['GET', 'POST']],
+        [/^\/api\/short-links\/[^/]+$/, ['DELETE']],
+        [/^\/api\/short-links\/[^/]+\/stats$/, ['GET']],
+        [/^\/r\/[^/]+$/, ['GET']],
+        [/^\/api\/trust\/agents$/, ['GET', 'POST']],
+        [/^\/api\/trust\/agents\/[^/]+\/(?:rotate|revoke)$/, ['POST']],
+        [/^\/api\/trust\/delegations$/, ['GET', 'POST']],
+        [/^\/api\/trust\/delegations\/verify$/, ['POST']],
+        [/^\/api\/trust\/evidence(?:\/(?:verify|export))?$/, ['GET']],
+        [/^\/api\/trust\/traces$/, ['GET']],
+        [/^\/api\/v1\/.*$/, ['GET', 'POST', 'PATCH', 'DELETE']],
         [/^\/api\/connections\/(?:start|complete)$/, ['POST']],
         [/^\/api\/connections\/[^/]+\/(?:refresh|publishing)$/, ['POST']],
         [/^\/api\/connections\/[^/]+$/, ['DELETE']],
@@ -1049,15 +1186,31 @@ function createApp(db, options = {}) {
     if (!hasBody) return next();
     const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     if (ct === 'application/json' || /^application\/[a-z0-9.+-]+\+json$/.test(ct)) return next();
+    if (ct === 'application/x-www-form-urlencoded'
+        && (/^\/api\/oauth\/(?:token|revoke)$/.test(req.path) || /^\/api\/auth\/sso\/[^/]+\/callback$/.test(req.path))) return next();
+    if ((ct === 'multipart/form-data' || ct.startsWith('image/') || ct.startsWith('video/') || ct === 'application/octet-stream')
+        && /^\/api\/media(?:\/[^/]+\/thumbnail)?$/.test(req.path)) return next();
     return res.status(415).json({ error: 'Data JSON mein bhejo, Content-Type application/json rakho' });
   });
+
+  app.post('/api/oauth/token', express.urlencoded({ extended: false, limit: '64kb' }));
+  app.post('/api/oauth/revoke', express.urlencoded({ extended: false, limit: '64kb' }));
+  app.post('/api/auth/sso/:provider/callback', express.urlencoded({ extended: false, limit: '256kb' }));
 
   // Issue 66: had backup import (10 MB) ke barabar; tool sync hisso mein bhejta hai
   app.put('/api/posts/:id/carousel-references', express.json({
     limit: '3mb', inflate: false, type: ['application/json', 'application/*+json'],
   }));
-  app.use(express.json({ limit: '10mb',
-    type: ['application/json', 'application/*+json'] })); // Scan fix: +json wala Content-Type bhi asal mein parha jata hai
+  app.post('/api/media', express.json({
+    limit: '16mb',
+    type: ['application/json', 'application/*+json'],
+    verify: (req, _res, buf) => { req.rawBody = buf; },
+  }));
+  app.use(express.json({
+    limit: '10mb',
+    type: ['application/json', 'application/*+json'],
+    verify: (req, _res, buf) => { req.rawBody = buf; },
+  })); // Scan fix: +json wala Content-Type bhi asal mein parha jata hai + rawBody preserved for Meta/Stripe HMAC verification
   // Cycle 8 (244): JSON null/array body par req.body.x crash (500) nahi,
   // saaf validation error ata hai
   app.use((req, res, next) => {
@@ -2152,6 +2305,112 @@ function createApp(db, options = {}) {
     error: name === 'accounts' ? 'Ye account pehle se hai (same platform aur handle)' : 'Ye record pehle se hai',
   });
 
+  const ROLE_RANK_APP = { viewer: 1, editor: 2, admin: 3, owner: 4 };
+  const resolveWorkspaceFor = (req, res, minRole = 'viewer', explicitWsId = undefined) => {
+    const rawId = explicitWsId !== undefined ? explicitWsId : (req.body?.workspace_id ?? req.query?.workspace_id);
+    const idOk = (typeof rawId === 'number' && Number.isInteger(rawId) && rawId >= 1)
+      || (typeof rawId === 'string' && /^\d+$/.test(rawId.trim()) && Number(rawId) >= 1);
+    if (rawId !== undefined && rawId !== null && rawId !== '' && !idOk) {
+      res.status(404).json({ error: 'Workspace not found.' });
+      return null;
+    }
+    const workspaceId = Number(rawId) || null;
+    const ws = workspaceId
+      ? db.prepare('SELECT * FROM workspaces WHERE id = ?').get(workspaceId)
+      : ensureWorkspace(db, req.userId);
+    if (!ws) {
+      res.status(404).json({ error: 'Workspace not found.' });
+      return null;
+    }
+    const role = memberRole(db, ws.id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP[minRole]) {
+      res.status(403).json({ error: 'You do not have permission for this workspace action.' });
+      return null;
+    }
+    return { ws, role };
+  };
+
+  const validHexColor = (raw, fallback = '#6938dc') => {
+    if (raw === undefined || raw === null || raw === '') return fallback;
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim().toLowerCase();
+    return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(trimmed) ? trimmed : null;
+  };
+  const makeEntityId = (prefix) => `${prefix}_${crypto.randomBytes(8).toString('hex')}`;
+  const validEntityIdParam = (raw) => typeof raw === 'string' && /^[A-Za-z0-9_-]{3,64}$/.test(raw.trim()) ? raw.trim() : null;
+
+  const userActiveWorkspaceIds = (userId) => db.prepare(
+    `SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active'`
+  ).all(userId).map((r) => r.workspace_id);
+
+  const validatePostTagIds = (rawTagIds, userId, targetWorkspaceId) => {
+    if (rawTagIds === undefined) return { provided: false, tagIds: null };
+    if (rawTagIds === null) return { provided: true, tagIds: [] };
+    if (!Array.isArray(rawTagIds)) return { error: 'tag_ids must be an array of tag IDs.' };
+    if (rawTagIds.length > 20) return { error: 'A post can have at most 20 tags.' };
+    const clean = [];
+    const seen = new Set();
+    for (const item of rawTagIds) {
+      if (typeof item !== 'string' || !item.trim() || item.trim().length > 64 || badChars(item)) {
+        return { error: 'Each tag_id must be a valid tag identifier string.' };
+      }
+      const id = item.trim();
+      if (!seen.has(id)) {
+        seen.add(id);
+        clean.push(id);
+      }
+    }
+    if (!clean.length) return { provided: true, tagIds: [] };
+    const allowedWs = targetWorkspaceId ? [targetWorkspaceId] : userActiveWorkspaceIds(userId);
+    if (!allowedWs.length) return { error: 'Selected tags do not belong to an accessible workspace.' };
+    const found = db.prepare(
+      `SELECT id FROM tags WHERE id IN (${clean.map(() => '?').join(',')})
+       AND workspace_id IN (${allowedWs.map(() => '?').join(',')})`
+    ).all(...clean, ...allowedWs);
+    if (found.length !== clean.length) {
+      return { error: 'One or more tag_ids were not found in this workspace.' };
+    }
+    return { provided: true, tagIds: clean };
+  };
+
+  const replacePostTags = (postId, tagIds) => {
+    db.prepare('DELETE FROM post_tags WHERE post_id = ?').run(postId);
+    const ins = db.prepare('INSERT OR IGNORE INTO post_tags (post_id, tag_id) VALUES (?, ?)');
+    for (const tid of tagIds) ins.run(postId, tid);
+  };
+
+  const loadPostTagIdsMap = (postIds) => {
+    const map = new Map();
+    if (!postIds.length) return map;
+    for (let i = 0; i < postIds.length; i += 500) {
+      const slice = postIds.slice(i, i + 500);
+      const rows = db.prepare(
+        `SELECT post_id, tag_id FROM post_tags WHERE post_id IN (${slice.map(() => '?').join(',')}) ORDER BY tag_id`
+      ).all(...slice);
+      for (const r of rows) {
+        if (!map.has(r.post_id)) map.set(r.post_id, []);
+        map.get(r.post_id).push(r.tag_id);
+      }
+    }
+    return map;
+  };
+
+  const hydratePostRow = (row) => {
+    if (!row) return row;
+    const tagRows = db.prepare('SELECT tag_id FROM post_tags WHERE post_id = ? ORDER BY tag_id').all(row.id);
+    return { ...row, tag_ids: tagRows.map((r) => r.tag_id) };
+  };
+
+  const validatePostWorkspaceRef = (tableName, refId, userId, targetWorkspaceId, label) => {
+    if (!refId) return null;
+    const allowedWs = targetWorkspaceId ? [targetWorkspaceId] : userActiveWorkspaceIds(userId);
+    if (!allowedWs.length) return `Selected ${label} was not found in an accessible workspace.`;
+    const exists = db.prepare(
+      `SELECT 1 FROM ${tableName} WHERE id = ? AND workspace_id IN (${allowedWs.map(() => '?').join(',')}) LIMIT 1`
+    ).get(refId, ...allowedWs);
+    return exists ? null : `Selected ${label} was not found in this workspace.`;
+  };
+
   for (const [name, resource] of Object.entries(RESOURCES)) {
     const base = `/api/${name}`;
     app.get(base, requireAuth, (req, res) => {
@@ -2165,6 +2424,7 @@ function createApp(db, options = {}) {
       const allowedQuery = new Set(['limit', 'offset', 'q',
         ...(['posts', 'outreach', 'inbox'].includes(name) ? ['status'] : []),
         ...(['posts', 'accounts'].includes(name) ? ['platform'] : []),
+        ...(name === 'posts' ? ['customer_id', 'tag_id', 'post_group_id'] : []),
         ...(name === 'analytics' ? ['platform', 'days', 'from', 'to'] : [])]);
       for (const k of rawQueryKeys(req)) { // Cycle 37 (900)
         if (!allowedQuery.has(k)) return res.status(400).json({ error: `Ye filter nahi chalta: ${k}` });
@@ -2189,6 +2449,16 @@ function createApp(db, options = {}) {
         const f = analyticsFilter(req, ['limit', 'offset', 'q']);
         if (f.error) return res.status(400).json({ error: f.error });
         where.push(...f.where); params.push(...f.params);
+      }
+      if (name === 'posts' && req.query.customer_id && req.query.customer_id.trim()) {
+        where.push('customer_id = ?'); params.push(req.query.customer_id.trim());
+      }
+      if (name === 'posts' && req.query.post_group_id && req.query.post_group_id.trim()) {
+        where.push('post_group_id = ?'); params.push(req.query.post_group_id.trim());
+      }
+      if (name === 'posts' && req.query.tag_id && req.query.tag_id.trim()) {
+        where.push('EXISTS (SELECT 1 FROM post_tags pt WHERE pt.post_id = posts.id AND pt.tag_id = ?)');
+        params.push(req.query.tag_id.trim());
       }
       if (req.query.status && req.query.status.trim() && ['posts', 'outreach', 'inbox'].includes(name)) { // Cycle 38 (924)
         const allowed = name === 'posts' ? ['draft', 'review', 'ready', 'posted']
@@ -2235,8 +2505,12 @@ function createApp(db, options = {}) {
       // wali) aur connections team mein share hotay hain. Outreach,
       // analytics, inbox, accounts, library aur bio-links har user ke
       // personal hain, workspace_id in mein hai hi nahi.
-      const visibleRows = name === 'posts' ? rows.map(row => row.workspace_id && row.status === 'review'
-        ? { ...row, review_decision_version: queueReviewVersion(row) } : row) : rows;
+      const tagMap = name === 'posts' ? loadPostTagIdsMap(rows.map((r) => r.id)) : null;
+      const visibleRows = name === 'posts' ? rows.map((row) => {
+        const withTags = { ...row, tag_ids: tagMap.get(row.id) || [] };
+        return row.workspace_id && row.status === 'review'
+          ? { ...withTags, review_decision_version: queueReviewVersion(row) } : withTags;
+      }) : rows;
       res.json({ [name]: visibleRows, total, limit: limitRaw, offset: offsetRaw,
         scope: name === 'posts' ? 'personal_and_team' : 'personal',
         ...(name === 'posts' ? { viewer_user_id: req.userId } : { sharing_note:
@@ -2244,8 +2518,21 @@ function createApp(db, options = {}) {
     });
     app.post(base, requireAuth, (req, res) => {
       if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query mein anjaan filter hai, sahi naam likho' }); // Cycle 27 (698)
-      const { data, error } = validateBody(name, resource, req.body || {}, false, null, { strictUnknown: true });
+      const rawBody = req.body || {};
+      const hasPostTagIds = name === 'posts' && isPlainObject(rawBody) && Object.hasOwn(rawBody, 'tag_ids');
+      const bodyForValidation = hasPostTagIds ? (() => { const copy = { ...rawBody }; delete copy.tag_ids; return copy; })() : rawBody;
+      const { data, error } = validateBody(name, resource, bodyForValidation, false, null, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
+      const parsedTags = hasPostTagIds ? validatePostTagIds(rawBody.tag_ids, req.userId, data.workspace_id || null) : { provided: false, tagIds: null };
+      if (parsedTags.error) return res.status(400).json({ error: parsedTags.error });
+      if (name === 'posts' && data.customer_id) {
+        const refErr = validatePostWorkspaceRef('customers', data.customer_id, req.userId, data.workspace_id || null, 'customer_id');
+        if (refErr) return res.status(400).json({ error: refErr });
+      }
+      if (name === 'posts' && data.signature_id) {
+        const refErr = validatePostWorkspaceRef('signatures', data.signature_id, req.userId, data.workspace_id || null, 'signature_id');
+        if (refErr) return res.status(400).json({ error: refErr });
+      }
       if (name==='outreach' && !['closed','replied'].includes(data.status)
           && outreachBlocked(db,req.userId,data.brand))
         return res.status(409).json({error:'Do not contact: this brand has opted out.'});
@@ -2315,7 +2602,7 @@ function createApp(db, options = {}) {
             if (row.user_id !== req.userId && !(name === 'posts' && row.workspace_id)) {
               return res.status(404).json({ error: 'Record nahi mila' });
             }
-            return res.status(200).json(row);
+            return res.status(200).json(name === 'posts' ? hydratePostRow(row) : row);
           }
           db.prepare('DELETE FROM idempotency_keys WHERE user_id = ? AND resource = ? AND key = ?')
             .run(req.userId, name, idemKey);
@@ -2392,12 +2679,13 @@ function createApp(db, options = {}) {
         if (!(name === 'posts' && data.workspace_id)) bumpSync(req.userId);
         if (name === 'posts') {
           db.prepare('UPDATE posts SET author_id = ? WHERE id = ?').run(req.userId, row.id);
+          if (parsedTags.provided) replacePostTags(row.id, parsedTags.tagIds);
           if (data.workspace_id && data.status === 'ready') {
             db.prepare('UPDATE posts SET approved_by = ? WHERE id = ?').run(req.userId, row.id);
             audit(db, data.workspace_id, req.userId, 'post.approved', `post ${row.id}`);
           }
           rememberIdem(row.id);
-          return res.status(201).json(db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id));
+          return res.status(201).json(hydratePostRow(db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id)));
         }
         rememberIdem(row.id);
         res.status(201).json(row);
@@ -2478,8 +2766,22 @@ function createApp(db, options = {}) {
           return res.status(404).json({ error: 'Record nahi mila' });
         }
       }
-      const { data, error } = validateBody(name, resource, req.body || {}, true, existing, { strictUnknown: true });
+      const rawPutBody = req.body || {};
+      const hasPutTagIds = name === 'posts' && isPlainObject(rawPutBody) && Object.hasOwn(rawPutBody, 'tag_ids');
+      const putBodyForValidation = hasPutTagIds ? (() => { const copy = { ...rawPutBody }; delete copy.tag_ids; return copy; })() : rawPutBody;
+      const { data, error } = validateBody(name, resource, putBodyForValidation, true, existing, { strictUnknown: true });
       if (error) return res.status(400).json({ error });
+      const targetWsForRefs = name === 'posts' ? (data.workspace_id === undefined ? existing.workspace_id : data.workspace_id) : null;
+      const parsedPutTags = hasPutTagIds ? validatePostTagIds(rawPutBody.tag_ids, req.userId, targetWsForRefs || null) : { provided: false, tagIds: null };
+      if (parsedPutTags.error) return res.status(400).json({ error: parsedPutTags.error });
+      if (name === 'posts' && data.customer_id) {
+        const refErr = validatePostWorkspaceRef('customers', data.customer_id, req.userId, targetWsForRefs || null, 'customer_id');
+        if (refErr) return res.status(400).json({ error: refErr });
+      }
+      if (name === 'posts' && data.signature_id) {
+        const refErr = validatePostWorkspaceRef('signatures', data.signature_id, req.userId, targetWsForRefs || null, 'signature_id');
+        if (refErr) return res.status(400).json({ error: refErr });
+      }
       if (name === 'posts') {
         const target = data.workspace_id === undefined ? existing.workspace_id : data.workspace_id;
         if (target) {
@@ -2495,7 +2797,8 @@ function createApp(db, options = {}) {
               return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
             }
             const postedFields = ['platform', 'account', 'text', 'comment', 'media',
-              'date', 'time', 'recycle', 'recycle_until', 'variants', 'post_type', 'timezone',
+              'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
+              'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes',
               'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks'];
             if (postedFields.some((f) => data[f] !== undefined && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
               return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
@@ -2539,7 +2842,8 @@ function createApp(db, options = {}) {
               && String(data.workspace_id ?? '') !== String(existing.workspace_id ?? ''))
             || (existing.approved_by && existing.approved_by !== req.userId))) { // Cycle 19 (506): nayi team ki approval alag hai
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
-          'date', 'time', 'recycle', 'recycle_until', 'variants', 'post_type', 'timezone',
+          'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
+          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         if (contentFields.some((f) => data[f] !== undefined
             && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
@@ -2576,7 +2880,8 @@ function createApp(db, options = {}) {
           && memberRole(db, existing.workspace_id, req.userId) === 'editor'
           && existing.status === 'ready') {
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
-          'date', 'time', 'recycle', 'recycle_until', 'variants', 'post_type', 'timezone',
+          'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
+          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         const changed = contentFields.some((f) => data[f] !== undefined
           && String(data[f] ?? '') !== String(existing[f] ?? ''));
@@ -2596,15 +2901,18 @@ function createApp(db, options = {}) {
         }
       }
       const cols = Object.keys(data);
-      if (!cols.length) return res.status(400).json({ error: 'Kuch update karne ko nahi bheja' });
+      if (!cols.length && !parsedPutTags.provided) return res.status(400).json({ error: 'Kuch update karne ko nahi bheja' });
       try {
         if (name === 'posts') {
-          db.prepare(`UPDATE posts SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
-            .run(...cols.map((c) => data[c]), existing.id);
+          if (cols.length) {
+            db.prepare(`UPDATE posts SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
+              .run(...cols.map((c) => data[c]), existing.id);
+          }
+          if (parsedPutTags.provided) replacePostTags(existing.id, parsedPutTags.tagIds);
           const wsId = data.workspace_id !== undefined ? data.workspace_id : existing.workspace_id;
           const approverRole = wsId ? memberRole(db, wsId, req.userId) : null;
           if (wsId && ['admin', 'owner'].includes(approverRole) && data.status === 'ready' && (existing.status !== 'ready' || !existing.approved_by ||
-              cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','post_type','workspace_id']
+              cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','platform_meta','thread_items','alt_texts','post_type','workspace_id','signature_id','customer_id','repeat_every_days','thread_delay_minutes']
                 .includes(key) && String(data[key] ?? '') !== String(existing[key] ?? '')))) { // Cycle 14 (375): changed content may be approved again.
             db.prepare('UPDATE posts SET approved_by = ? WHERE id = ?').run(req.userId, existing.id);
             audit(db, wsId, req.userId, 'post.approved', `post ${existing.id}`);
@@ -2629,7 +2937,8 @@ function createApp(db, options = {}) {
           && (data.workspace_id !== undefined ? data.workspace_id : existing.workspace_id))) {
         bumpSync(existing.user_id);
       }
-      res.json(db.prepare(`SELECT * FROM ${resource.table} WHERE id = ?`).get(recordId));
+      const finalRow = db.prepare(`SELECT * FROM ${resource.table} WHERE id = ?`).get(recordId);
+      res.json(name === 'posts' ? hydratePostRow(finalRow) : finalRow);
     });
     app.delete(`${base}/:id`, requireAuth, (req, res) => {
       if (unknownQuery(req, []) || unknownBody(req.body, [])) return res.status(400).json({ error: 'Query/body mein anjaan field hai, sahi naam likho' }); // Cycle 27 (698)
@@ -2779,11 +3088,12 @@ function createApp(db, options = {}) {
     // string par nahi. New York wali kal ki post Karachi aaj
     // subah wali se pehle aa jati thi halanke due baad mein thi.
     // Sirf id aur due waqt jama hota hai, poori rows nahi.
+    const maxDueDate = karachiToday(new Date(Date.now() + 86400000));
     const dueMeta = [];
     for (let scan = 0; ; scan += 500) {
       const chunk = db.prepare(
         `SELECT id, date, time, timezone FROM posts WHERE ${where} ORDER BY date, time, id LIMIT 500 OFFSET ?`
-      ).all(req.userId, req.userId, nowStr.slice(0, 10), scan);
+      ).all(req.userId, req.userId, maxDueDate, scan);
       if (!chunk.length) break;
       for (const p of chunk) {
         if (postClock.problem(p.date, p.time, p.timezone || "Asia/Karachi")) continue;
@@ -2803,6 +3113,173 @@ function createApp(db, options = {}) {
     }
     const pageRows = pageIds.map((id) => byId.get(id)).filter(Boolean);
     res.json({ posts: pageRows, total: dueMeta.length, limit, offset });
+  });
+
+  // Phase 1 (PZ-067): Server-backed posting streak
+  app.get('/api/posts/streak', requireAuth, (req, res) => {
+    if (unknownQuery(req, ['workspace_id', 'timezone'])) {
+      return res.status(400).json({ error: 'Unknown query parameter for posting streak.' });
+    }
+    const tz = req.query.timezone !== undefined
+      ? normalizeTimeZone(String(req.query.timezone))
+      : 'Asia/Karachi';
+    if (!tz) return res.status(400).json({ error: 'Invalid IANA timezone.' });
+
+    let rows;
+    let totalPosted = 0;
+    if (req.query.workspace_id !== undefined && String(req.query.workspace_id).trim() !== '') {
+      const ctx = resolveWorkspaceFor(req, res, 'viewer', req.query.workspace_id);
+      if (!ctx) return;
+      totalPosted = db.prepare("SELECT COUNT(*) AS c FROM posts WHERE workspace_id = ? AND status = 'posted'").get(ctx.ws.id).c;
+      rows = db.prepare(
+        "SELECT DISTINCT date FROM posts WHERE workspace_id = ? AND status = 'posted' AND date != '' ORDER BY date ASC"
+      ).all(ctx.ws.id);
+    } else {
+      const scopeWhere = `((user_id = ? AND workspace_id IS NULL) OR workspace_id IN
+        (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active'))`;
+      totalPosted = db.prepare(`SELECT COUNT(*) AS c FROM posts WHERE ${scopeWhere} AND status = 'posted'`).get(req.userId, req.userId).c;
+      rows = db.prepare(
+        `SELECT DISTINCT date FROM posts WHERE ${scopeWhere} AND status = 'posted' AND date != '' ORDER BY date ASC`
+      ).all(req.userId, req.userId);
+    }
+
+    const validDates = rows
+      .map((r) => String(r.date || '').trim())
+      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+    const dateSet = new Set(validDates);
+    const today = zonedToday(tz);
+    const yesterday = addDaysToIsoDate(today, -1);
+    const postedToday = dateSet.has(today);
+    const lastPostedDate = validDates.length ? validDates[validDates.length - 1] : null;
+
+    // Longest streak across all distinct posted dates
+    let longestStreak = 0;
+    let run = 0;
+    let prev = null;
+    for (const d of validDates) {
+      if (prev && addDaysToIsoDate(prev, 1) === d) {
+        run += 1;
+      } else {
+        run = 1;
+      }
+      if (run > longestStreak) longestStreak = run;
+      prev = d;
+    }
+
+    // Current streak anchored at today or yesterday
+    let currentStreak = 0;
+    let cursor = postedToday ? today : (dateSet.has(yesterday) ? yesterday : null);
+    while (cursor && dateSet.has(cursor)) {
+      currentStreak += 1;
+      cursor = addDaysToIsoDate(cursor, -1);
+    }
+
+    res.json({
+      ok: true,
+      current_streak: currentStreak,
+      longest_streak: longestStreak,
+      total_posted: totalPosted,
+      posted_today: postedToday,
+      last_posted_date: lastPostedDate,
+      timezone: tz,
+    });
+  });
+
+  // Phase 1 (PZ-044): Team/Personal Calendar drag-drop reschedule with published-post safeguard
+  app.patch('/api/posts/:id/reschedule', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['date', 'time', 'timezone'])) {
+      return res.status(400).json({ error: 'Only date, time, and timezone are allowed for reschedule.' });
+    }
+    const postId = strictId(req.params.id);
+    const existing = postId ? db.prepare('SELECT * FROM posts WHERE id = ?').get(postId) : null;
+    if (!existing) return res.status(404).json({ error: 'Post not found.' });
+
+    let role = null;
+    if (existing.workspace_id) {
+      role = memberRole(db, existing.workspace_id, req.userId);
+      if (!role) return res.status(404).json({ error: 'Post not found.' });
+      if (role === 'viewer') return res.status(403).json({ error: 'Viewers cannot reschedule workspace posts.' });
+      if (role === 'editor' && existing.author_id !== req.userId && existing.user_id !== req.userId) {
+        const assigned = ['draft', 'review'].includes(existing.status)
+          && eligibleAssignee(db, existing.workspace_id, existing.assignee_member_id)?.user_id === req.userId;
+        if (!assigned) return res.status(403).json({ error: 'Editors can only reschedule their own or assigned drafts.' });
+      }
+    } else if (existing.user_id !== req.userId) {
+      return res.status(404).json({ error: 'Post not found.' });
+    }
+
+    // Hard safeguard (PZ-044): published posts cannot be dragged/rescheduled
+    if (existing.status === 'posted') {
+      return res.status(409).json({
+        code: 'POST_ALREADY_PUBLISHED',
+        error: 'Published posts cannot be rescheduled. Duplicate or create a new draft instead.',
+      });
+    }
+
+    const nextDate = cleanValue(['date', 20], req.body.date);
+    if (!nextDate) {
+      return res.status(400).json({ error: 'A valid target date (YYYY-MM-DD) is required.' });
+    }
+    let nextTime = existing.time || '09:00';
+    if (Object.hasOwn(req.body, 'time')) {
+      const cleanedTime = cleanValue(['time', 10], req.body.time);
+      if (cleanedTime === null) return res.status(400).json({ error: 'Invalid time (expected HH:MM).' });
+      nextTime = cleanedTime || '09:00';
+    }
+    let nextTz = existing.timezone || 'Asia/Karachi';
+    if (Object.hasOwn(req.body, 'timezone')) {
+      const cleanedTz = normalizeTimeZone(req.body.timezone);
+      if (!cleanedTz) return res.status(400).json({ error: 'Invalid IANA timezone.' });
+      nextTz = cleanedTz;
+    }
+
+    const clockProblem = postClock.problem(nextDate, nextTime, nextTz);
+    if (clockProblem) return res.status(400).json({ error: clockProblem });
+
+    if (db.prepare("SELECT 1 FROM publish_queue WHERE post_id = ? AND state = 'queued'").get(existing.id)) {
+      return res.status(409).json({ error: 'This post is currently being published and cannot be rescheduled.' });
+    }
+
+    let nextStatus = existing.status;
+    let nextApprovedBy = existing.approved_by;
+    if (existing.workspace_id && existing.status === 'ready') {
+      if (role === 'editor' || (existing.approved_by && existing.approved_by !== req.userId)) {
+        nextStatus = 'review';
+        nextApprovedBy = null;
+      }
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const fresh = db.prepare('SELECT status FROM posts WHERE id = ?').get(existing.id);
+      if (!fresh) {
+        rollbackIfActive(db);
+        return res.status(404).json({ error: 'Post not found.' });
+      }
+      if (fresh.status === 'posted') {
+        rollbackIfActive(db);
+        return res.status(409).json({
+          code: 'POST_ALREADY_PUBLISHED',
+          error: 'Published posts cannot be rescheduled. Duplicate or create a new draft instead.',
+        });
+      }
+      db.prepare(
+        `UPDATE posts SET date = ?, time = ?, timezone = ?, status = ?, approved_by = ? WHERE id = ?`
+      ).run(nextDate, nextTime, nextTz, nextStatus, nextApprovedBy, existing.id);
+      if (existing.workspace_id) {
+        audit(db, existing.workspace_id, req.userId, 'post.rescheduled', `post ${existing.id}`, `${nextDate} ${nextTime} ${nextTz}`);
+      } else {
+        bumpSync(existing.user_id);
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      rollbackIfActive(db);
+      throw err;
+    }
+
+    const updated = hydratePostRow(db.prepare('SELECT * FROM posts WHERE id = ?').get(existing.id));
+    res.json({ ok: true, post: updated });
   });
 
   function youtubeTitleMutationIssue(existing, data) {
@@ -3503,7 +3980,7 @@ function createApp(db, options = {}) {
             // Nullable analytics metrics (reach, engagement, posts_count) stay NULL when unrecorded.
             for (const [field, rule] of Object.entries(resource.fields)) {
               if (data[field] !== undefined) continue;
-              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title'].includes(field)) continue;
+              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','platform_meta','creation_method','thread_items','alt_texts','post_group_id'].includes(field)) continue;
               data[field] = resourceName === 'analytics' && ['reach', 'engagement', 'posts_count'].includes(field) ? null
                 : field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
@@ -3821,6 +4298,120 @@ function createApp(db, options = {}) {
         : decisionNote ? { note: decisionNote } : {}) }); // Cycle 19 (509)
   });
 
+  // Phase 1 (PZ-112): Text-anchored inline client review comments (preserves SHA-256 review_binding untouched)
+  app.get('/api/share/:token/comments', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    const row = findShare(req.params.token);
+    if (!row) return res.status(404).json({ error: 'Ye link ab kaam nahi karta, naya link mango' });
+    const version = reviewVersion(row);
+    if (version === 'changed') return changedReviewLink(res);
+    const comments = db.prepare(
+      `SELECT id, share_id, post_id, parent_comment_id, anchor_start, anchor_end,
+              quote_text, author_name, body, resolved, created_at
+       FROM post_inline_comments
+       WHERE share_id = ?
+       ORDER BY anchor_start ASC, id ASC`
+    ).all(row.id).map((c) => ({ ...c, resolved: Boolean(c.resolved) }));
+    res.json({
+      ok: true,
+      share_id: row.id,
+      post_id: row.post_id,
+      review_version: version,
+      comments,
+    });
+  });
+
+  app.post('/api/share/:token/comments', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['anchor_start', 'anchor_end', 'quote_text', 'parent_comment_id', 'author_name', 'body'])) {
+      return res.status(400).json({ error: 'Unsupported inline comment field.' });
+    }
+    let row = findShare(req.params.token);
+    if (!row) return res.status(404).json({ error: 'Ye link ab kaam nahi karta, naya link mango' });
+    if (reviewVersion(row) === 'changed') return changedReviewLink(res);
+
+    const anchorStart = req.body.anchor_start;
+    const anchorEnd = req.body.anchor_end;
+    if (!Number.isInteger(anchorStart) || !Number.isInteger(anchorEnd)
+        || anchorStart < 0 || anchorEnd < anchorStart || anchorEnd > 100000) {
+      return res.status(400).json({ error: 'anchor_start and anchor_end must be valid non-negative integer offsets (anchor_end >= anchor_start).' });
+    }
+
+    const rawQuote = req.body.quote_text === undefined || req.body.quote_text === null ? '' : req.body.quote_text;
+    const rawAuthor = req.body.author_name === undefined || req.body.author_name === null ? '' : req.body.author_name;
+    const rawBody = req.body.body;
+    if (typeof rawQuote !== 'string' || typeof rawAuthor !== 'string' || typeof rawBody !== 'string') {
+      return res.status(400).json({ error: 'quote_text, author_name, and body must be strings.' });
+    }
+    const quoteText = rawQuote.trim();
+    const authorName = rawAuthor.trim();
+    const commentBody = hasVisible(rawBody) ? rawBody : '';
+    if (!commentBody) {
+      return res.status(400).json({ error: 'Inline comment body is required.' });
+    }
+    if (graphemeCount(quoteText) > 500 || badChars(quoteText)
+        || graphemeCount(authorName) > 80 || badChars(authorName) || /[\r\n\t]/.test(authorName)
+        || graphemeCount(commentBody) > 2000 || badChars(commentBody)) {
+      return res.status(400).json({ error: 'Inline comment fields exceed length limits or contain disallowed characters.' });
+    }
+
+    let parentId = null;
+    if (req.body.parent_comment_id !== undefined && req.body.parent_comment_id !== null) {
+      parentId = strictId(req.body.parent_comment_id);
+      if (!parentId) return res.status(400).json({ error: 'parent_comment_id must be a positive integer.' });
+    }
+
+    let inserted;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      row = findShare(req.params.token);
+      if (!row) {
+        rollbackIfActive(db);
+        return res.status(404).json({ error: 'Ye link ab kaam nahi karta, naya link mango' });
+      }
+      if (reviewVersion(row) === 'changed') {
+        rollbackIfActive(db);
+        return changedReviewLink(res);
+      }
+      const existingCount = db.prepare('SELECT COUNT(*) AS c FROM post_inline_comments WHERE share_id = ?').get(row.id).c;
+      if (existingCount >= 200) {
+        rollbackIfActive(db);
+        return res.status(429).json({ error: 'Maximum inline comments reached for this review link.' });
+      }
+      if (parentId !== null) {
+        const parentRow = db.prepare('SELECT id FROM post_inline_comments WHERE id = ? AND share_id = ?').get(parentId, row.id);
+        if (!parentRow) {
+          rollbackIfActive(db);
+          return res.status(400).json({ error: 'parent_comment_id was not found on this review link.' });
+        }
+      }
+      const info = db.prepare(
+        `INSERT INTO post_inline_comments (
+           share_id, post_id, parent_comment_id, anchor_start, anchor_end,
+           quote_text, author_name, body, resolved
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
+      ).run(row.id, row.post_id, parentId, anchorStart, anchorEnd, quoteText, authorName, commentBody);
+      inserted = db.prepare(
+        `SELECT id, share_id, post_id, parent_comment_id, anchor_start, anchor_end,
+                quote_text, author_name, body, resolved, created_at
+         FROM post_inline_comments WHERE id = ?`
+      ).get(Number(info.lastInsertRowid));
+      audit(db, row.workspace_id || null, null, 'post.share_inline_comment',
+        `post ${row.post_id}`, sliceGraphemes((authorName ? authorName + ': ' : '') + commentBody, 200));
+      db.exec('COMMIT');
+    } catch (err) {
+      rollbackIfActive(db);
+      throw err;
+    }
+
+    res.status(201).json({
+      ok: true,
+      comment: { ...inserted, resolved: Boolean(inserted.resolved) },
+    });
+  });
+
   // Owner ko khabar: apnay share link aur un par aye comment/faislay.
   // Pehle link bananay ke baad owner ke paas dekhne ka koi rasta hi
   // nahi tha ke client ne kya kaha, sirf public link se pata chalta
@@ -3893,13 +4484,1313 @@ function createApp(db, options = {}) {
   registerYouTubeComments(app, { requireAuth, env: options.youtubeCommentsEnv, fetchImpl: options.youtubeCommentsFetch,
     limit: rateLimit('youtube-comments-read', 3, 60 * 1000, req => String(req.userId)) });
 
+  // ---- Phase 1 Agency & Composer Endpoints (Customers, Channel Sets, Signatures, Tags, Time Slots, Workflow Diagnostics) ----
+
+  // 1. Customers / Client Groups (PZ-110)
+  app.get('/api/customers', requireAuth, (req, res) => {
+    if (unknownQuery(req, ['workspace_id'])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const rows = db.prepare(
+      `SELECT id, workspace_id, name, color, notes, created_by, created_at, updated_at
+       FROM customers WHERE workspace_id = ? ORDER BY name COLLATE NOCASE ASC, id ASC`
+    ).all(ctx.ws.id);
+    res.json({ ok: true, workspace_id: ctx.ws.id, customers: rows, total: rows.length });
+  });
+
+  app.post('/api/customers', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['workspace_id', 'name', 'color', 'notes'])) {
+      return res.status(400).json({ error: 'Unsupported customer field.' });
+    }
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    if (!name || graphemeCount(name) > 120 || badChars(name) || !hasVisible(name)) {
+      return res.status(400).json({ error: 'Customer name must be 1-120 visible characters.' });
+    }
+    const color = validHexColor(req.body.color, '#6938dc');
+    if (!color) return res.status(400).json({ error: 'color must be a valid hex color (#RGB or #RRGGBB).' });
+    const notes = req.body.notes === undefined || req.body.notes === null ? '' : req.body.notes;
+    if (typeof notes !== 'string' || graphemeCount(notes) > 1000 || badChars(notes)) {
+      return res.status(400).json({ error: 'notes must be a string of at most 1,000 characters.' });
+    }
+    const id = makeEntityId('cust');
+    try {
+      db.prepare(
+        `INSERT INTO customers (id, workspace_id, name, color, notes, created_by)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(id, ctx.ws.id, name, color, notes.trim(), req.userId);
+    } catch (err) {
+      if (String(err.message).includes('UNIQUE')) {
+        return res.status(409).json({ error: 'A client group with that name already exists in this workspace.' });
+      }
+      throw err;
+    }
+    audit(db, ctx.ws.id, req.userId, 'customer.created', name, id);
+    const created = db.prepare('SELECT id, workspace_id, name, color, notes, created_by, created_at, updated_at FROM customers WHERE id = ?').get(id);
+    res.status(201).json({ ok: true, customer: created });
+  });
+
+  app.patch('/api/customers/:id', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['name', 'color', 'notes'])) {
+      return res.status(400).json({ error: 'Unsupported customer update field.' });
+    }
+    const id = validEntityIdParam(req.params.id);
+    const existing = id ? db.prepare('SELECT * FROM customers WHERE id = ?').get(id) : null;
+    if (!existing) return res.status(404).json({ error: 'Client group not found.' });
+    const role = memberRole(db, existing.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.admin) {
+      return res.status(403).json({ error: 'Admin or owner permission required.' });
+    }
+    const updates = [];
+    const params = [];
+    if (Object.hasOwn(req.body, 'name')) {
+      const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+      if (!name || graphemeCount(name) > 120 || badChars(name) || !hasVisible(name)) {
+        return res.status(400).json({ error: 'Customer name must be 1-120 visible characters.' });
+      }
+      updates.push('name = ?'); params.push(name);
+    }
+    if (Object.hasOwn(req.body, 'color')) {
+      const color = validHexColor(req.body.color, null);
+      if (!color) return res.status(400).json({ error: 'color must be a valid hex color (#RGB or #RRGGBB).' });
+      updates.push('color = ?'); params.push(color);
+    }
+    if (Object.hasOwn(req.body, 'notes')) {
+      const notes = req.body.notes === null ? '' : req.body.notes;
+      if (typeof notes !== 'string' || graphemeCount(notes) > 1000 || badChars(notes)) {
+        return res.status(400).json({ error: 'notes must be a string of at most 1,000 characters.' });
+      }
+      updates.push('notes = ?'); params.push(notes.trim());
+    }
+    if (!updates.length) return res.status(400).json({ error: 'Provide at least one field to update.' });
+    updates.push("updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')");
+    try {
+      db.prepare(`UPDATE customers SET ${updates.join(', ')} WHERE id = ?`).run(...params, existing.id);
+    } catch (err) {
+      if (String(err.message).includes('UNIQUE')) {
+        return res.status(409).json({ error: 'A client group with that name already exists in this workspace.' });
+      }
+      throw err;
+    }
+    const updated = db.prepare('SELECT id, workspace_id, name, color, notes, created_by, created_at, updated_at FROM customers WHERE id = ?').get(existing.id);
+    res.json({ ok: true, customer: updated });
+  });
+
+  app.delete('/api/customers/:id', requireAuth, (req, res) => {
+    if (unknownQuery(req, []) || unknownBody(req.body || {}, [])) {
+      return res.status(400).json({ error: 'Unexpected query or body parameters.' });
+    }
+    const id = validEntityIdParam(req.params.id);
+    const existing = id ? db.prepare('SELECT * FROM customers WHERE id = ?').get(id) : null;
+    if (!existing) return res.status(404).json({ error: 'Client group not found.' });
+    const role = memberRole(db, existing.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.admin) {
+      return res.status(403).json({ error: 'Admin or owner permission required.' });
+    }
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('UPDATE social_connections SET customer_id = NULL WHERE workspace_id = ? AND customer_id = ?').run(existing.workspace_id, existing.id);
+      db.prepare('UPDATE posts SET customer_id = NULL WHERE customer_id = ?').run(existing.id);
+      db.prepare('DELETE FROM customers WHERE id = ?').run(existing.id);
+      audit(db, existing.workspace_id, req.userId, 'customer.deleted', existing.name, existing.id);
+      db.exec('COMMIT');
+    } catch (err) {
+      rollbackIfActive(db);
+      throw err;
+    }
+    res.json({ ok: true, deleted: true });
+  });
+
+  // 2. Channel Sets (PZ-060)
+  const validateChannelSetEntries = (raw) => {
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 50) {
+      return { ok: false, error: 'channels must be a non-empty array of up to 50 channel entries.' };
+    }
+    const clean = [];
+    for (const item of raw) {
+      if (typeof item === 'string') {
+        const s = item.trim();
+        if (!s || s.length > 160 || badChars(s)) return { ok: false, error: 'Invalid channel string in channel set.' };
+        clean.push(s);
+      } else if (typeof item === 'number' && Number.isInteger(item) && item > 0) {
+        clean.push(item);
+      } else if (isPlainObject(item)) {
+        const allowed = new Set(['platform', 'account', 'connection_id', 'channel_id']);
+        if (Object.keys(item).some((k) => !allowed.has(k))) {
+          return { ok: false, error: 'Channel entry object contains unsupported field.' };
+        }
+        const entry = {};
+        if (item.platform !== undefined) {
+          const p = normPlatform(String(item.platform));
+          if (!p) return { ok: false, error: `Unknown platform "${item.platform}" in channel set.` };
+          entry.platform = p;
+        }
+        if (item.channel_id !== undefined) {
+          if (typeof item.channel_id !== 'string' || item.channel_id.length > 64 || badChars(item.channel_id)) {
+            return { ok: false, error: 'Invalid channel_id in channel set.' };
+          }
+          entry.channel_id = item.channel_id.trim();
+        }
+        if (item.account !== undefined) {
+          if (typeof item.account !== 'string' || item.account.length > 120 || badChars(item.account)) {
+            return { ok: false, error: 'Invalid account handle in channel set.' };
+          }
+          entry.account = item.account.trim();
+        }
+        if (item.connection_id !== undefined) {
+          const cid = strictId(item.connection_id);
+          if (!cid) return { ok: false, error: 'connection_id must be a positive integer.' };
+          entry.connection_id = cid;
+        }
+        if (!Object.keys(entry).length) return { ok: false, error: 'Channel entry object cannot be empty.' };
+        clean.push(entry);
+      } else {
+        return { ok: false, error: 'Invalid entry in channels array.' };
+      }
+    }
+    return { ok: true, channels: clean, json: JSON.stringify(clean) };
+  };
+
+  const formatChannelSet = (row) => {
+    let channels = [];
+    try { channels = JSON.parse(row.channels_json || '[]'); } catch { channels = []; }
+    return {
+      id: row.id,
+      workspace_id: row.workspace_id,
+      name: row.name,
+      description: row.description || '',
+      channels: Array.isArray(channels) ? channels : [],
+      created_by: row.created_by ?? null,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+    };
+  };
+
+  app.get('/api/channel-sets', requireAuth, (req, res) => {
+    if (unknownQuery(req, ['workspace_id'])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const rows = db.prepare(
+      'SELECT * FROM channel_sets WHERE workspace_id = ? ORDER BY name COLLATE NOCASE ASC, id ASC'
+    ).all(ctx.ws.id).map(formatChannelSet);
+    res.json({ ok: true, workspace_id: ctx.ws.id, channel_sets: rows, total: rows.length });
+  });
+
+  app.post('/api/channel-sets', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['workspace_id', 'name', 'description', 'channels'])) {
+      return res.status(400).json({ error: 'Unsupported channel set field.' });
+    }
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    if (!name || graphemeCount(name) > 120 || badChars(name) || !hasVisible(name)) {
+      return res.status(400).json({ error: 'Channel set name must be 1-120 visible characters.' });
+    }
+    const description = req.body.description === undefined || req.body.description === null ? '' : req.body.description;
+    if (typeof description !== 'string' || graphemeCount(description) > 500 || badChars(description)) {
+      return res.status(400).json({ error: 'description must be a string of at most 500 characters.' });
+    }
+    const chCheck = validateChannelSetEntries(req.body.channels);
+    if (!chCheck.ok) return res.status(400).json({ error: chCheck.error });
+    const id = makeEntityId('cset');
+    db.prepare(
+      `INSERT INTO channel_sets (id, workspace_id, name, description, channels_json, created_by)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(id, ctx.ws.id, name, description.trim(), chCheck.json, req.userId);
+    const created = db.prepare('SELECT * FROM channel_sets WHERE id = ?').get(id);
+    res.status(201).json({ ok: true, channel_set: formatChannelSet(created) });
+  });
+
+  app.patch('/api/channel-sets/:id', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['name', 'description', 'channels'])) {
+      return res.status(400).json({ error: 'Unsupported channel set update field.' });
+    }
+    const id = validEntityIdParam(req.params.id);
+    const existing = id ? db.prepare('SELECT * FROM channel_sets WHERE id = ?').get(id) : null;
+    if (!existing) return res.status(404).json({ error: 'Channel set not found.' });
+    const role = memberRole(db, existing.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    const updates = [];
+    const params = [];
+    if (Object.hasOwn(req.body, 'name')) {
+      const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+      if (!name || graphemeCount(name) > 120 || badChars(name) || !hasVisible(name)) {
+        return res.status(400).json({ error: 'Channel set name must be 1-120 visible characters.' });
+      }
+      updates.push('name = ?'); params.push(name);
+    }
+    if (Object.hasOwn(req.body, 'description')) {
+      const desc = req.body.description === null ? '' : req.body.description;
+      if (typeof desc !== 'string' || graphemeCount(desc) > 500 || badChars(desc)) {
+        return res.status(400).json({ error: 'description must be a string of at most 500 characters.' });
+      }
+      updates.push('description = ?'); params.push(desc.trim());
+    }
+    if (Object.hasOwn(req.body, 'channels')) {
+      const chCheck = validateChannelSetEntries(req.body.channels);
+      if (!chCheck.ok) return res.status(400).json({ error: chCheck.error });
+      updates.push('channels_json = ?'); params.push(chCheck.json);
+    }
+    if (!updates.length) return res.status(400).json({ error: 'Provide at least one field to update.' });
+    updates.push("updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')");
+    db.prepare(`UPDATE channel_sets SET ${updates.join(', ')} WHERE id = ?`).run(...params, existing.id);
+    const updated = db.prepare('SELECT * FROM channel_sets WHERE id = ?').get(existing.id);
+    res.json({ ok: true, channel_set: formatChannelSet(updated) });
+  });
+
+  app.delete('/api/channel-sets/:id', requireAuth, (req, res) => {
+    if (unknownQuery(req, []) || unknownBody(req.body || {}, [])) {
+      return res.status(400).json({ error: 'Unexpected query or body parameters.' });
+    }
+    const id = validEntityIdParam(req.params.id);
+    const existing = id ? db.prepare('SELECT * FROM channel_sets WHERE id = ?').get(id) : null;
+    if (!existing) return res.status(404).json({ error: 'Channel set not found.' });
+    const role = memberRole(db, existing.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    db.prepare('DELETE FROM channel_sets WHERE id = ?').run(existing.id);
+    res.json({ ok: true, deleted: true });
+  });
+
+  // 3. Signatures (PZ-061)
+  const formatSignature = (row) => ({
+    id: row.id,
+    workspace_id: row.workspace_id,
+    name: row.name,
+    content: row.content,
+    auto_add: Boolean(row.auto_add),
+    is_default: Boolean(row.is_default),
+    created_by: row.created_by ?? null,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  });
+
+  app.get('/api/signatures', requireAuth, (req, res) => {
+    if (unknownQuery(req, ['workspace_id'])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const rows = db.prepare(
+      'SELECT * FROM signatures WHERE workspace_id = ? ORDER BY is_default DESC, name COLLATE NOCASE ASC, id ASC'
+    ).all(ctx.ws.id).map(formatSignature);
+    res.json({ ok: true, workspace_id: ctx.ws.id, signatures: rows, total: rows.length });
+  });
+
+  app.post('/api/signatures', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['workspace_id', 'name', 'content', 'auto_add', 'is_default'])) {
+      return res.status(400).json({ error: 'Unsupported signature field.' });
+    }
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const content = typeof req.body.content === 'string' ? req.body.content : '';
+    if (!name || graphemeCount(name) > 120 || badChars(name) || !hasVisible(name)) {
+      return res.status(400).json({ error: 'Signature name must be 1-120 visible characters.' });
+    }
+    if (!content || graphemeCount(content) > 2000 || badChars(content) || !hasVisible(content)) {
+      return res.status(400).json({ error: 'Signature content must be 1-2,000 visible characters.' });
+    }
+    if (req.body.auto_add !== undefined && typeof req.body.auto_add !== 'boolean') {
+      return res.status(400).json({ error: 'auto_add must be a boolean.' });
+    }
+    if (req.body.is_default !== undefined && typeof req.body.is_default !== 'boolean') {
+      return res.status(400).json({ error: 'is_default must be a boolean.' });
+    }
+    const autoAdd = req.body.auto_add === true ? 1 : 0;
+    const isDefault = req.body.is_default === true ? 1 : 0;
+    const id = makeEntityId('sig');
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (isDefault) {
+        db.prepare('UPDATE signatures SET is_default = 0 WHERE workspace_id = ?').run(ctx.ws.id);
+      }
+      db.prepare(
+        `INSERT INTO signatures (id, workspace_id, name, content, auto_add, is_default, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(id, ctx.ws.id, name, content, autoAdd, isDefault, req.userId);
+      db.exec('COMMIT');
+    } catch (err) {
+      rollbackIfActive(db);
+      throw err;
+    }
+    const created = db.prepare('SELECT * FROM signatures WHERE id = ?').get(id);
+    res.status(201).json({ ok: true, signature: formatSignature(created) });
+  });
+
+  app.patch('/api/signatures/:id', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['name', 'content', 'auto_add', 'is_default'])) {
+      return res.status(400).json({ error: 'Unsupported signature update field.' });
+    }
+    const id = validEntityIdParam(req.params.id);
+    const existing = id ? db.prepare('SELECT * FROM signatures WHERE id = ?').get(id) : null;
+    if (!existing) return res.status(404).json({ error: 'Signature not found.' });
+    const role = memberRole(db, existing.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    const updates = [];
+    const params = [];
+    let makeDefault = false;
+    if (Object.hasOwn(req.body, 'name')) {
+      const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+      if (!name || graphemeCount(name) > 120 || badChars(name) || !hasVisible(name)) {
+        return res.status(400).json({ error: 'Signature name must be 1-120 visible characters.' });
+      }
+      updates.push('name = ?'); params.push(name);
+    }
+    if (Object.hasOwn(req.body, 'content')) {
+      const content = typeof req.body.content === 'string' ? req.body.content : '';
+      if (!content || graphemeCount(content) > 2000 || badChars(content) || !hasVisible(content)) {
+        return res.status(400).json({ error: 'Signature content must be 1-2,000 visible characters.' });
+      }
+      updates.push('content = ?'); params.push(content);
+    }
+    if (Object.hasOwn(req.body, 'auto_add')) {
+      if (typeof req.body.auto_add !== 'boolean') return res.status(400).json({ error: 'auto_add must be a boolean.' });
+      updates.push('auto_add = ?'); params.push(req.body.auto_add ? 1 : 0);
+    }
+    if (Object.hasOwn(req.body, 'is_default')) {
+      if (typeof req.body.is_default !== 'boolean') return res.status(400).json({ error: 'is_default must be a boolean.' });
+      makeDefault = req.body.is_default === true;
+      updates.push('is_default = ?'); params.push(makeDefault ? 1 : 0);
+    }
+    if (!updates.length) return res.status(400).json({ error: 'Provide at least one field to update.' });
+    updates.push("updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')");
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (makeDefault) {
+        db.prepare('UPDATE signatures SET is_default = 0 WHERE workspace_id = ? AND id != ?').run(existing.workspace_id, existing.id);
+      }
+      db.prepare(`UPDATE signatures SET ${updates.join(', ')} WHERE id = ?`).run(...params, existing.id);
+      db.exec('COMMIT');
+    } catch (err) {
+      rollbackIfActive(db);
+      throw err;
+    }
+    const updated = db.prepare('SELECT * FROM signatures WHERE id = ?').get(existing.id);
+    res.json({ ok: true, signature: formatSignature(updated) });
+  });
+
+  app.delete('/api/signatures/:id', requireAuth, (req, res) => {
+    if (unknownQuery(req, []) || unknownBody(req.body || {}, [])) {
+      return res.status(400).json({ error: 'Unexpected query or body parameters.' });
+    }
+    const id = validEntityIdParam(req.params.id);
+    const existing = id ? db.prepare('SELECT * FROM signatures WHERE id = ?').get(id) : null;
+    if (!existing) return res.status(404).json({ error: 'Signature not found.' });
+    const role = memberRole(db, existing.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('UPDATE posts SET signature_id = NULL WHERE signature_id = ?').run(existing.id);
+      db.prepare('DELETE FROM signatures WHERE id = ?').run(existing.id);
+      db.exec('COMMIT');
+    } catch (err) {
+      rollbackIfActive(db);
+      throw err;
+    }
+    res.json({ ok: true, deleted: true });
+  });
+
+  // 4. Color Tags (PZ-062)
+  app.get('/api/tags', requireAuth, (req, res) => {
+    if (unknownQuery(req, ['workspace_id'])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const rows = db.prepare(
+      'SELECT id, workspace_id, name, color, created_by, created_at, updated_at FROM tags WHERE workspace_id = ? ORDER BY name COLLATE NOCASE ASC, id ASC'
+    ).all(ctx.ws.id);
+    res.json({ ok: true, workspace_id: ctx.ws.id, tags: rows, total: rows.length });
+  });
+
+  app.post('/api/tags', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['workspace_id', 'name', 'color'])) {
+      return res.status(400).json({ error: 'Unsupported tag field.' });
+    }
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    if (!name || graphemeCount(name) > 64 || badChars(name) || !hasVisible(name)) {
+      return res.status(400).json({ error: 'Tag name must be 1-64 visible characters.' });
+    }
+    const color = validHexColor(req.body.color, '#6938dc');
+    if (!color) return res.status(400).json({ error: 'color must be a valid hex color (#RGB or #RRGGBB).' });
+    const id = makeEntityId('tag');
+    try {
+      db.prepare(
+        `INSERT INTO tags (id, workspace_id, name, color, created_by)
+         VALUES (?, ?, ?, ?, ?)`
+      ).run(id, ctx.ws.id, name, color, req.userId);
+    } catch (err) {
+      if (String(err.message).includes('UNIQUE')) {
+        return res.status(409).json({ error: 'A tag with that name already exists in this workspace.' });
+      }
+      throw err;
+    }
+    const created = db.prepare('SELECT id, workspace_id, name, color, created_by, created_at, updated_at FROM tags WHERE id = ?').get(id);
+    res.status(201).json({ ok: true, tag: created });
+  });
+
+  app.patch('/api/tags/:id', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['name', 'color'])) {
+      return res.status(400).json({ error: 'Unsupported tag update field.' });
+    }
+    const id = validEntityIdParam(req.params.id);
+    const existing = id ? db.prepare('SELECT * FROM tags WHERE id = ?').get(id) : null;
+    if (!existing) return res.status(404).json({ error: 'Tag not found.' });
+    const role = memberRole(db, existing.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    const updates = [];
+    const params = [];
+    if (Object.hasOwn(req.body, 'name')) {
+      const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+      if (!name || graphemeCount(name) > 64 || badChars(name) || !hasVisible(name)) {
+        return res.status(400).json({ error: 'Tag name must be 1-64 visible characters.' });
+      }
+      updates.push('name = ?'); params.push(name);
+    }
+    if (Object.hasOwn(req.body, 'color')) {
+      const color = validHexColor(req.body.color, null);
+      if (!color) return res.status(400).json({ error: 'color must be a valid hex color (#RGB or #RRGGBB).' });
+      updates.push('color = ?'); params.push(color);
+    }
+    if (!updates.length) return res.status(400).json({ error: 'Provide at least one field to update.' });
+    updates.push("updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')");
+    try {
+      db.prepare(`UPDATE tags SET ${updates.join(', ')} WHERE id = ?`).run(...params, existing.id);
+    } catch (err) {
+      if (String(err.message).includes('UNIQUE')) {
+        return res.status(409).json({ error: 'A tag with that name already exists in this workspace.' });
+      }
+      throw err;
+    }
+    const updated = db.prepare('SELECT id, workspace_id, name, color, created_by, created_at, updated_at FROM tags WHERE id = ?').get(existing.id);
+    res.json({ ok: true, tag: updated });
+  });
+
+  app.delete('/api/tags/:id', requireAuth, (req, res) => {
+    if (unknownQuery(req, []) || unknownBody(req.body || {}, [])) {
+      return res.status(400).json({ error: 'Unexpected query or body parameters.' });
+    }
+    const id = validEntityIdParam(req.params.id);
+    const existing = id ? db.prepare('SELECT * FROM tags WHERE id = ?').get(id) : null;
+    if (!existing) return res.status(404).json({ error: 'Tag not found.' });
+    const role = memberRole(db, existing.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    db.prepare('DELETE FROM tags WHERE id = ?').run(existing.id);
+    res.json({ ok: true, deleted: true });
+  });
+
+  // 5. Channel Time Slots & Next Open Slot Finder (PZ-051)
+  const cleanChannelKeyParam = (raw) => {
+    if (typeof raw !== 'string') return null;
+    const s = raw.trim();
+    if (!s || s.length > 160 || badChars(s)) return null;
+    return s;
+  };
+
+  app.get('/api/channel-slots/:channelKey', requireAuth, (req, res) => {
+    if (unknownQuery(req, ['workspace_id'])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    const channelKey = cleanChannelKeyParam(req.params.channelKey);
+    if (!channelKey) return res.status(400).json({ error: 'Invalid channel_key.' });
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const slots = db.prepare(
+      `SELECT id, workspace_id, channel_key, day_of_week, time_hhmm, timezone, enabled
+       FROM channel_time_slots
+       WHERE workspace_id = ? AND channel_key = ?
+       ORDER BY day_of_week ASC, time_hhmm ASC, id ASC`
+    ).all(ctx.ws.id, channelKey).map((s) => ({ ...s, enabled: Boolean(s.enabled) }));
+    res.json({ ok: true, workspace_id: ctx.ws.id, channel_key: channelKey, slots });
+  });
+
+  app.put('/api/channel-slots/:channelKey', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body, ['workspace_id', 'slots'])) {
+      return res.status(400).json({ error: 'Only workspace_id and slots are allowed.' });
+    }
+    const channelKey = cleanChannelKeyParam(req.params.channelKey);
+    if (!channelKey) return res.status(400).json({ error: 'Invalid channel_key.' });
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    if (!Array.isArray(req.body.slots) || req.body.slots.length > 100) {
+      return res.status(400).json({ error: 'slots must be an array of at most 100 time slots.' });
+    }
+    const cleanSlots = [];
+    const seen = new Set();
+    for (const raw of req.body.slots) {
+      if (!isPlainObject(raw)) return res.status(400).json({ error: 'Each slot must be an object.' });
+      if (Object.keys(raw).some((k) => !['day_of_week', 'time_hhmm', 'timezone', 'enabled'].includes(k))) {
+        return res.status(400).json({ error: 'Unsupported slot property.' });
+      }
+      const dow = raw.day_of_week;
+      if (!Number.isInteger(dow) || dow < 0 || dow > 6) {
+        return res.status(400).json({ error: 'day_of_week must be an integer 0 (Sun) through 6 (Sat).' });
+      }
+      const timeHhmm = cleanValue(['time', 10], raw.time_hhmm);
+      if (!timeHhmm) {
+        return res.status(400).json({ error: 'time_hhmm must be a valid HH:MM (00:00-23:59).' });
+      }
+      const tz = raw.timezone !== undefined && raw.timezone !== null && raw.timezone !== ''
+        ? normalizeTimeZone(String(raw.timezone))
+        : 'Asia/Karachi';
+      if (!tz) return res.status(400).json({ error: 'Invalid IANA timezone on slot.' });
+      if (raw.enabled !== undefined && typeof raw.enabled !== 'boolean') {
+        return res.status(400).json({ error: 'slot enabled must be a boolean.' });
+      }
+      const dedupKey = `${dow}|${timeHhmm}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      cleanSlots.push({ day_of_week: dow, time_hhmm: timeHhmm, timezone: tz, enabled: raw.enabled === false ? 0 : 1 });
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('DELETE FROM channel_time_slots WHERE workspace_id = ? AND channel_key = ?')
+        .run(ctx.ws.id, channelKey);
+      const ins = db.prepare(
+        `INSERT INTO channel_time_slots (workspace_id, channel_key, day_of_week, time_hhmm, timezone, enabled)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      );
+      for (const s of cleanSlots) {
+        ins.run(ctx.ws.id, channelKey, s.day_of_week, s.time_hhmm, s.timezone, s.enabled);
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      rollbackIfActive(db);
+      throw err;
+    }
+
+    const saved = db.prepare(
+      `SELECT id, workspace_id, channel_key, day_of_week, time_hhmm, timezone, enabled
+       FROM channel_time_slots WHERE workspace_id = ? AND channel_key = ?
+       ORDER BY day_of_week ASC, time_hhmm ASC, id ASC`
+    ).all(ctx.ws.id, channelKey).map((s) => ({ ...s, enabled: Boolean(s.enabled) }));
+    res.json({ ok: true, workspace_id: ctx.ws.id, channel_key: channelKey, slots: saved });
+  });
+
+  app.post('/api/slots/find-next', requireAuth, (req, res) => {
+    if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unknown query parameter.' });
+    if (unknownBody(req.body || {}, ['workspace_id', 'channel_key', 'platform', 'account', 'timezone', 'from_utc', 'lookahead_days'])) {
+      return res.status(400).json({ error: 'Unsupported find-next slot parameter.' });
+    }
+    const hasExplicitWs = req.body && req.body.workspace_id !== undefined && req.body.workspace_id !== null && req.body.workspace_id !== '';
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+
+    const channelKey = req.body.channel_key !== undefined ? cleanChannelKeyParam(String(req.body.channel_key)) : '';
+    const platform = req.body.platform !== undefined && req.body.platform !== null && req.body.platform !== ''
+      ? normPlatform(String(req.body.platform))
+      : '';
+    if (req.body.platform !== undefined && req.body.platform !== null && req.body.platform !== '' && !platform) {
+      return res.status(400).json({ error: 'Invalid platform.' });
+    }
+    if (!channelKey && !platform) {
+      return res.status(400).json({ error: 'Provide channel_key or platform.' });
+    }
+    const account = typeof req.body.account === 'string' ? req.body.account.trim() : '';
+    if (account.length > 120 || badChars(account)) {
+      return res.status(400).json({ error: 'Invalid account handle.' });
+    }
+    const timezone = req.body.timezone !== undefined && req.body.timezone !== null && req.body.timezone !== ''
+      ? normalizeTimeZone(String(req.body.timezone))
+      : 'Asia/Karachi';
+    if (!timezone) return res.status(400).json({ error: 'Invalid IANA timezone.' });
+
+    let fromUtc = new Date(Date.now() + 60000);
+    if (req.body.from_utc !== undefined && req.body.from_utc !== null && req.body.from_utc !== '') {
+      const parsed = new Date(String(req.body.from_utc));
+      if (!Number.isFinite(parsed.getTime())) {
+        return res.status(400).json({ error: 'from_utc must be a valid ISO-8601 timestamp.' });
+      }
+      fromUtc = parsed;
+    }
+    let lookaheadDays = 30;
+    if (req.body.lookahead_days !== undefined && req.body.lookahead_days !== null) {
+      if (!Number.isInteger(req.body.lookahead_days) || req.body.lookahead_days < 1 || req.body.lookahead_days > 90) {
+        return res.status(400).json({ error: 'lookahead_days must be an integer between 1 and 90.' });
+      }
+      lookaheadDays = req.body.lookahead_days;
+    }
+
+    const result = findNextOpenSlot(db, {
+      workspaceId: hasExplicitWs ? ctx.ws.id : ctx.ws.id,
+      userId: hasExplicitWs ? null : req.userId,
+      channelKey: channelKey || platform,
+      platform,
+      account,
+      timezone,
+      fromUtc,
+      lookaheadDays,
+    });
+
+    res.json({ ok: true, ...result });
+  });
+
+  // 6. Workflow Jobs & Dead-Letter Diagnostics (Admin/Owner read-only)
+  const jobStore = createJobStore(db);
+
+  app.get('/api/workflow-jobs', requireAuth, (req, res) => {
+    if (unknownQuery(req, ['workspace_id', 'state', 'job_type', 'channel_key', 'limit', 'offset'])) {
+      return res.status(400).json({ error: 'Unknown workflow-jobs filter.' });
+    }
+    const page = parsePage(req, 100, 500);
+    if (!page) return res.status(400).json({ error: 'limit must be 1-500 and offset >= 0.' });
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    if (req.query.state !== undefined && req.query.state !== '' && !WORKFLOW_JOB_STATES.has(String(req.query.state))) {
+      return res.status(400).json({ error: 'Invalid workflow job state filter.' });
+    }
+    const data = jobStore.listJobs({
+      workspaceId: ctx.ws.id,
+      state: req.query.state || undefined,
+      jobType: req.query.job_type || undefined,
+      channelKey: req.query.channel_key || undefined,
+      limit: page.limit,
+      offset: page.offset,
+    });
+    res.json({ ok: true, workspace_id: ctx.ws.id, ...data });
+  });
+
+  app.get('/api/workflow-jobs/dead-letters', requireAuth, (req, res) => {
+    if (unknownQuery(req, ['workspace_id', 'limit', 'offset'])) {
+      return res.status(400).json({ error: 'Unknown dead-letters filter.' });
+    }
+    const page = parsePage(req, 100, 500);
+    if (!page) return res.status(400).json({ error: 'limit must be 1-500 and offset >= 0.' });
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const data = jobStore.listDeadLetters(ctx.ws.id, { limit: page.limit, offset: page.offset });
+    res.json({ ok: true, workspace_id: ctx.ws.id, ...data });
+  });
+
+  const encKey = loadKey(options.encryptionKey, secret);
+
   // Social connections + team workspaces (connect-team.js)
   registerConnectTeam(app, db, {
     requireAuth,
-    key: loadKey(options.encryptionKey, secret),
+    key: encKey,
     fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    wsFactory: options.wsFactory,
+    transport: options.transport,
     allowDirectToken: options.allowDirectToken,
   });
+
+  // =========================================================================
+  // Phase 2: Zero-Trust Identity/Audit, Streamable HTTP MCP, OAuth2 DCR,
+  // Public REST API v1, RSS Poller, Outbound Webhooks, & /r/:slug Shortlinks
+  // =========================================================================
+  let _trustEngine = null;
+  const getTrustEngine = () => {
+    if (!_trustEngine) {
+      _trustEngine = createAgentTrustEngine(db, {
+        encryptionKey: encKey,
+        jwtSecret: secret,
+        now: options.now,
+      });
+    }
+    return _trustEngine;
+  };
+  const trustEngine = new Proxy({}, {
+    get(_target, prop) {
+      const engine = getTrustEngine();
+      const val = engine[prop];
+      return typeof val === 'function' ? val.bind(engine) : val;
+    },
+  });
+  const mcpEngine = createMcpEngine(db, {
+    getTrustEngine,
+    encryptionKey: encKey,
+    jwtSecret: secret,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    now: options.now,
+  });
+  const baseOriginOf = (req) => `${req.protocol || 'http'}://${(typeof req.get === 'function' && req.get('host')) || '127.0.0.1:3000'}`;
+
+  // 7. Trust & Audit REST Routes (/api/trust/*)
+  app.get('/api/trust/agents', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const includeRevoked = String(req.query.include_revoked ?? 'true') !== 'false';
+    const agents = trustEngine.listAgentIdentities(ctx.ws.id, { includeRevoked });
+    res.json({ ok: true, workspace_id: ctx.ws.id, agents, total: agents.length });
+  });
+
+  app.post('/api/trust/agents', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const issued = trustEngine.issueAgentIdentity({
+        workspaceId: ctx.ws.id,
+        ownerUserId: req.userId,
+        name: b.name,
+        agentType: b.agent_type || 'mcp_client',
+        scopes: Array.isArray(b.scopes) && b.scopes.length ? b.scopes : ['post.read', 'post.draft', 'post.review'],
+        channelConstraints: Array.isArray(b.channel_constraints) ? b.channel_constraints : [],
+        ttlDays: b.ttl_days !== undefined ? Number(b.ttl_days) : undefined,
+        ttlMinutes: b.ttl_minutes !== undefined ? Number(b.ttl_minutes) : undefined,
+        alg: b.alg || 'Ed25519',
+        serverManaged: Boolean(b.server_managed),
+        autonomousPublishOptIn: Boolean(b.autonomous_publish_opt_in),
+      });
+      res.status(201).json({
+        ok: true,
+        agent: issued.agent,
+        private_key_pem: issued.privateKeyPem,
+        attestation: issued.attestation,
+        trust: issued.agent.trust,
+        warning: issued.privateKeyPem ? 'Store this private key securely; it is shown only once.' : null,
+      });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/trust/agents/:id/rotate', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const rotated = trustEngine.rotateAgentIdentity(ctx.ws.id, req.params.id, {
+        alg: b.alg,
+        ttlDays: b.ttl_days,
+        ttlMinutes: b.ttl_minutes,
+        graceWindowSeconds: b.grace_window_seconds,
+      });
+      res.json({
+        ok: true,
+        agent: rotated.agent,
+        private_key_pem: rotated.privateKeyPem,
+        retired_key_id: rotated.retiredKeyId,
+        retiring_expires_at: rotated.retiringExpiresAt,
+        trust: rotated.agent.trust,
+        warning: rotated.privateKeyPem ? 'Store this rotated private key securely; it is shown only once.' : null,
+      });
+    } catch (err) {
+      res.status(err.message.includes('not found') ? 404 : 400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/trust/agents/:id/revoke', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const revoked = trustEngine.revokeAgentIdentity(ctx.ws.id, req.params.id, b.reason || 'manual_revocation');
+      const agent = trustEngine.getAgentIdentity(ctx.ws.id, req.params.id);
+      res.json({
+        ok: true,
+        agent,
+        revoked_delegations: revoked.revokedDelegationsCount,
+        revoked_delegation_ids: revoked.revokedDelegationIds,
+        trust: agent ? agent.trust : { score: 0, level: 'NONE' },
+      });
+    } catch (err) {
+      res.status(err.message.includes('not found') ? 404 : 400).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/trust/delegations', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const includeRevoked = String(req.query.include_revoked ?? 'true') !== 'false';
+    const delegations = trustEngine.listDelegations(ctx.ws.id, {
+      includeRevoked,
+      agentId: req.query.agent_id ? String(req.query.agent_id) : null,
+    });
+    res.json({ ok: true, workspace_id: ctx.ws.id, delegations, total: delegations.length });
+  });
+
+  app.post('/api/trust/delegations', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const delegation = trustEngine.createDelegationLink({
+        workspaceId: ctx.ws.id,
+        delegatorId: b.delegator_id || `user:${req.userId}`,
+        delegateeId: b.delegatee_id,
+        rootUserId: req.userId,
+        delegatorPrivateKeyPem: b.delegator_private_key_pem || null,
+        scopes: Array.isArray(b.scopes) ? b.scopes : [],
+        channelConstraints: Array.isArray(b.channel_constraints) ? b.channel_constraints : [],
+        parentLinkHash: b.parent_link_hash || null,
+        expiresAt: b.expires_at,
+        alg: b.alg || null,
+      });
+      res.status(201).json({ ok: true, delegation });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/trust/delegations/verify', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const chain = Array.isArray(b.chain) && b.chain.length
+      ? b.chain
+      : (Array.isArray(b.delegation_ids) ? b.delegation_ids : []);
+    const verification = trustEngine.verifyDelegationChain(ctx.ws.id, chain);
+    res.json({ ok: true, workspace_id: ctx.ws.id, verification, ...verification });
+  });
+
+  app.get('/api/trust/evidence', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const chainScope = `ws:${ctx.ws.id}`;
+    const data = trustEngine.ledger.listRecords(chainScope, {
+      limit: Number(req.query.limit) || 50,
+      offset: Number(req.query.offset) || 0,
+      agentId: req.query.agent_id ? String(req.query.agent_id) : undefined,
+      actionType: req.query.action_type ? String(req.query.action_type) : undefined,
+      traceId: req.query.trace_id ? String(req.query.trace_id) : undefined,
+    });
+    res.json({ ok: true, workspace_id: ctx.ws.id, chain_scope: chainScope, ...data });
+  });
+
+  app.get('/api/trust/evidence/verify', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const chainScope = `ws:${ctx.ws.id}`;
+    const report = trustEngine.ledger.verifyChain(chainScope);
+    res.json({
+      ok: true,
+      workspace_id: ctx.ws.id,
+      chain_scope: chainScope,
+      checked: report.checkedCount,
+      broken_at: report.failedAtSeq,
+      ...report,
+    });
+  });
+
+  app.get('/api/trust/evidence/export', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const chainScope = `ws:${ctx.ws.id}`;
+    const bundle = trustEngine.ledger.exportComplianceBundle(chainScope);
+    res.set('Content-Disposition', `attachment; filename="omnisocial-evidence-ws${ctx.ws.id}.json"`);
+    res.json(bundle);
+  });
+
+  app.get('/api/trust/traces', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const data = trustEngine.listTraceSpans(ctx.ws.id, {
+      limit: Number(req.query.limit) || 50,
+      offset: Number(req.query.offset) || 0,
+      traceId: req.query.trace_id ? String(req.query.trace_id) : null,
+      agentId: req.query.agent_id ? String(req.query.agent_id) : null,
+    });
+    res.json({ ok: true, workspace_id: ctx.ws.id, traces: data.spans, spans: data.spans, total: data.total });
+  });
+
+  // 8. RSS Auto-Post Feeds CRUD + Poll Now (/api/rss-feeds)
+  app.get('/api/rss-feeds', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const feeds = listRssFeeds(db, ctx.ws.id);
+    res.json({ ok: true, workspace_id: ctx.ws.id, feeds, total: feeds.length });
+  });
+
+  app.post('/api/rss-feeds', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const feed = createRssFeed(db, {
+        workspaceId: ctx.ws.id,
+        userId: req.userId,
+        name: b.name,
+        url: b.url,
+        channelKeys: b.channel_keys,
+        mode: b.mode || 'template',
+        template: b.template,
+        targetStatus: b.target_status || 'draft',
+        pollIntervalMinutes: b.poll_interval_minutes !== undefined ? Number(b.poll_interval_minutes) : 60,
+        enabled: b.enabled !== false,
+      });
+      res.status(201).json({ ok: true, feed });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.patch('/api/rss-feeds/:id', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM rss_feeds WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'RSS feed not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    try {
+      const feed = updateRssFeed(db, row.id, req.body || {});
+      res.json({ ok: true, feed });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/rss-feeds/:id', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM rss_feeds WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'RSS feed not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    deleteRssFeed(db, row.id);
+    res.json({ ok: true, deleted: true, id: row.id });
+  });
+
+  app.post('/api/rss-feeds/:id/poll', requireAuth, asyncRoute(async (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM rss_feeds WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'RSS feed not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    const result = await pollFeedById(db, row.id, { fetchImpl: options.fetchImpl, lookupImpl: options.lookupImpl });
+    res.json(result);
+  }));
+
+  // 9. Outbound Webhooks CRUD + Test + Deliveries (/api/webhooks)
+  app.get('/api/webhooks', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const webhooks = listWebhooks(db, ctx.ws.id);
+    res.json({ ok: true, workspace_id: ctx.ws.id, webhooks, total: webhooks.length });
+  });
+
+  app.post('/api/webhooks', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const created = createWebhook(db, {
+        workspaceId: ctx.ws.id,
+        name: b.name,
+        url: b.url,
+        events: b.events,
+        enabled: b.enabled !== false,
+        encryptionKey: encKey,
+      });
+      res.status(201).json({
+        ok: true,
+        webhook: created.webhook,
+        signing_secret: created.signing_secret,
+        warning: 'Store this signing secret now; it will not be shown again.',
+      });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.patch('/api/webhooks/:id', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM webhooks WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Webhook not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.admin) {
+      return res.status(403).json({ error: 'Admin or owner permission required.' });
+    }
+    try {
+      const webhook = updateWebhook(db, row.id, req.body || {});
+      res.json({ ok: true, webhook });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/webhooks/:id', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM webhooks WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Webhook not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.admin) {
+      return res.status(403).json({ error: 'Admin or owner permission required.' });
+    }
+    deleteWebhook(db, row.id);
+    res.json({ ok: true, deleted: true, id: row.id });
+  });
+
+  app.post('/api/webhooks/:id/test', requireAuth, asyncRoute(async (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM webhooks WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Webhook not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.admin) {
+      return res.status(403).json({ error: 'Admin or owner permission required.' });
+    }
+    const delivery = await testWebhook(db, row.id, {
+      encryptionKey: encKey,
+      fetchImpl: options.fetchImpl,
+      lookupImpl: options.lookupImpl,
+    });
+    res.json({ ok: true, delivery });
+  }));
+
+  app.get('/api/webhooks/:id/deliveries', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM webhooks WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Webhook not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role) return res.status(403).json({ error: 'Workspace membership required.' });
+    const data = listWebhookDeliveries(db, row.id, {
+      limit: Number(req.query.limit) || 50,
+      offset: Number(req.query.offset) || 0,
+    });
+    res.json({ ok: true, webhook_id: row.id, ...data });
+  });
+
+  // 10. Shortlinks CRUD + Stats + Public /r/:slug Redirector (/api/short-links, /r/:slug)
+  app.get('/api/short-links', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const data = listShortLinks(db, ctx.ws.id, {
+      baseOrigin: baseOriginOf(req),
+      limit: Number(req.query.limit) || 100,
+      offset: Number(req.query.offset) || 0,
+    });
+    res.json({ ok: true, workspace_id: ctx.ws.id, ...data });
+  });
+
+  app.post('/api/short-links', requireAuth, asyncRoute(async (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      const shortLink = await createShortLink(db, {
+        workspaceId: ctx.ws.id,
+        postId: Number.isInteger(b.post_id) ? b.post_id : null,
+        targetUrl: b.target_url,
+        slug: b.slug || null,
+        provider: b.provider || 'local',
+        providerApiKey: b.provider_api_key || null,
+        domain: b.domain || null,
+        baseOrigin: baseOriginOf(req),
+        fetchImpl: options.fetchImpl,
+        lookupImpl: options.lookupImpl,
+      });
+      res.status(201).json({ ok: true, short_link: shortLink });
+    } catch (err) {
+      res.status(err.status || 400).json({ error: err.message });
+    }
+  }));
+
+  app.delete('/api/short-links/:id', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM short_links WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Shortlink not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
+      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+    }
+    deleteShortLink(db, row.id);
+    res.json({ ok: true, deleted: true, id: row.id });
+  });
+
+  app.get('/api/short-links/:id/stats', requireAuth, (req, res) => {
+    const row = db.prepare('SELECT id, workspace_id FROM short_links WHERE id = ?').get(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Shortlink not found.' });
+    const role = memberRole(db, row.workspace_id, req.userId);
+    if (!role) return res.status(403).json({ error: 'Workspace membership required.' });
+    const stats = getShortLinkStats(db, row.id, { baseOrigin: baseOriginOf(req) });
+    res.json({ ok: true, ...stats });
+  });
+
+  app.get('/r/:slug', (req, res) => {
+    const resolved = recordClickAndResolve(db, req.params.slug, {
+      referrer: req.headers.referer || req.headers.referrer || '',
+      userAgent: req.headers['user-agent'] || '',
+      country: req.headers['cf-ipcountry'] || req.headers['x-country-code'] || '',
+    });
+    if (!resolved) return res.status(404).json({ error: 'Shortlink not found.' });
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    return res.redirect(302, resolved.target_url);
+  });
+
+  // 11. OAuth2 Provider + RFC 7591 DCR + MCP Relays
+  registerOAuthProvider(app, db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    encryptionKey: encKey,
+    trustEngine,
+  });
+
+  // 12. Scoped API Keys + Streamable HTTP MCP (/api/mcp) + 36-Endpoint Public API v1 (/api/v1/*)
+  registerPublicApiV1(app, db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    trustEngine,
+    mcpEngine,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+  });
+
+  // =========================================================================
+  // Phases 3–7 Full Parity Routers:
+  //   Phase 3:  Media Storage & Design Studio (/api/media*)
+  //   Phase 4A: Tier-2 OAuth2/PKCE Vault, BYOK Apps, multiAdd & Client Links
+  //   Phase 4B: Auto-Plugs (@Plug/@PostPlug) & Meta Comment-to-DM Automations
+  //   Phase 4C: Live Channel/Post Analytics & GitHub Star Trends
+  //   Phase 5:  Multi-Agent Social OS, Copilot, AI Creation Suite & Blocking HITL
+  //   Phase 6:  Enterprise SSO, Notifications/Mailer, SuperAdmin Ops, White-Label & Opt-In Billing
+  //   Phase 7:  Opt-In Conversational Voice Agents (strictly default-OFF OMNI_VOICE_ENABLED=0)
+  // =========================================================================
+  const runtimeEnv = () => (options.env || process.env);
+  const envSnapshot = runtimeEnv();
+  const adaptersMap = options.adapters || getAdaptersMap();
+  const mediaSigningSecret = options.mediaSigningSecret || envSnapshot.MEDIA_SIGNING_SECRET || secret;
+  const mediaStorage = options.mediaStorage || options.mediaDriver || createMediaStorageDriver({
+    ...(options.storageConfig || {}),
+    mediaDir: options.mediaDir,
+    signingSecret: mediaSigningSecret,
+    baseUrl: options.baseUrl,
+    fetchImpl: options.fetchImpl,
+    now: options.now,
+    env: envSnapshot,
+  });
+  const llmRouter = options.llmRouter || createLlmRouter({
+    env: envSnapshot,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+  });
+  const orchestrator = options.orchestrator || createSocialOsOrchestrator({
+    db,
+    llmRouter,
+    costCeilingUsd: options.costCeilingUsd,
+    now: options.now,
+  });
+
+  // 13. Phase 3: Media Storage, Design Studio & BYOK Stock Proxy (/api/media*)
+  app.use(createMediaRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    driver: mediaStorage,
+    signingSecret: mediaSigningSecret,
+    jwtSecret: secret,
+    mediaDir: options.mediaDir,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    spawnImpl: options.spawnImpl,
+    ffmpegPath: options.ffmpegPath,
+    ffprobePath: options.ffprobePath,
+    env: envSnapshot,
+    now: options.now,
+  }));
+
+  // 14. Phase 4A: Tier-2 OAuth2/PKCE Vault, BYOK Apps, multiAdd & Client Connect Links
+  app.use(createOAuthChannelsRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    adapters: adaptersMap,
+    fetchImpl: options.fetchImpl,
+    env: envSnapshot,
+    now: options.now,
+  }));
+
+  // 15. Phase 4B: Auto-Plugs, PostPlug & Comment-to-DM Automations
+  app.use(createPlugsAutomationsRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    memberRole,
+    ensureWorkspace,
+    audit,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    jobStore,
+    adapterExecutor: options.adapterExecutor,
+    fetchMetricsImpl: options.fetchMetricsImpl,
+    metaAppSecret: options.metaAppSecret,
+    metaVerifyToken: options.metaVerifyToken,
+    getMetaAppSecret: options.getMetaAppSecret,
+    getMetaVerifyToken: options.getMetaVerifyToken,
+    nowFn: options.now,
+  }));
+
+  // 16. Phase 4C: Live Channel/Post Analytics & GitHub Star Trends
+  app.use(createLiveAnalyticsRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    adapters: adaptersMap,
+    adapterResolver: options.adapterResolver || getAdapter,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    githubToken: options.githubToken,
+    now: options.now,
+  }));
+
+  // 17. Phase 5: Multi-Agent Social OS, Copilot, AI Studio & Blocking HITL Gates
+  app.use(createAiSocialOsRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    jobStore,
+    mediaStorage,
+    llmRouter,
+    orchestrator,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    execFileImpl: options.execFileImpl,
+    env: envSnapshot,
+    now: options.now,
+  }));
+
+  // 18. Phase 6: Enterprise SSO, Notifications/Mailer, SuperAdmin Ops, White-Label & Opt-In Billing
+  // Strictly defaults to $0 unlimited self-hosted when OMNI_SAAS_BILLING !== '1'
+  app.use(createEnterpriseRouter(db, {
+    requireAuth,
+    resolveWorkspaceFor,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    mailer: options.mailer,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+    env: runtimeEnv,
+    now: options.now,
+  }));
+
+  // 19. Phase 7: Opt-In Conversational Voice Agents
+  // Strictly default-OFF (OMNI_VOICE_ENABLED !== '1' => 403 VOICE_MODULE_DISABLED)
+  app.use(createVoiceRouter(db, {
+    requireAuth,
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    trustEngine,
+    fetchImpl: options.fetchImpl,
+    env: envSnapshot,
+    isVoiceEnabled: typeof options.isVoiceEnabled === 'function'
+      ? options.isVoiceEnabled
+      : () => runtimeEnv().OMNI_VOICE_ENABLED === '1',
+    elevenLabsApiKey: options.elevenLabsApiKey,
+    elevenLabsApiBase: options.elevenLabsApiBase,
+    voiceWebhookSecret: options.voiceWebhookSecret,
+    agentIds: options.voiceAgentIds,
+    now: options.now,
+  }));
 
   // Cycle 36 (885): maloom rasta ghalat method se aye to 404 ki
   // jagah 405 aur Allow header milta hai, client ko sahi rasta pata chalta hai

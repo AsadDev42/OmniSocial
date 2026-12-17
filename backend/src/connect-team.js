@@ -9,11 +9,25 @@ const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next
 // - Token expire ho to refresh hook chalta hai; refresh na ho sakay to sirf usi
 //   account par reconnect_needed lagta hai, baqi accounts chaltay rehtay hain
 const crypto = require('crypto');
+const dns = require('node:dns');
 const { bulkpublishPlatform, directPublishPlatform, karachiNowString } = require('./scheduler');
 const { encryptToken, decryptToken, hashState } = require('./crypto-box');
-const { DIRECT_PUBLISH_CAPABILITIES, SUPPORTED_DIRECT_PLATFORMS, validateDirectPublishConfig } = require('./direct-publishers');
+const {
+  DIRECT_PUBLISH_CAPABILITIES,
+  SUPPORTED_DIRECT_PLATFORMS,
+  validateDirectPublishConfig,
+  verifyPublicDnsHost,
+} = require('./direct-publishers');
+const {
+  PLATFORM_NAMES,
+  getChannelSpec,
+  getCatalogPayload,
+  normalizeChannelId,
+  normalizePlatformName,
+} = require('./channels/registry');
+const { testNostrConnection, decodeNsec } = require('./channels/adapters/nostr');
 
-const PLATFORMS = ["Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page", "YouTube", "TikTok", "X (Twitter)", "Threads", "Pinterest", "Snapchat", "WhatsApp Business", "Telegram Channel", "Discord", "Reddit", "Google Business Profile", "Bluesky", "Mastodon", "Tumblr"];
+const PLATFORMS = PLATFORM_NAMES;
 // Cycle 39 (940): @instagram / instagram.com platform hai aur
 // profile link se asal handle nikalta hai, sirf maloom host se
 const normPlatform39 = (v) => {
@@ -261,9 +275,19 @@ const expiryState = (row) => {
 
 const publishingEligible = row => ((row.provider === 'bulkpublish' && !!bulkpublishPlatform(row.platform))
   || (row.provider === 'direct' && !!directPublishPlatform(row.platform) && !!row.access_token_enc))
-  && row.status === 'connected' && (!row.token_expires_at || parseExpiry(row.token_expires_at) > new Date());
+  && row.status === 'connected' && !row.disabled && (!row.token_expires_at || parseExpiry(row.token_expires_at) > new Date());
 const connectionWithPolicy = `SELECT c.*, COALESCE(q.paused,0) AS paused, COALESCE(q.revision,0) AS revision,
     q.resume_after FROM social_connections c LEFT JOIN channel_publishing q ON q.connection_id = c.id`;
+const parseExtraSettings = (raw) => {
+  if (!raw) return {};
+  if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  try {
+    const parsed = JSON.parse(String(raw));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+};
 const publicConnection = (row) => ({
   ...(row.paused && !publishingEligible(row) ? { publishing_pause_retained: true } : {}),
   ...(publishingEligible(row) && Number.isSafeInteger(row.revision) ? {
@@ -274,6 +298,10 @@ const publicConnection = (row) => ({
   provider: row.provider,
   platform: row.platform,
   handle: row.handle,
+  custom_name: row.custom_name ?? null,
+  disabled: Boolean(row.disabled),
+  customer_id: row.customer_id ?? null,
+  extra_settings: parseExtraSettings(row.extra_settings),
   status: row.status,
   scopes: row.scopes,
   token_expires_at: row.token_expires_at,
@@ -546,7 +574,361 @@ const SHARING_SACH = {
     + 'Outreach, analytics, inbox, accounts, library aur bio-links har user ke personal hain, team ko nahi dikhtay.',
 };
 
-function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirectToken } = {}) {
+function redactDirectSecrets(text, secrets = []) {
+  let out = String(text ?? '');
+  const ordered = [...new Set(secrets.filter((s) => typeof s === 'string' && s.length >= 4))]
+    .sort((a, b) => b.length - a.length);
+  for (const secret of ordered) {
+    if (out.includes(secret)) {
+      out = out.split(secret).join('[redacted]');
+    }
+  }
+  return out;
+}
+
+function extractDirectSecrets(slug, cfg) {
+  if (!cfg || typeof cfg !== 'object') return [];
+  const secrets = [];
+  const add = (v) => { if (typeof v === 'string' && v.length >= 4) secrets.push(v); };
+  add(cfg.appPassword);
+  add(cfg.accessToken);
+  add(cfg.botToken);
+  add(cfg.webhookUrl);
+  add(cfg.webhookToken);
+  add(cfg.apiKey);
+  add(cfg.password);
+  add(cfg.jwt);
+  add(cfg.nsec);
+  add(cfg.privateKey);
+  if (slug === 'nostr' && (cfg.nsec || cfg.privateKey)) {
+    const dec = decodeNsec(cfg.nsec || cfg.privateKey);
+    if (dec.ok) {
+      add(dec.nsec);
+      add(dec.privKeyHex);
+    }
+  }
+  if (slug === 'wordpress' && cfg.username && cfg.appPassword) {
+    add(Buffer.from(`${cfg.username}:${cfg.appPassword}`, 'utf8').toString('base64'));
+  }
+  if (slug === 'listmonk' && cfg.username && cfg.password) {
+    add(Buffer.from(`${cfg.username}:${cfg.password}`, 'utf8').toString('base64'));
+  }
+  if (slug === 'slack' && cfg.workspaceId && cfg.channelId && cfg.webhookToken) {
+    add(`${cfg.workspaceId}/${cfg.channelId}/${cfg.webhookToken}`);
+  }
+  return secrets;
+}
+
+function normalizeDirectConfigInput(slug, rawConfig) {
+  if (!rawConfig || typeof rawConfig !== 'object' || Array.isArray(rawConfig)) return rawConfig;
+  const cfg = { ...rawConfig };
+  const coerceInt = (key) => {
+    if (typeof cfg[key] === 'string') {
+      const trimmed = cfg[key].trim();
+      if (trimmed === '') delete cfg[key];
+      else if (/^\d+$/.test(trimmed)) cfg[key] = Number(trimmed);
+    }
+  };
+  const coerceBool = (key) => {
+    if (typeof cfg[key] === 'string') {
+      const low = cfg[key].trim().toLowerCase();
+      if (low === 'true') cfg[key] = true;
+      else if (low === 'false') cfg[key] = false;
+      else if (low === '') delete cfg[key];
+    }
+  };
+  if (slug === 'mastodon') coerceInt('maxChars');
+  if (slug === 'telegram') coerceBool('disableWebPagePreview');
+  if (slug === 'devto') coerceBool('published');
+  if (slug === 'slack') { coerceBool('unfurlLinks'); coerceBool('unfurl_links'); }
+  if (slug === 'lemmy') {
+    coerceInt('communityId');
+    coerceInt('community_id');
+    coerceInt('languageId');
+    coerceInt('language_id');
+    coerceBool('nsfw');
+  }
+  if (slug === 'listmonk') {
+    coerceInt('templateId');
+    coerceInt('template_id');
+    if (typeof cfg.listIds === 'string') {
+      const trimmed = cfg.listIds.trim();
+      if (trimmed === '') delete cfg.listIds;
+      else cfg.listIds = trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+  }
+  if (slug === 'nostr') {
+    if (cfg.privateKey !== undefined && cfg.nsec === undefined) {
+      cfg.nsec = cfg.privateKey;
+      delete cfg.privateKey;
+    }
+    if (typeof cfg.relays === 'string') {
+      const trimmed = cfg.relays.trim();
+      if (trimmed === '') delete cfg.relays;
+      else cfg.relays = trimmed.split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
+    }
+  }
+  return cfg;
+}
+
+function safeDirectConfigSummary(platform, accessTokenEnc, key) {
+  const spec = getChannelSpec(platform);
+  if (!spec || !spec.directSupported || !accessTokenEnc || !key) return {};
+  let parsed;
+  try {
+    parsed = JSON.parse(decryptToken(accessTokenEnc, key));
+  } catch {
+    return {};
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const summary = {};
+  for (const field of spec.directFields) {
+    if (field.secret) continue;
+    if (Object.hasOwn(parsed, field.key) && parsed[field.key] !== undefined && parsed[field.key] !== null && parsed[field.key] !== '') {
+      summary[field.key] = parsed[field.key];
+    }
+  }
+  if (spec.id === 'nostr') {
+    if (typeof parsed.npub === 'string' && parsed.npub) summary.npub = parsed.npub;
+    if (typeof parsed.pubkey === 'string' && parsed.pubkey) summary.pubkey = parsed.pubkey;
+  }
+  return summary;
+}
+
+async function readTextCapped(res, maxBytes = 1024 * 1024) {
+  if (res && res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          throw new Error('Upstream response exceeded 1 MiB limit.');
+        }
+        chunks.push(Buffer.from(value));
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  }
+  if (res && typeof res.text === 'function') {
+    const txt = String(await res.text());
+    if (Buffer.byteLength(txt, 'utf8') > maxBytes) throw new Error('Upstream response exceeded 1 MiB limit.');
+    return txt;
+  }
+  if (res && typeof res.json === 'function') {
+    const txt = JSON.stringify(await res.json());
+    if (Buffer.byteLength(txt, 'utf8') > maxBytes) throw new Error('Upstream response exceeded 1 MiB limit.');
+    return txt;
+  }
+  return '';
+}
+
+async function testDirectConnection(platform, rawConfig, { fetchImpl = globalThis.fetch, lookupImpl, wsFactory, transport, timeoutMs = 15000 } = {}) {
+  const validation = validateDirectPublishConfig(platform, rawConfig);
+  if (!validation.ok) {
+    return { ok: false, code: validation.code || 'invalid_config', error: validation.error };
+  }
+  const slug = validation.platform;
+  const cfg = validation.normalized;
+  if (slug === 'nostr') {
+    return testNostrConnection(cfg, { wsFactory, transport, lookupImpl, timeoutMs });
+  }
+  const secrets = extractDirectSecrets(slug, cfg);
+
+  let url;
+  let method = 'GET';
+  let headers = { Accept: 'application/json' };
+  let body;
+
+  switch (slug) {
+    case 'bluesky':
+      url = `${cfg.serviceUrl}/xrpc/com.atproto.server.createSession`;
+      method = 'POST';
+      headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+      body = JSON.stringify({ identifier: cfg.identifier, password: cfg.appPassword });
+      break;
+    case 'mastodon':
+      url = `${cfg.instanceUrl}/api/v1/accounts/verify_credentials`;
+      headers = { Authorization: `Bearer ${cfg.accessToken}`, Accept: 'application/json' };
+      break;
+    case 'telegram':
+      url = `https://api.telegram.org/bot${cfg.botToken}/getMe`;
+      break;
+    case 'discord': {
+      const parsed = new URL(cfg.webhookUrl);
+      url = `${parsed.origin}/api/webhooks/${cfg.webhookId}/${cfg.webhookToken}`;
+      break;
+    }
+    case 'wordpress': {
+      const b64 = Buffer.from(`${cfg.username}:${cfg.appPassword}`, 'utf8').toString('base64');
+      url = `${cfg.siteUrl}/wp-json/wp/v2/users/me`;
+      headers = { Authorization: `Basic ${b64}`, Accept: 'application/json' };
+      break;
+    }
+    case 'devto':
+      url = 'https://dev.to/api/users/me';
+      headers = { 'api-key': cfg.apiKey, Accept: 'application/vnd.forem.api-v1+json' };
+      break;
+    case 'hashnode':
+      url = 'https://gql.hashnode.com/';
+      method = 'POST';
+      headers = { Authorization: cfg.accessToken, 'Content-Type': 'application/json', Accept: 'application/json' };
+      body = JSON.stringify({ query: 'query { me { id username } }' });
+      break;
+    case 'listmonk': {
+      const b64 = Buffer.from(`${cfg.username}:${cfg.password}`, 'utf8').toString('base64');
+      url = `${cfg.instanceUrl}/api/lists`;
+      headers = { Authorization: `Basic ${b64}`, Accept: 'application/json' };
+      break;
+    }
+    case 'slack':
+      url = cfg.webhookUrl;
+      method = 'POST';
+      headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/plain' };
+      body = JSON.stringify({});
+      break;
+    case 'lemmy':
+      url = `${cfg.instanceUrl}/api/v3/site`;
+      headers = { Authorization: `Bearer ${cfg.jwt}`, Accept: 'application/json' };
+      break;
+    default:
+      return { ok: false, code: 'unsupported_platform', error: `Direct connection test is not supported for ${platform}.` };
+  }
+
+  const effectiveLookup = typeof lookupImpl === 'function'
+    ? lookupImpl
+    : (fetchImpl === globalThis.fetch ? (host, opts) => dns.promises.lookup(host, opts) : null);
+  if (effectiveLookup) {
+    const dnsCheck = await verifyPublicDnsHost(url, effectiveLookup);
+    if (!dnsCheck.ok) {
+      return {
+        ok: false,
+        code: 'ssrf_blocked',
+        error: `Outbound test blocked by SSRF guard: ${redactDirectSecrets(dnsCheck.error, secrets)}`,
+      };
+    }
+  }
+
+  try {
+    const res = await fetchImpl(url, {
+      method,
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+      headers,
+      ...(body !== undefined ? { body } : {}),
+    });
+    const rawText = await readTextCapped(res);
+    let data = null;
+    try { data = JSON.parse(rawText); } catch { data = null; }
+    if (slug === 'bluesky' && data && typeof data.accessJwt === 'string') {
+      secrets.push(data.accessJwt);
+    }
+    const safeText = redactDirectSecrets(rawText, secrets);
+    const status = Number(res && res.status) || 0;
+
+    if (slug === 'slack') {
+      const slackValid = (res.ok && (safeText.trim() === 'ok' || (data && data.ok === true)))
+        || (status === 400 && /no_text|missing_text/i.test(safeText));
+      if (slackValid) {
+        return { ok: true, detail: 'Slack webhook verified without posting a message.' };
+      }
+      return {
+        ok: false,
+        code: status === 401 || status === 403 ? 'auth_error' : 'upstream_error',
+        error: `Slack webhook test failed (HTTP ${status})${safeText ? `: ${sliceGraphemes(safeText, 200)}` : ''}`,
+      };
+    }
+
+    if (!res.ok) {
+      const msg = (data && (data.message || data.error_description || data.error || data.description)) || safeText;
+      return {
+        ok: false,
+        code: status === 401 || status === 403 ? 'auth_error' : 'upstream_error',
+        error: `${validation.capability.label} test failed (HTTP ${status})${msg ? `: ${sliceGraphemes(redactDirectSecrets(msg, secrets), 200)}` : ''}`,
+      };
+    }
+
+    if (slug === 'bluesky') {
+      if (data && typeof data.did === 'string' && data.did.startsWith('did:') && data.accessJwt) {
+        return { ok: true, detail: `Verified Bluesky session for ${data.handle || cfg.identifier}.` };
+      }
+      return { ok: false, code: 'invalid_response', error: 'Bluesky did not return a valid DID session.' };
+    }
+    if (slug === 'mastodon') {
+      if (data && (data.id || data.username || data.acct)) {
+        return { ok: true, detail: `Verified Mastodon account @${data.acct || data.username || data.id}.` };
+      }
+      return { ok: false, code: 'invalid_response', error: 'Mastodon did not confirm account credentials.' };
+    }
+    if (slug === 'telegram') {
+      if (data && data.ok === true && data.result && data.result.id) {
+        return { ok: true, detail: `Verified Telegram bot @${data.result.username || data.result.id}.` };
+      }
+      const desc = data && data.description ? redactDirectSecrets(data.description, secrets) : 'Invalid response';
+      return { ok: false, code: 'auth_error', error: `Telegram bot check failed: ${sliceGraphemes(desc, 200)}` };
+    }
+    if (slug === 'discord') {
+      if (data && String(data.id || '') === String(cfg.webhookId)) {
+        return { ok: true, detail: `Verified Discord webhook${data.name ? ` (${data.name})` : ''}.` };
+      }
+      return { ok: false, code: 'invalid_response', error: 'Discord webhook check did not confirm matching webhook ID.' };
+    }
+    if (slug === 'wordpress') {
+      if (data && Number.isSafeInteger(Number(data.id)) && Number(data.id) > 0) {
+        return { ok: true, detail: `Verified WordPress user ${data.name || data.slug || cfg.username}.` };
+      }
+      return { ok: false, code: 'invalid_response', error: 'WordPress did not confirm authenticated user.' };
+    }
+    if (slug === 'devto') {
+      if (data && (data.id || data.username)) {
+        return { ok: true, detail: `Verified Dev.to account @${data.username || data.id}.` };
+      }
+      return { ok: false, code: 'invalid_response', error: 'Dev.to did not confirm authenticated user.' };
+    }
+    if (slug === 'hashnode') {
+      const gqlErrs = data && Array.isArray(data.errors) ? data.errors : [];
+      if (gqlErrs.length) {
+        const msg = redactDirectSecrets(gqlErrs[0]?.message || 'GraphQL error', secrets);
+        return { ok: false, code: 'auth_error', error: `Hashnode verification failed: ${sliceGraphemes(msg, 200)}` };
+      }
+      if (data && data.data && data.data.me && data.data.me.id) {
+        return { ok: true, detail: `Verified Hashnode account @${data.data.me.username || data.data.me.id}.` };
+      }
+      return { ok: false, code: 'invalid_response', error: 'Hashnode did not confirm authenticated user.' };
+    }
+    if (slug === 'listmonk') {
+      if (data && typeof data === 'object' && (data.data !== undefined || Array.isArray(data.results))) {
+        return { ok: true, detail: 'Verified Listmonk API credentials.' };
+      }
+      return { ok: false, code: 'invalid_response', error: 'Listmonk did not return a valid API payload.' };
+    }
+    if (slug === 'lemmy') {
+      if (data && (data.my_user || data.site_view)) {
+        return { ok: true, detail: 'Verified Lemmy API v3 credentials.' };
+      }
+      return { ok: false, code: 'invalid_response', error: 'Lemmy did not confirm API v3 session.' };
+    }
+    return { ok: true, detail: `${validation.capability.label} connection verified.` };
+  } catch (err) {
+    const timedOut = Boolean(err && (err.name === 'TimeoutError' || err.name === 'AbortError'));
+    const safeMsg = redactDirectSecrets((err && err.message) || 'Network error', secrets);
+    return {
+      ok: false,
+      code: timedOut ? 'timeout' : 'network_error',
+      error: timedOut
+        ? `${validation.capability.label} connection test timed out.`
+        : `${validation.capability.label} connection test failed: ${sliceGraphemes(safeMsg, 200)}`,
+    };
+  }
+}
+
+function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl, wsFactory, transport, allowDirectToken } = {}) {
   const workspaceFor = (req, res, minRole = 'viewer') => {
     // Cycle 6 (206): rasta wala id pehle, body/query usay badal nahi sakte
     // Cycle 8 (233): ghalat id (abc/0) par chup chaap personal workspace
@@ -1062,20 +1444,14 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     }
   });
 
-  // Marzi se disconnect, kabhi bhi: token foran delete, status foran badal jata hai
-  app.delete('/api/connections/:id', requireAuth, (req, res) => {
-    if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res); // Cycle 27 (698)
-    const row = ownConnection(req, res);
-    if (!row) return;
-    db.prepare(
-      // Cycle 17 (464): disconnect par scopes/connect tareekh bhi saaf hoti hai
-      `UPDATE social_connections SET status = 'disconnected', access_token_enc = NULL,
-       refresh_token_enc = NULL, external_account_id = '', state_hash = NULL, state_expires_at = NULL,
-       token_expires_at = NULL, scopes = '', connected_at = NULL,
-       updated_at = datetime('now') WHERE id = ?`
-    ).run(row.id);
-    audit(db, row.workspace_id, req.userId, 'connection.disconnected', `${row.platform} ${row.handle}`, 'Token delete kar diya');
-    res.json({ ok: true, connection: publicConnection(db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id)) });
+  // Public static channel catalog (26 Phase-0 channels; zero secrets)
+  app.get('/api/channels/catalog', (req, res) => {
+    if (!queryKeysOk(req, [])) return badQuery(res);
+    res.json({
+      ok: true,
+      version: 1,
+      platforms: getCatalogPayload(),
+    });
   });
 
   app.get('/api/connections/direct/capabilities', requireAuth, (req, res) => {
@@ -1083,6 +1459,42 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     res.json({
       supported_platforms: [...SUPPORTED_DIRECT_PLATFORMS],
       capabilities: DIRECT_PUBLISH_CAPABILITIES,
+    });
+  });
+
+  const publicDirectConnection = (row) => ({
+    ...publicConnection(row),
+    channel_id: normalizeChannelId(row.platform),
+    config_summary: safeDirectConfigSummary(row.platform, row.access_token_enc, key),
+  });
+
+  app.get('/api/connections/direct', requireAuth, (req, res) => {
+    if (!queryKeysOk(req, ['workspace_id', 'limit', 'offset'])) return badQuery(res);
+    const ctx = workspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const rawLimit = req.query.limit === undefined ? '1000' : req.query.limit;
+    const rawOffset = req.query.offset === undefined ? '0' : req.query.offset;
+    if (typeof rawLimit !== 'string' || typeof rawOffset !== 'string'
+        || !/^\d+$/.test(rawLimit) || !/^\d+$/.test(rawOffset)
+        || Number(rawLimit) < 1 || Number(rawLimit) > 1000
+        || Number(rawOffset) > 1000000000) {
+      return res.status(400).json({ error: 'limit 1-1000 aur offset 0 se 1000000000 tak ho' });
+    }
+    const total = db.prepare(
+      `SELECT COUNT(*) c FROM social_connections WHERE workspace_id = ? AND provider = 'direct' AND status != 'disconnected'`
+    ).get(ctx.ws.id).c;
+    const rows = db.prepare(
+      connectionWithPolicy + ` WHERE c.workspace_id = ? AND c.provider = 'direct' AND c.status != 'disconnected' ORDER BY c.platform, c.handle, c.id LIMIT ? OFFSET ?`
+    ).all(ctx.ws.id, Number(rawLimit), Number(rawOffset))
+      .map((r) => publicDirectConnection(markExpired(db, r)));
+    res.json({
+      ok: true,
+      workspace_id: ctx.ws.id,
+      role: ctx.role,
+      connections: rows,
+      total,
+      limit: Number(rawLimit),
+      offset: Number(rawOffset),
     });
   });
 
@@ -1097,33 +1509,26 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
         || !req.body.config || typeof req.body.config !== 'object' || Array.isArray(req.body.config)) {
       return res.status(400).json({ error: 'Platform, handle, and direct config object are required.' });
     }
-    const rawPlatform = normPlatform39(req.body.platform || '');
-    const DIRECT_ALIASES = {
-      bluesky: 'Bluesky', bsky: 'Bluesky', atproto: 'Bluesky',
-      mastodon: 'Mastodon', fediverse: 'Mastodon',
-      telegram: 'Telegram Channel', 'telegram channel': 'Telegram Channel',
-      discord: 'Discord', 'discord webhook': 'Discord',
-      wordpress: 'WordPress', wp: 'WordPress', 'wp blog': 'WordPress', 'wordpress org': 'WordPress', 'wordpress com': 'WordPress',
-      devto: 'Dev.to', 'dev to': 'Dev.to', 'dev.to': 'Dev.to', forem: 'Dev.to',
-      hashnode: 'Hashnode', 'hashnode com': 'Hashnode', 'hashnode blog': 'Hashnode',
-      listmonk: 'Listmonk', 'listmonk newsletter': 'Listmonk',
-      slack: 'Slack', 'slack webhook': 'Slack', 'slack incoming webhook': 'Slack',
-      lemmy: 'Lemmy', 'lemmy ml': 'Lemmy', 'lemmy world': 'Lemmy', 'lemmy community': 'Lemmy',
-    };
-    const directSlug = directPublishPlatform(req.body.platform) || directPublishPlatform(rawPlatform);
-    const platform = PLATFORMS.find((x) => x.toLowerCase().replace(/[()]/g, ' ').replace(/[\s\-_/]+/g, ' ').trim() === rawPlatform.toLowerCase())
-      || (Object.hasOwn(DIRECT_ALIASES, rawPlatform.toLowerCase()) ? DIRECT_ALIASES[rawPlatform.toLowerCase()] : null)
-      || (directSlug && Object.hasOwn(DIRECT_ALIASES, directSlug) ? DIRECT_ALIASES[directSlug] : rawPlatform);
-    if (!directPublishPlatform(platform)) {
-      return res.status(400).json({ error: `Direct zero-audit publishing is not supported for ${req.body.platform}.` });
+    const spec = getChannelSpec(req.body.platform);
+    const directSlug = directPublishPlatform(req.body.platform) || (spec && spec.directSupported ? spec.id : null);
+    const platform = (spec && spec.name) || normalizePlatformName(req.body.platform) || '';
+    if (!directSlug || !platform || !directPublishPlatform(platform)) {
+      const cap = spec && spec.reason ? ` ${spec.reason}` : '';
+      return res.status(400).json({ error: `Direct zero-audit publishing is not supported for ${req.body.platform}.${cap}` });
     }
     const handle = String(req.body.handle || '').trim();
     if (!handle || gCount(handle) > 120 || badChars(handle) || /[?#\/]/.test(handle) || !hasVisible(handle.replace(/^@+/, ''))) {
       return res.status(400).json({ error: 'Account sirf username likho, ?, # ya / wala handle nahi chalta' });
     }
-    const validation = validateDirectPublishConfig(platform, req.body.config);
+    const normalizedInput = normalizeDirectConfigInput(directSlug, req.body.config);
+    const validation = validateDirectPublishConfig(platform, normalizedInput);
     if (!validation.ok) {
-      return res.status(400).json({ error: validation.error, code: validation.code, errors: validation.errors });
+      const inputSecrets = extractDirectSecrets(directSlug, normalizedInput);
+      return res.status(400).json({
+        error: redactDirectSecrets(validation.error, inputSecrets),
+        code: validation.code,
+        errors: (validation.errors || []).map((e) => redactDirectSecrets(e, inputSecrets)),
+      });
     }
     if (!key) return res.status(500).json({ error: 'Encryption key is not configured on this server.' });
     const encrypted = encryptToken(JSON.stringify(validation.normalized), key);
@@ -1131,16 +1536,23 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
     let connId;
     db.exec('BEGIN IMMEDIATE');
     try {
-      existing = db.prepare(
-        `SELECT id FROM social_connections WHERE workspace_id = ? AND platform = ? AND omni_norm(handle) = omni_norm(?) AND provider = 'direct' ORDER BY id LIMIT 1`
+      const anyRow = db.prepare(
+        `SELECT id, provider, status FROM social_connections WHERE workspace_id = ? AND platform = ? AND omni_norm(handle) = omni_norm(?) ORDER BY id LIMIT 1`
       ).get(ctx.ws.id, platform, handle);
-      if (existing) {
+      if (anyRow && anyRow.provider !== 'direct' && anyRow.status === 'connected') {
+        db.exec('ROLLBACK');
+        return res.status(409).json({
+          error: `This account is already connected via ${anyRow.provider}. Disconnect it first before switching to direct publishing.`,
+        });
+      }
+      existing = anyRow && anyRow.provider === 'direct' ? anyRow : null;
+      if (anyRow) {
         db.prepare(
-          `UPDATE social_connections SET handle = ?, status = 'connected', access_token_enc = ?, refresh_token_enc = NULL,
+          `UPDATE social_connections SET handle = ?, provider = 'direct', status = 'connected', access_token_enc = ?, refresh_token_enc = NULL,
            state_hash = NULL, state_expires_at = NULL, token_expires_at = NULL, scopes = 'direct',
            connected_by = ?, connected_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`
-        ).run(handle, encrypted, req.userId, existing.id);
-        connId = existing.id;
+        ).run(handle, encrypted, req.userId, anyRow.id);
+        connId = anyRow.id;
       } else {
         const info = db.prepare(
           `INSERT INTO social_connections (workspace_id, platform, handle, provider, status, access_token_enc, scopes, connected_by, connected_at, updated_at)
@@ -1155,7 +1567,185 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
       throw txErr;
     }
     const saved = db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(connId);
-    res.status(existing ? 200 : 201).json({ ok: true, connection: publicConnection(saved) });
+    res.status(existing ? 200 : 201).json({ ok: true, connection: publicDirectConnection(saved) });
+  });
+
+  app.patch('/api/connections/direct/:id', requireAuth, (req, res) => {
+    if (!queryKeysOk(req, [])) return badQuery(res);
+    if (unknownBody(req.body, ['custom_name', 'disabled', 'customer_id', 'extra_settings'])) {
+      return res.status(400).json({ error: 'Only custom_name, disabled, customer_id, and extra_settings can be updated.' });
+    }
+    const row = ownConnection(req, res, 'admin');
+    if (!row) return;
+    if (row.provider !== 'direct') {
+      return res.status(404).json({ error: 'Direct connection not found.' });
+    }
+    const updates = [];
+    const params = [];
+
+    if (Object.hasOwn(req.body, 'custom_name')) {
+      const rawName = req.body.custom_name;
+      if (rawName === null || rawName === '') {
+        updates.push('custom_name = ?');
+        params.push(null);
+      } else if (typeof rawName !== 'string' || gCount(rawName.trim()) > 120 || badChars(rawName) || !hasVisible(rawName)) {
+        return res.status(400).json({ error: 'custom_name must be a visible string of 1-120 characters or null.' });
+      } else {
+        updates.push('custom_name = ?');
+        params.push(rawName.trim());
+      }
+    }
+
+    if (Object.hasOwn(req.body, 'disabled')) {
+      if (typeof req.body.disabled !== 'boolean') {
+        return res.status(400).json({ error: 'disabled must be a boolean.' });
+      }
+      updates.push('disabled = ?');
+      params.push(req.body.disabled ? 1 : 0);
+    }
+
+    if (Object.hasOwn(req.body, 'customer_id')) {
+      const rawCust = req.body.customer_id;
+      if (rawCust === null || rawCust === '') {
+        updates.push('customer_id = ?');
+        params.push(null);
+      } else if (typeof rawCust !== 'string' || rawCust.trim().length > 64 || badChars(rawCust)) {
+        return res.status(400).json({ error: 'customer_id must be a valid customer identifier or null.' });
+      } else {
+        const custId = rawCust.trim();
+        const custRow = db.prepare('SELECT id FROM customers WHERE id = ? AND workspace_id = ?').get(custId, row.workspace_id);
+        if (!custRow) {
+          return res.status(400).json({ error: 'Selected customer group was not found in this workspace.' });
+        }
+        updates.push('customer_id = ?');
+        params.push(custId);
+      }
+    }
+
+    if (Object.hasOwn(req.body, 'extra_settings')) {
+      const rawExtra = req.body.extra_settings;
+      if (rawExtra === null) {
+        updates.push('extra_settings = ?');
+        params.push('{}');
+      } else if (!rawExtra || typeof rawExtra !== 'object' || Array.isArray(rawExtra)) {
+        return res.status(400).json({ error: 'extra_settings must be a JSON object.' });
+      } else {
+        if (Object.keys(rawExtra).some((k) => ['__proto__', 'constructor', 'prototype'].includes(k))) {
+          return res.status(400).json({ error: 'extra_settings contains a forbidden key.' });
+        }
+        const serialized = JSON.stringify(rawExtra);
+        if (Buffer.byteLength(serialized, 'utf8') > 8192) {
+          return res.status(400).json({ error: 'extra_settings exceeds 8KB limit.' });
+        }
+        updates.push('extra_settings = ?');
+        params.push(serialized);
+      }
+    }
+
+    if (!updates.length) {
+      return res.status(400).json({ error: 'Provide at least one field to update.' });
+    }
+
+    updates.push("updated_at = datetime('now')");
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(`UPDATE social_connections SET ${updates.join(', ')} WHERE id = ? AND provider = 'direct'`)
+        .run(...params, row.id);
+      audit(db, row.workspace_id, req.userId, 'connection.updated', `${row.platform} ${row.handle}`, 'Direct channel lifecycle settings updated');
+      db.exec('COMMIT');
+    } catch (err) {
+      rollbackIfActive(db);
+      throw err;
+    }
+    const updated = db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id);
+    res.json({ ok: true, connection: publicDirectConnection(updated) });
+  });
+
+  app.post('/api/connections/direct/:id/test', requireAuth, asyncRoute(async (req, res) => {
+    if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res);
+    const row = ownConnection(req, res, 'admin');
+    if (!row) return;
+    if (row.provider !== 'direct') {
+      return res.status(404).json({ error: 'Direct connection not found.' });
+    }
+    if (row.status !== 'connected' || !row.access_token_enc) {
+      return res.status(400).json({ ok: false, tested: false, error: 'This direct connection is disconnected. Reconnect it before testing.' });
+    }
+    if (!key) return res.status(500).json({ ok: false, tested: false, error: 'Encryption key is not configured on this server.' });
+    let config;
+    try {
+      config = JSON.parse(decryptToken(row.access_token_enc, key));
+    } catch {
+      return res.status(500).json({ ok: false, tested: false, error: 'Could not decrypt saved credentials. Reconnect the channel.' });
+    }
+    const result = await testDirectConnection(row.platform, config, {
+      fetchImpl: fetchImpl || globalThis.fetch,
+      lookupImpl,
+      wsFactory,
+      transport,
+    });
+    if (!sessionStillActive(req)) {
+      return res.status(401).json({ error: 'Login khatam ho gaya hai, dobara login karo' });
+    }
+    const postRole = memberRole(db, row.workspace_id, req.userId);
+    if (!postRole || ROLE_RANK[postRole] < ROLE_RANK.admin) {
+      return res.status(403).json({ error: 'Is connection par ye karne ki ijazat nahi hai' });
+    }
+    if (!result.ok) {
+      audit(db, row.workspace_id, req.userId, 'connection.test_failed', `${row.platform} ${row.handle}`, result.error || 'Direct test failed');
+      const statusCode = result.code === 'ssrf_blocked' || result.code === 'invalid_config' ? 400 : 502;
+      return res.status(statusCode).json({
+        ok: false,
+        tested: false,
+        code: result.code || 'upstream_error',
+        error: result.error,
+      });
+    }
+    db.prepare(`UPDATE social_connections SET last_checked_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND provider = 'direct'`)
+      .run(row.id);
+    audit(db, row.workspace_id, req.userId, 'connection.tested', `${row.platform} ${row.handle}`, result.detail || 'Direct channel verified');
+    const updated = db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id);
+    if (!updated) return res.status(404).json({ error: 'Direct connection not found.' });
+    res.json({
+      ok: true,
+      tested: true,
+      detail: result.detail,
+      connection: publicDirectConnection(updated),
+    });
+  }));
+
+  app.delete('/api/connections/direct/:id', requireAuth, (req, res) => {
+    if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res);
+    const row = ownConnection(req, res, 'admin');
+    if (!row) return;
+    if (row.provider !== 'direct') {
+      return res.status(404).json({ error: 'Direct connection not found.' });
+    }
+    db.prepare(
+      `UPDATE social_connections SET status = 'disconnected', access_token_enc = NULL,
+       refresh_token_enc = NULL, external_account_id = '', state_hash = NULL, state_expires_at = NULL,
+       token_expires_at = NULL, scopes = '', connected_at = NULL,
+       updated_at = datetime('now') WHERE id = ? AND provider = 'direct'`
+    ).run(row.id);
+    audit(db, row.workspace_id, req.userId, 'connection.disconnected', `${row.platform} ${row.handle}`, 'Direct credentials deleted');
+    const updated = db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id);
+    res.json({ ok: true, disconnected: true, connection: publicDirectConnection(updated) });
+  });
+
+  // Marzi se disconnect, kabhi bhi: token foran delete, status foran badal jata hai
+  app.delete('/api/connections/:id', requireAuth, (req, res) => {
+    if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res); // Cycle 27 (698)
+    const row = ownConnection(req, res);
+    if (!row) return;
+    db.prepare(
+      // Cycle 17 (464): disconnect par scopes/connect tareekh bhi saaf hoti hai
+      `UPDATE social_connections SET status = 'disconnected', access_token_enc = NULL,
+       refresh_token_enc = NULL, external_account_id = '', state_hash = NULL, state_expires_at = NULL,
+       token_expires_at = NULL, scopes = '', connected_at = NULL,
+       updated_at = datetime('now') WHERE id = ?`
+    ).run(row.id);
+    audit(db, row.workspace_id, req.userId, 'connection.disconnected', `${row.platform} ${row.handle}`, 'Token delete kar diya');
+    res.json({ ok: true, connection: publicConnection(db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id)) });
   });
 
   app.post('/api/connections/:id/refresh', requireAuth, asyncRoute(async (req, res) => {
@@ -1602,6 +2192,6 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, allowDirect
 }
 
 module.exports = {
-  registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk,
+  registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk, testDirectConnection,
   refreshConnection, refreshDueConnections, publicConnection, parseExpiry, expiryState, markExpired, // Cycle 18 (483) PLATFORMS, ROLES, ROLE_RANK, PROVIDERS, providerEnv,
 };

@@ -252,6 +252,204 @@ const PLATFORM_DEFS=[
   "color": "#36465d",
   "hint": "Your blog",
   "mcp": "BulkPublish"
+ },
+ {
+  "name": "WordPress",
+  "limit": 70000,
+  "best": "10:00",
+  "bestLabel": "9–11 AM",
+  "who": "blog.example.com",
+  "handle": "WordPress",
+  "color": "#21759b",
+  "hint": "Connect directly at $0/mo via WordPress REST API v2 and Application Passwords.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Dev.to",
+  "limit": 70000,
+  "best": "14:00",
+  "bestLabel": "Tue–Thu, 1–4 PM",
+  "who": "@pixel2tech",
+  "handle": "Dev.to",
+  "color": "#0a0a0a",
+  "hint": "Connect directly at $0/mo with a free Forem / Dev.to API key.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Hashnode",
+  "limit": 70000,
+  "best": "14:00",
+  "bestLabel": "Tue–Thu, 1–4 PM",
+  "who": "pixel2tech.hashnode.dev",
+  "handle": "Hashnode",
+  "color": "#2962ff",
+  "hint": "Connect directly at $0/mo via Hashnode GraphQL API with your Personal Access Token and Publication ID.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Listmonk",
+  "limit": 70000,
+  "best": "09:30",
+  "bestLabel": "Tue–Thu, 9–11 AM",
+  "who": "newsletter",
+  "handle": "Listmonk",
+  "color": "#0055d4",
+  "hint": "Connect directly at $0/mo to your self-hosted Listmonk instance (creates campaign drafts safely).",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Slack",
+  "limit": 40000,
+  "best": "10:00",
+  "bestLabel": "Mon–Fri, 9–11 AM",
+  "who": "team-updates",
+  "handle": "Slack",
+  "color": "#4a154b",
+  "hint": "Connect directly at $0/mo using a Slack Incoming Webhook URL.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Lemmy",
+  "limit": 50000,
+  "best": "18:00",
+  "bestLabel": "5–9 PM",
+  "who": "@pixel2tech@lemmy.world",
+  "handle": "Lemmy",
+  "color": "#00bc8c",
+  "hint": "Connect directly at $0/mo via Lemmy Federated API v3 with your instance URL and JWT.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Medium",
+  "limit": 70000,
+  "best": "10:00",
+  "bestLabel": "Tue–Thu, 9–11 AM",
+  "who": "@pixel2tech",
+  "handle": "Medium",
+  "color": "#12100e",
+  "hint": "Medium discontinued self-serve integration tokens for new accounts. Plan in Markdown and publish manually or via RSS import.",
+  "mcp": "Manual only"
+ },
+ {
+  "name": "Nostr",
+  "limit": 100000,
+  "best": "14:00",
+  "bestLabel": "12–4 PM",
+  "who": "npub1...",
+  "handle": "Nostr",
+  "color": "#8e30eb",
+  "hint": "Connect directly at $0/mo via NIP-01 Nostr relays with an encrypted nsec private key.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Instagram Standalone",
+  "limit": 2200,
+  "best": "19:30",
+  "bestLabel": "7–9 PM",
+  "who": "@pixel_2tech",
+  "handle": "Instagram Standalone",
+  "color": "#c13584",
+  "hint": "Direct Instagram Login OAuth2 without a Facebook Page.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "TikTok Business",
+  "limit": 2200,
+  "best": "20:00",
+  "bestLabel": "7–10 PM",
+  "who": "@pixel2tech",
+  "handle": "TikTok Business",
+  "color": "#fe2c55",
+  "hint": "TikTok Business API v1.3 with music search, audio mix, and location POI.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Farcaster",
+  "limit": 800,
+  "best": "15:00",
+  "bestLabel": "2–5 PM",
+  "who": "@pixel2tech",
+  "handle": "Farcaster",
+  "color": "#8a63d2",
+  "hint": "Decentralized Farcaster casts and channels via Neynar signer.",
+  "mcp": "Web3 Signer"
+ },
+ {
+  "name": "Dribbble",
+  "limit": 40000,
+  "best": "11:00",
+  "bestLabel": "Tue–Thu, 10 AM–1 PM",
+  "who": "pixel2tech",
+  "handle": "Dribbble",
+  "color": "#ea4c89",
+  "hint": "Design shots (400×300 or 800×600 image required) via Dribbble OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Twitch",
+  "limit": 500,
+  "best": "20:00",
+  "bestLabel": "7–11 PM",
+  "who": "pixel2tech",
+  "handle": "Twitch",
+  "color": "#9146ff",
+  "hint": "Live chat messages and colored announcements via Twitch Helix OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Kick",
+  "limit": 500,
+  "best": "20:00",
+  "bestLabel": "7–11 PM",
+  "who": "pixel2tech",
+  "handle": "Kick",
+  "color": "#53fc18",
+  "hint": "Live-stream chat updates via Kick OAuth2 PKCE.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Whop",
+  "limit": 50000,
+  "best": "14:00",
+  "bestLabel": "1–4 PM",
+  "who": "pixel2tech",
+  "handle": "Whop",
+  "color": "#fa4616",
+  "hint": "Community forum posts and Markdown threads via Whop OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "VK",
+  "limit": 2048,
+  "best": "19:00",
+  "bestLabel": "6–9 PM",
+  "who": "pixel2tech",
+  "handle": "VK",
+  "color": "#0077ff",
+  "hint": "Wall posts, photos, and comment threads via VK ID OAuth2 PKCE.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "MeWe",
+  "limit": 63206,
+  "best": "18:00",
+  "bestLabel": "5–8 PM",
+  "who": "pixel2tech",
+  "handle": "MeWe",
+  "color": "#007ee5",
+  "hint": "Timeline and group updates via MeWe OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Moltbook",
+  "limit": 300,
+  "best": "14:00",
+  "bestLabel": "12–4 PM",
+  "who": "agent",
+  "handle": "Moltbook",
+  "color": "#e03e36",
+  "hint": "Agent-native submolt posts via Moltbook claim flow.",
+  "mcp": "Agent Claim"
  }
 ];
 const LIMITS=Object.fromEntries(PLATFORM_DEFS.map(p=>[p.name,p.limit]));
@@ -392,10 +590,10 @@ const normDate39=v=>{const t=String(v||"").trim();if(!t)return"";const months39=
   const ds=String(y).padStart(4,"0")+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");return validDate(ds)?ds:"";}; /* Cycle 39 (937) */
 const normRecycle39=v=>{if(typeof v==="string"){const k=v.trim().toLowerCase().replace(/\s+/g," ");const m=/^(0|7|14|30)(?:\s*days?)?$/.exec(k)||/^every\s+(7|14|30)\s+days?$/.exec(k);if(m)return+m[1];const map={none:0,off:0,never:0,no:0,weekly:7,fortnightly:14,monthly:30,"every week":7,"1 week":7,"2 weeks":14,"every month":30,"1 month":30}; /* Cycle 40 (965) */return Object.hasOwn(map,k)?map[k]:0;}const n=_num(v);return[0,7,14,30].includes(n)?n:0;}; /* Cycle 39 (945) */
 const normEnum38=(v,allowed,fallback)=>{const squash39=x=>String(x).toLowerCase().replace(/[\s_-]+/g,"");const alias39={followup:"followup",followup1:"followup",followup2:"followup2",bulkpublish:"bulkpublish",uploadpost:"upload-post",hashtags:"hashtag",prompts:"prompt",templates:"template",notes:"note",medialinks:"media",short:"reel",shorts:"reel",photo:"post",image:"post",longvideo:"video",textonly:"text",inreview:"review",underreview:"review",scheduled:"ready",published:"posted",live:"posted",unpublished:"draft",unread:"new",done:"closed",dmsent:"sent",readytopost:"ready",carouselpost:"carousel",videopost:"video",storypost:"story",textpost:"text",awaitingreview:"review",manualentry:"manual"}; /* Cycle 40 (969) */const sk=squash39(v);const hit=allowed.find(x=>squash39(x)===sk)||(Object.hasOwn(alias39,sk)&&allowed.includes(alias39[sk])?alias39[sk]:null);return hit||fallback;}; /* Cycle 38 (919/931) + Cycle 39 (939): follow-up, Bulk Publish, short */
-const normTz38=v=>{const list=["Asia/Karachi","Asia/Dubai","Europe/London","America/New_York","America/Los_Angeles","UTC"];const key=String(v||"").trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_");const aliases={pkt:"Asia/Karachi",karachi:"Asia/Karachi",dubai:"Asia/Dubai",london:"Europe/London",nyc:"America/New_York",new_york:"America/New_York",los_angeles:"America/Los_Angeles",la:"America/Los_Angeles",gmt:"UTC","utc+5":"Asia/Karachi","utc+05:00":"Asia/Karachi","gmt+5":"Asia/Karachi",pakistan_time:"Asia/Karachi","utc+4":"Asia/Dubai","utc+04:00":"Asia/Dubai","utc+0":"UTC","pkt (utc+5)":"Asia/Karachi","asia/karachi (pkt)":"Asia/Karachi","pakistan time":"Asia/Karachi","dubai time":"Asia/Dubai",karachi_pakistan:"Asia/Karachi",dubai_uae:"Asia/Dubai",london_uk:"Europe/London",new_york_usa:"America/New_York",los_angeles_usa:"America/Los_Angeles"} /* Cycle 39 (941) */;const rawKey=String(v||"").trim().toLowerCase().replace(/\s+/g," ");return list.find(x=>x.toLowerCase()===key||x.toLowerCase().replace("/","_")===key) /* Cycle 40 (963): Asia Karachi */||(Object.hasOwn(aliases,key)?aliases[key]:"")||(Object.hasOwn(aliases,rawKey)?aliases[rawKey]:"")||"Asia/Karachi"; /* Cycle 39 (941) */}; /* Cycle 38 (920) */
+const normTz38=v=>{const list=["Asia/Karachi","Asia/Dubai","Europe/London","America/New_York","America/Los_Angeles","UTC"];const key=String(v||"").trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_");const aliases={pkt:"Asia/Karachi",karachi:"Asia/Karachi",dubai:"Asia/Dubai",london:"Europe/London",nyc:"America/New_York",new_york:"America/New_York",los_angeles:"America/Los_Angeles",la:"America/Los_Angeles",gmt:"UTC","utc+5":"Asia/Karachi","utc+05:00":"Asia/Karachi","gmt+5":"Asia/Karachi",pakistan_time:"Asia/Karachi","utc+4":"Asia/Dubai","utc+04:00":"Asia/Dubai","utc+0":"UTC","pkt (utc+5)":"Asia/Karachi","asia/karachi (pkt)":"Asia/Karachi","pakistan time":"Asia/Karachi","dubai time":"Asia/Dubai",karachi_pakistan:"Asia/Karachi",dubai_uae:"Asia/Dubai",london_uk:"Europe/London",new_york_usa:"America/New_York",los_angeles_usa:"America/Los_Angeles"} /* Cycle 39 (941) */;const rawKey=String(v||"").trim().toLowerCase().replace(/\s+/g," ");const hit=list.find(x=>x.toLowerCase()===key||x.toLowerCase().replace("/","_")===key) /* Cycle 40 (963): Asia Karachi */||(Object.hasOwn(aliases,key)?aliases[key]:"")||(Object.hasOwn(aliases,rawKey)?aliases[rawKey]:"");if(hit)return hit;return window.OmniChannelConnect?.normalizeTimeZone?.(v,"Asia/Karachi")||"Asia/Karachi"; /* Cycle 39 (941) */}; /* Cycle 38 (920) */
 const addDaysISO=(ds,n)=>{if(!validDate(ds))return"";const y=+ds.slice(0,4),d=new Date(Date.UTC(2000,+ds.slice(5,7)-1,+ds.slice(8,10)));d.setUTCFullYear(y);d.setUTCDate(d.getUTCDate()+n);const yy=d.getUTCFullYear();if(yy<0||yy>9999)return"";return String(yy).padStart(4,"0")+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");}; /* Cycle 33 (832): saal 9999 ke baad +010000 wali kharab tareekh nahi banti, 0099 bhi asal hai */
-const PLATFORM_ALIASES={instagram:"Instagram",ig:"Instagram",insta:"Instagram",linkedin:"LinkedIn Profile","linkedin profile":"LinkedIn Profile","linkedin page":"LinkedIn Page",li:"LinkedIn Profile",facebook:"Facebook Page","facebook page":"Facebook Page","facebook group":"Facebook Group",fb:"Facebook Page",youtube:"YouTube",yt:"YouTube",tiktok:"TikTok",tt:"TikTok",x:"X (Twitter)",twitter:"X (Twitter)","x (twitter)":"X (Twitter)",threads:"Threads",pinterest:"Pinterest",snapchat:"Snapchat",whatsapp:"WhatsApp Business","whatsapp business":"WhatsApp Business",telegram:"Telegram Channel","telegram channel":"Telegram Channel",discord:"Discord",reddit:"Reddit",googlebusiness:"Google Business Profile","google business":"Google Business Profile" /* Cycle 21 (551) */,"google business profile":"Google Business Profile","x twitter":"X (Twitter)","you tube":"YouTube","tik tok":"TikTok","whats app":"WhatsApp Business","whats app business":"WhatsApp Business","linked in":"LinkedIn Profile","linked in profile":"LinkedIn Profile","linked in page":"LinkedIn Page","face book":"Facebook Page","face book page":"Facebook Page","face book group":"Facebook Group","fb page":"Facebook Page","fb group":"Facebook Group","li profile":"LinkedIn Profile","li page":"LinkedIn Page",bluesky:"Bluesky",mastodon:"Mastodon",tumblr:"Tumblr"};
-const resolvePlatform=v=>{const dom39={"instagram.com":"instagram","facebook.com":"facebook","fb.com":"fb","linkedin.com":"linkedin","youtube.com":"youtube","youtu.be":"youtube","tiktok.com":"tiktok","x.com":"x","twitter.com":"twitter","threads.net":"threads","pinterest.com":"pinterest","snapchat.com":"snapchat","whatsapp.com":"whatsapp","telegram.org":"telegram","t.me":"telegram","discord.com":"discord","reddit.com":"reddit","bsky.app":"bluesky","mastodon.social":"mastodon","tumblr.com":"tumblr"};let pre39=String(v||"").trim().toLowerCase().replace(/^@+/,"").replace(/\.+$/,"");pre39=pre39.replace(/^https?:\/\//,"").replace(/^www\./,"");if(Object.hasOwn(dom39,pre39.split("/")[0]))pre39=pre39.split("/")[0]; /* Cycle 40 (962) */if(Object.hasOwn(dom39,pre39))pre39=dom39[pre39];const k=pre39.replace(/[()]/g," ").replace(/[\s\-_/]+/g," ").trim(); /* Cycle 37 (898) + Cycle 38 (918) + Cycle 39 (940): @instagram, x.com */return (Object.hasOwn(PLATFORM_ALIASES,k)?PLATFORM_ALIASES[k]:null)||Object.keys(LIMITS).find(x=>x.toLowerCase().replace(/[()]/g," ").replace(/[\s\-_/]+/g," ").trim()===k)||null;}; /* Cycle 25 (654): constructor platform nahi hai */
+const PLATFORM_ALIASES={instagram:"Instagram",ig:"Instagram",insta:"Instagram","instagram standalone":"Instagram Standalone","ig standalone":"Instagram Standalone",linkedin:"LinkedIn Profile","linkedin profile":"LinkedIn Profile","linkedin page":"LinkedIn Page",li:"LinkedIn Profile",facebook:"Facebook Page","facebook page":"Facebook Page","facebook group":"Facebook Group",fb:"Facebook Page",youtube:"YouTube",yt:"YouTube",tiktok:"TikTok",tt:"TikTok","tiktok business":"TikTok Business","tt business":"TikTok Business",x:"X (Twitter)",twitter:"X (Twitter)","x (twitter)":"X (Twitter)",threads:"Threads",pinterest:"Pinterest",snapchat:"Snapchat",whatsapp:"WhatsApp Business","whatsapp business":"WhatsApp Business",telegram:"Telegram Channel","telegram channel":"Telegram Channel",discord:"Discord",reddit:"Reddit",googlebusiness:"Google Business Profile","google business":"Google Business Profile" /* Cycle 21 (551) */,"google business profile":"Google Business Profile","x twitter":"X (Twitter)","you tube":"YouTube","tik tok":"TikTok","whats app":"WhatsApp Business","whats app business":"WhatsApp Business","linked in":"LinkedIn Profile","linked in profile":"LinkedIn Profile","linked in page":"LinkedIn Page","face book":"Facebook Page","face book page":"Facebook Page","face book group":"Facebook Group","fb page":"Facebook Page","fb group":"Facebook Group","li profile":"LinkedIn Profile","li page":"LinkedIn Page",bluesky:"Bluesky",bsky:"Bluesky",atproto:"Bluesky",mastodon:"Mastodon",fediverse:"Mastodon",tumblr:"Tumblr",wordpress:"WordPress",wp:"WordPress","wp blog":"WordPress","wordpress org":"WordPress","wordpress com":"WordPress",devto:"Dev.to","dev to":"Dev.to","dev.to":"Dev.to",forem:"Dev.to",hashnode:"Hashnode","hashnode com":"Hashnode","hashnode blog":"Hashnode",listmonk:"Listmonk","listmonk newsletter":"Listmonk",slack:"Slack","slack webhook":"Slack","slack incoming webhook":"Slack",lemmy:"Lemmy","lemmy ml":"Lemmy","lemmy world":"Lemmy","lemmy community":"Lemmy",medium:"Medium","medium blog":"Medium",nostr:"Nostr","nostr relay":"Nostr",nip01:"Nostr",damus:"Nostr",primal:"Nostr",farcaster:"Farcaster",warpcast:"Farcaster",wrapcast:"Farcaster",dribbble:"Dribbble",twitch:"Twitch",kick:"Kick",whop:"Whop",vk:"VK",vkontakte:"VK",mewe:"MeWe",moltbook:"Moltbook"};
+const resolvePlatform=v=>{const dom39={"instagram.com":"instagram","facebook.com":"facebook","fb.com":"fb","linkedin.com":"linkedin","youtube.com":"youtube","youtu.be":"youtube","tiktok.com":"tiktok","x.com":"x","twitter.com":"twitter","threads.net":"threads","pinterest.com":"pinterest","snapchat.com":"snapchat","whatsapp.com":"whatsapp","telegram.org":"telegram","t.me":"telegram","discord.com":"discord","discordapp.com":"discord","reddit.com":"reddit","bsky.app":"bluesky","mastodon.social":"mastodon","tumblr.com":"tumblr","wordpress.org":"wordpress","wordpress.com":"wordpress","dev.to":"devto","hashnode.com":"hashnode","slack.com":"slack","lemmy.ml":"lemmy","lemmy.world":"lemmy","medium.com":"medium","nostr.band":"nostr","primal.net":"nostr","warpcast.com":"farcaster","farcaster.xyz":"farcaster","dribbble.com":"dribbble","twitch.tv":"twitch","kick.com":"kick","whop.com":"whop","vk.com":"vk","mewe.com":"mewe","moltbook.com":"moltbook"};let pre39=String(v||"").trim().toLowerCase().replace(/^@+/,"").replace(/\.+$/,"");pre39=pre39.replace(/^https?:\/\//,"").replace(/^www\./,"");if(Object.hasOwn(dom39,pre39.split("/")[0]))pre39=pre39.split("/")[0]; /* Cycle 40 (962) */if(Object.hasOwn(dom39,pre39))pre39=dom39[pre39];const k=pre39.replace(/[()]/g," ").replace(/[\s\-_/]+/g," ").trim(); /* Cycle 37 (898) + Cycle 38 (918) + Cycle 39 (940): @instagram, x.com */return (Object.hasOwn(PLATFORM_ALIASES,k)?PLATFORM_ALIASES[k]:null)||Object.keys(LIMITS).find(x=>x.toLowerCase().replace(/[()]/g," ").replace(/[\s\-_/]+/g," ").trim()===k)||null;}; /* Cycle 25 (654): constructor platform nahi hai */
 const normPlatform=v=>resolvePlatform(v)||"Instagram";
 let uidLast=0;
 // A new tab or a reload resets the counter, but not the IDs in browser storage.
@@ -694,7 +892,47 @@ function nextRepeatDraft(source,days=source.recycle){
   const date=addDaysISO(todayInTz(source.timezone),+days);
   return {date,ended:invalidRepeatLimit(source)||!!(date&&source.recycle_until&&date>source.recycle_until)};
 }
-function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({...localCarouselState(x),...youtubeTitleFields(x,normEnum38(x.post_type,["video","reel"],"")),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,...repeatFields(x),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,assignee_member_id:serverId(x.assignee_member_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
+function sanitizeRichPostFields(x){
+  if(!x||typeof x!=="object")return {};
+  const out={};
+  const parseArr=v=>{if(Array.isArray(v))return v;if(typeof v==="string"){try{const p=JSON.parse(v);return Array.isArray(p)?p:[];}catch{return [];}}return [];};
+  const rawThread=parseArr(x.thread_items).slice(0,25).map(it=>{
+    if(typeof it==="string"){const t=_clean(it).slice(0,70000);return hasVisible(t)?{text:t}:null;}
+    if(!it||typeof it!=="object")return null;
+    const t=typeof it.text==="string"?_clean(it.text).slice(0,70000):"";
+    const m=typeof it.media==="string"?safeUrl(it.media):"";
+    const a=typeof it.alt_text==="string"?_clean(it.alt_text).slice(0,1000):"";
+    return (hasVisible(t)||m)?{text:t,...(m?{media:m}:{}),...(a?{alt_text:a}:{})}:null;
+  }).filter(Boolean);
+  if(rawThread.length)out.thread_items=rawThread;
+  let rawAlt=x.alt_texts;
+  if(typeof rawAlt==="string"){try{rawAlt=JSON.parse(rawAlt);}catch{rawAlt=null;}}
+  if(Array.isArray(rawAlt)){
+    const cleanAlt=rawAlt.slice(0,26).map(v=>typeof v==="string"?_clean(v).slice(0,1000):"");
+    if(cleanAlt.some(Boolean))out.alt_texts=cleanAlt;
+  }else if(rawAlt&&typeof rawAlt==="object"){
+    const cleanObj={};
+    for(const [k,v] of Object.entries(rawAlt).slice(0,26)){
+      if(k==="__proto__"||k==="constructor"||k==="prototype")continue;
+      if(typeof v==="string"&&_clean(v))cleanObj[String(k).slice(0,64)]=_clean(v).slice(0,1000);
+    }
+    if(Object.keys(cleanObj).length)out.alt_texts=cleanObj;
+  }
+  const gid=typeof x.post_group_id==="string"?_clean(x.post_group_id).trim().slice(0,80):"";
+  if(gid)out.post_group_id=gid;
+  const sigId=x.signature_id!=null&&x.signature_id!==""?String(x.signature_id).trim().slice(0,80):"";
+  if(sigId&&!hasBadChars(sigId))out.signature_id=sigId;
+  const custId=x.customer_id!=null&&x.customer_id!==""?String(x.customer_id).trim().slice(0,80):"";
+  if(custId&&!hasBadChars(custId))out.customer_id=custId;
+  const rep=Math.trunc(Number(x.repeat_every_days));
+  if(Number.isFinite(rep)&&rep>=1&&rep<=30)out.repeat_every_days=rep;
+  const delay=Math.trunc(Number(x.thread_delay_minutes));
+  if(Number.isFinite(delay)&&delay>0&&delay<=120)out.thread_delay_minutes=delay;
+  const rawTags=parseArr(x.tag_ids).map(t=>String(t||"").trim().slice(0,80)).filter(t=>t&&!hasBadChars(t));
+  if(rawTags.length)out.tag_ids=[...new Set(rawTags)].slice(0,25);
+  return out;
+}
+function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>{const pm=window.OmniChannelConnect?.sanitizePlatformMeta?.(x.platform_meta);const cm=x.creation_method?window.OmniChannelConnect?.normalizeCreationMethod?.(x.creation_method):"";return {...localCarouselState(x),...youtubeTitleFields(x,normEnum38(x.post_type,["video","reel"],"")),...(pm&&Object.keys(pm).length?{platform_meta:pm}:{}),...(cm&&cm!=="ui"?{creation_method:cm}:{}),...sanitizeRichPostFields(x),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,...repeatFields(x),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,assignee_member_id:serverId(x.assignee_member_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,PLATFORM_DEFS.length).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?(k===X_PLATFORM?_clean(val):sliceChars(_clean(val),LIMITS[k])):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */};}));
   /* Cycle 13 (369): wahi server_id do posts par ho to doosri ka
      server link toot jata hai, warna share/edit ghalat post par jata tha */
   const seenServer=new Set();rows.forEach(x=>{if(x.server_id){if(seenServer.has(x.server_id))x.server_id=null;else seenServer.add(x.server_id);}});
@@ -862,7 +1100,11 @@ let mediaLinks=sanitizeMedia(store.get("sm-media",[]));
 const clonePost=p=>Object.assign({},p,{
   result_reach:0,result_saves:0,result_clicks:0,
   history:Array.isArray(p.history)?JSON.parse(JSON.stringify(p.history)):[],
-  variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{}});
+  variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{},
+  ...(p.platform_meta&&typeof p.platform_meta==="object"&&Object.keys(p.platform_meta).length?{platform_meta:JSON.parse(JSON.stringify(p.platform_meta))}:{}),
+  ...(Array.isArray(p.thread_items)&&p.thread_items.length?{thread_items:JSON.parse(JSON.stringify(p.thread_items))}:{}),
+  ...(p.alt_texts&&(Array.isArray(p.alt_texts)?p.alt_texts.length:Object.keys(p.alt_texts).length)?{alt_texts:JSON.parse(JSON.stringify(p.alt_texts))}:{}),
+  ...(Array.isArray(p.tag_ids)&&p.tag_ids.length?{tag_ids:p.tag_ids.slice()}:{})});
 function sameRepeatDraft(candidate,source,date){
   const fields=p=>JSON.stringify(Object.entries(p.variants||{}).filter(([,text])=>text).sort(([a],[b])=>a.localeCompare(b)));
   return candidate.id!==source.id&&candidate.date===date
@@ -1949,7 +2191,7 @@ function postHTML(p,selectable,canPrioritize=false){
     '<p class="desc mt2"><a href="#queue">See Carousel slides in Queue</a></p>'):"";
   const statusLabel=manualReady?"Mark as posted":p.workspace_id&&p.status==="draft"?"Submit for review":"Change status";
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}${selectable&&editable?'<span class="draghandle" draggable="true" title="Drag to reorder, or use the move buttons" aria-hidden="true">⠿</span>':""}<div class="main">
-    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc(messageOnly?"Message":({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post"))}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${isOverdueReadyPost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":messageOnly&&p.status!=="posted"?(p.status==="draft"?"Message draft":"Messaging only"):timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc(messageOnly?"Message":({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post"))}</span><span>${p.date?esc(p.date+" · "+scheduleLabel(p)):"No date"}</span>${isOverdueReadyPost(p)?'<span class="badge due">Overdue</span>':""}${assigneeChip(p)}${window.OmniChannelConnect?.renderCreationMethodBadge?.(p.creation_method)||""}<span class="badge ${esc(heldDelivery||timeNote&&p.status==="ready"?"due":p.status)}">${heldDelivery?"Delivery unconfirmed":messageOnly&&p.status!=="posted"?(p.status==="draft"?"Message draft":"Messaging only"):timeNote&&p.status==="ready"?"Schedule needs review":manualRecorded?"Posted · recorded locally":STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     ${title?`<p class="desc mt2 pv-suggested-title"><b>YouTube title:</b> ${esc(title)} · Manual publishing</p>`:""}
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
@@ -2429,7 +2671,7 @@ function renderPosts(){
   // hain, har field alag nahi; 5,000 posts par search sust thi.
   // Cycle 13 (371) + Cycle 16 (441) + Cycle 17 (458):
   // recycle/result/history se bhi dhundo hota hai
-  const postSearch35=p=>searchFold([p.text,p.youtube_title||"",p.platform,({Instagram:"ig insta", "Facebook Page":"fb facebook","Facebook Group":"fb facebook group","LinkedIn Profile":"li linkedin","LinkedIn Page":"li linkedin page",YouTube:"yt","TikTok":"tt","X (Twitter)":"x twitter","WhatsApp Business":"whatsapp","Telegram Channel":"telegram","Google Business Profile":"google business gbp"})[p.platform]||"", /* Cycle 40 (972): ig/fb/yt se bhi milta hai */p.workspace_name||"",p.comment||"",
+  const postSearch35=p=>searchFold([p.text,p.youtube_title||"",p.platform,({Instagram:"ig insta","Instagram Standalone":"ig instagram standalone","Facebook Page":"fb facebook","Facebook Group":"fb facebook group","LinkedIn Profile":"li linkedin","LinkedIn Page":"li linkedin page",YouTube:"yt","TikTok":"tt","TikTok Business":"tt tiktok business","X (Twitter)":"x twitter","WhatsApp Business":"whatsapp","Telegram Channel":"telegram","Google Business Profile":"google business gbp",WordPress:"wp blog","Dev.to":"devto forem",Hashnode:"hashnode blog",Listmonk:"listmonk newsletter",Slack:"slack webhook",Lemmy:"lemmy fediverse",Medium:"medium blog",Farcaster:"warpcast farcaster",VK:"vk vkontakte"})[p.platform]||"", /* Cycle 40 (972): ig/fb/yt se bhi milta hai */p.workspace_name||"",p.comment||"",
     STATUS_LABEL[p.status],p.date||"",p.media||"",Object.values(p.variants||{}).join("\n"),
     p.time||"",p.timezone||"",p.post_type||"",String(p.recycle||""),
     [p.result_reach,p.result_saves,p.result_clicks].join(" "),
@@ -2596,6 +2838,8 @@ function resetComposerSettings({keepDraftSlides=false}={}){
   pendingAssigneeChoice=null;
   document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";document.getElementById("p-variant-li-page").value="";
   extraVariantsCache={};renderExtraVariants({});
+  window.OmniChannelConnect?.resetPlatformMeta?.();
+  window.OmniComposerRich?.resetState?.();
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
   if(window.OmniComposerMedia)window.OmniComposerMedia.clear({keepDraftSlides});
@@ -2603,8 +2847,9 @@ function resetComposerSettings({keepDraftSlides=false}={}){
   renderComposerAssignee("");
   try{localStorage.removeItem("sm-composer-workspace")}catch(e){}
   const tzEl=document.getElementById("p-tz");
-  if(tzEl){const pref=store.get("sm-tz","Asia/Karachi");
-    tzEl.value=["Asia/Karachi","Asia/Dubai","Europe/London","America/New_York","America/Los_Angeles","UTC"].includes(pref)?pref:"Asia/Karachi";}
+  if(tzEl){const pref=normTz38(store.get("sm-tz","Asia/Karachi"));
+    window.OmniChannelConnect?.ensureTimeZoneOption?.(pref);
+    tzEl.value=[...tzEl.options].some(o=>o.value===pref)?pref:"Asia/Karachi";}
   paintTzHint();
   if(window.__clearCrossSelection)window.__clearCrossSelection();
 }
@@ -2624,6 +2869,8 @@ function collectComposerDraft({forStorage=false}={}){
     ...(v("p-youtube-title")?{youtube_title:v("p-youtube-title")}:{}),
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),variantLiPage:v("p-variant-li-page"),
     variants:Object.fromEntries(Object.entries(readComposerVariants()).filter(([k])=>!Object.hasOwn(VARIANT_FIELDS,k))),
+    ...(()=>{const pm=window.OmniChannelConnect?.getPlatformMeta?.();return pm&&Object.keys(pm).length?{platform_meta:pm}:{};})(),
+    ...(()=>{const rf=window.OmniComposerRich?.getDraftFields?.();return rf&&typeof rf==="object"?rf:{};})(),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
     workspace:v("p-workspace"),assignee:pendingAssigneeChoice?.ws===v("p-workspace")?pendingAssigneeChoice.value:v("p-assignee"),recycle:v("p-recycle")||"0",
     ...(Number(v("p-recycle"))&&v("p-recycle-until")?{recycle_until:v("p-recycle-until")}:{}),
@@ -2633,6 +2880,9 @@ function draftHasContent(d){
   return !!(d&&((d.text||"").trim()||d.youtube_title||d.date||d.time||d.media||(d.comment||"").trim()
     ||(d.variantX||"").trim()||(d.variantLi||"").trim()||(d.variantLiPage||"").trim()
     ||(d.variants&&Object.values(d.variants).some(v=>typeof v==="string"&&v.trim()))
+    ||(d.platform_meta&&typeof d.platform_meta==="object"&&Object.keys(d.platform_meta).length>0)
+    ||(Array.isArray(d.thread_items)&&d.thread_items.length>0)
+    ||Boolean(d.signature_id||d.customer_id||d.repeat_every_days||d.thread_delay_minutes||(Array.isArray(d.tag_ids)&&d.tag_ids.length))
     ||d.workspace||d.assignee
     ||(Array.isArray(d.cross)&&d.cross.length)
     ||d.mediaDropped
@@ -2799,13 +3049,15 @@ function applyComposerDraft(d){
   mediaRevision++;localMediaName=/^data:/.test(d.media||"")?(d.mediaName||""):"";
   set("p-comment",d.comment||"");set("p-variant-x",d.variantX||"");
   set("p-variant-li",d.variantLi||"");set("p-variant-li-page",d.variantLiPage||"");set("p-type",d.type||"post");
-  if(d.tz)set("p-tz",d.tz);
+  if(d.tz){const resolvedTz=normTz38(d.tz);window.OmniChannelConnect?.ensureTimeZoneOption?.(resolvedTz);set("p-tz",resolvedTz);}
   const repeat=repeatFields(d);
   set("p-recycle",String(repeat.recycle));
   set("p-recycle-until",repeat.recycle_until||"");paintRepeatLimit();
   if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[],d.crossAccounts);
   else{window.__pendingCross=Array.isArray(d.cross)?d.cross:[];window.__pendingCrossAccounts=d.crossAccounts;}
   renderExtraVariants(d.variants||{});
+  window.OmniChannelConnect?.setPlatformMeta?.(d.platform_meta||{},d.platform||document.getElementById("p-platform")?.value||"");
+  window.OmniComposerRich?.setPostFields?.(d);
   paintTzHint();syncPlatformPicker();updateCount();renderPreview();paintDraftState();paintComposerReview();
 }
 function switchComposerDraftScope(){
@@ -3250,11 +3502,18 @@ async function addPostInner(){
   const endInput=document.getElementById("p-recycle-until"),repeatEnd=recycle?endInput.value:"";
   if(recycle&&(endInput.validity.badInput||(repeatEnd&&!validDate(repeatEnd))))
     return fieldError("Choose a valid repeat end date or leave it blank.",endInput);
+  const platformMeta=window.OmniChannelConnect?.getPlatformMeta?.()||{};
+  const hasPlatformMeta=Object.keys(platformMeta).length>0;
+  const richFields=sanitizeRichPostFields(window.OmniComposerRich?.getPostFields?.()||{});
   const data={platform:plat,account:accountVal,youtube_title:youtubeTitle||undefined,date:dateVal,time:timeVal||(statusVal==="ready"?"09:00":""),status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */
     ...(carouselItems.length>1||editingPost?.media_items?.length?{media_items:carouselItems.length>1?carouselItems:[]}:{}),
     comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle,recycle_until:repeatEnd||undefined,
-    workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
+    workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,
+    ...(hasPlatformMeta?{platform_meta:platformMeta}:{}),
+    ...richFields,
+    ...(editingPost?.creation_method&&editingPost.creation_method!=="ui"?{creation_method:editingPost.creation_method}:{}),
+    post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
     history:editingPost&&Array.isArray(editingPost.history)?editingPost.history.slice():[]};
   if(data.status==="posted"&&!keepingPosted&&isDeliveryHeld(editingPost))
     return fieldError("Delivery is unconfirmed. Review the original attempt before recording publication.",document.getElementById("p-status"));
@@ -3292,6 +3551,15 @@ async function addPostInner(){
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
         media:data.media,date:data.date,time:data.time,status:data.status,recycle:data.recycle,post_type:data.post_type,timezone:data.timezone,history:JSON.stringify(data.history),variants:JSON.stringify(data.variants), /* Cycle 15 (399) */
         workspace_id:wsId,
+        ...((hasPlatformMeta||(editingPost?.platform_meta&&Object.keys(editingPost.platform_meta).length))?{platform_meta:platformMeta}:{}),
+        ...((richFields.thread_items?.length||editingPost?.thread_items?.length)?{thread_items:richFields.thread_items||[]}:{}),
+        ...((richFields.alt_texts||editingPost?.alt_texts)?{alt_texts:richFields.alt_texts||[]}:{}),
+        ...((richFields.post_group_id||editingPost?.post_group_id)?{post_group_id:richFields.post_group_id||null}:{}),
+        ...((richFields.signature_id||editingPost?.signature_id)?{signature_id:richFields.signature_id||null}:{}),
+        ...((richFields.customer_id||editingPost?.customer_id)?{customer_id:richFields.customer_id||null}:{}),
+        ...((richFields.repeat_every_days||editingPost?.repeat_every_days)?{repeat_every_days:richFields.repeat_every_days||null}:{}),
+        ...((richFields.thread_delay_minutes||editingPost?.thread_delay_minutes)?{thread_delay_minutes:richFields.thread_delay_minutes||0}:{}),
+        ...((richFields.tag_ids?.length||editingPost?.tag_ids?.length)?{tag_ids:richFields.tag_ids||[]}:{}),
         ...((data.recycle_until||editingPost?.recycle_until)?{recycle_until:repeatEnd}:{}),
         ...((data.youtube_title||editingPost?.youtube_title)?{youtube_title:data.youtube_title||null}:{}),
         ...(wsId&&rosterReady&&!assigneeField.disabled?{assignee_member_id:serverId(assigneeVal)||null}:{}),
@@ -3339,6 +3607,7 @@ async function addPostInner(){
       resetEditUI();
       const teamRestored=restoreStashOrClear(teamStash,{persist:false});
       renderPosts();renderDash();
+      window.OmniComposerRich?.onPostSaved?.(localPost,{isServer:true,editing:!!editingPost});
       const reviewSaved=wsId&&data.status==="review";
       if(reviewSaved)mergeTeamPosts(); // Pair the next review token with the exact server row, not submitted form data.
       if(startTeamCarousel&&saveScope===personalSyncScope()&&currentSection==="composer"){
@@ -3386,8 +3655,9 @@ async function addPostInner(){
   for(const copy of cross.copies){
     const id=uid();
     const side=clonePost(data);delete side.youtube_title;
-    posts.push(Object.assign(side,{id,order:nextOrder(),platform:copy.platform,
-      account:copy.account,server_id:null,workspace_id:null,workspace_name:""}));
+    const enriched=window.OmniComposerRich?.applyDetachedOverrides?.(Object.assign(side,{id,order:nextOrder(),platform:copy.platform,
+      account:copy.account,server_id:null,workspace_id:null,workspace_name:""}),copy.platform)||side;
+    posts.push(enriched);
     sideIds.push(id);
   }
   if(sideIds.length)msg+=" "+plural(sideIds.length,"side post","side posts")+" added.";
@@ -3410,6 +3680,7 @@ async function addPostInner(){
   resetEditUI();
   const restoredDraft=restoreStashOrClear(stash);
   renderPosts();renderDash();
+  window.OmniComposerRich?.onPostSaved?.(data,{isServer:false,editing:!!prevEdit});
   const localReview=data.status==="review";
   toast(msg+(localReview?" Saved for local review. No reviewer was notified.":"")+
     (restoredDraft?" Previous draft restored.":"")+(draftSaveFault?" The browser could not update the saved Composer draft.":""),
@@ -3510,12 +3781,14 @@ async function editPost(id,{fromCsvReview=false}={}){
   document.getElementById("p-recycle-until").value=p.recycle_until||"";paintRepeatLimit();
   renderComposerAssignee(p.workspace_id?p.assignee_member_id:localAssignee(p)?.id);
   if(document.getElementById("p-type"))document.getElementById("p-type").value=p.post_type||"post";
-  if(document.getElementById("p-tz")&&p.timezone)document.getElementById("p-tz").value=p.timezone;
+  if(document.getElementById("p-tz")&&p.timezone){const tzVal=normTz38(p.timezone);window.OmniChannelConnect?.ensureTimeZoneOption?.(tzVal);document.getElementById("p-tz").value=tzVal;}
   document.getElementById("p-variant-x").value=(p.variants&&p.variants["X (Twitter)"])||"";
   document.getElementById("p-variant-li").value=p.variants?.["LinkedIn Profile"]||"";
   document.getElementById("p-variant-li-page").value=p.variants?.["LinkedIn Page"]||""; /* Cycle 21 (560) */
   if(window.__clearCrossSelection)window.__clearCrossSelection();
   renderExtraVariants(p.variants||{});
+  window.OmniChannelConnect?.setPlatformMeta?.(p.platform_meta||{},normPlatform(p.platform));
+  window.OmniComposerRich?.setPostFields?.(p);
   syncPlatformPicker();paintTzHint();paintComposerReview();
   document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
   editBaseline=JSON.stringify(collectComposerDraft());
@@ -4899,7 +5172,9 @@ function profileUrl(p){
     if(!/^[A-Za-z0-9._-]+$/.test(u)||!/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(inst))return "";
     return "https://"+inst+"/@"+encodeURIComponent(u);}
   const map={"Instagram":"https://www.instagram.com/"+enc+"/",
+    "Instagram Standalone":"https://www.instagram.com/"+enc+"/",
     "TikTok":"https://www.tiktok.com/@"+enc,
+    "TikTok Business":"https://www.tiktok.com/@"+enc,
     "X (Twitter)":"https://x.com/"+enc,
     "Threads":"https://www.threads.net/@"+enc,
     "YouTube":"https://www.youtube.com/@"+enc,
@@ -4907,6 +5182,11 @@ function profileUrl(p){
     "Reddit":"https://www.reddit.com/user/"+enc,
     "Telegram Channel":"https://t.me/"+enc,
     "Snapchat":"https://www.snapchat.com/add/"+enc,
+    "Farcaster":"https://warpcast.com/"+enc,
+    "Dribbble":"https://dribbble.com/"+enc,
+    "Twitch":"https://www.twitch.tv/"+enc,
+    "Kick":"https://kick.com/"+enc,
+    "VK":"https://vk.com/"+enc,
     "Tumblr":/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(h)?"https://"+enc+".tumblr.com":"", /* Cycle 37 (914): underscore/dot wala subdomain asal nahi banta */
     "Bluesky":(/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(h)
       ?"https://bsky.app/profile/"+enc
@@ -4945,7 +5225,7 @@ function accountRowName(name,handle){
   return name===platform+" — "+String(handle).replace(/^@+/,"")?platform:name;
 }
 // Search shorthand maps to the existing platform; stored identities and provider slugs stay unchanged.
-const matchesAccountPlatformAlias=(platform,query)=>platform==="Google Business Profile"&&(query==="gbp"||query==="gmb");
+const matchesAccountPlatformAlias=(platform,query)=>(platform==="Google Business Profile"&&(query==="gbp"||query==="gmb"))||(platform==="WordPress"&&query==="wp")||(platform==="Dev.to"&&(query==="devto"||query==="forem"))||(platform==="Farcaster"&&(query==="warpcast"||query==="wrapcast"))||(platform==="VK"&&query==="vkontakte");
 function revealSavedAccount(){
   exactAccountSearch=null;
   for(const id of ["acc-search","acc-group","acc-conn"])document.getElementById(id).value="";
@@ -4958,7 +5238,7 @@ function renderAccounts(){
   const q=searchFold(((document.getElementById("acc-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const grp=(document.getElementById("acc-group")||{}).value||"";
   const connF=(document.getElementById("acc-conn")||{}).value||"";
-  const groups={video:["Instagram","YouTube","TikTok","Snapchat"],text:["LinkedIn Profile","LinkedIn Page","X (Twitter)","Threads","Reddit","Bluesky","Mastodon","Tumblr","Pinterest","Facebook Page","Facebook Group","Google Business Profile"],chat:["WhatsApp Business","Telegram Channel","Discord"]};
+  const groups={video:["Instagram","Instagram Standalone","YouTube","TikTok","TikTok Business","Snapchat","Twitch","Kick"],text:["LinkedIn Profile","LinkedIn Page","X (Twitter)","Threads","Reddit","Bluesky","Mastodon","Tumblr","Pinterest","Facebook Page","Facebook Group","Google Business Profile","WordPress","Dev.to","Hashnode","Listmonk","Lemmy","Medium","Nostr","Farcaster","Dribbble","Whop","VK","MeWe","Moltbook"],chat:["WhatsApp Business","Telegram Channel","Discord","Slack"]};
   if(exactAccountSearch&&q!==searchFold(exactAccountSearch.user))exactAccountSearch=null;
   const available=PLATFORMS.map((p,i)=>({p,i})).filter(({p})=>!backend.token||!isUnconnectedStarterAccount(p));
   // Server channels have no local list index. Never route them through local note or delete handlers.
@@ -5045,7 +5325,7 @@ const CONNECTION_FACT={
 };
 const connectionProvider=platform=>{
   const method=PLATFORM_DEFS.find(p=>p.name===platform)?.mcp||"";
-  return method.includes("BulkPublish")?"bulkpublish":method.includes("Upload-Post")?"upload-post":"manual";
+  return method.includes("Direct")?"direct":method.includes("OAuth2")||method.includes("Web3")||method.includes("Claim")?"oauth2":method.includes("BulkPublish")?"bulkpublish":method.includes("Upload-Post")?"upload-post":"manual";
 };
 const isManualConnection=platform=>connectionProvider(platform)==="manual";
 const accountConnectionStatus=(platform,handle)=>{
@@ -5208,7 +5488,7 @@ function renderConnect(){
    </div><div class="acts acts-center">${whatsappLink}${refreshBtn}${publishing}${acts}</div></div>`;}).join("")
     :scope?'<div class="empty"><b>This account is not in this connection list.</b> Return to Accounts or view all connections.</div>'
     :!allRows.length?'<div class="empty"><b>No connections yet.</b> '+(canManage?"Choose a platform and enter your handle.":"Ask an admin or owner to connect a channel.")+'</div>':'<div class="empty"><b>No matching accounts.</b> Change the search or select All statuses.</div>';
-  renderNavCounts();renderBestTimes();
+  renderNavCounts();renderBestTimes();window.OmniChannelConnect?.onConnectRendered?.();
 }
 document.getElementById("connect-list").addEventListener("click",event=>{
   const refreshBtn=event.target.closest("button[data-refresh-connection-id]");
@@ -5264,7 +5544,7 @@ document.getElementById("connect-list").addEventListener("click",event=>{
 });
 async function loadConnections(){
   const seq=++loadSeq.connections;
-  if(!backend.token){connections=[];renderConnect();renderAccountSelect();return;}
+  if(!backend.token){connections=[];renderConnect();renderAccountSelect();window.OmniChannelConnect?.onConnectionsLoaded?.();return;}
   document.getElementById("connection-next").hidden=true;
   if(currentSection==="connect"&&entryTarget()){
     document.querySelector("#s-connect .pagehead .sub").textContent="Checking workspace access for "+entryLabel(entryTarget())+"…";
@@ -5292,7 +5572,7 @@ async function loadConnections(){
     }
     document.getElementById("connect-list").innerHTML=errorRow("Could not load connections.",e.message,"loadConnections");
     return;}
-  renderConnect();renderAccountSelect();
+  renderConnect();renderAccountSelect();window.OmniChannelConnect?.onConnectionsLoaded?.();
   if(currentSection==="accounts")renderAccounts();
 }
 async function addAccountConnect(btn){
@@ -5313,6 +5593,7 @@ async function addAccountConnect(btn){
 async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
   if(backend.token&&!workspaceManager(workspaceId))return toast("Only an admin or owner can manage workspace connections.");
   const provider=connectionProvider(name);
+  if(provider==="direct"){window.OmniChannelConnect?.openDirectDialog?.(name,isPlaceholderHandle(presetHandle)?"":presetHandle,btn);return;}
   if(provider==="manual")return toast(name+" is manual only. Prepare the post here and publish it yourself.");
   const handleInput=useExactHandle?presetHandle:await askPrompt(name+": enter the account handle, e.g. @example",isPlaceholderHandle(presetHandle)?"":(presetHandle||""));
   if(handleInput===null)return;
@@ -5890,6 +6171,9 @@ async function mergeTeamPosts(){
           status:x.status,...repeatFields(x),recycle_until:invalidRepeatLimit(x)?undefined:x.recycle_until||undefined,workspace_id:null,workspace_name:"",assignee_member_id:null,
           post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi",review_decision_version:undefined,
           history:parseJsonEarly(x.history,[]),variants:parseJsonEarly(x.variants,{}),
+          ...(Object.keys(parseJsonEarly(x.platform_meta,{})).length?{platform_meta:parseJsonEarly(x.platform_meta,{})}:{}),
+          ...sanitizeRichPostFields(x),
+          ...(x.creation_method&&x.creation_method!=="ui"?{creation_method:window.OmniChannelConnect?.normalizeCreationMethod?.(x.creation_method)||x.creation_method}:{}),
           result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0}); /* Cycle 15 (399) */
         moves.push({target,remote:true});changed=true;return target;
       }
@@ -5915,6 +6199,9 @@ async function mergeTeamPosts(){
         author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,
         post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi", /* Cycle 15 (399) */
         history:parseJson(x.history,[]),variants:parseJson(x.variants,{}),
+        ...(Object.keys(parseJson(x.platform_meta,{})).length?{platform_meta:parseJson(x.platform_meta,{})}:{}),
+        ...sanitizeRichPostFields(x),
+        ...(x.creation_method&&x.creation_method!=="ui"?{creation_method:window.OmniChannelConnect?.normalizeCreationMethod?.(x.creation_method)||x.creation_method}:{}),
         result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0};
       const at=view.findIndex(p=>p.server_id===x.id),existing=view[at];
       if(existing){
@@ -8619,7 +8906,7 @@ function validateBackupPreferences(extra){
         "sm-account-overrides":v=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length<=100&&Object.entries(v).every(([k,val])=>/^\d+$/.test(k)&&val&&typeof val==="object"&&typeof val.name==="string"&&typeof val.user==="string"&&hasVisible(val.name)&&!invisibleHandle(val.user)&&charCount(val.name)<=120&&charCount(val.user)<=120&&!!val.user.trim() /* Cycle 31 (775) */&&!hasBadChars(val.name)&&!hasBadChars(val.user)),
         "sm-account-queue-times":v=>Array.isArray(v)&&v.length<=100&&cleanAccountQueueTimes(v).length===v.length,
         "sm-queue-slots":v=>Array.isArray(v)&&v.length<=24&&v.every(t=>normTime(t)), /* Cycle 38 (935) */
-        "sm-tz":v=>typeof v==="string"&&normTz38(v)&&["asia/karachi","asia_karachi","karachi_pakistan","asia/dubai","asia_dubai","dubai_uae" /* Cycle 40 (963) */,"europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(v.trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_")),
+        "sm-tz":v=>typeof v==="string"&&(!!window.OmniChannelConnect?.isValidTimeZone?.(v.trim())||(normTz38(v)&&["asia/karachi","asia_karachi","karachi_pakistan","asia/dubai","asia_dubai","dubai_uae" /* Cycle 40 (963) */,"europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(v.trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_")))),
         "sm-contacts":v=>okObjList(v,2000),
         "sm-competitors":v=>okObjList(v,200),
         "sm-competitors-meta":v=>isPlainObj(v)&&Object.keys(v).length<=64,
@@ -9033,23 +9320,27 @@ const PV_SVG={
   upload:'<svg class="pv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'
 };
 const PV_SLUGS={
-  "Instagram":"instagram","Facebook Page":"facebook","Facebook Group":"facebook-group",
+  "Instagram":"instagram","Instagram Standalone":"instagram-standalone","Facebook Page":"facebook","Facebook Group":"facebook-group",
   "LinkedIn Profile":"linkedin","LinkedIn Page":"linkedin-page","YouTube":"youtube",
-  "TikTok":"tiktok","X (Twitter)":"x","Threads":"threads","Pinterest":"pinterest",
+  "TikTok":"tiktok","TikTok Business":"tiktok-business","X (Twitter)":"x","Threads":"threads","Pinterest":"pinterest",
   "Snapchat":"snapchat","WhatsApp Business":"whatsapp","Telegram Channel":"telegram",
   "Discord":"discord","Reddit":"reddit","Google Business Profile":"gbp",
-  "Bluesky":"bluesky","Mastodon":"mastodon","Tumblr":"tumblr"
+  "Bluesky":"bluesky","Mastodon":"mastodon","Tumblr":"tumblr",
+  "WordPress":"wordpress","Dev.to":"devto","Hashnode":"hashnode",
+  "Listmonk":"listmonk","Slack":"slack","Lemmy":"lemmy","Medium":"medium","Nostr":"nostr",
+  "Farcaster":"farcaster","Dribbble":"dribbble","Twitch":"twitch","Kick":"kick",
+  "Whop":"whop","VK":"vk","MeWe":"mewe","Moltbook":"moltbook"
 };
 function pvPlatformSpec(plat,postType,chosenAccount,info,connNote){
   const slug=PV_SLUGS[plat]||"generic";
   const previewLabel="Preview";
-  const isStory=postType==="story"&&["instagram","facebook","facebook-group","snapchat"].includes(slug);
-  const isReel=postType==="reel"&&["instagram","facebook","facebook-group","youtube","tiktok"].includes(slug);
-  const isVertical=slug==="tiktok"||slug==="snapchat"||isStory||isReel;
+  const isStory=postType==="story"&&["instagram","instagram-standalone","facebook","facebook-group","snapchat"].includes(slug);
+  const isReel=postType==="reel"&&["instagram","instagram-standalone","facebook","facebook-group","youtube","tiktok","tiktok-business"].includes(slug);
+  const isVertical=slug==="tiktok"||slug==="tiktok-business"||slug==="snapchat"||isStory||isReel;
   const isCarousel=postType==="carousel"&&!isVertical;
   const act=(ico,label)=>`<span class="pv-act">${PV_SVG[ico]}${label?`<span>${label}</span>`:""}</span>`;
   let metaHtml="",rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsH}</span>`,actionsHtml="",railHtml="",topBarHtml="",bottomExtraHtml="";
-  if(slug==="instagram"){
+  if(slug==="instagram"||slug==="instagram-standalone"){
     metaHtml=`${isReel?"Reel · ":isStory?"Story · ":isCarousel?"Carousel · ":""}${previewLabel}${esc(connNote)}`;
     if(isStory){
       topBarHtml=`<div class="pv-story-bars" aria-hidden="true"><span class="pv-story-seg pv-story-seg-on"></span><span class="pv-story-seg"></span><span class="pv-story-seg"></span></div>`;
@@ -9086,7 +9377,7 @@ function pvPlatformSpec(plat,postType,chosenAccount,info,connNote){
       rightHtml=`<span class="pv-more" aria-hidden="true">${PV_SVG.dotsV}</span>`;
       actionsHtml=`<div class="pv-actions pv-actions-chips" aria-hidden="true"><span class="pv-chip-act">${PV_SVG.thumbUp}<span>Like</span></span><span class="pv-chip-act">${PV_SVG.shareCurved}<span>Share</span></span><span class="pv-chip-act">${PV_SVG.bookmark}<span>Save</span></span></div>`;
     }
-  }else if(slug==="tiktok"){
+  }else if(slug==="tiktok"||slug==="tiktok-business"){
     metaHtml=`${postType==="carousel"?"Photo mode":"For You"} · ${previewLabel}${esc(connNote)}`;
     rightHtml=`<span class="pv-pill-follow" aria-hidden="true">Follow</span>`;
     railHtml=`<div class="pv-vrail" aria-hidden="true">${act("heart","Like")}${act("comment","Comment")}${act("bookmark","Save")}${act("shareCurved","Share")}<span class="pv-disc" aria-hidden="true">${PV_SVG.music}</span></div>`;
@@ -9197,7 +9488,7 @@ function pvSpecific(plat,youtubeTitle){
     "WhatsApp Business":"<b>WhatsApp:</b> Use WhatsApp Automation for messages and templates. This is not a feed preview."};
   return map[plat]?'<div class="pv-specific">'+map[plat]+"</div>":"";
 }
-const MEDIA_SIZES={"Instagram":"1080x1350 photo, 1080x1920 reel","YouTube":"1280x720 thumbnail, video 1920x1080","TikTok":"1080x1920 video","Pinterest":"1000x1500 pin","LinkedIn Profile":"1200x627 photo","Facebook Page":"1200x630 photo","X (Twitter)":"1600x900 photo"};
+const MEDIA_SIZES={"Instagram":"1080x1350 photo, 1080x1920 reel","Instagram Standalone":"1080x1350 photo, 1080x1920 reel","YouTube":"1280x720 thumbnail, video 1920x1080","TikTok":"1080x1920 video","TikTok Business":"1080x1920 video","Pinterest":"1000x1500 pin","LinkedIn Profile":"1200x627 photo","Facebook Page":"1200x630 photo","X (Twitter)":"1600x900 photo","Dribbble":"800x600 or 400x300 shot"};
 function renderPreview(){
   paintComposerReview();
   const plat=previewPlatform||document.getElementById("p-platform").value;
@@ -10403,7 +10694,16 @@ function personalSyncChunks(titleSchema=0,repeatSchema=0){
         /* Cycle 15 (405): local photo server par nahi jati, us
            ki wajah se poora posts sync nahi girta. Photo yahin rehti hai. */
         media:/^data:/.test(p.media||"")?"":(p.media||""),
-        history:JSON.stringify(p.history||[]),variants:JSON.stringify(p.variants||{})});
+        history:JSON.stringify(p.history||[]),variants:JSON.stringify(p.variants||{}),
+        ...(p.platform_meta&&Object.keys(p.platform_meta).length?{platform_meta:JSON.stringify(p.platform_meta)}:{}),
+        ...(Array.isArray(p.thread_items)&&p.thread_items.length?{thread_items:p.thread_items}:{}),
+        ...(p.alt_texts?{alt_texts:p.alt_texts}:{}),
+        ...(p.post_group_id?{post_group_id:p.post_group_id}:{}),
+        ...(p.signature_id?{signature_id:p.signature_id}:{}),
+        ...(p.customer_id?{customer_id:p.customer_id}:{}),
+        ...(p.repeat_every_days?{repeat_every_days:p.repeat_every_days}:{}),
+        ...(p.thread_delay_minutes?{thread_delay_minutes:p.thread_delay_minutes}:{}),
+        ...(Array.isArray(p.tag_ids)&&p.tag_ids.length?{tag_ids:p.tag_ids}:{})});
         delete row.id;delete row.order;delete row.workspace_name;delete row.media_items;
         if(titleSchema===PERSONAL_POST_TITLE_SCHEMA)row.youtube_title=p.youtube_title||null;
         else delete row.youtube_title;
@@ -11390,6 +11690,7 @@ async function openShareView(){
       `<div class="item"><div class="main"><div class="meta"><span>${esc(c.name||"Client")}</span><span>${esc(dec[c.decision]||c.decision)}</span></div>`
       +(c.body?`<div class="text">${esc(c.body)}</div>`:"")+`</div></div>`).join("");
     if(!dlg.open)dlg.showModal();
+    window.OmniComposerRich?.onShareViewOpened?.({token,be,post:p,data:d});
   }catch(e){if(seq===shareLoadSeq)shareUnavailable({retryable:true});}
   finally{clearTimeout(timer);}
 }
@@ -11651,7 +11952,7 @@ async function applyTryIt(){
     :document.getElementById("p-status").value==="posted"?"Posted records are for one account at a time. Choose Draft or Ready to queue side posts.":"";
   function applyCrossState(list,accounts){
     crossSel.clear();Object.keys(recipients).forEach(key=>delete recipients[key]);
-    for(const name of Array.isArray(list)?list.slice(0,19):[]){
+    for(const name of Array.isArray(list)?list.slice(0,PLATFORM_DEFS.length):[]){
       if(!isCrossPlatform(name))continue;
       crossSel.add(name);
       if(accounts&&Object.hasOwn(accounts,name)&&typeof accounts[name]==="string"&&accounts[name].length<=240)recipients[name]=accounts[name];
@@ -12288,10 +12589,96 @@ async function applyTryIt(){
       el.src=value;
     });
   }
+  window.OmniAppHooks=Object.freeze({
+    beFetch,
+    getBackend:()=>backend,
+    getWorkspaceId:()=>workspaceId,
+    getWorkspaces:()=>workspaces.slice(),
+    canManage:()=>workspaceManager(workspaceId),
+    workspaceRole:ws=>workspaceRole(ws),
+    getPosts:()=>posts,
+    getPlatforms:()=>PLATFORM_DEFS.slice(),
+    getAccounts:()=>PLATFORMS.slice(),
+    getConnections:()=>connections.slice(),
+    reloadConnections:()=>loadConnections(),
+    reloadTeamPosts:()=>mergeTeamPosts(),
+    renderPosts:()=>renderPosts(),
+    renderCal:()=>renderCal(),
+    renderDash:()=>renderDash(),
+    renderAccounts:()=>renderAccounts(),
+    savePersonalPosts:()=>store.set("sm-posts",posts),
+    updateLocalPostSchedule:(id,date,time)=>{
+      const p=posts.find(x=>x.id===id);
+      if(!p||p.status==="posted"||p.workspace_id||p.server_id)return {ok:false,reason:p?.status==="posted"?"posted":"not_local"};
+      if(!validDate(date))return {ok:false,reason:"invalid_date"};
+      if(time&&!validTime(time))return {ok:false,reason:"invalid_time"};
+      if(!personalQueueWriteAllowed())return {ok:false,reason:"storage_conflict"};
+      const oldDate=p.date,oldTime=p.time,oldHistory=p.history;
+      p.history=[...(p.history||[])];
+      p.date=date;
+      if(time!==undefined&&time!=="")p.time=time;
+      addHistory(p,"Scheduled date moved from "+(oldDate||"unscheduled")+" to "+date+(time?" "+time:""));
+      if(!store.set("sm-posts",posts)){p.date=oldDate;p.time=oldTime;p.history=oldHistory;return {ok:false,reason:"save_failed"};}
+      renderCal();renderPosts();renderDash();
+      return {ok:true,oldDate,oldTime,post:p};
+    },
+    applyServerRescheduledPost:(id,serverPost)=>{
+      const p=posts.find(x=>x.id===id||x.server_id===serverPost?.id);
+      if(!p||!serverPost)return false;
+      p.date=serverPost.date||p.date;
+      p.time=serverPost.time||p.time;
+      if(serverPost.timezone)p.timezone=serverPost.timezone;
+      renderCal();renderPosts();renderDash();
+      return true;
+    },
+    getCalendarState:()=>({calView,calAnchor,date:calendarDate(),workspace:(document.getElementById("cal-workspace")||{}).value||""}),
+    setCalendarAnchor:ds=>{calAnchor=ds||"";},
+    openCalPost:id=>openCalPost(id),
+    calDay:ds=>calDay(ds),
+    openSection:(s,opts)=>openSection(s,opts),
+    openSettings:focus=>openSettings(focus),
+    toast,
+    askConfirm,
+    saveComposerDraft,
+    renderPreview,
+    updateCount,
+    paintTzHint,
+    paintComposerReview,
+    clearChangedComposerFieldError,
+    getEditId:()=>editId,
+    addDaysISO,
+    karachiDate,
+    todayInTz,
+    validDate,
+    validTime,
+    statusLabel:s=>STATUS_LABEL[s]||s,
+    resolvePlatform,
+    platformLimit:name=>LIMITS[resolvePlatform(name)||name]||2200,
+    captionLength:(plat,txt)=>captionLength(plat,txt),
+    effectiveVariant:p=>effectiveVariant(p),
+  });
+  window.dispatchEvent(new CustomEvent("omni:app-hooks-ready"));
+  window.OmniChannelConnect?.init({
+    beFetch,
+    getBackend:()=>backend,
+    getWorkspaceId:()=>workspaceId,
+    canManage:()=>workspaceManager(workspaceId),
+    getConnections:()=>connections,
+    reloadConnections:()=>loadConnections(),
+    toast,
+    askConfirm,
+    openSection,
+    openSettings,
+    saveComposerDraft,
+    renderPreview,
+    connectStandardPlatform:(name,handle,btn)=>connectPlatform(name,handle,btn,false),
+  });
   const tz=document.getElementById("p-tz");
   if(tz){let draftTz="";try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
       if(dv2&&dv2.tz)draftTz=dv2.tz;}catch(e){}
-    tz.value=draftTz||store.get("sm-tz","Asia/Karachi");
+    const initTz=normTz38(draftTz||store.get("sm-tz","Asia/Karachi"));
+    window.OmniChannelConnect?.ensureTimeZoneOption?.(initTz);
+    tz.value=initTz;
     tz.addEventListener("change",()=>{store.set("sm-tz",tz.value);paintTzHint();});
     paintTzHint();}
   const platSel=document.getElementById("p-platform");

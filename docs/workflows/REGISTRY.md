@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-17
 **Author**: Workflow Architect (with Reality Checker pass)
-**Baseline Commit**: `808d2ee` (`origin/main`, `omnisocial-v41-r199`)
+**Baseline Commit**: `main` (`omnisocial-v41-r204`, merged Phases 0–7 + RC-6/RC-10)
 **Scope**: Full stack — OmniSocial Backend (`backend/src/`), WhatsApp Companion API (`whatsapp-tool/apps/api/src/`), Offline-First Frontend App (`index.html`, root `*.js`, `sw.js`), and Public Marketing Website (`website/`).
 
 ---
@@ -24,7 +24,7 @@
 - [x] Offline service worker & CSP headers (`sw.js`, 15 HTML pages)
 
 ### Data Layer Scanned
-- [x] All 25 SQLite tables & 30 migrations (`backend/src/db.js`, `PRAGMA user_version = 30`)
+- [x] All 80 SQLite tables & 34 migrations (`backend/src/db.js`, `PRAGMA user_version = 34`)
 - [x] All 4 PostgreSQL migrations (`whatsapp-tool/apps/api/migrations/0001..0004_*.sql`)
 - [x] All status enums, foreign keys, and SQLite triggers (`keep_carousel_references_with_draft`, `workspace_assignee_no_viewers`, `trg_*_updated`)
 - [x] All client storage namespaces (`localStorage` `sm-*`, `sessionStorage`, IndexedDB `omnisocial-media-v1`, OPFS)
@@ -91,7 +91,7 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 | W-44 | Shared WhatsApp Human Takeover / Resume | `WORKFLOW-whatsapp-shared-inbox-and-companion.md` | Approved | `POST .../whatsapp/inbox/:convId/takeover` | Bound Workspace Editor+ | 2026-12-17 |
 | W-45 | Shared WhatsApp Reply Dispatch | `WORKFLOW-whatsapp-shared-inbox-and-companion.md` | Approved | `POST .../whatsapp/inbox/:convId/reply` | Bound Workspace Editor+ | 2026-12-17 |
 | W-46 | Shared WhatsApp Internal Whisper Notes | `WORKFLOW-whatsapp-shared-inbox-and-companion.md` | Approved | `POST\|DELETE .../whatsapp/inbox/:convId/notes*` | Bound Workspace Editor+ / Author / Manager | 2026-12-17 |
-| W-47 | Direct Zero-Audit Publishers (10 Adapters) | `WORKFLOW-direct-zero-audit-publishing.md` | Approved | `GET/POST /api/connections/direct*` + `scheduler.js` `publishDirectConnectionPost()` | Admin+ / Background Worker | 2026-12-17 |
+| W-47 | Direct Zero-Audit Publishers (11 Adapters) | `WORKFLOW-direct-zero-audit-publishing.md` | Approved | `GET/POST/PATCH /api/connections/direct*` + `scheduler.js` `publishDirectConnectionPost()` | Admin+ / Background Worker | 2026-12-17 |
 | W-48 | Public YouTube Top-Level Comments Viewer | `WORKFLOW-youtube-comments-and-manual-inbox.md` | Approved | `GET /api/comments/youtube?video_id=...` | Allowlisted User | 2026-12-17 |
 | W-49 | Token Encryption Key Rotation CLI | `WORKFLOW-oauth-connections-and-key-rotation.md` | Approved | `node backend/src/rotate-keys.js` | Server Operator | 2026-12-17 |
 | W-50 | Durable SQLite Snapshot CLI | `WORKFLOW-operator-cli-mcp-and-companion-ops.md` | Approved | `node backend/scripts/snapshot-sqlite.cjs` | Server Operator | 2026-12-17 |
@@ -239,8 +239,8 @@ Status values: `Approved` | `Review` | `Draft` | `Missing` | `Deprecated`
 ## Registry Maintenance & Audit Summary
 
 - **Total Discovered Workflows:** **75 / 75 Approved (`0` Missing)** across 16 build-ready tree specifications in `docs/workflows/WORKFLOW-*.md` (11 core/subsystem specs + 5 newly completed specs closing all 12 previously `Missing` rows: `W-04`, `W-25`, `W-26`, `W-27`, `W-47`, `W-48`, `W-50`, `W-51`, `W-52`, `W-63`, `W-71`, `W-75`).
-- **Reality Checker Pass #2 (`omnisocial-v41-r198`–`r199`, 2026-12-17):** Surfaced and remediated all remaining deferred & cross-stack defects on top of the initial 68-defect pass: DNS-resolution SSRF guard (`ssrf_blocked`) & `onBeforeSend` point-of-no-return hold in `direct-publishers.js`/`scheduler.js`, `duePosts` `opts.tokenKey` recovery, `POST /api/connections/direct` `BEGIN IMMEDIATE` + all 10 platform aliases + multi-workspace ambiguity + impossible calendar-date expiry guard, `POST /api/analytics/refresh` `BEGIN IMMEDIATE`, `/api/analytics/summary` & `app.js` bare-`"@"` rollup parity, WhatsApp Companion `/audit` integer `limit` + `/ready` resilient `ping().catch(() => false)`, explicit operator hold-resolution endpoint `POST /api/queue/:postId/resolve-hold` (`RC-6`), end-to-end WhatsApp reply `Idempotency-Key` deduplication (`RC-10A`), and non-blocking post-persistence `POST /webhooks/whatsapp` fast-ACK pipeline with per-conversation `KeyedLock` & graceful shutdown drain (`RC-10B`).
-- **Zero `Missing` Workflows & Zero Deferred High Findings Remaining:** All 4 views (By Workflow, By Component, By User Journey, By State) are cross-referenced against `PRAGMA user_version = 30` and verified by automated regression suites.
+- **Reality Checker Pass #2 (`omnisocial-v41-r198`–`r204`, 2026-12-17):** Surfaced and remediated all remaining deferred & cross-stack defects on top of the initial 68-defect pass: DNS-resolution SSRF guard (`ssrf_blocked`) & `onBeforeSend` point-of-no-return hold in `direct-publishers.js`/`scheduler.js`, `duePosts` `opts.tokenKey` recovery, `POST /api/connections/direct` `BEGIN IMMEDIATE` + all 10 platform aliases + multi-workspace ambiguity + impossible calendar-date expiry guard, `POST /api/analytics/refresh` `BEGIN IMMEDIATE`, `/api/analytics/summary` & `app.js` bare-`"@"` rollup parity, WhatsApp Companion `/audit` integer `limit` + `/ready` resilient `ping().catch(() => false)`, explicit operator hold-resolution endpoint `POST /api/queue/:postId/resolve-hold` (`RC-6`), end-to-end WhatsApp reply `Idempotency-Key` deduplication (`RC-10A`), and non-blocking post-persistence `POST /webhooks/whatsapp` fast-ACK pipeline with per-conversation `KeyedLock` & graceful shutdown drain (`RC-10B`), alongside full Postiz Parity Phases 0–7 (`37` channels, `v34`, `80` tables).
+- **Zero `Missing` Workflows & Zero Deferred High Findings Remaining:** All 4 views (By Workflow, By Component, By User Journey, By State) are cross-referenced against `PRAGMA user_version = 34` and verified by automated regression suites.
 
 ---
 
