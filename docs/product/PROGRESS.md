@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Start an import with a Posts CSV template
+
+- [Download/re-import proof](QA-DOWNLOAD-POSTS-CSV-TEMPLATE.md): one template action beside Library import, even before the first post. Example stays a Personal Draft with no account or date. The download never reads existing records or contacts a provider.
+
 ## Dec 18 — Keyboard focus stays visible after saving a draft
 
 - [Keyboard and reflow evidence](QA-QUEUE-KEYBOARD-FOCUS-NOTICE.md): a retained save receipt no longer covers focused Queue Edit or its Caption handoff in the tested viewport. No scroll without overlap or on pointer focus. Native 200% zoom and assistive-technology sessions remain to be verified.

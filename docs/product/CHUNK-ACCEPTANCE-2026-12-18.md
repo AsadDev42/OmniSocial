@@ -87,3 +87,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Exact account CSV review](QA-CSV-ACCOUNT-SCOPE.md): mixed platform/timezone, duplicate and malformed rows, Cancel/retry, exact account warning and draft reload verified. Team, Google Sheets, editable mappings and provider imports are not covered.
 
 - [Keyboard-only first draft](QA-QUEUE-KEYBOARD-FOCUS-NOTICE.md): 48 accessibility-tree checks across four actual Chromium journeys, including narrow reflow and a separate pointer guard. No claim of native browser zoom or screen-reader acceptance.
+
+- [Download a first posts CSV template](QA-DOWNLOAD-POSTS-CSV-TEMPLATE.md): actual file from Library re-imported in an independent fresh browser profile; cancel, exact draft reload, and a duplicate retry checked at three widths. Spreadsheet applications and cloud/Team import are outside this result.

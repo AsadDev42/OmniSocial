@@ -10778,6 +10778,23 @@ function downloadText(name,text,type){
   a.href=URL.createObjectURL(new Blob(["\uFEFF"+text],{type:type||"text/csv;charset=utf-8"})); /* Cycle 35 (867) */
   a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+function mountPostsCsvTemplate(){
+  const importer=document.querySelector('#s-library input[data-act="importCSV"][data-args*="posts"]')?.closest("label");
+  if(!importer||document.getElementById("posts-csv-template"))return;
+  const button=document.createElement("button");
+  button.id="posts-csv-template";button.type="button";button.className="plain small";
+  button.textContent="Download posts CSV template";
+  button.addEventListener("click",()=>{
+    // Fixed example: never read user data or invent a destination or schedule.
+    const rows=[
+      ["platform","text","account","date","time","timezone","status","comment"],
+      ["Instagram","Example draft: replace this caption, then add your own posts.","","","","UTC","draft",""]
+    ];
+    downloadText("omnisocial-posts-template.csv",rows.map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n");
+  });
+  importer.after(button);
+}
+mountPostsCsvTemplate();
 function exportCSV(kind){
   if(kind==="posts"){
     const personal=posts.filter(p=>!p.workspace_id);
