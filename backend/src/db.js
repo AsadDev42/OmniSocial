@@ -136,12 +136,19 @@ function openDb(file, options = {}) {
   // ASCII case milata tha, 'äbc' se 'ÄBC' wali post milti hi nahi thi.
   // Cycle 32 (811), Cycle 33 (818), Cycle 34 (840), Cycle 35 (857)
   db.function('omni_search', { deterministic: true }, normalizeSearchText);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;'); // Cycle 8 (242): scheduler+API aik saath likhein to foran SQLITE_BUSY nahi
-  migrate(db);
-  if (options && options.enableNormShadowColumns === true) {
-    ensureNormShadowColumns(db);
+  try {
+    // WAL initialization can itself need a lock (including recovery on Windows).
+    // Install the existing wait policy before any lock-taking startup work.
+    db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    migrate(db);
+    if (options && options.enableNormShadowColumns === true) {
+      ensureNormShadowColumns(db);
+    }
+    return db;
+  } catch (err) {
+    try { db.close(); } catch { /* Preserve the original initialization error. */ }
+    throw err;
   }
-  return db;
 }
 
 // Removing the last policy must not send held Personal posts via a surviving

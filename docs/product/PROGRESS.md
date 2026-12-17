@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 17 — Coordinated Windows CI recovery
+
+The local companion continued from `bdbc796` (r234) and reproduced the two Windows Meta Inbox CI failure causes. SQLite now installs its existing busy timeout before WAL startup and closes failed startup handles. The restart fixture closes its databases before directory removal. The actual lock regression fails before and passes after the change; 21 focused tests, the full 829-test backend suite, and all six workflow checks pass locally. [Exact evidence and limits](QA-WINDOWS-META-INBOX-CI.md). Node 22 receipt-test compatibility is owned by the existing OmniSocial chat in a separate patch; neither scope is a provider or deployment certification.
+
 ## Dec 17 — Compose, delivery, support and navigation (r227–r233)
 
 - Personal WebM originals survive Queue reload; Team Studio Reel drafts retain a private original instead of an expiring URL. Team carousel revisions keep stale reviewer/client decisions from applying to newer files.

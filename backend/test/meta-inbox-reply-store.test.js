@@ -23,8 +23,16 @@ function scope(db, label = 'owner') {
 test('crashed attempts remain blocked across restart, fresh keys, second editors and Page relinks', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meta-journal-restart-'));
   const file = path.join(dir, 'fixture.sqlite');
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const db = openDb(file);
+  let db;
+  let reopened;
+  t.after(() => {
+    try { if (db) db.close(); } finally {
+      try { if (reopened) reopened.close(); } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  });
+  db = openDb(file);
   const input = scope(db);
   const editor = addUser(db, 'editor');
   const addConnection = handle => db.prepare(`INSERT INTO social_connections
@@ -35,9 +43,9 @@ test('crashed attempts remain blocked across restart, fresh keys, second editors
   assert.equal(first.kind, 'claimed');
   assert.equal(first.attempt.state, 'dispatching');
   db.close();
+  db = null;
 
-  const reopened = openDb(file);
-  t.after(() => reopened.close());
+  reopened = openDb(file);
   const next = journal(reopened);
   reopened.prepare('DELETE FROM social_connections WHERE id=?').run(original);
   const relinked = reopened.prepare(`INSERT INTO social_connections

@@ -1,5 +1,9 @@
 # Product and technical QA
 
+## Dec 17 — Windows Meta Inbox CI recovery
+
+[Reproduction and verification](QA-WINDOWS-META-INBOX-CI.md) documents the reply-journal cleanup and SQLite startup-lock fixes against `bdbc796`. Focused local Windows checks pass 21/21 and the workflow gate passes 6/6. GitHub Node 24 and real provider verification remain separate.
+
 ## Dec 17 — Remaining Deferred Findings Remediation: RC-6 & RC-10 (`omnisocial-v41-r199`)
 
 - **Gate verdict:** **PASS** — closed the final 2 deferred High workflow findings (`RC-6` explicit `POST /api/queue/:postId/resolve-hold` operator hold resolution; `RC-10` end-to-end WhatsApp reply `Idempotency-Key` deduplication and non-blocking `POST /webhooks/whatsapp` post-persistence async dispatch with graceful shutdown drain) and synced `docs/workflows/DISCOVERY-AUDIT.md`, `REGISTRY.md`, `WORKFLOW-scheduled-publishing.md`, `WORKFLOW-whatsapp-shared-inbox-and-companion.md`, `sw.js`, and `technical-architecture.drawio` (`r199`).
