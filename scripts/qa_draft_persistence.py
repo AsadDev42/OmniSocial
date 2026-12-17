@@ -41,7 +41,7 @@ def main(c,p,w):
  nav('queue');nav('composer');draft()
  p.reload(wait_until='load');draft();print(w,'PASS all fields + cross after route and reload',flush=True)
  open_edit();L('#p-text').fill('Edit canceled content');L('#p-comment').fill('temporary note')
- L('#cancel-edit').click();draft();print(w,'PASS explicit cancel restores all stashed fields',flush=True)
+ L('#cancel-edit').click();L('#ask-ok').click();draft();print(w,'PASS explicit cancel restores all stashed fields',flush=True)
  open_edit();L('#p-account').select_option('@asadf_creations');L('#p-text').fill('Edit storage-failure QA')
  p.evaluate('() => { window.pass05OriginalSet = Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){ if(k==="sm-posts") throw new DOMException("Synthetic quota", "QuotaExceededError"); return window.pass05OriginalSet.call(this,k,v); }; }')
  L('#add-post-btn').click()
@@ -49,7 +49,7 @@ def main(c,p,w):
  expect(L('#p-text')).to_have_value('Edit storage-failure QA')
  expect(L('#p-account')).to_have_value('@asadf_creations')
  assert p.evaluate('JSON.parse(localStorage.getItem("sm-posts"))[0].text')==POST['text']
- L('#cancel-edit').click();draft();print(w,'PASS failed local post update retains edit in place and restores unrelated draft only after Cancel',flush=True)
+ L('#cancel-edit').click();L('#ask-ok').click();draft();print(w,'PASS failed local post update retains edit in place and restores unrelated draft only after Cancel',flush=True)
  p.evaluate('() => { Storage.prototype.setItem=window.pass05OriginalSet; }')
  open_edit();L('#p-text').fill('Edit committed by QA');L('#add-post-btn').click()
  draft()

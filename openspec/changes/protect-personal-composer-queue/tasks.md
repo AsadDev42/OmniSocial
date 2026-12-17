@@ -6,3 +6,4 @@
 - [x] 2.1 Add browser regression for sibling changes and confirmation-time changes.
 - [x] 2.2 Guard local Compose immediately before mutation in app.js.
 - [x] 2.3 Run stale-edit, CSV, Carousel and workspace checks, recording limits separately.
+- [x] Check dirty and clean Cancel editing, Escape, explicit discard, exact separate draft, and the existing Calendar handoff.

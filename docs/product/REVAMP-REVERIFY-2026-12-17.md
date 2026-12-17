@@ -251,3 +251,13 @@ Overview formerly had three controls for one draft: New post, Write a caption an
 
 The shared header is flatter too. At 843px it uses one row and went from 105px to 64px. At 1025px Search and the utility hit areas no longer overlap. On phones the four controls retain 44px minimum touch targets, with hover, open and focus states. The original logo, actions and keyboard routes are unchanged.
 At short heights, the profile links now wrap inside the popover. A profile refresh preserves the exact focused action and keeps it within the scrollable menu. Keyboard End/Home, Escape, search and back-navigation were exercised at four sizes, including 320×280 and 720×320 at DPR 2.
+
+### 32-chunk status after r255
+
+| Roadmap scope | Count | State |
+|---|---:|---|
+| 01–11: competitor research and requirements crosswalk | 11 | Complete for this planning pass |
+| 12–30: wiring, product flows and redesign | 19 | Work shipped or tested in each; full chunk acceptance remains open |
+| 31–32: independent QA and launch | 2 | Open |
+
+The remaining total is **21**. Recent releases improve the affected rows without closing their broader acceptance criteria: [r249–r253 Planner and workspace flows](QA-VISUAL-DENSITY-2026-12-17.md), [r254 Support draft protection](QA-SUPPORT-DRAFT-EXIT.md), and [r255 unstaffed Support](QA-SUPPORT-STAFF-AVAILABILITY.md). The r255 frontend is live on Pages. These fixture checks do not certify hosted WhatsApp and Meta flows, live analytics, competitor parity, the full navigation or website revamp, or launch.

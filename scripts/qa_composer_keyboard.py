@@ -137,6 +137,7 @@ with sync_playwright() as pw:
     expect(p.locator('#p-text')).to_have_value('Keyboard-only fixture caption')
     p.keyboard.press('End');p.keyboard.insert_text(' edited but not saved')
     hit(p,'#cancel-edit')
+    hit(p,'#ask-ok')
     expect(p.locator('#p-text')).to_have_value('')
     assert storage(p,'sm-posts')[0]['text']=='Keyboard-only fixture caption'
     print(f'{w} cancel edit focus: {p.evaluate("document.activeElement.tagName")} / {active(p)}')

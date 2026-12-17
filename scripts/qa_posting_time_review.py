@@ -135,6 +135,7 @@ def exercise(browser, width):
     expect(l("#add-post-btn")).to_have_text("Save changes")
     assert raw("sm-posts") == queued and raw() == independent
     hit(l("#cancel-edit"))
+    hit(l("#ask-ok"))
     l("#p-platform").select_option("LinkedIn Page")
     l("#p-account").select_option("@fixture_page")
     l("#p-tz").select_option("America/Los_Angeles")

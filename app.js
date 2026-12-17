@@ -3253,8 +3253,21 @@ async function openNewPost(){
   openSection("composer");
   document.getElementById("p-text").focus();
 }
-function cancelEdit(){
-  if(waitForDeviceAttachment())return;
+async function cancelEdit(){
+  if(!editId||askResolve||waitForDeviceAttachment())return;
+  if(addPostBusy)return toast("Wait for this edit to finish saving.");
+  if(composerEditChanged()){
+    const editing=editId,session=personalSyncScope(),stash=preEditDraft,opener=document.getElementById("cancel-edit");
+    const discard=await askConfirm("Discard your unsaved changes to this queued post? The saved post will not change.",{
+      safeDefault:true,okLabel:"Discard changes"
+    });
+    if(currentSection!=="composer"||editId!==editing||preEditDraft!==stash||session!==personalSyncScope()||addPostBusy)return;
+    if(!discard){opener?.focus({preventScroll:true});return;}
+    if(waitForDeviceAttachment())return;
+  }
+  finishComposerCancel();
+}
+function finishComposerCancel(){
   const stash=preEditDraft;resetEditUI();
   const restored=restoreStashOrClear(stash);
   fieldError("");
@@ -4928,7 +4941,10 @@ async function calDay(ds,queueScope=null){
       resetEditUI();
       if(!restoreStashOrClear(current,{persist:false})&&current)applyComposerDraft(current);
       fieldError("");
-    }else cancelEdit();
+    }else{
+      if(waitForDeviceAttachment())return;
+      finishComposerCancel();
+    }
   }
   openSection("composer");
   if(targetDraft)applyComposerDraft(targetDraft);

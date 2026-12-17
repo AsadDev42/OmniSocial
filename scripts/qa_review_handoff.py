@@ -66,7 +66,7 @@ def run_local(b,w):
  card.get_by_role('button',name='Edit',exact=True).click()
  expect(l('#p-text')).to_have_value('Personal local review fixture')
  expect(l('#p-assignee')).to_have_value('42');l('#p-text').fill('Do not keep this test edit')
- l('#cancel-edit').click();expect(l('#p-text')).to_have_value('Keep this unrelated draft')
+ l('#cancel-edit').click();l('#ask-ok').click();expect(l('#p-text')).to_have_value('Keep this unrelated draft')
  p.reload(wait_until='load');expect(l('#p-text')).to_have_value('Keep this unrelated draft')
  nav('queue');expect(card).to_contain_text('Personal local review fixture')
  print(w,'PASS local Review filter, exact assignee, reopen/cancel different draft, reload. No server calls.',flush=True)
