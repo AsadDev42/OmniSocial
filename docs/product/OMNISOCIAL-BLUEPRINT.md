@@ -212,4 +212,4 @@ These are the planned work units, not 32 shipped features. Inventory rows alread
 | 31 | Product and technical QA: independent owner-style journeys, scoped providers, permissions and persistence, desktop/mobile/accessibility, code/contract/performance and the requested 40-review program. No reuse of past counts as fresh evidence. |
 | 32 | Launch gate: confirm test reports, exact main revision and public deployment, operational recovery/rollback and authorized live/provider gates. If a live service is untested, say exactly what remains rather than calling it launch-ready. |
 
-**Start condition:** Asad approves this plan to start implementation. Existing local fix prototypes are not deployed. Do not schedule work or ask him to repeat requirements. The first status after start should distinguish published work, locally proven behavior, and external service gates.
+**Execution:** Asad authorized sequential implementation. Do not schedule work or ask him to repeat requirements. The [evidence and progress register](COMPETITOR-OPERATIONS.md) distinguishes published work, locally proven behavior, and external service gates.
