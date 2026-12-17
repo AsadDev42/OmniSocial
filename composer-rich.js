@@ -2515,7 +2515,7 @@
     if (!composerMain || !mainTextarea) return;
     mounted = true;
 
-    // 1. Detached channel tabs + detached channel pane mounted above caption
+    // 1. Detached channel tabs + detached channel pane mounted after the main caption
     const tabBar = el("div", "cr-channel-tabs");
     tabBar.id = "cr-channel-tabs";
     tabBar.setAttribute("role", "tablist");
@@ -2525,7 +2525,7 @@
     detachedPanel.id = "cr-detached-panel";
     detachedPanel.hidden = true;
 
-    // 2. Adaptive Formatting Toolbar + Emoji Popover mounted right above #p-text
+    // 2. Adaptive Formatting Toolbar + Emoji Popover mounted after caption feedback
     const formatBar = el("div", "cr-format-bar");
     formatBar.id = "cr-format-bar";
 
@@ -2543,13 +2543,8 @@
       }
     });
 
-    const captionLabel = composerMain.querySelector('label[for="p-text"]');
-    if (captionLabel) {
-      captionLabel.before(tabBar, detachedPanel);
-      captionLabel.after(formatBar, emojiPop);
-    } else {
-      mainTextarea.before(tabBar, detachedPanel, formatBar, emojiPop);
-    }
+    const feedback = composerMain.querySelector(".composer-feedback") || mainTextarea;
+    feedback.after(formatBar, emojiPop, tabBar, detachedPanel);
 
     mainTextarea.addEventListener("focus", () => {
       activeTextarea = mainTextarea;

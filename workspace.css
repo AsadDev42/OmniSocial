@@ -480,7 +480,14 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 /* Manual Inbox: short summaries, one reader, a separate recording task. */
 #s-inbox [hidden]{display:none}
 #s-inbox .in-links{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
-#s-inbox .in-links a{padding-inline:0;color:var(--color-accent-hover)}
+#s-inbox #in-sources-toggle{padding-inline:0;color:var(--color-text-secondary)}
+#s-inbox #in-sources-toggle:hover{color:var(--color-text)}
+#s-inbox .in-sources{margin-block-end:var(--space-4);border-block-end:1px solid var(--color-border)}
+#s-inbox .in-sources > :is(.yt-comments,.meta-inbox-reader){
+  min-inline-size:0;margin:0;padding:0;border:0;border-radius:0;background:transparent
+}
+#s-inbox .in-sources > :is(.yt-comments,.meta-inbox-reader)[open]{padding-block-end:var(--space-4)}
+#s-inbox .in-sources > a{display:inline-flex;align-items:center;padding-inline:0;color:var(--color-accent-hover)}
 #s-inbox #manual-inbox-title{width:fit-content}
 #s-inbox time{white-space:nowrap}
 #s-inbox :is(button,a.plain,select,input){min-height:var(--control-height)}
@@ -488,9 +495,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   display:grid;
   grid-template-columns:minmax(20rem,36%) minmax(0,1fr);
   align-items:start;
-  background:var(--card-bg);
-  border:1px solid var(--color-border);
-  border-radius:var(--card-radius);
+  background:transparent;
 }
 #s-inbox #in-results{min-inline-size:0;border-inline-end:1px solid var(--color-border)}
 #s-inbox #in-desk:has(#in-reader[hidden]){grid-template-columns:minmax(0,1fr)}
@@ -501,9 +506,11 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   gap:var(--space-2);
   background:none;
   border:0;
-  padding:var(--space-4);
+  padding-block:0 var(--space-2);
+  padding-inline:0 var(--space-3);
   margin:0;
 }
+#s-inbox #in-desk:has(#in-reader[hidden]) .toolbar{padding-inline-end:0}
 #s-inbox .toolbar :is(select,input){width:100%;min-width:0}
 #s-inbox #in-search{border-radius:var(--space-6);padding-inline:var(--space-4)}
 #s-inbox #in-count{margin:var(--space-1) 0 0;font-variant-numeric:tabular-nums}
@@ -548,7 +555,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2);
   padding:0 var(--space-4) var(--space-4);font-size:var(--text-sm);color:var(--color-text-secondary)
 }
-#s-inbox #inbox-list .empty{margin:var(--space-4)}
+#s-inbox #inbox-list .empty{margin:0;padding-inline:0;border-inline:0;border-radius:0;background:transparent}
 #s-inbox #in-reader{min-width:0;padding:var(--space-5) var(--space-6)}
 #s-inbox #in-reader .in-line{align-items:center;margin-block-end:var(--space-5)}
 #s-inbox #in-reader-title{font-size:var(--text-xl);line-height:1.3;margin:0 0 var(--space-1)}
@@ -652,10 +659,15 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-analytics .an-range{margin:0}
 #s-analytics .an-report-head{
   display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3);justify-content:space-between;
-  border-block-start:1px solid var(--color-border);margin-block-start:var(--space-4);
-  padding-block-start:var(--space-4)
+  margin-block:var(--space-3) var(--space-4)
 }
-#s-analytics .an-report-head a{display:inline-flex;align-items:center;min-block-size:44px;text-decoration:none}
+#s-analytics .an-report-head a:not([hidden]){display:inline-flex;align-items:center;min-block-size:44px;text-decoration:underline;text-underline-offset:.2em}
+#s-analytics #an-first-record{margin-block:var(--space-3)}
+#s-analytics :is(.analytics-entry,.an-top-posts,.an-posting-activity){background:none;border:0;border-radius:0;border-block-start:1px solid var(--color-border);padding:var(--space-4) 0 0;margin-block:var(--space-4);box-shadow:none}
+#s-analytics .analytics-workbench .an-actions{border-block-end:1px solid var(--color-border);padding-block-end:var(--space-3)}
+#s-analytics .an-range .chipbtn{border:0;border-block-end:2px solid transparent;border-radius:0;background:transparent;color:var(--color-text-secondary)}
+#s-analytics .an-range .chipbtn[aria-pressed=true]{color:var(--color-text);border-block-end-color:var(--color-accent)}
+#s-analytics .an-range .chipbtn:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 #s-analytics #an-history-title{scroll-margin-top:88px}
 #s-analytics #an-evidence{display:grid;gap:var(--space-1);overflow-wrap:anywhere}
 #s-analytics #an-evidence h2{font-size:var(--text-lg);font-weight:var(--weight-medium);margin:0}
@@ -697,12 +709,9 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 }
 @media(max-width:700px){
   #s-analytics .pagehead .an-actions{width:100%;justify-content:flex-start}
-  #s-analytics .analytics-workbench{padding:var(--space-4)}
-  #s-analytics .analytics-workbench .an-actions>*{width:100%}
-  #s-analytics .an-range{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #s-analytics .an-range{display:flex;gap:var(--space-1)}
   #s-analytics .an-range .chipbtn{padding-inline:var(--space-1);font-size:var(--text-sm)}
   #s-analytics .an-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #s-analytics .an-filters label:nth-child(-n+2){grid-column:1/-1}
   #s-analytics .an-ranking li{grid-template-columns:minmax(0,1fr) fit-content(42%);gap:var(--space-1) var(--space-2)}
   #s-analytics .an-ranking .bar{grid-area:3/1/4/3}
   #s-analytics .an-ranking .an-origin{grid-column:1/-1;text-align:start}

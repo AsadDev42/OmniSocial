@@ -180,6 +180,7 @@ window.OmniTasks = (() => {
       row.append(toggle, extra);
     }
     if (route === "campaigns") pane.prepend(row);
+    else if (route === "composer") pane.querySelector(".composer-feedback")?.after(row);
     else section.querySelector(".pagehead")?.after(row);
   }
   function commands() {
@@ -239,51 +240,8 @@ window.OmniTasks = (() => {
     }
   }
 
-  function mountComposerQuickPlatforms() {
-    const dest = document.querySelector("#s-composer .post-destination");
-    const select = document.getElementById("p-platform");
-    if (!dest || !select || dest.querySelector(".composer-quick-platforms")) return;
-    const quick = [
-      ["Instagram", "Instagram"],
-      ["LinkedIn Profile", "LinkedIn"],
-      ["X (Twitter)", "X"],
-      ["TikTok", "TikTok"],
-      ["YouTube", "YouTube"],
-      ["Threads", "Threads"]
-    ];
-    const bar = document.createElement("div");
-    bar.className = "composer-quick-platforms";
-    bar.setAttribute("role", "group");
-    bar.setAttribute("aria-label", "Quick platform switcher");
-    const buttons = quick.map(([value, label]) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.dataset.composerQuick = value;
-      btn.textContent = label;
-      btn.setAttribute("aria-pressed", String(select.value === value));
-      btn.addEventListener("click", () => {
-        if (![...select.options].some(o => o.value === value)) return;
-        select.value = value;
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-        sync();
-      });
-      bar.append(btn);
-      return btn;
-    });
-    const sync = () => {
-      for (const btn of buttons) {
-        btn.setAttribute("aria-pressed", String(select.value === btn.dataset.composerQuick));
-      }
-    };
-    select.addEventListener("change", sync);
-    select.addEventListener("destinationchange", sync);
-    dest.prepend(bar);
-    sync();
-  }
-
   function initErgonomics() {
     mountEntryChecks();
-    mountComposerQuickPlatforms();
   }
 
   if (document.readyState === "loading") {

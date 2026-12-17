@@ -87,7 +87,40 @@
   thread.append(threadHeading, threadStatus, messages, olderMessages, replyForm);
   body.append(accountField, modeField, reasons, setup, convGroup, thread, commentView);
   panel.append(summary, help, load, status, body);
-  anchor.after(panel);
+  const whatsapp = anchor.querySelector('.in-links a[href="#whatsapp"]');
+  const desk = screen.querySelector("#in-desk");
+  if (whatsapp && desk) {
+    // Group optional sources without wiring their separate requests together.
+    const sources = create("div", "", "in-sources");
+    sources.id = "in-sources";
+    const toggle = button("Other inbox sources");
+    toggle.className = "plain";
+    toggle.id = "in-sources-toggle";
+    toggle.setAttribute("aria-controls", sources.id);
+    const youtube = screen.querySelector(".yt-comments");
+    whatsapp.before(toggle);
+    sources.append(panel);
+    if (youtube) sources.append(youtube);
+    sources.append(whatsapp);
+    anchor.after(sources);
+    const showSources = open => {
+      sources.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      // Do not close the Meta reader here: its own close action discards
+      // in-memory reply drafts. Hiding the source group is only a layout change.
+      if (!open && youtube) youtube.open = false;
+    };
+    const reconcileSources = () => {
+      toggle.hidden = Boolean(screen.dataset.inboxView);
+      if (toggle.hidden || !screen.classList.contains("active")) showSources(false);
+    };
+    showSources(false);
+    toggle.addEventListener("click", () => showSources(sources.hidden));
+    new MutationObserver(reconcileSources).observe(screen, {
+      attributes: true, attributeFilter: ["class", "data-inbox-view"]
+    });
+    reconcileSources();
+  } else anchor.after(panel);
 
   const context = () => {
     const auth = hooks.getBackend();

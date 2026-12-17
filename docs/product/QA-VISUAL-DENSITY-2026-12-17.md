@@ -28,3 +28,9 @@ We opened each of the 17 app routes in the local planner at 390 and 1440 CSS pix
 Queue proof: `scripts/qa_queue_visual_hierarchy.py` checks the real Queue, one creation action, native filters, keyboard focus, and Calendar/Compose handoff at 320/390/843/1024/1440 in both appearance modes. `scripts/qa_queue_day_compose.py` independently verifies exact Team day and role scope at 320/390/1440 against a fictional local server. The old `qa_queue_filters.py` script's legacy Team fixture cannot select workspace 11 in the current app; its baseline failure is not a new Queue regression or a pass.
 
 No approved logo, design-system assets, Calendar markup, persisted records, provider flows, or API contracts changed in the Queue slice.
+
+### Analytics continued
+
+- Fresh local Analytics now leads to one Record metrics action; the duplicate first-record card is gone. The manual entry is before the separate Queue-derived activity and rankings, so unrelated empty reports no longer block the first observation.
+- Saved reports identify the period and the observation source before the filters. Date ranges retain keyboard selection and use the same underlying report/CSV logic. Analytics no longer stacks outlined report and entry shells.
+- `scripts/qa_analytics_visual_hierarchy.py` exercises empty and populated states in Light and Dark at 320/390/843/1440, including the direct record-entry focus, date-range keyboard selection and the downloaded CSV. No data model, integration or actual provider capability changed.

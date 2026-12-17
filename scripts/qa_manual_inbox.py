@@ -133,6 +133,7 @@ with sync_playwright() as pw:
   expect(L('#manual-inbox-title')).to_be_focused()
   p.reload()
   expect(L('#manual-inbox-title')).to_be_focused()
+  L('#in-sources-toggle').click()
   p.get_by_role('link',name='Go to workspace WhatsApp conversations').click()
   expect(p).to_have_url(base+'#whatsapp')
   expect(L('#wa-inbox-title')).to_be_visible()

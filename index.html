@@ -143,7 +143,7 @@
 <div class="composer-main"><div class="post-destination"><div class="field"><label class="flabel" for="p-platform">Platform</label><select id="p-platform"><option>Instagram</option></select></div><div class="field mw420"><label class="flabel" for="p-account">Account</label>
 <select id="p-account" aria-label="Account for this post"></select>
 </div>
-<button type="button" class="ghost small" id="composer-add-account">Add account</button><p class="field-error" id="p-error" role="alert"></p><p class="hintline" id="account-hint"></p></div><h2 class="composer-settings-title">Write your post</h2>
+<button type="button" class="ghost small" id="composer-add-account">Add account</button><p class="field-error" id="p-error" role="alert"></p><p class="hintline" id="account-hint"></p></div>
 <label class="flabel caption-label" for="p-text">Caption</label>
 <textarea id="p-text" spellcheck="true" required placeholder="Write the opening line of your post"></textarea>
 <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
@@ -423,7 +423,8 @@
 <button type="button" class="ghost small" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Refresh Personal source</button>
 <a class="btn" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics</a>
 </div></div>
-<div class="workspace-form-band analytics-workbench">
+<div class="analytics-workbench">
+<div class="an-report-head"><div id="an-evidence" role="status"></div><a class="plain" href="#an-history-title" data-in-page="an-history-title">View records</a></div>
 <div class="an-filters">
 <label>Platform<select id="a-filter"></select></label>
 <label>Report for<select id="a-scope"></select></label>
@@ -445,7 +446,6 @@
 <button type="button" class="ghost small" data-act="openSettings" data-ev="click" data-args='[true]'>Open settings</button>
 </div>
 </div>
-<div class="an-report-head"><div id="an-evidence" role="status"></div><a class="ghost" href="#an-history-title" data-in-page="an-history-title">View records</a></div>
 <div class="strip" id="an-totals"></div>
 <div id="an-detail"></div>
 </div>
@@ -461,7 +461,7 @@
 <span class="resultcount" id="a-count" role="status"></span>
 <div class="list" id="stats"></div>
 </div>
-<div class="workspace-form-band analytics-entry">
+<div class="analytics-entry">
 <h2 class="sectitle" id="record-metrics-title" tabindex="-1">Record metrics</h2>
 <p class="sub">Dates use Karachi time. Leave unknown metrics blank.</p>
 <div class="row row-end6">

@@ -8253,7 +8253,17 @@ function renderAnalytics(reportRows,futureCount,today,bounds,hasQueueReports){
     <p>${coverage?esc(coverage)+" · CSV includes every matching record.":"No observations in this report."}</p>`
     +(analyticsAccountSet.size&&platform?"<p>Showing only selected accounts on "+esc(platform)+".</p>":"")
     +(analyticsCustomDates?.comparison&&!analyticsPlatform?"<p>Choose one account or platform total to see the date comparison.</p>":"");
-  document.getElementById("an-switcher").hidden=!data.length&&!!stats.length;
+  document.getElementById("an-switcher").hidden=!data.length;
+  let firstRecord=document.getElementById("an-first-record");
+  if(!firstRecord){
+    firstRecord=document.createElement("p");
+    firstRecord.id="an-first-record";
+    firstRecord.className="sub";
+    firstRecord.textContent="No metrics recorded yet. Add a manual observation below, or refresh the Personal source if you’ve connected one.";
+    document.querySelector("#s-analytics .pagehead").after(firstRecord);
+  }
+  firstRecord.hidden=!!stats.length;
+  document.querySelector("#s-analytics .an-report-head a").hidden=!stats.length;
   document.querySelector("#s-analytics .an-history").hidden=!stats.length;
   totEl.hidden=!stats.length;
   document.querySelector("#s-analytics .analytics-workbench").classList.toggle("an-start",!stats.length&&!hasQueueReports);
@@ -8310,8 +8320,6 @@ function renderAnalytics(reportRows,futureCount,today,bounds,hasQueueReports){
     detEl.replaceChildren();
   }
   const switcher=document.getElementById("an-switcher");
-  switcher.querySelector("h2").textContent=stats.length?"Compare accounts":"Start with one observation";
-  switcher.querySelector("p").hidden=!stats.length;
   cmpEl.hidden=!data.length;
   let hint=document.getElementById("an-table-hint");
   if(!hint){
@@ -8320,9 +8328,6 @@ function renderAnalytics(reportRows,futureCount,today,bounds,hasQueueReports){
   }
   hint.hidden=!data.length;
   if(data.length&&!hint.textContent)hint.textContent="Scroll sideways if more metrics are offscreen.";
-  if(!stats.length){
-    cardsEl.innerHTML='<button type="button" class="an-card" data-act="focusStatForm" data-ev="click"><span class="pname">Add first record</span><span class="nodata dblock">Choose an account or platform total, then enter your follower count.</span></button>';
-  }
   cmpEl.innerHTML=data.length?`<table class="an-table"><caption class="sr-only">Platform analytics comparison</caption><thead><tr>
     <th scope="col">Platform</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Growth</th><th scope="col" class="num">Reach</th>
     <th scope="col" class="num">Engagement</th><th scope="col" class="num">Engagement %</th><th scope="col" class="num">Posts</th><th scope="col">Last record</th></tr></thead>
@@ -8720,7 +8725,7 @@ function renderAnalyticsTopPosts(source,bounds,matches){
       <label>Rank by<select id="an-top-metric">${RANKED_POST_METRICS.map(([field,label])=>'<option value="'+field+'">'+label+'</option>').join("")}</select></label>
       </div><p class="an-top-scope sub" aria-live="polite"></p><div class="an-top-list"></div>`;
     section.querySelector("select").addEventListener("change",renderStats);
-    document.getElementById("an-switcher").before(section);
+    document.getElementById("s-analytics").append(section);
   }
   const metric=section.querySelector("select").value,label=RANKED_POST_METRICS.find(([field])=>field===metric)?.[1];
   const list=section.querySelector(".an-top-list"),context=section.querySelector(".an-top-scope");
@@ -8771,7 +8776,7 @@ function renderAnalyticsActivity(source,bounds,matches){
     panel.innerHTML=`<h2 class="sectitle" id="an-activity-title">Recorded posting activity</h2>
       <p class="sub">Personal posts you marked as posted on this device, by the day you recorded them in Karachi time. Not a provider publication count.</p>
       <p class="sub an-activity-summary" aria-live="polite"></p><div class="an-activity-body"></div>`;
-    document.getElementById("an-switcher").before(panel);
+    document.getElementById("s-analytics").append(panel);
   }
   const scope=analyticsScopeTitle(document.getElementById("a-filter").value||"All accounts");
   const summary=panel.querySelector(".an-activity-summary"),target=panel.querySelector(".an-activity-body");

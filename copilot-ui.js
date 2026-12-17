@@ -4078,16 +4078,18 @@
   }
 
   function ensureComposerTriggerMounted() {
-    const addAccBtn = document.getElementById("composer-add-account");
-    if (!addAccBtn || document.getElementById("composer-copilot-btn")) return;
+    const toolsRow = document.querySelector("#s-composer .composer-main > details.composer-tools:not([id]) > .row");
+    if (!toolsRow || document.getElementById("composer-copilot-btn")) return;
     const btn = el("button", "ghost small", "Ask Copilot");
     btn.type = "button";
     btn.id = "composer-copilot-btn";
+    btn.setAttribute("aria-haspopup", "dialog");
+    btn.setAttribute("aria-controls", "copilot-drawer");
     btn.addEventListener("click", () => {
       const plat = document.getElementById("p-platform")?.value || "Instagram";
       openDrawer({ platform: plat, opener: btn });
     });
-    addAccBtn.after(btn);
+    toolsRow.append(btn);
   }
 
   function updateBadgesAndQueueHitl() {

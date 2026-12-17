@@ -179,12 +179,18 @@ body:has(#s-entry.active) aside.app-sidebar:is(:hover,:focus-within){opacity:1}
 #s-composer .previewbox{background:var(--color-surface);box-shadow:var(--ui-shadow)}
 #s-composer #p-text{font-size:15.5px;line-height:1.6;min-height:132px;scroll-margin-bottom:112px}
 #s-composer .charbar{height:5px;border-radius:999px}
-#s-composer .post-destination{border-color:var(--color-border);background:var(--color-surface-deep);padding:14px 16px;border-radius:12px;border:1px solid var(--color-border);margin-bottom:20px}
-#s-composer .post-destination .composer-quick-platforms{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
-#s-composer .post-destination .composer-quick-platforms button{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text-secondary);font:500 13px/1 var(--font-sans);cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}
-#s-composer .post-destination .composer-quick-platforms button:hover{background:var(--color-surface-raised);color:var(--color-text);border-color:var(--color-border-strong)}
-#s-composer .post-destination .composer-quick-platforms button[aria-pressed=true]{background:var(--ui-tint);color:var(--color-accent);border-color:var(--color-accent);font-weight:600}
-@media(pointer:coarse){#s-composer .post-destination .composer-quick-platforms button{min-height:44px;padding:0 14px}}
+#s-composer .composer-main{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+#s-composer .composer>.side{background:transparent;border-color:transparent}
+#s-composer .post-destination{margin-block-end:var(--space-3);padding-block-end:var(--space-2)}
+#s-composer .post-destination #composer-add-account{min-width:0;white-space:nowrap}
+#s-composer .composer-feedback{margin-block-end:var(--space-2)}
+#s-composer :is(.cr-format-bar,.cr-channel-tabs){border:0;border-radius:0;background:transparent;padding-inline:0}
+#s-composer .cr-format-bar button:not([aria-pressed=true]){box-shadow:none}
+#s-composer .task-links{margin-block:var(--space-2)}
+@media (max-width:480px){
+ #s-composer .post-destination{gap:var(--space-2)}
+ #s-composer .post-destination .flabel{margin-block-end:var(--space-1)}
+}
 #s-composer #composer-media-field{border-radius:12px}
 #s-composer .media-dropzone{border:1.5px dashed var(--color-border-strong);border-radius:12px;background:var(--color-surface-deep);padding:14px 16px;transition:border-color 150ms var(--ease),background-color 150ms var(--ease)}
 #s-composer .media-dropzone:hover{border-color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 4%,var(--color-surface-deep))}
