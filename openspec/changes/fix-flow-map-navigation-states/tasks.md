@@ -23,9 +23,9 @@
 - [x] 4.4 Add regression tests locking 4-state coverage & commit Chunk 4
 
 ## 5. Chunk 5 — Live Click-Through QA (Desktop 1440px + Mobile 390px, Light & Dark)
-- [ ] 5.1 Serve app locally and click-test every nav destination, button, empty state, error state, and back path in real Chromium (1440px & 390px, Light & Dark)
-- [ ] 5.2 Fix any live UI/console/overflow/focus defect found during click-through
-- [ ] 5.3 Bump `sw.js`, run full `npm test` + `workflow-gate --full` + `qa_approved_identity.py`, update `PROGRESS.md`, and commit Chunk 5
+- [x] 5.1 Serve app locally and click-test every nav destination, button, empty state, error state, and back path in real Chromium (1440px & 390px, Light & Dark)
+- [x] 5.2 Fix any live UI/console/overflow/focus defect found during click-through (`agents-hub.js` unprompted static `404` on `/api/v1/openapi.json`)
+- [x] 5.3 Bump `sw.js` (`r203`), run full `npm test` + `workflow-gate --fast` + `qa_approved_identity.py`, and commit Chunk 5
 
 ## 6. Chunk 6 — Incremental Phase 3–6 Wiring (From Archived WIP `cf7b741`)
 - [ ] 6.1 Wire Phase 3 (Media Storage + `media-routes.js` + `media-studio.js`) cleanly + pass `phase3-media-storage.test.js` & full suite

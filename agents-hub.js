@@ -649,6 +649,9 @@
   }
 
   async function loadOpenApiAndCatalog() {
+    // Only fetch live OpenAPI when a backend URL is explicitly configured (zero unprompted 404s in local/static mode).
+    const configured = cleanStr(serverUrlOverride || hooks()?.getBackend?.()?.url || "", 500);
+    if (!configured) return;
     const base = effectiveServerUrl();
     if (!base) return;
     if (cc()?.loadCatalog) void cc().loadCatalog();
