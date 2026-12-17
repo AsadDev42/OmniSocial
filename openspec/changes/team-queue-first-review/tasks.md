@@ -1,0 +1,3 @@
+- [x] Reproduce the Personal fallback with separate fresh, signed-in users and real invited memberships.
+- [x] Carry the exact ordinary Team Queue scope and preserve independent drafts.
+- [x] Verify the complete local Editor/Admin journey at 320, 390 and 1440 px.

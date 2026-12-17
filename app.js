@@ -3261,6 +3261,19 @@ async function openNewPost(){
   if(currentSection==="queue"&&queueDate){
     return calDay(queueDate,queueEntryScope(history.state?.omniQueue));
   }
+  const teamFilter=()=>currentSection==="queue"&&!queueDate&&!queueEntryPostId
+    &&document.getElementById("s-queue").classList.contains("active")?document.getElementById("q-workspace").value:"";
+  const selected=teamFilter(),team=serverId(selected)?selected:"";
+  const session=team?personalSyncScope():"";
+  const canWrite=()=>["owner","admin","editor"].includes(workspaceRole(team));
+  const teamCurrent=()=>team===teamFilter()&&team===String(workspaceId)&&
+    session===personalSyncScope()&&canWrite()&&!needsWorkspaceSetup("composer");
+  const stale=()=>toast("The Team queue changed. Open the intended workspace and try again.");
+  if(team){
+    if(!canWrite())return toast("You can’t create posts in this workspace. Choose Personal or a workspace where you can edit.");
+    if(team!==String(workspaceId))return toast("Activate "+workspaceName(Number(team))+" in Team first to use its accounts for this post.");
+    if(!teamCurrent())return stale();
+  }
   if(editId){
     if(waitForDeviceAttachment())return;
     if(addPostBusy||savedComposerCaches.has(editId))
@@ -3271,9 +3284,27 @@ async function openNewPost(){
     const message="Leave the current edit? Unsaved changes to the queued post will be lost. "+next;
     if(!await askConfirm(message,{safeDefault:true,okLabel:"Leave edit"}))return;
     if(editId!==editing||currentSection!==from||addPostBusy)return;
+    if(team&&!teamCurrent())return stale();
     resetEditUI();
     if(!restoreStashOrClear(stash,{persist:false})&&stash)applyComposerDraft(stash);
     fieldError("");
+  }
+  if(team){
+    const scope=document.getElementById("p-workspace");
+    if(scope.value!==team){
+      if(waitForDeviceAttachment())return;
+      const draft=collectComposerDraft(),visible=JSON.stringify(draft);
+      if(draftHasContent({...draft,workspace:""})){
+        const prior=draft.workspace?workspaceName(Number(draft.workspace)):"Personal";
+        if(askResolve||!await askConfirm("Open a separate draft for "+workspaceName(Number(team))+
+          "? Your current draft will stay in "+prior+".",{safeDefault:true,okLabel:"Open Team draft"}))return;
+        if(visible!==JSON.stringify(collectComposerDraft()))return stale();
+      }
+      if(!teamCurrent()||editId||addPostBusy)return stale();
+      scope.value=team;
+      switchComposerDraftScope();
+      if(scope.value!==team)return;
+    }
   }
   openSection("composer");
   document.getElementById("p-text").focus();

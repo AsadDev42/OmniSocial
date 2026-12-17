@@ -1,0 +1,3 @@
+The ordinary Queue filter gives intent for the existing, active Team only. Resolve the current role and verified route gate, never an account, schedule, or assignee. A viewer or a filter to a different active workspace cannot accidentally start a Personal draft. Reuse the existing Team selector for switching the active workspace first.
+
+Use the existing Compose draft-scope switch, not a copy. If it can't preserve an independent draft, the handoff is stopped. Revalidate the active route, access, selected workspace and draft after a cancellation or confirmation. The dated Calendar path is untouched; generic and Personal navigation still work as before. No invites, submissions, provider requests, or server writes are performed by opening New post.
