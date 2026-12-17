@@ -306,6 +306,28 @@ function createJobStore(db) {
     });
   }
 
+  function deferThreadItem(id, workerId, { attempt, nextRunAtUtc, reason, nowIso } = {}) {
+    const now = toIsoUtc(nowIso);
+    const nextRunAt = toIsoUtc(nextRunAtUtc);
+    const updated = db.prepare(`
+      UPDATE workflow_jobs SET state = 'pending', lease_owner = NULL, lease_until = NULL,
+        attempt = attempt - 1, run_at_utc = ?, last_error = ?, updated_at = ?
+      WHERE id = ? AND job_type = 'delayed_thread_item' AND state = 'leased' AND lease_owner = ?
+        AND verify_hold = 0 AND attempt = ? AND attempt > 0
+    `).run(nextRunAt, String(reason || '').slice(0, 2000), now, id, workerId, attempt);
+    return { ok: updated.changes > 0 };
+  }
+
+  function markThreadDispatchStarted(id, workerId, { attempt, reason, nowIso } = {}) {
+    const now = toIsoUtc(nowIso);
+    const updated = db.prepare(`
+      UPDATE workflow_jobs SET verify_hold = 1, last_error = ?, updated_at = ?
+      WHERE id = ? AND job_type = 'delayed_thread_item' AND state = 'leased' AND lease_owner = ?
+        AND verify_hold = 0 AND attempt = ?
+    `).run(String(reason || '').slice(0, 2000), now, id, workerId, attempt);
+    return { ok: updated.changes > 0 };
+  }
+
   function scheduleRetry(id, workerId, { nextRunAtUtc, error = '', nowIso } = {}) {
     const cleanWorker = typeof workerId === 'string' ? workerId.trim() : '';
     if (!Number.isInteger(Number(id)) || !cleanWorker) {
@@ -603,6 +625,8 @@ function createJobStore(db) {
     extendLease,
     complete,
     scheduleRetry,
+    deferThreadItem,
+    markThreadDispatchStarted,
     holdForVerification,
     resolveVerification,
     moveToDeadLetter,

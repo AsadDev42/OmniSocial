@@ -596,6 +596,9 @@ test('Phase 1 Scheduler: delayed thread items, recurring requeue to next open sl
   assert.equal(wf3.processed[0].state, 'published');
   assert.equal(sentEvents.length, 3);
   assert.equal(sentEvents[2].event.content, 'Delayed follow-up #2');
+  assert.ok(sentEvents[2].event.tags.some((tag) => tag[0] === 'e' && tag[1] === sentEvents[0].event.id && tag[3] === 'root'));
+  assert.ok(sentEvents[2].event.tags.some((tag) => tag[0] === 'e' && tag[1] === sentEvents[1].event.id && tag[3] === 'reply'));
+
 
   // verify_delivery job enters non-duplicating verify_hold
   const vJob = store.enqueue({

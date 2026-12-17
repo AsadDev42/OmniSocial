@@ -7,7 +7,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
-const { postDueKarachi } = require('../src/scheduler');
+const { postDueKarachi, runOnce } = require('../src/scheduler');
 const { parseExpiry } = require('../src/connect-team');
 
 const root = path.join(__dirname, '..', '..');
@@ -123,9 +123,13 @@ test('Cycle29 747/748: purani queue row aur retry sach note', async () => {
   assert.strictEqual(retry.status, 200, JSON.stringify(retry.json));
   assert.ok(retry.json.note.includes('pehle publish ho chuki'),
     'fail entry saaf honay par bhi asal haalat ati hai: ' + retry.json.note);
-  const sched = fs.readFileSync(path.join(root, 'backend/src/scheduler.js'), 'utf8');
-  assert.ok(sched.includes('postDueKarachi(post)); // Cycle 29 (747)'),
-    'nayi queue row Karachi due par hai');
+  const fresh = await call('POST', '/api/posts', { platform: 'Instagram', text: 'Karachi due evidence',
+    status: 'ready', date: '2026-12-20', time: '20:00', timezone: 'America/New_York' }, owner.token);
+  assert.strictEqual(fresh.status, 201, JSON.stringify(fresh.json));
+  const source = db.prepare('SELECT * FROM posts WHERE id=?').get(fresh.json.id);
+  await runOnce(db, {}, new Date('2026-12-21T01:30:00Z'), { fetchImpl(){ throw Error('No provider in this test'); } });
+  const enqueued = db.prepare('SELECT due_at FROM publish_queue WHERE post_id=? ORDER BY id DESC LIMIT 1').get(source.id);
+  assert.strictEqual(enqueued.due_at, postDueKarachi(source), 'new queue row uses the exact Karachi due time');
 });
 
 test('Cycle29 749: share note asal wajah kehta hai', async () => {

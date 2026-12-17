@@ -931,3 +931,11 @@ html[dir="rtl"] :is(input[type="url"],input[type="email"],code,pre,.ah-uri-code,
   .oa-tabs button,.voice-lab-actions button,.voice-lab-form button,.voice-lab-row select,.media-lib-card-acts button,#omni-locale-btn,.oa-card button,.la-panel button,.pl-pane button{min-height:44px}
   .pl-grid{grid-template-columns:1fr}
 }
+
+/* A delivery record has no selection rail. Keep its actions inside its card. */
+#publish-queue .item > .main{min-inline-size:0;overflow-wrap:anywhere}
+#publish-queue .item > .acts{min-inline-size:0;flex:0 1 auto}
+@media(max-width:620px){
+  #publish-queue .item{flex-flow:column nowrap;align-items:stretch}
+  #publish-queue .item > .acts{justify-content:flex-start}
+}

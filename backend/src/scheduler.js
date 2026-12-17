@@ -332,7 +332,21 @@ function findNextOpenSlot(db, {
 
 // A provider call may succeed even if its response never reaches us.
 const VERIFY_DELIVERY_PREFIX = 'delivery-verification-required:';
+const OPERATOR_RETRY_REQUIRED_PREFIX = 'operator-retry-required:';
+const OPERATOR_RETRY_AUTHORIZED_PREFIX = 'operator-retry-authorized:';
+// The two legacy forms are the exact previous server-written resolution records, not frontend labels.
+const LEGACY_NOT_PUBLISHED = 'Operator confirmed not published';
+const LEGACY_NO_NOTE = LEGACY_NOT_PUBLISHED + '. Ready for retry.';
+const LEGACY_NOTE = LEGACY_NOT_PUBLISHED + ' — ';
+const OPERATOR_RETRY_REQUIRED_SQL = `(detail LIKE '${OPERATOR_RETRY_REQUIRED_PREFIX}%' OR detail = '${LEGACY_NO_NOTE}' OR detail LIKE '${LEGACY_NOTE}%')`;
 const needsDeliveryVerification = (detail) => String(detail || '').startsWith(VERIFY_DELIVERY_PREFIX);
+const needsOperatorRetry = detail => typeof detail === 'string' && (detail.startsWith(OPERATOR_RETRY_REQUIRED_PREFIX)
+  || detail === LEGACY_NO_NOTE || detail.startsWith(LEGACY_NOTE));
+const operatorRetryAuthorized = detail => typeof detail === 'string' && detail.startsWith(OPERATOR_RETRY_AUTHORIZED_PREFIX);
+function operatorRetryHeld(db, postId) {
+  return Boolean(db.prepare(`SELECT 1 FROM publish_queue WHERE post_id=? AND state='failed'
+    AND ${OPERATOR_RETRY_REQUIRED_SQL} LIMIT 1`).get(postId));
+}
 
 // Share the same rule between worker selection, final handoff and manual retry.
 // A Team post can use only its own workspace. Personal posts can resolve via
@@ -383,11 +397,12 @@ function duePosts(db, env = process.env, now = new Date(), opts = {}) {
        WHERE (state = 'queued'
               AND NOT (created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')))
           OR (state = 'published' AND COALESCE(processed_at, created_at) >= posts.updated_at)
-          OR (state = 'failed' AND detail LIKE '${VERIFY_DELIVERY_PREFIX}%')
+          OR (state = 'failed' AND (detail LIKE '${VERIFY_DELIVERY_PREFIX}%' OR ${OPERATOR_RETRY_REQUIRED_SQL}))
      )
      AND id NOT IN (
        SELECT q.post_id FROM publish_queue q JOIN posts p ON p.id = q.post_id
        WHERE q.state = 'failed' AND q.detail NOT LIKE 'stuck-queued-recovered:%'
+         AND q.detail NOT LIKE '${OPERATOR_RETRY_AUTHORIZED_PREFIX}%'
        GROUP BY q.post_id
        HAVING (SUM(CASE WHEN q.processed_at >= p.updated_at THEN 1 ELSE 0 END) >= 3
                OR MAX(q.processed_at) > datetime('now', '-1 hour'))
@@ -1246,9 +1261,14 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
       if (channelHold(post)) continue;
       let info;
       try {
-        info = db.prepare(
-          'INSERT INTO publish_queue (user_id, post_id, due_at, created_at) VALUES (?, ?, ?, strftime(\'%Y-%m-%d %H:%M:%f\', \'now\'))'
-        ).run(post.user_id, post.id, postDueKarachi(post)); // Cycle 29 (747): due_at Karachi waqt hai
+        // A different worker or operator can change eligibility after duePosts. Claim only if
+        // this atomic insertion still sees neither an unresolved delivery nor a required manual retry.
+        info = db.prepare(`INSERT INTO publish_queue (user_id, post_id, due_at, created_at)
+          SELECT ?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now')
+          WHERE NOT EXISTS (SELECT 1 FROM publish_queue WHERE post_id=? AND state IN ('queued','failed')
+            AND (detail LIKE '${VERIFY_DELIVERY_PREFIX}%' OR (state='failed' AND ${OPERATOR_RETRY_REQUIRED_SQL})))`)
+          .run(post.user_id, post.id, postDueKarachi(post), post.id);
+        if (!info.changes) continue;
       } catch (e) {
         if (String(e.message).includes('UNIQUE')) {
           results.push({ postId: post.id, state: 'skipped', detail: 'Another scheduler already claimed the post.' });
@@ -1269,7 +1289,7 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
       const preparedFields = Object.keys(post);
       const beforeProviderStep = () => {
         const current = readPost.get(post.id);
-        if (!current || current.status !== 'ready' || !current.date
+        if (!current || current.status !== 'ready' || !current.date || operatorRetryHeld(db, post.id)
             || preparedFields.some(field => current[field] !== post[field])
             || postClock.problem(current.date, current.time, current.timezone || TIME_ZONE)
             || postDueKarachi(current) > karachiNowString(now)) {
@@ -1649,6 +1669,43 @@ function enqueuePostPublishWorkflowJobs(db, post, outcome, now = new Date()) {
   return { threadJobs, recurringJob };
 }
 
+const nostrEventId = (id) => typeof id === 'string' && /^[0-9a-f]{64}$/i.test(id) ? id.toLowerCase() : '';
+
+function delayedThreadParent(db, job, root) {
+  const payload = job.payload;
+  const index = payload.item_index;
+  const total = payload.total_items;
+  const key = job.idempotency_key;
+  const template = typeof key === 'string' && key.startsWith(`delayed_thread:${payload.post_id}:`)
+    && key.endsWith(`:${index}`) ? key.slice(0, key.lastIndexOf(':') + 1) : '';
+  if (!Number.isInteger(index) || !Number.isInteger(total) || index < 0 || index >= total || total > 25 || !template
+      || job.workspace_id !== payload.workspace_id || job.user_id !== payload.user_id
+      || job.channel_key !== `${payload.platform}:${payload.account}`) {
+    return { detail: 'The exact position of this delayed reply could not be verified.' };
+  }
+  if (index === 0) return { parent: root };
+  const previous = db.prepare(`
+    SELECT state, payload_json, result_json FROM workflow_jobs
+    WHERE job_type = 'delayed_thread_item' AND idempotency_key = ?
+      AND workspace_id IS ? AND user_id IS ? AND channel_key = ?
+  `).get(template + (index - 1), job.workspace_id, job.user_id, job.channel_key);
+  const parse = (raw) => { try { return JSON.parse(raw); } catch { return null; } };
+  const earlier = previous && parse(previous.payload_json);
+  if (!earlier || earlier.post_id !== payload.post_id || earlier.item_index !== index - 1
+      || earlier.total_items !== total || earlier.workspace_id !== payload.workspace_id
+      || earlier.user_id !== payload.user_id || earlier.platform !== payload.platform
+      || earlier.account !== payload.account || nostrEventId(earlier.root_provider_post_id) !== root) {
+    return { detail: 'The exact previous reply in this thread could not be verified.' };
+  }
+  if (['pending', 'leased', 'verify_hold'].includes(previous.state))
+    return { wait: 'Waiting for the previous reply to finish or be verified.' };
+  const receipt = parse(previous.result_json);
+  const parent = nostrEventId(receipt?.provider_post_id);
+  if (previous.state !== 'completed' || receipt?.state !== 'published' || !parent || parent === root)
+    return { detail: 'The previous reply has no confirmed delivery receipt.' };
+  return { parent };
+}
+
 async function processWorkflowJobs(db, env = process.env, now = new Date(), opts = {}) {
   if (!hasWorkflowJobsTable(db)) return { reclaimed: 0, processed: [] };
   const store = opts.jobStore || createJobStore(db);
@@ -1669,6 +1726,8 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
 
   for (const job of claimed) {
     const payload = job.payload || {};
+    let threadSubmissionStarted = false;
+    const threadUncertainty = `${VERIFY_DELIVERY_PREFIX} Check the original Nostr thread. The reply could have reached a relay without a confirmed receipt.`;
     try {
       if (job.job_type === 'delayed_thread_item') {
         const source = payload.post_id ? db.prepare('SELECT * FROM posts WHERE id = ?').get(payload.post_id) : null;
@@ -1680,7 +1739,9 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
         const manualReply = (detail) => ({ state: 'copy_paste', detail: detail + ' No reply was sent. Review this item and reply on the original post manually.' });
         // Never substitute an ordinary publish for a reply. Use the exact
         // destination saved by the root publish, not a subsequently edited post.
-        let outcome;
+        let outcome, parentEventId;
+        const rootEventId = nostrEventId(payload.root_provider_post_id);
+        const uncertain = () => ({ state: 'failed', detail: threadUncertainty });
         if (payload.platform !== source.platform || payload.account !== (source.account || '')
             || payload.workspace_id !== (source.workspace_id || null) || payload.user_id !== source.user_id) {
           outcome = manualReply('The destination changed after the original post was published.');
@@ -1690,56 +1751,88 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
           outcome = manualReply('No exact account is recorded for this reply.');
         } else if (directPublishPlatform(source.platform) !== 'nostr') {
           outcome = manualReply('This platform does not support automatic delayed replies in OmniSocial.');
-        } else if (typeof payload.root_provider_post_id !== 'string' || !/^[0-9a-f]{64}$/i.test(payload.root_provider_post_id)) {
+        } else if (!rootEventId) {
           outcome = manualReply('The original Nostr post ID is missing or invalid.');
         } else {
-          const hold = publishingHoldLookup(db)(source);
-          if (hold) {
-            store.scheduleRetry(job.id, workerId, {
-              nextRunAtUtc: new Date(nowDate.getTime() + 15 * 60000).toISOString(),
-              error: `Channel hold active (${hold})`,
-              nowIso,
-            });
-            processed.push({ jobId: job.id, jobType: job.job_type, state: 'deferred' });
-            continue;
-          }
-          if (typeof opts.threadDispatcher === 'function') {
-            outcome = await opts.threadDispatcher(job, source);
-          } else {
-            const direct = resolveDirectConnection(db, source, env, opts);
-            if (!direct?.ok || !direct.connection) {
-              outcome = manualReply(direct?.detail || 'No eligible direct Nostr connection was found for this reply.');
-            } else {
-              const tokenKey = resolveTokenKey(env, opts);
-              let cfg = null;
-              try { cfg = JSON.parse(decryptToken(direct.connection.access_token_enc, tokenKey)); } catch { cfg = null; }
-              if (!cfg) {
-                outcome = { state: 'failed', detail: 'Could not decrypt Nostr direct credentials.' };
+          const binding = delayedThreadParent(db, job, rootEventId);
+          if (binding.detail) outcome = manualReply(binding.detail);
+          else {
+            const hold = binding.wait ? '' : publishingHoldLookup(db)(source);
+            if (binding.wait || hold) {
+              const detail = binding.wait || `Channel hold active (${hold})`;
+              const deferred = store.deferThreadItem(job.id, workerId, {
+                attempt: job.attempt,
+                nextRunAtUtc: new Date(nowDate.getTime() + (hold ? 15 : 1) * 60000).toISOString(),
+                reason: detail, nowIso,
+              });
+              processed.push({ jobId: job.id, jobType: job.job_type, state: deferred.ok ? 'deferred' : 'lease_lost', detail });
+              continue;
+            }
+            parentEventId = binding.parent;
+            const markBeforeDispatch = () => {
+              const marked = store.markThreadDispatchStarted(job.id, workerId, {
+                attempt: job.attempt, reason: uncertain().detail, nowIso,
+              });
+              if (!marked.ok) throw new Error('The delayed reply lease changed before submission.');
+              threadSubmissionStarted = true;
+            };
+            try {
+              if (typeof opts.threadDispatcher === 'function') {
+                // Synthetic transport uses the same exact IDs. It can exercise
+                // the durable marker by calling the supplied pre-send hook.
+                outcome = await opts.threadDispatcher({
+                  ...job, payload: { ...payload, root_provider_post_id: rootEventId, parent_provider_post_id: parentEventId },
+                }, source, markBeforeDispatch);
               } else {
-                let sentFlag = false;
-                const res = await publishNostrThreadItem({
-                  text: payload.text,
-                  media: payload.media || '',
-                  rootEventId: payload.root_provider_post_id,
-                  parentEventId: payload.parent_provider_post_id || payload.root_provider_post_id,
-                  config: cfg,
-                  lookupImpl: opts.lookupImpl,
-                  wsFactory: opts.wsFactory,
-                  transport: opts.transport,
-                  now: nowDate,
-                  onBeforeSend: () => { sentFlag = true; },
-                });
-                outcome = res.ok
-                  ? { state: 'published', detail: res.detail, provider_post_id: res.provider_post_id, provider_post_url: res.provider_post_url }
-                  : { state: 'failed', detail: sentFlag ? `${VERIFY_DELIVERY_PREFIX} ${res.detail}` : res.detail };
+                const direct = resolveDirectConnection(db, source, env, opts);
+                if (!direct?.ok || !direct.connection) {
+                  outcome = manualReply(direct?.detail || 'No eligible direct Nostr connection was found for this reply.');
+                } else {
+                  const tokenKey = resolveTokenKey(env, opts);
+                  let cfg = null;
+                  try { cfg = JSON.parse(decryptToken(direct.connection.access_token_enc, tokenKey)); } catch { cfg = null; }
+                  if (!cfg) {
+                    outcome = { state: 'failed', detail: 'Could not decrypt Nostr direct credentials.' };
+                  } else {
+                    const res = await publishNostrThreadItem({
+                      text: payload.text,
+                      media: payload.media || '',
+                      rootEventId, parentEventId,
+                      config: cfg,
+                      lookupImpl: opts.lookupImpl,
+                      wsFactory: opts.wsFactory,
+                      transport: opts.transport,
+                      now: nowDate,
+                      onBeforeSend: markBeforeDispatch,
+                    });
+                    outcome = res.ok
+                      ? { state: 'published', detail: res.detail, provider_post_id: res.provider_post_id, provider_post_url: res.provider_post_url }
+                      : { state: 'failed', detail: res.detail };
+                  }
+                }
               }
+            } catch (err) {
+              if (!threadSubmissionStarted) throw err;
+              outcome = uncertain();
             }
           }
         }
 
+        const confirmed = nostrEventId(outcome?.provider_post_id);
+        if (outcome?.state === 'published') {
+          if (!confirmed || confirmed === rootEventId || confirmed === parentEventId) outcome = uncertain();
+          else outcome = { ...outcome, provider_post_id: confirmed };
+        } else if (threadSubmissionStarted) {
+          outcome = uncertain();
+        } else if (!outcome) {
+          outcome = { state: 'failed', detail: 'No delayed reply outcome returned.' };
+        }
+
         if (outcome.state === 'published' || outcome.state === 'copy_paste') {
-          store.complete(job.id, workerId, outcome, nowIso);
-          processed.push({ jobId: job.id, jobType: job.job_type, state: outcome.state, provider_post_id: outcome.provider_post_id });
+          const settled = store.complete(job.id, workerId, outcome, nowIso);
+          processed.push({ jobId: job.id, jobType: job.job_type,
+            state: settled.ok ? outcome.state : 'lease_lost',
+            ...(settled.ok && outcome.provider_post_id ? { provider_post_id: outcome.provider_post_id } : {}) });
         } else if (needsDeliveryVerification(outcome.detail)) {
           store.holdForVerification(job.id, workerId, {
             reason: outcome.detail,
@@ -1908,7 +2001,8 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
         processed.push({ jobId: job.id, jobType: job.job_type, state: 'dead_letter' });
       }
     } catch (err) {
-      const msg = sliceGraphemes(err && err.message ? err.message : 'Workflow job failed', 400);
+      const msg = threadSubmissionStarted ? threadUncertainty
+        : sliceGraphemes(err && err.message ? err.message : 'Workflow job failed', 400);
       if (needsDeliveryVerification(msg)) {
         store.holdForVerification(job.id, workerId, {
           reason: msg,
@@ -2001,6 +2095,10 @@ const LEGACY_QUEUE_DETAIL = {
 function queueDetailInEnglish(value) {
   const detail = String(value || '');
   if (Object.hasOwn(LEGACY_QUEUE_DETAIL, detail)) return LEGACY_QUEUE_DETAIL[detail];
+  if (detail.startsWith(OPERATOR_RETRY_REQUIRED_PREFIX)) return detail.slice(OPERATOR_RETRY_REQUIRED_PREFIX.length).trim();
+  if (detail === LEGACY_NO_NOTE) return LEGACY_NOT_PUBLISHED + '. The worker will wait for an explicit retry.';
+  if (detail.startsWith(LEGACY_NOTE)) return detail + ' The worker will wait for an explicit retry.';
+  if (operatorRetryAuthorized(detail)) return 'Retry requested. The saved attempt was not published.';
   if (detail.startsWith(VERIFY_DELIVERY_PREFIX)) {
     const parts = detail.split(' | ');
     return parts.map((part, index) => index ? queueDetailInEnglish(part) : part).join(' | ');
@@ -2021,5 +2119,6 @@ module.exports = {
   queueDetailInEnglish, publishingHoldLookup, duePosts, effectiveText, publishPost, publishDirectConnectionPost, runOnce, startScheduler,
   processWorkflowJobs, enqueuePostPublishWorkflowJobs, findNextOpenSlot, localWallToUtcDate, addDaysToIsoDate,
   karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification,
+  OPERATOR_RETRY_REQUIRED_PREFIX, OPERATOR_RETRY_AUTHORIZED_PREFIX, OPERATOR_RETRY_REQUIRED_SQL, needsOperatorRetry, operatorRetryAuthorized,
   POST_TIMEZONES, IANA_TIMEZONES, normalizeTimeZone, isValidTimeZone, zonedToday, postDueKarachi, bulkpublishPlatform, directPublishPlatform, BULKPUBLISH_PLATFORMS, STUCK_QUEUED_MINUTES,
 };

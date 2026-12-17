@@ -13,7 +13,7 @@ const {normalizeHandle, normalizeSearchText} = require('./db');
 const {MAX_PPTX_ROWS, PPTX_TYPE, powerpointReport} = require('./analytics-powerpoint');
 const {MAX_XLSX_ROWS, XLSX_TYPE, excelReport} = require('./analytics-excel');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
-const { publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState, POST_TIMEZONES, normalizeTimeZone, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification, queueDetailInEnglish, findNextOpenSlot, addDaysToIsoDate, STUCK_QUEUED_MINUTES } = require('./scheduler'); // Cycle 15 (399/409)
+const { publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState, POST_TIMEZONES, normalizeTimeZone, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, OPERATOR_RETRY_REQUIRED_PREFIX, OPERATOR_RETRY_AUTHORIZED_PREFIX, OPERATOR_RETRY_REQUIRED_SQL, needsOperatorRetry, operatorRetryAuthorized, needsDeliveryVerification, queueDetailInEnglish, findNextOpenSlot, addDaysToIsoDate, STUCK_QUEUED_MINUTES } = require('./scheduler'); // Cycle 15 (399/409)
 const { PLATFORM_NAMES, PLATFORM_LIMITS, CREATION_METHODS, normalizePlatformName, validatePlatformMeta, getAdapter, getAdaptersMap } = require('./channels/registry');
 const { createJobStore, VALID_STATES: WORKFLOW_JOB_STATES } = require('./job-store');
 const { loadKey } = require('./crypto-box');
@@ -1115,6 +1115,7 @@ function createApp(db, options = {}) {
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)\/[^/]+$/, ['PUT', 'DELETE']],
         [/^\/api\/queue$/, ['GET']],
         [/^\/api\/queue\/[^/]+\/retry$/, ['POST']],
+        [/^\/api\/queue\/[1-9]\d{0,14}\/resolve-hold$/, ['POST']],
         [/^\/api\/sync$/, ['GET', 'POST']],
         [/^\/api\/share\/[^/]+\/comment$/, ['POST']],
         [/^\/api\/share\/[^/]+\/comments$/, ['GET', 'POST']],
@@ -3381,8 +3382,11 @@ function createApp(db, options = {}) {
     const total = db.prepare(
       `SELECT COUNT(*) c FROM publish_queue q JOIN posts p ON p.id = q.post_id WHERE ${where}`
     ).get(...args).c;
-    const delivery_holds = db.prepare(`SELECT DISTINCT q.post_id FROM publish_queue q JOIN posts p ON p.id = q.post_id
-      WHERE ${where} AND q.state IN ('queued','failed') AND q.detail LIKE ?`).all(...args, VERIFY_DELIVERY_PREFIX + '%').map(r => r.post_id);
+    const activeHolds = db.prepare(`SELECT q.post_id, COUNT(*) AS count FROM publish_queue q JOIN posts p ON p.id=q.post_id
+      WHERE ${where} AND q.state IN ('queued','failed') AND q.detail LIKE ? GROUP BY q.post_id`)
+      .all(...args, VERIFY_DELIVERY_PREFIX + '%');
+    const holdCounts = new Map(activeHolds.map(r=>[r.post_id,r.count]));
+    const delivery_holds = [...holdCounts.keys()];
     const held = new Set(delivery_holds);
     // Include Ready posts even when the worker has never attempted them.
     // Return only authorized records, not provider references or credentials.
@@ -3408,9 +3412,10 @@ function createApp(db, options = {}) {
       .map((r) => {
         const verification_required = ['queued','failed'].includes(r.state) && needsDeliveryVerification(r.detail);
         const canManageQueue = !r.workspace_id || ['owner','admin'].includes(memberRole(db, r.workspace_id, req.userId));
-        const can_resolve_hold = verification_required && Boolean(r.hold_settled) && canManageQueue;
+        const can_resolve_hold = verification_required && Boolean(r.hold_settled) && canManageQueue && holdCounts.get(r.post_id)===1;
+        const operator_retry_required = r.state==='failed' && needsOperatorRetry(r.detail);
         let can_retry = false;
-        if (r.state === 'failed' && r.post_status === 'ready' && !held.has(r.post_id)
+        if (r.state === 'failed' && r.post_status === 'ready' && !held.has(r.post_id) && !operatorRetryAuthorized(r.detail)
             && !automatedDeliveryIssue(r)
             && canManageQueue) {
           const attempt = retryAttempts(db, { ...r, id:r.post_id });
@@ -3418,9 +3423,9 @@ function createApp(db, options = {}) {
         }
         const eff = effectiveText(r);
         const { variants, date, time, timezone, post_type, media, hold_settled, ...rest } = r;
-        return { ...rest, detail: queueDetailInEnglish(r.detail), verification_required, can_resolve_hold, can_retry, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
+        return { ...rest, detail: queueDetailInEnglish(r.detail), verification_required, can_resolve_hold, can_retry, operator_retry_required, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
       });
-    res.json({ queue: rows, total, limit, offset, delivery_holds, channel_holds });
+    res.json({ queue: rows, total, limit, offset, delivery_holds, channel_holds, hold_resolution_schema:1 });
   });
 
   // Cycle 4 (179): fail hui post ko dobara line mein lagana. Failed record
@@ -3450,6 +3455,15 @@ function createApp(db, options = {}) {
         rollbackIfActive(db);
         return res.status(400).json({ error: 'Only Ready posts can be queued for another publishing attempt.' });
       }
+      if (freshPost.workspace_id ? !['admin','owner'].includes(memberRole(db,freshPost.workspace_id,req.userId)) : freshPost.user_id!==req.userId) {
+        rollbackIfActive(db);
+        return res.status(freshPost.workspace_id ? 403 : 404).json({error:'You cannot retry this post.'});
+      }
+      const freshMediaIssue = automatedDeliveryIssue(freshPost);
+      if (freshMediaIssue) {
+        rollbackIfActive(db);
+        return res.status(400).json({error:freshMediaIssue});
+      }
       if (pendingDelivery(db, post.id)) {
         rollbackIfActive(db);
         return res.status(409).json({ error: 'Delivery is unconfirmed. Check BulkPublish and the social account before creating a new submission.' });
@@ -3461,10 +3475,14 @@ function createApp(db, options = {}) {
           ? 'Publishing is paused for this channel.' : 'Choose a future time for this post in Edit.' });
       }
       ({ queued, latest, alreadyPublished } = retryAttempts(db, freshPost));
-      info = !queued && !alreadyPublished && latest?.state === 'failed'
-        ? db.prepare("DELETE FROM publish_queue WHERE post_id = ? AND state = 'failed' AND COALESCE(detail, '') NOT LIKE ?")
-            .run(post.id, VERIFY_DELIVERY_PREFIX + '%')
-        : { changes: 0 };
+      info = { changes: 0 };
+      if (!queued && !alreadyPublished && latest?.state === 'failed') {
+        const released = db.prepare(`UPDATE publish_queue SET detail = ? || detail WHERE post_id=? AND state='failed'
+          AND ${OPERATOR_RETRY_REQUIRED_SQL}`).run(OPERATOR_RETRY_AUTHORIZED_PREFIX, freshPost.id);
+        const cleared = db.prepare("DELETE FROM publish_queue WHERE post_id=? AND state='failed' AND COALESCE(detail,'') NOT LIKE ? AND COALESCE(detail,'') NOT LIKE ?")
+          .run(freshPost.id, VERIFY_DELIVERY_PREFIX + '%', OPERATOR_RETRY_AUTHORIZED_PREFIX + '%');
+        info.changes = Number(released.changes) + Number(cleared.changes);
+      }
       db.exec('COMMIT');
     } catch (e) { rollbackIfActive(db); throw e; }
     const cp = latest?.state === 'copy_paste';
@@ -3487,13 +3505,16 @@ function createApp(db, options = {}) {
   // on the destination platform (confirmed_published) or did not (confirmed_not_published).
   app.post('/api/queue/:postId/resolve-hold', requireAuth, (req, res) => {
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'Unsupported query parameter.' });
-    if (unknownBody(req.body, ['resolution', 'note', 'provider_post_url'])) {
+    if (unknownBody(req.body, ['resolution', 'note', 'provider_post_url', 'expected_hold_id'])) {
       return res.status(400).json({ error: 'Unsupported field in hold resolution request.' });
     }
     const resolution = req.body?.resolution;
     if (resolution !== 'confirmed_published' && resolution !== 'confirmed_not_published') {
       return res.status(400).json({ error: 'Choose confirmed_published or confirmed_not_published.' });
     }
+    const expectsHold = Object.hasOwn(req.body || {},'expected_hold_id');
+    const expectedHoldId = expectsHold ? strictId(req.body.expected_hold_id) : null;
+    if (expectsHold && !expectedHoldId) return res.status(400).json({code:'INVALID_HOLD_ID',error:'Choose a valid delivery attempt.'});
     let note = '';
     if (req.body.note !== undefined) {
       if (typeof req.body.note !== 'string') return res.status(400).json({ error: 'Note must be a string.' });
@@ -3558,6 +3579,11 @@ function createApp(db, options = {}) {
          WHERE post_id = ? AND state IN ('queued', 'failed') AND detail LIKE ?
          ORDER BY id DESC`
       ).all(freshPost.id, VERIFY_DELIVERY_PREFIX + '%');
+      if (expectsHold && (holds.length!==1 || holds[0].id!==expectedHoldId)) {
+        rollbackIfActive(db);
+        return res.status(409).json({ code:'DELIVERY_HOLD_CHANGED',
+          error:'This exact delivery attempt is no longer the only active hold. Refresh Queue before recording a result.' });
+      }
       if (!holds.length) {
         rollbackIfActive(db);
         return res.status(409).json({
@@ -3609,12 +3635,13 @@ function createApp(db, options = {}) {
           audit(db, freshPost.workspace_id, req.userId, 'queue.hold_resolved_published', `post ${freshPost.id}`, sliceGraphemes(detail, 240));
         }
       } else {
-        detail = 'Operator confirmed not published' + (note ? ` — ${note}` : '. Ready for retry.');
+        detail = 'Operator confirmed not published' + (note ? ` — ${note}.` : '.')
+          + ' The worker will wait for an explicit retry.';
         db.prepare(
           `UPDATE publish_queue
            SET state = 'failed', detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
            WHERE post_id = ? AND state IN ('queued', 'failed') AND detail LIKE ?`
-        ).run(detail, freshPost.id, VERIFY_DELIVERY_PREFIX + '%');
+        ).run(OPERATOR_RETRY_REQUIRED_PREFIX + ' ' + detail, freshPost.id, VERIFY_DELIVERY_PREFIX + '%');
         finalPostStatus = freshPost.status;
         if (freshPost.workspace_id) {
           audit(db, freshPost.workspace_id, req.userId, 'queue.hold_resolved_not_published', `post ${freshPost.id}`, sliceGraphemes(detail, 240));

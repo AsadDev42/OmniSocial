@@ -1,0 +1,4 @@
+- [x] Reproduce the wrong parent and skipped predecessor with an isolated SQLite job store and injected transport that makes no outbound requests.
+- [x] Resolve exact predecessor, preserve held job budget, and block or explain manual continuation.
+- [x] Persist a marker before network submission and verify expired marked leases do not retry.
+- [x] Run the new cases plus existing provider-free Nostr worker and shared workflow tests. No live provider acceptance is claimed.
