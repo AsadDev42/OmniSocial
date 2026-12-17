@@ -1,4 +1,4 @@
-"""Actual Connections UI and API with a fictional local Meta consent redirect."""
+"""Actual Connections UI and API with fictional Meta consent (linked or native)."""
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 import json
@@ -14,9 +14,23 @@ const {openDb}=require('./backend/src/db');
 const {createApp}=require('./backend/src/app');
 const crypto=require('node:crypto');
 const db=openDb(':memory:');
+const native=process.env.OMNI_QA_NATIVE_IG==='1';
 const upstream=async (raw,opts)=>{
   const u=new URL(raw);
-  if(u.hostname!=='graph.facebook.com'||opts.redirect!=='error') throw Error('unexpected fixture request');
+  if(native) {
+    if(opts.redirect!=='error') throw Error('unexpected fixture redirect policy');
+    if(u.hostname==='api.instagram.com' && u.pathname==='/oauth/access_token' && opts.method==='POST')
+      return Response.json({data:[{access_token:'fixture-native-short',user_id:'3001',
+        permissions:['instagram_business_basic','instagram_business_manage_comments']}]});
+    if(u.hostname!=='graph.instagram.com'||opts.method!=='GET') throw Error('unexpected native fixture request');
+    if(u.pathname==='/access_token'&&u.searchParams.get('grant_type')==='ig_exchange_token'
+        &&u.searchParams.get('client_secret')==='synthetic_native_secret'&&u.searchParams.get('access_token')==='fixture-native-short')
+      return Response.json({access_token:'fixture-native-extended',token_type:'bearer',expires_in:5183944});
+    if(u.pathname.endsWith('/me')&&['Bearer fixture-native-short','Bearer fixture-native-extended'].includes(opts.headers.Authorization))
+      return Response.json({id:'3001',user_id:'9002',username:'beta_professional'});
+    throw Error('unexpected native fixture endpoint');
+  }
+  if(u.hostname!=='graph.facebook.com' ||opts.redirect!=='error') throw Error('unexpected fixture request');
   const edge=u.pathname.split('/').slice(2).join('/');
   if(edge==='oauth/access_token' && opts.method==='POST')
     return Response.json({access_token:'fixture-user-token',expires_in:3600});
@@ -37,7 +51,8 @@ const upstream=async (raw,opts)=>{
 };
 const app=createApp(db,{jwtSecret:crypto.randomBytes(32).toString('hex'),
   encryptionKey:crypto.randomBytes(32).toString('hex'),fetchImpl:upstream,
-  env:{OMNI_OAUTH_INSTAGRAM_CLIENT_ID:'fixture_app_id',OMNI_OAUTH_INSTAGRAM_SECRET:'synthetic_fixture_secret'}});
+  env:{OMNI_OAUTH_INSTAGRAM_CLIENT_ID:'fixture_app_id',OMNI_OAUTH_INSTAGRAM_SECRET:'synthetic_fixture_secret',
+   OMNI_OAUTH_INSTAGRAM_STANDALONE_CLIENT_ID:'123456789',OMNI_OAUTH_INSTAGRAM_STANDALONE_CLIENT_SECRET:'synthetic_native_secret'}});
 const site=require('./backend/node_modules/express')();
 site.use(require('./backend/node_modules/express').static(process.cwd()));
 site.use(app);
@@ -56,6 +71,8 @@ const server=site.listen(0,'127.0.0.1',async()=>{
   console.log(JSON.stringify({base,setup}));
 });
 """
+native=os.getenv("OMNI_QA_NATIVE_IG")=="1"
+provider="instagram-standalone" if native else "instagram"
 proc=subprocess.Popen(["node","-e",APP],cwd=ROOT,stdout=subprocess.PIPE,encoding="utf-8",
                       env={**os.environ,"OMNI_QUIET_LOG":"1","NODE_USE_ENV_PROXY":"0"})
 try:
@@ -63,8 +80,8 @@ try:
     base=run["base"]
     with sync_playwright() as pw:
         api=pw.request.new_context()
-        for action in ("start","pages/preview","pages"):
-            path=f"/api/oauth/connect/instagram/{action}"
+        for action in (("start",) if native else ("start","pages/preview","pages")):
+            path=f"/api/oauth/connect/{provider}/{action}"
             response=api.fetch(base+path,method="OPTIONS", headers={
                 "Origin":ORIGIN,"Access-Control-Request-Method":"POST",
                 "Access-Control-Request-Headers":"content-type,authorization",
@@ -81,12 +98,17 @@ try:
             def route(handler):
                 req=handler.request
                 url=urlsplit(req.url)
-                if url.hostname=="www.facebook.com" and url.path.endswith("/dialog/oauth"):
+                consent=(url.hostname in ("www.instagram.com","api.instagram.com") and url.path.rstrip("/")=="/oauth/authorize") if native else (url.hostname=="www.facebook.com" and url.path.endswith("/dialog/oauth"))
+                if consent:
                     values=parse_qs(url.query)
-                    assert "instagram_manage_messages" in values["scope"][0]
-                    assert "pages_manage_metadata" in values["scope"][0]
+                    if native:
+                        assert "instagram_business_basic" in values["scope"][0]
+                    else:
+                        assert "instagram_manage_messages" in values["scope"][0]
+                        assert "pages_manage_metadata" in values["scope"][0]
+                        assert "pages_messaging" in values["scope"][0]
                     redir=values["redirect_uri"][0]
-                    assert redir==base+"/api/oauth/connect/instagram/callback"
+                    assert redir==base+f"/api/oauth/connect/{provider}/callback"
                     return handler.fulfill(status=302,headers={"location":redir+"?"+urlencode({
                         "code":"fictional_consent","state":values["state"][0],
                     })})
@@ -112,12 +134,39 @@ try:
             page.goto(base+"/index.html#connect")
             panel=page.locator("#oauth-connect-panel")
             expect(panel).to_be_visible()
-            panel.get_by_label("Tier-2 Provider").select_option("instagram")
-            panel.get_by_label("Also request Instagram messaging permission",exact=False).check()
+            panel.get_by_label("Tier-2 Provider").select_option(provider)
+            if not native: panel.get_by_label("Also request Instagram permission to read messages in Inbox",exact=False).check()
+            else:
+                rejected=api.post(base+"/api/oauth/connect/instagram-standalone/start",
+                    headers={"Authorization":"Bearer "+seed["session"]["token"],"Origin":ORIGIN},
+                    data={"workspace_id":seed["workspace"],"return_url":"https://foreign.invalid/index.html#connect"})
+                assert rejected.status==400 and rejected.json()["code"]=="INSTAGRAM_RETURN_URL_INVALID"
+            assert not active_accounts()
             with ctx.expect_page() as popup:
                 panel.get_by_role("button",name="Start OAuth2 (PKCE)").click()
             chooser=popup.value
             chooser.wait_for_load_state()
+            if native:
+                expect(chooser).to_have_url(base+"/index.html#connect")
+                expect(chooser.locator("#s-connect")).to_be_visible()
+                rows=active_accounts()
+                assert len(rows)==1 and rows[0]["provider"]==provider and rows[0]["handle"].lstrip("@")=="beta_professional",rows
+                assert rows[0]["status"]=="connected" and rows[0]["token_expires_at"] is not None
+                assert not chooser.evaluate("JSON.stringify(localStorage).includes('fixture-native-')")
+                assert not errors,errors
+                old_id=rows[0]["id"]
+                chooser.get_by_role("tab",name="Scope Check & Migrate").click()
+                with ctx.expect_page() as popup2:
+                    chooser.get_by_role("button",name="Reconnect Instagram Login",exact=True).click()
+                expect(popup2.value).to_have_url(base+"/index.html#connect")
+                rows=active_accounts()
+                assert len(rows)==1 and rows[0]["id"]==old_id and rows[0]["provider"]==provider
+                starts=[body for verb,path,body in requests if verb=="POST" and path.endswith("/instagram-standalone/start")]
+                assert len(starts)==2 and starts[-1]["reconnect_connection_id"]==old_id
+                assert "instagram_business_manage_comments" in starts[-1]["scopes"] and "instagram_business_manage_messages" not in starts[-1]["scopes"]
+                ctx.close()
+                print(f"{width}px {theme} PASS native Instagram consent returns to Connections and reconnect preserves one exact account")
+                continue
             visible=chooser.locator('.facebook-page-chooser[data-provider="instagram"]')
             expect(visible.get_by_text("@beta_professional · Beta Page · ID 9002")).to_be_visible()
             expect(chooser).to_have_url(base+"/index.html#connect")

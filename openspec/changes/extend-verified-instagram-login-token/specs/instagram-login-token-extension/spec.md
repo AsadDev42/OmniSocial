@@ -14,3 +14,10 @@ The system SHALL request a longer-lived native Instagram Login credential only i
 #### Scenario: Identity or authority has changed
 - **WHEN** the extended credential identifies a different subject, the manager loses permission, or the connection changes before commit
 - **THEN** the system refuses to replace the existing connection
+
+### Requirement: Return the signed-in manager to Connections
+The system SHALL validate the manager's return URL against the exact app origin and Connections entry, return no credential in the URL, and show the actual saved account rather than trusting a browser success marker.
+
+#### Scenario: First login or exact reconnect completes
+- **WHEN** the signed-in manager starts native Instagram Login from Connections and the provider callback verifies the requested account
+- **THEN** the browser returns to Connections, and a reconnect preserves the exact prior connection identifier and does not silently broaden permissions

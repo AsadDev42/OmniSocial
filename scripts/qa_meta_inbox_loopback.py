@@ -21,6 +21,10 @@ const pageToken='fake-only-page-credential-for-loopback';
 const pageId='6000321';
 const igToken='fake-only-instagram-credential-for-loopback';
 const igId='9600321';
+const linkedToken='fake-only-linked-insta-page-token';
+const linkedPage='6000654';
+const linkedIg='9600654';
+const linkedParticipants={data:[{id:linkedIg},{id:'9600998',username:'fixture_linked_contact'}]};
 const upstream=async (raw,options)=>{
   const at=new URL(raw);
   const end=at.pathname.split('/').slice(2).join('/');
@@ -46,6 +50,19 @@ const upstream=async (raw,options)=>{
     if(end==='ig_message_fixture_1') return Response.json({id:end,created_time:'2026-12-10T00:20:00Z',
       from:{id:'9600999',username:'fixture_ig_contact'},to:{data:[{id:igId}]},message:'A fixture message via native Instagram Login'});
     throw Error('Unexpected Instagram provider route');
+  }
+  if (at.origin==='https://graph.facebook.com' && options.headers.Authorization==='Bearer '+linkedToken) {
+    if(!at.pathname.startsWith('/v27.0/')) throw Error('Unexpected linked Instagram Graph version');
+    if(end==='me') return Response.json({id:linkedPage,instagram_business_account:{id:linkedIg}});
+    if(end===linkedPage+'/conversations'&&at.searchParams.get('platform')==='INSTAGRAM')
+      return Response.json({data:[{id:'linked_thread_fixture_1',updated_time:'2026-12-10T00:20:00Z',
+        participants:linkedParticipants}]});
+    if(end==='linked_thread_fixture_1') return Response.json({id:end,participants:linkedParticipants,
+      messages:{data:[{id:'linked_message_fixture_1',created_time:'2026-12-10T00:20:00Z'}]}});
+    if(end==='linked_message_fixture_1') return Response.json({id:end,created_time:'2026-12-10T00:20:00Z',
+      from:{id:'9600998',username:'fixture_linked_contact'},to:{data:[{id:linkedIg}]},
+      message:'A fixture message via Instagram Facebook Login'});
+    throw Error('Unexpected Facebook-linked Instagram provider route');
   }
   if(at.origin!=='https://graph.facebook.com'||options.headers.Authorization!=='Bearer '+pageToken)
     throw Error('Unexpected provider request');
@@ -77,6 +94,9 @@ const server=app.listen(0,'127.0.0.1',async()=>{
     db.prepare("INSERT INTO social_connections(workspace_id,platform,handle,provider,status,external_account_id,access_token_enc,scopes,connected_by,token_expires_at) VALUES (?,?,?,'instagram-standalone','connected',?,?,?,?,?)")
       .run(workspace.id,'Instagram','Fictional Instagram',igId,encryptToken(igToken,loadKey(encryptionKey)),
         'instagram_business_basic instagram_business_manage_messages',user.id,'2031-01-01T00:00:00Z');
+    db.prepare("INSERT INTO social_connections(workspace_id,platform,handle,provider,status,external_account_id,access_token_enc,scopes,connected_by,token_expires_at,extra_settings) VALUES (?,?,?,'instagram','connected',?,?,?,?,?,?)")
+      .run(workspace.id,'Instagram','Fictional Linked Instagram',linkedIg,encryptToken(linkedToken,loadKey(encryptionKey)),
+        'instagram_basic instagram_manage_messages pages_messaging pages_manage_metadata',user.id,'2031-01-01T00:00:00Z',JSON.stringify({meta_page_id:linkedPage,meta_page_messaging:true}));
     console.log(JSON.stringify({base,workspace:workspace.id,session:{url:base,email,token:created.token}}));
   } catch(err) { console.error(err.message); process.exit(1); }
 });
@@ -151,8 +171,17 @@ try:
             if not enable_replies:
                 assert sum("/meta-inbox/" in path for _,path in requests)==5
                 assert all(verb=="GET" for verb,path in requests if "/meta-inbox/" in path)
+            linked_from=len(requests)
+            select.select_option(label="Fictional Linked Instagram · Instagram via Facebook Login")
+            page.get_by_role("button",name="fixture_linked_contact",exact=False).click()
+            expect(page.get_by_text("A fixture message via Instagram Facebook Login",exact=True)).to_be_visible()
+            expect(page.get_by_text("Read-only. Up to 20 message details",exact=False)).to_be_visible()
+            expect(page.get_by_label("Reply on Facebook",exact=True)).to_be_hidden()
+            expect(page.get_by_role("button",name="Load older messages")).to_be_hidden()
+            assert sum("/meta-inbox/" in path for _,path in requests[linked_from:])==2
+            assert all(verb=="GET" for verb,path in requests[linked_from:] if "/meta-inbox/" in path)
             ctx.close()
-            print(f"{width}px PASS: actual signed-in UI → real local API → fixture Facebook Page and native Instagram identity/conversation/message; {'explicit reply + held copy' if enable_replies else 'read only'}")
+            print(f"{width}px PASS: actual signed-in UI → real local API → isolated Facebook, Instagram Login and Facebook-linked Instagram; {'Facebook reply only' if enable_replies else 'all read only'}")
         browser.close()
 finally:
     proc.terminate()

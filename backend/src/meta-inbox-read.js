@@ -7,7 +7,9 @@ const { createMetaInboxReplyStore } = require('./meta-inbox-reply-store');
 
 const FB_GRAPH = 'https://graph.facebook.com/v21.0/';
 const IG_GRAPH = 'https://graph.instagram.com/v27.0/';
+const LINKED_IG_GRAPH = 'https://graph.facebook.com/v27.0/';
 const IG_SCOPES = ['instagram_business_basic', 'instagram_business_manage_messages'];
+const LINKED_IG_SCOPES = ['instagram_basic','instagram_manage_messages','pages_manage_metadata','pages_messaging'];
 const IG_HISTORY_CAP = 20;
 const IG_MESSAGE_FANOUT = 4;
 const IG_DETAIL_MAX_BYTES = 32 * 1024;
@@ -34,16 +36,48 @@ function isNativeInstagram(row) {
   return row.platform === 'Instagram' && row.provider === 'instagram-standalone';
 }
 
+function isLinkedInstagram(row) {
+  return row.platform === 'Instagram' && row.provider === 'instagram';
+}
+
+function linkedPage(row) {
+  let meta;
+  try { meta = JSON.parse(row.extra_settings || '{}'); } catch { return null; }
+  const id = meta?.meta_page_id;
+  return typeof id === 'string' && PAGE_ID.test(id) && meta?.meta_page_messaging === true ? id : null;
+}
+
 function historyMeta(row) {
+  if (isLinkedInstagram(row)) return {
+    mode:'instagram_facebook_login', history_limit:IG_HISTORY_CAP,
+    history_notice:'This read-only Inbox shows up to 20 Instagram message details. Open Instagram for older history.',
+  };
   return isNativeInstagram(row) ? {
     mode: 'instagram_login', history_limit: IG_HISTORY_CAP, history_notice: IG_HISTORY_NOTICE,
   } : {};
 }
 
+function linkedSetupInstruction() {
+  return 'Reconnect this professional account through Facebook Login and select the exact Facebook Page with Instagram Inbox access.';
+}
+
 function setupIssue(row, now) {
   const instagram = isNativeInstagram(row);
+  if (isLinkedInstagram(row)) {
+    if (row.disabled) return 'Enable this linked Instagram connection in Connections before reading messages.';
+    if (!['admin','owner'].includes(row.connection_role)) return 'A workspace owner or admin must reconnect this linked Instagram account.';
+    if (row.status !== 'connected' || !linkedPage(row) || !PAGE_ID.test(row.external_account_id || '') ||
+        !row.access_token_enc) return linkedSetupInstruction();
+    if (row.token_expires_at) {
+      const expiry=parseExpiry(row.token_expires_at);
+      if (!expiry || expiry <= now) return 'This linked Instagram authorization expired. ' + linkedSetupInstruction();
+    }
+    const scopes=new Set(String(row.scopes || '').split(/[\s,]+/));
+    if (!LINKED_IG_SCOPES.every(scope=>scopes.has(scope))) return linkedSetupInstruction();
+    return '';
+  }
   if (row.platform === 'Instagram' && !instagram) {
-    return 'Instagram Login is required for this inbox. Instagram through Facebook Login and publishing providers use separate credentials.';
+    return 'Connect this professional account through Instagram Login or Facebook Login. Publishing-only providers cannot read Instagram messages.';
   }
   if (!instagram && row.provider !== 'facebook') return 'Connect this Page with native Facebook OAuth. Publishing-only providers cannot read Messenger.';
   if (row.status !== 'connected') return instagram
@@ -70,6 +104,7 @@ function setupIssue(row, now) {
 }
 
 function nativeTokenIssue(row) {
+  if (isLinkedInstagram(row)) return linkedSetupInstruction();
   return isNativeInstagram(row)
     ? 'Reconnect this professional account. A native Instagram Login token is required.'
     : 'Reconnect this Page. A native Page token is required.';
@@ -134,6 +169,7 @@ function correlation(row) {
     row.id, row.workspace_id, row.platform, row.provider, row.external_account_id,
     row.connected_by, row.connection_role, row.connected_at, row.status,
     row.disabled, row.scopes, row.token_expires_at, row.access_token_enc,
+    ...(isLinkedInstagram(row) ? [linkedPage(row)] : []),
   ])).digest('hex');
 }
 
@@ -203,7 +239,7 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
     }
     const current = getConnection.get(scope.workspaceId, scope.row.id);
     if (!current || setupIssue(current, currentTime()) || correlation(current) !== scope.fingerprint) {
-      throw err(409, 'META_CONNECTION_CHANGED', isNativeInstagram(scope.row)
+      throw err(409, 'META_CONNECTION_CHANGED', scope.row.platform === 'Instagram'
         ? 'The Instagram connection changed. Refresh the account list before trying again.'
         : 'The Page connection changed. Refresh the account list before trying again.');
     }
@@ -212,7 +248,8 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
   async function graph(scope, graphPath, params, signal, maxBytes = MAX_BYTES) {
     recheck(scope);
     const instagram = isNativeInstagram(scope.row);
-    const url = new URL((instagram ? IG_GRAPH : FB_GRAPH) + graphPath);
+    const linked = isLinkedInstagram(scope.row);
+    const url = new URL((instagram ? IG_GRAPH : linked ? LINKED_IG_GRAPH : FB_GRAPH) + graphPath);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
     let response;
     try {
@@ -231,6 +268,7 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
         if ([10, 190, 200, 230].includes(code) || [401, 403].includes(response.status)) {
           throw err(409, 'META_SETUP_REQUIRED', instagram
             ? 'Meta refused this Instagram inbox. Reconnect with native Instagram Login and grant Manage Messages.'
+            : linked ? 'Meta refused this linked Instagram inbox. Check the linked Page, app approval and granted permissions.'
             : 'Meta refused this Page inbox. Reconnect with a Page token, Messenger access and the right Page permissions.');
         }
         throw err(502, 'META_UPSTREAM_ERROR', 'Meta could not return the inbox. Try refreshing later.');
@@ -261,18 +299,40 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
     return PAGE_ID.test(appScopedId) ? appScopedId : '';
   }
 
+  async function verifyLinkedInstagram(scope, signal) {
+    const page = linkedPage(scope.row);
+    const identity = await graph(scope, 'me', { fields: 'id,instagram_business_account{id}' }, signal);
+    if (identity?.id !== page || identity?.instagram_business_account?.id !== scope.row.external_account_id) {
+      throw err(409, 'META_SETUP_REQUIRED', 'The Page credential does not identify the saved Page and Instagram account. Reconnect the exact pair.');
+    }
+    return page;
+  }
+
+  function linkedContact(scope, participants) {
+    if (participants?.paging?.next || !Array.isArray(participants?.data) || participants.data.length !== 2 ||
+        participants.data.filter(p=>p?.id===scope.row.external_account_id).length!==1 ||
+        participants.data.some(p=>!validGraphId(p?.id,scope.token))) return null;
+    return participants.data.find(p=>p.id!==scope.row.external_account_id);
+  }
+
   async function instagramMessages(scope, thread, limit) {
     const controller = new AbortController();
     const signal = AbortSignal.any([AbortSignal.timeout(10000), controller.signal]);
     try {
-      const appScopedId = await verifyInstagram(scope, signal);
-      const envelope = await graph(scope, encodeURIComponent(thread), { fields: 'messages' }, signal);
-      if (envelope?.id !== thread || !Array.isArray(envelope?.messages?.data)) {
+      const linked = isLinkedInstagram(scope.row);
+      let appScopedId = '';
+      if (linked) await verifyLinkedInstagram(scope, signal);
+      else appScopedId = await verifyInstagram(scope, signal);
+      const envelope = await graph(scope, encodeURIComponent(thread), {
+        fields: linked ? 'id,participants{id},messages{id,created_time}' : 'messages',
+      }, signal);
+      const contact = linked ? linkedContact(scope,envelope?.participants) : null;
+      if (envelope?.id !== thread || !Array.isArray(envelope?.messages?.data) || (linked && !contact)) {
         throw err(502, 'META_RESPONSE_INVALID', 'Instagram returned a different conversation or an unexpected history format.');
       }
       const references = envelope.messages.data.map(row => {
         const createdAt = instagramTime(row?.created_time);
-        if (!validGraphId(row?.id, scope.token) || !createdAt) {
+        if (!(linked ? validMessengerMessageId(row?.id, scope.token) : validGraphId(row?.id, scope.token)) || !createdAt) {
           throw err(502, 'META_RESPONSE_INVALID', 'Instagram did not provide the message dates needed to identify the most recent history.');
         }
         return { id: row.id, created_at: createdAt };
@@ -288,6 +348,13 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
             throw err(502, 'META_RESPONSE_INVALID', 'Instagram returned a different message than this conversation listed.');
           }
           const from = validGraphId(detail.from?.id, scope.token) ? detail.from.id : '';
+          if (linked) {
+            const own = scope.row.external_account_id;
+            const destination = Array.isArray(detail.to?.data) && detail.to.data.length === 1 ? detail.to.data[0]?.id : '';
+            if (!((from === own && destination === contact.id) || (from === contact.id && destination === own))) {
+              throw err(502,'META_RESPONSE_INVALID','Instagram did not confirm the participants for a message in this conversation.');
+            }
+          }
           return {
             id, text: cleanText(detail.message, 4000, scope.token),
             direction: !from ? 'unknown' : ownIds.has(from) ? 'outgoing' : 'incoming',
@@ -444,6 +511,7 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
         state: issue || unreadable ? 'setup_required' : 'ready',
         reason: issue || (unreadable ? nativeTokenIssue(row) : isNativeInstagram(row)
           ? 'The professional account identity is checked with Instagram before reading.'
+          : isLinkedInstagram(row) ? 'The Page and professional account identities are checked with Meta before reading.'
           : 'The Page identity is checked with Meta before reading.'),
         ...historyMeta(row),
       };
@@ -457,21 +525,27 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
     const after = cursor === null ? null : unpack(cursor, scope, 'conversation-page');
     const signal = AbortSignal.timeout(10000);
     const instagram = isNativeInstagram(scope.row);
-    if (instagram) await verifyInstagram(scope, signal);
+    const linked = isLinkedInstagram(scope.row);
+    let identity = scope.row.external_account_id;
+    if (linked) identity = await verifyLinkedInstagram(scope, signal);
+    else if (instagram) await verifyInstagram(scope, signal);
     else await verifyPage(scope, signal);
-    const data = await graph(scope, scope.row.external_account_id + '/conversations', {
-      platform: instagram ? 'instagram' : 'MESSENGER',
-      fields: instagram ? 'id,updated_time' : 'id,updated_time,participants{id,name}',
+    const data = await graph(scope, identity + '/conversations', {
+      platform: linked ? 'INSTAGRAM' : instagram ? 'instagram' : 'MESSENGER',
+      fields: linked ? 'id,updated_time,participants{id,username}' : instagram ? 'id,updated_time' : 'id,updated_time,participants{id,name}',
       limit, ...(after ? { after } : {}),
     }, signal);
     const threads = Array.isArray(data?.data) && data.data.length <= limit ? data.data.map(row => {
       if (!validGraphId(row?.id, scope.token)) return null;
       const participants = Array.isArray(row.participants?.data) ? row.participants.data.slice(0, 10) : [];
-      const other = participants.find(p => validGraphId(p?.id, scope.token) && p.id !== scope.row.external_account_id);
+      const other = linked ? linkedContact(scope,row.participants)
+        : participants.find(p => validGraphId(p?.id, scope.token) && p.id !== scope.row.external_account_id);
+      if (linked && !other) return null;
       return {
         id: row.id, thread_ref: pack(scope, 'open-thread', row.id),
-        label: instagram ? 'Instagram conversation' : (cleanText(other?.name, 120, scope.token) || 'Messenger conversation'),
-        updated_at: instagram ? instagramTime(row.updated_time) : time(row.updated_time),
+        label: linked ? (cleanText(other?.username,120,scope.token) || 'Instagram conversation')
+          : instagram ? 'Instagram conversation' : (cleanText(other?.name, 120, scope.token) || 'Messenger conversation'),
+        updated_at: (instagram || linked) ? instagramTime(row.updated_time) : time(row.updated_time),
       };
     }) : [];
     const page = responsePage(data, scope, 'conversation-page', '', after, limit, threads);
@@ -483,7 +557,7 @@ function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encr
     const scope = connectionScope(req, workspaceId);
     const thread = unpack(req.params.threadRef, scope, 'open-thread');
     if (!validGraphId(thread, scope.token)) throw err(400, 'META_REFERENCE_STALE', 'Choose a conversation from this account.');
-    if (isNativeInstagram(scope.row)) {
+    if (isNativeInstagram(scope.row) || isLinkedInstagram(scope.row)) {
       if (cursor !== null) throw err(400, 'META_QUERY_INVALID', 'Instagram does not provide older message details for this conversation.');
       const messageLimit = Math.min(limit, IG_HISTORY_CAP);
       const messages = await instagramMessages(scope, thread, messageLimit);

@@ -76,7 +76,7 @@ async function fixture(t, dispatch, options = {}) {
     try { json = JSON.parse(text); } catch { /* preflight or method not found */ }
     return { status: response.status, headers: response.headers, json, text };
   };
-  return { request, db, calls };
+  return { request, db, calls, add };
 }
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -456,4 +456,114 @@ test('Messenger reply retains the receipt but does not disclose it after members
   assert.equal(result.json.attempt_id, undefined);
   assert.equal(db.prepare('SELECT state FROM meta_inbox_reply_attempts').get().state, 'accepted');
   assert.equal(state.sends, 1);
+});
+
+test('Facebook-linked Instagram checks both identities, four grants and exact participants, never borrows Messenger or sends', async t => {
+  const connectedToken = 'synthetic-linked-instagram-page-only';
+  const linkedAccount = '178414101010101';
+  const linkedPage = '5550002221';
+  const listPath = ACCOUNTS + '/4/conversations';
+  const contact = '9990023334';
+  const stableMeta = JSON.stringify({meta_page_id:linkedPage,meta_page_messaging:true});
+  const permission = 'instagram_basic instagram_manage_messages pages_manage_metadata';
+  const completeGrants = permission + ' pages_messaging';
+  const recent = Array.from({length:23},(_,index)=>({
+    id:'mid.$linked_'+index,created_time:new Date(Date.parse('2026-12-17T10:00:00Z')-index*1000).toISOString(),
+  }));
+  let mode='normal';
+  const participants={data:[{id:linkedAccount,username:'linked_professional'},{id:contact,username:'linked_contact'}]};
+  const {request,db,calls,add}=await fixture(t,(url,init,database)=>{
+    assert.equal(init.method,'GET');
+    assert.equal(init.headers.Authorization,'Bearer '+connectedToken);
+    assert.match(url.pathname,/^\/v27\.0\//);
+    if (url.pathname.endsWith('/me')) {
+      assert.equal(url.searchParams.get('fields'),'id,instagram_business_account{id}');
+      if (mode==='denied') return json({error:{code:200,message:'Account-only permission details'}},403);
+      return json({id:mode==='wrong-page'?OTHER_PAGE:linkedPage,
+        instagram_business_account:{id:mode==='wrong-account'?IG_ACCOUNT:linkedAccount}});
+    }
+    if (url.pathname.endsWith('/conversations')) {
+      assert.equal(url.pathname,'/v27.0/'+linkedPage+'/conversations');
+      assert.equal(url.searchParams.get('platform'),'INSTAGRAM');
+      assert.equal(url.searchParams.get('fields'),'id,updated_time,participants{id,username}');
+      return json({data:[{id:'linked_conv',
+        participants:mode==='wrong-list'?{data:[{id:PAGE},{id:contact}]}:participants}],paging:{
+        next:'https://private.example.invalid/raw-page',cursors:{after:'ig-list-opaque'},
+      }});
+    }
+    if (url.pathname.endsWith('/linked_conv')) {
+      assert.equal(url.searchParams.get('fields'),'id,participants{id},messages{id,created_time}');
+      return json({id:'linked_conv',participants:mode==='wrong-thread'?{data:[{id:IG_ACCOUNT},{id:contact}]}:participants,
+        messages:{ data:[...recent].reverse(),paging:{next:'https://private.example.invalid/raw-history'} }});
+    }
+    const id=decodeURIComponent(url.pathname.split('/').at(-1));
+    const index=recent.findIndex(row=>row.id===id);
+    assert.ok(index>=0&&index<20,'Never open old details or unverified IDs');
+    const from=index===0?participants.data[0]:participants.data[1];
+    if(mode==='binding-mutates') database.prepare("UPDATE social_connections SET extra_settings=? WHERE id=4")
+      .run(JSON.stringify({meta_page_id:OTHER_PAGE,meta_page_messaging:true}));
+    return json({id,created_time:recent[index].created_time,message:'Linked message '+index,
+      from,to:{data:[mode==='wrong-recipient'?{id:PAGE}:index===0?participants.data[1]:participants.data[0]]},
+      attachments:{data:[{url:'https://private.example.invalid/media'}]}});
+  }, {enableMetaInboxReplies:true});
+  db.exec('DELETE FROM social_connections WHERE id=4');
+  add(4,1,{provider:'instagram',platform:'Instagram',page:linkedAccount,token:connectedToken,scopes:permission});
+  db.prepare('UPDATE social_connections SET extra_settings=? WHERE id=4').run(stableMeta);
+  const accounts=await request(ACCOUNTS);
+  const linked=accounts.json.accounts.find(row=>row.connection_id===4);
+  assert.equal(linked.mode,'instagram_facebook_login');
+  assert.equal(linked.state,'setup_required');
+  assert.equal((await request(listPath)).json.code,'META_SETUP_REQUIRED');
+  assert.equal(calls.length,0);
+  db.prepare('UPDATE social_connections SET scopes=? WHERE id=4').run(completeGrants);
+  assert.equal((await request(listPath,{user:3})).status,403);
+  assert.equal((await request(listPath,{user:4})).status,403);
+  assert.equal(calls.length,0);
+
+  for (const wrong of ['wrong-page','wrong-account','denied']) {
+    mode=wrong;
+    const before=calls.length;
+    const rejected=await request(listPath);
+    assert.equal(rejected.status,409,rejected.text);
+    assert.equal(calls.length,before+1,'No conversation fetch after a wrong Page/IG subject');
+    assert.doesNotMatch(rejected.text,/Account-only permission details|synthetic-linked/);
+  }
+  mode='wrong-list';
+  assert.equal((await request(listPath)).json.code,'META_RESPONSE_INVALID');
+  mode='normal';
+  const list=await request(listPath,{user:2});
+  assert.equal(list.status,200,list.text);
+  assert.equal(list.json.mode,'instagram_facebook_login');
+  assert.equal(list.json.conversations[0].label,'linked_contact');
+  assert.doesNotMatch(list.text,/raw-page|private.example.invalid/);
+  const ref=list.json.conversations[0].thread_ref;
+  const path=listPath+'/'+ref+'/messages';
+  assert.equal((await request(path,{user:1})).status,400);
+  assert.equal((await request(path.replace('/accounts/4/','/accounts/1/'),{user:2})).status,400);
+  assert.equal((await request(path+'?cursor='+list.json.next_cursor,{user:2})).status,400);
+  const beforeReply=calls.length;
+  assert.equal((await request(path.replace('/messages','/reply'),replyPost(REPLY,{user:2}))).json.code,'META_REPLY_MODE');
+  assert.equal(calls.length,beforeReply);
+
+  mode='wrong-thread';
+  assert.equal((await request(path,{user:2})).json.code,'META_RESPONSE_INVALID');
+  mode='wrong-recipient';
+  assert.equal((await request(path,{user:2})).json.code,'META_RESPONSE_INVALID');
+  mode='normal';
+  const before=calls.length;
+  const thread=await request(path+'?limit=25',{user:2});
+  assert.equal(thread.status,200,thread.text);
+  assert.equal(thread.json.mode,'instagram_facebook_login');
+  assert.equal(thread.json.message_limit,20);
+  assert.equal(thread.json.next_cursor,null);
+  assert.equal(thread.json.reply_available,undefined);
+  assert.equal(calls.length,before+22);
+  assert.deepEqual(thread.json.messages.map(row=>row.id),recent.slice(0,20).map(row=>row.id));
+  assert.deepEqual(thread.json.messages.slice(0,2).map(row=>row.direction),['outgoing','incoming']);
+  assert.doesNotMatch(thread.text,/private.example.invalid|synthetic-linked|raw-history/);
+  mode='binding-mutates';
+  assert.equal((await request(path+'?limit=1',{user:2})).json.code,'META_CONNECTION_CHANGED');
+  const changed=calls.length;
+  assert.equal((await request(path,{user:2})).json.code,'META_REFERENCE_STALE');
+  assert.equal(calls.length,changed);
 });

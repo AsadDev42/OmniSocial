@@ -1087,13 +1087,14 @@ test('Instagram via Facebook Login selects an exact authorized Page pair, not th
     assert.equal((await start({return_url:'https://wrong.example.invalid/index.html#connect'})).status,400);
     assert.equal((await start({},viewer)).status,403);
     const defaultStart=await start();
-    assert.doesNotMatch(new URL(defaultStart.json.authorization_url).searchParams.get('scope'),/instagram_manage_messages|pages_manage_metadata/);
+    assert.doesNotMatch(new URL(defaultStart.json.authorization_url).searchParams.get('scope'),/instagram_manage_messages|pages_manage_metadata|pages_messaging/);
     denyBasic=true;
     assert.equal((await callback(defaultStart.json.state)).json.code,'INSTAGRAM_LINKED_PERMISSIONS_REQUIRED');
     denyBasic=false;
     const {state,token}=await getHandoff({instagram_messenger:true});
     assert.match(new URL(state.json.authorization_url).searchParams.get('scope'),/instagram_manage_messages/);
     assert.match(new URL(state.json.authorization_url).searchParams.get('scope'),/pages_manage_metadata/);
+    assert.match(new URL(state.json.authorization_url).searchParams.get('scope'),/pages_messaging/);
     assert.equal(rows().length,0);
     const available=await preview(token);
     assert.equal(available.status,200,available.text);

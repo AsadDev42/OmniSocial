@@ -112,8 +112,9 @@
     if (draft) draft.enabled = Boolean(enabled);
     paintReply();
   }
+  const linkedInstagramMode = "instagram_facebook_login";
   const knownMessageMode = row => row?.platform === "Facebook Page" ? "facebook" :
-    row?.platform === "Instagram" && row?.mode === "instagram_login" ? "instagram_login" : "";
+    row?.platform === "Instagram" && ["instagram_login",linkedInstagramMode].includes(row?.mode) ? row.mode : "";
   let convNext = "", messageNext = "", convRows = new Map(), messageRows = new Map();
 
   function clearScope(copy = "", keepDrafts = false) {
@@ -142,8 +143,9 @@
     if (error?.status === 403) return "You don’t have access to read messages in this workspace.";
     if (error?.code === "META_SETUP_REQUIRED") return mode === "instagram_login"
       ? "Reconnect with Instagram Login and grant access to read messages."
+      : mode === linkedInstagramMode ? "Reconnect through Facebook Login and enable Instagram Inbox access for the linked Page."
       : "Reconnect this Page with a Page token and Messenger permissions before reading.";
-    if (error?.code === "META_CONNECTION_CHANGED") return mode === "instagram_login"
+    if (error?.code === "META_CONNECTION_CHANGED") return ["instagram_login",linkedInstagramMode].includes(mode)
       ? "This Instagram connection changed. Check workspace connections again."
       : "This Page connection changed. Check workspace connections again.";
     if (error?.code === "META_REFERENCE_STALE") return "Refresh conversations and open the thread again.";
@@ -192,7 +194,9 @@
       accountSelect.replaceChildren(new Option("Choose an account", ""));
       for (const row of allowed) {
         const label = plain(row.label) || row.platform;
-        accountSelect.append(new Option(label + (label===row.platform ? "" : " · "+row.platform), String(row.connection_id)));
+        const mode = knownMessageMode(row);
+        const suffix = mode === linkedInstagramMode ? " · Instagram via Facebook Login" : label===row.platform ? "" : " · "+row.platform;
+        accountSelect.append(new Option(label+suffix,String(row.connection_id)));
       }
       reasons.replaceChildren(...data.accounts.filter(a=>a?.state!=="ready" && typeof a?.reason === "string").slice(0,50)
         .map(row=>create("li", `${plain(row.label) || plain(row.platform) || "Connection"}: ${plain(row.reason, 280)}`)));
@@ -268,7 +272,7 @@
       const outgoing = row.direction === "outgoing";
       const item = create("li", "", outgoing ? "wa-msg-out" : "wa-msg-in");
       const sender = plain(row.sender_label);
-      item.append(create("p", sender || (outgoing ? "Page" : row.direction === "incoming" ? "Sender" : "Unknown sender"), "meta-text"));
+      item.append(create("p", sender || (outgoing ? (accountMode==="facebook" ? "Page" : "Instagram account") : row.direction === "incoming" ? "Sender" : "Unknown sender"), "meta-text"));
       item.append(create("p", plain(row.text, 5000) || "No text available for this message."));
       if (typeof row.created_at === "string" && Number.isFinite(Date.parse(row.created_at))) {
         const time = create("time", new Date(row.created_at).toLocaleString(), "meta-text");
@@ -294,11 +298,12 @@
       if (data?.workspace_id !== ctx.workspace || data.connection_id !== connection ||
           data.conversation_id !== row.id || knownMessageMode(data) !== mode || !Array.isArray(data.messages)) throw Error("Invalid message result");
       for (const message of data.messages) if (typeof message?.id === "string" && message.id) messageRows.set(message.id, message);
-      messageNext = mode === "instagram_login" ? "" : cursor(data.next_cursor);
+      messageNext = mode === "facebook" ? cursor(data.next_cursor) : "";
       renderMessages();
       threadStatus.textContent = messageRows.size
         ? (mode === "instagram_login"
           ? "Read-only. Instagram only returns details for the most recent 20 messages."
+          : mode === linkedInstagramMode ? "Read-only. Up to 20 message details are available here. Open Instagram for older history."
           : data.reply_available === true ? "Facebook Messenger conversation" : "Read-only. Reply in the original account.")
         : "No messages returned in this conversation.";
       enableReply(mode === "facebook" && data.reply_available === true && messageRows.size > 0);

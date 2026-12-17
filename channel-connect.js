@@ -2582,18 +2582,19 @@
     const url = new URL(location.href);
     const args = url.hash.startsWith("#connect?") ? new URLSearchParams(url.hash.slice(9)) : url.searchParams;
     const provider = args.get("connected") || "";
-    if (!["facebook", "facebook_page", "facebook-page", "instagram"].includes(provider)) return null;
+    if (!["facebook", "facebook_page", "facebook-page", "instagram", "instagram-standalone"].includes(provider)) return null;
     if (args === url.searchParams && !args.has("selection_token")) return null;
     const token = args.get("selection_token") || "";
     if (args !== url.searchParams) url.hash = "#connect";
     else { args.delete("selection_token"); args.delete("connected"); }
     history.replaceState(history.state, "", url);
+    if (provider === "instagram-standalone") return null;
     return validFacebookSelectionToken(token) ? {provider:provider==="instagram"?"instagram":"facebook",token} : null;
   }
   // Remove OAuth callback credentials from the browser URL before normal routing.
   metaCallbackSelection = takeMetaSelection();
   function facebookManagerReturnUrl(provider) {
-    if (!["facebook","facebook_page","facebook-page","instagram"].includes(provider)) return {};
+    if (!["facebook","facebook_page","facebook-page","instagram","instagram-standalone"].includes(provider)) return {};
     const here = new URL(location.pathname, location.origin);
     here.hash = "#connect";
     return {return_url:here.href};
@@ -2855,7 +2856,7 @@
       const linkedInstagram=provSel.value==="instagram";
       messengerLabel.hidden = !["facebook","facebook_page","facebook-page","instagram"].includes(provSel.value);
       messengerText.textContent=linkedInstagram
-        ? "Also request Instagram messaging permission (not yet available in Inbox for Facebook Login)"
+        ? "Also request Instagram permission to read messages in Inbox"
         : "Also request access to read Messenger conversations";
       messenger.checked=false;
     };
@@ -3437,24 +3438,27 @@
         }
       });
 
-      if (conn.platform === "Instagram" && conn.provider === "instagram") {
-        const reconnect=el("button","ghost small","Reconnect linked Instagram");
+      if (conn.platform === "Instagram" && ["instagram","instagram-standalone"].includes(conn.provider)) {
+        const provider=conn.provider;
+        const linked=provider==="instagram";
+        const reconnect=el("button","ghost small",linked?"Reconnect linked Instagram":"Reconnect Instagram Login");
         reconnect.type="button";
         reconnect.disabled=!canManage;
         reconnect.addEventListener("click",async()=>{
           if (!canManageConnections() || !activeWorkspaceId()) return;
           reconnect.disabled=true;
           try {
-            const consent=String(conn.scopes||"").split(/[ ,]+/).includes("instagram_manage_messages");
-            const response=await hooks.beFetch("/api/oauth/connect/instagram/start",{
+            const consent=linked && String(conn.scopes||"").split(/[ ,]+/).includes("instagram_manage_messages");
+            const scopes=!linked ? String(conn.scopes||"").split(/[ ,]+/).filter(scope=>/^instagram_business_[a-z_]+$/.test(scope)) : [];
+            const response=await hooks.beFetch("/api/oauth/connect/"+provider+"/start",{
               method:"POST",
               body:JSON.stringify({workspace_id:activeWorkspaceId(),reconnect_connection_id:conn.id,
-                ...facebookManagerReturnUrl("instagram"),...(consent?{instagram_messenger:true}:{})}),
+                ...facebookManagerReturnUrl(provider),...(consent?{instagram_messenger:true}:{}),...(scopes.length?{scopes}:{})}),
             });
             const url=safeExternalHttpUrl(response?.authorization_url||"");
             if (!url) throw Error("The server did not return an authorization link.");
-            pendingOAuthStart={provider:"instagram",authorization_url:url,state:response?.state||""};
-            focusOAuthPanel("instagram");
+            pendingOAuthStart={provider,authorization_url:url,state:response?.state||""};
+            focusOAuthPanel(provider);
             window.open(url,"_blank","noopener,noreferrer");
           } catch(err) {
             hooks.toast?.(err?.message||"Could not start Instagram reconnection.");

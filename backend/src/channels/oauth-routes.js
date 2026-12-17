@@ -277,11 +277,11 @@ function createOAuthChannelsRouter(db, deps = {}) {
             return res.status(400).json({ ok: false, code: 'INVALID_CONNECTION_ID', error: 'reconnect_connection_id must be a positive integer.' });
           }
         }
-        const exactMetaChooser = ['facebook','instagram'].includes(normProv);
-        const managerReturn = exactMetaChooser && b.return_url
+        const exactMetaReturn = ['facebook','instagram','instagram-standalone'].includes(normProv);
+        const managerReturn = exactMetaReturn && b.return_url
           ? facebookManagerReturnUrl(req, res, b.return_url) : '';
-        if (exactMetaChooser && b.return_url && !managerReturn) {
-          return res.status(400).json({ ok: false, code: normProv === 'facebook' ? 'FACEBOOK_RETURN_URL_INVALID' : 'INSTAGRAM_RETURN_URL_INVALID', error: 'Return to the same OmniSocial app to select your connected accounts.' });
+        if (exactMetaReturn && b.return_url && !managerReturn) {
+          return res.status(400).json({ ok: false, code: normProv === 'facebook' ? 'FACEBOOK_RETURN_URL_INVALID' : 'INSTAGRAM_RETURN_URL_INVALID', error: 'Return to the same OmniSocial app to finish connecting the account.' });
         }
         const started = startOAuthFlow(db, {
           workspaceId: ctx.ws.id,
@@ -292,7 +292,7 @@ function createOAuthChannelsRouter(db, deps = {}) {
           reconnectConnectionId: reconnectId,
           targetProvider: b.target_provider || null,
           customerId: b.customer_id || null,
-          returnUrl: exactMetaChooser ? managerReturn : b.return_url || '',
+          returnUrl: exactMetaReturn ? managerReturn : b.return_url || '',
           facebookManagerReturn: !!managerReturn,
           facebookMessenger: normProv === 'facebook' && b.facebook_messenger === true,
           instagramMessenger: normProv === 'instagram' && b.instagram_messenger === true,
@@ -322,6 +322,14 @@ function createOAuthChannelsRouter(db, deps = {}) {
         now,
         adapters,
       });
+      if (result.provider === 'instagram-standalone' && result.native_instagram_manager_return_url) {
+        // Reload the actual connection list, not a browser-supplied success signal.
+        res.set('Referrer-Policy', 'no-referrer');
+        res.set('Cache-Control', 'no-store');
+        const target = new URL(result.native_instagram_manager_return_url);
+        target.hash = 'connect?connected=instagram-standalone';
+        return res.redirect(302, target.toString());
+      }
       if (['facebook','instagram'].includes(result.provider) && result.facebook_manager_return_url) {
         const target = new URL(result.facebook_manager_return_url);
         const handoff = new URLSearchParams({ connected: result.provider });

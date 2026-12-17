@@ -20,7 +20,7 @@ const nativeInstagram = require('./adapters/instagram-standalone');
 const linkedInstagram = require('./adapters/instagram-fb');
 const FACEBOOK_PAGE_ID = /^[1-9][0-9]{0,39}$/;
 const MESSENGER_SCOPES = new Set(['pages_messaging', 'pages_manage_metadata']);
-const LINKED_IG_INBOX_SCOPES = ['instagram_manage_messages', 'pages_manage_metadata'];
+const LINKED_IG_INBOX_SCOPES = ['instagram_manage_messages', 'pages_manage_metadata', 'pages_messaging'];
 
 const STATE_TTL_MS = 15 * 60 * 1000;            // 15 minutes
 const SELECTION_TTL_MS = 15 * 60 * 1000;        // 15 minutes for multiAdd page picker
@@ -1145,6 +1145,7 @@ function startOAuthFlow(db, {
     ...(returnUrl && isSafeRedirectUri(returnUrl) ? { returnUrl } : {}),
     ...(spec.id === 'facebook' && userId && facebookManagerReturn ? { facebookManagerReturn: true } : {}),
     ...(spec.id === 'instagram' && userId && facebookManagerReturn ? { instagramManagerReturn: true } : {}),
+    ...(spec.id === 'instagram-standalone' && userId && !clientConnectTokenId && facebookManagerReturn ? { nativeInstagramManagerReturn: true } : {}),
     ...(targetProvider ? { targetProvider: normalizeOAuthProvider(targetProvider) || targetProvider } : {}),
   };
 
@@ -1959,6 +1960,7 @@ async function completeOAuthCallback(db, {
     : exchanged, nowDt);
   const customerId = stateRow.meta?.customerId || null;
   const facebookManagerReturnUrl = facebook && stateRow.meta?.facebookManagerReturn === true ? stateRow.meta.returnUrl : null;
+  const nativeReturn = spec.id === 'instagram-standalone' && stateRow.meta?.nativeInstagramManagerReturn === true ? stateRow.meta.returnUrl : null;
 
   // Case A: Reconnect or in-place migration of an existing connection (preserves connection ID & post history)
   if (reconnectConnectionId) {
@@ -2021,6 +2023,7 @@ async function completeOAuthCallback(db, {
         previous_provider: existing.provider,
         connection: migration.connection,
         scope_check: computeMissingScopes(grantedScopes, targetSpec.requiredScopes, targetSpec.scopeFeatures),
+        ...(nativeReturn ? { native_instagram_manager_return_url: nativeReturn } : {}),
         return_url: stateRow.meta?.returnUrl || null,
       };
     }
@@ -2067,6 +2070,7 @@ async function completeOAuthCallback(db, {
       migrated: false,
       connection: sanitizeConnectionRow(updated),
       scope_check: scopeReport,
+      ...(nativeReturn ? { native_instagram_manager_return_url: nativeReturn } : {}),
       return_url: stateRow.meta?.returnUrl || null,
     };
   }
@@ -2145,6 +2149,7 @@ async function completeOAuthCallback(db, {
     requires_page_selection: false,
     connection: saved.connections[0],
     scope_check: scopeReport,
+    ...(nativeReturn ? { native_instagram_manager_return_url: nativeReturn } : {}),
     return_url: stateRow.meta?.returnUrl || null,
   };
 }
