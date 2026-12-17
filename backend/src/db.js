@@ -1990,6 +1990,24 @@ const MIGRATIONS = [
   );
   CREATE INDEX support_tickets_history ON support_tickets(user_id,created_at DESC,id DESC);
   `,
+  `
+  ALTER TABLE support_tickets ADD COLUMN state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open','closed'));
+  ALTER TABLE support_tickets ADD COLUMN revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0);
+  CREATE TABLE support_ticket_events (
+    ticket_id INTEGER NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+    actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    actor TEXT NOT NULL CHECK (actor IN ('customer','staff')),
+    type TEXT NOT NULL CHECK (type IN ('reply','closed','reopened')),
+    message TEXT,
+    revision INTEGER NOT NULL CHECK (revision > 0),
+    idempotency_sha256 TEXT NOT NULL CHECK (length(idempotency_sha256) = 64),
+    created_at TEXT NOT NULL,
+    CHECK ((type = 'reply' AND message IS NOT NULL AND length(message) BETWEEN 1 AND 4000)
+      OR (type IN ('closed','reopened') AND message IS NULL)),
+    UNIQUE (ticket_id, actor_user_id, idempotency_sha256),
+    PRIMARY KEY (ticket_id, revision)
+  );
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

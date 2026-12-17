@@ -116,7 +116,6 @@ body .app-sidebar #nav button[aria-current=page]::before{display:none}
 body .app-sidebar #nav .shell-nav-group+.shell-nav-group{border:0;margin-top:8px;padding-top:2px}
 body #bottomnav button[aria-current]{border-radius:10px;background:var(--ui-tint);color:var(--color-accent)}
 @media(min-width:761px) and (pointer:fine){
-  body .app-sidebar #nav button{min-block-size:30px;height:30px}
   body .app-sidebar #nav button+button{margin-top:1px}
 }
 /* Entry: keep first-visit focus on the 2 clear choices without 16 sidebar links competing. */

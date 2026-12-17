@@ -132,7 +132,7 @@ async function bootFullParityServer(t, opts = {}) {
   return { db, base, req, register, encryptionKey, mediaDir };
 }
 
-test('Migrations #34–39 upgrade v33 to v39 and preserve all 84 persistent SQLite tables', () => {
+test('Migrations #34–40 upgrade v33 to v40 and preserve all 85 persistent SQLite tables', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-v34-mig-'));
   try {
     const dbFile = path.join(dir, 'v33.sqlite');
@@ -145,15 +145,15 @@ test('Migrations #34–39 upgrade v33 to v39 and preserve all 84 persistent SQLi
 
     const upgraded = openDb(dbFile);
     try {
-      assert.equal(MIGRATIONS.length, 39);
-      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 39);
+      assert.equal(MIGRATIONS.length, 40);
+      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 40);
       assert.ok(upgraded.prepare('PRAGMA table_info(posts)').all().some(column => column.name === 'team_video_asset_id'));
 
       const tables = upgraded
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
         .all()
         .map((r) => r.name);
-      assert.equal(tables.length, 84, `Expected 84 tables in v39, got ${tables.length}`);
+      assert.equal(tables.length, 85, `Expected 85 tables in v40, got ${tables.length}`);
 
       const tableSet = new Set(tables);
       for (const expectedTable of [
@@ -161,6 +161,7 @@ test('Migrations #34–39 upgrade v33 to v39 and preserve all 84 persistent SQLi
         'meta_inbox_reply_attempts',
         'publish_delivery_receipts',
         'support_tickets',
+        'support_ticket_events',
         'media_assets',
         'workspace_oauth_apps',
         'oauth_pkce_states',

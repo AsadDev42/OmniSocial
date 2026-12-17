@@ -28,9 +28,14 @@ def run(browser,width,touch):
  def box(el):return el.bounding_box()
  def fits():assert p.evaluate('[innerWidth,document.documentElement.scrollWidth]')==[width,width]
  def size(el,target):
-  b=box(el); assert b['height']>=target and b['width']>=target,(width,touch,b)
+  b=box(el); assert b['height']>=target and b['width']>=target,(width,touch,el.inner_text(),el.get_attribute('data-s'),b)
  def calendar_geometry():
-  return l('#s-calendar .cal').evaluate("(e)=>{const b=e.getBoundingClientRect();return [b.x,b.width,b.height,getComputedStyle(e).gridTemplateColumns]}")
+  # Chromium may report subpixel noise when a previously scrolled rail reloads.
+  # Compare at CSS layout precision, including the exact column track definition.
+  return l('#s-calendar .cal').evaluate("""e=>{
+    const b=e.getBoundingClientRect(), layout=n=>Math.round(n*64)/64;
+    return [layout(b.x),layout(b.width),layout(b.height),getComputedStyle(e).gridTemplateColumns];
+  }""")
  if width<=760:
   expect(l('#sidebar-toggle')).to_be_hidden()
   for c in l('#bottomnav button').all():size(c,44)

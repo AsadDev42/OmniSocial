@@ -13,7 +13,7 @@ test('Private support history is exact, idempotent, account-scoped, and durable'
   const secret='synthetic-support-session-only-for-local-test';
   const password='synthetic-fixture-password-not-a-real-credential';
   const intake='/api/support/tickets';
-  const support={staff_available:false,notifications_available:false};
+  const support={staff_available:false,viewer_is_staff:false,notifications_available:false};
   let db,server,base,externalCalls=0;
   const open=async()=>{
     db=openDb(file);
@@ -44,7 +44,7 @@ test('Private support history is exact, idempotent, account-scoped, and durable'
   await t.test('requires sign-in; opens the new migration after delivery receipts',async()=>{
     assert.equal((await call('GET',intake)).status,401);
     assert.equal((await call('POST',intake,{payload:{},key:randomUUID()})).status,401);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version,39);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version,40);
     assert.ok(db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='publish_delivery_receipts'").get());
   });
   const owner=await register('fixture-requester'),admin=await register('fixture-team-admin'),

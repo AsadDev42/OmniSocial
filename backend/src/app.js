@@ -1102,6 +1102,11 @@ function createApp(db, options = {}) {
         [/^\/api\/comments\/youtube$/, ['GET']],
         [/^\/api\/media$/, ['GET', 'POST']],
         [/^\/api\/media\/storage-config$/, ['GET']],
+        [/^\/api\/support\/tickets$/, ['GET', 'POST']],
+        [/^\/api\/support\/staff\/tickets$/, ['GET']],
+        [/^\/api\/support\/(?:staff\/)?tickets\/[0-9a-f-]{36}$/i, ['GET']],
+        [/^\/api\/support\/tickets\/[0-9a-f-]{36}\/(?:replies|reopen)$/i, ['POST']],
+        [/^\/api\/support\/staff\/tickets\/[0-9a-f-]{36}\/(?:replies|close)$/i, ['POST']],
         [/^\/api\/media\/med_[a-f0-9]{18}$/, ['GET']],
         [/^\/api\/media\/med_[a-f0-9]{18}\/blob$/, ['GET', 'HEAD']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)$/, ['GET', 'POST']],
@@ -1393,7 +1398,8 @@ function createApp(db, options = {}) {
   });
   if (stripe) require('./billing-test').install(app, db, requireAuth, billing, stripe, billingLimit);
 
-  registerSupportTickets(app, db, { requireAuth, unknownBody, unknownQuery, badChars, hasVisible });
+  registerSupportTickets(app, db, { requireAuth, unknownBody, unknownQuery, badChars, hasVisible,
+    operatorIds: options.supportOperatorIds ?? replyEnv.OMNI_SUPPORT_OPERATOR_IDS });
 
   // /health asal rasta hai; /api/health puranay tool ke liye alias hai (issue 64)
   app.get(['/health', '/api/health'], (req, res) => {

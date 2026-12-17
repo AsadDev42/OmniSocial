@@ -6327,6 +6327,7 @@ function openSupportDesk(){
     <h2 class="sheet-title">Help and support</h2>
     <p><a href="help.html" target="_blank" rel="noopener">Open the help guide</a></p>
     <p class="hintline" id="support-availability"></p>
+    <div class="row mb3" id="support-staff-switch" hidden><button type="button" class="ghost" aria-pressed="false">Staff inbox</button></div>
     <form id="support-form" hidden>
       <label class="flabel">Category<select name="category" required><option value="account">Account and team</option><option value="connections">Social connections</option><option value="inbox">Inbox</option><option value="publishing">Publishing</option><option value="analytics">Analytics</option><option value="billing">Provider billing</option><option value="other">Something else</option></select></label>
       <label class="flabel">Subject<input name="subject" required maxlength="120"></label>
@@ -6342,17 +6343,20 @@ function openSupportDesk(){
   const status=dialog.querySelector("#support-status"),records=dialog.querySelector("#support-records");
   const reload=dialog.querySelector("#support-reload"),signIn=dialog.querySelector("#support-signin");
   const save=form.querySelector("button[type=submit]"),close=dialog.querySelector("#support-close");
-  let seq=0,ticketKey="",fingerprint="",busy=false,restoreFocus=true;
+  const staffSwitch=dialog.querySelector("#support-staff-switch"),staffButton=staffSwitch.querySelector("button");
+  let seq=0,ticketKey="",fingerprint="",busy=false,restoreFocus=true,staffMode=false,staffOffset=0,staffNext=null;
+  const endpoint=()=>staffMode?"/api/support/staff/tickets":"/api/support/tickets";
   const current=()=>dialog.open&&scope===personalSyncScope();
   const showAvailability=value=>{
     const staffed=value?.staff_available===true,notify=value?.notifications_available===true;
+    staffSwitch.hidden=value?.viewer_is_staff!==true&&!staffMode;
     availability.textContent=staffed
-      ?"Records stay private on this server."+(notify?"":" This server does not send notifications.")
+      ?(staffMode?"You are viewing this installation’s private staff inbox.":"Only you and this server’s configured support staff can read your records.")+(notify?"":" This server does not send notifications.")
       :"This server has no support staff available. You can save a private record, but no reply or notification will be sent.";
   };
   const drawRecords=items=>{
     records.replaceChildren();
-    const title=document.createElement("h3");title.className="sectitle";title.textContent="Your support records";
+    const title=document.createElement("h3");title.className="sectitle";title.textContent=staffMode?"Staff inbox":"Your support records";
     records.append(title);
     if(!items.length){const empty=document.createElement("p");empty.className="hintline";empty.textContent="No support records yet.";records.append(empty);return;}
     for(const item of items){
@@ -6360,22 +6364,97 @@ function openSupportDesk(){
       const row=document.createElement("div");row.className="item";
       const lead=document.createElement("div");lead.className="main";
       const label=document.createElement("strong");label.className="title";label.textContent=String(item.subject||"Support record");
-      const ref=document.createElement("p");ref.className="desc";ref.textContent=item.reference+" · Recorded";
-      const body=document.createElement("p");body.className="text";body.hidden=true;
+      const ref=document.createElement("p");ref.className="desc";ref.textContent=item.reference+" · "+(item.state==="open"?"Open":item.state==="closed"?"Closed":"Recorded");
+      const detail=document.createElement("div");detail.hidden=true;detail.className="support-detail";
       const open=document.createElement("button");open.type="button";open.className="ghost small";open.textContent="View record";
-      open.addEventListener("click",async()=>{
-        if(!current()||!row.isConnected)return;
-        if(!body.hidden){body.hidden=true;open.textContent="View record";open.setAttribute("aria-expanded","false");return;}
+      const path=endpoint()+"/"+encodeURIComponent(item.reference);
+      let ticket=null,readSeq=0,writeLock=false,actionKey="",actionBody="";
+      const visible=()=>current()&&row.isConnected&&!detail.hidden;
+      const paint=(value,unsent="")=>{
+        ticket=value;detail.replaceChildren();
+        ref.textContent=item.reference+" · "+(value.state==="open"?"Open":value.state==="closed"?"Closed":"Recorded");
+        const original=document.createElement("p");original.className="text";original.textContent=value.message;
+        detail.append(original);
+        for(const event of Array.isArray(value.thread)?value.thread:[]){
+          if(!["reply","closed","reopened"].includes(event.type))continue;
+          const node=document.createElement("div");node.className="desc mt2";
+          const actor=event.actor==="staff"?"Support":"Requester";
+          const line=document.createElement("strong");line.textContent=actor+
+            (event.type==="closed"?" closed this record":event.type==="reopened"?" reopened this record":" replied");
+          const copy=document.createElement("p");copy.className="text";copy.textContent=String(event.message||"");
+          node.append(line,copy);detail.append(node);
+        }
+        if(!Number.isSafeInteger(value.revision)||!["open","closed"].includes(value.state))return;
+        const note=document.createElement("p");note.className="hintline";note.setAttribute("role","status");
+        const reply=document.createElement("textarea");reply.rows=3;reply.maxLength=4000;
+        reply.setAttribute("aria-label","Reply to support");reply.value=unsent;
+        const buttons=document.createElement("div");buttons.className="row";
+        const replyButton=document.createElement("button");replyButton.type="button";replyButton.className="btn";
+        replyButton.textContent="Save reply";
+        const stateButton=document.createElement("button");stateButton.type="button";stateButton.className="ghost";
+        const transition=staffMode?"close":"reopen";
+        stateButton.textContent=staffMode?"Close record":"Reopen record";
+        const isOpen=value.state==="open";
+        const controls=()=>[reply,replyButton,stateButton].forEach(el=>{el.disabled=writeLock;});
+        const write=async(method)=>{
+          if(!visible()||writeLock||!ticket)return;
+          const message=reply.value.trim();
+          if(method==="replies"&&!message){note.textContent="Enter a reply first.";return;}
+          if(method!=="replies"&&!(await askConfirm(staffMode?"Close this support record? The requester can reopen it."
+            :"Reopen this support record? This records the request without notifying anyone.",{safeDefault:true,
+              okLabel:stateButton.textContent})))return;
+          if(!visible()||writeLock||ticket!==value)return;
+          const captured=reply.value,payload={revision:ticket.revision,...(method==="replies"?{message}:{})};
+          const body=JSON.stringify(payload),signature=method+body;
+          if(signature!==actionBody){actionBody=signature;actionKey=crypto.randomUUID();}
+          writeLock=true;controls();note.textContent="Saving…";
+          try{
+            const response=await beFetch(path+"/"+method,{method:"POST",headers:{"Idempotency-Key":actionKey},body});
+            if(!visible())return;
+            if(response.ticket?.reference!==item.reference||!Number.isSafeInteger(response.ticket?.revision))throw Error("Support update was not confirmed.");
+            const keep=method==="replies"&&reply.value===captured?"":reply.value;
+            actionKey="";actionBody="";paint(response.ticket,keep);
+            status.textContent=method==="replies"?"Reply recorded. No notification was sent."
+              :staffMode?"Record closed.":"Record reopened. No notification was sent.";
+          }catch(error){
+            if(visible()){
+              if(error.status===409){
+                await loadDetail(reply.value);
+                if(visible())status.textContent="This record changed. Check the latest state before retrying.";
+              }else note.textContent="The update wasn’t confirmed. Your reply is still here.";
+            }
+          }finally{writeLock=false;controls();}
+        };
+        replyButton.addEventListener("click",()=>{void write("replies");});
+        stateButton.addEventListener("click",()=>{void write(transition);});
+        if(isOpen){detail.append(reply);buttons.append(replyButton);}
+        else if(unsent){reply.readOnly=true;detail.append(reply);note.textContent="This record is closed. You can copy your unsent reply.";}
+        if(staffMode===isOpen)buttons.append(stateButton);
+        detail.append(buttons,note);
+      };
+      const loadDetail=async(unsent="")=>{
+        const id=++readSeq;
         open.disabled=true;
         try{
-          const result=await beFetch("/api/support/tickets/"+encodeURIComponent(item.reference),{quietRead:true,cache:"no-store"});
-          if(!current()||!row.isConnected)return;
+          const result=await beFetch(path,{quietRead:true,cache:"no-store"});
+          if(!current()||!row.isConnected||id!==readSeq)return;
           if(result.ticket?.reference!==item.reference||typeof result.ticket.message!=="string")throw Error("Support record was not confirmed.");
-          body.textContent=result.ticket.message;body.hidden=false;open.textContent="Hide record";open.setAttribute("aria-expanded","true");
-        }catch(error){if(current()&&row.isConnected)status.textContent=error.status===404?"This record is no longer available.":"Could not open this record. Try again.";}
-        finally{open.disabled=false;}
+          paint(result.ticket,unsent);detail.hidden=false;open.textContent="Hide record";open.setAttribute("aria-expanded","true");
+        }catch(error){if(current()&&row.isConnected&&id===readSeq)status.textContent=error.status===404?"This record is no longer available.":"Could not open this record. Try again.";}
+        finally{if(id===readSeq)open.disabled=false;}
+      };
+      open.addEventListener("click",async()=>{
+        if(!current()||!row.isConnected||writeLock)return;
+        if(!detail.hidden){
+          const pending=detail.querySelector("textarea")?.value;
+          if(pending&&!(await askConfirm("Hide the record and discard this unsaved reply?",{safeDefault:true})))return;
+          if(!row.isConnected||!current())return;
+          detail.hidden=true;detail.replaceChildren();ticket=null;open.textContent="View record";
+          open.setAttribute("aria-expanded","false");return;
+        }
+        await loadDetail();
       });
-      open.setAttribute("aria-expanded","false");lead.append(label,ref,body,open);row.append(lead);records.append(row);
+      open.setAttribute("aria-expanded","false");lead.append(label,ref,open,detail);row.append(lead);records.append(row);
     }
   };
   const loadRecords=async({preserveStatus=false}={})=>{
@@ -6383,12 +6462,23 @@ function openSupportDesk(){
     reload.disabled=true;
     if(!preserveStatus)status.textContent="Checking for support records…";
     try{
-      const data=await beFetch("/api/support/tickets",{quietRead:true,cache:"no-store"});
+      const data=await beFetch(endpoint()+(staffMode&&staffOffset?"?offset="+staffOffset:""),{quietRead:true,cache:"no-store"});
       if(!current()||id!==seq)return;
       if(!Array.isArray(data.tickets)||!data.support)throw Error("Support records are not available.");
-      showAvailability(data.support);form.hidden=false;reload.hidden=false;
+      showAvailability(data.support);form.hidden=staffMode;reload.hidden=false;
       if(!preserveStatus)status.textContent="";
       drawRecords(data.tickets);
+      staffNext=Number.isSafeInteger(data.next_offset)&&data.next_offset>staffOffset?data.next_offset:null;
+      if(staffMode&&(staffOffset||staffNext!==null)){
+        const paging=document.createElement("div");paging.className="row mt2";paging.setAttribute("aria-label","Staff inbox pages");
+        for(const [label,offset] of [["Previous records",Math.max(0,staffOffset-100)],["Next records",staffNext]]){
+          if((label==="Previous records"&&!staffOffset)||offset===null)continue;
+          const more=document.createElement("button");more.type="button";more.className="ghost";more.textContent=label;
+          more.addEventListener("click",async()=>{if(current()&&await mayLeaveRecords()&&current()&&staffMode){staffOffset=offset;await loadRecords();}});
+          paging.append(more);
+        }
+        records.append(paging);
+      }
     }catch(error){
       if(!current()||id!==seq)return;
       availability.textContent="Support records are unavailable on this server. The help guide is still available.";
@@ -6417,7 +6507,15 @@ function openSupportDesk(){
       if(current())status.textContent=error.status===400||error.code==="support_limit_reached"?error.message:"Save was not confirmed. Retry with the same text or check your records.";
     }finally{save.disabled=false;busy=false;}
   });
-  reload.addEventListener("click",()=>{if(current())void loadRecords();});
+  const mayLeaveRecords=async()=>!Array.from(records.querySelectorAll("textarea")).some(field=>field.value&&!field.readOnly)
+    || await askConfirm("Leave these records and discard your unsaved reply?",{safeDefault:true});
+  staffButton.addEventListener("click",async()=>{
+    if(!current()||staffSwitch.hidden||!(await mayLeaveRecords())||!current())return;
+    staffMode=!staffMode;staffOffset=0;staffNext=null;staffButton.textContent=staffMode?"Your support records":"Staff inbox";
+    staffButton.setAttribute("aria-pressed",String(staffMode));form.hidden=true;records.replaceChildren();
+    await loadRecords();
+  });
+  reload.addEventListener("click",async()=>{if(current()&&await mayLeaveRecords()&&current())void loadRecords();});
   signIn.addEventListener("click",()=>{restoreFocus=false;dialog.close();openSettings(true);});
   close.addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>{dialog.remove();if(restoreFocus&&opener?.isConnected)opener.focus({preventScroll:true});},{once:true});
