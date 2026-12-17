@@ -1511,7 +1511,10 @@ async function defaultMetaDispatcher({
 
   try {
     if (publicReplyText && payload.comment_id) {
-      const replyUrl = `${META_GRAPH_API_BASE}/${encodeURIComponent(payload.comment_id)}/replies`;
+      // A Facebook Comment's replies are on its comments edge. The Instagram
+      // IG Comment uses the separate replies edge.
+      const publicReplyEdge = rule.platform === 'Facebook Page' ? 'comments' : 'replies';
+      const replyUrl = `${META_GRAPH_API_BASE}/${encodeURIComponent(payload.comment_id)}/${publicReplyEdge}`;
       const res = await fetchImpl(replyUrl, {
         method: 'POST',
         redirect: 'error',

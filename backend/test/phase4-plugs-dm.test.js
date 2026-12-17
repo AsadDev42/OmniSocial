@@ -1383,9 +1383,12 @@ test('Meta webhook redelivery deduplicates, defaultMetaDispatcher calls Graph AP
     assert.equal(runOut.processed[0].provider_dm_id, 'ig_dm_701');
     assert.equal(graphCalls.length, 2);
     assert.equal(graphCalls[0].url, 'https://graph.facebook.com/v21.0/cmt_graph_1/replies');
-    assert.equal(graphCalls[0].body.message, 'Sent PDF to @maya_ops!');
+    assert.deepEqual(graphCalls[0].body, { message: 'Sent PDF to @maya_ops!' });
     assert.equal(graphCalls[1].url, 'https://graph.facebook.com/v21.0/ig_graph_999/messages');
-    assert.deepEqual(graphCalls[1].body.recipient, { comment_id: 'cmt_graph_1' });
+    assert.deepEqual(graphCalls[1].body, {
+      recipient: { comment_id: 'cmt_graph_1' },
+      message: { text: 'Hi @maya_ops, here is your PDF!' },
+    });
 
     // 4. Verify secret redaction when Meta Graph API returns an error echoing the token!
     const errWebhook = JSON.stringify({
@@ -1496,6 +1499,60 @@ test('Comment-to-DM drafts are safe and outbound actions stay bound to one eligi
     assert.equal(worked.processed[0]?.status, 'skipped');
     assert.equal(network, 0);
     assert.equal((await patch({ enabled: false })).json.automation.enabled, false);
+  } finally {
+    server.close();
+    fx.cleanup();
+  }
+});
+
+
+test('Facebook Page public comment replies use the comments edge while private replies use the Page messages edge', async () => {
+  const { encryptToken } = require('../src/crypto-box');
+  const t0 = new Date('2026-12-17T15:00:00.000Z');
+  const encryptionKey = crypto.randomBytes(32);
+  const fixtureToken = 'synthetic-provider-token';
+  const fx = createTempFixture({ nowFn: () => t0 });
+  const { server, base } = await startServer(fx.app);
+  const auth = { Authorization: 'Bearer ' + fx.ownerToken };
+  try {
+    const pageId = '123456789';
+    const commentId = '123456789_998765432';
+    const connection = seedMetaAutomationConnection(fx.db, {
+      workspaceId: fx.wsId, userId: fx.ownerId, platform: 'Facebook Page', handle: 'Fixture Page', externalId: pageId,
+    });
+    fx.db.prepare('UPDATE social_connections SET access_token_enc = ? WHERE id = ?')
+      .run(encryptToken(fixtureToken, encryptionKey), connection);
+    const created = await httpReq(base, 'POST', '/api/automations', { headers: auth, body: {
+      workspace_id: fx.wsId, name: 'Fixture page reply', platform: 'Facebook Page', connection_id: connection,
+      enabled: true, match_type: 'keyword_contains', keywords: ['INFO'],
+      public_reply_templates: ['Thanks for asking'], dm_templates: ['Here is the information'],
+    } });
+    assert.equal(created.status, 201, created.text);
+
+    const rawBody = JSON.stringify({ object: 'page', entry: [{ id: pageId, changes: [{ field: 'feed', value: {
+      item: 'comment', verb: 'add', comment_id: commentId, post_id: '123456789_887654321',
+      message: 'INFO', from: { id: '987654321', name: 'Fixture Commenter' },
+    } }] }] });
+    const event = await httpReq(base, 'POST', '/api/webhooks/meta/comments', {
+      rawBody, headers: { 'X-Hub-Signature-256': signMetaWebhookPayload(rawBody, fx.metaAppSecret) },
+    });
+    assert.equal(event.status, 200, event.text);
+    assert.equal(event.json.queued_count, 1);
+
+    const calls = [];
+    const result = await processAutomationJobs(fx.db, { now: t0, encryptionKey, fetchImpl: async (url, init) => {
+      calls.push([new URL(url).pathname, init.method, init.headers.Authorization, JSON.parse(init.body)]);
+      const receipt = url.endsWith('/messages') ? { message_id: 'fixture-private' } : { id: 'fixture-public' };
+      return { ok: true, status: 200, json: async () => receipt };
+    } });
+    assert.deepEqual(calls, [
+      ['/v21.0/' + commentId + '/comments', 'POST', 'Bearer ' + fixtureToken, { message: 'Thanks for asking' }],
+      ['/v21.0/' + pageId + '/messages', 'POST', 'Bearer ' + fixtureToken,
+        { recipient: { comment_id: commentId }, message: { text: 'Here is the information' } }],
+    ]);
+    assert.equal(result.processed[0]?.status, 'sent');
+    assert.equal(result.processed[0]?.provider_reply_id, 'fixture-public');
+    assert.equal(result.processed[0]?.provider_dm_id, 'fixture-private');
   } finally {
     server.close();
     fx.cleanup();

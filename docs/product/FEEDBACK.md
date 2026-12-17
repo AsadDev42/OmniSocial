@@ -116,3 +116,8 @@ Combine the Metricool-inspired public website redesign and authentic 19-platform
 ### Dec 17: Use Antigravity main; wire the product before redesign
 
 The owner named ten comparison tools: Buffer, Typefully, Later, Planable, Pallyy, Metricool, Publer, Postiz, Vista Social and FeedHive. Audit all advertised workflows against current `main`, reconcile Markdown plans and OpenSpec, and divide missing actions, duplicates, architecture and navigation into tested chunks. Work immediately rather than scheduling. Use GPT-6.3 Astra Ultra for delegated work. Say “ready for redesign” only when the agreed flow/wiring gates are met, then tackle app and website design separately.
+
+### Dec 17 — Full redesign and no lost features
+
+- Rebuild the app and website around complete flows, not a cosmetic polish pass. Once the feature and wiring groundwork is verified, redesign navigation, every workspace interior, and the multipage website. The approved logo stays unchanged.
+- Keep every existing feature reachable. Trace all ten competitors’ actual account types and operations (not just platform badges) through the [capability baseline](ACCOUNT-CAPABILITY-BASELINE.md) and [operation register](COMPETITOR-OPERATIONS.md). Carry each remaining operation forward until there is evidence, a precise external limit, or an honest alternative. A demo is not proof of a provider connection.

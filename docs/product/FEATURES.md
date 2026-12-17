@@ -2,6 +2,8 @@
 
 An item stays partial until the named actor can complete the basic action and verify the outcome. Start with [current releases](CURRENT-RELEASES.md) and [progress](PROGRESS.md) for Dec 16 verification. The table below includes older baseline entries; use the newer evidence instead where it contradicts the baseline. See [QA](QA.md).
 
+**Current Dec 17 boundaries:** the [account directory now catalogs 37 entries](ACCOUNT-CAPABILITY-BASELINE.md); a catalog entry is not an authorized connection or a publish route. WhatsApp’s four [rule drafts and preview](COMPETITOR-OPERATIONS.md#chunk-19--automation-previews-and-exact-account-activation) do not run against incoming traffic. Comment-to-DM starts paused and requires a separate exact Instagram/Facebook Page connection before activation. The broad redesign and real-provider acceptance remain open.
+
 | Area | Essential actions and outcomes | Current disposition |
 |---|---|---|
 | Accounts | Add and choose a supported platform/account; connect provider once; reconnect and disconnect. | One Add account editor in the Social accounts directory includes all 19 platforms, handle, and optional exact HTTPS profile link. Legacy sample cleanup remains separate. Compose and Manual inbox keep their contextual Add account actions. Live OAuth, refresh, and per-platform scope require hosted staging verification. |

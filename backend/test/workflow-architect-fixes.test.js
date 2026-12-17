@@ -563,8 +563,11 @@ test('WF-D2: frontend modules enforce storage integrity, baseline sync, and SPA 
   assert.match(appJs, /actionId==="delete-account-btn"[\s\S]*?beStatus\("Account removed\. Personal records remain on this device\."\)/);
   assert.doesNotMatch(appJs, /actionId==="delete-account-btn"[\s\S]{0,600}backendLogout\(\)/, 'delete-account-btn must not call backendLogout() after account deletion');
 
-  // whatsapp-inbox.js template refresh + baseline sync + checked CRM save
-  assert.match(waJs, /await showThread\(row,\s*false\)/);
+  // Replies refresh the scoped live thread, not the destructive thread-open
+  // path. Browser outcome coverage also checks notes, older history and typing.
+  const replyHandler = waJs.slice(waJs.indexOf('async function submitReply'), waJs.indexOf('replyForm.addEventListener'));
+  assert.match(replyHandler, /if \(liveCurrent\(liveInbox\)\) \{\s*if \(liveInbox\.busy\) liveInbox\.refreshAfterReply = true;\s*else void updateLiveInbox\(liveInbox\);/);
+  assert.doesNotMatch(replyHandler, /showThread\(/);
   assert.match(waJs, /window\.recordBackupBaselineKey\?\.\(LOCAL_KEY,\s*raw\)/);
   assert.match(waJs, /OmniContacts\.saveManualSource/);
 
