@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Back to accounts keeps the original search
+
+- [Visible Back proof](QA-ACCOUNT-CONNECTION-DETAILS.md#back-to-accounts-follows-the-path-the-user-came-from): returns to exact scoped filters after reload and does not reopen the abandoned detail. Direct links and unproven origins return safely to the current directory.
+
 ## Dec 18 — Open one Campaigns tool at a time
 
 - [Campaigns toolbox test](QA-CAMPAIGN-TOOLBOX-TABS.md): keyboard reaches all eight tools, scrolls the active tab into view, and keeps the current draft when returning. Two work panels no longer stack.

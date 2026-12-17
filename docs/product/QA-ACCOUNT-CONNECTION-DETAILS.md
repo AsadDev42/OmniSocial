@@ -13,3 +13,11 @@ First-run account isolation, responsive navigation and Queue/Calendar handoff al
 The account picker already includes Facebook Page, Instagram, Google Business Profile, LinkedIn Profile and Page, TikTok, YouTube, Pinterest, Threads, and Bluesky. Facebook Groups have their own manual-only option. The 390px and 1440px journeys used exact same-handle fixtures to verify that network identities stay separate. The local provider handoff remained Pending without configuration; this does not establish live connections.
 
 Search in Accounts and Connections now accepts GBP or GMB for the existing Google Business Profile. No extra card, account, or connection was created. [BulkPublish's current channel list](https://help.bulkpublish.com/hc/bulkpublish/en/categories/channels) includes these networks, but its [free plan](https://www.bulkpublish.com/pricing/) is limited to three accounts total, one per platform. That provider limit does not limit the local planner's account list.
+
+### Back to accounts follows the path the user came from
+
+The visible Back button used to clear search, category and status, drop keyboard focus, and add another history entry. Pressing browser Back could then reopen the exact details that the user had just left. In the first-draft test it took three Back presses to reach the original draft.
+
+The existing button now returns to the proven same-scope Accounts entry, including after a reload. Its filters and heading focus are restored; the next browser Back reaches the previous unfinished draft without reopening the details. Repeated activation cannot traverse twice. From direct or sibling routes, another workspace, or a browser without the needed history interface, the button safely opens the active unfiltered Accounts directory rather than traversing outside the app.
+
+Product QA: `CHROMIUM_PATH=/tmp/chromium python scripts/qa_accounts_visible_back.py` exercises the visible button at 320, 390 and 1440px, includes an explicit compatibility fallback and synthetic read-only workspace cases. No provider, live account or outbound traffic. Existing Accounts directory, exact connection and workspace-history cases are separate adjacent checks.

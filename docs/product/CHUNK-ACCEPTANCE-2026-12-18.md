@@ -101,3 +101,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Public Help to WhatsApp practice](QA-WHATSAPP-PUBLIC-HELP.md), chunks 16 and 30: touch and keyboard paths reach the fictional practice without sending. Hosted conversations and provider identity are not verified by the guide.
 
 - [Campaigns toolbox navigation](QA-CAMPAIGN-TOOLBOX-TABS.md), chunks 28–29: all eight tabs, both directions, touch and one visible work panel; no broader redesign acceptance or provider operation.
+
+- [Visible Back to Accounts](QA-ACCOUNT-CONNECTION-DETAILS.md#back-to-accounts-follows-the-path-the-user-came-from), chunks 14 and 28: exact filtered return, direct-link safety and unchanged earlier first draft at 320/390/1440; no hosted provider claim.

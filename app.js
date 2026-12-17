@@ -1373,6 +1373,20 @@ function activeConnectionScope(){
     ?connectionScope:null;
 }
 const connectionHistoryKey=value=>value?JSON.stringify([connectionScopeKey(value),value.context]):"";
+const ACCOUNTS_RETURN_SESSION="sm-accounts-return-session";
+function accountReturnSession(create=false){
+  try{
+    let session=sessionStorage.getItem(ACCOUNTS_RETURN_SESSION);
+    if(!session&&create){
+      session=crypto.getRandomValues(new Uint32Array(4)).join(".");
+      sessionStorage.setItem(ACCOUNTS_RETURN_SESSION,session);
+    }
+    return session||"";
+  }catch{return "";}
+}
+function forgetAccountsReturnSession(){
+  try{sessionStorage.removeItem(ACCOUNTS_RETURN_SESSION);}catch{}
+}
 function rememberAccountsView(){
   const values=accountDirectoryControls.map(id=>document.getElementById(id).value);
   history.replaceState({...history.state,omniAccountsView:{scope:accountDirectoryScope(),values}},"");
@@ -1394,6 +1408,34 @@ function openConnectionDetails(platform,handle){
   const scope=cleanConnectionScope({platform,handle});
   if(scope)openSection("connect",{accountScope:{...scope,context:accountDirectoryScope()}});
 }
+const connectionsBackButton=document.getElementById("connections-back")||
+  document.querySelector(`#s-connect button[data-act="openSection"][data-args='["accounts"]']`);
+if(connectionsBackButton&&!connectionsBackButton.id)connectionsBackButton.id="connections-back";
+connectionsBackButton?.addEventListener("click",async event=>{
+  event.stopPropagation();
+  const button=event.currentTarget;
+  if(currentSection!=="connect"||button.disabled)return;
+  const back=history.state?.omniAccountsBack,nav=window.navigation,current=nav?.currentEntry;
+  const previous=current&&typeof nav.entries==="function"?nav.entries()[current.index-1]:null;
+  const session=accountReturnSession();
+  // Target the proven entry, never an unrestricted history.back() to another page.
+  if(typeof nav?.traverseTo==="function"&&back?.key&&previous?.key===back.key&&
+      previous.url===new URL("#accounts",location.href).href&&
+      session&&back.session===session&&back.scope===accountDirectoryScope()){
+    button.disabled=true;
+    try{
+      const {committed,finished}=nav.traverseTo(back.key);
+      await Promise.all([committed,finished]);
+      return;
+    }catch{
+      if(currentSection!=="connect"||nav.currentEntry?.key!==current.key)return;
+    }finally{button.disabled=false;}
+  }
+  exactAccountSearch=null;
+  accountDirectoryControls.forEach(id=>{document.getElementById(id).value="";});
+  openSection("accounts",{mode:"replace"});
+  document.getElementById("accounts-title").focus({preventScroll:true});
+});
 const scrollMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
 document.querySelector(".skip").addEventListener("click",event=>{
   event.preventDefault();
@@ -1681,7 +1723,15 @@ document.getElementById("entry-manual").addEventListener("click",()=>{
 function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=null,setupFor=""}={}){
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
   if(!b&&name!=="settings"&&name!=="connect")return; // Connections is a subpage of Accounts.
-  if(currentSection==="accounts"&&name==="connect"&&mode==="push"&&location.hash==="#accounts")rememberAccountsView();
+  let accountsBack=null;
+  if(currentSection==="accounts"&&name==="connect"&&mode==="push"&&location.hash==="#accounts"){
+    rememberAccountsView();
+    const key=window.navigation?.currentEntry?.key;
+    if(key&&!history.state?.omniMore){
+      const session=accountReturnSession(true);
+      if(session)accountsBack={key,session,scope:accountDirectoryScope()};
+    }
+  }
   const restoreAccountsFocus=name==="accounts"&&mode==="route"&&restoreAccountsView();
   closeEntryRecovery();
   closeInviteCopyRecovery();
@@ -1709,7 +1759,8 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
       document.getElementById("s-entry").classList.contains("active");
     const state={omniSection:name,...(setup?{omniSetup:setup}:{}),...(setupBack?{omniSetupBack:true}:{}),
       ...(name==="queue"&&queueScope?{omniQueue:queueScope}:{}),
-      ...(name==="connect"&&connectionScope?{omniAccount:connectionScope}:{})};
+      ...(name==="connect"&&connectionScope?{omniAccount:connectionScope}:{}),
+      ...(accountsBack?{omniAccountsBack:accountsBack}:{})};
     if(mode==="replace"||history.state?.omniMore)history.replaceState(state,"",hash);
     else history.pushState(state,"",hash);
   }
@@ -11541,6 +11592,7 @@ function beSave(){return store.set("sm-backend",backend);}
 let authEpoch=0;
 document.getElementById("be-url").addEventListener("input",paintInviteRegistration);
 function clearWorkspaceSession(){
+  forgetAccountsReturnSession();
   document.getElementById("support-desk")?.close();
   document.getElementById("team-video-preview")?.close();
   window.OmniYouTubeComments?.reset();
@@ -11793,7 +11845,7 @@ async function changePassword(btn){
   return withBusy(btn,async()=>{
     try{const d=await beFetch("/api/auth/change-password",{method:"POST",
       body:JSON.stringify({current_password:cur,new_password:next})});
-      backend.token=d.token;beSave();beStatus("Password changed. Other devices were signed out.");
+      forgetAccountsReturnSession();backend.token=d.token;beSave();beStatus("Password changed. Other devices were signed out.");
       toast("Password changed.");}
     catch(e){beStatus("Request failed: "+e.message);toast(e.message);}
   });
