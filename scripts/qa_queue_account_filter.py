@@ -139,6 +139,51 @@ def verify_local(browser, width):
     ctx.close()
 
 
+def verify_review_scope(browser, width):
+    # Same-day near matches, same handle on another network and a different day.
+    seed = {**SEED, "sm-posts": [*ROWS,
+        row(18, "Review on the selected day", "@queue_brand", status="review"),
+        row(19, "Review other account", "@queue_brand2", status="review"),
+        row(20, "Review other network", "@queue_brand", "TikTok", "review"),
+        row(21, "Review next day", "@queue_brand", status="review", date="2027-01-09"),
+    ]}
+    ctx, page, traffic = context(browser, width, LOCAL, seed)
+    loc = page.locator
+    loc('#s-queue [data-plan-view="calendar"]').click()
+    loc("#cal-workspace").select_option("personal")
+    day = loc('#cal .day[data-date="2027-01-08"]')
+    day.locator(".month-summary" if width < 500 else ".day-more").click()
+    if not loc("#q-account").is_visible():
+        loc("#q-filter-toggle").click()
+    label = "Instagram · @queue_brand · Personal"
+    loc("#q-account").select_option(label=label)
+    expect(loc("#posts .item")).to_have_count(3)
+    review = loc('#q-chips [data-q-status="review"]')
+    queue = loc('#s-queue [data-plan-view="queue"]')
+    review.focus()
+    page.keyboard.press("Enter")
+    for repeat in (False, True):
+        if repeat:
+            queue.click()
+        expect(loc("#q-day-scope")).to_contain_text("2027-01-08")
+        expect(loc("#q-workspace")).to_have_value("personal")
+        expect(loc("#q-account option:checked")).to_have_text(label)
+        expect(review).to_have_attribute("aria-pressed", "true")
+        expect(queue).to_have_attribute("aria-pressed", "true")
+        expect(loc("#posts .item")).to_have_count(1)
+        expect(loc('#posts [data-post-id="18"]')).to_be_visible()
+    expect(loc('#s-queue [data-plan-view="review"]')).to_have_count(0)
+    page.go_back()
+    expect(loc("#s-calendar")).to_be_visible()
+    expect(loc("#cal-workspace")).to_have_value("personal")
+    loc('#s-calendar [data-plan-view="review"]').click()
+    expect(loc("#q-filter")).to_have_value("review")
+    expect(loc("#posts .item")).to_have_count(4)
+    assert not traffic, traffic
+    print(width, "PASS Calendar day, scoped Review, reselect Queue, Back and Calendar review", flush=True)
+    ctx.close()
+
+
 def verify_reassigned_selection(browser, width):
     ctx, page, traffic = context(browser, width, LOCAL, SEED)
     ctx.grant_permissions(["clipboard-read", "clipboard-write"])
@@ -237,6 +282,7 @@ with sync_playwright() as pw:
     only = os.environ.get("QA_ACCOUNT_FILTER_WIDTH")
     for width in ([int(only)] if only else (320, 390, 1440)):
         verify_local(browser, width)
+        verify_review_scope(browser, width)
         verify_reassigned_selection(browser, width)
     if os.getenv("QA_ASSIGNMENT_PORT"):
         verify_workspaces(browser, os.environ["QA_ASSIGNMENT_PORT"])

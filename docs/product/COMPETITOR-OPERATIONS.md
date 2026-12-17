@@ -176,3 +176,7 @@ The rows below map actionable requirements to one shared home; references can ap
 - No connected backend/provider coverage was inferred. Known scope defects are queued for repair: duplicate Queue Review path, standalone legacy Connections alias, Analytics native refresh scope, and unobserved/live Inbox provider paths. Do not remove legacy compatibility or interpret OAuth registry entries as scheduler dispatch support.
 
 Next: chunk 13, core flow and duplicate wiring. No scheduler or production data change was made in this baseline.
+
+## Chunk 13 — Queue review no longer widens scope
+
+On unchanged main, the Queue header’s duplicate “In review” action showed four rows instead of the one within the selected account, Personal workspace and day. “Review” now has one home in the Queue filters. Reselecting Queue no longer clears the current filters. Calendar layout, existing Calendar shortcut and approved identity are unchanged. This closes the reproduced V-14 control issue, not other route or live-connection work. Local Chromium: scoped review/return at 320, 390 and 1440; Queue history/reload; targeted current workflow gate including OpenSpec and brand assets. r206 is the static browser release candidate. No backend/provider data changed. Next: Accounts/Connections compatibility and state agreement.

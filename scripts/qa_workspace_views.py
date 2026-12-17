@@ -52,7 +52,9 @@ with sync_playwright() as p:
             page.goto(BASE+"#dashboard")
             expect(page.locator("#dash-title")).to_have_text("Overview")
             grid = page.locator(".overview-grid")
-            assert grid.evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == (2 if grid.bounding_box()["width"] >= 752 else 1)
+            # The active shadcn.css container breakpoint is 39rem, not the older 47rem.
+            breakpoint_px = 39 * page.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)")
+            assert grid.evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == (2 if grid.bounding_box()["width"] >= breakpoint_px else 1)
             expect(page.locator("#s-dashboard [data-outreach-due]")).to_have_count(1)
             new_post = page.locator("#s-dashboard").get_by_role("button",name="New post",exact=True)
             new_post.focus()
@@ -78,11 +80,14 @@ with sync_playwright() as p:
             expect(page.locator("#q-filter")).to_have_value("draft")
             expect(page.locator("#posts [data-post-id]")).to_have_count(2)
             expect(page.locator("#posts")).to_contain_text("Test draft post")
-            page.locator('#s-queue [data-plan-view="review"]').click()
+            if not page.locator("#q-chips").is_visible():
+                page.locator("#q-filter-toggle").click()
+            page.locator('#q-chips [data-q-status="review"]').click()
             expect(page.locator("#q-filter")).to_have_value("review")
             expect(page.locator("#posts [data-post-id]")).to_have_count(1)
             expect(page.locator("#posts")).to_contain_text("Test review post")
-            expect(page.locator('#s-queue [data-plan-view="review"]')).to_have_attribute("aria-pressed","true")
+            expect(page.locator('#q-chips [data-q-status="review"]')).to_have_attribute("aria-pressed","true")
+            expect(page.locator('#s-queue [data-plan-view="queue"]')).to_have_attribute("aria-pressed","true")
             page.locator('#s-queue [data-plan-view="calendar"]').click()
             expect(page.locator("#s-calendar")).to_be_visible()
             if width < 761:

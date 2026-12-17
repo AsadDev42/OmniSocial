@@ -3,9 +3,8 @@
   const get = id => document.getElementById(id);
   const isVisibleOnPage = section => get("s-" + section)?.classList.contains("active");
   const syncViews = () => {
-    const calendar = isVisibleOnPage("calendar");
-    const queue = isVisibleOnPage("queue");
-    const current = calendar ? "calendar" : queue && get("q-filter").value === "review" ? "review" : "queue";
+    // Review is a scoped Queue filter, not a third planning view.
+    const current = isVisibleOnPage("calendar") ? "calendar" : "queue";
     document.querySelectorAll("[data-plan-view]").forEach(control => {
       const pressed = String(control.dataset.planView === current);
       if (control.getAttribute("aria-pressed") !== pressed) control.setAttribute("aria-pressed", pressed);
@@ -38,6 +37,8 @@
     } else if (control.dataset.planView === "calendar") {
       openSection("calendar");
     } else {
+      // Reselecting the active view must not clear the Calendar day or account.
+      if (control.dataset.planView === "queue" && isVisibleOnPage("queue")) return;
       const key = control.dataset.queueView || control.dataset.planView;
       if (!["draft", "review", "ready", "queue", "all"].includes(key)) return;
       openQueue(["draft", "review", "ready"].includes(key) ? key : "");
@@ -47,7 +48,6 @@
   });
   const viewObserver = new MutationObserver(syncViews);
   for (const id of ["s-queue", "s-calendar"]) viewObserver.observe(get(id), { attributes: true, attributeFilter: ["class"] });
-  viewObserver.observe(get("q-chips"), { childList: true });
   syncViews();
 })();
 
