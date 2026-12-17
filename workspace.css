@@ -776,3 +776,10 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 
 /* Keep the project download clear of the sticky workspace header. */
 #site-download-project{scroll-margin-block:100px}
+
+/* Connected Inbox reader; the manual log retains its existing layout. */
+.meta-inbox-reader > summary { cursor:pointer; min-block-size:44px; align-content:center; font-weight:600; }
+.meta-inbox-reader .meta-inbox-body { overflow-wrap:anywhere; }
+.meta-inbox-reader .meta-inbox-body > section { margin-block-start:var(--space-4); }
+.meta-inbox-reader .wa-inbox-list, .meta-inbox-reader .wa-inbox-thread { margin-block:var(--space-2); }
+.meta-inbox-reader .wa-inbox-thread p { white-space:pre-wrap; overflow-wrap:anywhere; }

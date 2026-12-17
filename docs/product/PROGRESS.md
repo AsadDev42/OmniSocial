@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 17 — First connected Messenger reader (r215)
+
+- Inbox now has a read-only Page Messenger reader. Synthetic upstream tests reached the actual web app, server, account selector, and conversation rendering without sending. Normal Page OAuth, Instagram, hosted deployment, and real provider authorization are separate remaining gates.
+- WhatsApp parser now preserves the signed envelope’s destination IDs for future rule binding; no checkout or provider dispatch changed. See [current test scope](COMPETITOR-OPERATIONS.md#chunk-20a--read-only-facebook-page-messenger-in-inbox).
+
 ## Dec 17 — Shared WhatsApp rule drafts (r214)
 
 - Bound workspace owners and admins can now save four shared draft types and test them against fictional events. Browser-only drafts stay separate. Conflict, role, and exact binding checks passed; the companion did not send anything.

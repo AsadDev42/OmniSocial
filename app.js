@@ -1410,6 +1410,7 @@ function paintRouteLocks(){
   });
 }
 function refreshWorkspaceEntry(){
+  window.dispatchEvent(new Event("omni:inbox-context-change"));
   paintRouteLocks();
   const gate=document.getElementById("s-entry");
   if(needsWorkspaceSetup(currentSection)!==gate.classList.contains("active")){

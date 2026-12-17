@@ -5,7 +5,8 @@
 // Payload shape (trimmed):
 // {
 //   object: "whatsapp_business_account",
-//   entry: [{ changes: [{ field: "messages", value: {
+//   entry: [{ id: business_account_id, changes: [{ field: "messages", value: {
+//     metadata: { phone_number_id },
 //     contacts: [{ wa_id, profile: { name } }],
 //     messages: [{ id, from, timestamp, type, text?/image?/audio?/... }],
 //     statuses: [{ id, status, timestamp, recipient_id }]
@@ -13,7 +14,7 @@
 // }
 
 import type { MessageKind, MessageStatus } from "@wat/shared";
-import type { InboundMessageEvent, InboundStatusEvent } from "./whatsapp.adapter";
+import type { InboundMessageEvent, InboundStatusEvent, WhatsAppWebhookAccountScope } from "./whatsapp.adapter";
 
 type Dict = Record<string, unknown>;
 
@@ -29,6 +30,11 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+function providerId(value: unknown): string | undefined {
+  // Keep decimal identifiers as strings. Never coerce a rounded JSON number.
+  return typeof value === "string" && /^[1-9][0-9]{0,19}$/.test(value) ? value : undefined;
+}
+
 function unixSeconds(value: unknown): number {
   const n = typeof value === "string" ? Number(value) : typeof value === "number" ? value : NaN;
   return Number.isFinite(n) ? Math.trunc(n) : Math.floor(Date.now() / 1000);
@@ -39,9 +45,10 @@ interface ParsedWebhook {
   statuses: InboundStatusEvent[];
 }
 
-function parseMessage(raw: Dict, profileName?: string): InboundMessageEvent {
+function parseMessage(raw: Dict, profileName: string | undefined, scope: WhatsAppWebhookAccountScope): InboundMessageEvent {
   const type = str(raw.type);
   const base = {
+    ...scope,
     messageId: str(raw.id),
     from: str(raw.from),
     profileName,
@@ -143,11 +150,19 @@ export function parseWebhookPayload(payload: unknown): ParsedWebhook {
   const statuses: InboundStatusEvent[] = [];
   if (!isDict(payload)) return { messages, statuses };
 
+  const isWhatsAppEnvelope = payload.object === "whatsapp_business_account";
   for (const entry of asArray(payload.entry)) {
     if (!isDict(entry)) continue;
+    const businessAccountId = isWhatsAppEnvelope ? providerId(entry.id) : undefined;
     for (const change of asArray(entry.changes)) {
       if (!isDict(change)) continue;
       const value = isDict(change.value) ? change.value : {};
+      const destinationPhoneNumberId = isWhatsAppEnvelope && isDict(value.metadata) ?
+        providerId(value.metadata.phone_number_id) : undefined;
+      const scope: WhatsAppWebhookAccountScope = {
+        ...(businessAccountId ? { businessAccountId } : {}),
+        ...(destinationPhoneNumberId ? { destinationPhoneNumberId } : {}),
+      };
 
       const nameByWaId = new Map<string, string>();
       for (const contact of asArray(value.contacts)) {
@@ -160,7 +175,7 @@ export function parseWebhookPayload(payload: unknown): ParsedWebhook {
 
       for (const rawMessage of asArray(value.messages)) {
         if (!isDict(rawMessage)) continue;
-        const event = parseMessage(rawMessage, nameByWaId.get(str(rawMessage.from)));
+        const event = parseMessage(rawMessage, nameByWaId.get(str(rawMessage.from)), scope);
         if (event.messageId && event.from) messages.push(event);
       }
 
@@ -170,6 +185,7 @@ export function parseWebhookPayload(payload: unknown): ParsedWebhook {
         const id = str(rawStatus.id);
         if (!id || !KNOWN_STATUSES.has(status)) continue;
         statuses.push({
+          ...scope,
           messageId: id,
           status: status as MessageStatus,
           timestamp: unixSeconds(rawStatus.timestamp),

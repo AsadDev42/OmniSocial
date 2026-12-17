@@ -138,3 +138,74 @@ describe("webhook parser: statuses", () => {
     });
   });
 });
+
+describe("webhook parser: account identity metadata", () => {
+  const inbound = {
+    id: "fixture.inbound", from: "15550005555", timestamp: "1730900200", type: "text",
+    text: { body: "Synthetic inquiry" },
+    businessAccountId: "777", destinationPhoneNumberId: "888",
+  };
+  const status = {
+    id: "fixture.outbound", status: "delivered", timestamp: "1730900201", recipient_id: "15550006666",
+    businessAccountId: "777", destinationPhoneNumberId: "888",
+  };
+  const change = (metadata?: unknown) => ({
+    field: "messages", value: { metadata, messages: [inbound], statuses: [status] },
+  });
+
+  it("takes precise decimal strings from each containing entry and change, not message fields", () => {
+    const { messages, statuses } = parseWebhookPayload({
+      object: "whatsapp_business_account",
+      entry: [
+        { id: "99999999999999999999", changes: [
+          change({ phone_number_id: "15550007777" }),
+          change({ phone_number_id: "55555555555555555555" }),
+          change({ display_phone_number: "15550009999" }),
+        ] },
+        { id: "2222", changes: [change({ phone_number_id: "3333" })] },
+      ],
+    });
+    for (const events of [messages, statuses]) {
+      expect(events.map(e => [e.businessAccountId, e.destinationPhoneNumberId])).toEqual([
+        ["99999999999999999999", "15550007777"],
+        ["99999999999999999999", "55555555555555555555"],
+        ["99999999999999999999", undefined],
+        ["2222", "3333"],
+      ]);
+      expect(events[2]).not.toHaveProperty("destinationPhoneNumberId");
+    }
+  });
+
+  it("leaves malformed or missing IDs absent without discarding ordinary events", () => {
+    for (const bad of [undefined, null, 123, "0", "0101", "1e4", " 123", "123\n", "-5", "9".repeat(21), ["123"], { id: "123" }]) {
+      const { messages, statuses } = parseWebhookPayload({
+        object: "whatsapp_business_account", entry: [{ id: bad, changes: [change({ phone_number_id: bad })] }],
+      });
+      expect(messages).toHaveLength(1);
+      expect(statuses).toHaveLength(1);
+      for (const event of [...messages, ...statuses]) {
+        expect(event).not.toHaveProperty("businessAccountId");
+        expect(event).not.toHaveProperty("destinationPhoneNumberId");
+      }
+    }
+    const partial = parseWebhookPayload({
+      object: "whatsapp_business_account", entry: [{ changes: [change({ phone_number_id: "123" })] }],
+    });
+    for (const event of [...partial.messages, ...partial.statuses]) {
+      expect(event.destinationPhoneNumberId).toBe("123");
+      expect(event).not.toHaveProperty("businessAccountId");
+    }
+  });
+
+  it("never promotes unrecognized envelopes to scoped event metadata", () => {
+    const { messages, statuses } = parseWebhookPayload({
+      object: "different_product", entry: [{ id: "123", changes: [change({ phone_number_id: "456" })] }],
+    });
+    expect(messages).toHaveLength(1);
+    expect(statuses).toHaveLength(1);
+    for (const event of [...messages, ...statuses]) {
+      expect(event).not.toHaveProperty("businessAccountId");
+      expect(event).not.toHaveProperty("destinationPhoneNumberId");
+    }
+  });
+});

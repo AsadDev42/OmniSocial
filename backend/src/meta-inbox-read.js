@@ -1,0 +1,286 @@
+'use strict';
+
+const crypto = require('node:crypto');
+const { decryptToken, encryptToken } = require('./crypto-box');
+const { memberRole, parseExpiry } = require('./connect-team');
+
+const GRAPH = 'https://graph.facebook.com/v21.0/';
+const PAGE_SCOPES = ['pages_manage_metadata', 'pages_read_engagement', 'pages_messaging'];
+const READ_ROLES = ['editor', 'admin', 'owner'];
+const POSITIVE_ID = /^[1-9]\d{0,14}$/;
+const PAGE_ID = /^[1-9]\d{0,79}$/;
+const GRAPH_ID = /^[A-Za-z0-9_-][A-Za-z0-9._=-]{0,239}$/;
+const TOKEN = /^[A-Za-z0-9._~-]{10,2048}$/;
+const CIPHER = /^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/;
+const MAX_BYTES = 256 * 1024;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 25;
+const REFERENCE_MS = 15 * 60 * 1000;
+
+function err(status, code, message) {
+  return Object.assign(new Error(message), { status, code });
+}
+function setupIssue(row, now) {
+  if (row.platform === 'Instagram') return row.provider === 'instagram-standalone'
+    ? 'Inbox read is not wired for Instagram Login. This connection is not used for Facebook Page Messenger.'
+    : 'Instagram DMs are not wired in this inbox. Facebook Page Messenger uses a separate connection.';
+  if (row.provider !== 'facebook') return 'Connect this Page with native Facebook OAuth. Publishing-only providers cannot read Messenger.';
+  if (row.status !== 'connected') return 'Reconnect this Facebook Page before reading Messenger.';
+  if (row.disabled) return 'Enable this connection in Connections before reading Messenger.';
+  if (!['admin', 'owner'].includes(row.connection_role)) return 'A workspace owner or admin must reconnect this Page.';
+  if (!PAGE_ID.test(row.external_account_id || '') || !row.access_token_enc) return 'Reconnect and select the exact Facebook Page, not a personal Facebook account.';
+  if (row.token_expires_at) {
+    const expiry = parseExpiry(row.token_expires_at);
+    if (!expiry || expiry <= now) return 'This Page authorization expired. Reconnect the account in Connections.';
+  }
+  const scopes = new Set(String(row.scopes || '').split(/[\s,]+/));
+  if (!PAGE_SCOPES.every(scope => scopes.has(scope))) return 'Reconnect this Page with Messenger access, including messaging, Page metadata, and engagement permissions.';
+  return '';
+}
+
+function cleanText(value, max, token = '') {
+  if (typeof value !== 'string') return '';
+  const text = token ? value.replaceAll(token, '[redacted]') : value;
+  return [...text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, '')]
+    .slice(0, max).join('');
+}
+
+function validGraphId(value, token) {
+  return typeof value === 'string' && GRAPH_ID.test(value) && !value.includes(token);
+}
+
+function time(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:?\d{2})$/.test(value)) return null;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
+}
+
+async function jsonCapped(response) {
+  if (!response?.body?.getReader) throw err(502, 'META_RESPONSE_INVALID', 'Meta returned an unreadable response. Try again.');
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BYTES) {
+        await reader.cancel().catch(() => {});
+        throw err(502, 'META_RESPONSE_TOO_LARGE', 'Meta returned more data than this inbox can safely display. Try a smaller page.');
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw err(502, 'META_RESPONSE_INVALID', 'Meta returned an unreadable response. Try again.'); }
+}
+
+function correlation(row) {
+  return crypto.createHash('sha256').update(JSON.stringify([
+    row.id, row.workspace_id, row.platform, row.provider, row.external_account_id,
+    row.connected_by, row.connection_role, row.connected_at, row.status,
+    row.disabled, row.scopes, row.token_expires_at, row.access_token_enc,
+  ])).digest('hex');
+}
+
+function registerMetaInboxRead(app, db, { requireAuth, resolveWorkspaceFor, encryptionKey, fetchImpl = globalThis.fetch, now = () => new Date() }) {
+  const path = '/api/workspaces/:workspaceId/meta-inbox/accounts';
+  const refKey = crypto.createHmac('sha256', encryptionKey).update('omnisocial:meta-inbox-read:v1').digest();
+  const baseSelect = "SELECT c.*, m.role AS connection_role FROM social_connections c LEFT JOIN workspace_members m ON m.workspace_id=c.workspace_id AND m.user_id=c.connected_by AND m.status='active' WHERE c.workspace_id=? AND c.platform IN ('Facebook Page','Instagram')";
+  const getConnection = db.prepare(baseSelect + ' AND c.id=?');
+  const getConnections = db.prepare(baseSelect + ' ORDER BY c.id LIMIT 201');
+
+  const currentTime = () => new Date(typeof now === 'function' ? now() : now);
+
+  function pack(scope, kind, value, thread = '') {
+    return encryptToken(JSON.stringify({
+      scope: scope.fingerprint, user: scope.userId, kind, value, thread, expiry: Date.now() + REFERENCE_MS,
+    }), refKey);
+  }
+
+  function unpack(raw, scope, kind, thread = '') {
+    let decoded;
+    if (typeof raw === 'string' && raw.length <= 1400 && CIPHER.test(raw)) {
+      try { decoded = JSON.parse(decryptToken(raw, refKey)); } catch { /* no trusted payload */ }
+    }
+    if (!decoded || decoded.kind !== kind || decoded.scope !== scope.fingerprint || decoded.user !== scope.userId
+        || decoded.thread !== thread || !Number.isFinite(decoded.expiry) || decoded.expiry <= Date.now()
+        || typeof decoded.value !== 'string') {
+      throw err(400, 'META_REFERENCE_STALE', 'This inbox reference does not match the selected account or has expired. Refresh the conversation list.');
+    }
+    return decoded.value;
+  }
+
+  function query(req, allowed) {
+    const params = new URL(req.originalUrl, 'http://local.invalid').searchParams;
+    const keys = [...params.keys()];
+    if (keys.some(key => !allowed.includes(key)) || keys.length !== new Set(keys).size) {
+      throw err(400, 'META_QUERY_INVALID', 'Use only the inbox filters shown for this request.');
+    }
+    const limit = params.get('limit');
+    if (limit !== null && (!/^\d{1,2}$/.test(limit) || Number(limit) < 1 || Number(limit) > MAX_LIMIT)) {
+      throw err(400, 'META_QUERY_INVALID', 'Choose an inbox page size from 1 to 25.');
+    }
+    return { limit: limit === null ? DEFAULT_LIMIT : Number(limit), cursor: params.get('cursor') };
+  }
+
+  function securityScope(req, res) {
+    if (!POSITIVE_ID.test(req.params.workspaceId)) throw err(404, 'META_WORKSPACE_NOT_FOUND', 'Workspace not found.');
+    const ctx = resolveWorkspaceFor(req, res, 'editor', req.params.workspaceId);
+    return ctx ? ctx.ws.id : null;
+  }
+
+  function connectionScope(req, workspaceId) {
+    if (!POSITIVE_ID.test(req.params.connectionId)) throw err(404, 'META_CONNECTION_NOT_FOUND', 'Connection not found in this workspace.');
+    const row = getConnection.get(workspaceId, Number(req.params.connectionId));
+    if (!row) throw err(404, 'META_CONNECTION_NOT_FOUND', 'Connection not found in this workspace.');
+    const issue = setupIssue(row, currentTime());
+    if (issue) throw err(409, 'META_SETUP_REQUIRED', issue);
+    const token = decryptToken(row.access_token_enc, encryptionKey);
+    if (!token || !TOKEN.test(token)) throw err(409, 'META_SETUP_REQUIRED', 'Reconnect this Page. A native Page token is required.');
+    return { workspaceId, row, token, fingerprint: correlation(row), userId: req.userId, tokenVersion: req.tokenVersion };
+  }
+
+  function recheck(scope) {
+    const user = db.prepare('SELECT token_version FROM users WHERE id=?').get(scope.userId);
+    if (!user || user.token_version !== scope.tokenVersion
+        || !READ_ROLES.includes(memberRole(db, scope.workspaceId, scope.userId))) {
+      throw err(403, 'META_ACCESS_CHANGED', 'Your workspace access changed. Sign in again or return to the workspace list.');
+    }
+    const current = getConnection.get(scope.workspaceId, scope.row.id);
+    if (!current || setupIssue(current, currentTime()) || correlation(current) !== scope.fingerprint) {
+      throw err(409, 'META_CONNECTION_CHANGED', 'The Page connection changed. Refresh the account list before trying again.');
+    }
+  }
+
+  async function graph(scope, graphPath, params, signal) {
+    recheck(scope);
+    const url = new URL(GRAPH + graphPath);
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
+    let response;
+    try {
+      response = await fetchImpl(url.toString(), {
+        method: 'GET', headers: { Authorization: 'Bearer ' + scope.token, Accept: 'application/json' },
+        redirect: 'error', signal,
+      });
+      if (response.status === 429) {
+        throw err(429, 'META_RATE_LIMITED', 'Meta is limiting inbox reads right now. Wait a moment before refreshing.');
+      }
+      const body = await jsonCapped(response);
+      recheck(scope);
+      if (!response.ok || body?.error) {
+        const code = Number(body?.error?.code);
+        if ([4, 17, 613, 80006].includes(code)) throw err(429, 'META_RATE_LIMITED', 'Meta is limiting inbox reads right now. Wait a moment before refreshing.');
+        if ([10, 190, 200, 230].includes(code) || [401, 403].includes(response.status)) {
+          throw err(409, 'META_SETUP_REQUIRED', 'Meta refused this Page inbox. Reconnect with a Page token, Messenger access and the right Page permissions.');
+        }
+        throw err(502, 'META_UPSTREAM_ERROR', 'Meta could not return the inbox. Try refreshing later.');
+      }
+      return body;
+    } catch (error) {
+      if (typeof error?.code === 'string' && error.code.startsWith('META_') && Number.isInteger(error.status)) throw error;
+      throw err(502, 'META_UPSTREAM_ERROR', 'Meta could not return the inbox. Try refreshing later.');
+    }
+  }
+
+  async function verifyPage(scope, signal) {
+    const identity = await graph(scope, 'me', { fields: 'id' }, signal);
+    if (identity?.id !== scope.row.external_account_id) {
+      throw err(409, 'META_SETUP_REQUIRED', 'The saved token does not identify this Facebook Page. Reconnect and select that Page.');
+    }
+  }
+
+  function responsePage(data, scope, kind, thread, used, limit, rows) {
+    if (!Array.isArray(data?.data) || data.data.length > limit || rows.some(row => !row)) {
+      throw err(502, 'META_RESPONSE_INVALID', 'Meta returned an unexpected inbox format. No partial page was shown.');
+    }
+    const after = data.paging?.cursors?.after;
+    // Never follow Meta's raw next URL, use a bounded provider cursor only.
+    const canPage = rows.length > 0 && typeof data.paging?.next === 'string' && data.paging.next.length > 0
+      && typeof after === 'string' && /^[A-Za-z0-9._~+\/=-]{1,512}$/.test(after)
+      && after !== used && !after.includes(scope.token);
+    return { rows: [...new Map(rows.map(row => [row.id, row])).values()], next_cursor: canPage ? pack(scope, kind, after, thread) : null };
+  }
+
+  function respond(handler) {
+    return [requireAuth, async (req, res) => {
+      res.set('Cache-Control', 'private, no-store');
+      try {
+        const workspaceId = securityScope(req, res);
+        if (workspaceId) await handler(req, res, workspaceId);
+      } catch (error) {
+        const known = typeof error?.code === 'string' && error.code.startsWith('META_') && Number.isInteger(error.status);
+        res.status(known ? error.status : 500).json(known
+          ? { code: error.code, error: error.message }
+          : { code: 'META_INBOX_FAILED', error: 'Could not load the connected inbox.' });
+      }
+    }];
+  }
+
+  app.get(path, ...respond((req, res, workspaceId) => {
+    query(req, []);
+    const rows = getConnections.all(workspaceId);
+    const accounts = rows.slice(0, 200).map(row => {
+      const issue = setupIssue(row, currentTime());
+      const unreadable = !issue && !TOKEN.test(decryptToken(row.access_token_enc, encryptionKey) || '');
+      return {
+        connection_id: row.id, platform: row.platform,
+        label: cleanText(row.custom_name || row.handle || row.platform, 120),
+        state: issue || unreadable ? 'setup_required' : 'ready',
+        reason: issue || (unreadable ? 'Reconnect this Page. A native Page token is required.' : 'The Page identity is checked with Meta before reading.'),
+      };
+    });
+    res.json({ workspace_id: workspaceId, accounts, accounts_truncated: rows.length > 200 });
+  }));
+
+  app.get(path + '/:connectionId/conversations', ...respond(async (req, res, workspaceId) => {
+    const { limit, cursor } = query(req, ['limit', 'cursor']);
+    const scope = connectionScope(req, workspaceId);
+    const after = cursor === null ? null : unpack(cursor, scope, 'conversation-page');
+    const signal = AbortSignal.timeout(10000);
+    await verifyPage(scope, signal);
+    const data = await graph(scope, scope.row.external_account_id + '/conversations', {
+      platform: 'MESSENGER', fields: 'id,updated_time,participants{id,name}', limit, ...(after ? { after } : {}),
+    }, signal);
+    const threads = Array.isArray(data?.data) && data.data.length <= limit ? data.data.map(row => {
+      if (!validGraphId(row?.id, scope.token)) return null;
+      const participants = Array.isArray(row.participants?.data) ? row.participants.data.slice(0, 10) : [];
+      const other = participants.find(p => validGraphId(p?.id, scope.token) && p.id !== scope.row.external_account_id);
+      return {
+        id: row.id, thread_ref: pack(scope, 'open-thread', row.id),
+        label: cleanText(other?.name, 120, scope.token) || 'Messenger conversation', updated_at: time(row.updated_time),
+      };
+    }) : [];
+    const page = responsePage(data, scope, 'conversation-page', '', after, limit, threads);
+    res.json({ workspace_id: workspaceId, connection_id: scope.row.id, platform: scope.row.platform, conversations: page.rows, next_cursor: page.next_cursor });
+  }));
+
+  app.get(path + '/:connectionId/conversations/:threadRef/messages', ...respond(async (req, res, workspaceId) => {
+    const { limit, cursor } = query(req, ['limit', 'cursor']);
+    const scope = connectionScope(req, workspaceId);
+    const thread = unpack(req.params.threadRef, scope, 'open-thread');
+    if (!validGraphId(thread, scope.token)) throw err(400, 'META_REFERENCE_STALE', 'Choose a conversation from this Page.');
+    const after = cursor === null ? null : unpack(cursor, scope, 'message-page', thread);
+    const signal = AbortSignal.timeout(10000);
+    await verifyPage(scope, signal);
+    const data = await graph(scope, encodeURIComponent(thread) + '/messages', {
+      fields: 'id,message,created_time,from{id,name}', limit, ...(after ? { after } : {}),
+    }, signal);
+    const messages = Array.isArray(data?.data) && data.data.length <= limit ? data.data.map(row => {
+      if (!validGraphId(row?.id, scope.token)) return null;
+      const sender = validGraphId(row.from?.id, scope.token) ? row.from.id : '';
+      return {
+        id: row.id, text: cleanText(row.message, 4000, scope.token),
+        direction: !sender ? 'unknown' : sender === scope.row.external_account_id ? 'outgoing' : 'incoming',
+        sender_label: cleanText(row.from?.name, 120, scope.token), created_at: time(row.created_time),
+      };
+    }) : [];
+    const page = responsePage(data, scope, 'message-page', thread, after, limit, messages);
+    res.json({ workspace_id: workspaceId, connection_id: scope.row.id, platform: scope.row.platform, conversation_id: thread, messages: page.rows, next_cursor: page.next_cursor });
+  }));
+}
+
+module.exports = { registerMetaInboxRead };

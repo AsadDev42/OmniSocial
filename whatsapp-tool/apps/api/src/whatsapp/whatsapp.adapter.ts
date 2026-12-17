@@ -77,8 +77,14 @@ export interface DownloadedMedia {
   fileSize?: number;
 }
 
+/** Originating webhook metadata. Presence is not a verified connection or permission to send. */
+export interface WhatsAppWebhookAccountScope {
+  businessAccountId?: string;
+  destinationPhoneNumberId?: string;
+}
+
 /** Normalised inbound event, whatever the engine. */
-export interface InboundMessageEvent {
+export interface InboundMessageEvent extends WhatsAppWebhookAccountScope {
   messageId: string;
   from: string;
   /** Sender profile name from the webhook contacts block, when present. */
@@ -94,7 +100,7 @@ export interface InboundMessageEvent {
 }
 
 /** Normalised delivery status update for one of our outbound messages. */
-export interface InboundStatusEvent {
+export interface InboundStatusEvent extends WhatsAppWebhookAccountScope {
   messageId: string;
   status: MessageStatus;
   /** Unix seconds as reported by the engine. */

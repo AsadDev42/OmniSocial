@@ -1,0 +1,95 @@
+"""App → real local OmniSocial API → injected Meta fixture. No provider contact or writes."""
+from pathlib import Path
+from urllib.parse import urlsplit
+import json
+import os
+import subprocess
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = r"""
+const {openDb}=require('./backend/src/db');
+const {createApp}=require('./backend/src/app');
+const {encryptToken,loadKey}=require('./backend/src/crypto-box');
+const crypto=require('node:crypto');
+const encryptionKey=crypto.randomBytes(32).toString('hex');
+const db=openDb(':memory:');
+const pageToken='fake-only-page-credential-for-loopback';
+const pageId='6000321';
+const upstream=async (raw,options)=>{
+  const at=new URL(raw);
+  if(at.origin!=='https://graph.facebook.com'||options.method!=='GET'||
+     options.headers.Authorization!=='Bearer '+pageToken) throw Error('Unexpected provider request');
+  const end=at.pathname.split('/').slice(2).join('/');
+  if(end==='me') return Response.json({id:pageId});
+  if(end===pageId+'/conversations' && at.searchParams.get('platform')==='MESSENGER')
+    return Response.json({data:[{id:'thread_fixture_1',updated_time:'2026-12-10T00:20:00Z',
+      participants:{data:[{id:pageId,name:'Fixture Page'},{id:'6000901',name:'Fixture contact'}]}}]});
+  if(end==='thread_fixture_1/messages') return Response.json({data:[{
+    id:'message_fixture_1',message:'A real reader screen with a fixture message',created_time:'2026-12-10T00:20:00Z',
+    from:{id:'6000901',name:'Fixture contact'}}]});
+  throw Error('Unexpected provider route');
+};
+const app=createApp(db,{jwtSecret:crypto.randomBytes(32).toString('hex'),encryptionKey,metaInboxFetch:upstream});
+const server=app.listen(0,'127.0.0.1',async()=>{
+  const base='http://127.0.0.1:'+server.address().port;
+  try {
+    const email='meta-qa@example.invalid';
+    const response=await fetch(base+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email,password:'Synthetic-loopback-only!5',name:'Fixture owner'})});
+    const created=await response.json();
+    if(!created.token) throw Error('Fixture registration failed');
+    const user=db.prepare('SELECT id FROM users WHERE email=?').get(email);
+    const workspace=db.prepare('SELECT id FROM workspaces WHERE owner_id=?').get(user.id);
+    db.prepare("INSERT INTO social_connections(workspace_id,platform,handle,provider,status,external_account_id,access_token_enc,scopes,connected_by) VALUES (?,?,?,'facebook','connected',?,?,?,?)")
+      .run(workspace.id,'Facebook Page','Fictional Publisher',pageId,encryptToken(pageToken,loadKey(encryptionKey)),
+        'pages_manage_metadata pages_read_engagement pages_messaging',user.id);
+    console.log(JSON.stringify({base,workspace:workspace.id,session:{url:base,email,token:created.token}}));
+  } catch(err) { console.error(err.message); process.exit(1); }
+});
+"""
+proc = subprocess.Popen(["node","-e",APP],cwd=ROOT,stdout=subprocess.PIPE,encoding="utf-8",
+                        env={"PATH":os.environ["PATH"],"OMNI_QUIET_LOG":"1","NODE_USE_ENV_PROXY":"0"})
+try:
+    setup = json.loads(proc.stdout.readline())
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.environ["CHROMIUM_PATH"],args=["--no-sandbox","--disable-dev-shm-usage"])
+        for width in (390,1440):
+            ctx = browser.new_context(viewport={"width":width,"height":930},service_workers="block")
+            requests = []
+
+            def route(handler):
+                req = handler.request
+                u = urlsplit(req.url)
+                if u.netloc != urlsplit(setup["base"]).netloc:
+                    return handler.abort()
+                if u.path.startswith("/api/"):
+                    requests.append((req.method,u.path))
+                    return handler.continue_() if req.method == "GET" else handler.abort()
+                file = ROOT / (u.path.lstrip("/") or "index.html")
+                return handler.fulfill(path=file) if file.is_file() and req.method == "GET" else handler.abort()
+
+            ctx.route("**/*",route)
+            initial = {"sm-backend":setup["session"],"sm-workspace-id":setup["workspace"]}
+            ctx.add_init_script("for (const [k,v] of Object.entries("+json.dumps(initial)+")) localStorage.setItem(k,JSON.stringify(v));")
+            page = ctx.new_page()
+            page.goto(setup["base"]+"/index.html#inbox")
+            expect(page.locator("#s-inbox")).to_be_visible()
+            page.get_by_text("Connected messages",exact=True).click()
+            page.get_by_role("button",name="Check workspace connections").click()
+            select = page.get_by_label("Connected receiving account",exact=True)
+            expect(select.get_by_role("option",name="Fictional Publisher")).to_have_count(1)
+            select.select_option(label="Fictional Publisher")
+            page.get_by_role("button",name="Fixture contact",exact=True).click()
+            expect(page.get_by_text("A real reader screen with a fixture message",exact=True)).to_be_visible()
+            expect(page.get_by_text("Read-only. Reply in the original account.",exact=True)).to_be_visible()
+            assert not page.evaluate("localStorage.getItem('sm-inbox')?.includes('fixture message')")
+            assert all(verb=="GET" for verb,path in requests if "/meta-inbox/" in path)
+            assert sum("/meta-inbox/" in path for _,path in requests)==3
+            ctx.close()
+            print(f"{width}px PASS: actual signed-in UI → real local API → fixture Page identity/conversation/message; read only")
+        browser.close()
+finally:
+    proc.terminate()
+    proc.wait(timeout=8)

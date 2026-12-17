@@ -35,6 +35,7 @@ const { createAiSocialOsRouter } = require('./agents/ai-routes');
 const { createEnterpriseRouter } = require('./enterprise-routes');
 const { createVoiceRouter } = require('./voice-bridge');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
+const { registerMetaInboxRead } = require('./meta-inbox-read');
 const { registerYouTubeComments } = require('./youtube-comments');
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
@@ -1153,6 +1154,7 @@ function createApp(db, options = {}) {
         [/^\/api\/workspaces\/[^/]+\/members$/, ['GET']],
         [/^\/api\/workspaces\/[^/]+\/members\/[^/]+$/, ['PUT', 'DELETE']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/invitations\/[1-9]\d{0,14}$/, ['DELETE']],
+        [/^\/api\/workspaces\/[1-9]\d{0,14}\/meta-inbox\/accounts(?:\/[1-9]\d{0,14}\/conversations(?:\/[A-Za-z0-9._-]{1,1400}\/messages)?)?$/, ['GET']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/(?:assign|takeover|reply)$/, ['POST']],
         [/^\/api\/workspaces\/[^/]+\/audit$/, ['GET']],
         [/^\/api\/workspaces\/[^/]+\/billing$/, ['GET']],
@@ -5710,6 +5712,11 @@ function createApp(db, options = {}) {
     env: envSnapshot,
     now: options.now,
   }));
+
+  app.use('/api/workspaces/:workspaceId/meta-inbox/accounts/:connectionId', rateLimit('meta-inbox-read', 45, 60 * 1000, tokenKey));
+  registerMetaInboxRead(app, db, {
+    requireAuth, resolveWorkspaceFor, encryptionKey: encKey, fetchImpl: options.metaInboxFetch, now: options.now,
+  });
 
   // 15. Phase 4B: Auto-Plugs, PostPlug & Comment-to-DM Automations
   app.use(createPlugsAutomationsRouter(db, {
