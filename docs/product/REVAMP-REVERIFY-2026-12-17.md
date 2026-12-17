@@ -206,3 +206,9 @@ r232 completes the local support lifecycle: default intake is still private and 
 ### Chunk 28 started: navigation spine
 
 The current shell has four groups (Daily work, Conversations, Growth, Workspace); the old action-inventory line references predate dedicated Settings and the Accounts → Connections handoff. r232 fixes a real small-desktop usability regression: at 768 px with a mouse, the sidebar targets had shrunk to 30 px. They now use the existing 40 px token (44 px for touch) in full and compact mode, with an independently scrollable rail. This smoke pass preserves Calendar geometry and the approved logo and design tokens. It does not complete the wider information-architecture redesign or competitor parity.
+
+r233 replaces the two visible header bells with one Notifications entry. The workspace popover keeps its exact workspace links and own unread state; the server Inbox, Announcements and Digest stay reachable from a clearly named button inside it. The workspace and server counts are not added together or marked read by each other. A local browser fixture at 320/390/1440 verifies keyboard return and exact follow-up navigation without a send, notification permission change, or external call.
+
+### Chunk 29 started: screen layout and consistency
+
+The older select test was silently in the light theme because it did not seed an explicit dark-theme choice. With the correct theme set, it exposed a real Compose defect: quick-platform buttons mounted before the native field and invalidated its first-child CSS rule. At 320 px the Platform select had no usable text area. The field now keeps its own full row in narrow layouts, and the account/actions no longer squeeze it. Queue filters also reserve enough room for the long platform label on small desktops without changing the arrow inset or account selection rules. The broader screen redesign and production account verification remain open.

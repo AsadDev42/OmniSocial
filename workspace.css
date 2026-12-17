@@ -166,6 +166,11 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 #q-toolbar #q-account{flex:1 1 9rem}
 #q-toolbar #q-assignee{flex:.95 1 8.5rem}
 #q-toolbar #q-recycle-btn{flex:0 0 auto;white-space:nowrap}
+@media(min-width:761px){
+ #s-queue #q-toolbar.toolbar{flex-wrap:wrap}
+ #s-queue #q-toolbar :is(#q-sort,#q-workspace,#q-assignee){flex:1 0 9.5rem;min-inline-size:min(100%,9.5rem)}
+ #s-queue #q-toolbar :is(#q-platform,#q-account){flex:1 0 13rem;min-inline-size:min(100%,13rem);max-inline-size:none}
+}
 #s-whatsapp #wa-status.statusline{border:0;border-top:1px solid var(--color-border);border-radius:0;background:transparent;padding:var(--space-3) 0 0;margin-block:var(--space-3) 0}
 @media(max-width:760px){
  body.qfilter-open #q-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -416,16 +421,18 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #channel-options label{display:flex;align-items:center;gap:var(--space-2);min-height:44px;cursor:pointer}
 #channel-options input{width:1rem;height:1rem;accent-color:var(--color-accent)}
 
-#s-composer .post-destination{display:grid;grid-template-columns:minmax(9.5rem,.85fr) minmax(12.5rem,1.35fr) auto;align-items:end;gap:var(--space-3);padding-bottom:var(--space-4);margin-bottom:var(--space-5);border-bottom:1px solid var(--color-border)}
+#s-composer .post-destination{display:grid;grid-template-columns:minmax(13rem,1fr) minmax(12.5rem,1.35fr) auto;align-items:end;gap:var(--space-3);padding-bottom:var(--space-4);margin-bottom:var(--space-5);border-bottom:1px solid var(--color-border)}
 #s-composer .post-destination .field{min-width:0;margin:0}
 #s-composer .post-destination #composer-add-account{margin:0}
+#composer-copilot-btn{grid-column:1/-1;justify-self:start}
 .post-destination :is(#account-hint,#p-error){grid-column:1/-1;margin:0}
 .post-destination :is(#account-hint,#p-error):empty{display:none}
 .post-destination :is(select,button){min-height:44px;max-width:100%}
 .composer-main{container-type:inline-size}
 @container(max-width:32rem){
  #s-composer .post-destination{grid-template-columns:minmax(0,1fr) auto}
- .post-destination .field:first-child{grid-column:1/-1}
+ /* Quick platform chips can mount before the field; identify the actual picker. */
+ .post-destination .field:has(>#p-platform){grid-column:1/-1}
 }
 
 /* Membership and device-only assignment have separate scopes. */

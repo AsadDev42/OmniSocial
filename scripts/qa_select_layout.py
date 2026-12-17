@@ -50,7 +50,7 @@ def run(browser, width, theme, forced=False):
     context.add_init_script("if(window===top){for (const [key,value] of Object.entries(" + json.dumps(SEED) +
                             ")) if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify(value));" +
                             "if(!localStorage.getItem('sm-theme'))localStorage.setItem('sm-theme'," +
-                            json.dumps(theme) + ");}")
+                            json.dumps(theme) + ");localStorage.setItem('sm-theme-version','2');}")
     page = context.new_page()
     errors = []
     def record(error):
@@ -78,6 +78,7 @@ def run(browser, width, theme, forced=False):
         return value
     try:
         page.goto(URL + "#dashboard")
+        expect(page.locator("html")).to_have_attribute("data-theme",theme)
         go("queue")
         if mobile:
             expect(page.locator("#q-platform")).not_to_be_visible()

@@ -283,6 +283,7 @@
   /* ---- Popover state & mounting ---- */
   let openPopover = ""; // "" | "notif" | "profile"
   let currentNotifs = [];
+  let workspaceUnread = 0;
 
   function mountHeaderChrome() {
     const header = document.querySelector(".app-header");
@@ -374,24 +375,8 @@
     const unreadItems = currentNotifs.filter(n => !readSet.has(n.id));
     const unreadCount = unreadItems.length;
 
-    const badge = $("header-notif-badge");
-    const btn = $("header-notif-btn");
-    if (badge) {
-      if (unreadCount > 0) {
-        badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
-        badge.hidden = false;
-      } else {
-        badge.textContent = "";
-        badge.hidden = true;
-      }
-    }
-    if (btn) {
-      const label = unreadCount > 0
-        ? `Notifications (${unreadCount} unread)`
-        : "Notifications";
-      btn.setAttribute("aria-label", label);
-      btn.title = label;
-    }
+    workspaceUnread = unreadCount;
+    refreshServerNotificationAccess();
 
     const menu = $("header-notif-menu");
     if (!menu || (!forcePanel && openPopover !== "notif")) return;
@@ -433,9 +418,47 @@
         </div>
         <button type="button" class="shell-mark-read-btn" id="header-notif-mark-all"${unreadCount === 0 ? " disabled" : ""}>Mark all read</button>
       </div>
+      <div class="shell-notif-server" id="header-server-notif-entry" hidden>
+        <button type="button" class="ghost small" id="header-server-notif-open" aria-haspopup="dialog">
+          <span id="header-server-notif-label"></span>
+          <span class="shell-popover-count" id="header-server-notif-count" hidden></span>
+        </button>
+      </div>
       ${listHtml}
       ${overflow > 0 ? `<div class="shell-notif-foot">Showing ${visible.length} of ${currentNotifs.length} workspace items</div>` : ""}
     `;
+    refreshServerNotificationAccess();
+  }
+
+  function refreshServerNotificationAccess() {
+    const summary = window.OmniI18n?.getNotificationSummary?.();
+    const serverTotal = summary?.total || 0;
+    // The sources can overlap. Keep the workspace count intact and show the
+    // independent server count in the popover. Never show their sum.
+    const badge = $("header-notif-badge");
+    const button = $("header-notif-btn");
+    const topCount = workspaceUnread || serverTotal;
+    if (badge) {
+      badge.textContent = topCount > 99 ? "99+" : topCount ? String(topCount) : "";
+      badge.hidden = !topCount;
+    }
+    if (button) {
+      const counts = [
+        workspaceUnread ? `${workspaceUnread} workspace unread` : "",
+        serverTotal ? `${serverTotal} server ${serverTotal === 1 ? "update" : "updates"}` : "",
+      ].filter(Boolean);
+      const label = counts.length ? `Notifications (${counts.join("; ")})` : "Notifications";
+      button.setAttribute("aria-label", label);
+      button.title = label;
+    }
+    const entry = $("header-server-notif-entry");
+    if (!entry) return;
+    entry.hidden = !summary;
+    if (!summary) return;
+    $("header-server-notif-label").textContent = summary.label;
+    const count = $("header-server-notif-count");
+    count.textContent = serverTotal ? String(serverTotal) : "";
+    count.hidden = !serverTotal;
   }
 
   /* ---- Render Profile button + dropdown ---- */
@@ -594,6 +617,14 @@
       if (profBtn) {
         event.stopPropagation();
         openNamedPopover("profile", event.detail === 0);
+        return;
+      }
+
+      const serverInbox = event.target.closest("#header-server-notif-open");
+      if (serverInbox && typeof window.OmniI18n?.openNotifDrawer === "function") {
+        event.stopPropagation();
+        closePopovers(true);
+        window.OmniI18n.openNotifDrawer("inbox", $("header-notif-btn"));
         return;
       }
 
@@ -775,6 +806,7 @@
 
   window.OmniShellChrome = {
     refreshNotifications: renderNotifications,
+    refreshServerNotificationAccess,
     refreshProfile: renderProfile,
     closePopovers
   };

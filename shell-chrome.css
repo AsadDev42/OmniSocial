@@ -556,6 +556,23 @@ header.app-header #cmd-open {
   text-align: center;
 }
 
+/* Separate server inbox, inside the single workspace Notifications trigger. */
+.shell-notif-server {
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--shell-border);
+}
+.shell-notif-server button {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  white-space: normal;
+  text-align: start;
+}
+.shell-notif-server [hidden] { display: none; }
+
 /* ---- Profile & Workspace Popover ---- */
 .shell-profile-card {
   display: flex;

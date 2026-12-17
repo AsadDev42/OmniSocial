@@ -1411,7 +1411,7 @@
   }
 
   /* ==========================================================================
-     3. Header Controls (Locale Switcher + Server Notifications Bell)
+     3. Header Controls (Locale Switcher + Server Notifications Summary)
         & System Announcements Top Banner
      ========================================================================== */
 
@@ -1431,27 +1431,6 @@
       else actions.appendChild(locBtn);
     }
 
-    if (!document.getElementById("omni-inbox-bell-btn")) {
-      const bellBtn = el("button", "shell-icon-btn");
-      bellBtn.type = "button";
-      bellBtn.id = "omni-inbox-bell-btn";
-      bellBtn.setAttribute("aria-haspopup", "dialog");
-      bellBtn.setAttribute("aria-label", t("headerInboxLabel"));
-      bellBtn.title = t("headerInboxLabel");
-      bellBtn.appendChild(makeSvgIcon("bell"));
-      const badge = el("span", "shell-notif-badge");
-      badge.id = "omni-inbox-badge";
-      badge.hidden = true;
-      bellBtn.appendChild(badge);
-      bellBtn.addEventListener("click", () => openNotifDrawer("inbox", bellBtn));
-      const locBtn = document.getElementById("omni-locale-btn");
-      if (locBtn && locBtn.nextSibling) {
-        actions.insertBefore(bellBtn, locBtn.nextSibling);
-      } else {
-        actions.appendChild(bellBtn);
-      }
-    }
-
     updateHeaderControls();
   }
 
@@ -1463,23 +1442,13 @@
       locBtn.setAttribute("aria-label", `${t("headerLocaleLabel")} (${info.name})`);
       locBtn.title = `${info.nativeName} · ${info.dir.toUpperCase()} · ${currentTimeFormat}`;
     }
-    const badge = document.getElementById("omni-inbox-badge");
-    const bellBtn = document.getElementById("omni-inbox-bell-btn");
+    window.OmniShellChrome?.refreshServerNotificationAccess?.();
+  }
+
+  function getNotificationSummary() {
     const dismissed = new Set(safeReadJson(DISMISSED_ANN_KEY, []));
     const activeAnnCount = announcements.filter((a) => a && a.active !== false && !dismissed.has(String(a.id))).length;
-    const total = unreadCount + activeAnnCount;
-    if (badge) {
-      if (total > 0) {
-        badge.textContent = total > 99 ? "99+" : String(total);
-        badge.hidden = false;
-      } else {
-        badge.textContent = "";
-        badge.hidden = true;
-      }
-    }
-    if (bellBtn) {
-      bellBtn.setAttribute("aria-label", `${t("headerInboxLabel")}${total > 0 ? ` (${total})` : ""}`);
-    }
+    return { total: unreadCount + activeAnnCount, label: t("headerInboxLabel") };
   }
 
   function renderAnnouncementsBanner() {
@@ -2464,7 +2433,7 @@
     const header = document.querySelector(".app-header");
     if (header && typeof MutationObserver === "function") {
       new MutationObserver(() => {
-        if (!document.getElementById("omni-locale-btn") || !document.getElementById("omni-inbox-bell-btn")) {
+        if (!document.getElementById("omni-locale-btn")) {
           mountHeaderControls();
         }
       }).observe(header, { childList: true, subtree: true });
@@ -2504,6 +2473,7 @@
     formatTime,
     formatDateTime,
     openNotifDrawer,
+    getNotificationSummary,
     openLocaleQuickDialog,
     loadNotifications,
     loadNotificationPrefs,

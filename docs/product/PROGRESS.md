@@ -1,5 +1,14 @@
 # OmniSocial progress
 
+## Dec 17 — Compose, delivery, support and navigation (r227–r233)
+
+- Personal WebM originals survive Queue reload; Team Studio Reel drafts retain a private original instead of an expiring URL. Team carousel revisions keep stale reviewer/client decisions from applying to newer files.
+- Queue separates recording an unconfirmed attempt's negative outcome from Retry. Positive resolution requires the exact submitted revision. Delayed Nostr replies wait for the correct predecessor's receipt instead of skipping ahead.
+- An open review retires standard and inline feedback together after a changed or revoked link and preserves only the person's own unsent text to copy.
+- Help and support has private records, configured staff replies/close, and requester reopen. Runtime staff permissions are installation-specific; nobody is enabled by default and no notifications are sent. The sidebar's small desktop links now use 40 px targets (44 px on touch).
+- One header Notifications entry keeps separate workspace and server state. At 320 px, Compose now shows the actual platform name, and the small-desktop Queue gives the platform and workspace filters more room.
+- Latest merged slice: 828 local backend checks, strict OpenSpec, supported three-width browser tests, protected logo and tokens unchanged. Static Pages and the connected backend/provider are separate release checks. See the [reverification register](REVAMP-REVERIFY-2026-12-17.md) for exact scope, and the [action inventory addendum](ACTION-INVENTORY.md#dec-17-verification-addendum-r232) for current navigation.
+
 ## Dec 17 — Native Instagram reader and isolated STOP capture (r217)
 
 - Connected messages now reads eligible Instagram Login accounts as well as Facebook Pages. The narrow live account workflow still needs a hosted backend and an authorized provider test.
