@@ -137,10 +137,12 @@ test('Cycle39 954: analytics days aur from/to ki aam shaklein', async () => {
 
 test('Cycle39 946/947/948/949/950: tool number, hashtag, UTM, backend, slots', () => {
   const appJs = read('app.js');
-  for (const marker of ['Cycle 39 (946)', 'Cycle 39 (947)', 'Cycle 39 (948)',
+  for (const marker of ['Cycle 39 (946)', 'Cycle 39 (947)',
     'Cycle 39 (949)', 'Cycle 39 (950)']) {
     assert.ok(appJs.includes(marker), marker + ' tool mein hai');
   }
+  assert.ok(appJs.includes('function openComposerUtm()') && read('composer-media.js').includes('id="utm-builder-form"'),
+    'the caption link shortcut leads to the single shared builder');
   assert.ok(appJs.includes('12.5k'), 'insani number ki misaal hai');
   assert.ok(read('index.html').includes('id="a-followers" type="text"'),
     'followers mein comma/k likha ja sakta hai');

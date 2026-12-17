@@ -113,7 +113,7 @@ with sync_playwright() as playwright:
             expect(caption).to_have_value("Design system test draft")
             tools = page.get_by_text("Caption tools", exact=True)
             tools.click()
-            expect(page.get_by_role("button", name="Add UTM parameters")).to_be_visible()
+            expect(page.get_by_role("button", name="Open UTM link builder", exact=True)).to_be_visible()
             expect(page.get_by_role("button", name="Suggest opening lines")).to_be_visible()
             expect(page.get_by_role("button", name="Suggest a posting time")).to_be_visible()
             button = page.locator("#add-post-btn")

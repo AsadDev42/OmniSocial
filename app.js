@@ -9540,33 +9540,22 @@ function updateCount(){
   if(hint)hint.textContent=plat+" suggested posting time: "+info.bestLabel+" (Pakistan time). This is a suggestion. Adjust it using your own analytics.";
   try{syncPlatformPicker()}catch(e){}
 }
-async function addUtm(){const el=document.getElementById("p-text");
-  /* Cycle 39 (948): www wala, markdown wala aur band qaus wala
-     link bhi asal link hai, qaus link ka hisa ho to nahi kat-ta */
-  const m=el.value.match(/(?:https?:\/\/|www\.)[^\s<>"']+/i);
-  if(!m)return toast("Add a link to the caption first.");
-  let rawLink=m[0].replace(/[.,!?;:'"]+$/,"");
-  while(rawLink.endsWith(")")&&(rawLink.match(/\)/g)||[]).length>(rawLink.match(/\(/g)||[]).length)rawLink=rawLink.slice(0,-1);
-  const source=(await askPrompt("UTM source, e.g. instagram")||"").trim();
-  if(!source)return;
-  const mediumRaw=await askPrompt("UTM medium, e.g. social");
-  if(mediumRaw===null)return; /* Cycle 20 (536): cancel matlab cancel */
-  const medium=mediumRaw.trim()||"social";
-  const campaignRaw=await askPrompt("UTM campaign, e.g. reel-launch");
-  if(campaignRaw===null)return;
-  const campaign=campaignRaw.trim();
-  const clean=s=>s.toLowerCase().replace(/\s+/g,"-");
-  let tagged;
-  try{const u=new URL(/^www\./i.test(rawLink)?"https://"+rawLink:rawLink); /* Cycle 39 (948) */
-    // Cycle 10 (293): purana UTM dobara nahi lagta, #hash ke baad
-    // query nahi ghusti, jumlay ka full stop link mein nahi jata
-    u.searchParams.set("utm_source",clean(source));
-    u.searchParams.set("utm_medium",clean(medium));
-    if(campaign)u.searchParams.set("utm_campaign",clean(campaign));else u.searchParams.delete("utm_campaign"); /* Cycle 20 (536): purana campaign nahi rehta */
-    tagged=u.toString();
-  }catch(e){return toast("Enter a valid link first.");}
-  el.value=el.value.replace(rawLink,tagged);
-  el.dispatchEvent(new Event("input"));toast("UTM parameters added.");}
+function openComposerUtm(){
+  const edit=document.getElementById("p-text"),builder=document.getElementById("sig-utm-bar");
+  const link=document.getElementById("utm-url");
+  if(!builder||!link)return toast("The link builder is not ready. Try again in Compose.");
+  builder.open=true;
+  if(!link.value.trim()){
+    const matches=edit?.value.match(/(?:https?:\/\/|www\.)[^\s<>"']+/i);
+    if(matches){
+      let url=matches[0].replace(/[.,!?;:'"]+$/,"");
+      while(url.endsWith(")")&&(url.match(/\)/g)||[]).length>(url.match(/\(/g)||[]).length)url=url.slice(0,-1);
+      if(safeUrl(url)||url.startsWith("www.")){link.value=url;link.dispatchEvent(new Event("input",{bubbles:true}));}
+    }
+  }
+  document.getElementById("utm-panel")?.scrollIntoView({block:"start"});
+  link.focus({preventScroll:true});
+}
 let previewPlatform=null;
 const avatarTextColor=hex=>{
   const m=/^#([0-9a-f]{6})$/i.exec(String(hex||""));if(!m)return "#fff";
@@ -12331,7 +12320,7 @@ function focusComposerReview(){
 }
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,recordUnpublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,recordUnpublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

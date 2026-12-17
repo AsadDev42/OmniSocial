@@ -263,7 +263,9 @@ test('Cycle20 tool fixes: timezone, CSV, UTM, copy, result, delete, bulk', () =>
   // Regression 533: keep the exact Pakistan-time instant through the draft's time zone.
   assert.match(app, /postDueMs\(\{date:sourceDate,time:sourceTime,timezone:"Asia\/Karachi"\}\)/);
   assert.match(app, /postDueMs\(local\)!==instant/);
-  for (const n of [525, 534, 535, 536, 540, 541, 547]) {
+  const media = fs.readFileSync(path.join(root, 'composer-media.js'), 'utf8');
+  assert.ok(media.includes('parsed.searchParams.delete("utm_campaign")'), 'the canonical link builder removes an empty campaign parameter');
+  for (const n of [525, 534, 535, 540, 541, 547]) {
     assert.ok(app.includes(`Cycle 20 (${n})`), 'app.js Cycle 20 (' + n + ')');
   }
 });

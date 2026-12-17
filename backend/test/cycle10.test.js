@@ -219,7 +219,7 @@ test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
     'suggested instant is formatted for the draft time zone'); // Cycle 20 (533)
   assert.ok(appJs.includes('Intl.Segmenter'), 'emoji aik character');
   assert.ok(appJs.includes('Only categories explicitly present are replaced'), 'import absent hisa nahi urata');
-  assert.ok(appJs.includes('u.searchParams.set("utm_source"'), 'UTM hash se pehle');
+  assert.ok(fs.readFileSync(path.join(root, 'composer-media.js'), 'utf8').includes('parsed.searchParams.set("utm_source"'), 'the one Compose link builder sets query parameters before the fragment');
   assert.ok(appJs.includes('Bulk status: '), 'bulk history');
   assert.ok(appJs.includes('delete row.id'), 'sync par local id server record nahi pakarta');
 });

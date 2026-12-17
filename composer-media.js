@@ -4661,6 +4661,8 @@
       const textEl = $("p-text");
       if (!textEl) return;
       const prev = textEl.value;
+      const previousEdit = typeof editId !== "undefined" ? editId : null;
+      const scope = typeof personalSyncScope === "function" ? personalSyncScope() : "";
       let next;
       if (rawUrl && prev.includes(rawUrl)) {
         next = prev.replace(rawUrl, res.url);
@@ -4674,6 +4676,11 @@
         textEl.setSelectionRange(next.length, next.length);
       } catch {}
       notifyWithUndo("Inserted tagged link into caption", () => {
+        if (textEl.value !== next || (typeof editId !== "undefined" && editId !== previousEdit)
+            || (typeof personalSyncScope === "function" && personalSyncScope() !== scope)) {
+          notify("The draft changed. The newer caption was kept.");
+          return;
+        }
         textEl.value = prev;
         syncComposerTextChange(textEl);
       });
