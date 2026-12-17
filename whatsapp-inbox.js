@@ -361,7 +361,7 @@
   let threadMetaMap = {};
   let loadedThread = null;
   const pendingNotes = new Map(), noteRetries = new Map();
-  const pendingReplies = new Set(), replyRetries = new Map();
+  const pendingReplies = new Map(), replyRetries = new Map();
   let cswTimer = 0;
   let liveInbox = null, liveTimer = 0, liveVisit = 0;
   let inboxWriteSeq = 0, inboxWrites = 0;
@@ -759,7 +759,7 @@
       reason = "Open the conversation again to verify workspace access and the reply window.";
     }
     const key = route() + "/" + selected;
-    const busy = !localMode && pendingReplies.has(key);
+    const busy = !localMode && replyPending(key);
     sendButton.disabled = !row || (!localMode && (!!reason || busy));
     sendButton.textContent = localMode ? "Save preview" : busy ? "Sending…" : "Send reply";
     billingGuard.hidden = !reason;
@@ -1416,7 +1416,14 @@
       }
     } finally {
       scope.busy = false;
-      if (scope === liveInbox) scheduleLiveInbox();
+      if (scope === liveInbox) {
+        if (scope.refreshAfterReply && document.visibilityState === "visible") {
+          scope.refreshAfterReply = false;
+          void updateLiveInbox(scope);
+        } else {
+          scheduleLiveInbox();
+        }
+      }
     }
   }
   const validAssignees = value => Array.isArray(value) ? value.filter(m =>
@@ -1941,6 +1948,20 @@
     paintReplyGuard();
   });
 
+  const replyPending = path => {
+    const active = pendingReplies.get(path);
+    return Boolean(active && authorized(active.auth));
+  };
+  function replyOutcome(receipt, row, mode, body) {
+    if (receipt?.conversationId !== row.id || receipt.mode !== mode || receipt.body !== body ||
+        typeof receipt.id !== "string" || !receipt.id.trim() || typeof receipt.timestamp !== "string" ||
+        !Number.isFinite(Date.parse(receipt.timestamp))) return "";
+    if (receipt.dryRun === true && receipt.status === "dry_run") return "dry_run";
+    if (receipt.dryRun !== false || /^(stub-msg-|dryrun-)/.test(receipt.id)) return "";
+    return ["queued", "sent", "accepted", "delivered", "read", "failed"].includes(receipt.status)
+      ? receipt.status : "";
+  }
+
   async function submitReply(asDraft) {
     if (!selected) return;
     const body = replyText.value.trim();
@@ -2010,7 +2031,9 @@
 
     const path = route() + "/" + encodeURIComponent(row.id);
     const opened = loadedThread;
-    pendingReplies.add(path);
+    if (!opened || replyPending(path)) return;
+    pendingReplies.set(path, opened);
+    paintReplySaveError();
     sendButton.disabled = true;
     sendButton.textContent = "Sending…";
     const sentTemplate = tplSel.value;
@@ -2030,38 +2053,42 @@
         headers: { "Idempotency-Key": requestId },
         body: JSON.stringify({ body, mode, templateName: sentTemplate, requestId })
       });
-      const receiptOk = receipt?.conversationId === row.id && receipt.mode === mode &&
-          typeof receipt.dryRun === "boolean" && (receipt.dryRun ||
-          ["queued", "accepted", "sent", "delivered", "read"].includes(receipt.status));
-      if (receiptOk) replyRetries.delete(path);
       if (opened !== loadedThread || !currentThread(row)) return;
-      if (!receiptOk) {
-        notify("Reply not confirmed. Refresh the conversation before trying again.");
+      const outcome = replyOutcome(receipt, row, mode, body);
+      if (!outcome) {
+        paintReplySaveError("Reply outcome unconfirmed. Your draft is still here. Refresh the conversation before trying again.");
         return;
       }
-      const userKeptTyping = replyText.value.trim() !== body || tplSel.value !== sentTemplate;
-      const nextDraftText = userKeptTyping ? replyText.value : "";
-      const nextTemplate = userKeptTyping ? tplSel.value : "";
-      if (!userKeptTyping) {
-        saveServerDraft(row.id, "");
-        replyText.value = "";
-        if (sentTemplate) tplSel.value = "";
+      if (replyRetries.get(path) === retry) replyRetries.delete(path);
+      if (outcome === "failed") {
+        paintReplySaveError("WhatsApp reported a failed reply. Your draft is still here.");
+      } else if (outcome === "dry_run") {
+        notify("Test reply recorded. No WhatsApp message was sent. Your draft is still here.");
+      } else {
+        const userKeptTyping = replyText.value.trim() !== body || tplSel.value !== sentTemplate;
+        if (!userKeptTyping) {
+          saveServerDraft(row.id, "");
+          replyText.value = "";
+          if (sentTemplate) tplSel.value = "";
+        }
+        notify(receipts[outcome]);
       }
-      await showThread(row, false);
-      if (userKeptTyping && !localMode && selected === row.id && authorized(opened.auth)) {
-        replyText.value = nextDraftText;
-        tplSel.value = nextTemplate;
+      // Update only the currently open scoped thread, without resetting
+      // drafts, notes, loaded older pages, focus or the history cursor.
+      if (liveCurrent(liveInbox)) {
+        if (liveInbox.busy) liveInbox.refreshAfterReply = true;
+        else void updateLiveInbox(liveInbox);
       }
-      if (!localMode && selected === row.id && rows.includes(row) && authorized(opened.auth)) {
-        notify(receipt.dryRun ? "Test reply recorded. No WhatsApp message was sent." : receipts[receipt.status]);
-      }
-    } catch (e) {
-      if (e?.status === 409) replyRetries.delete(path);
-      if (opened === loadedThread && authorized(opened.auth)) {
-        notify(e?.message || "Reply not confirmed. Refresh the conversation before trying again.");
+    } catch (error) {
+      if (opened === loadedThread && currentThread(row)) {
+        paintReplySaveError(error?.status === 403 ?
+          "This account can’t reply in the selected workspace. Your draft is still here." :
+          error?.status === 409 ?
+            "This reply conflicts with an earlier attempt. Check the conversation before making a new reply." :
+            "Reply outcome unconfirmed. Your draft is still here. Refresh the conversation before trying again.");
       }
     } finally {
-      pendingReplies.delete(path);
+      if (pendingReplies.get(path) === opened) pendingReplies.delete(path);
       if (selected) paintReplyGuard();
     }
   }

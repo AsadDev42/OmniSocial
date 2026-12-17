@@ -37,6 +37,9 @@ with sync_playwright() as pw:
   expect(item).not_to_contain_text('Manual publishing')
   expect(item.get_by_role('button',name='Mark as posted',exact=True)).to_have_count(0)
   item.get_by_role('button',name='Open WhatsApp Automation').click()
+  expect(l('#wa-status')).to_contain_text('Status not checked')
+  assert not calls, calls
+  l('[data-act=checkWhatsApp]').click()
   expect(l('#wa-status')).to_contain_text('ready in test mode')
   assert not writes,writes
   assert calls and all(x==('GET','/ready') for x in calls)
