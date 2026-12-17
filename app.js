@@ -1075,8 +1075,8 @@ if(!backend||typeof backend!=="object"||Array.isArray(backend))backend={url:"",t
 backend={url:typeof backend.url==="string"?backend.url:"",token:typeof backend.token==="string"?backend.token:"",
   email:typeof backend.email==="string"?backend.email.trim().toLowerCase():""}; /* Cycle 21 (568) */
 const isMarkedLocally=(platform,handle)=>!!connected[connKey(platform,handle)];
-const isConnectedAccount=(platform,handle)=>!!backend.token&&!isManualConnection(platform)&&connFor(platform,handle)?.status==="connected";
-const anyConnectedPlatform=platform=>!!backend.token&&!isManualConnection(platform)&&connections.some(c=>c.platform===platform&&c.status==="connected");
+const isConnectedAccount=(platform,handle)=>isVerifiedWorkspaceConnection(connFor(platform,handle));
+const anyConnectedPlatform=platform=>connections.some(c=>c.platform===platform&&isVerifiedWorkspaceConnection(c));
 const connectedAccountCount=()=>Object.keys(connected).filter(k=>connected[k]).length;
 const loadedPosts=sanitizePosts(posts);
 posts=loadedPosts.filter(p=>!p.workspace_id&&!p.workspace_name);
@@ -1299,7 +1299,7 @@ mountManualInbox();
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
 function renderNavCounts(){
-  const confirmed=backend.token?connections.filter(c=>c.status==="connected"&&!isManualConnection(c.platform)).length:0;
+  const confirmed=connections.filter(isVerifiedWorkspaceConnection).length;
   setCount("nav-accounts",confirmed?confirmed+" connected":"");
   const freshInbox=needsWorkspaceSetup("inbox")?0:inbox.filter(x=>x.status==="new").length;
   const ready=posts.filter(p=>p.status==="ready").length;
@@ -1315,7 +1315,6 @@ function renderNavCounts(){
   ].filter(Boolean);
   setCount("bn-due",summary.join(", "));
   document.getElementById("more-open").setAttribute("aria-label",["More sections",...summary].join(", "));
-  setCount("nav-connect",connectRows().filter(r=>isConnectedAccount(r.platform,r.handle)).length+" connected"); /* Cycle 21 (563): ginati kul se zyada nahi dikhti */
   /* Cycle 23 (614): upcoming post asal due waqt par hai, device tareekh par nahi */
   const upcoming=posts.filter(p=>p.status!=="posted"&&p.date&&!clockProblem(p)&&postDueMs(p)>=Date.now()).length;
   setCount("nav-calendar",upcoming?upcoming+" upcoming":"");
@@ -1333,6 +1332,21 @@ function cleanConnectionScope(scope){
   return {platform:scope.platform,handle:scope.handle};
 }
 const connectionScopeKey=scope=>scope?connKey(scope.platform,scope.handle):"";
+const accountDirectoryControls=["acc-search","acc-group","acc-conn"];
+const accountDirectoryScope=()=>backend.token?JSON.stringify([backend.url,workspaceId]):"local";
+function rememberAccountsView(){
+  const values=accountDirectoryControls.map(id=>document.getElementById(id).value);
+  history.replaceState({...history.state,omniAccountsView:{scope:accountDirectoryScope(),values}},"");
+}
+function restoreAccountsView(){
+  const saved=history.state?.omniAccountsView;
+  if(saved?.scope!==accountDirectoryScope()||!Array.isArray(saved?.values))return false;
+  accountDirectoryControls.forEach((id,i)=>{
+    const field=document.getElementById(id),value=saved.values[i];
+    field.value=typeof value==="string"&&(i===0||[...field.options].some(o=>o.value===value))?value:"";
+  });
+  return true;
+}
 function openConnectionDetails(platform,handle){
   const scope=cleanConnectionScope({platform,handle});
   if(scope)openSection("connect",{accountScope:scope});
@@ -1378,7 +1392,7 @@ function needsWorkspaceSetup(name){
   }
   if(name==="whatsapp"&&backend.token)return false;
   if(["settings","accounts","connect","team"].includes(name))return false;
-  if(backend.token)return !connections.some(eligibleEntryChannel);
+  if(backend.token)return !connections.some(isVerifiedWorkspaceConnection);
   if(localDataTotal()||store.get("sm-composer-draft-v2",null)?.text)return false;
   try{return localStorage.getItem("sm-onboard-manual")!=="1";}catch{return true;}
 }
@@ -1603,7 +1617,9 @@ document.getElementById("entry-manual").addEventListener("click",()=>{
 });
 function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=null,setupFor=""}={}){
   const b=[...document.querySelectorAll("#nav button[data-s]")].find(x=>x.dataset.s===name);
-  if(!b&&name!=="settings")return; /* Cycle 12 (339): never use user input as a selector. */
+  if(!b&&name!=="settings"&&name!=="connect")return; // Connections is a subpage of Accounts.
+  if(currentSection==="accounts"&&name==="connect"&&mode==="push"&&location.hash==="#accounts")rememberAccountsView();
+  const restoreAccountsFocus=name==="accounts"&&mode==="route"&&restoreAccountsView();
   closeEntryRecovery();
   closeInviteCopyRecovery();
   if(name!=="accounts")document.getElementById("account-add-dialog")?.close();
@@ -1664,6 +1680,9 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
     if(entryTarget())window.scrollTo({top:0,behavior:"instant"});
     else target?.scrollIntoView({block:"start"});
     target?.focus({preventScroll:true});
+  });
+  else if(restoreAccountsFocus)requestAnimationFrame(()=>{
+    if(currentSection==="accounts")document.getElementById("accounts-title").focus({preventScroll:true});
   });
   else if(page==="connect")requestAnimationFrame(()=>{
     if(currentSection!=="connect")return;
@@ -1946,7 +1965,7 @@ function mountWebpageDraftTool(){
 function followSectionLocation(force=false){
   if(applyInviteHash()||applyWebpageDraftHash())return;
   const queuePost=queuePostFromHash(location.hash),request=queuePost?"queue":location.hash.slice(1);
-  const known=request==="settings"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
+  const known=request==="settings"||request==="connect"||[...document.querySelectorAll("#nav button[data-s]")].some(b=>b.dataset.s===request);
   const route=known?request:"dashboard";
   const queueScope=queuePost?{postId:queuePost}:history.state?.omniQueue;
   if(force||route!==currentSection||openedSetupFor!==entryTarget()||(route==="queue"&&!queueEntryMatches(queueScope))||
@@ -2338,13 +2357,14 @@ function renderDash(){
     counts.ready?plural(counts.ready,"post ready","posts ready")+" to publish.":
     posts.length?"Queue: "+plural(posts.length,"post","posts")+". None marked ready.":
     resume?"Your draft is ready to continue.":"Start with a caption and a date.");
-  const displayConnections=connections.filter(c=>!isManualConnection(c.platform));
+  const verifiedConnections=connections.filter(isVerifiedWorkspaceConnection).length;
+  const needsReconnect=connections.some(c=>serverConnectionStatus(c)==="reconnect_needed");
   document.getElementById("dash-stats").innerHTML=`
     <div><div class="n">${counts.ready.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i0"/></svg>${counts.ready===1?"Ready post":"Ready posts"}</div></div>
     <div class="${due?"hot":""}"><div class="n">${due.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i1"/></svg>Follow-ups due</div></div>
     <div><div class="n">${counts.draft.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i2"/></svg>${counts.draft===1?"Draft":"Drafts"}</div></div>
     <div><div class="n">${counts.review.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i3"/></svg>In review</div></div>
-    <div class="${displayConnections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${(backend.token?displayConnections.filter(c=>c.status==="connected").length:connectedAccountCount()).toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i4"/></svg>${backend.token?(displayConnections.some(c=>c.status==="reconnect_needed")?"Connected · reconnect needed":"Connected accounts"):"Accounts marked locally"}</div></div>`;
+    <div class="${needsReconnect?"hot":""}"><div class="n">${(backend.token?verifiedConnections:connectedAccountCount()).toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i4"/></svg>${backend.token?(needsReconnect?"Connected · reconnect needed":"Connected accounts"):"Accounts marked locally"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
   const queueTitle=document.getElementById("next-posts-title");
   queueTitle.textContent=posts.length?"Next in your queue":resume?"Continue planning":"Plan your first post";
@@ -5228,7 +5248,7 @@ function accountRowName(name,handle){
 const matchesAccountPlatformAlias=(platform,query)=>(platform==="Google Business Profile"&&(query==="gbp"||query==="gmb"))||(platform==="WordPress"&&query==="wp")||(platform==="Dev.to"&&(query==="devto"||query==="forem"))||(platform==="Farcaster"&&(query==="warpcast"||query==="wrapcast"))||(platform==="VK"&&query==="vkontakte");
 function revealSavedAccount(){
   exactAccountSearch=null;
-  for(const id of ["acc-search","acc-group","acc-conn"])document.getElementById(id).value="";
+  for(const id of accountDirectoryControls)document.getElementById(id).value="";
   renderAccounts();
 }
 function renderAccounts(){
@@ -5314,13 +5334,14 @@ function connectRows(){
   return rows;
 }
 const CONNECTION_LABEL={connected:"Connected",local_mark:"Marked locally",manual:"Manual only",
-  reconnect_needed:"Reconnect required",pending:"Pending verification",disconnected:"Not connected"};
+  reconnect_needed:"Reconnect required",pending:"Pending verification",disabled:"Disabled",disconnected:"Not connected"};
 const CONNECTION_FACT={
   connected:"Provider confirmed this exact account. Posting depends on the network and supported post type.",
   local_mark:"Marked in this browser. This is not a verified connection.",
   manual:"Prepare a draft here, then post it on the platform yourself.",
   reconnect_needed:"This account needs fresh authorization before it can publish through OmniSocial.",
   pending:"Provider confirmation is still missing. This account cannot publish through OmniSocial.",
+  disabled:"This connection is disabled. An owner or admin can enable it under Direct Connect.",
   disconnected:"There is no verified connection for this account here."
 };
 const connectionProvider=platform=>{
@@ -5328,16 +5349,16 @@ const connectionProvider=platform=>{
   return method.includes("Direct")?"direct":method.includes("OAuth2")||method.includes("Web3")||method.includes("Claim")?"oauth2":method.includes("BulkPublish")?"bulkpublish":method.includes("Upload-Post")?"upload-post":"manual";
 };
 const isManualConnection=platform=>connectionProvider(platform)==="manual";
-const accountConnectionStatus=(platform,handle)=>{
-  if(isManualConnection(platform))return "manual";
-  if(backend.token){
-    const row=connFor(platform,handle);
-    if(row?.provider==="manual")return "manual";
-    if(row?.status==="connected"&&row.expiry_state==="expired")return "reconnect_needed";
-    return row?.status||"disconnected";
-  }
-  return isMarkedLocally(platform,handle)?"local_mark":"disconnected";
-};
+function serverConnectionStatus(row){
+  if(!backend.token||!workspaceId||row?.workspace_id!==workspaceId)return "disconnected";
+  if(isManualConnection(row.platform)||row.provider==="manual")return "manual";
+  if(!["connected","pending","reconnect_needed"].includes(row.status))return "disconnected";
+  if(row.disabled)return "disabled";
+  return row.status==="connected"&&row.expiry_state==="expired"?"reconnect_needed":row.status;
+}
+function isVerifiedWorkspaceConnection(row){return serverConnectionStatus(row)==="connected";}
+const accountConnectionStatus=(platform,handle)=>isManualConnection(platform)?"manual":
+  backend.token?serverConnectionStatus(connFor(platform,handle)):isMarkedLocally(platform,handle)?"local_mark":"disconnected";
 const connStatus=row=>accountConnectionStatus(row.platform,row.handle);
 const matchesConnectionFilter=(filter,status)=>!filter||filter===status;
 function channelScope(){
@@ -5382,13 +5403,9 @@ channelForm.addEventListener("submit",event=>{
   feedback.textContent="Saved for this tab. Preferred channels appear first within each status.";
 });
 let connectionCheck=null;
-function eligibleEntryChannel(row){
-  return !!workspaceId&&row.workspace_id===workspaceId&&row.status==="connected"&&
-    row.expiry_state!=="expired"&&row.provider!=="manual"&&!isManualConnection(row.platform);
-}
 function canResumeEntry(){
   return !!backend.token&&!!workspaceId&&connectionCheck?.seq===loadSeq.connections&&
-    connectionCheck.workspace===workspaceId&&connections.some(eligibleEntryChannel);
+    connectionCheck.workspace===workspaceId&&connections.some(isVerifiedWorkspaceConnection);
 }
 function renderConnect(){
   refreshWorkspaceEntry();
@@ -5400,7 +5417,7 @@ function renderConnect(){
   if(add){
     add.hidden=!canManage;
     add.textContent=backend.token?"Connect account":"Mark local account";
-    add.className=backend.token&&!connections.some(eligibleEntryChannel)?"btn":"ghost small";
+    add.className=backend.token&&!connections.some(isVerifiedWorkspaceConnection)?"btn":"ghost small";
   }
   document.querySelector('#s-connect [data-act="openSettings"]').hidden=!!backend.token;
   const next=document.getElementById("connection-next");
@@ -5435,7 +5452,7 @@ function renderConnect(){
   document.getElementById("s-connect").toggleAttribute("data-account-scope",!!scope);
   const q=searchFold((document.getElementById("conn-search")?.value||"").trim()); /* Cycle 26 (682) */
   const f=document.getElementById("conn-filter")?.value||"";
-  const rank={connected:0,local_mark:1,reconnect_needed:2,pending:3,disconnected:4,manual:5};
+  const rank={connected:0,local_mark:1,reconnect_needed:2,pending:3,disabled:4,disconnected:5,manual:6};
   const rows=allRows
     .filter(r=>{if(scope)return connectionScopeKey(r)===connectionScopeKey(scope);
       const c=connFor(r.platform,r.handle);const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};
@@ -5460,7 +5477,7 @@ function renderConnect(){
     const oldLocalMark=st==="manual"&&!backend.token&&r.platform==="Reddit"&&isMarkedLocally(r.platform,r.handle);
     const shownProvider=st==="manual"?null:c;
     const acts=!canManage?"":st==="manual"?(oldProvider?action("disconnectPlatform","Disconnect old connection"):
-      oldLocalMark?action("disconnectPlatform","Remove old local mark"):""):st==="local_mark"
+      oldLocalMark?action("disconnectPlatform","Remove old local mark"):""):st==="disabled"?action("disconnectPlatform","Disconnect"):st==="local_mark"
       ? action("disconnectPlatform","Remove local mark")
       : needsReconnect
         ? action("connectPlatform",st==="pending"?"Finish verification":"Reconnect",exactArgs)+action("disconnectPlatform","Disconnect")
@@ -11343,7 +11360,7 @@ function renderOnboard(){
   // Issue 22/164: local nishaan asal connection nahi. Backend mode mein
   // provider-confirmed connection par done; local mein qadam nishaan ke
   // saath bhi khula rehta hai aur sach likha ata hai.
-  const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
+  const realConnected=connections.some(isVerifiedWorkspaceConnection);
   const localMark=!backend.token&&connectedAccountCount()>0;
   const step3Done=realConnected||(!backend.token&&manualChosen);
   if(step3Done){box.innerHTML="";return;}
@@ -11376,7 +11393,7 @@ const COMMON_PLATFORMS=["Instagram","LinkedIn Profile","Facebook Page","YouTube"
 function syncPlatformPicker(){
   const select=document.getElementById("p-platform");
   const preferred=channelPreferences().channels;
-  const connected=new Set(connections.filter(c=>c.status==="connected").map(c=>c.platform));
+  const connected=new Set(connections.filter(isVerifiedWorkspaceConnection).map(c=>c.platform));
   const rank=name=>connected.has(name)?0:preferred.has(name)?1:2;
   const names=PLATFORM_DEFS.map(p=>p.name).sort((a,b)=>rank(a)-rank(b));
   if(names.some((n,i)=>select.options[i]?.value!==n)){
@@ -12660,6 +12677,7 @@ async function applyTryIt(){
     getWorkspaceId:()=>workspaceId,
     canManage:()=>workspaceManager(workspaceId),
     getConnections:()=>connections,
+    isVerifiedConnection:isVerifiedWorkspaceConnection,
     reloadConnections:()=>loadConnections(),
     toast,
     askConfirm,

@@ -10,6 +10,8 @@ BASE = "http://localhost:8994/"
 SHARED = "@fixture_shared"
 EXPIRED = "@fixture_expired"
 VERIFIED = "@fixture_verified"
+DISABLED = "@fixture_disabled"
+MANUAL = "@fixture_manual"
 ORPHAN = "@fixture_local_only"
 
 def fixture(platform, handle):
@@ -26,7 +28,7 @@ with sync_playwright() as pw:
         touch=width<=760
         def activate(el):
             return el.tap() if touch else el.click()
-        def setup(role=None):
+        def setup(role=None, available=True):
             context=browser.new_context(viewport={"width":width,"height":900},is_mobile=touch,
                                         has_touch=touch,service_workers="block",reduced_motion="reduce")
             writes=[]; external=[]
@@ -46,10 +48,15 @@ with sync_playwright() as pw:
                         return req.fulfill(status=403,json={"error":"No writes authorized in this fixture"})
                     fixtures=[
                         connection(72,"Instagram",SHARED,"pending"),
-                        connection(73,"Instagram",EXPIRED,"reconnect_needed"),
+                        {**connection(73,"Instagram",EXPIRED,"connected"),"expiry_state":"expired"},
                         connection(74,"TikTok",SHARED,"connected"),
                         connection(75,"Instagram",VERIFIED,"connected"),
+                        {**connection(76,"Bluesky",DISABLED,"connected"),"provider":"direct","disabled":True,
+                         "publishing_queue":{"paused":False,"revision":2}},
+                        {**connection(77,"TikTok",MANUAL,"connected"),"provider":"manual"},
                     ]
+                    if not available:
+                        fixtures=fixtures[4:] # Only a disabled and a manual record.
                     if url.path=="/api/connections" and role:
                         return req.fulfill(json={"workspace_id":71,"role":role,"connections":fixtures})
                     if url.path=="/api/workspaces" and role:
@@ -138,6 +145,30 @@ with sync_playwright() as pw:
             context,p,writes,external=setup(role)
             directory=p.locator("#accounts-list")
             expect(directory).to_contain_text("Pending verification")
+            expect(p.locator("#nav-accounts")).to_have_text("2 connected")
+            expect(p.locator("#nav button[data-s=connect]")).to_have_count(0)
+            expect(p.locator("#accounts-conn-summary")).to_contain_text("2 verified provider connections")
+            expect(p.locator("#accounts-conn-summary")).to_contain_text("0 verified direct accounts")
+            p.locator("#acc-search").fill("Bluesky")
+            p.locator("#acc-group").select_option("text")
+            p.locator("#acc-conn").select_option("disabled")
+            expect(directory.locator(".item")).to_have_count(1)
+            disabled=exact(p,"Bluesky",DISABLED)
+            expect(disabled).to_contain_text("Disabled")
+            expect(disabled).not_to_contain_text("Provider confirmed this exact account")
+            expect(disabled.locator("[data-publishing-id], [data-act=connectPlatform]")).to_have_count(0)
+            expect(p.locator('#nav [data-s=accounts]')).to_have_attribute("aria-current","page")
+            p.reload()
+            expect(p.locator("#connect-list .item")).to_have_count(1)
+            expect(p.locator("#connect-list .item")).to_contain_text(DISABLED)
+            p.go_back()
+            expect(directory.locator(".item")).to_have_count(1)
+            expect(p.locator("#acc-search")).to_have_value("Bluesky")
+            expect(p.locator("#acc-group")).to_have_value("text")
+            expect(p.locator("#acc-conn")).to_have_value("disabled")
+            expect(p.locator("#accounts-title")).to_be_focused()
+            p.locator("#acc-search").fill("")
+            p.locator("#acc-group").select_option("")
             p.locator("#acc-conn").select_option("pending")
             expect(directory.locator(".item")).to_have_count(1)
             pending=exact(p,"Instagram",SHARED)
@@ -168,5 +199,15 @@ with sync_playwright() as pw:
             expect(p.locator("#connect-list .item").first).to_contain_text("Pending verification")
             assert not writes and not external,(writes,external)
             context.close()
-        print(width,"PASS exact same-handle isolation; history/reload, local mark/add/remove, pending/verified/reconnect, owner/viewer fixtures, zero external or write requests",flush=True)
+        context,p,writes,external=setup("owner", available=False)
+        expect(p.locator("#accounts-conn-summary")).to_contain_text("0 verified provider connections")
+        p.goto(BASE+"#queue")
+        expect(p.locator("#s-entry")).to_be_visible()
+        activate(p.locator("#s-entry").get_by_role("button",name="Connect your accounts",exact=True))
+        expect(p.locator("#s-connect")).to_be_visible()
+        expect(p.locator("#connect-summary")).to_contain_text("0 /")
+        expect(p.locator("#entry-continue")).to_be_hidden()
+        assert not writes and not external,(writes,external)
+        context.close()
+        print(width,"PASS exact same-handle isolation; history/reload/filter/focus, local mark/add/remove, pending/verified/expired/disabled/manual, locked gate, owner/viewer fixtures, zero external or write requests",flush=True)
     browser.close()

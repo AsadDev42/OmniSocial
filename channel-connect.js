@@ -1265,12 +1265,10 @@
       workbench.before(strip);
     }
     const signedIn = isSignedIn();
-    const tier1 = catalog.filter((c) => c.directSupported);
-    const connectedDirect = tier1.reduce((n, c) => n + getDirectListForSlug(c.id).length, 0);
-    const serverConns = typeof hooks?.getConnections === "function" ? hooks.getConnections() : [];
-    const verifiedCount = Array.isArray(serverConns)
-      ? serverConns.filter((c) => c && c.status === "connected" && c.platform !== "Facebook Group").length
-      : 0;
+    const serverConns = hooks?.getConnections?.() || [];
+    const verified = serverConns.filter(c => hooks?.isVerifiedConnection?.(c));
+    const verifiedCount = verified.length;
+    const connectedDirect = verified.filter(c => c.provider === "direct").length;
     strip.textContent = "";
     const row = el("div", "row");
     const info = el("div", "flex1");
@@ -1279,7 +1277,7 @@
       "p",
       "sub",
       signedIn
-        ? `${verifiedCount} verified provider connection${verifiedCount === 1 ? "" : "s"} · ${connectedDirect} direct ($0) channel${connectedDirect === 1 ? "" : "s"} ready.`
+        ? `${verifiedCount} verified provider connection${verifiedCount === 1 ? "" : "s"} · ${connectedDirect} verified direct account${connectedDirect === 1 ? "" : "s"}. Verified access does not enable automatic publishing by itself.`
         : "Saved handles stay in this browser for drafting and manual copy. Sign in under Settings to verify OAuth or Direct ($0) auto-publishing."
     );
     info.append(title, desc);
@@ -1344,7 +1342,7 @@
     const tier1Channels = catalog.filter((c) => c.directSupported);
     const tier2Channels = catalog.filter((c) => Number(c.tier) === 2);
     const tier4Channels = catalog.filter((c) => Number(c.tier) === 4);
-    const connectedTier1Count = tier1Channels.filter((c) => getDirectListForSlug(c.id).length > 0).length;
+    const connectedTier1Count = tier1Channels.filter(c => getDirectListForSlug(c.id).some(row => hooks?.isVerifiedConnection?.(row))).length;
 
     const frag = document.createDocumentFragment();
 
@@ -1468,7 +1466,7 @@
     const conns = activeCustomerId
       ? allConns.filter((c) => String(c.customer_id || "") === activeCustomerId)
       : allConns;
-    const connected = conns.length > 0;
+    const connected = conns.some(row => hooks?.isVerifiedConnection?.(row));
     const customers = getCustomersList();
 
     const top = el("div", "dc-card-top");
@@ -1482,7 +1480,7 @@
       const stateBadge = el(
         "span",
         "badge " + (connected ? "posted" : "draft"),
-        connected ? "Connected" : signedIn ? "Not connected" : "Server needed"
+        connected ? "Connected" : signedIn ? conns.length ? "Needs attention" : "Not connected" : "Server needed"
       );
       badges.appendChild(stateBadge);
     }

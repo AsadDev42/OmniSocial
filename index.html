@@ -75,7 +75,6 @@
 <div class="shell-nav-group" role="group" aria-labelledby="nav-group-workspace">
 <div class="navgroup" id="nav-group-workspace">Workspace</div>
 <button data-s="accounts"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#contact"/></svg><span class="shell-nav-label">Accounts</span><span class="count" id="nav-accounts"></span></button>
-<button type="button" data-s="connect" hidden>Connections<span class="count" id="nav-connect"></span></button>
 <button data-s="team"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#users-round"/></svg><span class="shell-nav-label">Team</span><span class="count" id="nav-team"></span></button>
 <button id="nav-settings"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#settings"/></svg><span class="shell-nav-label">Settings</span></button>
 </div>
@@ -303,7 +302,7 @@
 </section>
 <section id="s-accounts" class="section">
 <div class="pagehead">
-<div><h1 class="pagetitle">Social accounts</h1><p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p></div>
+<div><h1 class="pagetitle" id="accounts-title" tabindex="-1">Social accounts</h1><p class="sub">Add and organize the accounts you use in posts. Manage provider access and reconnect accounts under Connections.</p></div>
 <div class="row shell-page-actions">
 <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["connect"]'>Manage connections</button>
 <button type="button" class="btn" id="add-account-btn">Add account</button>
@@ -311,7 +310,7 @@
 </div>
 <p class="hintline" id="account-sample-note" hidden>Sample accounts let you explore without connecting anything. Use <strong>Add account</strong> to save your own handle, then open Connections to set up provider access.</p>
 <div class="workspace-form-band account-workbench"><div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by category" data-act="renderAccounts" data-ev="change"><option value="">All categories</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Messaging</option></select>
-<select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected</option><option value="local_mark">Marked locally</option><option value="manual">Manual only</option><option value="pending">Pending verification</option><option value="reconnect_needed">Reconnect required</option><option value="disconnected">Not connected</option></select>
+<select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected</option><option value="local_mark">Marked locally</option><option value="manual">Manual only</option><option value="pending">Pending verification</option><option value="reconnect_needed">Reconnect required</option><option value="disabled">Disabled</option><option value="disconnected">Not connected</option></select>
 <span class="resultcount" id="acc-count" role="status"></span></div>
 <div class="list" id="accounts-list"></div>
 </div>
@@ -354,6 +353,7 @@
 <option value="local_mark">Marked locally</option>
 <option value="manual">Manual only</option>
 <option value="reconnect_needed">Reconnect required</option>
+<option value="disabled">Disabled</option>
 <option value="disconnected">Not connected</option>
 </select>
 <span class="resultcount" id="conn-count" role="status"></span>
