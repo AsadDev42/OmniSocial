@@ -75,3 +75,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Local Calendar return entry](QA-CALENDAR-RETURN-ENTRY.md): exact draft edit, date and filter restoration after Queue reload, keyboard focus and fresh defaults in tested Chromium; no browser-wide scope persistence or change to hosted acceptance.
 
 - [Two-tab Outreach note conflicts](QA-OUTREACH-NOTE-CONFLICTS.md): exact brand/sender handoff, cancel and reply recovery preserve newer status, opt-out and date changes on the tested browser-local path. No hosted or outbound operation was exercised.
+
+- [Pricing local publishing guide](../../website/pricing.html#manual-workflow): Compare and Pricing lead to the correct local and connected options; the documented Draft → Edit → Ready → local Mark as posted flow completed. No external publication or billing change.

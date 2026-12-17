@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Pricing guide explains Draft versus Ready
+
+- The public manual-posting instructions now explain how an undated Draft becomes Ready before Mark as posted is available. Compare → Pricing → local planner was checked at 320/390 touch and 1440 keyboard. Pricing cards, origin of provider costs, and the application were unchanged.
+
 ## Dec 18 — Outreach notes respect newer changes
 
 - [Exact two-tab evidence](QA-OUTREACH-NOTE-CONFLICTS.md): a reply note cannot put a stopped brand back into Sent or undo a different brand's corrected date. Conflicting edits write nothing; unsaved prompt text can be copied only while the original browser account is active. Nothing is sent.
