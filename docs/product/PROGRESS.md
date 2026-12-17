@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Keep an unsent Support reply during other work
+
+- [Support reply preservation](QA-SUPPORT-PRESERVE-OPEN-REPLY.md): saving another request or receiving a slow refresh leaves the exact independent draft open. Updates still require deliberate submission.
+
 ## Dec 18 — Restore the chosen destination before the caption exists
 
 - [Destination-only Compose recovery](QA-COMPOSER-DESTINATION-RECOVERY.md): explicitly chosen Personal platform and account survive reload and backup. Defaults are not a draft, removed accounts are not swapped, and a selection cannot create a post.

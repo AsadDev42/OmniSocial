@@ -6732,7 +6732,11 @@ function openSupportDesk(){
   const save=form.querySelector("button[type=submit]"),close=dialog.querySelector("#support-close");
   const staffSwitch=dialog.querySelector("#support-staff-switch"),staffButton=staffSwitch.querySelector("button");
   let seq=0,ticketKey="",fingerprint="",busy=false,restoreFocus=true,staffMode=false,staffOffset=0,staffNext=null;
-  let recordWrites=0,closePrompt=null;
+  let recordWrites=0,closePrompt=null,replyEdits=0,ownReceipts=0;
+  const hasUnsentReply=()=>Array.from(records.querySelectorAll("textarea")).some(field=>field.value.trim());
+  records.addEventListener("input",event=>{
+    if(event.target instanceof HTMLTextAreaElement&&!event.target.readOnly)replyEdits++;
+  });
   const endpoint=()=>staffMode?"/api/support/staff/tickets":"/api/support/tickets";
   const current=()=>dialog.open&&scope===personalSyncScope();
   const showAvailability=value=>{
@@ -6742,14 +6746,18 @@ function openSupportDesk(){
       ?(staffMode?"You are viewing this installation’s private staff inbox.":"Only you and this server’s configured support staff can read your records.")+(notify?"":" This server does not send notifications.")
       :"This server has no support staff available. You can save a private record, but no reply or notification will be sent.";
   };
-  const drawRecords=items=>{
-    records.replaceChildren();
-    const title=document.createElement("h3");title.className="sectitle";title.textContent=staffMode?"Staff inbox":"Your support records";
-    records.append(title);
-    if(!items.length){const empty=document.createElement("p");empty.className="hintline";empty.textContent="No support records yet.";records.append(empty);return;}
+  const drawRecords=(items,{insertOnly=false}={})=>{
+    if(!insertOnly||!records.firstElementChild){
+      records.replaceChildren();
+      const title=document.createElement("h3");title.className="sectitle";title.textContent=staffMode?"Staff inbox":"Your support records";
+      records.append(title);
+    }
+    if(!items.length){const empty=document.createElement("p");empty.className="hintline";empty.dataset.supportEmpty="";
+      empty.textContent="No support records yet.";records.append(empty);return;}
     for(const item of items){
       if(typeof item?.reference!=="string"||!/^[A-Za-z0-9_-]{5,80}$/.test(item.reference))continue;
-      const row=document.createElement("div");row.className="item";
+      if(insertOnly&&records.querySelector('[data-support-reference="'+item.reference+'"]'))continue;
+      const row=document.createElement("div");row.className="item";row.dataset.supportReference=item.reference;
       const lead=document.createElement("div");lead.className="main";
       const label=document.createElement("strong");label.className="title";label.textContent=String(item.subject||"Support record");
       const ref=document.createElement("p");ref.className="desc";ref.textContent=item.reference+" · "+(item.state==="open"?"Open":item.state==="closed"?"Closed":"Recorded");
@@ -6854,19 +6862,31 @@ function openSupportDesk(){
         }
         await loadDetail();
       });
-      open.setAttribute("aria-expanded","false");lead.append(label,ref,open,detail);row.append(lead);records.append(row);
+      open.setAttribute("aria-expanded","false");lead.append(label,ref,open,detail);row.append(lead);
+      if(insertOnly){
+        records.querySelector("[data-support-empty]")?.remove();
+        records.firstElementChild.after(row);
+      }else records.append(row);
     }
   };
-  const loadRecords=async({preserveStatus=false}={})=>{
-    const id=++seq;
+  const loadRecords=async({offset=staffOffset}={})=>{
+    const id=++seq,editsAtStart=replyEdits,receiptsAtStart=ownReceipts;
     reload.disabled=true;
-    if(!preserveStatus)status.textContent="Checking for support records…";
+    status.textContent="Checking for support records…";
     try{
-      const data=await beFetch(endpoint()+(staffMode&&staffOffset?"?offset="+staffOffset:""),{quietRead:true,cache:"no-store"});
+      const data=await beFetch(endpoint()+(staffMode&&offset?"?offset="+offset:""),{quietRead:true,cache:"no-store"});
       if(!current()||id!==seq)return;
       if(!Array.isArray(data.tickets)||!data.support)throw Error("Support records are not available.");
+      if(staffMode&&data.support.viewer_is_staff!==true)
+        throw Object.assign(Error("Support staff access changed."),{status:403});
+      if(!staffMode&&ownReceipts!==receiptsAtStart)return;
       showAvailability(data.support);form.hidden=staffMode;reload.hidden=false;
-      if(!preserveStatus)status.textContent="";
+      if(replyEdits!==editsAtStart&&hasUnsentReply()){
+        status.textContent="Refresh paused to keep your unsaved reply. Save it or finish editing before refreshing.";
+        return;
+      }
+      staffOffset=offset;
+      status.textContent="";
       drawRecords(data.tickets);
       staffNext=Number.isSafeInteger(data.next_offset)&&data.next_offset>staffOffset?data.next_offset:null;
       if(staffMode&&(staffOffset||staffNext!==null)){
@@ -6874,13 +6894,18 @@ function openSupportDesk(){
         for(const [label,offset] of [["Previous records",Math.max(0,staffOffset-100)],["Next records",staffNext]]){
           if((label==="Previous records"&&!staffOffset)||offset===null)continue;
           const more=document.createElement("button");more.type="button";more.className="ghost";more.textContent=label;
-          more.addEventListener("click",async()=>{if(current()&&await mayLeaveRecords()&&current()&&staffMode){staffOffset=offset;await loadRecords();}});
+          more.addEventListener("click",async()=>{if(current()&&await mayLeaveRecords()&&current()&&staffMode)await loadRecords({offset});});
           paging.append(more);
         }
         records.append(paging);
       }
     }catch(error){
       if(!current()||id!==seq)return;
+      if((!error.status||error.status>=500)&&records.querySelector("[data-support-reference]")){
+        if(staffMode||ownReceipts===receiptsAtStart)
+          status.textContent="Could not refresh support records. The previous list and unsaved replies are still here.";
+        return;
+      }
       availability.textContent="Support records are unavailable on this server. The help guide is still available.";
       status.textContent=error.status===404?"This server does not have private support records enabled.":"Could not load support records.";
       form.hidden=true;records.replaceChildren();reload.hidden=false;
@@ -6898,16 +6923,22 @@ function openSupportDesk(){
     try{
       const data=await beFetch("/api/support/tickets",{method:"POST",headers:{"Idempotency-Key":ticketKey},body:next});
       if(!current())return;
-      if(typeof data.ticket?.reference!=="string"||data.ticket.status!=="recorded")throw Error("Support save was not confirmed.");
+      if(typeof data.ticket?.reference!=="string"||!/^[A-Za-z0-9_-]{5,80}$/.test(data.ticket.reference)
+        ||typeof data.ticket.subject!=="string"||data.ticket.status!=="recorded")throw Error("Support save was not confirmed.");
       ticketKey="";fingerprint="";
       if(subject.value.trim()===payload.subject&&message.value.trim()===payload.message&&category.value===payload.category)form.reset();
       status.textContent="Record "+data.ticket.reference+" saved. No message was sent.";
-      await loadRecords({preserveStatus:true});
+      if(!staffMode){
+        ownReceipts++;
+        if(data.support)showAvailability(data.support);
+        // The save returns the exact new record. Do not redraw unrelated open replies.
+        drawRecords([data.ticket],{insertOnly:true});
+      }
     }catch(error){
       if(current())status.textContent=error.status===400||error.code==="support_limit_reached"?error.message:"Save was not confirmed. Retry with the same text or check your records.";
     }finally{save.disabled=false;busy=false;}
   });
-  const mayLeaveRecords=async()=>!Array.from(records.querySelectorAll("textarea")).some(field=>field.value.trim())
+  const mayLeaveRecords=async()=>!hasUnsentReply()
     || await askConfirm("Leave these records and discard your unsaved reply?",{safeDefault:true});
   staffButton.addEventListener("click",async()=>{
     if(!current()||staffSwitch.hidden||!(await mayLeaveRecords())||!current())return;
@@ -6924,7 +6955,7 @@ function openSupportDesk(){
       return;
     }
     const unsentRequest=[form.elements.subject,form.elements.message].some(field=>field.value.trim());
-    const unsentReply=Array.from(records.querySelectorAll("textarea")).some(field=>field.value.trim());
+    const unsentReply=hasUnsentReply();
     if(unsentRequest||unsentReply){
       if(askResolve)return;
       const unsent=unsentRequest?(unsentReply?"request and reply":"request"):"reply";

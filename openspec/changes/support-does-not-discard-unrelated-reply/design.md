@@ -1,0 +1,2 @@
+## Design
+Reconcile a successful own-request save without resetting independent open records. When a delayed read would replace a reply the user started or changed during that read, protect the exact mounted editor or defer that redraw, without misreporting a save receipt. Preserve explicit discard and current auth/scope/staff fences. Transient display failures cannot be mistaken for success or discard an unrelated reply.
