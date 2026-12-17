@@ -83,6 +83,18 @@ test('feedback binds to effective content and Carousel revisions, not queue stat
   const client=await req('POST',initial.link+'/comment',{decision:'approve',body:'Approved prior version'});
   assert.equal(client.body.approved_applied,false);
   assert.equal(client.body.post_status,'review');
+  const inlineNote=await req('POST',initial.link+'/comments',{
+    anchor_start:0,anchor_end:8,quote_text:'Reviewed',author_name:'Fictional client',
+    body:'Exact inline feedback',
+  });
+  assert.equal(inlineNote.status,201);
+  const metadata=(await req('GET','/api/share-links',undefined,owner)).body.share_links.find(l=>l.id===initial.id);
+  assert.equal(metadata.comments,1);
+  assert.equal(metadata.inline_comments,1);
+  assert.ok(!JSON.stringify(metadata).includes('Exact inline feedback'));
+  const denied=(await req('GET','/api/share-links/'+initial.id+'/comments',undefined,editor));
+  assert.equal(denied.status,404);
+  assert.ok(!JSON.stringify(denied.body).includes('Exact inline feedback'));
   const reviewDecisionVersion=(await req('GET','/api/posts?status=review',undefined,owner))
     .body.posts.find(row=>row.id===Number(post.split('/').at(-1))).review_decision_version;
   const approved=await req('POST',post+'/review-decision',{decision:'approve',review_decision_version:reviewDecisionVersion},owner);
@@ -111,11 +123,19 @@ test('feedback binds to effective content and Carousel revisions, not queue stat
   assert.equal(historical.body.share_link.active,false);
   assert.equal(historical.body.share_link.post.text,'');
   assert.deepEqual(historical.body.comments.map(x=>x.body),['Approved prior version']);
+  assert.deepEqual(historical.body.inline_comments.map(({body,quote_text,author_name})=>[body,quote_text,author_name]),
+    [['Exact inline feedback','Reviewed','Fictional client']]);
+  assert.equal(historical.headers.get('cache-control'),'no-store');
+  assert.ok(!JSON.stringify(historical.body).includes(initial.link.split('/').at(-1)));
   assert.equal((await req('GET','/api/share-links',undefined,editor)).body.total,0);
   // A version-bound link points to exact content. Restoring the same scalar
   // deliverable makes it match again if the link hasn't expired or been revoked.
   await save({variants:JSON.stringify({'X (Twitter)':'Reviewed text'})});
   await inspect();
+  const separate=await share(post);
+  const separateHistory=await req('GET','/api/share-links/'+separate.id+'/comments',undefined,owner);
+  assert.equal(separateHistory.body.share_link.inline_comments,0);
+  assert.deepEqual(separateHistory.body.inline_comments,[]);
   for (const patch of [{date:'2090-04-16',time:'13:45',timezone:'Europe/London'},{media:'https://example.invalid/sample.png'},{comment:'Updated first comment'},{account:'@fictional_other'}]) {
     const previous=await share(post);
     await save(patch);

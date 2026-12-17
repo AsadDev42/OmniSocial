@@ -4554,7 +4554,7 @@ function createApp(db, options = {}) {
         text: version === 'changed' ? '' : sliceGraphemes(effectiveText(row), 280),
         status: moved ? '' : row.status, date: moved ? '' : row.date, time: moved ? '' : row.time,
         workspace_id: reviewWorkspace(row.review_scope) },
-      comments: row.comment_count, approvals: row.approvals,
+      comments: row.comment_count, inline_comments: row.inline_comment_count, approvals: row.approvals,
       changes_requested: row.changes_requested,
       last_comment_at: row.last_comment_at,
     };
@@ -4564,6 +4564,7 @@ function createApp(db, options = {}) {
            p.user_id AS post_user_id, p.platform, p.account, p.text, p.comment, p.media, p.variants, p.status, p.post_type, p.timezone, p.date, p.time, p.workspace_id,
            ${reviewCarousel},
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id) AS comment_count,
+           (SELECT COUNT(*) FROM post_inline_comments c WHERE c.share_id = s.id AND c.post_id = s.post_id) AS inline_comment_count,
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id AND c.decision = 'approve') AS approvals,
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id AND c.decision = 'changes') AS changes_requested,
            (SELECT MAX(c.created_at) FROM share_comments c WHERE c.share_id = s.id) AS last_comment_at
@@ -4595,7 +4596,10 @@ function createApp(db, options = {}) {
     const comments = db.prepare(
       `SELECT id, name, body, decision, created_at FROM share_comments
        WHERE share_id = ? ORDER BY id`).all(row.id);
-    res.json({ share_link: shareLinkView(row), comments });
+    const inlineComments = db.prepare(
+      `SELECT id, parent_comment_id, quote_text, author_name, body, created_at
+       FROM post_inline_comments WHERE share_id = ? AND post_id = ? ORDER BY id LIMIT 200`).all(row.id, row.post_id);
+    res.set('Cache-Control', 'no-store').json({ share_link: shareLinkView(row), comments, inline_comments: inlineComments });
   });
 
   registerCarouselReferences(app, db, {

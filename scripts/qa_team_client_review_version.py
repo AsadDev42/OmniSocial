@@ -195,7 +195,31 @@ def run(browser,base,db,width):
   act(inline.get_by_role('button',name='Post note',exact=True))
   expect(inline).to_contain_text(INLINE)
   expect(inline.locator('blockquote')).to_contain_text(ORIGINAL)
-  print(width,'Client approval is feedback only, Admin made post Ready',flush=True)
+  act(a.locator('#share-refresh-row button'))
+  exact=a.locator(f'#share-links-list [data-review-link="{old_id}"]')
+  read_before=len(history_reads)
+  expect(exact).not_to_contain_text(INLINE)
+  if os.getenv('OMNI_INLINE_HISTORY_BASELINE')=='1':
+   expect(exact.locator('[data-review-count]')).to_have_text('1 client response')
+   act(exact.get_by_text('Review history',exact=True))
+   expect(exact).to_contain_text(APPROVAL)
+   expect(exact).not_to_contain_text(INLINE)
+   print(width,'BASELINE: guest inline note persisted but authorized Queue count/history omit it',flush=True)
+   return
+  expect(exact.locator('[data-review-count]')).to_have_text('2 client responses, 1 new')
+  assert len(history_reads)==read_before
+  act(exact.get_by_text('Review history',exact=True))
+  notes=exact.locator('[data-review-inline]')
+  expect(notes).to_contain_text(INLINE)
+  expect(notes.locator('blockquote')).to_contain_text(ORIGINAL)
+  expect(notes.locator('time')).to_have_count(1)
+  expect(exact).to_contain_text(APPROVAL)
+  expect(exact.locator('[data-review-count]')).to_have_text('2 client responses')
+  assert history_reads[read_before:]==[f'/api/share-links/{old_id}/comments']
+  assert status(post_id)==('ready',approver)
+  act(exact.get_by_text('Review history',exact=True))
+  expect(exact.locator('[data-review-events]')).to_be_empty()
+  print(width,'PASS guest inline note and date visible in authorized history, counted once, draft/status untouched',flush=True)
 
   # Capture a real, current /comments response but delay delivery into another tab.
   pending=['delay']
@@ -253,6 +277,7 @@ def run(browser,base,db,width):
   expect(history).to_contain_text('Earlier version')
   act(history.get_by_text('Review history',exact=True))
   expect(history).to_contain_text(APPROVAL)
+  expect(history.locator('[data-review-inline]')).to_contain_text(INLINE)
   expect(history).not_to_contain_text(UPDATED)
 
   current=visible_share(a,UPDATED)
@@ -271,6 +296,7 @@ def run(browser,base,db,width):
   expect(fresh).to_contain_text(CHANGES)
   expect(history.locator('[data-review-events]')).to_be_empty()
   expect(fresh).not_to_contain_text(APPROVAL)
+  expect(fresh).not_to_contain_text(INLINE)
   assert history_reads[reads_before:]==[f'/api/share-links/{old_id}/comments',f'/api/share-links/{fresh_id}/comments']
   assert a.evaluate('[innerWidth,document.documentElement.scrollWidth]')==[width,width]
   act(fresh.get_by_role('button',name='Revoke',exact=True))
@@ -309,6 +335,7 @@ if __name__=='__main__':
    try:
     port=int(server.stdout.readline().strip())
     b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
-    for w in (320,390,1440):run(b,'http://127.0.0.1:'+str(port),database,w)
+    widths=(390,) if os.getenv('OMNI_INLINE_HISTORY_BASELINE')=='1' else (320,390,1440)
+    for w in widths:run(b,'http://127.0.0.1:'+str(port),database,w)
     b.close()
    finally:server.terminate()

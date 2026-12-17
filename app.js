@@ -4108,8 +4108,10 @@ function reviewLinkState(link){
   return link.review_version==="changed"?"Earlier version":"Active";
 }
 function reviewCount(link){
-  const count=Number(link.comments);
-  return Number.isSafeInteger(count)&&count>=0?count:0;
+  return [link.comments,link.inline_comments].reduce((total,value)=>{
+    const count=Number(value);
+    return Number.isSafeInteger(count)&&count>=0?total+count:total;
+  },0);
 }
 function renderClientReviewCard(entry,key){
   const id=serverId(entry.id), scope=entry.post?.workspace_id;
@@ -4145,10 +4147,12 @@ function wireClientReviewHistory(el,entries,isCurrent,seenKey){
         const data=await beFetch("/api/share-links/"+id+"/comments");
         if(!current())return;
         const exact=data.share_link;
+        const inline=data.inline_comments===undefined?[]:data.inline_comments;
         if(serverId(exact?.id)!==id||serverId(exact?.post_id)!==serverId(entry.post_id)
           ||(exact.post?.workspace_id??null)!==(entry.post?.workspace_id??null)
-          ||!Array.isArray(data.comments)||data.comments.length>200)throw new Error("Unconfirmed review response");
-        const events=data.comments;
+          ||!Array.isArray(data.comments)||data.comments.length>200||!Array.isArray(inline)||inline.length>200)
+          throw new Error("Unconfirmed review response");
+        const events=data.comments,count=events.length+inline.length;
         if(exact.review_version==="changed"){
           card.querySelector("[data-review-title]").textContent="Post #"+serverId(exact.post_id);
           card.querySelector("[data-review-preview]").textContent="This feedback is from an earlier version. Create a new link to review the updated post.";
@@ -4161,10 +4165,16 @@ function wireClientReviewHistory(el,entries,isCurrent,seenKey){
               '<li class="mb3"><strong>'+esc(reviewLabels[event.decision]||"Client feedback")+'</strong>'
               +(event.name?' · '+esc(event.name):"")+' · '+reviewTime(event.created_at)
               +(event.body?'<p class="mt2">'+esc(event.body).replace(/\r?\n/g,"<br>")+'</p>':"")+'</li>').join("")+'</ol>'
-              :'<p>No responses have been recorded for this link.</p>');
-        card.querySelector("[data-review-count]").textContent=plural(events.length,"client response","client responses");
+              :"")
+          +(inline.length?'<div data-review-inline class="mt2"><h3 class="meta-text">Inline notes</h3><ol>'+inline.map(note=>
+              '<li class="mb3"><strong>'+(note.parent_comment_id?"Inline reply":"Inline note")+'</strong>'
+              +(note.author_name?' · '+esc(note.author_name):"")+' · '+reviewTime(note.created_at)
+              +(note.quote_text?'<blockquote class="cr-inline-quote">'+esc(note.quote_text)+'</blockquote>':"")
+              +'<p class="mt2">'+esc(note.body||"").replace(/\r?\n/g,"<br>")+'</p></li>').join("")+'</ol></div>':"")
+          +(count?"":'<p>No responses have been recorded for this link.</p>');
+        card.querySelector("[data-review-count]").textContent=plural(count,"client response","client responses");
         const seen=readReviewSeen(seenKey), index=[id,entry.post_id,entry.created_at||""].join(":");
-        seen[index]=events.length;
+        seen[index]=count;
         try{localStorage.setItem(seenKey,JSON.stringify(Object.fromEntries(Object.entries(seen).slice(-300))))}catch{}
       }catch(error){
         if(!current())return;
