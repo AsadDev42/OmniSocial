@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Open one Campaigns tool at a time
+
+- [Campaigns toolbox test](QA-CAMPAIGN-TOOLBOX-TABS.md): keyboard reaches all eight tools, scrolls the active tab into view, and keeps the current draft when returning. Two work panels no longer stack.
+
 ## Dec 18 — Explain WhatsApp practice and live setup separately
 
 - [Public Help to WhatsApp](QA-WHATSAPP-PUBLIC-HELP.md): real steps for local fictional practice and live Inbox prerequisites. A server reachability check and test reply do not establish real delivery.

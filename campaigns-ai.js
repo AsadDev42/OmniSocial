@@ -740,7 +740,7 @@
     `;
   }
 
-  function selectTab(nextTab, moveFocus = false) {
+  function selectTab(nextTab) {
     mount();
     const sec = $("s-campaigns");
     activeTab = CAMP_TABS.includes(nextTab) ? nextTab : "ads";
@@ -748,7 +748,6 @@
       const on = b.dataset.campTab === activeTab;
       b.setAttribute("aria-selected", String(on));
       b.tabIndex = on ? 0 : -1;
-      if (on && moveFocus) b.focus();
     });
     if ($("camp-pane-ads")) $("camp-pane-ads").hidden = activeTab !== "ads";
     if ($("camp-pane-aidm")) $("camp-pane-aidm").hidden = activeTab !== "aidm";
@@ -783,20 +782,29 @@
       </div>
     `;
 
-    sec.querySelector('[role="tablist"]')?.addEventListener("keydown", e => {
+    sec.querySelector(".camp-modes")?.addEventListener("keydown", e => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+      const tabs = [...e.currentTarget.querySelectorAll(':scope > button[role="tab"]:not([disabled]):not([hidden])')];
+      const idx = tabs.indexOf(e.target.closest('button[role="tab"]'));
+      if (idx < 0) return;
       e.preventDefault();
-      const idx = Math.max(0, CAMP_TABS.indexOf(activeTab));
-      if (e.key === "Home") selectTab(CAMP_TABS[0], true);
-      else if (e.key === "End") selectTab(CAMP_TABS[CAMP_TABS.length - 1], true);
-      else if (e.key === "ArrowRight") selectTab(CAMP_TABS[(idx + 1) % CAMP_TABS.length], true);
-      else selectTab(CAMP_TABS[(idx - 1 + CAMP_TABS.length) % CAMP_TABS.length], true);
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs.at(-1)
+        : tabs[(idx + step + tabs.length) % tabs.length];
+      // Extended tools attach their own click handlers and close their old panes there.
+      if (next.getAttribute("aria-selected") !== "true") next.click();
+      next.focus({ preventScroll: true });
+      const strip = e.currentTarget;
+      const { left, right } = next.getBoundingClientRect();
+      const bounds = strip.getBoundingClientRect();
+      const offset = left < bounds.left ? left - bounds.left : right > bounds.right ? right - bounds.right : 0;
+      if (offset) strip.scrollBy({ left: offset, behavior: "instant" });
     });
 
     sec.addEventListener("click", async e => {
       const tab = e.target.closest("[data-camp-tab]");
       if (tab) {
-        selectTab(tab.dataset.campTab, false);
+        selectTab(tab.dataset.campTab);
         return;
       }
       const actBtn = e.target.closest("[data-camp-act]");

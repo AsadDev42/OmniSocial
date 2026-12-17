@@ -1,0 +1,2 @@
+## Design
+Use the mounted tab order rather than a static list of three native tool IDs for ArrowLeft, ArrowRight, Home and End. Recognize the same activation and teardown that pointer tabs use. Focus and reveal the active tab inside the horizontal strip without moving the page unrelatedly. Keep one selected/tabbable tab and one associated visible panel. Opening another tool is never submission, discard, publish or change of workspace.

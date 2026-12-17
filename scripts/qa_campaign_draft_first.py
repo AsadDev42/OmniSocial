@@ -47,7 +47,7 @@ with sync_playwright() as p:
             el("#camp-tab-ads").press("ArrowRight")
             expect(el("#camp-tab-aidm")).to_be_focused()
             expect(el("#camp-pane-aidm")).to_be_visible()
-            el("#camp-tab-aidm").press("End")
+            el("#camp-tab-aidm").press("ArrowRight")
             expect(el("#camp-tab-mcp")).to_be_focused()
             expect(el("#camp-pane-mcp")).to_be_visible()
             el("#camp-tab-mcp").press("Home")
