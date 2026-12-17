@@ -767,6 +767,7 @@ try{
 let notes=store.get("sm-notes",{},raw=>{browserAccountNotesBase=raw;}),posts=store.get("sm-posts",[]),stats=store.get(ANALYTICS_STORE_KEY,[],raw=>{analyticsStorageBase=raw;}),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get(INBOX_STORE_KEY,[],raw=>{inboxStorageBase=raw;});
 let editId=null,toastTimer=null,preEditDraft=null,editBaseline=null,csvEditBase=null;
 let draftSaveFault=false,draftSavedAt=0,draftMediaNeedsReattach=false,draftMediaRestorePending=true;
+let personalDestinationChosen=false;
 let localMediaName="",mediaRevision=0,checkingMediaRevision=-1,composerTeamVideo=null;
 /* Employees: team ki list is browser mein rehti hai, backend ki zarurat nahi.
    Post kis employee ko di gayi, wo alag nakshe (post id -> employee id) mein
@@ -3063,7 +3064,7 @@ function paintRepeatLimit(){
 function resetComposerSettings({keepDraftSlides=false}={}){
   const title=document.getElementById("p-youtube-title");if(title)title.value="";
   clearComposerPrimaryAlt();
-  draftMediaNeedsReattach=false;
+  draftMediaNeedsReattach=false;personalDestinationChosen=false;
   localMediaName="";mediaRevision++;
   // Post save ke baad agli post chup chaap purani setting mein na jaye:
   // qism, workspace aur file reset, timezone sirf yaad wali pasand par
@@ -3097,6 +3098,7 @@ function collectComposerDraft({forStorage=false}={}){
   const v=id=>{const el=document.getElementById(id);return el?el.value:"";};
   const media=v("p-media");
   return {text:v("p-text"),platform:v("p-platform"),account:v("p-account"),
+    ...(!editId&&!v("p-workspace")&&personalDestinationChosen?{destinationChosen:true}:{}),
     date:v("p-date"),time:v("p-time"),status:v("p-status"),
     media:forStorage&&/^data:/.test(media)?"":media,
     ...(activeComposerTeamVideo()?{team_video_asset_id:activeComposerTeamVideo().id}:{}),
@@ -3114,7 +3116,7 @@ function collectComposerDraft({forStorage=false}={}){
     cross:window.__crossSelection?window.__crossSelection():[],crossAccounts:window.__crossRecipients?window.__crossRecipients():{}};
 }
 function draftHasContent(d){
-  return !!(d&&((d.text||"").trim()||d.youtube_title||d.date||d.time||d.media||(d.comment||"").trim()
+  return !!(d&&(d.destinationChosen===true||(d.text||"").trim()||d.youtube_title||d.date||d.time||d.media||(d.comment||"").trim()
     ||(d.variantX||"").trim()||(d.variantLi||"").trim()||(d.variantLiPage||"").trim()
     ||(d.variants&&Object.values(d.variants).some(v=>typeof v==="string"&&v.trim()))
     ||(d.platform_meta&&typeof d.platform_meta==="object"&&Object.keys(d.platform_meta).length>0)
@@ -3268,6 +3270,7 @@ function saveComposerDraft(){
 window.__saveComposerDraft=saveComposerDraft;
 function applyComposerDraft(d){
   if(!d||typeof d!=="object")return;
+  personalDestinationChosen=!d.workspace&&d.destinationChosen===true;
   const set=(id,val)=>{const el=document.getElementById(id);
     if(el&&val!==undefined&&val!==null)el.value=val;};
   if(d.platform&&LIMITS[d.platform])set("p-platform",d.platform);
@@ -9613,6 +9616,7 @@ function safeBackupDraft(value){
   const media=safeUrl(value.media),alt=primaryMediaAlt(value),cross=Array.isArray(value.cross)
     ?[...new Set(value.cross.map(resolvePlatform).filter(Boolean))]:[];
   return {text:plain(value.text,70000),platform:resolvePlatform(value.platform),account:account(value.account),
+    ...(value.destinationChosen===true?{destinationChosen:true}:{}),
     date:normDate39(value.date),time:normTime(value.time),status:"draft",
     media:media.length<=500?media:"",mediaDropped:!!value.mediaDropped||/^data:/.test(String(value.media||"")),
     ...(alt?{alt_texts:[alt]}:{}),
@@ -10747,7 +10751,13 @@ document.getElementById("p-media").addEventListener("input",event=>{
   if((paintedPrimaryMedia&&paintedPrimaryMedia!==value)||(draftMediaNeedsReattach&&safeUrl(value)))clearComposerPrimaryAlt();
   renderPreview();
 });
-document.getElementById("p-platform").addEventListener("change",event=>{pickPlatform(event.target.value);paintComposerReview();});
+function markPersonalComposerDestination(){
+  if(!editId&&!document.getElementById("p-workspace").value)personalDestinationChosen=true;
+}
+document.getElementById("p-platform").addEventListener("change",event=>{
+  if(event.target.value!==event.target.dataset.previous)markPersonalComposerDestination();
+  pickPlatform(event.target.value);paintComposerReview();
+});
 document.getElementById("p-variants-extra")?.addEventListener("input",e=>{
   const el=e.target.closest("textarea[data-variant-platform]");
   if(!el)return;
@@ -10757,6 +10767,7 @@ document.getElementById("p-variants-extra")?.addEventListener("input",e=>{
   updateCount();renderPreview();saveComposerDraft();
 });
 document.getElementById("p-account").addEventListener("change",e=>{
+  markPersonalComposerDestination();
   try{localStorage.setItem("sm-account-"+document.getElementById("p-platform").value,e.target.value)}catch(err){}
   paintComposerAccountHint();renderPreview();});
 ["p-text","p-comment","p-variant-x","p-variant-li","p-variant-li-page"].forEach(id=>document.getElementById(id).addEventListener("input",updateCount));
@@ -13617,6 +13628,7 @@ async function applyWebsiteDraft(){
       if(fromComposer){
         pickPlatform(resolved);
         renderAccountSelect(user);
+        markPersonalComposerDestination();
         saveComposerDraft();
         document.getElementById("p-account").focus();
       }

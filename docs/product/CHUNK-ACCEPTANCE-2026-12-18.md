@@ -107,3 +107,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [WhatsApp practice does not create real Contacts](QA-WHATSAPP-PRACTICE-CONTACTS.md), chunks 16 and 19: separate fictional drafts, CRM count/export, positive Manual Inbox and disposable shared-Inbox path. No hosted provider verification.
 
 - [Reconcile an accepted shared Inbox reply](QA-WHATSAPP-REPLY-DRAFT-RECONCILIATION.md), chunk 18: exact delayed receipt, workspace and draft revision tested with fictional browser responses. No real-provider verification.
+
+- [Compose destination-only recovery](QA-COMPOSER-DESTINATION-RECOVERY.md), chunks 13 and 24: deliberate exact Personal choice restored through reload, temporary Queue edit and backup, with missing-account safety and no post on blank Save. No provider traffic or Calendar redesign.

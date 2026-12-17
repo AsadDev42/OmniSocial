@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Restore the chosen destination before the caption exists
+
+- [Destination-only Compose recovery](QA-COMPOSER-DESTINATION-RECOVERY.md): explicitly chosen Personal platform and account survive reload and backup. Defaults are not a draft, removed accounts are not swapped, and a selection cannot create a post.
+
 ## Dec 18 — Don’t reopen an already accepted WhatsApp reply as a draft
 
 - [Scoped reply reconciliation](QA-WHATSAPP-REPLY-DRAFT-RECONCILIATION.md): switching workspaces no longer leaves a copy of the accepted reply as a draft; newer drafts and unclear receipts stay intact.
