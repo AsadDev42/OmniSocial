@@ -21,6 +21,7 @@ const { createAgentTrustEngine } = require('./agent-trust');
 const { createMcpEngine } = require('./mcp-core');
 const { registerOAuthProvider } = require('./oauth-provider');
 const { registerPublicApiV1 } = require('./public-api-v1');
+const { createMediaRouter } = require('./media-routes');
 const { createRssFeed, listRssFeeds, updateRssFeed, deleteRssFeed, pollFeedById } = require('./rss-poller');
 const { createWebhook, listWebhooks, updateWebhook, deleteWebhook, testWebhook, listWebhookDeliveries } = require('./webhooks-dispatcher');
 const { createShortLink, listShortLinks, deleteShortLink, getShortLinkStats, recordClickAndResolve } = require('./shortlinks');
@@ -5464,6 +5465,14 @@ function createApp(db, options = {}) {
     fetchImpl: options.fetchImpl,
     lookupImpl: options.lookupImpl,
   });
+
+  // 13. Phase 3 — Media Storage, Signed Assets & Design Studio (/api/media*)
+  app.use(createMediaRouter(db, {
+    jwtSecret: secret,
+    requireAuth,
+    resolveWorkspaceFor,
+    fetchImpl: options.fetchImpl,
+  }));
 
   // Cycle 36 (885): maloom rasta ghalat method se aye to 404 ki
   // jagah 405 aur Allow header milta hai, client ko sahi rasta pata chalta hai

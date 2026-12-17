@@ -861,7 +861,7 @@
 
   // ---------- Same-Origin Dynamic Parity Module Loader ----------
 
-  const PARITY_MODULES = Object.freeze(["./composer-rich.js", "./automations-ui.js", "./agents-hub.js", "./trust-audit.js"]);
+  const PARITY_MODULES = Object.freeze(["./composer-rich.js", "./automations-ui.js", "./agents-hub.js", "./trust-audit.js", "./media-studio.js"]);
   const loadedModuleScripts = new Set();
 
   function loadParityModules(modulePaths = PARITY_MODULES) {

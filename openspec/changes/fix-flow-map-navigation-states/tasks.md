@@ -28,7 +28,7 @@
 - [x] 5.3 Bump `sw.js` (`r203`), run full `npm test` + `workflow-gate --fast` + `qa_approved_identity.py`, and commit Chunk 5
 
 ## 6. Chunk 6 — Incremental Phase 3–6 Wiring (From Archived WIP `cf7b741`)
-- [ ] 6.1 Wire Phase 3 (Media Storage + `media-routes.js` + `media-studio.js`) cleanly + pass `phase3-media-storage.test.js` & full suite
+- [x] 6.1 Wire Phase 3 (Media Storage + `media-routes.js` + `media-studio.js`) cleanly + pass `phase3-media-storage.test.js` & full suite
 - [ ] 6.2 Wire Phase 4 (Native OAuth Channels, Plugs & Live Analytics routes + adapters) cleanly + pass all `phase4-*.test.js` & full suite
 - [ ] 6.3 Wire Phase 5 (Multi-Agent AI Studio `ai-routes.js` + `copilot-ui.js`) cleanly + pass `phase5-ai-studio.test.js` & full suite
 - [ ] 6.4 Wire Phase 6 (Enterprise SSO/Billing/Notifications `enterprise-routes.js` + `i18n-rtl.js`) cleanly + pass `phase6-enterprise.test.js` & full suite (keeping Voice paused/opt-in per owner policy)
