@@ -113,3 +113,16 @@ Official sources: [Publer source 1](https://publer.com/plans), [Publer source 2]
 | 07.4 RSS and trends | RSS automations, trend discovery and hashtag/competitor insights | Hosted feed routes exist; prove source, account, ingest consent and idempotent draft creation, keep local file import separate. |
 | 07.5 Library and insights | Media/permissions, analytics, link-in-bio, best time | Verify every data source and destination; no static schedule passed off as personalized. |
 | 07.6 Team and developer | Workspace approvals and API/MCP with plan eligibility | Author and approval scopes conserved; partner paywall noted, no purchase. |
+
+## Chunk 08 — Postiz
+
+Official sources: [Postiz source 1](https://docs.postiz.com/general/platforms/overview), [Postiz source 2](https://docs.postiz.com/general/channels/customers), [Postiz source 3](https://docs.postiz.com/general/automations/auto-post-rss), [Postiz source 4](https://docs.postiz.com/general/introduction). Scope: documented operations and named account/role limits only; no paid-account or live-provider proof.
+
+| Operation | What the competitor documents | OmniSocial baseline and acceptance check |
+|---|---|---|
+| 08.1 Catalog | Official table includes network/account variants and niche CMS/chat/blog/community outlets; headline counts differ | r205 mounts 37 OmniSocial catalog entries. Match by destination and operation; Skool only manual candidate, no session copying. |
+| 08.2 Accounts/groups | Client groups, limited external connection links, channel-level slots and auth errors | Separate client connection from team membership and review; test one-time/expiry/correct brand, explicit revoke. |
+| 08.3 Create and review | Per-network thread, delays, preview, editor/tools/clipping, analytics and feedback-only links | Existing parity modules on disk; prove persistent exact fields and never use feedback as owner approval. |
+| 08.4 RSS/plugs | Feed drafts by documented route; only selected post comment/repost actions | Native RSS/automations wired; require exact account, explicit allowed action and no replay duplication. |
+| 08.5 Developer | CLI, MCP, API, SDK/embeds, webhooks and self-host | Scoped transport proofs, do not adopt license-incompatible source, separate hosted and local capture. |
+| 08.6 Media and insights | Library, clip-based drafts and post/channel analytics per network | Observe input→draft, account/post scope and source; no fabricated chart or delivered result. |
