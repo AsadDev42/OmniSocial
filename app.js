@@ -7689,21 +7689,74 @@ function renderOutreach(){
   }
   renderOutreachBlocks();
 }
-async function editOutreachNote(id){const o=outreach.find(x=>x.id===id);if(!o)return;
-  const issue=await askPrompt(o.brand+": what was the website issue?",o.website_issue||"");if(issue===null)return;
-  const note=await askPrompt("Note",o.note||"");if(note===null)return;
-  const reply=await askPrompt("What was their reply?",o.reply||"");if(reply===null)return;
-  const next=await askPrompt("Next step",o.next_action||"");if(next===null)return;
-  /* Cycle 15 (416): lambi baat chup chaap kat-ti nahi, saaf mana hai */
-  if(charCount(preserveText(issue))>1000||charCount(preserveText(note))>1000||charCount(preserveText(reply))>1000||charCount(preserveText(next))>500) /* Cycle 32 (799) */ /* Cycle 18 (490) */
+const OUTREACH_NOTE_FIELDS=[
+  ["website_issue","Website issue",1000],["note","Note",1000],
+  ["reply","Reply",1000],["next_action","Next step",500]
+];
+function outreachNoteSnapshot(){
+  try{
+    const saved=outreachDeleteSnapshot();
+    return saved&&!unreadableStorage.has(OUTREACH_BLOCK_KEY)
+      ? {...saved,blocks:localStorage.getItem(OUTREACH_BLOCK_KEY)} : null;
+  }catch{return null;}
+}
+function outreachScopeMatches(expected){
+  try{return outreachMutationScope()===expected;}catch{return false;}
+}
+async function recoverOutreachNote(values,scope,message){
+  if(!outreachScopeMatches(scope))return toast("The browser account changed. The note was not saved.");
+  const field=document.createElement("textarea");
+  field.rows=6;field.readOnly=true;field.setAttribute("aria-label","Unsaved Outreach note");
+  field.value=OUTREACH_NOTE_FIELDS.filter(([key])=>Object.hasOwn(values,key))
+    .map(([key,label])=>label+": "+values[key]).join("\n\n");
+  const checkScope=()=>{
+    if(outreachScopeMatches(scope))return;
+    field.value="";
+    if(document.getElementById("ask-details").contains(field))askDone(false);
+  };
+  window.addEventListener("storage",checkScope);
+  window.addEventListener("omni:inbox-context-change",checkScope);
+  try{
+    const review=askConfirm(message,{details:field,okLabel:"Close"});
+    if(field.isConnected){field.focus();field.select();}
+    await review;
+  }finally{
+    field.value="";
+    window.removeEventListener("storage",checkScope);
+    window.removeEventListener("omni:inbox-context-change",checkScope);
+  }
+}
+async function editOutreachNote(id){
+  const o=outreach.find(x=>x.id===id);
+  if(!o||currentSection!=="outreach")return;
+  const reviewed=outreachNoteSnapshot(),stopped=isOutreachBlocked(o.brand);
+  if(!reviewed)return outreachDeleteChanged();
+  const values={};
+  const questions=[o.brand+": what was the website issue?","Note","What was their reply?","Next step"];
+  for(let i=0;i<OUTREACH_NOTE_FIELDS.length;i++){
+    const [key]=OUTREACH_NOTE_FIELDS[i];
+    const value=await askPrompt(questions[i],o[key]||"");
+    if(value===null)return;
+    values[key]=value;
+    if(!outreachScopeMatches(reviewed.scope))return toast("The browser account changed. The note was not saved.");
+    const latest=outreachNoteSnapshot();
+    if(currentSection!=="outreach"||!outreach.includes(o)||!latest||latest.raw!==reviewed.raw||
+        latest.view!==reviewed.view||latest.blocks!==reviewed.blocks||stopped!==isOutreachBlocked(o.brand)){
+      return recoverOutreachNote(values,reviewed.scope,
+        "Nothing was saved. Outreach changed while you were editing. Copy your unsaved text, then reload Outreach and reopen this brand.");
+    }
+  }
+  if(OUTREACH_NOTE_FIELDS.some(([key,,limit])=>charCount(preserveText(values[key]))>limit))
     return toast("Use up to 1,000 characters for the issue, note and reply, and 500 for the next action. Nothing was saved.");
-  if([issue,note,reply,next].some(hasBadChars)) /* Cycle 36 (878) */
+  if(Object.values(values).some(hasBadChars))
     return toast("Remove hidden control characters. Nothing was saved.");
-  const before=JSON.parse(JSON.stringify(o));
-  o.website_issue=preserveText(issue);o.note=preserveText(note); /* Cycle 32 (799) */
-  o.reply=preserveText(reply);o.next_action=preserveText(next);
-  if(!store.set("sm-outreach",outreach)){Object.assign(o,before);return;}
-  renderOutreach();renderDash();toast("Note saved.");}
+  const fields=Object.fromEntries(Object.entries(values).map(([key,value])=>[key,preserveText(value)]));
+  const next=outreach.map(row=>row===o?{...row,...fields}:row);
+  if(!store.set("sm-outreach",next))return recoverOutreachNote(values,reviewed.scope,
+    "The note could not be saved. Copy your unsaved text before trying again.");
+  outreach=next;
+  renderOutreach();renderDash();toast("Note saved.");
+}
 async function setOutreachStatus(id,status){
   const o=outreach.find(x=>x.id===id);if(!o)return toast("This brand no longer exists.");
   if(!OUT_ORDER.includes(status)||o.status===status){renderOutreach();return;}
@@ -7778,8 +7831,11 @@ async function editOutreachDate(id){
   renderOutreach();renderDash();
   toast("Message date updated to "+ds+" for "+o.brand+". Follow-ups use this date.");
 }
-// Outreach records are shared across tabs. Never delete or undo against a
-// different saved list or a different browser owner/session than was reviewed.
+function outreachMutationScope(){
+  return JSON.stringify([personalSyncScope(),localStorage.getItem("sm-local-owner"),localStorage.getItem("sm-backend")]);
+}
+// Outreach records are shared across tabs. Never change a different saved list
+// or browser owner/session than was reviewed.
 function outreachDeleteSnapshot(){
   try{
     if(storageRecoveryPending||unreadableStorage.has("sm-outreach")||localStorage.getItem("sm-save-marker")!==null)
@@ -7790,8 +7846,7 @@ function outreachDeleteSnapshot(){
       if(!Array.isArray(saved)||saved.length!==outreach.length||JSON.stringify(sanitizeOutreach(saved))!==view)
         return null;
     }
-    const scope=JSON.stringify([personalSyncScope(),localStorage.getItem("sm-local-owner"),localStorage.getItem("sm-backend")]);
-    return {raw,view,scope};
+    return {raw,view,scope:outreachMutationScope()};
   }catch{return null;}
 }
 function outreachDeleteChanged(){

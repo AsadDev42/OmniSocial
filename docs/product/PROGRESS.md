@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Outreach notes respect newer changes
+
+- [Exact two-tab evidence](QA-OUTREACH-NOTE-CONFLICTS.md): a reply note cannot put a stopped brand back into Sent or undo a different brand's corrected date. Conflicting edits write nothing; unsaved prompt text can be copied only while the original browser account is active. Nothing is sent.
+
 ## Dec 18 — Return to the same Calendar view
 
 - [Mobile planner evidence](QA-CALENDAR-RETURN-ENTRY.md): local Month/Week Back and reload keep the Calendar entry's date and filters after using Queue or Compose. Deliberately changing the view or filters clears the previous return point. A fresh tab does not inherit it; no client or workspace identifiers are added to the URL. Calendar layout is unchanged.

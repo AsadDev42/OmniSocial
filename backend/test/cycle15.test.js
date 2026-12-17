@@ -204,7 +204,8 @@ test('Cycle15 404-407/410-412/416/420-423: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('effectiveVariant(p)'), 'bulk copy variant'); // Cycle 19 (501)
   assert.ok(appJs.includes('"post_type","timezone","variants"'), 'CSV roundtrip columns');
   assert.ok(appJs.includes('sm-custom-accounts'), 'backup mein apnay accounts');
-  assert.ok(appJs.includes('lambi baat chup chaap kat-ti nahi'));
+  assert.match(appJs, /OUTREACH_NOTE_FIELDS=\[\s*\["website_issue","Website issue",1000\],\["note","Note",1000\],\s*\["reply","Reply",1000\],\["next_action","Next step",500\]/);
+  assert.match(appJs, /if\(OUTREACH_NOTE_FIELDS\.some\(\(\[key,,limit\]\)=>charCount\(preserveText\(values\[key\]\)\)>limit\)\)\s*return toast\("[^"]*Nothing was saved\."\);/);
   assert.ok(appJs.includes('#media-list .item'), 'library search media bhi');
   assert.ok(appJs.includes('page khula rahe to due ki khabar'), 'notification interval');
   assert.ok(appJs.includes('curWs?curWs.name:""'), 'rename par purana naam');
