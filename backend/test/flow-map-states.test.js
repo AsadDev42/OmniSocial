@@ -107,6 +107,71 @@ test('Chunk 6 live createApp() mounting: all Phase 3-6 routers respond on Expres
   } finally {
     await new Promise((resolve) => server.close(resolve));
     db.close();
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    try { fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch { /* ignore */ }
+  }
+});
+
+test('Node 22.13 SQLite compatibility: runImmediate falls back to SAVEPOINT when db.isTransaction is undefined', () => {
+  const os = require('node:os');
+  const { openDb } = require('../src/db');
+  const { runImmediate } = require('../src/sqlite-transactions');
+  const { getSystemRootSigner } = require('../src/crypto-signer');
+  const { createEvidenceLedger } = require('../src/evidence-ledger');
+  const { createAgentTrustEngine } = require('../src/agent-trust');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-node2213-tx-'));
+  let db = null;
+  try {
+    db = openDb(path.join(tmpDir, 'test.db'));
+    // Simulate Node 22.13 DatabaseSync where db.isTransaction is not yet implemented (undefined)
+    const legacyDb = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop === 'isTransaction') return undefined;
+        const val = Reflect.get(target, prop, receiver);
+        return typeof val === 'function' ? val.bind(target) : val;
+      },
+    });
+    assert.equal(legacyDb.isTransaction, undefined);
+
+    // 1. Nested runImmediate inside an active outer transaction succeeds + inner throw rolls back savepoint only
+    runImmediate(legacyDb, 'outer_tx', () => {
+      legacyDb.prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('tx_outer_ok', '1')").run();
+      assert.throws(() => {
+        runImmediate(legacyDb, 'inner_fail', () => {
+          legacyDb.prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('tx_inner_rolled_back', '1')").run();
+          throw new Error('simulated inner failure');
+        });
+      }, /simulated inner failure/);
+      const okVal = runImmediate(legacyDb, 'inner_ok', () => {
+        legacyDb.prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('tx_inner_ok', '1')").run();
+        return 'committed';
+      });
+      assert.equal(okVal, 'committed');
+    });
+    assert.equal(db.prepare("SELECT value FROM app_settings WHERE key = 'tx_outer_ok'").get()?.value, '1');
+    assert.equal(db.prepare("SELECT value FROM app_settings WHERE key = 'tx_inner_rolled_back'").get(), undefined);
+    assert.equal(db.prepare("SELECT value FROM app_settings WHERE key = 'tx_inner_ok'").get()?.value, '1');
+
+    // 2. Full Phase 2 nested stack: agent-trust.issueAgentIdentity -> evidence-ledger.appendRecord -> crypto-signer on legacyDb
+    db.prepare("INSERT INTO users (email, password_hash, name) VALUES ('n22@example.invalid', 'hash', 'N22')").run();
+    db.prepare("INSERT INTO workspaces (name, owner_id) VALUES ('N22 WS', 1)").run();
+    db.prepare("INSERT INTO workspace_members (workspace_id, user_id, email, role, status) VALUES (1, 1, 'n22@example.invalid', 'owner', 'active')").run();
+    const signer = getSystemRootSigner(legacyDb);
+    const ledger = createEvidenceLedger(legacyDb, signer);
+    const trust = createAgentTrustEngine(legacyDb, { ledger });
+    const issued = trust.issueAgentIdentity({
+      workspaceId: 1,
+      ownerUserId: 1,
+      name: 'Node2213Agent',
+      agentType: 'mcp_client',
+      scopes: ['post.draft'],
+      channelConstraints: ['Bluesky:@brand'],
+      ttlDays: 7,
+    });
+    assert.ok(issued && issued.agent && issued.agent.id, 'issueAgentIdentity succeeds under nested Node 22.13 proxy');
+    assert.equal(ledger.verifyChain('ws:1').valid, true);
+  } finally {
+    if (db) { try { db.close(); } catch { /* ignore */ } }
+    try { fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch { /* ignore */ }
   }
 });
