@@ -39,8 +39,11 @@ FIXTURE = r"""() => {
         return {...local,conversation_id:"th-1",next_cursor:"msg-page",
           messages:[{id:"m-2",text:"<strong>Keep this text literal</strong>",sender_label:"Fictional customer",direction:"incoming",created_at:"2026-10-02T12:00:00Z"}]};
       }
-      if (path.includes("thread-page")) return {...local,next_cursor:null,
-        conversations:[{id:"th-1",thread_ref:"v1.first.ref",label:"Same display name"},{id:"th-2",thread_ref:"v1.other.ref",label:"Same display name"}]};
+      if (path.includes("thread-page")) {
+        if (window.holdList) await new Promise(resolve=>window.releaseList=resolve);
+        return {...local,next_cursor:null,
+          conversations:[{id:"th-1",thread_ref:"v1.first.ref",label:"Same display name"},{id:"th-2",thread_ref:"v1.other.ref",label:"Same display name"}]};
+      }
       return {...local,next_cursor:"thread-page",conversations:[{id:"th-1",thread_ref:"v1.first.ref",label:"Same display name"}]};
     }
   };
@@ -60,12 +63,26 @@ with sync_playwright() as pw:
         page.get_by_role("button",name="Check workspace connections").click()
         expect(page.get_by_text("does not support Instagram DMs",exact=False)).to_be_visible()
         page.get_by_label("Connected receiving account",exact=True).select_option("4")
+        page.evaluate("window.holdMessage=true")
+        page.get_by_role("button",name="Same display name").first.click()
+        page.wait_for_function("typeof window.releaseFixture==='function'")
         page.get_by_role("button",name="Load more conversations").click()
         expect(page.get_by_role("button",name="Same display name")).to_have_count(2)
+        page.evaluate("window.holdMessage=false; releaseFixture(); delete window.releaseFixture")
+        expect(page.get_by_text("<strong>Keep this text literal</strong>",exact=True)).to_be_visible(timeout=1800)
+        # Reverse order: opening a thread while the next list page is still loading.
+        page.get_by_role("button",name="Refresh conversations").click()
+        page.evaluate("window.holdList=true")
+        page.get_by_role("button",name="Load more conversations").click()
+        page.wait_for_function("typeof window.releaseList==='function'")
         page.get_by_role("button",name="Same display name").first.click()
         opened=page.get_by_text("<strong>Keep this text literal</strong>",exact=True)
         expect(opened).to_be_visible()
         assert opened.evaluate("node => node.children.length===0")
+        page.evaluate("window.holdList=false; releaseList(); delete window.releaseList")
+        expect(page.get_by_role("button",name="Same display name")).to_have_count(2)
+        expect(opened).to_be_visible()
+        assert page.get_by_role("button",name="Same display name").first.get_attribute("aria-current") == "true"
         page.get_by_role("button",name="Load older messages").click()
         expect(page.get_by_text("Earlier message",exact=True)).to_be_visible()
         expect(opened).to_be_visible()
@@ -95,5 +112,5 @@ with sync_playwright() as pw:
         expect(page.get_by_role("button",name="Load older messages")).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.close()
-        print(f"{width}px PASS: exact account, same-name thread, paging, access error, stale workspace, manual log unchanged")
+        print(f"{width}px PASS: exact account, same-name thread, both paging orders, access error, stale workspace, manual log unchanged")
     browser.close()

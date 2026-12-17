@@ -65,14 +65,14 @@
   const plain = (text, max = 180) => typeof text === "string" ? text.slice(0, max) : "";
   const cursor = value => typeof value === "string" && /^[A-Za-z0-9_.=-]{1,2100}$/.test(value) ? value : "";
   const id = n => Number.isSafeInteger(n) && n > 0;
-  let current = null, account = null, accountMode = null, selected = null, epoch = 0;
+  let current = null, account = null, accountMode = null, selected = null, epoch = 0, threadEpoch = 0;
   let accountsById = new Map();
   const knownMessageMode = row => row?.platform === "Facebook Page" ? "facebook" :
     row?.platform === "Instagram" && row?.mode === "instagram_login" ? "instagram_login" : "";
   let convNext = "", messageNext = "", convRows = new Map(), messageRows = new Map();
 
   function clearScope(copy = "") {
-    epoch++;
+    epoch++; threadEpoch++;
     current = account = accountMode = selected = null;
     accountsById = new Map();
     convNext = messageNext = "";
@@ -82,8 +82,8 @@
     status.textContent = copy; threadStatus.textContent = "";
     panel.removeAttribute("aria-busy"); load.disabled = refresh.disabled = false;
   }
-  function resultCurrent(version, ctx) {
-    if (version !== epoch || !isActive()) return false;
+  function resultCurrent(version, ctx, lane = "list") {
+    if (version !== (lane === "thread" ? threadEpoch : epoch) || !isActive()) return false;
     if (!same(ctx, context())) {
       clearScope("Workspace or session changed. Check connections again.");
       return false;
@@ -185,6 +185,7 @@
     const version = ++epoch;
     const pageCursor = append ? convNext : "";
     if (!append) {
+      threadEpoch++;
       convNext = "";
       convRows = new Map();
       selected = null;
@@ -234,14 +235,14 @@
   async function readThread(append = false) {
     const ctx = current, connection = account, mode = accountMode, row = selected;
     if (!ctx || !row || !id(connection) || !same(ctx, context()) || !isActive()) return;
-    const version = ++epoch;
+    const version = ++threadEpoch;
     const pageCursor = append ? messageNext : "";
     olderMessages.disabled = true;
     threadStatus.textContent = "Loading messages…";
     try {
       const data = await hooks.beFetch(ctx.scope + `/accounts/${connection}/conversations/${encodeURIComponent(row.ref)}/messages` +
         (pageCursor ? "?cursor=" + encodeURIComponent(pageCursor) : ""), { quietRead: true, cache:"no-store" });
-      if (!resultCurrent(version, ctx) || selected !== row || account !== connection) return;
+      if (!resultCurrent(version, ctx, "thread") || selected !== row || account !== connection) return;
       if (data?.workspace_id !== ctx.workspace || data.connection_id !== connection ||
           data.conversation_id !== row.id || knownMessageMode(data) !== mode || !Array.isArray(data.messages)) throw Error("Invalid message result");
       for (const message of data.messages) if (typeof message?.id === "string" && message.id) messageRows.set(message.id, message);
@@ -253,13 +254,13 @@
           : "Read-only. Reply in the original account.")
         : "No messages returned in this conversation.";
     } catch (e) {
-      if (resultCurrent(version, ctx)) threadStatus.textContent = errorCopy(e, "Couldn’t load messages. Reopen this conversation to retry.", mode);
+      if (resultCurrent(version, ctx, "thread")) threadStatus.textContent = errorCopy(e, "Couldn’t load messages. Reopen this conversation to retry.", mode);
     } finally {
-      if (resultCurrent(version, ctx)) olderMessages.disabled = false;
+      if (resultCurrent(version, ctx, "thread")) olderMessages.disabled = false;
     }
   }
   function openThread(row) {
-    if (refresh.disabled) return;
+    if (convRows.get(row.id) !== row) return;
     selected = row;
     messageRows = new Map(); messageNext = "";
     threadHeading.textContent = row.label || "Conversation";
@@ -274,7 +275,7 @@
     account = Number(accountSelect.value);
     accountMode = knownMessageMode(accountsById.get(account));
     if (!accountMode) {
-      epoch++; selected = null; convRows.clear(); messageRows.clear();
+      epoch++; threadEpoch++; selected = null; convRows.clear(); messageRows.clear();
       convGroup.hidden = thread.hidden = true;
       conversations.replaceChildren(); messages.replaceChildren();
       status.textContent = "Choose the receiving account to load conversations.";
