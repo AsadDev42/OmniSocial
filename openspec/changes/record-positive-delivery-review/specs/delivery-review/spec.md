@@ -15,3 +15,16 @@ Queue SHALL offer a Personal owner or workspace owner/admin a positive recording
 #### Scenario: The response is unknown
 - **WHEN** the explicit resolution response is lost or rejected
 - **THEN** the exact post status is read again without resending the write or starting a retry
+
+
+### Requirement: Activity copy and edit use the exact saved Queue post
+Publishing status SHALL offer Copy caption and Edit post only for a unique loaded Queue post matching the session's authorized server ID and scope. A Personal browser copy SHALL belong to the signed-in account. A browser record's local ID alone SHALL NOT match a server attempt.
+
+#### Scenario: An unrelated Personal draft uses the same browser number
+- **WHEN** a Team delivery review is opened and a local-only draft has the same numeric ID as the server post
+- **THEN** the copy and edit actions SHALL use the loaded Team post, never the draft
+
+#### Scenario: There is no current matching Queue post
+- **WHEN** the current server record is not loaded or no longer matches the session or workspace
+- **THEN** no copy or edit handoff SHALL target another record
+- **AND** the existing authorized delivery review SHALL remain available

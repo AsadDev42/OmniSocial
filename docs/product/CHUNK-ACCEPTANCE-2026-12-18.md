@@ -61,3 +61,7 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Library capacity protects Queue originals](QA-LIBRARY-CAPACITY-ORIGINALS.md): both Library-add paths reject overflow with no eviction. Exact local carousel originals stay downloadable after reload, including when another tab takes the last free slot. Hosted storage and delivery acceptance remain open.
 
 - [Explicit Library removal](QA-LIBRARY-REMOVE-SHARED-ORIGINAL.md): the current original remains downloadable if another tab saved it to a carousel, and the selected removal preserves unrelated new Library uploads. This closes the reproduced local stale-tab case, not the hosted-storage or provider gate.
+
+### Additional Queue delivery check for row 25
+
+- [Exact Queue copy/edit from Publishing status](QA-QUEUE-OPERATOR-PUBLICATION.md#exact-post-handoff-from-publishing-status): held Team activity opens the correct post instead of a same-number browser draft. An unmatched Personal attempt retains authorized review only; after explicit download the matching Personal post works. This does not exercise provider calls or close hosted delivery acceptance.

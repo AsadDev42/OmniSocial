@@ -6729,6 +6729,22 @@ function openSupportDesk(){
   if(signedIn)void loadRecords();
   else{availability.textContent="Sign in to your server to save or view private support records. Nothing is submitted in local mode.";signIn.hidden=false;}
 }
+function exactDeliveryActivityPost(postId,workspace){
+  if(!backend.token||!postId||!(workspace
+    ?["owner","admin","editor"].includes(workspaceRole(workspace))
+    :localOwnerScope()===backend.url+"|"+backend.email))return null;
+  // Browser ids belong to a different namespace from the server's post id.
+  const matches=posts.filter(p=>serverId(p.server_id)===postId&&serverId(p.workspace_id)===workspace);
+  const post=matches.length===1?matches[0]:null;
+  return post&&posts.filter(p=>p.id===post.id).length===1?post:null;
+}
+function useDeliveryActivityPost(postId,workspace,seq,copy){
+  const post=currentSection==="queue"&&seq===loadSeq.queue?exactDeliveryActivityPost(postId,workspace):null;
+  if(!post)return toast("This exact post is not loaded in Queue. Open its delivery review again.");
+  if(copy)return copyPost(post.id);
+  if(!canEditPost(post))return toast("This workspace post is read-only for your role.");
+  return editPost(post.id);
+}
 async function viewDeliveryStatus(postId){
   const el=document.getElementById("publish-queue");
   if(!el||!backend.token||!serverId(postId))return;
@@ -6783,7 +6799,9 @@ async function loadPublishQueue(postId){
         `<div class="delivery-receipt"><strong>Delivery record · Post #${esc(String(q.post_id))}</strong>
         ${q.processed_at?"<span>Processed "+esc(String(q.processed_at))+"</span>":""}
         <span>${evidenceId?"Provider post ID: "+esc(evidenceId):"No provider ID recorded. Confirm on the social account."}</span></div>`:"";
-      const localMatch=posts.find(p=>Number(p.server_id)===Number(q.post_id)||Number(p.id)===Number(q.post_id));
+      const activityPost=serverId(q.post_id), activityWorkspace=serverId(q.workspace_id);
+      const localMatch=(q.workspace_id===null||activityWorkspace)?exactDeliveryActivityPost(activityPost,activityWorkspace):null;
+      const canHandoff=q.state==="copy_paste"||q.state==="failed";
       const quickActs=[];
       const reviewId=serverId(q.id);
       if(d.hold_resolution_schema===1&&verification&&q.can_resolve_hold===true&&reviewId){
@@ -6801,15 +6819,16 @@ async function loadPublishQueue(postId){
       if(q.can_retry===true&&q.state==="failed"&&!verification&&!heldDeliveryPosts.has(Number(q.post_id))){
         quickActs.push(`<button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this",${exact||0}]'>Retry publishing</button>`);
       }
-      if((q.state==="copy_paste"||q.state==="failed")&&localMatch){
-        quickActs.push(`<button type="button" class="plain" data-act="copyPost" data-ev="click" data-args='[${numId(localMatch.id)}]'>Copy caption</button>`);
-        if(canEditPost(localMatch))quickActs.push(`<button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(localMatch.id)}]'>Edit post</button>`);
+      if(canHandoff&&localMatch){
+        quickActs.push(`<button type="button" class="plain" data-act="useDeliveryActivityPost" data-ev="click" data-args='[${activityPost},${activityWorkspace},${seq},true]'>Copy caption</button>`);
+        if(canEditPost(localMatch))quickActs.push(`<button type="button" class="plain" data-act="useDeliveryActivityPost" data-ev="click" data-args='[${activityPost},${activityWorkspace},${seq},false]'>Edit post</button>`);
       }
       return `<div class="item"><div class="main">
         <div class="meta"><span class="badge ${verification||q.state==="failed"?"due":q.state==="published"?"posted":"ready"}">${verification?"Delivery unconfirmed":q.operator_retry_required===true?"Retry required":operatorRecorded?"Recorded as published":label[q.state]||esc(q.state)}</span><span>${esc(q.due_at||"")}</span></div>
         <div class="text">Current saved post: ${esc(q.platform)}${q.account?" — "+esc(q.account):""}</div>
         <div class="desc">${esc(sliceChars(String(q.text||""),120))}</div>
         ${receipt}
+        ${exact&&canHandoff&&!localMatch?'<p class="desc">The exact post isn’t loaded in Queue. You can review this delivery here, but copy and edit are unavailable.</p>':""}
         ${q.operator_retry_required===true&&!verification?'<p class="desc">No automatic retry. An authorized user must choose Retry publishing.</p>':""}
         ${verification?`<div class="desc">${summary}${evidenceId?" Provider post ID: "+esc(evidenceId):""} ${q.can_confirm_published===true&&exact?"A matching submission was saved. Publication still needs your own check.":"The saved post may differ from what was submitted."}</div>`
           :detail?`<div class="desc">${esc((receipt?detail.replace(/\s*\|?\s*provider_post_id:\s*[^|\s()]+/,""):detail).replace(/provider_post_id:/g,"Provider post ID:").replace(/provider_post_url:/g,"Post URL:"))}</div>`:""}</div>
@@ -12614,7 +12633,7 @@ function focusComposerReview(){
 }
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,recordUnpublishedAttempt,recordPublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,useDeliveryActivityPost,recordUnpublishedAttempt,recordPublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
