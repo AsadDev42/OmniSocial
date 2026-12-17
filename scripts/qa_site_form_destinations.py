@@ -47,6 +47,7 @@ with sync_playwright() as pw:
             return page.evaluate("localStorage.getItem('sm-sites')")
 
         contacts = page.evaluate("localStorage.getItem('sm-contacts')")
+        page.locator("#site-new-project summary").click()
         button("+ New website").click()
         steps = page.get_by_label("Select page or funnel step")
         review = page.locator("#site-form-review")
@@ -108,6 +109,7 @@ with sync_playwright() as pw:
         expect(summary).to_contain_text("unchecked")
         button("Visual blocks").click()
         expect(rows).to_have_count(2)
+        page.locator("#site-new-project summary").click()
         button("+ New funnel").click()
         fields.first.fill(URL)
         button("Variant B (new)").click()

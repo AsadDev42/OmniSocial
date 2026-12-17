@@ -4116,13 +4116,29 @@ function wireClientReviewHistory(el,entries,isCurrent,seenKey){
     });
   });
 }
+// The Queue stays usable for local planning. Server-only tools share one entry.
+function paintQueueServerTools(signedIn){
+  const page=document.getElementById("s-queue");
+  if(!page)return;
+  let access=document.getElementById("queue-server-access");
+  if(!access&&!signedIn){
+    const heading=[...page.children].find(node=>node.matches("h2.sectitle"));
+    if(!heading)return;
+    access=document.createElement("div");
+    access.id="queue-server-access";
+    access.innerHTML='<p class="sub">Client reviews and automatic publishing need a workspace server. Local planning and manual posting still work here.</p><button type="button" class="plain" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button>';
+    heading.before(access);
+  }
+  if(access)access.hidden=signedIn;
+}
 async function loadShareLinks(offset=0){
   const el=document.getElementById("share-links-list");if(!el)return;
   const refreshRow=document.getElementById("share-refresh-row");
   if(refreshRow)refreshRow.hidden=!backend.token;
+  paintQueueServerTools(Boolean(backend.token));
   const seq=++shareListSeq;
   if(!backend.token){
-    el.innerHTML='<div class="empty"><b>Not signed in</b> Sign in to your server to share posts and see client feedback.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click">Open Settings</button></div></div>';
+    el.innerHTML='<p class="queue-server-note sub">No server review history is available in local mode.</p>';
     return;
   }
   offset=Number.isSafeInteger(offset)&&offset>=0?offset:0;
@@ -6562,10 +6578,11 @@ async function loadPublishQueue(postId){
   const exact=serverId(postId);
   const el=document.getElementById("publish-queue");if(!el)return;
   const token=backend.token;
+  paintQueueServerTools(Boolean(token));
   const back='<div class="row mb4"><button type="button" class="ghost small" data-act="loadPublishQueue" data-ev="click">Show all delivery activity</button></div>';
   if(!token){
     heldDeliveryPosts.clear();channelHolds.clear();
-    el.innerHTML='<div class="empty"><b>Not signed in.</b> Publish manually, or sign in to your server to see scheduler activity.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button></div></div>';
+    el.innerHTML='<p class="queue-server-note sub">Publish from the social platform directly when working locally.</p>';
     return;
   }
   try{

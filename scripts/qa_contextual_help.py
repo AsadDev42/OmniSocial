@@ -152,7 +152,12 @@ def exercise(browser, width, theme):
     hit(choices.get_by_role("link",name="Set up a connected workspace",exact=False))
     expect(p).to_have_url(HELP + "#team-access")
     expect(L("#team-access")).to_be_in_viewport()
-    expect(L('[aria-labelledby="team-access"]')).to_contain_text("does not send the invitation by email")
+    hit(p.get_by_role("link",name="invite them to your workspace",exact=True))
+    expect(p).to_have_url(HELP + "#invite-teammate")
+    expect(L("#invite-teammate")).to_be_in_viewport()
+    expect(L('[aria-labelledby="invite-teammate"]')).to_contain_text("OmniSocial does not send the message.")
+    expect(L('[aria-labelledby="invite-teammate"]')).to_contain_text("Open email draft")
+    p.goto(HELP+"#team-access")
     hit(p.get_by_role("link",name="Connections",exact=True))
     expect(p).to_have_url(BASE + "index.html#connect")
     expect(L("#s-connect")).to_be_visible()
@@ -164,7 +169,7 @@ def exercise(browser, width, theme):
 
     for label, destination in (
         ("Settings","settings"),("Team","team"),("Media Library","library"),("Manual inbox","inbox"),
-        ("Brand outreach","outreach"),("Open WhatsApp Automation","whatsapp"),("Analytics","analytics")
+        ("Brand outreach","outreach"),("Open WhatsApp","whatsapp"),("Analytics","analytics"),("Sites & Funnels","sites")
     ):
         p.goto(HELP)
         hit(L(".help-section").get_by_role("link",name=label,exact=True))

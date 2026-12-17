@@ -60,3 +60,9 @@ Connections puts channel access before optional workspace preferences. Account f
 - Settings puts queue scheduling above notifications in the planning section. Existing password/email recovery and removal controls are available in separate disclosures, while backup and the main sign-in action stay visible. A signed-out visitor cannot delete a server account. Original write and confirmation logic is unchanged.
 - Competitors leads with tracking and comparison. Optional public sources stay together below review and notes; opening their controls does not fetch anything automatically. Existing data and comparison provenance remain intact.
 - Campaigns leads with the local ad-draft form instead of metrics. Narrow screens keep the tool selector on one horizontally scrollable row, not multiple rows above the form. Switching between modes does not submit or erase an unsaved ad draft. The planner cannot launch ads or spend money.
+
+### Calendar List, Queue, and Sites continued
+
+Calendar List now uses one shared filter set. The old List status chips were removed because they duplicated a status select that did not actually filter List. Search keeps focus while results update. Month-only counts and navigation no longer show in List. The date grids are unchanged. Browser proof covers the owner's 871px example plus 320, 390, and 1440 in both themes.
+
+Queue links to server sign-in once, with separate local guidance for client review and publishing. Sites & Funnels starts with one project chooser for website, funnel, or Link in Bio. The preview remains sandboxed and narrow screens provide a return to the editor. Help documents the email-draft invitation and local site export without promising sending or hosting.

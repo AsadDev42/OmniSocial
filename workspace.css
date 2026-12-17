@@ -973,3 +973,69 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-campaigns #camp-pane-ads :is(.mod-split > .mod-card,.mod-card:has(#camp-results-title)){background:none;border:0;border-radius:0;padding-inline:0;box-shadow:none}
 #s-campaigns #camp-pane-ads .mod-card:has(#camp-results-title){border-block-start:1px solid var(--color-border)}
 #s-campaigns #camp-pane-ads .item{border:0;border-block-end:1px solid var(--color-border);border-radius:0;background:none;padding-inline:0}
+
+/* Calendar List: one set of filters and a flat list. Grid views stay unchanged. */
+#s-calendar[data-cal-mode=list] .workspace-planner-head .plan-switch{
+  border:0;background:none;border-radius:0;padding:0;gap:var(--space-2)
+}
+#s-calendar[data-cal-mode=list] :is(.plan-switch,[aria-label="Calendar view"]) button{
+  padding-inline:var(--space-2);background:none;box-shadow:none;border:0;border-radius:0;
+  border-block-end:2px solid transparent;min-block-size:44px;white-space:nowrap
+}
+#s-calendar[data-cal-mode=list] :is(.plan-switch,[aria-label="Calendar view"]) button[aria-pressed=true]{
+  border-block-end-color:var(--color-accent);color:var(--color-text)
+}
+#s-calendar[data-cal-mode=list] :is(.plan-switch,[aria-label="Calendar view"]) button:focus-visible{
+  outline:2px solid var(--color-accent);outline-offset:-2px
+}
+#s-calendar[data-cal-mode=list] :is(#cal-prev,#cal-now,#cal-next,#cal-best-toggle,#cal-summary,#cal-unscheduled),
+#s-calendar[data-cal-mode=list] .row:has(>[aria-label="Calendar view"]) > .meta-text{display:none}
+#s-calendar[data-cal-mode=list] .row:has(>[aria-label="Calendar view"]){
+  gap:var(--space-2);padding-block-end:var(--space-3);border-block-end:1px solid var(--color-border)
+}
+#s-calendar[data-cal-mode=list] [aria-label="Calendar view"]{flex:1 0 100%;margin:0}
+#s-calendar[data-cal-mode=list] :is(#cal-workspace,#cal-platform,#cal-status,#au-cal-client-filter,#cal-export-ics){
+  flex:1 1 9rem;min-inline-size:0;max-inline-size:100%;min-block-size:44px
+}
+#s-calendar[data-cal-mode=list] :is(#cal-export-ics,#cal-ig-grid-toggle){flex:0 0 auto;min-block-size:44px;background:none;border-color:transparent;box-shadow:none;text-decoration:underline;text-underline-offset:.2em}
+#s-calendar #cal-list-panel{padding:0;border:0;border-radius:0;box-shadow:none;background:none;gap:var(--space-3)}
+#s-calendar #cal-list-panel .au-list-controls :is(input,select){min-block-size:44px}
+#s-calendar #cal-list-panel .au-list-count{min-inline-size:max-content}
+#s-calendar #cal-list-panel .au-cal-list :is(.item,.empty){
+  background:none;border:0;border-radius:0;box-shadow:none;padding-inline:0;border-block-end:1px solid var(--color-border)
+}
+#s-calendar #cal-list-panel .au-cal-list .empty p{margin-block-start:var(--space-1)}
+#s-calendar #cal-list-panel .au-cal-list .item .desc{display:block;overflow-wrap:anywhere}
+#s-calendar #cal-list-panel .au-cal-list .item .acts button{min-block-size:44px}
+
+/* Queue server-only tools share one sign-in action in the local workspace. */
+#s-queue #queue-server-access:not([hidden]){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-1) var(--space-4);padding-block:var(--space-3);margin-block:var(--space-4);border-block:1px solid var(--color-border)}
+#s-queue #queue-server-access p{margin:0;flex:1 1 20rem}
+#s-queue #queue-server-access button{min-block-size:44px;padding-inline:0;text-decoration:underline;text-underline-offset:.2em}
+#s-queue .queue-server-note{margin-block:0 var(--space-3)}
+/* Sites & Funnels: one creation entry, steady project context, narrow preview return. */
+#s-sites #site-new-project{margin-block:0 var(--space-4)}
+#s-sites #site-new-project summary{display:list-item;cursor:pointer;min-block-size:44px;align-content:center;inline-size:fit-content}
+#s-sites #site-new-project summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+#s-sites #site-new-project .site-project-choices{margin-block-start:var(--space-3);border-block-start:1px solid var(--color-border);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3)}
+#s-sites .site-project-choices>div{padding-block:var(--space-2);border-block-end:1px solid var(--color-border);min-inline-size:0}
+#s-sites .site-project-choices .plain{min-block-size:44px;text-align:start;padding-inline:0}
+#s-sites .site-project-choices :is(.hintline,p){margin:0;overflow-wrap:anywhere}
+#s-sites #sites-mounted .site-project-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;background:none;border:0;padding-inline:0;margin-block:0 var(--space-2);gap:var(--space-2)}
+#s-sites .site-project-picker{display:grid;gap:var(--space-1);min-inline-size:0}
+#s-sites .site-project-picker label{color:var(--color-text-secondary);font-size:var(--text-sm)}
+#s-sites .site-project-picker select{inline-size:100%;max-inline-size:100%;min-inline-size:0}
+#s-sites .site-file-actions{margin-block:0 var(--space-3);padding-block-end:var(--space-3);border-block-end:1px solid var(--color-border)}
+#s-sites :is(.site-file-actions button,.site-project-toolbar button,.site-project-picker select){min-block-size:44px}
+#s-sites #site-editor-pane{background:none;border:0;border-radius:0;box-shadow:none;padding-inline:0;min-inline-size:0;scroll-margin-block-start:120px}
+#s-sites .site-preview-shell .site-preview-scope{padding-inline:var(--space-3)}
+#s-sites .site-back-editor{display:none}
+@media(max-width:740px){
+ #s-sites #site-new-project .site-project-choices{grid-template-columns:1fr}
+ #s-sites #sites-mounted .site-project-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #s-sites .site-project-toolbar #site-add-page{grid-column:1/-1;justify-self:start}
+ #s-sites .site-back-editor{display:inline-flex;min-block-size:44px;align-items:center}
+}
+@media(max-width:359px){
+ #s-sites #sites-mounted .site-project-toolbar{grid-template-columns:minmax(0,1fr)}
+}

@@ -33,7 +33,6 @@
   let extView = ""; // "" (native Month/Week) | "day" | "list"
   let dayAnchor = "";
   let listSort = "date_asc"; // date_asc | date_desc | platform | status | client
-  let listStatusFilter = ""; // "" | draft | review | ready | posted
   let listSearch = "";
   let customers = [];
   let activeCustomerId = "";
@@ -811,6 +810,8 @@
     const nextBtn = document.getElementById("cal-next");
 
     const isNative = extView === "";
+    const calSection = document.getElementById("s-calendar");
+    if (calSection) calSection.dataset.calMode = extView;
     if (cal) cal.hidden = !isNative;
     if (dayPanel) dayPanel.hidden = extView !== "day";
     if (listPanel) listPanel.hidden = extView !== "list";
@@ -1108,15 +1109,17 @@
 
     const titleEl = document.getElementById("cal-title");
     if (titleEl) {
-      titleEl.textContent = "Calendar list view · Sort, filter, and reschedule upcoming posts.";
+      titleEl.textContent = "Search, sort and reschedule posts across dates.";
     }
 
     const allPosts = (hooks()?.getPosts?.() || []).filter((p) => matchesCalendarFilters(p));
     const q = listSearch.trim().toLowerCase();
+    const platform = document.getElementById("cal-platform")?.value || "";
+    const status = document.getElementById("cal-status")?.value || "";
     const filtered = allPosts.filter((p) => {
-      if (listStatusFilter && p.status !== listStatusFilter) return false;
+      if ((platform && p.platform !== platform) || (status && p.status !== status)) return false;
       if (q) {
-        const hay = [p.platform, p.account, p.text, p.date, customerById(p.customer_id)?.name || ""]
+        const hay = [p.platform, p.account, p.text, hooks()?.effectiveVariant?.(p), p.date, customerById(p.customer_id)?.name || ""]
           .join(" ")
           .toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1138,64 +1141,52 @@
       return ka.localeCompare(kb);
     });
 
-    const frag = document.createDocumentFragment();
-
-    // Controls bar
-    const controls = el("div", "au-list-controls");
-    const searchInp = el("input");
-    searchInp.type = "search";
-    searchInp.placeholder = "Filter list by caption, platform, account, or date";
-    searchInp.setAttribute("aria-label", "Filter calendar list");
-    searchInp.value = listSearch;
-    searchInp.addEventListener("input", () => {
-      listSearch = searchInp.value;
-      renderListView();
-    });
-
-    const sortSel = el("select");
-    sortSel.setAttribute("aria-label", "Sort calendar list");
-    for (const [val, lbl] of [
-      ["date_asc", "Sort: Date (earliest)"],
-      ["date_desc", "Sort: Date (latest)"],
-      ["platform", "Sort: Platform"],
-      ["status", "Sort: Status"],
-      ["client", "Sort: Client group"],
-    ]) {
-      sortSel.appendChild(new Option(lbl, val));
-    }
-    sortSel.value = listSort;
-    sortSel.addEventListener("change", () => {
-      listSort = sortSel.value;
-      renderListView();
-    });
-
-    const countSpan = el("span", "meta-text au-list-count", `${sorted.length} post${sorted.length === 1 ? "" : "s"}`);
-    controls.append(searchInp, sortSel, countSpan);
-    frag.appendChild(controls);
-
-    // Status filter chips
-    const chips = el("div", "chips au-list-chips");
-    chips.setAttribute("role", "group");
-    chips.setAttribute("aria-label", "Filter calendar list by status");
-    for (const [val, lbl] of [["", "All"], ["draft", "Draft"], ["review", "In review"], ["ready", "Ready"], ["posted", "Posted"]]) {
-      const btn = el("button", "chipbtn", lbl);
-      btn.type = "button";
-      btn.setAttribute("aria-pressed", String(listStatusFilter === val));
-      btn.addEventListener("click", () => {
-        listStatusFilter = val;
+    // The toolbar stays mounted. Updating results must not lose the input
+    // caret, reopen a select or reset the user's filters.
+    let controls = panel.querySelector(".au-list-controls");
+    if (!controls) {
+      controls = el("div", "au-list-controls");
+      const searchInp = el("input");
+      searchInp.type = "search";
+      searchInp.placeholder = "Search posts";
+      searchInp.setAttribute("aria-label", "Filter calendar list");
+      searchInp.value = listSearch;
+      searchInp.addEventListener("input", () => {
+        listSearch = searchInp.value;
         renderListView();
       });
-      chips.appendChild(btn);
+
+      const sortSel = el("select");
+      sortSel.setAttribute("aria-label", "Sort calendar list");
+      for (const [val, lbl] of [
+        ["date_asc", "Sort: Date (earliest)"],
+        ["date_desc", "Sort: Date (latest)"],
+        ["platform", "Sort: Platform"],
+        ["status", "Sort: Status"],
+        ["client", "Sort: Client group"],
+      ]) {
+        sortSel.appendChild(new Option(lbl, val));
+      }
+      sortSel.value = listSort;
+      sortSel.addEventListener("change", () => {
+        listSort = sortSel.value;
+        renderListView();
+      });
+
+      const countSpan = el("span", "meta-text au-list-count");
+      countSpan.setAttribute("role","status");
+      controls.append(searchInp, sortSel, countSpan);
+      panel.appendChild(controls);
     }
-    frag.appendChild(chips);
+    controls.querySelector(".au-list-count").textContent = sorted.length + (sorted.length === 1 ? " post" : " posts");
 
     // Compact sortable list table/rows
     const listWrap = el("div", "list au-cal-list");
     if (!sorted.length) {
       const empty = el("div", "empty");
       empty.append(
-        el("strong", "", "No matching scheduled posts"),
-        el("span", "", "Adjust filters or create a new post to populate the calendar list.")
+        el("strong", "", allPosts.length ? "No matching posts" : "No posts yet"),
+        el("p", "sub", allPosts.length ? "Try a different search or filter." : "Create a post or change the workspace or client filter.")
       );
       listWrap.appendChild(empty);
     } else {
@@ -1238,8 +1229,8 @@
         listWrap.appendChild(row);
       }
     }
-    frag.appendChild(listWrap);
-    panel.replaceChildren(frag);
+    panel.querySelector(".au-cal-list")?.remove();
+    panel.appendChild(listWrap);
   }
 
   // ---------- 4. Mount & Initialization ----------

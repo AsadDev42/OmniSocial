@@ -1,0 +1,2 @@
+## Decisions
+Use a native disclosure whose existing controls preserve each template path. Close and focus Project name only after a successful creation. Escape returns to New project without mutating stored projects. Existing project/page selectors and version/export handlers remain in place. A narrow preview link focuses the existing editor via the shared in-page navigation, without a route change.

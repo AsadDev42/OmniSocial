@@ -698,31 +698,36 @@
         <div class="pagehead">
           <div>
             <h1 class="pagetitle">Sites & Funnels</h1>
-            <p class="sub">Build websites, funnels, and Link in Bio pages in this browser. Download standalone HTML to host anywhere, or run a local lead test without sending anything.</p>
-          </div>
-          <div class="row shell-page-actions">
-            <button type="button" class="ghost" id="site-new-website">+ New website</button>
-            <button type="button" class="btn" id="site-new-funnel">+ New funnel</button>
+            <p class="sub">Build and preview drafts in this browser. Download HTML to host it yourself.</p>
           </div>
         </div>
-        <div class="mod-notice"><b>Safe preview, local drafts:</b> Custom code runs in a sandboxed preview that can't read your workspace data. Changes here stay separate from your public site and brand logo.</div>
-        <div class="bio-gen-bar" id="site-bio-gen-bar">
-          <div>
-            <strong>Link in Bio page</strong>
-            <p class="hintline" id="site-bio-gen-meta">Pull your saved bio links and recent posts into a mobile page</p>
+        <details id="site-new-project">
+          <summary class="btn">New project</summary>
+          <div class="site-project-choices">
+            <div><button type="button" class="plain" id="site-new-website">+ New website</button>
+              <p class="hintline">Start with Home, Services and Contact.</p></div>
+            <div><button type="button" class="plain" id="site-new-funnel">+ New funnel</button>
+              <p class="hintline">Start with Opt-in, Offer and Thank You.</p></div>
+            <div id="site-bio-gen-bar"><button type="button" class="plain" id="site-gen-bio-btn">Build Link in Bio</button>
+              <p class="hintline" id="site-bio-gen-meta">Use saved links and recent posts on one mobile page.</p>
+              <button type="button" class="plain" id="site-open-bio-lib">Edit bio links in Library</button></div>
           </div>
-          <div class="row">
-            <button type="button" class="btn small" id="site-gen-bio-btn">Build Link in Bio</button>
-            <button type="button" class="ghost small" id="site-open-bio-lib">Edit bio links</button>
+        </details>
+        <div class="toolbar site-project-toolbar">
+          <div class="site-project-picker">
+            <label for="site-project-select">Project</label>
+            <select id="site-project-select" aria-label="Select site or funnel"></select>
           </div>
-        </div>
-        <div class="toolbar">
-          <select id="site-project-select" aria-label="Select site or funnel"></select>
-          <select id="site-page-select" aria-label="Select page or funnel step"></select>
+          <div class="site-project-picker">
+            <label for="site-page-select">Page or step</label>
+            <select id="site-page-select" aria-label="Select page or funnel step"></select>
+          </div>
           <button type="button" class="ghost small" id="site-add-page">+ Add page / step</button>
+        </div>
+        <div class="row site-file-actions" role="group" aria-label="Version and export">
           <button type="button" class="ghost small" id="site-publish-btn">Save version</button>
-          <button type="button" class="ghost small" id="site-download-btn">Download HTML</button>
-          <button type="button" class="ghost small" id="site-download-project">Download project ZIP</button>
+          <button type="button" class="plain" id="site-download-btn">Download HTML</button>
+          <button type="button" class="plain" id="site-download-project">Download project ZIP</button>
           <button type="button" class="plain" id="site-delete-proj">Delete project</button>
         </div>
         <div class="mod-notice" id="site-error-banner" role="alert" hidden></div>
@@ -732,10 +737,11 @@
           <ul class="mod-timeline"></ul>
         </details>
         <div class="mod-split">
-          <div class="mod-card" id="site-editor-pane"></div>
+          <div class="mod-card" id="site-editor-pane" tabindex="-1"></div>
           <div>
             <div class="site-preview-shell">
               <div class="site-preview-bar">
+                <a class="plain site-back-editor" href="#site-editor-pane" data-in-page="site-editor-pane">Back to editor</a>
                 <div class="mod-tabs nomargin" role="group" aria-label="Preview viewport">
                   <button type="button" data-site-vp="desktop" aria-pressed="true">Desktop</button>
                   <button type="button" data-site-vp="tablet" aria-pressed="false">Tablet</button>
@@ -743,6 +749,7 @@
                 </div>
                 <span class="mod-badge" id="site-mode-badge">Visual blocks</span>
               </div>
+              <p class="hintline site-preview-scope">Sandboxed preview. Custom scripts do not run here. Nothing is publicly hosted.</p>
               <div class="site-preview-stage">
                 <iframe id="site-preview-frame" class="site-preview-frame" title="Site or funnel live preview" sandbox=""></iframe>
               </div>
@@ -770,7 +777,21 @@
       </div>
     `;
 
-    $("site-gen-bio-btn").addEventListener("click", generateLinkInBio);
+    const creation = $("site-new-project");
+    const finishCreation = () => {
+      creation.open = false;
+      $("se-proj-name")?.focus();
+    };
+    creation.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !creation.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      creation.open = false;
+      creation.querySelector("summary")?.focus();
+    });
+    $("site-gen-bio-btn").addEventListener("click", () => {
+      if (generateLinkInBio()) finishCreation();
+    });
     $("site-open-bio-lib").addEventListener("click", () => {
       if (typeof openSection === "function") openSection("library");
       setTimeout(() => $("bio-name")?.focus(), 40);
@@ -793,7 +814,7 @@
         activePageId = projects[0]?.pages?.[0]?.id || "";
         return toast("Could not save the new website. Browser storage is unavailable or full.");
       }
-      render(); toast("Created a new website");
+      render(); finishCreation(); toast("Created a new website");
     });
 
     $("site-new-funnel").addEventListener("click", () => {
@@ -813,7 +834,7 @@
         activePageId = projects[0]?.pages?.[0]?.id || "";
         return toast("Could not save the new funnel. Browser storage is unavailable or full.");
       }
-      render(); toast("Created a 3-step funnel");
+      render(); finishCreation(); toast("Created a 3-step funnel");
     });
 
     $("site-project-select").addEventListener("change", e => {
@@ -1282,6 +1303,7 @@
     const recentPostCount = readRecentPosts().length;
     const bioMeta = $("site-bio-gen-meta");
     if (bioMeta) {
+      $("site-gen-bio-btn").textContent = projects.some(p => p.kind === "bio") ? "Update Link in Bio" : "Build Link in Bio";
       if (savedBioCount || recentPostCount) {
         bioMeta.textContent = savedBioCount + " saved bio link" + (savedBioCount === 1 ? "" : "s") + " · " + recentPostCount + " recent post" + (recentPostCount === 1 ? "" : "s") + " ready to pull in";
       } else {

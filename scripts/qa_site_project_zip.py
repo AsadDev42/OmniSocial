@@ -30,6 +30,7 @@ with sync_playwright() as pw:
         page.goto(BASE + "#sites")
         if page.locator("#entry-local button").is_visible():
             page.locator("#entry-local button").click()
+        page.locator("#site-new-project summary").click()
         page.get_by_role("button", name="+ New website", exact=True).click()
         page.get_by_label("Project name").fill("QA Export Studio")
         steps = page.get_by_label("Select page or funnel step")
@@ -78,6 +79,7 @@ with sync_playwright() as pw:
         nav.get_by_role("link", name="Home").click()
         expect(exported).to_have_url(BASE + "qa-site/index.html")
 
+        page.locator("#site-new-project summary").click()
         page.get_by_role("button", name="+ New funnel", exact=True).click()
         page.get_by_role("button", name="Variant B (new)", exact=True).click()
         page.locator("[data-blk-field=heading]").first.fill("Variant B exported heading")
