@@ -44,3 +44,9 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 
 - [Website draft setup detour](QA-WEBSITE-DRAFT-SETUP-DETOUR.md): six browser cases prove return to the same pending caption/media/comment after inspecting Accounts, including reload, before choosing local mode. No hosted sign-in or provider claim.
 - [Discard a local or workspace WhatsApp rule experiment](QA-WHATSAPP-RULE-DISCARD.md): exact saved text and pause state reappear, with no additional write or armed rule. The live WhatsApp automation runner remains open.
+
+
+### Additional Team/client review checks for row 26
+
+- r263 (`6381b56`): [guest inline note readback](QA-CLIENT-INLINE-REVIEW-HISTORY.md) matches the authorized link and original post version at 320/390/1440. Static Pages verification does not upgrade the backend used by hosted clients.
+- Follow-up: [keyboard recovery after a failed review read](QA-CLIENT-INLINE-REVIEW-HISTORY.md#keyboard-recovery-in-review-history) keeps the operator at the same link through retry and real loss of access in the disposable fixture. The hosted and independent acceptance gates in row 26 remain open.

@@ -173,11 +173,25 @@ def run(browser,base,db,width):
   act(old_row.get_by_text('Review history',exact=True))
   expect(old_row).to_contain_text('Could not load this review history.')
   expect(old_row).to_contain_text('1 client response, 1 new')
-  act(old_row.get_by_role('button',name='Try again'))
+  summary=old_row.locator('[data-review-history] summary')
+  retry=old_row.get_by_role('button',name='Try again')
+  summary.focus()
+  a.keyboard.press('Tab')
+  expect(retry).to_be_focused()
+  history_fail.append(True)
+  a.keyboard.press('Enter')
+  expect(old_row).to_contain_text('Could not load this review history.')
+  expect(old_row).to_contain_text('1 client response, 1 new')
+  assert a.evaluate('document.activeElement.tagName')=='SUMMARY', (
+   'Keyboard focus left the review after retry',a.evaluate('document.activeElement.tagName'))
+  a.keyboard.press('Tab')
+  expect(retry).to_be_focused()
+  a.keyboard.press('Enter')
   expect(old_row).to_contain_text(APPROVAL)
+  expect(summary).to_be_focused()
   expect(old_row.locator('[data-review-events] time')).to_have_count(1)
   assert old_row.locator('[data-review-events] time').get_attribute('datetime').endswith('Z')
-  assert history_reads==[f'/api/share-links/{old_id}/comments']*2,history_reads
+  assert history_reads==[f'/api/share-links/{old_id}/comments']*3,history_reads
   expect(old_row).not_to_contain_text('1 new')
   act(old_row.get_by_text('Review history',exact=True))
   expect(old_row.locator('[data-review-events]')).to_be_empty()
@@ -322,6 +336,25 @@ def run(browser,base,db,width):
   expect(old).not_to_contain_text(UPDATED)
   expect(old.get_by_role('button',name='Approve',exact=True)).to_have_count(0)
   assert q.evaluate('[innerWidth,document.documentElement.scrollWidth]')==[width,width]
+
+  # Make this operator a viewer after the list was loaded. The real API now
+  # denies this exact link, removing its stale content, not the operator's place.
+  visible_history=a.locator(f'#share-links-list [data-review-link="{old_id}"]')
+  expect(visible_history).to_contain_text('Earlier version')
+  with sqlite3.connect(db) as con:
+   con.execute('update workspace_members set role=? where workspace_id=? and email=?',
+               ('viewer',ws,emails['admin']))
+  lost_summary=visible_history.locator('[data-review-history] summary')
+  lost_summary.focus()
+  with a.expect_response(lambda res:res.url.endswith(f'/api/share-links/{old_id}/comments') and res.status==404):
+   a.keyboard.press('Enter')
+  unavailable=visible_history.get_by_role('status')
+  expect(unavailable).to_contain_text('This review is no longer available to this account')
+  expect(unavailable).to_be_focused()
+  expect(visible_history.locator('[data-review-history], [data-review-inline], [data-act="revokeShareLink"]')).to_have_count(0)
+  expect(visible_history).not_to_contain_text(APPROVAL)
+  expect(visible_history).not_to_contain_text(INLINE)
+  print(width,'PASS keyboard can retry the same history and focus stays local after loss of access',flush=True)
   assert not outside and not errors,(outside,errors)
   print(width,len(sandbox_diagnostics),'sandbox-only browser diagnostics; no app page errors',flush=True)
   print(width,'PASS real Editor → Admin → anonymous client, history, standard-only legacy fallback, stale inline response cleanup, changed/fresh/revoked/expired links, no outbound network',flush=True)

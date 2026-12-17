@@ -4136,12 +4136,15 @@ function wireClientReviewHistory(el,entries,isCurrent,seenKey){
   el.querySelectorAll("[data-review-link]").forEach(card=>{
     const id=Number(card.dataset.reviewLink), entry=entries.get(id);
     const details=card.querySelector("[data-review-history]"), target=details.querySelector("[data-review-events]");
+    const summary=details.querySelector("summary");
     if(!entry)return;
     let visit=0;
     const load=async()=>{
       const seq=++visit;
       const current=()=>isCurrent()&&card.isConnected&&details.open&&seq===visit;
       if(!current())return;
+      // A retry removes the old button. Keep keyboard position in this disclosure.
+      if(target.contains(document.activeElement))summary.focus({preventScroll:true});
       target.innerHTML='<p role="status">Loading review history…</p>';
       try{
         const data=await beFetch("/api/share-links/"+id+"/comments");
@@ -4179,8 +4182,10 @@ function wireClientReviewHistory(el,entries,isCurrent,seenKey){
       }catch(error){
         if(!current())return;
         if(error?.status===403||error?.status===404){
-          card.querySelector(".main").innerHTML='<p role="status">This review is no longer available to this account. Refresh the list.</p>';
+          const replaceFocus=card.contains(document.activeElement), main=card.querySelector(".main");
+          main.innerHTML='<p role="status" tabindex="-1">This review is no longer available to this account. Refresh the list.</p>';
           card.querySelector(".acts")?.replaceChildren();
+          if(replaceFocus)main.firstElementChild.focus({preventScroll:true});
           return;
         }
         target.innerHTML='<p role="status">Could not load this review history.</p><button type="button" class="ghost small">Try again</button>';

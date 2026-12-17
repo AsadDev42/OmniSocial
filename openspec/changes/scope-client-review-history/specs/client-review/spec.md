@@ -8,10 +8,16 @@ Queue SHALL list the link metadata first, then load a dated history only when an
 - **THEN** the app SHALL load only that history and show its dated responses in the existing Queue
 - **AND** closing it or navigating away SHALL clear its body from the view
 
+#### Scenario: A keyboard user retries a failed read
+- **WHEN** an authorized operator activates Try again inside an open review history
+- **THEN** the app SHALL keep focus on that exact history disclosure when its old retry control is replaced
+- **AND** neither a failure nor a retry SHALL mark feedback as read before a valid response
+
 #### Scenario: Team access is revoked
 - **WHEN** the issuer no longer has an authorized workspace role
 - **THEN** the API SHALL deny that Team link’s history or revocation and exclude it from lists and the caller's share export
 - **AND** unrelated Personal links remain accessible to their own owner
+- **AND** if the app replaces a focused review with an unavailable message, focus SHALL move to that message without moving focus from outside the review
 
 #### Scenario: A post is moved to a different workspace
 - **WHEN** an authorized operator moves a previously shared post

@@ -7,3 +7,7 @@ An additive SQLite migration stores the original link scope independently of the
 ## Inline notes readback
 
 Add an inline-note count to existing authorized metadata, and a bounded inline array to the on-demand detail. Check the already-authorized link ID and matching historical post first. No additional unauthenticated read, token, schema, or write. Older servers that omit the fields continue to show standard responses. The Queue counts each note once and marks it seen only after opening its exact history.
+
+## Keyboard recovery
+
+Keep the native summary as the focus anchor while replacing a focused retry button. If an authoritative 403 or 404 removes a focused card's actions and history, move focus to its unavailable message in the same card. Do not move focus when the operator has left that card. Keep the authorization and request-version guards, scope, and seen counts as before.

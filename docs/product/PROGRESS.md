@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 18 — Read and retry exact client feedback
+
+- r263 (`6381b56`): guest caption notes and standard responses now appear in the exact authorized Queue history. Static Pages was verified; the new readback still needs the matching hosted backend.
+- Follow-up: Try again keeps keyboard position in that review, including after a repeated failure. If access is lost, the focused card clears private content and announces the unavailable state. [Local evidence at 320/390/1440](QA-CLIENT-INLINE-REVIEW-HISTORY.md#keyboard-recovery-in-review-history); this does not close the broader Team/client release gate.
+
 ## Dec 17 — Coordinated Windows CI recovery
 
 The local companion continued from `bdbc796` (r234) and reproduced the two Windows Meta Inbox CI failure causes. SQLite now installs its existing busy timeout before WAL startup and closes failed startup handles. The restart fixture closes its databases before directory removal. The actual lock regression fails before and passes after the change; 21 focused tests, the full 829-test backend suite, and all six workflow checks pass locally. [Exact evidence and limits](QA-WINDOWS-META-INBOX-CI.md). Node 22 receipt-test compatibility is owned by the existing OmniSocial chat in a separate patch; neither scope is a provider or deployment certification.
