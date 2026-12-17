@@ -1,6 +1,6 @@
 # OmniSocial: from broken paths to launch
 
-17 December 2026 · Planning deliverable, not build authorization. Start only after Asad says **start**. Based on the [reconciled r205 source](https://github.com/AsadDev42/OmniSocial/tree/a4b7b447b08689a7ba2464e5e7066cb16e58a264), [live Pages release](https://asaddev42.github.io/OmniSocial/website/), [Flow Map](../../FLOW-MAP.md), [feature register](FEATURE-BUILD-STATUS.md), [workflow registry](../workflows/REGISTRY.md) and [owner feedback](FEEDBACK.md). Preserve Antigravity fixes, existing features, approved identity, Calendar behavior and white-first shadcn/ui foundations. No visual revision is implied by this file.
+17 December 2026 · Planning deliverable, not build authorization. Asad authorized sequential delivery on December 17. No scheduled waits; use the active evidence register for completed gates. Based on the [reconciled r205 source](https://github.com/AsadDev42/OmniSocial/tree/a4b7b447b08689a7ba2464e5e7066cb16e58a264), [live Pages release](https://asaddev42.github.io/OmniSocial/website/), [Flow Map](../../FLOW-MAP.md), [feature register](FEATURE-BUILD-STATUS.md), [workflow registry](../workflows/REGISTRY.md) and [owner feedback](FEEDBACK.md). Preserve Antigravity fixes, existing features, approved identity, Calendar behavior and white-first shadcn/ui foundations. No visual revision is implied by this file.
 
 ## The product in one picture
 
@@ -34,6 +34,8 @@ Owner clarification, December 17: this is a proper app and website revamp, not p
 
 ## Ten competitors: detailed inventory
 
+[Active operation register, chunks 01–11](COMPETITOR-OPERATIONS.md) separates cited product claims, OmniSocial's baseline and individual acceptance checks. The plan remains the sequence; the register records evidence and release progress.
+
 Public evidence and scoped workflow acceptance, not a claim about private functionality. For each operation use the vendor's actual product/support source, network/account type, entitlement and limitations. Maintain existing feature IDs in the [current feature register](FEATURE-BUILD-STATUS.md) and record `local`, `fixture`, `wired`, `gap`, or `live authorized proof` independently. Vendor features documented as planned or third-party/paid products are not shipped capabilities or required purchases. Named integrations trigger a path audit, not a blanket claim of full parity.
 
 ### 1. Buffer
@@ -50,7 +52,7 @@ Public evidence and scoped workflow acceptance, not a claim about private functi
 [Product](https://typefully.com/) · [Destinations and formats](https://support.typefully.com/en/articles/8728077-what-and-where-can-i-publish-with-typefully) · [Planned posts](https://support.typefully.com/en/articles/16213506-planned-posts) · [Changelog](https://typefully.com/changelog)
 - **Create/publish:** Focused thread editor, thread ending, mentions, polls, PDF on LinkedIn, AI alt text, post previews, tags/pins, per-network edits and shared drafts. Calendar, planned-but-not-ready posts, natural language timing, launch-together workflows, delayed quote and auto-plug/repost. Never let dragging a planned item send it.
 - **Team/data:** Shared calendar and social sets, @mentions/comments, public preview/draft links, Slack notifications, analytics, keyboard shortcuts, backup, macOS app, AI style/chat.
-- **Networks and integration:** X, LinkedIn, Bluesky, Threads, Mastodon and Substack Notes per support matrix; X Articles need X Premium. API, [MCP](https://support.typefully.com/en/articles/13128440-typefully-mcp-server), agents/skills and Slack each need capability tests; the API/MCP lists do not automatically inherit Substack Notes support from the UI.; validate current conflicting format documentation before enabling delivery.
+- **Networks and integration:** X, LinkedIn, Bluesky, Threads, Mastodon and Substack Notes per support matrix; X Articles need X Premium. API, [MCP](https://support.typefully.com/en/articles/13128440-typefully-mcp-server), agents/skills and Slack each need capability tests; the [current REST schema](https://typefully.com/docs/api) includes Notes, but documented MCP support is not implied.; validate current conflicting format documentation before enabling delivery.
 - **OmniSocial test:** One draft with ordered parts, per-platform variants and annotations survives reload; move the original and confirm the dependent action follows only when allowed. Separate external/public reviewer notes from private notes.
 
 ### 3. Later
