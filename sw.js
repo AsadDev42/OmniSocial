@@ -13,6 +13,7 @@ const WEBSITE_PROOF = [
   "./website/screens/calendar-mobile.webp", "./website/screens/composer-mobile.webp", "./website/screens/outreach-mobile.webp", "./website/screens/composer.webp",
   "./website/screens/queue.webp", "./website/screens/outreach.webp",
   "./website/screens/reports.webp", "./website/screens/workspace.webp",
+  "./website/tools/index.html", "./website/tools/character-counter.html", "./website/tools/utm-builder.html", "./website/tools/best-time-calculator.html", "./website/tools/tools.css", "./website/tools/tools.js",
 ];
 const CACHEABLE = [...SHELL, ...WEBSITE_PROOF];
 self.addEventListener("install", e => {
@@ -41,7 +42,8 @@ self.addEventListener("fetch", e => {
   const scopePath = new URL(self.registration.scope).pathname;
   const isRoot = url.pathname === scopePath;
   const isWebsiteRoot = url.pathname === scopePath + "website/" || url.pathname === scopePath + "website";
-  const shellPath = isRoot || isWebsiteRoot || CACHEABLE.some(p =>
+  const isToolsRoot = url.pathname === scopePath + "website/tools/" || url.pathname === scopePath + "website/tools";
+  const shellPath = isRoot || isWebsiteRoot || isToolsRoot || CACHEABLE.some(p =>
     url.pathname === scopePath + p.replace("./", ""));
   const hasRange = Boolean(e.request.headers.get("range"));
   const freshReq = shellPath && !url.search && !hasRange
@@ -58,7 +60,7 @@ self.addEventListener("fetch", e => {
       // cache.put gir jaye to bhi jawab nahi rukta
       if (res.ok && res.status === 200 && shellPath && !url.search && !hasRange) {
         const copy = res.clone();
-        const cacheKey = isRoot ? "./index.html" : isWebsiteRoot ? "./website/index.html" : e.request;
+        const cacheKey = isRoot ? "./index.html" : isWebsiteRoot ? "./website/index.html" : isToolsRoot ? "./website/tools/index.html" : e.request;
         caches.open(CACHE).then(c => c.put(cacheKey, copy)).catch(() => {});
       }
       return res;
@@ -75,7 +77,8 @@ self.addEventListener("fetch", e => {
           ? url.pathname.slice(scopePath.length) : null;
         const shell = rel === "" || rel === "index.html" ? "./index.html"
           : rel === "website" || rel === "website/" || rel === "website/index.html" ? "./website/index.html" /* Cycle 34 (849) */
-          : ["website/features.html", "website/publishing.html", "website/platforms.html", "website/compare.html", "website/automation.html", "website/changelog.html", "website/pricing.html", "website/roadmap.html", "website/faq.html", "help.html", "privacy.html", "terms.html", "404.html"].includes(rel)
+          : rel === "website/tools" || rel === "website/tools/" || rel === "website/tools/index.html" ? "./website/tools/index.html"
+          : ["website/features.html", "website/publishing.html", "website/platforms.html", "website/compare.html", "website/automation.html", "website/changelog.html", "website/pricing.html", "website/roadmap.html", "website/faq.html", "website/tools/character-counter.html", "website/tools/utm-builder.html", "website/tools/best-time-calculator.html", "help.html", "privacy.html", "terms.html", "404.html"].includes(rel)
             ? "./" + rel : "./404.html";
         const fallback = await caches.match(shell, { ignoreSearch: true });
         if (fallback) return fallback;

@@ -38,7 +38,7 @@ function installHosted(app, sandbox) {
     if (!['GET','HEAD'].includes(req.method)) return next();
     const qs = querySuffix(req.originalUrl);
     const pathOnly = qs ? req.originalUrl.slice(0, req.originalUrl.length - qs.length) : req.originalUrl;
-    if (['/OmniSocial','/OmniSocial/website'].includes(pathOnly))
+    if (['/OmniSocial','/OmniSocial/website','/OmniSocial/website/tools'].includes(pathOnly))
       return res.redirect(pathOnly+'/'+qs);
     const file=req.path.slice(1)+(req.path.endsWith('/')?'index.html':'');
     // The app and public pages specify their own restrictive CSP in HTML.

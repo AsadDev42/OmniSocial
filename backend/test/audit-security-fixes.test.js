@@ -336,6 +336,10 @@ test('M8: hosted.js preserves query strings on redirect, serves 404.html, and al
   assert.equal(r2.status, 302);
   assert.equal(r2.headers.get('location'), '/OmniSocial/website/?utm=test');
 
+  const rTools = await req('GET', '/OmniSocial/website/tools?utm=calc');
+  assert.equal(rTools.status, 302);
+  assert.equal(rTools.headers.get('location'), '/OmniSocial/website/tools/?utm=calc');
+
   const r3 = await req('GET', '/?share=root99');
   assert.equal(r3.status, 302);
   assert.equal(r3.headers.get('location'), '/OmniSocial/?share=root99');
@@ -345,7 +349,12 @@ test('M8: hosted.js preserves query strings on redirect, serves 404.html, and al
   assert.match(missing.headers.get('content-type') || '', /text\/html/i);
   assert.match(missing.text, /<!doctype html>|<html/i);
 
-  for (const asset of ['robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'privacy-og.png']) {
+  for (const asset of [
+    'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', 'privacy-og.png',
+    'website/tools/', 'website/tools/index.html', 'website/tools/character-counter.html',
+    'website/tools/utm-builder.html', 'website/tools/best-time-calculator.html',
+    'website/tools/tools.css', 'website/tools/tools.js',
+  ]) {
     const res = await req('GET', `/OmniSocial/${asset}`);
     assert.equal(res.status, 200, `${asset} should be served in hosted mode`);
   }
