@@ -14,7 +14,7 @@ import { CloudApiAdapter } from "../src/whatsapp/cloud-api.adapter";
 const ACCOUNT = "123000000000001", PHONE = "123000000000002";
 const OTHER_ACCOUNT = "123000000000003", OTHER_PHONE = "123000000000004";
 const SECRET = "synthetic-webhook-hmac-not-a-provider-secret";
-const inbound = { id: "fixture.inbound", from: "fixture-sender", timestamp: "1797513203", type: "text", text: { body: "STOP" } };
+const inbound = { id: "fixture.inbound", from: "15550100123", timestamp: "1797513203", type: "text", text: { body: "STOP" } };
 const status = { id: "fixture.outbound", status: "delivered", timestamp: "1797513204", recipient_id: "fixture-sender" };
 const change = (phone: string | null = PHONE) => ({
   field: "messages",
@@ -37,17 +37,19 @@ function configFixture(strict: boolean) {
     phoneNumberId: PHONE,
     graphVersion: "v26.0",
     strictWebhookBinding: strict,
+    strictInstallation: { workspaceId: "42", installationId: "isolated-wa-fixture" },
   };
   return config;
 }
 
-async function specimen(strict = true) {
+async function specimen(strict = true, ephemeralFixture = true) {
   const config = configFixture(strict);
   const repos = createMemoryRepositories();
   await seedOwner(repos.users, config);
   const graph = vi.fn(async () => { throw Error("The fixture forbids external calls"); });
   const wa = new CloudApiAdapter(config, graph);
-  const built = buildApp({ config, repos, whatsapp: wa, storeBackend: new FixtureStoreBackend(), webhookAsyncProcessing: false });
+  const built = buildApp({ config, repos, whatsapp: wa, storeBackend: new FixtureStoreBackend(),
+    webhookAsyncProcessing: false, allowEphemeralStrictOptOuts: ephemeralFixture });
   const hook = vi.fn(async () => {});
   built.inbox.setInboundHook(hook);
   const touchInbound = vi.spyOn(built.inbox, "handleInbound");
@@ -67,6 +69,16 @@ async function specimen(strict = true) {
   return { config, repos, built, hook, touchInbound, touchStatus, graph, webhook, base,
     close: () => new Promise<void>(resolve => server.close(() => resolve())),
   };
+}
+
+const ledgerScope = { workspaceId: "42", installationId: "isolated-wa-fixture", businessAccountId: ACCOUNT,
+  destinationPhoneNumberId: PHONE, senderWaId: inbound.from };
+function command(text: string, id: string, sender = inbound.from, kind = "text") {
+  const matching = change();
+  return payload(ACCOUNT, { ...matching, value: { ...matching.value, statuses: [], messages: [{
+    ...inbound, id, from: sender, type: kind, text: { body: text },
+    ...(kind === "interactive" ? { interactive: { button_reply: { title: text } } } : {}),
+  }] } });
 }
 
 describe("strict WhatsApp account binding (signed loopback webhooks only)", () => {
@@ -118,6 +130,77 @@ describe("strict WhatsApp account binding (signed loopback webhooks only)", () =
       expect((await run.repos.messages.findById(status.id))?.status).toBe("delivered");
       expect(run.hook).not.toHaveBeenCalled();
       expect(run.graph).not.toHaveBeenCalled();
+      expect(await run.repos.whatsappOptOuts.get(ledgerScope)).toMatchObject({ sourceMessageId: inbound.id });
+    } finally { await run.close(); }
+  });
+
+  it("records only independent exact text commands, preserves original evidence, and never replies", async () => {
+    const run = await specimen();
+    try {
+      for (const [index, text] of ["Stop", "  unsubscribe  ", "opt out"].entries()) {
+        const sender = String(15550100123 + index), fixture = command(text, "fixture.opt-out-" + index, sender);
+        expect((await run.webhook(fixture)).status).toBe(200);
+        const scope = { ...ledgerScope, senderWaId: sender };
+        const saved = await run.repos.whatsappOptOuts.get(scope);
+        expect(saved).toMatchObject({ sourceMessageId: "fixture.opt-out-" + index });
+        expect((await run.webhook(fixture)).status).toBe(200);
+        expect((await run.webhook(command("STOP", "fixture.repeat-" + index, sender))).status).toBe(200);
+        expect(await run.repos.whatsappOptOuts.get(scope)).toEqual(saved);
+        expect(await run.repos.whatsappOptOuts.get({ ...scope, installationId: "other-installation" })).toBeNull();
+      }
+      for (const [index, text] of ["CANCEL", "STOP please", "STOP.", "OPT  OUT", "START"].entries()) {
+        const sender = String(15550100141 + index);
+        expect((await run.webhook(command(text, "fixture.normal-" + index, sender))).status).toBe(200);
+        expect(await run.repos.whatsappOptOuts.get({ ...ledgerScope, senderWaId: sender })).toBeNull();
+      }
+      expect((await run.webhook(command("STOP", "fixture.button", "15550100180", "interactive"))).status).toBe(200);
+      expect(await run.repos.whatsappOptOuts.get({ ...ledgerScope, senderWaId: "15550100180" })).toBeNull();
+      expect(run.hook).not.toHaveBeenCalled();
+      expect(run.graph).not.toHaveBeenCalled();
+    } finally { await run.close(); }
+  });
+
+  it("does not acknowledge or touch an inbox when the ledger is unavailable", async () => {
+    const run = await specimen();
+    try {
+      const original = vi.spyOn(run.repos.whatsappOptOuts, "revoke").mockRejectedValueOnce(new Error("Synthetic DB outage"));
+      const optOut = command("STOP", "fixture.outage");
+      const failed = await run.webhook(optOut);
+      expect(failed.status).toBe(503);
+      expect(await failed.text()).toContain("strict_opt_out_unavailable");
+      expect(run.touchInbound).not.toHaveBeenCalled();
+      expect(run.touchStatus).not.toHaveBeenCalled();
+      expect(await run.repos.whatsappOptOuts.get(ledgerScope)).toBeNull();
+      expect((await run.webhook(optOut)).status).toBe(200);
+      expect(original).toHaveBeenCalledTimes(2);
+      expect(await run.repos.whatsappOptOuts.get(ledgerScope)).toMatchObject({ sourceMessageId: "fixture.outage" });
+      expect(run.graph).not.toHaveBeenCalled();
+    } finally { await run.close(); }
+  });
+
+  it("keeps the revocation if inbox capture is interrupted and replayed", async () => {
+    const run = await specimen();
+    try {
+      run.touchInbound.mockRejectedValueOnce(new Error("Synthetic crash after ledger write"));
+      const optOut = command("STOP", "fixture.interrupted-capture");
+      expect((await run.webhook(optOut)).status).toBe(500);
+      const first = await run.repos.whatsappOptOuts.get(ledgerScope);
+      expect(first).toMatchObject({ sourceMessageId: "fixture.interrupted-capture" });
+      expect(await run.repos.messages.findById("fixture.interrupted-capture")).toBeNull();
+      expect((await run.webhook(optOut)).status).toBe(200);
+      expect(await run.repos.whatsappOptOuts.get(ledgerScope)).toEqual(first);
+      expect(await run.repos.messages.findById("fixture.interrupted-capture")).toMatchObject({ direction: "inbound" });
+      expect(run.hook).not.toHaveBeenCalled();
+      expect(run.graph).not.toHaveBeenCalled();
+    } finally { await run.close(); }
+  });
+
+  it("refuses ephemeral strict storage unless selected by a test harness", async () => {
+    const run = await specimen(true, false);
+    try {
+      expect((await run.webhook(payload())).status).toBe(503);
+      expect(run.touchInbound).not.toHaveBeenCalled();
+      expect(run.touchStatus).not.toHaveBeenCalled();
     } finally { await run.close(); }
   });
 
@@ -165,6 +248,7 @@ describe("strict WhatsApp account binding (signed loopback webhooks only)", () =
     try {
       expect((await run.webhook(payload(null, change(null)))).status).toBe(200);
       expect(run.hook).toHaveBeenCalledTimes(1);
+      expect(await run.repos.whatsappOptOuts.get(ledgerScope)).toBeNull();
       expect(run.touchInbound).toHaveBeenCalledWith(expect.objectContaining({ messageId: inbound.id }), { deferHook: false });
       expect(run.graph).not.toHaveBeenCalled();
     } finally { await run.close(); }

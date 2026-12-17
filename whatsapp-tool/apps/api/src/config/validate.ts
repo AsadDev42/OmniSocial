@@ -15,6 +15,7 @@
 
 import { whatsappConfigured, type AppConfig } from "./env";
 import { isWhatsAppProviderId } from "../whatsapp/webhook-parser";
+import { validInstallationScope } from "../whatsapp/intake-suppression";
 
 export interface ConfigValidation {
   errors: string[];
@@ -59,6 +60,12 @@ export function validateConfig(config: AppConfig): ConfigValidation {
   if (wa.strictWebhookBinding && (!hasToken || !isWhatsAppProviderId(wa.businessAccountId) ||
       !isWhatsAppProviderId(wa.phoneNumberId))) {
     errors.push("Strict WhatsApp webhook binding requires a configured token and valid business account and phone-number IDs.");
+  }
+  if (wa.strictWebhookBinding && (!wa.strictInstallation || !validInstallationScope(wa.strictInstallation))) {
+    errors.push("Strict WhatsApp intake requires OMNI_WHATSAPP_WORKSPACE_ID and OMNI_WHATSAPP_INSTALLATION_ID.");
+  }
+  if (wa.strictWebhookBinding && !config.databaseUrl) {
+    errors.push("Strict WhatsApp intake requires DATABASE_URL for durable opt-out storage.");
   }
   if (whatsappConfigured(config)) {
     if (!wa.appSecret) {

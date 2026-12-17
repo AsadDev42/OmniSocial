@@ -13,6 +13,10 @@ const OTHER_PAGE = '2222222222';
 const SCOPES = 'pages_manage_metadata pages_read_engagement pages_messaging';
 const TOKEN = 'synthetic-primary-page-token';
 const OTHER_TOKEN = 'synthetic-other-page-token';
+const IG_ACCOUNT = '17841412345678901';
+const IG_APP_ID = '12345678888888888';
+const IG_TOKEN = 'synthetic-instagram-login-token';
+const IG_SCOPES = 'instagram_business_basic instagram_business_manage_messages';
 const ORIGIN = 'https://fixture.example.invalid';
 process.env.CORS_ORIGINS = ORIGIN;
 const ACCOUNTS = '/api/workspaces/1/meta-inbox/accounts';
@@ -45,11 +49,13 @@ async function fixture(t, dispatch) {
   add(10, 1, { status: 'pending' });
   add(11, 1, { owner: 3 });
   add(12, 1, { token: null });
+  add(13, 1, { provider: 'instagram-standalone', platform: 'Instagram', page: IG_ACCOUNT, token: IG_TOKEN, scopes: IG_SCOPES, expiry: '2030-12-17T15:43:43Z' });
   const app = createApp(db, {
     jwtSecret, encryptionKey: key.toString('hex'),
     metaInboxFetch: async (url, init) => {
       const parsed = new URL(url);
-      assert.equal(parsed.origin, 'https://graph.facebook.com');
+      assert.equal(parsed.origin, init.headers.Authorization === 'Bearer ' + IG_TOKEN
+        ? 'https://graph.instagram.com' : 'https://graph.facebook.com');
       assert.equal(init.method, 'GET');
       assert.equal(init.redirect, 'error');
       assert.ok(!parsed.searchParams.has('access_token'));
@@ -92,7 +98,7 @@ test('Meta inbox reports the exact eligible and unsupported workspace accounts w
   assert.equal(accounts.status, 200);
   assert.match(accounts.headers.get('cache-control'), /private, no-store/);
   assert.equal(accounts.json.workspace_id, 1);
-  assert.deepEqual(accounts.json.accounts.filter(a => a.state === 'ready').map(a => a.connection_id), [1, 2]);
+  assert.deepEqual(accounts.json.accounts.filter(a => a.state === 'ready').map(a => a.connection_id), [1, 2, 13]);
   assert.equal(accounts.json.accounts.some(a => a.connection_id === 3), false);
   assert.match(accounts.json.accounts.find(a => a.connection_id === 5).reason, /Instagram Login/);
   assert.match(accounts.json.accounts.find(a => a.connection_id === 6).reason, /Publishing-only/);
@@ -217,4 +223,108 @@ test('Meta inbox drops wrong Page identity, stale grants, revoked editors and pr
   assert.equal(ended.status, 403);
   assert.equal(ended.json.code, 'META_ACCESS_CHANGED');
   assert.ok(!ended.text.includes('Private fixture'));
+});
+
+
+test('native Instagram inbox keeps exact professional account, never reads older than the recent 20 and never borrows Facebook Graph', async (t) => {
+  const conversations = ACCOUNTS + '/13/conversations';
+  const latest = new Date('2026-12-17T15:43:43Z');
+  const recent = Array.from({ length: 23 }, (_, i) => ({
+    id: 'ig_message_' + i, created_time: new Date(latest.getTime() - 1000 * i).toISOString(),
+  }));
+  let wrongProfessional = false;
+  const { request, calls } = await fixture(t, (url) => {
+    assert.equal(url.origin, 'https://graph.instagram.com');
+    if (url.pathname.endsWith('/me')) {
+      return json({ data: [{
+        id: IG_APP_ID, user_id: wrongProfessional ? '17841499999999999' : IG_ACCOUNT, username: 'fixture_ig',
+      }] });
+    }
+    if (url.pathname.endsWith('/conversations')) return json({
+      data: [{ id: 'ig_thread', updated_time: latest.toISOString() }],
+      paging: url.searchParams.has('after') ? {} : { cursors: { after: 'opaque_instagram' }, next: 'https://external.invalid/with?access_token=' + IG_TOKEN },
+    });
+    if (url.pathname.endsWith('/ig_thread')) return json({
+      id: 'ig_thread', messages: { data: [...recent].reverse(), paging: { next: 'https://external.invalid/older' } },
+    });
+    const id = url.pathname.split('/').at(-1);
+    const messageIndex = Number(id.replace('ig_message_', ''));
+    assert.ok(messageIndex >= 0 && messageIndex < 20, 'Older Instagram message detail was requested');
+    assert.equal(url.searchParams.get('fields'), 'id,created_time,from,to,message');
+    return json({
+      id, created_time: recent[messageIndex].created_time, message: 'Synthetic item ' + messageIndex,
+      from: messageIndex === 0 ? { id: IG_ACCOUNT, username: 'fixture_ig' } : { id: '9933221100', username: 'fixture_sender' },
+      attachments: { data: [{ url: 'https://private.invalid/' + IG_TOKEN }] },
+    });
+  });
+  const accounts = await request(ACCOUNTS);
+  const native = accounts.json.accounts.find(row => row.connection_id === 13);
+  assert.equal(native.mode, 'instagram_login');
+  assert.equal(native.history_limit, 20);
+  assert.equal(accounts.json.accounts.find(row => row.connection_id === 4).state, 'setup_required');
+
+  wrongProfessional = true;
+  const denied = await request(conversations);
+  assert.equal(denied.status, 409);
+  assert.equal(calls.length, 1, 'Wrong professional identity must not access conversations');
+  wrongProfessional = false;
+
+  const list = await request(conversations);
+  assert.equal(list.status, 200, list.text);
+  assert.equal(list.json.mode, 'instagram_login');
+  assert.equal(list.json.history_limit, 20);
+  assert.equal(list.json.conversations[0].id, 'ig_thread');
+  assert.match(list.json.conversations[0].label, /Instagram conversation/);
+  assert.ok(!list.text.includes('external.invalid') && !list.text.includes(IG_TOKEN));
+  assert.deepEqual(calls.at(-1).params, { platform: 'instagram', fields: 'id,updated_time', limit: '20' });
+  assert.equal((await request(conversations + '?cursor=' + list.json.next_cursor)).status, 200);
+  assert.equal(calls.at(-1).params.after, 'opaque_instagram');
+
+  const path = conversations + '/' + list.json.conversations[0].thread_ref + '/messages';
+  assert.equal((await request(path.replace('/accounts/13/', '/accounts/1/'))).status, 400);
+  assert.equal((await request(path + '?cursor=' + list.json.next_cursor)).status, 400);
+  const count = calls.length;
+  const thread = await request(path + '?limit=25');
+  assert.equal(thread.status, 200, thread.text);
+  assert.equal(thread.json.history_limit, 20);
+  assert.equal(thread.json.message_limit, 20);
+  assert.equal(thread.json.next_cursor, null);
+  assert.deepEqual(calls[count + 1].params, { fields: 'messages' });
+  assert.equal(calls.slice(count).length, 22); // identity, reference list, 20 vetted message IDs
+  assert.deepEqual(thread.json.messages.map(row => row.id), recent.slice(0, 20).map(row => row.id));
+  assert.deepEqual(thread.json.messages.slice(0, 2).map(({ direction, sender_label }) => [direction, sender_label]),
+    [['outgoing', 'fixture_ig'], ['incoming', 'fixture_sender']]);
+  assert.ok(!/private\.invalid|external\.invalid/.test(thread.text) && !thread.text.includes(IG_TOKEN));
+});
+
+test('native Instagram message results must match the exact signed thread and selected detail IDs', async (t) => {
+  let mode = 'wrong-thread';
+  const { request, calls } = await fixture(t, (url, _init, db) => {
+    if (url.pathname.endsWith('/me')) return json({ id: IG_APP_ID, user_id: IG_ACCOUNT, username: 'fixture_ig' });
+    if (url.pathname.endsWith('/conversations')) return json({ data: [{ id: 'ig_expected_thread' }] });
+    if (url.pathname.endsWith('/ig_expected_thread')) {
+      return json({ id: mode === 'wrong-thread' ? 'another_thread' : 'ig_expected_thread',
+        messages: { data: [{ id: 'ig_expected_msg', created_time: '2026-12-17T15:43:43+0000' }] } });
+    }
+    if (mode === 'oversized-detail') return json({ id: 'ig_expected_msg', message: 'x'.repeat(40000) });
+    if (mode === 'revoked-during-read') db.exec('UPDATE social_connections SET disabled=1 WHERE id=13');
+    return json({ id: mode === 'wrong-detail' ? 'another_message' : 'ig_expected_msg', message: 'untrusted private text' });
+  });
+  const list = await request(ACCOUNTS + '/13/conversations');
+  const path = ACCOUNTS + '/13/conversations/' + list.json.conversations[0].thread_ref + '/messages';
+  const before = calls.length;
+  const wrongThread = await request(path);
+  assert.equal(wrongThread.status, 502);
+  assert.equal(calls.length, before + 2, 'No message fetch from a different conversation');
+  mode = 'wrong-detail';
+  const wrongDetail = await request(path);
+  assert.equal(wrongDetail.status, 502);
+  assert.ok(!wrongDetail.text.includes('untrusted private text'));
+  mode = 'oversized-detail';
+  assert.equal((await request(path)).json.code, 'META_RESPONSE_TOO_LARGE');
+  mode = 'revoked-during-read';
+  const stale = await request(path);
+  assert.equal(stale.status, 409);
+  assert.equal(stale.json.code, 'META_CONNECTION_CHANGED');
+  assert.ok(!stale.text.includes('untrusted private text'));
 });

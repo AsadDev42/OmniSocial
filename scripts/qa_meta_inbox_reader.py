@@ -19,8 +19,15 @@ FIXTURE = r"""() => {
         if (workspace === 2) return {workspace_id:2, accounts:[]};
         return {workspace_id:1, accounts:[
           {connection_id:4, platform:"Facebook Page", label:"Fictional Page", state:"ready"},
-          {connection_id:5, platform:"Instagram", label:"Fictional IG", state:"setup_required", reason:"This connection does not support Instagram DMs here."}
+          {connection_id:5, platform:"Instagram", label:"Fictional IG", state:"setup_required", reason:"This connection does not support Instagram DMs here."},
+          {connection_id:6, platform:"Instagram", mode:"instagram_login", label:"Fictional IG Login", state:"ready"}
         ]};
+      }
+      if (path.includes('/accounts/6/')) {
+        const ig = {workspace_id:1,connection_id:6,platform:"Instagram",mode:"instagram_login"};
+        if (path.includes("/messages")) return {...ig,conversation_id:"ig-thread",next_cursor:null,history_limit:20,
+          messages:[{id:"ig-message-1",text:"Instagram native test message",sender_label:"Fictional IG sender",direction:"incoming",created_at:"2026-10-02T13:00:00Z"}]};
+        return {...ig,next_cursor:null,conversations:[{id:"ig-thread",label:"Instagram fixture thread",thread_ref:"v1.ig.thread"}]};
       }
       if (path.includes("/conversations/")) {
         if (window.blockMessage) throw Object.assign(Error("Hidden upstream error"),{status:403});
@@ -73,6 +80,13 @@ with sync_playwright() as pw:
         page.get_by_role("button",name="Check workspace connections").click()
         expect(page.get_by_text("No connection is ready",exact=False)).to_be_visible()
         expect(page.get_by_role("button",name="Log message")).to_be_visible()
+        page.evaluate("fixtureWorkspace=1;dispatchEvent(new Event('omni:inbox-context-change'));window.holdMessage=false")
+        page.get_by_role("button",name="Check workspace connections").click()
+        page.get_by_label("Connected receiving account",exact=True).select_option("6")
+        page.get_by_role("button",name="Instagram fixture thread",exact=True).click()
+        expect(page.get_by_text("Instagram native test message",exact=True)).to_be_visible()
+        expect(page.get_by_text("Instagram only returns details",exact=False)).to_be_visible()
+        expect(page.get_by_role("button",name="Load older messages")).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.close()
         print(f"{width}px PASS: exact account, same-name thread, paging, access error, stale workspace, manual log unchanged")

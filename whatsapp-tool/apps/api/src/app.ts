@@ -52,6 +52,8 @@ export interface AppDeps {
   config: AppConfig;
   whatsapp: WhatsAppAdapter;
   repos: Repositories;
+  /** Test harness only: never enabled by the runtime or environment. */
+  allowEphemeralStrictOptOuts?: boolean;
   /**
    * Store backend override (tests, smoke). Defaults to the HTTP backend when
    * STORE_API_BASE_URL is configured, the test fixture backend otherwise.
@@ -136,7 +138,9 @@ export function buildApp(deps: AppDeps): BuiltApp {
   // Everything talks to this wrapper so a number connected from Settings goes
   // live without a restart.
   const whatsapp = new SwitchableWhatsAppAdapter(deps.whatsapp);
-  const bootWhatsApp = deps.config.whatsapp.strictWebhookBinding ? { ...deps.config.whatsapp } : undefined;
+  const bootWhatsApp = deps.config.whatsapp.strictWebhookBinding ? {
+    ...deps.config.whatsapp, strictInstallation: { ...deps.config.whatsapp.strictInstallation },
+  } : undefined;
   const inbox = new InboxService(deps.repos, whatsapp, events);
 
   // Phase 3 store module: catalogue (synced from the store backend), carts,
@@ -295,12 +299,18 @@ export function buildApp(deps: AppDeps): BuiltApp {
       strictBinding: bootWhatsApp ? {
         businessAccountId: bootWhatsApp.businessAccountId,
         destinationPhoneNumberId: bootWhatsApp.phoneNumberId,
+        workspaceId: bootWhatsApp.strictInstallation.workspaceId ?? "",
+        installationId: bootWhatsApp.strictInstallation.installationId ?? "",
+        optOuts: deps.repos.whatsappOptOuts,
         isCurrent: () => whatsapp.engine === deps.whatsapp && Boolean(bootWhatsApp.token && bootWhatsApp.appSecret && bootWhatsApp.verifyToken) &&
+          (deps.repos.whatsappOptOuts.persistence === "postgres" || deps.allowEphemeralStrictOptOuts === true) &&
           deps.config.whatsapp.businessAccountId === bootWhatsApp.businessAccountId &&
           deps.config.whatsapp.phoneNumberId === bootWhatsApp.phoneNumberId &&
           deps.config.whatsapp.token === bootWhatsApp.token &&
           deps.config.whatsapp.appSecret === bootWhatsApp.appSecret &&
-          deps.config.whatsapp.verifyToken === bootWhatsApp.verifyToken,
+          deps.config.whatsapp.verifyToken === bootWhatsApp.verifyToken &&
+          deps.config.whatsapp.strictInstallation?.workspaceId === bootWhatsApp.strictInstallation.workspaceId &&
+          deps.config.whatsapp.strictInstallation?.installationId === bootWhatsApp.strictInstallation.installationId,
       } : undefined,
     }),
   ); // serves /webhooks/whatsapp

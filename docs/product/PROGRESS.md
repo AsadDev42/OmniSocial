@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 17 — Native Instagram reader and isolated STOP capture (r217)
+
+- Connected messages now reads eligible Instagram Login accounts as well as Facebook Pages. The narrow live account workflow still needs a hosted backend and an authorized provider test.
+- The strict WhatsApp test intake now records opt-outs without replying. Real PostgreSQL and live automated delivery are not verified. The approved logo and design system are unchanged.
+
 ## Dec 17 — Page selection and narrow-screen navigation (r216)
 
 - Exact Facebook Page selection, opt-in Messenger permissions, native Instagram credential identity, and record-only WhatsApp intake were tested with synthetic fixtures. Connected Instagram reading, autonomous WhatsApp rule execution and real Meta authorization are not verified.

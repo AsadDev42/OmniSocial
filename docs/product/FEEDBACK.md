@@ -121,3 +121,7 @@ The owner named ten comparison tools: Buffer, Typefully, Later, Planable, Pallyy
 
 - Rebuild the app and website around complete flows, not a cosmetic polish pass. Once the feature and wiring groundwork is verified, redesign navigation, every workspace interior, and the multipage website. The approved logo stays unchanged.
 - Keep every existing feature reachable. Trace all ten competitors’ actual account types and operations (not just platform badges) through the [capability baseline](ACCOUNT-CAPABILITY-BASELINE.md) and [operation register](COMPETITOR-OPERATIONS.md). Carry each remaining operation forward until there is evidence, a precise external limit, or an honest alternative. A demo is not proof of a provider connection.
+
+### Dec 17 — Preserve the approved identity and design system
+
+- Keep the final logo and the current design system unchanged across the app and website. The owner gives full freedom to rebuild layouts, navigation, individual screens and flows around the product requirements. Use the existing tokens, typography, component language and brand assets rather than replacing or restyling the system.

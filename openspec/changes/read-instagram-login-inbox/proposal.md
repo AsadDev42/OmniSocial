@@ -1,0 +1,7 @@
+# Read native Instagram Login conversations
+
+Extend the existing connected Inbox without a second screen or shared claims across Meta login modes. Only native Instagram Login credentials with Instagram Basic and Manage Messages permissions can enter this branch. Facebook Page Messenger behavior is unchanged; Instagram through Facebook Login and publishing brokers remain unsupported here.
+
+[Meta Instagram Login Conversations](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/conversations-api) defines the native graph.instagram.com host, list-by-professional-ID or me, conversation messages field, message-ID details, and the most-recent-20 detail limit. [Meta Instagram Login Get Started](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) distinguishes professional user_id from app-scoped id. [Meta Business Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login) defines native access and App Review conditions. The normalized native credential from the preceding change is required. No live Meta data is used in the proof.
+
+Only text and minimal sender/time fields are projected. Inactive Instagram message requests may be missing per Meta. No historical pagination beyond the recent 20, no attachments, no sends, no write, and no inference of complete account history.

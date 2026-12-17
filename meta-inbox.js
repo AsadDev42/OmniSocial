@@ -20,7 +20,7 @@
   };
   const panel = create("details", "", "panel meta-inbox-reader");
   const summary = create("summary", "Connected messages");
-  const help = create("p", "Read messages from an eligible Facebook Page. This view does not send replies.", "hintline");
+  const help = create("p", "Read messages from eligible Facebook Pages and professional Instagram accounts. This view does not send replies.", "hintline");
   const load = button("Check workspace connections");
   const status = create("p", "", "hintline");
   status.setAttribute("role", "status");
@@ -65,12 +65,16 @@
   const plain = (text, max = 180) => typeof text === "string" ? text.slice(0, max) : "";
   const cursor = value => typeof value === "string" && /^[A-Za-z0-9_.=-]{1,2100}$/.test(value) ? value : "";
   const id = n => Number.isSafeInteger(n) && n > 0;
-  let current = null, account = null, selected = null, epoch = 0;
+  let current = null, account = null, accountMode = null, selected = null, epoch = 0;
+  let accountsById = new Map();
+  const knownMessageMode = row => row?.platform === "Facebook Page" ? "facebook" :
+    row?.platform === "Instagram" && row?.mode === "instagram_login" ? "instagram_login" : "";
   let convNext = "", messageNext = "", convRows = new Map(), messageRows = new Map();
 
   function clearScope(copy = "") {
     epoch++;
-    current = account = selected = null;
+    current = account = accountMode = selected = null;
+    accountsById = new Map();
     convNext = messageNext = "";
     convRows = new Map(); messageRows = new Map();
     for (const target of [accountSelect, reasons, conversations, messages]) target.replaceChildren();
@@ -132,9 +136,13 @@
       const data = await hooks.beFetch(ctx.scope + "/accounts", { quietRead: true, cache: "no-store" });
       if (!resultCurrent(version, ctx)) return;
       if (data?.workspace_id !== ctx.workspace || !Array.isArray(data.accounts)) throw Error("Invalid workspace result");
-      const allowed = data.accounts.filter(a => id(a?.connection_id) && a.state === "ready" && a.platform === "Facebook Page");
+      const allowed = data.accounts.filter(a => id(a?.connection_id) && a.state === "ready" && knownMessageMode(a));
+      accountsById = new Map(allowed.map(row=>[row.connection_id,row]));
       accountSelect.replaceChildren(new Option("Choose an account", ""));
-      for (const row of allowed) accountSelect.append(new Option(plain(row.label) || "Facebook Page", String(row.connection_id)));
+      for (const row of allowed) {
+        const label = plain(row.label) || row.platform;
+        accountSelect.append(new Option(label + (label===row.platform ? "" : " · "+row.platform), String(row.connection_id)));
+      }
       reasons.replaceChildren(...data.accounts.filter(a=>a?.state!=="ready" && typeof a?.reason === "string").slice(0,50)
         .map(row=>create("li", `${plain(row.label) || plain(row.platform) || "Connection"}: ${plain(row.reason, 280)}`)));
       body.hidden = false;
@@ -155,6 +163,11 @@
     conversations.replaceChildren(...[...convRows.values()].map(row => {
       const item = create("li");
       const open = button(row.label || "Conversation");
+      if (row.updated && Number.isFinite(Date.parse(row.updated))) {
+        const time = create("time", new Date(row.updated).toLocaleString(), "meta-text");
+        time.dateTime = row.updated;
+        open.append(time);
+      }
       if (selected?.id === row.id) open.setAttribute("aria-current", "true");
       open.addEventListener("click", () => void openThread(row));
       item.append(open);
@@ -163,7 +176,7 @@
     olderConversations.hidden = !convNext;
   }
   async function readConversations(append = false) {
-    const ctx = current, connection = account;
+    const ctx = current, connection = account, mode = accountMode;
     if (!ctx || !id(connection) || !same(ctx, context()) || !isActive()) return;
     const version = ++epoch;
     const pageCursor = append ? convNext : "";
@@ -181,12 +194,12 @@
       const data = await hooks.beFetch(ctx.scope + `/accounts/${connection}/conversations` +
         (pageCursor ? "?cursor=" + encodeURIComponent(pageCursor) : ""), { quietRead: true, cache:"no-store" });
       if (!resultCurrent(version, ctx) || account !== connection) return;
-      if (data?.workspace_id !== ctx.workspace || data.connection_id !== connection || !Array.isArray(data.conversations))
+      if (data?.workspace_id !== ctx.workspace || data.connection_id !== connection || knownMessageMode(data) !== mode || !Array.isArray(data.conversations))
         throw Error("Invalid conversation result");
       for (const row of data.conversations) {
         const ref = cursor(row?.thread_ref);
         const key = plain(row?.id, 160);
-        if (key && ref) convRows.set(key, { id: key, ref, label: plain(row.label) });
+        if (key && ref) convRows.set(key, { id: key, ref, label: plain(row.label), updated: plain(row.updated_at, 35) });
       }
       convNext = cursor(data.next_cursor);
       showConversations();
@@ -215,7 +228,7 @@
     olderMessages.hidden = !messageNext;
   }
   async function readThread(append = false) {
-    const ctx = current, connection = account, row = selected;
+    const ctx = current, connection = account, mode = accountMode, row = selected;
     if (!ctx || !row || !id(connection) || !same(ctx, context()) || !isActive()) return;
     const version = ++epoch;
     const pageCursor = append ? messageNext : "";
@@ -226,11 +239,15 @@
         (pageCursor ? "?cursor=" + encodeURIComponent(pageCursor) : ""), { quietRead: true, cache:"no-store" });
       if (!resultCurrent(version, ctx) || selected !== row || account !== connection) return;
       if (data?.workspace_id !== ctx.workspace || data.connection_id !== connection ||
-          data.conversation_id !== row.id || !Array.isArray(data.messages)) throw Error("Invalid message result");
+          data.conversation_id !== row.id || knownMessageMode(data) !== mode || !Array.isArray(data.messages)) throw Error("Invalid message result");
       for (const message of data.messages) if (typeof message?.id === "string" && message.id) messageRows.set(message.id, message);
-      messageNext = cursor(data.next_cursor);
+      messageNext = mode === "instagram_login" ? "" : cursor(data.next_cursor);
       renderMessages();
-      threadStatus.textContent = messageRows.size ? "Read-only. Reply in the original account." : "No messages returned in this conversation.";
+      threadStatus.textContent = messageRows.size
+        ? (mode === "instagram_login"
+          ? "Read-only. Instagram only returns details for the most recent 20 messages."
+          : "Read-only. Reply in the original account.")
+        : "No messages returned in this conversation.";
     } catch (e) {
       if (resultCurrent(version, ctx)) threadStatus.textContent = errorCopy(e, "Couldn’t load messages. Reopen this conversation to retry.");
     } finally {
@@ -251,7 +268,8 @@
   load.addEventListener("click", () => void readAccounts());
   accountSelect.addEventListener("change", () => {
     account = Number(accountSelect.value);
-    if (!account) {
+    accountMode = knownMessageMode(accountsById.get(account));
+    if (!accountMode) {
       epoch++; selected = null; convRows.clear(); messageRows.clear();
       convGroup.hidden = thread.hidden = true;
       conversations.replaceChildren(); messages.replaceChildren();

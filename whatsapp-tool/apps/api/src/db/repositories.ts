@@ -180,11 +180,27 @@ export interface AuditLogRepository {
   list(filter?: { actor?: string; actionPrefix?: string; limit?: number }): Promise<AuditLogEntry[]>;
 }
 
+export interface WhatsAppOptOutScope {
+  workspaceId: string;
+  installationId: string;
+  businessAccountId: string;
+  destinationPhoneNumberId: string;
+  senderWaId: string;
+}
+
+export interface WhatsAppOptOutRepository {
+  readonly persistence: "postgres" | "memory-fixture";
+  /** Preserve the first explicit revocation for this exact bound sender. */
+  revoke(scope: WhatsAppOptOutScope, sourceMessageId: string): Promise<void>;
+  get(scope: WhatsAppOptOutScope): Promise<{ sourceMessageId: string; revokedAt: string } | null>;
+}
+
 export interface Repositories {
   users: UserRepository;
   contacts: ContactRepository;
   conversations: ConversationRepository;
   messages: MessageRepository;
+  whatsappOptOuts: WhatsAppOptOutRepository;
   products: ProductRepository;
   carts: CartRepository;
   checkoutSessions: CheckoutSessionRepository;

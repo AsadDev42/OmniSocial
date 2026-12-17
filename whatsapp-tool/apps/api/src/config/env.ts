@@ -21,6 +21,8 @@ export interface AppConfig {
     businessAccountId: string;
     /** Exact-account, environment-locked, record-only staging intake. */
     strictWebhookBinding?: boolean;
+    /** Server workspace and installation for the strict opt-out ledger. */
+    strictInstallation?: { workspaceId: string; installationId: string };
     verifyToken: string;
     appSecret: string;
     /** Meta Graph API version pinned for all Cloud API calls. */
@@ -115,6 +117,10 @@ export function loadConfig(): AppConfig {
       phoneNumberId: read("WHATSAPP_PHONE_NUMBER_ID"),
       businessAccountId: read("WHATSAPP_BUSINESS_ACCOUNT_ID"),
       strictWebhookBinding: strictWebhookBinding === "true",
+      strictInstallation: strictWebhookBinding === "true" ? {
+        workspaceId: read("OMNI_WHATSAPP_WORKSPACE_ID"),
+        installationId: read("OMNI_WHATSAPP_INSTALLATION_ID"),
+      } : undefined,
       verifyToken: read("WHATSAPP_VERIFY_TOKEN"),
       appSecret: read("WHATSAPP_APP_SECRET"),
       graphVersion: read("WHATSAPP_GRAPH_VERSION", "v26.0"),

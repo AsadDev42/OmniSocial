@@ -9,6 +9,7 @@ import type { Repositories } from "../src/db/repositories";
 // Postgres server is available in this environment.
 
 let repos: Repositories;
+let exec: SqlExecutor;
 
 beforeAll(async () => {
   // noAstCoverageCheck: pg-mem's planner does not fully read some inline
@@ -22,12 +23,13 @@ beforeAll(async () => {
   });
   const { Pool } = db.adapters.createPg();
   const pool = new Pool();
-  const exec = pool as unknown as SqlExecutor;
+  exec = pool as unknown as SqlExecutor;
   const applied = await runMigrations(exec);
   expect(applied).toContain("0001_initial.sql");
   expect(applied).toContain("0002_store.sql");
   expect(applied).toContain("0003_ai.sql");
   expect(applied).toContain("0004_hardening.sql");
+  expect(applied).toContain("0005_whatsapp_opt_outs.sql");
   // Second run is a no-op.
   expect(await runMigrations(exec)).toEqual([]);
   repos = createPostgresRepositories(exec);
@@ -344,4 +346,22 @@ describe("postgres repositories", () => {
     await repos.products.clear();
     expect(await repos.products.list()).toEqual([]);
   });
+});
+
+it("keeps the first strict opt-out after reopening the SQL repositories and isolates exact scopes", async () => {
+  const scope = { workspaceId: "633", installationId: "fixture-persisted", businessAccountId: "13200000001",
+    destinationPhoneNumberId: "13200000002", senderWaId: "15550100212" };
+  expect(repos.whatsappOptOuts.persistence).toBe("postgres");
+  await repos.whatsappOptOuts.revoke(scope, "fixture.first-stop");
+  const prior = await repos.whatsappOptOuts.get(scope);
+  expect(prior).toMatchObject({ sourceMessageId: "fixture.first-stop" });
+  const reopened = createPostgresRepositories(exec);
+  await Promise.all([
+    reopened.whatsappOptOuts.revoke(scope, "fixture.first-stop"),
+    reopened.whatsappOptOuts.revoke(scope, "fixture.later-stop"),
+  ]);
+  expect(await reopened.whatsappOptOuts.get(scope)).toEqual(prior);
+  for (const key of Object.keys(scope) as Array<keyof typeof scope>) {
+    expect(await reopened.whatsappOptOuts.get({ ...scope, [key]: "9999999" })).toBeNull();
+  }
 });

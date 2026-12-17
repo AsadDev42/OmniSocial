@@ -28,6 +28,8 @@ import type {
   CartRepository,
   CheckoutSessionRepository,
   ContactRepository,
+  WhatsAppOptOutRepository,
+  WhatsAppOptOutScope,
   ConversationPatch,
   ConversationPageBoundary,
   ConversationPageEntry,
@@ -424,12 +426,34 @@ class MemoryAuditLog implements AuditLogRepository {
   }
 }
 
+/** Fixture storage only. The process lifetime bounds this ledger. */
+class MemoryWhatsAppOptOuts implements WhatsAppOptOutRepository {
+  readonly persistence = "memory-fixture" as const;
+  private readonly rows = new Map<string, { sourceMessageId: string; revokedAt: string }>();
+
+  private key(scope: WhatsAppOptOutScope): string {
+    return JSON.stringify([scope.workspaceId, scope.installationId, scope.businessAccountId,
+      scope.destinationPhoneNumberId, scope.senderWaId]);
+  }
+
+  async revoke(scope: WhatsAppOptOutScope, sourceMessageId: string): Promise<void> {
+    const key = this.key(scope);
+    if (!this.rows.has(key)) this.rows.set(key, { sourceMessageId, revokedAt: new Date().toISOString() });
+  }
+
+  async get(scope: WhatsAppOptOutScope) {
+    const row = this.rows.get(this.key(scope));
+    return row ? { ...row } : null;
+  }
+}
+
 export function createMemoryRepositories(): Repositories {
   return {
     users: new MemoryUsers(),
     contacts: new MemoryContacts(),
     conversations: new MemoryConversations(),
     messages: new MemoryMessages(),
+    whatsappOptOuts: new MemoryWhatsAppOptOuts(),
     products: new MemoryProducts(),
     carts: new MemoryCarts(),
     checkoutSessions: new MemoryCheckoutSessions(),

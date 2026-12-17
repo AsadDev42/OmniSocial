@@ -43,6 +43,8 @@ import type {
   CartRepository,
   CheckoutSessionRepository,
   ContactRepository,
+  WhatsAppOptOutRepository,
+  WhatsAppOptOutScope,
   ConversationPatch,
   ConversationPageBoundary,
   ConversationPageEntry,
@@ -1054,12 +1056,40 @@ class PgAuditLog implements AuditLogRepository {
   }
 }
 
+class PgWhatsAppOptOuts implements WhatsAppOptOutRepository {
+  readonly persistence = "postgres" as const;
+  constructor(private readonly exec: SqlExecutor) {}
+
+  private params(scope: WhatsAppOptOutScope): string[] {
+    return [scope.workspaceId, scope.installationId, scope.businessAccountId, scope.destinationPhoneNumberId, scope.senderWaId];
+  }
+
+  async revoke(scope: WhatsAppOptOutScope, sourceMessageId: string): Promise<void> {
+    await this.exec.query(`INSERT INTO whatsapp_opt_outs
+      (workspace_id, installation_id, business_account_id, phone_number_id, sender_wa_id, source_message_id)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      ON CONFLICT (workspace_id, installation_id, business_account_id, phone_number_id, sender_wa_id) DO NOTHING`,
+    [...this.params(scope), sourceMessageId]);
+  }
+
+  async get(scope: WhatsAppOptOutScope) {
+    const { rows } = await this.exec.query<{ source_message_id: string; revoked_at: Date | string }>(
+      `SELECT source_message_id, revoked_at FROM whatsapp_opt_outs
+       WHERE workspace_id=$1 AND installation_id=$2 AND business_account_id=$3 AND phone_number_id=$4 AND sender_wa_id=$5`,
+      this.params(scope),
+    );
+    const row = rows[0];
+    return row ? { sourceMessageId: row.source_message_id, revokedAt: toIso(row.revoked_at) } : null;
+  }
+}
+
 export function createPostgresRepositories(exec: SqlExecutor): Repositories {
   return {
     users: new PgUsers(exec),
     contacts: new PgContacts(exec),
     conversations: new PgConversations(exec),
     messages: new PgMessages(exec),
+    whatsappOptOuts: new PgWhatsAppOptOuts(exec),
     products: new PgProducts(exec),
     carts: new PgCarts(exec),
     checkoutSessions: new PgCheckoutSessions(exec),

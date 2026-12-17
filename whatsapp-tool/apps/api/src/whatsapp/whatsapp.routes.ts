@@ -9,6 +9,8 @@
 import { Router } from "express";
 import type { WhatsAppAdapter } from "./whatsapp.adapter";
 import type { InboxService } from "../inbox/inbox.service";
+import type { WhatsAppOptOutRepository } from "../db/repositories";
+import { recordStrictOptOuts, validInstallationScope, type WhatsAppInstallationScope } from "./intake-suppression";
 import { isWhatsAppProviderId, matchesWhatsAppWebhookBinding, type WhatsAppWebhookBinding } from "./webhook-parser";
 
 export interface WhatsappRouterOptions {
@@ -20,7 +22,12 @@ export interface WhatsappRouterOptions {
    */
   asyncProcessing?: boolean;
   /** Env-only exact-account, storage-only staging. Undefined preserves legacy processing. */
-  strictBinding?: WhatsAppWebhookBinding & { isCurrent(): boolean };
+  strictBinding?: WhatsAppWebhookBinding & {
+    isCurrent(): boolean;
+    workspaceId: string;
+    installationId: string;
+    optOuts: WhatsAppOptOutRepository;
+  };
 }
 
 export function whatsappRouter(
@@ -33,7 +40,7 @@ export function whatsappRouter(
   const binding = options?.strictBinding;
   const strictBindingReady = () => !binding || (adapter.name === "cloud-api" &&
     isWhatsAppProviderId(binding.businessAccountId) && isWhatsAppProviderId(binding.destinationPhoneNumberId) &&
-    binding.isCurrent());
+    validInstallationScope(binding) && binding.isCurrent());
 
   router.get("/webhooks/whatsapp", (req, res) => {
     if (!strictBindingReady()) {
@@ -75,6 +82,21 @@ export function whatsappRouter(
     try {
       const messages = adapter.parseInbound(req.body);
       const statuses = adapter.parseStatuses(req.body);
+      if (binding) {
+        // Revoke before acknowledging or writing the inbox. On a crash after
+        // the revocation, normal webhook replay is safe: the ledger is idempotent
+        // and the existing inbox still deduplicates by provider message ID.
+        const scope: WhatsAppInstallationScope = {
+          workspaceId: binding.workspaceId, installationId: binding.installationId,
+          businessAccountId: binding.businessAccountId, destinationPhoneNumberId: binding.destinationPhoneNumberId,
+        };
+        try {
+          await recordStrictOptOuts(scope, messages, binding.optOuts);
+        } catch {
+          res.status(503).json({ error: { code: "strict_opt_out_unavailable", message: "Strict WhatsApp intake is unavailable" } });
+          return;
+        }
+      }
       const deferHook = !binding && (options?.asyncProcessing ?? (isProduction || adapter.name === "cloud-api"));
       if (inbox) {
         for (const event of messages) await inbox.handleInbound(event, { deferHook, ...(binding ? { storeOnly: true } : {}) });

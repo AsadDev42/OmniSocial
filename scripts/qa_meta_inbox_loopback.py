@@ -17,11 +17,24 @@ const encryptionKey=crypto.randomBytes(32).toString('hex');
 const db=openDb(':memory:');
 const pageToken='fake-only-page-credential-for-loopback';
 const pageId='6000321';
+const igToken='fake-only-instagram-credential-for-loopback';
+const igId='9600321';
 const upstream=async (raw,options)=>{
   const at=new URL(raw);
-  if(at.origin!=='https://graph.facebook.com'||options.method!=='GET'||
-     options.headers.Authorization!=='Bearer '+pageToken) throw Error('Unexpected provider request');
   const end=at.pathname.split('/').slice(2).join('/');
+  if (options.method!=='GET') throw Error('Unexpected provider write');
+  if (at.origin==='https://graph.instagram.com' && options.headers.Authorization==='Bearer '+igToken) {
+    if(end==='me') return Response.json({id:'9600001',user_id:igId,username:'fixture_page'});
+    if(end===igId+'/conversations'&&at.searchParams.get('platform')==='instagram')
+      return Response.json({data:[{id:'ig_thread_fixture_1',updated_time:'2026-12-10T00:20:00Z'}]});
+    if(end==='ig_thread_fixture_1'&&at.searchParams.get('fields')==='messages')
+      return Response.json({id:end,messages:{data:[{id:'ig_message_fixture_1',created_time:'2026-12-10T00:20:00Z'}]}});
+    if(end==='ig_message_fixture_1') return Response.json({id:end,created_time:'2026-12-10T00:20:00Z',
+      from:{id:'9600999',username:'fixture_ig_contact'},to:{data:[{id:igId}]},message:'A fixture message via native Instagram Login'});
+    throw Error('Unexpected Instagram provider route');
+  }
+  if(at.origin!=='https://graph.facebook.com'||options.headers.Authorization!=='Bearer '+pageToken)
+    throw Error('Unexpected provider request');
   if(end==='me') return Response.json({id:pageId});
   if(end===pageId+'/conversations' && at.searchParams.get('platform')==='MESSENGER')
     return Response.json({data:[{id:'thread_fixture_1',updated_time:'2026-12-10T00:20:00Z',
@@ -45,6 +58,9 @@ const server=app.listen(0,'127.0.0.1',async()=>{
     db.prepare("INSERT INTO social_connections(workspace_id,platform,handle,provider,status,external_account_id,access_token_enc,scopes,connected_by) VALUES (?,?,?,'facebook','connected',?,?,?,?)")
       .run(workspace.id,'Facebook Page','Fictional Publisher',pageId,encryptToken(pageToken,loadKey(encryptionKey)),
         'pages_manage_metadata pages_read_engagement pages_messaging',user.id);
+    db.prepare("INSERT INTO social_connections(workspace_id,platform,handle,provider,status,external_account_id,access_token_enc,scopes,connected_by,token_expires_at) VALUES (?,?,?,'instagram-standalone','connected',?,?,?,?,?)")
+      .run(workspace.id,'Instagram','Fictional Instagram',igId,encryptToken(igToken,loadKey(encryptionKey)),
+        'instagram_business_basic instagram_business_manage_messages',user.id,'2031-01-01T00:00:00Z');
     console.log(JSON.stringify({base,workspace:workspace.id,session:{url:base,email,token:created.token}}));
   } catch(err) { console.error(err.message); process.exit(1); }
 });
@@ -79,16 +95,23 @@ try:
             page.get_by_text("Connected messages",exact=True).click()
             page.get_by_role("button",name="Check workspace connections").click()
             select = page.get_by_label("Connected receiving account",exact=True)
-            expect(select.get_by_role("option",name="Fictional Publisher")).to_have_count(1)
-            select.select_option(label="Fictional Publisher")
-            page.get_by_role("button",name="Fixture contact",exact=True).click()
+            expect(select.get_by_role("option",name="Fictional Publisher · Facebook Page")).to_have_count(1)
+            select.select_option(label="Fictional Publisher · Facebook Page")
+            page.get_by_role("button",name="Fixture contact",exact=False).click()
             expect(page.get_by_text("A real reader screen with a fixture message",exact=True)).to_be_visible()
             expect(page.get_by_text("Read-only. Reply in the original account.",exact=True)).to_be_visible()
             assert not page.evaluate("localStorage.getItem('sm-inbox')?.includes('fixture message')")
             assert all(verb=="GET" for verb,path in requests if "/meta-inbox/" in path)
             assert sum("/meta-inbox/" in path for _,path in requests)==3
+            select.select_option(label="Fictional Instagram · Instagram")
+            page.get_by_role("button",name="Instagram conversation",exact=False).click()
+            expect(page.get_by_text("A fixture message via native Instagram Login",exact=True)).to_be_visible()
+            expect(page.get_by_text("Instagram only returns details",exact=False)).to_be_visible()
+            expect(page.get_by_role("button",name="Load older messages")).to_be_hidden()
+            assert sum("/meta-inbox/" in path for _,path in requests)==5
+            assert all(verb=="GET" for verb,path in requests if "/meta-inbox/" in path)
             ctx.close()
-            print(f"{width}px PASS: actual signed-in UI → real local API → fixture Page identity/conversation/message; read only")
+            print(f"{width}px PASS: actual signed-in UI → real local API → fixture Facebook Page and native Instagram identity/conversation/message; read only")
         browser.close()
 finally:
     proc.terminate()
