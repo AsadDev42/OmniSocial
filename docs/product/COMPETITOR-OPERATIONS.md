@@ -139,3 +139,16 @@ Official sources: [Vista Social source 1](https://vistasocial.com/pricing/), [Vi
 | 09.4 Ads/Pages and DM flows | Ads and campaign controls, micro-sites, link-in-bio pages and lead automation | No spend/send in QA; form consent, human takeover and actor-bound approval. |
 | 09.5 Knowledge and escalation | Scoped AI brand knowledge + sync and human escalation | Show source/last update and require workspace isolation with no automated outbound write on missing evidence. |
 | 09.6 Integration and governance | Client connects profiles directly, MCP, SSO, export and white label | Test scoped authorization and optional domain/branding; preserve approved first-party identity. |
+
+## Chunk 10 — FeedHive
+
+Official sources: [FeedHive source 1](https://www.feedhive.com/pricing), [FeedHive source 2](https://www.feedhive.com/features/workflow-builder), [FeedHive source 3](https://docs.feedhive.com/mcp), [FeedHive source 4](https://docs.feedhive.com/questions/which-social-networks-does-feedhive-support). Scope: documented operations and named account/role limits only; no paid-account or live-provider proof.
+
+| Operation | What the competitor documents | OmniSocial baseline and acceptance check |
+|---|---|---|
+| 10.1 Destinations | IG, FB, LinkedIn, X, TikTok, YouTube, Threads, Pinterest, GBP, Discord; no FB Groups publishing | Confirm provider differences and explicitly manual facilities when no official API/account credentials. |
+| 10.2 Planning | Smart queue/slots, templates/variables, text/publishing controls and recurring jobs | Prove versioned post data, no stale authorization and no send if rule only previews. |
+| 10.3 Automation | Inbound webhook to scoped actions; outbound events; thresholds based on actual publish | Replays cannot create duplicate drafts or sends. Audit all changes; threshold needs an authorized provider receipt. |
+| 10.4 Engagement/reporting | Workspace analytics, supported replies/like/resolve actions; channel capability varies | Local logs are not equivalent to provider action; require status/receipt and separate paid/live restrictions. |
+| 10.5 Brand and links | Tracked short links and custom domain, scoped brand/template controls, white label | Verify domain ownership and tenant isolation, custom domains do not affect default links or redirect other clients. |
+| 10.6 Public developer surface | CLI, REST and MCP differ from publish-now/byte uploads/workspace management | Document exact supported tools, least privilege, permission revoke and disconnected behavior. |
