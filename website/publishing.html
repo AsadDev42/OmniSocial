@@ -65,13 +65,14 @@
   <div class="detail-intro">
     <div class="detail-copy">
       <h1>How publishing works</h1>
-      <p>Use OmniSocial to prepare a post, then publish it yourself. If you want posts to go out automatically, set up a server and verify an account with a supported provider.</p>
+      <p>Use OmniSocial to prepare a post, then publish it yourself. If you want posts to go out automatically, set up a server and verify the exact account, either through a supported provider or Direct Connect.</p>
     </div>
   </div>
   <nav class="chapter-index" aria-label="On this page">
     <b>Choose how to publish</b>
     <a href="#manual-first">Publish by hand</a>
     <a href="#mcp">Provider setup</a>
+    <a href="#direct-connect">Direct Connect setup</a>
   </nav>
   <section class="chapter chapter-spread" aria-labelledby="manual-first">
     <h2 id="manual-first" tabindex="-1">Post from the free planner</h2>
@@ -92,7 +93,7 @@
     <h2>Optional publishing setup</h2>
     <div class="chapter-content">
     <div class="body">
-      <p>The browser version helps you prepare, preview, and copy posts. Direct publishing requires a separately configured backend and a supported, connected provider. This release has not verified a live publishing account end to end. Before choosing delivery, check that you can complete each step below.</p>
+      <p>The browser version helps you prepare, preview, and copy posts. Publishing through a provider requires a separately configured backend and a verified account with that provider. This release has not verified a live publishing account end to end. Before choosing delivery, check that you can complete each step below.</p>
     </div>
     <div class="pub-route-strip" aria-label="Publishing route overview">
       <div class="pub-route-card">
@@ -123,9 +124,21 @@
       <li><b>Check the route for your account.</b> The repository includes connector code for Bluesky, Mastodon, Telegram channels and Discord webhooks. It does not switch on automatic delivery in the browser. Check provider support and pricing before signing up for any paid service.</li>
       <li><b>Check manual destinations.</b> Post to Facebook Groups and Reddit by hand. Use the same approach for X unless you have confirmed provider access and any charges. <a href="../index.html#whatsapp">WhatsApp Business messaging</a> runs separately from the post queue and needs the companion service plus a number set up in Meta WhatsApp Business for live delivery.</li>
       <li><b>Set up the backend first.</b> Run the backend on a host with durable storage. <a href="../index.html#settings">Open Account and sync in Settings</a>, enter your <b>Backend address</b> and sign in. Keep provider keys in private server configuration, not in <code>mcp.json</code>, the website or Git.</li>
-      <li><b>Verify the exact account and post type.</b> Start the connection on the provider’s own screen. In Social accounts, <b>Pending verification</b> and <b>Marked locally</b> do not mean connected. If verification fails or the account requires reconnecting, keep the post ready for manual handoff instead. <b>Ready</b> means prepared, not delivered.</li>
+      <li><b>Verify the exact account and post type.</b> For provider authorization, start on the provider’s own screen. For an app password, API key, or webhook route, use <a href="#direct-connect">Direct Connect</a> instead. In Social accounts, <b>Pending verification</b> and <b>Marked locally</b> do not mean connected. If verification fails or the account requires reconnecting, keep the post ready for manual handoff instead. <b>Ready</b> means prepared, not delivered.</li>
     </ol>
     <p class="body">Need server settings and the provider configuration? Open the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">technical publishing setup guide</a>. The free planner still works by hand if you stop here.</p>
+    </div>
+  </section>
+  <section class="chapter" id="direct-connect" aria-labelledby="direct-connect-title" tabindex="-1">
+    <h2 id="direct-connect-title">Set up a direct channel</h2>
+    <div class="chapter-content">
+      <p class="body">Direct Connect handles channels such as WordPress and Slack without a separate publishing provider. You need your own configured OmniSocial server and permission for the exact destination. Live delivery has not been verified.</p>
+      <ol class="steps">
+        <li><b>Sign in to your server.</b> <a href="../index.html#connect">Open Connections</a> and use <b>Sign in in Settings</b> under <b>Direct Connect</b> if prompted. A workspace owner or admin can add or test a connection.</li>
+        <li><b>Choose the exact channel.</b> In <b>Direct Connect</b>, find your channel and select <b>Connect direct</b>. Use only the credentials asked for on that channel’s form, such as an application password or a channel webhook. Adding a local account label does not connect it.</li>
+        <li><b>Check what the route can do.</b> WordPress and Listmonk can create drafts; a draft is not a public article or a sent newsletter. A saved connection is not proof of delivery.</li>
+      </ol>
+      <p class="body">No server? <a href="#manual-first">Publish by hand</a> using the free local planner.</p>
     </div>
   </section>
   <div class="next-step">

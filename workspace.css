@@ -106,13 +106,47 @@ html[data-theme="light"] .app-header .shell-brand .mark-dark{display:none}
 .team-online-panel{min-inline-size:0;border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--studio-panel-pad);background:var(--color-surface)}
 .team-online-panel > .panel{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
 .team-online-panel > .sectitle:first-child,.analytics-entry > .sectitle:first-child{margin-block-start:0}
-.account-workbench .toolbar{margin-block-start:0}
+/* Social accounts: use a directory rather than a surface wrapped around every level. */
+#s-accounts #accounts-conn-summary,
+#s-accounts .account-workbench{
+  border:0;border-radius:0;background:transparent;box-shadow:none;padding:0;
+}
+#s-accounts #accounts-conn-summary{
+  border-block:1px solid var(--color-border);padding-block:var(--space-3);
+}
+#s-accounts #accounts-conn-summary>.row{gap:var(--space-1) var(--space-3)}
+#s-accounts #accounts-conn-summary .sub{margin-block:var(--space-1) 0}
+#s-accounts .account-workbench .toolbar{margin-block-start:0}
+#s-accounts #accounts-list .badge{
+  margin-inline-start:var(--space-1);padding:0;border:0;border-radius:0;
+  background:transparent;box-shadow:none;color:var(--color-text-secondary);
+}
+#s-accounts #accounts-list .badge::before{display:none}
+#s-accounts :is(.shell-page-actions,#accounts-conn-summary,#accounts-list) .ghost{
+  border-color:transparent;background:transparent;box-shadow:none;
+}
+#s-accounts :is(.shell-page-actions,#accounts-conn-summary,#accounts-list) .ghost:hover{
+  background:var(--color-surface-raised);
+}
+#s-accounts #accounts-list .acts{gap:var(--space-1) var(--space-2)}
+#s-accounts #accounts-list .acts .ghost{padding-inline:var(--space-1)}
+
 .analytics-workbench .an-range{margin-block-start:0}
 #library-backup-title{scroll-margin-top:100px}
 @media(max-width:1000px){.team-access-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:460px){
- .account-workbench .toolbar{display:grid;grid-template-columns:minmax(0,1fr)}
- .account-workbench .toolbar :is(input,select){inline-size:100%;max-inline-size:100%}
+ #s-accounts .account-workbench .toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #s-accounts .account-workbench .toolbar :is(input,select){
+   inline-size:100%;min-inline-size:0;max-inline-size:100%;
+ }
+ #s-accounts .account-workbench .toolbar :is(input,.resultcount){grid-column:1/-1}
+}
+
+@media(max-width:360px){
+ #s-accounts .account-workbench .toolbar{grid-template-columns:minmax(0,1fr)}
+}
+@media(pointer:coarse){
+ #s-accounts :is(.shell-page-actions,#accounts-conn-summary,#accounts-list) .ghost{min-block-size:44px}
 }
 
 /* Keep native select interactions, but give every chevron the same inset. */

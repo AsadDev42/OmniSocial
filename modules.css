@@ -457,7 +457,10 @@
   padding:0;
   margin:0;
 }
-#s-accounts .account-platform-options button{
+#s-accounts .account-platform-options li{border-block-end:1px solid var(--color-border)}
+#s-accounts .account-platform-options button.ghost{
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  padding-inline:var(--space-2);
   display:flex;
   justify-content:space-between;
   gap:var(--space-2);
@@ -469,6 +472,7 @@
   white-space:normal;
   overflow-wrap:anywhere;
 }
+#s-accounts .account-platform-options button.ghost:hover{background:var(--color-surface-raised)}
 #s-accounts .account-platform-options button span[aria-hidden]{color:var(--color-text-secondary)}
 #s-accounts .account-platforms details{margin-block-start:var(--space-2)}
 #s-accounts .account-platforms summary{

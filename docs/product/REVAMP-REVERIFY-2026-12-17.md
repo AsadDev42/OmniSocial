@@ -238,3 +238,9 @@ The no-JavaScript directory keeps its setup link usable with standard keyboard n
 ### r240: Queue hierarchy and platform-wide visual check
 
 The owner's 843px screenshot exposed a crowded Queue, not a theme problem. Queue now uses quiet line selection, one filter surface that wraps at readable widths and one New post action. See the [17-route audit](QA-VISUAL-DENSITY-2026-12-17.md) for recurring patterns and screen-by-screen next steps. This does not close chunks 28–31, replace Calendar or certify hosted flows.
+
+### r241: Accounts directory and setup handoff
+
+The Accounts page now shows Add account first, a quieter connection explanation, and divider-separated records and platform rows. On the three-account fictional fixture, the first account moved from y781 to y648 at 390px. Existing search, notes, exact account details and all 37 platform shortcuts remain. See [Accounts layout QA](QA-SOCIAL-ACCOUNT-DIRECTORY-LAYOUT.md).
+
+The public Platforms search now leaves a single relevant setup link visible for the seven direct server destinations. It opens the exact Publishing guide section, which leads to Connections and the existing server sign-in. This does not request permissions, publish, or mark an account connected. See the [public direct setup plan](../superpowers/plans/2026-12-17-public-direct-setup.md).
