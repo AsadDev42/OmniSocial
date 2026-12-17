@@ -1334,14 +1334,27 @@ function cleanConnectionScope(scope){
 }
 const connectionScopeKey=scope=>scope?connKey(scope.platform,scope.handle):"";
 const accountDirectoryControls=["acc-search","acc-group","acc-conn"];
-const accountDirectoryScope=()=>backend.token?JSON.stringify([backend.url,workspaceId]):"local";
+const accountDirectoryScope=()=>backend.token?JSON.stringify([backend.url,backend.email,workspaceId]):"local";
+function connectionHistoryEntry(value){
+  const clean=cleanConnectionScope(value);
+  return clean?{...clean,context:typeof value.context==="string"?value.context:""}:null;
+}
+function activeConnectionScope(){
+  return connectionScope&&connectionScope.context===accountDirectoryScope()&&(!backend.token||workspaceId)
+    ?connectionScope:null;
+}
+const connectionHistoryKey=value=>value?JSON.stringify([connectionScopeKey(value),value.context]):"";
 function rememberAccountsView(){
   const values=accountDirectoryControls.map(id=>document.getElementById(id).value);
   history.replaceState({...history.state,omniAccountsView:{scope:accountDirectoryScope(),values}},"");
 }
 function restoreAccountsView(){
   const saved=history.state?.omniAccountsView;
-  if(saved?.scope!==accountDirectoryScope()||!Array.isArray(saved?.values))return false;
+  if(!Array.isArray(saved?.values))return false;
+  if(saved.scope!==accountDirectoryScope()){
+    accountDirectoryControls.forEach(id=>{document.getElementById(id).value="";});
+    return false;
+  }
   accountDirectoryControls.forEach((id,i)=>{
     const field=document.getElementById(id),value=saved.values[i];
     field.value=typeof value==="string"&&(i===0||[...field.options].some(o=>o.value===value))?value:"";
@@ -1350,7 +1363,7 @@ function restoreAccountsView(){
 }
 function openConnectionDetails(platform,handle){
   const scope=cleanConnectionScope({platform,handle});
-  if(scope)openSection("connect",{accountScope:scope});
+  if(scope)openSection("connect",{accountScope:{...scope,context:accountDirectoryScope()}});
 }
 const scrollMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
 document.querySelector(".skip").addEventListener("click",event=>{
@@ -1605,7 +1618,7 @@ document.getElementById("entry-back").addEventListener("click",()=>{
   restoreFocus();
 });
 document.getElementById("entry-continue").addEventListener("click",()=>{
-  if(currentSection!=="connect"||connectionScope||!canResumeEntry())return;
+  if(currentSection!=="connect"||activeConnectionScope()||!canResumeEntry())return;
   openSection(entryTarget()||"dashboard");
   document.getElementById("main").focus({preventScroll:true});
 });
@@ -1617,7 +1630,7 @@ function paintTeamInviteReturn(){
   teamInviteReturn.firstElementChild.textContent=target?"Continue to "+entryLabel(target):"";
 }
 document.getElementById("entry-invite").addEventListener("click",()=>{
-  if(currentSection!=="connect"||connectionScope||!canResumeEntry()||!workspaceManager(workspaceId))return;
+  if(currentSection!=="connect"||activeConnectionScope()||!canResumeEntry()||!workspaceManager(workspaceId))return;
   openSection("team",{setupFor:entryTarget()||"dashboard"});
 });
 teamInviteReturn.firstElementChild.addEventListener("click",event=>withBusy(event.currentTarget,async()=>{
@@ -1657,8 +1670,8 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   if(name==="queue"&&(mode==="route"||queueScope||currentSection!=="queue"||queueEntryPostId)){
     restoreQueueEntry(queuePost?{postId:queuePost}:mode==="route"?history.state?.omniQueue:queueScope);
   }
-  if(name==="connect")connectionScope=cleanConnectionScope(mode==="route"?history.state?.omniAccount:accountScope);
-  const changeAccountScope=name==="connect"&&connectionScopeKey(connectionScope)!==connectionScopeKey(history.state?.omniAccount);
+  if(name==="connect")connectionScope=connectionHistoryEntry(mode==="route"?history.state?.omniAccount:accountScope);
+  const changeAccountScope=name==="connect"&&connectionHistoryKey(connectionScope)!==connectionHistoryKey(connectionHistoryEntry(history.state?.omniAccount));
   const setup=["settings","connect","team"].includes(name)&&!accountScope&&entryLabel(setupFor)?setupFor:"";
   if(mode!=="route"&&(location.hash!==hash||history.state?.omniMore||queueScope||changeAccountScope||setup!==entryTarget())){
     const setupBack=name==="settings"&&setup===currentSection&&mode==="push"&&!history.state?.omniMore&&
@@ -1990,7 +2003,7 @@ function followSectionLocation(force=false){
   const route=known?request:"dashboard";
   const queueScope=queuePost?{postId:queuePost}:history.state?.omniQueue;
   if(force||route!==currentSection||openedSetupFor!==entryTarget()||(route==="queue"&&!queueEntryMatches(queueScope))||
-    (route==="connect"&&connectionScopeKey(connectionScope)!==connectionScopeKey(cleanConnectionScope(history.state?.omniAccount))))
+    (route==="connect"&&connectionHistoryKey(connectionScope)!==connectionHistoryKey(connectionHistoryEntry(history.state?.omniAccount))))
     openSection(route,{mode:"route",scroll:!force});
   const more=document.getElementById("more-sheet");
   if(history.state?.omniMore&&matchMedia("(max-width:760px)").matches){queueMicrotask(()=>{if(history.state?.omniMore)showMoreSheet();});}
@@ -2545,22 +2558,30 @@ function queueEntryScope(raw){
   if(postId)return {date:"",workspace:"personal",postId};
   if(!validDate(raw?.date))return {date:"",workspace:null,postId:0};
   const workspace=String(raw.workspace||"");
-  return {date:raw.date,workspace:workspace==="personal"||serverId(workspace)?workspace:"",postId:0};
+  return {date:raw.date,workspace:workspace==="personal"||serverId(workspace)?workspace:"",postId:0,
+    platform:PLATFORM_DEFS.some(p=>p.name===raw.platform)?raw.platform:"",
+    status:Object.hasOwn(STATUS_LABEL,raw.status)?raw.status:""};
 }
 function queueEntryMatches(raw){
   const scope=queueEntryScope(raw);
-  return queueDate===scope.date&&queueEntryWorkspace===scope.workspace&&queueEntryPostId===scope.postId;
+  return queueDate===scope.date&&queueEntryWorkspace===scope.workspace&&queueEntryPostId===scope.postId&&
+    (!scope.date||(document.getElementById("q-platform").value===scope.platform&&document.getElementById("q-filter").value===scope.status));
 }
 function restoreQueueEntry(raw){
   const wasDated=!!queueDate;
   const scope=queueEntryScope(raw);
   queueDate=scope.date;queueEntryWorkspace=scope.workspace;queueEntryPostId=scope.postId;
-  if(wasDated&&!queueDate)document.getElementById("q-workspace").value="";
+  if(queueDate||wasDated){
+    document.getElementById("q-platform").value=scope.platform||"";
+    document.getElementById("q-filter").value=scope.status||"";
+    if(!queueDate)document.getElementById("q-workspace").value="";
+  }
 }
 function saveQueueEntry(){
   if(currentSection!=="queue")return;
   const state={...history.state,omniSection:"queue"};
-  if(queueDate)state.omniQueue={date:queueDate,workspace:queueEntryWorkspace||""};
+  if(queueDate)state.omniQueue={date:queueDate,workspace:queueEntryWorkspace||"",
+    platform:document.getElementById("q-platform").value,status:document.getElementById("q-filter").value};
   else delete state.omniQueue;
   history.replaceState(state,"",location.href);
 }
@@ -2699,6 +2720,8 @@ function renderPosts(){
   const qAccount=q.replace(/^@+/,""); /* Cycle 23 (615) + Cycle 24 (640): sirf @ likhne par saari posts nahi atin */
   const f=document.getElementById("q-filter").value||"";
   const pf=(document.getElementById("q-platform")||{}).value||"";
+  if(currentSection==="queue"&&queueDate&&
+    (history.state?.omniQueue?.status!==f||history.state?.omniQueue?.platform!==pf))saveQueueEntry();
   const sort=(document.getElementById("q-sort")||{}).value||"date";
   const byDateTime=(a,b)=>(postDueMs(a)-postDueMs(b))||0; /* Cycle 19 (518): barabar par manual tartib rehti hai */
   let list=manualOrder();
@@ -2731,7 +2754,7 @@ function renderPosts(){
   const scopeLabel=wf&&wf!==wsSel?.value?"Selected workspace":wsSel?.selectedOptions[0]?.textContent||"All posts";
   const dayContext=dayScope.querySelector("strong");
   dayContext.id="queue-day-context";
-  dayContext.textContent=queueDate?queueDate+" · "+scopeLabel:"";
+  dayContext.textContent=queueDate?[queueDate,scopeLabel,pf,STATUS_LABEL[f]].filter(Boolean).join(" · "):"";
   const newPost=document.querySelector('#s-queue [data-act="openNewPost"]');
   if(queueDate)newPost.setAttribute("aria-describedby",dayContext.id);
   else newPost.removeAttribute("aria-describedby");
@@ -3780,9 +3803,11 @@ async function addPostInner(){
   renderPosts();renderDash();
   window.OmniComposerRich?.onPostSaved?.(data,{isServer:false,editing:!!prevEdit});
   const localReview=data.status==="review";
+  const savedDraft=data.status==="draft"&&posts.some(post=>post.id===savedId&&isLocalPersonalPost(post)&&!post.workspace_name);
   toast(msg+(localReview?" Saved for local review. No reviewer was notified.":"")+
     (restoredDraft?" Previous draft restored.":"")+(draftSaveFault?" The browser could not update the saved Composer draft.":""),
-    localReview?()=>editPost(savedId):undefined,"Open post");
+    localReview?()=>editPost(savedId):savedDraft?()=>openSection("queue",{queueScope:{postId:savedId}}):undefined,
+    localReview?"Open post":"Open in Queue");
 }
 function composerEditChanged(){
   return !!editId&&JSON.stringify(collectComposerDraft())!==editBaseline;
@@ -4903,7 +4928,8 @@ function openCalPost(id){editPost(id);}
 function openQueueDay(ds){
   clearQueueFilters(false);
   const workspace=document.getElementById("cal-workspace").value;
-  openSection("queue",{queueScope:{date:ds,workspace}});
+  openSection("queue",{queueScope:{date:ds,workspace,
+    platform:document.getElementById("cal-platform")?.value||"",status:document.getElementById("cal-status")?.value||""}});
   document.getElementById("q-day-scope").focus();
 }
 function clearQueueDate(){
@@ -5519,7 +5545,7 @@ function renderConnect(){
   const profile=channelPreferences();
   loadChannelForm(profile);
   const canManage=!backend.token||workspaceManager(workspaceId);
-  const scope=connectionScope;
+  const scope=activeConnectionScope();
   const add=document.querySelector('#s-connect [data-act="addAccountConnect"]');
   if(add){
     add.hidden=!canManage;
@@ -5549,7 +5575,7 @@ function renderConnect(){
     :target&&backend.token?(next.hidden?
       (canManage?"Connect a channel to continue to ":"Ask an owner or admin to connect a channel before opening ")+destination+".":
       "Your workspace has a confirmed channel. You can open "+destination+" or invite teammates later."):
-      "Manage provider access for each account. Never enter a social account password here.";
+      connectionScope?"This detail belongs to a different workspace or browser mode. Showing current connections.":"Manage provider access for each account. Never enter a social account password here.";
   document.getElementById("conn-all").hidden=!scope;
   document.getElementById("conn-toolbar").hidden=!!scope;
   document.getElementById("connect-context").hidden=!!scope&&!!backend.token;
@@ -5772,7 +5798,7 @@ async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
 }
 async function disconnectPlatform(name,handle,btn){
   const onlyLocal=!backend.token,session=personalSyncScope(),epoch=authEpoch,ws=workspaceId;
-  const detail=connectionScopeKey(connectionScope),key=connKey(name,handle);
+  const detail=connectionScopeKey(activeConnectionScope()),key=connKey(name,handle);
   const c=onlyLocal?null:connFor(name,handle),id=serverId(c?.id);
   if(!onlyLocal&&!workspaceManager(ws))return toast("Only an admin or owner can manage workspace connections.");
   // Cycle 13 (357): a missing connection is not a successful removal.
@@ -5783,7 +5809,7 @@ async function disconnectPlatform(name,handle,btn){
     ["provider","platform","handle","status","updated_at","connected_at","last_checked_at","last_refreshed_at",
       "token_expires_at","pending_reconnect","has_token","refresh_supported"].every(field=>row[field]===c[field])&&
     row.publishing_queue?.revision===c.publishing_queue?.revision&&row.publishing_pause_retained===c.publishing_pause_retained;
-  const stillCurrent=()=>active()&&currentSection==="connect"&&detail===connectionScopeKey(connectionScope)&&
+  const stillCurrent=()=>active()&&currentSection==="connect"&&detail===connectionScopeKey(activeConnectionScope())&&
     (!btn||btn.isConnected)&&(onlyLocal?!!connected[key]:workspaceManager(ws)&&connFor(name,handle)===c);
   if(askResolve||!stillCurrent())return;
   return withBusy(btn,async()=>{

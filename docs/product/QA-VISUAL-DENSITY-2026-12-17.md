@@ -68,3 +68,7 @@ Calendar List now uses one shared filter set. The old List status chips were rem
 Queue links to server sign-in once, with separate local guidance for client review and publishing. Sites & Funnels starts with one project chooser for website, funnel, or Link in Bio. The preview remains sandboxed and narrow screens provide a return to the editor. Help documents the email-draft invitation and local site export without promising sending or hosting.
 
 Calendar List now stays selected after reload in the same tab, without keeping the previous search or account filters. After a local reschedule, keyboard focus returns to the same post, even if sorting moves the row. The browser suite covers this at 320/390/871/1440 in both themes.
+
+### Exact Planner and account handoffs
+
+Calendar → Queue now carries the same date, workspace, platform and status shown in the calendar. These filters survive history navigation and reload; New post remains a Draft with the exact intended date and workspace. Saving a Personal draft offers Open in Queue for that exact row. Returning to a connection detail from another workspace now shows the current directory instead of quietly substituting a same-named account. See `qa_planner_exact_handoffs.py` and `qa_connection_history_workspace.py` for isolated browser coverage.
