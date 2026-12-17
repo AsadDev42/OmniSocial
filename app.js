@@ -1344,7 +1344,7 @@ function renderNavCounts(){
 let currentSection="dashboard", connectionScope=null, openedSetupFor="", inviteCopyRecovery=null;
 let websiteDraftInFlight=false,websiteDraftDetour=null;
 let entryConnectionLookup=null;
-let inboxCaptureVisit=0, calendarRouteVisit=0;
+let inboxCaptureVisit=0, calendarRouteVisit=0, libraryRouteVisit=0;
 function cleanConnectionScope(scope){
   if(!scope||typeof scope.handle!=="string"||!Object.hasOwn(LIMITS,scope.platform)||
     !normHandle(scope.handle)||charCount(scope.handle)>120||hasBadChars(scope.handle)||badHandleShape(scope.handle))return null;
@@ -1678,6 +1678,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   const page=needsWorkspaceSetup(name)?"entry":name;
   if(currentSection==="calendar"||page==="calendar")calendarRouteVisit++;
   if(currentSection==="inbox"&&page!=="inbox")inboxCaptureVisit++;
+  if(currentSection==="library"&&page!=="library")libraryRouteVisit++;
   if(currentSection==="queue"&&page!=="queue")resetClientReviewView();
   if(name==="inbox"&&page==="entry"&&manualInboxBlock())clearBlockedInboxSurface();
   paintRouteLocks();
@@ -10901,9 +10902,63 @@ function buildPostCsvReview(items,saved=false){
   paint();
   return section;
 }
+const POST_CSV_MAPPING_FIELDS=[
+  ["platform","Platform",true],["text","Caption",true],["account","Account"],["date","Date"],
+  ["time","Time"],["timezone","Time zone"]
+];
+const POST_CSV_DIRECT_FIELDS=new Set(["status","comment","media","recycle","post_type","variants",
+  "result_reach","result_saves","result_clicks","youtube_title","recycle_until",
+  "workspace","workspace_id","workspace_name","team","team_id"]);
+let postsCsvAttempt=0;
+function postsCsvContext(){
+  try{return JSON.stringify([currentSection,libraryRouteVisit,personalSyncScope(),localStorage.getItem("sm-backend"),
+    localStorage.getItem("sm-local-owner")]);}catch{return "";}
+}
+async function mapPostsCsvHeaders(raw,known){
+  const details=document.createElement("div"), grid=document.createElement("div"), hint=document.createElement("p"),
+    error=document.createElement("p");
+  grid.className="post-csv-map-fields";
+  hint.className="sub";
+  hint.textContent="Choose the source for each field. Recognized columns like status and first comment stay as they are. Other unmapped columns are ignored. Dates without a time zone use Asia/Karachi.";
+  error.className="field-error";error.setAttribute("role","alert");error.hidden=true;
+  const fields=POST_CSV_MAPPING_FIELDS.map(([key,name,required])=>{
+    const label=document.createElement("label"), span=document.createElement("span"), select=document.createElement("select");
+    span.className="flabel";span.textContent=name;select.setAttribute("aria-required",String(!!required));
+    select.add(new Option(required?"Choose a column":"Do not import",""));
+    for(let i=0;i<raw.length;i++){
+      if(POST_CSV_DIRECT_FIELDS.has(known[i]))continue;
+      const name=String(raw[i]).trim().slice(0,100)||"No header";
+      select.add(new Option("Column "+(i+1)+": "+name,String(i)));
+    }
+    const match=known.indexOf(key);
+    if(match>=0)select.value=String(match);
+    select.addEventListener("change",()=>{error.hidden=true;});
+    label.append(span,select);grid.append(label);
+    return {key,name,select,required};
+  });
+  details.append(hint,grid,error);
+  let mapped=null;
+  const accept=await askConfirm("Match columns in this Posts CSV",{details,safeDefault:true,okLabel:"Review drafts",
+    beforeAccept(){
+      const used=new Set(),result=known.map(key=>POST_CSV_DIRECT_FIELDS.has(key)?key:"");
+      for(const {key,name,select,required} of fields){
+        const position=select.value;
+        if((required&&!position)||(position&&used.has(position))){
+          error.textContent=position?"Use a different column for "+name+".":"Choose a column for "+name+".";
+          error.hidden=false;select.focus();return false;
+        }
+        if(position){used.add(position);result[Number(position)]=key;}
+      }
+      mapped=result;return true;
+    }});
+  return accept?mapped:null;
+}
 function importCSV(input,kind){
   const file=input.files[0];input.value="";if(!file)return;
   const outcome=kind==="posts"?document.getElementById("post-csv-review"):null;
+  const attempt=outcome?++postsCsvAttempt:0,context=outcome?postsCsvContext():"";
+  const customCurrent=()=>context&&currentSection==="library"&&context===postsCsvContext()&&attempt===postsCsvAttempt;
+  const mappingChanged=()=>toast("The Library or browser account changed. Choose the file again. No posts were added.");
   if(outcome){outcome.hidden=true;outcome.replaceChildren();}
   if(file.size>10485760)return toast("Choose a file under 10 MB.");
   file.text().then(async t=>{
@@ -10911,14 +10966,20 @@ function importCSV(input,kind){
     if(!rows)return toast("The CSV has invalid quotes. Fix the file and try again. Nothing was imported."); /* Cycle 38 (930) */ /* Cycle 37 (911) */
     if(rows.length<2)return toast("The CSV contains no rows after the header.");
     const headAliases38={caption:"text",post_text:"text",content:"text",message:"text",platform_name:"platform",channel:"platform",network:"platform",account_handle:"account",account_name:"account",handle:"account",username:"account",first_comment:"comment",media_link:"media",media_url:"media",image_url:"media",video_url:"media",image:"media",photo_url:"media",posttype:"post_type",type:"post_type",time_zone:"timezone",tz:"timezone",from:"from_account",sender_account:"from_account",website:"website_issue",issue:"website_issue",next:"next_action",reach:"result_reach",saves:"result_saves",clicks:"result_clicks",scheduled_date:"date",schedule_date:"date",publish_date:"date",post_date:"date",scheduled_time:"time",publish_time:"time",brand_name:"brand",company:"brand",dm_date:"date",sent_date:"date",caption_text:"text",post_caption:"text",social_platform:"platform",social_network:"platform",account_username:"account",profile_handle:"account",brand_handle:"brand",scheduled_at:"date",publish_at:"date"}; /* Cycle 40 (970) */ /* Cycle 39 (952): doosray tools walay header bhi chaltay hain */
-    const head=rows[0].map(h=>{const k=String(h).trim().toLowerCase().replace(/[\s-]+/g,"_");return headAliases38[k]||k;}); /* Cycle 38 (928): Post Type / First comment walay header bhi chaltay hain */
+    let head=rows[0].map(h=>{const k=String(h).trim().toLowerCase().replace(/[\s-]+/g,"_");return Object.hasOwn(headAliases38,k)?headAliases38[k]:k;}); /* Cycle 38 (928): Post Type / First comment walay header bhi chaltay hain */
     /* Cycle 25 (664): duplicate header par pehla column chup chaap
        jeet jata tha, doosra data ghayab ho jata tha */
     const dupHead=head.filter((h,i)=>h&&head.indexOf(h)!==i);
     if(dupHead.length)return toast("Duplicate CSV header: "+dupHead[0]+". Keep one of each header and import again.");
     const required=kind==="posts"?["platform","text"]:["brand"];
-    const absent=required.filter(h=>!head.includes(h));
-    if(absent.length)return toast("Missing CSV column"+(absent.length===1?": ":"s: ")+absent.join(", ")+". Nothing was imported.");
+    const absent=required.filter(h=>!head.includes(h)),mapped=kind==="posts"&&absent.length>0;
+    if(mapped){
+      if(!customCurrent())return mappingChanged();
+      if(head.length>80)return toast("For custom mapping, choose a CSV with 80 columns or fewer.");
+      head=await mapPostsCsvHeaders(rows[0],head);
+      if(!customCurrent())return mappingChanged();
+      if(!head)return toast("Column mapping canceled. No posts were added.");
+    }else if(absent.length)return toast("Missing CSV column"+(absent.length===1?": ":"s: ")+absent.join(", ")+". Nothing was imported.");
     /* Cycle 26 (683): export par formula rok ke liye laga
        apostrophe wapis import par caption ka hisa nahi banta */
     /* Cycle 34 (854): " '=x" aur "'=x" export par do apostrophe
@@ -11032,9 +11093,9 @@ function importCSV(input,kind){
           +(unavailableAccounts?" "+plural(unavailableAccounts,"record has an unavailable account","records have unavailable accounts")+".":"")
           +(scheduleChecks?" "+plural(scheduleChecks,"schedule needs","schedules need")+" review.":"")
           +(skipped||duplicates||teamRows?" "+plural(skipped+duplicates+teamRows,"row is","rows are")+" excluded (invalid, duplicate or Team).":"");
-        if(!(await askConfirm(title,{safeDefault:true,okLabel:"Import drafts",details:buildPostCsvReview(rowReview)}))){
-          publishReview();return toast("Import canceled. No posts were added.");
-        }
+        const accepted=await askConfirm(title,{safeDefault:true,okLabel:"Import drafts",details:buildPostCsvReview(rowReview)});
+        if(mapped&&!customCurrent())return mappingChanged();
+        if(!accepted){publishReview();return toast("Import canceled. No posts were added.");}
         if(JSON.stringify(posts)!==baseline||localStorage.getItem("sm-posts")!==storedBaseline){
           publishReview();return toast("The queue changed. Reload and choose the CSV again to review a fresh import.");
         }

@@ -64,7 +64,12 @@ with sync_playwright() as pw:
   imp('posts',pcsv,'3 duplicates skipped')
   imp('posts','platform,caption,text\nInstagram,duplicate alias header,test\n','Duplicate CSV header')
   imp('posts','platform,text\nInstagram,"unterminated','invalid quotes')
-  imp('posts','foo,bar\nInstagram,not a valid header\n','Missing CSV columns: platform, text')
+  before=raw('sm-posts')
+  l('input[data-act=importCSV][data-args*="posts"]').set_input_files(fixture('custom.csv','foo,bar\nInstagram,custom heading\n'))
+  expect(l('#ask-msg')).to_have_text('Match columns in this Posts CSV')
+  l('#ask-cancel').press('Enter')
+  expect(l('#toast')).to_contain_text('Column mapping canceled')
+  assert raw('sm-posts')==before
   imp('posts','platform,text,workspace_id\nInstagram,External team row,44\n','1 Team row not imported')
   imp('posts','platform,text,status,date,time,timezone,account\nInstagram,Fixture false posted,posted,,,UTC,@qa\nInstagram,Fixture future,posted,2028-01-01,12:00,UTC,@qa\nInstagram,DST fixture,ready,2027-03-14,02:30,America/New_York,@qa\n','3 added as personal drafts',review=True)
   r={x['text']:x for x in raw('sm-posts')}

@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Map custom posts CSV headings before draft review
+
+- [Custom column browser proof](QA-MAP-CUSTOM-POSTS-CSV.md): choose exact source columns if Platform or Caption is unrecognized, then use the same draft review. Standard CSVs still go directly to review. Team exclusions, exact account checks, and cancellation stay in force, including navigating Back and Forward.
+
 ## Dec 18 — Start an import with a Posts CSV template
 
 - [Download/re-import proof](QA-DOWNLOAD-POSTS-CSV-TEMPLATE.md): one template action beside Library import, even before the first post. Example stays a Personal Draft with no account or date. The download never reads existing records or contacts a provider.
