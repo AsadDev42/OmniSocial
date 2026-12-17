@@ -25,6 +25,7 @@ const { createMediaRouter } = require('./media-routes');
 const { createOAuthChannelsRouter } = require('./channels/oauth-routes');
 const { createPlugsAutomationsRouter } = require('./plugs-routes');
 const { createLiveAnalyticsRouter } = require('./live-analytics-routes');
+const { createAiSocialOsRouter } = require('./agents/ai-routes');
 const { createRssFeed, listRssFeeds, updateRssFeed, deleteRssFeed, pollFeedById } = require('./rss-poller');
 const { createWebhook, listWebhooks, updateWebhook, deleteWebhook, testWebhook, listWebhookDeliveries } = require('./webhooks-dispatcher');
 const { createShortLink, listShortLinks, deleteShortLink, getShortLinkStats, recordClickAndResolve } = require('./shortlinks');
@@ -5494,6 +5495,16 @@ function createApp(db, options = {}) {
     audit,
   }));
   app.use(createLiveAnalyticsRouter(db, {
+    jwtSecret: secret,
+    encryptionKey: encKey,
+    requireAuth,
+    resolveWorkspaceFor,
+    fetchImpl: options.fetchImpl,
+    lookupImpl: options.lookupImpl,
+  }));
+
+  // 15. Phase 5 — Multi-Agent Social OS, Copilot & AI Creation Studio (/api/ai/*)
+  app.use(createAiSocialOsRouter(db, {
     jwtSecret: secret,
     encryptionKey: encKey,
     requireAuth,

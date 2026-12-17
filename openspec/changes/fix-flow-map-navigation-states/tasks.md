@@ -30,6 +30,6 @@
 ## 6. Chunk 6 — Incremental Phase 3–6 Wiring (From Archived WIP `cf7b741`)
 - [x] 6.1 Wire Phase 3 (Media Storage + `media-routes.js` + `media-studio.js`) cleanly + pass `phase3-media-storage.test.js` & full suite
 - [x] 6.2 Wire Phase 4 (Native OAuth Channels, Plugs & Live Analytics routes + adapters) cleanly + pass all `phase4-*.test.js` & full suite
-- [ ] 6.3 Wire Phase 5 (Multi-Agent AI Studio `ai-routes.js` + `copilot-ui.js`) cleanly + pass `phase5-ai-studio.test.js` & full suite
+- [x] 6.3 Wire Phase 5 (Multi-Agent AI Studio `ai-routes.js` + `copilot-ui.js`) cleanly + pass `phase5-ai-studio.test.js` & full suite
 - [ ] 6.4 Wire Phase 6 (Enterprise SSO/Billing/Notifications `enterprise-routes.js` + `i18n-rtl.js`) cleanly + pass `phase6-enterprise.test.js` & full suite (keeping Voice paused/opt-in per owner policy)
 - [ ] 6.5 Final live browser click-through QA + full `workflow-gate --full` + `npm test` + clean commits
