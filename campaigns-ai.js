@@ -1060,7 +1060,7 @@
     const escListPreview = getEscalateList().slice(0, 6).join(", ");
 
     pane.innerHTML = `
-      <div class="mod-notice"><b>Consent, disclosure &amp; voice status:</b> AI DM Assistant and Comment-to-DM flows run draft-first in this browser. Opt-out words stop replies before any action or model call, and escalation words pause automation for a human teammate. <b>Voice notes and audio call agents remain paused and on hold per owner request.</b></div>
+      <div class="mod-notice"><b>Consent, disclosure &amp; voice status:</b> This browser previews AI DM and Comment-to-DM flows. It does not receive or send messages. Opt-out words stop replies before any action or model call, and escalation words pause automation for a human teammate. <b>Voice notes and audio call agents remain paused and on hold per owner request.</b></div>
 
       <p class="hintline" id="dm-save-status" role="status" aria-live="polite"></p>
       <div class="mod-split mb4">

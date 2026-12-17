@@ -24,7 +24,7 @@ test('Temporal CRS (post-clock.js) rejects missing, non-string, blank, and padde
   assert.equal(postClock.classify('2026-10-25', '01:30', 'Antarctica/Troll').kind, 'repeated');
 });
 
-test('SQLite ER diagram (database-er.drawio) covers all 80 persistent SQLite tables with valid topology', () => {
+test('SQLite ER diagram (database-er.drawio) covers all persistent SQLite tables with valid topology', () => {
   const schemaSources = [
     path.join(ROOT, 'backend', 'src', 'schema.sql'),
     path.join(ROOT, 'backend', 'src', 'db.js'),
@@ -47,7 +47,7 @@ test('SQLite ER diagram (database-er.drawio) covers all 80 persistent SQLite tab
   const extra = [...erTables].filter((t) => !sqlTables.has(t)).sort();
   assert.deepEqual(missing, [], `Missing SQLite tables in database-er.drawio: ${missing.join(', ')}`);
   assert.deepEqual(extra, [], `Unexpected tables in database-er.drawio: ${extra.join(', ')}`);
-  assert.equal(erTables.size, 80, 'database-er.drawio must contain all 80 persistent SQLite tables');
+  assert.equal(erTables.size, sqlTables.size, 'database-er.drawio must contain every persistent SQLite table');
 
   // Verify every edge connects existing cell IDs (zero dangling edges) and zero duplicate IDs
   const allIds = [];
@@ -122,15 +122,15 @@ test('Live layout geometry contracts prevent 1024px website header overflow, Com
   assert.ok(rev && techDiag.includes(`sw.js ${rev}`), `technical-architecture.drawio must match sw.js revision (${rev})`);
 });
 
-test('GIS QA v30 parity: ER columns, zero diagram overlaps, SVG 17-symbol sprite, and direct-connection invalid-date CRS guard', () => {
+test('GIS schema parity: ER columns, zero diagram overlaps, SVG 17-symbol sprite, and direct-connection invalid-date CRS guard', () => {
   const { MIGRATIONS, openDb } = require('../src/db');
   const { encryptToken, loadKey } = require('../src/crypto-box');
   const { publishGuard } = require('../src/scheduler');
 
   // 1. ER diagram covers v25-v30 columns and has zero top-level bounding-box overlaps
   const erXml = fs.readFileSync(path.join(ROOT, 'docs', 'product', 'diagrams', 'database-er.drawio'), 'utf8');
-  for (const col of ['posts.youtube_title', 'posts.recycle_until', 'share_links.review_binding', 'share_links.review_scope', 'whatsapp_thread_meta.assignee_member_id']) {
-    assert.ok(erXml.includes(`id="${col}"`), `database-er.drawio missing v30 column cell: ${col}`);
+  for (const col of ['posts.youtube_title', 'posts.recycle_until', 'share_links.review_binding', 'share_links.review_scope', 'whatsapp_thread_meta.assignee_member_id', 'whatsapp_rule_drafts.revision']) {
+    assert.ok(erXml.includes(`id="${col}"`), `database-er.drawio missing required column cell: ${col}`);
   }
   const boxes = [];
   for (const m of erXml.matchAll(/<mxCell\b[^>]*\bid="([^"]+)"[^>]*\bvertex="1"[^>]*\bparent="1"[^>]*><mxGeometry\b([^>]*)\/>/g)) {
@@ -141,7 +141,8 @@ test('GIS QA v30 parity: ER columns, zero diagram overlaps, SVG 17-symbol sprite
       boxes.push({ id: m[1], x1: x, y1: y, x2: x + w, y2: y + h });
     }
   }
-  assert.equal(boxes.length, 80, 'All 80 ER table boxes must have valid coordinates');
+  const tableNodes = [...erXml.matchAll(/<mxCell\b[^>]*\bid="([^"]+)"[^>]*\bvertex="1"[^>]*\bparent="1"/g)].length;
+  assert.equal(boxes.length, tableNodes, 'Every ER table must have a box with valid coordinates');
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i], b = boxes[j];

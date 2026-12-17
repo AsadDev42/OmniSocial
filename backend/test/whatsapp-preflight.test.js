@@ -48,5 +48,12 @@ test('Cross-origin preflight describes exactly the three existing WhatsApp POST 
   assert.equal((await preflight(path.replace('/1/','/0/')+'assign')).status,404);
   assert.equal((await preflight(path.replace('conversation-1','bad.id')+'assign')).status,404);
   assert.equal((await preflight(path+'reply','POST',allowed,'authorization,x-unlisted')).status,403);
+  const drafts = '/api/workspaces/1/whatsapp/rule-drafts';
+  assert.equal((await preflight(drafts,'GET')).status,204);
+  assert.equal((await preflight(drafts,'POST')).status,405);
+  assert.equal((await preflight(drafts+'/keyword','PUT')).status,204);
+  assert.equal((await preflight(drafts+'/keyword','GET')).status,405);
+  assert.equal((await preflight(drafts+'/unknown','PUT')).status,404);
+  assert.equal((await preflight(drafts+'/keyword','PUT','https://unlisted.fixture.invalid')).status,403);
   assert.equal(companionCalls,0);
 });

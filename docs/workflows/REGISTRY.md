@@ -24,7 +24,7 @@
 - [x] Offline service worker & CSP headers (`sw.js`, 15 HTML pages)
 
 ### Data Layer Scanned
-- [x] All 80 SQLite tables & 34 migrations (`backend/src/db.js`, `PRAGMA user_version = 34`)
+- [x] All 81 SQLite tables & 35 migrations (`backend/src/db.js`, `PRAGMA user_version = 35`). The new table stores shared WhatsApp drafts only; this does not verify live rules or delivery.
 - [x] All 4 PostgreSQL migrations (`whatsapp-tool/apps/api/migrations/0001..0004_*.sql`)
 - [x] All status enums, foreign keys, and SQLite triggers (`keep_carousel_references_with_draft`, `workspace_assignee_no_viewers`, `trg_*_updated`)
 - [x] All client storage namespaces (`localStorage` `sm-*`, `sessionStorage`, IndexedDB `omnisocial-media-v1`, OPFS)

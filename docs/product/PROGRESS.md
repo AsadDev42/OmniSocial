@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 17 — Shared WhatsApp rule drafts (r214)
+
+- Bound workspace owners and admins can now save four shared draft types and test them against fictional events. Browser-only drafts stay separate. Conflict, role, and exact binding checks passed; the companion did not send anything.
+- The browser no longer calls unpaused conversations “Automation active.” Comment-to-DM setup identifies the separate webhook and worker requirements.
+- Real delivery, workspace rule execution and the full redesign remain open. See [the operation register](COMPETITOR-OPERATIONS.md#chunk-19b--shared-workspace-rule-drafts).
+
 ## Dec 17 — Automation rules and account binding (r213)
 
 - WhatsApp: four local rule drafts, independent pause, and fictional-event previews. Preview never sends or schedules. Shared WhatsApp rule management is still separate and unverified.

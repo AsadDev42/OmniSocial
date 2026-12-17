@@ -132,7 +132,7 @@ async function bootFullParityServer(t, opts = {}) {
   return { db, base, req, register, encryptionKey, mediaDir };
 }
 
-test('Migration #34 upgrades cleanly from v33 to v34 creating all 80 persistent SQLite tables', () => {
+test('Migrations #34–35 upgrade v33 to v35 and create all 81 persistent SQLite tables', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-v34-mig-'));
   try {
     const dbFile = path.join(dir, 'v33.sqlite');
@@ -144,17 +144,18 @@ test('Migration #34 upgrades cleanly from v33 to v34 creating all 80 persistent 
 
     const upgraded = openDb(dbFile);
     try {
-      assert.equal(MIGRATIONS.length, 34);
-      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 34);
+      assert.equal(MIGRATIONS.length, 35);
+      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 35);
 
       const tables = upgraded
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
         .all()
         .map((r) => r.name);
-      assert.equal(tables.length, 80, `Expected 80 tables in v34, got ${tables.length}`);
+      assert.equal(tables.length, 81, `Expected 81 tables in v35, got ${tables.length}`);
 
       const tableSet = new Set(tables);
       for (const expectedTable of [
+        'whatsapp_rule_drafts',
         'media_assets',
         'workspace_oauth_apps',
         'oauth_pkce_states',

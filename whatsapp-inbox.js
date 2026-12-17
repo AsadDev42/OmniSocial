@@ -83,7 +83,8 @@
       </div>
       <details class="wa-guide" id="wa-rule-preview" hidden>
         <summary>Test automation rules</summary>
-        <p class="hintline">Save to keep this rule draft after reloading. This browser-only preview uses a fictional event and never sends or schedules a message.</p>
+        <p class="hintline" id="wa-rule-scope"></p>
+        <p class="hintline" id="wa-rule-load-state" role="status" hidden></p>
         <form id="wa-rule-form">
           <label for="wa-rule-kind" class="flabel">Rule</label>
           <select id="wa-rule-kind">
@@ -580,6 +581,107 @@
     followup: "Test event: a follow-up is due."
   });
   let localRules = {}, ruleBaseline = null, ruleStorageReady = false, editingRule = "welcome";
+  let workspaceRuleScope = null;
+  const ruleScopeLabel = $("wa-rule-scope"), ruleLoadState = $("wa-rule-load-state");
+  const browserRuleLabel = "Save to keep this rule draft after reloading. This browser-only preview uses a fictional event and never sends or schedules a message.";
+  const workspaceRuleLabel = "Save drafts for workspace owners and admins. Preview and pause only affect fictional tests here, never your companion settings.";
+  const ruleScopeCurrent = view => view && view === workspaceRuleScope && liveCurrent(view.live);
+  const canEditRule = () => localMode || (ruleScopeCurrent(workspaceRuleScope) && workspaceRuleScope.stamp);
+  function ruleLoadMessage(message = "") {
+    ruleLoadState.hidden = !message;
+    ruleLoadState.textContent = message;
+  }
+  function setRuleView(mode) {
+    rulePanel.hidden = !mode;
+    rulePanel.open = false;
+    rulePanel.querySelector("summary").textContent = mode === "workspace" ? "Workspace automation drafts" : "Test automation rules";
+    ruleScopeLabel.textContent = mode === "workspace" ? workspaceRuleLabel : browserRuleLabel;
+    ruleForm.hidden = mode === "workspace";
+    ruleLoadMessage();
+    showRuleResult();
+    ruleStatus.textContent = "";
+  }
+  function clearWorkspaceRuleView() {
+    if (!workspaceRuleScope) return;
+    workspaceRuleScope = null;
+    localRules = {};
+    paintLocalRule();
+    if (!localMode) setRuleView(null);
+  }
+  function enableWorkspaceRuleView(live) {
+    const candidate = workspaces.find(w => String(w.id) === picker.value);
+    if (!["owner", "admin"].includes(candidate?.role)) return;
+    workspaceRuleScope = {
+      live, path: live.path.replace(/inbox$/, "rule-drafts"), workspace: Number(candidate.id),
+      stamp: "", busy: false, revisions: new Map()
+    };
+    localRules = {};
+    editingRule = "welcome";
+    paintLocalRule();
+    setRuleView("workspace");
+  }
+  function validWorkspaceRule(draft) {
+    return draft && Object.hasOwn(ruleEvents, draft.kind) && typeof draft.reply === "string" &&
+      draft.reply.length <= 1000 && typeof draft.keyword === "string" && draft.keyword.length <= 60 &&
+      typeof draft.paused === "boolean" && Number.isSafeInteger(draft.revision) && draft.revision > 0;
+  }
+  rulePanel.addEventListener("toggle", async () => {
+    const view = workspaceRuleScope;
+    if (!rulePanel.open || !ruleScopeCurrent(view) || view.stamp || view.busy) return;
+    view.busy = true;
+    ruleLoadMessage("Loading workspace drafts…");
+    try {
+      const data = await beFetch(view.path, { quietRead: true, cache: "no-store", redirect: "error" });
+      if (!ruleScopeCurrent(view)) return;
+      if (data?.workspaceId !== view.workspace || data.draftOnly !== true || !/^[\da-f]{64}$/.test(data.stamp || "") ||
+          !Array.isArray(data.drafts) || data.drafts.length > 4 || !data.drafts.every(validWorkspaceRule) ||
+          new Set(data.drafts.map(d => d.kind)).size !== data.drafts.length) throw new Error("Invalid workspace draft response");
+      view.stamp = data.stamp;
+      for (const draft of data.drafts) {
+        localRules[draft.kind] = { reply: draft.reply, keyword: draft.keyword, paused: draft.paused };
+        view.revisions.set(draft.kind, draft.revision);
+      }
+      paintLocalRule();
+      ruleLoadMessage();
+      ruleForm.hidden = false;
+    } catch (error) {
+      if (ruleScopeCurrent(view)) ruleLoadMessage(error?.status === 403 ?
+        "Only a workspace owner or admin can manage these drafts." :
+        "Couldn’t load workspace drafts. Close and reopen this panel to retry.");
+    } finally { view.busy = false; }
+  });
+  async function saveWorkspaceRule(current) {
+    const view = workspaceRuleScope, kind = editingRule;
+    if (!ruleScopeCurrent(view) || view.busy || !view.stamp) return;
+    const revision = view.revisions.get(kind) || 0;
+    view.busy = true;
+    ruleSave.disabled = true;
+    try {
+      const data = await beFetch(view.path + "/" + kind, {
+        method: "PUT", redirect: "error", body: JSON.stringify({ ...current, stamp: view.stamp, revision })
+      });
+      if (!ruleScopeCurrent(view)) return;
+      const draft = data?.draft;
+      if (data?.workspaceId !== view.workspace || data.stamp !== view.stamp || data.draftOnly !== true ||
+          !validWorkspaceRule(draft) || draft.kind !== kind || draft.revision !== revision + 1 ||
+          draft.reply !== current.reply || draft.keyword !== current.keyword || draft.paused !== current.paused) {
+        throw new Error("Invalid workspace draft response");
+      }
+      localRules[kind] = current;
+      view.revisions.set(kind, draft.revision);
+      ruleStatus.textContent = JSON.stringify(ruleDraft()) === JSON.stringify(current) ?
+        "Workspace draft saved. Live automation is unchanged." : "Earlier draft saved. Your latest edits aren’t saved yet.";
+    } catch (error) {
+      if (ruleScopeCurrent(view) && error?.status === 403) {
+        clearWorkspaceRuleView();
+      } else if (ruleScopeCurrent(view)) ruleStatus.textContent = error?.status === 409 ?
+        "The saved draft or workspace binding changed. Copy your text before reloading." :
+        "Couldn’t save the workspace draft. Your text is still here.";
+    } finally {
+      view.busy = false;
+      if (ruleScopeCurrent(view)) ruleSave.disabled = false;
+    }
+  }
   const ruleField = (value, max) => typeof value === "string" ? value.slice(0, max) : "";
   function loadLocalRules() {
     localRules = {};
@@ -616,10 +718,12 @@
     ruleSample.value = "";
     rulePaused.checked = saved.paused;
     showRuleResult();
-    ruleStatus.textContent = ruleStorageReady ? "" : "Browser storage is unavailable. You can still preview a rule.";
+    ruleSave.disabled = false;
+    ruleStatus.textContent = !localMode || ruleStorageReady ? "" : "Browser storage is unavailable. You can still preview a rule.";
   }
   ruleKind.addEventListener("change", () => {
-    if (!localMode || !Object.hasOwn(ruleEvents, ruleKind.value)) return;
+    if (!canEditRule() || !Object.hasOwn(ruleEvents, ruleKind.value)) return;
+    if (workspaceRuleScope?.busy) { ruleKind.value = editingRule; return; }
     if (JSON.stringify(ruleDraft()) !== JSON.stringify(localRules[editingRule] || blankRule())) {
       ruleKind.value = editingRule;
       ruleStatus.textContent = "Save this draft before switching rules.";
@@ -634,7 +738,8 @@
     ruleStatus.textContent = "";
   });
   ruleSave.addEventListener("click", () => {
-    if (!localMode) return;
+    if (!canEditRule()) return;
+    if (!localMode) { void saveWorkspaceRule(ruleDraft()); return; }
     const next = { ...localRules, [editingRule]: ruleDraft() };
     try {
       if (!ruleStorageReady || localStorage.getItem(LOCAL_RULES_KEY) !== ruleBaseline) {
@@ -652,7 +757,7 @@
   });
   ruleForm.addEventListener("submit", e => {
     e.preventDefault();
-    if (!localMode) return;
+    if (!canEditRule()) return;
     const rule = ruleDraft();
     if (rule.paused) showRuleResult("This rule is paused. Nothing would run for this test event.");
     else if (!rule.reply.trim()) showRuleResult("Write a reply to preview this rule.");
@@ -663,12 +768,7 @@
   });
 
   function syncLocalButton() {
-    rulePanel.hidden = !localMode;
-    if (!localMode) {
-      rulePanel.open = false;
-      showRuleResult();
-      ruleStatus.textContent = "";
-    }
+    setRuleView(localMode ? "local" : null);
     $("wa-inbox-title").textContent = localMode ? "Local WhatsApp inbox" : "Shared WhatsApp Inbox";
     localBtn.textContent = localMode ? "Exit local inbox" : "Open local workspace inbox";
     localBtn.setAttribute("aria-pressed", String(localMode));
@@ -1092,7 +1192,7 @@
       botBadge.className = "meta-text";
       takeoverBtn.textContent = activeMeta.humanTakeover ? "End test takeover" : "Test takeover";
     } else {
-      botBadge.textContent = activeMeta.humanTakeover ? "Human handling · Bot paused" : "Automation active";
+      botBadge.textContent = activeMeta.humanTakeover ? "Human handling · Bot paused" : "Not paused for this conversation";
       botBadge.className = activeMeta.humanTakeover ? "mod-badge warn" : "mod-badge ok";
       takeoverBtn.textContent = activeMeta.humanTakeover ? "Resume automation" : "Take over";
     }
@@ -1148,6 +1248,7 @@
     paintThreadBar();
   }
   function clear() {
+    clearWorkspaceRuleView();
     stopLiveInbox();
     stopCswTicker();
     rows = [];
@@ -1583,6 +1684,7 @@
       liveInbox = { ctx, seq, path, delay: liveDelay, busy: false, listCursor: historyCursor(data.nextCursor) };
       paintListHistory(liveInbox);
       scheduleLiveInbox();
+      enableWorkspaceRuleView(liveInbox);
       if (!rows.length) {
         paintEmptyWorkspaceInbox();
         return;
@@ -1627,10 +1729,10 @@
     triageFilter = "all";
     searchQuery = "";
     searchInput.value = "";
+    clear();
     syncLocalButton();
     loadLocalRules();
     paintLocalRule();
-    clear();
     setInboxError("");
     rows = loadLocalThreads();
     saveLocalThreads(rows);

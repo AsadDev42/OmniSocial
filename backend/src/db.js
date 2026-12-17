@@ -1888,6 +1888,20 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_voice_hitl_proposals_ws ON voice_hitl_proposals(workspace_id, status, created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_voice_hitl_proposals_post ON voice_hitl_proposals(post_id, status);
   `,
+  // Draft-only WhatsApp rules. No scheduler or provider consumes this table.
+  `
+  CREATE TABLE whatsapp_rule_drafts (
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    origin TEXT NOT NULL,
+    installation TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('welcome','keyword','away','followup')),
+    reply TEXT NOT NULL CHECK (length(reply) <= 1000),
+    keyword TEXT NOT NULL CHECK (length(keyword) <= 60 AND (kind = 'keyword' OR keyword = '')),
+    paused INTEGER NOT NULL CHECK (paused IN (0, 1)),
+    revision INTEGER NOT NULL CHECK (revision > 0),
+    PRIMARY KEY (workspace_id, origin, installation, kind)
+  );
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

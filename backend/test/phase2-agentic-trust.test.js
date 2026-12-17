@@ -95,7 +95,7 @@ test('Phase 2 Migration #33: upgrades cleanly from v32 creating all Phase 2 tabl
 
     const upgraded = openDb(file);
     try {
-      assert.equal(MIGRATIONS.length, 34);
+      assert.match(MIGRATIONS[32], /CREATE TABLE IF NOT EXISTS evidence_ledger/i);
       assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, MIGRATIONS.length);
 
       const tables = new Set(

@@ -1,4 +1,5 @@
 'use strict';
+const { createHmac } = require('node:crypto');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const cancelBody = async (res) => { if (res?.body && typeof res.body.cancel === 'function') await res.body.cancel().catch(() => {}); };
@@ -67,13 +68,14 @@ const allowedMessage = (row, id) => row && typeof row.id === 'string' && row.id.
 
 function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch }) {
   const binding = config(env);
-  const guard = (req, res, { needConversation = false } = {}) => {
+  const guard = (req, res, { needConversation = false, managerOnly = false } = {}) => {
     res.set('Cache-Control', 'no-store');
     const { id, conversationId } = req.params;
     const reject = (status, code, error) => { res.status(status).json({ code, error }); return null; };
     const role = () => memberRole(db, Number(id), req.userId);
     const canRead = () => READ_ROLES.has(role());
     if (!/^[1-9]\d{0,14}$/.test(id) || !canRead()) return reject(403, 'whatsapp_forbidden', 'Your workspace role cannot open this inbox.');
+    if (managerOnly && !NOTE_ROLES.has(role())) return reject(403, 'whatsapp_forbidden', 'Only workspace owners and admins can manage rule drafts.');
     if (!binding || binding.workspace !== id) return reject(503, 'whatsapp_unavailable', 'WhatsApp inbox is not configured for this workspace.');
     if ((needConversation || conversationId !== undefined) && !ID.test(conversationId || '')) {
       return reject(404, 'whatsapp_not_found', 'WhatsApp conversation not found.');
@@ -580,7 +582,61 @@ function registerWhatsAppInbox(app, db, { requireAuth, env, fetchImpl = fetch })
     }
   }
 
+  // Draft-only persistence. These rows are deliberately not read by any
+  // automation engine, and neither route calls the companion.
+  const ruleKinds = new Set(['welcome', 'keyword', 'away', 'followup']);
+  const ruleScope = ctx => [ctx.wsNum, binding.origin, binding.installation];
+  const ruleStamp = ctx => createHmac('sha256', binding.key).update(JSON.stringify(ruleScope(ctx))).digest('hex');
+  const ruleWhere = 'workspace_id=? AND origin=? AND installation=?';
+  const ruleHandlers = (req, res) => {
+    const ctx = guard(req, res, { managerOnly: true });
+    if (!ctx) return;
+    const stamp = ruleStamp(ctx);
+    const keys = ruleScope(ctx);
+    const projection = 'SELECT kind, reply, keyword, paused, revision FROM whatsapp_rule_drafts';
+    const ruleView = row => ({ ...row, paused: Boolean(row.paused) });
+    if (Object.keys(req.query).length > 0) return ctx.reject(400, 'whatsapp_invalid_rule_draft', 'Invalid rule draft request.');
+    if (req.method === 'GET') {
+      const drafts = db.prepare(projection + ' WHERE ' + ruleWhere).all(...keys).map(ruleView);
+      return res.json({ workspaceId: ctx.wsNum, stamp, draftOnly: true, drafts });
+    }
+    const kind = req.params.kind;
+    const body = req.body;
+    if (!ruleKinds.has(kind) || !body || typeof body !== 'object' || Array.isArray(body) ||
+        Object.keys(body).length !== 5 || !Number.isSafeInteger(body.revision) || body.revision < 0 ||
+        typeof body.stamp !== 'string' || !/^[\da-f]{64}$/.test(body.stamp) ||
+        typeof body.reply !== 'string' || body.reply.length > 1000 || NOTE_CONTROLS.test(body.reply) ||
+        typeof body.keyword !== 'string' || body.keyword.length > 60 || NOTE_CONTROLS.test(body.keyword) ||
+        (kind !== 'keyword' && body.keyword !== '') || typeof body.paused !== 'boolean') {
+      return ctx.reject(400, 'whatsapp_invalid_rule_draft', 'Invalid rule draft or revision.');
+    }
+    if (stamp !== body.stamp) return ctx.reject(409, 'whatsapp_rule_draft_changed', 'The workspace binding changed. Reload before saving.');
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const current = db.prepare(projection + ' WHERE ' + ruleWhere + ' AND kind=?').get(...keys, kind);
+      if ((current?.revision || 0) !== body.revision) {
+        db.exec('ROLLBACK');
+        return ctx.reject(409, 'whatsapp_rule_draft_changed', 'Someone saved a newer draft. Reload before saving.');
+      }
+      const revision = body.revision + 1;
+      const values = { kind, reply: body.reply, keyword: body.keyword, paused: body.paused, revision };
+      db.prepare(`INSERT INTO whatsapp_rule_drafts(workspace_id, origin, installation, kind, reply, keyword, paused, revision)
+        VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(workspace_id, origin, installation, kind)
+        DO UPDATE SET reply=excluded.reply, keyword=excluded.keyword, paused=excluded.paused, revision=excluded.revision`)
+        .run(...keys, kind, body.reply, body.keyword, body.paused ? 1 : 0, revision);
+      audit(db, ctx.wsNum, req.userId, 'whatsapp.rule_draft_saved', kind);
+      db.exec('COMMIT');
+      return res.json({ workspaceId: ctx.wsNum, stamp, draftOnly: true, draft: values });
+    } catch (error) {
+      rollbackIfActive(db);
+      throw error;
+    }
+  };
+
   const root = '/api/workspaces/:id/whatsapp/inbox';
+  const draftsRoot = '/api/workspaces/:id/whatsapp/rule-drafts';
+  app.get(draftsRoot, requireAuth, asyncRoute(ruleHandlers));
+  app.put(draftsRoot + '/:kind', requireAuth, asyncRoute(ruleHandlers));
   app.get(root, requireAuth, asyncRoute(read));
   app.get(root + '/:conversationId', requireAuth, asyncRoute(read));
   app.post(root + '/:conversationId/notes', requireAuth, asyncRoute(addTeamNote));

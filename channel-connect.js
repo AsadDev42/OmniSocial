@@ -3521,7 +3521,7 @@
     const dmCard = el("div", "mod-card au-auto-card");
     dmCard.append(
       el("h2", "", "Comment-to-DM automations"),
-      el("p", "hintline", "Save rules without sending anything. An owner or admin can enable replies for one eligible Instagram or Facebook Page account. STOP always opts a sender out.")
+      el("p", "hintline", "Save rules without sending anything. An owner or admin can enable replies for one eligible Instagram or Facebook Page account. A configured Meta webhook and running worker are required; Enabled does not mean delivered. STOP always opts a sender out.")
     );
 
     const aForm = el("form", "ah-form");

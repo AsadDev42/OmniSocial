@@ -1158,6 +1158,8 @@ function createApp(db, options = {}) {
         [/^\/api\/workspaces\/[^/]+\/billing$/, ['GET']],
         [/^\/api\/workspaces\/[^/]+\/billing\/(?:checkout|portal)$/, ['POST']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox(?:\/[A-Za-z0-9_-]{1,128})?$/, ['GET']],
+        [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/rule-drafts$/, ['GET']],
+        [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/rule-drafts\/(?:welcome|keyword|away|followup)$/, ['PUT']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/notes$/, ['POST']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/notes\/[1-9]\d{0,14}$/, ['DELETE']],
       ];
