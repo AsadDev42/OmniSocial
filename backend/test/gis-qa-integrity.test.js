@@ -87,12 +87,18 @@ test('Service worker cache and sitemap metadata reference only existing files on
   const sitemap = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
   const prefix = 'https://asaddev42.github.io/OmniSocial/';
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].trim());
-  assert.equal(locs.length, 13, 'sitemap.xml must list all 13 public pages');
+  assert.equal(new Set(locs).size, locs.length, 'sitemap URLs must be unique');
+  const tools = ['website/tools/', ...['character-counter', 'utm-builder', 'best-time-calculator'].map((slug) => `website/tools/${slug}.html`)];
+  for (const rel of tools) {
+    assert.ok(locs.includes(prefix + rel), `Public tool missing from sitemap: ${rel}`);
+  }
   for (const loc of locs) {
     assert.ok(loc.startsWith(prefix), `Unexpected sitemap host: ${loc}`);
     const sub = loc.slice(prefix.length);
     const full = sub === '' || sub.endsWith('/') ? path.join(ROOT, sub, 'index.html') : path.join(ROOT, sub);
     assert.ok(fs.existsSync(full), `sitemap.xml URL missing on disk: ${loc}`);
+    const html = fs.readFileSync(full, 'utf8');
+    assert.ok(html.includes(`<link rel="canonical" href="${loc}">`), `Noncanonical sitemap entry: ${loc}`);
   }
 });
 

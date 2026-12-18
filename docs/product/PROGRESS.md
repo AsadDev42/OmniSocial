@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Make Free tools discoverable and the posting-time calculator fit phones
+
+- [Public tools QA](QA-PUBLIC-TOOLS-DISCOVERY.md): four indexable routes added to the sitemap; the heatmap scrolls inside the calculator, not across the whole page. The homepage distinguishes previews from actual publishing.
+
 ## Dec 18 — Export only the contacts shown by the filters
 
 - [Contacts CSV scope proof](QA-CONTACTS-FILTERED-EXPORT.md): both List and Pipeline export only matching records, and a stale view cannot download unseen browser changes.
