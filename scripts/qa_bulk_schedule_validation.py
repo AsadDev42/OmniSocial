@@ -18,6 +18,8 @@ with sync_playwright() as pw:
   accounts=[dict(name='Instagram — '+name,user='@'+name,url='',color='#123456') for name in ('bulk_left','bulk_right')]
   c.add_init_script('if(!localStorage.getItem("sm-accounts-list"))localStorage.setItem("sm-accounts-list",'+json.dumps(json.dumps(accounts))+')')
   c.route('**/*',route);p=c.new_page();p.clock.set_fixed_time(datetime(2026,12,13,10,tzinfo=timezone.utc));p.goto(url+'/#composer')
+  if p.locator('#entry-manual').is_visible():p.locator('#entry-manual').click()
+  p.locator('#composer-schedule > summary').click()
   p.locator('#p-tz').select_option('America/New_York')
   account='@bulk_right'
   p.locator('#p-account').select_option(account)
@@ -28,6 +30,8 @@ with sync_playwright() as pw:
   no_account='2027-03-14 04:30 | TikTok | No saved destination'
   wrong_account='2027-03-14 04:30 | Instagram | Account: @unknown | No guessed account'
   explicit='2027-03-14 05:30 | Instagram | Account: @bulk_left | Exact other saved destination'
+  expect(p.locator('#bulk-text')).to_be_hidden()
+  p.locator('#composer-bulk > summary').click()
   p.locator('#bulk-text').fill('\n'.join([invalid,repeated,valid,wa,no_account,wrong_account,explicit]))
   p.locator('[data-act=bulkAdd]').click()
   expect(p.locator('#bulk-skipped')).to_contain_text('does not exist')

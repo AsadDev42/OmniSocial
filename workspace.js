@@ -22,8 +22,16 @@
     const control = event.target.closest("[data-queue-view], [data-plan-view], [data-outreach-due], [data-in-page]");
     if (!control) return;
     if (control.dataset.inPage) {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       const target = get(control.dataset.inPage);
+      if (target?.id === "library-captions") {
+        openSection("library", {scroll:false});
+        if (!isVisibleOnPage("library")) return;
+        const search=get("lib-search");
+        if (search?.value) { search.value=""; renderLibrary(); }
+        target.tabIndex=-1;
+      }
       target?.scrollIntoView({ block: "start", behavior: scrollMotion() });
       target?.focus({ preventScroll: true });
       return;
@@ -112,7 +120,7 @@ window.OmniTasks = (() => {
     inbox: [["", "#in-from-date", "Filter messages by date"]],
     calendar: [["", "#cal-workspace", "Filter calendar by workspace"]],
     queue: [["", "#share-links-list", "Client share links"], ["", "#publish-queue", "Publishing status"]],
-    dashboard: [["", ".workspace-times h2", "Suggested posting times"]],
+    dashboard: [["", ".workspace-times > summary", "Suggested posting times", "posting schedule guidance best times"]],
     whatsapp: [["", "#wa-url", "WhatsApp service URL"]]
   };
   function jump(route, selector) {

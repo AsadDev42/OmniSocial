@@ -53,7 +53,10 @@ def run(browser, width, dark, thorough, locale="en"):
             page.locator("#nav-settings").click()
         else:
             nav = "#bottomnav" if phone else ".app-sidebar"
-            page.locator(f'{nav} button[data-s="{r}"]').click()
+            item=page.locator(f'{nav} button[data-s="{r}"]')
+            if not phone and r in ("campaigns","sites") and not item.is_visible():
+                page.locator("#nav-extra-tools > summary").click()
+            item.click()
         expect(page.locator(f'main > #s-{r}.active')).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator(f'#s-{r}').evaluate('e => e.scrollWidth <= e.clientWidth'), r

@@ -460,7 +460,7 @@ const TEMPLATES=[
  ["Before / after","Before and after: [what changed]. Which version works better for you?"],
  ["Client result","For this brand, we [describe the work]. Message us if you are planning a similar project."],
  ["Tutorial","Three steps to [outcome]: [step 1], [step 2], [step 3]."],
- ["LinkedIn post","After five years of video editing, one lesson stands out: [lesson]. What did your experience teach you?"],
+ ["LinkedIn experience post","After five years of video editing, one lesson stands out: [lesson]. What did your experience teach you?"],
  ["Availability announcement","We have [number of available slots] this week. Message us about reel editing."]];
 const TAGSETS=[
  ["Video editing","#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
@@ -1321,9 +1321,6 @@ function mountManualInbox(){
     count.id="more-count-"+section;count.className="count";
     document.querySelector('#more-list [data-more-section="'+section+'"]').append(count);
   }
-  const link=document.createElement("a");
-  link.href="#"+key;link.className="plain";link.textContent="Go to manual inbox";
-  document.querySelector("#s-outreach .workspace-context-links").prepend(link);
 }
 mountManualInbox();
 {
@@ -1799,7 +1796,11 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
   const navItem=name==="settings"?document.getElementById("nav-settings")
     :name==="connect"?document.querySelector('#nav [data-s="accounts"]'):b;
-  if(navItem){navItem.classList.add("active");navItem.setAttribute("aria-current","page");}
+  if(navItem){
+    navItem.classList.add("active");navItem.setAttribute("aria-current","page");
+    const tools=navItem.closest("#nav-extra-tools");
+    if(tools)tools.open=true;
+  }
   document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
   const secEl=document.getElementById("s-"+page);if(secEl)secEl.classList.add("active");
   const calendarReturn=page==="calendar"&&mode==="route"?restoreCalendarReturn():null;
@@ -11368,6 +11369,7 @@ function renderLibrarySavedItems(q){
   if(!tagBox||!promptBox)return;
   const baseTags=TAGSETS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Hashtags copied."]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["hashtag",${i}]'>Edit</button></div>`).join("");
   const basePrompts=PROMPTS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Prompt copied."]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["prompt",${i}]'>Edit</button></div>`).join("");
+  const baseTemplates=TEMPLATES.map(([n,t])=>`<div class="item clickrow flexrow" data-caption-example><div class="main"><span class="title">${esc(n)}</span><span class="desc dblock library-text">${esc(t)}</span></div><button type="button" class="plain" data-act="useTemplate" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">Use in Composer</button></div>`).join("");
   const groups=new Map();
   for(const [i,x] of customItems.entries()){
     const name=searchFold(x.name.trim());
@@ -11385,14 +11387,13 @@ function renderLibrarySavedItems(q){
     `<div class="item clickrow flexrow" data-library-saved><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Copied."]' data-t="${esc(x.content)}"><span class="title">${esc(x.name)}</span><span class="desc dblock library-text">${esc(x.content)}</span></button>${x.kind==="template"||x.kind==="hashtag"?`<button type="button" class="plain" data-act="${x.kind==="template"?"useTemplate":"addTagSet"}" data-ev="click" data-args='["$this"]' data-t="${esc(x.content)}">${x.kind==="template"?"Use in Composer":"Add to first comment"}</button>`:""}<button type="button" class="plain" data-act="editCustomItem" data-ev="click" data-args='[${i}]'>Edit</button><button type="button" class="plain" data-act="delCustomItem" data-ev="click" data-args='[${i}]'>Delete</button></div>`).join("");
   };
   tagBox.innerHTML=mine("hashtag")+baseTags;
-  promptBox.innerHTML=mine("prompt")+mine("template")+mine("note")+mine("media")+basePrompts; /* Cycle 13 (365) + Cycle 39 (953) */
+  promptBox.innerHTML=mine("template")+baseTemplates+mine("prompt")+mine("note")+mine("media")+basePrompts; /* Cycle 13 (365) + Cycle 39 (953) */
   return {visible,omitted};
 }
 function renderCustomItems(){
   const sug=document.getElementById("tag-suggest");
   if(sug)sug.innerHTML=[...customItems.filter(x=>x.kind==="hashtag").slice(0,200) /* Cycle 34 (853) */.map(x=>[x.name+" (custom)",x.content]),...TAGSETS]
     .map(([n,t])=>`<button type="button" class="chipbtn" aria-label="Add ${esc(n)} to first comment" data-act="addTagSet" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">${esc(n)}</button>`).join("");
-  renderComposerTemplates();
 }
 function addMediaLink(){
   const name=document.getElementById("media-name").value.trim();
@@ -11957,12 +11958,6 @@ async function useTemplate(el){
   updateCount();renderPreview();t.focus();
   toast(editId?"Template added to this edit. Save changes to update the queued post.":
     action==="append"?"Template appended to the main caption.":"Template added to the main caption.");
-}
-function renderComposerTemplates(){
-  const rows=[...customItems.filter(x=>x.kind==="template").slice(0,200).map(x=>[x.name,x.content]),...TEMPLATES];
-  document.getElementById("templates").innerHTML=rows.map(([n,t])=>
-    `<button type="button" class="item clickrow" data-act="useTemplate" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">
-    <div class="main"><div class="title">${esc(n)}</div><div class="desc library-text">${esc(t)}</div></div></button>`).join("");
 }
 renderCustomItems();renderMediaLinks();
 document.getElementById("week").innerHTML=WEEK.map(([d,t])=>

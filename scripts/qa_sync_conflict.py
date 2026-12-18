@@ -14,8 +14,8 @@ def recs(p):return p.evaluate("JSON.parse(localStorage.getItem('sm-posts')||'[]'
 def syncdata():return rpc('GET','sync',token=token)
 def local(p,k):return p.evaluate('(k)=>JSON.parse(localStorage.getItem(k)||"null")',k)
 def press(l):l.focus();l.press('Enter')
-def settings(p):p.goto(URL+'#library')
-def command(p,act):return p.locator(f'#s-library [data-act="{act}"]').first
+def settings(p):p.goto(URL+'#settings')
+def command(p,act):return p.locator(f'#s-settings [data-act="{act}"]').first
 def pull(p,confirm):
  settings(p);press(command(p,'backendPull'));expect(p.locator('#ask-dialog')).to_be_visible()
  msg=p.locator('#ask-msg').inner_text()
@@ -54,7 +54,9 @@ with sync_playwright() as pw:
  assert conflict.value.status==409
  expect(B.locator('#be-status')).to_contain_text('Your local work is still here')
  assert [q['text'] for q in recs(B)]==['Fixture B unique unsynced']
- with B.expect_download() as export:press(B.get_by_role('button',name='Export local backup'))
+ press(B.get_by_role('button',name='Open backup tools'))
+ expect(B.locator('#library-backup-title')).to_be_focused()
+ with B.expect_download() as export:press(B.get_by_role('button',name='Export backup',exact=True))
  backup=json.loads(Path(export.value.path()).read_text());assert [p['text'] for p in backup['posts']]==['Fixture B unique unsynced']
  B.goto(URL+'#composer');B.locator('#p-text').fill('Fixture B unsaved composer')
  msg,foc=pull(B,False);assert [q['text'] for q in recs(B)]==['Fixture B unique unsynced']

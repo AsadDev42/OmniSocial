@@ -119,7 +119,7 @@
     whatsapp.before(toggle);
     const waPanel = create("details", "", "panel");
     waPanel.id = "in-whatsapp-source";
-    waPanel.append(create("summary", "WhatsApp messages"));
+    waPanel.append(create("summary", "WhatsApp messages"), whatsapp);
     waPanel.addEventListener("toggle", () => {
       if (waPanel.open && !sources.hidden && screen.classList.contains("active") && !screen.dataset.inboxView) {
         window.OmniWhatsAppInbox?.showInInbox(waPanel);
@@ -128,20 +128,6 @@
       }
     });
     sources.append(panel, waPanel);
-    const destinations = create("nav", "", "workspace-context-links");
-    destinations.setAttribute("aria-label", "Related workspace pages");
-    const analytics = create("a", "Analytics", "plain");
-    analytics.href = "#analytics";
-    const profiles = create("a", "Accounts & profiles", "plain");
-    profiles.href = "#accounts";
-    destinations.append(whatsapp, analytics, profiles);
-    const profileHelp = create("p", "To change a bio or cover, open the original profile from Accounts and edit it on that network.", "hintline");
-    desk.after(destinations, profileHelp);
-    const hideRelated = () => {
-      destinations.hidden = profileHelp.hidden = Boolean(screen.dataset.inboxView);
-    };
-    new MutationObserver(hideRelated).observe(screen, { attributes:true, attributeFilter:["data-inbox-view"] });
-    hideRelated();
     anchor.after(sources);
     const showSources = open => {
       sources.hidden = !open;

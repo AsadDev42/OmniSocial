@@ -36,8 +36,10 @@ with sync_playwright() as pw:
             act(toggle)
             expect(l("#s-inbox").get_by_text("Facebook and Instagram messages",exact=True)).to_be_visible()
             expect(l("#s-inbox").get_by_text("Instagram comments",exact=True)).to_be_hidden()
-            expect(l('#s-inbox [href="#analytics"]')).to_be_visible()
-            expect(l('#s-inbox [href="#accounts"]')).to_be_visible()
+            expect(l('#s-inbox [href="#analytics"],#s-inbox [href="#accounts"]')).to_have_count(0)
+            for section in ("analytics", "accounts"):
+                expect(l(f'#nav [data-s="{section}"]')).to_have_count(1)
+                expect(l(f'#more-list [data-more-section="{section}"]')).to_have_count(1)
             expect(l('#nav [data-s="whatsapp"]')).to_have_count(1)
             assert p.evaluate("document.documentElement.scrollWidth===innerWidth")
             p.goto(base+"#whatsapp")

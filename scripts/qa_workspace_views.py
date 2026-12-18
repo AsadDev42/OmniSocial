@@ -113,14 +113,19 @@ with sync_playwright() as p:
             page.goto(BASE+"#dashboard")
             page.locator("#s-dashboard [data-outreach-due]").click()
             expect(page.locator("#o-filter")).to_have_value("due")
-            shortcut = page.get_by_role("link",name="Go to manual inbox")
-            expect(shortcut).to_have_count(1)
-            shortcut.click()
+            expect(page.locator("#s-outreach .workspace-context-links")).to_have_count(0)
+            def via_navigation(route):
+                if width<761:
+                    page.locator("#more-open").click()
+                    page.locator(f'#more-list [data-more-section="{route}"]').click()
+                else:
+                    page.locator(f'#nav [data-s="{route}"]').click()
+            via_navigation("inbox")
             expect(page.locator("#manual-inbox-title")).to_be_focused()
             expect(page).to_have_url(BASE+"#inbox")
             expect(page.locator("#s-outreach")).to_be_hidden()
             page.go_back()
-            page.locator("#s-outreach").get_by_role("link",name="WhatsApp automation").click()
+            via_navigation("whatsapp")
             expect(page.locator("#s-whatsapp")).to_be_visible()
             expect(page.locator("#wa-url")).to_be_hidden()
             page.locator("#wa-companion > summary").click()

@@ -116,7 +116,7 @@ def run(browser, width):
         for query, result, selector, title in (
             ("Settings", "Settings", "#settings-title", "Settings"),
             ("Connect accounts", "Connect accounts", "#connections-title", "Connections"),
-            ("Manual inbox", "Inbox", "#manual-inbox-title", "Manual inbox"),
+            ("Manual inbox", "Inbox", "#manual-inbox-title", "Inbox"),
         ):
             search(query, selected=result)
             ax_heading(selector, title)
@@ -154,6 +154,10 @@ def run(browser, width):
         expect(loc("#outreach-list .item")).to_have_count(1)
         expect(loc("#outreach-list .item .text")).to_be_focused()
         expect(loc("#outreach-list .item .text")).to_have_text(BRAND)
+        search("Suggested posting times", where="Task")
+        expect(loc(".workspace-times")).to_have_attribute("open","")
+        expect(loc(".workspace-times > summary")).to_be_focused()
+        expect(loc("#best-times")).to_be_visible()
         assert not traffic and not errors, (traffic, errors)
         print(width, "PASS gated Calendar and Help, exact AX headings, direct Add account, Escape, draft Back, existing Settings/Connections/Inbox, pointer and exact results", flush=True)
 

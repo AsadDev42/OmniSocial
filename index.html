@@ -69,8 +69,10 @@
 <div class="navgroup" id="nav-group-growth">Growth</div>
 <button data-s="analytics"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#chart-no-axes-column"/></svg><span class="shell-nav-label">Analytics</span><span class="count" id="nav-analytics"></span></button>
 <button data-s="competitors"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#radar"/></svg><span class="shell-nav-label">Competitors</span><span class="count" id="nav-competitors"></span></button>
+<details id="nav-extra-tools"><summary>More tools</summary>
 <button data-s="campaigns"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#megaphone"/></svg><span class="shell-nav-label">Campaigns &amp; AI</span><span class="count" id="nav-campaigns"></span></button>
 <button data-s="sites"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#globe"/></svg><span class="shell-nav-label">Sites &amp; Funnels</span><span class="count" id="nav-sites"></span></button>
+</details>
 </div>
 <div class="shell-nav-group" role="group" aria-labelledby="nav-group-workspace">
 <div class="navgroup" id="nav-group-workspace">Workspace</div>
@@ -161,6 +163,7 @@
 <button type="button" class="ghost" data-act="copyAllPlatforms" data-ev="click">Copy for multiple platforms</button>
 <button type="button" class="ghost" data-act="openComposerUtm" data-ev="click">Open UTM link builder</button>
 <button type="button" class="ghost" data-act="hookHelp" data-ev="click">Suggest opening lines</button>
+<a class="plain" id="browse-caption-templates" href="#library" data-in-page="library-captions">Browse templates in Library</a>
 </div>
 <div id="hook-panel" class="chips" role="group" aria-label="Opening line suggestions"></div>
 </details>
@@ -237,11 +240,8 @@
 <button type="button" class="plain" id="keep-tab-draft" data-act="keepThisPersonalDraft" data-ev="click">Keep this tab’s draft</button>
 </div>
 </div>
-<div class="composer-extra">
-<h2 class="sectitle">Templates</h2>
-<p class="sub mb3">Insert into the main caption</p>
-<div class="list" id="templates"></div>
-<h2 class="sectitle">Bulk composer</h2>
+<details class="composer-extra" id="composer-bulk">
+<summary>Paste multiple posts</summary>
 <p class="sub mb3">One post per line. Use <b>2026-12-20 | Instagram | caption</b> to schedule in the Composer time zone. To pick a different saved account, use <b>2026-12-20 | Instagram | Account: @handle | caption</b>. Undated lines become drafts.</p>
 <label class="flabel" for="bulk-text">One post per line</label>
 <textarea id="bulk-text" autocapitalize="off" spellcheck="false" aria-label="Bulk posts, one per line" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | What I learned after five years of editing&#10;This line has no date" class="bulkarea"></textarea>
@@ -250,7 +250,7 @@
 <span class="meta-text" id="bulk-count" role="status"></span>
 </div>
 <div class="skippedlist" id="bulk-skipped" role="status"></div>
-</div>
+</details>
 </div>
 </section>
 <section id="s-queue" class="section">
@@ -388,13 +388,12 @@
 <span class="resultcount" id="o-count" role="status"></span>
 </div>
 <div class="list" id="outreach-list"></div>
-<nav class="workspace-context-links" aria-label="Related"><a class="plain" href="#whatsapp">WhatsApp automation</a><a class="plain" href="#contacts">Contacts</a></nav>
 </section>
 <section id="s-inbox" class="section">
 <div class="pagehead"><div><h1 class="pagetitle" id="manual-inbox-title" tabindex="-1">Manual inbox</h1>
 <p class="sub">Nothing is fetched or sent by the manual log.</p></div>
 <span class="in-links"><button type="button" class="btn" id="in-log">Log message</button>
-<a class="plain" href="#whatsapp" aria-label="Go to workspace WhatsApp conversations">WhatsApp conversations</a></span></div>
+<a class="plain" href="#whatsapp">Open WhatsApp workspace</a></span></div>
 <div id="in-capture" hidden>
 <button type="button" class="plain" id="in-cancel">Back to messages</button>
 <div><label class="flabel" for="in-platform">Platform</label>
@@ -622,7 +621,7 @@
 </div>
 <h2 class="sectitle">Hashtag sets</h2>
 <div class="list" id="tags"></div>
-<h2 class="sectitle">Captions and prompts</h2>
+<h2 class="sectitle" id="library-captions">Captions and prompts</h2>
 <div class="list" id="prompts"></div>
 <h2 class="sectitle">Media links</h2>
 <p class="sub mb3">Save HTTPS links for future posts</p>
@@ -669,7 +668,7 @@
 <button type="button" class="ghost" data-act="verifyEmailFlow" data-ev="click" data-args='["$this"]'>Verify email</button>
 </div>
 <p class="sub mt3" id="be-status" role="status"></p>
-<div id="sync-recovery" hidden><button type="button" class="ghost" data-act="exportData" data-ev="click">Export local backup</button></div>
+<div id="sync-recovery" hidden><button type="button" class="plain" data-in-page="library-backup-title">Open backup tools</button></div>
 <div id="sync-banner" class="sync-banner" hidden>
 <p id="sync-banner-text" role="status"></p>
 <div class="row">

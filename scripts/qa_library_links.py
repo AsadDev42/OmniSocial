@@ -59,7 +59,7 @@ with sync_playwright() as pw:
   expect(card(p,'bio','Alpha')).to_be_visible()
   assert [r['name'] for r in state(p,'sm-bio')]==['Beta','Alpha']
   print(w,'bio exact href, dedupe, ftp reject, reorder clipboard and undo/reload PASS',flush=True)
-  builtin=L('#prompts .item').first
+  builtin=card(p,'prompt','Caption ideas')
   act(builtin.get_by_role('button',name='Edit'),w);expect(L('#ask-dialog')).to_be_visible()
   act(L('#ask-cancel'),w);assert not state(p,'sm-custom')
   act(builtin.get_by_role('button',name='Edit'),w);act(L('#ask-ok'),w)

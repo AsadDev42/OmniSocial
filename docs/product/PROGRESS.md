@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 19 — Canonical workspace actions
+
+- One caption-template list in Library, no unrelated Inbox/Outreach footer links, and one backup export in Settings. Workspace Search opens the posting-time disclosure. [Verification](QA-CANONICAL-WORKSPACE-ACTIONS.md). No provider behavior changed.
+
 ## Dec 18 — Clearer default screens
 
 - Overview removes repeated counters. Queue exposes search and statuses without opening extra filters. Library puts saved content before creation and import forms. [Browser and fixture evidence](QA-CLEAR-DAILY-SURFACES.md).

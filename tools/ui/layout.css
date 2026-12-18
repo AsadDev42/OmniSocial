@@ -199,7 +199,6 @@ body:has(#s-entry.active) aside.app-sidebar:is(:hover,:focus-within){opacity:1}
 #s-composer #p-media-file::file-selector-button:hover{background:var(--ui-tint);color:var(--color-accent);border-color:var(--ui-border)}
 #s-composer .composer-tools{border:1px solid var(--color-border);border-radius:10px;padding:0 14px;background:var(--color-surface-deep);margin-block:12px}
 #s-composer .composer-tools summary{font-size:14px;font-weight:550;padding-block:10px}
-#s-composer #templates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
 @media(min-width:920px){
   #s-composer .composer{grid-template-columns:minmax(0,1.28fr) minmax(330px,.88fr);gap:24px;align-items:start}
   #s-composer .composer-main{padding-bottom:24px}

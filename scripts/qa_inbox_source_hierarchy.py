@@ -56,7 +56,14 @@ with sync_playwright() as pw:
             expect(toggle).to_have_attribute("aria-expanded","true")
             expect(source.get_by_text("Facebook and Instagram messages",exact=True)).to_be_visible()
             expect(source.get_by_text("Public YouTube video comments",exact=True)).to_have_count(0)
-            expect(L("#s-inbox").get_by_role("link",name="Go to workspace WhatsApp conversations")).to_be_visible()
+            wa = source.locator("#in-whatsapp-source")
+            link = wa.get_by_role("link",name="Open WhatsApp workspace")
+            expect(link).to_have_count(0)
+            wa.locator("summary").click()
+            expect(link).to_have_attribute("href","#whatsapp")
+            expect(link).to_be_visible()
+            expect(L('#s-inbox [href="#whatsapp"]')).to_have_count(1)
+            expect(L('#s-inbox [href="#analytics"], #s-inbox [href="#accounts"]')).to_have_count(0)
             assert not requests
             assert L("#s-inbox .yt-comments").count()==0
             toggle.click()

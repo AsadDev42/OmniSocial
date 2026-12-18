@@ -82,8 +82,10 @@ try:
             expect(download).to_have_count(1)
             banner=page.locator("#sync-banner")
             expect(banner).to_contain_text("Upload is paused until you confirm ownership.")
-            backup=page.get_by_role("button",name="Export local backup",exact=True)
-            expect(backup).to_be_visible()
+            recovery=page.get_by_role("button",name="Open backup tools",exact=True)
+            backup=page.get_by_role("button",name="Export backup",exact=True)
+            expect(recovery).to_be_visible()
+            expect(page.locator('#s-settings [data-act="exportData"]')).to_have_count(1)
             page.get_by_role("button",name="Upload local data",exact=True).click()
             expect(page.locator("#be-status")).to_contain_text("belongs to another account")
             expect(page.locator("#sync-mine-btn")).to_be_focused()
@@ -91,7 +93,7 @@ try:
             interrupted[0]=True
             download.press("Enter")
             expect(page.locator("#be-status")).to_contain_text("Request failed")
-            expect(backup).to_be_visible()
+            expect(recovery).to_be_visible()
             assert not writes and stored_posts(page)==local_posts
             if width==390:
                 omit_accounts[0]=True
@@ -99,6 +101,11 @@ try:
                 expect(page.locator("#be-status")).to_contain_text("did not return every personal data category")
                 assert stored_posts(page)==local_posts
                 assert page.evaluate("JSON.parse(localStorage.getItem('sm-accounts-list'))[0].user")=="@previous_demo"
+            downloads=[]
+            page.on("download", lambda download: downloads.append(download))
+            recovery.press("Enter")
+            expect(page.locator("#library-backup-title")).to_be_focused()
+            assert not downloads
             with page.expect_download() as saved: backup.press("Enter")
             restored=json.loads(Path(saved.value.path()).read_text())
             assert [p["text"] for p in restored["posts"]]==local_posts

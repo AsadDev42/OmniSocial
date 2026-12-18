@@ -48,7 +48,7 @@ def run(browser,width,touch):
   target=44 if touch else 40
   assert p.evaluate("matchMedia('(pointer:coarse)').matches")==touch
   rail=l('.app-sidebar');nav=l('#nav');toggle=l('#sidebar-toggle')
-  routes=l('#nav button:visible')
+  routes=l('#nav :is(button,summary):visible')
   expect(toggle).to_have_attribute('aria-expanded','true')
   g=calendar_geometry()
   def sizes():

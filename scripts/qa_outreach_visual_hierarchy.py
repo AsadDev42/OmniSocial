@@ -41,7 +41,8 @@ with sync_playwright() as pw:
                 brand = screen.locator("#o-brand")
                 search = screen.locator("#o-search")
                 brand_y = brand.bounding_box()["y"]
-                assert brand_y < search.bounding_box()["y"] < screen.get_by_role("navigation",name="Related").bounding_box()["y"]
+                assert brand_y < search.bounding_box()["y"]
+                expect(screen.get_by_role("navigation",name="Related")).to_have_count(0)
                 brand.fill("@fixture_brand")
                 sender = screen.locator("#o-from")
                 expect(sender).to_have_value("")
@@ -56,7 +57,11 @@ with sync_playwright() as pw:
                 expect(screen.locator("#outreach-list .item")).to_have_count(0)
                 search.fill("fixture_brand")
                 expect(screen.locator("#outreach-list .item")).to_have_count(1)
-                screen.get_by_role("link", name="Go to manual inbox").click()
+                if width<761:
+                    page.locator("#more-open").click()
+                    page.locator('#more-list [data-more-section="inbox"]').click()
+                else:
+                    page.locator('#nav [data-s="inbox"]').click()
                 expect(page.locator("#s-inbox")).to_be_visible()
                 page.go_back()
                 expect(screen).to_be_visible()

@@ -543,3 +543,16 @@ Two historical conflicts existed across OmniSocial's older docs, backend error s
 ## Dec 17 verification addendum (r232)
 
 The tables above are the historical baseline, not current source-line evidence. The current sidebar groups are Daily work, Conversations, Growth, and Workspace. Settings has its own route. Accounts owns the primary entry to Connections; Manual inbox, WhatsApp, and Outreach have separate destinations. Help and support lives in the account menu and links to the existing Help guide without duplicating the support form. Small-desktop route targets use 40 px (44 px for touch) in both sidebar modes; no Calendar columns or approved brand assets changed. The full duplicate-action inventory and route redesign are not marked complete.
+
+## Dec 19: canonical action placement
+
+| Job | Canonical home | What changed elsewhere |
+|---|---|---|
+| Choose and apply a caption template | Library → Captions and prompts | Composer Caption tools links to the list instead of rendering a second list. Bulk paste remains a Composer action, not a duplicate of CSV import. |
+| Read WhatsApp or manage its workspace | WhatsApp; the existing account-scoped reader may also appear in Inbox | Inbox's WhatsApp source keeps one contextual link. Outreach's unrelated footer and Inbox's unrelated Analytics/Accounts footer were removed. Comments, Accounts, Analytics and Outreach retain their own destinations. |
+| Export a Personal backup | Settings → Data backup | Sync recovery focuses the existing backup section instead of offering a second export button. |
+| Look up suggested posting times | Overview → Suggested posting times | Search now opens and focuses that disclosure instead of targeting its removed heading. |
+
+These rows update the relevant current actions. Historical duplicate counts above are not a fresh complete audit.
+
+Sidebar follow-up: **More tools** groups the entry to Campaigns & AI and Sites & Funnels on desktop. Neither route nor data model is merged; direct URLs, search and the mobile menu retain the separate destinations.

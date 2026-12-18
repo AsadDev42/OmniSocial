@@ -146,3 +146,9 @@ Reduce work to find the next real task, find the current mobile page, and reach 
 ### Dec 18 — Remove unnecessary UI from daily screens
 
 Keep common work visible and place optional planning and creation controls behind labelled disclosures. Do not remove saved data, permission checks, or existing workflows just to reduce visual clutter.
+
+### Dec 19 — One home for repeated or misplaced controls
+
+Keep a task in its natural location and link there only where the link helps the current job. Preserve deep links, existing draft safeguards, and the approved UI system.
+- Group sidebar tools where it removes noise, not where it would merge distinct workflows. Keep Inbox and Comments separate.
+- Replace unnecessary Library card outlines with list dividers. Preserve focus and component boundaries.
