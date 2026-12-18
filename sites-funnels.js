@@ -799,6 +799,14 @@
             <button type="button" class="plain small danger-text" id="site-remove-page" disabled>Remove page</button>
           </div>
         </div>
+        <details id="site-page-order" class="composer-tools" hidden>
+          <summary>Page order</summary>
+          <p class="hintline" id="site-page-position" role="status"></p>
+          <div class="row">
+            <button type="button" class="ghost" id="site-move-earlier">Move earlier</button>
+            <button type="button" class="ghost" id="site-move-later">Move later</button>
+          </div>
+        </details>
         <p class="mod-notice" id="site-selection-notice" role="status" hidden></p>
         <div class="row site-file-actions" role="group" aria-label="Version and export">
           <button type="button" class="ghost small" id="site-publish-btn">Save version</button>
@@ -998,6 +1006,38 @@
       $("site-page-select").focus();
       toast((kind === "step" ? "Step" : "Page") + " removed from this draft.");
     });
+
+    async function moveSelectedPage(offset, control) {
+      const proj = currentProject(), pg = currentPage();
+      if (!proj || !pg || $("site-form-review").dataset.unsaved) {
+        return toast("Copy unsaved edits before changing the page order.");
+      }
+      const index = proj.pages.indexOf(pg), next = index + offset;
+      if (index < 0 || next < 0 || next >= proj.pages.length) return;
+      if (index === 0 || next === 0) {
+        const entry = proj.pages[index === 0 ? next : index];
+        const openedOn = siteSnapshot;
+        if (typeof askConfirm !== "function") return;
+        if (!await askConfirm(`Make ${entry.title || "Untitled"} (/${entry.slug || "untitled"}) the first page? It will export as index.html. Update any links you wrote by hand if needed.`,
+            {safeDefault:true, okLabel:"Change first page"})) return;
+        if (currentProject() !== proj || currentPage() !== pg || siteSnapshot !== openedOn)
+          return toast("The page order changed. Review it before moving a page.");
+      }
+      const previous = proj.pages;
+      const ordered = previous.slice();
+      [ordered[index], ordered[next]] = [ordered[next], ordered[index]];
+      proj.pages = ordered;
+      if (!save()) {
+        proj.pages = previous;
+        return toast(siteSaveError("Could not save the page order. Browser storage is unavailable or full."));
+      }
+      rememberSelection();
+      render();
+      (control.disabled ? $("site-page-select") : control).focus();
+      toast("Order saved.");
+    }
+    $("site-move-earlier").addEventListener("click", e => moveSelectedPage(-1, e.currentTarget));
+    $("site-move-later").addEventListener("click", e => moveSelectedPage(1, e.currentTarget));
 
     $("site-publish-btn").addEventListener("click", () => {
       const proj = currentProject(), pg = currentPage();
@@ -1439,6 +1479,13 @@
       ? "The selected project is no longer available. Choose a project before editing or downloading."
       : "The selected page or step is no longer available. Choose a page or step before editing or downloading.";
     $("site-selected-editor").hidden = missing;
+    const position = !missing ? proj.pages.indexOf(pg) : -1;
+    $("site-page-order").hidden = position < 0;
+    $("site-page-order").querySelector("summary").textContent = proj?.kind === "funnel" ? "Step order" : "Page order";
+    $("site-page-position").textContent = position < 0 ? "" :
+      `${proj.kind === "funnel" ? "Step" : "Page"} ${position + 1} of ${proj.pages.length}. The first page exports as index.html.`;
+    $("site-move-earlier").disabled = position <= 0;
+    $("site-move-later").disabled = position < 0 || position >= proj.pages.length - 1;
     const removePage = $("site-remove-page");
     removePage.textContent = proj?.kind === "funnel" ? "Remove step" : "Remove page";
     removePage.disabled = missing || proj.pages.length < 2;

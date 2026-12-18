@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Reorder local pages and funnel steps
+
+- [Page order QA](QA-SITE-PAGE-ORDER.md): stable selection after a move and reload, explicit start-page change, and exact ZIP references.
+
 ## Dec 18 — Remove an exact page or step in Sites & Funnels
 
 - [Page removal QA](QA-SITE-REMOVE-PAGE.md): one confirmed page can leave the draft and export without deleting its project or saved versions. The final product-wide QA pass is deferred by the owner.

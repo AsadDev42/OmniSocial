@@ -1,0 +1,1 @@
+Use an optional Page order disclosure below the existing file toolbar, with shadcn controls and position text. Preserve exact selection. Adjacent swaps recalculate preview/ZIP through the existing compiler. Confirmation is required only when index.html moves to a different page. Roll back on stale or failed storage.
