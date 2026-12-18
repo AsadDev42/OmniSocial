@@ -99,7 +99,7 @@ with sync_playwright() as pw:
         ctx.route("**/*",serve)
         p=ctx.new_page()
         p.goto(BASE+"website/")
-        expect(p.get_by_role("heading",name="From draft to published post")).to_be_visible()
+        expect(p.get_by_role("heading",name="From first draft to follow-up")).to_be_visible()
         p.locator("footer").get_by_role("link",name="Help center").click()
         p.get_by_role("link",name="Open Compose").click()
         expect(p.locator("#entry-manual")).to_be_visible()

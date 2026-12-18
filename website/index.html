@@ -68,8 +68,8 @@
 <main class="wrap marketing-home" id="main" tabindex="-1">
   <section class="home-intro" aria-labelledby="home-title">
     <div class="intro-copy">
-      <h1 id="home-title">Plan posts and track outreach</h1>
-      <p>Write captions, see what’s next on your calendar, and track the brands you need to follow up with.</p>
+      <h1 id="home-title">Plan a week of social posts</h1>
+      <p>Draft captions, plan them on your calendar, and track brand follow-ups in one workspace.</p>
       <div class="row"><a class="btn big" href="../index.html">Start planning free</a><a class="home-preview-jump text-link" href="#try-form">Try the preview</a></div>
       <p class="small">Draft on this device without signing in. Connect an account for supported publishing. <a href="publishing.html#mcp">See connected publishing</a>.</p>
     </div>
@@ -266,16 +266,38 @@
       </div>
     </div>
   </section>
-  <section class="home-sequence" aria-labelledby="how-it-works">
+  <section class="home-sequence workflow-story" aria-labelledby="how-it-works">
     <div class="section-lede">
-      <h2 id="how-it-works">From draft to published post</h2>
-      <p>Start without a login. Connect a verified account only if you want the app to send your posts.</p>
+      <h2 id="how-it-works">From first draft to follow-up</h2>
+      <p>See what you can do in the browser and what changes when you connect an account.</p>
     </div>
-    <ol aria-label="Publishing steps">
-      <li><h3>Write for an account</h3><p>Choose a local or signed-in workspace, add an account label and preview your caption for that platform. A label alone does not connect the account.</p></li>
-      <li><h3>Pick a date</h3><p>Keep it as a draft or mark it ready. The calendar and queue show which post belongs to which date. A date alone will not send it.</p></li>
-      <li><h3>Post it yourself or set up delivery</h3><p>Copy your draft into the platform, or configure a server and verify the account with a provider that supports your post type. <a href="publishing.html#mcp">See what setup requires</a>.</p></li>
-    </ol>
+    <div class="workflow-story-layout">
+      <nav class="workflow-index" aria-label="Workflow chapters">
+        <a href="#workflow-draft">Write a draft</a>
+        <a href="#workflow-queue">Plan the handoff</a>
+        <a href="#workflow-outreach">Track follow-ups</a>
+      </nav>
+      <div class="workflow-chapters">
+        <article class="workflow-chapter" id="workflow-draft" aria-labelledby="workflow-draft-title">
+          <div><h3 id="workflow-draft-title">Write a draft and check the preview</h3>
+          <p>See how the caption fits the channel before you save. Start on this device without signing in or connecting an account.</p>
+          <a href="#try-form">Try the post preview</a></div>
+          <figure class="workflow-proof"><img src="screens/composer.webp" width="1280" height="900" loading="lazy" decoding="async" alt="Compose showing an example caption beside its social post preview"><figcaption>Compose · example caption and channel preview</figcaption></figure>
+        </article>
+        <article class="workflow-chapter" id="workflow-queue" aria-labelledby="workflow-queue-title">
+          <div><h3 id="workflow-queue-title">See what’s ready in your queue</h3>
+          <p>A date puts a post on the plan, not on social media. Post it yourself or set up delivery for a verified account on a supported provider.</p>
+          <a href="publishing.html#mcp">Check publishing options</a></div>
+          <figure class="workflow-proof"><img src="screens/queue.webp" width="1280" height="900" loading="lazy" decoding="async" alt="The OmniSocial Queue listing example posts with their dates and statuses"><figcaption>Queue · example posts and their status</figcaption></figure>
+        </article>
+        <article class="workflow-chapter" id="workflow-outreach" aria-labelledby="workflow-outreach-title">
+          <div><h3 id="workflow-outreach-title">Know which brand needs a reply</h3>
+          <p>Log messages after you send them and see which follow-ups are due. This log doesn’t send messages on your behalf.</p>
+          <a href="../index.html#outreach">Open Outreach</a></div>
+          <figure class="workflow-proof"><img src="screens/outreach.webp" width="1280" height="900" loading="lazy" decoding="async" alt="Outreach listing an example brand and its next follow-up"><figcaption>Outreach · example brand records</figcaption></figure>
+        </article>
+      </div>
+    </div>
   </section>
   <section class="home-boundary" aria-labelledby="setup-title">
     <div>

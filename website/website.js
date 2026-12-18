@@ -670,3 +670,39 @@ if(example)setupClientExample(example);
   finder.hidden = false;
   filterAnswers();
 })();
+
+// Anchor links work normally. Scroll only changes chapter context and proof feedback.
+(function(){
+  var story=document.querySelector(".workflow-story");
+  if(!story||!window.IntersectionObserver)return;
+  var links=Array.from(story.querySelectorAll(".workflow-index a"));
+  var chapters=Array.from(story.querySelectorAll(".workflow-chapter"));
+  function mark(id){
+    links.forEach(function(link){
+      if(link.hash==="#"+id)link.setAttribute("aria-current","step");
+      else link.removeAttribute("aria-current");
+    });
+  }
+  links.forEach(function(link){link.addEventListener("click",function(){mark(link.hash.slice(1));});});
+  var current;
+  function watchChapters(){
+    if(current)current.disconnect();
+    var height=window.innerHeight;
+    current=new IntersectionObserver(function(entries){
+      var visible=entries.filter(function(entry){return entry.isIntersecting;});
+      if(visible.length)mark(visible[visible.length-1].target.id);
+    },{rootMargin:"-"+Math.round(height*.25)+"px 0px -"+Math.round(height*.55)+"px 0px"});
+    chapters.forEach(function(chapter){current.observe(chapter);});
+  }
+  watchChapters();
+  window.addEventListener("resize",watchChapters,{passive:true});
+  if(!matchMedia("(prefers-reduced-motion: no-preference)").matches)return;
+  var arrivals=new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if(!entry.isIntersecting)return;
+      entry.target.setAttribute("data-arrived","");
+      arrivals.unobserve(entry.target);
+    });
+  },{threshold:.15});
+  story.querySelectorAll(".workflow-proof").forEach(function(proof){arrivals.observe(proof);});
+})();

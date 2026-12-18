@@ -29,7 +29,7 @@ def exercise(browser, width, dark, reduced):
     theme="dark" if dark else "light"
     page.add_init_script(f'if (window === window.top) {{ localStorage.setItem("sm-theme-version","2");localStorage.setItem("sm-theme","{theme}"); }}')
     page.goto(BASE+"website/",wait_until="load")
-    expect(page.get_by_role("heading",name="Plan posts and track outreach",exact=True)).to_be_visible()
+    expect(page.get_by_role("heading",name="Plan a week of social posts",exact=True)).to_be_visible()
     assert page.locator("canvas").count()==0
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     home=page.locator(".home-intro")

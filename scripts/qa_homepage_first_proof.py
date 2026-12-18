@@ -43,11 +43,12 @@ with sync_playwright() as pw:
                 page.keyboard.press("Enter")
 
         hero = page.locator(".home-intro")
-        expect(hero.get_by_role("heading", level=1)).to_have_text("Plan posts and track outreach")
-        expect(hero.locator(".intro-copy .row").get_by_role("link")).to_have_count(1)
+        expect(hero.get_by_role("heading", level=1)).to_have_text("Plan a week of social posts")
+        expect(hero.locator(".intro-copy .row a.btn")).to_have_count(1)
+        expect(hero.get_by_role("link", name="Start planning free", exact=True)).to_be_visible()
         expect(hero.locator(".intro-copy .row").get_by_role("link", name="Try the preview")).to_be_visible()
         expect(page.locator("header").get_by_role("link", name="Sign in")).to_have_attribute("href", "../index.html?entry=signin#settings")
-        expect(hero).to_contain_text("never publishes automatically")
+        expect(hero).to_contain_text("Connect an account for supported publishing")
         screenshot = hero.locator("#tour-calendar img")
         y = screenshot.evaluate("""async (img) => {
             await img.decode();
@@ -72,7 +73,7 @@ with sync_playwright() as pw:
         assert y < 700, (width, "actual post below useful opening view", y)
         assert page.locator("#try-form").bounding_box()["y"] < page.locator(".home-workflows").bounding_box()["y"]
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
-        assert hero.locator(".home-motion-word").first.evaluate("e=>getComputedStyle(e).animationName") == "none"
+        assert hero.locator(".home-motion-word").count() == 0
         assert hero.locator("[data-home-marker]").count() == 0
         proof = hero.locator("#tour-calendar")
         expect(proof).to_contain_text("Example data")
