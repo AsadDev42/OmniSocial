@@ -63,9 +63,9 @@ try:
             picker = p.locator("#wa-inbox-workspace")
             thread = p.locator("#wa-inbox-thread")
             p.goto(base + "/#whatsapp")
-            expect(p.locator("#entry-start")).to_be_visible()
+            expect(p.locator("#wa-inbox-signin")).to_be_visible()
             assert not calls
-            p.locator("#entry-start").click()
+            p.locator("#wa-inbox-signin").click()
             p.locator("#be-url").fill(base)
             p.locator("#be-email").fill(role + "@example.invalid")
             p.locator("#be-pass").fill(password)

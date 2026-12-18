@@ -13,3 +13,11 @@ This checklist is part of the [19 build/redesign chunks](CHUNK-ACCEPTANCE-2026-1
 | 7 | Work through the 19-row register in order and close a row only after all its criteria are present. Then run independent product QA and launch verification separately. | Browser/role/provider evidence per row; exact SHA and remaining exceptions. | In progress. No blanket launch acceptance. |
 
 Open with signed-out and wrong-account cases as well. Never send from a real brand account, spend money, or enable a production worker with an existing queue to get a green check. A Pages response proves only the front end is deployed.
+
+## Dec 18 preflight update
+
+- The historical Render address documented in the repo returned **HTTP 503, Service Suspended** at `/api/health`. It is not a working test backend. No other authorized HTTPS backend was established by this run.
+- WhatsApp: four signed-in browser journeys through two real localhost services passed for owner, editor and viewer. They use a synthetic inbound event; no real incoming message or provider reply was tested.
+- Publishing: three widths passed manual/synced delivery handoff and exact recorded delivery; no external publication.
+- Analytics: six browser scenarios passed account selection, date range, late responses and retry; no external metrics were fetched.
+- Next gate: configure or identify a working HTTPS test backend with an isolated persistent database. Only then enroll an approved test number and publishing account, and use an authorized read-only Analytics source.
