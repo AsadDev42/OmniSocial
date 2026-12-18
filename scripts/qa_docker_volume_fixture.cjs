@@ -45,7 +45,7 @@ async function main() {
     assert.ok(Number.isInteger(post.id));
     process.stdout.write(JSON.stringify({id:post.id,workspace:ws}));
   } else {
-    assert.equal(phase,'verify');
+    assert.ok(phase === 'verify' || phase === 'restore');
     const {id,workspace} = JSON.parse(process.argv[3]);
     const closed = await api(403,'/api/auth/register','POST',{});
     assert.equal(closed.code,'registration_closed');
@@ -57,9 +57,11 @@ async function main() {
     assert.ok(post && post.workspace_id===workspace);
     assert.equal(post.text,fixtureCaption);
     assert.equal(post.status,'draft');
+    assert.equal(post.date,'2090-12-12');
     assert.equal(post.time,'12:30');
     assert.equal(post.timezone,'Asia/Karachi');
-    console.log('Container replacement: exact draft and workspace persisted; scheduler and signup stayed closed on the replacement.');
+    const step = phase === 'restore' ? 'Restored volume' : 'Container replacement';
+    console.log(step + ': exact draft and workspace verified, with scheduler and signup closed.');
   }
 }
 main().catch(error=>{console.error(error.message);process.exitCode=1;});
