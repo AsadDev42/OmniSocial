@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Record separate Team input on a draft
+
+- [Team input QA](QA-TEAM-REVIEW-OPINIONS.md): per-reviewer input stays non-final and scoped to the exact review revision. An upgraded backend is required; a mandatory approval count is not implemented in this slice.
+
 ## Dec 18 — Block stale Sites exports
 
 - [Stale export QA](QA-SITE-STALE-EXPORT.md): old tabs cannot export superseded HTML or page order; reload exports the newer draft without replacing other data.

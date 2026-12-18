@@ -2015,6 +2015,16 @@ const MIGRATIONS = [
     PRIMARY KEY (ticket_id, revision)
   );
   `,
+  `
+  CREATE TABLE team_review_opinions (
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    reviewer_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    review_version TEXT NOT NULL CHECK (length(review_version) = 64),
+    opinion TEXT NOT NULL CHECK (opinion IN ('support','changes')),
+    PRIMARY KEY (post_id, workspace_id, reviewer_user_id)
+  );
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

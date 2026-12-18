@@ -58,7 +58,7 @@ def run(browser, base, db, width, baseline):
                 allowed = ((method == "POST" and
                             (u.path in ("/api/auth/register", "/api/workspaces", "/api/posts") or
                              re.fullmatch(r"/api/workspaces/\d+/(invite|accept)", u.path) or
-                             re.fullmatch(r"/api/posts/\d+/review-decision", u.path)))
+                             re.fullmatch(r"/api/posts/\d+/(review-decision|review-opinion)", u.path)))
                            or (method == "PUT" and re.fullmatch(r"/api/posts/\d+", u.path)))
                 if not allowed:
                     return r.abort()
@@ -241,6 +241,27 @@ def run(browser, base, db, width, baseline):
         expect(admin_card).to_contain_text(studio)
         expect(admin_card.get_by_text("In review", exact=True)).to_be_visible()
         expect(admin.locator("#posts")).not_to_contain_text(PROTECTED)
+        def add_input(p, card, choice, expected):
+            act(card.get_by_role("button", name="Team input",exact=True))
+            expect(p.locator("#ask-msg")).to_contain_text(expected)
+            expect(p.locator("#ask-msg")).to_contain_text("does not approve or publish")
+            p.locator("#ask-select").select_option(choice)
+            act(p.locator("#ask-ok"))
+            expect(p.locator("#toast")).to_contain_text("The draft is still in review")
+            assert state() == (first[0], ws, user_id("editor"), "review", None)
+
+        owner.reload(wait_until="domcontentloaded")
+        expect(owner.locator("#nav-accounts")).to_have_text("1 connected")
+        nav(owner, "queue")
+        filter_workspace(owner, str(ws))
+        owner_card=owner.locator("#posts .item").filter(has_text=CAPTION)
+        add_input(owner,owner_card,"Support this draft","0 support · 0 suggest changes")
+        add_input(admin,admin_card,"Suggest changes","1 support · 0 suggest changes")
+        admin.reload(wait_until="domcontentloaded")
+        act(admin_card.get_by_role("button",name="Team input",exact=True))
+        expect(admin.locator("#ask-msg")).to_contain_text("1 support · 1 suggest changes")
+        expect(admin.locator("#ask-select")).to_have_value("Suggest changes")
+        act(admin.locator("#ask-cancel"))
         act(admin_card.get_by_role("button", name="Approve", exact=True))
         expect(admin.locator("#ask-msg")).to_contain_text(ACCOUNT)
         expect(admin.locator("#ask-msg")).to_contain_text("14:30")
@@ -264,10 +285,12 @@ def run(browser, base, db, width, baseline):
         assert [entry for entry in writes if entry[2].startswith("/api/posts")] == [
             ("editor", "POST", "/api/posts"),
             ("editor", "PUT", f"/api/posts/{first[0]}"),
+            ("owner", "POST", f"/api/posts/{first[0]}/review-opinion"),
+            ("admin", "POST", f"/api/posts/{first[0]}/review-opinion"),
             ("admin", "POST", f"/api/posts/{first[0]}/review-decision"),
         ], writes
         assert all(p.evaluate("document.documentElement.scrollWidth <= innerWidth") for p in (owner, editor, admin))
-        print(f"{width}px: fresh UI invites, acceptance/reload, Team-scoped Draft, Personal conflict cancel/continue, Editor review and exact Admin Ready; no delivery or email", flush=True)
+        print(f"{width}px: fresh UI invites, acceptance/reload, Team-scoped Draft, Personal conflict cancel/continue, two distinct opinions stay in Review, exact Admin Ready; no delivery or email", flush=True)
     finally:
         for context in contexts:
             context.close()

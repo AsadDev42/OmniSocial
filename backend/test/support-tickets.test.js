@@ -44,7 +44,7 @@ test('Private support history is exact, idempotent, account-scoped, and durable'
   await t.test('requires sign-in; opens the new migration after delivery receipts',async()=>{
     assert.equal((await call('GET',intake)).status,401);
     assert.equal((await call('POST',intake,{payload:{},key:randomUUID()})).status,401);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version,40);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version,41);
     assert.ok(db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='publish_delivery_receipts'").get());
   });
   const owner=await register('fixture-requester'),admin=await register('fixture-team-admin'),

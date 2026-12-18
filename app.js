@@ -1236,7 +1236,7 @@ function askDialog(msg,withInput,def,type,safeDefault=false,actions={}){
     const picker=document.getElementById("ask-select");
     const choosing=withInput&&type==="select";
     picker.hidden=!choosing;
-    if(choosing)picker.replaceChildren(new Option("Choose platform",""), ...actions.choices.map(name=>new Option(name,name)));
+    if(choosing)picker.replaceChildren(new Option(actions.selectPlaceholder||"Choose platform",""), ...actions.choices.map(name=>new Option(name,name)));
     let multi=document.getElementById("ask-textarea");
     if(withInput&&type==="textarea"&&!multi){
       multi=document.createElement("textarea");multi.id="ask-textarea";multi.rows=5;
@@ -2459,6 +2459,8 @@ function postHTML(p,selectable,canPrioritize=false){
     <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${!editable?"View post":p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
     ${selectable&&p.workspace_id&&p.server_id&&p.post_type==="carousel"&&workspaceRole(p.workspace_id)?`<button type="button" class="plain" aria-haspopup="dialog" data-act="openHostedCarousel" data-ev="click" data-args='[${numId(p.id)}]'>Team carousel media</button>`:""}
     ${messageOnly?waComposerLink:""}
+    ${selectable&&p.workspace_id&&p.status==="review"&&p.review_input_supported&&["owner","admin","editor"].includes(workspaceRole(p.workspace_id))?
+      `<button type="button" class="plain" aria-haspopup="dialog" data-act="recordTeamOpinion" data-ev="click" data-args='[${numId(p.id)},"$this"]'>Team input</button>`:""}
     ${teamDecision?`${messageOnly||teamCarousel?"":`<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"approve","$this"]'>Approve</button>`}<button type="button" class="plain" data-act="decideTeamReview" data-ev="click" data-args='[${numId(p.id)},"changes","$this"]'>Request changes</button>`:""}
     ${selectable&&backend.token&&p.server_id&&!reviewServerDelivery&&!messageOnly&&["ready","posted"].includes(p.status)&&(!p.workspace_id||["owner","admin","editor"].includes(workspaceRole(p.workspace_id)))?
       `<button type="button" class="plain" data-act="viewDeliveryStatus" data-ev="click" data-args='[${serverId(p.server_id)}]'>Check delivery record</button>`:""}
@@ -4669,6 +4671,44 @@ function postedConfirmation(p){
     "? This only records the status in OmniSocial.";
 }
 const teamReviewLocks=new Set(),teamReviewNotes=new Map();
+async function recordTeamOpinion(id,button){
+  const post=posts.find(p=>p.id===id);
+  if(!post?.workspace_id||!post.server_id||post.status!=="review"||!post.review_input_supported||
+    !["owner","admin","editor"].includes(workspaceRole(post.workspace_id)))return;
+  const key=serverId(post.server_id),version=post.review_decision_version,session=personalSyncScope(),epoch=authEpoch,visit=routeVisit;
+  if(!key||!/^[a-f0-9]{64}$/.test(version||"")||teamReviewLocks.has(key))return;
+  const current=()=>epoch===authEpoch&&session===personalSyncScope()&&visit===routeVisit&&posts.some(p=>
+    p.id===id&&serverId(p.server_id)===key&&p.workspace_id===post.workspace_id&&p.status==="review"&&p.review_decision_version===version);
+  const matches=r=>r?.post_id===key&&r.workspace_id===post.workspace_id&&r.review_decision_version===version&&
+    Number.isSafeInteger(r.support)&&r.support>=0&&Number.isSafeInteger(r.changes)&&r.changes>=0;
+  const summary=r=>`${r.support} support · ${r.changes} suggest changes.`;
+  const path="/api/posts/"+key+"/review-opinion";
+  teamReviewLocks.add(key);button?.setAttribute("aria-busy","true");
+  try{
+    const active=await beFetch(path,{quietRead:true,cache:"no-store"});
+    if(!current())return;
+    if(!matches(active))return toast("Refresh Queue to see input on the current draft.");
+    if(active.can_record!==true){
+      await askConfirm(summary(active)+" A teammate can record input on your draft. Final approval is separate.",{safeDefault:true,okLabel:"Done"});
+      return;
+    }
+    const support="Support this draft",changes="Suggest changes";
+    const chosen=await askDialog(summary(active)+" Record input on this saved draft. This does not approve or publish it.", true,
+      active.my_opinion==="support"?support:active.my_opinion==="changes"?changes:"","select",true,
+      {choices:[support,changes],selectPlaceholder:"Choose your input",okLabel:"Save input"});
+    if(chosen!==support&&chosen!==changes)return;
+    if(!current())return toast("The review changed. Refresh Queue and review the latest draft.");
+    const result=await beFetch(path,{method:"POST",body:JSON.stringify({opinion:chosen===support?"support":"changes",review_decision_version:version})});
+    if(!current())return;
+    if(!matches(result))return toast("The server did not confirm this input. Check the current review before retrying.");
+    toast("Team input saved. "+summary(result)+" The draft is still in review.");
+  }catch(e){
+    if(current())toast(e?.status===409?"The review changed. Refresh Queue before recording input.":"Could not save or read Team input. Check the workspace and try again.");
+  }finally{
+    teamReviewLocks.delete(key);
+    button?.removeAttribute("aria-busy");
+  }
+}
 async function decideTeamReview(id,decision,button){
   const p=posts.find(item=>item.id===id);
   if(!p?.workspace_id||!p.server_id||p.status!=="review"||!["approve","changes"].includes(decision))return;
@@ -6831,6 +6871,7 @@ async function mergeTeamPosts(){
         media:x.media||"",date:x.date||"",time:x.time||"",status:x.status,...repeatFields(x),recycle_until:invalidRepeatLimit(x)?undefined:x.recycle_until||undefined,
         order:x.sort_order||0,workspace_id:x.workspace_id,workspace_name:wsName(x.workspace_id),server_id:x.id,assignee_member_id:serverId(x.assignee_member_id)||null,
         review_decision_version:typeof x.review_decision_version==="string"?x.review_decision_version:"",
+        review_input_supported:x.review_input_supported===true,
         team_video_asset_id:validTeamVideoId(x.team_video_asset_id)?x.team_video_asset_id:undefined,
         author_id:serverId(x.author_id)||null,user_id:serverId(x.user_id)||null,
         post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi", /* Cycle 15 (399) */
@@ -13525,7 +13566,7 @@ function focusComposerReview(){
 }
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={openManualQueueThread,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,copyPersonalImageAlt,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,useDeliveryActivityPost,recordUnpublishedAttempt,recordPublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={openManualQueueThread,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,recordTeamOpinion,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,copyPersonalImageAlt,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,useDeliveryActivityPost,recordUnpublishedAttempt,recordPublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

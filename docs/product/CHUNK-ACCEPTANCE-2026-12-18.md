@@ -147,3 +147,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [WhatsApp sign-in return](QA-WHATSAPP-SIGN-IN-RETURN.md): connected entry no longer requires a second navigation click; verified with synthetic workspace roles. Provider acceptance remains open.
 
 - [Exact page and funnel-step removal](QA-SITE-REMOVE-PAGE.md), row 27: local editing and export now remove only the confirmed page and protect previous versions. Hosted publishing and broader acceptance remain separate.
+
+- [Team input on exact revision](QA-TEAM-REVIEW-OPINIONS.md), row 26: local owner/admin can each record non-final input without readying or publishing. Enforced quorum and hosted adoption remain open.

@@ -42,6 +42,7 @@ const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CO
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 const { requestLogger, logUnexpectedRequest } = require('./request-log');
 const { registerSupportTickets } = require('./support-tickets');
+const { registerTeamReviewOpinions, supportsOpinion } = require('./team-review-opinions');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const { deliveryRevisionDigest } = require('./publish-delivery-receipts');
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -2557,7 +2558,8 @@ function createApp(db, options = {}) {
       const visibleRows = name === 'posts' ? rows.map((row) => {
         const withTags = { ...row, tag_ids: tagMap.get(row.id) || [] };
         return row.workspace_id && row.status === 'review'
-          ? { ...withTags, review_decision_version: queueReviewVersion(row) } : withTags;
+          ? { ...withTags, review_decision_version: queueReviewVersion(row),
+            ...(supportsOpinion(row) ? {review_input_supported:true} : {}) } : withTags;
       }) : rows;
       res.json({ [name]: visibleRows, total, limit: limitRaw, offset: offsetRaw,
         scope: name === 'posts' ? 'personal_and_team' : 'personal',
@@ -4602,6 +4604,7 @@ function createApp(db, options = {}) {
     res.set('Cache-Control', 'no-store').json({ share_link: shareLinkView(row), comments, inline_comments: inlineComments });
   });
 
+  registerTeamReviewOpinions(app, db, { requireAuth, strictId, unknownQuery, memberRole, reviewVersion: queueReviewVersion });
   registerCarouselReferences(app, db, {
     requireAuth, strictId, unknownQuery, memberRole, reviewVersion: queueReviewVersion,
     mayEdit: (post, role, userId) => ['admin', 'owner'].includes(role) || (role === 'editor' &&
