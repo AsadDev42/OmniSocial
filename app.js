@@ -11136,14 +11136,48 @@ function renderMediaLinks(q=""){
 }
 async function useMediaInComposer(url){
   if(!safeUrl(url).startsWith("https://"))return toast("Composer requires an HTTPS media link.");
-  const el=document.getElementById("p-media");
-  if(el.value.trim()&&el.value.trim()!==url
+  if(askResolve||addPostBusy||waitForDeviceAttachment())return;
+  const el=document.getElementById("p-media"),alt=document.getElementById("cr-main-alt-text");
+  const draft=collectComposerDraft({forStorage:true}),initialMedia=el.value,initialAlt=alt?.value||"";
+  const initialName=localMediaName,initialMissing=draftMediaNeedsReattach;
+  const slides=()=>window.OmniComposerMedia?.getItems?.()||[];
+  if(activeComposerTeamVideo()||slides().length>1||slides().some(s=>s.assetId)||/^data:|^blob:/.test(initialMedia))
+    return toast("Keep the current attachments, or remove them in Compose before adding this link.");
+  if(initialMissing&&draftMediaRestorePending)
+    return toast("The saved attachment is still being checked. Try again in Compose.");
+  if(draft.workspace&&!["owner","admin","editor"].includes(workspaceRole(draft.workspace)))
+    return toast("You can’t edit this workspace draft.");
+  if(needsWorkspaceSetup("composer")){openSection("composer");return;}
+  const personal=!editId&&!draft.workspace,origin=currentSection,visit=libraryRouteVisit;
+  const snapshot=()=>JSON.stringify([personalBrowserMutationScope(),authEpoch,workspaceId,
+    editId,mediaRevision,el.value,draftMediaNeedsReattach,collectComposerDraft({forStorage:true}),slides()]);
+  const initial=snapshot();
+  const sameSavedDraft=()=>{
+    try{return !personal||(readPersonalDraftRaw()===personalDraftBase&&!personalDraftConflict&&!storageRecoveryPending);}
+    catch{return false;}
+  };
+  const stale=()=>toast("The saved draft changed or could not be checked. Open Compose to review it before retrying.");
+  if(!personalBrowserMutationScope()||!sameSavedDraft())return stale();
+  if((initialMissing||(initialMedia.trim()&&initialMedia.trim()!==url))
     &&!(await askConfirm("The composer already has media. Replace it with this link?",{safeDefault:true})))return;
-  if((el.value.trim()||draftMediaNeedsReattach)&&el.value.trim()!==url)clearComposerPrimaryAlt();
+  if(currentSection!==origin||libraryRouteVisit!==visit||snapshot()!==initial||!sameSavedDraft()
+    ||addPostBusy||needsWorkspaceSetup("composer"))return stale();
+  if(waitForDeviceAttachment())return;
+  openSection("composer");
+  if(!document.getElementById("s-composer").classList.contains("active")||snapshot()!==initial||!sameSavedDraft())return stale();
+  if((initialMedia.trim()||initialMissing)&&initialMedia.trim()!==url)clearComposerPrimaryAlt();
   el.value=url;mediaRevision++;localMediaName="";draftMediaNeedsReattach=false;
+  saveComposerDraft();
+  if(!editId&&(draft.workspace?workspaceDraftFault:(draftSaveFault||personalDraftConflict))){
+    el.value=initialMedia;if(alt)alt.value=initialAlt;
+    mediaRevision++;localMediaName=initialName;draftMediaNeedsReattach=initialMissing;
+    renderPreview();paintDraftState();el.focus();
+    return toast("Media link not saved. The previous attachment is unchanged.");
+  }
+  if(initialMedia.trim()!==url&&slides().length)window.OmniComposerMedia?.clear();
   document.getElementById("p-media-file").value="";
-  openSection("composer");clearChangedComposerFieldError("p-media","remove-media");renderPreview();saveComposerDraft();el.focus();
-  toast("Media link added to Composer.");
+  clearChangedComposerFieldError("p-media","remove-media");renderPreview();el.focus();
+  toast(editId?"Media link added to this edit. Save changes to update the queued post.":"Media link added to Composer.");
 }
 const csvCell=v=>{let t=String(v??"");if(/^'?\s*[=+\-@|]/.test(t)||/^'?[\t\r]/.test(t))t="'"+t; /* Cycle 36 (893): | se shuru value bhi spreadsheet formula nahi banti */ /* Cycle 32 (815) */ /* Cycle 17 (457) */
   return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};

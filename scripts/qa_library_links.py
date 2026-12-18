@@ -123,6 +123,36 @@ with sync_playwright() as pw:
   expect(L('#p-text')).to_have_value('Do not overwrite this tab')
   assert state(p,'sm-composer-draft-v2')['text']=='Newer caption from second tab'
   other.close()
+  # Reopen the existing media in a fresh tab, then edit saved storage while its replacement is open.
+  p.goto(base+'#composer');p.reload();expect(L('#p-media')).to_have_value(broken)
+  p.goto(base+'#library')
+  act(card(p,'media','Other bookmark').get_by_role('button',name='Use in Composer'),w)
+  expect(L('#ask-msg')).to_contain_text('Replace it with this link')
+  newer=c.new_page();newer.goto(base+'#composer')
+  newer.locator('#p-text').fill('Newer caption during media replacement')
+  expect(newer.locator('#draft-state')).to_contain_text('saved',ignore_case=True)
+  latest=state(newer,'sm-composer-draft-v2')
+  act(L('#ask-ok'),w)
+  expect(L('#toast')).to_contain_text('saved draft changed')
+  assert p.url.endswith('#library')
+  expect(L('#p-media')).to_have_value(broken)
+  assert state(newer,'sm-composer-draft-v2')==latest
+  newer.close()
+  p.reload()
+  act(card(p,'media','Other bookmark').get_by_role('button',name='Use in Composer'),w)
+  expect(L('#ask-msg')).to_contain_text('Replace it with this link')
+  p.evaluate("""() => {
+    window.draftSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k,v) {
+      if(k==='sm-composer-draft-v2')throw new DOMException('full','QuotaExceededError');
+      return window.draftSet.call(this,k,v);
+    };
+  }""")
+  act(L('#ask-ok'),w)
+  expect(L('#toast')).to_contain_text('previous attachment is unchanged')
+  expect(L('#p-media')).to_have_value(broken)
+  assert state(p,'sm-composer-draft-v2')==latest
+  p.evaluate('() => { Storage.prototype.setItem=window.draftSet; }')
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),p.evaluate('document.documentElement.scrollWidth')
   assert not requests, requests
   print(w,'PASS cancel, append/replace/reload, stale draft refusal, multi-line saved caption, explicit first-comment sets, dedupe, exact secure URL, filter retained, media Undo, no network or overflow',flush=True)

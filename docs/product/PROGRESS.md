@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Guard Library link replacement against stale Compose drafts
+
+- [Media handoff QA](QA-LIBRARY-MEDIA-HANDOFF-GUARD.md): stale confirmation and blocked writes cannot replace the previous attachment, and a link-only draft survives reload.
+
 ## Dec 18 — Search the full Media links list and keep mobile actions reachable
 
 - [Media links QA](QA-LIBRARY-MEDIA-LINK-SEARCH.md): the 201st link is searchable by title or URL; long URLs do not push row actions off the phone screen.
