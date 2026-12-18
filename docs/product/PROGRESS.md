@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Return pending campaign reviews to Draft
+
+- [Campaign review recovery QA](QA-CAMPAIGN-RETURN-TO-DRAFT.md): correct and resubmit the existing draft without overwriting a newer decision.
+
 ## Dec 18 — Correct saved campaign drafts and separate synced Queue copy fields
 
 - [Campaign draft edit QA](QA-CAMPAIGN-EDIT-DRAFT.md): edit the exact saved draft in place, with cancel, storage retry and review-state protection.

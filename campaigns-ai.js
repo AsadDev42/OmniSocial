@@ -380,6 +380,7 @@
     updateNavAndOverview();
     const savedStatus = $("campaign-save-status");
     if (savedStatus) savedStatus.textContent = message;
+    return true;
   }
 
   function matchesSafetyWord(cleanText, word) {
@@ -764,6 +765,15 @@
     `;
   }
 
+  function readCampaignFields() {
+    return Object.fromEntries(Object.entries(campaignFields).map(([key,id]) => [key,$(id).value]));
+  }
+
+  function canReturnCampaignToDraft(row) {
+    return row.status === "pending_approval" &&
+      !campaigns.some(other => other !== row && other.id === row.id);
+  }
+
   function setCampaignFields(values) {
     for (const [key, id] of Object.entries(campaignFields)) {
       if (Object.hasOwn(values, key)) $(id).value = values[key] ?? "";
@@ -779,8 +789,7 @@
 
   function startCampaignEdit(row) {
     if (campaignEdit || row.status !== "draft") return;
-    campaignEdit = { row, previous: Object.fromEntries(Object.entries(campaignFields)
-      .map(([key,id]) => [key,$(id).value])) };
+    campaignEdit = { row, previous: readCampaignFields() };
     const select = $("cm-funnel");
     if (row.funnelId && ![...select.options].some(option => option.value === row.funnelId)) {
       const option = new Option((row.funnelName || "Linked project") + " (unavailable)", row.funnelId);
@@ -876,6 +885,13 @@
         } else if (act === "submit") {
           if (c.status !== "draft") return;
           saveCampaigns(campaigns.map(row => row === c ? { ...c, status: "pending_approval" } : row), "Draft marked for spend-cap review in this browser.");
+        } else if (act === "return-draft") {
+          if (!canReturnCampaignToDraft(c)) return;
+          const entry = {row:c, previous:readCampaignFields()};
+          if (saveCampaigns(campaigns.map(row => row === c ? { ...c, status: "draft" } : row),
+            "Campaign returned to Draft. Edit it before marking it for review again.")) {
+            restoreCampaignEntry(entry);
+          }
         } else if (act === "approve") {
           const ok = typeof askConfirm === "function"
             ? await askConfirm(`Approve "${c.name}" on ${c.channel} with a daily cap of ${c.currency} ${c.dailyBudget}/day?\n\nThis only records your approval in this browser. This planner cannot launch ads or spend money.`, { safeDefault: true })
@@ -1026,6 +1042,7 @@
             </div><div class="acts">
               ${c.status === "draft" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:edit">Edit draft</button>
               <button type="button" class="ghost small" data-camp-act="${escH(c.id)}:submit">Mark for review</button>` : ""}
+              ${canReturnCampaignToDraft(c) ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:return-draft">Return to draft</button>` : ""}
               ${c.status === "pending_approval" || c.status === "paused" ? `<button type="button" class="btn" data-camp-act="${escH(c.id)}:approve">Record local approval</button>` : ""}
               ${c.status === "approved" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:pause">Pause</button>` : ""}
               <button type="button" class="plain" data-camp-act="${escH(c.id)}:results">Record results</button>
