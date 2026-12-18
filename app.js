@@ -2358,6 +2358,9 @@ function openHostedCarousel(id){
     },
   });
 }
+function syncedPersonalReadyPost(p){
+  return !isMessageOnly(p.platform)&&p.status==="ready"&&!p.workspace_id&&!!serverId(p.server_id);
+}
 function postHTML(p,selectable,canPrioritize=false){
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy for details. */
@@ -2367,9 +2370,10 @@ function postHTML(p,selectable,canPrioritize=false){
   const channelNote=heldDelivery?"":postChannelHold(p);
   const timeNote=p.status==="posted"?"":clockProblem(p);
   const messageOnly=isMessageOnly(p.platform);
-  const syncedPersonalReady=!messageOnly&&p.status==="ready"&&!p.workspace_id&&!!serverId(p.server_id);
+  const syncedPersonalReady=syncedPersonalReadyPost(p);
   const reviewServerDelivery=heldDelivery||syncedPersonalReady;
   const manualReady=!messageOnly&&p.status==="ready"&&(isLocalPersonalPost(p)||!!p.youtube_title);
+  const manualCopyReady=manualReady||syncedPersonalReady;
   const exactProfile=manualReady?savedPostAccount(p):null;
   const manualRecorded=p.status==="posted"&&isLocalPersonalPost(p);
   const manualUrl=exactProfile?profileUrl(exactProfile):"";
@@ -2417,10 +2421,10 @@ function postHTML(p,selectable,canPrioritize=false){
   </div><div class="acts">
     ${editable?`<button type="button" class="plain" aria-label="Move up in queue" title="Move up" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>↑</button>
     <button type="button" class="plain" aria-label="Move down in queue" title="Move down" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>↓</button>`:""}
-    <button type="button" class="plain" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>${manualReady||title?"Copy caption":"Copy"}</button>
+    <button type="button" class="plain" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>${manualCopyReady||title?"Copy caption":"Copy"}</button>
     ${threadParts.length?`<button type="button" class="plain" aria-haspopup="dialog" data-act="openManualQueueThread" data-ev="click" data-args='[${numId(p.id)},"$this"]'>Open thread (${threadParts.length+1} parts)</button>`:""}
     ${title?`<button type="button" class="plain" data-act="copyYoutubeTitle" data-ev="click" data-args='[${numId(p.id)}]'>Copy title</button>`:""}
-    ${manualReady&&p.comment?`<button type="button" class="plain" data-act="copyManualComment" data-ev="click" data-args='[${numId(p.id)}]'>Copy first comment</button>`:""}
+    ${manualCopyReady&&p.comment?`<button type="button" class="plain" data-act="copyManualComment" data-ev="click" data-args='[${numId(p.id)}]'>Copy first comment</button>`:""}
     ${selectable&&photoAlt?`<button type="button" class="plain" data-act="copyPersonalImageAlt" data-ev="click" data-args='[${numId(p.id)}]' title="Paste this into the platform’s alt text field when posting manually">Copy image alt text</button>`:""}
     ${manualUrl?`<a class="plain" href="${esc(manualUrl)}" target="_blank" rel="noopener noreferrer">Open account</a>`:manualReady?'<span class="desc">No exact profile link saved</span>':""}
     <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>${!editable?"View post":p.workspace_id&&p.status==="review"&&!statusBlock?"Review post":"Edit"}</button>
@@ -4228,7 +4232,7 @@ function openManualQueueThread(id,opener){
   window.addEventListener("hashchange",closeIfChanged);
   dialog.showModal();close.focus();
 }
-function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment&&!(p.status==="ready"&&(isLocalPersonalPost(p)||p.youtube_title))?"\n\nFirst comment: "+p.comment:""),"Caption copied.");}
+function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment&&!syncedPersonalReadyPost(p)&&!(p.status==="ready"&&(isLocalPersonalPost(p)||p.youtube_title))?"\n\nFirst comment: "+p.comment:""),"Caption copied.");}
 function copyYoutubeTitle(id){
   const p=posts.find(x=>x.id===id);
   if(p?.youtube_title)copyText(p.youtube_title,"YouTube title copied.");

@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 18 — Correct saved campaign drafts and separate synced Queue copy fields
+
+- [Campaign draft edit QA](QA-CAMPAIGN-EDIT-DRAFT.md): edit the exact saved draft in place, with cancel, storage retry and review-state protection.
+- [Synced Ready copy QA](QA-SYNCED-READY-COPY-FIELDS.md): copy caption and first comment separately without recording a publication.
+
 ## Dec 18 — Record external landing pages in Campaign drafts
 
 - [Campaign destination QA](QA-CAMPAIGN-LANDING-PAGE.md): drafts can save one linked project or one optional HTTPS destination. The preview, reload and Personal backup keep the destination local.

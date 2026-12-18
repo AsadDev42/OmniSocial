@@ -18,6 +18,10 @@ LOCAL = dict(id=921, account=HANDLE, platform="YouTube", post_type="video",
 SYNCED = dict(LOCAL, id=922, server_id=73, text="A separate synced description", youtube_title="Synced title")
 OTHER = dict(SYNCED, id=923, server_id=74, text="A different synced description", youtube_title="Other title")
 
+INSTAGRAM = {**SYNCED, "id":924, "server_id":75, "platform":"Instagram", "account":"@qa_instagram",
+             "post_type":"post", "text":"Synced Instagram caption", "comment":"Synced Instagram first comment"}
+INSTAGRAM.pop("youtube_title")
+
 def exercise(browser, width):
     ctx = browser.new_context(
         viewport={"width": width, "height": 850}, is_mobile=width < 500, has_touch=width < 500,
@@ -39,7 +43,7 @@ def exercise(browser, width):
             if path == "/api/connections":
                 return route.fulfill(json={"connections": [{"id": 20, "platform": "YouTube", "handle": HANDLE, "status": "connected", "workspace_id": 1}], "workspace_id": 1, "role": "owner"})
             if path == "/api/posts":
-                return route.fulfill(json={"posts": [{**SYNCED, "id": 73}, {**OTHER, "id": 74}], "total": 2, "viewer_user_id": 4})
+                return route.fulfill(json={"posts": [{**SYNCED, "id": 73}, {**OTHER, "id": 74}, {**INSTAGRAM, "id":75}], "total": 3, "viewer_user_id": 4})
             if path == "/api/queue":
                 details = [dict(id=70, post_id=73, platform="YouTube", account=HANDLE, state="copy_paste",
                                 detail="Use the saved title and description in YouTube Studio."),
@@ -67,8 +71,8 @@ def exercise(browser, width):
         expect(page.locator("#be-url")).to_have_value("")
         assert not traffic, traffic
 
-        seed = {"sm-posts": [LOCAL, SYNCED, OTHER], "sm-backend": {"url": BASE.rstrip("/"), "email": OWNER, "token": "fixture"},
-                "sm-accounts-list": [{"name": "YouTube", "user": HANDLE}]}
+        seed = {"sm-posts": [LOCAL, SYNCED, OTHER, INSTAGRAM], "sm-backend": {"url": BASE.rstrip("/"), "email": OWNER, "token": "fixture"},
+                "sm-accounts-list": [{"name": "YouTube", "user": HANDLE}, {"name":"Instagram", "user":"@qa_instagram"}]}
         page.evaluate("""([data, owner]) => {
             for(const [key, value] of Object.entries(data)) localStorage.setItem(key, JSON.stringify(value));
             localStorage.setItem("sm-local-owner", owner);
@@ -95,6 +99,15 @@ def exercise(browser, width):
         synced.get_by_role("button", name="Copy caption", exact=True).click()
         assert page.evaluate("navigator.clipboard.readText()") == "A separate synced description"
 
+        instagram = posts.filter(has_text=INSTAGRAM["text"])
+        expect(instagram.get_by_role("button", name="Mark as posted", exact=True)).to_have_count(0)
+        expect(instagram.get_by_role("button", name="Review delivery", exact=True)).to_be_visible()
+        instagram.get_by_role("button", name="Copy caption", exact=True).click()
+        assert page.evaluate("navigator.clipboard.readText()") == INSTAGRAM["text"]
+        instagram.get_by_role("button", name="Copy first comment", exact=True).click()
+        assert page.evaluate("navigator.clipboard.readText()") == INSTAGRAM["comment"]
+        expect(instagram.locator(".badge.ready")).to_have_text("Ready")
+
         review.tap() if width < 500 else review.press("Enter")
         delivery = page.locator("#publish-queue")
         expect(delivery).to_be_focused()
@@ -104,7 +117,7 @@ def exercise(browser, width):
         assert scoped_reads == [["73"]], traffic
         expect(synced.locator(".badge.ready")).to_have_text("Ready")
         assert not errors, errors
-        print(f"{width}px: guide setup, local vs synced actions, separate title/description, exact delivery read")
+        print(f"{width}px: guide setup, local vs synced actions, separate title/description and caption/first comment, exact delivery read")
     finally:
         ctx.close()
 
@@ -114,7 +127,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),
                                   args=["--no-sandbox", "--disable-dev-shm-usage"])
     try:
-        for width in (320, 1440):
+        for width in (320, 390, 1440):
             exercise(browser, width)
     finally:
         browser.close()

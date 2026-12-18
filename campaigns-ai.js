@@ -4,7 +4,12 @@
   "use strict";
   const CAMP_KEY = "sm-campaigns";
   const CAMPAIGN_LIMIT = 200;
-  let campaignSnapshot;
+  let campaignSnapshot, campaignEdit = null;
+  const campaignFields = {
+    name:"cm-name", channel:"cm-channel", objective:"cm-objective", funnelId:"cm-funnel",
+    destinationUrl:"cm-destination", currency:"cm-currency", dailyBudget:"cm-budget",
+    audience:"cm-audience", headline:"cm-headline", copy:"cm-copy", cta:"cm-cta"
+  };
   const AI_KEY = "sm-ai-dm";
   const FLOW_LIMIT = 30;
   let aiSnapshot;
@@ -368,7 +373,10 @@
       return fail("Campaign change wasn’t saved. Check browser storage and try again.");
     }
     campaigns = next;
+    const edit = campaignEdit;
+    campaignEdit = null;
     renderAdsPane();
+    if (edit) restoreCampaignEntry(edit);
     updateNavAndOverview();
     const savedStatus = $("campaign-save-status");
     if (savedStatus) savedStatus.textContent = message;
@@ -756,6 +764,41 @@
     `;
   }
 
+  function setCampaignFields(values) {
+    for (const [key, id] of Object.entries(campaignFields)) {
+      if (Object.hasOwn(values, key)) $(id).value = values[key] ?? "";
+    }
+  }
+
+  function restoreCampaignEntry(edit) {
+    setCampaignFields(edit.previous);
+    paintAdPreview();
+    [...$("camp-pane-ads").querySelectorAll("[data-camp-act]")].find(
+      button => button.dataset.campAct === edit.row.id + ":edit")?.focus();
+  }
+
+  function startCampaignEdit(row) {
+    if (campaignEdit || row.status !== "draft") return;
+    campaignEdit = { row, previous: Object.fromEntries(Object.entries(campaignFields)
+      .map(([key,id]) => [key,$(id).value])) };
+    const select = $("cm-funnel");
+    if (row.funnelId && ![...select.options].some(option => option.value === row.funnelId)) {
+      const option = new Option((row.funnelName || "Linked project") + " (unavailable)", row.funnelId);
+      option.dataset.missing = "true";
+      select.add(option);
+    }
+    setCampaignFields({ ...row, destinationUrl:row.destinationUrl || "", funnelId:row.funnelId || "" });
+    $("campaign-form-title").textContent = "Edit ad campaign draft";
+    $("campaign-primary").textContent = "Save changes";
+    $("campaign-cancel-edit").hidden = false;
+    $("cm-currency").disabled = Number.isFinite(row.spend);
+    $("campaign-save-status").textContent = Number.isFinite(row.spend)
+      ? "Currency is fixed because spend is already recorded." : "Editing a saved draft in this browser.";
+    $("camp-pane-ads").querySelectorAll("[data-camp-act]").forEach(button => { button.disabled = true; });
+    paintAdPreview();
+    $("cm-name").focus();
+  }
+
   function selectTab(nextTab) {
     mount();
     const sec = $("s-campaigns");
@@ -827,8 +870,10 @@
       if (actBtn) {
         const [id, act] = actBtn.dataset.campAct.split(":");
         const c = campaigns.find(x => x.id === id);
-        if (!c) return;
-        if (act === "submit") {
+        if (!c || campaignEdit) return;
+        if (act === "edit") {
+          startCampaignEdit(c);
+        } else if (act === "submit") {
           if (c.status !== "draft") return;
           saveCampaigns(campaigns.map(row => row === c ? { ...c, status: "pending_approval" } : row), "Draft marked for spend-cap review in this browser.");
         } else if (act === "approve") {
@@ -922,7 +967,7 @@
       <p class="hintline" id="campaign-save-status" role="status" aria-live="polite"></p>
       <div class="mod-split mb4">
         <form class="mod-card" id="camp-create-form" novalidate>
-          <div class="mod-card-head"><h2>New ad campaign draft</h2></div>
+          <div class="mod-card-head"><h2 id="campaign-form-title">New ad campaign draft</h2></div>
           <div class="mod-form-grid">
             <div><label class="flabel" for="cm-name">Campaign name</label><input id="cm-name" placeholder="Q1 agency lead offer" required></div>
             <div><label class="flabel" for="cm-channel">Ad channel</label>
@@ -949,7 +994,8 @@
           <div class="field"><label class="flabel" for="cm-copy">Main ad copy</label><textarea id="cm-copy" placeholder="Clear hook, proof, and next step"></textarea></div>
           <div class="row">
             <select id="cm-cta" class="sel-auto" aria-label="Call to action"><option>Learn more</option><option>Book now</option><option>Get offer</option><option>Send message</option><option>Sign up</option></select>
-            <button type="submit" class="btn">Save campaign draft</button>
+            <button type="button" class="ghost" id="campaign-cancel-edit" hidden>Cancel edit</button>
+            <button type="submit" class="btn" id="campaign-primary">Save campaign draft</button>
           </div>
         </form>
         <div class="mod-card">
@@ -978,7 +1024,8 @@
               <div class="desc mt2 campaign-target">Destination: ${escH(destination)}</div>
               <div class="desc mt2">Spend: ${Number.isFinite(c.spend) ? escH(c.currency + " " + c.spend) : "—"} · Clicks: ${Number.isFinite(c.clicks) ? c.clicks : "—"} · Leads: ${Number.isFinite(c.leads) ? c.leads : "—"} · CPL: ${cpl === "—" ? "—" : escH(c.currency + " " + cpl)}</div>
             </div><div class="acts">
-              ${c.status === "draft" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:submit">Mark for review</button>` : ""}
+              ${c.status === "draft" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:edit">Edit draft</button>
+              <button type="button" class="ghost small" data-camp-act="${escH(c.id)}:submit">Mark for review</button>` : ""}
               ${c.status === "pending_approval" || c.status === "paused" ? `<button type="button" class="btn" data-camp-act="${escH(c.id)}:approve">Record local approval</button>` : ""}
               ${c.status === "approved" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:pause">Pause</button>` : ""}
               <button type="button" class="plain" data-camp-act="${escH(c.id)}:results">Record results</button>
@@ -1006,6 +1053,13 @@
     };
     destinationInput.addEventListener("input", () => { clearDestinationError(); paintAdPreview(); });
     $("cm-funnel").addEventListener("change", clearDestinationError);
+    $("campaign-cancel-edit").addEventListener("click", () => {
+      if (!campaignEdit) return;
+      const edit = campaignEdit;
+      campaignEdit = null;
+      renderAdsPane();
+      restoreCampaignEntry(edit);
+    });
     $("camp-create-form").addEventListener("submit", e => {
       e.preventDefault();
       const name = $("cm-name").value.trim();
@@ -1013,6 +1067,10 @@
       if (!name) { $("cm-name").focus(); return toast("Enter a campaign name first"); }
       if (!Number.isFinite(budget) || budget <= 0) { $("cm-budget").focus(); return toast("Enter a daily budget cap above 0"); }
       const funnelSel = $("cm-funnel");
+      if (funnelSel.selectedOptions[0]?.dataset.missing) {
+        funnelSel.focus();
+        return toast("Choose an available project or remove the missing link.");
+      }
       const funnelName = funnelSel.value ? funnelSel.selectedOptions[0].textContent : "";
       const rawDestination = funnelSel.value ? "" : destinationInput.value.trim();
       const destinationUrl = validCampaignUrl(rawDestination);
@@ -1023,8 +1081,7 @@
         destinationInput.focus();
         return;
       }
-      const draft = {
-        id: uid("cmp"),
+      const fields = {
         name,
         channel: $("cm-channel").value,
         objective: $("cm-objective").value,
@@ -1036,8 +1093,21 @@
         audience: $("cm-audience").value.trim(),
         headline: $("cm-headline").value.trim(),
         copy: $("cm-copy").value.trim(),
-        cta: $("cm-cta").value,
-        status: "draft",
+        cta: $("cm-cta").value
+      };
+      const editing = campaignEdit?.row;
+      if (editing) {
+        if (editing.status !== "draft" || !campaigns.includes(editing)) {
+          $("campaign-save-status").textContent = "This draft changed. Reload Campaigns before editing again.";
+          return;
+        }
+        if (Number.isFinite(editing.spend)) fields.currency = editing.currency;
+        saveCampaigns(campaigns.map(row => row === editing ? {...row,...fields} : row),
+          "Campaign draft updated in this browser.");
+        return;
+      }
+      const draft = {
+        ...fields, id: uid("cmp"), status: "draft",
         spend: null, clicks: null, leads: null,
         createdAt: new Date().toISOString()
       };
@@ -1983,6 +2053,7 @@
   }
 
   function render() {
+    campaignEdit = null;
     mount();
     load();
     updateNavAndOverview();
