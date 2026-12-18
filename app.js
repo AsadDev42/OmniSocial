@@ -5815,9 +5815,17 @@ function renderAccounts(){
       +(liveConn?.expiry_state==="expiring_soon"?' <span class="badge due">Token expiring</span>':"");
     const access=`<button type="button" class="ghost small" aria-label="Connection details for ${esc(platform)} ${esc(handle)}"
       data-connection-platform="${esc(platform)}" data-connection-handle="${esc(handle)}">Connection details</button>`;
-    if(i===null)return `<div class="item"><div class="main"><div class="title">${esc(accountRowName(p.name,p.user))} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>
+    if(i===null){
+      const identity=String(handle||"").trim();
+      const deterministic=["Instagram","TikTok","X (Twitter)","Threads"].includes(platform)
+        &&/^@?[a-z0-9._]{1,64}$/i.test(identity)&&/[a-z]/i.test(identity);
+      const proposed=deterministic&&isVerifiedWorkspaceConnection(liveConn)?profileUrl(p):"";
+      const nativeProfile=proposed&&profileMatchesHandle(platform,handle,proposed)
+        ?`<a class="ghost small" aria-label="Open ${esc(platform)} ${esc(handle)} profile" href="${esc(proposed)}" target="_blank" rel="noopener noreferrer">Open profile</a>`:"";
+      return `<div class="item"><div class="main"><div class="title">${esc(accountRowName(p.name,p.user))} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>
       <span class="badge ${st==="connected"?"posted":"draft"}">${esc(accStatusLabel[st]||"Not connected")}</span>${healthBadges}</div>
-      <div class="desc">Workspace account</div></div><div class="acts">${access}</div></div>`;
+      <div class="desc">Workspace account</div></div><div class="acts acts-center">${access}${nativeProfile}</div></div>`;
+    }
     return `
    <div class="item"><div class="main">
      <div class="title">${esc(accountRowName(p.name,p.user))} <span class="meta-text">${esc(accountDisplayName(p.user))}</span>${isUnconnectedStarterAccount(p)?' <span class="meta-text">· Sample account</span>':""} <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${accStatusLabel[st]||esc(st)}</span>${healthBadges}</div>

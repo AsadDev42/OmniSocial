@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Open verified workspace profiles from Accounts
+
+- [Native profile handoff QA](QA-WORKSPACE-NATIVE-PROFILES.md): exact supported profiles can be opened from workspace-only rows, with no native bio/cover editing claimed inside OmniSocial.
+
 ## Dec 18 — Clear unavailable WhatsApp conversations from the list
 
 - [Unavailable thread QA](QA-WHATSAPP-UNAVAILABLE-THREAD.md): exact not-found removes the stale row and unread count without clearing unsaved text.

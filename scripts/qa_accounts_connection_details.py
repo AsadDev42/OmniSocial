@@ -28,7 +28,7 @@ with sync_playwright() as pw:
         touch=width<=760
         def activate(el):
             return el.tap() if touch else el.click()
-        def setup(role=None, available=True):
+        def setup(role=None, available=True, profiles=False):
             context=browser.new_context(viewport={"width":width,"height":900},is_mobile=touch,
                                         has_touch=touch,service_workers="block",reduced_motion="reduce")
             writes=[]; external=[]
@@ -55,6 +55,15 @@ with sync_playwright() as pw:
                          "publishing_queue":{"paused":False,"revision":2}},
                         {**connection(77,"TikTok",MANUAL,"connected"),"provider":"manual"},
                     ]
+                    if profiles:
+                        fixtures.extend([
+                            connection(78,"TikTok",VERIFIED,"connected"),
+                            connection(79,"Facebook Page","@ambiguous_page","connected"),
+                            connection(80,"Instagram","123456789","connected"),
+                            connection(81,"Threads","@pending_threads","pending"),
+                            connection(83,"Threads","@..","connected"),
+                            {**connection(82,"X (Twitter)","@disabled_profile","connected"),"disabled":True},
+                        ])
                     if not available:
                         fixtures=fixtures[4:] # Only a disabled and a manual record.
                     if url.path=="/api/connections" and role:
@@ -197,6 +206,32 @@ with sync_playwright() as pw:
             p.locator("#conn-filter").select_option("pending")
             expect(p.locator("#connect-list .item")).to_have_count(1)
             expect(p.locator("#connect-list .item").first).to_contain_text("Pending verification")
+            assert not writes and not external,(writes,external)
+            context.close()
+        for role in ("owner","viewer"):
+            context,p,writes,external=setup(role, profiles=True)
+            for platform, url in (
+                ("Instagram","https://www.instagram.com/fixture_verified/"),
+                ("TikTok","https://www.tiktok.com/@fixture_verified"),
+            ):
+                row=p.locator("#accounts-list .item").filter(has=p.get_by_role(
+                    "button",name=f"Connection details for {platform} {VERIFIED}",exact=True))
+                link=row.get_by_role("link",name=f"Open {platform} {VERIFIED} profile",exact=True)
+                expect(link).to_have_attribute("href",url)
+                expect(link).to_have_attribute("target","_blank")
+                expect(link).to_have_attribute("rel","noopener noreferrer")
+                expect(row.locator("[data-edit-account]")).to_have_count(0)
+            for platform, handle in (
+                ("Facebook Page","@ambiguous_page"),("Instagram","123456789"),
+                ("Threads","@pending_threads"),("Threads","@.."),("X (Twitter)","@disabled_profile"),
+                ("TikTok",MANUAL),("Bluesky",DISABLED),
+            ):
+                row=p.locator("#accounts-list .item").filter(has=p.get_by_role(
+                    "button",name=f"Connection details for {platform} {handle}",exact=True))
+                expect(row).to_have_count(1)
+                expect(row.get_by_role("link")).to_have_count(0)
+            expect(p.locator("#s-accounts .pagehead .sub")).to_contain_text("bios and covers")
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
             assert not writes and not external,(writes,external)
             context.close()
         context,p,writes,external=setup("owner", available=False)
