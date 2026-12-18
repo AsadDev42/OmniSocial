@@ -2,7 +2,7 @@
 
 **Confirmed by Asad (2026-12-18): mandatory two-person approval is a permanent product requirement.** Do not remove it or treat advisory input as approval. Do not mark any deferred test or hosted rollout as passed.
 
-**Implementation:** schema v42 adds owner opt-in in Team. Queue has **Team approvals**, **Release to Ready**, and **Return to Review**. Two active eligible teammates other than the author must explicitly approve the exact saved draft; a recorded request for changes must be resolved. An owner or admin releases after the two reviews. Guest decisions are feedback in this policy. Workspace policy cannot change while that workspace has any Ready posts. Existing standard approvals, Personal mode and legacy servers are unchanged.
+**Implementation:** schema v42 adds owner opt-in in [Team’s Two-person approval tile](QA-TEAM-APPROVAL-TILE.md). Queue has **Team approvals**, **Release to Ready**, and **Return to Review**. Two active eligible teammates other than the author must explicitly approve the exact saved draft; a recorded request for changes must be resolved. An owner or admin releases after the two reviews. Guest decisions are feedback in this policy. Workspace policy cannot change while that workspace has any Ready posts. Existing standard approvals, Personal mode and legacy servers are unchanged.
 
 **Deferred:** no hosted backend was deployed or real account used. First install the same backend build on the API and every scheduler worker, ensure no older worker still runs, then opt in a designated test workspace. Run the checklist below before real production adoption. Track pending hosted publishing, WhatsApp and Analytics separately in [Live acceptance](LIVE-ACCEPTANCE-CHECKLIST.md).
 

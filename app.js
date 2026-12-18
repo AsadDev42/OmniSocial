@@ -6741,16 +6741,31 @@ function consumeBillingReturn(){
   }catch{return false;}
 }
 
-function renderReviewPolicy(roster){
-  const row=document.getElementById("ws-actions");
-  if(!row)return;
-  let button=document.getElementById("team-approval-policy");
-  if(!button){
-    button=document.createElement("button");button.id="team-approval-policy";button.type="button";
-    button.className="plain small";button.hidden=true;row.append(button);
+function renderReviewPolicy(roster,loading=false){
+  const access=document.getElementById("team-access-status");
+  if(!access)return;
+  let tile=document.getElementById("team-review-policy");
+  if(!tile){
+    tile=document.createElement("section");
+    tile.id="team-review-policy";
+    tile.setAttribute("aria-labelledby","team-review-policy-title");
+    tile.innerHTML=`<div class="team-policy-copy"><h2 id="team-review-policy-title">Two-person approval</h2>
+      <p id="team-approval-state" role="status"></p><p id="team-approval-help"></p></div>
+      <button type="button" class="ghost" id="team-approval-policy" aria-describedby="team-approval-help" hidden></button>`;
+    access.after(tile);
   }
-  const enabled=roster?.requiredApprovals===2;
-  button.hidden=roster?.role!=="owner"||![0,2].includes(roster.requiredApprovals);
+  const button=tile.querySelector("button"),state=tile.querySelector("#team-approval-state"),help=tile.querySelector("#team-approval-help");
+  const configured=[0,2].includes(roster?.requiredApprovals),enabled=roster?.requiredApprovals===2;
+  const signedIn=Boolean(backend.token);
+  state.textContent=!signedIn?"Sign in required":!roster?(loading?"Checking workspace":"Workspace not available"):
+    !configured?"Backend update required":enabled?"Required":"Off";
+  help.textContent=!signedIn?"Sign in to see the approval rule for your workspace.":!roster?
+    (loading?"Loading the selected workspace’s approval rule.":"Refresh Team to check the rule for this workspace."):
+    !configured?"This server does not report a two-person approval setting.":
+    enabled?"Two teammates other than the author must approve the saved draft before an admin or owner can release it in Queue.":
+      "An admin or owner can release a draft without two teammate approvals.";
+  button.hidden=!signedIn||!configured||roster?.role!=="owner"||workspaceRole(roster.workspace)!=="owner";
+  button.onclick=null;
   if(button.hidden)return;
   button.textContent=enabled?"Turn off two-person approval":"Require two-person approval";
   button.onclick=async()=>{
@@ -6764,7 +6779,11 @@ function renderReviewPolicy(roster){
         {method:"PUT",body:JSON.stringify({enabled:!enabled})});
       if(currentTeamRoster()!==roster)return;
       if(result.workspace_id!==roster.workspace||result.required_approvals!==(enabled?0:2))return toast("The server did not confirm the approval rule. Refresh Team.");
-      await loadTeam();toast(enabled?"Standard approval restored.":"Two-person approval is required in this workspace.");
+      const loaded=await loadTeam(),resolved=currentTeamRoster();
+      if(loaded&&resolved?.workspace===roster.workspace&&resolved.session===roster.session){
+        if(resolved.requiredApprovals!==result.required_approvals)return toast("The approval rule changed again. Check the current setting in Team.");
+        toast(enabled?"Standard approval restored.":"Two-person approval is required in this workspace.");
+      }
     }catch(e){if(currentTeamRoster()===roster)toast(e.message||"Could not save the approval rule.");}
     finally{button.disabled=false;}
   };
@@ -7427,6 +7446,7 @@ async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
     const name=workspaceName(workspaceId);
     document.getElementById("team-ws-name").textContent=name+" (workspace "+workspaceId+")";
     document.getElementById("team-status").textContent="Loading Team for "+name+"…";
+    renderReviewPolicy(null,true);
     document.getElementById("ws-actions").hidden=true;
     document.getElementById("team-audit-wrap").hidden=true;
   };

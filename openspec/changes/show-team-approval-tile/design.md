@@ -1,0 +1,1 @@
+Use existing Team typography, card tokens and buttons. Move the sole owner action into the tile, not a second menu. Use only the confirmed selected workspace response; clear prior workspace state while a different workspace is loading. Unsupported servers show a truthful read-only fallback.

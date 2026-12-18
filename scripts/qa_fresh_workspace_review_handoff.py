@@ -31,6 +31,7 @@ PROTECTED = "Separate unsent Personal caption; never a workspace post"
 
 def run(browser, base, db, width, baseline, required=False):
     contexts, outbound, writes, errors = [], [], [], []
+    legacy=set()
     identities = {role: f"fresh-{role}-{width}@example.invalid" for role in ("owner", "editor", "admin")}
     studio = f"Fresh review studio {width}"
     mobile = width < 500
@@ -63,6 +64,11 @@ def run(browser, base, db, width, baseline, required=False):
                                (required and re.fullmatch(r"/api/workspaces/\d+/two-person-approval",u.path)))))
                 if not allowed:
                     return r.abort()
+            if method=="GET" and role in legacy and re.fullmatch(r"/api/workspaces/\d+/members",u.path):
+                src=r.fetch()
+                payload=src.json()
+                payload.get("workspace",{}).pop("required_approvals",None)
+                return r.fulfill(response=src,json=payload)
             return r.continue_()
 
         ctx.route("**/*", route)
@@ -164,13 +170,25 @@ def run(browser, base, db, width, baseline, required=False):
             # Only verified-channel eligibility is a fixture; all seats and posts use the UI.
             con.execute("INSERT INTO social_connections(workspace_id,platform,handle,status) VALUES(?,'Instagram',?,'connected')",
                         (ws, ACCOUNT))
+        policy=owner.get_by_role("region",name="Two-person approval",exact=True)
+        expect(policy.locator("#team-approval-state")).to_have_text("Off")
+        expect(policy.get_by_role("button",name="Require two-person approval",exact=True)).to_have_count(1)
         if required:
-            act(owner.get_by_role("button",name="Require two-person approval",exact=True))
+            act(policy.get_by_role("button",name="Require two-person approval",exact=True))
+            act(owner.locator("#ask-cancel"))
+            expect(policy.locator("#team-approval-state")).to_have_text("Off")
+            assert not any("two-person-approval" in row[2] for row in writes)
+            act(policy.get_by_role("button",name="Require two-person approval",exact=True))
             act(owner.locator("#ask-ok"))
-            expect(owner.get_by_role("button",name="Turn off two-person approval",exact=True)).to_be_visible()
+            expect(policy.locator("#team-approval-state")).to_have_text("Required")
+            expect(policy.get_by_role("button",name="Turn off two-person approval",exact=True)).to_be_visible()
         links = {role: invite(owner, role) for role in ("editor", "admin")}
         editor = join("editor", links["editor"])
         admin = join("admin", links["admin"])
+        for other in (editor,admin):
+            tile=other.get_by_role("region",name="Two-person approval",exact=True)
+            expect(tile.locator("#team-approval-state")).to_have_text("Required" if required else "Off")
+            expect(tile.get_by_role("button")).to_have_count(0)
         nav(editor, "queue")
         filter_workspace(editor, str(ws))
         expect(editor.locator("#q-day-scope")).to_be_hidden()
@@ -319,6 +337,11 @@ def run(browser, base, db, width, baseline, required=False):
             expected_writes.insert(3, ("admin","POST",f"/api/posts/{first[0]}/review-decision"))
             expected_writes.append(("admin","POST",f"/api/posts/{first[0]}/review-decision"))
         assert [entry for entry in writes if entry[2].startswith("/api/posts")] == expected_writes, writes
+        legacy.add("owner")
+        nav(owner,"team")
+        owner.reload(wait_until="domcontentloaded")
+        expect(policy.locator("#team-approval-state")).to_have_text("Backend update required")
+        expect(policy.get_by_role("button")).to_have_count(0)
         assert all(p.evaluate("document.documentElement.scrollWidth <= innerWidth") for p in (owner, editor, admin))
         print(f"{width}px PASS fresh Team journey, "+("required approval, release and reopen" if required else "advisory input and Admin release")+"; no delivery or email",flush=True)
     finally:

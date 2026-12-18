@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Show the approval rule in Team
+
+- [Two-person approval tile](QA-TEAM-APPROVAL-TILE.md): one owner control; read-only rule for teammates; older servers explicitly require an update. [Acceptance counts](CHUNK-ACCEPTANCE-2026-12-18.md#current-disposition) separate local checks from the outstanding hosted and final gates.
+
 ## Dec 18 — Save the hosted backend handoff in Git
 
 - [Hosted backend handoff](HOSTED-BACKEND-HANDOFF.md): source and schema preserved; container, backup and hosting paths linked. No host selected or deployed. Live verification is explicitly deferred.

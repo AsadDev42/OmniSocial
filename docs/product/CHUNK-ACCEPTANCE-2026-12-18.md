@@ -4,6 +4,14 @@
 
 This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLUEPRINT.md#exact-roadmap-32-chunks), against published baseline `bd44d1f` (tree `7358a74`) and individually noted follow-up fixes. The 11 planning chunks are complete for this pass. None of the 19 broader acceptance rows is closed by a local or static Pages check alone, and the independent final QA and launch gates are open. No real client, outbound message, provider account mutation, credential, or spend was used.
 
+## Current disposition
+
+| Scope | Verified | Still open |
+| --- | --- | --- |
+| 1–11: Planning | 11 of 11 mapped | Mapping does not establish competitor feature parity. |
+| 12–30: Build and redesign | 19 of 19 have local evidence | 0 of 19 are signed off for full end-to-end acceptance; see the individual gaps below. |
+| 31–32: Final gates | Neither closed | Independent final QA and launch remain deferred. Hosted backend and provider checks remain in the [backend handoff](HOSTED-BACKEND-HANDOFF.md). |
+
 ## Checks and outstanding acceptance, one row per chunk
 
 | # | What the checked flow proved | What must still be accepted |
@@ -22,7 +30,7 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 | 23 | Local scoped exports and dates in the Analytics regression group; 11 local Competitors browser configurations checked cadence, evidence, activity and exact account. Six signed-in Personal report configurations checked exact selected/reset scope and CSV/Markdown/PPTX/XLSX parity. | Dated source-backed competitor suggestions, comparable periods, real read-only ads data and hosted report permissions. |
 | 24 | Six browser suites passed (13 viewport cases plus one multi-session carousel run), including Cancel, attachment progress, exact Team video/expiry, Team carousel replacement, and Library media picker. Seven focused local media API checks passed. | Complete native per-format attachment/approval/transport coverage, including supported platform differences and connected large-video delivery. |
 | 25 | 30 scheduler recovery API checks and thirteen completed browser recovery combinations, covering exact retry, held/failed/confirmed results, recurrence and Calendar/Queue navigation. | Authorized production worker delivery, exact thread receipts, operational recovery and rollback. Positive held-delivery verification now has an exact Queue action for an authorized operator who has independently checked the original post. Local workflow only; no provider verification or hosted backend deployment was performed. |
-| 26 | Ten local Team/client API checks and five browser suites across 11 viewport cases. Invite open/closed and stale revisions at 390/1440; Editor → Admin → version-bound anonymous client review at 320/390/1440; unavailable/revoked/expired recovery at 390/1440. | Hosted member acceptance, real email configuration (without contacting a client), independent client-link staging, and multi-reviewer parity. |
+| 26 | Ten local Team/client API checks and five browser suites across 11 viewport cases. Invite open/closed and stale revisions at 390/1440; Editor → Admin → version-bound anonymous client review at 320/390/1440; unavailable/revoked/expired recovery at 390/1440. | Hosted member acceptance, real email configuration (without contacting a client), independent client-link staging, and hosted two-person approval. Additional competitor approval workflows are not inferred from the local work. |
 | 27 | Private Support with and without a fictional configured operator, reply/close/reopen and read-only history; 320/390/1440. | Hosted operator setup and explicit notification support, plus remaining integration/parity rows, not just Support. |
 | 28 | Header 11 checks, short keyboard header four, sidebar six. 64/64 navigation journeys across 320px light touch, 390px dark touch, 843px light keyboard and 1440px dark keyboard. Back/Forward and Settings reload checked with no outside requests. | Full information architecture acceptance, each canonical action/source, independent user sessions and physical-device/accessibility review. |
 | 29 | 170/170 responsive checks (17 app routes × five widths × two themes), targeted 40px pointer/44px touch navigation, native selects 5/5, Accounts 6/6 and Queue hierarchy 10/10. These do not exercise every screen state. | Deliberate screen-by-screen acceptance for every tab and error/empty state, across real browsers, devices and assistive technology. |
@@ -153,3 +161,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Required two-person Team approval](REQUIRED-TEAM-APPROVAL-GAP.md), row 26: confirmed requirement, owner opt-in and guarded release in schema v42. Do not count existing advisory input or deferred hosted approval, actual publishing, WhatsApp, Analytics, or final QA as accepted.
 
 - [Duplicate a saved Sites draft](QA-SITE-DUPLICATE-DRAFT.md), row 30: copy an exact local page or step without replacing the entry page, copying test counts or arming copied built-in forms; export verified, hosting unchanged.
+
+- [Two-person approval tile](QA-TEAM-APPROVAL-TILE.md), row 26: makes the selected workspace rule discoverable in Team without duplicating the owner action. Older backends do not show an editable setting. Scope is the Tile and local workflow; the hosted gate remains open.

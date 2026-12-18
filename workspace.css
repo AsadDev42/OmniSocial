@@ -631,6 +631,12 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-team .team-access-grid > * + *{border-block-start:1px solid var(--color-border);padding-block-start:var(--space-4)}
 #s-team #team-access-status .statusline{border:0;background:none;padding-inline:0}
 #s-team :is(#emp-list,#team-list) .item{border:0;border-block-end:1px solid var(--color-border);border-radius:0;background:none;padding-inline:0;box-shadow:none}
+#s-team #team-review-policy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-3);align-items:center;margin-block-end:var(--space-4);padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--card-radius);background:var(--color-surface-raised)}
+#s-team #team-review-policy h2{font-size:var(--text-base);margin:0}
+#s-team #team-approval-state{margin-block:var(--space-1);font-weight:var(--weight-medium)}
+#s-team #team-approval-help{margin:0;color:var(--color-text-secondary)}
+#s-team #team-review-policy button{min-block-size:44px;white-space:normal}
+@media(max-width:760px){#s-team #team-review-policy{grid-template-columns:minmax(0,1fr)}}
 #s-team #ws-actions:not([hidden]){border-block-start:1px solid var(--color-border);padding-block-start:var(--space-3);margin-block-start:var(--space-4)}
 #s-team #ws-actions .ghost{border-color:transparent;background:none;padding-inline:var(--space-2);min-block-size:44px;text-decoration:underline;text-underline-offset:.2em}
 #s-team #ws-actions .ghost:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
