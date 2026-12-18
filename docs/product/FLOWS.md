@@ -136,3 +136,7 @@ The first empty Overview links to the four-step client example. A simulated appr
 ### Resume a destination before writing
 
 In Personal Compose, intentionally choosing a platform or account makes the selection a working draft before a caption is entered. Overview → Continue draft and reload open that same choice. If the account is removed, keep the exact handle visibly unavailable until the user chooses another. Untouched defaults are not a draft and the choice alone cannot put a post in Queue. [Product QA](QA-COMPOSER-DESTINATION-RECOVERY.md).
+
+## Dec 19 — Owner feedback review
+
+[Review by original feedback line, local checks and remaining release work](FEEDBACK-RECHECK.md).

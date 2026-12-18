@@ -871,3 +871,7 @@ Assistant can now save a selected reply as a Team draft using the same posts API
 ## Workspace controls and responsive layout
 
 [Local accessibility and layout checks](QA-WORKSPACE-UI.md)
+
+## Dec 19 — Owner feedback review
+
+[Review by original feedback line, local checks and remaining release work](FEEDBACK-RECHECK.md).

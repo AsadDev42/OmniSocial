@@ -160,3 +160,21 @@ Give Assistant and Help and support clear sidebar entries without moving Inbox i
 ### Dec 19 — Competitor flows across the product, not only AI
 
 Use the ten named competitors to compare the real workflows end to end, including setup, Compose, Calendar, Inbox and separate Comments, analytics, team roles and approvals, and mobile navigation. AI should do usable work, with exact scope and action confirmation; do not call all actions complete just because chat or draft saving works.
+
+## Dec 19 — Owner prompts and verification
+
+Record each new OmniSocial prompt here in the owner's words, omitting credentials and personal data. Recheck the affected behavior against current main, record the result and remaining gaps, and publish each verified batch to main. See [the full review](FEEDBACK-RECHECK.md).
+
+- “mari git connection manay apni platfrom ko thora update krna ha” and “contation kro phalay” — GitHub access confirmed by fetch and pushes.
+- “OmniSocial, frontend dev aur designer ki tarah dekho to ye missing hai”
+  - “Design tokens aik jagah nahi, rang aur spacing har page par alag lag sakte hain.”
+  - “Component library apni nahi, button aur card har jagah dobara bane hain.”
+  - “Responsive check mobile aur tablet par poora nahi.”
+  - “Accessibility keyboard aur screen reader check baqi hai.”
+  - “Performance bari images aur slow pages ka check baqi hai.”
+  - “Visual hierarchy kuch pages par main cheez pehle nazar nahi aati.”
+- “make sure krna jo jo changes kro sath sath updating krna please git ko sath sath update kr dana main ko”
+- “jojo prompt dan ahu is ko be feedback md ma save kr diakro please and us feedback ko be reverify krna tum be please”
+- “aur featurs add krday hn na missign jo thay ?/”
+- “feedback md kay saray prompt ko dhkna please reverify saray ko”
+- “saare missing features complete add kr do fr” — use the 20-feature comparison as a gap list. Verify working behavior before changing a status.

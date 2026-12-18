@@ -345,3 +345,7 @@ Run scripts/qa_buyer_readiness.py with CHROMIUM_PATH set. It starts a disposable
 ### Everyday navigation release checks
 
 Local Chromium passed the 34 task controls at 390 and 1440px, cross-screen search, retained caption, directory and pipeline return, FAQ search and clearing. Both themes passed the five-width design and workspace checks. Existing workspace options, keyboard, contact write recovery, draft-to-Calendar handoff and approved identity checks passed. The backend suite passed 569 tests and strict OpenSpec validation passed 160 items. Public rollout and GitHub checks are tracked separately on the release PR.
+
+## Dec 19 — Owner feedback review
+
+[Review by original feedback line, local checks and remaining release work](FEEDBACK-RECHECK.md).

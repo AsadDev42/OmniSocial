@@ -103,3 +103,7 @@ Use the [buyer audit](BUYER-AUDIT.md) as the launch checklist. Keep previews sep
 
 ### Buyer audit follow-through
 The client example, cost worksheet, optional hosted setup, delivery record and test subscription workflow are implemented. See BUYER-AUDIT.md for production dependencies. Keep live payment processing off until those decisions are made.
+
+## Dec 19 — Owner feedback review
+
+[Review by original feedback line, local checks and remaining release work](FEEDBACK-RECHECK.md).

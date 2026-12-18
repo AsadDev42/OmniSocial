@@ -1,6 +1,8 @@
 # OmniSocial — AI Agent Teams Plan
 
 Before editing the workspace, read the [product handbook](docs/product/README.md), especially the latest [owner feedback](docs/product/FEEDBACK.md) and [progress](docs/product/PROGRESS.md). Update the matching Markdown and QA evidence with the code change.
+For each OmniSocial request, record the owner prompt in docs/product/FEEDBACK.md without secrets or personal data. Recheck relevant behavior and document evidence and remaining gaps with each batch.
+
 
 ## Product development gate
 
