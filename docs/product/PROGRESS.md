@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Isolate Windows backend test timing
+
+- [Windows verification](QA-WINDOWS-BACKEND-REHEARSAL.md): preserve the full test list, check every MCP reply, and separate the migration and WhatsApp/export fixtures. Runtime and deployment are unchanged.
+
 ## Dec 18 — Show the approval rule in Team
 
 - [Two-person approval tile](QA-TEAM-APPROVAL-TILE.md): one owner control; read-only rule for teammates; older servers explicitly require an update. [Acceptance counts](CHUNK-ACCEPTANCE-2026-12-18.md#current-disposition) separate local checks from the outstanding hosted and final gates.

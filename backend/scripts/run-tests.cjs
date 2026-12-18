@@ -26,7 +26,9 @@ const run = (group, concurrency) => {
   if (result.error) throw result.error;
   return result.status ?? 1;
 };
-const functionalStatus = run(functional, 3);
+// Windows runners contend on SQLite and cold Node subprocesses when several
+// fixtures start together. Serialize the same test files; no reduced suite.
+const functionalStatus = run(functional, process.platform === 'win32' ? 1 : 3);
 // Measure the existing disk-backed p99 budget without this runner's own concurrent
 // SQLite fixtures sharing the CPU and disk. Keep the same calls and limits.
 const latencyStatus = run([latencySuite], 1);

@@ -361,8 +361,7 @@ test('M8: hosted.js preserves query strings on redirect, serves 404.html, and al
   assert.equal((await req('GET', '/OmniSocial/backend/src/app.js')).status, 404);
 });
 
-test('M11 & M6: versioned migrations upgrade legacy whatsapp_thread_meta, GDPR export includes new tables, and WA bridge validates key & conversation existence', async (t) => {
-  // 1. Migration test from historical DB containing legacy whatsapp_thread_meta (without assignee_member_id)
+test('M11: legacy WhatsApp thread metadata upgrades with preserved data', (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'omni-m11-mig-'));
   let migratedDb;
   t.after(() => {
@@ -384,7 +383,10 @@ test('M11 & M6: versioned migrations upgrade legacy whatsapp_thread_meta, GDPR e
   assert.ok(migratedDb.prepare('PRAGMA table_info(whatsapp_thread_meta)').all().some((c) => c.name === 'assignee_member_id'));
   assert.ok(migratedDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='test_checkout'").get());
 
-  // 2. GDPR export + M6 base64 service key + companion existence verification on /assign
+  assert.equal(migratedDb.prepare("SELECT assignee FROM whatsapp_thread_meta WHERE conversation_id='legacy-thread'").get().assignee,'Old Assignee');
+});
+
+test('M6: WhatsApp checks exact conversations and GDPR export stays user-scoped', async (t) => {
   const db = openDb(':memory:');
   const base64Key = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345+/=._~-9876543210';
   const { req, register } = await startApp(t, db, {
@@ -445,7 +447,9 @@ test('M11 & M6: versioned migrations upgrade legacy whatsapp_thread_meta, GDPR e
   assert.deepEqual(viewerExport.whatsapp_team_notes, []);
   assert.deepEqual(viewerExport.whatsapp_thread_meta, []);
 
-  // M6 negative cases: reject service key with disallowed char (!) or length > 256
+});
+
+test('M6: invalid WhatsApp service keys keep the bridge disabled', async (t) => {
   for (const badKey of ['invalid!key-with-bang-01234567890123456', 'a'.repeat(257)]) {
     const dbBad = openDb(':memory:');
     const appBad = await startApp(t, dbBad, {

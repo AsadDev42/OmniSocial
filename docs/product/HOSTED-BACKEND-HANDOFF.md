@@ -27,7 +27,7 @@ For a first rehearsal, follow the [Docker procedure](../../BACKEND.md), use a **
 
 [Backend CI at edafe236](https://github.com/AsadDev42/OmniSocial/actions/runs/50338034570) passed the Linux builds on Node 22.13 and 24, the synthetic restart/restore rehearsal, the actual Docker image and persistent-volume restore on Node 24, and WhatsApp Companion build/tests. That is container evidence, not hosted acceptance.
 
-The [Windows Node 24 job](https://github.com/AsadDev42/OmniSocial/actions/runs/50338034570/job/155282888358) did not pass. The MCP validation fixture timed out waiting for its first reply, and the combined legacy SQLite migration/GDPR/WhatsApp bridge fixture exceeded its 20-second deadline. The Windows Carousel smoke was skipped after the test job failed. Leave Windows parity open; rerun those fixtures and the smoke on Windows before claiming it. A Linux or Docker result does not close this check.
+The [Windows Node 24 job](https://github.com/AsadDev42/OmniSocial/actions/runs/50338034570/job/155282888358) did not pass. The MCP validation fixture timed out waiting for its first reply, and the combined legacy SQLite migration/GDPR/WhatsApp bridge fixture exceeded its 20-second deadline. The Windows Carousel smoke was skipped after the test job failed. The subsequent test-only repair runs the same Windows suite serially, waits for the MCP subprocess to exit and checks all 16 replies in order, and isolates historical SQLite migration from the bridge and export checks. No assertion was removed and no server behavior changed. See the [Windows verification record](QA-WINDOWS-BACKEND-REHEARSAL.md) for the new run result. A Linux or Docker result alone does not close Windows parity.
 
 ## Deferred verification and how to resume
 

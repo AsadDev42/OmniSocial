@@ -145,7 +145,7 @@ test('QA fixes: invalid date, empty post, sync absent key preserve', async () =>
 });
 
 // ---------- FIX batch B tests ----------
-const { spawn } = require('node:child_process');
+const { exchangeMcp } = require('./mcp-process-fixture');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -432,77 +432,35 @@ test('B: due Asia/Karachi waqt se, server timezone se nahi', async () => {
   f.srv.close();
 });
 
-test('B: MCP validation (protocol version, date/time/status/brand/limit integer)', async () => {
+test('B: MCP validation (protocol version, date/time/status/brand/limit integer)', { timeout: 35000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-mcp-'));
-  const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')], {
-    env: { ...process.env, DATABASE_PATH: path.join(dir, 'test.db'), OMNI_USER_ID: '1', OMNI_CREATE_USER: '1' },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  const lines = [];
-  let buffer = '';
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => {
-    buffer += chunk;
-    let idx;
-    while ((idx = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, idx).trim();
-      buffer = buffer.slice(idx + 1);
-      if (line) lines.push(JSON.parse(line));
-    }
-  });
-  const send = (msg) => child.stdin.write(JSON.stringify(msg) + '\n');
-  const waitFor = async (id) => {
-    for (let i = 0; i < 100; i++) {
-      const found = lines.find((l) => l.id === id);
-      if (found) return found;
-      await new Promise((r) => setTimeout(r, 50));
-    }
-    throw new Error(`MCP jawab nahi aya id=${id}: ${JSON.stringify(lines)}`);
-  };
+  const initialize=(id,protocolVersion)=>({jsonrpc:'2.0',id,method:'initialize',params:{protocolVersion}});
+  const tool=(id,name,args)=>({jsonrpc:'2.0',id,method:'tools/call',params:{name,arguments:args}});
   try {
-    send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '9999-99-99' } });
-    const init = await waitFor(1);
-    assert.notStrictEqual(init.result.protocolVersion, '9999-99-99');
-    assert.ok(['2024-11-05', '2025-03-26', '2025-06-18'].includes(init.result.protocolVersion));
-
-    send({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '2024-11-05' } });
-    assert.strictEqual((await waitFor(2)).result.protocolVersion, '2024-11-05');
-
-    const callTool = async (id, name, args) => {
-      send({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
-      return waitFor(id);
-    };
-    assert.strictEqual((await callTool(3, 'create_post',
-      { platform: 'Instagram', text: 'x', date: '2026-02-30' })).result.isError, true);
-    assert.strictEqual((await callTool(4, 'create_post',
-      { platform: 'Instagram', text: 'x', time: '25:99' })).result.isError, true);
-    assert.strictEqual((await callTool(5, 'create_post',
-      { platform: 'Instagram', text: 'x', status: 'hacked' })).result.isError, true);
-    assert.strictEqual((await callTool(6, 'create_post',
-      { platform: 'Instagram', text: 'x', status: 'ready' })).result.isError, true);
-    assert.strictEqual((await callTool(7, 'create_post',
-      { platform: '   ', text: 'x' })).result.isError, true);
-    assert.strictEqual((await callTool(8, 'list_posts', { limit: 1.5 })).result.isError, true);
-    assert.strictEqual((await callTool(9, 'list_posts', { limit: '10abc' })).result.isError, true); // Cycle 40 (968): '10' ab asal ginati hai
-    assert.strictEqual((await callTool(10, 'list_posts', { status: 'hacked' })).result.isError, true);
-    assert.strictEqual((await callTool(11, 'list_outreach', { status: 'hacked' })).result.isError, true);
-    assert.strictEqual((await callTool(12, 'add_outreach', { brand: '   ' })).result.isError, true);
-    assert.strictEqual((await callTool(13, 'add_outreach',
-      { brand: 'Brand', date: '12-12-2026' })).result.isError, true);
-    assert.strictEqual((await callTool(14, 'delete_post', { id: 1.5 })).result.isError, true);
-    const okPost = await callTool(15, 'create_post',
-      { platform: 'Instagram', text: 'theek post', date: '2030-01-01', time: '09:00', status: 'ready' });
-    assert.notStrictEqual(okPost.result.isError, true);
-    const okOutreach = await callTool(16, 'add_outreach', { brand: 'Brand', date: '2026-12-12' });
-    assert.notStrictEqual(okOutreach.result.isError, true);
+    const stdout=await exchangeMcp([
+      initialize(1,'9999-99-99'), initialize(2,'2024-11-05'),
+      tool(3,'create_post',{platform:'Instagram',text:'x',date:'2026-02-30'}),
+      tool(4,'create_post',{platform:'Instagram',text:'x',time:'25:99'}),
+      tool(5,'create_post',{platform:'Instagram',text:'x',status:'hacked'}),
+      tool(6,'create_post',{platform:'Instagram',text:'x',status:'ready'}),
+      tool(7,'create_post',{platform:'   ',text:'x'}),
+      tool(8,'list_posts',{limit:1.5}), tool(9,'list_posts',{limit:'10abc'}),
+      tool(10,'list_posts',{status:'hacked'}),tool(11,'list_outreach',{status:'hacked'}),
+      tool(12,'add_outreach',{brand:'   '}),tool(13,'add_outreach',{brand:'Brand',date:'12-12-2026'}),
+      tool(14,'delete_post',{id:1.5}),
+      tool(15,'create_post',{platform:'Instagram',text:'theek post',date:'2030-01-01',time:'09:00',status:'ready'}),
+      tool(16,'add_outreach',{brand:'Brand',date:'2026-12-12'})
+    ], {DATABASE_PATH:path.join(dir,'test.db'),OMNI_USER_ID:'1',OMNI_CREATE_USER:'1'});
+    const replies=stdout.split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line));
+    assert.deepStrictEqual(replies.map(r=>r.id),Array.from({length:16},(_,i)=>i+1));
+    const init=replies[0];
+    assert.notStrictEqual(init.result.protocolVersion,'9999-99-99');
+    assert.ok(['2024-11-05','2025-03-26','2025-06-18'].includes(init.result.protocolVersion));
+    assert.strictEqual(replies[1].result.protocolVersion,'2024-11-05');
+    for(const reply of replies.slice(2,14)) assert.strictEqual(reply.result.isError,true,`Expected validation on MCP reply ${reply.id}`);
+    for(const reply of replies.slice(14)) assert.notStrictEqual(reply.result.isError,true,`Expected a saved record on MCP reply ${reply.id}`);
   } finally {
-    if(child.exitCode===null&&child.signalCode===null){
-      const closed=new Promise(resolve=>child.once("close",resolve));
-      child.stdin.end();
-      child.kill();
-      await closed;
-    }
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   }
 });
 
