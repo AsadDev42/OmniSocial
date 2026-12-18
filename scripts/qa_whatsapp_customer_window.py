@@ -69,7 +69,8 @@ try:
                 localStorage.setItem('sm-wa-service-meter', JSON.stringify({month,localCount:1001,serverCount:1001}));
             }""")
             p.reload()
-            loc("#entry-start").click()
+            loc("#wa-inbox-signin").click()
+            expect(loc("#settings-title")).to_have_text("Sign in for WhatsApp")
             loc("#be-url").fill(base)
             loc("#be-email").fill(login["email"])
             loc("#be-pass").fill(login["password"])
@@ -77,7 +78,7 @@ try:
             if loc("#ask-dialog").is_visible():
                 loc("#ask-ok").click()
             p.wait_for_function("() => !!JSON.parse(localStorage.getItem('sm-backend')||'{}').token")
-            p.goto(base + "/#whatsapp")
+            expect(p).to_have_url(base + "/#whatsapp")
             p.reload()
             contact = p.get_by_role("button", name="Browser QA contact", exact=False)
             with p.expect_response(lambda r: "/whatsapp/inbox/" in r.url and r.request.method == "GET") as got:

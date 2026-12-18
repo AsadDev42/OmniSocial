@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Fresh checklist evidence for all 19 build/redesign rows
+
+- [r319 acceptance sweep](QA-ACCEPTANCE-SWEEP-R319.md): 36 local suites, exact Docker restart and restore in CI, 17 live sitemap URLs, and alternate-engine route smoke. Fixed two stale WhatsApp QA selectors; no runtime behavior change.
+
 ## Dec 18 — Return directly to Comments after sign-in
 
 - [Comments sign-in QA](QA-COMMENTS-SIGN-IN-RETURN.md): one entry action, correct destination and no automatic provider lookup.

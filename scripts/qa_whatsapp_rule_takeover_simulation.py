@@ -33,7 +33,8 @@ def run(browser, width, observe):
     p.set_default_timeout(10000)
     loc = p.locator
     p.goto(ORIGIN + "/#whatsapp")
-    loc("#entry-manual").click()
+    expect(loc("#s-whatsapp")).to_be_visible()
+    expect(loc("#wa-inbox-local-btn")).to_have_text("Try local practice")
     loc("#wa-inbox-local-btn").click()
     rules_panel = loc("#wa-rule-preview")
     rules_panel.locator("summary").click()

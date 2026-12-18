@@ -1,5 +1,7 @@
 # OmniSocial acceptance sweep: 19 build and redesign chunks
 
+**Latest run:** [r319 evidence for all 19 build/redesign rows](QA-ACCEPTANCE-SWEEP-R319.md), with independently identified hosted and final acceptance gaps.
+
 This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLUEPRINT.md#exact-roadmap-32-chunks), against published baseline `bd44d1f` (tree `7358a74`) and individually noted follow-up fixes. The 11 planning chunks are complete for this pass. None of the 19 broader acceptance rows is closed by a local or static Pages check alone, and the independent final QA and launch gates are open. No real client, outbound message, provider account mutation, credential, or spend was used.
 
 ## Checks and outstanding acceptance, one row per chunk
