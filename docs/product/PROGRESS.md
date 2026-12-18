@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Export only the contacts shown by the filters
+
+- [Contacts CSV scope proof](QA-CONTACTS-FILTERED-EXPORT.md): both List and Pipeline export only matching records, and a stale view cannot download unseen browser changes.
+
 ## Dec 18 — Copy saved thread parts from Queue
 
 - [Manual thread handoff](QA-MANUAL-QUEUE-THREAD.md): open the exact Personal post, copy saved parts in order, and keep manual publishing and status separate. Chromium passed at three widths.

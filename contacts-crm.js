@@ -577,14 +577,55 @@
     return str;
   }
 
+  function matchingContacts() {
+    const q = ($("crm-search")?.value || "").trim().toLowerCase();
+    const digits = /^[+()0-9.\s-]+$/.test(q) ? phoneDigits(q) : "";
+    const st = $("crm-stage-filter")?.value || "";
+    return contacts.filter(c => {
+      if (st && c.stage !== st) return false;
+      if (!q) return true;
+      if (digits.length >= 3 && phoneDigits(c.phone).includes(digits)) return true;
+      return [
+        c.name,
+        c.email,
+        c.phone,
+        c.handle,
+        c.channel,
+        c.source,
+        c.utmSource,
+        c.utmCampaign,
+        c.funnelName,
+        ...(c.tags || [])
+      ].join(" ").toLowerCase().includes(q);
+    });
+  }
+
+  let renderedContactSource;
+  function exportMatchingContacts() {
+    try {
+      if (localStorage.getItem(KEY) !== renderedContactSource) {
+        render();
+        notify("Contacts changed. Review the updated results, then export again.");
+        return;
+      }
+    } catch {
+      notify("Could not read your contacts. No file was downloaded.");
+      return;
+    }
+    return downloadContactsCsv(matchingContacts());
+  }
+
   function exportCsv() {
-    load();
-    if (!contacts.length) {
+    return downloadContactsCsv(load());
+  }
+
+  function downloadContactsCsv(rows) {
+    if (!rows.length) {
       notify("No contacts to export yet");
       return "";
     }
     const lines = [CSV_HEADERS.map(csvEscape).join(",")];
-    for (const c of contacts) {
+    for (const c of rows) {
       const row = [
         c.name,
         c.email,
@@ -617,7 +658,7 @@
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
-    notify("Exported " + contacts.length + " " + (contacts.length === 1 ? "contact" : "contacts") + " to CSV");
+    notify("Exported " + rows.length + " " + (rows.length === 1 ? "contact" : "contacts") + " to CSV");
     return csv;
   }
 
@@ -945,7 +986,8 @@
             <button type="button" class="ghost" id="crm-sync-btn">Sync Outreach &amp; Inbox</button>
             <button type="button" class="ghost" id="crm-import-btn" aria-describedby="crm-import-status">Import CSV</button>
             <input type="file" id="crm-import-file" accept=".csv,text/csv" class="sr-file" aria-label="Import contacts CSV">
-            <button type="button" class="ghost" id="crm-export-btn">Export CSV</button>
+            <button type="button" class="ghost" id="crm-export-btn" aria-describedby="crm-export-scope">Export all contacts</button>
+            <span class="desc" id="crm-export-scope"></span>
           </div>
         </details>
         <p class="hintline mb4" id="crm-import-status" role="status" hidden></p>
@@ -977,7 +1019,7 @@
     `;
 
     $("crm-sync-btn").addEventListener("click", syncFromWorkspace);
-    $("crm-export-btn").addEventListener("click", exportCsv);
+    $("crm-export-btn").addEventListener("click", exportMatchingContacts);
     $("crm-import-btn").addEventListener("click", () => $("crm-import-file")?.click());
     $("crm-import-file").addEventListener("change", e => {
       const file = e.target.files?.[0];
@@ -1369,7 +1411,8 @@
 
   function render() {
     mount();
-    load();
+    renderedContactSource = undefined;
+    load(false, raw => { renderedContactSource = raw; });
     syncViewControls();
     refreshAttributionDatalists();
 
@@ -1399,26 +1442,14 @@
       <div class="mod-kpi"><div class="mod-kpi-val">${opted}</div><div class="mod-kpi-lbl">Opted out (DNC)</div></div>
     `;
 
-    const q = ($("crm-search")?.value || "").trim().toLowerCase();
-    const digits = /^[+()0-9.\s-]+$/.test(q) ? phoneDigits(q) : "";
-    const st = $("crm-stage-filter")?.value || "";
-    const filtered = contacts.filter(c => {
-      if (st && c.stage !== st) return false;
-      if (!q) return true;
-      if (digits.length >= 3 && phoneDigits(c.phone).includes(digits)) return true;
-      return [
-        c.name,
-        c.email,
-        c.phone,
-        c.handle,
-        c.channel,
-        c.source,
-        c.utmSource,
-        c.utmCampaign,
-        c.funnelName,
-        ...(c.tags || [])
-      ].join(" ").toLowerCase().includes(q);
-    });
+    const filtered = matchingContacts();
+    const exporting = $("crm-export-btn");
+    const hasFilter = Boolean($("crm-search").value.trim() || $("crm-stage-filter").value);
+    exporting.textContent = hasFilter ? "Export matching contacts" : "Export all contacts";
+    exporting.disabled = !filtered.length;
+    $("crm-export-scope").textContent = filtered.length
+      ? filtered.length + " " + (filtered.length === 1 ? "contact" : "contacts") + " in CSV"
+      : "No contacts to export";
     $("crm-count").textContent = (filtered.length === total ? total : filtered.length + " of " + total) + " " + (total === 1 ? "contact" : "contacts");
 
     const active = filtered.find(c => c.id === selectedId) || filtered[0] || null;
