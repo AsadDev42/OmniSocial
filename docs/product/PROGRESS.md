@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Save the hosted backend handoff in Git
+
+- [Hosted backend handoff](HOSTED-BACKEND-HANDOFF.md): source and schema preserved; container, backup and hosting paths linked. No host selected or deployed. Live verification is explicitly deferred.
+
 ## Dec 18 — Record separate Team input on a draft
 
 - [Team input QA](QA-TEAM-REVIEW-OPINIONS.md): per-reviewer input stays non-final and scoped to the exact review revision. An upgraded backend is required; a mandatory approval count is not implemented in this slice.

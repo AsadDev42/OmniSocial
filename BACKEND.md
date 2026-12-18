@@ -2,6 +2,8 @@
 
 The browser app runs without this service. Run the Node.js backend for authenticated workspaces, client review links, personal sync, and a deployment that can be configured for publishing providers. The public GitHub Pages app does not run this service.
 
+For later hosting, start with the [portable backend handoff and deferred verification](docs/product/HOSTED-BACKEND-HANDOFF.md).
+
 ## First local start (API only)
 
 Use Node.js 22.13+ on the 22.x line, or Node.js 24+, with npm. Earlier

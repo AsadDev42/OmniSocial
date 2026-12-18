@@ -9,6 +9,7 @@ Start with the [current A–Z revamp plan](REVAMP-ROADMAP.md) and the [owner flo
 | [REVAMP ROADMAP](REVAMP-ROADMAP.md) | Current order of work, protected decisions and release gates |
 | [OWNER FLOW BLUEPRINT](OWNER-FLOW-BLUEPRINT.md) | Ten user journeys, canonical routes and the first navigation repair |
 | [FOUR-TOOL PARITY](FINAL-FOUR-TOOL-PARITY.md) | Verified competition evidence and 21 open capability tracks |
+| [HOSTED BACKEND HANDOFF](HOSTED-BACKEND-HANDOFF.md) | Deployable source, safe host choices, and deferred checks |
 | [PROGRESS](PROGRESS.md) | What's fixed, what was run, blockers and next work |
 | [CURRENT RELEASES](CURRENT-RELEASES.md) | Recent main releases, scope, proof, and verification boundaries |
 | [ANTI-SLOP QA](QA-ANTI-SLOP-DEC-16.md) | Ten review lanes, genuine failures, and current evidence |
