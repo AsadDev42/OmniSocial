@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Search the full Media links list and keep mobile actions reachable
+
+- [Media links QA](QA-LIBRARY-MEDIA-LINK-SEARCH.md): the 201st link is searchable by title or URL; long URLs do not push row actions off the phone screen.
+
 ## Dec 18 — Find any saved Library item by name or text
 
 - [Library inventory search proof](QA-LIBRARY-SEARCH-FULL-INVENTORY.md): saved item 201 is searchable, editable and usable in Compose. Real browser searches stay bounded and disclose when more matches exist.

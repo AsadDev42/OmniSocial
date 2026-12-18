@@ -206,7 +206,8 @@ test('Cycle15 404-407/410-412/416/420-423: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('sm-custom-accounts'), 'backup mein apnay accounts');
   assert.match(appJs, /OUTREACH_NOTE_FIELDS=\[\s*\["website_issue","Website issue",1000\],\["note","Note",1000\],\s*\["reply","Reply",1000\],\["next_action","Next step",500\]/);
   assert.match(appJs, /if\(OUTREACH_NOTE_FIELDS\.some\(\(\[key,,limit\]\)=>charCount\(preserveText\(values\[key\]\)\)>limit\)\)\s*return toast\("[^"]*Nothing was saved\."\);/);
-  assert.ok(appJs.includes('#media-list .item'), 'library search media bhi');
+  assert.match(appJs, /links=renderMediaLinks\(q\)/, 'Library forwards the current search to the media renderer');
+  assert.match(appJs, /if\(q&&!name\.includes\(q\)&&!url\.includes\(q\)\)continue;[\s\S]*?rows=matches\.slice\(0,200\)/, 'Media search filters names and URLs before limiting visible rows');
   assert.ok(appJs.includes('page khula rahe to due ki khabar'), 'notification interval');
   assert.ok(appJs.includes('curWs?curWs.name:""'), 'rename par purana naam');
 });

@@ -1198,3 +1198,10 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 .manual-thread-part .flabel{display:block;margin-block-start:var(--space-2)}
 .manual-thread-part .flabel textarea{margin-block:var(--space-1);resize:vertical}
 .manual-thread-receipt:not(:empty){margin-inline-start:var(--space-2)}
+
+/* Long Library media URLs must not push the actions off a phone screen. */
+@media (max-width: 760px) {
+  #media-list { inline-size: 100%; min-inline-size: 0; }
+  #s-library #media-list .item { display: grid; grid-template-columns: minmax(0, 1fr); min-inline-size: 0; }
+  #s-library #media-list .acts { min-inline-size: 0; justify-content: flex-start; }
+}

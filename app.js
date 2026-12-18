@@ -1782,7 +1782,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,inbox:renderInbox,
     contacts:()=>window.OmniContacts?.render(),competitors:()=>window.OmniCompetitors?.render(),
     sites:()=>window.OmniSites?.render(),campaigns:()=>window.OmniCampaigns?.render(),
-    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();window.OmniComposerMedia?.refreshLibrary();}}[page]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderCustomItems();renderLibrary();window.OmniComposerMedia?.refreshLibrary();}}[page]||(()=>{}))();
   if(["outreach","dashboard","inbox"].includes(page)&&backend.token)refreshOutreachBlocks();
   if(page==="whatsapp"){if(cleanWaUrl(store.get("sm-whatsapp-url","")))checkWhatsApp();else paintWaStatus("Status not checked. Save a companion URL or choose Check again to test "+WA_DEFAULT_URL+".",null,"unchecked");window.OmniWhatsAppInbox?.enter();}
   else window.OmniWhatsAppInbox?.leave();
@@ -11104,29 +11104,35 @@ function addMediaLink(){
   mediaLinks.push({name:name,url:url});
   if(!store.set("sm-media",mediaLinks)){mediaLinks.pop();return;}
   document.getElementById("media-name").value="";document.getElementById("media-url").value="";
-  renderMediaLinks();renderLibrary();toast("Media link saved.");}
+  renderLibrary();toast("Media link saved.");}
 function delMediaLink(i){const removed=mediaLinks[i];if(!removed)return;
   mediaLinks.splice(i,1);
   if(!store.set("sm-media",mediaLinks)){mediaLinks.splice(i,0,removed);return;}
-  renderMediaLinks();renderLibrary();
+  renderLibrary();
   toast("Media link deleted.",()=>{
     if(mediaLinks.some(x=>normSearch(x.name)===normSearch(removed.name)||x.url===removed.url))return;
     const next=mediaLinks.slice();next.splice(Math.min(i,mediaLinks.length),0,removed);
-    if(store.set("sm-media",next)){mediaLinks=next;renderMediaLinks();renderLibrary();}
+    if(store.set("sm-media",next)){mediaLinks=next;renderLibrary();}
   });}
-function renderMediaLinks(){
-  const el=document.getElementById("media-list");if(!el)return;
+function renderMediaLinks(q=""){
+  const el=document.getElementById("media-list");if(!el)return {visible:0,omitted:0};
   const normMedia2=u=>{try{const x=new URL(safeUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeUrl(u);}}; /* Cycle 37 (909) */
+  const savedURLs=new Set(mediaLinks.map(x=>normMedia2(x.url)));
   const fromPosts=[...new Map(posts.map(p=>safeUrl(p.media)).filter(Boolean).map(u=>[normMedia2(u),u])).values()]
-    .filter(u=>!mediaLinks.some(x=>normMedia2(x.url)===normMedia2(u))).map(u=>({name:"Used in a post",url:u,post:true}));
-  const rows=[...mediaLinks.map((x,i)=>({...x,i:i})),...fromPosts];
-  /* Cycle 34 (853): pehle 200 media link, kul ginati neeche hai */
-  el.innerHTML=(rows.length?rows.slice(0,200).map(x=>`<div class="item"><div class="main"><div class="title">${esc(x.name)}</div>
+    .filter(u=>!savedURLs.has(normMedia2(u))).map(u=>({name:"Used in a post",url:u,post:true}));
+  const exact=[],other=[];
+  for(const x of [...mediaLinks.map((x,i)=>({...x,i})),...fromPosts]){
+    const name=searchFold(x.name.trim()),url=searchFold(x.url);
+    if(q&&!name.includes(q)&&!url.includes(q))continue;
+    (q&&(q===name||q===url)?exact:other).push(x);
+  }
+  const matches=[...exact,...other],rows=matches.slice(0,200);
+  el.innerHTML=rows.length?rows.map(x=>`<div class="item"><div class="main"><div class="title">${esc(x.name)}</div>
     <div class="desc"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></div></div>
     <div class="acts"><button type="button" class="plain" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in Composer</button><button type="button" class="plain" data-act="copyText" data-ev="click" data-args='["${escArg(x.url)}","Media link copied."]'>Copy</button>
     ${x.post?"":`<button type="button" class="plain" data-act="delMediaLink" data-ev="click" data-args='[${x.i}]'>Delete</button>`}</div></div>`).join("")
-    :'<div class="empty"><b>No media links yet.</b> Add a link above.</div>')
-    +(rows.length>200?`<div class="empty">Showing 200 of ${rows.length} media links.</div>`:"");
+    :q?'<div class="empty">No media links match this search.</div>':'<div class="empty"><b>No media links yet.</b> Add a link above.</div>';
+  return {visible:rows.length,omitted:matches.length-rows.length};
 }
 async function useMediaInComposer(url){
   if(!safeUrl(url).startsWith("https://"))return toast("Composer requires an HTTPS media link.");
@@ -11554,13 +11560,14 @@ function checkNotifications(force){
 }
 function renderLibrary(){
   const q=searchFold(((document.getElementById("lib-search")||{}).value||"").trim()); /* Cycle 26 (682) */
-  const {visible,omitted}=renderLibrarySavedItems(q);
-  let shown=visible;
+  const saved=renderLibrarySavedItems(q),links=renderMediaLinks(q);
+  let shown=saved.visible+links.visible;
+  const omitted=saved.omitted+links.omitted;
   document.querySelectorAll("#tags .clickrow:not([data-library-saved]), #prompts .clickrow:not([data-library-saved])").forEach(el=>{
     const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
     el.hidden=!hit;if(hit)shown++;
   });
-  document.querySelectorAll("#bio-list .item, #media-list .item, #lib-media-assets .media-lib-card").forEach(el=>{ /* Cycle 15 (420) */
+  document.querySelectorAll("#bio-list .item, #lib-media-assets .media-lib-card").forEach(el=>{ /* Cycle 15 (420) */
     const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
     el.hidden=!hit;if(hit)shown++;
   });
@@ -12654,7 +12661,7 @@ function renderAll(){
   const name=active?active.id.replace("s-",""):"dashboard";
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,inbox:renderInbox,
     accounts:renderAccounts,connect:renderConnect,team:renderTeam,whatsapp:renderWhatsApp,analytics:renderStats,
-    library:()=>{renderBio();renderMediaLinks();renderCustomItems();renderLibrary();}}[name]||(()=>{}))();
+    library:()=>{renderBio();renderCustomItems();renderLibrary();}}[name]||(()=>{}))();
 }
 mountWebpageDraftTool();
 renderAll();
