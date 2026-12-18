@@ -33,7 +33,9 @@ with sync_playwright() as p:
             c = browser.new_context(viewport={"width":width,"height":920},color_scheme=theme,
                                     reduced_motion="reduce")
             c.route("**/*", serve)
-            c.add_init_script('if (window === top && !localStorage.getItem("sm-posts")) localStorage.setItem("sm-posts", JSON.stringify('+json.dumps([post(i,k) for i,k in enumerate(["draft","review","ready"],1)] + [dict(post(4,"draft"),text="X"*1000)])+'));')
+            records = [post(1,"draft"), post(2,"review"), dict(post(3,"ready"),time="11:00"),
+                       dict(post(4,"draft"),text="X"*1000,date="",time="")]
+            c.add_init_script('if (window === top && !localStorage.getItem("sm-posts")) localStorage.setItem("sm-posts", JSON.stringify('+json.dumps(records)+'));')
             c.add_init_script("""if (window === top && !localStorage.getItem('sm-outreach'))
                 localStorage.setItem('sm-outreach', JSON.stringify([
                   {id:1,brand:'@fixture_studio',from:'@fixture',date:'2026-12-15',status:'sent'}
@@ -63,10 +65,19 @@ with sync_playwright() as p:
             page.keyboard.press("Enter")
             expect(page.locator("#q-filter")).to_have_value("")
             page.goto(BASE+"#dashboard")
-            page.locator('#dash-next [data-post-id="1"]').get_by_role("button",name="Edit",exact=True).click()
+            expect(page.locator("#dash-next [data-post-id]").first).to_contain_text("Test ready post")
+            expect(page.locator("#dash-next [data-post-id]").first).to_contain_text("Post manually")
+            expect(page.locator("#dash-next [data-post-id]").nth(1)).to_contain_text("Test review post")
+            expect(page.locator("#dash-next [data-post-id]").nth(1)).to_contain_text("Awaiting review")
+            expect(page.locator("#dash-next button[data-act=editPost]")).to_have_count(0)
+            page.locator('#dash-next [data-post-id="1"]').get_by_role("link",name="Open post in Queue",exact=True).click()
+            expect(page).to_have_url(BASE+"#queue?post=1")
+            expect(page.locator("#posts [data-post-id]")).to_have_count(1)
+            page.locator('#posts [data-post-id="1"]').get_by_role("button",name="Edit",exact=True).click()
             expect(page.locator("#p-text")).to_have_value("Test draft post")
             page.goto(BASE+"#dashboard")
-            page.get_by_role("button",name="Ready to publish",exact=False).click()
+            expect(page.locator("#dash-sub")).to_contain_text("marked ready")
+            page.get_by_role("button",name="Marked ready",exact=False).click()
             expect(page.locator("#q-filter")).to_have_value("ready")
             page.goto(BASE+"#dashboard")
             page.get_by_role("button",name="In review",exact=False).click()
@@ -129,6 +140,9 @@ with sync_playwright() as p:
             page.goto(BASE+"#dashboard")
             expect(page.locator("#entry-manual")).to_be_visible()
             page.locator("#entry-manual").click()
+            expect(page.locator("#s-composer")).to_be_visible()
+            page.goto(BASE+"#dashboard")
+            expect(page.locator("#s-dashboard")).to_be_visible()
             expect(page.locator("#dash-next")).to_contain_text("No posts yet.")
             expect(page.locator("#dash-next [data-post-id]")).to_have_count(0)
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")

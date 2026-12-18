@@ -2553,11 +2553,68 @@ function paintOverviewCompose(draft){
     !backend.token&&!posts.length&&!outreach.length&&!stats.length&&!connectedAccountCount());
   return resume;
 }
+function overviewPostStatus(post){
+  if(post.status==="review")return "Awaiting review";
+  if(post.status==="draft")return "Draft";
+  if(isMessageOnly(post.platform))return "Messaging only";
+  if(isDeliveryHeld(post))return "Delivery unconfirmed";
+  if(postChannelHold(post)||clockProblem(post))return "Schedule needs attention";
+  if(isLocalPersonalPost(post)||post.youtube_title)return "Post manually";
+  return "Marked ready · check delivery";
+}
+function overviewPostRow(post,saved){
+  const id=numId(post.id),team=serverId(post.workspace_id);
+  const persisted=!team&&saved?.personal.find(row=>row.id===id);
+  const exact=persisted&&JSON.stringify(persisted)===JSON.stringify(sanitizePosts([post])[0]);
+  const carousel=hasQueueCarousel(post);
+  const description=`aria-describedby="overview-post-${id}"`;
+  const action=exact
+    ?`<a class="plain" href="#queue?post=${id}" ${description}>${carousel?"See Carousel slides in Queue":"Open post in Queue"}</a>`
+    :team?`<button type="button" class="plain" data-overview-team-queue="${id}" ${description}>Open Team queue</button>`
+      :`<a class="plain" href="#queue" ${description}>Open Queue</a>`;
+  const caption=String(post.youtube_title||effectiveVariant(post)||"").trim();
+  return `<article class="item overview-post-row" data-post-id="${id}">
+    <div class="overview-post-body">
+      <p class="overview-post-text" id="overview-post-${id}">${esc(sliceChars(caption,126)+(charCount(caption)>126?"…":"")||"Untitled post")}</p>
+      <p class="meta-text">${esc([post.platform,post.account,team?post.workspace_name||"Team":"",validDate(post.date)?post.date+" · "+scheduleLabel(post):"No date"].filter(Boolean).join(" · "))}</p>
+      <p class="overview-post-status">${esc(overviewPostStatus(post))}</p>
+    </div>
+    ${action}
+  </article>`;
+}
+document.getElementById("dash-next").addEventListener("click",event=>{
+  const button=event.target.closest("[data-overview-team-queue]");
+  if(!button||currentSection!=="dashboard")return;
+  const post=posts.find(row=>row.id===numId(button.dataset.overviewTeamQueue));
+  const team=serverId(post?.workspace_id);
+  if(!team||!serverId(post.server_id)||!workspaceRole(team)){
+    renderDash();return toast("This Team post is no longer available here.");
+  }
+  if(validDate(post.date)){
+    selectedPosts.clear();
+    clearQueueFilters(false);
+    openSection("queue",{queueScope:{date:post.date,workspace:String(team),status:post.status,platform:post.platform}});
+    if(document.getElementById("s-queue").classList.contains("active"))
+      document.getElementById("q-day-scope").focus();
+    return;
+  }
+  openSection("queue");
+  if(!document.getElementById("s-queue").classList.contains("active"))return;
+  clearQueueFilters(false);
+  selectedPosts.clear();
+  if(plannerClientId(team))window.OmniAutomationsUI?.setActiveCustomerId?.("");
+  document.getElementById("q-workspace").value=String(team);
+  document.getElementById("q-filter").value=post.status;
+  renderPosts();
+  const target=document.querySelector("#s-queue .pagetitle");
+  if(target){target.tabIndex=-1;target.focus({preventScroll:true});}
+});
 function renderDash(){
   const resume=paintOverviewCompose();
   document.getElementById("dash-title").textContent="Overview";
+  const visiblePosts=posts.filter(p=>personalCachePost(p)||p.workspace_id&&p.server_id&&workspaceRole(p.workspace_id));
   const counts={draft:0,review:0,ready:0,posted:0};
-  posts.forEach(p=>counts[p.status]=(counts[p.status]||0)+1);
+  visiblePosts.forEach(p=>counts[p.status]=(counts[p.status]||0)+1);
   document.querySelectorAll('#s-dashboard .workspace-action-list button[data-queue-view]').forEach(btn=>{
     const key=btn.dataset.queueView;
     const num=counts[key]||0;
@@ -2582,8 +2639,8 @@ function renderDash(){
   /* Cycle 23 (614): dashboard ki tareekh Karachi par hai */
   const dateStr=new Date(karachiDate()+"T12:00:00Z").toLocaleString("en",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
   document.getElementById("dash-sub").textContent=dateStr+" — "+(
-    counts.ready?plural(counts.ready,"post ready","posts ready")+" to publish.":
-    posts.length?"Queue: "+plural(posts.length,"post","posts")+". None marked ready.":
+    counts.ready?plural(counts.ready,"post","posts")+" marked ready. Check Queue for delivery.":
+    visiblePosts.length?"Queue: "+plural(visiblePosts.length,"post","posts")+". None marked ready.":
     resume?"Your draft is ready to continue.":"Start with a caption and a date.");
   const verifiedConnections=connections.filter(isVerifiedWorkspaceConnection).length;
   const needsReconnect=connections.some(c=>serverConnectionStatus(c)==="reconnect_needed");
@@ -2593,12 +2650,16 @@ function renderDash(){
     <div><div class="n">${counts.draft.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i2"/></svg>${counts.draft===1?"Draft":"Drafts"}</div></div>
     <div><div class="n">${counts.review.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i3"/></svg>In review</div></div>
     <div class="${needsReconnect?"hot":""}"><div class="n">${(backend.token?verifiedConnections:connectedAccountCount()).toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i4"/></svg>${backend.token?(needsReconnect?"Connected · reconnect needed":"Connected accounts"):"Accounts marked locally"}</div></div>`;
-  const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
+  const next=visiblePosts.filter(p=>["draft","review","ready"].includes(p.status)).map(post=>{
+    const time=postDueMs(post),actionable=post.status==="ready"||post.status==="review";
+    return {post,time,priority:Number(!(Number.isFinite(time)&&actionable))*2+Number(!actionable)};
+  }).sort((a,b)=>(a.priority-b.priority)||(a.time-b.time)||(b.post.id-a.post.id)).slice(0,4);
+  const saved=next.some(({post})=>personalCachePost(post))?loadPersonalReportPosts():null;
   const queueTitle=document.getElementById("next-posts-title");
-  queueTitle.textContent=posts.length?"Next in your queue":resume?"Continue planning":"Plan your first post";
-  queueTitle.nextElementSibling.hidden=!posts.length;
-  document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,false)).join(""):
-    posts.length?'<div class="empty"><b>No open posts.</b> View the queue to find posts you’ve already published.</div>':
+  queueTitle.textContent=visiblePosts.length?"Next in your queue":resume?"Continue planning":"Plan your first post";
+  queueTitle.nextElementSibling.hidden=!visiblePosts.length;
+  document.getElementById("dash-next").innerHTML=next.length?next.map(({post})=>overviewPostRow(post,saved)).join(""):
+    visiblePosts.length?'<div class="empty"><b>No open posts.</b> View Queue for posts marked published.</div>':
     `<div class="queue-blank">
       <span class="sr-only">No posts yet.</span>
       <ol class="first-plan-steps">
@@ -13290,7 +13351,8 @@ function syncBottom(name){
   moreToggle?.classList.toggle("active",moreSelected);
   if(moreSelected)moreToggle?.setAttribute("aria-current","location");else moreToggle?.removeAttribute("aria-current");
   document.querySelectorAll("#more-list [data-more-section]").forEach(item=>{
-    if(item.dataset.moreSection===currentMore)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");
+    if(item.dataset.moreSection===currentMore)item.setAttribute("aria-current",name==="connect"?"location":"page");
+    else item.removeAttribute("aria-current");
   });
   const ready=posts.filter(p=>p.status==="ready").length;
   const bn=document.getElementById("bn-queue");if(bn)bn.textContent=ready?ready+" ready":"";
@@ -13299,9 +13361,29 @@ document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
   b.addEventListener("click",event=>visitNavSection(b,event)));
 const moreSheet=document.getElementById("more-sheet");
 const moreToggle=document.getElementById("more-open");
+const moreList=document.getElementById("more-list");
+const moreHeading=document.getElementById("more-title");
+const moreHeadingGroup=document.createElement("div");
+const moreLocation=document.createElement("p");
+moreLocation.id="more-location";
+moreLocation.className="hintline";
+moreHeading.replaceWith(moreHeadingGroup);
+moreHeadingGroup.append(moreHeading,moreLocation);
+moreSheet.setAttribute("aria-describedby",moreLocation.id);
 moreToggle.setAttribute("aria-expanded","false");
 function showMoreSheet(){
-  if(!moreSheet.open)moreSheet.showModal();
+  const label=entryLabel(currentSection)||({accounts:"Accounts",team:"Team",connect:"Connections",settings:"Settings"})[currentSection]||"Overview";
+  const setup=document.getElementById("s-entry").classList.contains("active");
+  moreLocation.textContent=setup?"Setup for "+label:currentSection==="connect"?"Current page: Connections (in Accounts)":"Current page: "+label;
+  if(!moreSheet.open){
+    moreSheet.showModal();
+    moreList.scrollTop=0;
+    const active=moreList.querySelector("[aria-current]");
+    if(active){
+      const row=active.getBoundingClientRect(),list=moreList.getBoundingClientRect();
+      if(row.bottom>list.top+moreList.clientHeight)moreList.scrollTop=row.top-list.top-(moreList.clientHeight-row.height)/2;
+    }
+  }
   moreToggle.setAttribute("aria-expanded","true");
 }
 moreToggle.addEventListener("click",()=>{

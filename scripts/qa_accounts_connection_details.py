@@ -91,6 +91,15 @@ with sync_playwright() as pw:
             expect(rows).to_have_count(1)
             expect(rows.first).to_contain_text(platform)
             expect(rows.first).to_contain_text(handle)
+            if width <= 580:
+                expect(rows.first).to_have_css("display","grid")
+                assert rows.first.evaluate("""row => {
+                    const actions = row.querySelector('.acts');
+                    const main = row.querySelector('.main');
+                    if (!actions?.getClientRects().length) return true;
+                    const a = actions.getBoundingClientRect(), b = main.getBoundingClientRect();
+                    return a.top >= b.bottom - 1 && a.right <= innerWidth + 1;
+                }"""), "An action squeezed into the account identity column"
             assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             return rows.first
 
@@ -100,6 +109,14 @@ with sync_playwright() as pw:
             p.locator("#qa-platform").select_option(platform)
             p.locator("#qa-handle").fill(SHARED)
             activate(p.get_by_role("button",name="Save account",exact=True))
+        saved_rows=p.locator("#accounts-list .item")
+        expect(saved_rows).to_have_count(2)
+        expect(saved_rows.first).to_have_css("border-bottom-width","1px")
+        for saved_row in saved_rows.all():
+            expect(saved_row).to_have_css("border-top-width","0px")
+            expect(saved_row.locator(".note-input")).to_be_visible()
+            if width <= 580:
+                expect(saved_row).to_have_css("display","grid")
         row=exact(p,"Instagram",SHARED)
         expect(row).to_contain_text("Not connected")
         expect(row).not_to_contain_text("TikTok")

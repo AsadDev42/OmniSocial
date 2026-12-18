@@ -52,7 +52,13 @@ with sync_playwright() as pw:
   print(w,'after two section switches browser Back:',p.url,'initial widths',snap,flush=True)
   assert p.url.endswith('#composer');section('composer')
   p.go_forward();section('queue')
-  assert abs(snap['searchCenterDelta'])<=2,snap
+  # The r333 compact header puts Search on the left beside actual actions.
+  # Keep the centered desktop contract and test usable hit geometry on mobile.
+  if mobile:
+   assert l('#cmd-open').evaluate("""b=>{const r=b.getBoundingClientRect();
+    return r.left>=0 && r.right<=innerWidth && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+   }"""),snap
+  else:assert abs(snap['searchCenterDelta'])<=2,snap
   if w==768:assert snap['sidebar']<=180 and snap['main']>=580,snap
   p.goto(URL+'#queue');p.reload();section('queue')
   if mobile:
@@ -86,10 +92,30 @@ with sync_playwright() as pw:
   expect(l('#accounts-list')).not_to_contain_text('@fixture_alpha')
   assert not external,external
   if mobile:
-   p.set_viewport_size({'width':w,'height':620});p.goto(URL+'#whatsapp');section('whatsapp')
+   p.set_viewport_size({'width':w,'height':620});p.goto(URL+'#settings');section('settings')
+   hit(more);expect(d).to_be_visible()
+   expect(d).to_have_attribute("aria-describedby","more-location")
+   expect(l("#more-location")).to_have_text("Current page: Settings")
+   expect(d.get_by_role("button",name="Close",exact=True)).to_be_focused()
+   assert l('[data-more-section="settings"]').evaluate("""row => {
+    const list=row.closest('#more-list'), a=row.getBoundingClientRect(), b=list.getBoundingClientRect();
+    return a.top>=b.top && a.bottom<=b.top+list.clientHeight+1;
+   }""")
+   p.keyboard.press("Escape");expect(d).to_be_hidden()
+   p.wait_for_function("()=>!history.state?.omniMore")
+   expect(more).to_be_focused()
+   p.go_forward();expect(d).to_be_visible();expect(l("#more-location")).to_have_text("Current page: Settings")
+   p.go_back();expect(d).to_be_hidden();section("settings")
+   p.goto(URL+'#connect');section('connect');hit(more)
+   expect(l("#more-location")).to_have_text("Current page: Connections (in Accounts)")
+   expect(d.get_by_role("button",name="Accounts",exact=True)).to_have_attribute("aria-current","location")
+   expect(d.get_by_role("button",name="Connections",exact=True)).to_have_count(0)
+   hit(d.get_by_role("button",name="Accounts",exact=True));expect(d).to_be_hidden();section('accounts')
+   p.go_back();section('connect');expect(d).to_be_hidden()
+   p.goto(URL+'#whatsapp');section('whatsapp')
    if not l('#wa-url').is_visible():hit(l('#wa-companion > summary'))
    expect(l('#wa-url')).to_be_visible()
    assert l('[data-act=saveWhatsAppUrl]').evaluate("""e=>{e.scrollIntoView({block:'end',behavior:'instant'});const r=e.getBoundingClientRect();
       return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e;}""")
-  print(w,'PASS Back/Forward, active state, More dismissal, Settings deep link reload, exact search, compact/centered shell, small-screen touch targets',flush=True)
+  print(w,'PASS Back/Forward, active state, More dismissal, Settings deep link reload, exact search, compact/centered shell, current menu location, small-screen touch targets',flush=True)
   c.close()

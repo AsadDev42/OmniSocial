@@ -138,3 +138,7 @@ The owner named ten comparison tools: Buffer, Typefully, Later, Planable, Pallyy
 - Keep the rebuilt hero, approved logo, shadcn/ui and Calendar layout. Give the homepage one editable post demo, keep practice optional, and distinguish browser planning from connected features.
 - Put caption and preview first. Keep optional settings reachable; separate editorial status from delivery.
 - Keep Inbox and Comments as sibling destinations. Make connection, reconnect, empty data and manual record states distinguishable.
+
+### Dec 18 — Improve the overall workspace UX
+
+Reduce work to find the next real task, find the current mobile page, and reach the exact account. Use the approved styling and keep Calendar, account data and provider behavior intact.

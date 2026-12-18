@@ -1299,6 +1299,36 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
   header.app-header .shell-popover { inset-block-start: calc(100% + 19px); }
 }
 
+/* Keep saved accounts and provider access as worklists, not cards in cards. */
+#s-accounts #accounts-list { gap: 0; }
+#s-accounts #accounts-list > .item {
+  margin-block: 0;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-block-end: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  align-items: flex-start;
+}
+#s-accounts #accounts-list > .item:hover { border-block-end-color: var(--color-border); }
+#s-accounts #accounts-list > .item .main,
+#s-connect #connect-list > .item .main { min-inline-size: 0; overflow-wrap: anywhere; }
+#s-accounts #accounts-list > .item .note-input { max-inline-size: 100%; }
+@media (max-width: 580px) {
+  #s-accounts #accounts-list > .item,
+  #s-connect #connect-list > .item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  #s-accounts #accounts-list > .item .acts,
+  #s-connect #connect-list > .item .acts {
+    min-inline-size: 0;
+    justify-content: flex-start;
+  }
+}
+
 /* Immediate state feedback. The app and website do not use ambient motion. */
 :where(#bottomnav, #nav) button,
 :where(#more-sheet, #cmd) button {touch-action:manipulation}

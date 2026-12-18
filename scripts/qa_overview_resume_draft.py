@@ -31,6 +31,8 @@ with sync_playwright() as pw:
         l = page.locator
         l(".home-intro").get_by_role("link", name="Start planning free", exact=True).tap()
         l("#entry-manual").tap()
+        expect(l("#p-text")).to_be_focused()
+        l('#bottomnav [data-s="dashboard"]').tap()
         cta = l('#s-dashboard .workspace-intro [data-act="openNewPost"]')
         raw = lambda: page.evaluate("localStorage.getItem('sm-composer-draft-v2')")
         expect(cta).to_have_text("New post")
@@ -46,6 +48,8 @@ with sync_playwright() as pw:
         expect(l("#p-text")).to_be_focused()
         assert raw() is None
         l("#p-text").fill(CAPTION)
+        if not l("#p-comment").is_visible():
+            l("#composer-first-comment > summary").tap()
         l("#p-comment").fill(COMMENT)
         saved = raw()
         l('#bottomnav [data-s="dashboard"]').tap()

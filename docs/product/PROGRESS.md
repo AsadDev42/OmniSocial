@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Everyday workspace wayfinding
+
+- Overview leads with actionable posts and routes to Queue. Mobile More shows the current destination. Accounts and Connections use flat worklists. [Browser and fixture evidence](QA-EVERYDAY-WORKSPACE.md). No live provider behavior changed.
+
 ## Dec 18 — One website demo and clearer daily work
 
 - Consolidated the editable homepage demo, moved the phone preview beside drafting, and clarified manual delivery and connected-source states. Logo, shadcn/ui and Calendar layout are unchanged. [Browser/fixture evidence](QA-CLEAR-DAILY-WORK.md). This is not provider or hosted-backend acceptance.
