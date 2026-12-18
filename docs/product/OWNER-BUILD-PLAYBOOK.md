@@ -26,3 +26,19 @@ These are the owner's references, not a claim that all packages are installed, v
 3. Verify the actual user journey, keyboard/mobile behavior, wrong scope, empty and error cases. Use fictional fixtures only in QA, never as claimed live results. If an API cannot do something, state it and show the best supported route.
 4. Check token/password/API-key boundaries, permissions, team roles and connected-account scope. Never expose secrets in frontend code, logs, or Git. Review dependencies and changed defaults. Run the repository workflow gate and appropriate scoped tests. Do not run fuzzing against production or report unrun checks as passes.
 5. Report done, remaining, and blocked. The owner authorized proceeding with available work while the hosted backend is blocked; label unavailable live tests **not verified** instead of marking them done. See the [ordered live checklist](LIVE-ACCEPTANCE-CHECKLIST.md) and [19-row register](CHUNK-ACCEPTANCE-2026-12-18.md).
+
+## Required evidence record for each chunk
+
+Use the [PR template](../../.github/PULL_REQUEST_TEMPLATE.md) even for a direct main update: keep the same evidence in the chunk QA Markdown. Do not mark a check passed without a test result or concrete review evidence.
+
+| Step | Record |
+|---|---|
+| Before coding | Plan, user flow, navigation map, screen list and existing design system references; affected and explicitly unchanged routes and controls. |
+| Skills | Which named tool was actually used, the result it produced and where to find the evidence. Applicability is not installation; installation is not use. |
+| Product | Exact entry point and action, success/failure/reload evidence and the device/theme used when relevant. Record duplicate, dead or misleading controls rather than treating screenshots as proof. |
+| Defensive security | Map Static Analysis, Sharp Edges, Differential Review, Variant Analysis, FP Check, Supply Chain Risk Auditor and Insecure Defaults to evidence or a reason they do not apply. Review credential locations/logging, role and workspace boundaries, connection scope and defaults. Use controlled local allow/deny and input-contract tests, no offensive or external-provider probing. |
+| Release | Exact commit, automated test results, product QA, and separate done/remaining/blocked notes. Distinguish synthetic, browser-local, and connected-provider evidence. |
+
+The **Change secret hygiene** GitHub Actions job checks added lines in each introduced commit on PRs and pushes to main against the existing repository credential patterns; it does not print matching values. This is a limited detector, not a substitute for review, preventive push protection, or rotation if a credential is exposed. Documentation-only changes still receive this check. Dependency review is required if manifests, lockfiles or upstream tooling change.
+
+First application: [owner workflow and release evidence plan](../superpowers/plans/2026-12-18-owner-release-evidence.md). No product/UI changes, new package installations, or connected-provider checks are implied by this workflow update.

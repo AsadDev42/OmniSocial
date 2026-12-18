@@ -21,6 +21,7 @@ Start with the [current A–Z revamp plan](REVAMP-ROADMAP.md) and the [owner flo
 | [UI](UI.md) | Shared primitives, navigation and state rules |
 | [ACTION INVENTORY](ACTION-INVENTORY.md) | Complete frontend action inventory, 3-group IA spine, No-Repeat Rule violation register, and state transition locks |
 | [Human touch](HUMAN-TOUCH.md) | Natural English (`/humanizer` copy standard), Two-Layer QA rules, visual direction, and paused creative audio notes |
+| [OWNER BUILD PLAYBOOK](OWNER-BUILD-PLAYBOOK.md) | Locked design, skill routing and per-chunk release evidence |
 | [SKILLS](SKILLS.md) | Skills used, what they changed, and verification limits |
 | [DIAGRAMS](diagrams/README.md) | Editable Draw.io user flows, technical architecture, and 25-table SQLite ER diagrams |
 | [SPEC-KIT CONSTITUTION](../../.specify/memory/constitution.md) | Project constitution, feature specs, technical plans, and data model (`.specify/`) |

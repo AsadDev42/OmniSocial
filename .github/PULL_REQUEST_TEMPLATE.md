@@ -6,6 +6,12 @@
 - Branch:
 - OpenSpec change (if applicable): `openspec/changes/...`
 
+## Before coding
+- Plan / user flow:
+- Navigation map / screen list:
+- Existing shadcn/ui components and tokens preserved:
+- Skills actually used and evidence:
+
 ## Change Summary
 -
 -
@@ -18,6 +24,8 @@
 - Auth / roles / workspace isolation touched: yes / no
 - Secret / credential / token handling changed: yes / no
 - Storage schema or backup contract changed: yes / no
+- Defensive review: Static Analysis / Sharp Edges / Differential Review / Variant Analysis / FP Check / Supply Chain Risk Auditor / Insecure Defaults:
+- Credential handling, team roles, workspace and connected-account scope evidence (or why not applicable):
 - Rollback plan:
 
 ## Two-Layer QA Evidence
@@ -32,3 +40,9 @@
 - [ ] Verified affected user flow end to end (including reload & failure recovery)
 - [ ] Verified desktop (`1440px`) and mobile (`390px`) in Light & Dark themes
 - [ ] Remaining hosted / live-provider boundaries explicitly documented (never claimed from local fixtures)
+
+## Release status
+- Commit / CI run:
+- Done:
+- Remaining:
+- Blocked or not verified (with reason):

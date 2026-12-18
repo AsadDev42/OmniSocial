@@ -1,20 +1,23 @@
-name: PR workflow hygiene
+name: Change workflow hygiene
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
     branches: [main]
 
+  push:
+    branches: [main]
+
 permissions:
   contents: read
 
 concurrency:
-  group: pr-hygiene-${{ github.event.pull_request.number }}
+  group: pr-hygiene-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
   git-and-traceability:
-    if: ${{ github.event.repository.private == false }}
+    if: ${{ github.event_name == 'pull_request' && github.event.repository.private == false }}
     name: Branch, title and secret hygiene
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -31,3 +34,27 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           node scripts/git-policy-check.mjs --branch "$PR_HEAD_REF" --message "$PR_TITLE"
+
+  change-secrets:
+    if: ${{ github.event.repository.private == false }}
+    name: Change secret hygiene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Test and run committed change scanner
+        env:
+          RANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          RANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node --test scripts/check-change-secrets.test.mjs
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            RANGE_BASE="$(git merge-base "$RANGE_BASE" "$RANGE_HEAD")"
+          fi
+          node scripts/check-change-secrets.mjs "$RANGE_BASE" "$RANGE_HEAD"
