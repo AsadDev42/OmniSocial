@@ -11060,15 +11060,32 @@ function delCustomItem(i){const removed=customItems[i];if(!removed)return;
     if(!deletion||!savedItemMutationCurrent(deletion))return savedItemsChanged();
     const next=customItems.slice();next.splice(Math.min(i,next.length),0,removed);
     if(store.set("sm-custom",next)){customItems=next;renderCustomItems();renderLibrary();}});}
-function renderCustomItems(){
+function renderLibrarySavedItems(q){
   const tagBox=document.getElementById("tags"),promptBox=document.getElementById("prompts");
   if(!tagBox||!promptBox)return;
   const baseTags=TAGSETS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Hashtags copied."]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["hashtag",${i}]'>Edit</button></div>`).join("");
   const basePrompts=PROMPTS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Prompt copied."]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["prompt",${i}]'>Edit</button></div>`).join("");
-  const mine=kind=>customItems.map((x,i)=>({x:x,i:i})).filter(({x})=>x.kind===kind).slice(0,200).map(({x,i})=> /* Cycle 34 (853) */
-    `<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Copied."]' data-t="${esc(x.content)}"><span class="title">${esc(x.name)}</span><span class="desc dblock library-text">${esc(x.content)}</span></button>${x.kind==="template"||x.kind==="hashtag"?`<button type="button" class="plain" data-act="${x.kind==="template"?"useTemplate":"addTagSet"}" data-ev="click" data-args='["$this"]' data-t="${esc(x.content)}">${x.kind==="template"?"Use in Composer":"Add to first comment"}</button>`:""}<button type="button" class="plain" data-act="editCustomItem" data-ev="click" data-args='[${i}]'>Edit</button><button type="button" class="plain" data-act="delCustomItem" data-ev="click" data-args='[${i}]'>Delete</button></div>`).join("");
+  const groups=new Map();
+  for(const [i,x] of customItems.entries()){
+    const name=searchFold(x.name.trim());
+    if(q&&!name.includes(q)&&!searchFold(x.content).includes(q))continue;
+    if(!groups.has(x.kind))groups.set(x.kind,{exact:[],other:[]});
+    groups.get(x.kind)[q&&name===q?"exact":"other"].push({x,i});
+  }
+  let visible=0,omitted=0;
+  const mine=kind=>{
+    const group=groups.get(kind);
+    if(!group)return "";
+    const matches=[...group.exact,...group.other],rows=matches.slice(0,200);
+    visible+=rows.length;omitted+=matches.length-rows.length;
+    return rows.map(({x,i})=>
+    `<div class="item clickrow flexrow" data-library-saved><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Copied."]' data-t="${esc(x.content)}"><span class="title">${esc(x.name)}</span><span class="desc dblock library-text">${esc(x.content)}</span></button>${x.kind==="template"||x.kind==="hashtag"?`<button type="button" class="plain" data-act="${x.kind==="template"?"useTemplate":"addTagSet"}" data-ev="click" data-args='["$this"]' data-t="${esc(x.content)}">${x.kind==="template"?"Use in Composer":"Add to first comment"}</button>`:""}<button type="button" class="plain" data-act="editCustomItem" data-ev="click" data-args='[${i}]'>Edit</button><button type="button" class="plain" data-act="delCustomItem" data-ev="click" data-args='[${i}]'>Delete</button></div>`).join("");
+  };
   tagBox.innerHTML=mine("hashtag")+baseTags;
   promptBox.innerHTML=mine("prompt")+mine("template")+mine("note")+mine("media")+basePrompts; /* Cycle 13 (365) + Cycle 39 (953) */
+  return {visible,omitted};
+}
+function renderCustomItems(){
   const sug=document.getElementById("tag-suggest");
   if(sug)sug.innerHTML=[...customItems.filter(x=>x.kind==="hashtag").slice(0,200) /* Cycle 34 (853) */.map(x=>[x.name+" (custom)",x.content]),...TAGSETS]
     .map(([n,t])=>`<button type="button" class="chipbtn" aria-label="Add ${esc(n)} to first comment" data-act="addTagSet" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">${esc(n)}</button>`).join("");
@@ -11537,8 +11554,9 @@ function checkNotifications(force){
 }
 function renderLibrary(){
   const q=searchFold(((document.getElementById("lib-search")||{}).value||"").trim()); /* Cycle 26 (682) */
-  let shown=0;
-  document.querySelectorAll("#tags .clickrow, #prompts .clickrow").forEach(el=>{
+  const {visible,omitted}=renderLibrarySavedItems(q);
+  let shown=visible;
+  document.querySelectorAll("#tags .clickrow:not([data-library-saved]), #prompts .clickrow:not([data-library-saved])").forEach(el=>{
     const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
     el.hidden=!hit;if(hit)shown++;
   });
@@ -11546,7 +11564,9 @@ function renderLibrary(){
     const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
     el.hidden=!hit;if(hit)shown++;
   });
-  setCount("lib-count",q?plural(shown,"matching item","matching items"):"");
+  setCount("lib-count",omitted
+    ?"Showing "+shown+" of "+(shown+omitted)+(q?" matching items.":" items.")+" Search by name or text to narrow the list."
+    :q?plural(shown,"matching item","matching items"):"");
 }
 async function useTemplate(el){
   const t=document.getElementById("p-text"),caption=el.dataset.t;

@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Find any saved Library item by name or text
+
+- [Library inventory search proof](QA-LIBRARY-SEARCH-FULL-INVENTORY.md): saved item 201 is searchable, editable and usable in Compose. Real browser searches stay bounded and disclose when more matches exist.
+
 ## Dec 18 — Block copying outdated Manual Inbox replies
 
 - [Current reply copy QA](QA-MANUAL-INBOX-CURRENT-REPLY-COPY.md): another tab’s saved revision can no longer leave old text on the clipboard. Reload and reopen to copy the current version.
