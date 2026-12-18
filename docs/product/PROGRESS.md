@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Clearer default screens
+
+- Overview removes repeated counters. Queue exposes search and statuses without opening extra filters. Library puts saved content before creation and import forms. [Browser and fixture evidence](QA-CLEAR-DAILY-SURFACES.md).
+
 ## Dec 18 — Everyday workspace wayfinding
 
 - Overview leads with actionable posts and routes to Queue. Mobile More shows the current destination. Accounts and Connections use flat worklists. [Browser and fixture evidence](QA-EVERYDAY-WORKSPACE.md). No live provider behavior changed.

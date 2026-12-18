@@ -884,7 +884,11 @@
     });
     $("site-open-bio-lib").addEventListener("click", () => {
       if (typeof openSection === "function") openSection("library");
-      setTimeout(() => $("bio-name")?.focus(), 40);
+      const input=$("bio-name");
+      if (!input?.closest("#s-library.active")) return;
+      const form=input.closest("details");
+      if (form) form.open=true;
+      input.focus();
     });
 
     $("site-new-website").addEventListener("click", () => {

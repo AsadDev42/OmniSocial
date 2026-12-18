@@ -62,7 +62,7 @@ def context(browser, width, base, seed, connection=None):
     page.goto(base + "#queue")
     loc = page.locator
     expect(loc("#s-queue")).to_be_visible()
-    if width < 761 and not loc("#q-toolbar").is_visible():
+    if not loc("#q-toolbar").is_visible():
         loc("#q-filter-toggle").click()
     return ctx, page, traffic
 
@@ -92,6 +92,15 @@ def verify_local(browser, width):
     assert posts.evaluate_all("els => els.map(el => +el.dataset.postId)") == [11, 12]
     expect(loc("#q-chips .n")).to_have_text(["2", "1", "0", "1", "0"])
     expect(loc("#q-count")).to_have_text("2 matching posts · Instagram · @queue_brand · Personal")
+    filters = loc("#q-filter-toggle")
+    expect(filters).to_have_text("More filters (1)")
+    filters.click()
+    expect(loc("#q-toolbar")).to_be_hidden()
+    expect(search).to_be_visible()
+    expect(loc("#q-chips")).to_be_visible()
+    expect(posts).to_have_count(2)
+    filters.click()
+    expect(account).to_have_value(target.get_attribute("value"))
     search.fill("does not match a caption")
     expect(posts).to_have_count(0)
     expect(account.locator("option:checked")).to_have_text("Instagram · @queue_brand · Personal")
@@ -254,7 +263,7 @@ def verify_workspaces(browser, port):
     ctx, page, traffic = context(browser, 1440, base, {
         **SEED, "sm-workspace-id": first, "sm-backend": {"url": base.rstrip("/"), "email": mail, "token": token},
     }, connection={"workspace_id": first, "role": "owner", "connections": [
-        {"platform": "Instagram", "handle": "@queue_brand", "status": "connected", "provider": "fixture-only"},
+        {"workspace_id": first, "platform": "Instagram", "handle": "@queue_brand", "status": "connected", "provider": "fixture-only"},
     ]})
     loc = page.locator
     account = page.get_by_role("combobox", name="Filter by account", exact=True)

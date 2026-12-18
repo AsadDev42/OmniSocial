@@ -203,8 +203,18 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
  body .toolbar select:not([multiple]):not([size]:not([size="1"])){min-inline-size:7rem}
 }
 
+/* Keep the frequent actions in view; secondary filters expand as one group. */
+#s-queue .queue-find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2);max-inline-size:38rem;margin-block-end:var(--space-2)}
+#s-queue .queue-find #q-search{min-inline-size:0;inline-size:100%;min-block-size:var(--control-height)}
+#s-queue #q-filter-toggle{min-block-size:var(--control-height);text-align:start}
+#s-queue #q-toolbar[hidden]{display:none}
+@media(pointer:coarse){#s-queue .queue-find :is(#q-search,#q-filter-toggle){min-block-size:44px}}
+@media(max-width:420px){
+ #main #s-queue #q-chips{gap:0}
+ #main #s-queue #q-chips .chipbtn{padding-inline:var(--space-1)}
+ #main #s-queue #q-chips .chipbtn .n{margin-inline-start:var(--space-1);margin-inline-end:0}
+}
 /* Keep platform and account names readable on one desktop row without giving up the arrow inset. */
-#q-toolbar #q-search{flex:1.4 1 9.5rem}
 #q-toolbar select:not(.sr-only){flex:.9 1 7.75rem}
 #q-toolbar #q-platform{flex:1.25 1 10.5rem}
 #q-toolbar #q-account{flex:1 1 9rem}
@@ -217,13 +227,13 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 }
 #s-whatsapp #wa-status.statusline{border:0;border-top:1px solid var(--color-border);border-radius:0;background:transparent;padding:var(--space-3) 0 0;margin-block:var(--space-3) 0}
 @media(max-width:760px){
- body.qfilter-open #q-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- #q-toolbar :is(#q-search,select:not(.sr-only)){inline-size:100%;min-inline-size:0}
- #q-toolbar :is(#q-search,#q-platform,#q-account,#q-assignee){grid-column:1/-1}
+ #s-queue #q-toolbar:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #q-toolbar select:not(.sr-only){inline-size:100%;min-inline-size:0}
+ #q-toolbar :is(#q-platform,#q-account,#q-assignee){grid-column:1/-1}
  #q-toolbar #q-recycle-btn{justify-self:start}
 }
 @media(max-width:420px){
- body.qfilter-open #q-toolbar{grid-template-columns:minmax(0,1fr)}
+ #s-queue #q-toolbar:not([hidden]){grid-template-columns:minmax(0,1fr)}
 }
 
 /* Pending invitations can have three actions. Keep them in the row at
@@ -412,6 +422,12 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 #s-library label.ghost.importlabel{background:var(--studio-control);color:var(--color-text);border-color:var(--studio-rule);transition:background-color var(--duration-fast) var(--ease)}
 #s-library label.ghost.importlabel:hover{background:var(--studio-control-hover)}
 #s-library #custom-content{min-height:80px}
+#s-library .library-disclosure{border-block-end:1px solid var(--color-border);margin-block-end:var(--space-3)}
+#s-library .library-disclosure>summary{min-block-size:44px;align-content:center;cursor:pointer;font-weight:var(--weight-medium);overflow-wrap:anywhere}
+#s-library .library-disclosure[open]{padding-block-end:var(--space-3)}
+#s-library .library-disclosure>.row{margin-block:var(--space-2) 0}
+#s-library .library-disclosure>.row>*{min-inline-size:0;max-inline-size:100%}
+#s-library .library-bio-actions{margin-block-end:var(--space-3)}
 .employee-form-actions{justify-content:flex-end;gap:var(--space-3)}
 #ask-dialog:has(#invite-copy-recovery) #ask-cancel,#invite-copy-recovery [hidden]{display:none}
 #invite-copy-recovery .sub{margin-block:var(--space-2) var(--space-3)}
@@ -461,6 +477,11 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #dash-stats.strip .l{margin:0;overflow-wrap:anywhere}
 #dash-stats.strip .n{font-size:var(--text-2xl);font-weight:var(--weight-medium);line-height:1.15;font-variant-numeric:tabular-nums}
 .workspace-times{grid-column:1/-1}
+#s-dashboard .overview-aid{grid-column:1/-1;margin:0;padding:0;border:0;border-block-start:1px solid var(--color-border);background:none}
+#s-dashboard .overview-aid:last-child{border-block-end:1px solid var(--color-border)}
+#s-dashboard .overview-aid > summary{min-block-size:44px;padding-block:var(--space-3);color:var(--color-text);font-weight:var(--weight-medium);cursor:pointer}
+#s-dashboard .overview-aid[open]{padding-block-end:var(--space-3)}
+#s-dashboard .overview-aid[open] > summary{margin-block-end:var(--space-2)}
 @container(max-width:44rem){
  #dash-stats.strip{grid-template-columns:repeat(2,minmax(0,1fr))}
  #dash-stats.strip>div:last-child{grid-column:1/-1;flex-direction:row-reverse;align-items:center}

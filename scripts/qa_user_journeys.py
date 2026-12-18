@@ -73,6 +73,7 @@ with sync_playwright() as pw:
  seed={'sm-posts':posts,'sm-employees':[dict(id=420,name='Employee One',role='editor'),dict(id=421,name='Employee Two',role='editor')],'sm-assign':{'100':420,'200':420}}
  c,p,errors=new(1440,root,seed)
  p.goto('http://localhost:8794/#queue',wait_until='load')
+ p.locator('#q-filter-toggle').click()
  p.locator('#q-assignee').select_option('420')
  p.locator('#nav [data-s=calendar]').click()
  p.locator('[data-act=openQueueDay]:visible').click()

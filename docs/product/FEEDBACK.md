@@ -142,3 +142,7 @@ The owner named ten comparison tools: Buffer, Typefully, Later, Planable, Pallyy
 ### Dec 18 — Improve the overall workspace UX
 
 Reduce work to find the next real task, find the current mobile page, and reach the exact account. Use the approved styling and keep Calendar, account data and provider behavior intact.
+
+### Dec 18 — Remove unnecessary UI from daily screens
+
+Keep common work visible and place optional planning and creation controls behind labelled disclosures. Do not remove saved data, permission checks, or existing workflows just to reduce visual clutter.

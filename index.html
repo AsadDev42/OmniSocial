@@ -115,10 +115,6 @@
 <button type="button" data-queue-view="ready"><span><b>Marked ready</b><small>Check the delivery path</small></span><span aria-hidden="true">→</span></button>
 </div>
 </section>
-<section class="workspace-rollup" aria-labelledby="workspace-state-title">
-<h2 id="workspace-state-title">Workspace at a glance</h2>
-<div class="strip" id="dash-stats"></div>
-</section>
 <div class="workspace-setup" id="onboard"></div>
 <section class="workspace-surface workspace-secondary" aria-labelledby="follow-up-title">
 <div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>See who needs a reply</p></div><button type="button" class="plain" data-outreach-due>View due</button></div>
@@ -129,8 +125,7 @@
 <div class="workspace-surface-head"><div><h2 id="followers-title">Followers by platform</h2><p id="overview-analytics-source"></p></div><button type="button" class="plain" id="overview-metrics">Record metrics</button></div>
 <div id="dash-chart"></div>
 </section>
-<section class="workspace-surface workspace-times"><div class="workspace-surface-head"><h2>Suggested posting times</h2><p>Pakistan time · General guidance</p></div><div class="times" id="best-times"></div>
-</section>
+<details class="workspace-times overview-aid"><summary>Suggested posting times</summary><p class="hintline">Pakistan time · General guidance</p><div class="times" id="best-times"></div></details>
 </div>
 </section>
 <section id="s-composer" class="section">
@@ -261,9 +256,12 @@
 <section id="s-queue" class="section">
 <div class="pagehead"><div><h1 class="pagetitle">Post queue</h1><p class="sub">Review drafts. Ready does not mean published.</p></div></div>
 <div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="true">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="false">Calendar</button></div><button type="button" class="btn" data-act="openNewPost" data-ev="click"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i5"/></svg><span>New post</span></button></div>
-<button type="button" class="ghost small qfilter-btn" id="q-filter-toggle" aria-controls="q-toolbar q-chips" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filters</button>
-<div class="toolbar" id="q-toolbar">
+<div class="queue-find">
 <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
+<button type="button" class="ghost small" id="q-filter-toggle" aria-controls="q-toolbar" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>More filters</button>
+</div>
+<div class="chips mb4" id="q-chips" role="group" aria-label="Status filter"></div>
+<div class="toolbar" id="q-toolbar" hidden>
 <select id="q-filter" class="sr-only" tabindex="-1" aria-label="Filter by status" data-act="renderPosts" data-ev="change"><option value="">All statuses</option><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
 <select id="q-platform" aria-label="Filter by platform" data-act="renderPosts" data-ev="change"><option value="">All platforms</option></select>
 <select id="q-sort" aria-label="Sort" data-act="renderPosts" data-ev="change">
@@ -277,7 +275,6 @@
 <select id="q-assignee" aria-label="Filter by assignee" data-act="setQueueAssignee" data-ev="change" hidden><option value="">All assignees</option></select>
 <button type="button" class="ghost small" id="q-recycle-btn" aria-pressed="false" data-act="toggleRecycleOnly" data-ev="click">Repeating posts</button>
 </div>
-<div class="chips mb4" id="q-chips" role="group" aria-label="Status filter"></div>
 <div class="row mb4" id="q-summary"><span class="resultcount" id="q-count" role="status"></span></div>
 <div class="row mb4" id="q-day-scope" tabindex="-1" hidden><strong></strong><button type="button" class="ghost small" id="q-date-clear" data-act="clearQueueDate" data-ev="click">Clear date</button></div>
 <div class="bulkbar" id="bulkbar" role="region" aria-label="Actions for selected posts"></div>

@@ -26,6 +26,7 @@ with sync_playwright() as pw:
    if p.locator('#entry-manual').is_visible():p.locator('#entry-manual').click()
    expect(p.locator('#s-library')).to_be_visible();return c,p
   def export(p,verb):
+   if not p.get_by_role('button',name=verb).is_visible():p.locator('#library-csv > summary').click()
    with p.expect_download() as r:p.get_by_role('button',name=verb).press('Enter')
    f=Path(r.value.path()).read_bytes();assert f.startswith(b'\xef\xbb\xbf');return f
   c,p=setup(seed)
@@ -36,12 +37,15 @@ with sync_playwright() as pw:
   ocsv=export(p,'Export brands CSV');expect(p.locator('#toast')).to_contain_text('1 brand history and 2 do-not-contact entries')
   c.close();c,p=setup();l=p.locator
   def imp(kind,payload,expectation,review=False,accept=True):
+   if not l('#library-csv').evaluate('e=>e.open'):l('#library-csv > summary').click()
    l(f'input[data-act=importCSV][data-args*=\"{kind}\"]').set_input_files(fixture(kind+'.csv',payload))
    if review:
     expect(l('#ask-dialog')).to_be_visible()
     expect(l('#ask-cancel')).to_be_focused()
     l('#ask-ok' if accept else '#ask-cancel').click()
    expect(l('#toast')).to_contain_text(expectation)
+   if kind=='posts' and review:
+    expect(l('#post-csv-review h3')).to_be_focused()
   raw=lambda k:p.evaluate('k=>JSON.parse(localStorage.getItem(k)||"[]")',k)
   imp('posts',pcsv,'No posts were added',review=True,accept=False)
   assert not raw('sm-posts')
@@ -57,6 +61,7 @@ with sync_playwright() as pw:
   row=l('#posts .item').filter(has_text='Unselected destination fixture')
   row.get_by_role('button',name='Edit').press('Enter')
   expect(l('#p-account')).to_have_value('')
+  l('#composer-schedule > summary').click()
   l('#p-status').select_option('ready')
   l('#add-post-btn').press('Enter')
   expect(l('#p-error')).to_contain_text('Select an available account')

@@ -2115,6 +2115,33 @@ function mountWebpageDraftTool(){
     copyText(field.value,"Preview link copied.",null,field);
   });
 }
+function mountLibraryForms(){
+  function fold(id,label,...nodes){
+    if(!nodes[0]||document.getElementById(id))return;
+    const group=document.createElement("details"),summary=document.createElement("summary");
+    group.id=id;group.className="library-disclosure";
+    summary.textContent=label;
+    nodes[0].before(group);
+    group.append(summary,...nodes.filter(Boolean));
+  }
+  const bioForm=document.getElementById("bio-name")?.closest(".row");
+  const copy=document.getElementById("copy-bio-btn");
+  if(bioForm&&copy){
+    const actions=document.createElement("div");actions.className="row library-bio-actions";
+    bioForm.after(actions);
+    actions.append(copy);
+  }
+  fold("library-bio-form","Add a bio link",bioForm);
+  const itemForm=document.getElementById("custom-name")?.closest(".row");
+  const itemHint=itemForm?.previousElementSibling,itemHeading=itemHint?.previousElementSibling;
+  fold("library-item-form","Create a saved item",itemHint,itemForm);
+  if(itemHeading?.matches("h2"))itemHeading.remove();
+  fold("library-media-form","Save a media link",document.getElementById("media-name")?.closest(".row"));
+  const review=document.getElementById("post-csv-review");
+  const csvControls=review?.previousElementSibling,csvHint=csvControls?.previousElementSibling,csvHeading=csvHint?.previousElementSibling;
+  fold("library-csv","Import and export CSV",csvHint,csvControls,review);
+  if(csvHeading?.matches("h2"))csvHeading.remove();
+}
 function followSectionLocation(force=false){
   if(applyInviteHash()||applyWebpageDraftHash())return;
   const queuePost=queuePostFromHash(location.hash),request=queuePost?"queue":location.hash.slice(1);
@@ -2635,21 +2662,11 @@ function renderDash(){
       badge.classList.toggle("has-items",num>0);
     }
   });
-  const due=dueCount();
-  /* Cycle 23 (614): dashboard ki tareekh Karachi par hai */
   const dateStr=new Date(karachiDate()+"T12:00:00Z").toLocaleString("en",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
-  document.getElementById("dash-sub").textContent=dateStr+" — "+(
-    counts.ready?plural(counts.ready,"post","posts")+" marked ready. Check Queue for delivery.":
-    visiblePosts.length?"Queue: "+plural(visiblePosts.length,"post","posts")+". None marked ready.":
-    resume?"Your draft is ready to continue.":"Start with a caption and a date.");
-  const verifiedConnections=connections.filter(isVerifiedWorkspaceConnection).length;
-  const needsReconnect=connections.some(c=>serverConnectionStatus(c)==="reconnect_needed");
-  document.getElementById("dash-stats").innerHTML=`
-    <div><div class="n">${counts.ready.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i0"/></svg>${counts.ready===1?"Ready post":"Ready posts"}</div></div>
-    <div class="${due?"hot":""}"><div class="n">${due.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i1"/></svg>Follow-ups due</div></div>
-    <div><div class="n">${counts.draft.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i2"/></svg>${counts.draft===1?"Draft":"Drafts"}</div></div>
-    <div><div class="n">${counts.review.toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i3"/></svg>In review</div></div>
-    <div class="${needsReconnect?"hot":""}"><div class="n">${(backend.token?verifiedConnections:connectedAccountCount()).toLocaleString("en")}</div><div class="l"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i4"/></svg>${backend.token?(needsReconnect?"Connected · reconnect needed":"Connected accounts"):"Accounts marked locally"}</div></div>`;
+  const needsReconnect=backend.token&&connections.some(c=>serverConnectionStatus(c)==="reconnect_needed");
+  document.getElementById("dash-sub").textContent=dateStr+(needsReconnect?" · Reconnect an account from Connections.":visiblePosts.length?"":resume
+    ?" · Your draft is ready to continue.":" · Start with a caption.");
+  document.querySelector("#s-dashboard .workspace-actions").hidden=!visiblePosts.some(p=>p.status!=="posted");
   const next=visiblePosts.filter(p=>["draft","review","ready"].includes(p.status)).map(post=>{
     const time=postDueMs(post),actionable=post.status==="ready"||post.status==="review";
     return {post,time,priority:Number(!(Number.isFinite(time)&&actionable))*2+Number(!actionable)};
@@ -2678,8 +2695,9 @@ function renderDash(){
   document.getElementById("overview-analytics-source").textContent=stats.length?"Based on the latest saved record for each account.":"";
   renderChart("dash-chart");
   const recent=outreach.filter(item=>!isDue(item)).sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
-  document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(overviewBrandHTML).join(""):
-    '<div class="empty"><b>No other conversations.</b> Add a brand when you contact someone new.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add brand</button></div></div>';
+  const recentOutreach=document.getElementById("dash-outreach");
+  recentOutreach.previousElementSibling.hidden=recentOutreach.hidden=!recent.length;
+  recentOutreach.innerHTML=recent.map(overviewBrandHTML).join("");
   renderOnboard();renderNavCounts();
 }
 function latestStats(){
@@ -3068,7 +3086,8 @@ function renderPosts(){
   lastVisiblePostIds=new Set(shownList.map(p=>p.id)); /* Cycle 33 (829) */
   const activeFilters=[q,f,pf,wf,accountFilter,af,queueDate,recycleOnly,client].filter(Boolean).length;
   const filterButton=document.getElementById("q-filter-toggle");
-  filterButton.textContent=activeFilters?`Filters (${activeFilters})`:"Filters";
+  const moreFilters=[pf,wf,accountFilter,af,recycleOnly].filter(Boolean).length;
+  filterButton.textContent=moreFilters?`More filters (${moreFilters})`:"More filters";
   const clear=queueSummaryButton("q-clear-filters","Clear search and filters","ghost small","clearQueueFilters");
   clear.hidden=!activeFilters;
   const countLabel=list.length===shownList.length
@@ -11692,6 +11711,12 @@ function importCSV(input,kind){
       const issue=(row,result,reason)=>rowReview.push({line:row.sourceLine,result,reason});
       function publishReview(saved=false){
         outcome.hidden=false;outcome.replaceChildren(buildPostCsvReview(rowReview,saved));
+        if(currentSection==="library"){
+          const tools=outcome.closest("details");
+          if(tools)tools.open=true;
+          const heading=outcome.querySelector("h3");
+          heading.tabIndex=-1;heading.focus();
+        }
       }
       const postCsvKey=(platform,text,date,account,time,zone,title)=>{
         const instant=postDueMs({date,time,timezone:zone});
@@ -12988,6 +13013,7 @@ function renderAll(){
     library:()=>{renderBio();renderCustomItems();renderLibrary();}}[name]||(()=>{}))();
 }
 mountWebpageDraftTool();
+mountLibraryForms();
 renderAll();
 followSectionLocation(true);
 setInterval(()=>{if(document.hidden||!document.getElementById("s-dashboard").classList.contains("active"))return;
@@ -13317,6 +13343,8 @@ function addTagSet(el){
   if(charCount(joined)>cLim)return toast("The first comment allows "+cLim.toLocaleString("en")+" characters. Shorten it before adding hashtags."); /* Cycle 15 (416) */
   if(!document.getElementById("s-composer").classList.contains("active"))openSection("composer");
   if(!document.getElementById("s-composer").classList.contains("active"))return;
+  const firstComment=c.closest("details");
+  if(firstComment)firstComment.open=true;
   c.value=joined;c.dispatchEvent(new Event("input"));renderPreview();c.focus();
   toast("Hashtags added to the first comment.");
 }
@@ -13731,8 +13759,11 @@ setInterval(()=>{if(!document.hidden)checkNotifications(false);},3600000); /* Cy
 /* Cycle 8 (82): inline onclick khatam. All handler data-act se
    aik hi jagah chaltay hain, CSP mein unsafe-inline nahi hai.
    data-args JSON hai; $this/$value/$checked/$datasetT khaas nishaan hain. */
-function toggleQueueFilter(el){document.body.classList.toggle("qfilter-open");
-  el.setAttribute("aria-expanded",document.body.classList.contains("qfilter-open"));}
+function toggleQueueFilter(el){
+  const fields=document.getElementById("q-toolbar");
+  fields.hidden=!fields.hidden;
+  el.setAttribute("aria-expanded",String(!fields.hidden));
+}
 function closeDialog(id){const d=document.getElementById(id);if(d)d.close();}
 function closeAndOpen(id,section){
   closeDialog(id);openSection(section);

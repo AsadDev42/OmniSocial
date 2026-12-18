@@ -396,13 +396,7 @@
   .wauto{width:auto}.mw420{max-width:420px}.fwmed{font-weight:var(--weight-medium)}
   .flex1{min-width:200px;flex:1}.flex2{min-width:200px;flex:2}.dblock{display:block}
   .composer-extra{grid-column:1/-1}
-  .qfilter-btn{display:none}
   @media(max-width:760px){
-    /* 106: queue filter aik button ke peeche */
-    .qfilter-btn{display:inline-flex}
-    #q-toolbar,#q-chips{display:none}
-    body.qfilter-open #q-toolbar{display:flex}
-    body.qfilter-open #q-chips{display:flex}
     /* 107: connect/team row chhoti, action dayein taraf */
     #connect-list .item,#s-team .item{flex-direction:row;align-items:center;padding:var(--space-3) var(--space-4)}
     #connect-list .item .desc{display:none}
@@ -954,9 +948,6 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
   .app-sidebar #nav .navgroup{padding-block-end:var(--space-2)}
 }
 .shell-icon{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-/* Mobile filters remain available; desktop already displays the filter bar. */
-@media(min-width:761px){#q-filter-toggle{display:none}}
-
 /* Workflow-first revamp: clear entries, quiet navigation, and one review step. */
 .app-sidebar{padding-inline:var(--space-2);border-inline-end:1px solid var(--studio-rule)}
 .app-sidebar .shell-brand{padding-inline:var(--space-3);min-block-size:var(--nav-row-height)}
@@ -1171,7 +1162,7 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 .an-top-score strong span { font-size:var(--text-sm); font-weight:var(--weight-regular); }
 .an-top-score a { display:inline-flex; align-items:center; min-block-size:40px; }
 @media(pointer:coarse){ .an-top-score a { min-block-size:44px; } }
-#s-queue.queue-focused-post > :is(.workspace-planner-head,#q-filter-toggle,#q-toolbar,#q-chips,#q-summary,#bulkbar),
+#s-queue.queue-focused-post > :is(.workspace-planner-head,.queue-find,#q-toolbar,#q-chips,#q-summary,#bulkbar),
 #s-queue.queue-focused-post > #posts ~ * { display:none; }
 #s-queue.queue-focused-post #posts :is(.pick,.draghandle) { display:none; }
 

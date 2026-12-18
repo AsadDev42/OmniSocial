@@ -64,7 +64,7 @@ with sync_playwright() as pw:
   dr=item(dst['id']); dr.get_by_role('checkbox',name='Select post').check()
   l('#bulkbar').get_by_role('button',name='Mark ready').click();expect(l('#toast')).to_contain_text('ambiguous or invalid schedule');expect(dr).to_contain_text('does not exist');assert byid(dst['id'])['status']=='draft'
   l('#bulkbar').get_by_role('button',name='Clear selection').click()
-  if w<500 and not l('#q-recycle-btn').is_visible():l('#q-filter-toggle').click()
+  if not l('#q-recycle-btn').is_visible():l('#q-filter-toggle').click()
   l('#q-recycle-btn').click();l('#q-stop-repeating').click();l('#ask-cancel').click();assert byid(4)['recycle']==7
   l('#q-stop-repeating').click()
   expect(l('#ask-msg')).to_contain_text('Existing drafts and server posts will be kept')

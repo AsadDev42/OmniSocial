@@ -2883,7 +2883,7 @@
       <div id="lib-media-assets"></div>
     `;
     const savedSearch = $("lib-search")?.closest(".toolbar");
-    if (savedSearch) savedSearch.before(box);
+    if (savedSearch) savedSearch.after(box);
     else libSec.appendChild(box);
 
     $("lib-upload-btn").addEventListener("click", () => $("lib-upload-input").click());
@@ -3925,7 +3925,9 @@
         </div>
         <span class="mod-badge" id="ideas-total-count">0 ideas</span>
       </div>
-      <form id="idea-add-form" class="mb4" novalidate>
+      <details class="library-disclosure" id="library-idea-form">
+      <summary>Add an idea</summary>
+      <form id="idea-add-form" novalidate>
         <div class="mod-form-grid">
           <div>
             <label class="flabel" for="idea-title">Idea title</label>
@@ -3948,7 +3950,8 @@
           <button type="submit" class="btn small" id="idea-add-btn">Add idea</button>
         </div>
       </form>
-      <details class="mb4">
+      </details>
+      <details class="library-disclosure mb4">
         <summary>Import a feed file</summary>
         <div class="mt3">
           <p class="hintline" id="feed-import-help">Choose a UTF-8 RSS 2.0 or Atom file up to 512 KB. This only reads your file; no feed URL is fetched.</p>
@@ -3968,7 +3971,7 @@
 
     const toolbar = $("lib-search")?.closest(".toolbar");
 
-    if (toolbar) toolbar.after(band);
+    if (toolbar) (toolbar.parentElement.querySelector(".lib-device-inventory")||toolbar).after(band);
 
     else libSec.appendChild(band);
 
@@ -4276,11 +4279,11 @@
     const dash = $("s-dashboard") || $("overview");
     if (!dash || $("overview-streak-card")) return;
 
-    const card = document.createElement("section");
+    const card = document.createElement("details");
     card.id = "overview-streak-card";
-    card.className = "workspace-surface workspace-rollup";
-    card.setAttribute("aria-labelledby", "overview-streak-title");
+    card.className = "overview-aid";
     card.innerHTML = `
+      <summary>Weekly posting goal</summary>
       <div class="workspace-surface-head">
         <div>
           <h2 id="overview-streak-title">Posting streak</h2>
@@ -4318,9 +4321,7 @@
     `;
 
     const grid = dash.querySelector(".overview-grid");
-    const rollup = grid?.querySelector(".workspace-rollup");
-    if (grid && rollup) rollup.after(card);
-    else if (grid) grid.appendChild(card);
+    if (grid) grid.appendChild(card);
     else dash.appendChild(card);
 
     const commitGoal = announceAlways => {

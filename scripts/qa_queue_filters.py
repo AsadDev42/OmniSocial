@@ -36,7 +36,7 @@ with sync_playwright() as pw:
   def ids():return posts.evaluate_all('(r)=>r.map(e=>+e.dataset.postId)')
   def status(k):L(f'#q-chips [data-args=\'["{k}"]\']').click()
   def open_filter():
-   if w==390 and not L('#q-toolbar').is_visible():L('#s-queue [data-act=toggleQueueFilter]').click()
+   if not L('#q-toolbar').is_visible():L('#q-filter-toggle').click()
   target=L(f'#cal .day[data-date="{day}"]')
   L('#cal-workspace').select_option('11')
   target.locator('[data-act=openQueueDay]:visible').click()
@@ -49,7 +49,7 @@ with sync_playwright() as pw:
   expect(posts).to_have_count(1);assert ids()==[101]
   assert [chip.strip() for chip in L('#q-chips button').all_text_contents()]==['All2','Ready0','Review1','Draft1','Posted0']
   expect(L('#q-stop-repeating')).to_be_hidden()
-  if w==390: expect(L('#q-filter-toggle')).to_have_text('Filters (7)')
+  expect(L('#q-filter-toggle')).to_have_text('More filters (4)')
   expect(L('#q-clear-filters')).to_be_visible()
   print(w,'7 combined filters exact',ids(),'global/scope chip counts',L('#q-chips button').all_text_contents(),'summary',L('#q-count').inner_text(),flush=True)
   L('#q-date-clear').click();expect(posts).to_have_count(2);assert set(ids())=={101,105}
@@ -61,10 +61,16 @@ with sync_playwright() as pw:
   expect(L('#q-count')).to_have_text('0 matching posts')
   expect(L('#q-chips button[aria-pressed=true] .n')).to_have_text('0')
   print(w,'no-results status chip:',L('#q-chips button[aria-pressed=true]').inner_text(),flush=True)
-  if w==390:
-   L('#q-filter-toggle').click()
-   expect(L('#q-count')).to_be_visible()
-   expect(L('#q-toolbar')).to_be_hidden()
+  L('#q-filter-toggle').click()
+  expect(L('#q-count')).to_be_visible()
+  expect(L('#q-search')).to_be_visible()
+  expect(L('#q-chips')).to_be_visible()
+  expect(L('#q-toolbar')).to_be_hidden()
+  expect(L('#q-filter-toggle')).to_have_text('More filters (4)')
+  open_filter()
+  expect(L('#q-workspace')).to_have_value('11')
+  expect(L('#q-assignee')).to_have_value('42')
+  L('#q-filter-toggle').click()
   L('#q-clear-filters').click();expect(posts).to_have_count(200)
   open_filter()
   L('#q-recycle-btn').click()

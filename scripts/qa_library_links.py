@@ -27,6 +27,8 @@ def add(p,w,target, name,val):
  L=p.locator;names={'bio':'#bio-name','media':'#media-name','custom':'#custom-name'}
  values={'bio':'#bio-url','media':'#media-url','custom':'#custom-content'}
  acts={'bio':'addBio','media':'addMediaLink','custom':'addCustomItem'}
+ section={'bio':'#library-bio-form','media':'#library-media-form','custom':'#library-item-form'}[target]
+ if not L(names[target]).is_visible():act(L(section+' > summary'),w)
  L(names[target]).fill(name);L(values[target]).fill(val);act(L(f'[data-act="{acts[target]}"]'),w)
 def card(p,target,text):
  sel={'bio':'#bio-list','media':'#media-list','tag':'#tags','prompt':'#prompts'}[target]
@@ -37,6 +39,11 @@ with sync_playwright() as pw:
   c,p,requests=setup(b,w);L=p.locator
   expect(L('#bio-list')).to_contain_text('No links yet')
   expect(L('#media-list')).to_contain_text('No media links yet')
+  expect(L('#bio-name')).to_be_hidden()
+  expect(L('#media-name')).to_be_hidden()
+  expect(L('#custom-name')).to_be_hidden()
+  expect(L('#idea-title')).to_be_hidden()
+  assert L('#lib-search').bounding_box()['y']<L('#lib-upload-btn').bounding_box()['y']
   add(p,w,'bio','Alpha','https://alpha.invalid/path?q=1&campaign=2')
   add(p,w,'bio','Beta','https://beta.invalid/one')
   add(p,w,'bio','Duplicate','https://beta.invalid/one/');expect(L('#toast')).to_contain_text('already')
@@ -57,6 +64,7 @@ with sync_playwright() as pw:
   act(L('#ask-cancel'),w);assert not state(p,'sm-custom')
   act(builtin.get_by_role('button',name='Edit'),w);act(L('#ask-ok'),w)
   expect(L('#ask-textarea')).to_be_visible();act(L('#ask-cancel'),w);assert not state(p,'sm-custom')
+  act(L('#library-item-form > summary'),w)
   L('#custom-kind').select_option('prompt')
   prompt='Draft "Alpha" & £9 <literal>'
   add(p,w,'custom','Synthetic prompt',prompt)
@@ -71,6 +79,7 @@ with sync_playwright() as pw:
   act(card(p,'tag','Synthetic tags').get_by_role('button',name='Add to first comment'),w)
   expect(L('#s-composer')).to_have_class('section active')
   expect(L('#p-comment')).to_have_value('#Alpha #Beta')
+  expect(L('#p-comment')).to_be_focused()
   L('#p-text').fill('Existing caption');L('#p-comment').fill('First comment #ALPHA')
   label=L('#p-account').input_value()
   p.goto(base+'#library')
@@ -88,6 +97,7 @@ with sync_playwright() as pw:
   act(L('#ask-ok'),w);expect(L('#p-text')).to_have_value(template)
   expect(L('#p-comment')).to_have_value('First comment #ALPHA')
   expect(L('#p-account')).to_have_value(label)
+  if not L('#p-comment').is_visible():act(L('#composer-first-comment > summary'),w)
   act(L('#tag-suggest button').filter(has_text='Synthetic tags'),w)
   expect(L('#p-comment')).to_have_value('First comment #ALPHA #Beta')
   p.goto(base+'#library')

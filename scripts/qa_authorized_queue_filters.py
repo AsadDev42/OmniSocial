@@ -28,13 +28,18 @@ with sync_playwright() as pw:
   def route(r):
    u=urlsplit(r.request.url)
    if u.netloc!=urlsplit(base).netloc:return r.abort()
+   if u.path=='/api/connections':
+    # Team data is real loopback; only the provider verification gate is simulated.
+    return r.fulfill(json={"workspace_id":first,"role":"owner","connections":[
+      {"workspace_id":first,"platform":"Instagram","handle":"@queue_audit","status":"connected","provider":"fixture-only"}
+    ]})
    if u.path.startswith('/api/'):return r.continue_()
    f=root/(u.path.strip('/') or 'index.html')
    return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
   ctx.route('**/*',route)
   page=ctx.new_page();page.goto(base+'#queue');l=page.locator
   expect(l('#posts .item')).to_have_count(6)
-  if w==390 and not l('#q-workspace').is_visible():l('#q-filter-toggle').click()
+  if not l('#q-workspace').is_visible():l('#q-filter-toggle').click()
   def counts(v):assert [int(x) for x in l('#q-chips .n').all_text_contents()]==v
   def text(v):assert l('#posts .item .text').all_text_contents()==v
   l('#q-workspace').select_option(str(first));l('#q-platform').select_option('Instagram');l('#q-search').fill('Needle')

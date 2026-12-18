@@ -72,7 +72,8 @@ window.OmniTasks = (() => {
       ["Bio links", "#bio-name", "Edit link in bio"],
       ["Save item", "#custom-name", "Create a saved item"],
       ["Captions", "h2:has(+ #prompts)", "Captions and prompts"],
-      ["Media links", "#media-name", "Save a media link"]
+      ["Media links", "#media-name", "Save a media link"],
+      ["CSV tools", "#library-csv > summary", "Import and export CSV", "spreadsheet post brands"]
     ],
     competitors: [
       ["Track", "#comp-name", "Track a competitor"],
