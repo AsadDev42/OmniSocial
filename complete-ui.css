@@ -1,0 +1,28 @@
+/* OmniSocial completion UI — shadcn-style tokens, dark-mode aware, mobile first. */
+#oc-root{--oc-bg:var(--background,#fff);--oc-fg:var(--foreground,#111);--oc-muted:#6b7280;--oc-border:#e5e7eb;--oc-accent:#111827;--oc-on:#fff;font-family:Inter,Geist,system-ui,sans-serif;color:var(--oc-fg)}
+@media(prefers-color-scheme:dark){#oc-root{--oc-bg:#0b0f14;--oc-fg:#f3f4f6;--oc-muted:#9ca3af;--oc-border:#26313d;--oc-accent:#f3f4f6;--oc-on:#111827}}
+.oc-fab{position:fixed;right:16px;bottom:16px;z-index:9998;background:var(--oc-accent);color:var(--oc-on);border:0;border-radius:999px;padding:12px 20px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.oc-panel{position:fixed;inset:auto 12px 76px 12px;z-index:9999;max-height:82vh;overflow:auto;background:var(--oc-bg);border:1px solid var(--oc-border);border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+@media(min-width:900px){.oc-panel{left:auto;width:min(920px,94vw)}}
+.oc-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.oc-head h2{margin:0;font-size:20px}
+.oc-nav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.oc-tab{border:1px solid var(--oc-border);background:transparent;color:var(--oc-fg);border-radius:999px;padding:8px 14px;cursor:pointer}
+.oc-tab.active{background:var(--oc-accent);color:var(--oc-on)}
+.oc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.oc-card{border:1px solid var(--oc-border);border-radius:12px;padding:14px}
+.oc-card h3{margin:0 0 6px;font-size:15px}
+.oc-card p{margin:0;color:var(--oc-muted);white-space:pre-line}
+.oc-list{display:grid;gap:12px}
+.oc-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.oc-input{flex:1;min-width:180px;padding:10px 12px;border:1px solid var(--oc-border);border-radius:10px;background:var(--oc-bg);color:var(--oc-fg)}
+.oc-btn{background:var(--oc-accent);color:var(--oc-on);border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer}
+.oc-btn.ghost{background:transparent;color:var(--oc-fg);border:1px solid var(--oc-border)}
+.oc-empty{border:1px dashed var(--oc-border);border-radius:12px;padding:22px;text-align:center}
+.oc-empty p,.oc-note{color:var(--oc-muted)}
+.oc-warn{color:#b45309}
+.oc-table{width:100%;border-collapse:collapse;font-size:14px}
+.oc-table th,.oc-table td{border-bottom:1px solid var(--oc-border);padding:8px;text-align:left}
+.oc-bar{margin-bottom:12px}
+:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#oc-root *{transition:none!important;animation:none!important}}

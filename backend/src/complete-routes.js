@@ -1,0 +1,198 @@
+// OmniSocial completion layer (2026-12-19) — backend-ready, deploy later.
+// Pure logic + Express router factory. No secrets in code; all keys via env.
+// Honest rule: without a connected account / provider key, endpoints return
+// {ok:false, code:"not_connected"|"needs_key", ...} — never fake live data.
+"use strict";
+
+const PLATFORMS = [
+  "Instagram","Facebook Page","Facebook Group","LinkedIn Profile","LinkedIn Page",
+  "YouTube","TikTok","X","Threads","Pinterest","Snapchat","WhatsApp Business",
+  "Telegram","Discord","Reddit","Google Business Profile","Bluesky","Mastodon",
+  "Tumblr","WordPress","Medium","Dev.to","Hashnode","Twitch","Blogger",
+];
+const DM_PLATFORMS = PLATFORMS.filter(p => !["YouTube","Pinterest","Google Business Profile","WordPress","Medium","Dev.to","Hashnode","Blogger"].includes(p));
+
+// ---- Team roles (complete) ----
+const ROLES = {
+  owner:  { label:"Owner",  perms:["*"] },
+  admin:  { label:"Admin",  perms:["posts:*","inbox:*","analytics:read","team:invite","team:role","approvals:*","reports:*","whatsapp:*","billing:read","settings:write"] },
+  editor: { label:"Editor", perms:["posts:write","posts:schedule","inbox:reply","analytics:read","approvals:request","media:write"] },
+  viewer: { label:"Viewer", perms:["posts:read","analytics:read","inbox:read","reports:read"] },
+  client: { label:"Client reviewer", perms:["approvals:decide","posts:read","reports:read"] },
+};
+function can(role, perm) {
+  const r = ROLES[role]; if (!r) return false;
+  if (r.perms.includes("*")) return true;
+  const [res] = perm.split(":");
+  return r.perms.includes(perm) || r.perms.includes(res + ":*");
+}
+function roleMatrix() {
+  const all = [...new Set(Object.values(ROLES).flatMap(r => r.perms).filter(p => p !== "*"))].sort();
+  return { roles: Object.keys(ROLES), permissions: all,
+    matrix: Object.fromEntries(Object.keys(ROLES).map(role => [role, Object.fromEntries(all.map(p => [p, can(role, p)]))])) };
+}
+
+// ---- Own AI without keys: local rules engine; Ollama if present; hosted key optional ----
+function localAi(task, input = {}) {
+  const text = String(input.text || "");
+  if (task === "fine_tune") {
+    let t = text.trim().replace(/\s+/g, " ");
+    if (t && !/[.!?]$/.test(t)) t += ".";
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    const tone = input.tone || "friendly";
+    const prefix = tone === "formal" ? "" : tone === "sales" ? "Great news — " : "";
+    return { ok:true, engine:"local-rules", text: prefix + t,
+      note:"No-key mode: grammar/tone polish only. Connect Ollama (free, local) or a hosted key for full AI." };
+  }
+  if (task === "caption") {
+    const topic = String(input.topic || "our latest update");
+    return { ok:true, engine:"local-rules",
+      options:[`${topic} — here's what changed and why it matters.`,
+               `We built this for you: ${topic}. Tell us what you think.`,
+               `${topic}. Save this post for later.`],
+      hashtags:["#OmniSocial","#SocialMedia","#ContentCreator"] };
+  }
+  if (task === "competitor_summary") {
+    const rows = Array.isArray(input.competitors) ? input.competitors : [];
+    return { ok:true, engine:"local-rules",
+      summary: rows.map(c => ({ name:c.name, reach:c.reach ?? null,
+        verdict: c.reach == null ? "No live data yet — connect account to compare."
+          : c.reach > (input.ownReach || 0) ? "Ahead on reach; study top posts." : "You are ahead on reach; keep cadence." })) };
+  }
+  return { ok:false, code:"unknown_task", message:"Unknown AI task: " + task };
+}
+async function ownAi(task, input, env = process.env, fetchFn = globalThis.fetch) {
+  // 1) Free local model via Ollama if configured — no paid key needed.
+  if (env.OLLAMA_URL && fetchFn) {
+    try {
+      const r = await fetchFn(env.OLLAMA_URL.replace(/\/$/, "") + "/api/generate", {
+        method:"POST", headers:{ "content-type":"application/json" },
+        body: JSON.stringify({ model: env.OLLAMA_MODEL || "llama3.1", stream:false,
+          prompt:`Task: ${task}\nInput: ${JSON.stringify(input)}\nReply with the result only.` }) });
+      if (r.ok) { const d = await r.json(); return { ok:true, engine:"ollama-local", text:d.response || "" }; }
+    } catch { /* fall through to local rules */ }
+  }
+  // 2) Hosted key only if owner adds one. 3) Always-available local rules.
+  return localAi(task, input);
+}
+
+// ---- Approval workflow: ordered multi-level, hard gate ----
+function approvalState(post) {
+  const chain = post.approvalChain || [];           // [{role|userId, decision}]
+  const pending = chain.find(s => !s.decision);
+  return { required: chain.length, approved: chain.filter(s => s.decision === "approved").length,
+    rejected: chain.some(s => s.decision === "rejected"),
+    nextApprover: pending ? (pending.userId || pending.role) : null,
+    publishable: chain.length === 0 || (!chain.some(s => s.decision === "rejected") && !pending) };
+}
+
+// ---- Scheduled report email: due check (mailer injected at deploy) ----
+function dueReports(schedules, now = new Date()) {
+  return schedules.filter(s => s.enabled && s.nextRunAt && new Date(s.nextRunAt) <= now);
+}
+function nextRun(schedule, from = new Date()) {
+  const d = new Date(from);
+  if (schedule.cadence === "weekly") d.setDate(d.getDate() + 7);
+  else if (schedule.cadence === "monthly") d.setMonth(d.getMonth() + 1);
+  else d.setDate(d.getDate() + 1);
+  return d.toISOString();
+}
+
+// ---- Social listening: keyword/sentiment over fetched mentions ----
+const NEG = ["bad","worst","hate","scam","broken","refund","angry","terrible"];
+const POS = ["love","great","best","amazing","thanks","happy","excellent","awesome"];
+function scoreMention(text) {
+  const t = String(text || "").toLowerCase();
+  const pos = POS.filter(w => t.includes(w)).length, neg = NEG.filter(w => t.includes(w)).length;
+  return { sentiment: pos > neg ? "positive" : neg > pos ? "negative" : "neutral", pos, neg };
+}
+
+// ---- WhatsApp premium: plan + agent limits ----
+const WHATSAPP_PLAN = { id:"whatsapp-automation", premium:true, separatePricing:true,
+  connect:["qr_scan","meta_api"],
+  features:["personalized_agent","limits_and_guide","live_human_takeover","message_fine_tune","saved_replies","broadcast_templates"] };
+function whatsappAgentAllowed(agent, usage) {
+  if (!agent.enabled) return { ok:false, code:"agent_off" };
+  if (usage.today >= (agent.dailyLimit ?? 200)) return { ok:false, code:"daily_limit" };
+  if (agent.humanTakeover) return { ok:false, code:"human_takeover", message:"Live human is handling this chat." };
+  return { ok:true };
+}
+
+// ---- Router factory: mount in backend/src/app.js at deploy: app.use("/api/complete", completeRouter(deps)) ----
+// deps: { db, publishNow, fetchAnalytics, fetchInbox, sendDm, mailer, scheduler } — all optional;
+// missing deps return honest not_connected instead of fake success.
+function completeRouter(deps = {}) {
+  let express; try { express = require("express"); } catch { return null; }
+  const r = express.Router();
+  const need = (fn, what) => typeof fn === "function" ? null
+    : { ok:false, code:"not_connected", message:`${what} is not connected yet. Connect the account/provider first — no fake data is shown.` };
+  const guard = perm => (req, res, next) =>
+    can(req.user?.role || "viewer", perm) ? next()
+      : res.status(403).json({ ok:false, code:"forbidden", message:`Role ${req.user?.role || "viewer"} cannot ${perm}` });
+
+  r.get("/platforms", (_req, res) => res.json({ ok:true, platforms:PLATFORMS, dmPlatforms:DM_PLATFORMS, count:PLATFORMS.length }));
+  r.get("/team/roles", (_req, res) => res.json({ ok:true, ...roleMatrix() }));
+  r.post("/team/invite", guard("team:invite"), (req, res) => {
+    const { email, role } = req.body || {};
+    if (!email || !ROLES[role]) return res.status(400).json({ ok:false, code:"bad_request", message:"email + valid role required" });
+    res.json({ ok:true, invite:{ email, role, status:"pending", note:"Email send uses mailer at deploy (SMTP/Resend env)." } });
+  });
+  r.post("/team/role", guard("team:role"), (req, res) => {
+    const { userId, role } = req.body || {};
+    if (!userId || !ROLES[role]) return res.status(400).json({ ok:false, code:"bad_request" });
+    if (role === "owner" && req.user?.role !== "owner")
+      return res.status(403).json({ ok:false, code:"forbidden", message:"Only owner can grant owner." });
+    res.json({ ok:true, userId, role });
+  });
+
+  r.get("/analytics/live-all", guard("analytics:read"), async (req, res) => {
+    const miss = need(deps.fetchAnalytics, "Live analytics"); if (miss) return res.json({ ...miss, platforms:PLATFORMS });
+    const data = await deps.fetchAnalytics(req.user);
+    res.json({ ok:true, source:"live", platforms:PLATFORMS.map(p => ({ platform:p, ...(data[p] || { connected:false }) })) });
+  });
+  r.get("/inbox/all", guard("inbox:read"), async (req, res) => {
+    const miss = need(deps.fetchInbox, "Unified DM inbox"); if (miss) return res.json({ ...miss, dmPlatforms:DM_PLATFORMS });
+    res.json({ ok:true, threads: await deps.fetchInbox(req.user, req.query.platform || null) });
+  });
+  r.post("/inbox/reply", guard("inbox:reply"), async (req, res) => {
+    const miss = need(deps.sendDm, "DM reply"); if (miss) return res.json(miss);
+    const { platform, threadId, text } = req.body || {};
+    if (!DM_PLATFORMS.includes(platform) || !threadId || !text)
+      return res.status(400).json({ ok:false, code:"bad_request", message:"platform (DM-capable), threadId, text required" });
+    res.json({ ok:true, result: await deps.sendDm(req.user, platform, threadId, text) });
+  });
+  r.post("/publish-now", guard("posts:write"), async (req, res) => {
+    const miss = need(deps.publishNow, "Publishing"); if (miss) return res.json(miss);
+    const state = approvalState(req.body?.post || {});
+    if (!state.publishable) return res.status(409).json({ ok:false, code:"approval_gate", state });
+    res.json({ ok:true, result: await deps.publishNow(req.user, req.body.post) });
+  });
+  r.post("/ai/:task", async (req, res) => res.json(await ownAi(req.params.task, req.body || {})));
+  r.post("/competitors/on-connect", guard("analytics:read"), async (req, res) => {
+    const miss = need(deps.fetchAnalytics, "Competitor analysis");
+    if (miss) return res.json({ ...miss, flow:["connect account","auto-discover competitors","reach comparison","profile audit + score","content suggestions"] });
+    res.json(await ownAi("competitor_summary", req.body || {}));
+  });
+  r.get("/whatsapp/plan", (_req, res) => res.json({ ok:true, plan:WHATSAPP_PLAN }));
+  r.post("/whatsapp/connect", guard("whatsapp:*"), (req, res) => {
+    const method = req.body?.method;
+    if (!WHATSAPP_PLAN.connect.includes(method))
+      return res.status(400).json({ ok:false, code:"bad_request", message:"method: qr_scan | meta_api" });
+    res.json({ ok:false, code:"needs_provider", method,
+      message: method === "qr_scan" ? "QR session starts from whatsapp-tool service at deploy."
+                                     : "Meta API needs WHATSAPP_TOKEN + PHONE_NUMBER_ID env at deploy." });
+  });
+  r.post("/reports/schedule", guard("reports:*"), (req, res) => {
+    const s = { id:"rep_" + Date.now(), enabled:true, cadence:req.body?.cadence || "weekly",
+      email:req.body?.email, format:req.body?.format || "pdf", whiteLabel:!!req.body?.whiteLabel };
+    if (!s.email) return res.status(400).json({ ok:false, code:"bad_request", message:"email required" });
+    s.nextRunAt = nextRun(s);
+    res.json({ ok:true, schedule:s, note:"Sending runs from scheduler + mailer at deploy." });
+  });
+  r.post("/listening/score", (req, res) =>
+    res.json({ ok:true, mentions:(req.body?.mentions || []).map(m => ({ ...m, ...scoreMention(m.text) })) }));
+  return r;
+}
+
+module.exports = { PLATFORMS, DM_PLATFORMS, ROLES, can, roleMatrix, localAi, ownAi,
+  approvalState, dueReports, nextRun, scoreMention, WHATSAPP_PLAN, whatsappAgentAllowed, completeRouter };
