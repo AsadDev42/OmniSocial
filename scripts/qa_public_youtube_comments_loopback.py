@@ -36,8 +36,7 @@ try:
    seed={'sm-backend':json.dumps(settings),'sm-local-owner':base+'|'+setup['email'],'sm-onboard-manual':'1'}
    c.add_init_script('if (window===top) for(const [k,v] of Object.entries('+json.dumps(seed)+')) if(!localStorage.getItem(k))localStorage.setItem(k,v)')
    page=c.new_page()
-   page.goto(base+'/#inbox')
-   page.locator('#in-sources-toggle').click()
+   page.goto(base+'/#comments')
    area=page.locator('.yt-comments'); area.locator('summary').click()
    assert len(c.request.get(base+'/__qa_upstream').json())==idx*2
    page.locator('#yt-comments-video').fill('Fixture_123')

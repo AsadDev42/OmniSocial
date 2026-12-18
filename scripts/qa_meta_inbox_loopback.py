@@ -198,7 +198,12 @@ try:
                 assert all(verb=="GET" for verb,path in requests if "/meta-inbox/" in path)
             mode = page.get_by_label("Inbox view",exact=True)
             if enable_comments:
-                mode.select_option("comments")
+                page.goto(setup["base"]+"/index.html#comments")
+                expect(page.locator("#s-comments")).to_be_visible()
+                page.locator("#s-comments summary").filter(has_text="Instagram comments").click()
+                page.get_by_role("button",name="Check workspace connections").click()
+                expect(select.get_by_role("option",name="Fictional Publisher · Facebook Page")).to_have_count(0)
+                select.select_option(label="Fictional Instagram · Instagram")
                 post = page.get_by_role("button",name="Fixture owned Instagram post",exact=False)
                 expect(post).to_be_visible()
                 expect(page.get_by_text("Do not show this unowned item",exact=True)).to_have_count(0)
@@ -218,13 +223,16 @@ try:
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 with page.expect_response(lambda res: "/owned-media/" in res.url and res.url.endswith("/comments")) as delayed:
                     post.click()
-                    select.select_option(label="Fictional Linked Instagram · Instagram via Facebook Login")
+                    select.select_option("")
                 assert delayed.value.ok
                 expect(literal).to_have_count(0)
                 expect(page.get_by_role("heading",name="Instagram comments")).to_be_hidden()
                 select.select_option(label="Fictional Instagram · Instagram")
-                mode.select_option("comments")
                 expect(post).to_be_visible()
+                page.goto(setup["base"]+"/index.html#inbox")
+                page.locator("#in-sources-toggle").click()
+                page.get_by_text("Connected messages",exact=True).click()
+                page.get_by_role("button",name="Check workspace connections").click()
             else:
                 expect(mode).to_be_hidden()
             linked_from=len(requests)

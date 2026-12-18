@@ -1304,7 +1304,7 @@ const askConfirm=(msg,{safeDefault=false,...actions}={})=>askDialog(msg,false,""
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
 const askChoice=(msg,def,choices)=>askDialog(msg,true,def,"select",false,{choices,okLabel:"Continue"});
 // Register the same manual-only destination before the first hash or setup check.
-const manualInbox={key:"inbox",label:"Inbox",keywords:"Manual inbox DMs comments messages"};
+const manualInbox={key:"inbox",label:"Inbox",keywords:"Manual inbox DMs messages"};
 function mountManualInbox(){
   const {key,label}=manualInbox;
   const row=document.createElement("button");
@@ -1326,6 +1326,24 @@ function mountManualInbox(){
   document.querySelector("#s-outreach .workspace-context-links").prepend(link);
 }
 mountManualInbox();
+{
+  const inboxNav=document.querySelector('#nav [data-s="inbox"]');
+  const row=inboxNav.cloneNode(true);
+  row.dataset.s="comments";
+  row.querySelector(".count").remove();
+  row.querySelector(".shell-nav-label").textContent="Comments";
+  row.querySelector("use").setAttribute("href","vendor/design/lucide-nav.svg#message-circle");
+  inboxNav.after(row);
+  const more=document.createElement("button");
+  more.type="button";more.className="cmd-item";more.dataset.moreSection="comments";more.textContent="Comments";
+  more.addEventListener("click",()=>closeAndOpen("more-sheet","comments"));
+  document.querySelector('#more-list [data-more-section="inbox"]').after(more);
+  const section=document.createElement("section");
+  section.id="s-comments";section.className="section";
+  section.innerHTML='<div class="pagehead"><div><h1 class="pagetitle" id="comments-title" tabindex="-1">Comments</h1><p class="sub">Read-only: eligible Instagram posts and public YouTube videos. Replies are not sent here.</p></div></div><div id="comments-sources"></div>';
+  document.getElementById("s-inbox").after(section);
+}
+
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
 function renderNavCounts(){
@@ -1477,8 +1495,8 @@ function needsWorkspaceSetup(name){
     if(manualInboxBlock())return true;
     if(backend.token)return false;
   }
-  if(name==="whatsapp"&&backend.token)return false;
-  if(["settings","accounts","connect","team"].includes(name))return false;
+  if(name==="whatsapp")return false;
+  if(["settings","accounts","connect","team","comments"].includes(name))return false;
   if(backend.token)return !connections.some(isVerifiedWorkspaceConnection);
   if(localDataTotal()||store.get("sm-composer-draft-v2",null)?.text)return false;
   try{return localStorage.getItem("sm-onboard-manual")!=="1";}catch{return true;}
@@ -1488,7 +1506,7 @@ function paintRouteLocks(){
   document.querySelectorAll("#nav [data-s],#more-list [data-more-section],#bottomnav [data-s]").forEach(item=>{
     const key=item.dataset.s||item.dataset.moreSection;
     const gated=key==="inbox"?needsWorkspaceSetup(key):
-      locked&&!(key==="whatsapp"&&backend.token)&&!["settings","accounts","team","connect"].includes(key);
+      locked&&key!=="whatsapp"&&!["settings","accounts","team","connect","comments"].includes(key);
     item.toggleAttribute("data-needs-setup",gated);
     if(gated)item.setAttribute("aria-description",key==="inbox"?
       (backend.token?"Review browser access to the Manual inbox":"Open a local log or sign in"):
@@ -1812,6 +1830,11 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   });
   else if(calendarReturn&&scroll)requestAnimationFrame(()=>{
     if(currentSection==="calendar"&&location.hash==="#calendar")focusCalendarReturn(calendarReturn);
+  });
+  else if(page==="comments")requestAnimationFrame(()=>{
+    if(currentSection!=="comments")return;
+    window.scrollTo({top:0,behavior:"instant"});
+    document.getElementById("comments-title").focus({preventScroll:true});
   });
   else if(page==="inbox")requestAnimationFrame(()=>{
     if(!secEl.classList.contains("active"))return;
@@ -13231,7 +13254,7 @@ function cmdData(){
   return items;
 }
 function renderCmd(){
-  // Inbox alone belongs to the manual log. Keep the branded query separate.
+  // Keep the Inbox and WhatsApp destinations separate in search.
   const q=searchFold(cmdInput.value.trim()).replace(/\bwhatsapp\s+inbox\b/,"whatsapp");
   if(!cmdCache)cmdCache=cmdData();
   const words=q.split(/\s+/).filter(Boolean);

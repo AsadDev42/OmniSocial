@@ -98,7 +98,7 @@ with sync_playwright() as pw:
         def hit(control):
             control.tap() if touch else control.press("Enter")
 
-        hit(l("#in-sources-toggle"))
+        page.goto(BASE + "/index.html#comments")
         hit(disclosure)
         expect(form).to_be_visible()
         assert not requests
@@ -155,15 +155,14 @@ with sync_playwright() as pw:
             req.fulfill(json=response(video))
         pending.clear()
         expect(results.locator("a")).to_have_attribute("href", response(SECOND)["video_url"])
-        expect(l("#inbox-list")).to_contain_text("Independent manual record")
+        expect(l("#s-inbox")).to_be_hidden()
         assert page.evaluate("localStorage.getItem('sm-inbox')") == saved
 
         # A route change clears UI and never fetches. Returning to the view is inert.
         before = len(requests)
         page.goto(BASE + "/index.html#team")
         expect(disclosure).to_be_hidden()
-        page.goto(BASE + "/index.html#inbox")
-        hit(l("#in-sources-toggle"))
+        page.goto(BASE + "/index.html#comments")
         expect(disclosure).to_be_visible()
         assert len(requests) == before
         hit(disclosure)
@@ -190,8 +189,7 @@ with sync_playwright() as pw:
     c.route("**/*", route)
     c.add_init_script("if(window===window.top)localStorage.setItem('sm-onboard-manual','1')")
     page = c.new_page()
-    page.goto(BASE + "/index.html#inbox")
-    page.locator("#in-sources-toggle").tap()
+    page.goto(BASE + "/index.html#comments")
     page.locator(".yt-comments summary").tap()
     expect(page.locator("#yt-comments-form")).to_be_hidden()
     expect(page.locator("#yt-comments-access")).to_contain_text("Sign in to your OmniSocial server")

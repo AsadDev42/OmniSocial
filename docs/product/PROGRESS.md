@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Separate Inbox, Comments, and WhatsApp
+
+- [Navigation and scope](QA-COMMENTS-INBOX-ROUTES.md); [live acceptance checklist](LIVE-ACCEPTANCE-CHECKLIST.md).
+
 ## Dec 18 — Keep newer Sites edits when another tab is stale
 
 - [Two-tab Sites QA](QA-SITE-STALE-EDITOR.md): old edit and delete intents cannot replace an already-saved newer draft. Campaigns can list project destinations without changing the editor.

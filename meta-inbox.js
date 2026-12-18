@@ -4,6 +4,8 @@
 
   const screen = document.getElementById("s-inbox");
   const anchor = screen?.querySelector(".pagehead");
+  const commentsPage = document.getElementById("s-comments");
+  const commentsSources = document.getElementById("comments-sources");
   const hooks = window.OmniAppHooks;
   if (!anchor || !hooks?.beFetch) return;
 
@@ -20,7 +22,9 @@
   };
   const panel = create("details", "", "panel meta-inbox-reader");
   const summary = create("summary", "Connected messages");
-  const help = create("p", "Read messages from eligible Facebook Pages and professional Instagram accounts. Reply is available only on enabled Facebook Page connections.", "hintline");
+  const messagesHelp = "Read messages from eligible Facebook Pages and professional Instagram accounts. Reply is available only on enabled Facebook Page connections.";
+  const help = create("p", messagesHelp, "hintline");
+  const inComments = () => commentsPage?.classList.contains("active");
   const load = button("Check workspace connections");
   const status = create("p", "", "hintline");
   status.setAttribute("role", "status");
@@ -88,27 +92,39 @@
   body.append(accountField, modeField, reasons, setup, convGroup, thread, commentView);
   panel.append(summary, help, load, status, body);
   const whatsapp = anchor.querySelector('.in-links a[href="#whatsapp"]');
+  let inboxSources;
   const desk = screen.querySelector("#in-desk");
   if (whatsapp && desk) {
     // Group optional sources without wiring their separate requests together.
     const sources = create("div", "", "in-sources");
+    inboxSources = sources;
     sources.id = "in-sources";
-    const toggle = button("Other inbox sources");
+    const toggle = button("Connected DMs");
     toggle.className = "plain";
     toggle.id = "in-sources-toggle";
     toggle.setAttribute("aria-controls", sources.id);
-    const youtube = screen.querySelector(".yt-comments");
     whatsapp.before(toggle);
     sources.append(panel);
-    if (youtube) sources.append(youtube);
-    sources.append(whatsapp);
+    const destinations = create("nav", "", "workspace-context-links");
+    destinations.setAttribute("aria-label", "Related workspace pages");
+    const analytics = create("a", "Analytics", "plain");
+    analytics.href = "#analytics";
+    const profiles = create("a", "Accounts & profiles", "plain");
+    profiles.href = "#accounts";
+    destinations.append(whatsapp, analytics, profiles);
+    const profileHelp = create("p", "To change a bio or cover, open the original profile from Accounts and edit it on that network.", "hintline");
+    desk.after(destinations, profileHelp);
+    const hideRelated = () => {
+      destinations.hidden = profileHelp.hidden = Boolean(screen.dataset.inboxView);
+    };
+    new MutationObserver(hideRelated).observe(screen, { attributes:true, attributeFilter:["data-inbox-view"] });
+    hideRelated();
     anchor.after(sources);
     const showSources = open => {
       sources.hidden = !open;
       toggle.setAttribute("aria-expanded", String(open));
       // Do not close the Meta reader here: its own close action discards
       // in-memory reply drafts. Hiding the source group is only a layout change.
-      if (!open && youtube) youtube.open = false;
     };
     const reconcileSources = () => {
       toggle.hidden = Boolean(screen.dataset.inboxView);
@@ -129,7 +145,7 @@
       ? { workspace, token: auth.token, base: auth.url, scope: `/api/workspaces/${workspace}/meta-inbox` }
       : null;
   };
-  const isActive = () => screen.classList.contains("active") && panel.open;
+  const isActive = () => (screen.classList.contains("active") || inComments()) && panel.open;
   const same = (a, b) => Boolean(a && b && a.workspace === b.workspace && a.token === b.token && a.base === b.base);
   const plain = (text, max = 180) => typeof text === "string" ? text.slice(0, max) : "";
   const cursor = value => typeof value === "string" && /^[A-Za-z0-9_.=-]{1,2100}$/.test(value) ? value : "";
@@ -225,13 +241,28 @@
     if (error?.status === 429) return "The message provider is limiting requests. Try again later.";
     return generic;
   }
+  let lane = "";
   const checkContext = () => {
-    if (!screen.classList.contains("active")) {
+    const next = inComments() ? "comments" : screen.classList.contains("active") ? "messages" : "";
+    if (next !== lane) {
+      lane = next;
       panel.open = false;
       clearScope();
+      if (lane === "comments" && commentsSources) {
+        summary.textContent = "Instagram comments";
+        help.textContent = "Read-only. Check connections and choose an eligible Instagram account to see comments on its own posts.";
+        commentsSources.prepend(panel);
+      } else if (inboxSources) {
+        summary.textContent = "Connected messages";
+        help.textContent = messagesHelp;
+        inboxSources.prepend(panel);
+      }
     } else if (current && !same(current, context())) clearScope("Workspace or session changed. Check connections again.");
   };
-  new MutationObserver(checkContext).observe(screen, { attributes: true, attributeFilter: ["class"] });
+  const laneObserver = new MutationObserver(checkContext);
+  laneObserver.observe(screen, { attributes: true, attributeFilter: ["class"] });
+  if (commentsPage) laneObserver.observe(commentsPage, { attributes: true, attributeFilter: ["class"] });
+  checkContext();
   window.addEventListener("omni:inbox-context-change", checkContext);
   window.addEventListener("storage", event => {
     if (event.key === null || ["sm-backend", "sm-workspace-id"].includes(event.key)) {
@@ -241,7 +272,7 @@
   });
   panel.addEventListener("toggle", () => {
     if (!panel.open) clearScope();
-    else if (!context()) status.textContent = "Sign in and select a workspace to read connected messages.";
+    else if (!context()) status.textContent = inComments() ? "Sign in and select a workspace to read Instagram comments." : "Sign in and select a workspace to read connected messages.";
   });
   clearScope();
 
@@ -262,7 +293,7 @@
       if (!resultCurrent(version, ctx)) return;
       if (data?.workspace_id !== ctx.workspace || !Array.isArray(data.accounts)) throw Error("Invalid workspace result");
       const allowed = data.accounts.filter(a => id(a?.connection_id) &&
-        ((a.state === "ready" && knownMessageMode(a)) || readyForComments(a)));
+        (inComments() ? readyForComments(a) : a.state === "ready" && knownMessageMode(a)));
       accountsById = new Map(allowed.map(row=>[row.connection_id,row]));
       accountSelect.replaceChildren(new Option("Choose an account", ""));
       for (const row of allowed) {
@@ -275,8 +306,8 @@
         const label = plain(row?.label) || plain(row?.platform) || "Connection";
         const comments = ownedComments(row);
         return [
-          ...(row?.state !== "ready" && typeof row?.reason === "string" ? [create("li", `${label} messages: ${plain(row.reason, 280)}`)] : []),
-          ...(comments?.state === "setup_required" && typeof comments.reason === "string"
+          ...(!inComments() && row?.state !== "ready" && typeof row?.reason === "string" ? [create("li", `${label} messages: ${plain(row.reason, 280)}`)] : []),
+          ...(inComments() && comments?.state === "setup_required" && typeof comments.reason === "string"
             ? [create("li", `${label} comments: ${plain(comments.reason, 280)}`)] : []),
         ];
       }));
@@ -284,8 +315,9 @@
       accountField.hidden = !allowed.length;
       setup.hidden = allowed.length > 0 && !reasons.childElementCount;
       status.textContent = allowed.length
-        ? "Choose a receiving account to open its connected Inbox."
-        : "No connection is ready for this reader. Check permissions in Accounts; WhatsApp and Manual inbox stay separate.";
+        ? inComments() ? "Choose an Instagram account to view its comments." : "Choose a receiving account to open its connected Inbox."
+        : inComments() ? "No eligible Instagram account. Check its connection and comment permissions in Accounts."
+          : "No connection is ready for this reader. Check permissions in Accounts; WhatsApp and Manual inbox stay separate.";
     } catch (e) {
       if (resultCurrent(version, ctx)) status.textContent = e?.status === 404
         ? "This server does not have the connected message reader yet. The Manual inbox still works separately."
@@ -600,8 +632,8 @@
     account = Number(accountSelect.value);
     const row = accountsById.get(account);
     accountMode = knownMessageMode(row);
-    const ready = row?.state === "ready" && accountMode;
-    const hasComments = readyForComments(row);
+    const ready = !inComments() && row?.state === "ready" && accountMode;
+    const hasComments = inComments() && readyForComments(row);
     modeSelect.replaceChildren(...[
       ...(ready ? [new Option("Messages", "messages")] : []),
       ...(hasComments ? [new Option("Instagram comments", "comments")] : []),

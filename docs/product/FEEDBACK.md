@@ -125,3 +125,9 @@ The owner named ten comparison tools: Buffer, Typefully, Later, Planable, Pallyy
 ### Dec 17 — Preserve the approved identity and design system
 
 - Keep the final logo and the current design system unchanged across the app and website. The owner gives full freedom to rebuild layouts, navigation, individual screens and flows around the product requirements. Use the existing tokens, typography, component language and brand assets rather than replacing or restyling the system.
+
+### Dec 18 — Separate conversations and comments
+
+- Inbox and Comments are sibling destinations, not nested. WhatsApp keeps its own conversation view.
+- Surface Analytics and Accounts as separate destinations. Profile bio and cover changes go to the original platform unless a verified edit capability exists.
+- Keep the live acceptance checklist separate from browser and fixture tests.

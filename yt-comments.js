@@ -1,8 +1,8 @@
 /* On-demand read-only public YouTube comments. The Manual Inbox store is not touched. */
 (() => {
   "use strict";
-  const inboxViewEl = document.getElementById("s-inbox");
-  const desk = document.getElementById("in-desk");
+  const inboxViewEl = document.getElementById("s-comments");
+  const desk = document.getElementById("comments-sources");
   if (!inboxViewEl || !desk) return;
   const details = document.createElement("details");
   details.className = "yt-comments";
@@ -19,7 +19,7 @@
       <a target="_blank" rel="noopener noreferrer">Open original video on YouTube</a>
       <ol aria-label="Public top-level YouTube comments"></ol>
     </div>`;
-  desk.before(details);
+  desk.append(details);
   const form = details.querySelector("form"), input = form.querySelector("input");
   const button = form.querySelector("button"), access = details.querySelector("#yt-comments-access");
   const status = details.querySelector("#yt-comments-status"), results = details.querySelector("#yt-comments-results");
@@ -29,8 +29,7 @@
   let ticket = null, renderedScope = null;
 
   function inInbox() {
-    return currentSection === "inbox" && inboxViewEl.classList.contains("active") &&
-      !inboxViewEl.dataset.inboxView;
+    return currentSection === "comments" && inboxViewEl.classList.contains("active");
   }
   function ownerScope() {
     if (!backend?.token || !backend.url || !backend.email || manualInboxBlock() ||

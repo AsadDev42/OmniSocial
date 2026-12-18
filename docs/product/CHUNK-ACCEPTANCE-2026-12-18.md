@@ -137,3 +137,7 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 ### Sites & Funnels follow-up, chunk 27
 
 - [Local capacity safeguards](QA-SITE-BUILDER-CAPACITY.md): six Chromium scenarios passed. The 19-row register still separates delivered slices from end-to-end acceptance; no hosted or final gate closes here.
+
+### Inbox, Comments and WhatsApp navigation, rows 17, 20, 21 and 28
+
+[Separate workspace pages](QA-COMMENTS-INBOX-ROUTES.md) keep Comments out of Inbox and make WhatsApp's sign-in path direct. Use the [live checklist](LIVE-ACCEPTANCE-CHECKLIST.md) to close the provider rows in order. Availability of the app pages does not mean a real WhatsApp conversation was received, a live post was published or account analytics were synced.
