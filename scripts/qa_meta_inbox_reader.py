@@ -17,6 +17,9 @@ FIXTURE = r"""() => {
       const local = {workspace_id:workspace, connection_id:4, platform:"Facebook Page"};
       if (path.endsWith("/accounts")) {
         if (workspace === 2) return {workspace_id:2, accounts:[]};
+        if (window.onlyUnverified) return {workspace_id:1, accounts:[
+          {connection_id:5,platform:"Instagram",label:"Fictional IG",state:"setup_required",reason:"Reconnect with Instagram Login and grant Manage Messages."}
+        ]};
         return {workspace_id:1, accounts:[
           {connection_id:4, platform:"Facebook Page", label:"Fictional Page", state:"ready"},
           {connection_id:5, platform:"Instagram", label:"Fictional IG", state:"setup_required", reason:"This connection does not support Instagram DMs here."},
@@ -44,6 +47,7 @@ FIXTURE = r"""() => {
         return {...local,next_cursor:null,
           conversations:[{id:"th-1",thread_ref:"v1.first.ref",label:"Same display name"},{id:"th-2",thread_ref:"v1.other.ref",label:"Same display name"}]};
       }
+      if (window.emptyMailbox) return {...local,next_cursor:null,conversations:[]};
       return {...local,next_cursor:"thread-page",conversations:[{id:"th-1",thread_ref:"v1.first.ref",label:"Same display name"}]};
     }
   };
@@ -58,7 +62,7 @@ with sync_playwright() as pw:
             page.add_style_tag(path=ROOT / css)
         page.evaluate(FIXTURE)
         page.add_script_tag(path=ROOT / "meta-inbox.js")
-        page.get_by_text("Connected messages",exact=True).click()
+        page.get_by_text("Facebook and Instagram messages",exact=True).click()
         assert page.evaluate("fixtureGets.length===0")
         page.get_by_role("button",name="Check workspace connections").click()
         expect(page.get_by_text("does not support Instagram DMs",exact=False)).to_be_visible()
@@ -82,6 +86,17 @@ with sync_playwright() as pw:
         page.evaluate("window.holdList=false; releaseList(); delete window.releaseList")
         expect(page.get_by_role("button",name="Same display name")).to_have_count(2)
         expect(opened).to_be_visible()
+        search=page.get_by_label("Search loaded conversations",exact=True)
+        before=page.evaluate("fixtureGets.length")
+        search.fill("unmatched term")
+        expect(page.get_by_text("No loaded conversations match",exact=False)).to_be_visible()
+        expect(page.get_by_role("button",name="Same display name")).to_have_count(0)
+        expect(opened).to_be_visible()
+        search.fill("Name")
+        expect(page.get_by_role("button",name="Same display name")).to_have_count(2)
+        expect(page.get_by_text("2 of 2 loaded conversations match.",exact=True)).to_be_visible()
+        assert page.evaluate("fixtureGets.length")==before
+        search.fill("")
         assert page.get_by_role("button",name="Same display name").first.get_attribute("aria-current") == "true"
         page.get_by_role("button",name="Load older messages").click()
         expect(page.get_by_text("Earlier message",exact=True)).to_be_visible()
@@ -97,7 +112,8 @@ with sync_playwright() as pw:
         expect(page.get_by_text("Workspace or session changed",exact=False)).to_be_visible()
         expect(opened).to_have_count(0)
         page.get_by_role("button",name="Check workspace connections").click()
-        expect(page.get_by_text("No connection is ready",exact=False)).to_be_visible()
+        expect(page.get_by_text("No Facebook or Instagram message source",exact=False)).to_be_visible()
+        expect(page.get_by_role("link",name="Connect account",exact=True)).to_have_attribute("href","#connect")
         expect(page.get_by_role("button",name="Log message")).to_be_visible()
         page.evaluate("fixtureWorkspace=1;dispatchEvent(new Event('omni:inbox-context-change'));window.holdMessage=false")
         page.get_by_role("button",name="Check workspace connections").click()
@@ -110,7 +126,15 @@ with sync_playwright() as pw:
         expect(page.get_by_text("Instagram native test message",exact=True)).to_be_visible()
         expect(page.get_by_text("Instagram only returns details",exact=False)).to_be_visible()
         expect(page.get_by_role("button",name="Load older messages")).to_be_hidden()
+        page.evaluate("window.onlyUnverified=true")
+        page.get_by_role("button",name="Check workspace connections").click()
+        expect(page.get_by_text("None of these connections can read messages yet",exact=False)).to_be_visible()
+        expect(page.get_by_role("link",name="Review account connections",exact=True)).to_be_visible()
+        page.evaluate("window.onlyUnverified=false; window.emptyMailbox=true")
+        page.get_by_role("button",name="Check workspace connections").click()
+        page.get_by_label("Connected receiving account",exact=True).select_option("4")
+        expect(page.get_by_text("No conversations were returned after checking this account.",exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.close()
-        print(f"{width}px PASS: exact account, same-name thread, both paging orders, access error, stale workspace, manual log unchanged")
+        print(f"{width}px PASS: exact account, same-name thread, both paging orders, access error, stale workspace, manual log unchanged, search, distinct connection and empty states")
     browser.close()

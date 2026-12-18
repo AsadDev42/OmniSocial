@@ -31,7 +31,7 @@ test('OmniTasks selectors in workspace.js align with real headings and elements'
   const camp = readRoot('campaigns-ai.js');
 
   assert.match(ws, /\["Schedule", "\.side \.composer-settings-title"/, 'Schedule jump must target .side .composer-settings-title');
-  assert.match(html, /<div class="side">[\s\S]*?<h2 class="composer-settings-title">Schedule and review<\/h2>/);
+  assert.match(html, /<div class="side">[\s\S]*?<details[^>]*id="composer-schedule">\s*<summary class="composer-settings-title"[^>]*>Schedule and review\b/);
   assert.match(ws, /\["Notes", "\.mod-card-head:has\(\+ #comp-list\) (?::is\(h2,h3\)|h2)"/, 'Competitors Notes jump must target h2');
   assert.match(comp, /<h2>Tracked competitors and notes<\/h2>/);
   assert.match(ws, /\["Preview", "\.mod-card-head:has\(\+ #camp-ad-preview\) (?::is\(h2,h3\)|h2)"/, 'Campaigns Preview jump must target h2');

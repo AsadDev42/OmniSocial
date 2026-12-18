@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — One website demo and clearer daily work
+
+- Consolidated the editable homepage demo, moved the phone preview beside drafting, and clarified manual delivery and connected-source states. Logo, shadcn/ui and Calendar layout are unchanged. [Browser/fixture evidence](QA-CLEAR-DAILY-WORK.md). This is not provider or hosted-backend acceptance.
+
 ## Dec 18 — Isolate Windows backend test timing
 
 - [Windows verification](QA-WINDOWS-BACKEND-REHEARSAL.md): preserve the full test list, check every MCP reply, and separate the migration and WhatsApp/export fixtures. Runtime and deployment are unchanged.

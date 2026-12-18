@@ -2435,6 +2435,8 @@ function postHTML(p,selectable,canPrioritize=false){
     ${timeNote?`<p class="desc mt2">${esc(timeNote)}</p>`:""}
     ${channelNote?`<p class="desc mt2">${esc(channelNote)}</p>`:""}
     ${heldDelivery?'<p class="desc mt2">Check the original attempt before publishing again. OmniSocial has not confirmed delivery.</p>':""}
+    ${selectable&&!messageOnly&&!heldDelivery&&!timeNote&&!channelNote&&p.status==="ready"&&!manualReady
+      ?'<p class="desc mt2">Ready does not confirm publishing.'+(p.server_id&&backend.token&&(!p.workspace_id||["owner","admin","editor"].includes(workspaceRole(p.workspace_id)))?' Check this post’s delivery record for the latest attempt.':'')+'</p>':""}
     ${changeNote?`<p class="desc mt2">${esc(changeNote)}</p>`:""}
     ${p.recycle?`<div class="desc mt2">Repeat interval: ${esc(p.recycle)} days after ${isLocalPersonalPost(p)?"you record publication":"the server confirms publication"}${p.recycle_until?" · Repeat through "+esc(p.recycle_until)+" ("+esc(p.timezone||"Asia/Karachi")+")":""}</div>`:""}
     ${syncedPersonalReady&&manualReady
@@ -3078,8 +3080,7 @@ function fieldError(msg,el){
     composerErrorField.setAttribute("aria-invalid","true");
     const ids=(composerErrorField.getAttribute("aria-describedby")||"").split(/\s+/).filter(Boolean);
     composerErrorField.setAttribute("aria-describedby",[...new Set([...ids,error.id])].join(" "));
-    const group=composerErrorField.closest("details");
-    if(group)group.open=true;
+    for(let group=composerErrorField.closest("details");group;group=group.parentElement.closest("details"))group.open=true;
     composerErrorField.focus();
   }
   if(msg)toast(msg);
@@ -5946,14 +5947,31 @@ function connectRows(){
 const CONNECTION_LABEL={connected:"Connected",local_mark:"Marked locally",manual:"Manual only",
   reconnect_needed:"Reconnect required",pending:"Pending verification",disabled:"Disabled",disconnected:"Not connected"};
 const CONNECTION_FACT={
-  connected:"Provider confirmed this exact account. Posting depends on the network and supported post type.",
+  connected:"Provider confirmed this exact account. Publishing, messages, comments and analytics each need their own access.",
   local_mark:"Marked in this browser. This is not a verified connection.",
   manual:"Prepare a draft here, then post it on the platform yourself.",
-  reconnect_needed:"This account needs fresh authorization before it can publish through OmniSocial.",
+  reconnect_needed:"Reconnect to restore provider access. Saved drafts and records are still available.",
   pending:"Provider confirmation is still missing. This account cannot publish through OmniSocial.",
   disabled:"This connection is disabled. An owner or admin can enable it under Direct Connect.",
-  disconnected:"There is no verified connection for this account here."
+  disconnected:"No verified connection. You can still plan and record metrics manually."
 };
+function connectionCapabilityNotes(status,platform,policy){
+  const verified=status==="connected";
+  const needsConnection=verified?"Check provider permissions":"Connection not verified";
+  const publishing=policy?.paused?"Paused":platform==="WhatsApp Business"?"Messaging only; no feed publishing":
+    status==="manual"?"Post manually":verified?"Check delivery on the exact post":"Plan here; post manually";
+  const instagram=["Instagram","Instagram Standalone"].includes(platform);
+  const dms=platform==="WhatsApp Business"?"Separate WhatsApp setup":instagram||platform==="Facebook Page"
+    ?`${needsConnection}. <a href="#inbox">Open Inbox</a>`:"No connected reader";
+  const comments=platform==="YouTube"?'Public video lookup. <a href="#comments">Open Comments</a>':instagram
+    ?`${needsConnection}. <a href="#comments">Open Comments</a>`:"No connected reader";
+  return `<dl class="connection-capabilities">
+    <div><dt>Publishing</dt><dd>${esc(publishing)}</dd></div>
+    <div><dt>Direct messages</dt><dd>${dms}</dd></div>
+    <div><dt>Comments</dt><dd>${comments}</dd></div>
+    <div><dt>Analytics</dt><dd>Provider access is checked separately. <a href="#analytics">Open Analytics</a></dd></div>
+  </dl>`;
+}
 const connectionProvider=platform=>{
   const method=PLATFORM_DEFS.find(p=>p.name===platform)?.mcp||"";
   return method.includes("Direct")?"direct":method.includes("OAuth2")||method.includes("Web3")||method.includes("Claim")?"oauth2":method.includes("BulkPublish")?"bulkpublish":method.includes("Upload-Post")?"upload-post":"manual";
@@ -6111,6 +6129,7 @@ function renderConnect(){
      <p class="meta-text connection-fact">${esc(CONNECTION_FACT[st]||CONNECTION_FACT.disconnected)}${r.orphanMark?" Not saved as an account for drafts.":""}${oldProvider?" An old provider record remains, but it cannot publish here.":""}</p>
      ${policy?.paused?'<p class="meta-text connection-fact">OmniSocial publishing is paused. The account stays connected.</p>':
        shownProvider?.publishing_pause_retained?'<p class="meta-text connection-fact">Publishing stays paused. Reconnect through BulkPublish to resume.</p>':""}
+     ${scope?connectionCapabilityNotes(st,r.platform,policy):""}
      <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${shownProvider?.connected_at?" — connected: "+esc(String(shownProvider.connected_at).slice(0,10)):""}${shownProvider?.token_expires_at?" — token expires: "+esc(String(shownProvider.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${whatsappLink}${refreshBtn}${publishing}${acts}</div></div>`;}).join("")
     :scope?'<div class="empty"><b>This account is not in this connection list.</b> Return to Accounts or view all connections.</div>'
@@ -8640,7 +8659,7 @@ function renderInbox(){
   reader.innerHTML=selected?renderInboxMessage(selected):"";
   el.innerHTML=list.length?shownIn.map(x=>inboxResult(x,selected?.id)).join("")
     :inbox.length?'<div class="empty"><b>No results match these filters</b> Try a different search or change the filters.</div>'
-    :'<div class="empty"><b>The manual inbox is empty</b> Choose Log message to save a comment or direct message.</div>';
+    :'<div class="empty"><b>No manual records yet</b> Log a message to save it here. This list does not fetch or send messages.</div>';
   if(focusedAction&&showReader){
     (reader.querySelector('[data-act="'+focusedAction+'"]')||document.getElementById("in-reader-title")).focus({preventScroll:true});
   }else if(previous&&!showReader&&document.activeElement===document.body&&screen.classList.contains("active")){
@@ -9133,7 +9152,7 @@ function renderAnalytics(reportRows,futureCount,today,bounds,hasQueueReports){
     firstRecord=document.createElement("p");
     firstRecord.id="an-first-record";
     firstRecord.className="sub";
-    firstRecord.textContent="No metrics recorded yet. Add a manual observation below, or refresh the Personal source if you’ve connected one.";
+    firstRecord.textContent="No metrics saved yet. Record numbers yourself or check whether the Personal report has a provider source.";
     document.querySelector("#s-analytics .pagehead").after(firstRecord);
   }
   firstRecord.hidden=!!stats.length;
@@ -9474,13 +9493,19 @@ async function refreshLiveAnalytics(btn){return withBusy(btn,()=>refreshLiveAnal
 async function refreshLiveAnalyticsInner(){
   const status=document.getElementById("analytics-refresh-status");
   const message=document.getElementById("analytics-refresh-message");
-  const show=(value)=>{status.hidden=false;message.textContent=value;};
-  if(!backend.token) return show("Sign in in Settings and check Connections. You can record metrics manually while live analytics is unavailable.");
+  const links=status.querySelector(".workspace-context-links");
+  const show=(value,action="")=>{
+    status.hidden=false;message.textContent=value;
+    links.hidden=!action;
+    links.querySelector('[data-act="openSection"]').hidden=action!=="connections";
+    links.querySelector('[data-act="openSettings"]').hidden=action!=="settings";
+  };
+  if(!backend.token) return show("Sign in to check a provider source. You can record metrics manually without signing in.","settings");
   const {url,token,email}=backend;
   const scope=(url||"")+"|"+(email||"");
   const sameSession=()=>backend.url===url&&backend.token===token&&backend.email===email;
   const ownerMatches=()=>!localDataTotal()||localOwnerScope()===scope;
-  if(!ownerMatches()) return show("This browser’s records aren’t confirmed for this account. Review local data in Settings before refreshing.");
+  if(!ownerMatches()) return show("This browser’s records aren’t confirmed for this account. Review local data before refreshing.","settings");
   if(!analyticsStorageCurrent())return;
   show("Checking your analytics connection…");
   try{
@@ -9488,12 +9513,12 @@ async function refreshLiveAnalyticsInner(){
     const capability=await beFetch("/api/analytics/summary?days=7");
     if(!sameSession())return;
     if(!capability.configured||capability.refresh_scope!=="verified_owner")
-      return show("No live analytics source is connected to this verified account. Check Connections or record metrics manually.");
+      return show("No live analytics source verified for this Personal report. A publishing connection does not confirm analytics access.","connections");
     if(!analyticsStorageCurrent())return show("Browser Analytics records changed. Reload before refreshing.");
     const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
     if(!sameSession())return;
     if(!data.ok||!Array.isArray(data.records))
-      return show("No new analytics records were saved. Check Connections or keep recording metrics manually.");
+      return show("The provider returned no new records to save. Existing records are unchanged.");
     if(!ownerMatches()) return show("Server records were saved, but the browser data changed accounts. Nothing was merged.");
     const byKey=new Map(stats.map(row=>[statRecordKey(row),row]));
     let merged=0, kept=0;
@@ -9519,9 +9544,11 @@ async function refreshLiveAnalyticsInner(){
   }catch(error){
     const expired=backend.url===url&&backend.email===email&&!backend.token&&error.analyticsSessionExpired===true;
     if(!sameSession()&&!expired)return;
-    show(error.status===401||expired
-      ?"Your session expired. Sign in again in Settings. Local records are unchanged."
-      :"Live refresh could not finish. Try again or check Connections. Local records are unchanged.");
+    if(error.status===401||expired){
+      show("Your session expired. Sign in again. Local records are unchanged.","settings");
+    }else{
+      show("Live refresh could not finish. Try again or review Connections. Local records are unchanged.","connections");
+    }
   }
 }
 
@@ -11104,6 +11131,11 @@ function renderPreview(){
     (plat===MASTODON_PLATFORM?" for OmniSocial scheduling. Your Mastodon server may differ.":"")+
     (textCount>lim?' <span class="pv-over">'+(textCount-lim).toLocaleString("en")+' over the '+(plat===MASTODON_PLATFORM?"OmniSocial ":"")+'limit; red text is the overflow</span>':"");
   const previewSchedule={date,time,timezone:document.getElementById("p-tz").value||"Asia/Karachi"};
+  const scheduleContext=document.getElementById("composer-schedule-context");
+  if(scheduleContext){
+    const status=document.getElementById("p-status").value;
+    scheduleContext.textContent=[STATUS_LABEL[status]||"Draft",date&&date+" · "+scheduleLabel(previewSchedule)].filter(Boolean).join(" · ");
+  }
   document.getElementById("pv-when").textContent=date?("Schedule: "+date+" · "+scheduleLabel(previewSchedule)
     +(clockProblem(previewSchedule)?" · Check time":"")):"No date";
   document.getElementById("pv-comment").textContent=comment
@@ -13639,6 +13671,24 @@ function focusComposerReview(){
   const title=document.getElementById("composer-review-title");
   title?.scrollIntoView({block:"center",behavior:"instant"});
   title?.focus({preventScroll:true});
+}
+// Keep one preview and its selected platform. On narrow layouts place it
+// directly after the caption so optional editing tools do not bury it.
+{
+  const preview=document.getElementById("composer-preview");
+  const mobile=document.getElementById("composer-preview-mobile"),desktop=document.getElementById("composer-preview-desktop");
+  const wide=window.matchMedia("(min-width: 920px)");
+  if(preview&&mobile&&desktop){
+    const placePreview=()=>{
+      const target=wide.matches?desktop:mobile;
+      if(preview.parentElement===target)return;
+      const restore=preview.contains(document.activeElement)?document.activeElement:null;
+      target.append(preview);
+      restore?.focus({preventScroll:true});
+    };
+    wide.addEventListener("change",placePreview);
+    placePreview();
+  }
 }
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}

@@ -11,22 +11,22 @@
     <mxCell id="p_start" value="Visitor Lands&lt;br&gt;&lt;small&gt;website/index.html&lt;/small&gt;" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
       <mxGeometry x="25" y="55" width="160" height="60" as="geometry"/>
     </mxCell>
-    <mxCell id="p_3d" value="Three.js 3D Stage&lt;br&gt;&lt;small&gt;Theme-sync · Pause · Drag&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#6938DC;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
+    <mxCell id="p_3d" value="Homepage hero&lt;br&gt;&lt;small&gt;Real product proof · Try the preview&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#6938DC;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
       <mxGeometry x="25" y="165" width="160" height="65" as="geometry"/>
     </mxCell>
-    <mxCell id="p_tour" value="Proof Tour + Trial&lt;br&gt;&lt;small&gt;#try-form · 18 platforms&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
+    <mxCell id="p_tour" value="One editable post demo&lt;br&gt;&lt;small&gt;#try-form · handoff to Composer&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
       <mxGeometry x="25" y="305" width="160" height="65" as="geometry"/>
     </mxCell>
-    <mxCell id="p_fallback" value="Static Fallback&lt;br&gt;&lt;small&gt;Reduced Motion / No WebGL&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF0E5;strokeColor=#F0B48A;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
+    <mxCell id="p_fallback" value="Readable product proof&lt;br&gt;&lt;small&gt;Without animation or scripts&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF0E5;strokeColor=#F0B48A;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="z_pub">
       <mxGeometry x="205" y="305" width="155" height="65" as="geometry"/>
     </mxCell>
     <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#8A94A6;" edge="1" source="p_start" target="p_3d" parent="z_pub">
       <mxGeometry relative="1" as="geometry"/>
     </mxCell>
-    <mxCell id="e2" value="WebGL OK" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#8A94A6;fontColor=#1E7F3E;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="p_3d" target="p_tour" parent="z_pub">
+    <mxCell id="e2" value="Open editor" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#8A94A6;fontColor=#1E7F3E;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="p_3d" target="p_tour" parent="z_pub">
       <mxGeometry relative="1" as="geometry"/>
     </mxCell>
-    <mxCell id="e3" value="Reduced/Off" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#8A94A6;fontColor=#C9302C;labelBackgroundColor=default;defaultLabelBackgroundColor=page;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" edge="1" source="p_3d" target="p_fallback" parent="z_pub">
+    <mxCell id="e3" value="Read on" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#8A94A6;fontColor=#C9302C;labelBackgroundColor=default;defaultLabelBackgroundColor=page;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" edge="1" source="p_3d" target="p_fallback" parent="z_pub">
       <mxGeometry relative="1" as="geometry">
         <Array as="points">
           <mxPoint x="282" y="198"/>

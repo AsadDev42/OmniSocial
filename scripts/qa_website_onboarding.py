@@ -37,6 +37,10 @@ def exercise(browser, width, dark, reduced):
     expect(home.locator("#tour-calendar img")).to_have_js_property("complete",True)
     assert home.locator("#tour-calendar img").evaluate("(img) => img.naturalWidth > 0")
     assert not home.locator("h1").evaluate("e => e.getAnimations().length")
+    expect(page.locator("#home-practice")).not_to_have_attribute("open","")
+    expect(page.locator("#try-form").get_by_role("combobox")).to_have_count(1)
+    page.locator("#home-practice > summary").press("Enter")
+    expect(page.locator("#home-practice")).to_have_attribute("open","")
     state = page.locator("#panel-queue [data-cycle]").first
     previous = state.get_attribute("aria-label")
     state.press("Enter")
@@ -78,11 +82,20 @@ def exercise(browser, width, dark, reduced):
     page.get_by_role("button",name="Continue in OmniSocial",exact=True).click()
     expect(page.locator("#p-text")).to_have_value(draft)
     expect(page.locator("#p-platform")).to_have_value("TikTok")
+    page.reload(wait_until="load")
+    expect(page.locator("#p-text")).to_have_value(draft)
+    expect(page.locator("#p-platform")).to_have_value("TikTok")
     for path in ("website/pricing.html","website/tools/utm-builder.html"):
         page.goto(BASE+path,wait_until="load")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),path
         page.locator("header").get_by_role("link",name="Sign in",exact=True).click()
         expect(page.locator("#be-url")).to_be_focused()
+    page.goto(BASE+"website/#client-example",wait_until="load")
+    expect(page.locator("#home-practice")).to_have_attribute("open","")
+    client_example=page.locator("#client-example")
+    expect(client_example.locator("h3")).to_contain_text("1 of 4")
+    client_example.locator(".btn").press("Enter")
+    expect(client_example.locator("h3")).to_contain_text("2 of 4")
     assert not any("three-stage.js" in v or "three-stage.css" in v for v in requests),requests
     assert not forbidden,forbidden
     assert not errors,errors

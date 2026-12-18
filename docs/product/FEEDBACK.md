@@ -132,3 +132,9 @@ The owner named ten comparison tools: Buffer, Typefully, Later, Planable, Pallyy
 - Inbox and Comments are sibling destinations, not nested. WhatsApp keeps its own conversation view.
 - Surface Analytics and Accounts as separate destinations. Profile bio and cover changes go to the original platform unless a verified edit capability exists.
 - Keep the live acceptance checklist separate from browser and fixture tests.
+
+### Dec 18 — Apply the website and daily-work research
+
+- Keep the rebuilt hero, approved logo, shadcn/ui and Calendar layout. Give the homepage one editable post demo, keep practice optional, and distinguish browser planning from connected features.
+- Put caption and preview first. Keep optional settings reachable; separate editorial status from delivery.
+- Keep Inbox and Comments as sibling destinations. Make connection, reconnect, empty data and manual record states distinguishable.

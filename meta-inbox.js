@@ -66,10 +66,20 @@
   setup.hidden = true;
   const convGroup = create("section");
   const convHeading = create("h3", "Conversations");
+  const convoFilter = create("input");
+  convoFilter.id = "meta-inbox-conversation-search";
+  convoFilter.type = "search";
+  convoFilter.autocomplete = "off";
+  convoFilter.placeholder = "Find a conversation";
+  const filterLabel = create("label", "Search loaded conversations", "flabel");
+  filterLabel.htmlFor = convoFilter.id;
+  const filterState = create("p", "", "hintline");
+  filterState.setAttribute("role", "status");
+  filterState.hidden = true;
   const refresh = button("Refresh conversations");
   const conversations = create("ul", "", "wa-inbox-list");
   const olderConversations = button("Load more conversations");
-  convGroup.append(convHeading, refresh, conversations, olderConversations);
+  convGroup.append(convHeading, filterLabel, convoFilter, filterState, refresh, conversations, olderConversations);
   const thread = create("section");
   const threadHeading = create("h3");
   threadHeading.tabIndex = -1;
@@ -117,9 +127,7 @@
         window.OmniWhatsAppInbox?.closeInInbox(waPanel);
       }
     });
-    const accountsLink = create("a", "Connect an account", "plain");
-    accountsLink.href = "#connect";
-    sources.append(panel, waPanel, accountsLink);
+    sources.append(panel, waPanel);
     const destinations = create("nav", "", "workspace-context-links");
     destinations.setAttribute("aria-label", "Related workspace pages");
     const analytics = create("a", "Analytics", "plain");
@@ -147,7 +155,7 @@
     };
     const heading = anchor.querySelector("#manual-inbox-title");
     const intro = anchor.querySelector(".sub");
-    if (intro) intro.textContent = "Read connected messages or log a conversation by hand.";
+    if (intro) intro.textContent = "Read direct messages from connected accounts, or save a manual record without sending anything.";
     const logHeading = create("h2", "Manual log", "sectitle in-manual-heading");
     desk.before(logHeading);
     let sourcesWereEligible = false;
@@ -233,6 +241,16 @@
     commentStatus.textContent = "";
   }
 
+  const unavailableHint = () => {
+    const topic = inComments() ? "Instagram comments" : "connected messages";
+    return hooks.getBackend()?.token ? `Choose a workspace to read ${topic}.` : `Sign in to read ${topic}. Your manual records do not need a connection.`;
+  };
+  function revealSetup(label) {
+    setup.textContent = label;
+    setup.href = label === "Open Settings" ? "#settings" : "#connect";
+    setup.hidden = false;
+    body.hidden = false;
+  }
   function clearScope(copy = "", keepDrafts = false) {
     epoch++; threadEpoch++;
     current = account = accountMode = selected = null;
@@ -242,9 +260,11 @@
     paintReply();
     convNext = messageNext = "";
     convRows = new Map(); messageRows = new Map();
+    convoFilter.value = ""; filterState.textContent = ""; filterState.hidden = true;
     for (const target of [accountSelect, reasons, conversations, messages]) target.replaceChildren();
     for (const target of [body, setup, convGroup, thread, olderConversations, olderMessages]) target.hidden = true;
     status.textContent = copy; threadStatus.textContent = "";
+    commentSetup.textContent = "Connect a comment source";
     panel.removeAttribute("aria-busy"); load.disabled = refresh.disabled = false;
   }
   function resultCurrent(version, ctx, lane = "list") {
@@ -302,7 +322,11 @@
   });
   panel.addEventListener("toggle", () => {
     if (!panel.open) clearScope();
-    else if (!context()) status.textContent = inComments() ? "Sign in and select a workspace to read Instagram comments." : "Sign in and select a workspace to read connected messages.";
+    else if (!context()) {
+      status.textContent = unavailableHint();
+      if (!inComments()) revealSetup("Open Settings");
+      for (const target of [accountField, reasons]) target.hidden = true;
+    }
   });
   clearScope();
 
@@ -310,7 +334,9 @@
     const ctx = context();
     clearScope("", same(current, ctx));
     if (!isActive() || !ctx) {
-      status.textContent = inComments() ? "Sign in and select a workspace to read Instagram comments." : "Sign in and select a workspace to read connected messages.";
+      status.textContent = unavailableHint();
+      if (isActive() && !inComments()) revealSetup("Open Settings");
+      for (const target of [accountField, reasons]) target.hidden = true;
       return;
     }
     current = ctx;
@@ -343,11 +369,17 @@
       }));
       body.hidden = false;
       accountField.hidden = !allowed.length;
-      setup.hidden = allowed.length > 0 && !reasons.childElementCount;
+      reasons.hidden = !reasons.childElementCount;
+      setup.hidden = true;
+      if (!allowed.length || reasons.childElementCount) {
+        if (inComments()) commentSetup.textContent = data.accounts.length ? "Review comment connections" : "Connect a comment source";
+        else revealSetup(data.accounts.length ? "Review account connections" : "Connect account");
+      }
       status.textContent = allowed.length
         ? inComments() ? "Choose an Instagram account to view its comments." : "Choose a receiving account to open its connected Inbox."
-        : inComments() ? "No eligible Instagram account. Check its connection and comment permissions in Accounts."
-          : "No connection is ready for this reader. Check permissions in Accounts, or choose WhatsApp messages in Connected DMs.";
+        : !data.accounts.length ? (inComments() ? "No Instagram comment source is connected to this workspace." : "No Facebook or Instagram message source is connected to this workspace.")
+          : inComments() ? "No eligible Instagram comment source. Publishing access alone does not include comment access."
+          : "None of these connections can read messages yet. Check account permissions below.";
     } catch (e) {
       if (resultCurrent(version, ctx)) status.textContent = e?.status === 404
         ? "This server does not have the connected message reader yet. The Manual inbox still works separately."
@@ -357,7 +389,14 @@
     }
   }
   function showConversations() {
-    conversations.replaceChildren(...[...convRows.values()].map(row => {
+    const query = convoFilter.value.trim().normalize("NFKC").toLowerCase();
+    const loaded = [...convRows.values()];
+    const matches = query ? loaded.filter(row => (row.label || "Conversation").normalize("NFKC").toLowerCase().includes(query)) : loaded;
+    filterState.hidden = !query;
+    filterState.textContent = !query ? "" : !matches.length
+      ? "No loaded conversations match. Try a different search or load more conversations if available."
+      : `${matches.length} of ${loaded.length} loaded conversations match.`;
+    conversations.replaceChildren(...matches.map(row => {
       const item = create("li");
       const open = button(row.label || "Conversation");
       if (row.updated && Number.isFinite(Date.parse(row.updated))) {
@@ -401,9 +440,13 @@
       }
       convNext = cursor(data.next_cursor);
       showConversations();
-      status.textContent = convRows.size ? "Open a conversation to read its messages." : "No conversations returned for this account.";
+      status.textContent = convRows.size ? "Open a conversation to read its messages." : "No conversations were returned after checking this account.";
     } catch (e) {
-      if (resultCurrent(version, ctx)) status.textContent = errorCopy(e, "Couldn’t load conversations. Your manual records were not changed.", mode);
+      if (resultCurrent(version, ctx)) {
+        status.textContent = errorCopy(e, "Couldn’t load conversations. Your manual records were not changed.", mode);
+        if (e?.status === 401) revealSetup("Open Settings");
+        else if (e?.code === "META_CONNECTION_CHANGED" || e?.code === "META_SETUP_REQUIRED") revealSetup("Review account connections");
+      }
     } finally {
       if (resultCurrent(version, ctx)) refresh.disabled = olderConversations.disabled = false;
     }
@@ -648,6 +691,7 @@
     convGroup.hidden = thread.hidden = olderConversations.hidden = olderMessages.hidden = true;
     refresh.disabled = olderConversations.disabled = olderMessages.disabled = false;
     activeMode = mode;
+    convoFilter.value = ""; filterState.textContent = ""; filterState.hidden = true;
     if (mode === "comments") {
       commentView.hidden = false;
       status.textContent = "Read comments from the selected Instagram account.";
@@ -671,6 +715,7 @@
     modeField.hidden = !(ready && hasComments);
     setMode(ready ? "messages" : hasComments ? "comments" : "");
   });
+  convoFilter.addEventListener("input", showConversations);
   refresh.addEventListener("click", () => void readConversations());
   olderConversations.addEventListener("click", () => { if (convNext) void readConversations(true); });
   olderMessages.addEventListener("click", () => { if (messageNext) void readThread(true); });

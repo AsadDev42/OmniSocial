@@ -26,7 +26,11 @@ test('Public onboarding uses real product proof and ships no decorative WebGL', 
   assert.match(site, /id="tour-calendar"/);
   assert.match(site, /src="screens\/calendar\.webp"/);
   assert.match(site, /id="try-meter"/);
-  assert.match(site, /class="try-quick-pills"/);
+  assert.equal((site.match(/<select id="try-platform"/g) || []).length, 1);
+  assert.doesNotMatch(site, /data-(?:try|pick)-platform=/);
+  assert.match(site, /<details class="home-practice" id="home-practice" hidden>/);
+  assert.match(site, /<h3>On this device<\/h3>/);
+  assert.match(site, /<h3>With a connected workspace<\/h3>/);
   assert.match(site, /class="home-cta-band"/);
   assert.match(app, /id="be-signin-btn"/);
   assert.doesNotMatch(read('sw.js'), /website\/three-stage\.(?:js|css)/);

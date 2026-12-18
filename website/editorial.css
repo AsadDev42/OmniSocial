@@ -1052,7 +1052,7 @@
 }
 
 /* ==========================================================================
-   TRY THE POST EDITOR (#try-form) — Metricool Sky-Blue Workbench (#dff3fd)
+   TRY THE POST EDITOR (#try-form)
    ========================================================================== */
 .site-press .marketing-home .tryit {
   display: grid;
@@ -1062,9 +1062,8 @@
   margin-block: 0 40px;
   padding: clamp(20px, 3.2vw, 40px);
   border-radius: var(--mc-radius-xl);
-  background: var(--mc-sky);
-  border: 1px solid var(--mc-sky-border);
-  box-shadow: var(--mc-shadow-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
 }
 
 .site-press .marketing-home .tryit .trial-intro {
@@ -1093,11 +1092,6 @@
 
 .site-press .marketing-home .tryit .trial-fields,
 .site-press .marketing-home .tryit .trial-result {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: var(--mc-shadow-sm);
   min-inline-size: 0;
 }
 
@@ -3300,10 +3294,6 @@
     padding: 16px;
     gap: 16px;
   }
-  .site-press .marketing-home .tryit .trial-fields,
-  .site-press .marketing-home .tryit .trial-result {
-    padding: 16px;
-  }
   .site-press .marketing-home .tryit .pv {
     padding: 12px;
   }
@@ -3561,4 +3551,46 @@
   .site-press .marketing-home .home-intro .home-proof picture img {
     transform:translate(-18.6%,-33.5%);
   }
+}
+
+/* The editable draft is the primary demo. Practice is optional, below the proof. */
+.site-press .marketing-home .tryit [hidden],
+.site-press .home-practice[hidden] {
+  display: none;
+}
+.site-press .marketing-home .tryit noscript {
+  grid-column: 1 / -1;
+}
+.site-press .home-practice {
+  margin-block: var(--press-beat);
+  border-block: 1px solid var(--color-border);
+}
+.site-press .home-practice > summary {
+  cursor: pointer;
+  padding-block: 14px;
+  min-block-size: 44px;
+  font-weight: 600;
+}
+.site-press .home-practice > summary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.site-press .home-practice .home-demo,
+.site-press .home-practice #client-example:not([hidden]) {
+  margin-block: 16px 24px;
+}
+.site-press .home-setup-options {
+  display: grid;
+  gap: 16px;
+}
+.site-press .home-setup-options article {
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--color-border);
+}
+.site-press .home-setup-options h3 {
+  margin: 0 0 6px;
+}
+.site-press .home-setup-options p {
+  margin: 0 0 6px;
+  max-inline-size: 70ch;
 }

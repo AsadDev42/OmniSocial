@@ -7,11 +7,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial — Free Social Media Planner</title>
-<meta name="description" content="Open OmniSocial: free social media planner with post queue, content calendar, brand outreach and analytics. Plan locally or sign in to connect accounts.">
+<meta name="description" content="Free social media planner. Draft posts locally or sign in to connect accounts.">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://asaddev42.github.io/OmniSocial/website/">
 <meta property="og:title" content="OmniSocial — Free Social Media Planner">
-<meta property="og:description" content="Plan posts and track brand follow-ups in your browser.">
+<meta property="og:description" content="Plan posts and track follow-ups locally.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="OmniSocial">
@@ -20,12 +20,12 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="OmniSocial, free social media planner">
+<meta property="og:image:alt" content="OmniSocial planner">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="OmniSocial — Free Social Media Planner">
-<meta name="twitter:description" content="Plan posts and track brand follow-ups in your browser. No login by default.">
+<meta name="twitter:description" content="Plan posts and track follow-ups. No login needed.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
-<meta name="twitter:image:alt" content="OmniSocial, free social media planner">
+<meta name="twitter:image:alt" content="OmniSocial planner">
 <link rel="manifest" id="manifest-link" href="manifest-light.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
@@ -80,12 +80,11 @@
 </div>
 </nav>
 <div class="sidefoot">
-<span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode. Data stays in this browser.</span></span>
+<span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode. Data stays here.</span></span>
 <div class="shell-utilities" hidden>
 <button type="button" class="ghost small themebtn" id="shortcuts-btn" aria-haspopup="dialog">Keyboard shortcuts (?)</button>
 <button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Dark theme</button>
 </div>
-
 </div>
 </aside>
 <header class="app-header" aria-label="Workspace header">
@@ -95,7 +94,7 @@
 <main id="main" tabindex="-1">
 <section id="s-entry" class="section" aria-labelledby="entry-title">
 <div class="entry-layout"><h1 id="entry-title" tabindex="-1"><span id="entry-context">Workspace</span></h1><p class="entry-intro">Choose how you want to work.</p><div class="entry-paths">
-<div data-slot="card" class="entry-path" id="entry-local"><div class="entry-art" aria-hidden="true"><div class="entry-stack"><svg width="32" height="32"><use href="vendor/design/workspace-icons.svg#i7"></use></svg></div></div><div><h2>Plan on this device</h2><p class="sub" id="entry-local-note">No login. Keep drafts in this browser and post manually.</p></div><button data-slot="button" data-variant="default" data-size="default" class="btn" type="button" id="entry-manual">Use local planner</button></div>
+<div data-slot="card" class="entry-path" id="entry-local"><div class="entry-art" aria-hidden="true"><div class="entry-stack"><svg width="32" height="32"><use href="vendor/design/workspace-icons.svg#i7"></use></svg></div></div><div><h2>Plan on this device</h2><p class="sub" id="entry-local-note">No login. Draft locally and post manually.</p></div><button data-slot="button" data-variant="default" data-size="default" class="btn" type="button" id="entry-manual">Use local planner</button></div>
 <div data-slot="card" class="entry-path"><div class="entry-art" aria-hidden="true"><div class="entry-stack"><svg width="32" height="32"><use href="vendor/design/workspace-icons.svg#i8"></use></svg></div></div><div><h2 id="entry-workspace">Use a workspace</h2><p class="sub" id="entry-description"></p></div><button data-slot="button" data-variant="outline" data-size="default" class="ghost" type="button" id="entry-start">Sign in or create account</button></div></div><a class="plain" href="help.html"><svg width="16" height="16" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i9"></use></svg>Setup guide</a></div>
 </section>
 <section id="s-dashboard" class="section active">
@@ -104,9 +103,8 @@
 <button type="button" class="btn" id="overview-compose" data-act="openNewPost" data-ev="click"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i5"/></svg><span>New post</span></button>
 </div>
 <div class="overview-grid">
-
 <section class="workspace-surface workspace-next" aria-labelledby="next-posts-title">
-<div class="workspace-surface-head"><div><h2 id="next-posts-title">Next in your queue</h2><p>Open a draft or review an upcoming post</p></div><button type="button" class="plain" data-queue-view="all">View queue</button></div>
+<div class="workspace-surface-head"><div><h2 id="next-posts-title">Next in your queue</h2><p>Open a draft or review a post</p></div><button type="button" class="plain" data-queue-view="all">View queue</button></div>
 <div class="list" id="dash-next"></div>
 </section>
 <section class="workspace-surface workspace-actions" aria-labelledby="workspace-actions-title">
@@ -122,9 +120,8 @@
 <div class="strip" id="dash-stats"></div>
 </section>
 <div class="workspace-setup" id="onboard"></div>
-
 <section class="workspace-surface workspace-secondary" aria-labelledby="follow-up-title">
-<div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>Review conversations that need a reply</p></div><button type="button" class="plain" data-outreach-due>View due</button></div>
+<div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>See who needs a reply</p></div><button type="button" class="plain" data-outreach-due>View due</button></div>
 <div class="list" id="dash-due"></div>
 <h3 class="sectitle">Outreach status</h3><div class="list" id="dash-outreach"></div>
 </section>
@@ -133,7 +130,6 @@
 <div id="dash-chart"></div>
 </section>
 <section class="workspace-surface workspace-times"><div class="workspace-surface-head"><h2>Suggested posting times</h2><p>Pakistan time · General guidance</p></div><div class="times" id="best-times"></div>
-
 </section>
 </div>
 </section>
@@ -145,21 +141,25 @@
 </div>
 <button type="button" class="ghost small" id="composer-add-account">Add account</button><p class="field-error" id="p-error" role="alert"></p><p class="hintline" id="account-hint"></p></div>
 <label class="flabel caption-label" for="p-text">Caption</label>
-<textarea id="p-text" spellcheck="true" required placeholder="Write the opening line of your post"></textarea>
+<textarea id="p-text" spellcheck="true" required placeholder="Write your caption"></textarea>
 <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
 <div class="row composer-feedback">
 <span class="meta-text" id="p-count"></span>
 <span class="meta-text" id="draft-state" role="status"></span>
 </div>
+<div id="composer-preview-mobile"></div>
 <button type="button" class="ghost small composer-review-jump" data-act="focusComposerReview" data-ev="click">Skip to review</button>
 <div class="field" id="composer-media-field"><span class="flabel">Media</span>
 <input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Choose media from your device">
-<p class="hintline" id="personal-media-hint">Attach an image or video (saved in this browser), or paste a media link</p>
+<p class="hintline" id="personal-media-hint">Attach a file or paste a link</p>
 <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://example.com/media">
 <div class="row"><span class="meta-text" id="attached-media" role="status"></span><button type="button" class="plain" id="remove-media" hidden data-act="removeComposerMedia" data-ev="click">Remove media</button></div>
 <p class="hintline" id="media-hint"></p></div>
+<details class="composer-tools composer-disclosure" id="composer-first-comment">
+<summary>First comment and hashtags</summary>
 <div class="field"><label class="flabel" for="p-comment">First comment or hashtags</label>
 <input id="p-comment" aria-describedby="first-comment-count" autocapitalize="off" spellcheck="false" placeholder="#videoeditor #reels"><p class="hintline" id="first-comment-count"></p><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
+</details>
 <details class="composer-tools">
 <summary>Caption tools</summary>
 <div class="row">
@@ -169,34 +169,38 @@
 </div>
 <div id="hook-panel" class="chips" role="group" aria-label="Opening line suggestions"></div>
 </details>
-<div class="field"><span class="flabel">Additional platforms</span>
+<details class="composer-tools composer-disclosure" id="composer-destinations">
+<summary>Additional platforms</summary>
+<div class="field"><span class="flabel">Choose platforms</span>
 <div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
 <p class="hintline" id="cross-hint"></p><div id="cross-targets"></div></div>
+</details>
 <details class="composer-tools" id="caption-options"><summary>Platform-specific captions</summary>
 <div class="field"><label class="flabel" for="p-variant-x">X caption</label>
 <input id="p-variant-x" autocomplete="off" placeholder="Uses main caption if blank"></div>
 <div class="field"><label class="flabel" for="p-variant-li">LinkedIn Profile caption</label>
 <input id="p-variant-li" autocomplete="off" placeholder="Uses main caption if blank"></div>
 <div class="field"><label class="flabel" for="p-variant-li-page">LinkedIn Page caption</label>
-<input id="p-variant-li-page" autocomplete="off" placeholder="Uses Profile caption if blank"></div>
+<input id="p-variant-li-page" autocomplete="off" placeholder="Uses Profile caption"></div>
 <div id="p-variants-extra"></div></details>
 </div>
 <div class="side">
-
-<div class="previewbox" aria-label="Post preview">
+<div id="composer-preview-desktop"><div class="previewbox" id="composer-preview" aria-label="Post preview">
 <div class="pv-head"><h2 class="who" id="pv-who">Preview</h2>
 <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" class="sel-auto"></select>
 </div>
 <p class="hintline" id="pv-route"></p><div class="pv-body" id="pv-body"></div>
 <div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
 </div>
-<h2 class="composer-settings-title">Schedule and review</h2>
+</div>
 <div class="field" id="wa-compose-next" hidden>
-<p class="hintline">WhatsApp messages and templates are not feed posts. Save a draft here or use WhatsApp Automation.</p>
+<p class="hintline">WhatsApp is for messages. Draft here or open WhatsApp Automation.</p>
 <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp Automation</button>
 </div>
 <div class="field"><label class="flabel" for="p-type">Post type</label>
 <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Long video</option><option value="text">Text only</option></select></div>
+<details class="composer-tools composer-disclosure" id="composer-schedule">
+<summary class="composer-settings-title" id="composer-schedule-summary">Schedule and review <span class="meta-text" id="composer-schedule-context"></span></summary>
 <div class="workbench-date-pair"><div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
 <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
 </div>
@@ -211,22 +215,23 @@
 <select id="p-workspace" aria-label="Personal or team workspace">
 <option value="">Personal</option>
 </select>
-<p class="hintline" id="ws-hint">Team posts require sign-in. Editors submit for review; an admin or owner marks them ready.</p></div>
+<p class="hintline" id="ws-hint">Sign in for team posts. Editors submit; admins approve.</p></div>
 <div class="field"><label class="flabel" for="p-status">Status</label>
 <select id="p-status"><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
 <div class="field employee-copy" lang="en">
 <label class="flabel" for="p-assignee">Assignee</label>
 <select id="p-assignee" aria-describedby="p-assignee-hint"><option value="">Unassigned</option></select>
 <div class="employee-assignment">
-<p class="hintline" id="p-assignee-hint">Assignments are stored in this browser only</p>
+<p class="hintline" id="p-assignee-hint">Assignments stay in this browser</p>
 <button type="button" id="p-add-employee" class="ghost" aria-haspopup="dialog" aria-controls="emp-dialog" data-act="openEmployeeFromComposer" data-ev="click">Add local assignee</button>
 </div>
 </div>
 <div class="field"><label class="flabel" for="p-recycle">Repeat draft after publishing</label>
 <select id="p-recycle"><option value="0">No repeat</option><option value="7">After 7 days</option><option value="14">After 14 days</option><option value="30">After 30 days</option></select></div>
+</details>
 </div>
 <div class="composer-review panel" aria-labelledby="composer-review-title">
-<div><h2 id="composer-review-title" tabindex="-1">Review and save</h2><p class="hintline">Saving to the queue does not publish a post</p></div>
+<div><h2 id="composer-review-title" tabindex="-1">Review and save</h2><p class="hintline">Saving does not publish</p></div>
 <div class="row composer-actions">
 <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
 <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel editing</button>
@@ -254,7 +259,7 @@
 </div>
 </section>
 <section id="s-queue" class="section">
-<div class="pagehead"><div><h1 class="pagetitle">Post queue</h1><p class="sub">Plan, review, and reopen drafts. Ready does not mean published.</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Post queue</h1><p class="sub">Review drafts. Ready does not mean published.</p></div></div>
 <div class="workspace-planner-head"><div class="plan-switch" role="group" aria-label="Planning views"><button type="button" data-plan-view="queue" aria-pressed="true">Queue</button><button type="button" data-plan-view="calendar" aria-pressed="false">Calendar</button></div><button type="button" class="btn" data-act="openNewPost" data-ev="click"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i5"/></svg><span>New post</span></button></div>
 <button type="button" class="ghost small qfilter-btn" id="q-filter-toggle" aria-controls="q-toolbar q-chips" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filters</button>
 <div class="toolbar" id="q-toolbar">
@@ -303,7 +308,7 @@
 </section>
 <section id="s-accounts" class="section">
 <div class="pagehead">
-<div><h1 class="pagetitle" id="accounts-title" tabindex="-1">Social accounts</h1><p class="sub">Open profiles to edit bios and covers on their networks. Manage provider access under Connections.</p></div>
+<div><h1 class="pagetitle" id="accounts-title" tabindex="-1">Social accounts</h1><p class="sub">Edit bios and covers on their network. Manage access in Connections.</p></div>
 <div class="row shell-page-actions">
 <button type="button" class="btn" id="add-account-btn">Add account</button>
 <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["connect"]'>Manage connections</button>
@@ -318,7 +323,7 @@
 </section>
 <section id="s-connect" class="section">
 <div class="pagehead">
-<div><h1 class="pagetitle" id="connections-title" tabindex="-1">Connections</h1><p class="sub">Sign in through each account’s provider. Do not enter your social account password here.</p></div>
+<div><h1 class="pagetitle" id="connections-title" tabindex="-1">Connections</h1><p class="sub">Use the provider’s sign-in. Never enter your social password here.</p></div>
 <div class="row shell-page-actions">
 <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["accounts"]'>Back to accounts</button>
 <button type="button" class="ghost" id="conn-all" hidden>View all connections</button>
@@ -364,7 +369,7 @@
 </div>
 </section>
 <section id="s-outreach" class="section">
-<div class="pagehead"><div><h1 class="pagetitle">Brand outreach</h1><p class="sub">Log messages you sent elsewhere. Follow up after 3 days, then 4 days after the first follow-up.</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Brand outreach</h1><p class="sub">Log sent messages. Follow up on day 3, then 4 days later.</p></div></div>
 <div class="workspace-form-band"><h2>Record a sent message</h2>
 <div class="row row-end">
 <div class="grow200"><label class="flabel" for="o-brand">Brand username</label>
@@ -485,11 +490,11 @@
 </div>
 </section>
 <section id="s-whatsapp" class="section">
-<div class="pagehead"><div><h1 class="pagetitle">WhatsApp</h1><p class="sub">Read workspace conversations or test rule drafts without sending.</p></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">WhatsApp</h1><p class="sub">Read conversations or test rules without sending.</p></div></div>
 <div id="wa-inbox-mount"></div>
 <details id="wa-companion"><summary>Companion service setup</summary>
 <div class="wa-setup" data-wa-state="unchecked">
-<div class="wa-setup-head"><div><h2>Check service reachability</h2>
+<div class="wa-setup-head"><div><h2>Check service</h2>
 <p class="hintline">Saving this URL checks service reachability only. It doesn’t connect the workspace inbox or verify your WhatsApp number.</p></div>
 <div id="wa-ready-action"></div></div>
 <div class="row row-end">
@@ -533,9 +538,7 @@
 <div lang="en" class="employee-copy"><h1 class="pagetitle">Team members</h1>
 <p class="sub">Manage workspace access and local assignments.</p></div>
 </div>
-
 </div>
-
 <div id="team-invite-return" hidden><button type="button" class="ghost"></button></div>
 <div class="team-access-grid">
 <div class="team-local" id="team-local-panel"><h2 class="sectitle" id="emp-title">Local assignees</h2>
@@ -600,7 +603,6 @@
 <section id="s-library" class="section">
 <div id="library-content">
 <div class="pagehead"><div><h1 class="pagetitle">Library</h1></div></div>
-
 <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
 <h2 class="sectitle">Link in bio</h2>
 <p class="sub mb3">Copy links to your profile. No page is published.</p>
@@ -645,7 +647,7 @@
 </div>
 </section>
 <section class="section" id="s-settings" data-signed-in="false" aria-labelledby="settings-title">
-<div class="pagehead"><div><h1 class="pagetitle" id="settings-title" tabindex="-1">Settings</h1><p class="sub">Manage sign-in, scheduling and personal data</p></div><button type="button" id="entry-back" class="ghost" hidden>Back to options</button></div>
+<div class="pagehead"><div><h1 class="pagetitle" id="settings-title" tabindex="-1">Settings</h1><p class="sub">Sign-in, scheduling and personal data</p></div><button type="button" id="entry-back" class="ghost" hidden>Back to options</button></div>
 <div class="settings-layout">
 <section class="workspace-surface settings-account">
 <h2 class="sectitle" id="backend-anchor" tabindex="-1">Account and sync</h2>

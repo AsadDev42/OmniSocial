@@ -28,6 +28,8 @@ with sync_playwright() as pw:
                                   reduced_motion="reduce")
         ctx.route("**/*", serve)
         page = ctx.new_page()
+        # Dark mode is a deliberate preference; OS color scheme never opts in.
+        page.add_init_script(f'if (window === window.top) {{ localStorage.setItem("sm-theme-version","2");localStorage.setItem("sm-theme","{theme}"); }}')
         page.set_default_timeout(3000)
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
@@ -35,7 +37,9 @@ with sync_playwright() as pw:
         page.goto(BASE+"website/")
         image = page.locator(".home-proof img").first
         y = image.bounding_box()["y"]
-        assert y < (240 if width >= 1000 else 470), (width, y)
+        # The editorial stack puts the promise and action before the screenshot.
+        # The companion first-proof test checks the actual post crop, not just the image box.
+        assert 0 <= y < page.viewport_size["height"] * 0.75, (width, y)
         picker = page.locator(".tour-picker")
         picker.get_by_text("Calendar").focus()
         for shot in ("compose", "outreach", "calendar"):
@@ -52,6 +56,7 @@ with sync_playwright() as pw:
             page.keyboard.press("Escape")
             expect(zoom).to_be_focused()
             picker.locator('button[aria-pressed="true"]').focus()
+        page.locator("#home-practice > summary").press("Enter")
         page.locator("[data-show-reminders]").click()
         expect(page.locator("#tab-outreach")).to_be_focused()
         tasks = page.locator("[data-follow]")

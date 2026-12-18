@@ -30,7 +30,8 @@ try:
             errors = []
             page.on("pageerror",lambda e:errors.append(str(e)))
             page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(origin+"/") else r.abort())
-            page.goto(base+"website/")
+            page.goto(base+"website/#client-example")
+            expect(page.locator("#home-practice")).to_have_attribute("open","")
             sample=page.locator("#client-example")
             before=page.evaluate('JSON.stringify(localStorage)')
             for step in range(1,5):

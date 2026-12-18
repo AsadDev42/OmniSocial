@@ -312,7 +312,15 @@
         <div id="header-profile-menu" class="shell-popover shell-popover-profile" role="region" aria-label="Account and workspace menu" tabindex="-1" hidden></div>
       </div>
     `;
+    // Some modules can mount before the shell on a cold load. Move their
+    // existing controls into the toolbar instead of letting them add grid rows.
+    const focused = document.activeElement;
+    for (const id of ["copilot-open-btn", "omni-locale-btn"]) {
+      const control = document.getElementById(id);
+      if (control?.parentElement === header) actions.prepend(control);
+    }
     header.appendChild(actions);
+    if (actions.contains(focused)) focused.focus({ preventScroll: true });
   }
 
   function closePopovers(restoreFocus = false) {

@@ -114,9 +114,7 @@ function renderTry(){
     fill.setAttribute("data-dyn","width:"+pct+"%");
     if(typeof DYN_ALLOWED_PROPS!=="undefined"&&DYN_ALLOWED_PROPS)applyDynEl(fill);
   }
-  document.querySelectorAll("[data-try-platform]").forEach(function(btn){
-    btn.setAttribute("aria-pressed",String(btn.dataset.tryPlatform===info.name));
-  });
+
 }
 if(trySelect){
   // The directory links only carry a public platform name. Draft content stays in this tab.
@@ -125,47 +123,13 @@ if(trySelect){
     trySelect.value=requestedPlatform;
     pvPlatform=requestedPlatform;
   }
-  var stripPicks=[].slice.call(document.querySelectorAll("[data-pick-platform]"));
-  function syncStrip(){
-    stripPicks.forEach(function(btn){
-      btn.setAttribute("aria-pressed",String(btn.dataset.pickPlatform===pvPlatform));
-    });
-  }
-  function selectTryPlatform(target, focusEditor){
-    if(!POST_PLATFORMS.some(function(p){return p.name===target;}))return false;
-    trySelect.value=target;
-    pvPlatform=target;
-    renderTry();
-    syncStrip();
-    if(focusEditor){
-      trySelect.focus({preventScroll:true});
-      trySelect.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
-    }
-    return true;
-  }
-  stripPicks.forEach(function(btn){
-    btn.addEventListener("click",function(){selectTryPlatform(btn.dataset.pickPlatform,true);});
-  });
-  document.querySelectorAll("[data-try-platform]").forEach(function(btn){
-    btn.addEventListener("click",function(){selectTryPlatform(btn.dataset.tryPlatform,false);});
-  });
-  // The 3D spotlight's feed preview is the same editor, not a new draft.
-  // Keep the native URL for modified clicks, context menus and app links.
-  var stageLink=document.getElementById("studio-3d-cta");
-  if(stageLink)stageLink.addEventListener("click",function(event){
-    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-    var target=new URL(stageLink.href),home=new URL("./",location.href);
-    if(target.origin!==home.origin||target.pathname!==home.pathname||target.hash!=="#try-form")return;
-    if(selectTryPlatform(target.searchParams.get("preview"),true))event.preventDefault();
-  });
-  trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();syncStrip();});
+  trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
   // Browser history may restore the form after initialization.
   window.addEventListener("pageshow",function(){
-    requestAnimationFrame(function(){pvPlatform=trySelect.value;renderTry();syncStrip();});
+    requestAnimationFrame(function(){pvPlatform=trySelect.value;renderTry();});
   });
 ["try-text","try-media","try-comment"].forEach(function(id){document.getElementById(id).addEventListener("input",renderTry);});
   renderTry();
-  syncStrip();
 }
 
 var billTabs=[].slice.call(document.querySelectorAll(".bill-tab"));
@@ -380,7 +344,11 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
 // A progressive product tour. The real Calendar is also the no-script fallback.
 (function(){
   var submit=document.querySelector("#try-form button[type=submit]");
-  if(submit)submit.disabled=false;
+  if(submit){
+    var workbench=submit.closest("form");
+    workbench.querySelectorAll(".trial-fields,.trial-result,.try-platform-note").forEach(function(section){section.hidden=false;});
+    submit.disabled=false;
+  }
 
   var picker=document.querySelector(".tour-picker");
   if(picker){
@@ -429,7 +397,10 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
   dialog.append(head,body);
   document.body.append(dialog);
   close.addEventListener("click",function(){dialog.close();});
-  dialog.addEventListener("close",function(){body.replaceChildren();});
+  dialog.addEventListener("close",function(){
+    // A delayed close event cannot clear a different shot opened by keyboard.
+    if(!dialog.open)body.replaceChildren();
+  });
 
   document.querySelectorAll("main figure").forEach(function(figure){
     var image=figure.querySelector("img"),caption=figure.querySelector("figcaption");
@@ -444,9 +415,11 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
       title.textContent=image.alt;
       var larger=new Image();
       larger.alt=image.alt;
-      larger.src=image.currentSrc||image.src;
-      larger.addEventListener("error",function(){body.textContent="The screenshot could not load. Close this view and reload the page.";});
+      larger.addEventListener("error",function(){
+        if(larger.parentNode===body)body.textContent="The screenshot could not load. Close this view and reload the page.";
+      });
       body.replaceChildren(larger);
+      larger.src=image.currentSrc||image.src;
       dialog.showModal();
       body.scrollTo(0,0);
     });
@@ -647,6 +620,21 @@ function setupClientExample(example) {
 }
 const example=document.getElementById("client-example");
 if(example)setupClientExample(example);
+
+(function(){
+  const practice=document.getElementById("home-practice");
+  if(!practice)return;
+  practice.hidden=false;
+  // Preserve old links from the signed-in and local workspaces.
+  function openPracticeTarget(){
+    const target=Array.from(practice.querySelectorAll("[id]")).find(node=>"#"+node.id===location.hash);
+    if(!target)return;
+    practice.open=true;
+    requestAnimationFrame(()=>target.scrollIntoView({block:"start"}));
+  }
+  openPracticeTarget();
+  window.addEventListener("hashchange",openPracticeTarget);
+})();
 
 // Keep every answer readable when scripting is unavailable.
 (function () {
