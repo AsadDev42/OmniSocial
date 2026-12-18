@@ -101,7 +101,13 @@
   replyStatus.setAttribute("role", "status");
   const send = create("button", "Send reply", "btn");
   send.type = "submit";
-  replyForm.append(replyLabel, replyText, replyStatus, send);
+  const snippets = create("details"), choices = create("select");
+  choices.setAttribute("aria-label","Saved reply for this account");
+  const save = button("Save current reply"), insert = button("Insert reply"), forget = button("Forget reply");
+  snippets.append(create("summary","Saved replies"),create("p",
+    "For this account while the reader stays open. Remove personal details before saving. Inserting only edits the draft.","hintline"),
+    choices,save,insert,forget);
+  replyForm.append(replyLabel, replyText, snippets, replyStatus, send);
   thread.append(threadHeading, threadStatus, messages, olderMessages, replyForm);
   body.append(accountField, modeField, reasons, setup, convGroup, thread, commentView);
   panel.append(summary, help, load, status, body);
@@ -177,6 +183,49 @@
   let current = null, account = null, accountMode = null, selected = null, epoch = 0, threadEpoch = 0;
   let accountsById = new Map();
   let replyDrafts = new Map(); // In-memory only; do not persist conversation text to browser storage.
+  const savedByAccount = new Map();
+  function paintSaved() {
+    const saved = savedByAccount.get(account) || [];
+    choices.replaceChildren(...saved.map((text,index)=>new Option(text.slice(0,70),String(index))));
+    choices.hidden = insert.hidden = forget.hidden = !saved.length;
+    save.disabled = insert.disabled = replyText.readOnly;
+  }
+  save.addEventListener("click",()=>{
+    const saved = savedByAccount.get(account) || [];
+    const value = replyText.value.trim();
+    if (!activeDraft()?.enabled || replyText.readOnly || !same(current,context())) return;
+    if (!value || [...value].length>2000) {
+      replyStatus.textContent = "Enter a reply of up to 2,000 characters first.";
+      return;
+    }
+    if (!saved.includes(value) && saved.length>=15) {
+      replyStatus.textContent = "Forget a saved reply before adding another.";
+      return;
+    }
+    if (!saved.includes(value)) saved.push(value);
+    savedByAccount.set(account,saved);
+    paintSaved();
+    choices.selectedIndex = saved.indexOf(value);
+    replyStatus.textContent = "Reply saved for this session.";
+  });
+  insert.addEventListener("click",()=>{
+    const value = savedByAccount.get(account)?.[choices.selectedIndex];
+    if (!value || !activeDraft()?.enabled || replyText.readOnly || !same(current,context())) return;
+    const next = [replyText.value,value].filter(Boolean).join("\n");
+    if ([...next].length>2000) {
+      replyStatus.textContent = "Shorten the draft before inserting this reply.";
+      return;
+    }
+    replyText.value = next;
+    replyText.dispatchEvent(new Event("input",{bubbles:true}));
+    replyText.focus();
+  });
+  forget.addEventListener("click",()=>{
+    if (choices.selectedIndex<0) return;
+    savedByAccount.get(account)?.splice(choices.selectedIndex,1);
+    paintSaved();
+    replyStatus.textContent = "Saved reply removed. Your draft is unchanged.";
+  });
   const draftKey = () => selected ? JSON.stringify([account, selected.id]) : "";
   const activeDraft = () => replyDrafts.get(draftKey());
   const windowCopy = "Facebook only accepts replies within 24 hours of a verified incoming message.";
@@ -185,6 +234,7 @@
     replyForm.hidden = !draft?.enabled;
     replyText.value = draft?.text || "";
     replyText.readOnly = Boolean(draft?.pending || draft?.held);
+    paintSaved();
     replyStatus.textContent = draft?.copy || windowCopy;
     send.disabled = !draft?.enabled || draft.pending || draft.held || !draft.text.trim() || [...draft.text].length > 2000;
   }
@@ -243,7 +293,7 @@
     current = account = accountMode = selected = null;
     activeMode = ""; modeField.hidden = true; clearComments();
     accountsById = new Map();
-    if (!keepDrafts) replyDrafts = new Map();
+    if (!keepDrafts) { replyDrafts = new Map(); savedByAccount.clear(); snippets.open=false; }
     paintReply();
     convNext = messageNext = "";
     convRows = new Map(); messageRows = new Map();

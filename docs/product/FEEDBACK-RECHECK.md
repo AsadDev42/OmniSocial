@@ -47,3 +47,22 @@ qa_calendar_return_entry.py caught a repeated day in the queue summary after the
 ## Additional reruns
 
 qa_account_directory_layout passed. Pricing passed at 320/390/1440 after following the actual first-visit action and schedule disclosure. Assistant passed all 32 cases after replacing a test-only string evaluation with a CSP-compatible predicate. The public bio and listening tests passed with normal service-worker support enabled and no logged page errors. See [CHANGES.md](../../CHANGES.md) for usage, scope and deployment requirements.
+
+## Matrix follow-up after the new tools
+
+130 tests passed across 15 local backend suites, including the earlier ten plus phase4-channels-major, phase4-channels-niche, phase4-plugs-dm, public-bio and caption-check. These tests exercise adapters with fixtures. No live credentials or customer data were used.
+
+| Matrix item | What can be checked locally | Still open |
+|---|---|---|
+| Multi-platform posting | Platform variants, delivery-mode UI, BulkPublish and adapter tests | Live authorization, per-network media acceptance and delivery receipts |
+| Inbox | Manual records, Facebook reply shortcuts, Meta read fixtures, WhatsApp UI | Verified live read/reply permissions per account and provider |
+| Analytics | Provider parser fixtures, filters and browser reports | Reconcile actual post and profile results against native dashboards |
+| AI writing | Rule-based caption scoring, Copilot and draft fixtures | Learned voice, automated plan generation and quality testing with an approved model |
+| Approvals | Two active non-author approvals for an exact draft, versioned client reviews, browser retry | Real multi-user acceptance and arbitrary sequential approval stages |
+| Reports | CSV and branded print/PDF | Scheduled delivery, recipient consent and mail-service validation |
+| Bio | Revocable public page, themes and click counters on local server | Hosted deployment and URL check |
+| Listening | Loaded Instagram/YouTube and pasted sample analysis | Continuous monitoring, background alerts and additional networks |
+| Mobile | Capacitor project generation and PWA install controls | SDK builds, signed distribution, device tests and push infrastructure |
+
+[Implementation and usage notes](../../CHANGES.md) include checks for the current release.
+Final rerun after caption checks and reply shortcuts: 100 packaged assets, simulated install and bundled Compose passed. All 11 standard pages passed width and axe checks at 360, 768 and 1440 px. Local load samples were 1.68, 1.50 and 1.28 seconds. These samples include concurrent tests and are not production benchmarks.

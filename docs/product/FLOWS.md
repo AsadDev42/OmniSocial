@@ -140,3 +140,5 @@ In Personal Compose, intentionally choosing a platform or account makes the sele
 ## Dec 19 — Owner feedback review
 
 [Review by original feedback line, local checks and remaining release work](FEEDBACK-RECHECK.md).
+
+See [CHANGES.md](../../CHANGES.md) for public bio publishing, social listening, mobile setup, caption checks, report branding and session replies. [Local results and outstanding acceptance](FEEDBACK-RECHECK.md#matrix-follow-up-after-the-new-tools).

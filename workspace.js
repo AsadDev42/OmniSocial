@@ -333,3 +333,35 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 })();
+
+// Keep the review tied to the exact text and session that requested it.
+(() => {
+  const panel=document.getElementById("caption-check");
+  const [include,avoid]=panel.querySelectorAll("input");
+  const button=panel.querySelector("button"), status=panel.querySelector("[role=status]");
+  const text=document.getElementById("p-text"), platform=document.getElementById("p-platform");
+  const snapshot=()=>JSON.stringify({text:text.value,platform:platform.value,include:include.value,avoid:avoid.value});
+  let generation=0;
+  const clear=()=>{generation++;status.textContent="";};
+  for(const field of [text,platform,include,avoid]) field.addEventListener("input",clear);
+  new MutationObserver(()=>{
+    if(currentSection!=="composer"){clear();include.value=avoid.value="";panel.open=false;}
+  }).observe(document.getElementById("s-composer"),{attributes:true,attributeFilter:["class"]});
+  button.addEventListener("click",async()=>{
+    if(!text.value.trim()){status.textContent="Write a caption first.";return;}
+    if(!backend.token){status.textContent="Sign in to your server in Settings to check wording.";return;}
+    const body=snapshot(), epoch=authEpoch, review=++generation;
+    button.disabled=true;
+    status.textContent="Checking the main caption…";
+    const valid=()=>review===generation && epoch===authEpoch && body===snapshot();
+    try{
+      const result=await beFetch("/api/caption-check",{method:"POST",body});
+      if(valid())status.textContent="Writing checks: "+result.score+"/100. "+(result.tips.join(" ")||"No issues found by these rules.");
+    }catch{
+      if(valid())status.textContent="Check unavailable. Check sign-in, server version and caption length.";
+    }finally{
+      if(!valid()&&review===generation)clear();
+      button.disabled=false;
+    }
+  });
+})();

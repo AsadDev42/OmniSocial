@@ -2,6 +2,41 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 19 — Caption checks, report branding and session replies
+
+### Caption review
+
+**Why and where**
+Writers need to catch missing brand phrases before sending a draft for approval. Open Compose → Caption tools → Check caption and brand wording. Enter optional words to include or avoid, separated by commas. Choose Check main caption.
+
+**Behavior and limits**
+The signed-in server receives the current platform, main caption and optional terms through POST `/api/caption-check`. The existing rules engine scores the draft and returns suggestions. No external model runs, no draft is saved and no post is published by this check. The score measures rule compliance. It does not predict engagement or automatically learn a brand voice. Editing the caption clears the result. The endpoint requires the matching backend deployment.
+
+**Verification**
+The authenticated API test covers missing credentials, blank text and both keyword lists. The loopback browser test uses a simulated connected account and a real API to confirm that the missing word appears and the result clears after editing.
+
+### Client reports
+
+**Why and where**
+A client needs to recognize a report. In Analytics, filter records, choose Preview report, enter a name and choose Print / Save as PDF. Clearing the field restores OmniSocial.
+
+**Behavior and limits**
+The preview and printable copy update together using plain text. This name lasts for one preview. It does not relabel CSV, server downloads or source data. Scheduled email delivery is still open.
+
+**Verification**
+Chromium generated PDFs at 320, 390 and 1440 px. Extracted PDF text included the custom name and correct filtered accounts. A 210-record report included the last record. CSV, missing values, keyboard focus and scope checks passed.
+
+### Facebook reply shortcuts
+
+**Why and where**
+Operators can reuse a frequent answer without sending it accidentally. In Inbox open an eligible Facebook conversation, write a reply, then open Saved replies. Save current reply stores it in memory. Insert reply appends to the draft. Forget reply removes the template only. Review the text before choosing Send reply.
+
+**Behavior and limits**
+Up to 15 replies per receiving account remain in the open reader session. Closing the reader or changing workspace clears them. The same length, permission, pending delivery and reply-window checks apply. No cross-account sharing or persistent customer text was added.
+
+**Verification**
+Read-only and reply-enabled browser fixtures passed at 320, 390 and 1440 px against a loopback API. The reply fixture verified save, insert, forget, draft retention and an unconfirmed send. No customer received a message.
+
 ## Dec 19 — Public bio pages
 
 **What and why**

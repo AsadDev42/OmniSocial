@@ -1,4 +1,4 @@
-"""Exercise Library and the real API using a disposable, loopback-only SQLite server."""
+"""Exercise public bio management and caption scoring using a disposable, loopback-only SQLite server."""
 from pathlib import Path
 from subprocess import Popen, PIPE
 import os
@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright, expect
 
 server = Popen(["node", "-e", """
 const db=require('./src/db').openDb(':memory:');
+db.exec("CREATE TRIGGER fixture AFTER INSERT ON workspaces BEGIN INSERT INTO social_connections(workspace_id,platform,handle,status) VALUES(NEW.id,'Instagram','@local_example','connected'); END;");
 const app=require('./src/app').createApp(db,{hosted:true,jwtSecret:'test-secret'});
 const server=app.listen(0,'127.0.0.1',()=>{console.log(server.address().port);console.log=()=>{};});
 """], cwd=Path(__file__).resolve().parents[1]/'backend', stdout=PIPE, text=True)
@@ -40,6 +41,17 @@ try:
         p.locator('#ask-ok').click()
         expect(p.locator('#public-bio [role=status]')).to_have_text('No public page.')
         assert p.request.get(link).status==404
+        p.wait_for_function("() => window.OmniAppHooks?.getConnections().length > 0")
+        p.evaluate("openSection('composer')")
+        p.locator('#p-text').fill('New collection available today.')
+        p.get_by_text('Caption tools',exact=True).click()
+        panel=p.locator('#caption-check')
+        panel.locator('summary').click()
+        panel.get_by_label('Words to include').fill('summer')
+        panel.locator('button').click()
+        expect(panel.locator('[role=status]')).to_contain_text('summer')
+        p.locator('#p-text').fill('Summer collection available today.')
+        expect(panel.locator('[role=status]')).to_be_empty()
         browser.close()
 finally:
     server.terminate()

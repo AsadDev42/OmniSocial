@@ -96,12 +96,15 @@ def run(w, theme, browser):
     expect(report).not_to_contain_text('@PaperStudioSecond')
     assert report.bounding_box()['width'] <= w
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    brand=report.get_by_label("Name on the printed report")
+    brand.fill("Studio North")
+    expect(report.locator(".an-pdf-header p").first).to_have_text("Studio North")
     # The button reaches the native Print API; also inspect Chromium's actual PDF output.
     page.evaluate('window.print = () => { window.printTriggered = true }')
     report.get_by_role('button', name='Print / Save as PDF').press('Enter')
     assert page.evaluate('window.printTriggered === true')
     pdf=read_pdf(page)
-    assert all(value in pdf for value in ('Social performance report','2026-12-10','2026-12-16',
+    assert all(value in pdf for value in ('Studio North','Social performance report','2026-12-10','2026-12-16',
                '@PaperStudio','Manual record','Provider record','not recorded','was recorded')), pdf
     assert all(value not in pdf for value in ('@PaperStudioSecond','9,569','9,799','5,000',
                                                'Campaigns','Report preview','Record metrics')),pdf

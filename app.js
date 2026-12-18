@@ -9540,7 +9540,9 @@ function previewAnalyticsReport(){
   dialog.innerHTML=`<div class="an-pdf-toolbar">
       <div><h2 id="an-pdf-title">Report preview</h2><p>Choose Save as PDF in your browser’s print dialog, if available.</p></div>
       <div><button type="button" class="ghost" autofocus>Close</button><button type="button" class="btn">Print / Save as PDF</button></div>
-    </div><article class="an-pdf-paper"></article>`;
+    </div><label class="report-brand">Name on the printed report
+      <input maxlength="80" autocomplete="off" placeholder="OmniSocial"></label>
+    <article class="an-pdf-paper"></article>`;
   const paper=dialog.querySelector(".an-pdf-paper");
   paper.innerHTML=analyticsPrintReport(rows,bounds);
   printable.id="an-print-copy";
@@ -9548,6 +9550,12 @@ function previewAnalyticsReport(){
   printable.setAttribute("aria-hidden","true");
   printable.replaceChildren(...Array.from(paper.childNodes,child=>child.cloneNode(true)));
   const [close,print]=dialog.querySelectorAll("button");
+  const brand=dialog.querySelector(".report-brand input");
+  brand.addEventListener("input",()=>{
+    for(const output of [paper,printable]){
+      output.querySelector(".an-pdf-header p").textContent=brand.value.trim()||"OmniSocial";
+    }
+  });
   addAnalyticsServerReports(dialog,rows,reportStorageBase,bounds);
   close.addEventListener("click",()=>dialog.close());
   print.addEventListener("click",()=>{

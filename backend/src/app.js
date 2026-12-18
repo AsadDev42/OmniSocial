@@ -1107,6 +1107,7 @@ function createApp(db, options = {}) {
         [/^\/api\/support\/tickets$/, ['GET', 'POST']],
         [/^\/api\/support\/staff\/tickets$/, ['GET']],
         [/^\/api\/support\/(?:staff\/)?tickets\/[0-9a-f-]{36}$/i, ['GET']],
+        [/^\/api\/caption-check$/, ['POST']],
         [/^\/api\/public-bio$/, ['GET','PUT','DELETE']],
         [/^\/api\/support\/tickets\/[0-9a-f-]{36}\/(?:replies|reopen)$/i, ['POST']],
         [/^\/api\/support\/staff\/tickets\/[0-9a-f-]{36}\/(?:replies|close)$/i, ['POST']],
@@ -5737,6 +5738,21 @@ function createApp(db, options = {}) {
     });
     res.json({ ok: true, webhook_id: row.id, ...data });
   });
+  app.post('/api/caption-check', requireAuth, rateLimit('caption-check', 45, 60000), (req, res) => {
+    const {text, platform, include = '', avoid = ''} = req.body || {};
+    if (typeof text !== 'string' || !text.trim() || text.length > 20000 ||
+        typeof platform !== 'string' || !platform.trim() || platform.length > 64 ||
+        [include,avoid].some(value => typeof value !== 'string' || value.length > 250)) {
+      return res.status(400).json({error:'Enter a platform and a caption up to 20,000 characters.'});
+    }
+    const terms = value => value.split(',').map(term => term.trim()).filter(Boolean);
+    const {evaluateCandidate} = require('./agents/evaluator');
+    const result = evaluateCandidate({text,platform}, {
+      brandVoice:{requiredKeywords:terms(include),forbiddenWords:terms(avoid)}
+    });
+    res.json({ok:true,score:Math.round(result.score*100),tips:result.actionable_feedback});
+  });
+
   require('./public-bio')(app, db, requireAuth, rateLimit('public-bio', 180, 60000));
 
   // 10. Shortlinks CRUD + Stats + Public /r/:slug Redirector (/api/short-links, /r/:slug)
