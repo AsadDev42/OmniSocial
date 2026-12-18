@@ -1949,7 +1949,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
       }));
     }
     const owner_count = db.prepare("SELECT COUNT(*) n FROM workspace_members WHERE workspace_id=? AND status='active' AND role='owner'").get(ctx.ws.id).n;
-    res.json({ workspace: { id: ctx.ws.id, name: ctx.ws.name, owner_id: ctx.ws.owner_id }, role: ctx.role, members, owner_count, total: totalMembers, limit: Number(rawLimit), offset: Number(rawOffset), sharing: SHARING_SACH }); // Cycle 22 (595)
+    res.json({ workspace: { id: ctx.ws.id, name: ctx.ws.name, owner_id: ctx.ws.owner_id, required_approvals:ctx.ws.requires_two_reviewers ? 2 : 0 }, role: ctx.role, members, owner_count, total: totalMembers, limit: Number(rawLimit), offset: Number(rawOffset), sharing: SHARING_SACH }); // Cycle 22 (595)
   });
 
   // Invite by email. Email bhejne ki service lagi nahi hai, is liye invite token

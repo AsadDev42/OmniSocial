@@ -424,7 +424,7 @@ function duePosts(db, env = process.env, now = new Date(), opts = {}) {
     for (const post of rows) {
     if (postClock.problem(post.date, post.time, post.timezone || TIME_ZONE)) continue;
     if (postDueKarachi(post) > karachiNowString(now)) continue; // Cycle 15 (399)
-    if (channelHold(post)) continue; // do not consume the 50 available worker slots
+    if (channelHold(post) || !validDispatchApproval(db, post)) continue; // do not consume the available worker slots
     const cp = db.prepare(
       `SELECT detail, created_at FROM publish_queue
        WHERE post_id = ? AND state = 'copy_paste' ORDER BY id DESC LIMIT 1`).get(post.id);
@@ -1159,7 +1159,9 @@ async function publishDirectConnectionPost(post, connection, env = process.env, 
 // (copy-paste), aur publish se pehle asal connected account check hota hai:
 // post ka workspace (ya owner ke workspace) mein usi platform/account ki
 // connection connected honi chahiye, warna publish nahi hota.
+const { validDispatchApproval, REVIEW_REQUIRED } = require('./team-review-policy');
 function publishGuard(db, post, env, opts = {}) {
+  if (!validDispatchApproval(db,post)) return {ok:false,detail:REVIEW_REQUIRED};
   if (post.youtube_title || (post.id && db.prepare('SELECT youtube_title FROM posts WHERE id=?').get(post.id)?.youtube_title))
     return { ok: false, detail: MANUAL_YOUTUBE_TITLE };
   const direct = resolveDirectConnection(db, post, env, opts);
@@ -1260,6 +1262,10 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
       }
       Object.assign(post, fresh);
       if (channelHold(post)) continue;
+      if (!validDispatchApproval(db,post)) {
+        results.push({postId:post.id,state:'held',detail:REVIEW_REQUIRED});
+        continue;
+      }
       let info;
       try {
         // A different worker or operator can change eligibility after duePosts. Claim only if

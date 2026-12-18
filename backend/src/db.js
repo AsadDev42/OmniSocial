@@ -179,6 +179,7 @@ const protectPersonalSlotsScoped = `
   ON CONFLICT DO UPDATE SET cutoff=MAX(cutoff,excluded.cutoff);`;
 
 // Schema migrations: PRAGMA user_version se version track hota hai
+const { REQUIRED_APPROVAL_MIGRATION } = require('./team-review-policy');
 const MIGRATIONS = [
   `
   CREATE TABLE users (
@@ -2025,6 +2026,7 @@ const MIGRATIONS = [
     PRIMARY KEY (post_id, workspace_id, reviewer_user_id)
   );
   `,
+  REQUIRED_APPROVAL_MIGRATION,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

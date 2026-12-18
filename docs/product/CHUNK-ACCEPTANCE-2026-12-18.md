@@ -150,6 +150,6 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 
 - [Team input on exact revision](QA-TEAM-REVIEW-OPINIONS.md), row 26: local owner/admin can each record non-final input without readying or publishing. Enforced quorum and hosted adoption remain open.
 
-- [Required Team approval boundary](REQUIRED-TEAM-APPROVAL-GAP.md), row 26: the ordinary API, guest review, public API, MCP and scheduler paths still need a common fail-closed policy. This is a traced implementation checklist, not a passed mandatory approval feature.
+- [Required two-person Team approval](REQUIRED-TEAM-APPROVAL-GAP.md), row 26: confirmed requirement, owner opt-in and guarded release in schema v42. Do not count existing advisory input or deferred hosted approval, actual publishing, WhatsApp, Analytics, or final QA as accepted.
 
 - [Duplicate a saved Sites draft](QA-SITE-DUPLICATE-DRAFT.md), row 30: copy an exact local page or step without replacing the entry page, copying test counts or arming copied built-in forms; export verified, hosting unchanged.

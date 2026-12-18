@@ -29,7 +29,7 @@ CAPTION = "A fictional editor's first workspace review"
 PROTECTED = "Separate unsent Personal caption; never a workspace post"
 
 
-def run(browser, base, db, width, baseline):
+def run(browser, base, db, width, baseline, required=False):
     contexts, outbound, writes, errors = [], [], [], []
     identities = {role: f"fresh-{role}-{width}@example.invalid" for role in ("owner", "editor", "admin")}
     studio = f"Fresh review studio {width}"
@@ -59,7 +59,8 @@ def run(browser, base, db, width, baseline):
                             (u.path in ("/api/auth/register", "/api/workspaces", "/api/posts") or
                              re.fullmatch(r"/api/workspaces/\d+/(invite|accept)", u.path) or
                              re.fullmatch(r"/api/posts/\d+/(review-decision|review-opinion)", u.path)))
-                           or (method == "PUT" and re.fullmatch(r"/api/posts/\d+", u.path)))
+                           or (method == "PUT" and (re.fullmatch(r"/api/posts/\d+", u.path) or
+                               (required and re.fullmatch(r"/api/workspaces/\d+/two-person-approval",u.path)))))
                 if not allowed:
                     return r.abort()
             return r.continue_()
@@ -163,6 +164,10 @@ def run(browser, base, db, width, baseline):
             # Only verified-channel eligibility is a fixture; all seats and posts use the UI.
             con.execute("INSERT INTO social_connections(workspace_id,platform,handle,status) VALUES(?,'Instagram',?,'connected')",
                         (ws, ACCOUNT))
+        if required:
+            act(owner.get_by_role("button",name="Require two-person approval",exact=True))
+            act(owner.locator("#ask-ok"))
+            expect(owner.get_by_role("button",name="Turn off two-person approval",exact=True)).to_be_visible()
         links = {role: invite(owner, role) for role in ("editor", "admin")}
         editor = join("editor", links["editor"])
         admin = join("admin", links["admin"])
@@ -241,10 +246,12 @@ def run(browser, base, db, width, baseline):
         expect(admin_card).to_contain_text(studio)
         expect(admin_card.get_by_text("In review", exact=True)).to_be_visible()
         expect(admin.locator("#posts")).not_to_contain_text(PROTECTED)
+        input_name = "Team approvals" if required else "Team input"
+        release_name = "Release to Ready" if required else "Approve"
         def add_input(p, card, choice, expected):
-            act(card.get_by_role("button", name="Team input",exact=True))
+            act(card.get_by_role("button", name=input_name,exact=True))
             expect(p.locator("#ask-msg")).to_contain_text(expected)
-            expect(p.locator("#ask-msg")).to_contain_text("does not approve or publish")
+            expect(p.locator("#ask-msg")).to_contain_text("Final release is separate" if required else "does not approve or publish")
             p.locator("#ask-select").select_option(choice)
             act(p.locator("#ask-ok"))
             expect(p.locator("#toast")).to_contain_text("The draft is still in review")
@@ -255,14 +262,26 @@ def run(browser, base, db, width, baseline):
         nav(owner, "queue")
         filter_workspace(owner, str(ws))
         owner_card=owner.locator("#posts .item").filter(has_text=CAPTION)
-        add_input(owner,owner_card,"Support this draft","0 support · 0 suggest changes")
-        add_input(admin,admin_card,"Suggest changes","1 support · 0 suggest changes")
-        admin.reload(wait_until="domcontentloaded")
-        act(admin_card.get_by_role("button",name="Team input",exact=True))
-        expect(admin.locator("#ask-msg")).to_contain_text("1 support · 1 suggest changes")
-        expect(admin.locator("#ask-select")).to_have_value("Suggest changes")
+        if required:
+            add_input(owner,owner_card,"Approve this draft","0 of 2 approvals")
+            act(admin_card.get_by_role("button", name=release_name,exact=True))
+            act(admin.locator("#ask-ok"))
+            expect(admin.locator("#toast")).to_contain_text("Two teammates must approve")
+            assert state() == (first[0], ws, user_id("editor"), "review", None)
+            add_input(admin,admin_card,"Approve this draft","1 of 2 approvals")
+            admin.reload(wait_until="domcontentloaded")
+            act(admin_card.get_by_role("button",name=input_name,exact=True))
+            expect(admin.locator("#ask-msg")).to_contain_text("2 of 2 approvals")
+            expect(admin.locator("#ask-select")).to_have_value("Approve this draft")
+        else:
+            add_input(owner,owner_card,"Support this draft","0 support · 0 suggest changes")
+            add_input(admin,admin_card,"Suggest changes","1 support · 0 suggest changes")
+            admin.reload(wait_until="domcontentloaded")
+            act(admin_card.get_by_role("button",name=input_name,exact=True))
+            expect(admin.locator("#ask-msg")).to_contain_text("1 support · 1 suggest changes")
+            expect(admin.locator("#ask-select")).to_have_value("Suggest changes")
         act(admin.locator("#ask-cancel"))
-        act(admin_card.get_by_role("button", name="Approve", exact=True))
+        act(admin_card.get_by_role("button", name=release_name, exact=True))
         expect(admin.locator("#ask-msg")).to_contain_text(ACCOUNT)
         expect(admin.locator("#ask-msg")).to_contain_text("14:30")
         act(admin.locator("#ask-ok"))
@@ -270,6 +289,13 @@ def run(browser, base, db, width, baseline):
         assert state() == (first[0], ws, user_id("editor"), "ready", user_id("admin"))
         admin.reload(wait_until="domcontentloaded")
         expect(admin_card.locator(".badge.ready")).to_have_text("Ready")
+        if required:
+            act(admin_card.get_by_role("button",name="Return to Review",exact=True))
+            act(admin.locator("#ask-ok"))
+            expect(admin_card.get_by_text("In review",exact=True)).to_be_visible()
+            act(admin_card.get_by_role("button",name=input_name,exact=True))
+            expect(admin.locator("#ask-msg")).to_contain_text("0 of 2 approvals")
+            act(admin.locator("#ask-cancel"))
         with sqlite3.connect(db) as con:
             assert con.execute("SELECT COUNT(*) FROM posts WHERE workspace_id=?", (ws,)).fetchone()[0] == 1
             assert con.execute("SELECT COUNT(*) FROM publish_queue").fetchone()[0] == 0
@@ -282,15 +308,19 @@ def run(browser, base, db, width, baseline):
         expect(l("#toast")).to_contain_text("in Team first to use its accounts")
         assert editor.evaluate("localStorage.getItem('sm-workspace-id')") == str(ws)
         assert not outbound and not errors, (outbound, errors)
-        assert [entry for entry in writes if entry[2].startswith("/api/posts")] == [
+        expected_writes = [
             ("editor", "POST", "/api/posts"),
             ("editor", "PUT", f"/api/posts/{first[0]}"),
             ("owner", "POST", f"/api/posts/{first[0]}/review-opinion"),
             ("admin", "POST", f"/api/posts/{first[0]}/review-opinion"),
             ("admin", "POST", f"/api/posts/{first[0]}/review-decision"),
-        ], writes
+        ]
+        if required:
+            expected_writes.insert(3, ("admin","POST",f"/api/posts/{first[0]}/review-decision"))
+            expected_writes.append(("admin","POST",f"/api/posts/{first[0]}/review-decision"))
+        assert [entry for entry in writes if entry[2].startswith("/api/posts")] == expected_writes, writes
         assert all(p.evaluate("document.documentElement.scrollWidth <= innerWidth") for p in (owner, editor, admin))
-        print(f"{width}px: fresh UI invites, acceptance/reload, Team-scoped Draft, Personal conflict cancel/continue, two distinct opinions stay in Review, exact Admin Ready; no delivery or email", flush=True)
+        print(f"{width}px PASS fresh Team journey, "+("required approval, release and reopen" if required else "advisory input and Admin release")+"; no delivery or email",flush=True)
     finally:
         for context in contexts:
             context.close()
@@ -300,6 +330,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--expect-baseline", action="store_true")
     ap.add_argument("--width", type=int)
+    ap.add_argument("--required",action="store_true")
     args = ap.parse_args()
     with tempfile.TemporaryDirectory(prefix="omni-review-seats-") as tmp, sync_playwright() as pw:
         db = str(Path(tmp)/"review.sqlite")
@@ -310,7 +341,7 @@ if __name__ == "__main__":
                 b = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),
                                        args=["--no-sandbox", "--disable-dev-shm-usage"])
                 for w in (args.width,) if args.width else (320,390,1440):
-                    run(b,base,db,w,args.expect_baseline)
+                    run(b,base,db,w,args.expect_baseline,args.required)
                 b.close()
             finally:
                 proc.terminate()

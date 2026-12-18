@@ -1,10 +1,14 @@
-# Required Team approval: boundary and acceptance checklist
+# Required Team approval: confirmed requirement and acceptance checklist
 
-Team input and the final admin decision work locally. They are not a required approval policy. This document records the next implementation boundary; nothing here enables the scheduler or puts existing posts on hold.
+**Confirmed by Asad (2026-12-18): mandatory two-person approval is a permanent product requirement.** Do not remove it or treat advisory input as approval. Do not mark any deferred test or hosted rollout as passed.
+
+**Implementation:** schema v42 adds owner opt-in in Team. Queue has **Team approvals**, **Release to Ready**, and **Return to Review**. Two active eligible teammates other than the author must explicitly approve the exact saved draft; a recorded request for changes must be resolved. An owner or admin releases after the two reviews. Guest decisions are feedback in this policy. Workspace policy cannot change while that workspace has any Ready posts. Existing standard approvals, Personal mode and legacy servers are unchanged.
+
+**Deferred:** no hosted backend was deployed or real account used. First install the same backend build on the API and every scheduler worker, ensure no older worker still runs, then opt in a designated test workspace. Run the checklist below before real production adoption. Track pending hosted publishing, WhatsApp and Analytics separately in [Live acceptance](LIVE-ACCEPTANCE-CHECKLIST.md).
 
 ## What must change together
 
-| Entry point | Current main path | Required behavior when a workspace opts in |
+| Entry point | Code path | Behavior to confirm when a workspace opts in |
 | --- | --- | --- |
 | Team Queue | `backend/src/app.js`: `POST /api/posts/:id/review-decision` | Expose the current reviewer count and revision; only an authorized final reviewer can promote the exact reviewed post once the configured requirement is met. |
 | App/API direct save | `backend/src/app.js`: post create, update and bulk operations | Direct writes must not create or promote an unreviewed Ready team post. An edit to a protected Ready post cannot keep authorizing different content. |
@@ -22,3 +26,9 @@ Team input and the final admin decision work locally. They are not a required ap
 4. Verify the same outcome through Queue, generic REST, public API, guest link and MCP. Use only simulated delivery to prove no unapproved provider call is attempted.
 5. Verify cross-tab races, repeated requests, restarts, and current Ready entries. The policy should expose how to return a changed post to Review and how to handle any posts already Ready when it is enabled.
 6. Verify real workspace adoption only after the target backend is deployed separately. Pages does not ship the server or policy.
+
+## Verification record
+
+- **Local:** SQLite v42 upgrade; default advisory behavior; real loopback Team, author, and final admin sessions; duplicate and stale decisions; veto and removed reviewer; guest feedback without promotion; generic REST direct write rejected; mocked scheduler stops before publish when a counted reviewer loses access during preparation. Browser journey checked at 320, 390 and 1440 px without email, provider traffic or a real post.
+- **Deferred, not accepted:** cross-environment public API and MCP acceptance with real production seats, rollout across all deployed workers, and social provider delivery. The common SQLite status guard is implemented, but isolated tests do not represent remote configuration.
+- **Before trying this live:** use [the live checklist](LIVE-ACCEPTANCE-CHECKLIST.md) for actual WhatsApp messages/replies, actual social publishing, verified analytics, and authorized hosted QA. Do not remove these requirements because the local work shipped.

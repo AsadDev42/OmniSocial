@@ -132,7 +132,7 @@ async function bootFullParityServer(t, opts = {}) {
   return { db, base, req, register, encryptionKey, mediaDir };
 }
 
-test('Migrations #34–41 upgrade v33 to v41 and preserve all 86 persistent SQLite tables', () => {
+test('Migrations #34–42 upgrade v33 to v42 and preserve all 86 persistent SQLite tables', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-v34-mig-'));
   try {
     const dbFile = path.join(dir, 'v33.sqlite');
@@ -145,8 +145,8 @@ test('Migrations #34–41 upgrade v33 to v41 and preserve all 86 persistent SQLi
 
     const upgraded = openDb(dbFile);
     try {
-      assert.equal(MIGRATIONS.length, 41);
-      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 41);
+      assert.equal(MIGRATIONS.length, 42);
+      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 42);
       assert.ok(upgraded.prepare('PRAGMA table_info(posts)').all().some(column => column.name === 'team_video_asset_id'));
 
       const tables = upgraded

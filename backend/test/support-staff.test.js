@@ -41,7 +41,7 @@ test('Explicit support operators can reply and close privately; only requester c
     {category:'publishing',subject:'Fictional test help',message:'A synthetic report for this local fixture only.'},randomUUID());
 
   await open([]);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version,41);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version,42);
   const actor=await account('fixture-support-customer'),operator=await account('fixture-support-operator'),
     admin=await account('fixture-support-workspace-admin'),separate=await account('fixture-support-unrelated');
   const ws=(await req('GET','/api/workspaces',actor.token)).data.workspaces[0].id;
@@ -161,7 +161,10 @@ test('Staff IDs must exist at startup; environment opt-in survives an actual v39
   });
   assert.equal(customer.status,201);
   // Take this disposable file back to the exact support schema immediately before v40.
-  db.exec(`DROP TABLE team_review_opinions; DROP TABLE support_ticket_events;
+  db.exec(`DROP TRIGGER team_required_insert_guard; DROP TRIGGER team_required_update_guard;
+    DROP TRIGGER team_required_clear_receipt; DROP VIEW team_required_approval_counts;
+    ALTER TABLE posts DROP COLUMN required_review_version; ALTER TABLE workspaces DROP COLUMN requires_two_reviewers;
+    DROP TABLE team_review_opinions; DROP TABLE support_ticket_events;
     ALTER TABLE support_tickets DROP COLUMN revision;
     ALTER TABLE support_tickets DROP COLUMN state;
     PRAGMA user_version=39;`);
@@ -171,7 +174,7 @@ test('Staff IDs must exist at startup; environment opt-in survives an actual v39
       'Previously recorded synthetic text','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');
   await close();
   await open({OMNI_SUPPORT_OPERATOR_IDS:'1'});
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version,41);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version,42);
   const privateHistory=await req('GET','/api/support/tickets/'+key,customer.data.token);
   assert.equal(privateHistory.status,200);
   assert.equal(privateHistory.data.ticket.status,'recorded');

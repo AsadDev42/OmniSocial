@@ -1798,6 +1798,10 @@ function createMcpEngine(db, options = {}) {
       if (gateCtx && !err.trustDenied) {
         commitWriteOutcome(gateCtx, gatedActionType, { error: spanErrors[0] }, false);
       }
+      if (err.message==='omni_team_review_required'||err.message==='omni_team_review_locked') {
+        const { REVIEW_REQUIRED,REVIEW_LOCKED }=require('./team-review-policy');
+        throw new Error(err.message.endsWith('locked')?REVIEW_LOCKED:REVIEW_REQUIRED);
+      }
       throw err;
     } finally {
       try {
