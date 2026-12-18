@@ -1188,3 +1188,8 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 @media (pointer:coarse) {
   .assistant-page :is(.btn,.ghost,select) { min-block-size:44px; }
 }
+
+.assistant-draft-copy { white-space:pre-wrap; overflow-wrap:anywhere; max-block-size:34dvh; overflow:auto; }
+.assistant-draft .flabel { display:grid; gap:var(--space-2); margin-block:var(--space-3); }
+.assistant-draft select { inline-size:100%; }
+#composer-schedule-context { overflow-wrap:anywhere; }

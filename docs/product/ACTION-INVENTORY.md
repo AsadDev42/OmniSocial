@@ -561,3 +561,5 @@ Sidebar follow-up: **More tools** groups the entry to Campaigns & AI and Sites &
 - **AI Assistant** is a workspace destination in the sidebar, mobile More, and universal search. Known written shortcuts link to the exact existing destination. Chat messages don't execute product actions. The optional handoff uses the existing Compose caption workflow in the same draft scope, with an explicit choice before replacing text.
 - **Help and support** is pinned in the desktop sidebar footer and under Workspace on mobile. Search and Assistant can open the same desk. All entries open the same private support desk. The old profile-menu entry is removed.
 - **Campaigns:** The same tools wrap on narrow screens instead of hiding later options offscreen; their panels and drafts are unchanged.
+
+The Profile menu is for the signed-in identity, Settings and personal utilities. Accounts and Team belong in Workspace navigation and are no longer repeated in Profile. Compose shows its current workspace without opening Schedule and team.

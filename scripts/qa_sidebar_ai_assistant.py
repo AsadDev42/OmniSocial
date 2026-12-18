@@ -14,6 +14,7 @@ def run(browser, width, dark, mode):
     page = browser.new_page(viewport={"width": width, "height": 760}, has_touch=mobile, service_workers="block")
     page.set_default_timeout(8000)
     errors, requests, journal = [], [], []
+    drafts, draft_keys = [], []
     page.on("pageerror", lambda error: errors.append(str(error)) if "Service worker is disabled because the context is sandboxed" not in str(error) else None)
     seed = {"sm-onboard-manual": "1", "sm-onboard-done": "1", "sm-theme-version": "2",
             "sm-theme": "dark" if dark else "light"}
@@ -48,13 +49,23 @@ def run(browser, width, dark, mode):
             else:
                 assert body == {"content": body["content"], "action": "chat", "save_drafts": False}
                 pair = [{"role": "user", "content": body["content"], "metadata": {"action": "chat"}},
-                        {"role": "assistant", "provider": "ollama", "content": reply, "metadata": {"action": "chat"}}]
+                        {"role": "assistant", "id": f"cmsg_{len(journal):016x}", "provider": "ollama", "content": reply, "metadata": {"action": "chat"}}]
                 journal.extend(pair)
                 response = {"user_message": pair[0], "assistant_message": pair[1]}
         elif endpoint == "/api/connections":
             response = {"workspace_id": 61, "role":"editor", "connections": [{"id": 4, "workspace_id": 61, "platform": "Instagram", "status": "connected", "provider":"bulkpublish", "handle": "fixture"}]}
         elif endpoint == "/api/posts":
-            response = {"posts": [], "total": 0}
+            if verb == "POST":
+                assert body == {"platform":"Instagram", "text":reply, "workspace_id":61, "status":"draft"}
+                key = route.request.headers["idempotency-key"]
+                draft_keys.append(key)
+                if not drafts:
+                    drafts.append({"id":49, "date":"", "time":"", "account":"", "user_id":13, **body})
+                    return route.abort()  # server has committed, browser doesn't receive the receipt
+                assert draft_keys == [key, key]
+                response = drafts[0]
+            else:
+                response = {"posts": drafts, "total": len(drafts), "viewer_user_id": 13}
         elif endpoint == "/api/workspaces":
             response = {"workspaces": [{"id":61,"name":"Synthetic studio","role":"editor"}],
                         "assignment_members": [{"id":13,"workspace_id":61,"is_me":True,"role":"editor","status":"active"}]}
@@ -140,6 +151,31 @@ def run(browser, width, dark, mode):
         expect(page.locator("#p-date")).to_have_value(date)
         expect(page.locator("#p-status")).to_have_value("draft")
         assert all(not (verb == "POST" and "/api/copilot/" not in route) for verb,route,_ in requests)
+        page.go_back()
+        expect(surface).to_be_visible()
+        field.fill("Save last reply as a draft")
+        send.click()
+        review = page.get_by_role("dialog", name="Review Team draft")
+        expect(review).to_contain_text("Synthetic studio")
+        expect(review).to_contain_text("Ready for a calmer launch.")
+        review.get_by_role("button",name="Cancel").click()
+        assert not draft_keys
+        surface.get_by_role("button",name="Save as Team draft").last.click()
+        review.get_by_role("combobox",name="Platform").select_option("Instagram")
+        button = review.get_by_role("button",name="Save draft",exact=True)
+        button.click()
+        expect(review.get_by_role("status")).to_contain_text("Retry with the same platform")
+        button.click()
+        expect(surface.get_by_role("status")).to_contain_text("Draft saved in Synthetic studio")
+        expect(review).to_be_hidden()
+        surface.get_by_role("button",name="Open Team draft in Queue").click()
+        expect(page.locator("#s-queue")).to_be_visible()
+        row = page.locator("#posts [data-post-id]").filter(has_text="Ready for a calmer launch.")
+        expect(row).to_contain_text("No date")
+        expect(row).to_contain_text("Draft")
+        expect(page.locator("#q-workspace")).to_have_value("61")
+        assert len(drafts) == 1 and len(set(draft_keys)) == 1
+        assert all(route.startswith("/api/copilot/") or route == "/api/posts" for verb, route, _ in requests if verb == "POST")
     assert not errors, errors
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.close()
@@ -148,9 +184,9 @@ def run(browser, width, dark, mode):
 if __name__ == "__main__":
     with sync_playwright() as p:
         chrome = p.chromium.launch(executable_path=BROWSER, args=["--no-sandbox", "--disable-dev-shm-usage"])
-        for width in (320, 390, 768, 1440):
-            for dark in (False, True):
-                for mode in ("local", "current", "offline", "old"):
+        for width in tuple(map(int, os.getenv("ASSISTANT_QA_WIDTHS","320,390,768,1440").split(","))):
+            for dark in ((False,) if os.getenv("ASSISTANT_QA_LIGHT_ONLY") else (False, True)):
+                for mode in os.getenv("ASSISTANT_QA_MODES", "local,current,offline,old").split(","):
                     run(chrome, width, dark, mode)
                     print(f"PASS {width}, {'dark' if dark else 'light'}, {mode}", flush=True)
         chrome.close()

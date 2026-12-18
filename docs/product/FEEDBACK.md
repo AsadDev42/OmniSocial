@@ -156,3 +156,7 @@ Keep a task in its natural location and link there only where the link helps the
 ### Dec 19 — Ask for work, find support, cut jargon
 
 Give Assistant and Help and support clear sidebar entries without moving Inbox into Comments. Keep the approved logo. Check real click-to-result journeys and fix overlap or hidden controls; visual polish alone does not count. Do not show a default “Local mode” or “Saved on this device” badge. Explain sign-in and sync requirements where the user needs them.
+
+### Dec 19 — Competitor flows across the product, not only AI
+
+Use the ten named competitors to compare the real workflows end to end, including setup, Compose, Calendar, Inbox and separate Comments, analytics, team roles and approvals, and mobile navigation. AI should do usable work, with exact scope and action confirmation; do not call all actions complete just because chat or draft saving works.

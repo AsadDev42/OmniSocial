@@ -52,7 +52,11 @@ with sync_playwright() as pw:
     f=root/(u.path.strip('/') or 'index.html');return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
    c.route('**/*',route);return c
   c=ctx(a,owner);p=c.new_page();p.goto(URL+'#composer');L=p.locator
-  L('#p-text').fill('QA Personal assignment');L('#p-add-employee').click()
+  def expose_schedule():
+   menu=L('#composer-schedule')
+   if menu.get_attribute('open') is None:
+    menu.locator('summary').click()
+  L('#p-text').fill('QA Personal assignment');expose_schedule();L('#p-add-employee').click()
   expect(L('#emp-form-hint')).to_contain_text('This does not send an invitation')
   L('#emp-name').fill('QA Local Alex');L('#emp-email').fill(active);L('#emp-save').click()
   expect(L('#p-text')).to_have_value('QA Personal assignment')
@@ -61,17 +65,17 @@ with sync_playwright() as pw:
   personal=L('#posts .item').filter(has_text='QA Personal assignment');expect(personal).to_contain_text('QA Local Alex')
   p.reload();expect(personal).to_contain_text('QA Local Alex')
   personal.get_by_role('button',name='Edit').click();expect(L('#p-assignee')).to_have_value(aid)
-  L('#p-add-employee').click();L('#emp-name').fill('QA Local Blake');L('#emp-save').click()
+  expose_schedule();L('#p-add-employee').click();L('#emp-name').fill('QA Local Blake');L('#emp-save').click()
   bid=L('#p-assignee').input_value();assert bid!=aid;L('#add-post-btn').click()
   p.goto(URL+'#team');bl=L('#emp-list .item').filter(has_text='QA Local Blake');bl.get_by_role('button',name='View posts').click()
   expect(L('#q-assignee')).to_have_value(bid);expect(personal).to_contain_text('QA Local Blake')
   p.reload();expect(L('#q-assignee')).to_have_value(bid);print(w,'local assignee filter survives reload',flush=True)
-  personal.get_by_role('button',name='Edit').click();L('#p-assignee').select_option('');L('#add-post-btn').click();p.goto(URL+'#queue');expect(personal).to_have_count(0)
+  personal.get_by_role('button',name='Edit').click();expose_schedule();L('#p-assignee').select_option('');L('#add-post-btn').click();p.goto(URL+'#queue');expect(personal).to_have_count(0)
   L('#q-clear-filters').click();expect(personal).to_be_visible();expect(personal).not_to_contain_text('QA Local Blake')
   roster=rpc('GET','workspaces',token=a)['assignment_members']
   member_id=next(r['id'] for r in roster if r['workspace_id']==ws and r['name']==active.split('@')[0].title())
   own_id=next(r['id'] for r in roster if r['workspace_id']==ws and r['is_me'])
-  p.goto(URL+'#composer');L('#p-workspace').select_option(str(ws));L('#p-text').fill('QA Shared assignment exact')
+  p.goto(URL+'#composer');expose_schedule();L('#p-workspace').select_option(str(ws));L('#p-text').fill('QA Shared assignment exact')
   L('#p-assignee').select_option(str(member_id))
   expect(L('#p-assignee-hint')).to_contain_text('Assigned to me')
   labels=' '.join(L('#p-assignee option').all_text_contents())
@@ -96,16 +100,17 @@ with sync_playwright() as pw:
     expect(q.locator('#posts .item')).to_have_count(1)
     q.reload();expect(q.locator('#q-assignee')).to_have_value('mine')
     qcard.get_by_role('button',name='Edit').click();expect(q.locator('#p-assignee')).to_be_disabled()
+    if not q.locator('#p-comment').is_visible(): q.locator('#composer-first-comment > summary').click()
     q.locator('#p-comment').fill('Assigned editor worked on draft')
     q.locator('#add-post-btn').click();expect(q.locator('#toast')).to_contain_text('Team post saved')
    if e==viewer:
     qcard.get_by_role('button',name='View post').click();expect(q.locator('#readonly-post')).to_be_visible()
    z.close()
   p.reload();expect(shared).to_contain_text('Assigned editor worked on draft')
-  shared.get_by_role('button',name='Edit').click();L('#p-assignee').select_option(str(own_id));L('#add-post-btn').click()
+  shared.get_by_role('button',name='Edit').click();expose_schedule();L('#p-assignee').select_option(str(own_id));L('#add-post-btn').click()
   expect(L('#toast')).to_contain_text('Team post saved');p.goto(URL+'#queue')
   expect(shared).to_contain_text(owner.split('@')[0].title())
-  shared.get_by_role('button',name='Edit').click();L('#p-assignee').select_option('');L('#add-post-btn').click()
+  shared.get_by_role('button',name='Edit').click();expose_schedule();L('#p-assignee').select_option('');L('#add-post-btn').click()
   expect(L('#toast')).to_contain_text('Team post saved');p.goto(URL+'#queue')
   expect(shared.locator('.assignee')).to_have_count(0)
   assert not denied,denied

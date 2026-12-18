@@ -863,3 +863,7 @@ The [main release review](MAIN-VERIFICATION.md) reconciles the three older overl
 ### r337 — Assistant and support entry points
 
 Added private AI Assistant chat over optional server-side Ollama, exact shortcuts to common workflows, and same-scope Compose handoff. Moved the existing Support desk from the profile menu to Workspace, made all Campaigns tools visible on narrow screens, and removed the default signed-out storage badge while keeping sign-in and sync instructions where needed. See [scope and acceptance evidence](QA-ASSISTANT-SUPPORT.md).
+
+### r338 — Review a Team draft from AI Assistant
+
+Assistant can now save a selected reply as a Team draft using the same posts API and role rules as Queue, without copying it to another form. Review shows the exact caption and Team and requires a platform. Save has safe retries and never schedules or sends. Personal still uses Compose. The full [ten-competitor workspace flow audit](COMPETITOR-WORKSPACE-FLOW-AUDIT.md) also informed the clearer Team scope in Compose; the remaining scheduling, account, reports and messaging action gates are listed separately.

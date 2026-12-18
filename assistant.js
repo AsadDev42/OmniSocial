@@ -137,9 +137,106 @@
       settle(s);
     }
   }
+  const isReply = entry => entry?.role === "assistant" && entry.provider === "ollama" &&
+    entry.metadata?.action === "chat" && typeof entry.content === "string" && entry.content.trim();
+  const validReply = entry => isReply(entry) && /^cmsg_[a-f0-9]{16}$/.test(entry.id);
+  const draftPlats = () => (hooks()?.getPlatforms?.() || []).map(p => p.name)
+    .filter(name => name && name !== "WhatsApp Business");
+  const canDraft = s => Boolean(s.ws && s.writable && hooks()?.assistantTeamQueueReady?.(s.ws));
+
+  function reviewDraft(s, entry, opener) {
+    if (!current(s) || !validReply(entry) || s.busy || !canDraft(s)) {
+      s.notice = "Saving from chat needs a writable Team with a verified connection. Use Compose for other drafts.";
+      render();
+      return;
+    }
+    const dialog = make("dialog", "ask assistant-draft");
+    const body = make("form", "ask-pad");
+    const title = make("h2", "sheet-title", "Review Team draft");
+    title.id = "assistant-draft-title";
+    dialog.setAttribute("aria-labelledby", title.id);
+    const caption = make("p", "assistant-draft-copy", entry.content);
+    const field = make("label", "flabel", "Platform");
+    const select = make("select");
+    select.required = true;
+    const placeholder = make("option", "", "Choose a platform");
+    placeholder.value = "";
+    select.append(placeholder);
+    for (const name of draftPlats()) select.append(make("option", "", name));
+    field.append(select);
+    const note = make("p", "desc", s.name + " · No account, date or time will be set. Nothing will publish.");
+    const status = make("p", "desc");
+    status.setAttribute("role", "status");
+    const actions = make("div", "ask-actions");
+    const cancel = button("Cancel", "ghost", () => dialog.close());
+    const save = button("Save draft", "btn");
+    save.type = "submit";
+    actions.append(cancel, save);
+    body.append(title, note, caption, field, status, actions);
+    dialog.append(body);
+    root.append(dialog);
+    let saving = false;
+    dialog.addEventListener("cancel", e => { if (saving) e.preventDefault(); });
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      if (opener?.isConnected) opener.focus();
+    });
+    body.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!current(s) || !dialog.open || !root.classList.contains("active") ||
+        !canDraft(s) || saving || !draftPlats().includes(select.value)) return;
+      const platform = select.value;
+      const exactText = entry.content.trim();
+      const key = "assistant-draft:" + entry.id + ":" + platform;
+      saving = true;
+      select.disabled = save.disabled = cancel.disabled = true;
+      status.textContent = "Saving draft…";
+      try {
+        const result = await hooks().beFetch("/api/posts", {
+          method: "POST", headers: { "Idempotency-Key": key },
+          body: JSON.stringify({ platform, text: exactText, workspace_id: s.ws, status: "draft" }),
+        });
+        if (!current(s) || !dialog.open || !root.classList.contains("active")) return;
+        if (!Number.isSafeInteger(result?.id) || result.id <= 0 || result.workspace_id !== s.ws ||
+            result.platform !== platform || result.text !== exactText || result.status !== "draft" || result.date || result.time || result.account) {
+          status.textContent = "The server did not confirm this exact unscheduled draft. Review Queue before retrying.";
+          return;
+        }
+        s.savedDraft = { id: result.id, platform, workspace: s.ws };
+        s.notice = "Draft saved in " + s.name + ". Nothing published.";
+        dialog.close();
+        render();
+        root.querySelector(".assistant-draft-result button")?.focus();
+      } catch (error) {
+        if (current(s) && dialog.open) status.textContent =
+          error.status === 403 ? "Your Team no longer allows saving this draft." :
+          "Draft save not confirmed. Retry with the same platform to avoid a duplicate.";
+      } finally {
+        saving = false;
+        if (current(s) && dialog.open) {
+          save.disabled = cancel.disabled = false;
+          // Keep the same idempotent selection after an uncertain network result.
+          save.focus();
+        }
+      }
+    });
+    dialog.showModal();
+    select.focus();
+  }
+
   async function submit(s, value) {
     const content = value.trim();
     if (!current(s) || s.busy || !content) return;
+    if (/^(?:please )?save (?:the )?(?:last|latest) reply as (?:a )?(?:team )?draft[.!]?$/i.test(content)) {
+      const entry = s.messages.findLast(validReply);
+      if (!entry) {
+        s.notice = "Ask for a caption first, then review it before saving.";
+        render();
+      } else {
+        reviewDraft(s, entry, document.activeElement);
+      }
+      return;
+    }
     const route = shortcut(content);
     if (route) {
       s.shortcut = route;
@@ -238,10 +335,11 @@
       for (const entry of s.messages.filter(m => m && ["user", "assistant"].includes(m.role))) {
         const row = make("li");
         row.append(make("strong", "", entry.role === "user" ? "You" : label), make("p", "", entry.content));
-        if (entry.role === "assistant" && entry.provider === "ollama" && entry.metadata?.action === "chat" && s.writable && entry.content) {
+        if (isReply(entry) && s.writable) {
           row.append(button("Use text in Compose", "ghost", () => {
             if (current(s)) void hooks().useAssistantCaption(entry.content, s.ws);
           }));
+          if (validReply(entry) && canDraft(s)) row.append(button("Save as Team draft", "ghost", e => reviewDraft(s, entry, e.currentTarget)));
         }
         log.append(row);
       }
@@ -261,6 +359,13 @@
       section.append(result);
     }
 
+    if (s.savedDraft) {
+      const saved = make("p", "assistant-draft-result");
+      saved.append(button("Open Team draft in Queue", "ghost", () => {
+        if (current(s)) void hooks().openAssistantTeamDraft(s.savedDraft);
+      }));
+      section.append(saved);
+    }
     const form = make("form", "assistant-form");
     const field = make("label", "flabel", "Message");
     const input = make("textarea");

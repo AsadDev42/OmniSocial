@@ -38,6 +38,7 @@ Start with the [current A–Z revamp plan](REVAMP-ROADMAP.md) and the [owner flo
 Existing [acceptance matrix](../../STUDIO-FLOW-REQUIREMENTS.md), [design tokens and components](../../STUDIO-SYSTEM.md), [review ledger](../../REVAMP-48-REVIEW.md), [capability list](../../REQUIREMENTS.md), [platform rules](../../FLOW-LOGIC.md) and [OpenSpec](../../openspec/) remain useful references. Do not overwrite earlier QA evidence with new counts. Update this index and the relevant product/QA/spec files in the same PR as any behavior change. If two documents disagree, reconcile against the latest owner feedback and the current code, and record what is **required** separately from what is **implemented**.
 
 [First-run action inventory](ACTIONS.md) covers desktop and mobile navigation.
+[Competitor workspace flow audit](COMPETITOR-WORKSPACE-FLOW-AUDIT.md) compares all ten requested competitors and records action acceptance gates.
 
 ### WhatsApp phone search
 

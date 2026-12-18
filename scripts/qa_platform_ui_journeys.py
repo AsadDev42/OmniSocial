@@ -82,6 +82,8 @@ def run(browser, width, dark, thorough, locale="en"):
         page.locator(btn).press("Enter")
         pop = page.locator(panel)
         expect(pop).to_be_visible()
+        if panel == "#header-profile-menu":
+            expect(pop.locator('[data-profile-act="accounts"],[data-profile-act="team"]')).to_have_count(0)
         ok = pop.evaluate("""p=>{
             const r=p.getBoundingClientRect(), h=document.querySelector('header.app-header').getBoundingClientRect();
             const bar=document.querySelector('#bottomnav').getBoundingClientRect();

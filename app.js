@@ -11222,7 +11222,9 @@ function renderPreview(){
   const scheduleContext=document.getElementById("composer-schedule-context");
   if(scheduleContext){
     const status=document.getElementById("p-status").value;
-    scheduleContext.textContent=[STATUS_LABEL[status]||"Draft",date&&date+" · "+scheduleLabel(previewSchedule)].filter(Boolean).join(" · ");
+    const target=serverId(document.getElementById("p-workspace").value);
+    const scope=target?(workspaces.find(w=>w.id===target)?.name||"Team"):"Personal";
+    scheduleContext.textContent=[scope,STATUS_LABEL[status]||"Draft",date&&date+" · "+scheduleLabel(previewSchedule)].filter(Boolean).join(" · ");
   }
   document.getElementById("pv-when").textContent=date?("Schedule: "+date+" · "+scheduleLabel(previewSchedule)
     +(clockProblem(previewSchedule)?" · Check time":"")):"No date";
@@ -11925,6 +11927,28 @@ function renderLibrary(){
   setCount("lib-count",omitted
     ?"Showing "+shown+" of "+(shown+omitted)+(q?" matching items.":" items.")+" Search by name or text to narrow the list."
     :q?plural(shown,"matching item","matching items"):"");
+}
+function assistantTeamQueueReady(team){
+  return Boolean(backend.token&&team&&team===workspaceId&&
+    ["owner","admin","editor"].includes(workspaceRole(team))&&!needsWorkspaceSetup("queue"));
+}
+async function openAssistantTeamDraft(receipt){
+  const {workspace,id}=receipt||{};
+  if(currentSection!=="assistant"||!serverId(id)||!assistantTeamQueueReady(workspace))return;
+  const epoch=authEpoch,scope=personalSyncScope();
+  await mergeTeamPosts();
+  if(epoch!==authEpoch||scope!==personalSyncScope()||currentSection!=="assistant"||!assistantTeamQueueReady(workspace))return;
+  const draft=posts.find(p=>p.server_id===id&&p.workspace_id===workspace);
+  openSection("queue");
+  if(currentSection!=="queue"||!document.getElementById("s-queue").classList.contains("active"))return;
+  clearQueueFilters(false);
+  document.getElementById("q-workspace").value=String(workspace);
+  document.getElementById("q-filter").value=draft&&draft.status!=="draft"?draft.status:"draft";
+  document.getElementById("q-sort").value="new";
+  renderPosts();
+  const row=draft&&document.querySelector('#posts [data-post-id="'+numId(draft.id)+'"]');
+  if(row){row.tabIndex=-1;row.focus();}
+  else toast("Draft saved on the server. Refresh Queue if it isn't listed.");
 }
 async function useAssistantCaption(caption, workspace){
   const requested=Number(workspace)||null;
@@ -14663,7 +14687,7 @@ async function applyWebsiteDraft(){
     openSettings:focus=>openSettings(focus),openSupportDesk,
     toast,
     askConfirm,
-    saveComposerDraft,useAssistantCaption,
+    saveComposerDraft,useAssistantCaption,assistantTeamQueueReady,openAssistantTeamDraft,
     renderPreview,
     updateCount,
     paintTzHint,
