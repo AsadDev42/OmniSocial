@@ -1035,7 +1035,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 @media(max-width:740px){
  #s-sites #site-new-project .site-project-choices{grid-template-columns:1fr}
  #s-sites #sites-mounted .site-project-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- #s-sites .site-project-toolbar #site-add-page{grid-column:1/-1;justify-self:start}
+ #s-sites .site-project-toolbar .site-page-actions{grid-column:1/-1;justify-self:start}
  #s-sites .site-back-editor{display:inline-flex;min-block-size:44px;align-items:center}
 }
 @media(max-width:359px){

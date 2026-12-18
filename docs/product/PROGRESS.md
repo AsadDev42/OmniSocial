@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Remove an exact page or step in Sites & Funnels
+
+- [Page removal QA](QA-SITE-REMOVE-PAGE.md): one confirmed page can leave the draft and export without deleting its project or saved versions. The final product-wide QA pass is deferred by the owner.
+
 ## Dec 18 — Fresh checklist evidence for all 19 build/redesign rows
 
 - [r319 acceptance sweep](QA-ACCEPTANCE-SWEEP-R319.md): 36 local suites, exact Docker restart and restore in CI, 17 live sitemap URLs, and alternate-engine route smoke. Fixed two stale WhatsApp QA selectors; no runtime behavior change.

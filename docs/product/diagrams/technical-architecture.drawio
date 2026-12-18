@@ -26,7 +26,7 @@
     <mxCell id="cl_app" value="Local-First App (index.html)&lt;br&gt;&lt;small&gt;16 Screens · Geist · Light/Dark&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_client">
       <mxGeometry x="330" y="50" width="220" height="65" as="geometry"/>
     </mxCell>
-    <mxCell id="cl_store" value="Local Storage + SW&lt;br&gt;&lt;small&gt;IndexedDB 100MB · sw.js r319&lt;/small&gt;" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#B9A6F0;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_client">
+    <mxCell id="cl_store" value="Local Storage + SW&lt;br&gt;&lt;small&gt;IndexedDB 100MB · sw.js r320&lt;/small&gt;" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#B9A6F0;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="c_client">
       <mxGeometry x="640" y="46" width="210" height="72" as="geometry"/>
     </mxCell>
     <mxCell id="ae3" value="Tokens" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#8A94A6;fontColor=#5A626E;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="cl_web" target="cl_app" parent="c_client">

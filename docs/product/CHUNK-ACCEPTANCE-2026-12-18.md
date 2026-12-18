@@ -145,3 +145,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 [Separate workspace pages](QA-COMMENTS-INBOX-ROUTES.md) keep Comments out of Inbox and make WhatsApp's sign-in path direct. Use the [live checklist](LIVE-ACCEPTANCE-CHECKLIST.md) to close the provider rows in order. Availability of the app pages does not mean a real WhatsApp conversation was received, a live post was published or account analytics were synced.
 
 - [WhatsApp sign-in return](QA-WHATSAPP-SIGN-IN-RETURN.md): connected entry no longer requires a second navigation click; verified with synthetic workspace roles. Provider acceptance remains open.
+
+- [Exact page and funnel-step removal](QA-SITE-REMOVE-PAGE.md), row 27: local editing and export now remove only the confirmed page and protect previous versions. Hosted publishing and broader acceptance remain separate.

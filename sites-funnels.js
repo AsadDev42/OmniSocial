@@ -794,7 +794,10 @@
             <label for="site-page-select">Page or step</label>
             <select id="site-page-select" aria-label="Select page or funnel step"></select>
           </div>
-          <button type="button" class="ghost small" id="site-add-page">+ Add page / step</button>
+          <div class="row site-page-actions" role="group" aria-label="Page actions">
+            <button type="button" class="ghost small" id="site-add-page">+ Add page / step</button>
+            <button type="button" class="plain small danger-text" id="site-remove-page" disabled>Remove page</button>
+          </div>
         </div>
         <p class="mod-notice" id="site-selection-notice" role="status" hidden></p>
         <div class="row site-file-actions" role="group" aria-label="Version and export">
@@ -947,11 +950,14 @@
       const proj = currentProject();
       if (!proj) return;
       if (proj.pages.length >= MAX_PAGES) return toast(`This project can hold ${MAX_PAGES} pages or steps. Start another project to add more.`);
-      const n = proj.pages.length + 1;
+      let n = proj.pages.length + 1;
+      const prefix = proj.kind === "funnel" ? "step-" : "page-";
+      const usedSlugs = new Set(proj.pages.map(page => String(page.slug || "").trim().toLowerCase()));
+      while (usedSlugs.has(prefix + n)) n++;
       const pg = {
         id: uid("pg"),
         title: proj.kind === "funnel" ? "Step " + n : "Page " + n,
-        slug: (proj.kind === "funnel" ? "step-" : "page-") + n,
+        slug: prefix + n,
         seoDesc: "", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.hero()], customHtml: "", customCss: "", customJs: ""
       };
       const prevPageId = activePageId;
@@ -962,6 +968,35 @@
         return toast(siteSaveError("Could not save the new page. Browser storage is unavailable or full."));
       }
       rememberSelection(); render(); toast("Added " + pg.title);
+    });
+
+    $("site-remove-page").addEventListener("click", async () => {
+      const proj = currentProject(), pg = currentPage();
+      if (!proj || !pg || proj.pages.length < 2 || typeof askConfirm !== "function") return;
+      const kind = proj.kind === "funnel" ? "step" : "page";
+      if ($("site-form-review").dataset.unsaved) return toast("Copy your unsaved edits before removing this " + kind + ".");
+      const openedOn = siteSnapshot;
+      const agreed = await askConfirm(`Remove ${kind} "${pg.title || "Untitled"}" (/${pg.slug || "untitled"}) from this draft? Saved versions are unchanged.`,
+        { safeDefault: true, okLabel: "Remove " + kind });
+      if (!agreed) return;
+      if (currentProject() !== proj || currentPage() !== pg || siteSnapshot !== openedOn || proj.pages.length < 2)
+        return toast("The selected page changed. Review it before removing anything.");
+      const index = proj.pages.indexOf(pg);
+      if (index < 0) return;
+      const previousPages = proj.pages, previousPage = activePageId, previousCompare = abCompare;
+      proj.pages = previousPages.filter(page => page !== pg);
+      activePageId = proj.pages[Math.min(index, proj.pages.length - 1)].id;
+      abCompare = false;
+      if (!save()) {
+        proj.pages = previousPages;
+        activePageId = previousPage;
+        abCompare = previousCompare;
+        return toast(siteSaveError("This " + kind + " was not removed. Browser storage is unavailable or full."));
+      }
+      rememberSelection();
+      render();
+      $("site-page-select").focus();
+      toast((kind === "step" ? "Step" : "Page") + " removed from this draft.");
     });
 
     $("site-publish-btn").addEventListener("click", () => {
@@ -1404,6 +1439,10 @@
       ? "The selected project is no longer available. Choose a project before editing or downloading."
       : "The selected page or step is no longer available. Choose a page or step before editing or downloading.";
     $("site-selected-editor").hidden = missing;
+    const removePage = $("site-remove-page");
+    removePage.textContent = proj?.kind === "funnel" ? "Remove step" : "Remove page";
+    removePage.disabled = missing || proj.pages.length < 2;
+    removePage.title = !missing && removePage.disabled ? "Keep at least one page or step in the project" : "";
     for (const id of ["site-add-page", "site-publish-btn", "site-download-btn", "site-download-project", "site-delete-proj"])
       $(id).disabled = missing;
     $("site-project-select").innerHTML = (!proj ? '<option value="">Choose a project</option>' : "")
