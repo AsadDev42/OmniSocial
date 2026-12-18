@@ -125,39 +125,34 @@
         <input type="search" id="wa-inbox-search" aria-label="Search conversations" placeholder="Search conversations" autocomplete="off" spellcheck="false">
       </div>
       <div class="wa-inbox-grid" id="wa-inbox-grid" hidden>
-        <section aria-labelledby="wa-inbox-list-title">
+        <section class="wa-list-pane" aria-labelledby="wa-inbox-list-title">
           <h3 id="wa-inbox-list-title">Conversations</h3>
           <ul id="wa-inbox-list" class="wa-inbox-list"></ul>
           <button type="button" class="ghost small" id="wa-conversations-older" aria-controls="wa-inbox-list" hidden>Load older conversations</button>
           <p id="wa-conversations-page-status" class="meta-text" role="status" hidden></p>
         </section>
-        <section aria-labelledby="wa-inbox-thread-title">
+        <section class="wa-thread-pane" aria-labelledby="wa-inbox-thread-title">
+          <button type="button" class="plain wa-back-to-list" id="wa-back-to-list">Back to conversations</button>
           <h3 id="wa-inbox-thread-title" tabindex="-1">Conversation</h3>
           <div class="wa-thread-bar" id="wa-thread-bar" hidden>
-            <label>Assigned to <select id="wa-assign-select" aria-label="Assign conversation to teammate"></select></label>
             <span id="wa-bot-badge"></span>
             <span class="mod-badge" id="wa-resolved-badge" hidden>Resolved</span>
             <span class="wa-csw-pill" id="wa-csw-pill" hidden></span>
             <button type="button" class="ghost small" id="wa-takeover-btn" aria-pressed="false" aria-describedby="wa-takeover-error">Take over</button>
-            <button type="button" class="ghost small" id="wa-resolve-btn" aria-pressed="false">Resolve</button>
-            <button type="button" class="plain" id="wa-log-contact-btn">Save to Contacts</button>
+            <details class="wa-thread-more" id="wa-thread-more">
+              <summary>Conversation actions</summary>
+              <div class="wa-thread-options">
+                <label>Assigned to <select id="wa-assign-select" aria-label="Assign conversation to teammate"></select></label>
+                <button type="button" class="ghost small" id="wa-resolve-btn" aria-pressed="false">Resolve</button>
+                <button type="button" class="plain" id="wa-log-contact-btn">Save to Contacts</button>
+              </div>
+            </details>
           </div>
           <p id="wa-takeover-error" class="mod-notice" role="status" hidden></p>
           <p id="wa-inbox-thread-state" role="status">Select a conversation</p>
           <button type="button" class="ghost small" id="wa-history-older" aria-controls="wa-inbox-thread" hidden>Load older messages</button>
           <p id="wa-history-status" class="meta-text" role="status" hidden></p>
           <ol id="wa-inbox-thread" class="wa-inbox-thread"></ol>
-          <div class="wa-whisper-note mt3" id="wa-whisper-box" hidden>
-            <div class="wa-reply-row">
-              <label class="flabel nomargin" for="wa-whisper-input">Internal team note</label>
-              <span class="meta-text" id="wa-whisper-scope">Never sent to the customer · Local inbox only</span>
-            </div>
-            <textarea id="wa-whisper-input" placeholder="Leave a handoff note" aria-describedby="wa-whisper-scope wa-whisper-status"></textarea>
-            <div class="wa-reply-row">
-              <p class="meta-text nomargin" id="wa-whisper-status" role="status" hidden></p>
-              <button type="button" class="ghost small" id="wa-whisper-add-btn">Add internal note</button>
-            </div>
-          </div>
           <form class="wa-reply-box" id="wa-reply-form" hidden>
             <div class="mod-notice" id="wa-billing-guard" role="status" hidden></div>
             <div class="wa-reply-row">
@@ -171,6 +166,20 @@
               <button type="submit" class="btn" id="wa-reply-send-btn" aria-describedby="wa-billing-guard wa-reply-mode-hint wa-draft-save-error" disabled>Send reply</button>
             </div>
           </form>
+          <details class="wa-thread-extra" id="wa-note-tools"><summary>Internal note</summary>
+          <div class="wa-whisper-note mt3" id="wa-whisper-box" hidden>
+            <div class="wa-reply-row">
+              <label class="flabel nomargin" for="wa-whisper-input">Internal team note</label>
+              <span class="meta-text" id="wa-whisper-scope">Never sent to the customer · Local inbox only</span>
+            </div>
+            <textarea id="wa-whisper-input" placeholder="Leave a handoff note" aria-describedby="wa-whisper-scope wa-whisper-status"></textarea>
+            <div class="wa-reply-row">
+              <p class="meta-text nomargin" id="wa-whisper-status" role="status" hidden></p>
+              <button type="button" class="ghost small" id="wa-whisper-add-btn">Add internal note</button>
+            </div>
+          </div>
+          </details>
+          <details class="wa-thread-extra" id="wa-reply-tools"><summary>Saved replies</summary>
           <div class="wa-saved-replies" id="wa-saved-replies" hidden>
             <div class="wa-reply-row">
               <div><strong>Saved replies</strong> <span class="meta-text" id="wa-sr-count"></span></div>
@@ -201,6 +210,7 @@
             </div>
             <div id="wa-sr-list" class="list"></div>
           </div>
+          </details>
         </section>
       </div>
     </section>
@@ -209,8 +219,10 @@
   const page = $("s-whatsapp");
   const inboxPage = $("s-inbox"), reader = $("wa-inbox");
   const setupMethods = document.createElement("div");
-  setupMethods.className = "wa-setup";
-  setupMethods.innerHTML = '<h2>Connect WhatsApp</h2><p><strong>WhatsApp Business app</strong></p><p class="hintline">Phone confirmation through Meta is not available in this deployment. A personal WhatsApp Web code cannot connect this inbox.</p><p><strong>Meta Cloud API</strong></p><p class="hintline">Use the Companion dashboard to connect an eligible business number. The URL check below does not connect an account.</p><button type="button" class="ghost">Review Meta Cloud API setup</button>';
+  setupMethods.className = "wa-connection-methods";
+  setupMethods.innerHTML = `<h2>Connect a WhatsApp number</h2>
+    <div class="wa-method"><div><h3>Meta Cloud API</h3><p class="hintline">For an eligible Business number. Set it up in the Companion dashboard.</p></div><button type="button" class="ghost">Open setup instructions</button></div>
+    <div class="wa-method"><div><h3>Confirm on your phone</h3><p class="hintline">Not available here yet. Personal WhatsApp Web does not connect this inbox.</p></div></div>`;
   const serviceSetup = $("wa-companion");
   serviceSetup?.before(setupMethods);
   setupMethods.querySelector("button").addEventListener("click", () => {
@@ -1324,6 +1336,8 @@
   }
 
   function resetThread(message = "Select a conversation") {
+    delete reader.dataset.threadView;
+    for (const id of ["wa-thread-more", "wa-note-tools", "wa-reply-tools"]) $(id).open = false;
     threadEpoch++;
     loadedThread = null;
     paintHistory(null);
@@ -1465,16 +1479,14 @@
       button.type = "button";
       button.dataset.conversation = row.id;
       button.append(node("strong", name(row)));
-      if (isRowResolved(row)) button.append(node("span", "Resolved", "mod-badge ok"));
+      if (isRowResolved(row)) button.append(node("span", "Resolved", "meta-text"));
       if (row.assignee) button.append(node("span", "Assigned: " + row.assignee +
-        (row.assigneeState === "inactive" ? " (inactive)" : ""), "mod-badge accent"));
+        (row.assigneeState === "inactive" ? " (inactive)" : ""), "meta-text"));
       if (row.humanTakeover) button.append(localMode
         ? node("span", "Test takeover", "meta-text")
-        : node("span", "Human takeover", "mod-badge warn"));
+        : node("span", "Human takeover", "meta-text"));
       const csw = computeCsw(row);
-      if (csw.shortLabel) {
-        button.append(node("span", csw.shortLabel, "wa-csw-pill" + (csw.pillCls ? " " + csw.pillCls : "")));
-      }
+      if (csw.state === "closed" && csw.shortLabel) button.append(node("span", csw.shortLabel, "meta-text"));
       const n = Number(row.unreadCount);
       if (!isRowResolved(row) && Number.isSafeInteger(n) && n > 0) button.append(node("span", n + " unread", "meta-text"));
       const noteCount = localMode ? getWhisperNotes(row).length : 0;
@@ -1490,11 +1502,39 @@
     mark();
   }
 
+  $("wa-back-to-list").addEventListener("click", () => {
+    delete reader.dataset.threadView;
+    const previousRow = [...list.querySelectorAll("button[data-conversation]")]
+      .find(button => button.dataset.conversation === selected);
+    (previousRow || searchInput).focus();
+  });
+
   async function showThread(row, focus = false) {
     if (!idOk(row.id) || !rows.includes(row)) return;
     const switched = selected !== row.id;
+    if (focus && switched && selected) {
+      const prior = selected, ctx = auth(), visit = epoch;
+      const currentRow = rows.find(item => item.id === prior);
+      const saved = localMode ? currentRow?.draft : loadServerDrafts()[draftKey(prior)];
+      const dirtyReply = replyText.value.trim() !== (saved?.body || "") ||
+        (Boolean(replyText.value.trim()) && tplSel.value !== (saved?.templateName || ""));
+      if (dirtyReply || whisperInput.value.trim()) {
+        const discard = await askConfirm("Switch conversations and discard the unsaved text? Save your draft first to keep it.",
+          { safeDefault: true, okLabel: "Discard and switch" });
+        if (!discard || visit !== epoch || selected !== prior || !readerActive() ||
+            (!localMode && !authorized(ctx)) || !rows.includes(row)) return;
+      }
+    }
+    if (focus && !switched && !reader.dataset.threadView && (localMode || loadedThread)) {
+      reader.dataset.threadView = "open";
+      title.focus({ preventScroll: true });
+      title.scrollIntoView({ block: "nearest" });
+      return; // Preserve the in-place composer instead of reloading it.
+    }
+    if (focus) reader.dataset.threadView = "open";
     selected = row.id;
     if (switched) {
+      for (const id of ["wa-thread-more", "wa-note-tools", "wa-reply-tools"]) $(id).open = false;
       tplSel.value = "";
       whisperInput.value = "";
       setNoteStatus();
@@ -1503,7 +1543,7 @@
     }
     mark();
     title.textContent = name(row);
-    if (focus) title.focus();
+    if (focus) { title.focus({ preventScroll: true }); title.scrollIntoView({ block: "nearest" }); }
     const resolved = isRowResolved(row);
     if (localMode) {
       if (switched) {
@@ -1617,7 +1657,7 @@
   });
   function refreshInbox(restore = "") {
     if (liveCurrent(liveInbox)) return updateLiveInbox(liveInbox, true);
-    if (page.getAttribute("aria-busy") !== "true") return picker.value && !localMode ? fetchList(restore) : enter();
+    if (reader.getAttribute("aria-busy") !== "true") return picker.value && !localMode ? fetchList(restore) : enter();
   }
   function paintLiveRows(open, messages) {
     const focused = document.activeElement;

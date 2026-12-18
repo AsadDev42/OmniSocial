@@ -147,11 +147,17 @@
     };
     const heading = anchor.querySelector("#manual-inbox-title");
     const intro = anchor.querySelector(".sub");
-    if (intro) intro.textContent = "Connected DMs and messages you log by hand.";
+    if (intro) intro.textContent = "Read connected messages or log a conversation by hand.";
+    const logHeading = create("h2", "Manual log", "sectitle in-manual-heading");
+    desk.before(logHeading);
+    let sourcesWereEligible = false;
     const reconcileSources = () => {
       if (heading && screen.classList.contains("active") && screen.dataset.inboxView !== "capture") heading.textContent = "Inbox";
-      toggle.hidden = Boolean(screen.dataset.inboxView);
-      if (toggle.hidden || !screen.classList.contains("active")) showSources(false);
+      toggle.hidden = logHeading.hidden = Boolean(screen.dataset.inboxView);
+      const eligible = !toggle.hidden && screen.classList.contains("active");
+      if (!eligible) showSources(false);
+      else if (!sourcesWereEligible) showSources(true);
+      sourcesWereEligible = eligible;
     };
     showSources(false);
     toggle.addEventListener("click", () => showSources(sources.hidden));
