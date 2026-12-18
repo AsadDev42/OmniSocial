@@ -70,7 +70,7 @@ with sync_playwright() as pw:
                 if slug:
                     assert len(page.locator("main .chapter-content").all()) > 0
                 assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), (width, theme, slug)
-                expect(page.get_by_role("navigation",name="Website").get_by_role("link",name="Open OmniSocial")).to_be_visible()
+                expect(page.get_by_role("navigation",name="Website").get_by_role("link",name="Sign in")).to_be_visible()
                 assert page.locator("main figure img").first.evaluate("img => img.decode().then(() => img.naturalWidth)") > 300
                 for anchor in page.locator(".chapter-index a").all():
                     assert page.locator(anchor.get_attribute("href")).count() == 1

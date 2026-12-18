@@ -1298,3 +1298,12 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
   /* Anchor below the header edge, not just below the shorter icon button. */
   header.app-header .shell-popover { inset-block-start: calc(100% + 19px); }
 }
+
+/* Immediate state feedback. The app and website do not use ambient motion. */
+:where(#bottomnav, #nav) button,
+:where(#more-sheet, #cmd) button {touch-action:manipulation}
+:where(#bottomnav, #nav) button:active {background-color:var(--color-surface-raised)}
+@media(prefers-reduced-motion:no-preference){
+  #more-sheet[open] #more-list {animation:workspace-menu-content-in 120ms var(--ease) both}
+  @keyframes workspace-menu-content-in {from {opacity:.88} to {opacity:1}}
+}

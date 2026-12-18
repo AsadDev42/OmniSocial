@@ -12,7 +12,7 @@ with sync_playwright() as pw:
    res=page.goto(base+route)
    assert res.ok,(w,route,res.status)
    expect(page.get_by_role('heading',level=1)).to_have_count(1)
-   expect(page.get_by_role('navigation',name='Website').get_by_role('link',name='Open OmniSocial',exact=True)).to_be_visible()
+   expect(page.get_by_role('navigation',name='Website').get_by_role('link',name='Sign in',exact=True)).to_be_visible()
    fig=page.locator('main figure.proof-shot img').first
    fig.scroll_into_view_if_needed()
    assert fig.evaluate('img => img.decode().then(()=>img.naturalWidth)')>300,(w,route)
@@ -36,7 +36,7 @@ with sync_playwright() as pw:
   page.get_by_role('tab',name='Queue').focus()
   page.keyboard.press('ArrowRight')
   expect(page.get_by_role('tabpanel',name='Calendar')).to_be_visible()
-  page.get_by_role('link',name='Try a draft',exact=True).click()
+  page.get_by_role('link',name='Try the preview',exact=True).click()
   page.locator('#try-text').fill('A private synthetic draft carried into Compose.')
   expect(page.locator('#try-card')).to_contain_text('A private synthetic draft')
   page.get_by_role('button',name='Continue in OmniSocial').click()

@@ -588,24 +588,6 @@
   gap: 24px clamp(24px, 4vw, 56px);
   padding-block: clamp(20px, 2.8vw, 36px) clamp(28px, 3.6vw, 44px);
   border-block-end: 0;
-  overflow: clip;
-}
-
-/* Keep optional 3D background strictly out of grid flow and calm behind left headline text */
-.site-press .marketing-home .home-intro > .hero-3d-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  opacity: 0.55;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.12) 34%, rgba(0, 0, 0, 0.85) 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.12) 34%, rgba(0, 0, 0, 0.85) 100%);
-}
-
-.site-press .marketing-home .home-intro > :not(.hero-3d-layer) {
-  position: relative;
-  z-index: 1;
 }
 
 /* Keep hero backdrop free of decorative dashed rings so typography and product proof stay crisp */
@@ -855,49 +837,6 @@
   background: var(--color-surface);
   border-color: var(--color-accent);
   color: var(--color-accent);
-}
-
-/* Safe non-clipping hero word motion */
-.site-press .marketing-home .home-motion-word {
-  display: inline-block;
-}
-
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .site-press .marketing-home .home-motion-word {
-    --word-delay: 0ms;
-    animation: home-word-rise 240ms var(--ease) var(--word-delay) 1 both;
-  }
-  .site-press .marketing-home .home-motion-word:nth-of-type(2) { --word-delay: 16ms; }
-  .site-press .marketing-home .home-motion-word:nth-of-type(3) { --word-delay: 32ms; }
-  .site-press .marketing-home .home-motion-word:nth-of-type(4) { --word-delay: 48ms; }
-  .site-press .marketing-home .home-title-detail .home-motion-word:nth-of-type(1) { --word-delay: 64ms; }
-  .site-press .marketing-home .home-title-detail .home-motion-word:nth-of-type(2) { --word-delay: 80ms; }
-  .site-press .marketing-home .home-title-detail .home-motion-word:nth-of-type(3) { --word-delay: 96ms; }
-  .site-press .marketing-home [data-home-reveal].home-revealed {
-    animation: home-heading-in 220ms var(--ease) 1 both;
-  }
-}
-
-@keyframes home-word-rise {
-  from {
-    transform: translateY(6px);
-    opacity: 0.85;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-
-@keyframes home-heading-in {
-  from {
-    transform: translateY(6px);
-    opacity: 0.72;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
 }
 
 /* ==========================================================================
@@ -3538,3 +3477,29 @@
     display: block;
   }
 }
+
+/* Responsive onboarding. Both actions use existing typography and tokens. */
+.site-press .marketing-home .intro-copy > .row {align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.site-press .marketing-home .intro-copy .row .home-preview-jump {min-block-size:44px;display:inline-flex;align-items:center;justify-content:center;padding-inline:var(--space-2)}
+.site-press .editorial-header .editorial-open {touch-action:manipulation}
+@media(max-width:360px){
+  .site-press .editorial-header .nav .logo .logo-lockup{inline-size:92px}
+  .site-press .editorial-header .nav nav .editorial-open{padding-inline:8px}
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-press .editorial-header details[open] > .nav-sheet,
+  .site-press .tour[data-preview-changed="true"] figure:not([hidden]) {
+    animation: product-interaction-in 130ms var(--ease) both;
+  }
+  @keyframes product-interaction-in {from {opacity:.87} to {opacity:1}}
+}
+
+/* Keep the most important site action in the hero, not in the chrome. */
+.site-press .editorial-header .nav nav .editorial-open {
+  color:var(--color-text);background:transparent;border-color:transparent;
+}
+.site-press .editorial-header .nav nav .editorial-open:hover {
+  color:var(--color-text);background:var(--color-surface-raised);
+}
+.site-press .home-intro .tour,
+.site-press .home-intro .tour-picker button[aria-pressed="true"] {box-shadow:none}

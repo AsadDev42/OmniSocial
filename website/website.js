@@ -400,6 +400,8 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
       useDesktopProof();
     });
     wireTabs(controls,function(selected){
+      if(selected.getAttribute("aria-pressed")==="true")return;
+      picker.closest(".tour").dataset.previewChanged="true";
       controls.forEach(function(button){
         button.setAttribute("aria-pressed",String(button===selected));
         document.getElementById(button.getAttribute("aria-controls")).hidden=button!==selected;
@@ -470,21 +472,6 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
     active.querySelector("summary").focus();
   });
   window.matchMedia("(max-width: 980px)").addEventListener("change",function(){closeExcept(null);});
-})();
-
-// Only headings animate. Main content is never hidden while waiting for the observer.
-(function(){
-  var home=document.querySelector(".marketing-home");
-  if(!home||!window.IntersectionObserver||!window.matchMedia||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  var observer=new IntersectionObserver(function(entries){
-    entries.forEach(function(entry){
-      if(!entry.isIntersecting)return;
-      entry.target.classList.add("home-revealed");
-      observer.unobserve(entry.target);
-    });
-  },{threshold:.35});
-  home.querySelectorAll("[data-home-reveal]").forEach(function(heading){observer.observe(heading);});
 })();
 
 // The public directory is readable without JS. Enhance its real rows rather

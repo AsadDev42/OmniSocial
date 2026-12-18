@@ -26,7 +26,7 @@ with sync_playwright() as pw:
   p.on('pageerror',lambda e:errs.append(str(e)))
   p.on('response',lambda r:failed.append((r.status,r.url)) if r.status>=400 else None)
   p.goto(URL+'website/');expect(L('h1')).to_be_visible()
-  L('header').get_by_role('link',name='Open OmniSocial').first.click()
+  L('.home-intro').get_by_role('link',name='Start planning free').first.click()
   assert p.url.startswith(URL+'index.html');L('#entry-manual').click();expect(L('#s-dashboard')).to_be_visible()
   p.goto(URL+'#accounts');L('#add-account-btn').click();L('#qa-platform').select_option('Instagram')
   L('#qa-handle').fill('@qa_release');p.get_by_role('button',name='Save account',exact=True).click()

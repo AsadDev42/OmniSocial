@@ -275,3 +275,19 @@ window.OmniTasks = (() => {
   const action = copy?.nextElementSibling;
   if (action?.querySelector("#notify-state")) plan.append(notifications, copy, action);
 })();
+
+/* Open the real sign-in form when the public website's Sign in link is used. */
+document.addEventListener("DOMContentLoaded", () => {
+  const url = new URL(location.href);
+  if (url.searchParams.get("entry") !== "signin" || url.hash !== "#settings" || currentSection !== "settings") return;
+  url.searchParams.delete("entry");
+  history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  if (backend.token) return; // Active sessions stay in ordinary Settings.
+  openSection("settings", { mode: "replace", setupFor: "dashboard", scroll: false });
+  requestAnimationFrame(() => {
+    if (currentSection !== "settings" || backend.token) return;
+    const input = document.getElementById(hostedPlanner && document.getElementById("be-url").value === location.origin ? "be-email" : "be-url");
+    input?.scrollIntoView({ block: "center", behavior: "instant" });
+    input?.focus({ preventScroll: true });
+  });
+}, { once: true });

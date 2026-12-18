@@ -46,7 +46,7 @@ with sync_playwright() as playwright:
             menu.locator("summary").click()
             expect(menu.get_by_role("link", name="Features")).to_be_visible()
             expect(menu.get_by_role("link", name="Help")).to_be_visible()
-            expect(page.locator("header").get_by_role("link", name="Open OmniSocial")).to_be_visible()
+            expect(page.locator("header").get_by_role("link", name="Sign in")).to_be_visible()
             menu.get_by_role("link", name="Features").click()
             expect(page.get_by_role("heading", name="Plan posts and follow up")).to_be_visible()
             assert urlparse(page.url).path.endswith("/website/features.html")

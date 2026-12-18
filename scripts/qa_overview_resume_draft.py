@@ -29,7 +29,7 @@ with sync_playwright() as pw:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(BASE + "website/")
         l = page.locator
-        l("header").get_by_role("link", name="Open OmniSocial", exact=True).tap()
+        l(".home-intro").get_by_role("link", name="Start planning free", exact=True).tap()
         l("#entry-manual").tap()
         cta = l('#s-dashboard .workspace-intro [data-act="openNewPost"]')
         raw = lambda: page.evaluate("localStorage.getItem('sm-composer-draft-v2')")

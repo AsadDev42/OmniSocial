@@ -5,74 +5,32 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
-test('Three.js website stage satisfies strict CSP, zero-CDN, fallback, cache, and isolation contracts', () => {
-  const stageJsPath = path.join(ROOT, 'website', 'three-stage.js');
-  const stageCssPath = path.join(ROOT, 'website', 'three-stage.css');
-  const licensePath = path.join(ROOT, 'vendor', 'three', 'LICENSE');
-  const homeHtmlPath = path.join(ROOT, 'website', 'index.html');
-  const appHtmlPath = path.join(ROOT, 'index.html');
-  const swPath = path.join(ROOT, 'sw.js');
-
-  assert.ok(fs.existsSync(stageJsPath), 'website/three-stage.js bundle must exist locally');
-  assert.ok(fs.existsSync(stageCssPath), 'website/three-stage.css must exist locally');
-  assert.ok(fs.existsSync(licensePath), 'vendor/three/LICENSE MIT attribution must exist');
-
-  const stageJs = fs.readFileSync(stageJsPath, 'utf8');
-  const stageCss = fs.readFileSync(stageCssPath, 'utf8');
-  const license = fs.readFileSync(licensePath, 'utf8');
-  const homeHtml = fs.readFileSync(homeHtmlPath, 'utf8');
-  const appHtml = fs.readFileSync(appHtmlPath, 'utf8');
-  const sw = fs.readFileSync(swPath, 'utf8');
-
-  assert.match(license, /MIT License/i, 'Three.js MIT license must be preserved');
-  assert.ok(stageJs.length > 10000, 'website/three-stage.js must contain bundled Three.js runtime');
-  for (const forbidden of ['unpkg.com', 'jsdelivr.net', 'cdnjs.cloudflare.com', 'esm.sh', 'fonts.googleapis.com']) {
-    assert.ok(!stageJs.includes(forbidden), `website/three-stage.js must not reference CDN ${forbidden}`);
-    assert.ok(!stageCss.includes(forbidden), `website/three-stage.css must not reference CDN ${forbidden}`);
-    assert.ok(!homeHtml.includes(forbidden), `website/index.html must not reference CDN ${forbidden}`);
+test('Public onboarding uses real product proof and ships no decorative WebGL', () => {
+  const read = name => fs.readFileSync(path.join(ROOT, name), 'utf8');
+  const site = read('website/index.html');
+  const app = read('index.html');
+  for (const directory of ['website', 'website/tools']) {
+    const pages = fs.readdirSync(path.join(ROOT, directory)).filter(x => x.endsWith('.html'));
+    const prefix = directory === 'website' ? '../' : '../../';
+    for (const name of pages) {
+      const html = read(directory + '/' + name);
+      assert.ok(html.includes(`href="${prefix}index.html?entry=signin#settings">Sign in</a>`), name);
+      assert.doesNotMatch(html, /three-stage\.(?:js|css)|hero-3d-canvas|studio-3d-canvas/);
+      assert.match(html, /script-src 'self'/);
+      assert.match(html, /style-src 'self'/);
+      assert.doesNotMatch(html, /\s(?:style|on[a-z]+)\s*=/);
+    }
   }
-
-  assert.match(homeHtml, /script-src 'self'/, 'website/index.html must preserve strict script-src CSP');
-  assert.match(homeHtml, /style-src 'self'/, 'website/index.html must preserve strict style-src CSP');
-  assert.ok(!/\sstyle\s*=/.test(homeHtml), 'website/index.html must contain zero inline style= attributes');
-  assert.ok(!/\son[a-z]+\s*=/.test(homeHtml), 'website/index.html must contain zero inline on*= handlers');
-
-  assert.match(homeHtml, /href="three-stage\.css"/, 'homepage must load three-stage.css');
-  assert.match(homeHtml, /src="three-stage\.js"/, 'homepage must load three-stage.js');
-  assert.match(homeHtml, /id="hero-3d-canvas"/, 'homepage hero must include subtle 3D backdrop canvas');
-  assert.match(homeHtml, /id="studio-3d"/, 'homepage must include interactive #studio-3d section');
-  assert.match(homeHtml, /id="studio-3d-toggle"/, 'homepage 3D stage must include WCAG Pause/Play control');
-  assert.match(homeHtml, /class="studio-3d-fallback"/, 'homepage 3D stage must include static fallback');
-  for (const mode of ['calendar', 'channels', 'queue', 'outreach']) {
-    assert.match(homeHtml, new RegExp(`data-stage-mode="${mode}"`), `3D stage must provide mode button: ${mode}`);
-  }
-  const channelChips = homeHtml.match(/data-stage-channel="\d+"/g) || [];
-  assert.equal(channelChips.length, 19, '3D stage must expose all 19 interactive channel spotlight chips');
-  assert.match(homeHtml, /id="studio-3d-cta"/, '3D stage must include mode-synced app deep-link CTA');
-  assert.match(homeHtml, /id="try-meter"/, 'post editor trial must include live character limit meter');
-  assert.match(homeHtml, /class="try-quick-pills"/, 'post editor trial must include 1-click quick platform switcher');
-  assert.match(homeHtml, /class="home-cta-band"/, 'homepage must include calm closing CTA band');
-
-  const tryIdx = homeHtml.indexOf('id="try-form"');
-  const wfIdx = homeHtml.indexOf('class="home-workflows"');
-  const stageIdx = homeHtml.indexOf('id="studio-3d"');
-  assert.ok(tryIdx > 0 && wfIdx > tryIdx, '#try-form must appear before .home-workflows');
-  assert.ok(stageIdx > wfIdx, '#studio-3d must appear after .home-workflows so opening proof stays untouched');
-
-  const detailPages = fs.readdirSync(path.join(ROOT, 'website')).filter((f) => f.endsWith('.html') && f !== 'index.html');
-  assert.equal(detailPages.length, 9, 'website/ must keep exactly 9 detail pages (10 pages total)');
-  for (const page of detailPages) {
-    const html = fs.readFileSync(path.join(ROOT, 'website', page), 'utf8');
-    assert.ok(!html.includes('three-stage.js'), `Detail page ${page} must not load homepage three-stage.js`);
-  }
-
-  const swRev = sw.match(/omnisocial-v41-r(\d+)/);
-  assert.ok(swRev && Number(swRev[1]) >= 188, 'sw.js cache revision must be omnisocial-v41-r188 or newer');
-  assert.match(sw, /\.\/website\/three-stage\.css/, 'sw.js WEBSITE_PROOF must include three-stage.css');
-  assert.match(sw, /\.\/website\/three-stage\.js/, 'sw.js WEBSITE_PROOF must include three-stage.js');
-
-  const appLfBytes = Buffer.byteLength(appHtml.replace(/\r\n/g, '\n'), 'utf8');
-  assert.ok(appLfBytes < 70000, `index.html LF byte size (${appLfBytes}) must remain < 70,000`);
+  assert.match(site, /href="\.\.\/index\.html">Start planning free/);
+  assert.match(site, /id="try-form"/);
+  assert.match(site, /id="tour-calendar"/);
+  assert.match(site, /src="screens\/calendar\.webp"/);
+  assert.match(site, /id="try-meter"/);
+  assert.match(site, /class="try-quick-pills"/);
+  assert.match(site, /class="home-cta-band"/);
+  assert.match(app, /id="be-signin-btn"/);
+  assert.doesNotMatch(read('sw.js'), /website\/three-stage\.(?:js|css)/);
+  assert.ok(Buffer.byteLength(app.replace(/\r\n/g, '\n')) < 70000);
 });
 
 test('Spec-Kit, OpenSpec, Superpowers, and Draw.io planning artifacts are present and valid', () => {

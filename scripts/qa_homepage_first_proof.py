@@ -43,10 +43,10 @@ with sync_playwright() as pw:
                 page.keyboard.press("Enter")
 
         hero = page.locator(".home-intro")
-        expect(hero.get_by_role("heading", level=1)).to_have_text("Plan your social week. See what’s ready.")
+        expect(hero.get_by_role("heading", level=1)).to_have_text("Plan posts and track outreach")
         expect(hero.locator(".intro-copy .row").get_by_role("link")).to_have_count(1)
-        expect(hero.locator(".intro-copy .row").get_by_role("link", name="Try a draft")).to_be_visible()
-        expect(page.locator("header").get_by_role("link", name="Open OmniSocial")).to_have_attribute("href", "../index.html")
+        expect(hero.locator(".intro-copy .row").get_by_role("link", name="Try the preview")).to_be_visible()
+        expect(page.locator("header").get_by_role("link", name="Sign in")).to_have_attribute("href", "../index.html?entry=signin#settings")
         expect(hero).to_contain_text("never publishes automatically")
         screenshot = hero.locator("#tour-calendar img")
         y = screenshot.evaluate("""async (img) => {
@@ -94,7 +94,7 @@ with sync_playwright() as pw:
         expect(hero.locator("#tour-compose")).to_be_visible()
         hit(selector.get_by_role("button", name="Outreach", exact=True))
         expect(hero.locator("#tour-outreach")).to_be_visible()
-        hit(hero.get_by_role("link", name="Try a draft", exact=True))
+        hit(hero.get_by_role("link", name="Try the preview", exact=True))
         expect(page).to_have_url(BASE + "website/#try-form")
         page.locator("#try-platform").select_option("Threads")
         page.locator("#try-text").fill("Proof test: write here, continue in the real planner.")

@@ -153,7 +153,7 @@ with sync_playwright() as playwright:
                 return {fields, selected: contrast(nums(selected.backgroundColor), nums(tabStyle.backgroundColor))};
             }""")
             assert min(contrast["fields"]) >= 3 and contrast["selected"] >= 3, (width, theme, contrast)
-            site_button = page.get_by_role("link", name="Try a draft", exact=True)
+            site_button = page.get_by_role("link", name="Try the preview", exact=True)
             expect(site_button).to_be_visible()
             expect(site_button).to_have_attribute("href", "#try-form")
             assert site_button.evaluate("e => getComputedStyle(e).getPropertyValue('--button-radius').trim()") == radius_token

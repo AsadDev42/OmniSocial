@@ -46,7 +46,7 @@ with sync_playwright() as playwright:
             menu.locator("summary").click()
             expect(menu.get_by_role("link", name="Features")).to_be_visible()
             expect(menu.get_by_role("link", name="Help")).to_be_visible()
-            expect(page.locator("header").get_by_role("link", name="Open OmniSocial")).to_be_visible()
+            expect(page.locator("header").get_by_role("link", name="Sign in")).to_be_visible()
             menu.get_by_role("link", name="Features").click()
             expect(page.get_by_role("heading", name="Plan posts and follow up")).to_be_visible()
             assert urlparse(page.url).path.endswith("/website/features.html")
@@ -100,7 +100,7 @@ with sync_playwright() as playwright:
         expect(item).to_contain_text('A studio update for next week')
         expect(item).to_contain_text('@pass43demo')
         page.goto(f"{ORIGIN}/OmniSocial/website/")
-        page.locator('header').get_by_role('link',name='Open OmniSocial',exact=True).first.click()
+        page.locator('.home-intro').get_by_role('link',name='Start planning free',exact=True).first.click()
         expect(page.locator('#s-dashboard')).to_be_visible()
         expect(page.locator('#sync-line')).to_have_attribute('aria-label', 'Local mode. Data stays in this browser.')
         assert not errors, errors
