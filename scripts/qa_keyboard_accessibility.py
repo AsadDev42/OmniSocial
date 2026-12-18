@@ -1,6 +1,8 @@
 from playwright.sync_api import sync_playwright,expect
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 import json,os
 root=Path(__file__).resolve().parents[1]; base='http://localhost:8794/'
 def setup(b,w,seed=None):
@@ -37,7 +39,9 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
  for w in (320,390,720,1440):
   seed={'sm-posts':[dict(id=85,platform='Instagram',account='@fixture',text='A synthetic keyboard fixture',status='draft')],
-        'sm-accounts-list':[dict(name='Instagram — Fixture',user='@fixture')]}
+        'sm-accounts-list':[dict(name='Instagram — Fixture',user='@fixture')],
+        'sm-stats':[dict(platform='Instagram',account='@fixture',followers=12,
+                        date=datetime.now(ZoneInfo('Asia/Karachi')).date().isoformat(),source='manual')]}
   c,p,_=setup(b,w,seed);p.emulate_media(reduced_motion='reduce');L=p.locator
   p.goto(base+'#queue');p.keyboard.press('Tab')
   expect(p.get_by_role('link',name='Skip to content')).to_be_focused()

@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - 'backend/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'docker-compose.yml'
       - '*.js'
       - '*.css'
       - '*.html'
@@ -32,6 +35,9 @@ on:
     branches: [main]
     paths:
       - 'backend/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'docker-compose.yml'
       - '*.js'
       - '*.css'
       - '*.html'
@@ -93,6 +99,9 @@ jobs:
         run: npm test --prefix backend
       - name: Rehearse restart and restore with synthetic data
         run: npm run smoke:carousel-release --prefix backend
+      - name: Verify hosted runtime package without a Docker daemon
+        if: ${{ matrix.node == '24' }}
+        run: node scripts/qa_docker_hosted_release.cjs
       - name: Run unified workflow gate and product contracts
         if: ${{ matrix.node == '24' }}
         run: |

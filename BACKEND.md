@@ -115,6 +115,20 @@ Keep raw URLs, query strings, headers and bodies out of proxy or hosting access 
    database. After a real cutover, rollback to an old runtime requires restoring
    its matching pre-upgrade snapshot; first account for any intervening writes.
 
+## Docker package rehearsal
+
+The default Compose service runs the API; set `OMNI_HOSTED_UI=1` to include the served planner at `/OmniSocial/` and website at `/OmniSocial/website/`. Make the first rehearsal on a trusted machine, not against the production volume:
+
+```sh
+OMNI_HOSTED_UI=1 OMNI_SCHEDULER_MODE=off ALLOW_REGISTRATION=0 \
+OMNI_BIND_ADDRESS=127.0.0.1 OMNI_PORT=3300 OMNI_CONTAINER_NAME=omnisocial-rehearsal \
+  docker compose -p omnisocial-rehearsal up --build
+```
+
+Supply fresh, rehearsal-only runtime secrets privately as described above. Keep provider, email, Stripe and WhatsApp credentials unset. The distinct Compose project gives the rehearsal a separate named volume, and the port is bound to loopback. Do not substitute the production project, database or volume. `ALLOW_REGISTRATION=0` closes signup; existing `REGISTRATION_OPEN` Compose configuration is accepted as an alias when `ALLOW_REGISTRATION` is absent. The production scheduler setting is unchanged.
+
+After startup, check **/health**, **/OmniSocial/** and **/OmniSocial/website/**, and verify the scheduler mode is `off`. From the repository root, run `node scripts/qa_docker_hosted_release.cjs` after installing backend dependencies to emulate the runtime stage's copies and verify every browser precache asset. That quick check runs the actual production entry on loopback, but is not a Docker build, persistent-volume test, or hosted provider receipt.
+
 ## Hosted planner and subscription rehearsal
 
 For a single-origin deployment, install dependencies with `npm ci --prefix backend` in a full checkout. Keep the repository private to the server process. Set the following in the server environment before running `npm start --prefix backend`.

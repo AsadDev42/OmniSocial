@@ -8,10 +8,10 @@ services:
       context: .
       dockerfile: Dockerfile
     image: omnisocial:local
-    container_name: omnisocial
+    container_name: "${OMNI_CONTAINER_NAME:-omnisocial}"
     restart: unless-stopped
     ports:
-      - "${OMNI_PORT:-3000}:3000"
+      - "${OMNI_BIND_ADDRESS:-0.0.0.0}:${OMNI_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
@@ -20,7 +20,8 @@ services:
       OMNI_SCHEDULER_MODE: "${OMNI_SCHEDULER_MODE:-active}"
       JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET (min 32 chars)}"
       TOKEN_ENCRYPTION_KEY: "${TOKEN_ENCRYPTION_KEY:?Set TOKEN_ENCRYPTION_KEY (64 hex chars)}"
-      REGISTRATION_OPEN: "${REGISTRATION_OPEN:-1}"
+      OMNI_HOSTED_UI: "${OMNI_HOSTED_UI:-0}"
+      ALLOW_REGISTRATION: "${ALLOW_REGISTRATION:-${REGISTRATION_OPEN:-1}}"
       CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
     volumes:
       - omni_data:/data

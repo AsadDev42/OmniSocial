@@ -17,9 +17,13 @@ ENV NODE_ENV=production \
 RUN mkdir -p /data && chown -R node:node /data
 
 COPY --from=deps /app/backend/node_modules ./backend/node_modules
-COPY backend ./backend
+COPY backend/package.json backend/package-lock.json backend/cli.js backend/mcp-server.js ./backend/
+COPY backend/src ./backend/src
+COPY backend/vendor ./backend/vendor
+COPY backend/scripts ./backend/scripts
 COPY packages ./packages
-COPY index.html manifest.webmanifest sw.js *.js *.css ./
+COPY *.html *.webmanifest *.js *.css *.png favicon.ico favicon.svg robots.txt sitemap.xml llms.txt llms-full.txt ./
+COPY website ./website
 COPY brand ./brand
 COPY vendor ./vendor
 

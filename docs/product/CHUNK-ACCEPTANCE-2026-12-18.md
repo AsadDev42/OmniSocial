@@ -125,3 +125,9 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 
 - [Calendar Next slot](QA-CALENDAR-NEXT-QUEUE-SLOT.md): checked configured posting days, same-account overlaps across time zones, an unrelated account, undo and no available slot. The local Draft is not published.
 - [Manual Inbox receiving account](QA-INBOX-CHANGE-ACCOUNT-CONFLICT.md): an account removed in another tab cannot replace the exact existing record. A fresh, valid change persists through reload; no message is sent.
+
+### A–Z acceptance recheck
+
+[Exact r299 recheck](QA-A-Z-RECHECK-R299.md) records the latest local evidence against each of the 19 build rows. It retains every hosted, provider, parity and independent review requirement.
+
+- [Docker hosted package](QA-DOCKER-HOSTED-PACKAGE.md), chunk 12: actual production entry started from the reproduced runtime copy layout; HTML, asset and closed-rehearsal checks passed. Docker daemon, production volume and HTTPS deployment were not exercised.
