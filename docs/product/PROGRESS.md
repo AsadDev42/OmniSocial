@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Block stale Sites exports
+
+- [Stale export QA](QA-SITE-STALE-EXPORT.md): old tabs cannot export superseded HTML or page order; reload exports the newer draft without replacing other data.
+
 ## Dec 18 — Reorder local pages and funnel steps
 
 - [Page order QA](QA-SITE-PAGE-ORDER.md): stable selection after a move and reload, explicit start-page change, and exact ZIP references.

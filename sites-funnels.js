@@ -363,15 +363,18 @@
     return p ? exactItem(p.pages, activePageId) || (selectionPinned ? null : p.pages[0] || null) : null;
   }
   function selectedExportAvailable() {
-    if (!selectionPinned) return true;
     try {
       const raw = localStorage.getItem(KEY);
       if (raw === siteSnapshot) return true;
       const list = JSON.parse(raw || "[]");
       const proj = Array.isArray(list) ? exactItem(list, activeProjId) : null;
-      if (Array.isArray(proj?.pages) && exactItem(proj.pages, activePageId)) return true;
+      if ($("site-form-review").dataset.unsaved || (Array.isArray(proj?.pages) && exactItem(proj.pages, activePageId))) {
+        toast("Sites changed in another tab. Copy any unsaved edits. Reload before downloading.");
+        return false;
+      }
       render();
       if (!currentPage()) $(currentProject() ? "site-page-select" : "site-project-select")?.focus();
+      else toast("The project selection changed. Review it before downloading.");
       return false;
     } catch {
       toast("Could not check the selected project. Reload before downloading.");
