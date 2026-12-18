@@ -1496,7 +1496,7 @@ function needsWorkspaceSetup(name){
     if(manualInboxBlock())return true;
     if(backend.token)return false;
   }
-  if(name==="whatsapp")return false;
+  if(name==="whatsapp"||name==="assistant")return false;
   if(["settings","accounts","connect","team","comments"].includes(name))return false;
   if(backend.token)return !connections.some(isVerifiedWorkspaceConnection);
   if(localDataTotal()||store.get("sm-composer-draft-v2",null)?.text)return false;
@@ -1507,11 +1507,11 @@ function paintRouteLocks(){
   document.querySelectorAll("#nav [data-s],#more-list [data-more-section],#bottomnav [data-s]").forEach(item=>{
     const key=item.dataset.s||item.dataset.moreSection;
     const gated=key==="inbox"?needsWorkspaceSetup(key):
-      locked&&key!=="whatsapp"&&!["settings","accounts","team","connect","comments"].includes(key);
+      locked&&key!=="whatsapp"&&key!=="assistant"&&!["settings","accounts","team","connect","comments"].includes(key);
     item.toggleAttribute("data-needs-setup",gated);
     if(gated)item.setAttribute("aria-description",key==="inbox"?
       (backend.token?"Review browser access to the Manual inbox":"Open a local log or sign in"):
-      backend.token?"Connect your accounts to continue":"Choose local planning or sign in");
+      backend.token?"Connect your accounts to continue":"Plan on this device or sign in");
     else item.removeAttribute("aria-description");
   });
 }
@@ -1638,7 +1638,7 @@ function paintEntry(name){
   document.getElementById("entry-start").className=localFirst?"ghost":"btn";
   if(!recovery)closeEntryRecovery();
   document.querySelector("#entry-local h2").textContent=recovery?"Recover draft text":inbox?"Keep a personal log":"Plan on this device";
-  document.getElementById("entry-manual").textContent=recovery?"Review Personal drafts":inbox?"Open manual inbox":"Use local planner";
+  document.getElementById("entry-manual").textContent=recovery?"Review Personal drafts":inbox?"Open manual inbox":"Plan on this device";
   document.getElementById("entry-workspace").textContent=block==="owner"?"Review browser data":
     block==="session"?"Reload this page":pending||failed?"Check workspace access":signedIn?"Connect a channel":"Use a workspace";
   document.getElementById("entry-start").disabled=pending;
@@ -1807,7 +1807,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,inbox:renderInbox,
     contacts:()=>window.OmniContacts?.render(),competitors:()=>window.OmniCompetitors?.render(),
-    sites:()=>window.OmniSites?.render(),campaigns:()=>window.OmniCampaigns?.render(),
+    assistant:()=>window.OmniAssistant?.enter(),sites:()=>window.OmniSites?.render(),campaigns:()=>window.OmniCampaigns?.render(),
     accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,comments:paintCommentsSignIn,library:()=>{renderBio();renderCustomItems();renderLibrary();window.OmniComposerMedia?.refreshLibrary();}}[page]||(()=>{}))();
   if(["outreach","dashboard","inbox"].includes(page)&&backend.token)refreshOutreachBlocks();
   if(page==="whatsapp"){if(cleanWaUrl(store.get("sm-whatsapp-url","")))checkWhatsApp();else paintWaStatus("Status not checked. Save a companion URL or choose Check again to test "+WA_DEFAULT_URL+".",null,"unchecked");window.OmniWhatsAppInbox?.enter();}
@@ -1826,6 +1826,9 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
     if(entryTarget())window.scrollTo({top:0,behavior:"instant"});
     else target?.scrollIntoView({block:"start"});
     target?.focus({preventScroll:true});
+  });
+  else if(name==="assistant")requestAnimationFrame(()=>{
+    if(currentSection==="assistant")document.getElementById("assistant-title")?.focus({preventScroll:true});
   });
   else if(restoreAccountsFocus)requestAnimationFrame(()=>{
     if(currentSection==="accounts")document.getElementById("accounts-title").focus({preventScroll:true});
@@ -2005,7 +2008,7 @@ function webpageDraftSource(raw,titleRaw=""){
 function webpageDraftBlock(){
   try{
     const session=JSON.parse(localStorage.getItem("sm-backend")||"null");
-    if(backend.token||session?.token||localOwnerScope())return "Use a separate browser profile in local mode to start from this link. The current sign-in or browser data will not change.";
+    if(backend.token||session?.token||localOwnerScope())return "Use a separate browser profile without signing in to start from this link. The current sign-in or browser data will not change.";
     if(storageRecoveryPending||personalDraftConflict||readPersonalDraftRaw()!==personalDraftBase)
       return "Your browser draft changed. Reload Compose and review it before trying again.";
     if(editId||addPostBusy||document.getElementById("p-workspace").value||window.__pendingDraft
@@ -4592,7 +4595,7 @@ function paintQueueServerTools(signedIn){
     if(!heading)return;
     access=document.createElement("div");
     access.id="queue-server-access";
-    access.innerHTML='<p class="sub">Client reviews and automatic publishing need a workspace server. Local planning and manual posting still work here.</p><button type="button" class="plain" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button>';
+    access.innerHTML='<p class="sub">Client reviews and automatic publishing need a workspace server. You can still plan and post manually.</p><button type="button" class="plain" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to the server</button>';
     heading.before(access);
   }
   if(access)access.hidden=signedIn;
@@ -4604,7 +4607,7 @@ async function loadShareLinks(offset=0){
   paintQueueServerTools(Boolean(backend.token));
   const seq=++shareListSeq;
   if(!backend.token){
-    el.innerHTML='<p class="queue-server-note sub">No server review history is available in local mode.</p>';
+    el.innerHTML='<p class="queue-server-note sub">Sign in to view review history.</p>';
     return;
   }
   offset=Number.isSafeInteger(offset)&&offset>=0?offset:0;
@@ -6139,7 +6142,7 @@ function renderConnect(){
   const done=allRows.filter(r=>connStatus(r)===(backend.token?"connected":"local_mark")).length;
   const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
   document.getElementById("connect-summary").textContent=
-    (backend.token?"Server mode: a connection is marked Connected only after the provider confirms it. ":"Local mode: a local mark does not confirm a connection. Sign in to verify and save a connection. ")+
+    (backend.token?"Connections are marked Connected only after the provider confirms them. ":"An account saved on this device is not connected. Sign in to verify and save a connection. ")+
     done+" / "+allRows.length+(backend.token?" accounts connected.":" accounts marked locally.")+(need?" "+need+" need fresh authorization.":"")+(connections.some(c=>c.expiry_state==="expiring_soon"&&!isManualConnection(c.platform))?" Some connection tokens expire within seven days.":"")
     +(!canManage?" View only. A workspace admin or owner manages connections.":"")
     +(window._lastPublish?" Last publish: "+window._lastPublish+".":"");
@@ -6151,7 +6154,7 @@ function renderConnect(){
     :target&&backend.token?(next.hidden?
       (canManage?"Connect a channel to continue to ":"Ask an owner or admin to connect a channel before opening ")+destination+".":
       "Your workspace has a confirmed channel. You can open "+destination+" or invite teammates later."):
-      connectionScope?"This detail belongs to a different workspace or browser mode. Showing current connections.":"Manage provider access for each account. Never enter a social account password here.";
+      connectionScope?"This detail belongs to a different workspace or sign-in. Showing current connections.":"Manage provider access for each account. Never enter a social account password here.";
   document.getElementById("conn-all").hidden=!scope;
   document.getElementById("conn-toolbar").hidden=!!scope;
   document.getElementById("connect-context").hidden=!!scope&&!!backend.token;
@@ -6964,6 +6967,7 @@ async function loadWorkspaces(){
     if(workspaceId)sel.value=String(workspaceId);
   }
   renderComposerWorkspace();loadVerifiedWorkspaceDraft();
+  if(beforeWs!==workspaceId&&currentSection==="assistant")window.OmniAssistant?.enter();
   if(document.getElementById("s-queue").classList.contains("active"))preserveFocus(renderPosts);
   if(document.getElementById("s-calendar").classList.contains("active"))preserveFocus(renderCal);
   return workspaces;
@@ -6973,7 +6977,7 @@ async function switchWorkspace(id){
   closeInviteCopyRecovery();
   window.OmniHostedCarousel?.leave();
   window.OmniWhatsAppInbox?.leave();
-  connections=[];loadSeq.connections++;workspaceId=+id||null;void window.OmniAutomationsUI?.loadCustomers();window.OmniChannelConnect?.onAnalyticsContextChanged?.();refreshWorkspaceEntry();teamOwnerInfo=null;teamMembers=[];paintInviteOut();
+  connections=[];loadSeq.connections++;workspaceId=+id||null;void window.OmniAutomationsUI?.loadCustomers();window.OmniChannelConnect?.onAnalyticsContextChanged?.();window.OmniCopilotUI?.resetConversationContext?.();refreshWorkspaceEntry();teamOwnerInfo=null;teamMembers=[];paintInviteOut();
   teamInviteRoster=null;syncTeamInviteForm();
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
@@ -7077,12 +7081,13 @@ async function mergeTeamPosts(){
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
 let reviewableDeliveryAttempts=new Map(),activeDeliveryDecision=null;
-function openSupportDesk(){
+function openSupportDesk(openerId){
   const old=document.getElementById("support-desk");
   if(old?.open)return;
   const scope=personalSyncScope(),signedIn=!!backend.token&&!!backend.url;
   const dialog=document.createElement("dialog");
-  const opener=document.getElementById("header-profile-btn")||document.activeElement;
+  const opener=document.getElementById(openerId)||document.activeElement;
+  if(openerId==="more-open")document.getElementById("more-sheet")?.close();
   dialog.id="support-desk";dialog.className="ask employee-dialog";dialog.setAttribute("aria-label","Help and support");
   dialog.innerHTML=`<div class="ask-pad">
     <h2 class="sheet-title">Help and support</h2>
@@ -7351,8 +7356,10 @@ function openSupportDesk(){
   },{once:true});
   document.body.append(dialog);dialog.showModal();close.focus();
   if(signedIn)void loadRecords();
-  else{availability.textContent="Sign in to your server to save or view private support records. Nothing is submitted in local mode.";signIn.hidden=false;}
+  else{availability.textContent="Sign in to your server to save or view private support records. Nothing is submitted before you sign in.";signIn.hidden=false;}
 }
+document.getElementById("nav-support")?.addEventListener("click",()=>openSupportDesk("nav-support"));
+document.getElementById("more-support")?.addEventListener("click",()=>openSupportDesk("more-open"));
 function exactDeliveryActivityPost(postId,workspace){
   if(!backend.token||!postId||!(workspace
     ?["owner","admin","editor"].includes(workspaceRole(workspace))
@@ -7386,7 +7393,7 @@ async function loadPublishQueue(postId){
   const back='<div class="row mb4"><button type="button" class="ghost small" data-act="loadPublishQueue" data-ev="click">Show all delivery activity</button></div>';
   if(!token){
     heldDeliveryPosts.clear();channelHolds.clear();
-    el.innerHTML='<p class="queue-server-note sub">Publish from the social platform directly when working locally.</p>';
+    el.innerHTML='<p class="queue-server-note sub">Without a connected publisher, post from the social platform directly.</p>';
     return;
   }
   try{
@@ -11919,7 +11926,18 @@ function renderLibrary(){
     ?"Showing "+shown+" of "+(shown+omitted)+(q?" matching items.":" items.")+" Search by name or text to narrow the list."
     :q?plural(shown,"matching item","matching items"):"");
 }
-async function useTemplate(el){
+async function useAssistantCaption(caption, workspace){
+  const requested=Number(workspace)||null;
+  if(!backend.token||requested!==(Number(workspaceId)||null)||editId||
+     (requested&&!["owner","admin","editor"].includes(workspaceRole(requested)))||
+     (Number(document.getElementById("p-workspace").value)||null)!==requested){
+    toast("Open a new Compose draft in this same workspace before using the reply.");
+    return;
+  }
+  return useTemplate({dataset:{t:caption}},{assistant:true});
+}
+async function useTemplate(el,{assistant=false}={}){
+  const label=assistant?"Reply text":"Template";
   const t=document.getElementById("p-text"),caption=el.dataset.t;
   if(!hasVisible(caption))return;
   const before=t.value,source=currentSection;
@@ -11937,12 +11955,12 @@ async function useTemplate(el){
     const append=document.createElement("button");
     append.type="button";append.className="ghost";append.textContent="Append to caption";
     append.addEventListener("click",()=>askDone("append"));
-    action=await askConfirm("Use this template after your caption, or replace the caption? Platform captions and the first comment will not change.",
+    action=await askConfirm((assistant?"Use this reply after your caption":"Use this template after your caption")+", or replace the caption? Platform captions and the first comment will not change.",
       {safeDefault:true,details:append,okLabel:"Replace caption"});
     if(!action)return;
   }
   if(currentSection!==source||target!==scope()||before!==t.value)
-    return toast("The draft changed. Open the template again to continue.");
+    return toast("The draft changed. Open the "+(assistant?"reply":"template")+" again to continue.");
   const latest=personal?draftRaw():null;
   if(personal&&(personalDraftConflict||!stored[0]||!latest[0]||latest[1]!==stored[1]||stored[1]!==personalDraftBase))
     return toast("The saved draft changed or is unavailable. Review it in Compose before retrying.");
@@ -11953,11 +11971,11 @@ async function useTemplate(el){
   t.value=next;t.dispatchEvent(new Event("input"));
   if(!editId&&(document.getElementById("p-workspace").value?workspaceDraftFault:(draftSaveFault||personalDraftConflict))){
     t.value=before;updateCount();renderPreview();paintDraftState();t.focus();
-    return toast("Template not saved. The previous caption is unchanged.");
+    return toast(label+" not saved. The previous caption is unchanged.");
   }
   updateCount();renderPreview();t.focus();
   toast(editId?"Template added to this edit. Save changes to update the queued post.":
-    action==="append"?"Template appended to the main caption.":"Template added to the main caption.");
+    action==="append"?label+" appended to the main caption.":label+" added to the main caption.");
 }
 renderCustomItems();renderMediaLinks();
 document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
@@ -12217,6 +12235,8 @@ function setSync(state,msg){
   const dot=document.getElementById("sync-dot"),txt=document.getElementById("sync-text");
   if(dot)dot.className="syncdot"+(state==="on"?" on":state==="busy"?" busy":state==="err"?" err":"");
   if(txt)txt.textContent=msg;
+  const line=document.getElementById("sync-line");
+  if(line)line.hidden=!msg;
 }
 function syncIdle(){
   document.getElementById("s-settings").dataset.signedIn=String(!!backend.token);
@@ -12224,7 +12244,7 @@ function syncIdle(){
   if(signinBtn)signinBtn.className=backend.token?"ghost":"btn";
   if(pushBtn)pushBtn.className=backend.token?"btn":"ghost";
   if(backend.token&&backend.url)setSync("on","Backend connected: "+(backend.email||"")+". Download the latest data from Settings.");
-  else setSync("","Local mode. Data stays in this browser.");
+  else setSync("","");
 }
 function syncDone(what){
   const t=new Date().toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"});
@@ -12268,6 +12288,8 @@ function clearWorkspaceSession(){
   cmdCache=null;cmdItems=[];renderConnect();renderTeam();renderComposerWorkspace();
   renderPosts();renderCal();renderDash();renderMediaLinks();renderNavCounts();paintDraftState();
   if(currentSection==="whatsapp")window.OmniWhatsAppInbox?.enter();
+  window.OmniCopilotUI?.resetConversationContext?.();
+  window.OmniAssistant?.enter();
 }
 window.addEventListener("storage",event=>{
   if(event.key!=="sm-backend"||!backend.token)return;
@@ -12979,7 +13001,7 @@ let startupConnections;
   if(u&&backend.url)u.value=backend.url;
   if(hostedPlanner && u && !backend.url && !u.value){
     u.value=location.origin;
-    document.querySelector(".settings-account .sub").textContent="Your workspace server is filled in. Confirm the address before signing in. Local drafts stay on this device.";
+    document.querySelector(".settings-account .sub").textContent="Your workspace server is filled in. Confirm the address before signing in. Drafts on this device are not synced.";
   }
   if(e&&backend.email)e.value=backend.email;
   if(backend.token){beStatus("Saved server session: "+(backend.email||"")+" ("+backend.url+"). Use Download server data to get the latest saved version.");
@@ -13276,14 +13298,14 @@ function renderOnboard(){
   const steps=[
     {done:posts.length>0,title:"Compose your first post",sub:"Write a caption and choose a platform to preview it",btn:"Compose",go:"composer"},
     {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Plan a post",sub:"Choose a date and time, then mark the post ready",btn:posts.length?"Open queue":"Open composer",go:posts.length?"queue":"composer"},
-    {done:step3Done,manual:!realConnected&&manualChosen,title:"Connect an account",sub:manualChosen&&!backend.token?"Manual · local only":localMark?"Saved locally. The provider hasn’t confirmed a connection":"Optional when you publish manually",btn:"Connections",go:"connect",allowManual:!backend.token&&!step3Done}];
+    {done:step3Done,manual:!realConnected&&manualChosen,title:"Connect an account",sub:manualChosen&&!backend.token?"Manual posting":localMark?"Saved on this device. The provider hasn’t confirmed a connection":"Optional when you publish manually",btn:"Connections",go:"connect",allowManual:!backend.token&&!step3Done}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
   if(dismissed){box.innerHTML='<p class="hintline">Setup steps are hidden. '
     +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show setup steps</button></p>';return;}
   const doneCount=steps.filter(x=>x.done).length;
   box.innerHTML=`<div class="onboard"><div class="onboard-head"><h2>Get started</h2><span class="meta-text">${doneCount} of 3</span><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div>
     <ol>${steps.map(x=>`<li class="${x.done?"done":""}"><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
-      ${x.done?`<span class="done-mark">${x.manual?"Manual · local only":"Done"}</span>`:`<div class="row"><button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>${x.allowManual?'<button type="button" class="plain" data-act="chooseManualPublishing" data-ev="click">Use manual publishing</button>':""}</div>`}</li>`).join("")}</ol>
+      ${x.done?`<span class="done-mark">${x.manual?"Manual posting":"Done"}</span>`:`<div class="row"><button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>${x.allowManual?'<button type="button" class="plain" data-act="chooseManualPublishing" data-ev="click">Use manual publishing</button>':""}</div>`}</li>`).join("")}</ol>
     </div>`;
 }
 function chooseManualPublishing({inbox=false}={}){
@@ -13436,6 +13458,7 @@ const sectionSearchTerms={
   analytics:"reports metrics top posts",
   competitors:"playbook rankings",
   sites:"bio link landing pages website",
+  assistant:"chat copilot help caption writing",
   campaigns:"ads budget auto replies",
   accounts:"add account platforms",
   connect:"connections reconnect disconnect",
@@ -13462,7 +13485,7 @@ function cmdData(){
   [["dashboard","Overview"],["composer","Compose a post"],["queue","Post queue"],["calendar","Calendar"],
    ["contacts","Contacts CRM"],["outreach","Outreach"],["accounts","Social accounts"],["connect","Connect accounts"],
    ["analytics","Analytics"],["competitors","Competitor intelligence"],["sites","Sites & Funnels"],
-   ["campaigns","Campaigns & AI Assistant"],["team","Team"],["whatsapp","WhatsApp automation"],["library","Library"]]
+   ["assistant","AI Assistant"],["campaigns","Campaigns & AI"],["team","Team"],["whatsapp","WhatsApp automation"],["library","Library"]]
    .forEach(([s,l])=>{
      const button=document.querySelector('#nav [data-s="'+s+'"]');
      const keywords=button?.querySelector(".shell-nav-label")?.textContent||button?.firstChild?.textContent;
@@ -13476,6 +13499,7 @@ function cmdData(){
   }});
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
   items.push({label:"Switch theme",where:"Action",run:()=>themeBtn.click()});
+  items.push({label:"Help and support",keywords:"support record ticket help guide report problem",where:"Action",run:()=>openSupportDesk("cmd-open")});
   items.push({label:"Settings",keywords:"restore backup notifications sync preferences",where:"Section",run:()=>document.getElementById("nav-settings").click()});
   items.push(...(window.OmniTasks?.commands() || []));
   const postGroups=new Map();
@@ -14636,10 +14660,10 @@ async function applyWebsiteDraft(){
     openCalPost:id=>openCalPost(id),
     calDay:ds=>calDay(ds),
     openSection:(s,opts)=>openSection(s,opts),
-    openSettings:focus=>openSettings(focus),
+    openSettings:focus=>openSettings(focus),openSupportDesk,
     toast,
     askConfirm,
-    saveComposerDraft,
+    saveComposerDraft,useAssistantCaption,
     renderPreview,
     updateCount,
     paintTzHint,

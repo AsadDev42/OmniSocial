@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 URL = "http://127.0.0.1:8765/"
 MOBILE_PRIMARY = ("dashboard", "composer", "queue", "calendar")
 DESTINATIONS = MOBILE_PRIMARY + (
-    "library", "inbox", "comments", "contacts", "outreach", "whatsapp", "analytics",
+    "assistant", "library", "inbox", "comments", "contacts", "outreach", "whatsapp", "analytics",
     "competitors", "campaigns", "sites", "accounts", "team", "settings",
 )
 

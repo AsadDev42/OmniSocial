@@ -859,3 +859,7 @@ The Add test conversation prompt stores a number in the display name. Search now
 
 ### Consolidation after #109
 The [main release review](MAIN-VERIFICATION.md) reconciles the three older overlapping PRs and the 21 capability tracks. The same workspace search now finds workflows by task and videos by title. Analytics handles immediate reopening of a cancelled picker. Contacts checks for concurrent changes while reading a file. Project downloads have scroll clearance under the header. No Calendar layout, logo, schema or provider changes.
+
+### r337 — Assistant and support entry points
+
+Added private AI Assistant chat over optional server-side Ollama, exact shortcuts to common workflows, and same-scope Compose handoff. Moved the existing Support desk from the profile menu to Workspace, made all Campaigns tools visible on narrow screens, and removed the default signed-out storage badge while keeping sign-in and sync instructions where needed. See [scope and acceptance evidence](QA-ASSISTANT-SUPPORT.md).

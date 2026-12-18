@@ -152,3 +152,7 @@ Keep common work visible and place optional planning and creation controls behin
 Keep a task in its natural location and link there only where the link helps the current job. Preserve deep links, existing draft safeguards, and the approved UI system.
 - Group sidebar tools where it removes noise, not where it would merge distinct workflows. Keep Inbox and Comments separate.
 - Replace unnecessary Library card outlines with list dividers. Preserve focus and component boundaries.
+
+### Dec 19 — Ask for work, find support, cut jargon
+
+Give Assistant and Help and support clear sidebar entries without moving Inbox into Comments. Keep the approved logo. Check real click-to-result journeys and fix overlap or hidden controls; visual polish alone does not count. Do not show a default “Local mode” or “Saved on this device” badge. Explain sign-in and sync requirements where the user needs them.

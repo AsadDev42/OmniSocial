@@ -62,4 +62,5 @@
   <path d="M12 3a13 13 0 0 0 0 18" /></symbol>
   <symbol id="megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 13v-2Z" />
   <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></symbol>
+  <symbol id="circle-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2.5-3 4"/><path d="M12 16.5h.01"/></symbol>
 </svg>

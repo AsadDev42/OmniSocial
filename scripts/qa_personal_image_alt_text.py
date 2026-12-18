@@ -107,7 +107,7 @@ def run(browser, width, failures):
             print("RED:", failures[-1], flush=True)
     try:
         p.goto(BASE + "#composer", wait_until="domcontentloaded")
-        p.get_by_role("button", name="Use local planner", exact=True).click()
+        p.get_by_role("button", name="Plan on this device", exact=True).click()
         p.locator("#composer-add-account").click()
         p.locator("#ask-ok").click()
         p.locator("#ask-input").fill(ACCOUNT)

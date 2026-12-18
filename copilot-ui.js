@@ -1,6 +1,6 @@
 /* OmniSocial Phase 5 Multi-Agent Social OS Copilot Drawer, AI Creation Workbench,
    AI Media/Shorts Job Monitor & Blocking HITL Approval Reasoning Cards (window.OmniCopilotUI).
-   Mounted cleanly into the workspace header, #s-composer, #s-campaigns, and #s-queue with zero
+   Mounted into #s-composer, #s-campaigns, and #s-queue with zero
    changes to index.html or CSS files.
    Strict Zero-CDN CSP: pure DOM construction via createElement + textContent + addEventListener,
    existing shadcn.css / modules.css classes only, zero external CDN URLs, and zero browser-storage
@@ -140,7 +140,6 @@
   let campStudioActive = false;
   let activeWorkbenchTab = "research"; // research | url | thread | media | hitl
   let campObserver = null;
-  let headerObserver = null;
   let queueObserver = null;
   let queueMutationGuard = false;
 
@@ -160,6 +159,8 @@
   let copilotAction = "draft";
   let copilotSaveDrafts = true;
   let copilotPromptDraft = "";
+  let conversationScope = "";
+  let conversationRevision = 0;
   let lastPipelineStages = createIdleStages();
   let lastPipelineMeta = null; // { trace_id, provider, model, degraded, cost_usd, evaluator, hitl_approval }
 
@@ -288,6 +289,32 @@
 
   function activeWorkspaceId() {
     return hooks()?.getWorkspaceId?.() || null;
+  }
+
+  function syncConversationScope() {
+    const backend = hooks()?.getBackend?.();
+    const next = JSON.stringify([backend?.url || "", backend?.email || "", backend?.token || "",
+      hooks()?.getSessionEpoch?.() ?? null, activeWorkspaceId()]);
+    if (next === conversationScope) return conversationRevision;
+    conversationScope = next;
+    threads = [];
+    threadsLoaded = false;
+    activeThreadId = "";
+    activeThread = null;
+    threadMessages = [];
+    copilotBusy = false;
+    copilotError = "";
+    copilotPromptDraft = "";
+    showNewThreadForm = false;
+    lastPipelineStages = createIdleStages();
+    lastPipelineMeta = null;
+    approvals = [];
+    approvalsLoaded = false;
+    approvalsError = "";
+    approvalsBusy = false;
+    approvalNotes.clear();
+    decidingIds.clear();
+    return ++conversationRevision;
   }
 
   function wsParams(extra = {}) {
@@ -937,6 +964,7 @@
   // ---------- Backend Fetchers ----------
 
   async function loadThreads() {
+    const scope = syncConversationScope();
     if (!isSignedIn()) {
       threads = [];
       threadsLoaded = false;
@@ -945,6 +973,7 @@
     }
     try {
       const res = await apiRequest("/api/copilot/threads" + wsParams());
+      if (scope !== syncConversationScope()) return [];
       if (Array.isArray(res?.providers) && res.providers.length) {
         providers = res.providers.map((p) => ({
           id: cleanStr(p.id, 40),
@@ -969,6 +998,7 @@
       }
       copilotError = "";
     } catch (err) {
+      if (scope !== syncConversationScope()) return [];
       copilotError = err?.message || "Could not load copilot threads.";
     }
     renderDrawerBody();
@@ -976,6 +1006,7 @@
   }
 
   async function createThread(title) {
+    const scope = syncConversationScope();
     const body = {
       title: cleanStr(title || "Social OS Copilot Session", 120),
       channel_scope: copilotPlatform,
@@ -986,6 +1017,7 @@
       method: "POST",
       body: JSON.stringify(body),
     });
+    if (scope !== syncConversationScope()) return null;
     const created = res?.thread;
     if (created && created.id) {
       threads = [created, ...threads.filter((t) => String(t.id) !== String(created.id))];
@@ -1003,14 +1035,21 @@
   }
 
   async function loadThreadMessages(threadId) {
+    const scope = syncConversationScope();
     if (!threadId || !isSignedIn()) {
       threadMessages = [];
       renderDrawerBody();
       return [];
     }
-    activeThreadId = String(threadId);
+    const wanted = String(threadId);
+    activeThreadId = wanted;
+    threadMessages = [];
+    lastPipelineStages = createIdleStages();
+    lastPipelineMeta = null;
+    renderDrawerBody();
     try {
-      const res = await apiRequest(`/api/copilot/threads/${encodeURIComponent(activeThreadId)}/messages` + wsParams());
+      const res = await apiRequest(`/api/copilot/threads/${encodeURIComponent(wanted)}/messages` + wsParams());
+      if (scope !== syncConversationScope() || activeThreadId !== wanted) return [];
       if (res?.thread) activeThread = res.thread;
       const list = Array.isArray(res?.messages) ? res.messages : [];
       threadMessages = list.map(normalizeMessage).filter(Boolean);
@@ -1030,6 +1069,7 @@
       }
       copilotError = "";
     } catch (err) {
+      if (scope !== syncConversationScope() || activeThreadId !== wanted) return [];
       copilotError = err?.message || "Could not load thread messages.";
     }
     renderDrawerBody();
@@ -1037,6 +1077,7 @@
   }
 
   async function sendCopilotMessage(content) {
+    const scope = syncConversationScope();
     const clean = cleanStr(content, 8000);
     if (!clean) {
       notify("Enter a prompt for Social OS Copilot first.");
@@ -1101,6 +1142,7 @@
       let tid = activeThreadId;
       if (!tid) {
         const created = await createThread(clean.slice(0, 54));
+        if (scope !== syncConversationScope()) return;
         tid = created?.id ? String(created.id) : "";
       }
       if (!tid) throw new Error("Could not create a Copilot thread.");
@@ -1127,6 +1169,7 @@
           save_drafts: copilotSaveDrafts,
         }),
       });
+      if (scope !== syncConversationScope() || tid !== activeThreadId) return;
 
       const uMsg = normalizeMessage(res?.user_message) || {
         id: "u-" + Date.now(),
@@ -1183,6 +1226,7 @@
       }
       void loadRuns();
     } catch (err) {
+      if (scope !== syncConversationScope()) return;
       copilotError = err?.message || "Copilot request failed.";
       lastPipelineStages = PIPELINE_STAGES.map((s, idx) => ({
         id: s.id,
@@ -1193,8 +1237,10 @@
         detail: idx === 1 ? copilotError : s.desc,
       }));
     } finally {
-      copilotBusy = false;
-      renderDrawerBody();
+      if (scope === syncConversationScope()) {
+        copilotBusy = false;
+        renderDrawerBody();
+      }
     }
   }
 
@@ -1217,6 +1263,7 @@
   }
 
   async function loadApprovals() {
+    const scope = syncConversationScope();
     if (!isSignedIn()) {
       approvals = [];
       approvalsLoaded = false;
@@ -1228,22 +1275,26 @@
     try {
       const extra = approvalStatusFilter && approvalStatusFilter !== "all" ? { status: approvalStatusFilter } : {};
       const res = await apiRequest("/api/hitl/approvals" + wsParams(extra));
+      if (scope !== syncConversationScope()) return [];
       const raw = Array.isArray(res?.approvals) ? res.approvals : [];
       approvals = raw.map(normalizeApproval).filter(Boolean);
       approvalsLoaded = true;
       approvalsError = "";
     } catch (err) {
-      approvalsError = err?.message || "Could not load HITL approvals.";
+      if (scope === syncConversationScope()) approvalsError = err?.message || "Could not load HITL approvals.";
     } finally {
-      approvalsBusy = false;
-      updateBadgesAndQueueHitl();
-      renderWorkbenchBody();
-      if (drawerOpen) renderDrawerBody();
+      if (scope === syncConversationScope()) {
+        approvalsBusy = false;
+        updateBadgesAndQueueHitl();
+        renderWorkbenchBody();
+        if (drawerOpen) renderDrawerBody();
+      }
     }
     return approvals;
   }
 
   async function decideApproval(id, decision, noteOverride) {
+    const scope = syncConversationScope();
     const cleanId = String(id || "").trim();
     const act = decision === "approve" ? "approve" : "reject";
     if (!cleanId || decidingIds.has(cleanId)) return null;
@@ -1265,6 +1316,7 @@
           ...(note ? { note } : {}),
         }),
       });
+      if (scope !== syncConversationScope()) return null;
       approvalNotes.delete(cleanId);
       const updated = normalizeApproval(res?.approval);
       if (updated) {
@@ -1280,13 +1332,15 @@
       await loadApprovals();
       return res;
     } catch (err) {
-      notify(`Could not record HITL decision: ${err?.message || "Server error."}`);
+      if (scope === syncConversationScope()) notify(`Could not record HITL decision: ${err?.message || "Server error."}`);
       return null;
     } finally {
-      decidingIds.delete(cleanId);
-      renderWorkbenchBody();
-      updateBadgesAndQueueHitl();
-      if (drawerOpen) renderDrawerBody();
+      if (scope === syncConversationScope()) {
+        decidingIds.delete(cleanId);
+        renderWorkbenchBody();
+        updateBadgesAndQueueHitl();
+        if (drawerOpen) renderDrawerBody();
+      }
     }
   }
 
@@ -1694,6 +1748,7 @@
 
   function renderDrawerBody() {
     if (!drawerDialog || !drawerDialog.isConnected) return;
+    syncConversationScope();
     const body = drawerDialog.querySelector("#copilot-drawer-body");
     const headBadgeSlot = drawerDialog.querySelector("#copilot-drawer-model-slot");
     if (headBadgeSlot) {
@@ -1710,7 +1765,7 @@
       const text = el(
         "span",
         "",
-        "Local browser mode: sign in to your workspace server in Settings for persistent threads, Local Ollama ($0) or BYOK LLM routing, and HITL approval records."
+        "Sign in to your workspace server for saved conversations, AI replies and approval records."
       );
       const signInBtn = el("button", "ghost small", "Open Settings");
       signInBtn.type = "button";
@@ -2039,6 +2094,7 @@
   }
 
   function openDrawer(opts = {}) {
+    syncConversationScope();
     if (opts && opts.platform) copilotPlatform = cleanStr(opts.platform, 60);
     if (opts && opts.prompt) copilotPromptDraft = cleanStr(opts.prompt, 4000);
     if (drawerOpen && drawerDialog && drawerDialog.open) {
@@ -4045,38 +4101,6 @@
 
   // ---------- 6. Header Trigger, Compose Trigger & Queue Blocking HITL Deck ----------
 
-  function ensureHeaderButtonMounted() {
-    const header = document.querySelector("header.app-header");
-    if (!header) return;
-    const actionsSlot = header.querySelector(".shell-header-actions");
-    let btn = document.getElementById("copilot-open-btn");
-
-    if (!btn) {
-      btn = el("button", "shell-profile-btn");
-      btn.type = "button";
-      btn.id = "copilot-open-btn";
-      btn.setAttribute("aria-haspopup", "dialog");
-      btn.setAttribute("aria-controls", "copilot-drawer");
-      btn.title = "Open Copilot";
-
-      const label = el("span", "", "Copilot");
-      const badge = el("span", "shell-notif-badge");
-      badge.id = "copilot-hitl-header-badge";
-      badge.hidden = true;
-      btn.append(label, badge);
-
-      btn.addEventListener("click", () => openDrawer({ opener: btn }));
-    }
-
-    if (actionsSlot) {
-      if (btn.parentElement !== actionsSlot) {
-        actionsSlot.prepend(btn);
-      }
-    } else if (!btn.isConnected) {
-      header.appendChild(btn);
-    }
-  }
-
   function ensureComposerTriggerMounted() {
     const toolsRow = document.querySelector("#s-composer .composer-main > details.composer-tools:not([id]) > .row");
     if (!toolsRow || document.getElementById("composer-copilot-btn")) return;
@@ -4095,12 +4119,6 @@
   function updateBadgesAndQueueHitl() {
     const pending = approvals.filter((a) => a.status === "pending");
     const count = pending.length;
-
-    const headerBadge = document.getElementById("copilot-hitl-header-badge");
-    if (headerBadge) {
-      headerBadge.textContent = count > 99 ? "99+" : String(count);
-      headerBadge.hidden = count === 0;
-    }
 
     const campTab = document.getElementById("copilot-camp-tab");
     if (campTab) {
@@ -4162,16 +4180,8 @@
     }
     booted = true;
 
-    ensureHeaderButtonMounted();
     ensureComposerTriggerMounted();
     ensureCampaignsWorkbenchMounted();
-
-    // Observe header in case shell-chrome.js mounts .shell-header-actions after us
-    const header = document.querySelector("header.app-header");
-    if (header && typeof MutationObserver === "function") {
-      headerObserver = new MutationObserver(() => ensureHeaderButtonMounted());
-      headerObserver.observe(header, { childList: true });
-    }
 
     // Observe #s-campaigns in case campaigns-ai.js mounts #camp-mounted after us
     const campSec = document.getElementById("s-campaigns");
@@ -4196,6 +4206,12 @@
     }
 
     if (typeof window !== "undefined") {
+      window.addEventListener("storage", (event) => {
+        if (event.key !== "sm-backend" && event.key !== null) return;
+        syncConversationScope();
+        if (drawerOpen) renderDrawerBody();
+        updateBadgesAndQueueHitl();
+      });
       window.addEventListener("pagehide", () => {
         clearEphemeralSecrets();
         stopJobPolling();
@@ -4207,6 +4223,13 @@
     init: boot,
     openDrawer,
     closeDrawer,
+    resetConversationContext: () => {
+      const was = conversationRevision;
+      if (syncConversationScope() !== was) {
+        if (drawerOpen) renderDrawerBody();
+        updateBadgesAndQueueHitl();
+      }
+    },
     openWorkbench,
     selectWorkbenchTab,
     loadDraftIntoComposer,
@@ -4235,7 +4258,6 @@
   if (typeof window !== "undefined") {
     window.addEventListener("omni:app-hooks-ready", () => {
       boot();
-      ensureHeaderButtonMounted();
       ensureComposerTriggerMounted();
       ensureCampaignsWorkbenchMounted();
       if (isSignedIn()) {

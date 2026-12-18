@@ -20,7 +20,7 @@ with sync_playwright() as pw:
         expect(p.locator("#accounts-list")).to_contain_text("No accounts yet")
         assert p.locator("#accounts-list").get_by_text("@pixel_2tech",exact=False).count()==0
         p.goto(base+"#composer")
-        p.get_by_role("button",name="Use local planner").click()
+        p.get_by_role("button",name="Plan on this device").click()
         expect(p.locator("#p-account")).to_have_value("")
         expect(p.locator("#s-composer")).to_be_visible()
         expect(p.locator("#s-composer")).not_to_contain_text("@pixel_2tech")

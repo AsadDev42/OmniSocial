@@ -43,6 +43,10 @@ def exercise(browser, width, height, scale):
     page.set_default_timeout(4000)
     loc, press = page.locator, page.keyboard.press
     page.goto(BASE + "#dashboard")
+    # This suite checks the workspace chrome after opting into the local planner.
+    if loc("#entry-manual").is_visible():
+        loc("#entry-manual").press("Enter")
+        page.goto(BASE + "#dashboard")
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
     profile = loc("#header-profile-btn")
     profile.focus()
@@ -75,9 +79,26 @@ def exercise(browser, width, height, scale):
         more = loc("#more-open")
         more.focus()
         press("Enter")
-        for _ in range(loc("#more-list [data-more-section]").count()):
+        rows = loc("#more-list button:visible")
+        support = loc("#more-support")
+        for _ in range(rows.count()):
+            if support.evaluate("node => node === document.activeElement"):
+                break
             press("Tab")
+        expect(support).to_be_focused()
+        reachable(support)
+        press("Enter")
+        desk = loc("#support-desk")
+        expect(desk).to_be_visible()
+        desk.get_by_role("button", name="Close", exact=True).press("Enter")
+        page.wait_for_function("()=>!history.state?.omniMore")
+        expect(more).to_be_focused()
+        press("Enter")
         settings = loc('[data-more-section="settings"]')
+        for _ in range(rows.count()):
+            if settings.evaluate("node => node === document.activeElement"):
+                break
+            press("Tab")
         expect(settings).to_be_focused()
         reachable(settings)
         press("Escape")

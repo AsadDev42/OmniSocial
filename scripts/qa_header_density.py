@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "http://header.test/OmniSocial/"
-ACTIONS = ("#omni-locale-btn", "#copilot-open-btn", "#header-notif-btn", "#header-profile-btn")
+ACTIONS = ("#omni-locale-btn", "#header-notif-btn", "#header-profile-btn")
 
 
 def serve(route):
@@ -48,19 +48,19 @@ def exercise(browser, width, height, touch, theme, rtl=False):
         header, search, toolbar = (page.locator(selector)
                                    for selector in (".app-header", "#cmd-open", ".shell-header-actions"))
         head, query, tools = (element.bounding_box() for element in (header, search, toolbar))
-        assert head["height"] <= (100 if width <= 600 else 66), head
-        assert abs(head["x"] + head["width"]/2 - query["x"] - query["width"]/2) <= 1, (head, query)
-        if width <= 600:
-            assert query["y"] + query["height"] <= tools["y"], (query, tools)
-        else:
-            gap = query["x"] - tools["x"] - tools["width"] if rtl else tools["x"] - query["x"] - query["width"]
-            assert gap >= 4, (query, tools)
+        # The current shell is single-row on phones: left-aligned Search,
+        # followed by language, notifications and profile. Check actual bounds,
+        # not the retired two-row layout or a fixed center coordinate.
+        assert head["height"] <= 66, head
+        assert all(0 <= box["x"] and box["x"] + box["width"] <= width + 1
+                   for box in (query, tools)), (query, tools)
+        assert (query["x"] + query["width"] <= tools["x"] + 1 or
+                tools["x"] + tools["width"] <= query["x"] + 1), (query, tools)
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
         label = search.locator(".shell-search-label" if search.locator(".shell-search-label").is_visible()
                                else ".shell-search-short")
         assert label.evaluate("node => node.scrollWidth <= node.clientWidth"), label.inner_text()
-        if width == 843:
-            expect(label).to_have_text("ابحث في مساحة العمل" if rtl else "Search workspace")
+        assert search.get_attribute("aria-label"), "Search needs a label even when space is tight"
         for selector in ACTIONS:
             button = page.locator(selector)
             state = button.evaluate("""el => {
@@ -77,7 +77,7 @@ def exercise(browser, width, height, touch, theme, rtl=False):
             page.keyboard.press("Tab")  # Switch browser from the setup click to keyboard modality.
         for selector, target in (
             ("#cmd-open", "#cmd"), ("#omni-locale-btn", "#omni-locale-dialog"),
-            ("#copilot-open-btn", "#copilot-drawer"), ("#header-notif-btn", "#header-notif-menu"),
+            ("#header-notif-btn", "#header-notif-menu"),
             ("#header-profile-btn", "#header-profile-menu"),
         ):
             button = page.locator(selector)
@@ -98,8 +98,8 @@ def exercise(browser, width, height, touch, theme, rtl=False):
 
         assert not external and not errors, (external, errors)
         print(f"{width}x{height} {theme}{' RTL' if rtl else ''} "
-              f"{'touch' if touch else 'keyboard'}: {head['height']:.0f}px header, centered intact "
-              "Search, 4 quiet reachable controls, all 5 open/dismiss/focus checks", flush=True)
+              f"{'touch' if touch else 'keyboard'}: {head['height']:.0f}px header, non-overlapping "
+              "Search, 3 quiet reachable controls, all 4 open/dismiss/focus checks", flush=True)
 
 
 with sync_playwright() as playwright:

@@ -44,7 +44,7 @@ with sync_playwright() as pw:
                                 has_touch=width==390,service_workers="block")
         ctx.route("**/*",serve)
         writer=ctx.new_page();writer.goto(URL+"#library")
-        writer.get_by_role("button",name="Use local planner",exact=True).click()
+        writer.get_by_role("button",name="Plan on this device",exact=True).click()
         restore=ctx.new_page();restore.goto(URL+"#settings")
         expect(restore.get_by_role("heading",name="Data backup",exact=True)).to_be_visible()
         toast=restore.locator("#toast")

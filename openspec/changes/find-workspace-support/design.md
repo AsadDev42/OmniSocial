@@ -1,0 +1,2 @@
+# Design
+Use a shared shadcn-style sidebar action and mobile command-list action. Workspace Search exposes the same support dialog; it does not submit anything. The native dialog continues to manage staff availability, requester visibility, idempotent saves and unsaved-draft confirmation. The desktop item, mobile More trigger, or Search trigger regains focus. No server, schema, settings or navigation-route changes.

@@ -24,7 +24,7 @@ with sync_playwright() as pw:
             return route.fulfill(path=file) if file.is_file() else route.fulfill(status=404)
         context.route("**/*",serve)
         page=context.new_page();page.set_default_timeout(8000);page.goto(BASE+"#composer")
-        page.get_by_role("button",name="Use local planner",exact=True).click()
+        page.get_by_role("button",name="Plan on this device",exact=True).click()
         compose=page.locator("#s-composer");expect(compose).to_be_visible()
         edit=page.locator("#p-text");edit.fill(ORIGINAL)
         compose.get_by_text("Caption tools",exact=True).click()

@@ -36,7 +36,7 @@ def run(browser, width):
     compose = loc(("#bottomnav" if mobile else "#nav") + ' [data-s="composer"]')
     activate(compose)
     expect(loc("#s-entry")).to_be_visible()
-    expect(compose).to_have_attribute("aria-description", "Choose local planning or sign in")
+    expect(compose).to_have_attribute("aria-description", "Plan on this device or sign in")
     activate(loc("#entry-start"))
     page.reload()
     expect(loc("#settings-title")).to_have_text("Sign in for Compose")

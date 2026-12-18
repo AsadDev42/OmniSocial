@@ -79,7 +79,7 @@ def go(page, screen):
 
 def enter(page, handle):
     page.goto(BASE + "#composer", wait_until="domcontentloaded")
-    page.get_by_role("button", name="Use local planner", exact=True).click()
+    page.get_by_role("button", name="Plan on this device", exact=True).click()
     page.locator("#composer-add-account").click()
     page.locator("#ask-ok").click()
     page.locator("#ask-input").fill(handle)

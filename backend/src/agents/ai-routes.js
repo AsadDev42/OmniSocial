@@ -262,6 +262,12 @@ function createAiSocialOsRouter(db, deps = {}) {
 
   // ===================== COPILOT THREADS & MESSAGES (PZ-071) =====================
 
+  // Clients must negotiate chat support before posting to legacy Copilot routes.
+  router.get('/api/copilot/assistant', requireAuth, (req, res) => {
+    if (!resolveWorkspaceContext(req, res, 'viewer')) return;
+    return res.json({ ok: true, chat_mode: 'local_ollama' });
+  });
+
   router.get('/api/copilot/threads', requireAuth, (req, res) => {
     try {
       const ws = resolveWorkspaceContext(req, res, 'viewer');
@@ -314,6 +320,7 @@ function createAiSocialOsRouter(db, deps = {}) {
         workspaceId: ws.workspaceId,
         userId: req.userId,
         limit,
+        chatOnly: req.query?.mode === 'chat',
       });
       if (!result) {
         return res.status(404).json({ ok: false, code: 'THREAD_NOT_FOUND', error: 'Copilot thread not found.' });

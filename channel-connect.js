@@ -1377,7 +1377,7 @@
       const msg = el(
         "span",
         "",
-        "Local mode: sign in to your OmniSocial server in Settings to save encrypted Direct Connect credentials and test connections."
+        "Sign in to your workspace server to save and test connections."
       );
       const signInBtn = el("button", "ghost small", "Sign in in Settings");
       signInBtn.type = "button";

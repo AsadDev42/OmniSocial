@@ -34,7 +34,7 @@ with sync_playwright() as p:
             assert pg.locator(".app-sidebar").evaluate("e=>e.getBoundingClientRect().width") <= 70
             pg.get_by_role("button", name="Expand sidebar").click()
         expect(pg.locator("#s-entry")).to_be_visible()
-        pg.get_by_role("button", name="Use local planner", exact=True).click()
+        pg.get_by_role("button", name="Plan on this device", exact=True).click()
         pg.goto(base + "#accounts")
         expect(pg.locator("#accounts-list")).to_contain_text("No accounts yet")
         pg.locator("#add-account-btn").click()

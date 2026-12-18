@@ -5,7 +5,7 @@ import subprocess
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
-from qa_support_staff import SERVER, ROOT, PATH
+from qa_support_staff import SERVER, ROOT, PATH, open_workspace_support
 
 FIRST = "First fictional request"
 SECOND = "Second fictional request"
@@ -57,8 +57,7 @@ def exercise(browser, fixture, width):
             (locator.tap if width < 500 else locator.click)()
 
         def open_panel():
-            activate(page.locator("#header-profile-btn"))
-            activate(page.get_by_role("button", name="Help and support", exact=True))
+            open_workspace_support(page, width)
             expect(panel).to_be_visible()
             expect(save).to_be_visible()
 
@@ -177,8 +176,7 @@ def check_staff_switch(browser, fixture):
         page = ctx.new_page()
         page.set_default_timeout(10000)
         page.goto(frontend + "/#dashboard")
-        page.locator("#header-profile-btn").click()
-        page.get_by_role("button", name="Help and support", exact=True).click()
+        open_workspace_support(page, page.viewport_size["width"])
         panel = page.get_by_role("dialog", name="Help and support")
         title = "Fictional staff user's own support request"
         panel.get_by_label("Subject").fill(title)

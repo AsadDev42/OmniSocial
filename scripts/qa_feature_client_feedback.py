@@ -65,7 +65,7 @@ def exercise(browser, width):
         activate(guide.get_by_role("link", name="Open Queue", exact=True))
         expect(page).to_have_url(BASE + "index.html#queue")
         expect(page.get_by_role("button", name="Sign in or create account", exact=True)).to_be_visible(timeout=12000)
-        expect(page.get_by_role("button", name="Use local planner", exact=True)).to_be_visible()
+        expect(page.get_by_role("button", name="Plan on this device", exact=True)).to_be_visible()
         page.go_back()
         expect(page).to_have_url(HELP + "#client-review")
         page.go_back()

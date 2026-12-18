@@ -102,7 +102,7 @@ with sync_playwright() as pw:
         expect(page.locator("#try-card")).to_contain_text("Proof test: write here")
         hit(page.get_by_role("button", name="Continue in OmniSocial", exact=True))
         expect(page).to_have_url(BASE + "index.html#composer")
-        hit(page.get_by_role("button", name="Use local planner", exact=True))
+        hit(page.get_by_role("button", name="Plan on this device", exact=True))
         expect(page.locator("#p-platform")).to_have_value("Threads")
         expect(page.locator("#p-text")).to_have_value("Proof test: write here, continue in the real planner.")
         assert not errors, errors

@@ -61,7 +61,7 @@ with sync_playwright() as playwright:
             # A clean browser must choose how to work before Queue is available.
             expect(page.locator("#s-entry")).to_be_visible()
             expect(page.locator("#s-queue")).to_be_hidden()
-            page.get_by_role("button", name="Use local planner", exact=True).click()
+            page.get_by_role("button", name="Plan on this device", exact=True).click()
             expect(page).to_have_url(domain + "/#queue")
             expect(page.locator("#s-entry")).to_be_hidden()
             expect(page.locator("#s-queue")).to_be_visible()

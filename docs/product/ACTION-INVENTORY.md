@@ -542,7 +542,7 @@ Two historical conflicts existed across OmniSocial's older docs, backend error s
 
 ## Dec 17 verification addendum (r232)
 
-The tables above are the historical baseline, not current source-line evidence. The current sidebar groups are Daily work, Conversations, Growth, and Workspace. Settings has its own route. Accounts owns the primary entry to Connections; Manual inbox, WhatsApp, and Outreach have separate destinations. Help and support lives in the account menu and links to the existing Help guide without duplicating the support form. Small-desktop route targets use 40 px (44 px for touch) in both sidebar modes; no Calendar columns or approved brand assets changed. The full duplicate-action inventory and route redesign are not marked complete.
+The tables above are the historical baseline, not current source-line evidence. The current sidebar groups are Daily work, Conversations, Growth, and Workspace. Settings has its own route. Accounts owns the primary entry to Connections; Manual inbox, WhatsApp, and Outreach have separate destinations. Help and support opens the existing desk from Workspace in the sidebar or More on mobile. Search opens that same desk, and the former account-menu duplicate is gone. Small-desktop route targets use 40 px (44 px for touch) in both sidebar modes; no Calendar columns or approved brand assets changed. The full duplicate-action inventory and route redesign are not marked complete.
 
 ## Dec 19: canonical action placement
 
@@ -556,3 +556,8 @@ The tables above are the historical baseline, not current source-line evidence. 
 These rows update the relevant current actions. Historical duplicate counts above are not a fresh complete audit.
 
 Sidebar follow-up: **More tools** groups the entry to Campaigns & AI and Sites & Funnels on desktop. Neither route nor data model is merged; direct URLs, search and the mobile menu retain the separate destinations.
+
+### Assistant and support
+- **AI Assistant** is a workspace destination in the sidebar, mobile More, and universal search. Known written shortcuts link to the exact existing destination. Chat messages don't execute product actions. The optional handoff uses the existing Compose caption workflow in the same draft scope, with an explicit choice before replacing text.
+- **Help and support** is pinned in the desktop sidebar footer and under Workspace on mobile. Search and Assistant can open the same desk. All entries open the same private support desk. The old profile-menu entry is removed.
+- **Campaigns:** The same tools wrap on narrow screens instead of hiding later options offscreen; their panels and drafts are unchanged.

@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     return c,p,errors
   def go(p,s):
     p.locator('#nav [data-s='+s+']').click()
-    if s=='composer' and p.locator('#s-entry').is_visible(): p.get_by_role('button',name='Use local planner').click()
+    if s=='composer' and p.locator('#s-entry').is_visible(): p.get_by_role('button',name='Plan on this device').click()
     expect(p.locator('#s-'+s)).to_be_visible()
   def prompt(p,value=None,text=None):
     dia=p.locator('#ask-dialog');expect(dia).to_be_visible()

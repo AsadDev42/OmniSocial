@@ -66,7 +66,7 @@ def check(browser, role, owner_match=True, width=390, baseline=False, channel=No
         expect(page.locator("#entry-continue")).to_be_hidden()
     elif role == "signed-out":
         expect(page.locator("#s-entry")).to_be_visible()
-        expect(page.get_by_role("button", name="Use local planner", exact=True)).to_be_visible()
+        expect(page.get_by_role("button", name="Plan on this device", exact=True)).to_be_visible()
         page.get_by_role("button", name="Sign in or create account", exact=True).click()
         expect(page.get_by_role("heading", name="Sign in for Queue", exact=True)).to_be_visible()
         expect(page.get_by_label("Backend address", exact=True)).to_be_editable()
@@ -75,7 +75,7 @@ def check(browser, role, owner_match=True, width=390, baseline=False, channel=No
         expect(page.locator("#s-entry")).to_be_visible()
         page.wait_for_function("document.getElementById('entry-title').textContent.trim()==='Queue'")
         expect(page.locator("#s-queue")).to_be_hidden()
-        expect(page.get_by_role("button", name="Use local planner", exact=True)).to_be_hidden()
+        expect(page.get_by_role("button", name="Plan on this device", exact=True)).to_be_hidden()
         assert page.evaluate("JSON.parse(localStorage.getItem('sm-posts')).some(p=>p.id===310)")
         if baseline:
             expect(page.get_by_role("button", name="Connect your accounts", exact=True)).to_be_visible()

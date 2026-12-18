@@ -61,7 +61,7 @@ def alternate_paths(browser):
     p = fresh(browser,390,False)
     p.goto(URL+"#calendar",wait_until="load")
     expect(p.locator("#entry-title")).to_have_text("Calendar")
-    p.get_by_role("button",name="Use local planner",exact=True).click()
+    p.get_by_role("button",name="Plan on this device",exact=True).click()
     expect(p.locator("#s-calendar.active")).to_be_visible()
     p.close()
 

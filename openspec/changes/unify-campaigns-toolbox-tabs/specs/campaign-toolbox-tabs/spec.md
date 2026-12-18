@@ -12,3 +12,8 @@ The Campaigns tablist SHALL traverse all its mounted tabs in visual order and SH
 - **WHEN** the user switches away from a partly filled local Ad draft and then opens its tool again
 - **THEN** the form is still there and the other tool does not remain visible
 - **AND** changing tabs neither submits the draft nor changes a connection
+
+#### Scenario: Discover extension tools on a narrow screen
+- **WHEN** the user opens Campaigns from the workspace menu with less than one row of available space
+- **THEN** every tool label fits inside the visible page width without a sideways gesture
+- **AND** wrap order matches the order of keyboard navigation

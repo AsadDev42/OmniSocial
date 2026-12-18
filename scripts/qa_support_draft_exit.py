@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
-from qa_support_staff import SERVER, ROOT, PATH
+from qa_support_staff import SERVER, ROOT, PATH, open_workspace_support
 
 SUBJECT = "Unsent support draft — 113"
 MESSAGE = "Fictional description.\nKeep the second line verbatim."
@@ -47,10 +47,9 @@ def exercise(browser, base, frontend, account, width):
         p = ctx.new_page()
         p.set_default_timeout(6000)
         p.goto(frontend+"/#dashboard")
-        profile = p.locator("#header-profile-btn")
+        opener = p.locator("#more-open" if width <= 760 else "#nav-support")
         def open_desk():
-            profile.click()
-            p.get_by_role("button", name="Help and support", exact=True).click()
+            open_workspace_support(p, width)
             expect(panel).to_be_visible()
             expect(panel.get_by_text(existing, exact=True)).to_be_visible()
         panel = p.get_by_role("dialog", name="Help and support")
@@ -85,7 +84,7 @@ def exercise(browser, base, frontend, account, width):
         close.click()
         discard.click()
         expect(panel).to_have_count(0)
-        expect(profile).to_be_focused()
+        expect(opener).to_be_focused()
         open_desk()
         expect(subject).to_have_value("")
         expect(message).to_have_value("")
@@ -101,12 +100,12 @@ def exercise(browser, base, frontend, account, width):
         p.keyboard.press("Escape")
         discard.click()
         expect(panel).to_have_count(0)
-        expect(profile).to_be_focused()
+        expect(opener).to_be_focused()
         open_desk()
         close.click()
         expect(confirmation).to_be_hidden()
         expect(panel).to_have_count(0)
-        expect(profile).to_be_focused()
+        expect(opener).to_be_focused()
         # No discard gesture ever records the discarded text. Then hold two
         # intentionally saved receipts to verify that they cannot be dismissed.
         exact = ctx.request.get(base+PATH+"/"+ref,headers=auth)

@@ -90,7 +90,7 @@ with sync_playwright() as pw:
         page.go_back()
         hit(main.get_by_role("link", name="Try the OmniSocial planner"))
         expect(page).to_have_url(BASE + "index.html")
-        hit(page.get_by_role("button", name="Use local planner", exact=True))
+        hit(page.get_by_role("button", name="Plan on this device", exact=True))
         expect(page.get_by_role("heading", name="Overview", exact=True)).to_be_visible()
         assert not errors, errors
         print(f"{width}px {theme}: decisions at y={dy:.0f}; six sources, help, links, and local planner verified", flush=True)

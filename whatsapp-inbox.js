@@ -1311,7 +1311,7 @@
       : "Visible to teammates with inbox access. Never sent to the customer.";
     paintNoteAccess();
     replyHint.textContent = localMode
-      ? "Local mode: replies stay in this browser and aren't sent on WhatsApp"
+      ? "These replies stay on this device and aren't sent on WhatsApp"
       : "The companion reports the reply status. Test replies are not sent.";
     paintCswPill();
     paintReplyGuard();

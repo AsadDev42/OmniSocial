@@ -75,7 +75,7 @@ def work(browser, width, height, scale, overlap):
             expect(loc("#s-" + section)).to_be_visible()
 
         tab("#entry-manual")
-        ax("#entry-manual", "button", "Use local planner")
+        ax("#entry-manual", "button", "Plan on this device")
         keys.press("Enter")
         expect(loc("#s-dashboard")).to_be_visible()
         search("Social accounts", "accounts")

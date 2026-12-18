@@ -6,6 +6,7 @@ import subprocess
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+from qa_support_staff import open_workspace_support
 
 ROOT=Path(__file__).resolve().parents[1]
 SERVER=r"""
@@ -50,8 +51,7 @@ def run(browser,base,width):
             return r.fulfill(path=f) if f.is_file() else r.fulfill(status=404)
         ctx.route("**/*",route)
         page=ctx.new_page();page.set_default_timeout(9000);page.goto(base+"/#dashboard")
-        page.locator("#header-profile-btn").click()
-        page.get_by_role("button",name="Help and support",exact=True).click()
+        open_workspace_support(page, width)
         panel=page.get_by_role("dialog",name="Help and support")
         expect(panel).to_be_visible()
         return page,panel
@@ -65,10 +65,31 @@ def run(browser,base,width):
     setup=browser.new_context();contexts.append(setup)
     try:
         signedout,panel=open_page()
-        expect(panel).to_contain_text("Nothing is submitted in local mode")
+        expect(panel).to_contain_text("Nothing is submitted before you sign in")
         expect(panel.get_by_role("button",name="Save support record")).to_be_hidden()
-        expect(panel.get_by_role("link",name="Open the help guide")).to_have_attribute("href","help.html")
+        guide=panel.get_by_role("link",name="Open the help guide")
+        expect(guide).to_have_attribute("href","help.html")
+        with signedout.expect_popup() as opened:
+            guide.click()
+        guide_page=opened.value
+        expect(guide_page.get_by_role("heading",name="Save a private support record")).to_be_visible()
+        expect(guide_page.get_by_text("Workspace → Help and support",exact=True)).to_be_visible()
+        guide_page.close()
         assert not writes
+        panel.get_by_role("button",name="Close",exact=True).press("Enter")
+        expect(signedout.locator("#more-open" if width <= 760 else "#nav-support")).to_be_focused()
+        signedout.locator("#cmd-open").press("Enter")
+        cmd=signedout.locator("#cmd-input")
+        cmd.fill("support record")
+        expect(signedout.locator("#cmd-list").get_by_role("option",name="Help and support",exact=False)).to_have_count(1)
+        cmd.press("Enter")
+        expect(panel).to_be_visible()
+        panel.get_by_role("button",name="Close",exact=True).press("Enter")
+        expect(signedout.locator("#cmd-open")).to_be_focused()
+        expect(signedout.locator("#s-entry")).to_be_visible()
+        assert signedout.evaluate("location.hash") == "#dashboard"
+        assert not writes
+        open_workspace_support(signedout,width)
         panel.get_by_role("button",name="Open sign-in settings").click()
         expect(signedout.locator("#s-settings")).to_be_visible()
         a=register(setup.request,"a");b=register(setup.request,"b")
@@ -97,7 +118,7 @@ def run(browser,base,width):
         expect(row.get_by_role("button",name="Save reply",exact=True)).to_have_count(0)
         expect(panel.get_by_role("button",name="Save support record")).to_be_visible()
         panel.get_by_role("button",name="Close",exact=True).click()
-        expect(page.locator("#header-profile-btn")).to_be_focused()
+        expect(page.locator("#more-open" if width <= 760 else "#nav-support")).to_be_focused()
         expect(panel).to_have_count(0)
         _,other=open_page(b)
         expect(other).to_contain_text("No support records yet")

@@ -115,10 +115,7 @@
 
   function formatCompactSyncLabel(raw) {
     const clean = String(raw || "").replace(/\s+/g, " ").trim();
-    if (!clean) return "Local · browser only";
-    if (/^local mode\.?\s*data stays in this browser\.?$/i.test(clean)) {
-      return "Local · browser only";
-    }
+    if (!clean) return "";
     return clean.replace(/\.$/, "");
   }
 
@@ -491,8 +488,8 @@
       else if (dot.classList.contains("busy")) dotState = "busy";
       else if (dot.classList.contains("err")) dotState = "err";
     }
-    const raw = (line?.dataset.fullSync || txt?.textContent || "").trim();
-    const text = formatCompactSyncLabel(raw || "Local · browser only");
+    const raw = line?.hidden ? "" : (line?.dataset.fullSync || txt?.textContent || "").trim();
+    const text = formatCompactSyncLabel(raw);
     return { dotState, text };
   }
 
@@ -513,15 +510,13 @@
       else glyph.innerHTML = ICONS.user;
     }
     if (dot) dot.className = "shell-avatar-dot" + (sync.dotState ? " " + sync.dotState : "");
-    if (nameEl) nameEl.textContent = signedIn ? emailShortLabel(be.email) : "Local";
+    if (nameEl) nameEl.textContent = signedIn ? emailShortLabel(be.email) : "Profile";
 
     const menu = $("header-profile-menu");
     if (!menu) return;
 
-    const primaryLabel = signedIn ? be.email : "Local workspace";
-    const statusText = signedIn
-      ? sync.text
-      : "Saved on this device";
+    const primaryLabel = signedIn ? be.email : "Your workspace";
+    const statusText = signedIn ? sync.text : "";
     const themeActionLabel = isLight ? "Switch to dark theme" : "Switch to light theme";
     const themeIcon = isLight ? ICONS.moon : ICONS.sun;
 
@@ -532,7 +527,7 @@
         </span>
         <div class="shell-profile-meta">
           <div class="shell-profile-primary" title="${escH(primaryLabel)}">${escH(primaryLabel)}</div>
-          <div class="shell-profile-status" title="${escH(statusText)}">
+          <div class="shell-profile-status"${statusText ? ` title="${escH(statusText)}"` : " hidden"}>
             <span class="syncdot${sync.dotState ? " " + sync.dotState : ""}" aria-hidden="true"></span>
             <span class="shell-profile-status-text">${escH(statusText)}</span>
           </div>
@@ -569,7 +564,6 @@
       </div>
       <div class="shell-menu-links" aria-label="OmniSocial links">
         <a href="website/index.html">Website</a>
-        <button type="button" class="plain" data-profile-act="support">Help and support</button>
         <a href="privacy.html">Privacy</a>
         <a href="terms.html">Terms</a>
         <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -600,11 +594,16 @@
     if (syncLine && syncText) {
       const current = (syncText.textContent || "").trim();
       if (current !== syncText.dataset.shellCompact) {
-        const full = current || "Local mode. Data stays in this browser.";
+        const full = current;
         const compact = formatCompactSyncLabel(full);
         syncLine.dataset.fullSync = full;
-        syncLine.title = full;
-        syncLine.setAttribute("aria-label", full);
+        if (full) {
+          syncLine.title = full;
+          syncLine.setAttribute("aria-label", full);
+        } else {
+          syncLine.removeAttribute("title");
+          syncLine.removeAttribute("aria-label");
+        }
         syncText.dataset.shellCompact = compact;
         if (syncText.textContent !== compact) {
           syncText.textContent = compact;
@@ -701,9 +700,6 @@
           if (typeof openSection === "function") openSection("accounts");
         } else if (act === "team") {
           if (typeof openSection === "function") openSection("team");
-        } else if (act === "support") {
-          if (typeof openSupportDesk === "function") openSupportDesk();
-          else location.href = "help.html";
         } else if (act === "theme") {
           $("theme-toggle")?.click();
         } else if (act === "shortcuts") {

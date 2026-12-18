@@ -33,7 +33,13 @@ def run(browser,width,height,*,native_only=False):
     p=ctx.new_page()
     p.on("pageerror",lambda err:errors.append(str(err)))
     p.set_default_timeout(7000)
-    p.goto(BASE+"#campaigns")
+    p.goto(BASE)
+    if touch:
+        p.locator("#more-open").tap()
+        p.locator('#more-list [data-more-section="campaigns"]').tap()
+    else:
+        p.locator("#nav-extra-tools summary").click()
+        p.locator('#nav [data-s="campaigns"]').click()
 
     modes=p.get_by_role("tablist",name="Campaigns and AI modules")
     tabs=modes.get_by_role("tab")
@@ -44,7 +50,18 @@ def run(browser,width,height,*,native_only=False):
         expect(item).to_be_visible()
         expect(item).to_have_attribute("aria-controls",PANELS[key])
     order=tabs.evaluate_all("(els)=>els.map(e=>e.id)")
-    visual=tabs.evaluate_all("(els)=>els.sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left).map(e=>e.id)")
+    visual=tabs.evaluate_all("""els=>els.sort((a,b)=>{
+        const x=a.getBoundingClientRect(), y=b.getBoundingClientRect();
+        return x.top-y.top || x.left-y.left;
+    }).map(e=>e.id)""")
+    assert modes.evaluate("""strip=>{
+        const r=strip.getBoundingClientRect();
+        return strip.scrollWidth <= strip.clientWidth+1 &&
+            [...strip.querySelectorAll('[role=tab]')].every(tab=>{
+                const t=tab.getBoundingClientRect();
+                return t.left>=r.left-1 && t.right<=r.right+1 && t.height>=44;
+            });
+    }"""), f"{width}px: every tool should be readable before scrolling or selecting a tab"
     assert order[:3]==IDS[:3] and set(order)==set(expected) and order==visual,(order,visual)
     expect(p.locator("#camp-pane-ads")).to_be_visible()
     p.locator("#cm-name").fill(DRAFT)
@@ -134,7 +151,7 @@ def run(browser,width,height,*,native_only=False):
     expect(modes.get_by_role("tab",selected=True)).to_have_count(1)
     assert p.evaluate("document.documentElement.scrollWidth===innerWidth")
     assert outside==errors==[],(outside,errors)
-    print(f"{width}px PASS all 8 tabs, Home/End and both arrow directions, pointer RSS/Shortlinks, one panel, clipped tabs brought into view, draft/hash retained",flush=True)
+    print(f"{width}px PASS all 8 tabs, Home/End and both arrow directions, pointer RSS/Shortlinks, one panel, all tabs readable without sideways scrolling, draft/hash retained",flush=True)
     ctx.close()
 
 with sync_playwright() as pw:

@@ -82,7 +82,7 @@ def record_personal(browser, width, oversized, copy_failures):
         page.set_default_timeout(TIMEOUT)
         page.goto(BASE + "/#composer", wait_until="domcontentloaded")
         l = page.locator
-        page.get_by_role("button", name="Use local planner", exact=True).click()
+        page.get_by_role("button", name="Plan on this device", exact=True).click()
         l("#composer-add-account").click()
         l("#ask-ok").click()  # Current default platform is Instagram.
         l("#ask-input").fill(PERSONAL_ACCOUNT)

@@ -51,10 +51,8 @@ with sync_playwright() as playwright:
             expect(page.get_by_role("heading", name="Plan posts and follow up")).to_be_visible()
             assert urlparse(page.url).path.endswith("/website/features.html")
             page.goto(f"{ORIGIN}/OmniSocial/website/")
-        page.locator("#tab-calendar").click()
-        expect(page.locator("#panel-calendar")).to_be_visible()
-        page.keyboard.press("ArrowRight")
-        expect(page.locator("#panel-outreach")).to_be_visible()
+        # r333 intentionally retired the sample Queue widget. Start with the visible preview.
+        expect(page.locator("#try-form")).to_be_visible()
 
         page.locator("#try-platform").select_option("Instagram")
         page.locator("#try-text").fill("A studio update for next week")
@@ -102,7 +100,7 @@ with sync_playwright() as playwright:
         page.goto(f"{ORIGIN}/OmniSocial/website/")
         page.locator('.home-intro').get_by_role('link',name='Start planning free',exact=True).first.click()
         expect(page.locator('#s-dashboard')).to_be_visible()
-        expect(page.locator('#sync-line')).to_have_attribute('aria-label', 'Local mode. Data stays in this browser.')
+        expect(page.locator('#sync-line')).to_be_hidden()
         assert not errors, errors
         print(width,'PASS public CTA local mode, preview transfer, exact added unconnected account, draft saved and exact Queue search after reload',flush=True)
         context.close()

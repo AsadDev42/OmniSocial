@@ -54,7 +54,7 @@ def exercise(browser, width):
         activate(guide.get_by_role("link", name="Open WhatsApp", exact=True))
         expect(page).to_have_url(BASE + "index.html#whatsapp")
         expect(page.get_by_role("button", name="Sign in or create account", exact=True)).to_be_visible(timeout=12000)
-        activate(page.get_by_role("button", name="Use local planner", exact=True))
+        activate(page.get_by_role("button", name="Plan on this device", exact=True))
         screen = page.locator("#s-whatsapp.active")
         expect(screen).to_be_visible()
         expect(screen.locator("#wa-inbox-status")).to_contain_text("cannot send messages")

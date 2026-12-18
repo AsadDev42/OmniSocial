@@ -44,7 +44,6 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<!-- Lucide static 1.91.0 (ISC): vendor/design/Lucide-LICENSE.txt -->
 <aside class="app-sidebar" aria-label="Workspace sidebar">
 <div class="sidebar-top"><div class="shell-brand"><img class="workspace-wordmark mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="workspace-wordmark mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact mark-light" src="brand/icon-light.svg" width="26" height="26" alt="OmniSocial"><img class="shell-brand-mark workspace-mark-compact mark-dark" src="brand/icon-dark.svg" width="26" height="26" alt="OmniSocial"></div>
 <button type="button" id="sidebar-toggle" class="plain" aria-controls="nav" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
@@ -82,7 +81,8 @@
 </div>
 </nav>
 <div class="sidefoot">
-<span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode. Data stays here.</span></span>
+<button id="nav-support" aria-haspopup="dialog"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#circle-help"/></svg><span class="shell-nav-label">Help and support</span></button>
+<span id="sync-line" role="status" hidden><span class="syncdot" id="sync-dot"></span><span id="sync-text"></span></span>
 <div class="shell-utilities" hidden>
 <button type="button" class="ghost small themebtn" id="shortcuts-btn" aria-haspopup="dialog">Keyboard shortcuts (?)</button>
 <button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Dark theme</button>
@@ -96,7 +96,7 @@
 <main id="main" tabindex="-1">
 <section id="s-entry" class="section" aria-labelledby="entry-title">
 <div class="entry-layout"><h1 id="entry-title" tabindex="-1"><span id="entry-context">Workspace</span></h1><p class="entry-intro">Choose how you want to work.</p><div class="entry-paths">
-<div data-slot="card" class="entry-path" id="entry-local"><div class="entry-art" aria-hidden="true"><div class="entry-stack"><svg width="32" height="32"><use href="vendor/design/workspace-icons.svg#i7"></use></svg></div></div><div><h2>Plan on this device</h2><p class="sub" id="entry-local-note">No login. Draft locally and post manually.</p></div><button data-slot="button" data-variant="default" data-size="default" class="btn" type="button" id="entry-manual">Use local planner</button></div>
+<div data-slot="card" class="entry-path" id="entry-local"><div class="entry-art" aria-hidden="true"><div class="entry-stack"><svg width="32" height="32"><use href="vendor/design/workspace-icons.svg#i7"></use></svg></div></div><div><h2>Plan on this device</h2><p class="sub" id="entry-local-note">No login. Draft locally and post manually.</p></div><button data-slot="button" data-variant="default" data-size="default" class="btn" type="button" id="entry-manual">Plan on this device</button></div>
 <div data-slot="card" class="entry-path"><div class="entry-art" aria-hidden="true"><div class="entry-stack"><svg width="32" height="32"><use href="vendor/design/workspace-icons.svg#i8"></use></svg></div></div><div><h2 id="entry-workspace">Use a workspace</h2><p class="sub" id="entry-description"></p></div><button data-slot="button" data-variant="outline" data-size="default" class="ghost" type="button" id="entry-start">Sign in or create account</button></div></div><a class="plain" href="help.html"><svg width="16" height="16" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i9"></use></svg>Setup guide</a></div>
 </section>
 <section id="s-dashboard" class="section active">
@@ -647,7 +647,7 @@
 <div class="settings-layout">
 <section class="workspace-surface settings-account">
 <h2 class="sectitle" id="backend-anchor" tabindex="-1">Account and sync</h2>
-<p class="sub mb4">Enter your workspace server address to sign in or create an account. Local drafts stay on this device.</p>
+<p class="sub mb4">Enter your workspace server address to sign in or create an account. Drafts on this device are not synced.</p>
 <div class="row row-end3">
 <div class="grow2-220"><label class="flabel" for="be-url">Backend address</label>
 <input id="be-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="https://your-workspace.example"></div>
@@ -733,6 +733,7 @@
 <button type="button" class="cmd-item" data-more-section="sites" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","sites"]'>Sites &amp; Funnels</button>
 </div>
 <div class="more-group" role="group" aria-label="Workspace"><p>Workspace</p>
+<button class="cmd-item" id="more-support" aria-haspopup="dialog">Help and support</button>
 <button type="button" class="cmd-item" data-more-section="accounts" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","accounts"]'>Accounts</button>
 <button type="button" class="cmd-item" data-more-section="team" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","team"]'>Team</button>
 <button type="button" class="cmd-item" data-more-section="settings" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","settings"]'>Settings</button>
@@ -836,6 +837,7 @@
 <script src="backend/vendor/post-media.js" defer></script>
 <script src="backend/vendor/channel-price.js" defer></script>
 <script defer src="channel-connect.js"></script>
+<script src="assistant.js" defer></script>
 <script src="app.js" defer></script>
 <script src="workspace.js" defer></script>
 <script src="whatsapp-inbox.js" defer></script>

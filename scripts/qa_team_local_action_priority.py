@@ -42,7 +42,7 @@ with sync_playwright() as pw:
             el.tap() if mobile else el.click()
         ctx,p,writes,external=setup()
         p.goto(BASE+"#dashboard")
-        act(p.get_by_role("button",name="Use local planner",exact=True))
+        act(p.get_by_role("button",name="Plan on this device",exact=True))
         if mobile:
             act(p.locator("#more-open"))
             act(p.locator("#more-list [data-more-section=team]"))

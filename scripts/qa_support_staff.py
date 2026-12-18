@@ -42,6 +42,20 @@ let server,ui;
 process.on('SIGTERM',()=>{ui?.close();ui?.closeAllConnections();server.close(()=>{db.close();process.exit(0)});server.closeAllConnections()});
 """
 
+def open_workspace_support(page, width):
+    """Use the only visible navigation entry for this viewport."""
+    if width <= 760:
+        opener = page.locator("#more-open")
+        opener.click()
+        page.locator("#more-sheet #more-support").click()
+        expect(page.locator("#more-sheet")).to_be_hidden()
+    else:
+        opener = page.locator(".sidefoot #nav-support")
+        opener.click()
+    expect(page.get_by_role("dialog", name="Help and support")).to_be_visible()
+    return opener
+
+
 def run(browser,base,frontend,width,accounts):
     contexts=[];outside=[];mutations=[]
     prep=browser.new_context();contexts.append(prep)
@@ -65,8 +79,7 @@ def run(browser,base,frontend,width,accounts):
         ctx.route("**/*",handle)
         page=ctx.new_page();page.set_default_timeout(10000)
         page.goto(frontend+"/#dashboard")
-        page.locator("#header-profile-btn").click()
-        page.get_by_role("button",name="Help and support",exact=True).click()
+        open_workspace_support(page, width)
         panel=page.get_by_role("dialog",name="Help and support")
         expect(panel).to_be_visible()
         return page,panel

@@ -33,13 +33,13 @@ with sync_playwright() as pw:
                 expect(queue).to_be_visible()
                 expect(page.locator("html")).to_have_attribute("data-theme",theme)
                 access = queue.locator("#queue-server-access")
-                expect(access).to_contain_text("manual posting still work")
+                expect(access).to_contain_text("plan and post manually")
                 signin = queue.get_by_role("button",name="Sign in to the server",exact=True)
                 expect(signin).to_have_count(1)
                 expect(queue.get_by_role("heading",name="Client share links",exact=True)).to_be_visible()
                 expect(queue.get_by_role("heading",name="Publishing status",exact=True)).to_be_visible()
-                expect(queue.locator("#share-links-list")).to_contain_text("local mode")
-                expect(queue.locator("#publish-queue")).to_contain_text("working locally")
+                expect(queue.locator("#share-links-list")).to_contain_text("Sign in to view review history")
+                expect(queue.locator("#publish-queue")).to_contain_text("post from the social platform directly")
                 expect(queue.locator("#share-refresh-row")).to_be_hidden()
                 assert queue.locator("#publish-queue .empty").count()==0
                 assert queue.locator("#share-links-list .empty").count()==0

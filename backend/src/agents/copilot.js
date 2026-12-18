@@ -40,6 +40,17 @@ const {
 const DEFAULT_TIMEOUT_MS = 15000;
 const MAX_HTML_BYTES = 2 * 1024 * 1024; // 2 MiB max article HTML
 const ALLOWED_COPILOT_ACTIONS = new Set(['chat', 'plan', 'draft', 'rewrite', 'propose_schedule']);
+const COPILOT_CHAT_PROVIDER = 'ollama';
+const COPILOT_CHAT_HISTORY_TURNS = 8;
+const COPILOT_CHAT_HISTORY_BUDGET = 6000;
+const COPILOT_CHAT_TURN_LIMIT = 1500;
+const COPILOT_CHAT_RESPONSE_LIMIT = 8000;
+const COPILOT_CHAT_SYSTEM_PROMPT =
+  'You are OmniSocial Copilot in chat-only mode. Answer the conversation directly. ' +
+  'You have no tools, account access, or ability to create drafts, publish, schedule, approve, or send messages. ' +
+  'Do not claim that you checked private data or completed an action. Offer guidance or text in the chat only. ' +
+  'Use the language the user writes in. Be clear about uncertainty.';
+
 const ALLOWED_FORMATS = new Set(['one_short', 'one_long', 'thread_short', 'thread_long']);
 const ALLOWED_VOICES = new Set(['personal', 'company']);
 
@@ -1321,26 +1332,33 @@ function createCopilotService(db, deps = {}) {
 
   ensureSocialOsTables(db);
 
+  // A conversation belongs to its creator in exactly one scope. Team
+  // membership lets the caller use that scope, not read a colleague's chat.
+  // Shared drafts and review records have their own permissions.
+  function threadScope(workspaceId, userId) {
+    const user = Number(userId);
+    if (!Number.isSafeInteger(user) || user < 1) return null;
+    if (workspaceId === null || workspaceId === undefined) {
+      return { where: 't.workspace_id IS NULL AND t.user_id = ?', params: [user] };
+    }
+    const workspace = Number(workspaceId);
+    if (!Number.isSafeInteger(workspace) || workspace < 1) return null;
+    return { where: 't.workspace_id = ? AND t.user_id = ?', params: [workspace, user] };
+  }
+
   function listThreads({ workspaceId = null, userId = null, limit = 50, offset = 0 } = {}) {
     ensureSocialOsTables(db);
+    const scope = threadScope(workspaceId, userId);
+    if (!scope) return [];
     const cap = Math.max(1, Math.min(200, Number(limit) || 50));
     const off = Math.max(0, Number(offset) || 0);
-    const clauses = ["t.status = 'active'"];
-    const params = [];
-    if (workspaceId !== null && workspaceId !== undefined) {
-      clauses.push('t.workspace_id = ?');
-      params.push(workspaceId);
-    } else if (userId !== null && userId !== undefined) {
-      clauses.push('t.user_id = ?');
-      params.push(userId);
-    }
     const rows = db.prepare(
       `SELECT t.*, (SELECT COUNT(*) FROM copilot_messages m WHERE m.thread_id = t.id) AS message_count
        FROM copilot_threads t
-       WHERE ${clauses.join(' AND ')}
+       WHERE t.status = 'active' AND ${scope.where}
        ORDER BY t.updated_at DESC
        LIMIT ? OFFSET ?`
-    ).all(...params, cap, off);
+    ).all(...scope.params, cap, off);
     return rows.map((r) => hydrateThreadRow(r, r.message_count));
   }
 
@@ -1384,28 +1402,141 @@ function createCopilotService(db, deps = {}) {
 
   function getThread({ threadId, workspaceId = null, userId = null } = {}) {
     ensureSocialOsTables(db);
-    const row = db.prepare('SELECT * FROM copilot_threads WHERE id = ?').get(String(threadId || ''));
+    const scope = threadScope(workspaceId, userId);
+    if (!scope) return null;
+    const row = db.prepare(`SELECT t.* FROM copilot_threads t WHERE t.id = ? AND ${scope.where}`)
+      .get(String(threadId || ''), ...scope.params);
     if (!row) return null;
-    if (workspaceId !== null && workspaceId !== undefined && row.workspace_id !== null && Number(row.workspace_id) !== Number(workspaceId)) {
-      return null;
-    }
-    if ((workspaceId === null || workspaceId === undefined) && userId !== null && row.user_id !== null && Number(row.user_id) !== Number(userId)) {
-      return null;
-    }
     const cnt = db.prepare('SELECT COUNT(*) AS c FROM copilot_messages WHERE thread_id = ?').get(row.id);
     return hydrateThreadRow(row, cnt ? cnt.c : 0);
   }
 
-  function listMessages({ threadId, workspaceId = null, userId = null, limit = 100 } = {}) {
+  function listMessages({ threadId, workspaceId = null, userId = null, limit = 100, chatOnly = false } = {}) {
     const thread = getThread({ threadId, workspaceId, userId });
     if (!thread) return null;
     const cap = Math.max(1, Math.min(500, Number(limit) || 100));
-    const rows = db.prepare(
-      `SELECT * FROM copilot_messages WHERE thread_id = ? ORDER BY created_at ASC, rowid ASC LIMIT ?`
-    ).all(thread.id, cap);
+    const rows = chatOnly ? db.prepare(
+      `SELECT * FROM copilot_messages
+       WHERE thread_id = ? AND workspace_id IS ? AND role IN ('user', 'assistant')
+         AND CASE WHEN json_valid(metadata_json) THEN json_extract(metadata_json, '$.action') END = 'chat'
+       ORDER BY created_at DESC, rowid DESC LIMIT ?`
+    ).all(thread.id, thread.workspace_id, cap).reverse() : db.prepare(
+      `SELECT * FROM copilot_messages WHERE thread_id = ? AND workspace_id IS ?
+       ORDER BY created_at ASC, rowid ASC LIMIT ?`
+    ).all(thread.id, thread.workspace_id, cap);
     return {
       thread,
       messages: rows.map(hydrateMessageRow),
+    };
+  }
+
+  function canUseChatThread(thread, workspaceId, userId) {
+    if (!thread || thread.status !== 'active' || !Number.isSafeInteger(userId) || userId <= 0 || thread.user_id !== userId) return false;
+    if (workspaceId == null) return thread.workspace_id == null && thread.user_id === userId;
+    if (thread.workspace_id !== workspaceId) return false;
+    const access = db.prepare(
+      `SELECT w.owner_id, m.role FROM workspaces w
+       LEFT JOIN workspace_members m ON m.workspace_id = w.id AND m.user_id = ? AND m.status = 'active'
+       WHERE w.id = ?`
+    ).get(userId, workspaceId);
+    return access?.owner_id === userId || ['owner', 'admin', 'editor'].includes(access?.role);
+  }
+
+  async function sendChatTurn(thread, workspaceId, userId, content) {
+    if (!canUseChatThread(thread, workspaceId, userId)) {
+      throw makeError('Copilot thread not found.', { code: 'THREAD_NOT_FOUND', statusCode: 404 });
+    }
+    const lastMessage = db.prepare('SELECT id FROM copilot_messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT 1');
+    const startingTail = lastMessage.get(thread.id)?.id;
+    const rows = db.prepare(
+      `SELECT role, content FROM copilot_messages
+       WHERE thread_id = ? AND workspace_id IS ? AND role IN ('user', 'assistant')
+         AND CASE WHEN json_valid(metadata_json) THEN json_extract(metadata_json, '$.action') END = 'chat'
+       ORDER BY created_at DESC, rowid DESC LIMIT ?`
+    ).all(thread.id, thread.workspace_id, COPILOT_CHAT_HISTORY_TURNS);
+    const history = [];
+    let remaining = COPILOT_CHAT_HISTORY_BUDGET;
+    for (const row of rows) {
+      if (!remaining) break;
+      const text = row.content.slice(0, Math.min(remaining, COPILOT_CHAT_TURN_LIMIT));
+      remaining -= text.length;
+      if (text.trim()) history.push({ role: row.role, content: text });
+    }
+
+    const unavailable = () => makeError(
+      'Copilot chat is unavailable. The server needs a running local Ollama model. Nothing was saved or sent to another provider.',
+      { code: 'COPILOT_CHAT_UNAVAILABLE', statusCode: 503 }
+    );
+    let result;
+    try {
+      result = await llmRouter.complete({
+        provider: COPILOT_CHAT_PROVIDER,
+        allowFallback: false,
+        localOnly: true,
+        taskType: 'chat',
+        systemPrompt: COPILOT_CHAT_SYSTEM_PROMPT,
+        messages: [...history.reverse(), { role: 'user', content }],
+        maxTokens: 768,
+      });
+    } catch {
+      // Do not expose provider error bodies, network configuration, model diagnostics or secrets.
+      throw unavailable();
+    }
+    if (result?.ok !== true || result.degraded || result.provider !== COPILOT_CHAT_PROVIDER ||
+        typeof result.text !== 'string' || !result.text.trim() ||
+        typeof result.model !== 'string' || !/^ollama\/[a-zA-Z0-9._:/-]{1,112}$/.test(result.model)) {
+      throw unavailable();
+    }
+    const answer = result.text.trim().slice(0, COPILOT_CHAT_RESPONSE_LIMIT);
+    const readMessage = db.prepare('SELECT * FROM copilot_messages WHERE id = ?');
+    const insertChat = db.prepare(
+      `INSERT INTO copilot_messages (
+         id, thread_id, workspace_id, role, content, provider, model, metadata_json, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+    const userMessageId = makeId('cmsg'), assistantMessageId = makeId('cmsg');
+    const now = new Date().toISOString();
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const current = db.prepare('SELECT workspace_id, user_id, status FROM copilot_threads WHERE id = ?').get(thread.id);
+      if (!canUseChatThread(current, workspaceId, userId)) {
+        throw makeError('Copilot thread not found.', { code: 'THREAD_NOT_FOUND', statusCode: 404 });
+      }
+      if (lastMessage.get(thread.id)?.id !== startingTail) {
+        throw makeError('The conversation changed. Review the latest messages and try again.', {
+          code: 'COPILOT_CHAT_STALE', statusCode: 409,
+        });
+      }
+      const metadata = '{"action":"chat"}';
+      insertChat.run(userMessageId, thread.id, thread.workspace_id, 'user', content, '', '', metadata, now);
+      insertChat.run(assistantMessageId, thread.id, thread.workspace_id, 'assistant', answer,
+        COPILOT_CHAT_PROVIDER, result.model, metadata, now);
+      // Chat is read-only outside its own transcript; do not change the thread's draft provider preference.
+      db.prepare('UPDATE copilot_threads SET updated_at = ? WHERE id = ?').run(now, thread.id);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+
+    return {
+      ok: true,
+      quarantined: false,
+      thread_id: thread.id,
+      trace_id: null,
+      status: 'completed',
+      user_message: hydrateMessageRow(readMessage.get(userMessageId)),
+      assistant_message: hydrateMessageRow(readMessage.get(assistantMessageId)),
+      provider: COPILOT_CHAT_PROVIDER,
+      model: result.model,
+      degraded: false,
+      pipeline_stages: [],
+      drafts: [],
+      saved_posts: [],
+      evaluator: null,
+      hitl_approval: null,
+      cost_usd: 0,
     };
   }
 
@@ -1433,6 +1564,7 @@ function createCopilotService(db, deps = {}) {
     const chosenAction = ALLOWED_COPILOT_ACTIONS.has(String(action || 'draft').toLowerCase())
       ? String(action || 'draft').toLowerCase()
       : 'draft';
+    if (chosenAction === 'chat') return sendChatTurn(thread, workspaceId, userId, cleanContent);
     const targetPlatforms = (Array.isArray(platforms) && platforms.length ? platforms : thread.channel_scope)
       .slice(0, 10)
       .map(resolveCanonicalPlatform);

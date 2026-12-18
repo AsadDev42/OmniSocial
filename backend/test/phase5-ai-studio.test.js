@@ -278,6 +278,81 @@ test('copilot: multi-turn chat lands strictly in draft/review, triggers HITL on 
   db.close();
 });
 
+test('copilot: Personal and Team thread lists and direct reads have the same exact scope', async () => {
+  const { db, ownerId, editorId, wsId } = createTestDb();
+  try {
+    const copilot = createCopilotService(db, { llmRouter: createLlmRouter({
+      fetchImpl: async () => { throw new Error('offline fixture'); },
+    }) });
+    const personal = copilot.createThread({ userId: ownerId, title: 'Personal fixture' });
+    const team = copilot.createThread({ workspaceId: wsId, userId: ownerId, title: 'Team fixture' });
+    const unowned = copilot.createThread({ title: 'Legacy unowned fixture' });
+    assert.deepEqual(copilot.listThreads({ userId: ownerId }).map(t => t.id), [personal.id]);
+    assert.deepEqual(copilot.listThreads({ userId: ownerId, workspaceId: wsId }).map(t => t.id), [team.id]);
+    assert.deepEqual(copilot.listThreads({ userId: editorId, workspaceId: wsId }), []);
+    assert.deepEqual(copilot.listThreads(), []);
+    assert.deepEqual(copilot.listThreads({ userId: ownerId, workspaceId: 'bad-id' }), []);
+    assert.equal(copilot.listMessages({ threadId: personal.id, userId: ownerId }).thread.id, personal.id);
+    assert.equal(copilot.listMessages({ threadId: team.id, workspaceId: wsId, userId: ownerId }).thread.id, team.id);
+    assert.equal(copilot.listMessages({ threadId: team.id, workspaceId: wsId, userId: editorId }), null);
+    assert.equal(copilot.listMessages({ threadId: team.id, userId: ownerId }), null);
+    assert.equal(copilot.listMessages({ threadId: personal.id, userId: editorId }), null);
+    assert.equal(copilot.listMessages({ threadId: personal.id, workspaceId: wsId, userId: editorId }), null);
+    assert.equal(copilot.listMessages({ threadId: unowned.id, userId: ownerId }), null);
+    assert.equal(copilot.listMessages({ threadId: team.id, workspaceId: wsId }), null);
+    await assert.rejects(copilot.sendMessage({
+      threadId: personal.id, workspaceId: wsId, userId: editorId, content: 'An ordinary workshop reminder',
+    }), { code: 'THREAD_NOT_FOUND' });
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM copilot_messages').get().n, 0);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM posts').get().n, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test('copilot HTTP keeps Personal private and does not give Team viewers write access', async () => {
+  const { db, ownerId, editorId, wsId } = createTestDb();
+  const viewerId = Number(db.prepare(
+    "INSERT INTO users (email,password_hash,name) VALUES ('viewer@test.local','scrypt:a:b','Fixture viewer')"
+  ).run().lastInsertRowid);
+  db.prepare("INSERT INTO workspace_members (workspace_id,user_id,email,role,status) VALUES (?,?,'viewer@test.local','viewer','active')")
+    .run(wsId,viewerId);
+  const personalOwner = Number(db.prepare(
+    "INSERT INTO users (email,password_hash,name) VALUES ('personal@test.local','scrypt:a:b','Fixture user')"
+  ).run().lastInsertRowid);
+  const llmRouter = createLlmRouter({ fetchImpl: async () => { throw new Error('offline fixture'); } });
+  const copilot = createCopilotService(db, { llmRouter });
+  const personal = copilot.createThread({ userId: personalOwner, title: 'Personal idea' });
+  const team = copilot.createThread({ workspaceId: wsId, userId: editorId, title: 'Team idea' });
+  const priorViewerThread = copilot.createThread({ workspaceId: wsId, userId: viewerId, title: 'Prior Team idea' });
+  const server = await startTestServer(db, { llmRouter, copilot });
+  const request = (actor, path, content) => fetch(server.baseUrl+path, {
+    method: content ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer '+signToken({sub:actor,tv:0},server.jwtSecret),
+      ...(content ? {'Content-Type':'application/json'} : {}) },
+    ...(content ? { body:JSON.stringify({content,save_drafts:false}) } : {}),
+  });
+  const messages = (id, ws = null) => '/api/copilot/threads/'+id+'/messages'+(ws ? '?workspace_id='+ws : '');
+  try {
+    assert.equal((await request(personalOwner,messages(personal.id))).status,200);
+    assert.equal((await request(editorId,messages(personal.id,wsId))).status,404);
+    assert.equal((await request(editorId,messages(personal.id,wsId),'Record a plan')).status,404);
+    assert.equal((await request(personalOwner,messages(team.id,wsId))).status,403);
+    assert.equal((await request(ownerId,messages(team.id,wsId))).status,404);
+    assert.equal((await request(ownerId,messages(team.id,wsId),'Record a plan')).status,404);
+    assert.equal((await request(viewerId,messages(priorViewerThread.id,wsId))).status,200);
+    assert.equal((await request(viewerId,messages(priorViewerThread.id,wsId),'Record a plan')).status,403);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM copilot_messages').get().n,0);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM posts').get().n,0);
+    assert.equal((await request(editorId,messages(team.id,wsId),'Draft a short workshop reminder')).status,201);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM copilot_messages WHERE thread_id = ?').get(team.id).n,2);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM posts').get().n,0);
+  } finally {
+    await server.close();
+    db.close();
+  }
+});
+
 test('copilot: Research-to-Post, AI Thread Splitter (X/Bluesky/Threads/Mastodon) & SSRF-Safe URL Extractor', async () => {
   // Thread Splitter across X (280c), Bluesky (300c), Threads (500c), Mastodon (500c)
   const longEssay = [

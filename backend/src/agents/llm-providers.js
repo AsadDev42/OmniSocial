@@ -433,13 +433,16 @@ function createLlmRouter(options = {}) {
   }
 
   async function invokeOllama(req) {
-    const baseCheck = validateOllamaBaseUrl(req.baseUrl || config.ollamaUrl);
+    const baseCheck = validateOllamaBaseUrl(req.localOnly ? config.ollamaUrl : req.baseUrl || config.ollamaUrl);
     if (!baseCheck.ok) {
       throw new Error(`SSRF blocked: ${baseCheck.error}`);
     }
+    const model = (req.localOnly ? config.ollamaModel : req.model || config.ollamaModel) || DEFAULT_MODELS.ollama;
+    if (req.localOnly && (!baseCheck.isLoopback || /[:\-]cloud(?:$|[:\-])/i.test(model))) {
+      throw new Error('Chat requires a loopback Ollama endpoint and an installed local model.');
+    }
     const endpoint = `${baseCheck.baseUrl}/api/chat`;
     await assertSafeProviderEndpoint(endpoint, { allowLoopback: baseCheck.isLoopback, lookupImpl });
-    const model = req.model || config.ollamaModel || DEFAULT_MODELS.ollama;
     const messages = normalizeMessages(req.messages, req.systemPrompt);
     const body = {
       model,
