@@ -163,3 +163,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Duplicate a saved Sites draft](QA-SITE-DUPLICATE-DRAFT.md), row 30: copy an exact local page or step without replacing the entry page, copying test counts or arming copied built-in forms; export verified, hosting unchanged.
 
 - [Two-person approval tile](QA-TEAM-APPROVAL-TILE.md), row 26: makes the selected workspace rule discoverable in Team without duplicating the owner action. Older backends do not show an editable setting. Scope is the Tile and local workflow; the hosted gate remains open.
+
+- [Backend and browser regression recheck](QA-WINDOWS-BACKEND-REHEARSAL.md): 834 local backend and trust checks plus 22 browser cases on Comments sign-in, WhatsApp draft recovery and takeover, exact Analytics periods and publishing records. Windows also passed 834 checks and the restart/restore smoke. The external gates and historical scope remain unchanged.
