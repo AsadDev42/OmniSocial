@@ -585,7 +585,7 @@
 <div class="pagehead"><div><h1 class="pagetitle">Library</h1></div></div>
 <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
 <h2 class="sectitle">Link in bio</h2>
-<p class="sub mb3">Copy links to your profile. No page is published.</p>
+<p class="sub mb3">Saving a link here does not update a public page.</p>
 <div class="row row-end">
 <div class="grow160"><label class="flabel" for="bio-name">Link name</label>
 <input id="bio-name" required autocapitalize="words" placeholder="Name, e.g. Portfolio"></div>
@@ -595,6 +595,7 @@
 <button type="button" class="ghost" id="copy-bio-btn" data-act="copyBio" data-ev="click">Copy all links</button>
 </div>
 <div class="list" id="bio-list"></div>
+<button type="button" class="plain" id="bio-open">Manage public bio page in Settings</button>
 <h2 class="sectitle">Create a saved item</h2>
 <p class="sub mb3">Backups include saved items</p>
 <div class="row mb4">
@@ -677,6 +678,17 @@
 <p class="hintline" id="slot-source" role="status"></p>
 </section>
 <section class="workspace-surface settings-data">
+<details class="settings-disclosure" id="public-bio">
+<summary>Public bio page</summary>
+<p class="sub">Publish a snapshot of the Personal links saved in Library. Changes stay private until you publish again. Replacing or moving a link resets its click count.</p>
+<button type="button" class="ghost" id="bio-refresh">Check page and clicks</button>
+<p role="status"></p><div id="bio-live"></div>
+<div id="bio-manage" hidden>
+<label>Page title<input maxlength="80" autocomplete="off"></label>
+<label>Theme<select><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<div class="row"><button type="button" class="btn" id="bio-publish">Review and publish</button>
+<button type="button" class="ghost" id="bio-unpublish">Unpublish</button></div>
+</div></details>
 <h2 class="sectitle" id="library-backup-title" tabindex="-1">Data backup</h2>
 <p class="sub mb4">Saved records only. Personal backup excludes Team posts and sign-in settings. The full-resolution files stored on this device are excluded. Download originals separately. For a Team Carousel, open its post in Queue and choose Team carousel media. <span id="backup-note" role="status"></span></p>
 <div class="row">
@@ -836,6 +848,7 @@
 <script src="shell-chrome.js" defer></script>
 <script src="yt-comments.js" defer></script>
 <script src="meta-inbox.js" defer></script>
+<script src="public-bio.js" defer></script>
 <script src="listening.js" defer></script>
 </body>
 </html>

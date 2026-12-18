@@ -1208,3 +1208,4 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 .listening :is(input,select,textarea){min-inline-size:0;width:100%}
 .listening li{padding-block:var(--space-3);border-bottom:1px solid var(--color-border)}
 .listening li p{margin-block-start:var(--space-1);color:var(--color-text-secondary)}
+#public-bio{overflow-wrap:anywhere} #public-bio :is(label,p,.row){display:block;margin-block:var(--space-3)} #public-bio :is(select,input){display:block;max-width:100%}

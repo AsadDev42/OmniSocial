@@ -2,6 +2,7 @@
 
 Before editing the workspace, read the [product handbook](docs/product/README.md), especially the latest [owner feedback](docs/product/FEEDBACK.md) and [progress](docs/product/PROGRESS.md). Update the matching Markdown and QA evidence with the code change.
 For each OmniSocial request, record the owner prompt in docs/product/FEEDBACK.md without secrets or personal data. Recheck relevant behavior and document evidence and remaining gaps with each batch.
+Keep root CHANGES.md separate from the owner prompt log. For each batch explain what changed, why, how it works, how to use it, tests, release needs and limits.
 
 
 ## Product development gate

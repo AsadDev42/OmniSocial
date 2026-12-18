@@ -178,3 +178,5 @@ Record each new OmniSocial prompt here in the owner's words, omitting credential
 - “aur featurs add krday hn na missign jo thay ?/”
 - “feedback md kay saray prompt ko dhkna please reverify saray ko”
 - “saare missing features complete add kr do fr” — use the 20-feature comparison as a gap list. Verify working behavior before changing a status.
+- “please jo jo changes krty hn documentation be bnaya kro kay ay kia ha asay kia q kia kia ha sab what why then sab”
+- “in changes kay lia alg md ho changes kay sanme say” — maintain [CHANGES.md](../../CHANGES.md) separately for every implementation batch.

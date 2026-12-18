@@ -1107,6 +1107,7 @@ function createApp(db, options = {}) {
         [/^\/api\/support\/tickets$/, ['GET', 'POST']],
         [/^\/api\/support\/staff\/tickets$/, ['GET']],
         [/^\/api\/support\/(?:staff\/)?tickets\/[0-9a-f-]{36}$/i, ['GET']],
+        [/^\/api\/public-bio$/, ['GET','PUT','DELETE']],
         [/^\/api\/support\/tickets\/[0-9a-f-]{36}\/(?:replies|reopen)$/i, ['POST']],
         [/^\/api\/support\/staff\/tickets\/[0-9a-f-]{36}\/(?:replies|close)$/i, ['POST']],
         [/^\/api\/media\/med_[a-f0-9]{18}$/, ['GET']],
@@ -1756,6 +1757,7 @@ function createApp(db, options = {}) {
       stats: q('SELECT * FROM stats WHERE user_id = ? ORDER BY id'),
       library: q('SELECT * FROM library_items WHERE user_id = ? ORDER BY id'),
       bio: q('SELECT * FROM bio_links WHERE user_id = ? ORDER BY id'),
+      publicBio: q('SELECT page_id, content, clicks FROM public_bio WHERE user_id = ?'),
       // Cycle 18 (477): sirf invite hua workspace export mein nahi ata,
       // join kiye baghair us ki maloomat us bande ki nahi hai
       workspaces: q(`SELECT w.id, w.name, w.owner_id, m.role FROM workspaces w
@@ -5735,6 +5737,7 @@ function createApp(db, options = {}) {
     });
     res.json({ ok: true, webhook_id: row.id, ...data });
   });
+  require('./public-bio')(app, db, requireAuth, rateLimit('public-bio', 180, 60000));
 
   // 10. Shortlinks CRUD + Stats + Public /r/:slug Redirector (/api/short-links, /r/:slug)
   app.get('/api/short-links', requireAuth, (req, res) => {

@@ -2027,6 +2027,8 @@ const MIGRATIONS = [
   );
   `,
   REQUIRED_APPROVAL_MIGRATION,
+  `CREATE TABLE public_bio (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    page_id TEXT NOT NULL UNIQUE, version TEXT NOT NULL, content TEXT NOT NULL, clicks TEXT NOT NULL);`,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

@@ -5,9 +5,9 @@ from playwright.sync_api import sync_playwright, expect
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
-    page = browser.new_page(service_workers="block", viewport={"width": 360, "height": 800})
+    page = browser.new_page(viewport={"width": 360, "height": 800})
     page.set_default_timeout(6000)
-    page.on("pageerror", lambda e: print(e))
+    page.on("pageerror", lambda e: print(e.stack))
     page.goto(os.getenv("WORKSPACE_URL", "http://127.0.0.1:8080/"))
     if page.locator("#entry-manual").is_visible():
         page.locator("#entry-manual").press("Enter")

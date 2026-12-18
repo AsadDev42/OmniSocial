@@ -1,5 +1,6 @@
 # OmniSocial product handbook
 [Main workspace, verification and open requirements](MAIN-VERIFICATION.md)
+[Changes, usage and verification](../../CHANGES.md)
 
 
 Start with the [current A–Z revamp plan](REVAMP-ROADMAP.md) and the [owner flow blueprint](OWNER-FLOW-BLUEPRINT.md). The public website is a separately reviewed lane. A marketing change must not advertise unverified app or provider functionality. The approved OmniSocial logo and favicons are final and stay unchanged.

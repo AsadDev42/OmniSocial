@@ -74,7 +74,7 @@ def run(browser, width, dark, mode):
     page.route("**/*", fixture)
     page.goto(BASE)
     if mode != "local":
-        page.wait_for_function("window.OmniAppHooks?.getConnections().length > 0")
+        page.wait_for_function("() => window.OmniAppHooks?.getConnections().length > 0")
     if mobile:
         page.locator("#more-open").press("Enter")
         page.locator('[data-more-section="assistant"]').press("Enter")

@@ -43,3 +43,7 @@ scripts/qa_listening.py passed for both simulated result lists, clear, tone, key
 Mobile setup in mobile/README.md generated both Capacitor projects and synchronized 99 assets. scripts/qa_mobile_install.py verified packaged file equality, a simulated browser install event and the bundled Composer in Chromium. Android SDK and Xcode builds, store signing, native background push and device testing remain outstanding. The provisional ID needs ownership confirmation.
 
 qa_calendar_return_entry.py caught a repeated day in the queue summary after the day-button accessibility fix. Split the two names and verified phone month, phone week and desktop week routes. qa_whatsapp_conversation_ux, qa_manual_inbox, qa_clear_daily_work, qa_competitor_evidence, qa_site_versions, qa_support_records, qa_website_compare and qa_publishing_handoff_modes passed locally.
+
+## Additional reruns
+
+qa_account_directory_layout passed. Pricing passed at 320/390/1440 after following the actual first-visit action and schedule disclosure. Assistant passed all 32 cases after replacing a test-only string evaluation with a CSP-compatible predicate. The public bio and listening tests passed with normal service-worker support enabled and no logged page errors. See [CHANGES.md](../../CHANGES.md) for usage, scope and deployment requirements.
