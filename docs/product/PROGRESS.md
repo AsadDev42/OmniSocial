@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Block copying outdated Manual Inbox replies
+
+- [Current reply copy QA](QA-MANUAL-INBOX-CURRENT-REPLY-COPY.md): another tab’s saved revision can no longer leave old text on the clipboard. Reload and reopen to copy the current version.
+
 ## Dec 18 — Make Free tools discoverable and the posting-time calculator fit phones
 
 - [Public tools QA](QA-PUBLIC-TOOLS-DISCOVERY.md): four indexable routes added to the sitemap; the heatmap scrolls inside the calculator, not across the whole page. The homepage distinguishes previews from actual publishing.

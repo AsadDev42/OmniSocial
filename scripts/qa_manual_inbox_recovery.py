@@ -152,6 +152,37 @@ def run(browser,w):
     expect(s("#in-reader")).to_contain_text("The original saved reply")
     expect(s("#inbox-list")).to_contain_text(C)
     log("Two-tab data retention","PASS","Old reply edit and Record as sent cannot write stale list; typed reply stays copyable and all three records survive reload.")
+    act(row(B))
+    expect(l("#in-reader")).to_contain_text("The original saved reply")
+    s("#in-reader").get_by_role("button",name="Edit reply draft",exact=True).click()
+    updated="Use this revised reply, not the old one."
+    s("#ask-textarea").fill(updated)
+    s("#ask-ok").click()
+    expect(s("#toast")).to_contain_text("Reply draft saved")
+    assert by(B)["reply"]==updated
+    copy=l("#in-reader").get_by_role("button",name="Copy reply",exact=True)
+    p.evaluate("navigator.clipboard.writeText('clipboard sentinel')")
+    act(copy)
+    assert p.evaluate("navigator.clipboard.readText()")=="clipboard sentinel", "Stale copy changed the clipboard"
+    expect(l("#toast")).to_contain_text("Reload Inbox and reopen")
+    p.reload()
+    expect(l("#in-reader")).to_contain_text(updated)
+    p.evaluate("""() => {
+      window.savedInboxGet=Storage.prototype.getItem;
+      Storage.prototype.getItem=function(k){
+        if(k==='sm-inbox')throw new DOMException('unreadable','SecurityError');
+        return window.savedInboxGet.call(this,k);
+      }
+    }""")
+    act(copy)
+    assert p.evaluate("navigator.clipboard.readText()")=="clipboard sentinel"
+    expect(l("#toast")).to_contain_text("Reload Inbox and reopen")
+    p.evaluate("() => { Storage.prototype.getItem=window.savedInboxGet; }")
+    act(copy)
+    expect(l("#toast")).to_contain_text("Reply copied. Nothing was sent.")
+    assert p.evaluate("navigator.clipboard.readText()")==updated
+    assert by(B)["reply_confirmed"] is False
+    log("Current saved reply copy","PASS","Stale and unreadable storage leave clipboard alone; reloaded copy is exact and records no send.")
     assert not blocked,blocked
   except Exception as e:
     log("INCOMPLETE",str(e).replace("\n"," ")[:380],p.url,l("#toast").text_content())
@@ -159,5 +190,5 @@ def run(browser,w):
   finally:ctx.close()
 with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),args=["--no-sandbox","--disable-dev-shm-usage"])
-  for w in (390,1440):run(b,w)
+  for w in (320,390,1440):run(b,w)
   b.close()

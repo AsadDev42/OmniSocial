@@ -534,15 +534,16 @@ function analyticsStorageCurrent(expected=analyticsStorageBase){
 }
 const INBOX_STORE_KEY="sm-inbox";
 let inboxStorageBase;
-function inboxStorageCurrent(expected=inboxStorageBase){
+function inboxStorageCurrent(expected=inboxStorageBase,{copy=false}={}){
+  const retryCopy="Reply not copied. Reload Inbox and reopen the message.";
   try{
     if(!storageRecoveryPending&&!unreadableStorage.has(INBOX_STORE_KEY)&&localStorage.getItem("sm-save-marker")===null){
       if(expected===inboxStorageBase&&localStorage.getItem(INBOX_STORE_KEY)===expected)return true;
-      toast("Inbox records changed in another tab. Reload before editing. Copy any unsaved reply first.");
+      toast(copy?retryCopy:"Inbox records changed in another tab. Reload before editing. Copy any unsaved reply first.");
       return false;
     }
   }catch{}
-  toast("Could not check saved Inbox records. Copy any unsaved reply before reloading.");
+  toast(copy?retryCopy:"Could not check saved Inbox records. Copy any unsaved reply before reloading.");
   return false;
 }
 const persistedValue=(key,value)=>key==="sm-posts"&&Array.isArray(value)?value.filter(p=>!p?.workspace_id&&!p?.workspace_name):value;
@@ -8505,7 +8506,7 @@ async function replyInbox(id){
 function copyInboxReply(id){
   if(!canUseManualInbox())return;
   const x=inbox.find(y=>y.id===id);
-  if(x?.reply)copyText(x.reply,"Reply copied. Nothing was sent.");
+  if(x?.reply&&inboxStorageCurrent(inboxStorageBase,{copy:true}))copyText(x.reply,"Reply copied. Nothing was sent.");
 }
 async function recordInboxReply(id){
   if(!canUseManualInbox())return;
