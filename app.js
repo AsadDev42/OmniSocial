@@ -5359,24 +5359,10 @@ function scheduleCalDraftNextSlot(id){
   const p=posts.find(x=>x.id===id);
   if(!canDragCalendarPost(p)||p.date)return;
   if(!personalQueueWriteAllowed())return;
-  const tz=p.timezone||store.get("sm-tz","Asia/Karachi");
-  const today=todayInTz(tz),now=Date.now();
-  const baseSlots=typeof queueTimePlan==="function"
-    ? queueTimePlan(p.platform,p.account||"", "").slots
-    : [BEST[p.platform]||"19:00","09:00","13:00"];
-  const candidateTimes=[...new Set([BEST[p.platform]||"19:00",...baseSlots].filter(Boolean))];
-  const taken=new Set(posts.filter(x=>x.id!==p.id&&x.date&&x.status!=="posted"&&!x.workspace_id&&x.platform===p.platform).map(x=>postDueMs(x)));
-  let date="",time="";
-  for(let off=0;off<=21&&!time;off++){
-    const ds=addDaysISO(today,off);if(!ds)continue;
-    if(p.platform.startsWith("LinkedIn ")&&![2,3,4].includes(new Date(ds+"T12:00:00Z").getUTCDay()))continue;
-    time=candidateTimes.find(t=>{
-      const ms=postDueMs({date:ds,time:t,timezone:tz});
-      return Number.isFinite(ms)&&ms>now&&!taken.has(ms);
-    })||"";
-    if(time)date=ds;
-  }
-  if(!date||!time){date=addDaysISO(today,1)||today;time=BEST[p.platform]||"19:00";}
+  if(!p.account||isPlaceholderHandle(p.account))return toast("Choose an account in Compose to find its next queue time.");
+  const slot=nextConfiguredQueueTime(p.platform,p.account,"",p.timezone||store.get("sm-tz","Asia/Karachi"),id);
+  if(!slot)return toast(NO_OPEN_QUEUE_SLOT);
+  const {date,time}=slot;
   const oldDate=p.date||"",oldTime=p.time||"",oldHistory=p.history;
   p.history=[...(p.history||[])];
   p.date=date;p.time=time;
@@ -8459,15 +8445,29 @@ async function editInboxAccount(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
   const accounts=inboxAccounts(x.platform);
   if(!accounts.length)return toast("Add a receiving account for "+x.platform+" in Accounts.");
+  const accountBase=browserAccountListBase,accountList=JSON.stringify(accounts);
+  const scope=personalBrowserMutationScope(),visit=inboxCaptureVisit,before=JSON.stringify(x);
+  const savedAccountsCurrent=()=>{
+    try{return !storageRecoveryPending&&!unreadableStorage.has("sm-accounts-list")
+      &&browserAccountListBase===accountBase&&localStorage.getItem("sm-accounts-list")===accountBase
+      &&JSON.stringify(inboxAccounts(x.platform))===accountList;}
+    catch{return false;}
+  };
+  const changed=()=>toast("Saved accounts changed or are unavailable. Reload Inbox and choose again.");
+  if(!scope||!savedAccountsCurrent())return changed();
   const val=await askPrompt(x.platform+": enter a saved receiving account ("+accounts.join(", ")+").",x.account||"");
   if(val===null)return;
-  const account=accounts.find(h=>sameAccount(h,val));
+  if(scope!==personalBrowserMutationScope()||currentSection!=="inbox"||inboxView()!==id||
+    inboxCaptureVisit!==visit||!inbox.includes(x)||JSON.stringify(x)!==before)
+    return toast("The message changed. Reopen it before changing its account.");
+  if(!savedAccountsCurrent())return changed();
+  const account=inboxAccounts(x.platform).find(h=>sameAccount(h,val));
   if(!account)return toast("Choose an existing receiving account in Accounts.");
-  if(inboxView()!==id||!inbox.includes(x)||sameAccount(x.account,account))return;
+  if(sameAccount(x.account,account))return;
   if(x.reply_confirmed)return toast("This reply was recorded on the original account. Add a separate inbox entry if needed.");
   if(!canUseManualInbox({write:true}))return;
-  const before=x.account;x.account=account;
-  if(!store.set("sm-inbox",inbox)){x.account=before;return;}
+  const previous=x.account;x.account=account;
+  if(!store.set("sm-inbox",inbox)){x.account=previous;return;}
   renderInbox();toast("Receiving account saved.");
 }
 async function delInbox(id){
@@ -9708,6 +9708,46 @@ function safeBackupDraft(value){
 const ACCOUNT_QUEUE_TIMES_KEY="sm-account-queue-times";
 const QUEUE_WEEKDAYS=[[1,"Mon","Monday"],[2,"Tue","Tuesday"],[3,"Wed","Wednesday"],[4,"Thu","Thursday"],
   [5,"Fri","Friday"],[6,"Sat","Saturday"],[0,"Sun","Sunday"]];
+/* Cycle 29 (743): kharab queue slot record screen nahi girata */
+const cleanSlots29=v=>{const out=Array.isArray(v)?[...new Set(v.map(t=>normTime(t)).filter(Boolean))].sort().slice(0,24):[]; /* Cycle 38 (935) */
+  return out.length?out:["09:00","13:00","19:00"];};
+const readAccountQueueTimes=()=>cleanAccountQueueTimes(store.get(ACCOUNT_QUEUE_TIMES_KEY,[]));
+function queueTimeAccounts(){
+  const options=new Map();
+  for(const item of PLATFORMS){
+    const platform=resolvePlatform(basePlatform(item.name)),account=item.user;
+    if(!platform||!account||isPlaceholderHandle(account)||isUnconnectedStarterAccount(item))continue;
+    const key=connKey(platform,account);
+    if(!options.has(key))options.set(key,{platform,account});
+  }
+  return options;
+}
+function queueTimePlan(platform,account,workspace){
+  const key=connKey(platform,account);
+  const custom=!workspace&&account&&queueTimeAccounts().has(key)
+    ?readAccountQueueTimes().find(entry=>connKey(entry.platform,entry.account)===key):null;
+  return {custom,slots:custom?.slots||cleanSlots29(store.get("sm-queue-slots",null))}; /* Cycle 29 (743) */
+}
+const NO_OPEN_QUEUE_SLOT="No open slot was found. Add time slots in Settings or choose a date manually.";
+function nextConfiguredQueueTime(platform,account,workspace,timezone,excludeId){
+  const {slots,custom}=queueTimePlan(platform,account,workspace);
+  const now=Date.now(),today=todayInTz(timezone); /* Cycle 21 (569): anchor the search in the draft time zone. */
+  // Cycle 23 (624): same destination and workspace only. Compare actual instants across time zones.
+  const taken=new Set(posts.filter(p=>p.id!==excludeId&&p.date&&p.status!=="posted"
+    &&String(p.workspace_id||"")===workspace&&p.platform===platform&&sameAccount(p.account,account))
+    .map(p=>postDueMs(p)));
+  for(let offset=0;offset<=14;offset++){
+    const date=addDaysISO(today,offset);if(!date)continue; /* Cycle 33 (832): bounded valid calendar days. */
+    const weekday=new Date(date+"T00:00:00Z").getUTCDay();
+    if(custom?.days&&!custom.days.includes(weekday))continue;
+    const time=(custom?.daySlots?.[weekday]||slots).find(t=>{
+      const instant=postDueMs({date,time:t,timezone});
+      return Number.isFinite(instant)&&instant>now&&!taken.has(instant);
+    });
+    if(time)return {date,time};
+  }
+  return null;
+}
 function cleanQueueDaySlots(value,days){
   if(value===undefined)return {};
   if(!value||typeof value!=="object"||Array.isArray(value))return null;
@@ -13546,9 +13586,6 @@ async function applyWebsiteDraft(){
           if(seenAcc.has(k))return false;seenAcc.add(k);return true;});
       if(!savedList.length||cleanList.length)PLATFORMS.splice(0,PLATFORMS.length,...cleanList); /* Preserve intentional empty lists, not wholly corrupt lists. */
     }}catch(e){}
-  /* Cycle 29 (743): kharab queue slot record screen nahi girata */
-  const cleanSlots29=v=>{const out=Array.isArray(v)?[...new Set(v.map(t=>normTime(t)).filter(Boolean))].sort().slice(0,24):[]; /* Cycle 38 (935) */
-    return out.length?out:["09:00","13:00","19:00"];};
   const accountRecords=accounts=>accounts.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"}));
   const persistAccounts=()=>{
     const rows=accountRecords(PLATFORMS);
@@ -13863,26 +13900,9 @@ async function applyWebsiteDraft(){
         return toast("Choose an account to find its next queue time.");
       }
       const slotWorkspace=composerAssigneeScope();
-      const {slots,custom}=queueTimePlan(slotPlat,slotAccount,slotWorkspace);
-      const now=Date.now(),today=todayInTz(slotTz); /* Cycle 21 (569): use the selected time zone for the current date. */
-      // Suggestions are scoped to the selected destination and workspace, not global reservations.
-      const taken=new Set(posts.filter(p=>p.id!==editId&&p.date&&p.status!=="posted"
-        &&String(p.workspace_id||"")===slotWorkspace&&p.platform===slotPlat&&sameAccount(p.account,slotAccount))
-        .map(p=>postDueMs(p))); /* Cycle 23 (624): reserve exact instants across zones. */
-      let date="",time="";
-      for(let dayOff=0;dayOff<=14&&!time;dayOff++){
-        const ds=addDaysISO(today,dayOff);if(!ds)continue; /* Cycle 33 (832) */
-        // ds already denotes the date in the draft time zone. UTC here reads its weekday
-        // without allowing the browser's locale to shift the calendar date.
-        const day=new Date(ds+"T00:00:00Z").getUTCDay();
-        if(custom?.days&&!custom.days.includes(day))continue;
-        time=(custom?.daySlots?.[day]||slots).find(t=>{
-          const instant=postDueMs({date:ds,time:t,timezone:slotTz});
-          return Number.isFinite(instant)&&instant>now&&!taken.has(instant);
-        })||"";
-        if(time)date=ds;
-      }
-      if(!time)return toast("No open slot was found. Add time slots in Settings or choose a date manually.");
+      const slot=nextConfiguredQueueTime(slotPlat,slotAccount,slotWorkspace,slotTz,editId);
+      if(!slot)return toast(NO_OPEN_QUEUE_SLOT);
+      const {date,time}=slot;
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
       clearChangedComposerFieldError("p-date","p-time");paintTzHint();renderPreview();paintComposerReview();saveComposerDraft();toast("Queue time selected: "+date+" "+time);return;}
   });
@@ -13931,23 +13951,6 @@ async function applyWebsiteDraft(){
   queueDays.append(legend,dayOptions,dayDetails,usualLabel);
   document.getElementById("slot-times").parentElement.before(queueDays);
   for(const {input} of dayFields)onEnter(input.id,()=>document.getElementById("slot-save").click());
-  const readAccountQueueTimes=()=>cleanAccountQueueTimes(store.get(ACCOUNT_QUEUE_TIMES_KEY,[]));
-  function queueTimeAccounts(){
-    const options=new Map();
-    for(const item of PLATFORMS){
-      const platform=resolvePlatform(basePlatform(item.name)),account=item.user;
-      if(!platform||!account||isPlaceholderHandle(account)||isUnconnectedStarterAccount(item))continue;
-      const key=connKey(platform,account);
-      if(!options.has(key))options.set(key,{platform,account});
-    }
-    return options;
-  }
-  function queueTimePlan(platform,account,workspace){
-    const key=connKey(platform,account);
-    const custom=!workspace&&account&&queueTimeAccounts().has(key)
-      ?readAccountQueueTimes().find(entry=>connKey(entry.platform,entry.account)===key):null;
-    return {custom,slots:custom?.slots||cleanSlots29(store.get("sm-queue-slots",null))}; /* Cycle 29 (743) */
-  }
   function renderSlotSettings(force=false){
     const sel=document.getElementById("slot-scope"),input=document.getElementById("slot-times");
     const options=queueTimeAccounts(),cur=options.has(sel.value)?sel.value:"";

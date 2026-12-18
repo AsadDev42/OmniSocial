@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 18 — Keep Calendar slot choices and Inbox account changes exact
+
+- [Calendar Next slot](QA-CALENDAR-NEXT-QUEUE-SLOT.md): uses the same exact-account and posting-day rules as Compose, compares times across zones, and leaves the draft undated when no slot is open.
+- [Manual Inbox account change](QA-INBOX-CHANGE-ACCOUNT-CONFLICT.md): a removed receiving account cannot be selected from a stale prompt, and reloading keeps the same message and unsent reply.
+
 ## Dec 18 — Protect Library saves and recover Queue edits
 
 - [Library Saved Items](QA-LIBRARY-SAVED-ITEM-CONFLICTS.md): stale tabs no longer silently replace newer caption templates, and the add form preserves unsaved input while the list refreshes.

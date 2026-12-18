@@ -120,3 +120,8 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 
 - [Queue edit save recovery](QA-COMPOSER-QUEUE-SAVE-RECOVERY.md): a failed Personal Queue edit now leaves recovery guidance beside Save, without discarding the edited text.
 - [Concurrent Library saved items](QA-LIBRARY-SAVED-ITEM-CONFLICTS.md): a stale add, edit, removal or undo does not overwrite the newer browser list. These checks do not establish hosted sync or publishing.
+
+### Exact destination follow-up (r299)
+
+- [Calendar Next slot](QA-CALENDAR-NEXT-QUEUE-SLOT.md): checked configured posting days, same-account overlaps across time zones, an unrelated account, undo and no available slot. The local Draft is not published.
+- [Manual Inbox receiving account](QA-INBOX-CHANGE-ACCOUNT-CONFLICT.md): an account removed in another tab cannot replace the exact existing record. A fresh, valid change persists through reload; no message is sent.
