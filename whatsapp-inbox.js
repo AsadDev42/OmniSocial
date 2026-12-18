@@ -1709,6 +1709,9 @@
         loadedThread = null;
         assignmentThreadReady = false;
         messagesCache.delete(open.row.id);
+        rows = rows.filter(row => row.id !== open.row.id);
+        paintLiveRows(null, null);
+        status.textContent = "Conversation no longer available. Refresh to update the list.";
         thread.replaceChildren();
         threadState.textContent = "This conversation is no longer available. Copy unsaved text before reopening the inbox.";
         paintReplyGuard();

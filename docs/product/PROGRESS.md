@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Clear unavailable WhatsApp conversations from the list
+
+- [Unavailable thread QA](QA-WHATSAPP-UNAVAILABLE-THREAD.md): exact not-found removes the stale row and unread count without clearing unsaved text.
+
 ## Dec 18 — Return directly to WhatsApp after sign-in
 
 - [WhatsApp sign-in QA](QA-WHATSAPP-SIGN-IN-RETURN.md): keeps the intended screen through an authenticated sign-in and retries. Hosted services are not claimed live.

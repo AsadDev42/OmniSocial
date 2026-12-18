@@ -29,6 +29,7 @@ FIXTURE = r"""() => {
         await Promise.resolve();
     };
     window.row = {id:"thread",displayName:"Test conversation",unreadCount:1};
+    window.otherRow = {id:"other",displayName:"Other conversation",unreadCount:2};
     window.inbound = [{id:"m1",conversationId:"thread",direction:"inbound",status:"received",
         timestamp:"2026-12-17T09:01:00Z",body:"First inbound message"}];
     window.noteResult = [{id:1,text:"Team note (fixture)",author:"Owner",
@@ -44,8 +45,11 @@ FIXTURE = r"""() => {
         if (window.fault === 401) backend.token = "";
         if (window.fault) throw Object.assign(new Error("Fixture failure"), {status:fault});
         if (path.includes("/3/")) return {conversations:[],assignees:[]};
-        if (path.endsWith("team-notes")) return {messages:inbound,teamNotes:noteResult};
-        return {conversations:[row],assignees:[]};
+        if (path.endsWith("team-notes")) {
+            if (window.missingThread && path.includes("/thread?")) throw Object.assign(new Error("Missing"),{status:404});
+            return {messages:inbound.map(m => path.includes("/other?") ? {...m,conversationId:"other"} : m),teamNotes:noteResult};
+        }
+        return {conversations:window.addOther ? [row,otherRow] : [row],assignees:[]};
     };
 }"""
 with sync_playwright() as pw:
@@ -53,7 +57,7 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={"width":390,"height":930}, service_workers="block")
     page.route("**/*", lambda route: route.abort())
     html = (ROOT / "index.html").read_text().split('<section id="s-whatsapp" class="section">', 1)[1].split("</section>", 1)[0]
-    page.set_content('<main id="s-whatsapp" class="active">' + html + '</main>')
+    page.set_content('<span id="nav-whatsapp"></span><main id="s-whatsapp" class="active">' + html + '</main>')
     page.evaluate(FIXTURE)
     page.add_script_tag(path=ROOT / "whatsapp-inbox.js")
     status = page.locator("#wa-inbox-status")
@@ -109,6 +113,24 @@ with sync_playwright() as pw:
     assert delays() == []
     picker.select_option("2")
     page.evaluate("fault=0")
+    refresh.click()
+    page.get_by_role("button",name="Test conversation",exact=False).click()
+    expect(thread).to_contain_text("First inbound message")
+    reply.fill("Copy this unavailable thread reply")
+    note.fill("Copy this unavailable thread note")
+    page.evaluate("addOther=true; tick()")
+    expect(page.get_by_role("button",name="Other conversation",exact=False)).to_be_visible()
+    expect(page.locator("#nav-whatsapp")).to_have_text("3 unread")
+    page.evaluate("missingThread=true; tick()")
+    expect(page.locator("#wa-inbox-thread-state")).to_contain_text("no longer available")
+    expect(page.locator('[data-conversation="thread"]')).to_have_count(0)
+    expect(page.locator("#nav-whatsapp")).to_have_text("2 unread")
+    expect(page.locator('[data-conversation="other"]')).to_be_visible()
+    expect(reply).to_have_value("Copy this unavailable thread reply")
+    expect(note).to_have_value("Copy this unavailable thread note")
+    expect(page.locator("#wa-reply-send-btn")).to_be_disabled()
+    assert delays() == []
+    page.evaluate("missingThread=false; addOther=false")
     refresh.click()
     page.get_by_role("button",name="Test conversation",exact=False).click()
     expect(thread).to_contain_text("First inbound message")
