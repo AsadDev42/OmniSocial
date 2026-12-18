@@ -204,53 +204,44 @@ window.OmniTasks = (() => {
   return {mount, commands};
 })();
 
-/* Progressive workspace ergonomics: Entry capability highlights & Compose 1-click platform bar. */
+/* First visit: one direct action, while deep links and the shared gate keep their scope. */
 (() => {
-  function mountEntryChecks() {
-    const localCard = document.getElementById("entry-local");
-    const cards = document.querySelectorAll("#s-entry .entry-path");
-    const specs = [
-      {
-        card: localCard,
-        items: [
-          "Instant start — no sign-in needed",
-          "Calendar, queue and 19 channel previews",
-          "Drafts stay private in this browser"
-        ]
-      },
-      {
-        card: [...cards].find(c => c !== localCard),
-        items: [
-          "Shared workspaces, roles and review links",
-          "Sync drafts across signed-in devices",
-          "Optional delivery with a verified provider"
-        ]
-      }
-    ];
-    for (const { card, items } of specs) {
-      if (!card || card.querySelector(".entry-checks")) continue;
-      const copyWrap = card.querySelector("div:has(h2)");
-      if (!copyWrap) continue;
-      const ul = document.createElement("ul");
-      ul.className = "entry-checks";
-      for (const text of items) {
-        const li = document.createElement("li");
-        li.textContent = text;
-        ul.append(li);
-      }
-      copyWrap.append(ul);
-    }
-  }
+  const gate = document.getElementById("s-entry");
+  const local = document.getElementById("entry-local");
+  const draft = document.getElementById("entry-manual");
+  const intro = gate?.querySelector(".entry-intro");
+  if (!gate || !local || !draft || !intro) return;
+  const firstVisit = () => gate.classList.contains("active") && currentSection === "dashboard" &&
+    !backend.token && !local.hidden && needsWorkspaceSetup("dashboard");
 
-  function initErgonomics() {
-    mountEntryChecks();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initErgonomics, { once: true });
-  } else {
-    initErgonomics();
-  }
+  const replaceText = (selector, value) => {
+    const target = gate.querySelector(selector);
+    if (target && target.textContent !== value) target.textContent = value;
+  };
+  const paint = () => {
+    const first = firstVisit();
+    gate.toggleAttribute("data-first-draft", first);
+    const choice = first ? "Start with a caption or set up a shared workspace." : "Choose how you want to work.";
+    if (intro.textContent !== choice) intro.textContent = choice;
+    if (!first) return;
+    replaceText("#entry-context", "Start with a draft");
+    replaceText("#entry-local h2", "Draft on this device");
+    replaceText("#entry-local-note", "No sign-in or social account needed. Your draft stays in this browser.");
+    replaceText("#entry-manual", "Write a draft");
+    replaceText("#entry-workspace", "Connect accounts or invite a team");
+  };
+  // Core setup paints after async session changes too. Keep the label and
+  // click scope in agreement without overriding other entry destinations.
+  new MutationObserver(paint).observe(gate, {
+    attributes: true, attributeFilter: ["class", "hidden"], childList: true, subtree: true
+  });
+  draft.addEventListener("click", event => {
+    if (!firstVisit()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (chooseManualPublishing()) void openNewPost();
+  }, { capture: true });
+  paint();
 })();
 
 /* Settings groups existing actions without changing their session/role checks. */
