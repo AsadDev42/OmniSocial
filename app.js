@@ -5724,10 +5724,10 @@ function calCell(ds,d,extra){
   };
 
   const weekday=calView==="week"?new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"long",timeZone:"UTC"}):"";
-  const label=esc((weekday?weekday+" ":"")+(extra||d)+", "+ds+(today?", today":"")+", "+countLabel+(populated?", "+statusText:""));
+  const label=esc(ds+(today?", today":"")+", "+countLabel+(populated?", "+statusText:""));
   const hint=calBestHintFor(ds);
   return `<div class="day ${today?"today":""}${populated?" populated":""}" data-date="${ds}">
-    <button type="button" class="daybtn" aria-label="${label}. Create a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'>
+    <button type="button" class="daybtn" aria-label="${esc((weekday?weekday+" ":"")+(extra||d))}, ${label}. Create a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'>
       <span class="dnum">${weekday?`<span class="week-day-name">${esc(weekday)} </span>`:""}${esc(extra||d)}${today?'<span class="cal-today-text"> (today)</span>':""}</span>
       ${populated?`<span class="chip chip-count">${countLabel}</span>`:'<span class="addhint">+ Add post</span>'}</button>
     ${hint?`<button type="button" class="cal-best-hint" title="Schedule at best time (${esc(hint.time)})" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(hint.platform)}","${escArg(hint.time)}"]'>★ ${esc(hint.label)}</button>`:""}
@@ -12150,7 +12150,7 @@ themeBtn.addEventListener("click",()=>{const next=document.documentElement.datas
   try{if(storageRecoveryPending)throw new Error();saveOmniTheme(next);recordBackupBaseline("sm-theme",localStorage.getItem("sm-theme"));}
   catch{toast("Theme changed for this tab only. Browser storage did not save the preference.");}});
 paintTheme();
-if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
+if(window.top===window&&!document.documentElement.hasAttribute("data-native")&&"serviceWorker" in navigator&&location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js").then(reg=>{
     reg.addEventListener("updatefound",()=>{const nw=reg.installing;if(!nw)return;
       nw.addEventListener("statechange",()=>{

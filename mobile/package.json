@@ -1,0 +1,15 @@
+{
+  "name": "omnisocial-mobile",
+  "private": true,
+  "scripts": {
+    "prepare:web": "node bundle.mjs",
+    "sync": "node native.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/cli": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1",
+    "sharp": "0.35.6"
+  }
+}

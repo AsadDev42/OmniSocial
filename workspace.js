@@ -279,7 +279,7 @@ window.OmniTasks = (() => {
       account.querySelector('[data-act="'+action+'"]')));
   group("settings-data-removal", "Remove data or delete account",
     ["reset-data-btn", "delete-account-btn"].map(id => document.getElementById(id)));
-  const notifications = plan.firstElementChild;
+  const notifications = plan.querySelector("h2");
   const copy = notifications?.nextElementSibling;
   const action = copy?.nextElementSibling;
   if (action?.querySelector("#notify-state")) plan.append(notifications, copy, action);
@@ -300,3 +300,36 @@ document.addEventListener("DOMContentLoaded", () => {
     input?.focus({ preventScroll: true });
   });
 }, { once: true });
+
+(() => {
+  const panel = document.getElementById("install-planner");
+  if (!panel) return;
+  const button = panel.querySelector("button"), status = panel.querySelector("p");
+  let promptEvent;
+  if (document.documentElement.hasAttribute("data-native") ||
+      matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
+    panel.hidden = true;
+    return;
+  }
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    promptEvent = event;
+    button.hidden = false;
+  });
+  window.addEventListener("appinstalled", () => {
+    promptEvent = null;
+    button.hidden = true;
+    status.textContent = "OmniSocial is installed.";
+  });
+  button.addEventListener("click", async () => {
+    const current = promptEvent;
+    if (!current) return;
+    promptEvent = null;
+    button.hidden = true;
+    try {
+      await current.prompt();
+    } catch {
+      status.textContent = "Use your browser’s menu to install OmniSocial or add it to your home screen.";
+    }
+  });
+})();

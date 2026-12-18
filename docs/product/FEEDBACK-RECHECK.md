@@ -37,3 +37,9 @@ The Team review browser script stopped at its hidden status selector. The separa
 Comments → Social listening filters loaded Instagram and YouTube comments or pasted lines. Tone uses a small English word list. Spike means at least three matches this UTC week window and at least twice the preceding seven days. Sampling and missing dates can bias results. This cannot detect all mentions across a network or send alerts while offline.
 
 scripts/qa_listening.py passed for both simulated result lists, clear, tone, keywords, spike, literal markup and phone width. Chromium also logged sandboxed frame service-worker access errors during the test. No real provider read. The Team browser failure above was a hidden disclosure in the test. After opening Schedule and team first, qa_team_review_decisions.py passed for owner at 390 and admin at 1440, including retry, cancellation and explicit Posted confirmation.
+
+## Mobile and calendar
+
+Mobile setup in mobile/README.md generated both Capacitor projects and synchronized 99 assets. scripts/qa_mobile_install.py verified packaged file equality, a simulated browser install event and the bundled Composer in Chromium. Android SDK and Xcode builds, store signing, native background push and device testing remain outstanding. The provisional ID needs ownership confirmation.
+
+qa_calendar_return_entry.py caught a repeated day in the queue summary after the day-button accessibility fix. Split the two names and verified phone month, phone week and desktop week routes. qa_whatsapp_conversation_ux, qa_manual_inbox, qa_clear_daily_work, qa_competitor_evidence, qa_site_versions, qa_support_records, qa_website_compare and qa_publishing_handoff_modes passed locally.
