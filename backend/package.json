@@ -22,5 +22,10 @@
     "jszip": "3.10.2",
     "pptxgenjs": "4.0.1",
     "sharp": "0.35.6"
+  },
+  "overrides": {
+    "pptxgenjs": {
+      "image-size": "2.4.0"
+    }
   }
 }
