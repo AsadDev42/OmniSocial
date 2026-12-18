@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Rehearse restore into a clean Docker volume
+
+- [Docker restore check](QA-DOCKER-HOSTED-PACKAGE.md): CI checks that a private checkpoint restores the exact synthetic workspace and draft, refuses to overwrite an existing database, and starts without the original volume attached. This does not certify a production restore or HTTPS deployment.
+
 ## Dec 18 — Append a saved caption template
 
 - [Caption template reuse](QA-TEMPLATE-APPEND-CAPTION.md): append to an existing caption without removing the first comment or switching the receiving account. A stale prompt does not overwrite another tab.
