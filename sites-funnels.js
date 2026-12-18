@@ -7,7 +7,7 @@
   "use strict";
   const KEY = "sm-sites", SELECTION_KEY = "sm-sites-selection-v1";
   const MAX_PROJECTS = 100, MAX_PAGES = 30, MAX_BLOCKS = 60;
-  let siteSnapshot;
+  let siteSnapshot, staleSave;
   const BIO_PROJECT_ID = "site-link-in-bio";
   const $ = id => document.getElementById(id);
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -289,13 +289,17 @@
     };
   }
 
+  function readSiteProjects(snapshot) {
+    const raw = JSON.parse(snapshot || "null");
+    if (raw !== null && !Array.isArray(raw)) throw new Error("Invalid site data");
+    const cleaned = Array.isArray(raw) ? raw.slice(0, MAX_PROJECTS).map(sanitizeSiteProject).filter(p => p && p.pages.length) : [];
+    return cleaned.length ? cleaned : defaultProjects();
+  }
+
   function load() {
     try {
       siteSnapshot = localStorage.getItem(KEY);
-      const raw = JSON.parse(siteSnapshot || "null");
-      if (raw !== null && !Array.isArray(raw)) throw new Error("Invalid site data");
-      const cleaned = Array.isArray(raw) ? raw.slice(0, MAX_PROJECTS).map(sanitizeSiteProject).filter(p => p && p.pages.length) : [];
-      projects = cleaned.length ? cleaned : defaultProjects();
+      projects = readSiteProjects(siteSnapshot);
     } catch { projects = defaultProjects(); siteSnapshot = undefined; }
     if (!selectionRead) {
       selectionRead = true;
@@ -317,14 +321,22 @@
     return projects;
   }
   function save() {
+    staleSave = false;
     try {
       const json = JSON.stringify(projects);
+      if (localStorage.getItem(KEY) !== siteSnapshot) {
+        staleSave = true;
+        return false;
+      }
       localStorage.setItem(KEY, json);
       siteSnapshot = json;
       if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(KEY, json);
       else window.recordBackupBaseline?.(KEY, json);
       return true;
     } catch { return false; }
+  }
+  function siteSaveError(fallback) {
+    return staleSave ? "Sites changed in another tab. Copy any unsaved edits, then reload before editing." : fallback;
   }
   function rememberSelection() {
     selectionPinned = true;
@@ -588,7 +600,6 @@
   }
 
   function generateLinkInBio() {
-    load();
     const existingBio = projects.find(p => p.id === BIO_PROJECT_ID || p.kind === "bio");
     if (!existingBio && !hasProjectRoom()) return;
     const savedLinks = readSavedBioLinks();
@@ -682,7 +693,7 @@
       activeProjId = prevProjId;
       activePageId = prevPageId;
       viewport = prevViewport;
-      return toast("Link in Bio was not saved. Browser storage is unavailable or full.");
+      return toast(siteSaveError("Link in Bio was not saved. Browser storage is unavailable or full."));
     }
     rememberSelection();
     render();
@@ -875,7 +886,7 @@
       if (!save()) {
         projects.shift();
         [activeProjId, activePageId, abCompare] = previous;
-        return toast("Could not save the new website. Browser storage is unavailable or full.");
+        return toast(siteSaveError("Could not save the new website. Browser storage is unavailable or full."));
       }
       rememberSelection(); render(); finishCreation(); toast("Created a new website");
     });
@@ -896,7 +907,7 @@
       if (!save()) {
         projects.shift();
         [activeProjId, activePageId, abCompare] = previous;
-        return toast("Could not save the new funnel. Browser storage is unavailable or full.");
+        return toast(siteSaveError("Could not save the new funnel. Browser storage is unavailable or full."));
       }
       rememberSelection(); render(); finishCreation(); toast("Created a 3-step funnel");
     });
@@ -948,7 +959,7 @@
       if (!save()) {
         proj.pages.pop();
         activePageId = prevPageId;
-        return toast("Could not save the new page. Browser storage is unavailable or full.");
+        return toast(siteSaveError("Could not save the new page. Browser storage is unavailable or full."));
       }
       rememberSelection(); render(); toast("Added " + pg.title);
     });
@@ -975,7 +986,7 @@
       proj.versions = [ver, ...previousVersions].slice(0, 20);
       if (!save()) {
         proj.versions = previousVersions;
-        return toast("Version not saved. Browser storage is unavailable or full.");
+        return toast(siteSaveError("Version not saved. Browser storage is unavailable or full."));
       }
       render();
       toast("Saved version v" + ver.num + " in this browser. You can restore it anytime.");
@@ -1067,10 +1078,12 @@
       if (projects.length <= 1) return toast("Keep at least one project, or start a new one first.");
       const proj = currentProject();
       if (!proj || !currentPage()) return;
+      const openedOn = siteSnapshot;
       const ok = typeof askConfirm === "function"
         ? await askConfirm(`Delete "${proj?.name || "this project"}" and its saved versions?`, { safeDefault: true })
         : true;
       if (!ok || currentProject()?.id !== proj.id) return;
+      if (openedOn !== siteSnapshot) return toast("This project changed during confirmation. Review the current project before deleting.");
       const prevProjects = projects.slice();
       const prevProjId = activeProjId;
       const prevPageId = activePageId;
@@ -1083,7 +1096,7 @@
         activeProjId = prevProjId;
         activePageId = prevPageId;
         abCompare = prevCompare;
-        return toast("Project was not deleted. Browser storage is unavailable or full.");
+        return toast(siteSaveError("Project was not deleted. Browser storage is unavailable or full."));
       }
       rememberSelection(); render();
       const next = currentProject();
@@ -1104,7 +1117,7 @@
         pg.mode = modeBtn.dataset.siteMode;
         if (!save()) {
           pg.mode = prevMode;
-          return toast("Mode change was not saved. Browser storage is unavailable or full.");
+          return toast(siteSaveError("Mode change was not saved. Browser storage is unavailable or full."));
         }
         render();
         return;
@@ -1124,7 +1137,7 @@
         ab.active = nextVar;
         if (!save()) {
           if (prevAb === undefined) delete pg.ab; else pg.ab = prevAb;
-          return toast("Variant change was not saved. Browser storage is unavailable or full.");
+          return toast(siteSaveError("Variant change was not saved. Browser storage is unavailable or full."));
         }
         if (createdB) toast("Created Variant B from Variant A");
         render();
@@ -1142,7 +1155,7 @@
         if (!save()) {
           if (prevAb === undefined) delete pg.ab; else pg.ab = prevAb;
           abCompare = prevCompare;
-          return toast("Could not save Variant B. Browser storage is unavailable or full.");
+          return toast(siteSaveError("Could not save Variant B. Browser storage is unavailable or full."));
         }
         render();
         toast("Copied Variant A to Variant B for comparison");
@@ -1161,7 +1174,7 @@
         if (!save()) {
           if (prevAb === undefined) delete pg.ab; else pg.ab = prevAb;
           abCompare = prevCompare;
-          return toast("Could not update comparison state. Browser storage is unavailable or full.");
+          return toast(siteSaveError("Could not update comparison state. Browser storage is unavailable or full."));
         }
         render();
         return;
@@ -1176,7 +1189,7 @@
         if (!save()) {
           pg.blocks = prevBlocks;
           pg.ab.active = prevActive;
-          return toast("Could not promote Variant B. Browser storage is unavailable or full.");
+          return toast(siteSaveError("Could not promote Variant B. Browser storage is unavailable or full."));
         }
         render();
         toast("Variant B is now Variant A");
@@ -1193,7 +1206,7 @@
           blocks.push(factory());
           if (!save()) {
             blocks.pop();
-            return toast("Could not add block. Browser storage is unavailable or full.");
+            return toast(siteSaveError("Could not add block. Browser storage is unavailable or full."));
           }
           render();
         }
@@ -1210,7 +1223,7 @@
           const tmp = blocks[i]; blocks[i] = blocks[j]; blocks[j] = tmp;
           if (!save()) {
             const rev = blocks[i]; blocks[i] = blocks[j]; blocks[j] = rev;
-            return toast("Could not reorder blocks. Browser storage is unavailable or full.");
+            return toast(siteSaveError("Could not reorder blocks. Browser storage is unavailable or full."));
           }
           render();
         }
@@ -1226,7 +1239,7 @@
         const [removed] = blocks.splice(idx, 1);
         if (!save()) {
           blocks.splice(idx, 0, removed);
-          return toast("Could not delete block. Browser storage is unavailable or full.");
+          return toast(siteSaveError("Could not delete block. Browser storage is unavailable or full."));
         }
         render();
         return;
@@ -1252,7 +1265,7 @@
           proj.pages = previousPages;
           proj.name = previousName;
           proj.domain = previousDomain;
-          return toast("Version not restored. Browser storage is unavailable or full.");
+          return toast(siteSaveError("Version not restored. Browser storage is unavailable or full."));
         }
         if (!proj.pages.some(page => page.id === activePageId)) rememberSelection();
         render();
@@ -1301,7 +1314,7 @@
       const saved = save();
       const review = $("site-form-review");
       if (!saved) {
-        if (!review.dataset.unsaved) toast("Edits not saved. Free up browser storage and edit again before leaving.");
+        if (!review.dataset.unsaved) toast(siteSaveError("Edits not saved. Free up browser storage and edit again before leaving."));
         review.dataset.unsaved = "true";
       } else delete review.dataset.unsaved;
       if (t.id === "se-page-title" || t.dataset.blkField === "formAction") reviewSiteForms(proj);
@@ -1351,7 +1364,7 @@
       if (!save()) {
         pg.leads = previous;
         if (previousAb === undefined) delete pg.ab; else pg.ab = previousAb;
-        return fail("Test count wasn’t saved. Check browser storage and try again.");
+        return fail(siteSaveError("Test count wasn’t saved. Check browser storage and try again."));
       }
       $("site-test-lead-form").reset();
       render();
@@ -1595,7 +1608,11 @@
     render,
     generateLinkInBio,
     resetSelection,
-    listProjects: () => load().map(p => ({ id: p.id, name: p.name, kind: p.kind }))
+    listProjects: () => {
+      try {
+        return readSiteProjects(localStorage.getItem(KEY)).map(({ id, name, kind }) => ({ id, name, kind }));
+      } catch { return []; }
+    }
   };
   render();
 })();

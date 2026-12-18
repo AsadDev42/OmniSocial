@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Keep newer Sites edits when another tab is stale
+
+- [Two-tab Sites QA](QA-SITE-STALE-EDITOR.md): old edit and delete intents cannot replace an already-saved newer draft. Campaigns can list project destinations without changing the editor.
+
 ## Dec 18 — Prevent Sites & Funnels drafts from disappearing at capacity
 
 - [Sites capacity QA](QA-SITE-BUILDER-CAPACITY.md): block oversized additions before writing or changing the selected project, page or block. Existing Link in Bio can still be refreshed.
