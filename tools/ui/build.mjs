@@ -9,7 +9,7 @@ process.chdir(fileURLToPath(new URL(".", import.meta.url)))
 await build({
   entryPoints:["registry.tsx"], bundle:true, packages:"external", platform:"node", outfile:"node_modules/.cache/registry.cjs"
 })
-const { entry, rules, icons } = createRequire(import.meta.url)("./node_modules/.cache/registry.cjs")
+const { entry, rules, icons, overview } = createRequire(import.meta.url)("./node_modules/.cache/registry.cjs")
 const compiler = await compile(read("theme.css","utf8")+"\n"+rules)
 const generated = transform({filename:"controls.css",code:Buffer.from(compiler.build([])),
   targets:{safari:16<<16, chrome:110<<16}, minify:true}).code
@@ -19,8 +19,10 @@ const font="node_modules/@fontsource-variable/geist/"
 copy(font+"files/geist-latin-wght-normal.woff2",root+"vendor/design/geist.woff2")
 copy(font+"LICENSE",root+"vendor/design/Geist-LICENSE.txt")
 const index=read(root+"index.html","utf8")
+const grid=/(<div class="overview-grid">)[\s\S]*?(?=<details class="workspace-times overview-aid">)/
+if(!grid.test(index))throw Error("Overview mount missing")
 const section=/(<section id="s-entry"[^>]*>)[\s\S]*?<\/section>/
 if(!section.test(index))throw Error("Entry mount missing")
-write(root+"index.html",index.replace(section,(_,open)=>open+"\n"+entry.replaceAll("><div data-slot",">\n<div data-slot")+"\n</section>"))
+write(root+"index.html",index.replace(grid,(_,open)=>open+"\n"+overview).replace(section,(_,open)=>open+"\n"+entry.replaceAll("><div data-slot",">\n<div data-slot")+"\n</section>"))
 write(root+"vendor/design/workspace-icons.svg",'<svg xmlns="http://www.w3.org/2000/svg">'+icons.map((icon,i)=>
   '<symbol viewBox="0 0 24 24" id="i'+i+'">'+icon+'</symbol>').join("\n")+'</svg>\n')

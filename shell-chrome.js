@@ -509,6 +509,7 @@
     }
     if (dot) dot.className = "shell-avatar-dot" + (sync.dotState ? " " + sync.dotState : "");
     if (nameEl) nameEl.textContent = signedIn ? emailShortLabel(be.email) : "Profile";
+    if (nameEl) $("header-profile-btn")?.setAttribute("aria-label", `${nameEl.textContent} — Account and workspace menu`);
 
     const menu = $("header-profile-menu");
     if (!menu) return;

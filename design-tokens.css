@@ -177,3 +177,30 @@ a.skip:not(:focus){clip-path:inset(50%);inline-size:1px;block-size:1px;min-block
   border-radius:var(--radius-control);
 }
 :where(h1,h2,h3,p,.hintline,.meta-text){overflow-wrap:break-word}
+
+/* OmniSocial's shadcn/ui theme. Shared by the static app, site and support pages. */
+@font-face{font-family:Geist;src:url("vendor/design/geist.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root[data-theme]{
+  --font-sans:Geist,system-ui,sans-serif;
+  --weight-medium:500;--weight-semibold:600;
+  --card-radius:14px;--button-radius:8px;--radius-control:8px;
+  --studio-heading:clamp(1.65rem,2.4vw,2rem);
+  --ui-tint:color-mix(in srgb,var(--color-accent) 9%,var(--color-surface));
+  --ui-border:color-mix(in srgb,var(--color-accent) 22%,var(--color-border));
+  --ui-shadow:0 1px 2px rgb(24 24 27 / .05),0 3px 8px rgb(24 24 27 / .025);
+  --ui-elevated:0 12px 36px -12px rgb(32 23 60 / .18),0 2px 5px rgb(24 24 27 / .04);
+  --button-primary-bg:#6938dc;--button-primary-bg-hover:#5825c5;--button-primary-text:#fff;
+}
+:root[data-theme=light]{
+  --color-bg:#fff;--color-surface:#fff;--color-surface-deep:#fafafa;--color-surface-raised:#f4f4f5;
+  --color-text:#18181b;--color-text-secondary:#52525b;--color-text-muted:#64646f;
+  --color-placeholder:#70707a;--color-border:#e4e4e7;--color-border-strong:#c4c4cc;
+  --color-border-control:#90909a;--ui-ghost-border:#93939d;--color-accent:#6634d9;--color-accent-hover:#5221b9;
+  --color-selection-bg:#6938dc;--input-bg:#fff;--shadow-float:var(--ui-elevated);
+}
+:root[data-theme=dark]{
+  --color-accent:#a78bfa;--color-accent-hover:#c4b5fd;
+  --ui-tint:color-mix(in srgb,#8b5cf6 9%,var(--color-surface));
+  --ui-border:color-mix(in srgb,#a78bfa 26%,var(--color-border));
+  --ui-ghost-border:rgba(237,237,237,.36);
+}

@@ -7,9 +7,9 @@
 }
 .workspace-intro h1{font-size:var(--studio-heading);font-weight:var(--weight-medium);letter-spacing:-.02em;line-height:1.15}
 .workspace-intro .sub{margin:var(--space-2) 0 0}
-.workspace-intro .btn,.workspace-planner-head .btn{min-block-size:44px}
+.workspace-intro .btn,.workspace-planner-head .btn{min-block-size:var(--control-touch)}
 #s-dashboard{container-type:inline-size}
-.overview-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);align-items:start}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--surface-gap);align-items:start}
 .overview-grid > *{min-inline-size:0}
 .overview-grid .workspace-rollup,.overview-grid > .workspace-setup{grid-column:1/-1}
 .workspace-setup:empty,#overview-analytics-source:empty{display:none}
@@ -53,7 +53,7 @@
 #s-composer #composer-add-account,#s-composer .employee-assignment{margin-block-start:var(--space-2)}
 #s-composer .composer-extra{border-block-start:1px solid var(--color-border);padding-block-start:var(--space-6);margin-block-start:var(--space-6)}
 #s-composer #composer-bulk{padding-block-start:var(--space-3);margin-block-start:0}
-#s-composer #composer-bulk>summary{min-block-size:44px;align-content:center;cursor:pointer;font-weight:var(--weight-medium)}
+#s-composer #composer-bulk>summary{min-block-size:var(--control-touch);align-content:center;cursor:pointer;font-weight:var(--weight-medium)}
 #s-library #library-captions{scroll-margin-block-start:6rem}
 #s-library #prompts [data-caption-example]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2) var(--space-4);align-items:center}
 #s-library #prompts [data-caption-example][hidden]{display:none}
@@ -78,7 +78,7 @@
 .workspace-form-band h3{font-size:var(--text-lg);font-weight:var(--weight-medium);margin-block-end:var(--space-3)}
 #analytics-refresh-status.workspace-form-band{background:transparent;border:0;border-top:1px solid var(--color-border);border-radius:0;padding:var(--space-3) 0 0;margin-block:var(--space-3);box-shadow:none}
 :is(#workspace-access-title,#manual-inbox-title,#record-metrics-title){scroll-margin-top:100px}
-@media(max-width:520px){.workspace-intro{padding:var(--space-4)}.workspace-planner-head .btn{inline-size:auto}.plan-switch button{min-block-size:44px}.overview-grid{gap:var(--space-3)}}
+@media(max-width:520px){.workspace-intro{padding:var(--space-4)}.workspace-planner-head .btn{inline-size:auto}.plan-switch button{min-block-size:var(--control-touch)}.overview-grid{gap:var(--space-3)}}
 @media(max-width:360px){.workspace-planner-head .btn{inline-size:100%}}
 .workspace-wordmark{display:block;flex:none;inline-size:131px;block-size:auto}
 .shell-brand .workspace-mark-compact{display:none}
@@ -107,7 +107,7 @@ html[data-theme="light"] .app-header .shell-brand .mark-dark{display:none}
 #dash-next .overview-post-text{font-weight:var(--weight-medium);margin:0}
 #dash-next .overview-post-body .meta-text,#dash-next .overview-post-status{margin-block:var(--space-1) 0}
 #dash-next .overview-post-status{font-size:var(--text-sm);color:var(--color-text-secondary)}
-#dash-next .overview-post-row>.plain{min-block-size:44px}
+#dash-next .overview-post-row>.plain{min-block-size:var(--control-touch)}
 #s-composer .previewbox #pv-select.sel-auto{max-width:min(100%,248px)}
 #s-composer .previewbox .pv-body{white-space:normal}
 #s-composer .previewbox #pv-route{margin-block:0 var(--space-3)}
@@ -164,7 +164,7 @@ html[data-theme="light"] .app-header .shell-brand .mark-dark{display:none}
  #s-accounts .account-workbench .toolbar{grid-template-columns:minmax(0,1fr)}
 }
 @media(pointer:coarse){
- #s-accounts :is(.shell-page-actions,#accounts-conn-summary,#accounts-list) .ghost{min-block-size:44px}
+ #s-accounts :is(.shell-page-actions,#accounts-conn-summary,#accounts-list) .ghost{min-block-size:var(--control-touch)}
 }
 
 /* Keep native select interactions, but give every chevron the same inset. */
@@ -216,7 +216,7 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 #s-queue .queue-find #q-search{min-inline-size:0;inline-size:100%;min-block-size:var(--control-height)}
 #s-queue #q-filter-toggle{min-block-size:var(--control-height);text-align:start}
 #s-queue #q-toolbar[hidden]{display:none}
-@media(pointer:coarse){#s-queue .queue-find :is(#q-search,#q-filter-toggle){min-block-size:44px}}
+@media(pointer:coarse){#s-queue .queue-find :is(#q-search,#q-filter-toggle){min-block-size:var(--control-touch)}}
 @media(max-width:420px){
  #main #s-queue #q-chips{gap:0}
  #main #s-queue #q-chips .chipbtn{padding-inline:var(--space-1)}
@@ -264,7 +264,7 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 .wa-inbox-grid h3,.wa-inbox-grid h4{margin:0 0 var(--space-2);font-size:var(--text-base);font-weight:var(--weight-semibold);overflow-wrap:anywhere}
 .wa-inbox-list,.wa-inbox-thread{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
 .wa-inbox-list button.ghost,
-.wa-inbox-list button{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--space-1) var(--space-2);width:100%;min-height:44px;padding:var(--space-2) var(--space-3);text-align:start;overflow-wrap:anywhere}
+.wa-inbox-list button{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--space-1) var(--space-2);width:100%;min-height:var(--control-touch);padding:var(--space-2) var(--space-3);text-align:start;overflow-wrap:anywhere}
 .wa-inbox-list button strong{flex:1 1 100%;min-width:0;color:var(--color-text)}
 .wa-inbox-list button[aria-current="true"]{border-color:var(--color-accent);background:var(--color-surface-raised)}
 .wa-inbox-thread li{padding:var(--space-3);border-radius:var(--radius-md);background:var(--color-surface-raised);overflow-wrap:anywhere}
@@ -292,7 +292,7 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 #accounts-list [data-connection-platform],#connect-list .item button{min-block-size:var(--control-height)}
 
 /* Outreach starts with recording or finding a brand, not three destination buttons. */
-#s-outreach .task-links button{border:0;background:none;padding-inline:0;min-block-size:44px;color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:.2em}
+#s-outreach .task-links button{border:0;background:none;padding-inline:0;min-block-size:var(--control-touch);color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:.2em}
 #s-outreach .task-links button:hover{color:var(--color-text)}
 #s-outreach .task-links button:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 #s-outreach > .workspace-form-band{background:none;border:0;border-radius:0;padding:0 0 var(--space-4);box-shadow:none;border-block-end:1px solid var(--color-border)}
@@ -364,7 +364,7 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 @media(pointer:coarse){
   #s-inbox a.plain,
   #s-inbox .inbox-manage-accounts,
-  #s-outreach #o-open-accounts{min-height:44px}
+  #s-outreach #o-open-accounts{min-height:var(--control-touch)}
 }
 @media(max-width:720px){
   #s-outreach .workspace-form-band > .row.row-end,
@@ -429,7 +429,7 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 #s-library label.ghost.importlabel:hover{background:var(--studio-control-hover)}
 #s-library #custom-content{min-height:80px}
 #s-library .library-disclosure{border-block-end:1px solid var(--color-border);margin-block-end:var(--space-3)}
-#s-library .library-disclosure>summary{min-block-size:44px;align-content:center;cursor:pointer;font-weight:var(--weight-medium);overflow-wrap:anywhere}
+#s-library .library-disclosure>summary{min-block-size:var(--control-touch);align-content:center;cursor:pointer;font-weight:var(--weight-medium);overflow-wrap:anywhere}
 #s-library .library-disclosure[open]{padding-block-end:var(--space-3)}
 #s-library .library-disclosure>.row{margin-block:var(--space-2) 0}
 #s-library .library-disclosure>.row>*{min-inline-size:0;max-inline-size:100%}
@@ -437,7 +437,7 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 .employee-form-actions{justify-content:flex-end;gap:var(--space-3)}
 #ask-dialog:has(#invite-copy-recovery) #ask-cancel,#invite-copy-recovery [hidden]{display:none}
 #invite-copy-recovery .sub{margin-block:var(--space-2) var(--space-3)}
-#invite-copy-recovery :is(input,button){min-height:44px}
+#invite-copy-recovery :is(input,button){min-height:var(--control-touch)}
 #invite-copy-recovery input{width:100%;min-width:0}
 #copy-dialog .ask-actions{margin-block-start:var(--space-4)}
 dialog#shortcuts{background:var(--color-surface);padding:var(--space-6)}
@@ -459,13 +459,13 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 .entry-path+.entry-path{border-top:1px solid var(--color-border)}
 .entry-path h2{margin:0;font-size:var(--text-lead);font-weight:var(--weight-medium)}
 .entry-path .sub{margin:var(--space-1) 0 0;max-width:46ch;line-height:1.5}
-#s-entry :is(.btn,.ghost),#entry-back,#entry-continue{min-height:44px;white-space:normal}
-#s-entry .plain{display:inline-flex;align-items:center;min-height:44px}
+#s-entry :is(.btn,.ghost),#entry-back,#entry-continue{min-height:var(--control-touch);white-space:normal}
+#s-entry .plain{display:inline-flex;align-items:center;min-height:var(--control-touch)}
 #s-settings[data-setup] .settings-layout>:not(.settings-account){display:none}
 #s-settings[data-setup]{max-width:56rem;margin-inline:auto}
 #entry-back[hidden],#entry-local[hidden],#s-connect[data-entry-empty] #conn-toolbar>:not(button){display:none}
 #s-connect[data-entry-empty] #conn-toolbar:not([hidden]){display:flex;flex-wrap:wrap;padding:0;background:none;border:0}
-#s-connect[data-entry-empty] #conn-toolbar button{min-height:44px}
+#s-connect[data-entry-empty] #conn-toolbar button{min-height:var(--control-touch)}
 #s-settings[data-setup] .pagehead,#s-connect .pagehead{gap:var(--space-3)}
 @container (min-width:40rem){
  .entry-layout{margin-block:var(--space-12)}
@@ -485,7 +485,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 .workspace-times{grid-column:1/-1}
 #s-dashboard .overview-aid{grid-column:1/-1;margin:0;padding:0;border:0;border-block-start:1px solid var(--color-border);background:none}
 #s-dashboard .overview-aid:last-child{border-block-end:1px solid var(--color-border)}
-#s-dashboard .overview-aid > summary{min-block-size:44px;padding-block:var(--space-3);color:var(--color-text);font-weight:var(--weight-medium);cursor:pointer}
+#s-dashboard .overview-aid > summary{min-block-size:var(--control-touch);padding-block:var(--space-3);color:var(--color-text);font-weight:var(--weight-medium);cursor:pointer}
 #s-dashboard .overview-aid[open]{padding-block-end:var(--space-3)}
 #s-dashboard .overview-aid[open] > summary{margin-block-end:var(--space-2)}
 @container(max-width:44rem){
@@ -500,7 +500,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #channel-form fieldset{border:none;min-width:0;padding:0}
 #channel-form legend{margin-bottom:var(--space-2)}
 #channel-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:var(--space-1)}
-#channel-options label{display:flex;align-items:center;gap:var(--space-2);min-height:44px;cursor:pointer}
+#channel-options label{display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-touch);cursor:pointer}
 #channel-options input{width:1rem;height:1rem;accent-color:var(--color-accent)}
 
 #s-composer .post-destination{display:grid;grid-template-columns:minmax(13rem,1fr) minmax(12.5rem,1.35fr) auto;align-items:end;gap:var(--space-3);padding-bottom:var(--space-4);margin-bottom:var(--space-5);border-bottom:1px solid var(--color-border)}
@@ -509,7 +509,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #composer-copilot-btn{grid-column:1/-1;justify-self:start}
 .post-destination :is(#account-hint,#p-error){grid-column:1/-1;margin:0}
 .post-destination :is(#account-hint,#p-error):empty{display:none}
-.post-destination :is(select,button){min-height:44px;max-width:100%}
+.post-destination :is(select,button){min-height:var(--control-touch);max-width:100%}
 .composer-main{container-type:inline-size}
 @container(max-width:32rem){
  #s-composer .post-destination{grid-template-columns:minmax(0,1fr) auto}
@@ -522,7 +522,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #share-dialog :is(.text,.desc,.meta){overflow-wrap:anywhere}
 @media(max-width:520px){
  #share-dialog .ask-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
- #share-dialog .ask-actions button{min-height:44px;white-space:normal;min-width:0}
+ #share-dialog .ask-actions button{min-height:var(--control-touch);white-space:normal;min-width:0}
 }
 
 /* Manual Inbox: short summaries, one reader, a separate recording task. */
@@ -574,7 +574,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   #s-inbox .in-date-fields{grid-template-columns:minmax(0,1fr)}
 }
 @media(pointer:coarse){
-  #s-inbox #in-date-range summary{min-height:44px;line-height:44px}
+  #s-inbox #in-date-range summary{min-height:var(--control-touch);line-height:44px}
 }
 #s-inbox #inbox-list{max-height:max(22rem,calc(100dvh - 28rem));overflow-y:auto;overscroll-behavior:contain}
 #s-inbox .in-result{
@@ -630,7 +630,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-inbox #in-capture > button{justify-self:start;padding-inline:0}
 #s-inbox #in-capture > button.btn{padding-inline:var(--space-5)}
 @media(pointer:coarse){
-  #s-inbox :is(button,a.plain,select,input){min-height:44px}
+  #s-inbox :is(button,a.plain,select,input){min-height:var(--control-touch)}
 }
 @media(min-width:1024px){
   #s-inbox #in-desk:has(#in-reader[hidden]) .toolbar{grid-template-columns:minmax(0,1fr) minmax(0,9rem) minmax(0,13rem) minmax(0,10rem);align-items:center}
@@ -659,7 +659,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 }
 
 #team-invite-return:not([hidden]){position:sticky;inset-block-start:64px;z-index:2;display:flex;justify-content:flex-end;gap:var(--space-3);padding:var(--space-2) 0;background:var(--color-bg)}
-#team-invite-return button,#team-list [data-invite-copy]{min-height:44px}
+#team-invite-return button,#team-list [data-invite-copy]{min-height:var(--control-touch)}
 #team-invite-title,#team-list [data-invite-copy]{scroll-margin-block:128px 104px}
 #s-team{container-type:inline-size}
 #s-team .team-access-grid{grid-template-columns:minmax(0,1fr)}
@@ -672,21 +672,21 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-team #team-review-policy h2{font-size:var(--text-base);margin:0}
 #s-team #team-approval-state{margin-block:var(--space-1);font-weight:var(--weight-medium)}
 #s-team #team-approval-help{margin:0;color:var(--color-text-secondary)}
-#s-team #team-review-policy button{min-block-size:44px;white-space:normal}
+#s-team #team-review-policy button{min-block-size:var(--control-touch);white-space:normal}
 @media(max-width:760px){#s-team #team-review-policy{grid-template-columns:minmax(0,1fr)}}
 #s-team #ws-actions:not([hidden]){border-block-start:1px solid var(--color-border);padding-block-start:var(--space-3);margin-block-start:var(--space-4)}
-#s-team #ws-actions .ghost{border-color:transparent;background:none;padding-inline:var(--space-2);min-block-size:44px;text-decoration:underline;text-underline-offset:.2em}
+#s-team #ws-actions .ghost{border-color:transparent;background:none;padding-inline:var(--space-2);min-block-size:var(--control-touch);text-decoration:underline;text-underline-offset:.2em}
 #s-team #ws-actions .ghost:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-#s-team :is(.accept-invite,#team-audit-wrap) > summary{min-block-size:44px}
+#s-team :is(.accept-invite,#team-audit-wrap) > summary{min-block-size:var(--control-touch)}
 #s-team .team-local h2{margin-top:0}
 #s-team :is(#team-server-entry,#team-ws-name,#team-members-title,#team-list,#team-role-explainer)[hidden]{display:none}
-#s-team .team-server-entry button{min-block-size:44px}
+#s-team .team-server-entry button{min-block-size:var(--control-touch)}
 #s-team #team-access-jump{display:none}
 @container(max-width:55.999rem){
- #s-team #team-local-panel:first-child #team-access-jump{display:inline-flex;align-items:center;min-block-size:44px;margin-inline-start:var(--space-3);color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:.2em}
+ #s-team #team-local-panel:first-child #team-access-jump{display:inline-flex;align-items:center;min-block-size:var(--control-touch);margin-inline-start:var(--space-3);color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:.2em}
 }
 #workspace-access-title{scroll-margin-top:108px}
-#emp-open{margin-block:var(--space-3);min-height:44px}
+#emp-open{margin-block:var(--space-3);min-height:var(--control-touch)}
 #emp-list .item{flex-wrap:wrap;row-gap:var(--space-2)}
 #emp-list .item .main{flex:1 1 12rem}
 #emp-list .item .acts{max-inline-size:100%;gap:var(--space-2);justify-content:flex-start}
@@ -704,7 +704,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 }
 @container(max-width:38rem){
  #s-team .team-online-panel .row:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr)}
- #s-team .team-online-panel .row>*{width:100%;min-height:44px}
+ #s-team .team-online-panel .row>*{width:100%;min-height:var(--control-touch)}
  #s-team .team-online-panel .row label{min-height:auto}
  #team-list .item{flex-wrap:wrap}
 }
@@ -717,7 +717,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 }
 #s-analytics .pagehead .an-actions{justify-content:flex-end;flex:0 1 auto}
 #s-analytics .an-actions a.btn{text-decoration:none;display:inline-flex;align-items:center}
-#s-analytics :is(.an-actions,.an-filters) :is(button,input,select,a.btn){min-block-size:44px}
+#s-analytics :is(.an-actions,.an-filters) :is(button,input,select,a.btn){min-block-size:var(--control-touch)}
 #s-analytics .an-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.15fr) minmax(0,1fr);gap:var(--space-3);margin-block-end:var(--space-4)}
 #s-analytics .an-filters label{
   min-inline-size:0;display:grid;gap:var(--space-2);font-size:var(--text-sm);
@@ -729,7 +729,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3);justify-content:space-between;
   margin-block:var(--space-3) var(--space-4)
 }
-#s-analytics .an-report-head a:not([hidden]){display:inline-flex;align-items:center;min-block-size:44px;text-decoration:underline;text-underline-offset:.2em}
+#s-analytics .an-report-head a:not([hidden]){display:inline-flex;align-items:center;min-block-size:var(--control-touch);text-decoration:underline;text-underline-offset:.2em}
 #s-analytics #an-first-record{margin-block:var(--space-3)}
 #s-analytics .an-date-receipt:has(button:not([hidden])){margin-block-start:var(--space-3)}
 #s-analytics .an-date-receipt p{margin:0}
@@ -773,7 +773,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-analytics .an-history .resultcount{display:block;margin:0 0 var(--space-3)}
 #s-analytics .analytics-entry .row.row-end6{grid-template-columns:repeat(4,minmax(0,1fr))}
 #s-analytics .analytics-entry .row>div:nth-child(3){grid-column:span 2}
-#s-analytics .analytics-entry .row a{display:inline-flex;align-items:center;min-block-size:44px;color:var(--color-text-secondary)}
+#s-analytics .analytics-entry .row a{display:inline-flex;align-items:center;min-block-size:var(--control-touch);color:var(--color-text-secondary)}
 @media(max-width:1100px){
   #s-analytics .an-filters,#s-analytics .analytics-entry .row.row-end6{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -819,12 +819,12 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 .an-pdf-toolbar h2{margin:0;font-size:var(--text-lg);font-weight:var(--weight-semibold)}
 .an-pdf-toolbar p{margin:var(--space-1) 0 0;font-size:var(--text-sm);color:var(--color-text-secondary)}
 .an-pdf-toolbar>div:last-child{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.an-pdf-toolbar button,#s-analytics .an-export-actions button{min-height:44px}
+.an-pdf-toolbar button,#s-analytics .an-export-actions button{min-height:var(--control-touch)}
 .an-pdf-toolbar:has(.an-pdf-download)>div:last-child{align-items:flex-end}
 .an-pdf-download{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2);max-inline-size:100%}
 .an-pdf-download label{display:grid;gap:var(--space-1);max-inline-size:100%;min-inline-size:0;margin:0}
 .an-pdf-download label span{font-size:var(--text-sm);color:var(--color-text-secondary)}
-.an-pdf-download select{width:9rem;max-inline-size:100%;min-block-size:44px}
+.an-pdf-download select{width:9rem;max-inline-size:100%;min-block-size:var(--control-touch)}
 #an-pdf-dialog .an-pdf-paper{padding:var(--space-6)}
 .an-pdf-paper{line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .an-pdf-header{padding-bottom:var(--space-4);border-bottom:1px solid var(--color-border)}
@@ -884,10 +884,10 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   border:1px solid var(--color-border-strong);border-radius:var(--radius-control);
   padding:var(--space-2) var(--space-3);margin-block:var(--space-3)
 }
-#s-inbox .yt-comments summary{cursor:pointer;min-block-size:44px;padding-block:var(--space-2);font-weight:var(--weight-medium)}
+#s-inbox .yt-comments summary{cursor:pointer;min-block-size:var(--control-touch);padding-block:var(--space-2);font-weight:var(--weight-medium)}
 #yt-comments-form{display:flex;align-items:end;flex-wrap:wrap;gap:var(--space-3);margin-block:var(--space-3)}
 #yt-comments-form > div{flex:1 1 15rem;min-inline-size:0}
-#yt-comments-form button{min-block-size:44px}
+#yt-comments-form button{min-block-size:var(--control-touch)}
 #yt-comments-results{margin-block:var(--space-2)}
 #yt-comments-results ol{padding-inline-start:var(--space-5);margin-block:var(--space-2)}
 #yt-comments-results li{padding-block:var(--space-2);border-block-end:1px solid var(--color-border)}
@@ -898,26 +898,26 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #site-download-project{scroll-margin-block:100px}
 
 /* Connected Inbox reader; the manual log retains its existing layout. */
-.meta-inbox-reader > summary { cursor:pointer; min-block-size:44px; align-content:center; font-weight:600; }
+.meta-inbox-reader > summary { cursor:pointer; min-block-size:var(--control-touch); align-content:center; font-weight:600; }
 .meta-inbox-reader .meta-inbox-body { overflow-wrap:anywhere; }
 .meta-inbox-reader .meta-inbox-body > section { margin-block-start:var(--space-4); }
 .meta-inbox-reader .wa-inbox-list, .meta-inbox-reader .wa-inbox-thread { margin-block:var(--space-2); }
 .meta-inbox-reader .wa-inbox-thread p { white-space:pre-wrap; overflow-wrap:anywhere; }
-.facebook-page-chooser > summary { min-block-size:44px; align-content:center; }
+.facebook-page-chooser > summary { min-block-size:var(--control-touch); align-content:center; }
 .facebook-page-options { border:0; padding:0; margin-block:var(--space-3); }
-.facebook-page-choice { display:flex; align-items:center; gap:var(--space-2); min-block-size:44px; overflow-wrap:anywhere; }
+.facebook-page-choice { display:flex; align-items:center; gap:var(--space-2); min-block-size:var(--control-touch); overflow-wrap:anywhere; }
 .facebook-page-choice input[type=checkbox] { inline-size:auto; flex:none; }
 /* Contacts: the directory is the default workspace; moving data is secondary. */
 #s-contacts #crm-mounted [hidden]{display:none}
 #s-contacts #crm-mounted .pagehead{align-items:flex-start;gap:var(--space-3)}
-#s-contacts #crm-mounted :is(#crm-add-toggle,.crm-data-tools summary){min-height:44px}
+#s-contacts #crm-mounted :is(#crm-add-toggle,.crm-data-tools summary){min-height:var(--control-touch)}
 #s-contacts #crm-mounted #crm-add-toggle{white-space:nowrap}
 #s-contacts #crm-mounted .crm-data-tools{margin-block:var(--space-2) var(--space-3)}
 #s-contacts #crm-mounted .crm-data-tools summary{align-content:center;cursor:pointer;color:var(--color-text-secondary);width:fit-content;padding-inline-end:var(--space-2)}
 #s-contacts #crm-mounted .crm-data-tools summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 #s-contacts #crm-mounted .crm-data-tools .row{gap:var(--space-2);padding-block-end:var(--space-2)}
 #s-contacts #crm-mounted .crm-view-toggle{background:transparent;border:0;border-radius:0;padding:0;margin-block-end:var(--space-3)}
-#s-contacts #crm-mounted .crm-view-toggle button{border:0;border-block-end:2px solid transparent;border-radius:0;min-height:44px}
+#s-contacts #crm-mounted .crm-view-toggle button{border:0;border-block-end:2px solid transparent;border-radius:0;min-height:var(--control-touch)}
 #s-contacts #crm-mounted .crm-view-toggle button[aria-pressed="true"]{background:transparent;border-block-end-color:var(--color-accent);box-shadow:none}
 #s-contacts #crm-mounted .toolbar{padding:0;background:none;border:0}
 #s-contacts #crm-mounted :is(#crm-list-card,#crm-detail){background:none;border:0;border-radius:0;padding:var(--space-3) 0}
@@ -934,24 +934,24 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-library .ms-library-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2)}
 #s-library .ms-library-head h2{margin:0}
 #s-library .ms-library-tools{min-width:0;max-width:100%}
-#s-library .ms-library-tools select{min-height:44px;max-width:100%}
+#s-library .ms-library-tools select{min-height:var(--control-touch);max-width:100%}
 #s-library #media-studio-root .media-dropzone:not(.is-dragover){padding:0;background:transparent;border:0;border-radius:0}
 #s-library #media-studio-root .media-dropzone.is-dragover{outline:2px dashed var(--color-accent)}
 #s-library .media-dropzone-head .hintline{margin:0}
-#s-library .ms-upload-options summary{width:fit-content;min-height:44px;align-content:center;cursor:pointer;color:var(--color-text-secondary)}
+#s-library .ms-upload-options summary{width:fit-content;min-height:var(--control-touch);align-content:center;cursor:pointer;color:var(--color-text-secondary)}
 #s-library .ms-upload-options .ah-pill-row{margin-block-start:var(--space-2)}
 #s-library #media-studio-root .toolbar{padding-inline:0;border:0;background:none}
 #s-library #media-studio-root .empty{padding-inline:0;border-inline:0;border-radius:0;background:transparent}
 #s-library .lib-device-inventory{margin-block:var(--space-4);border-block-end:1px solid var(--color-border);padding-block-end:var(--space-4);min-width:0}
 #s-library .lib-device-inventory .mod-card-head{gap:var(--space-2);flex-wrap:wrap}
-#s-library .lib-device-inventory #lib-upload-btn{min-height:44px}
+#s-library .lib-device-inventory #lib-upload-btn{min-height:var(--control-touch)}
 
 /* WhatsApp: keep the conversation desk and test boundary ahead of configuration. */
 #s-whatsapp .wa-inbox{margin-block:0 var(--space-5);padding-block-end:var(--space-4);border-block-end:1px solid var(--color-border)}
 #s-whatsapp .wa-inbox-head h2{font-size:var(--text-lg);margin:0}
 #s-whatsapp #wa-inbox-status{margin-block:var(--space-3);color:var(--color-text-secondary)}
 #s-whatsapp #wa-companion{margin-block:var(--space-4);border-block-end:1px solid var(--color-border);padding-block-end:var(--space-3)}
-#s-whatsapp #wa-companion > summary{font-weight:var(--weight-medium);color:var(--color-text);width:fit-content;min-block-size:44px;align-content:center;cursor:pointer}
+#s-whatsapp #wa-companion > summary{font-weight:var(--weight-medium);color:var(--color-text);width:fit-content;min-block-size:var(--control-touch);align-content:center;cursor:pointer}
 #s-whatsapp #wa-companion > summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 #s-whatsapp #wa-companion .wa-setup{padding:var(--space-2) 0 0;margin-block-end:var(--space-4)}
 #s-whatsapp .wa-related{color:var(--color-text-secondary)}
@@ -962,9 +962,9 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-connect #connect-context-label{font-size:var(--text-sm);color:var(--color-text-secondary)}
 #s-connect #channel-profile{margin-block:var(--space-1) var(--space-3);padding:0;border:0}
 #s-connect #channel-profile[hidden]{display:none}
-#s-connect #channel-profile>summary{min-block-size:44px;align-content:center;width:fit-content;color:var(--color-text-secondary);font-size:var(--text-sm)}
+#s-connect #channel-profile>summary{min-block-size:var(--control-touch);align-content:center;width:fit-content;color:var(--color-text-secondary);font-size:var(--text-sm)}
 #s-connect #channel-profile>summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-#s-connect :is(.shell-page-actions,#connect-context) .ghost{min-block-size:44px;background:none;border-color:transparent;box-shadow:none}
+#s-connect :is(.shell-page-actions,#connect-context) .ghost{min-block-size:var(--control-touch);background:none;border-color:transparent;box-shadow:none}
 #s-connect :is(.shell-page-actions,#connect-context) .ghost:hover{background:var(--color-surface-raised)}
 #s-connect .connection-directory>#conn-toolbar{padding-inline:0;border:0;background:none}
 #s-connect #connect-list{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
@@ -974,12 +974,12 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-connect #connect-list .title .badge::before{display:none}
 #s-connect #connect-list .item .desc{display:block;overflow-wrap:anywhere}
 #s-connect #connect-list .item .acts{gap:var(--space-1) var(--space-3);flex-wrap:wrap;min-inline-size:0}
-#s-connect #connect-list .item .acts button{min-block-size:44px}
+#s-connect #connect-list .item .acts button{min-block-size:var(--control-touch)}
 @media(max-width:720px){
   #s-connect .connection-directory>#conn-toolbar:not([hidden]){
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)
   }
-  #s-connect .connection-directory>#conn-toolbar :is(input,select,button){min-inline-size:0;max-inline-size:100%;min-block-size:44px}
+  #s-connect .connection-directory>#conn-toolbar :is(input,select,button){min-inline-size:0;max-inline-size:100%;min-block-size:var(--control-touch)}
   #s-connect .connection-directory>#conn-toolbar :is(input,.resultcount){grid-column:1/-1}
   #s-connect[data-entry-empty] .connection-directory>#conn-toolbar:not([hidden]){display:flex}
 }
@@ -994,7 +994,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 }
 #s-settings[data-setup] .settings-layout > .settings-account{border-block-end:0}
 #s-settings .settings-disclosure{margin-block:var(--space-3)}
-#s-settings .settings-disclosure summary{min-block-size:44px;align-content:center;width:fit-content;cursor:pointer;color:var(--color-text-secondary)}
+#s-settings .settings-disclosure summary{min-block-size:var(--control-touch);align-content:center;width:fit-content;cursor:pointer;color:var(--color-text-secondary)}
 #s-settings .settings-disclosure summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 #s-settings .settings-disclosure .row{margin-block:var(--space-2)}
 #s-settings[data-signed-in="false"] #delete-account-btn{display:none}
@@ -1004,7 +1004,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-competitors #comp-mounted :is(#comp-add-form,.comp-work-section){background:transparent;border:0;border-radius:0;box-shadow:none;padding:var(--space-4) 0;margin:0;border-block-end:1px solid var(--color-border)}
 #s-competitors #comp-mounted #comp-add-form>h2{margin-block:0 var(--space-3)}
 #s-competitors #comp-mounted .comp-sources{margin-block:var(--space-4);padding-block-end:var(--space-3);border-block-end:1px solid var(--color-border)}
-#s-competitors #comp-mounted .comp-sources > summary{width:fit-content;min-block-size:44px;align-content:center;cursor:pointer;font-weight:var(--weight-medium)}
+#s-competitors #comp-mounted .comp-sources > summary{width:fit-content;min-block-size:var(--control-touch);align-content:center;cursor:pointer;font-weight:var(--weight-medium)}
 #s-competitors #comp-mounted .comp-sources > summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 #s-competitors #comp-mounted .comp-wiki{background:transparent;padding-inline:0;border-inline:0;border-radius:0}
 #s-competitors #comp-mounted :is(.comp-api-card,#comp-suggestions .mod-card){background:transparent;border:0;border-radius:0;border-block-start:1px solid var(--color-border);box-shadow:none;padding-inline:0}
@@ -1012,7 +1012,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 /* Campaigns: draft work before metrics; tabs remain keyboard-operable. */
 /* Wrap the tool list instead of hiding tools off-screen in a scroll strip. */
 #s-campaigns #camp-mounted .camp-modes{display:flex;flex-wrap:wrap;max-inline-size:100%;gap:0 var(--space-2);padding:0;background:none;border:0;border-block-end:1px solid var(--color-border);border-radius:0}
-#s-campaigns #camp-mounted .camp-modes [role=tab]{background:none;box-shadow:none;border:0;border-radius:0;border-block-end:2px solid transparent;min-block-size:44px;padding-inline:var(--space-2);white-space:normal;text-align:start;flex:0 1 auto}
+#s-campaigns #camp-mounted .camp-modes [role=tab]{background:none;box-shadow:none;border:0;border-radius:0;border-block-end:2px solid transparent;min-block-size:var(--control-touch);padding-inline:var(--space-2);white-space:normal;text-align:start;flex:0 1 auto}
 #s-campaigns #camp-mounted .camp-modes [role=tab][aria-selected=true]{border-block-end-color:var(--color-accent);color:var(--color-text)}
 #s-campaigns #camp-mounted .camp-modes [role=tab]:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
 #s-campaigns #camp-pane-ads .camp-local-scope{margin-block:var(--space-3)}
@@ -1026,7 +1026,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 }
 #s-calendar[data-cal-mode=list] :is(.plan-switch,[aria-label="Calendar view"]) button{
   padding-inline:var(--space-2);background:none;box-shadow:none;border:0;border-radius:0;
-  border-block-end:2px solid transparent;min-block-size:44px;white-space:nowrap
+  border-block-end:2px solid transparent;min-block-size:var(--control-touch);white-space:nowrap
 }
 #s-calendar[data-cal-mode=list] :is(.plan-switch,[aria-label="Calendar view"]) button[aria-pressed=true]{
   border-block-end-color:var(--color-accent);color:var(--color-text)
@@ -1041,38 +1041,38 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 }
 #s-calendar[data-cal-mode=list] [aria-label="Calendar view"]{flex:1 0 100%;margin:0}
 #s-calendar[data-cal-mode=list] :is(#cal-workspace,#cal-platform,#cal-status,#au-cal-client-filter,#cal-export-ics){
-  flex:1 1 9rem;min-inline-size:0;max-inline-size:100%;min-block-size:44px
+  flex:1 1 9rem;min-inline-size:0;max-inline-size:100%;min-block-size:var(--control-touch)
 }
-#s-calendar[data-cal-mode=list] :is(#cal-export-ics,#cal-ig-grid-toggle){flex:0 0 auto;min-block-size:44px;background:none;border-color:transparent;box-shadow:none;text-decoration:underline;text-underline-offset:.2em}
+#s-calendar[data-cal-mode=list] :is(#cal-export-ics,#cal-ig-grid-toggle){flex:0 0 auto;min-block-size:var(--control-touch);background:none;border-color:transparent;box-shadow:none;text-decoration:underline;text-underline-offset:.2em}
 #s-calendar #cal-list-panel{padding:0;border:0;border-radius:0;box-shadow:none;background:none;gap:var(--space-3)}
-#s-calendar #cal-list-panel .au-list-controls :is(input,select){min-block-size:44px}
+#s-calendar #cal-list-panel .au-list-controls :is(input,select){min-block-size:var(--control-touch)}
 #s-calendar #cal-list-panel .au-list-count{min-inline-size:max-content}
 #s-calendar #cal-list-panel .au-cal-list :is(.item,.empty){
   background:none;border:0;border-radius:0;box-shadow:none;padding-inline:0;border-block-end:1px solid var(--color-border)
 }
 #s-calendar #cal-list-panel .au-cal-list .empty p{margin-block-start:var(--space-1)}
 #s-calendar #cal-list-panel .au-cal-list .item .desc{display:block;overflow-wrap:anywhere}
-#s-calendar #cal-list-panel .au-cal-list .item .acts button{min-block-size:44px}
+#s-calendar #cal-list-panel .au-cal-list .item .acts button{min-block-size:var(--control-touch)}
 
 /* Queue server-only tools share one sign-in action in the local workspace. */
 #s-queue #queue-server-access:not([hidden]){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-1) var(--space-4);padding-block:var(--space-3);margin-block:var(--space-4);border-block:1px solid var(--color-border)}
 #s-queue #queue-server-access p{margin:0;flex:1 1 20rem}
-#s-queue #queue-server-access button{min-block-size:44px;padding-inline:0;text-decoration:underline;text-underline-offset:.2em}
+#s-queue #queue-server-access button{min-block-size:var(--control-touch);padding-inline:0;text-decoration:underline;text-underline-offset:.2em}
 #s-queue .queue-server-note{margin-block:0 var(--space-3)}
 /* Sites & Funnels: one creation entry, steady project context, narrow preview return. */
 #s-sites #site-new-project{margin-block:0 var(--space-4)}
-#s-sites #site-new-project summary{display:list-item;cursor:pointer;min-block-size:44px;align-content:center;inline-size:fit-content}
+#s-sites #site-new-project summary{display:list-item;cursor:pointer;min-block-size:var(--control-touch);align-content:center;inline-size:fit-content}
 #s-sites #site-new-project summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 #s-sites #site-new-project .site-project-choices{margin-block-start:var(--space-3);border-block-start:1px solid var(--color-border);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3)}
 #s-sites .site-project-choices>div{padding-block:var(--space-2);border-block-end:1px solid var(--color-border);min-inline-size:0}
-#s-sites .site-project-choices .plain{min-block-size:44px;text-align:start;padding-inline:0}
+#s-sites .site-project-choices .plain{min-block-size:var(--control-touch);text-align:start;padding-inline:0}
 #s-sites .site-project-choices :is(.hintline,p){margin:0;overflow-wrap:anywhere}
 #s-sites #sites-mounted .site-project-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;background:none;border:0;padding-inline:0;margin-block:0 var(--space-2);gap:var(--space-2)}
 #s-sites .site-project-picker{display:grid;gap:var(--space-1);min-inline-size:0}
 #s-sites .site-project-picker label{color:var(--color-text-secondary);font-size:var(--text-sm)}
 #s-sites .site-project-picker select{inline-size:100%;max-inline-size:100%;min-inline-size:0}
 #s-sites .site-file-actions{margin-block:0 var(--space-3);padding-block-end:var(--space-3);border-block-end:1px solid var(--color-border)}
-#s-sites :is(.site-file-actions button,.site-project-toolbar button,.site-project-picker select){min-block-size:44px}
+#s-sites :is(.site-file-actions button,.site-project-toolbar button,.site-project-picker select){min-block-size:var(--control-touch)}
 #s-sites #site-editor-pane{background:none;border:0;border-radius:0;box-shadow:none;padding-inline:0;min-inline-size:0;scroll-margin-block-start:120px}
 #s-sites .site-preview-shell .site-preview-scope{padding-inline:var(--space-3)}
 #s-sites .site-back-editor{display:none}
@@ -1080,7 +1080,7 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
  #s-sites #site-new-project .site-project-choices{grid-template-columns:1fr}
  #s-sites #sites-mounted .site-project-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  #s-sites .site-project-toolbar .site-page-actions{grid-column:1/-1;justify-self:start}
- #s-sites .site-back-editor{display:inline-flex;min-block-size:44px;align-items:center}
+ #s-sites .site-back-editor{display:inline-flex;min-block-size:var(--control-touch);align-items:center}
 }
 @media(max-width:359px){
  #s-sites #sites-mounted .site-project-toolbar{grid-template-columns:minmax(0,1fr)}
@@ -1090,11 +1090,11 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 #s-inbox .in-sources > #in-whatsapp-source {
   min-inline-size:0;margin:0;padding:0;border:0;border-radius:0;background:transparent
 }
-#in-whatsapp-source > a.plain{display:inline-flex;align-items:center;min-block-size:44px;margin-block-end:var(--space-2)}
+#in-whatsapp-source > a.plain{display:inline-flex;align-items:center;min-block-size:var(--control-touch);margin-block-end:var(--space-2)}
 #s-inbox .in-sources > details + details {border-block-start:1px solid var(--color-border)}
 #in-whatsapp-source > summary,
 .wa-thread-more > summary {
-  min-block-size:44px;align-content:center;cursor:pointer;font-weight:var(--weight-medium)
+  min-block-size:var(--control-touch);align-content:center;cursor:pointer;font-weight:var(--weight-medium)
 }
 #in-whatsapp-source > summary:focus-visible,
 .wa-thread-more > summary:focus-visible {
@@ -1109,13 +1109,13 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 }
 .wa-method h3 {font-size:var(--text-base);margin:0;font-weight:var(--weight-medium)}
 .wa-method .hintline {margin:var(--space-1) 0 0}
-.wa-method button,.wa-back-to-list {min-block-size:44px}
+.wa-method button,.wa-back-to-list {min-block-size:var(--control-touch)}
 .wa-thread-more {flex:1 0 100%;min-inline-size:0}
 .wa-thread-options {
   display:flex;align-items:flex-end;flex-wrap:wrap;gap:var(--space-2);padding-block-end:var(--space-2)
 }
 .wa-thread-options label {display:grid;gap:var(--space-1);max-inline-size:100%}
-.wa-thread-options :is(button,select) {min-block-size:44px}
+.wa-thread-options :is(button,select) {min-block-size:var(--control-touch)}
 .wa-inbox .wa-back-to-list {display:none;color:var(--color-accent-hover)}
 .wa-inbox .wa-inbox-list {gap:0}
 .wa-inbox .wa-inbox-list li + li {border-block-start:1px solid var(--color-border)}
@@ -1132,12 +1132,12 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   .wa-inbox .wa-back-to-list {display:inline-flex;margin-block-end:var(--space-2);padding-inline:0;align-items:center}
 }
 
-.wa-inbox #wa-back-to-list{min-height:44px}
+.wa-inbox #wa-back-to-list{min-height:var(--control-touch)}
 .wa-inbox #wa-inbox-thread-title{scroll-margin-block:112px 88px}
 .wa-inbox .wa-thread-bar{background:transparent;border:0;padding-inline:0;box-shadow:none}
 .wa-inbox .wa-thread-extra{margin-block-start:var(--space-2);border-block-start:1px solid var(--color-border)}
 .wa-inbox .wa-thread-extra:has(> div[hidden]){display:none}
-.wa-inbox .wa-thread-extra > summary{cursor:pointer;min-block-size:44px;align-content:center;font-weight:var(--weight-medium)}
+.wa-inbox .wa-thread-extra > summary{cursor:pointer;min-block-size:var(--control-touch);align-content:center;font-weight:var(--weight-medium)}
 .wa-inbox .wa-thread-extra > summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 .wa-inbox .wa-thread-extra > div{background:transparent;border:0;padding-inline:0;margin-block:0 var(--space-2)}
 
@@ -1186,10 +1186,18 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
 .assistant-page a.ghost { display:inline-flex; align-items:center; text-decoration:none; }
 .assistant-page [role="status"]:empty { display:none; }
 @media (pointer:coarse) {
-  .assistant-page :is(.btn,.ghost,select) { min-block-size:44px; }
+  .assistant-page :is(.btn,.ghost,select) { min-block-size:var(--control-touch); }
 }
 
 .assistant-draft-copy { white-space:pre-wrap; overflow-wrap:anywhere; max-block-size:34dvh; overflow:auto; }
 .assistant-draft .flabel { display:grid; gap:var(--space-2); margin-block:var(--space-3); }
 .assistant-draft select { inline-size:100%; }
 #composer-schedule-context { overflow-wrap:anywhere; }
+
+/* Keep the queue first and the create action easy to reach at narrow widths. */
+#s-dashboard .workspace-next{border-color:var(--ui-border)}
+#s-dashboard .workspace-next h2{color:var(--color-text)}
+@container (max-width: 30rem){
+  .workspace-intro .btn{inline-size:100%;justify-content:center}
+  .workspace-surface-head .plain{min-block-size:var(--control-touch)}
+}

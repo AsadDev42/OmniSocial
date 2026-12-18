@@ -35,8 +35,8 @@ export const entry = render(<div className="entry-layout">
   <div className="entry-paths">
     <Card id="entry-local" className="entry-path">
       <Illustration local/>
-      <div><h2>Plan on this device</h2><p className="sub" id="entry-local-note">No login. Keep drafts in this browser and post manually.</p></div>
-      <Button type="button" className="btn" id="entry-manual">Use local planner</Button>
+      <div><h2>Plan on this device</h2><p className="sub" id="entry-local-note">No login. Draft locally and post manually.</p></div>
+      <Button type="button" className="btn" id="entry-manual">Plan on this device</Button>
     </Card>
     <Card className="entry-path">
       <Illustration local={false}/>
@@ -48,3 +48,4 @@ export const entry = render(<div className="entry-layout">
 </div>).replace(/class="[^"]*? (btn|ghost|entry-path)"/g,'class="$1"')
 export const icons = [CalendarCheck2,Clock3,FilePenLine,CircleCheck,AtSign,Plus,Inbox,Laptop,UsersRound,BookOpen].map(Icon =>
   render(<Icon size={18} strokeWidth={1.7} aria-hidden="true"/>))
+export { overview } from "./components/overview"
