@@ -20,9 +20,9 @@ SEED = {
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), args=["--no-sandbox"])
-    for width in (390, 1440):
+    for width in (320, 390, 1440):
         context = browser.new_context(viewport=dict(width=width, height=900),
-                                      has_touch=width == 390, is_mobile=width == 390,
+                                      has_touch=width < 400, is_mobile=width < 400,
                                       service_workers="block")
         context.add_init_script(
             "for(const [k,v] of Object.entries(" + json.dumps(SEED) + "))"
@@ -31,6 +31,11 @@ with sync_playwright() as pw:
         )
         setup_url = FIXTURE_PROVIDER
         completed = []
+        start_workspace = 1
+        saved = None
+        outcome = None
+        record = dict(id=2, workspace_id=1, platform="WhatsApp Business",
+                      handle="15551234567", provider="upload-post", status="connected")
 
         def route(request):
             url = urlparse(request.request.url)
@@ -42,12 +47,16 @@ with sync_playwright() as pw:
                 return request.fulfill(json={"workspaces": [dict(id=1, name="Fixture", role="owner")]})
             if url.path == "/api/connections/start":
                 assert request.request.post_data_json["provider"] == "upload-post"
-                return request.fulfill(json=dict(connection_id=2, state="test", connect_url=setup_url))
+                return request.fulfill(json=dict(connection_id=2, state="test", connect_url=setup_url,
+                                                 workspace_id=start_workspace, platform=record["platform"],
+                                                 handle=record["handle"], provider=record["provider"]))
             if url.path == "/api/connections/complete":
                 completed.append(request.request.post_data_json)
-                return request.fulfill(status=409, json={"error": "Provider unverified"})
+                if outcome is None:
+                    return request.fulfill(status=409, json={"error": "Provider unverified"})
+                return request.fulfill(json={"connection": outcome})
             if url.path == "/api/connections":
-                return request.fulfill(json=dict(workspace_id=1, role="owner", connections=[]))
+                return request.fulfill(json=dict(workspace_id=1, role="owner", connections=[saved] if saved else []))
             if url.path.startswith("/api/"):
                 return request.fulfill(json=dict(posts=[], total=0))
             path = ROOT / (url.path.strip("/") or "index.html")
@@ -74,7 +83,7 @@ with sync_playwright() as pw:
         expect(link).to_have_attribute("href", FIXTURE_PROVIDER)
         assert {"noopener", "noreferrer"} <= set(link.get_attribute("rel").split())
         with context.expect_page() as popup_event:
-            link.tap() if width == 390 else link.press("Enter")
+            link.tap() if width < 400 else link.press("Enter")
         popup = popup_event.value
         expect(popup).to_have_title("Fixture provider setup")
         assert popup.evaluate("opener === null")
@@ -95,5 +104,39 @@ with sync_playwright() as pw:
         expect(page.locator("#toast")).to_contain_text("Could not confirm the connection")
         assert completed == [dict(connection_id=2, state="test")]
         expect(row).to_contain_text("Not connected")
+        for outcome in ({**record, "status": "pending"}, {**record, "handle": "15551234568"},
+                        {**record, "workspace_id": 2}, {**record, "id": 99},
+                        {**record, "provider": "bulkpublish"}):
+            start()
+            dialog.get_by_role("button", name="Verify connection").click()
+            expect(page.locator("#toast")).to_contain_text("Connection not confirmed")
+            expect(row).to_contain_text("Not connected")
+
+        start_workspace = 2
+        count = len(completed)
+        start()
+        expect(page.locator("#toast")).to_contain_text("Could not confirm the connection")
+        expect(dialog).to_be_hidden()
+        assert len(completed) == count
+
+        start_workspace = 1
+        start()
+        expect(dialog.get_by_role("button", name="Verify connection")).to_be_visible()
+        page.evaluate("location.hash = '#accounts'")
+        expect(page.locator("#s-accounts")).to_be_visible()
+        dialog.get_by_role("button", name="Verify connection").click()
+        expect(page.locator("#toast")).to_contain_text("Start again from Connections")
+        assert len(completed) == count
+
+        page.get_by_role("button", name="Manage connections").click()
+        start()
+        outcome = saved = record
+        dialog.get_by_role("button", name="Verify connection").click()
+        expect(page.locator("#toast")).to_contain_text("The provider confirmed it")
+        expect(row.locator(".badge")).to_have_text("Connected")
+        page.reload()
+        expect(row.locator(".badge")).to_have_text("Connected")
+        assert len(completed) == count + 1
+        print(width, "stale screen blocked, five bad receipts rejected, exact receipt survived reload")
         print(width, "explicit provider link, popup isolation, cancel, invalid URLs and failed verification passed")
         context.close()

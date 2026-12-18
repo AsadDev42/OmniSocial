@@ -1357,7 +1357,7 @@ function renderNavCounts(){
 let currentSection="dashboard", connectionScope=null, openedSetupFor="", inviteCopyRecovery=null;
 let websiteDraftInFlight=false,websiteDraftDetour=null;
 let entryConnectionLookup=null;
-let inboxCaptureVisit=0, calendarRouteVisit=0, libraryRouteVisit=0;
+let inboxCaptureVisit=0, calendarRouteVisit=0, libraryRouteVisit=0, routeVisit=0;
 function cleanConnectionScope(scope){
   if(!scope||typeof scope.handle!=="string"||!Object.hasOwn(LIMITS,scope.platform)||
     !normHandle(scope.handle)||charCount(scope.handle)>120||hasBadChars(scope.handle)||badHandleShape(scope.handle))return null;
@@ -1767,6 +1767,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
     else history.pushState(state,"",hash);
   }
   if(more?.open&&!history.state?.omniMore)more.close();
+  if(currentSection!==name)routeVisit++;
   currentSection=name;
   openedSetupFor=entryTarget();
   if(websiteDraftDetour&&name!=="composer"&&!(name==="settings"&&openedSetupFor==="composer"))websiteDraftDetour();
@@ -6107,28 +6108,45 @@ async function loadConnections(){
     inboxView()==="capture"&&!manualInboxBlock())renderInboxAccountSelect(true);
   if(currentSection==="accounts")renderAccounts();
 }
+function connectionSetupContext(){
+  const session=personalSyncScope(),epoch=authEpoch,ws=workspaceId,visit=routeVisit;
+  const detail=connectionScopeKey(activeConnectionScope());
+  return {ws,current:()=>session===personalSyncScope()&&epoch===authEpoch&&
+    ws===workspaceId&&visit===routeVisit&&detail===connectionScopeKey(activeConnectionScope())&&
+    (!backend.token||workspaceManager(ws))};
+}
+function restartConnectionSetup(){
+  toast("The setup context changed. Start again from Connections.");
+}
 async function addAccountConnect(btn){
+  if(askResolve)return;
+  const context=connectionSetupContext();
   if(backend.token&&!workspaceManager(workspaceId))return toast("Only an admin or owner can manage workspace connections.");
   const priorities=channelPreferences().channels;
   const choices=PLATFORM_DEFS.map(p=>p.name).sort((a,b)=>Number(priorities.has(b))-Number(priorities.has(a)));
   const platInput=await askChoice("Choose a platform","",choices);
   if(platInput===null)return;
+  if(!context.current())return restartConnectionSetup();
   const plat=resolvePlatform(platInput);
   if(!plat)return toast("Choose a platform from the list.");
   if(isManualConnection(plat))return toast(plat+" supports manual publishing only.");
   const handleInput=await askPrompt(plat+": enter your account handle","");
   if(handleInput===null)return;
+  if(!context.current())return restartConnectionSetup();
   const handle=handleInput.trim();
   if(!handle)return toast("Enter a handle.");
   await connectPlatform(plat,handle,btn,true);
 }
 async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
+  if(askResolve)return;
+  const context=connectionSetupContext();
   if(backend.token&&!workspaceManager(workspaceId))return toast("Only an admin or owner can manage workspace connections.");
   const provider=connectionProvider(name);
   if(provider==="direct"){window.OmniChannelConnect?.openDirectDialog?.(name,isPlaceholderHandle(presetHandle)?"":presetHandle,btn);return;}
   if(provider==="manual")return toast(name+" is manual only. Prepare the post here and publish it yourself.");
   const handleInput=useExactHandle?presetHandle:await askPrompt(name+": enter the account handle, e.g. @example",isPlaceholderHandle(presetHandle)?"":(presetHandle||""));
   if(handleInput===null)return;
+  if(!context.current())return restartConnectionSetup();
   const handle=normHandle40(handleInput.trim());
   if(!handle)return toast("Enter a handle so OmniSocial can identify the account.");
   if(charCount(handle)>120)return toast("Use 120 characters or fewer for the handle.");
@@ -6137,14 +6155,19 @@ async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
   try{
     if(!backend.token){
       if(await askConfirm("Mark "+handle+" on "+name+" in this browser? This does not verify or connect the account.")){
+        if(!context.current())return restartConnectionSetup();
         const key=connKey(name,handle),prev=connected[key];connected[key]=true;
         if(!store.set("sm-connected",connected)){connected[key]=prev;renderConnect();return;}
         renderConnect();renderAccountSelect();toast(handle+" was marked locally. This does not connect the account.");
       }
       return;
     }
-    if(!workspaceId)await loadWorkspaces();
-    const start=await beFetch("/api/connections/start",{method:"POST",body:JSON.stringify({platform:name,handle:handle,provider:provider,workspace_id:workspaceId||undefined})});
+    const matches=row=>!!row&&row.workspace_id===context.ws&&row.platform===name&&
+      row.provider===provider&&connKey(row.platform,row.handle)===connKey(name,handle);
+    const start=await beFetch("/api/connections/start",{method:"POST",body:JSON.stringify({platform:name,handle,provider,workspace_id:context.ws})});
+    if(!context.current())return restartConnectionSetup();
+    if(!matches(start)||!serverId(start.connection_id)||typeof start.state!=="string"||!start.state.trim())
+      throw new Error("Connection setup did not match this account.");
     let setupUrl="";
     try {
       if(start.connect_url){
@@ -6154,16 +6177,26 @@ async function connectPlatform(name,presetHandle,btn,useExactHandle=false){
     } catch {}
     if(!setupUrl){
       await loadConnections();
+      if(!context.current())return;
       toast("No secure provider setup link is available. Ask your workspace admin to check the server’s provider settings.");
       return;
     }
     if(!(await askConfirm(name+" "+handle+": open the provider setup in a new tab and approve this exact account. Return here to verify the connection.",{href:setupUrl,okLabel:"Verify connection"}))){
+      if(!context.current())return;
       toast("Connection was not verified. An existing connection stays active.");
       await loadConnections();return;
     }
-    await beFetch("/api/connections/complete",{method:"POST",body:JSON.stringify({connection_id:start.connection_id,state:start.state}) /* Cycle 23 (606): handle provider pehchan nahi hai */});
-    await loadConnections();toast(handle+" is connected. The provider confirmed it.");
+    if(!context.current())return restartConnectionSetup();
+    const response=await beFetch("/api/connections/complete",{method:"POST",body:JSON.stringify({connection_id:start.connection_id,state:start.state})});
+    if(!context.current())return;
+    const saved=response?.connection;
+    const confirmed=matches(saved)&&saved.id===start.connection_id&&saved.status==="connected"&&saved.pending_reconnect!==true;
+    await loadConnections();
+    if(!context.current())return;
+    toast(confirmed?handle+" is connected. The provider confirmed it.":
+      "Connection not confirmed. Check the account status in Connections before trying again.");
   }catch(e){
+    if(!context.current())return;
     const providerName=provider==="bulkpublish"?"BulkPublish":"Upload-Post";
     toast(e.status===409?"Could not confirm the connection for "+handle+" on "+name+". Connect that exact account in "+providerName+", then verify it again."
       :"Could not confirm the connection. Check your server connection and try again.");

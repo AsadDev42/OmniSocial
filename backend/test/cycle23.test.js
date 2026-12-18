@@ -253,12 +253,14 @@ test('Cycle23 610/611 MCP: accounts page SQL se, envelope sakht', async () => {
 
 test('Cycle23 tool fixes: 612-620', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [606, 612, 613, 614, 615, 616, 617, 618, 619]) {
+  for (const n of [612, 613, 614, 615, 616, 617, 618, 619]) {
     assert.ok(app.includes(`Cycle 23 (${n})`), 'app.js Cycle 23 (' + n + ')');
   }
   assert.ok(app.includes('safeUrl(x.url).length<=500'), 'media link had mein hai');
   assert.ok(app.includes('dataMediaOk'), 'data media jaanch hai');
   assert.match(app,/function wireClientReviewHistory/,'review responses load from the selected disclosure');
+  assert.match(app, /beFetch\("\/api\/connections\/complete",\{method:"POST",body:JSON\.stringify\(\{connection_id:start\.connection_id,state:start\.state\}\)/,
+    'provider verification uses only the connection ID and state');
   assert.ok(!app.includes('external_account_id:handle'),
     'handle provider pehchan ban kar nahi jata');
 });

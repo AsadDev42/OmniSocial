@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Confirm the exact connection before showing success
+
+- [Connection confirmation QA](QA-CONNECTION-CONFIRMATION-CONTEXT.md): stale setup stops before verification; a pending or mismatched result never shows connected.
+
 ## Dec 18 — Keep the saved caption when a template cannot be saved
 
 - [Template quota QA](QA-LIBRARY-TEMPLATE-SAVE-FEEDBACK.md): failed append or replacement retains the previous caption and reports the failure; retry saves normally.

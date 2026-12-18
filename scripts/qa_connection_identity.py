@@ -13,10 +13,10 @@ def fixture(r):
  if u.netloc!='localhost:8794':return r.abort()
  fake={"id":1,"role":"owner","name":"Fixture"}
  if u.path=='/api/workspaces':return r.fulfill(json={"workspaces":[fake]})
- if u.path=='/api/connections':return r.fulfill(json={"connections":[dict(id=41,platform="Instagram",handle="@verified",status="connected",provider="bulkpublish",connected_at="2026-12-12"),dict(id=42,platform="Instagram",handle="@wanted",status="pending",provider="bulkpublish")],"role":"owner","workspace_id":1})
+ if u.path=='/api/connections':return r.fulfill(json={"connections":[dict(id=41,workspace_id=1,platform="Instagram",handle="@verified",status="connected",provider="bulkpublish",connected_at="2026-12-12"),dict(id=42,workspace_id=1,platform="Instagram",handle="@wanted",status="pending",provider="bulkpublish")],"role":"owner","workspace_id":1})
  if u.path=='/api/connections/start':
   requested.append((u.path,r.request.post_data_json))
-  return r.fulfill(json={"connection_id":42,"state":"local-test","connect_url":"https://fixture.invalid/authorize"})
+  return r.fulfill(json={"connection_id":42,"state":"local-test","connect_url":"https://fixture.invalid/authorize","workspace_id":1,"platform":"Instagram","handle":"@wanted","provider":"bulkpublish"})
  if u.path=='/api/connections/complete':
   requested.append((u.path,r.request.post_data_json))
   return r.fulfill(status=409,json={"error":"Provider ne ye account connected confirm nahi kiya. Provider par pehle connect karo, phir yahan dobara try karo.","status":"pending"})

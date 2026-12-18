@@ -45,7 +45,7 @@ with sync_playwright() as pw:
           body=r.request.post_data_json;state['writes'].append((m,x,body))
           idx=next(row for row in fixtures[body['workspace_id']] if row['handle']==body['handle'])
           idx['pending_reconnect']=True
-          return out({'connection_id':idx['id'],'state':'fixture-operation-state','connect_url':SETUP_URL})
+          return out({'connection_id':idx['id'],'state':'fixture-operation-state','connect_url':SETUP_URL,**body})
         if x=='/api/connections/complete':
           state['writes'].append((m,x,r.request.post_data_json))
           return out({'error':'Fixture verification failed','status':'connected'},409)
