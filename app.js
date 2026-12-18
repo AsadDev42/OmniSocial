@@ -1340,8 +1340,12 @@ mountManualInbox();
   document.querySelector('#more-list [data-more-section="inbox"]').after(more);
   const section=document.createElement("section");
   section.id="s-comments";section.className="section";
-  section.innerHTML='<div class="pagehead"><div><h1 class="pagetitle" id="comments-title" tabindex="-1">Comments</h1><p class="sub">Read-only: eligible Instagram posts and public YouTube videos. Replies are not sent here.</p></div></div><div id="comments-sources"></div>';
+  section.innerHTML='<div class="pagehead"><div><h1 class="pagetitle" id="comments-title" tabindex="-1">Comments</h1><p class="sub">Read-only: eligible Instagram posts and public YouTube videos. Replies are not sent here.</p></div><button type="button" class="btn" id="comments-signin" hidden>Sign in for Comments</button></div><div id="comments-sources"></div>';
   document.getElementById("s-inbox").after(section);
+  document.getElementById("comments-signin").addEventListener("click",()=>openSettings(true,"comments"));
+}
+function paintCommentsSignIn(){
+  document.getElementById("comments-signin").hidden=!!backend.token;
 }
 
 function dueCount(){return outreach.filter(isDue).length;}
@@ -1515,6 +1519,7 @@ function paintRouteLocks(){
   });
 }
 function refreshWorkspaceEntry(){
+  paintCommentsSignIn();
   window.dispatchEvent(new Event("omni:inbox-context-change"));
   paintRouteLocks();
   const gate=document.getElementById("s-entry");
@@ -1666,6 +1671,7 @@ function paintEntrySettings(){
   document.getElementById("settings-title").textContent=target?"Sign in for "+entryLabel(target):"Settings";
   settings.querySelector(".pagehead .sub").textContent=target?
     (target==="whatsapp"?"Next: check WhatsApp access in your workspace.":
+      target==="comments"?"Next: return to Comments and choose a source. Nothing loads automatically.":
       target==="inbox"?"Next: open your personal message log. No social connection is needed.":"Next: check your workspace’s channel connections."):
     "Manage sign-in, scheduling and personal data";
   document.getElementById("entry-back").hidden=!target;
@@ -1801,7 +1807,7 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,inbox:renderInbox,
     contacts:()=>window.OmniContacts?.render(),competitors:()=>window.OmniCompetitors?.render(),
     sites:()=>window.OmniSites?.render(),campaigns:()=>window.OmniCampaigns?.render(),
-    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,library:()=>{renderBio();renderCustomItems();renderLibrary();window.OmniComposerMedia?.refreshLibrary();}}[page]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,whatsapp:renderWhatsApp,comments:paintCommentsSignIn,library:()=>{renderBio();renderCustomItems();renderLibrary();window.OmniComposerMedia?.refreshLibrary();}}[page]||(()=>{}))();
   if(["outreach","dashboard","inbox"].includes(page)&&backend.token)refreshOutreachBlocks();
   if(page==="whatsapp"){if(cleanWaUrl(store.get("sm-whatsapp-url","")))checkWhatsApp();else paintWaStatus("Status not checked. Save a companion URL or choose Check again to test "+WA_DEFAULT_URL+".",null,"unchecked");window.OmniWhatsAppInbox?.enter();}
   else window.OmniWhatsAppInbox?.leave();
@@ -12202,7 +12208,7 @@ async function backendAuthInner(mode){
       loadConnections();
     }else if(currentSection==="settings"&&entryTarget()){
       const target=entryTarget();
-      if(target==="whatsapp"||target==="inbox"){
+      if(["whatsapp","inbox","comments"].includes(target)){
         openSection(target,{mode:"replace"});
         loadConnections();
       }else openSection("connect",{mode:"replace",setupFor:target});

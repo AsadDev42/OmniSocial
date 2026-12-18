@@ -193,7 +193,8 @@ with sync_playwright() as pw:
     page.locator(".yt-comments summary").tap()
     expect(page.locator("#yt-comments-form")).to_be_hidden()
     expect(page.locator("#yt-comments-access")).to_contain_text("Sign in to your OmniSocial server")
-    page.locator("#yt-comments-access a").tap()
+    expect(page.locator("#yt-comments-access a")).to_be_hidden()
+    page.locator("#comments-signin").tap()
     expect(page).to_have_url(BASE+"/index.html#settings")
     assert not requests
     print("Signed out: setup route available, no lookup sent", flush=True)

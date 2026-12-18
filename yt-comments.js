@@ -64,9 +64,10 @@
     const scoped = ownerScope();
     form.hidden = !scoped;
     access.hidden = !!scoped;
+    access.querySelector("a").hidden = !backend?.token;
     access.querySelector("span").textContent = backend?.token
       ? "This lookup needs a confirmed Personal session on this device."
-      : "Sign in to your OmniSocial server in Settings. That server must enable public YouTube lookups.";
+      : "Sign in to your OmniSocial server to look up public YouTube comments. Your server must enable this source.";
   }
   function reset() {
     clearResult();

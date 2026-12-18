@@ -243,6 +243,7 @@
   }
   let lane = "";
   const checkContext = () => {
+    load.hidden = inComments() && !hooks.getBackend()?.token;
     const next = inComments() ? "comments" : screen.classList.contains("active") ? "messages" : "";
     if (next !== lane) {
       lane = next;
@@ -280,7 +281,7 @@
     const ctx = context();
     clearScope("", same(current, ctx));
     if (!isActive() || !ctx) {
-      status.textContent = "Sign in and select a workspace to read connected messages.";
+      status.textContent = inComments() ? "Sign in and select a workspace to read Instagram comments." : "Sign in and select a workspace to read connected messages.";
       return;
     }
     current = ctx;

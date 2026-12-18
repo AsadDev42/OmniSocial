@@ -1,0 +1,1 @@
+One existing shadcn-style button in the Comments page header sets the fixed Settings return intent. After authentication the existing handler returns here, not to Connections. Instagram setup stays in its source disclosure; YouTube keeps its Personal scope, source permission and existing owner isolation. Machine authentication and provider credentials are unaffected.

@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Return directly to Comments after sign-in
+
+- [Comments sign-in QA](QA-COMMENTS-SIGN-IN-RETURN.md): one entry action, correct destination and no automatic provider lookup.
+
 ## Dec 18 — Open verified workspace profiles from Accounts
 
 - [Native profile handoff QA](QA-WORKSPACE-NATIVE-PROFILES.md): exact supported profiles can be opened from workspace-only rows, with no native bio/cover editing claimed inside OmniSocial.
