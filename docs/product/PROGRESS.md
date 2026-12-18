@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Keep the saved caption when a template cannot be saved
+
+- [Template quota QA](QA-LIBRARY-TEMPLATE-SAVE-FEEDBACK.md): failed append or replacement retains the previous caption and reports the failure; retry saves normally.
+
 ## Dec 18 — Guard Library link replacement against stale Compose drafts
 
 - [Media handoff QA](QA-LIBRARY-MEDIA-HANDOFF-GUARD.md): stale confirmation and blocked writes cannot replace the previous attachment, and a link-only draft survives reload.

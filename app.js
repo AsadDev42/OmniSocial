@@ -11640,8 +11640,14 @@ async function useTemplate(el){
   if(charCount(next)>70000)return toast("The caption would exceed 70,000 characters. Shorten it before adding the template.");
   if(!document.getElementById("s-composer").classList.contains("active"))openSection("composer");
   if(!document.getElementById("s-composer").classList.contains("active"))return;
-  t.value=next;t.dispatchEvent(new Event("input"));updateCount();renderPreview();t.focus();
-  toast(action==="append"?"Template appended to the main caption.":"Template added to the main caption.");
+  t.value=next;t.dispatchEvent(new Event("input"));
+  if(!editId&&(document.getElementById("p-workspace").value?workspaceDraftFault:(draftSaveFault||personalDraftConflict))){
+    t.value=before;updateCount();renderPreview();paintDraftState();t.focus();
+    return toast("Template not saved. The previous caption is unchanged.");
+  }
+  updateCount();renderPreview();t.focus();
+  toast(editId?"Template added to this edit. Save changes to update the queued post.":
+    action==="append"?"Template appended to the main caption.":"Template added to the main caption.");
 }
 function renderComposerTemplates(){
   const rows=[...customItems.filter(x=>x.kind==="template").slice(0,200).map(x=>[x.name,x.content]),...TEMPLATES];
