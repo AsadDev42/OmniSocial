@@ -133,3 +133,7 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Docker hosted package](QA-DOCKER-HOSTED-PACKAGE.md), chunk 12: actual production entry started from the reproduced runtime copy layout; HTML, asset and closed-rehearsal checks passed. Docker daemon, production volume and HTTPS deployment were not exercised.
 
 - [Append a saved caption template](QA-TEMPLATE-APPEND-CAPTION.md), chunk 24: existing caption, first comment, account and reload behavior verified; stale prompts cannot write over the newer saved draft. Connected media and transport are unaffected.
+
+### Sites & Funnels follow-up, chunk 27
+
+- [Local capacity safeguards](QA-SITE-BUILDER-CAPACITY.md): six Chromium scenarios passed. The 19-row register still separates delivered slices from end-to-end acceptance; no hosted or final gate closes here.

@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Prevent Sites & Funnels drafts from disappearing at capacity
+
+- [Sites capacity QA](QA-SITE-BUILDER-CAPACITY.md): block oversized additions before writing or changing the selected project, page or block. Existing Link in Bio can still be refreshed.
+
 ## Dec 18 — Return pending campaign reviews to Draft
 
 - [Campaign review recovery QA](QA-CAMPAIGN-RETURN-TO-DRAFT.md): correct and resubmit the existing draft without overwriting a newer decision.

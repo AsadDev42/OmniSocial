@@ -6,6 +6,7 @@
 (() => {
   "use strict";
   const KEY = "sm-sites", SELECTION_KEY = "sm-sites-selection-v1";
+  const MAX_PROJECTS = 100, MAX_PAGES = 30, MAX_BLOCKS = 60;
   let siteSnapshot;
   const BIO_PROJECT_ID = "site-link-in-bio";
   const $ = id => document.getElementById(id);
@@ -216,7 +217,7 @@
   function sanitizeSitePage(raw, idx) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
     const leads = siteTestCount(Number(raw.leads));
-    const blocks = Array.isArray(raw.blocks) ? raw.blocks.slice(0, 60).map(sanitizeSiteBlock).filter(Boolean) : [];
+    const blocks = Array.isArray(raw.blocks) ? raw.blocks.slice(0, MAX_BLOCKS).map(sanitizeSiteBlock).filter(Boolean) : [];
     const pg = {
       id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 64) : uid("pg"),
       title: String(raw.title ?? ("Page " + (idx + 1))).slice(0, 160),
@@ -232,7 +233,7 @@
     if (raw.ab && typeof raw.ab === "object" && !Array.isArray(raw.ab)) {
       pg.ab = {
         active: raw.ab.active === "B" ? "B" : "A",
-        variantB: Array.isArray(raw.ab.variantB) ? raw.ab.variantB.slice(0, 60).map(sanitizeSiteBlock).filter(Boolean) : null,
+        variantB: Array.isArray(raw.ab.variantB) ? raw.ab.variantB.slice(0, MAX_BLOCKS).map(sanitizeSiteBlock).filter(Boolean) : null,
         notes: {
           A: String(raw.ab.notes?.A ?? "").slice(0, 500),
           B: String(raw.ab.notes?.B ?? "").slice(0, 500)
@@ -252,10 +253,10 @@
     const num = Number.isSafeInteger(rawNum) && rawNum > 0 ? rawNum : (idx + 1);
     let snap = null;
     if (Array.isArray(raw.snapshot)) {
-      const pages = raw.snapshot.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean);
+      const pages = raw.snapshot.slice(0, MAX_PAGES).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean);
       if (pages.length) snap = { name: "", domain: "", pages };
     } else if (raw.snapshot && typeof raw.snapshot === "object" && Array.isArray(raw.snapshot.pages)) {
-      const pages = raw.snapshot.pages.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean);
+      const pages = raw.snapshot.pages.slice(0, MAX_PAGES).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean);
       if (pages.length) {
         snap = {
           name: String(raw.snapshot.name ?? "").slice(0, 160),
@@ -275,7 +276,7 @@
 
   function sanitizeSiteProject(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-    const pages = Array.isArray(raw.pages) ? raw.pages.slice(0, 30).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean) : [];
+    const pages = Array.isArray(raw.pages) ? raw.pages.slice(0, MAX_PAGES).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean) : [];
     const versions = Array.isArray(raw.versions) ? raw.versions.slice(0, 50).map((v, i) => sanitizeSiteVersion(v, i)).filter(Boolean) : [];
     return {
       id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 64) : uid("site"),
@@ -293,7 +294,7 @@
       siteSnapshot = localStorage.getItem(KEY);
       const raw = JSON.parse(siteSnapshot || "null");
       if (raw !== null && !Array.isArray(raw)) throw new Error("Invalid site data");
-      const cleaned = Array.isArray(raw) ? raw.slice(0, 100).map(sanitizeSiteProject).filter(p => p && p.pages.length) : [];
+      const cleaned = Array.isArray(raw) ? raw.slice(0, MAX_PROJECTS).map(sanitizeSiteProject).filter(p => p && p.pages.length) : [];
       projects = cleaned.length ? cleaned : defaultProjects();
     } catch { projects = defaultProjects(); siteSnapshot = undefined; }
     if (!selectionRead) {
@@ -580,8 +581,16 @@
     });
   }
 
+  function hasProjectRoom() {
+    if (projects.length < MAX_PROJECTS) return true;
+    toast(`You can keep ${MAX_PROJECTS} projects in this browser. Download a copy before removing a project to make room.`);
+    return false;
+  }
+
   function generateLinkInBio() {
     load();
+    const existingBio = projects.find(p => p.id === BIO_PROJECT_ID || p.kind === "bio");
+    if (!existingBio && !hasProjectRoom()) return;
     const savedLinks = readSavedBioLinks();
     const recentPosts = readRecentPosts();
     const firstHandle = recentPosts.map(p => p.account).find(isRealHandle) || "@yourstudio";
@@ -602,7 +611,7 @@
     const prevPageId = activePageId;
     const prevViewport = viewport;
 
-    let bioProj = projects.find(p => p.id === BIO_PROJECT_ID || p.kind === "bio");
+    let bioProj = existingBio;
     if (bioProj) {
       const pg = bioProj.pages[0] || { id: uid("pg"), title: "Bio Page", slug: "bio", seoDesc: "Links, recent posts, and quick contact", mode: "visual", leads: 0, blocks: [], customHtml: "", customCss: "", customJs: "" };
       if (!bioProj.pages.length) bioProj.pages.push(pg);
@@ -624,6 +633,7 @@
         nextBlocks.push(...preservedCustomBlocks);
       }
       nextBlocks.push(existingForm || { id: uid("b"), type: "form", heading: "Stay in touch", body: "Drop your email or WhatsApp for collaborations or updates.", cta: "Send message", formAction: "" });
+      if (nextBlocks.length > MAX_BLOCKS) return toast(`This bio page can hold ${MAX_BLOCKS} blocks. Remove a block before updating the page.`);
 
       pg.mode = "visual";
       pg.blocks = nextBlocks;
@@ -850,6 +860,7 @@
     });
 
     $("site-new-website").addEventListener("click", () => {
+      if (!hasProjectRoom()) return;
       const p = {
         id: uid("site"), name: "Website " + (projects.length + 1), kind: "website", domain: "", accent: "#6d28d9", versions: [],
         pages: [
@@ -870,6 +881,7 @@
     });
 
     $("site-new-funnel").addEventListener("click", () => {
+      if (!hasProjectRoom()) return;
       const p = {
         id: uid("fun"), name: "Offer funnel " + (projects.length + 1), kind: "funnel", domain: "", accent: "#6d28d9", versions: [],
         pages: [
@@ -923,6 +935,7 @@
     $("site-add-page").addEventListener("click", () => {
       const proj = currentProject();
       if (!proj) return;
+      if (proj.pages.length >= MAX_PAGES) return toast(`This project can hold ${MAX_PAGES} pages or steps. Start another project to add more.`);
       const n = proj.pages.length + 1;
       const pg = {
         id: uid("pg"),
@@ -1176,6 +1189,7 @@
         const factory = BLOCK_DEFAULTS[addBlk.dataset.addBlock];
         if (factory) {
           const blocks = getEditableBlocks(proj, pg);
+          if (blocks.length >= MAX_BLOCKS) return toast(`This page or variant can hold ${MAX_BLOCKS} blocks. Remove a block to add another.`);
           blocks.push(factory());
           if (!save()) {
             blocks.pop();
