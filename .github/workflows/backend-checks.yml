@@ -102,6 +102,9 @@ jobs:
       - name: Verify hosted runtime package without a Docker daemon
         if: ${{ matrix.node == '24' }}
         run: node scripts/qa_docker_hosted_release.cjs
+      - name: Build the actual Docker image and verify persisted drafts
+        if: ${{ matrix.node == '24' }}
+        run: bash scripts/qa_docker_volume_release.sh
       - name: Run unified workflow gate and product contracts
         if: ${{ matrix.node == '24' }}
         run: |
