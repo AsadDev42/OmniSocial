@@ -11470,12 +11470,36 @@ function renderLibrary(){
 async function useTemplate(el){
   const t=document.getElementById("p-text"),caption=el.dataset.t;
   if(!hasVisible(caption))return;
-  if(t.value.trim()&&t.value!==caption
-    &&!(await askConfirm("Replace the main caption with this template? Platform captions and the first comment will not change.",{safeDefault:true})))return;
+  const before=t.value,source=currentSection;
+  const scope=()=>JSON.stringify([authEpoch,personalSyncScope(),workspaceId,
+    document.getElementById("p-workspace").value,document.getElementById("p-platform").value,
+    document.getElementById("p-account").value,editId,libraryRouteVisit]);
+  const target=scope(),draftRaw=()=>{
+    try{return [true,readPersonalDraftRaw()];}catch{return [false,null];}
+  };
+  const personal=!editId&&!document.getElementById("p-workspace").value;
+  const stored=personal?draftRaw():null;
+  let action=true;
+  if(before.trim()&&before!==caption){
+    if(askResolve)return;
+    const append=document.createElement("button");
+    append.type="button";append.className="ghost";append.textContent="Append to caption";
+    append.addEventListener("click",()=>askDone("append"));
+    action=await askConfirm("Use this template after your caption, or replace the caption? Platform captions and the first comment will not change.",
+      {safeDefault:true,details:append,okLabel:"Replace caption"});
+    if(!action)return;
+  }
+  if(currentSection!==source||target!==scope()||before!==t.value)
+    return toast("The draft changed. Open the template again to continue.");
+  const latest=personal?draftRaw():null;
+  if(personal&&(personalDraftConflict||!stored[0]||!latest[0]||latest[1]!==stored[1]||stored[1]!==personalDraftBase))
+    return toast("The saved draft changed or is unavailable. Review it in Compose before retrying.");
+  const next=action==="append"?before+"\n\n"+caption:caption;
+  if(charCount(next)>70000)return toast("The caption would exceed 70,000 characters. Shorten it before adding the template.");
   if(!document.getElementById("s-composer").classList.contains("active"))openSection("composer");
   if(!document.getElementById("s-composer").classList.contains("active"))return;
-  t.value=caption;t.dispatchEvent(new Event("input"));updateCount();renderPreview();t.focus();
-  toast("Template added to the main caption.");
+  t.value=next;t.dispatchEvent(new Event("input"));updateCount();renderPreview();t.focus();
+  toast(action==="append"?"Template appended to the main caption.":"Template added to the main caption.");
 }
 function renderComposerTemplates(){
   const rows=[...customItems.filter(x=>x.kind==="template").slice(0,200).map(x=>[x.name,x.content]),...TEMPLATES];

@@ -131,3 +131,5 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 [Exact r299 recheck](QA-A-Z-RECHECK-R299.md) records the latest local evidence against each of the 19 build rows. It retains every hosted, provider, parity and independent review requirement.
 
 - [Docker hosted package](QA-DOCKER-HOSTED-PACKAGE.md), chunk 12: actual production entry started from the reproduced runtime copy layout; HTML, asset and closed-rehearsal checks passed. Docker daemon, production volume and HTTPS deployment were not exercised.
+
+- [Append a saved caption template](QA-TEMPLATE-APPEND-CAPTION.md), chunk 24: existing caption, first comment, account and reload behavior verified; stale prompts cannot write over the newer saved draft. Connected media and transport are unaffected.

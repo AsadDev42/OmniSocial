@@ -432,7 +432,12 @@ test('WA-08: Frontend workflow safety invariants and SW cache asset integrity', 
   assert.match(waJs, /stored\.body !== saved\.body \|\| stored\.templateName !== saved\.templateName \|\|\s*stored\.revision !== saved\.revision\) return false;/);
 
   const swJs = read('sw.js');
-  assert.match(swJs, /const CACHE = "omnisocial-v41-r(?:19[3-9]|2\d\d)";/);
+  const cacheRevision = swJs.match(/const CACHE = "omnisocial-v41-r([1-9]\d*)";/);
+  assert.ok(cacheRevision && Number.isSafeInteger(Number(cacheRevision[1])) && Number(cacheRevision[1]) >= 193,
+    'Expected a valid v41 release revision at or after the audited baseline');
+  const architecture = read('docs/product/diagrams/technical-architecture.drawio');
+  const diagramRevisions = Array.from(architecture.matchAll(/sw\.js r(\d+)/g), match => match[1]);
+  assert.deepEqual(diagramRevisions, [cacheRevision[1]], 'The architecture diagram must match the cache release');
   const assetRefs = [...swJs.matchAll(/"(\.\/[^"]+)"/g)].map((m) => m[1]);
   assert.ok(assetRefs.length >= 85, `Expected >= 85 cached assets in sw.js, found ${assetRefs.length}`);
   for (const rel of assetRefs) {

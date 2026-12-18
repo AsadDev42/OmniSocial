@@ -149,3 +149,5 @@ node --test test/analytics.test.js test/assignment.test.js test/carousel-deliver
 - **PUB-02:** Inclusive repeat end date saved to SQLite, browser, Sync, CSV and backups. Shared categories and recurrence variations remain separate.
 - **TEAM-02:** Exact, dated review timeline with persisted workspace scope, role-checked access, and guarded export. Older links without proof must be reissued; hosted coverage is separate.
 - **PUB-06 / UX-01:** A synced Ready post opens the exact delivery record; public guide links open Account and sync.
+
+- **MEDIA-01:** [Append a saved caption template](QA-TEMPLATE-APPEND-CAPTION.md) without replacing the current caption. Replace and Cancel remain available, and stale browser prompts leave newer drafts untouched. This is Personal caption reuse, not cross-device editor or capture parity.

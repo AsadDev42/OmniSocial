@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Append a saved caption template
+
+- [Caption template reuse](QA-TEMPLATE-APPEND-CAPTION.md): append to an existing caption without removing the first comment or switching the receiving account. A stale prompt does not overwrite another tab.
+
 ## Dec 18 — Keep Calendar slot choices and Inbox account changes exact
 
 - [Calendar Next slot](QA-CALENDAR-NEXT-QUEUE-SLOT.md): uses the same exact-account and posting-day rules as Compose, compares times across zones, and leaves the draft undated when no slot is open.
