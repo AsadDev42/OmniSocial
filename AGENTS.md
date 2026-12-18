@@ -4,6 +4,8 @@ Before editing the workspace, read the [product handbook](docs/product/README.md
 
 ## Product development gate
 
+Follow the [owner-approved build and skill playbook](docs/product/OWNER-BUILD-PLAYBOOK.md). shadcn/ui is final; UI/UX Pro Max is a layout and consistency review, not a component system.
+
 Before changing user flows, app UI, API contracts, or storage, follow [the project workflow](tools/product-workflow/README.md): Superpowers plan, UI/UX Pro Max review where applicable, OpenSpec proposal and strict validation, then incremental implementation and end-to-end verification. Preserve existing features and record local versus hosted evidence separately.
 
 Idea source: Instagram reel @nodzconnected.ai — "24 AI marketing agents"

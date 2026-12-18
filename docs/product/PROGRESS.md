@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 18 — Return directly to WhatsApp after sign-in
+
+- [WhatsApp sign-in QA](QA-WHATSAPP-SIGN-IN-RETURN.md): keeps the intended screen through an authenticated sign-in and retries. Hosted services are not claimed live.
+- [Owner build playbook](OWNER-BUILD-PLAYBOOK.md): fixed shadcn/ui design system, stage-specific skills, release QA and security rules.
+
 ## Dec 18 — Separate Inbox, Comments, and WhatsApp
 
 - [Navigation and scope](QA-COMMENTS-INBOX-ROUTES.md); [live acceptance checklist](LIVE-ACCEPTANCE-CHECKLIST.md).

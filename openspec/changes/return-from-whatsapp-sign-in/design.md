@@ -1,0 +1,1 @@
+Pass a fixed destination through the existing Settings action, not a query parameter or caller-provided URL. The existing login handler opens its authorized workspace only after successful authentication. The change has no access to passwords, tokens, provider accounts or router inputs.

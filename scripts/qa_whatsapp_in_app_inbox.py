@@ -66,8 +66,20 @@ try:
             expect(p.locator("#wa-inbox-signin")).to_be_visible()
             assert not calls
             p.locator("#wa-inbox-signin").click()
+            expect(p.locator("#settings-title")).to_have_text("Sign in for WhatsApp")
+            expect(p.locator("#be-url")).to_be_focused()
+            assert not calls
             p.locator("#be-url").fill(base)
             p.locator("#be-email").fill(role + "@example.invalid")
+            if role == "editor" and not assigned:
+                p.locator("#be-pass").fill("fixture-invalid-password")
+                with p.expect_response(lambda r: r.url.endswith("/api/auth/login")) as rejected:
+                    p.get_by_role("button", name="Sign in", exact=True).click()
+                    if p.locator("#ask-dialog").is_visible():
+                        p.locator("#ask-ok").click()
+                assert rejected.value.status == 401
+                expect(p.locator("#settings-title")).to_have_text("Sign in for WhatsApp")
+                assert not calls
             p.locator("#be-pass").fill(password)
             with p.expect_response(lambda r: r.url.endswith("/api/auth/login")) as login:
                 p.get_by_role("button", name="Sign in", exact=True).click()
@@ -75,7 +87,10 @@ try:
                     p.locator("#ask-ok").click()
             assert login.value.status == 200
             p.wait_for_function("() => !!JSON.parse(localStorage.getItem('sm-backend')||'{}').token")
-            p.goto(base + "/#whatsapp")
+            expect(p).to_have_url(base + "/#whatsapp")
+            expect(p.locator("#s-whatsapp")).to_be_visible()
+            expect(p.locator("#wa-inbox-title")).to_have_text("Shared WhatsApp Inbox")
+            expect(picker.locator("option[value='1']")).to_have_count(1)
             p.reload()
             expect(picker.locator("option[value='1']")).to_have_count(1)
             picker.select_option("1")
