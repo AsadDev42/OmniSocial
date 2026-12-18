@@ -57,6 +57,7 @@
   const postHead = create("h4");
   postHead.tabIndex = -1;
   const commentsList = create("ol", "", "wa-inbox-thread");
+  commentsList.id = "ig-public-comments";
   const moreComments = button("Load more comments");
   commentView.append(commentHead, commentHint, commentStatus, reloadPosts, postList, morePosts,
     backToPosts, postHead, commentsList, moreComments);

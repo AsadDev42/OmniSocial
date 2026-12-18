@@ -81,6 +81,7 @@ with sync_playwright() as pw:
   assert all(rows[n]['status']=='review' for n in (102,103,104,105))
   p.reload(wait_until='load');expect(pending.locator('.badge.ready')).to_have_text('Ready')
   pending.get_by_role('button',name='Edit').click()
+  if not l("#p-status").is_visible():l("#composer-schedule-summary").click()
   l('#p-status').select_option('posted');l('#add-post-btn').click()
   expect(l('#p-error')).to_contain_text('future date')
   l('#p-date').fill(past);l('#add-post-btn').click()
