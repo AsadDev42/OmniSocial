@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Copy saved thread parts from Queue
+
+- [Manual thread handoff](QA-MANUAL-QUEUE-THREAD.md): open the exact Personal post, copy saved parts in order, and keep manual publishing and status separate. Chromium passed at three widths.
+
 ## Dec 18 — Rehearse restore into a clean Docker volume
 
 - [Docker restore check](QA-DOCKER-HOSTED-PACKAGE.md): CI checks that a private checkpoint restores the exact synthetic workspace and draft, refuses to overwrite an existing database, and starts without the original volume attached. This does not certify a production restore or HTTPS deployment.

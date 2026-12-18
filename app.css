@@ -1192,3 +1192,9 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 .an-activity-scroll .an-table tbody tr:last-child th { border-block-end:0; }
 .an-activity-meter { display:inline-block; vertical-align:middle; inline-size:clamp(24px,6vw,64px); margin-inline-end:var(--space-2); block-size:4px; background:var(--color-surface-raised); border-radius:var(--radius-control); overflow:hidden; }
 .an-activity-meter i { display:block; block-size:100%; background:var(--color-accent); }
+
+.manual-thread-part{margin-block-start:var(--space-5);padding-block-start:var(--space-4);border-block-start:1px solid var(--color-border)}
+.manual-thread-part h3{margin:0 0 var(--space-3)}
+.manual-thread-part .flabel{display:block;margin-block-start:var(--space-2)}
+.manual-thread-part .flabel textarea{margin-block:var(--space-1);resize:vertical}
+.manual-thread-receipt:not(:empty){margin-inline-start:var(--space-2)}

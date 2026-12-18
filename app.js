@@ -2279,6 +2279,11 @@ function savedPostAccount(p){
   return p.account?PLATFORMS.find(a=>basePlatform(a.name)===p.platform&&sameAccount(a.user,p.account)):null;
 }
 function isLocalPersonalPost(p){return !p.server_id&&!p.workspace_id;}
+function manualQueueThreadParts(p){
+  return p&&isLocalPersonalPost(p)&&!isMessageOnly(p.platform)&&p.status!=="posted"
+    ?sanitizeRichPostFields(p).thread_items||[]:[];
+}
+
 const knownHttpsImage=value=>/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(value)&&safeUrl(value).startsWith("https:");
 function personalSingleImageAlt(p){
   if(!p||!isLocalPersonalPost(p)||["reel","video","carousel"].includes(p.post_type)||
@@ -2370,6 +2375,7 @@ function postHTML(p,selectable,canPrioritize=false){
   const editable=canEditPost(p);
   const manages=editable&&(!p.workspace_id||workspaceManager(p.workspace_id)||[p.author_id,p.user_id].some(id=>Number(id)===sessionUserId));
   const title=selectable?p.youtube_title||"":"";
+  const threadParts=selectable?manualQueueThreadParts(p):[];
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   const statusBlock=teamStatusBlock(p,next);
@@ -2410,6 +2416,7 @@ function postHTML(p,selectable,canPrioritize=false){
     ${editable?`<button type="button" class="plain" aria-label="Move up in queue" title="Move up" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>↑</button>
     <button type="button" class="plain" aria-label="Move down in queue" title="Move down" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>↓</button>`:""}
     <button type="button" class="plain" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>${manualReady||title?"Copy caption":"Copy"}</button>
+    ${threadParts.length?`<button type="button" class="plain" aria-haspopup="dialog" data-act="openManualQueueThread" data-ev="click" data-args='[${numId(p.id)},"$this"]'>Open thread (${threadParts.length+1} parts)</button>`:""}
     ${title?`<button type="button" class="plain" data-act="copyYoutubeTitle" data-ev="click" data-args='[${numId(p.id)}]'>Copy title</button>`:""}
     ${manualReady&&p.comment?`<button type="button" class="plain" data-act="copyManualComment" data-ev="click" data-args='[${numId(p.id)}]'>Copy first comment</button>`:""}
     ${selectable&&photoAlt?`<button type="button" class="plain" data-act="copyPersonalImageAlt" data-ev="click" data-args='[${numId(p.id)}]' title="Paste this into the platform’s alt text field when posting manually">Copy image alt text</button>`:""}
@@ -4146,6 +4153,79 @@ function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This p
   posts.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder(),status:"draft",server_id:null,workspace_id:null,workspace_name:""}));
   if(!store.set("sm-posts",posts)){posts.pop();return;}
   renderPosts();renderDash();toast("Duplicate saved as a draft.");}
+function openManualQueueThread(id,opener){
+  if(currentSection!=="queue"||document.getElementById("manual-queue-thread"))return;
+  const post=posts.find(row=>row.id===id),parts=manualQueueThreadParts(post);
+  if(!parts.length)return toast("This Personal thread is no longer available.");
+  let raw,scope,shown;
+  try{
+    raw=localStorage.getItem("sm-posts");
+    if(!csvQueueMatches(raw,{allowLegacy:true}))return toast(csvQueueChanged);
+    scope=outreachMutationScope();
+    shown=JSON.stringify(post);
+  }catch{return toast(csvQueueChanged);}
+  const dialog=document.createElement("dialog");
+  dialog.id="manual-queue-thread";dialog.className="ask employee-dialog";
+  dialog.setAttribute("aria-labelledby","manual-queue-thread-title");
+  const pad=document.createElement("div");pad.className="ask-pad";dialog.append(pad);
+  const add=(parent,tag,content,cls)=>{
+    const node=document.createElement(tag);node.textContent=content;
+    if(cls)node.className=cls;
+    parent.append(node);return node;
+  };
+  const title=add(pad,"h2","Manual thread","sheet-title");title.id="manual-queue-thread-title";
+  add(pad,"p",post.platform+" · "+(post.account||"No account selected"),"desc");
+  add(pad,"p","Copy each part to your platform in order. Nothing is sent here.","desc");
+  const close=add(pad,"button","Close","btn");close.type="button";
+  close.addEventListener("click",()=>dialog.close());
+  function current(){
+    try{
+      return currentSection==="queue"&&scope===outreachMutationScope()
+        &&raw===localStorage.getItem("sm-posts")
+        &&shown===JSON.stringify(posts.find(row=>row.id===id));
+    }catch{return false;}
+  }
+  function closeIfChanged(){
+    if(dialog.open&&!current()){dialog.close();toast(csvQueueChanged);}
+  }
+  const fields=[{text:effectiveVariant(post),media:safeUrl(post.media||""),alt_text:personalSingleImageAlt(post)},...parts];
+  fields.forEach((part,index)=>{
+    const group=add(pad,"section","","manual-thread-part");
+    const name="Part "+(index+1);
+    add(group,"h3",name);
+    for(const [key,label] of [["text","text"],["media","media URL"],["alt_text","alt text"]]){
+      if(!part[key])continue;
+      const field=add(group,"label",label,"flabel");
+      const value=add(field,"textarea","");
+      value.readOnly=true;value.rows=2;value.value=part[key];
+      value.setAttribute("aria-label",name+" "+label);
+      const copy=add(group,"button","Copy "+label,"plain");
+      copy.type="button";copy.setAttribute("aria-label","Copy "+name+" "+label);
+      const receipt=add(group,"span","","desc manual-thread-receipt");
+      receipt.setAttribute("role","status");
+      copy.addEventListener("click",()=>{
+        if(!current()){closeIfChanged();return;}
+        dialog.querySelectorAll(".manual-thread-receipt").forEach(node=>node.textContent="");
+        copyText(part[key],name+" "+label+" copied.",ok=>{
+          if(!dialog.open||!current())return;
+          receipt.textContent=ok?"Copied.":"Could not copy. Copy the selected text manually.";
+          if(!ok){value.focus();value.select();}
+        },value);
+      });
+    }
+  });
+  if(!fields[0].media&&post.media)add(pad,"p","For the opening post’s local media, use its media controls in Queue.","desc");
+  dialog.addEventListener("close",()=>{
+    window.removeEventListener("storage",closeIfChanged);
+    window.removeEventListener("hashchange",closeIfChanged);
+    dialog.remove();
+    if(opener?.isConnected&&currentSection==="queue")opener.focus();
+  },{once:true});
+  document.body.append(dialog);
+  window.addEventListener("storage",closeIfChanged);
+  window.addEventListener("hashchange",closeIfChanged);
+  dialog.showModal();close.focus();
+}
 function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post no longer exists.");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment&&!(p.status==="ready"&&(isLocalPersonalPost(p)||p.youtube_title))?"\n\nFirst comment: "+p.comment:""),"Caption copied.");}
 function copyYoutubeTitle(id){
   const p=posts.find(x=>x.id===id);
@@ -13303,7 +13383,7 @@ function focusComposerReview(){
 }
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,copyPersonalImageAlt,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,useDeliveryActivityPost,recordUnpublishedAttempt,recordPublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={openManualQueueThread,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,copyYoutubeTitle,prioritizeLocalDraft,openNewPost,focusOutreachRecord,chooseManualPublishing,saveOutreachToContacts,saveInboxToContacts,clearOutreachFilters,clearInboxFilters,focusOutreachBlocks,loadLatestPersonalDraft,keepThisPersonalDraft,cancelStatEdit,decideTeamReview,removeComposerMedia,downloadPostMedia,previewPostTeamVideo,downloadQueueSlide,openHostedCarousel,discardComposerDraft,openSettings,focusComposerReview,copyManualComment,copyPersonalImageAlt,clearQueueDate,replacePendingInvite,openAssigneeWorkspace,setQueueAssignee,toggleMyAssignments,openEmployeeFromComposer,sendToEmployee,transferPrimaryOwner,saveWhatsAppUrl,checkWhatsApp,toggleEmployeeForm,addEmployee,removeEmployee,editEmployee,filterByEmployee,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,viewDeliveryStatus,useDeliveryActivityPost,recordUnpublishedAttempt,recordPublishedAttempt,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,setOutreachBlock,blockOutreachByName,addPost,addStat,addTagSet,openComposerUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndOpen,closeDialog,connectPlatform,emailPendingInvite,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,copyInboxReply,recordInboxReply,stopPostRepeat,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,openShareView,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,setQueueWorkspace,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,stopAllRecycle,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

@@ -144,7 +144,7 @@ node --test test/analytics.test.js test/assignment.test.js test/carousel-deliver
 - **MEDIA-01:** Create a rotated working copy from a supported original and use it in Compose. Crop, larger formats and cross-device hosted originals remain separate.
 - **DATA-03:** Exact authenticated Personal XLSX joins editable PPTX, Markdown, and CSV. Versioned hosted share or scheduled report delivery are separate.
 
-- **PUB-03:** Manual Compose/Queue handoff preserves the explicit Personal YouTube title and the original Mastodon caption. Instance-specific automatic scheduling and true transport are not asserted.
+- **PUB-03:** Manual Compose/Queue handoff preserves the explicit Personal YouTube title and the original Mastodon caption. [Personal Queue can copy ordered thread parts](QA-MANUAL-QUEUE-THREAD.md) without changing status or sending. Instance-specific automatic scheduling and true transport are not asserted.
 
 - **PUB-02:** Inclusive repeat end date saved to SQLite, browser, Sync, CSV and backups. Shared categories and recurrence variations remain separate.
 - **TEAM-02:** Exact, dated review timeline with persisted workspace scope, role-checked access, and guarded export. Older links without proof must be reissued; hosted coverage is separate.
