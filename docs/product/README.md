@@ -19,6 +19,7 @@ Start with the [current A–Z revamp plan](REVAMP-ROADMAP.md) and the [owner flo
 | [BUILD PLAN](BUILD-PLAN.md) | Owner requirements mapped to current journeys, acceptance gates, and release order |
 | [FEATURES](FEATURES.md) | Existing and planned functionality, essential actions and completion checks |
 | [FLOWS](FLOWS.md) | Start-to-finish workflows grouped by job |
+| [PRO UI CHECKLIST](UI-DESIGNER-CHECKLIST.md) | Start-to-finish user journeys, overlap checks, hierarchy and evidence |
 | [UI](UI.md) | Shared primitives, navigation and state rules |
 | [ACTION INVENTORY](ACTION-INVENTORY.md) | Complete frontend action inventory, 3-group IA spine, No-Repeat Rule violation register, and state transition locks |
 | [Human touch](HUMAN-TOUCH.md) | Natural English (`/humanizer` copy standard), Two-Layer QA rules, visual direction, and paused creative audio notes |

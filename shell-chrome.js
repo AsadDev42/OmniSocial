@@ -513,7 +513,7 @@
     const primaryLabel = signedIn ? be.email : "Local workspace";
     const statusText = signedIn
       ? sync.text
-      : "Local · browser only";
+      : "Saved on this device";
     const themeActionLabel = isLight ? "Switch to dark theme" : "Switch to light theme";
     const themeIcon = isLight ? ICONS.moon : ICONS.sun;
 
@@ -556,18 +556,14 @@
         </button>
         <button type="button" class="shell-menu-item" role="menuitem" data-profile-act="export">
           ${ICONS.download}
-          <span class="shell-menu-item-label">Backups and data</span>
+          <span class="shell-menu-item-label">Data backup</span>
         </button>
       </div>
       <div class="shell-menu-links" aria-label="OmniSocial links">
         <a href="website/index.html">Website</a>
-        <span class="shell-link-sep" aria-hidden="true">·</span>
         <button type="button" class="plain" data-profile-act="support">Help and support</button>
-        <span class="shell-link-sep" aria-hidden="true">·</span>
         <a href="privacy.html">Privacy</a>
-        <span class="shell-link-sep" aria-hidden="true">·</span>
         <a href="terms.html">Terms</a>
-        <span class="shell-link-sep" aria-hidden="true">·</span>
         <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     `;
@@ -808,6 +804,23 @@
     if (mainEl) {
       mainEl.addEventListener("click", scheduleRefresh);
       mainEl.addEventListener("change", scheduleRefresh);
+      // Native focus may leave a control partly behind a sticky/fixed bar,
+      // especially after routes restore focus with preventScroll.
+      mainEl.addEventListener("focusin", event => {
+        const target = event.target;
+        if (!(target instanceof HTMLElement) || target === mainEl || target.closest("dialog")) return;
+        requestAnimationFrame(() => {
+          if (target !== document.activeElement || !target.matches(":focus-visible")) return;
+          const area = target.getBoundingClientRect();
+          const header = document.querySelector(".app-header")?.getBoundingClientRect();
+          const bottom = $("bottomnav")?.getBoundingClientRect();
+          const start = Math.max(0, header?.bottom || 0) + 8;
+          const end = (bottom?.height ? bottom.top : window.innerHeight) - 8;
+          if (!area.height || area.height > end - start) return;
+          const delta = area.top < start ? area.top - start : area.bottom > end ? area.bottom - end : 0;
+          if (delta) window.scrollBy({ top: delta, behavior: "instant" });
+        });
+      });
     }
     window.addEventListener("storage", () => {
       renderNotifications();

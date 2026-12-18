@@ -4057,7 +4057,7 @@
       btn.id = "copilot-open-btn";
       btn.setAttribute("aria-haspopup", "dialog");
       btn.setAttribute("aria-controls", "copilot-drawer");
-      btn.title = "Open Multi-Agent Social OS Copilot";
+      btn.title = "Open Copilot";
 
       const label = el("span", "", "Copilot");
       const badge = el("span", "shell-notif-badge");

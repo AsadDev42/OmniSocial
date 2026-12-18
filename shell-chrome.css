@@ -1249,3 +1249,52 @@ aside.app-sidebar > .sidefoot > .shell-links a:hover {
  .settings-account .row-end3>div{width:100%}
  .settings-account .row-end3 input{width:100%;min-height:44px}
 }
+
+/* One low-profile phone toolbar; reserve the actual bars for focused content. */
+@media (max-width: 760px) {
+  html { scroll-padding-block: 72px calc(84px + env(safe-area-inset-bottom)); }
+  header.app-header .shell-popover {
+    position: fixed;
+    inset-block-start: 68px;
+    inset-inline: var(--space-3);
+    inline-size: auto;
+    max-block-size: calc(100dvh - 152px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  html[dir="rtl"] header.app-header .shell-popover { inset-inline: var(--space-3); }
+  header.app-header .shell-notif-list { max-block-size: none; }
+  #bottomnav .shell-bottom-label {
+    min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere;
+    white-space: normal; text-align: center;
+  }
+}
+@media (max-width: 600px) {
+  header.app-header {
+    grid-template-columns: 26px minmax(44px, 1fr) max-content;
+    grid-template-rows: minmax(44px, auto);
+    gap: var(--space-2);
+    padding: var(--space-2);
+    min-block-size: 60px;
+  }
+  header.app-header .shell-brand-mobile { grid-column: 1; justify-self: start; max-inline-size: 26px; }
+  header.app-header #cmd-open { grid-column: 2; max-inline-size: 200px; }
+  header.app-header .shell-header-actions { grid-column: 3; grid-row: 1; justify-self: end; }
+  header.app-header :is(#omni-locale-btn, #copilot-open-btn, #header-notif-btn, #header-profile-btn) {
+    min-block-size: 44px; flex-shrink: 0;
+  }
+  header.app-header #omni-locale-btn { inline-size: 44px; padding-inline: 0; }
+}
+@media (max-width: 360px) {
+  header.app-header #cmd-open .shell-search-short { display: none; } /* Accessible name remains on the button. */
+  #bottomnav button { padding-inline: 2px; }
+  #bottomnav .shell-bottom-label { font-size: .7rem; }
+}
+@media (max-width: 600px) {
+  header.app-header .shell-brand-mobile .workspace-wordmark {display:none}
+  html[data-theme="light"] header.app-header .workspace-mark-compact.mark-light,
+  html:not([data-theme="light"]) header.app-header .workspace-mark-compact.mark-dark {display:block}
+}
+@media (min-width: 761px) {
+  /* Anchor below the header edge, not just below the shorter icon button. */
+  header.app-header .shell-popover { inset-block-start: calc(100% + 19px); }
+}

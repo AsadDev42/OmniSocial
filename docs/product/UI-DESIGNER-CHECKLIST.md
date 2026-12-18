@@ -1,0 +1,18 @@
+# Professional UI and UX review checklist
+
+Use on each route and state. Inspect at 320, 390, 601, 760, 761, 1024 and 1440 CSS pixels where relevant; include short-height layouts, 200% zoom/reflow, keyboard, both themes, and supported right-to-left UI. Record a screenshot or repeatable assertion, exact symptom, severity, fix and recheck. A good first screen is not proof of a usable task. A destination is not a pass if its source screen has no usable button or link. Start from the actual sidebar, menu, page or state that the user starts from, take the action, and observe the outcome. A hash/deep-link check only demonstrates that a route can render.
+
+| Gate | What a designer checks | Pass evidence |
+|---|---|---|
+| Task and continuity | Know the user's first job, next step and exit. Finish real journeys. Keep draft, filters and selection through Back, reload and errors where supported. | Complete the supported task with no verbal coaching; cross-screen destinations and recovery match the action. |
+| Information architecture | One destination per task, understandable grouping, meaningful navigation state, no cloned actions. Primary action is identifiable without relying on color. | Correct active route/heading; no two competing controls for one action; user can return to origin. |
+| Hierarchy and density | Use semantic headings, non-competing toolbars, consistent alignment and spacing. Panels earn a boundary; lists use rows and separators; disclosure is for secondary options. | Primary task and primary action visible; no ornamental boxes or nested cards in the task path. |
+| Real content | Try long names, empty values, numerous results, errors, stale/no permissions, translated text and data that arrives late. | Wrap or scroll the right region; full labels or an accessible name; no layout shift that hides the next action. |
+| Responsive geometry | Header, rails, list, table, controls, sticky nav and overlays at breakpoint edges and compact widths. Verify with bounding boxes and hit-testing, not only screenshots. | No unintended horizontal overflow, clipped label, masked action, unreadable sheet, or sticky-on-sticky overlap. |
+| Keyboard and focus | Logical navigation order, focus indicator, Escape and close return, visible focused element, inert background while modal, no keyboard-only trap. | Keyboard can reach and control all visible actions; actual focused point isn't underneath header, bottom bar or sheet controls. |
+| Touch and accessibility | 44 px target project rule on coarse input, contrast, names, states, labels, reduced motion, screen reader status, semantic relationships. | Pointer/keyboard routes work, non-color state markers, visible focus and status changes announced. |
+| State design | First run, zero data, loading, success, retry, offline, role denial, provider unavailable, partial capabilities. | Specific reason and next step, no fake connected state, sample stats or data, no reset of unrelated work. |
+| Copy and visual integrity | Remove hype, AI-generated filler, generic eyebrow labels, decorative badges, glows and repeated advice. Keep statuses that change a decision. | Headings say what the area does; actionable statuses stay; brand, shadcn/ui variants and design tokens are unchanged. |
+| Release check | Review at entry, halfway through, and at the last action. Repeat adjacent routes, fresh login/local mode, and the exact public build if deployed. | Record tested scope and exclusions; do not turn a shell check into a claim that every button or provider flow passed. |
+
+Suggested severity: **P1** blocked or hidden critical task, **P2** confusing path or clipped secondary control, **P3** non-blocking inconsistency. Record untested routes/states explicitly.
