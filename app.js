@@ -1803,6 +1803,12 @@ function openSection(name,{mode="push",scroll=true,queueScope=null,accountScope=
   }
   document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
   const secEl=document.getElementById("s-"+page);if(secEl)secEl.classList.add("active");
+  const landmark=document.getElementById("main");
+  const pageHeading=secEl?.querySelector("h1");
+  if(pageHeading){
+    if(!pageHeading.id)pageHeading.id=secEl.id+"-heading";
+    landmark.setAttribute("aria-labelledby",pageHeading.id);
+  }else landmark.removeAttribute("aria-labelledby");
   const calendarReturn=page==="calendar"&&mode==="route"?restoreCalendarReturn():null;
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,inbox:renderInbox,
@@ -5718,7 +5724,7 @@ function calCell(ds,d,extra){
   };
 
   const weekday=calView==="week"?new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"long",timeZone:"UTC"}):"";
-  const label=esc((weekday?weekday+", ":"")+ds+(today?", today":"")+", "+countLabel+(populated?", "+statusText:""));
+  const label=esc((weekday?weekday+" ":"")+(extra||d)+", "+ds+(today?", today":"")+", "+countLabel+(populated?", "+statusText:""));
   const hint=calBestHintFor(ds);
   return `<div class="day ${today?"today":""}${populated?" populated":""}" data-date="${ds}">
     <button type="button" class="daybtn" aria-label="${label}. Create a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'>

@@ -867,3 +867,7 @@ Added private AI Assistant chat over optional server-side Ollama, exact shortcut
 ### r338 — Review a Team draft from AI Assistant
 
 Assistant can now save a selected reply as a Team draft using the same posts API and role rules as Queue, without copying it to another form. Review shows the exact caption and Team and requires a platform. Save has safe retries and never schedules or sends. Personal still uses Compose. The full [ten-competitor workspace flow audit](COMPETITOR-WORKSPACE-FLOW-AUDIT.md) also informed the clearer Team scope in Compose; the remaining scheduling, account, reports and messaging action gates are listed separately.
+
+## Workspace controls and responsive layout
+
+[Local accessibility and layout checks](QA-WORKSPACE-UI.md)

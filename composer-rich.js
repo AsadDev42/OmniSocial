@@ -440,7 +440,8 @@
       const btn = el("button", "ghost small cr-fmt-btn", act.label);
       btn.type = "button";
       btn.title = act.title;
-      btn.setAttribute("aria-label", act.title);
+      btn.setAttribute("aria-label", act.title.toLowerCase().includes(act.label.toLowerCase())
+        ? act.title : `${act.label} — ${act.title}`);
       btn.addEventListener("click", act.run);
       left.appendChild(btn);
     }

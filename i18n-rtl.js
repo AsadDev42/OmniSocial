@@ -1439,7 +1439,7 @@
     if (locBtn) {
       const info = LOCALE_MAP[currentLocale] || LOCALE_MAP.en;
       locBtn.textContent = info.short;
-      locBtn.setAttribute("aria-label", `${t("headerLocaleLabel")} (${info.name})`);
+      locBtn.setAttribute("aria-label", `${info.short} — ${t("headerLocaleLabel")} (${info.name})`);
       locBtn.title = `${info.nativeName} · ${info.dir.toUpperCase()} · ${currentTimeFormat}`;
     }
     window.OmniShellChrome?.refreshServerNotificationAccess?.();
