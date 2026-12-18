@@ -2441,3 +2441,5 @@
 
 /* Keep the selected fictional rule context readable on narrow phones. */
 #wa-rule-context{overflow-wrap:anywhere}
+
+#camp-pane-ads .campaign-target { overflow-wrap: anywhere; }

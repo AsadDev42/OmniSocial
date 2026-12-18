@@ -1,4 +1,5 @@
 """Prove draft-first Campaigns hierarchy, re-entry and offline behavior in Chromium."""
+import json
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -44,6 +45,17 @@ with sync_playwright() as p:
             el("#cm-name").fill(name)
             el("#cm-budget").fill("12")
             el("#cm-headline").fill("Fixture headline")
+            url_input=page.get_by_label("External landing page")
+            save=page.get_by_role("button",name="Save campaign draft")
+            url_input.fill("https://user:secret@landing.example.invalid/")
+            save.click()
+            expect(url_input).to_be_focused()
+            expect(el("#campaign-destination-error")).to_contain_text("Enter an HTTPS URL")
+            assert not page.evaluate("localStorage.getItem('sm-campaigns')")
+            long_url="https://landing.example.invalid/" + ("campaign-offer-" * 24) + "?source=omni&format=video"
+            url_input.fill(long_url)
+            expect(el("#camp-ad-preview")).to_contain_text("landing.example.invalid")
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
             el("#camp-tab-ads").press("ArrowRight")
             expect(el("#camp-tab-aidm")).to_be_focused()
             expect(el("#camp-pane-aidm")).to_be_visible()
@@ -54,6 +66,7 @@ with sync_playwright() as p:
             expect(el("#camp-tab-ads")).to_be_focused()
             expect(el("#cm-name")).to_have_value(name)
             expect(el("#cm-budget")).to_have_value("12")
+            expect(url_input).to_have_value(long_url)
             expect(el("#camp-ad-preview")).to_contain_text("Fixture headline")
             page.get_by_role("button",name="Save campaign draft").click()
             expect(el("#camp-pane-ads .list")).to_contain_text(name)
@@ -61,6 +74,39 @@ with sync_playwright() as p:
             page.reload()
             expect(el("#camp-pane-ads .list")).to_contain_text(name)
             expect(el("#camp-pane-ads .list")).to_contain_text("Draft")
+            expect(el("#camp-pane-ads .list")).to_contain_text(long_url)
+            assert page.evaluate("JSON.parse(localStorage.getItem('sm-campaigns'))[0].destinationUrl") == long_url
+            assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+
+            internal = el("#cm-funnel option").nth(1).get_attribute("value")
+            el("#cm-name").fill("Internal destination draft")
+            el("#cm-budget").fill("9")
+            url_input.fill("https://unused.example.invalid/")
+            el("#cm-funnel").select_option(internal)
+            expect(url_input).to_be_hidden()
+            save.click()
+            expect(el("#camp-pane-ads .list")).to_contain_text("Internal destination draft")
+            record=page.evaluate("JSON.parse(localStorage.getItem('sm-campaigns'))[0]")
+            assert record["funnelId"] == internal and not record.get("destinationUrl")
+            if width == 390 and theme == "light":
+                page.goto(BASE + "/#settings")
+                with page.expect_download() as download:
+                    page.get_by_role("button", name="Export backup", exact=True).click()
+                saved = json.loads(Path(download.value.path()).read_text())
+                assert saved["extra"]["sm-campaigns"][1]["destinationUrl"] == long_url
+                # Rehearse restoring into an empty local campaign store.
+                page.evaluate("localStorage.removeItem('sm-campaigns')")
+                page.reload()
+                page.locator('input[data-act="importData"]').set_input_files({
+                    "name":"campaign-backup.json","mimeType":"application/json",
+                    "buffer":json.dumps({"version":1,"scope":"personal",
+                                         "extra":{"sm-campaigns":saved["extra"]["sm-campaigns"]}}).encode(),
+                })
+                expect(el("#ask-msg")).to_contain_text("campaign drafts")
+                el("#ask-ok").click()
+                expect(el("#toast")).to_contain_text("Backup restored")
+                page.goto(BASE + "/#campaigns")
+                expect(el("#camp-pane-ads .list")).to_contain_text(long_url)
             assert not outside,outside
             print(width,theme,"draft-first, keyboard modes, retained form, save/reload; zero provider traffic")
             ctx.close()

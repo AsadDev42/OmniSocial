@@ -716,6 +716,15 @@
     }
   }
 
+  function validCampaignUrl(raw) {
+    if (typeof raw !== "string" || raw.length > 2048 || !/^https:\/\//i.test(raw) ||
+        /[\s\u0000-\u001f\u007f\\]/.test(raw)) return "";
+    try {
+      const u = new URL(raw);
+      return u.hostname && !u.username && !u.password ? raw : "";
+    } catch { return ""; }
+  }
+
   function paintAdPreview() {
     const box = $("camp-ad-preview");
     if (!box) return;
@@ -725,6 +734,13 @@
     const cta = $("cm-cta")?.value || "Learn more";
     const budget = $("cm-budget")?.value.trim();
     const currency = $("cm-currency")?.value || "USD";
+    const linked = $("cm-funnel");
+    const external = $("cm-destination");
+    const destinationUrl = validCampaignUrl(external.value.trim());
+    $("campaign-external-destination").hidden = !!linked.value;
+    external.disabled = !!linked.value;
+    const destination = linked.value ? linked.selectedOptions[0].textContent :
+      destinationUrl ? new URL(destinationUrl).hostname : "No destination set";
     box.innerHTML = `
       <div class="ad-preview-card">
         <div class="ad-preview-head">
@@ -733,7 +749,7 @@
         </div>
         <div class="ad-preview-body">${escH(copy)}</div>
         <div class="ad-preview-foot">
-          <div><b>${escH(headline)}</b><div class="meta-text">${escH($("cm-funnel")?.selectedOptions?.[0]?.textContent || "No site or funnel linked")}</div></div>
+          <div><b>${escH(headline)}</b><div class="meta-text">${escH(destination)}</div></div>
           <span class="mod-badge">${escH(cta)}</span>
         </div>
       </div>
@@ -916,12 +932,17 @@
               <select id="cm-objective"><option>Lead Generation</option><option>Website Traffic</option><option>Brand Awareness</option><option>Conversions</option></select>
             </div>
             <div><label class="flabel" for="cm-funnel">Linked site or funnel</label>
-              <select id="cm-funnel"><option value="">None (external URL)</option>${funnels.map(f => `<option value="${escH(f.id)}">${escH(f.name)} (${escH(f.kind)})</option>`).join("")}</select>
+              <select id="cm-funnel"><option value="">No linked site or funnel</option>${funnels.map(f => `<option value="${escH(f.id)}">${escH(f.name)} (${escH(f.kind)})</option>`).join("")}</select>
             </div>
             <div><label class="flabel" for="cm-currency">Currency</label>
               <select id="cm-currency"><option>USD</option><option>PKR</option><option>AED</option><option>GBP</option><option>EUR</option></select>
             </div>
             <div><label class="flabel" for="cm-budget">Daily budget cap</label><input id="cm-budget" inputmode="numeric" type="number" min="1" step="1" placeholder="25" required></div>
+          </div>
+          <div class="field mt3" id="campaign-external-destination">
+            <label class="flabel" for="cm-destination">External landing page <span class="meta-text">(optional)</span></label>
+            <input id="cm-destination" type="url" inputmode="url" maxlength="2048" placeholder="https://example.com/offer" aria-describedby="campaign-destination-error">
+            <div id="campaign-destination-error" class="field-error" role="alert" hidden></div>
           </div>
           <div class="field mt3"><label class="flabel" for="cm-audience">Target audience</label><input id="cm-audience" placeholder="E-commerce and tech founders, 24–45, English"></div>
           <div class="field"><label class="flabel" for="cm-headline">Ad headline</label><input id="cm-headline" placeholder="Get 12 reels edited every month"></div>
@@ -948,10 +969,13 @@
           ${campaigns.length ? campaigns.map(c => {
             const st = STATUS_META[c.status] || STATUS_META.draft;
             const cpl = Number.isFinite(c.spend) && Number.isFinite(c.leads) && c.leads > 0 ? (c.spend / c.leads).toFixed(2) : "—";
+            const destination = c.funnelId ? (c.funnelName || "Linked project") :
+              (validCampaignUrl(c.destinationUrl) || "Not set");
             return `<div class="item"><div class="main">
               <div class="meta"><b>${escH(c.name)}</b><span class="mod-badge ${st.cls}">${escH(st.label)}</span><span class="mod-badge accent">${escH(c.channel)}</span><span>${escH(c.currency)} ${escH(c.dailyBudget)}/day</span></div>
               <div class="text mt2">${escH(c.headline || c.copy)}</div>
-              <div class="desc mt2">Objective: ${escH(c.objective)}${c.audience ? " · Audience: " + escH(c.audience) : ""}${c.funnelName ? " · Funnel: " + escH(c.funnelName) : ""}</div>
+              <div class="desc mt2">Objective: ${escH(c.objective)}${c.audience ? " · Audience: " + escH(c.audience) : ""}</div>
+              <div class="desc mt2 campaign-target">Destination: ${escH(destination)}</div>
               <div class="desc mt2">Spend: ${Number.isFinite(c.spend) ? escH(c.currency + " " + c.spend) : "—"} · Clicks: ${Number.isFinite(c.clicks) ? c.clicks : "—"} · Leads: ${Number.isFinite(c.leads) ? c.leads : "—"} · CPL: ${cpl === "—" ? "—" : escH(c.currency + " " + cpl)}</div>
             </div><div class="acts">
               ${c.status === "draft" ? `<button type="button" class="ghost small" data-camp-act="${escH(c.id)}:submit">Mark for review</button>` : ""}
@@ -973,6 +997,15 @@
       $(id)?.addEventListener("input", paintAdPreview);
       $(id)?.addEventListener("change", paintAdPreview);
     });
+    const destinationInput = $("cm-destination");
+    const destinationError = $("campaign-destination-error");
+    const clearDestinationError = () => {
+      destinationInput.removeAttribute("aria-invalid");
+      destinationError.textContent = "";
+      destinationError.hidden = true;
+    };
+    destinationInput.addEventListener("input", () => { clearDestinationError(); paintAdPreview(); });
+    $("cm-funnel").addEventListener("change", clearDestinationError);
     $("camp-create-form").addEventListener("submit", e => {
       e.preventDefault();
       const name = $("cm-name").value.trim();
@@ -981,6 +1014,15 @@
       if (!Number.isFinite(budget) || budget <= 0) { $("cm-budget").focus(); return toast("Enter a daily budget cap above 0"); }
       const funnelSel = $("cm-funnel");
       const funnelName = funnelSel.value ? funnelSel.selectedOptions[0].textContent : "";
+      const rawDestination = funnelSel.value ? "" : destinationInput.value.trim();
+      const destinationUrl = validCampaignUrl(rawDestination);
+      if (rawDestination && !destinationUrl) {
+        destinationInput.setAttribute("aria-invalid", "true");
+        destinationError.hidden = false;
+        destinationError.textContent = "Enter an HTTPS URL without a username or password, or leave this blank.";
+        destinationInput.focus();
+        return;
+      }
       const draft = {
         id: uid("cmp"),
         name,
@@ -988,6 +1030,7 @@
         objective: $("cm-objective").value,
         funnelId: funnelSel.value,
         funnelName,
+        destinationUrl,
         currency: $("cm-currency").value,
         dailyBudget: budget,
         audience: $("cm-audience").value.trim(),

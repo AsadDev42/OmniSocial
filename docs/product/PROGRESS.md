@@ -1,5 +1,9 @@
 # OmniSocial progress
 
+## Dec 18 — Record external landing pages in Campaign drafts
+
+- [Campaign destination QA](QA-CAMPAIGN-LANDING-PAGE.md): drafts can save one linked project or one optional HTTPS destination. The preview, reload and Personal backup keep the destination local.
+
 ## Dec 18 — Confirm the exact connection before showing success
 
 - [Connection confirmation QA](QA-CONNECTION-CONFIRMATION-CONTEXT.md): stale setup stops before verification; a pending or mismatched result never shows connected.
