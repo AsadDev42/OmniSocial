@@ -115,3 +115,8 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Restore a backdated manual Analytics reading to view](QA-MANUAL-ANALYTICS-DATE-RECOVERY.md), chunk 22: direct filter handoff, exact selected range and CSV, local only. No live analytics/provider verification.
 
 - [Sites editor resume and ZIP identity](QA-SITE-EDITOR-RESUME-EXACT.md), chunks 28–29: exact Website page, Funnel step and ZIP retained across reload/back; tested missing IDs and separate browser tabs. This does not publish or configure a live website.
+
+### Local recovery follow-up (r298)
+
+- [Queue edit save recovery](QA-COMPOSER-QUEUE-SAVE-RECOVERY.md): a failed Personal Queue edit now leaves recovery guidance beside Save, without discarding the edited text.
+- [Concurrent Library saved items](QA-LIBRARY-SAVED-ITEM-CONFLICTS.md): a stale add, edit, removal or undo does not overwrite the newer browser list. These checks do not establish hosted sync or publishing.

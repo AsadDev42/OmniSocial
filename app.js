@@ -3006,7 +3006,18 @@ function wireQueueDrag(){
   });
 }
 let composerErrorField=null;
+function showComposerSaveRecovery(message){
+  let notice=document.getElementById("composer-save-recovery");
+  if(!notice&&message){
+    notice=document.createElement("p");
+    notice.id="composer-save-recovery";
+    notice.setAttribute("role","alert");
+    document.getElementById("composer-review-title").parentElement.appendChild(notice);
+  }
+  if(notice){notice.classList.toggle("field-error",!!message);notice.textContent=message;}
+}
 function fieldError(msg,el){
+  showComposerSaveRecovery("");
   const error=document.getElementById("p-error");
   if(composerErrorField){
     composerErrorField.removeAttribute("aria-invalid");
@@ -3993,7 +4004,13 @@ async function addPostInner(){
   const nextAssignments=assigneesWith([savedId,...sideIds],assigneeVal);
   const saved=JSON.stringify(nextAssignments)===JSON.stringify(assignees)
     ?store.set("sm-posts",posts):persistRows([["sm-posts",posts],["sm-assign",nextAssignments]]);
-  if(!saved){posts=snapshot;editId=prevEdit;renderPosts();renderDash();return;}
+  if(!saved){
+    posts=snapshot;editId=prevEdit;renderPosts();renderDash();
+    showComposerSaveRecovery(storageRecoveryPending
+      ?"The queue save was interrupted. Copy your changes, restore storage access, then reload to finish recovery."
+      :"Post not saved. Your changes are still here. Free browser space or restore storage access, then try saving again.");
+    return;
+  }
   assignees=nextAssignments;
   resetEditUI();
   const restoredDraft=restoreStashOrClear(stash);
@@ -10830,6 +10847,30 @@ document.getElementById("p-account").addEventListener("change",e=>{
   paintComposerAccountHint();renderPreview();});
 ["p-text","p-comment","p-variant-x","p-variant-li","p-variant-li-page"].forEach(id=>document.getElementById(id).addEventListener("input",updateCount));
 document.getElementById("p-platform").addEventListener("change",updateCount);
+function savedItemMutationRead(){
+  try{
+    const scope=personalBrowserMutationScope();
+    if(!scope||storageRecoveryPending||unreadableStorage.has("sm-custom"))return null;
+    const raw=localStorage.getItem("sm-custom"),stored=JSON.parse(raw??"[]");
+    if(!Array.isArray(stored))return null;
+    const items=sanitizeCustom(stored);
+    if(items.length!==stored.length)return null;
+    return {scope,raw,items,view:JSON.stringify(items)};
+  }catch{return null;}
+}
+function savedItemMutationCurrent(reviewed){
+  const current=savedItemMutationRead();
+  if(!current||current.view!==JSON.stringify(customItems)||
+    (reviewed&&(reviewed.scope!==current.scope||reviewed.raw!==current.raw||reviewed.view!==current.view)))return null;
+  return current;
+}
+function savedItemsChanged(){
+  const latest=savedItemMutationRead();
+  if(!latest)return toast("Saved items could not be read. No changes were made.");
+  customItems=latest.items;
+  renderCustomItems();renderLibrary();
+  toast("Saved items changed. Review the refreshed list and try again.");
+}
 function addCustomItem(){
   const kind=document.getElementById("custom-kind").value;
   const name=document.getElementById("custom-name").value.trim();
@@ -10837,6 +10878,7 @@ function addCustomItem(){
   if(!name||!content)return toast("Enter both a name and some text.");
   if(hasBadChars(name)||hasBadChars(content))return toast("Remove hidden control characters from the name or text."); /* Cycle 36 (878) */
   if(charCount(name)>120||charCount(content)>5000) /* Cycle 18 (490) */return toast("Use at most 120 characters for the name and 5,000 for the text."); /* Cycle 14 (384) */
+  if(!savedItemMutationCurrent())return savedItemsChanged();
   if(customItems.some(x=>x.kind===kind&&normSearch(x.name)===normSearch(name))) /* Cycle 27 (705) */
     return toast("A saved item already has that name. Choose another.");
   if(customItems.length>=5000)return toast("The saved item list is full (5,000). Remove old items first."); /* Cycle 34 (853) */
@@ -10846,8 +10888,14 @@ function addCustomItem(){
   renderCustomItems();renderLibrary();toast("Item saved.");}
 async function editCustomItem(i){
   const x=customItems[i];if(!x)return;
+  const reviewed=savedItemMutationCurrent();
+  if(!reviewed)return savedItemsChanged();
   const name=await askPrompt("Item name",x.name);if(name===null)return;
+  if(currentSection!=="library")return;
+  if(!savedItemMutationCurrent(reviewed))return savedItemsChanged();
   const content=await askPrompt("Item text",x.content,"textarea");if(content===null)return;
+  if(currentSection!=="library")return;
+  if(!savedItemMutationCurrent(reviewed))return savedItemsChanged();
   if(!name.trim()||!hasVisible(content))return toast("Enter both a name and some text."); /* Cycle 32 (799) */
   if(hasBadChars(name)||hasBadChars(content))return toast("Remove hidden control characters from the name or text."); /* Cycle 36 (878) */
   if(charCount(name.trim())>120||charCount(preserveText(content))>5000) /* Cycle 18 (490) */return toast("Use at most 120 characters for the name and 5,000 for the text.");
@@ -10860,11 +10908,17 @@ async function editCustomItem(i){
 }
 async function editBuiltinItem(kind,idx){
   const item=(kind==="hashtag"?TAGSETS:PROMPTS)[idx];if(!item)return;
+  const reviewed=savedItemMutationCurrent();
+  if(!reviewed)return savedItemsChanged();
   const candidate=item[0]+" (custom)";
   const previous=customItems.findIndex(x=>x.kind===kind&&x.name===candidate);
   if(previous>=0)return editCustomItem(previous);
   const input=await askPrompt("Item name",candidate);if(input===null)return;
+  if(currentSection!=="library")return;
+  if(!savedItemMutationCurrent(reviewed))return savedItemsChanged();
   const value=await askPrompt("Item text",item[1],"textarea");if(value===null)return;
+  if(currentSection!=="library")return;
+  if(!savedItemMutationCurrent(reviewed))return savedItemsChanged();
   const name=input.trim(),content=preserveText(value);
   if(!name||!content)return toast("Enter both a name and some text.");
   if(hasBadChars(name)||hasBadChars(content))return toast("Remove hidden control characters from the name or text.");
@@ -10876,10 +10930,13 @@ async function editBuiltinItem(kind,idx){
   customItems=next;renderCustomItems();renderLibrary();toast("Copy saved. The example is unchanged.");
 }
 function delCustomItem(i){const removed=customItems[i];if(!removed)return;
+  if(!savedItemMutationCurrent())return savedItemsChanged();
   customItems.splice(i,1);
   if(!store.set("sm-custom",customItems)){customItems.splice(i,0,removed);return;}
+  const deletion=savedItemMutationCurrent();
   renderCustomItems();renderLibrary();
   toast("Item deleted.",()=>{
+    if(!deletion||!savedItemMutationCurrent(deletion))return savedItemsChanged();
     const next=customItems.slice();next.splice(Math.min(i,next.length),0,removed);
     if(store.set("sm-custom",next)){customItems=next;renderCustomItems();renderLibrary();}});}
 function renderCustomItems(){

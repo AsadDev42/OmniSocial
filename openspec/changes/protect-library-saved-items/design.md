@@ -1,0 +1,2 @@
+## Design
+Before each Library write, validate the current personal browser scope and compare stored Saved Items with the displayed list. Require the reviewed scope and exact storage snapshot to remain current across Edit dialogs and Undo. On same-scope conflict, refresh the list without changing unsaved Add fields, report the conflict, and require an explicit retry. Do not write on an unreadable or out-of-scope state. This is optimistic stale-view protection, not an atomic cross-tab transaction. Server Download and file Restore are separate workflows.

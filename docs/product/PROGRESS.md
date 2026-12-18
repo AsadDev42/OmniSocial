@@ -1,5 +1,10 @@
 # OmniSocial progress
 
+## Dec 18 — Protect Library saves and recover Queue edits
+
+- [Library Saved Items](QA-LIBRARY-SAVED-ITEM-CONFLICTS.md): stale tabs no longer silently replace newer caption templates, and the add form preserves unsaved input while the list refreshes.
+- [Queue save recovery](QA-COMPOSER-QUEUE-SAVE-RECOVERY.md): keeps recovery instructions visible beside Save and leaves the exact edits in the form for a safe retry.
+
 ## Dec 18 — Resume the exact Sites or Funnels editor after reload
 
 - [Selected page and exact ZIP](QA-SITE-EDITOR-RESUME-EXACT.md): the editor keeps its selected local project and page for the tab. Unavailable selections require an explicit choice before downloading.
