@@ -206,7 +206,27 @@
     </section>
   `;
 
-  const page = $("s-whatsapp"), picker = $("wa-inbox-workspace"), label = $("wa-inbox-workspace-label");
+  const page = $("s-whatsapp");
+  const inboxPage = $("s-inbox"), reader = $("wa-inbox");
+  const setupMethods = document.createElement("div");
+  setupMethods.className = "wa-setup";
+  setupMethods.innerHTML = '<h2>Connect WhatsApp</h2><p><strong>WhatsApp Business app</strong></p><p class="hintline">Phone confirmation through Meta is not available in this deployment. A personal WhatsApp Web code cannot connect this inbox.</p><p><strong>Meta Cloud API</strong></p><p class="hintline">Use the Companion dashboard to connect an eligible business number. The URL check below does not connect an account.</p><button type="button" class="ghost">Review Meta Cloud API setup</button>';
+  const serviceSetup = $("wa-companion");
+  serviceSetup?.before(setupMethods);
+  setupMethods.querySelector("button").addEventListener("click", () => {
+    const guide = $("wa-setup-guide");
+    if (!serviceSetup || !guide) return;
+    serviceSetup.open = guide.open = true;
+    guide.querySelector("summary")?.focus();
+  });
+
+  const readerHome = document.createComment("WhatsApp reader home");
+  reader.before(readerHome);
+  let inboxHost = null;
+  const readerActive = () => inboxHost
+    ? inboxPage.classList.contains("active") && inboxHost.open && !inboxHost.parentElement.hidden && !inboxPage.dataset.inboxView
+    : page.classList.contains("active");
+  const picker = $("wa-inbox-workspace"), label = $("wa-inbox-workspace-label");
   const refresh = $("wa-inbox-refresh"), signin = $("wa-inbox-signin"), grid = $("wa-inbox-grid");
   const localBtn = $("wa-inbox-local-btn"), newLocalBtn = $("wa-inbox-new-local");
   const list = $("wa-inbox-list"), thread = $("wa-inbox-thread"), title = $("wa-inbox-thread-title");
@@ -336,7 +356,8 @@
   const canReviewWorkspaceSetup = () => ["owner", "admin"].includes(workspaces.find(w => String(w.id) === picker.value)?.role);
   function openWorkspaceSetup() {
     const guide = $("wa-setup-guide"), service = $("wa-companion");
-    if (!page.classList.contains("active") || localMode || !canReviewWorkspaceSetup() || !guide || !service) return;
+    if (!readerActive() || localMode || !canReviewWorkspaceSetup() || !guide || !service) return;
+    if (inboxHost) openSection("whatsapp");
     service.open = true;
     guide.open = true;
     guide.querySelector("summary")?.focus();
@@ -410,7 +431,7 @@
   const messagesCache = new Map();
 
   const auth = () => ({ token: backend.token, url: backend.url, workspace: workspaceId });
-  const authorized = a => page.classList.contains("active") && a.token && a.token === backend.token &&
+  const authorized = a => readerActive() && a.token && a.token === backend.token &&
     a.url === backend.url && a.workspace === workspaceId;
   const route = () => "/api/workspaces/" + Number(picker.value) + "/whatsapp/inbox";
   const idOk = id => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id);
@@ -1287,7 +1308,7 @@
   function startCswTicker() {
     stopCswTicker();
     cswTimer = window.setInterval(() => {
-      if (!page.classList.contains("active") || grid.hidden) return;
+      if (!readerActive() || grid.hidden) return;
       if (selected) {
         paintCswPill();
         paintReplyGuard();
@@ -1344,7 +1365,7 @@
     clear();
     setInboxError("");
     setInboxEmpty(false);
-    page.removeAttribute("aria-busy");
+    reader.removeAttribute("aria-busy");
     picker.replaceChildren();
     label.hidden = refresh.hidden = signin.hidden = newLocalBtn.hidden = true;
     status.textContent = "";
@@ -1691,7 +1712,7 @@
       // Clear only this old live view, never a replacement session or route.
       if (error?.status === 401 && !backend.token && scope === liveInbox &&
           scope.seq === epoch && scope.path === route() && scope.ctx.url === backend.url &&
-          !localMode && page.classList.contains("active")) {
+          !localMode && readerActive()) {
         void enter();
         return;
       }
@@ -1753,7 +1774,7 @@
     setInboxError("");
     setInboxEmpty(false);
     assignees = null;
-    page?.setAttribute("aria-busy", "true");
+    reader.setAttribute("aria-busy", "true");
     status.textContent = "Loading WhatsApp inbox…";
     try {
       const data = await beFetch(path);
@@ -1783,7 +1804,7 @@
         status.textContent = report(error);
         if (error?.status === 503 && error.code === "whatsapp_unavailable") {
           if (canReviewWorkspaceSetup()) {
-            setInboxError("Have your server administrator bind the companion to this workspace. Saving the service URL below only checks reachability.", "setup");
+            setInboxError("Have your server administrator bind the companion to this workspace. Saving a service URL only checks reachability.", "setup");
           } else {
             setInboxError("Ask a workspace owner to set up the shared inbox for this workspace.", "");
           }
@@ -1796,13 +1817,13 @@
         }
       }
     } finally {
-      if (seq === epoch) page?.removeAttribute("aria-busy");
+      if (seq === epoch) reader.removeAttribute("aria-busy");
     }
   }
 
   const localNotice = "Tests stay in this browser. Nothing is sent to WhatsApp or shared with your team.";
   function enterLocalMode() {
-    page.removeAttribute("aria-busy");
+    reader.removeAttribute("aria-busy");
     epoch++;
     localMode = true;
     triageFilter = "all";
@@ -1831,7 +1852,9 @@
 
   async function enter() {
     leave();
-    if (!page.classList.contains("active")) return;
+    if (!readerActive()) return;
+    localBtn.hidden = Boolean(inboxHost);
+    signin.setAttribute("data-args", JSON.stringify([true, inboxHost ? "inbox" : "whatsapp"]));
     if (!backend.token) {
       status.textContent = "Sign in to see workspace conversations. Local practice uses fictional conversations on this device and cannot send messages.";
       signin.hidden = false;
@@ -1847,11 +1870,12 @@
         if (seq === epoch && authorized(scope)) status.textContent = "Couldn't load your workspaces. Try refreshing.";
         return;
       }
-      if (seq !== epoch || scope.token !== backend.token || scope.url !== backend.url || !page.classList.contains("active")) return;
+      if (seq !== epoch || scope.token !== backend.token || scope.url !== backend.url || !readerActive()) return;
       scope = auth();
     }
     if (seq !== epoch || !authorized(scope)) return;
-    const choices = workspaces.filter(w => Number.isSafeInteger(Number(w.id)) && Number(w.id) > 0);
+    const choices = workspaces.filter(w => Number.isSafeInteger(Number(w.id)) && Number(w.id) > 0 &&
+      (!inboxHost || Number(w.id) === Number(workspaceId)));
     if (!choices.length) {
       status.textContent = "No workspace found for your account. Ask a workspace owner for access.";
       return;
@@ -1862,7 +1886,7 @@
       picker.append(option);
     }
     picker.value = choices.some(w => Number(w.id) === Number(workspaceId)) ? String(Number(workspaceId)) : picker.options[0].value;
-    label.hidden = false;
+    label.hidden = Boolean(inboxHost);
     await fetchList();
   }
 
@@ -2382,7 +2406,7 @@
       if (progressed && sameSession && replyRetries.get(path) === retry) replyRetries.delete(path);
       const consumed = progressed && sameSession && sentDraft && consumeServerDraft(sentDraftKey, sentDraft);
       const originalView = opened === loadedThread && currentThread(row);
-      const reopenedView = consumed && !localMode && page.classList.contains("active") &&
+      const reopenedView = consumed && !localMode && readerActive() &&
         selected === row.id && sentDraftKey === draftKey(row.id);
       if (!originalView && !reopenedView) return;
       if (!outcome) {
@@ -2459,9 +2483,26 @@
 
   refresh.addEventListener("click", () => void refreshInbox(selected));
   picker.addEventListener("change", () => fetchList());
+  const resetReaderHome = () => {
+    leave();
+    if (inboxHost) {
+      inboxHost.open = false;
+      inboxHost = null;
+      readerHome.after(reader);
+    }
+  };
   window.OmniWhatsAppInbox = {
-    enter,
-    leave,
+    enter: () => { if (inboxHost) resetReaderHome(); return enter(); },
+    leave: resetReaderHome,
+    showInInbox(host) {
+      if (!host?.open || !inboxPage.classList.contains("active") || inboxPage.dataset.inboxView) return;
+      if (inboxHost === host) return;
+      resetReaderHome();
+      inboxHost = host;
+      host.append(reader);
+      return enter();
+    },
+    closeInInbox(host) { if (inboxHost === host) resetReaderHome(); },
     refresh: () => {
       savedReplies = loadSavedReplies();
       threadMetaMap = loadThreadMeta();
@@ -2474,7 +2515,7 @@
       }
     }
   };
-  if (page.classList.contains("active")) void enter();
+  if (readerActive()) void enter();
   else {
     threadMetaMap = loadThreadMeta();
     const initialLocal = loadLocalThreads();

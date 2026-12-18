@@ -20,8 +20,11 @@
     item.type = "button";
     return item;
   };
+  const commentSetup = create("a", "Connect a comment source", "plain");
+  commentSetup.href = "#connect";
+  commentsPage?.querySelector(".pagehead")?.after(commentSetup);
   const panel = create("details", "", "panel meta-inbox-reader");
-  const summary = create("summary", "Connected messages");
+  const summary = create("summary", "Facebook and Instagram messages");
   const messagesHelp = "Read messages from eligible Facebook Pages and professional Instagram accounts. Reply is available only on enabled Facebook Page connections.";
   const help = create("p", messagesHelp, "hintline");
   const inComments = () => commentsPage?.classList.contains("active");
@@ -58,7 +61,7 @@
   commentView.append(commentHead, commentHint, commentStatus, reloadPosts, postList, morePosts,
     backToPosts, postHead, commentsList, moreComments);
   const reasons = create("ul", "", "hintline");
-  const setup = create("a", "Open Connections", "plain");
+  const setup = create("a", "Connect or review accounts", "plain");
   setup.href = "#connect";
   setup.hidden = true;
   const convGroup = create("section");
@@ -104,7 +107,19 @@
     toggle.id = "in-sources-toggle";
     toggle.setAttribute("aria-controls", sources.id);
     whatsapp.before(toggle);
-    sources.append(panel);
+    const waPanel = create("details", "", "panel");
+    waPanel.id = "in-whatsapp-source";
+    waPanel.append(create("summary", "WhatsApp messages"));
+    waPanel.addEventListener("toggle", () => {
+      if (waPanel.open && !sources.hidden && screen.classList.contains("active") && !screen.dataset.inboxView) {
+        window.OmniWhatsAppInbox?.showInInbox(waPanel);
+      } else {
+        window.OmniWhatsAppInbox?.closeInInbox(waPanel);
+      }
+    });
+    const accountsLink = create("a", "Connect an account", "plain");
+    accountsLink.href = "#connect";
+    sources.append(panel, waPanel, accountsLink);
     const destinations = create("nav", "", "workspace-context-links");
     destinations.setAttribute("aria-label", "Related workspace pages");
     const analytics = create("a", "Analytics", "plain");
@@ -122,11 +137,19 @@
     anchor.after(sources);
     const showSources = open => {
       sources.hidden = !open;
+      if (!open) {
+        waPanel.open = false;
+        window.OmniWhatsAppInbox?.closeInInbox(waPanel);
+      }
       toggle.setAttribute("aria-expanded", String(open));
       // Do not close the Meta reader here: its own close action discards
       // in-memory reply drafts. Hiding the source group is only a layout change.
     };
+    const heading = anchor.querySelector("#manual-inbox-title");
+    const intro = anchor.querySelector(".sub");
+    if (intro) intro.textContent = "Connected DMs and messages you log by hand.";
     const reconcileSources = () => {
+      if (heading && screen.classList.contains("active") && screen.dataset.inboxView !== "capture") heading.textContent = "Inbox";
       toggle.hidden = Boolean(screen.dataset.inboxView);
       if (toggle.hidden || !screen.classList.contains("active")) showSources(false);
     };
@@ -254,7 +277,7 @@
         help.textContent = "Read-only. Check connections and choose an eligible Instagram account to see comments on its own posts.";
         commentsSources.prepend(panel);
       } else if (inboxSources) {
-        summary.textContent = "Connected messages";
+        summary.textContent = "Facebook and Instagram messages";
         help.textContent = messagesHelp;
         inboxSources.prepend(panel);
       }
@@ -318,7 +341,7 @@
       status.textContent = allowed.length
         ? inComments() ? "Choose an Instagram account to view its comments." : "Choose a receiving account to open its connected Inbox."
         : inComments() ? "No eligible Instagram account. Check its connection and comment permissions in Accounts."
-          : "No connection is ready for this reader. Check permissions in Accounts; WhatsApp and Manual inbox stay separate.";
+          : "No connection is ready for this reader. Check permissions in Accounts, or choose WhatsApp messages in Connected DMs.";
     } catch (e) {
       if (resultCurrent(version, ctx)) status.textContent = e?.status === 404
         ? "This server does not have the connected message reader yet. The Manual inbox still works separately."

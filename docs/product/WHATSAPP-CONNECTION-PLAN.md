@@ -1,6 +1,6 @@
 # WhatsApp: connect in the app, then manage automation
 
-Status: scope and provider constraints verified. Implementation and live acceptance are open. The owner wants both phone-led setup inside OmniSocial and the existing manual Meta API setup. The phone-led path is not a WhatsApp Web session.
+Status: the Inbox source and manual setup handoff are implemented in the frontend and tested with an isolated fixture. Official phone-led signup and live acceptance are open. The owner wants both phone-led setup inside OmniSocial and the existing manual Meta API setup. The phone-led path is not a WhatsApp Web session.
 
 ## Screen and flow lock
 
@@ -21,3 +21,5 @@ Both routes use the official WhatsApp Business Platform. Do not automate through
 4. Run product and defensive release checks: successful test-number setup, cancel/retry, stale/wrong-workspace binding denied, exactly one inbound thread, review-first/no send on connect, explicit rule enable, one approved test reply, human pause stops it, and revocation clears access. Verify manual route still works. Do not show or advertise the new path as live until the official flow and delivery are verified on staging.
 
 No Meta app, host, live inbox or messaging settings were changed when recording this plan. See [live acceptance](LIVE-ACCEPTANCE-CHECKLIST.md).
+
+[Inbox entry implementation and verification](../superpowers/plans/2026-12-18-connected-inbox-entry.md).
