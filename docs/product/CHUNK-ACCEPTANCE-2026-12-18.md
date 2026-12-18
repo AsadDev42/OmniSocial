@@ -149,3 +149,7 @@ This is a fresh sweep of chunks 12–30 in the [32-chunk roadmap](OMNISOCIAL-BLU
 - [Exact page and funnel-step removal](QA-SITE-REMOVE-PAGE.md), row 27: local editing and export now remove only the confirmed page and protect previous versions. Hosted publishing and broader acceptance remain separate.
 
 - [Team input on exact revision](QA-TEAM-REVIEW-OPINIONS.md), row 26: local owner/admin can each record non-final input without readying or publishing. Enforced quorum and hosted adoption remain open.
+
+- [Required Team approval boundary](REQUIRED-TEAM-APPROVAL-GAP.md), row 26: the ordinary API, guest review, public API, MCP and scheduler paths still need a common fail-closed policy. This is a traced implementation checklist, not a passed mandatory approval feature.
+
+- [Duplicate a saved Sites draft](QA-SITE-DUPLICATE-DRAFT.md), row 30: copy an exact local page or step without replacing the entry page, copying test counts or arming copied built-in forms; export verified, hosting unchanged.

@@ -8,6 +8,8 @@
   const KEY = "sm-sites", SELECTION_KEY = "sm-sites-selection-v1";
   const MAX_PROJECTS = 100, MAX_PAGES = 30, MAX_BLOCKS = 60;
   let siteSnapshot, staleSave;
+  const exportBase = (value, fallback) => String(value || "")
+    .toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || fallback;
   const BIO_PROJECT_ID = "site-link-in-bio";
   const $ = id => document.getElementById(id);
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -799,6 +801,7 @@
           </div>
           <div class="row site-page-actions" role="group" aria-label="Page actions">
             <button type="button" class="ghost small" id="site-add-page">+ Add page / step</button>
+            <button type="button" class="ghost small" id="site-duplicate-page" disabled>Duplicate page</button>
             <button type="button" class="plain small danger-text" id="site-remove-page" disabled>Remove page</button>
           </div>
         </div>
@@ -981,6 +984,42 @@
       rememberSelection(); render(); toast("Added " + pg.title);
     });
 
+    $("site-duplicate-page").addEventListener("click", () => {
+      const proj = currentProject(), source = currentPage();
+      if (!proj || !source || proj.pages.length >= MAX_PAGES) return;
+      const kind = proj.kind === "funnel" ? "step" : "page";
+      if ($("site-form-review").dataset.unsaved) return toast(`Copy your unsaved edits before duplicating this ${kind}.`);
+      const used = new Set(proj.pages.map(page => exportBase(page.slug || page.title, "page")));
+      const base = exportBase(source.slug || source.title, kind).slice(0, 52);
+      let slug = base + "-copy";
+      for (let n = 2; used.has(slug); n++) slug = base + "-copy-" + n;
+      const freshId = prefix => prefix + Array.from(crypto.getRandomValues(new Uint32Array(3)),
+        n => n.toString(16).padStart(8, "0")).join("");
+      const copyBlocks = blocks => blocks.map(block => ({
+        ...block, id: freshId("b"), ...(Object.hasOwn(block, "formAction") ? {formAction: ""} : {})
+      }));
+      const copy = { ...source, id: freshId("pg"), title: (source.title || "Untitled").slice(0,153) + " (copy)",
+        slug, leads: 0, blocks: copyBlocks(source.blocks) };
+      if (source.ab) copy.ab = { ...source.ab, notes: { ...source.ab.notes },
+        variantB: Array.isArray(source.ab.variantB) ? copyBlocks(source.ab.variantB) : null, leads: { A: 0, B: 0 } };
+      const pos = proj.pages.indexOf(source) + 1, previous = activePageId, previousCompare = abCompare;
+      proj.pages.splice(pos, 0, copy);
+      activePageId = copy.id;
+      abCompare = false;
+      if (!save()) {
+        proj.pages.splice(pos, 1);
+        activePageId = previous;
+        abCompare = previousCompare;
+        return toast(siteSaveError(`Could not duplicate this ${kind}. Browser storage is unavailable or full.`));
+      }
+      rememberSelection();
+      render();
+      $("site-page-select").focus({preventScroll:true});
+      const hasForms = [copy.blocks,copy.ab?.variantB || []].some(blocks => blocks.some(block => block.type === "form"));
+      toast((kind === "step" ? "Step" : "Page") + " duplicated." +
+        (copy.mode === "code" ? " Review custom links and forms before exporting." : hasForms ? " Set new form destinations before using the copy." : ""));
+    });
+
     $("site-remove-page").addEventListener("click", async () => {
       const proj = currentProject(), pg = currentPage();
       if (!proj || !pg || proj.pages.length < 2 || typeof askConfirm !== "function") return;
@@ -1103,8 +1142,6 @@
       const rootEl = $("site-mounted");
       rootEl?.setAttribute("aria-busy", "true");
       try {
-        const safeName = (value, fallback) => String(value || "")
-          .toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || fallback;
         const filenames = new Map();
         const used = new Set(["index.html"]);
       proj.pages.forEach((pg, index) => {
@@ -1112,7 +1149,7 @@
           filenames.set(pg.id, "index.html");
           return;
         }
-        let base = safeName(pg.slug || pg.title, "page");
+        let base = exportBase(pg.slug || pg.title, "page");
         if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(base)) base = "page-" + base;
         let name = base + ".html";
         for (let suffix = 2; used.has(name); suffix++) name = base + "-" + suffix + ".html";
@@ -1140,7 +1177,7 @@
         const zip = window.fflate.zipSync(entries, { level: 0 });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
-        a.download = safeName(proj.name, "site") + ".zip";
+        a.download = exportBase(proj.name, "site") + ".zip";
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
         toast("Project ZIP downloaded. Start with index.html.");
@@ -1489,6 +1526,10 @@
       `${proj.kind === "funnel" ? "Step" : "Page"} ${position + 1} of ${proj.pages.length}. The first page exports as index.html.`;
     $("site-move-earlier").disabled = position <= 0;
     $("site-move-later").disabled = position < 0 || position >= proj.pages.length - 1;
+    const duplicatePage = $("site-duplicate-page");
+    duplicatePage.textContent = proj?.kind === "funnel" ? "Duplicate step" : "Duplicate page";
+    duplicatePage.disabled = missing || proj.pages.length >= MAX_PAGES;
+    duplicatePage.title = !missing && duplicatePage.disabled ? `This project already has ${MAX_PAGES} pages or steps` : "";
     const removePage = $("site-remove-page");
     removePage.textContent = proj?.kind === "funnel" ? "Remove step" : "Remove page";
     removePage.disabled = missing || proj.pages.length < 2;
