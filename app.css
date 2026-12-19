@@ -3012,3 +3012,41 @@ button,.btn,.ghost,.chipbtn{min-height:44px}
 .item .acts .ghost,.item .acts .btn,.item .acts .plain,.onboard li .ghost,nav button{min-height:44px!important}
 nav button{height:auto}
 .app-sidebar .sidefoot{display:flex;flex-direction:row;align-items:center;gap:6px;flex-wrap:nowrap}
+
+/* Micro-interaction buttons 2026-12-20 (Instagram @gfx.om 30 patterns, jo fit hue)
+   Hover slide, border fill, icon pulse/bounce, press, segmented, checkbox/radio,
+   toggle, delete tint, refresh spin, notification dot, loading dots, success/error,
+   favorite, theme toggle. Subtle animation, clean icons, clear states. Shadow nahi. */
+:is(button,a).btn{position:relative;overflow:hidden;transition:transform .11s var(--spring,ease),background-color .15s ease,border-color .15s ease,color .15s ease}
+:is(button,a).btn:not(:disabled):hover{transform:translateY(-1px)}
+:is(button,a).btn:not(:disabled):active{transform:scale(.97)} /* Press effect */
+:is(button,a).btn svg,:is(button,a).ghost svg{transition:transform .18s var(--spring,ease)}
+:is(button,a).btn:not(:disabled):hover svg{transform:translateX(2px)} /* Hover slide arrow */
+button.ghost,a.ghost{position:relative;overflow:hidden;transition:transform .11s var(--spring,ease),background-color .18s ease,border-color .18s ease,color .18s ease}
+button.ghost:not(:disabled):hover,a.ghost:hover{background:var(--bu-violet-bg,#ede9fe);border-color:var(--vz-violet,#6d28d9)} /* Border fill */
+button.ghost:not(:disabled):active{transform:scale(.97)}
+.iconbtn{transition:transform .15s var(--spring,ease),background-color .15s ease,color .15s ease}
+.iconbtn:hover svg{animation:iconBounce .45s var(--spring,ease)} /* Icon bounce */
+.iconbtn:active{transform:scale(.92)}
+@keyframes iconBounce{0%{transform:translateY(0)}40%{transform:translateY(-3px)}100%{transform:translateY(0)}}
+.notif-btn{position:relative}
+.notif-btn .dot,.notif-badge{animation:notifPulse 2s ease-in-out infinite} /* Notification dot pulse */
+@keyframes notifPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+input[type="checkbox"],input[type="radio"]{accent-color:var(--vz-violet,#6d28d9);width:20px;height:20px;cursor:pointer;transition:transform .15s var(--spring,ease)}
+input[type="checkbox"]:checked,input[type="radio"]:checked{animation:checkPop .3s var(--spring,ease)}
+@keyframes checkPop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+input[type="range"]{accent-color:var(--vz-violet,#6d28d9);cursor:pointer} /* Slider */
+.danger-text:hover,.more-menu button.danger:hover{background:color-mix(in srgb,var(--color-danger,#dc2626) 12%,transparent)} /* Delete tint */
+button[aria-busy="true"],.btn.loading{pointer-events:none;opacity:.85}
+button[aria-busy="true"]::after,.btn.loading::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:spin .7s linear infinite;vertical-align:-2px} /* Loading */
+@keyframes spin{to{transform:rotate(360deg)}}
+.refreshing svg{animation:spin .8s linear infinite} /* Refresh spin */
+#toast{border-radius:999px} /* Success/error pill toast */
+#toast.show{animation:toastPop .35s var(--spring,ease)}
+@keyframes toastPop{0%{transform:translate(-50%,8px) scale(.96)}100%{transform:translate(-50%,0) scale(1)}}
+@media(max-width:760px){#toast.show{animation:none}}
+.themebtn svg{transition:transform .4s var(--spring,ease)} /* Theme toggle */
+.themebtn:hover svg{transform:rotate(40deg) scale(1.1)}
+.chipbtn{transition:transform .11s var(--spring,ease),background-color .15s ease,color .15s ease}
+.chipbtn:active{transform:scale(.95)} /* Segmented press */
+@media(prefers-reduced-motion:reduce){.iconbtn:hover svg,.notif-btn .dot,.notif-badge,input[type="checkbox"]:checked,input[type="radio"]:checked,#toast.show{animation:none!important}:is(button,a).btn:hover,button.ghost:hover{transform:none}}
