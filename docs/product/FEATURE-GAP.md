@@ -29,6 +29,23 @@ re-enabled.
 | Theme and default time zone | Settings |
 | Backend schema, scheduler and team routes dropped by `90c8ecd` | `backend/src` (from PR 133) |
 
+Added after the full audit on 2026-12-20:
+
+| Feature | Where |
+| --- | --- |
+| First-comment character counter | Write a post |
+| Discard draft | Write a post, More actions |
+| Queue filter by team member (and "Not assigned") | Queue |
+| Keyboard shortcuts entry | profile card |
+| Analytics report as Markdown, print or save as PDF | Analytics |
+| Competitors "Find with AI" (copy a request, paste the list back; no model runs in the browser) | Competitors |
+| Team members in the backup file, cleaned on import; WhatsApp link on a member card when the number has a country code | My team, Settings |
+| One app-styled date picker for every date field | all forms |
+| Platform connect opens the platform screen from a link in the dialog, never a blank pop-up | Accounts |
+| Backup import never changes the sign-in address or email | Settings |
+| 10 more MCP tool descriptions (36 in total) | MCP setup |
+
+
 ## Still missing (module exists on disk, not wired)
 
 | Module | Size | What it gave the user |
@@ -70,3 +87,26 @@ publish, first-run entry screen (local or team workspace).
 Each port should replace Roman Urdu text, avoid inline styles (the CSP blocks
 them), and keep the `data-act` registry rule: every `data-act` is registered in
 `ACTIONS`.
+
+## Still missing after the 2026-12-20 audit
+
+Not ported, and the backend tests that pin them still fail (about 35 tests, all
+for removed features; the main branch had 99 failing before this branch):
+
+- Composer: caption check, per-platform variants beyond X and LinkedIn, media
+  library with carousel and alt text, thread builder, YouTube title limit and
+  honest preview, UTM builder dialog, link shortener, channel sets.
+- Queue and calendar: day scope, pause and shuffle, calendar day and list view,
+  best-times overlay, ICS export, dragging undated drafts, newer-draft-in-other-tab
+  conflict notice.
+- Inbox: Meta inbox, YouTube comments, saved replies, comment-to-DM rules,
+  WhatsApp shared inbox (the WhatsApp page is a stub; the companion address
+  helpers are gone).
+- Contacts CRM, Campaigns, Sites and funnels, public bio publish.
+- Analytics: Excel and PowerPoint reports, top posts, streaks; the rollup
+  helpers pinned by the model-QA tests.
+- Workspace: OmniTasks panel (`workspace.js`), client authorisation link, 2FA,
+  in-app support tickets, API keys, webhooks, short links.
+- Website: homepage screenshot tour, "On this device / connected workspace"
+  block and call-to-action band, structured-data offers.
+- Model-backed AI. The app only builds prompts you copy into your own assistant.
