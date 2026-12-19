@@ -2195,8 +2195,17 @@ function accTiles(id,tiles){
 }
 function closeAccAdd(){const b=document.getElementById("acc-add");if(b)b.open=false;}
 const accRow=(p,i)=>({p,i,plat:basePlatform(p.name),ph:isPlaceholderHandle(p.user)});
-const accState=r=>{const st=typeof connStatus==="function"?connStatus({platform:r.plat,handle:r.p.user}):(isConnectedAccount(r.plat,r.p.user)?"connected":"disconnected");return st==="pending"?"disconnected":st;};
+const accReal=r=>{const st=typeof connStatus==="function"?connStatus({platform:r.plat,handle:r.p.user}):(isConnectedAccount(r.plat,r.p.user)?"connected":"disconnected");return st==="pending"?"disconnected":st;};
+/* Demo view: until a real account is connected, 10 platforms show as connected so the page can be judged. Nothing is saved. */
+let accDemo=null;
+const accDemoSet=()=>{const seen=new Set(),ids=new Set();PLATFORMS.forEach((p,i)=>{const b=basePlatform(p.name);if(ids.size<10&&!seen.has(b)){seen.add(b);ids.add(i);}});return ids;};
+const accDemoOn=()=>accDemo!==false&&!PLATFORMS.some((p,i)=>accReal(accRow(p,i))==="connected");
+const accState=r=>{const st=accReal(r);return st==="disconnected"&&accDemoOn()&&accDemoSet().has(r.i)?"connected":st;};
+function toggleAccDemo(){accDemo=accDemoOn()?false:true;renderAccounts();}
+function endAccDemo(){if(!accDemoOn())return false;accDemo=false;renderAccounts();toast("Demo ended. Connect a real account to see it here");return true;}
 const ST_UI={connected:["ok","Connected"],reconnect_needed:["warn","Needs reconnecting"],disconnected:["off","Not connected"]};
+let accRendered=false;
+function playAccAnim(){const el=document.getElementById("accounts");if(!el)return;el.classList.remove("acc-anim");void el.offsetWidth;el.classList.add("acc-anim");setTimeout(()=>el.classList.remove("acc-anim"),1000);}
 function renderAccounts(){
   const q=searchFold(((document.getElementById("acc-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const grp=(document.getElementById("acc-group")||{}).value||"";
@@ -2222,6 +2231,10 @@ function renderAccounts(){
   const nConn=all.filter(r=>r.st==="connected").length,nRe=all.filter(r=>r.st==="reconnect_needed").length;
   const nHandle=all.filter(r=>r.ph).length;
   const nPlat=new Set(all.map(r=>r.plat)).size;
+  let bar=document.getElementById("acc-demo");
+  if(!bar){bar=document.createElement("div");bar.id="acc-demo";bar.className="ad-sample";document.getElementById("acc-dash").before(bar);}
+  bar.hidden=!accDemoOn();
+  bar.innerHTML=accDemoOn()?'<span><b>Demo view.</b> 10 platforms are shown as connected so you can see the page. Nothing is saved, and it ends when you connect a real account.</span><button type="button" class="ghost small" data-act="toggleAccDemo" data-ev="click">Exit demo</button>':"";
   accTiles("acc-dash",[["Accounts",PLATFORMS.length,"across "+nPlat+(nPlat===1?" platform":" platforms")],["Connected",nConn,"of "+PLATFORMS.length+" accounts"],[nRe?"Need reconnecting":"Not connected",nRe||PLATFORMS.length-nConn,nRe?"approve them again":(PLATFORMS.length-nConn?"press Connect on a row":"all connected")],["Need a handle",nHandle,nHandle?"open one and choose Edit details":"all have a handle"]]);
   if(!PLATFORMS.length){document.getElementById("accounts").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Use Connect account to add the first one, then log its numbers in Analytics.</div>';
@@ -2244,7 +2257,7 @@ function renderAccounts(){
     html+=g.map(rowHtml).join("");});
   document.getElementById("accounts").innerHTML=rows.length?html:
    '<div class="empty"><b>No account matches that search.</b> Check the spelling, or clear the search to see every account.</div>';
-  renderNavCounts();
+  renderNavCounts();if(!accRendered){accRendered=true;playAccAnim();}
 }
 /* How each platform really connects. Mirrors backend/src/connect-catalog.js (auth, publish, dm, analytics, note). */
 const CONNECT_HOW={
@@ -2305,7 +2318,7 @@ function accPopEl(){
       const pb=e.target.closest("[data-pick-platform]");if(pb){accPopState={mode:"add",i:-1,platform:pb.dataset.pickPlatform,q:""};paintAccPop();return;}
       if(e.target.closest("[data-pop-back]")){accPopState={mode:"pick",i:-1,platform:"",q:""};paintAccPop();}});
     d.addEventListener("input",e=>{if(e.target.id==="pop-q"){accPopState.q=e.target.value;const pos=e.target.selectionStart;paintAccPop();const n=document.getElementById("pop-q");if(n){n.focus();n.setSelectionRange(pos,pos);}}});
-    d.addEventListener("close",()=>{accPopState.mode="";});}
+    d.addEventListener("close",()=>{accPopState.mode="";delete d.dataset.step;});}
   return d;
 }
 function howCard(name){
@@ -2317,12 +2330,13 @@ function howCard(name){
 }
 function paintAccPop(){
   const d=accPopEl(),st=accPopState;let h="";
+  const stepKey=st.mode+"|"+st.platform+"|"+st.i,fresh=d.dataset.step!==stepKey;d.dataset.step=stepKey;
   const head=(inner,back)=>`<header class="acc-pop-h">${back?'<button type="button" class="ghost small" data-pop-back aria-label="Back">Back</button>':""}${inner}<button type="button" class="acc-pop-x" data-act="closeAccPop" data-ev="click" aria-label="Close">&times;</button></header>`;
   if(st.mode==="account"){
     const p=PLATFORMS[st.i];if(!p){d.close();return;}
     const r=accRow(p,st.i);r.st=accState(r);const c=connFor(r.plat,p.user),info=PLATFORM_DEFS.find(x=>x.name===r.plat)||{};
     const [cls,txt]=ST_UI[r.st]||ST_UI.disconnected,url=profileUrl(p);
-    const facts=[info.hint,c&&c.connected_at?"Connected "+String(c.connected_at).slice(0,10):"",c&&c.token_expires_at?"Token expires "+String(c.token_expires_at).slice(0,10):"",r.st==="connected"&&!backend.token?"Marked connected in this browser only. Log in to the backend so it can confirm with the platform.":""].filter(Boolean);
+    const facts=[info.hint,c&&c.connected_at?"Connected "+String(c.connected_at).slice(0,10):"",c&&c.token_expires_at?"Token expires "+String(c.token_expires_at).slice(0,10):"",accDemoOn()&&r.st==="connected"?"Demo only. This is not a real connection.":r.st==="connected"&&!backend.token?"Marked connected in this browser only. Log in to the backend so it can confirm with the platform.":""].filter(Boolean);
     h=head(`<span class="acc-pop-id">${platChip(r.plat)}<span><b id="acc-pop-title">${esc(p.name)}</b><small class="${r.ph?"ph":""}">${r.ph?"Add the real handle":esc(p.user)}</small></span></span>`)+
       `<div class="acc-pop-b"><div class="acc-pop-st">${stDot(cls,txt)}</div>${facts.length?'<ul class="acc-pop-f">'+facts.map(f=>"<li>"+esc(f)+"</li>").join("")+"</ul>":""}
       ${r.st==="connected"?"":howCard(r.plat)}<div class="acc-pop-a">${r.st==="connected"?`<button type="button" class="ghost danger" data-act="popDisconnect" data-ev="click" data-args='[${st.i}]'>Disconnect</button>`:`<button type="button" class="btn" data-act="popConnect" data-ev="click" data-args='[${st.i}]'>${r.st==="reconnect_needed"?"Reconnect":connHow(r.plat).kind==="manual"?"Mark as connected":"Connect"}</button>${r.st==="reconnect_needed"?`<button type="button" class="ghost danger" data-act="popDisconnect" data-ev="click" data-args='[${st.i}]'>Disconnect</button>`:""}`}
@@ -2342,14 +2356,15 @@ function paintAccPop(){
       <div class="acc-pop-new"><input id="pop-handle" autocomplete="off" spellcheck="false" placeholder="@brand" aria-label="New account handle"><button type="button" class="btn" data-act="popAddConnect" data-ev="click" data-args='["${escArg(pl)}"]'>Add and connect</button></div></div>`;
   }
   d.innerHTML=h;
+  if(fresh){const b=d.querySelector(".acc-pop-b");if(b)b.classList.add("fresh");}
 }
 function showAccPop(state){accPopState=state;const d=accPopEl();paintAccPop();if(!d.open)d.showModal();
   const f=d.querySelector("#pop-q,#pop-handle,.acc-pop-a .btn,.acc-pop-a button");if(f)f.focus({preventScroll:true});}
 function openAccountPop(i){showAccPop({mode:"account",i:+i,platform:"",q:""});}
 function openConnectPop(){showAccPop({mode:"pick",i:-1,platform:"",q:""});}
 function closeAccPop(){const d=document.getElementById("acc-pop");if(d&&d.open)d.close();}
-function popConnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();return connectPlatform(basePlatform(p.name),p.user,null);}
-function popDisconnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();return disconnectPlatform(basePlatform(p.name),p.user,null);}
+function popConnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();if(endAccDemo())return;return connectPlatform(basePlatform(p.name),p.user,null);}
+function popDisconnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();if(endAccDemo())return;return disconnectPlatform(basePlatform(p.name),p.user,null);}
 async function popAddConnect(platform){
   const inp=document.getElementById("pop-handle"),handle=(inp&&inp.value||"").trim();
   if(!handle)return toast("Enter the account handle first");
@@ -5030,46 +5045,55 @@ syncBottom((location.hash||"#dashboard").slice(1)||"dashboard");
 // Command palette Ctrl+K
 const cmdDlg=document.getElementById("cmd"),cmdInput=document.getElementById("cmd-input"),cmdList=document.getElementById("cmd-list");
 let cmdItems=[],cmdActive=0,cmdCache=null; // Cycle 11 (320): har harf par poori list dobara nahi banti
+const CMD_BOLT='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg>';
 function cmdData(){
   const items=[];
-  [["dashboard","Today"],["assistant","AI assistant"],["composer","Write a new post"],["queue","Queue"],["calendar","Calendar"],
-   ["outreach","Brand outreach"],["accounts","My accounts"],["connect","Connect accounts"],
-   ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"]]
-   .forEach(([s,l])=>items.push({label:l,where:"Section",run:()=>openSection(s)}));
-  items.push({label:"Inbox",where:"Section",run:()=>goInbox()});
-  items.push({label:"Settings",where:"Section",run:()=>goSettings()});
-  items.push({label:"Apply suggested time",where:"Action",run:()=>{openSection("composer");bestTime();}});
-  items.push({label:"Export backup",where:"Action",run:()=>exportData()});
-  items.push({label:"Switch theme",where:"Action",run:()=>themeBtn.click()});
+  /* Go to: built from the sidebar itself, so names, order and icons always match it */
+  document.querySelectorAll("#nav button[data-s]:not([hidden])").forEach(b=>{
+    const ic=b.querySelector("svg"),label=(b.getAttribute("title")||b.textContent).trim();
+    if(label)items.push({label,group:"Go to",icon:ic?ic.outerHTML:"",run:()=>b.click()});});
+  items.push({label:"Apply suggested time",group:"Actions",icon:CMD_BOLT,run:()=>{openSection("composer");bestTime();}});
+  items.push({label:"Export backup",group:"Actions",icon:CMD_BOLT,run:()=>exportData()});
+  items.push({label:"Switch theme",group:"Actions",icon:CMD_BOLT,run:()=>themeBtn.click()});
   posts.slice().sort((a,b)=>b.id-a.id).forEach(p=>items.push({
     label:p.platform+" — "+sliceChars(p.text,60) /* Cycle 21 (559) */,sub:STATUS_LABEL[p.status]+(p.date?", "+p.date:""),
-    where:"Post",run:()=>editPost(p.id)}));
-  PLATFORMS.forEach((p,i)=>items.push({label:p.name+" "+p.user,where:"Account",
+    group:"Posts",icon:platChip(p.platform),run:()=>editPost(p.id)}));
+  PLATFORMS.forEach((p,i)=>items.push({label:p.name,sub:isPlaceholderHandle(p.user)?"":p.user,group:"Accounts",icon:platChip(basePlatform(p.name)),
     run:()=>{openSection("accounts");document.getElementById("acc-search").value=p.name;renderAccounts();}}));
   outreach.forEach(o=>items.push({label:o.brand,sub:OUT_LABEL[o.status]+(isDue(o)?", follow-up due":""),
-    where:"Brand",run:()=>{openSection("outreach");document.getElementById("o-search").value=o.brand;renderOutreach();}}));
+    group:"Brands",icon:avaChip(o.brand),run:()=>{openSection("outreach");document.getElementById("o-search").value=o.brand;renderOutreach();}}));
   /* Cycle 36 (890): folded text aik dafa banta hai, har keystroke
      par 5,000 label dobara fold nahi hotay */
-  items.forEach(x=>{x.folded=searchFold(x.label+" "+(x.sub||"")+" "+x.where);});
+  items.forEach(x=>{x.folded=searchFold(x.label+" "+(x.sub||"")+" "+x.group);});
   return items;
 }
 function renderCmd(){
   const q=searchFold(cmdInput.value.trim()); /* Cycle 26 (682) */
   if(!cmdCache)cmdCache=cmdData();
-  cmdItems=cmdCache.filter(x=>!q||(x.folded||"").includes(q)).slice(0,30); /* Cycle 36 (890) */
+  /* With nothing typed, show only where to go and what to do. Posts, accounts and brands appear once you type. */
+  cmdItems=cmdCache.filter(x=>q?(x.folded||"").includes(q):(x.group==="Go to"||x.group==="Actions")).slice(0,30); /* Cycle 36 (890) */
   cmdActive=Math.min(cmdActive,Math.max(0,cmdItems.length-1));
-  cmdList.innerHTML=cmdItems.length?cmdItems.map((x,i)=>
-    `<button type="button" id="cmd-opt-${i}" class="cmd-item${i===cmdActive?" active":""}" role="option" aria-selected="${i===cmdActive}" data-i="${i}">
-      <span>${esc(x.label)}${x.sub?`<span class="sub2">${esc(x.sub)}</span>`:""}</span>
-      <span class="where">${esc(x.where)}</span></button>`).join("")
+  let last="";
+  cmdList.innerHTML=cmdItems.length?cmdItems.map((x,i)=>{
+    const head=x.group!==last?`<div class="cmd-group" role="presentation">${esc(x.group)}</div>`:"";last=x.group;
+    return head+`<button type="button" id="cmd-opt-${i}" class="cmd-item${i===cmdActive?" active":""}" role="option" aria-selected="${i===cmdActive}" data-i="${i}">
+      <span class="cmd-ic" aria-hidden="true">${x.icon||""}</span>
+      <span class="cmd-tx">${esc(x.label)}${x.sub?`<span class="sub2">${esc(x.sub)}</span>`:""}</span>
+      <kbd class="cmd-enter" aria-hidden="true">Enter</kbd></button>`;}).join("")
     :'<div class="cmd-empty">No results. Try a word from a post, a brand name, or a section.</div>';
   cmdList.querySelectorAll(".cmd-item").forEach(b=>b.addEventListener("click",()=>runCmd(+b.dataset.i)));
   if(cmdItems.length)cmdInput.setAttribute("aria-activedescendant","cmd-opt-"+cmdActive);
   else cmdInput.removeAttribute("aria-activedescendant");
+  const act=document.getElementById("cmd-opt-"+cmdActive);if(act&&cmdDlg.open)act.scrollIntoView({block:"nearest"});
 }
 function runCmd(i){const x=cmdItems[i];if(!x)return;cmdDlg.close();x.run();}
-function openCmd(){cmdInput.value="";cmdActive=0;cmdCache=null;renderCmd();cmdDlg.showModal();cmdInput.focus();}
+function openCmd(){cmdInput.placeholder="Search or jump to";
+  if(!cmdDlg.querySelector(".cmd-foot"))cmdDlg.insertAdjacentHTML("beforeend",'<div class="cmd-foot" aria-hidden="true"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>');
+  cmdList.classList.remove("cmd-in");void cmdList.offsetWidth;cmdList.classList.add("cmd-in");setTimeout(()=>cmdList.classList.remove("cmd-in"),700);
+  cmdInput.value="";cmdActive=0;cmdCache=null;renderCmd();cmdDlg.showModal();cmdInput.focus();}
 document.getElementById("cmd-open").addEventListener("click",openCmd);
+document.querySelectorAll('button[data-s="accounts"]').forEach(b=>b.addEventListener("click",()=>requestAnimationFrame(playAccAnim)));
+["acc-group","acc-conn"].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener("change",()=>requestAnimationFrame(playAccAnim));});
 /* Notifications panel (reel Df8Nh5iBFPO pattern): Needs you pehle,
    severity label, unread dot, tabs. Data asal inbox/follow-up/ready se. */
 let notifTab="all";
@@ -5572,7 +5596,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,whatsappConnect,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,whatsappConnect,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

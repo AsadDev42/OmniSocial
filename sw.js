@@ -1,7 +1,7 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v76"; /* 2026-12-20: sticky analytics table, analytics from your own posts, own date picker, phone tab bar, compact calendar, one control size, live countdown */
+const CACHE = "omnisocial-v77"; /* 2026-12-20: sticky analytics table, analytics from your own posts, own date picker, phone tab bar, compact calendar, one control size, live countdown */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js", "./vendor/gsap.min.js", "./theme.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",

@@ -312,7 +312,6 @@
   <section id="s-accounts" class="section">
     <h2 class="pagetitle">Accounts</h2>
     <p class="sub">Your handles, notes and connection status.</p>
-    <div class="seg acc-switch" role="tablist" aria-label="Accounts"><button type="button" class="chipbtn" role="tab" aria-pressed="true" data-act="openSection" data-ev="click" data-args='["accounts"]'>Your accounts</button><button type="button" class="chipbtn" role="tab" aria-pressed="false" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect a platform</button></div>
     <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by platform group" data-act="renderAccounts" data-ev="change"><option value="">All groups</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Chat</option></select>
       <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected / marked</option><option value="disconnected">Not yet</option></select>
       <span class="resultcount" id="acc-count" role="status"></span></div>
