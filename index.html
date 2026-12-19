@@ -40,6 +40,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <aside>
   <div class="logo">OmniSocial</div>
+  <button type="button" id="create-post" data-act="openSection" data-ev="click" data-args='["composer"]'>+ Create post</button>
   <button type="button" id="cmd-open" aria-haspopup="dialog"><span class="cmd-label">Search or take action</span><span class="cmd-keys">Ctrl K</span></button>
   <nav id="nav" aria-label="Tool sections">
     <div class="navgroup">Daily work</div>
@@ -97,7 +98,7 @@
 
   <section id="s-composer" class="section">
     <h2 class="pagetitle">Write a post</h2>
-    <p class="sub">Write the caption, pick the platform, account and time, then add the post to the queue. Until an account connection is confirmed, you copy the caption and paste it into the platform yourself.</p>
+    <p class="sub">Write the caption, pick the platform and time, then add it to the queue.</p>
     <div class="composer">
       <div>
         <span class="flabel" id="platform-label">Platform</span>
@@ -105,9 +106,9 @@
         <div class="field mw420"><label class="flabel" for="p-account">Account</label>
           <select id="p-account" aria-label="Account to post from"></select>
           <p class="hintline" id="account-hint"></p></div>
-        <div class="field"><span class="flabel">Also post to (cross-post)</span>
+        <div class="field"><details class="crosspost"><summary>Also post to other platforms</summary>
           <div class="chips" id="cross-chips" role="group" aria-label="Cross-post platforms"></div>
-          <p class="hintline">Tick another platform to queue a copy there as well. If the caption is over that platform limit, OmniSocial skips that copy and tells you.</p></div>
+          <p class="hintline">Tick a platform to queue a copy there too.</p></details></div>
         <label class="flabel" for="p-text">Caption</label>
         <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="Example: The first line states the result. The next lines show the steps, the cost, or the proof."></textarea>
         <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
@@ -186,7 +187,7 @@
   </section>
 
   <section id="s-queue" class="section">
-    <h2 class="pagetitle">Queue</h2><p class="sub">Every draft, Ready post and posted item, grouped by day. Drag to reorder, or use the up and down buttons on the keyboard. Your order is saved.</p>
+    <h2 class="pagetitle">Queue</h2><p class="sub">Drafts, Ready and posted posts, grouped by day. Drag to reorder.</p>
     <button type="button" class="ghost small qfilter-btn" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filter</button>
     <div class="toolbar" id="q-toolbar">
       <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts ( / )" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
@@ -315,7 +316,7 @@
 
   <section id="s-analytics" class="section">
     <h2 class="pagetitle">Analytics</h2>
-    <p class="sub">Totals from the latest record for each account, then the platform with the most followers, then every record. Each number shows its date and whether you typed it or a connected account supplied it.</p>
+    <p class="sub">Followers, reach and engagement per account, with the date of each record.</p>
     <div id="an-insight" class="an-insight" role="status"></div>
     <div class="an-range" role="group" aria-label="Time range">
       <button type="button" class="chipbtn" data-range="7" aria-pressed="false" data-act="setAnalyticsRange" data-ev="click" data-args='[7]'>7 days</button>

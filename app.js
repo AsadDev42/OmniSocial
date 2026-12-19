@@ -2702,11 +2702,11 @@ function renderAnalytics(){
       const rate=tot("reach")>0?Math.round(tot("engagement")/tot("reach")*1000)/10:null;
       insEl.innerHTML=`<b>${esc(top.def.name)} has the most followers in the latest records: ${fmtNum(top.latest.followers)}.</b><span>${grow?esc(grow.def.name)+" grew most since its previous record, +"+fmtNum(grow.growth.diff)+". ":""}${rate!==null?"Engagement is "+rate+"% of reach across the latest records.":""}</span>`;}}
   const cardOrder=data.slice().sort((a,b)=>(b.latest&&!b.stale?1:0)-(a.latest&&!a.stale?1:0)||(b.latest?b.latest.followers:-1)-(a.latest?a.latest.followers:-1));
-  cardsEl.innerHTML=cardOrder.map(({def,account,key,series,latest,growth,stale})=>{
+  let emptyShown=0;const visibleCards=cardOrder.filter(x=>x.latest||++emptyShown<=8);cardsEl.innerHTML=visibleCards.map(({def,account,key,series,latest,growth,stale})=>{
     const sel=analyticsPlatform===key;
     if(!latest)return `<button type="button" class="an-card an-empty" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
       <span class="pname">${esc(def.name)}${account?" — "+esc(account):""}</span>
-      <span class="nodata dblock">No record yet. Select this card, then add the first numbers below.</span></button>`;
+      <span class="nodata dblock">No record yet. Select to add numbers.</span></button>`;
     const rate=latest.reach>0?Math.round(latest.engagement/latest.reach*1000)/10:null;
     return `<button type="button" class="an-card" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
       <span class="pname">${esc(def.name)}${account?" — "+esc(account):""}</span>

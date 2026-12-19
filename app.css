@@ -1501,3 +1501,151 @@ nav .count:empty{display:none}
   .sidefoot{display:none}
 }
 .more-actions summary{white-space:nowrap}
+
+/* ============================================================
+   White SaaS redesign (2026-12-19, Asad: dull + AI slop, still fail)
+   Problem: washed-out beige, primary rang ka matlab toota, onboarding
+   hero poori screen, KPI dull strip, text ki deewar, cards repeat.
+   Direction: purani white theme + ek violet brand rang, asal SaaS
+   density (Buffer/Vista pattern), rang sirf action/status/platform se.
+   Gradient/badge/box slop nahi. Animations rakhi, transform/opacity par.
+   ============================================================ */
+body{background:var(--color-bg)}
+main{max-width:1280px;padding:28px 36px 64px}
+h1,.pagetitle{font-size:28px;font-weight:650;letter-spacing:-.02em;line-height:1.15;color:var(--color-text)}
+.sub{font-size:14px;margin:6px 0 22px;max-width:56ch;color:var(--color-text-secondary)}
+.sectitle{font-size:16px;font-weight:650;margin:28px 0 12px}
+.hintline{font-size:13px;color:var(--color-text-muted);line-height:1.5}
+/* Sidebar: white anchor, logo mark, ek primary Create button */
+aside{background:var(--color-surface-deep);border-right:1px solid var(--color-border)}
+.logo{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:-.02em}
+.logo::before{content:"";width:28px;height:28px;border-radius:8px;background:var(--button-primary-bg);flex:none;box-shadow:0 4px 12px color-mix(in srgb,var(--button-primary-bg) 40%,transparent)}
+#create-post{width:calc(100% - 8px);margin:0 4px 14px;min-height:44px;border:0;border-radius:10px;background:var(--button-primary-bg);color:var(--button-primary-text);font:inherit;font-size:14px;font-weight:650;cursor:pointer;box-shadow:0 6px 16px color-mix(in srgb,var(--button-primary-bg) 32%,transparent);transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
+#create-post:hover{background:var(--button-primary-bg-hover);transform:translateY(-1px)}
+#create-post:active{transform:scale(.98)}
+#cmd-open{background:var(--color-surface);border:1px solid var(--color-border);color:var(--color-text-muted);border-radius:10px;box-shadow:none}
+#cmd-open .cmd-keys{background:var(--color-surface-raised);border-radius:6px;padding:1px 6px;font-size:12px}
+nav button{min-height:38px;border-radius:9px;font-size:14px;color:var(--color-text-secondary)}
+nav button:hover{background:var(--color-surface-raised);color:var(--color-text)}
+nav button.active{background:var(--ui-tint);color:var(--color-accent-hover);font-weight:650;box-shadow:inset 0 0 0 1px var(--ui-border)}
+nav button.active .navicon{color:var(--color-accent)}
+nav .count{background:var(--color-surface-raised);color:var(--color-text-secondary);font-weight:600}
+nav button.active .count{background:var(--color-accent);color:var(--color-on-accent)}
+.navgroup{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--color-text-muted);padding-top:18px}
+/* Buttons: primary hamesha violet, ghost white, plain sirf halka kaam */
+button.btn,a.btn{background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:10px;min-height:42px;padding:0 20px;font-weight:650;box-shadow:0 6px 16px color-mix(in srgb,var(--button-primary-bg) 30%,transparent)}
+button.btn:hover,a.btn:hover{background:var(--button-primary-bg-hover)}
+button.ghost,a.ghost{background:var(--color-surface);border:1px solid var(--color-border-strong);color:var(--color-text);border-radius:10px;min-height:42px;font-weight:550;box-shadow:var(--ui-shadow)}
+button.ghost:hover,a.ghost:hover{border-color:var(--color-accent);color:var(--color-accent-hover);background:var(--ui-tint)}
+.chipbtn{background:var(--color-surface);border:1px solid var(--color-border-strong);border-radius:999px;min-height:38px;padding:0 14px;font-size:13.5px;font-weight:550;color:var(--color-text-secondary)}
+.chipbtn:hover{border-color:var(--color-accent);color:var(--color-text)}
+.chipbtn[aria-pressed="true"]{background:var(--button-primary-bg);border-color:var(--button-primary-bg);color:var(--color-on-accent);font-weight:650}
+/* Onboarding: hero nahi, slim strip. Lamba text gaya, steps chips mein */
+.onboard{background:var(--color-surface);border:1px solid var(--ui-border);border-radius:14px;padding:14px 18px;margin-bottom:20px;box-shadow:var(--shadow-card)}
+.onboard h2{font-size:14px;font-weight:650;display:inline}
+.onboard>p{display:none}
+.onboard ol{display:flex;gap:10px;flex-wrap:wrap;list-style:none;margin:10px 0 0;padding:0}
+.onboard li{flex:1 1 200px;display:flex;align-items:center;gap:10px;border:1px solid var(--color-border);border-radius:10px;padding:10px 12px;background:var(--color-surface-deep)}
+.onboard li .step b{font-size:13.5px}
+.onboard li .step span{display:none}
+.onboard li.done{opacity:.75}
+.onboard li .ghost{margin-left:auto;background:var(--button-primary-bg);color:var(--color-on-accent);border:0;font-weight:650;min-height:36px;padding:0 14px}
+.onboard .row{margin-top:8px}
+.onboard .plain{font-size:13px}
+/* KPI: asal cards, number hero, label saaf, hot haal rang+lafz */
+.strip,#dash-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;background:transparent;border:0;box-shadow:none;margin-bottom:8px}
+.strip>div,#dash-stats>div{background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow-card);transition:transform var(--duration-base) var(--ease),box-shadow var(--duration-base) var(--ease)}
+.strip>div:hover{transform:translateY(-2px);box-shadow:var(--shadow-lift)}
+.strip .n,#dash-stats .n{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.strip .l{font-size:13px;color:var(--color-text-secondary);margin-top:6px;text-transform:none;letter-spacing:0}
+.strip .hot{border-color:color-mix(in srgb,var(--color-warning) 45%,var(--color-border));background:color-mix(in srgb,var(--color-warning) 7%,var(--color-surface))}
+.strip .hot .n{color:var(--color-warning)}
+/* Rows: white cards, repeat nahi lagtay, actions button lagtay hain */
+.list{border-top:0;display:flex;flex-direction:column;gap:10px}
+.list .item,.item{background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow-card)}
+.item:hover{border-color:var(--ui-border);transform:translateY(-1px);box-shadow:var(--shadow-lift)}
+.item .meta{font-size:13px;color:var(--color-text-secondary);gap:8px;align-items:center}
+.item .text{font-size:14.5px;line-height:1.55}
+.item .acts .plain,.item .acts .ghost{min-height:36px;padding:0 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);font-size:13px;font-weight:550;color:var(--color-text-secondary)}
+.item .acts .plain:hover{border-color:var(--color-accent);color:var(--color-accent-hover)}
+.badge{border-radius:999px;padding:2px 10px;font-size:12px;font-weight:650}
+.badge.ready{background:color-mix(in srgb,var(--color-success) 14%,var(--color-surface));color:var(--color-success)}
+.badge.review{background:var(--ui-tint);color:var(--color-accent-hover)}
+.badge.draft,.badge.due{background:color-mix(in srgb,var(--color-warning) 16%,var(--color-surface));color:var(--color-warning)}
+.badge.posted{background:var(--color-surface-raised);color:var(--color-text-secondary)}
+.empty{background:var(--color-surface);border:1px dashed var(--color-border-strong);border-radius:14px;padding:28px;text-align:center;color:var(--color-text-secondary)}
+.empty b{color:var(--color-text)}
+/* Dashboard rail: best times card, hierarchy saaf */
+.dash{gap:28px}
+.rail .times{background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:8px 16px;box-shadow:var(--shadow-card)}
+.times div{padding:10px 0}
+.rail .sectitle{margin-top:28px}
+.rail .sectitle:first-child{margin-top:28px}
+/* Composer: caption hero card, side settings card, preview card */
+.composer{gap:24px}
+#p-text{background:var(--color-surface);border:1px solid var(--color-border-strong);border-radius:14px;padding:18px;font-size:16px;min-height:180px;box-shadow:var(--shadow-card)}
+#p-text:focus{border-color:var(--color-accent)}
+.composer .side{background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:18px;box-shadow:var(--shadow-card)}
+.previewbox{background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:18px;margin-top:16px;box-shadow:var(--shadow-card)}
+input,select,textarea{background:var(--input-bg);border:1px solid var(--color-border-strong);border-radius:10px;min-height:42px}
+input:focus,select:focus,textarea:focus{border-color:var(--color-accent);outline:2px solid color-mix(in srgb,var(--color-accent) 35%,transparent);outline-offset:1px}
+label.flabel,.flabel{font-size:13px;font-weight:650;color:var(--color-text);text-transform:none;letter-spacing:0}
+/* Toolbar/chips: ek row hierarchy, sticky saaf */
+.toolbar{background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:12px;box-shadow:var(--shadow-card);gap:10px}
+.qfilter-btn{display:none}
+/* Calendar: white cells, today violet ring, chip parhi jaye */
+.cal{background:var(--color-border);border-radius:14px;box-shadow:var(--shadow-card)}
+.cal .head{background:var(--color-surface-deep);font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em}
+.cal .day{background:var(--color-surface);min-height:104px}
+.cal .day.blank{background:var(--color-surface-deep);opacity:.55}
+.cal .day.today{background:var(--ui-tint);box-shadow:inset 0 0 0 2px var(--color-accent)}
+.cal .day.today .dnum{color:var(--color-accent-hover);font-weight:700}
+.cal .chip{background:var(--ui-tint);border:1px solid var(--ui-border);color:var(--color-text);border-radius:8px;padding:4px 8px;font-size:12.5px;min-height:0}
+/* Analytics: KPI cards, platform rows card, empty banner CTA jaisa */
+.an-insight{background:var(--ui-tint);border:1px solid var(--ui-border);border-radius:14px}
+.an-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px}
+.an-kpis>div{background:var(--color-surface)!important;border:1px solid var(--color-border)!important;border-radius:14px!important;padding:16px 18px!important;box-shadow:var(--shadow-card)!important}
+.an-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.an-grid>*{background:var(--color-surface)!important;border:1px solid var(--color-border)!important;border-radius:14px!important;padding:16px!important;box-shadow:var(--shadow-card)!important}
+.an-grid>*:hover{border-color:var(--ui-border)!important;transform:translateY(-2px)}
+/* Panel/dialog/toast depth */
+.panel{border-radius:14px;box-shadow:var(--shadow-card)}
+dialog.cmd,dialog.ask,dialog#shortcuts{border-radius:16px;box-shadow:var(--shadow-lift)}
+#toast{background:var(--color-text);color:var(--color-surface);border-radius:12px}
+/* Skeleton (tip: loading state) shimmer transform/opacity par */
+.skeleton{border-radius:12px;background:var(--color-surface-raised);min-height:72px;animation:skeletonPulse 1.2s var(--ease) infinite alternate}
+@keyframes skeletonPulse{from{opacity:.55}to{opacity:1}}
+/* Dark: elevation saaf, text contrast upar */
+:root[data-theme=dark] aside{background:#101014}
+:root[data-theme=dark] .item,:root[data-theme=dark] .strip>div,:root[data-theme=dark] .panel{background:#1b1b1f;border-color:rgba(255,255,255,.10)}
+:root[data-theme=dark] main{background:#141417}
+/* Mobile: asal kaam pehle, bottom nav white + violet active, safe padding */
+#bottomnav{background:var(--color-surface);border-top:1px solid var(--color-border);box-shadow:0 -6px 24px rgba(40,30,70,.08)}
+#bottomnav button{color:var(--color-text-secondary);font-weight:550}
+#bottomnav button.active{background:var(--ui-tint);color:var(--color-accent-hover);font-weight:700;box-shadow:inset 0 3px 0 var(--color-accent)}
+@media(max-width:1100px){.strip,#dash-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+  main{padding:20px 16px calc(96px + env(safe-area-inset-bottom))}
+  h1,.pagetitle{font-size:24px}
+  .sub{margin-bottom:16px}
+  aside{background:var(--color-surface);padding:12px 16px}
+  #create-post{display:none}
+  .strip,#dash-stats{grid-template-columns:1fr 1fr;gap:10px}
+  .strip>div:first-child{grid-column:1/-1}
+  .onboard li{flex:1 1 100%}
+  .an-kpis{grid-template-columns:1fr 1fr!important}
+  .item{padding:14px}
+  .composer-actions{bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+/* Round 2 khud-audit fixes: onboard row, queue filter duplicate,
+   cross-post wall band, analytics repeat kam */
+.onboard li{flex-direction:row;align-items:center;min-height:56px}
+.onboard li .step{flex:1}
+.onboard .done-mark{margin-left:auto;color:var(--color-success);font-weight:650;font-size:13px}
+#s-queue .qfilter-btn{display:none}
+.crosspost summary{cursor:pointer;font-size:13px;font-weight:650;color:var(--color-accent-hover);min-height:36px;display:flex;align-items:center}
+.crosspost .chips{margin-top:8px}
+.an-empty{opacity:.8}
+.an-empty .nodata{font-size:13px;color:var(--color-text-muted)}
+@media(max-width:760px){#s-queue .qfilter-btn{display:inline-flex}}
+.cal .chip{white-space:normal;text-align:left;line-height:1.4;overflow:hidden}
