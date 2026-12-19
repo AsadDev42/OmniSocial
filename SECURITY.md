@@ -31,7 +31,7 @@ hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
 - **Tracking**: koi analytics, cookie ya pixel nahi.
 - **Load-time sanitize**: purana ya kharab localStorage load par bhi wahi
   whitelist/safe-link check se guzarta hai jo import par lagta hai.
-- **Service worker** (cache v59): sirf apni site ki app-shell files cache
+- **Service worker** (cache v61): sirf apni site ki app-shell files cache
   karta hai (offline ke liye), sirf kamyab (ok) jawab cache hota hai,
   backend API (`/api/`) aur health check kabhi cache nahi hotay aur unhein
   haath bhi nahi lagata, bahir ki request ko bhi nahi. Data kahin nahi bhejta.
@@ -83,3 +83,10 @@ GitHub repo par issue kholo: https://github.com/AsadDev42/OmniSocial
   account, Disconnect) ab red hain taake galti se click na ho.
 - File picker styled label hai; file wahi purani 1.5 MB had aur
   type check se guzarti hai. Inline style nahi, CSP waisi hi hai.
+
+## 2026-12-19 Today purana design wapas + spacing system (cache v61)
+- Today ke purane KPI cards wapas (bara number, right-top ring/bars,
+  rang wali top strip), AI assistant Today ke top par wapas.
+- Count-up bug fix: "0/22" ab 22 nahi banta.
+- Har select custom chevron right inset 14px, padding-right 42px,
+  label-control gap 8px. Analytics design nahi chheda, logo PR116 wala hi hai.

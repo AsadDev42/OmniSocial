@@ -844,12 +844,16 @@ function renderDash(){
     posts.length?plural(posts.length,"post","posts")+" in queue, none Ready yet.":
     "No posts yet. Write the first one.");
   const connDone=backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount();
+  /* Asad 2026-12-19: purane Today cards wapas — bara number,
+     label neeche, supporting ring/bars right-top, rang wali top
+     strip. Hero violet card wala design pasand nahi aya. */
+  const totalPosts=counts.ready+counts.draft+counts.review;
   document.getElementById("dash-stats").innerHTML=`
-    <div class="hero-kpi"><div class="l">Posts ready to publish</div><div class="n">${counts.ready}</div><div class="hero-sub">${counts.ready?plural(counts.ready,"post","posts")+" waiting in the queue":"Write one, give it a date, mark it Ready"}</div></div>
-    <div class="${due?"hot":""}"><span class="kpi-dot dot-coral" aria-hidden="true"></span><div class="n">${due}</div><div class="l">Follow-up due</div></div>
-    <div><span class="kpi-dot dot-cyan" aria-hidden="true"></span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
-    <div><span class="kpi-dot dot-pink" aria-hidden="true"></span><div class="n">${counts.review}</div><div class="l">In review</div></div>
-    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}"><span class="kpi-dot dot-lime" aria-hidden="true"></span><div class="n">${connDone}<span class="n-of">/${PLATFORMS.length}</span></div><div class="l">${backend.token?"Accounts connected":"Accounts marked connected"}</div></div>`;
+    <div>${ringChip(counts.ready,totalPosts||counts.ready,"Posts ready")}<div class="n">${counts.ready}</div><div class="l">Posts ready</div></div>
+    <div class="${due?"hot":""}">${barsChip([due,counts.ready,counts.review],"Follow-up due")}<div class="n">${due}</div><div class="l">Follow-up due</div></div>
+    <div><span class="sup sup-letter" aria-hidden="true">D</span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
+    <div><span class="sup sup-letter sup-letter-pink" aria-hidden="true">R</span><div class="n">${counts.review}</div><div class="l">In review</div></div>
+    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}">${ringChip(connDone,PLATFORMS.length,"Accounts connected")}<div class="n">${connDone}</div><div class="l">${backend.token?"Accounts connected":"Accounts marked as connected"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):
     '<div class="empty"><b>No posts yet.</b> Write the first one and give it a date.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
@@ -868,7 +872,7 @@ function renderDash(){
 function countUp(root){
   if(!root||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   root.querySelectorAll(".n").forEach(el=>{
-    const target=parseInt(String(el.textContent).replace(/[^0-9-]/g,""),10);
+    if(el.querySelector(".n-of"))return;const target=parseInt(String(el.childNodes[0]?.textContent||"").replace(/[^0-9-]/g,""),10);
     if(!isFinite(target)||target<=0||target>999999)return;
     const t0=performance.now(),dur=520;
     const tick=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);

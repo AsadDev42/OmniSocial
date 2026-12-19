@@ -2843,3 +2843,58 @@ nav button.active .count{background:#fff;color:#5b21b6}
   #connect-list .title .meta-text{flex:1 1 100%;min-width:0}
   #accounts .title .badge{flex:1 1 100%}
 }
+
+/* Asad 2026-12-19: purana Today wapas. Vibrant lavender base,
+   4+1 KPI cards bara number + right-top supporting element +
+   rang wali top strip. Analytics design nahi chheda. */
+body{background:#f4f1fb}
+[data-theme="dark"] body{background:var(--color-bg)}
+aside{background:#efebfa}
+[data-theme="dark"] aside{background:var(--color-surface)}
+#dash-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:20px 0}
+#dash-stats>div{position:relative;overflow:hidden;background:var(--color-surface);
+  border:1px solid #e3e0ee;border-radius:14px;padding:18px;box-shadow:none!important}
+#dash-stats>div::before{content:"";position:absolute;top:0;left:0;right:0;height:4px}
+#dash-stats>div:nth-child(1)::before{background:var(--role-brand)}
+#dash-stats>div:nth-child(2)::before{background:#84cc16}
+#dash-stats>div:nth-child(3)::before{background:#f43f5e}
+#dash-stats>div:nth-child(4)::before{background:#06b6d4}
+#dash-stats>div:nth-child(5)::before{background:#f97316}
+#dash-stats .n{font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1;
+  font-variant-numeric:tabular-nums;padding-right:64px}
+#dash-stats .l{margin-top:8px;font-size:14px;color:var(--color-text-secondary)}
+#dash-stats>div>.sup{position:absolute;top:14px;right:14px}
+.sup-letter{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;
+  border-radius:999px;background:#fff7ed;color:#c2410c;font-size:12px;font-weight:800}
+.sup-letter-pink{background:#fdf2f8;color:#be185d}
+[data-theme="dark"] .sup-letter{background:#431407;color:#fdba74}
+[data-theme="dark"] .sup-letter-pink{background:#500724;color:#f9a8d4}
+#dash-stats>div.hot{border-color:#fdba74;background:#fff7ed}
+[data-theme="dark"] #dash-stats>div.hot{background:#431407}
+.ai-assistant{margin:16px 0}
+@media(max-width:1100px){#dash-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){#dash-stats{grid-template-columns:1fr 1fr;gap:10px}
+  #dash-stats>div{padding:14px}#dash-stats .n{font-size:30px}}
+
+/* Spacing system (Asad 2026-12-19): dropdown arrow label/border
+   se juda nahi hoga. Har select custom chevron, right inset 14px,
+   text ke liye padding-right 42px. Label-control gap 8px,
+   icon-label gap 10px, control padding-inline 14px. */
+select{appearance:none;-webkit-appearance:none;
+  padding:0 42px 0 14px!important;min-height:48px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236d28d9' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center;background-size:16px}
+[data-theme="dark"] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c4b5fd' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+#platform-dd-btn{padding:0 14px 0 16px;gap:10px;border-radius:12px}
+#platform-dd-label{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#platform-dd-btn svg{width:16px;height:16px;margin-inline-start:auto;flex:none}
+.platform-dd-count:empty{display:none}
+label.flabel,span.flabel{display:block;margin:0 0 8px}
+.field{margin-bottom:16px}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),textarea{padding-inline:14px}
+.btn,.ghost{gap:8px}
+nav button{gap:10px}
+.item .title{gap:8px}
+.chipbtn{gap:8px}
+details>summary{gap:8px}
+#dash-stats>div::before{content:""!important}
