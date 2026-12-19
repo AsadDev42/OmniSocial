@@ -2511,3 +2511,60 @@ button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav butt
 :root[data-theme="dark"] .mark-light{display:none}
 :root[data-theme="dark"] .mark-dark{display:block}
 .logo-mark{border-radius:0}
+
+/* AI Assistant consistency (Asad, 2026-12-19): baqi platform jaisa ek system.
+   Double card khatam, button 12px, chips pill, cards 14px, vibrant palette,
+   BoardUI sense, shadow nahi, text trim. UI/UX Pro Max check. */
+.chat-shell{border:0;background:transparent;border-radius:0}
+.chat-side,.chat-main{border:1.5px solid var(--color-border);border-radius:var(--radius-card);
+  background:var(--color-surface)}
+.chat-side{border-top:4px solid var(--vz-violet)}
+.chat-main{border-top:4px solid var(--vz-coral)}
+.chat-side:hover,.chat-main:hover{border-color:var(--vz-violet)}
+.chat-new,#chat-send{background:var(--vz-violet);color:white;border:1px solid var(--vz-violet);
+  border-radius:var(--radius-button);min-height:44px;font-weight:700;box-shadow:none}
+.chat-new:hover,#chat-send:hover{background:var(--vz-violet-deep);border-color:var(--vz-violet-deep)}
+.chat-new:focus-visible,#chat-send:focus-visible,.chat-suggest .chipbtn:focus-visible,
+.chat-hist-open:focus-visible,.chat-hist-del:focus-visible{outline:2px solid var(--vz-violet);outline-offset:2px}
+.chat-history-label{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--color-text-muted)}
+.chat-hist-item{border-radius:var(--radius-button);min-height:44px}
+.chat-hist-item.active{background:var(--bu-violet-bg);border-color:var(--vz-violet)}
+.chat-hist-item.active .chat-hist-open{color:var(--bu-violet-tx);font-weight:700}
+.chat-hist-empty{background:var(--bu-violet-bg);color:var(--bu-violet-tx);border-radius:var(--radius-card);
+  padding:12px;font-size:13px;font-weight:600}
+.chat-empty .sup-ava{width:56px;height:56px;font-size:16px;font-weight:800;background:var(--vz-violet);color:white;
+  border-radius:50%;transition:transform .22s cubic-bezier(.34,1.8,.64,1)}
+.chat-empty:hover .sup-ava{transform:translateY(-4px) scale(1.1) rotate(-3deg)}
+.chat-empty b{font-size:20px;font-weight:750;letter-spacing:-.02em}
+.chat-empty span{color:var(--color-text-muted);font-size:14px}
+.chat-empty .chat-plat-row{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:6px}
+.chat-empty .chat-plat-row .sup-plat{width:34px;height:34px;border-radius:10px;transition:transform .22s cubic-bezier(.34,1.8,.64,1)}
+.chat-empty .chat-plat-row .sup-plat:hover{transform:translateY(-4px) scale(1.12) rotate(-3deg)}
+.chat-msg .sup-ava{background:var(--vz-violet);color:white;font-weight:800}
+.chat-msg.user .sup-ava{background:var(--vz-coral);color:white}
+.chat-bubble{border-radius:var(--radius-card);border:1.5px solid var(--color-border);background:var(--color-surface)}
+.chat-msg.user .chat-bubble{background:var(--bu-violet-bg);border-color:var(--vz-violet);color:var(--color-text)}
+.chat-suggest .chipbtn{border-radius:var(--radius-pill);min-height:44px;padding:0 16px;font-weight:700;border:0}
+.chat-input-row input{border-radius:var(--radius-button);border:1.5px solid var(--color-border-strong);
+  min-height:48px;padding:0 16px;background:var(--color-surface);color:var(--color-text)}
+.chat-input-row input:focus{border-color:var(--vz-violet);outline:2px solid var(--bu-violet-bg)}
+#chat-send{min-height:48px;padding:0 24px}
+.chat-note{color:var(--color-text-muted)}
+/* Dashboard AI card bhi wahi system */
+.ai-assistant{border:1.5px solid var(--color-border);border-left:4px solid var(--vz-coral);
+  border-radius:var(--radius-card);background:var(--color-surface)}
+.ai-assistant .sup-ava{background:var(--vz-violet);color:white;font-weight:800}
+.ai-row input{border-radius:var(--radius-button);border:1.5px solid var(--color-border-strong);min-height:48px}
+.ai-row input:focus{border-color:var(--vz-violet);outline:2px solid var(--bu-violet-bg)}
+.ai-row .btn{border-radius:var(--radius-button);min-height:48px}
+.ai-chips .chipbtn{border-radius:var(--radius-pill);min-height:44px;font-weight:700;border:0}
+@media(max-width:760px){
+  .chat-side{border-top:4px solid var(--vz-violet)}
+  .chat-main{padding:14px}
+  .chat-suggest .chipbtn{min-height:44px}
+  #chat-send{padding:0 18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .chat-empty .sup-ava,.chat-empty .chat-plat-row .sup-plat{transition:none!important}
+  .chat-empty:hover .sup-ava,.chat-empty .chat-plat-row .sup-plat:hover{transform:none!important}
+}

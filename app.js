@@ -4575,7 +4575,8 @@ function renderAssistant(){
      </div>`).join("")
     :`<div class="chat-empty"><span class="sup sup-ava" aria-hidden="true">AI</span>
        <b>How can I help with today's work?</b>
-       <span>Ask about ready posts, follow-ups or caption ideas. I answer from your work on this device.</span></div>`;
+       <span>Ready posts, follow-ups or caption ideas.</span>
+       <span class="chat-plat-row" aria-hidden="true">${["Instagram","Facebook","LinkedIn","YouTube","TikTok"].map(n=>platChip(n)).join("")}</span></div>`;
   box.scrollTop=box.scrollHeight;
 }
 function sendChat(q){
