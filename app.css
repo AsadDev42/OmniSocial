@@ -3138,3 +3138,13 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .pp-sep{height:1px;background:var(--color-border);margin:6px 4px}
 /* Near-black brand icons (X, Threads) stay visible on dark surfaces */
 :root[data-theme="dark"] .plat-ico[style*="20, 16, 31"]{color:#e7e9ea!important}
+
+/* Calendar chips: a small rounded rectangle, icon plus time plus caption; the platform name is read aloud, not drawn */
+.cal button.chip,.cal .chip.chip-count{border-radius:8px}
+.cal button.chip{display:flex;align-items:flex-start;flex-wrap:nowrap;gap:6px;text-align:start;line-height:1.35;min-width:0}
+.cal button.chip>svg{flex:none;margin-top:2px}
+.cal button.chip .cal-plat{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Tick animation only on the row that was just toggled, never on every re-render */
+.platform-row input[type="checkbox"]:checked{animation:none}
+.platform-row.pop input[type="checkbox"]:checked{animation:checkPop .24s var(--spring,ease)}

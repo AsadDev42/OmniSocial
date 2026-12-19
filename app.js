@@ -5159,15 +5159,17 @@ async function applyTryIt(){
     const rows=PLATFORM_DEFS.filter(p=>!q||p.name.toLowerCase().includes(q)).sort((a,b)=>rank(a.name)-rank(b.name));
     box.innerHTML=rows.length?rows.map(p=>{
       const on=p.name===cur||crossSel.has(p.name);
-      return `<label class="platform-row${on?" on":""}">
+      const pop=window.__rowPop===p.name;
+      return `<label class="platform-row${on?" on":""}${pop?" pop":""}">
         <input type="checkbox" data-cross="${esc(p.name)}" ${on?"checked":""} aria-label="Post to ${esc(p.name)}">
         <span class="platform-dot" style="background:${esc(p.color||"#888")}" aria-hidden="true"></span>
         <span class="platform-row-main"><b class="plat-name">${platChip(p.name)}${esc(p.name)}</b><span>${esc(defaultAccountFor(p.name)||p.who||"")}</span></span>
         ${p.name===cur?'<span class="badge review">Main</span>':""}
       </label>`;
     }).join(""):'<p class="hintline">No platform matches that search.</p>';
+    window.__rowPop=null;
     box.querySelectorAll("[data-cross]").forEach(c=>c.addEventListener("change",()=>{
-      window.__togglePlatformSelection(c.dataset.cross);}));
+      window.__rowPop=c.dataset.cross;window.__togglePlatformSelection(c.dataset.cross);}));
     renderPlatformChips();
   }
   window.__togglePlatformSelection=function(name){
