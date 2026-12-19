@@ -12,7 +12,7 @@ const APP = "OmniSocial";
 // id: [category, subject(data), body lines(data), ctaLabel, ctaPath]
 const TEMPLATES = {
   // Onboarding / account
-  welcome: ["onboarding", d => `Welcome to ${APP}, ${d.name || "there"}!`,
+  welcome: ["onboarding", d => `Welcome to ${APP} — connect your first account`,
     d => [`Your ${APP} account is ready.`, "Next step: connect your first social account, then schedule your first post.", "Everything stays locked until an account is connected, so your dashboard only shows real data."], "Connect an account", "/connect"],
   verify_email: ["onboarding", () => `Verify your ${APP} email`,
     d => [`Tap the button below to verify ${d.email || "your email"} and secure your account.`, "This link expires in 24 hours. If you did not sign up, ignore this email."], "Verify email", "/verify"],
@@ -40,7 +40,7 @@ const TEMPLATES = {
           "Nothing was posted. Fix the issue and retry from the queue; the draft is safe."], "Fix and retry", "/queue"],
   post_reminder: ["posts", d => `Reminder: post goes out ${d.when || "soon"}`,
     d => [`Your scheduled post publishes ${d.when || "soon"}${d.platforms ? " on " + d.platforms : ""}.`, "Last chance to edit it before it goes live."], "Review post", "/queue"],
-  queue_empty: ["posts", () => "Your queue is empty",
+  queue_empty: ["posts", () => "Your queue is empty — schedule your next post",
     () => ["No posts are scheduled. Keep your pages active: schedule the next post in one minute."], "Create a post", "/compose"],
   best_time_tip: ["posts", d => `Best time to post${d.platform ? " on " + d.platform : ""}: ${d.when || "today"}`,
     d => [`Your audience is most active ${d.when || "at this time"}.`, "Schedule now and let OmniSocial publish at the best moment."], "Schedule post", "/compose"],
@@ -148,11 +148,18 @@ function render(id, data = {}) {
   const url = data.ctaUrl || (base + ctaPath);
   const text = [`Hi ${data.name || "there"},`, "", ...body, "", `${ctaLabel}: ${url}`, "",
     `— Team ${APP}`, "You get this email because it is your sign-in email for OmniSocial. Manage notifications in Settings > Email."].join("\n");
-  const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#111">`
-    + `<h2 style="margin:0 0 12px">${esc(APP)}</h2><p>Hi ${esc(data.name || "there")},</p>`
-    + body.map(l => `<p>${esc(l)}</p>`).join("")
-    + `<p><a href="${esc(url)}" style="display:inline-block;background:#111;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">${esc(ctaLabel)}</a></p>`
-    + `<p style="color:#666;font-size:13px">— Team ${APP}<br>You get this email because it is your sign-in email for OmniSocial. Manage notifications in Settings &gt; Email.</p></div>`;
+  // Design: same shadcn/ui tokens as platform/website (complete-ui.css):
+  // bg #fff, fg #111, muted #6b7280, border #e5e7eb, accent #111827,
+  // Inter/Geist, card radius 16, pill button. Copy refined (copywriting):
+  // one clear benefit per line, one CTA, no hype, no fake claims.
+  const html = `<div style="background:#f9fafb;padding:32px 16px;font-family:Inter,Geist,Arial,sans-serif">`
+    + `<div style="max-width:560px;margin:auto;background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:32px;color:#111">`
+    + `<div style="font-size:18px;font-weight:700;letter-spacing:-.02em;margin-bottom:20px">${esc(APP)}</div>`
+    + `<p style="margin:0 0 14px;font-size:15px;line-height:1.6">Hi ${esc(data.name || "there")},</p>`
+    + body.map(l => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151">${esc(l)}</p>`).join("")
+    + `<p style="margin:22px 0 6px"><a href="${esc(url)}" style="display:inline-block;background:#111827;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px">${esc(ctaLabel)}</a></p>`
+    + `<p style="margin:18px 0 0;color:#6b7280;font-size:13px;line-height:1.6">— Team ${APP}<br>You get this email because it is your sign-in email for OmniSocial. Manage notifications in Settings &gt; Email.</p>`
+    + `</div></div>`;
   return { ok:true, id, category, subject: subject(data), text, html, cta:{ label:ctaLabel, url } };
 }
 
