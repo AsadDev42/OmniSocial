@@ -40,30 +40,27 @@
 <a class="skip" href="#main">Skip to content</a>
 <aside>
   <div class="logo">OmniSocial</div>
-  <div class="tagline">Posts, replies and numbers, by account</div>
   <button type="button" id="cmd-open" aria-haspopup="dialog"><span class="cmd-label">Search or take action</span><span class="cmd-keys">Ctrl K</span></button>
   <nav id="nav" aria-label="Tool sections">
     <div class="navgroup">Daily work</div>
-    <button type="button" data-s="dashboard" class="active" aria-current="page" title="Today">Today</button>
-    <button type="button" data-s="composer" title="Write a post">Write a post<span class="count" id="nav-composer"></span></button>
-    <button type="button" data-s="queue" title="Queue">Queue<span class="count" id="nav-queue"></span></button>
-    <button type="button" data-s="calendar" title="Calendar">Calendar<span class="count" id="nav-calendar"></span></button>
-    <button type="button" data-s="outreach" title="Brand outreach">Brand outreach<span class="count" id="nav-outreach"></span></button>
-    <button type="button" id="nav-inbox" title="Inbox and replies">Inbox / replies<span class="count" id="nav-inbox-count"></span></button>
+    <button type="button" data-s="dashboard" class="active" aria-current="page" title="Today"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Today</button>
+    <button type="button" data-s="composer" title="Write a post"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Write a post<span class="count" id="nav-composer"></span></button>
+    <button type="button" data-s="queue" title="Queue"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Queue<span class="count" id="nav-queue"></span></button>
+    <button type="button" data-s="calendar" title="Calendar"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar<span class="count" id="nav-calendar"></span></button>
+    <button type="button" data-s="outreach" title="Brand outreach"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Brand outreach<span class="count" id="nav-outreach"></span></button>
+    <button type="button" id="nav-inbox" title="Inbox and replies"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg>Inbox / replies<span class="count" id="nav-inbox-count"></span></button>
     <div class="navgroup">Accounts</div>
-    <button type="button" data-s="accounts" title="My accounts">My accounts<span class="count" id="nav-accounts"></span></button>
-    <button type="button" data-s="connect" title="Connect accounts">Connect accounts<span class="count" id="nav-connect"></span></button>
-    <button type="button" data-s="analytics" title="Analytics">Analytics<span class="count" id="nav-analytics"></span></button>
-    <button type="button" data-s="competitors" title="Competitors">Competitors<span class="count" id="nav-competitors"></span></button>
+    <button type="button" data-s="accounts" title="My accounts"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>My accounts<span class="count" id="nav-accounts"></span></button>
+    <button type="button" data-s="connect" title="Connect accounts"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Connect accounts<span class="count" id="nav-connect"></span></button>
+    <button type="button" data-s="analytics" title="Analytics"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analytics<span class="count" id="nav-analytics"></span></button>
+    <button type="button" data-s="competitors" title="Competitors"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.8.2 4.8 1.7 5.5 4.8"/></svg>Competitors<span class="count" id="nav-competitors"></span></button>
     <div class="navgroup">System</div>
-    <button type="button" data-s="whatsapp" title="WhatsApp">WhatsApp<span class="count" id="nav-whatsapp"></span></button>
-    <button type="button" data-s="team" title="My team">My team<span class="count" id="nav-team"></span></button>
-    <button type="button" data-s="library" title="Library">Library<span class="count" id="nav-library"></span></button>
-    <button type="button" id="nav-settings" title="Settings">Settings</button>
+    <button type="button" data-s="whatsapp" title="WhatsApp"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.2 8L3 21l1.1-4.6A9 9 0 1 1 21 12Z"/></svg>WhatsApp<span class="count" id="nav-whatsapp"></span></button>
+    <button type="button" data-s="team" title="My team"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 5.5a3.5 3.5 0 0 1 0 6.8M17.5 15.3c2.2.6 3.6 2.1 4 4.7"/></svg>My team<span class="count" id="nav-team"></span></button>
+    <button type="button" data-s="library" title="Library"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>Library<span class="count" id="nav-library"></span></button>
+    <button type="button" id="nav-settings" title="Settings"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1Z"/></svg>Settings</button>
   </nav>
   <div class="sidefoot">
-    <span id="sync-line" role="status"><span class="syncdot" id="sync-dot"></span><span id="sync-text">Local mode: saved in this browser only</span></span><br>
-    <button type="button" class="ghost small themebtn" id="shortcuts-btn" aria-haspopup="dialog">Keyboard shortcuts (?)</button><br>
     <button type="button" class="ghost small themebtn" id="theme-toggle" aria-pressed="false">Light theme</button><br>
     <a href="website/index.html">Website</a><br><a href="help.html">Help</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
   </div>
@@ -116,10 +113,12 @@
         <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
         <div class="row composer-actions mt4">
           <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
+          <details class="more-actions"><summary>More actions</summary><div class="more-actions-menu">
           <button type="button" class="ghost" data-act="copyAllPlatforms" data-ev="click">Copy for all platforms</button>
           <button type="button" class="ghost" data-act="bestTime" data-ev="click">Use suggested time</button>
           <button type="button" class="ghost" data-act="addUtm" data-ev="click">Add UTM to link</button>
           <button type="button" class="ghost" data-act="hookHelp" data-ev="click">Improve first line</button>
+          </div></details>
           <span class="ringwrap"><svg class="ring" id="p-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"></circle><circle class="val" id="p-ring-val" cx="10" cy="10" r="8" stroke-dasharray="50.3" stroke-dashoffset="50.3"></circle></svg><span class="meta-text" id="p-count"></span></span>
           <span class="meta-text" id="draft-state" role="status"></span>
           <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel edit</button>

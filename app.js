@@ -4124,7 +4124,7 @@ setInterval(()=>{if(document.hidden||!document.getElementById("s-dashboard").cla
   if(dash.querySelector("details[open]"))return;
   renderDash();},60000);
 const shortcutsDlg=document.getElementById("shortcuts");
-document.getElementById("shortcuts-btn").addEventListener("click",()=>shortcutsDlg.showModal());
+document.getElementById("shortcuts-btn")?.addEventListener("click",()=>shortcutsDlg.showModal());
 document.getElementById("shortcuts-close").addEventListener("click",()=>shortcutsDlg.close());
 const shortcutsOff=document.getElementById("shortcuts-off");
 try{shortcutsOff.checked=localStorage.getItem("sm-shortcuts-off")==="1"}catch(e){}

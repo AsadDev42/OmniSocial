@@ -222,3 +222,14 @@
 .tagbtn{min-height:44px}
 .nav nav a.btn{min-height:44px}
 a.btn,button.btn{min-height:44px}
+
+/* 17-tip anti-slop fix layer (2026-12-19) */
+html,body{overflow-x:clip}
+.btn,.quiet,.theme-btn{white-space:nowrap;gap:.3em}
+code,kbd{font-variant-numeric:tabular-nums slashed-zero}
+:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.quote p b{display:block;text-indent:-.45em}
+.mobile-menu[open]{animation:fadeUp var(--duration-base) var(--ease)}
+header{backdrop-filter:none}
+.btn{border-radius:8px}
+.preview{border-radius:12px}
