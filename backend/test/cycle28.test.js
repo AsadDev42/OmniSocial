@@ -110,7 +110,7 @@ test('Cycle28 717/718: retry sach note, share approve wajah', async () => {
     .run(owner.user.id, post.json.id, karachiToday() + ' 09:00');
   const retry = await call('POST', `/api/queue/${post.json.id}/retry`, {}, owner.token);
   assert.strictEqual(retry.status, 200, JSON.stringify(retry.json));
-  assert.ok(retry.json.note.includes('pehle publish ho chuki'),
+  assert.ok(retry.json.note.includes('already published'),
     'publish shuda par scheduler ka jhoota wada nahi: ' + retry.json.note);
   const draft = await call('POST', '/api/posts',
     { platform: 'Instagram', text: 'nodate share28', status: 'draft' }, owner.token);
@@ -119,7 +119,7 @@ test('Cycle28 717/718: retry sach note, share approve wajah', async () => {
     { name: 'Client', decision: 'approve' });
   assert.strictEqual(approve.status, 201, JSON.stringify(approve.json));
   assert.strictEqual(approve.json.approved_applied, false);
-  assert.ok(approve.json.note.includes('date nahi'),
+  assert.ok(approve.json.note.includes('no date'),
     'approve na lagne ki wajah ati hai: ' + approve.json.note);
 });
 

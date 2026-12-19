@@ -130,8 +130,8 @@ const TEAM_PLAN_LIMITS = { free:0, mid:2, premium:Infinity };
 function teamInviteAllowed(plan, currentMembers) {
   const limit = TEAM_PLAN_LIMITS[plan] ?? 0;
   if (currentMembers >= limit) return { ok:false, code:"plan_limit", plan, limit: limit === Infinity ? "unlimited" : limit,
-    message: plan === "free" ? "Free plan mein team add nahi hota. Mid plan: 2 members, Premium: unlimited."
-      : `Plan limit reached (${limit} members). Premium mein unlimited invite hain.` };
+    message: plan === "free" ? "The Free plan cannot add team members. Mid plan: 2 members, Premium: unlimited."
+      : `Plan limit reached (${limit} members). Premium allows unlimited invites.` };
   return { ok:true, plan, limit: limit === Infinity ? "unlimited" : limit, remaining: limit === Infinity ? "unlimited" : limit - currentMembers };
 }
 // ---- Coverage summary: dawa numbers coverage rows se bante hain, hardcode nahi ----
@@ -143,7 +143,7 @@ function coverageSummary(rows = []) {
   const connected = rows.filter(r => r.connected).length;
   const claim = `${rows.length} platforms listed. Publish: ${publish.native || 0} native, ` +
     `${publish.manual_route || 0} manual_route, ${publish.unsupported || 0} unsupported. ` +
-    `Analytics live fetch: ${analytics.live || 0} (${partial} partial, follower metrics nahi), ` +
+    `Analytics live fetch: ${analytics.live || 0} (${partial} partial, no follower metrics), ` +
     `${analytics.manual_route || 0} manual_route, ${analytics.unsupported || 0} unsupported. ` +
     `DM send: ${dmSend.native || 0} native. Inbox fetch: ${inbox.native || 0} native` +
     `${inbox.webhook_only ? `, ${inbox.webhook_only} webhook_only (WhatsApp)` : ""}. ` +
@@ -160,7 +160,7 @@ function coverageSummary(rows = []) {
 function teamInviteGate({ user, plan, currentMembers } = {}) {
   if (!user || !(user.id || user.email))
     return { ok:false, status:401, code:"login_required",
-      message:"Team invite ke liye pehle login karo." };
+      message:"Log in first to invite team members." };
   if (!can(user.role || "viewer", "team:invite"))
     return { ok:false, status:403, code:"forbidden",
       message:`Role ${user.role || "viewer"} cannot team:invite` };
@@ -183,32 +183,32 @@ function onboardingChecklist({ user = {}, coverage = [], catalog = null, plan = 
   const connected = coverage.filter(c => c.connected).map(c => c.platform);
   const invite = teamInviteAllowed(plan, teamMembers);
   const steps = [
-    { id:"verify_email", label:"Email verify karo", done: user.emailVerified === true,
+    { id:"verify_email", label:"Verify your email", done: user.emailVerified === true,
       action:{ method:"POST", path:"/api/auth/resend-verify" }, oneClick:true },
-    { id:"connect_first_account", label:"Pehla account connect karo",
+    { id:"connect_first_account", label:"Connect your first account",
       done: connected.length > 0, connected,
       action:{ method:"GET", path:"/api/complete/connect/catalog" },
       oneClick: oneClickPlatforms.length > 0, oneClickPlatforms, pasteTokenPlatforms,
       needsDeveloperApp, manualRoutePlatforms,
-      note:"Ek-click sirf oneClickPlatforms hain. Paste-token ek step hai, developer-app wali pehle app/review mangti hain, manual wali API se connect nahi hotin." },
-    { id:"invite_team", label:"Team member invite karo",
+      note:"Only oneClickPlatforms connect in one click. Paste-token platforms take one extra step, developer-app platforms need an app and review first, and manual platforms cannot connect through an API." },
+    { id:"invite_team", label:"Invite a team member",
       done: state.teamInvited === true || teamMembers > 1,
       action:{ method:"POST", path:"/api/complete/team/invite" },
       loginRequired:true, oneClick:false,
       ...(invite.ok ? {} : { blocked:{ code:invite.code, message:invite.message } }) },
-    { id:"create_first_post", label:"Pehli post banao", done: state.hasPost === true,
+    { id:"create_first_post", label:"Create your first post", done: state.hasPost === true,
       action:{ method:"POST", path:"/api/posts" }, oneClick:false },
-    { id:"schedule_first_post", label:"Pehli post schedule karo",
+    { id:"schedule_first_post", label:"Schedule your first post",
       done: state.hasScheduledPost === true,
       action:{ method:"POST", path:"/api/posts" }, oneClick:false },
-    { id:"email_preferences", label:"Email notifications set karo",
+    { id:"email_preferences", label:"Set email notifications",
       done: state.emailPrefsSet === true,
       action:{ method:"POST", path:"/api/complete/email/preferences" }, oneClick:true,
-      note:"Security + billing email hamesha on rehte hain." },
-    { id:"whatsapp_premium", label:"WhatsApp premium connect karo (optional)",
+      note:"Security and billing emails are always on." },
+    { id:"whatsapp_premium", label:"Connect WhatsApp premium (optional)",
       done: state.whatsappConnected === true, optional:true,
       action:{ method:"POST", path:"/api/complete/whatsapp/connect" }, oneClick:false,
-      note:"QR scan ya Meta API; premium alag plan hai." },
+      note:"QR scan or Meta API; premium is a separate plan." },
   ];
   const required = steps.filter(x => !x.optional);
   const doneCount = required.filter(x => x.done).length;
@@ -269,7 +269,7 @@ function competitorLayout(competitors = [], content = []) {
   const mixed = [...content].sort((a,b) => (b.engagement||0) - (a.engagement||0));
   return { totalCompetitors: ranked.length, top5: ranked.slice(0,5),
     mixedContent: mixed, mixedCount: mixed.length,
-    note:"Top par top 5 accounts; neeche sab competitors ka mixed content, sirf top 5 ka nahi." };
+    note:"The top 5 accounts are listed first; below them is mixed content from all competitors, not only the top 5." };
 }
 
 // ---- Router factory: mount in backend/src/app.js at deploy: app.use("/api/complete", completeRouter(deps)) ----
@@ -302,7 +302,7 @@ function completeRouter(deps = {}) {
   // standalone mount par bhi sach rakhta hai.
   const requireLogin = (req, res, next) =>
     (req.user && (req.user.id || req.user.email)) ? next()
-      : res.status(401).json({ ok:false, code:"login_required", message:"Pehle login karo." });
+      : res.status(401).json({ ok:false, code:"login_required", message:"Log in first." });
   // CSP note (chunk B): ye router sirf JSON API hai, is liye sakht CSP
   // (default-src 'none'; frame-ancestors 'none') sahi hai — app.js pehle se
   // yehi lagata hai, standalone mount par bhi ab lagta hai. KHABARDAR: ye
@@ -321,7 +321,7 @@ function completeRouter(deps = {}) {
       inboxPlatforms:INBOX_PLATFORMS, count:PLATFORMS.length,
       dmCount:DM_PLATFORMS.length, inboxCount:INBOX_PLATFORMS.length,
       ...(rows ? { summary:coverageSummary(rows) } : {}),
-      note:"DM sirf dmPlatforms par hai (9 native). WhatsApp inbox webhook/QR se ata hai, fetch se nahi." });
+      note:"DM is only available on dmPlatforms (9 native). The WhatsApp inbox comes from the webhook or QR session, not from a fetch." });
   });
   r.get("/team/roles", (_req, res) => res.json({ ok:true, ...roleMatrix() }));
   r.get("/team/plans", (_req, res) => res.json({ ok:true,
@@ -343,7 +343,7 @@ function completeRouter(deps = {}) {
     const { email, role } = req.body || {};
     if (!email || !ROLES[role]) return res.status(400).json({ ok:false, code:"bad_request", message:"email + valid role required" });
     res.json({ ok:true, invite:{ email, role, status:"pending", plan:allowed.plan, remaining:allowed.remaining,
-      note:"Invite email company email se jayegi jab mail server live connect hoga." } });
+      note:"The invite email will be sent from the company email once the mail server is connected live." } });
   });
   r.post("/team/role", guard("team:role"), (req, res) => {
     const { userId, role } = req.body || {};
@@ -366,7 +366,7 @@ function completeRouter(deps = {}) {
     const all = [...wa, ...threads];
     res.json({ ok:true, threads:all, platforms:PLATFORMS, dmPlatforms:DM_PLATFORMS,
       coverage: typeof deps.coverage === "function" ? deps.coverage(req.user) : null,
-      note:"Har platform ka status coverage mein hai: native / manual_route / no_api — koi platform chup-chaap miss nahi." });
+      note:"Every platform's status is in coverage: native / manual_route / no_api, so no platform is silently missed." });
   });
   r.get("/coverage", guard("inbox:read"), (req, res) => {
     const rows = typeof deps.coverage === "function" ? deps.coverage(req.user) : null;
@@ -422,11 +422,11 @@ function completeRouter(deps = {}) {
   r.get("/comments/all", guard("inbox:read"), async (req, res) => {
     const miss = need(deps.fetchComments, "Unified comments");
     if (miss) return res.json({ ...miss, platforms:PLATFORMS,
-      message:"Har platform ke comments ek jagah ayenge — YouTube, Instagram, Facebook, TikTok, X sab. Connect account/backend to load live." });
+      message:"Comments from every platform will appear in one place: YouTube, Instagram, Facebook, TikTok and X. Connect an account or the backend to load live data." });
     const comments = await deps.fetchComments(req.user, req.query.platform || null);
     res.json({ ok:true, comments, platforms:PLATFORMS,
       coverage: typeof deps.coverage === "function" ? deps.coverage(req.user) : null,
-      note:"Har platform ke comments ek jagah; jahan API nahi wahan coverage mein no_api/manual saaf hai." });
+      note:"Comments from every platform are in one place; where there is no API, coverage says no_api or manual." });
   });
   r.post("/comments/reply", guard("inbox:reply"), async (req, res) => {
     const miss = need(deps.replyComment, "Comment reply"); if (miss) return res.json(miss);
@@ -488,14 +488,14 @@ function completeRouter(deps = {}) {
       if (!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID)) return res.json(WA.META_NOT_CONNECTED);
       waSave(req, { connection:{ method, status:"connected", phoneNumberId:env.WHATSAPP_PHONE_NUMBER_ID, at:new Date().toISOString() } });
       return res.json({ ok:true, method, status:"connected", premium:true,
-        message:"WhatsApp Meta API connected (apna system). Webhook par incoming ayega, automation/agent/takeover ready." });
+        message:"WhatsApp Meta API connected (your own system). Incoming messages arrive on the webhook; automation, agent and takeover are ready." });
     }
     const qr = WA.createQrClient(env, deps.fetchFn);
     if (!qr) return res.json(WA.QR_NOT_CONNECTED);
     const out = await qr.start(req.user?.workspaceId || null);
     if (out.ok) waSave(req, { connection:{ method, status:out.status || "awaiting_scan", sessionId:out.sessionId || null, at:new Date().toISOString() } });
     res.json({ ...out, method, premium:true,
-      message: out.ok ? "Phone se QR scan karo (WhatsApp > Linked devices). Scan ke baad automation live hogi." : out.message });
+      message: out.ok ? "Scan the QR code with your phone (WhatsApp > Linked devices). Automation goes live after the scan." : out.message });
   });
   r.get("/whatsapp/qr/status", guard("whatsapp:*"), async (req, res) => {
     const st = waState(req), qr = WA.createQrClient(deps.env || process.env, deps.fetchFn);
@@ -525,7 +525,7 @@ function completeRouter(deps = {}) {
     const conv = deps.store?.getWhatsApp ? (deps.store.getWhatsApp(key) || { from }) : { from };
     conv.humanTakeover = takeover !== false;
     if (deps.store?.setWhatsApp) deps.store.setWhatsApp(key, { workspaceId:req.user?.workspaceId || null, ...conv });
-    res.json({ ok:true, from, humanTakeover:conv.humanTakeover, note:conv.humanTakeover ? "Agent paused, live human chat sambhalega." : "Agent wapas on." });
+    res.json({ ok:true, from, humanTakeover:conv.humanTakeover, note:conv.humanTakeover ? "Agent paused, a live human will handle the chat." : "Agent is back on." });
   });
   r.post("/whatsapp/reply", guard("whatsapp:*"), async (req, res) => {
     const { to, text, fineTune } = req.body || {};
@@ -578,7 +578,7 @@ function completeRouter(deps = {}) {
     if (!s.email) return res.status(400).json({ ok:false, code:"bad_request", message:"email required" });
     s.nextRunAt = nextRun(s);
     if (deps.store) deps.store.setReportSchedule({ ...s, workspaceId: req.user?.workspaceId || null, userId: req.user?.id || null });
-    res.json({ ok:true, schedule:s, persisted: !!deps.store, note:"Sending runs from scheduler + apna mailer." });
+    res.json({ ok:true, schedule:s, persisted: !!deps.store, note:"Sending runs from the scheduler and your own mailer." });
   });
   // ---- Automated email feature: catalog, preview, test, preferences ----
   const Email = require("./email-templates");
@@ -623,7 +623,7 @@ function completeRouter(deps = {}) {
     // Raw share token SIRF is jawab mein ek dafa; store mein hash hai,
     // dobara nahi milega. Baqi har jawab publicApproval (token/hash nahi).
     res.json({ ok:true, approval:{ ...Approval.publicApproval(a), shareToken:a.shareToken },
-      state:st, shareNote:"Share token sirf abhi dikh raha hai; server par sirf us ka hash save hai.",
+      state:st, shareNote:"The share token is shown only now; the server stores only its hash.",
       emailEvent: st.status === "pending" ? "approval_requested" : null });
   });
   r.get("/approvals/:id", requireLogin, (req, res) => {

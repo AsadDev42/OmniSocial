@@ -110,10 +110,10 @@ function createQrClient(env = process.env, fetchFn = globalThis.fetch) {
   };
 }
 const QR_NOT_CONNECTED = { ok: false, code: "not_connected", method: "qr_scan",
-  message: "QR connect ke liye apni whatsapp-tool service deploy par chalegi (WHATSAPP_QR_SERVICE_URL). Abhi connected nahi hai — fake QR nahi dikhaya jata.",
+  message: "QR connect needs your own whatsapp-tool service running on the deployment (WHATSAPP_QR_SERVICE_URL). It is not connected yet, and a fake QR is never shown.",
   pending: "backend_live" };
 const META_NOT_CONNECTED = { ok: false, code: "not_connected", method: "meta_api",
-  message: "Meta API ke liye WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID + WHATSAPP_VERIFY_TOKEN deploy env mein lagenge. Abhi connected nahi hai.",
+  message: "The Meta API needs WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_VERIFY_TOKEN in the deployment environment. It is not connected yet.",
   pending: "backend_live" };
 
 module.exports = { DEFAULT_AGENT, DEFAULT_RULES, verifyWebhook, verifySignature,

@@ -173,7 +173,7 @@ test('Cycle15 409/415: share variant dikhata hai, retry sach batata hai', async 
   await call('PUT', `/api/posts/${post.json.id}`, { status: 'ready' }, owner.token);
   const retry = await call('POST', `/api/queue/${post.json.id}/retry`, {}, owner.token);
   assert.strictEqual(retry.json.cleared, 0);
-  assert.ok(retry.json.note.includes('koi fail entry nahi'), 'retry jhooti tasalli nahi deta');
+  assert.ok(retry.json.note.includes('no failed entry'), 'retry jhooti tasalli nahi deta');
 });
 
 test('Cycle15 418: CORS origin ke akhir wala slash masla nahi', async () => {

@@ -1,7 +1,7 @@
 # OmniSocial Design System
 
 > **Single source of truth for OmniSocial's white-first `shadcn/ui` + Geist visual language, dark-mode parity, token layers, CSS cascade, accessibility floors, and anti-slop guardrails.**
-> Updated **2026-12-16** to match the active `shadcn.css` build (`tools/ui/build.mjs`), light/dark WCAG AA contrast remediation, and `sw.js` `omnisocial-v41-r183`.
+> Updated **2026-12-16** to match the active `shadcn.css` build (`tools/ui/build.mjs`), light/dark WCAG AA contrast remediation, and the service worker cache name in `sw.js` (the version changes with every release, so read it from that file).
 
 OmniSocial's design system combines five local, zero-CDN foundations:
 
@@ -108,6 +108,21 @@ All styles load strictly as external same-origin files under strict CSP (`script
   - Controls (buttons, inputs, selects, nav items, chips): **`8px`** (`--button-radius`, `--radius-control`)
   - Search trigger (`#cmd-open`): **`10px`**; task shortcut strip (`.task-links`): **`12px`** outer nesting `8px` buttons (`4px` pad)
 - **Shell dimensions:** Desktop sidebar `240px` (`68px` compact); desktop `.app-header` `64px`; mobile `.app-header` `60px`; mobile `#bottomnav` `68px`; sticky-header scroll offset `scroll-margin-top: 84px` on `#settings-title`, `.pagetitle`, and section `<h1>`.
+
+### 4.3a Breakpoints in use (measured from the shipped CSS, 2026-12-20)
+
+There are no breakpoint tokens: CSS custom properties cannot be used inside `@media`, so each file repeats raw pixel values. The split that matters is **760 / 761 px**: at 760 and below the app uses the compact layout (top bar and bottom navigation), from 761 up it uses the sidebar layout. Every other width is a local adjustment for one component.
+
+| File | Widths used (count of `@media` rules) |
+|---|---|
+| `app.css` | `max 760` (55), `min 761` (8), `max 900` (5), `max 1100` (4), `max 1000` (4) |
+| `shadcn.css` | `max 760` (9), `min 761` (6), `max 850` (2), `max 650` (2), `min 920` (1) |
+| `workspace.css` | `max 520` (8), `max 760` (4), `max 700` (4), `min 761` (3), `max 360` (3) |
+| `modules.css` | `max 760` (4), `max 640` (2), `max 960`, `max 520`, `max 390` (1 each) |
+| `shell-chrome.css` | `min 761` (5), `max 600` (3), `max 760` (2), `max 1200` (2), `max 580` (1) |
+| `complete-ui.css` | `min 900` (2), `min 700` (1), `max 560` (1) |
+
+Rule for new work: use 760 / 761 for the phone-versus-desktop switch and do not add a new width unless a component cannot be fixed another way. Folding the other widths into a small shared set (for example 520, 760, 1100) is open work.
 
 ### 4.4 Depth & Motion
 

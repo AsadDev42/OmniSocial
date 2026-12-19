@@ -456,7 +456,7 @@ function recoverStuckQueued(db) {
     `UPDATE publish_queue
      SET state = 'failed',
          detail = CASE WHEN detail LIKE '${VERIFY_DELIVERY_PREFIX}%' THEN detail
-           ELSE 'stuck-queued-recovered: ${STUCK_QUEUED_MINUTES} minute se queued atki thi, dobara koshish hogi' END,
+           ELSE 'stuck-queued-recovered: ${STUCK_QUEUED_MINUTES} minutes stuck in queued, will retry' END,
          processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
      WHERE state = 'queued' AND created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')`
   ).run().changes;
@@ -636,7 +636,7 @@ function parsePublishResponse(text, { confirmDelivery = false } = {}) {
   if (confirmDelivery && !explicitlyPublished) {
     return { ok: false, detail: 'BulkPublish accepted the request without confirming publication.' };
   }
-  const detail = 'BulkPublish se publish ho gayi'
+  const detail = 'Published through BulkPublish'
     + (found.provider_post_id ? ` | provider_post_id: ${found.provider_post_id}` : '')
     + (found.provider_post_url ? ` | provider_post_url: ${found.provider_post_url}` : '');
   return { ok: true, detail, ...found };
@@ -833,7 +833,7 @@ async function publishPost(post, env = process.env, opts = {}) {
     }
     // Chhoti key (test wali 'k') har lafz mein ghus kar jawab kharab
     // kar deti hai; asal bp_ key lambi hoti hai, wahi chhupti hai
-    if (key && key.length >= 8) text = text.split(key).join('[key chhupa di]');
+    if (key && key.length >= 8) text = text.split(key).join('[key hidden]');
     if (!res.ok) {
       const error = new Error(`BulkPublish response: ${res.status} ${sliceGraphemes(text, 200)}`.trim());
       error.providerStatus = res.status;
@@ -2060,7 +2060,7 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
         if (results.length) console.log(`[scheduler] ${schedulerState.last_run_at} published=${schedulerState.last_results.published} copy_paste=${schedulerState.last_results.copy_paste} failed=${schedulerState.last_results.failed}`);
         // Social tokens expiry se pehle refresh, fail ho to sirf wohi account reconnect mangay ga
         if (tokenOpts && !stopped) await require('./connect-team').refreshDueConnections(db, tokenOpts);
-      } catch (e) { schedulerState.last_error = e.message; schedulerState.last_run_at = new Date().toISOString(); console.error('Scheduler masla:', e.message); }
+      } catch (e) { schedulerState.last_error = e.message; schedulerState.last_run_at = new Date().toISOString(); console.error('Scheduler error:', e.message); }
       finally { running = false; schedulerState.running = false; activeTick = null; }
     })();
     return activeTick;
@@ -2101,7 +2101,8 @@ const LEGACY_QUEUE_DETAIL = {
   "Post ab ready nahi hai": "The post is no longer Ready.",
   "Post ka waqt aagay ho gaya hai, abhi publish nahi ki": "The schedule moved to a later time. No post was sent.",
   "Doosra scheduler pehle hi le gaya": "Another scheduler already claimed the post.",
-  "API key nahi hai": "No publishing API key is configured. Publish manually."
+  "API key nahi hai": "No publishing API key is configured. Publish manually.",
+  "BulkPublish se publish ho gayi": "Published through BulkPublish"
 };
 
 function queueDetailInEnglish(value) {
@@ -2115,6 +2116,9 @@ function queueDetailInEnglish(value) {
     const parts = detail.split(' | ');
     return parts.map((part, index) => index ? queueDetailInEnglish(part) : part).join(' | ');
   }
+  if (detail.startsWith('BulkPublish se publish ho gayi')) return 'Published through BulkPublish' + detail.slice('BulkPublish se publish ho gayi'.length);
+  const stuck = /^stuck-queued-recovered: (\d+) minute se queued atki thi, dobara koshish hogi$/.exec(detail);
+  if (stuck) return `stuck-queued-recovered: ${stuck[1]} minutes stuck in queued, will retry`;
   if (/^.+ BulkPublish par nahi hai, copy-paste mode$/.test(detail)) return 'BulkPublish does not support this platform. Publish manually.';
   if (/^.+ connected nahi hai, copy-paste mode$/.test(detail) || /^.+ ka koi connected account nahi hai,/.test(detail))
     return 'The selected account is not connected. Connect it first or publish manually.';

@@ -180,7 +180,7 @@ test('Cycle8 229/230: MCP viewer ko email chhupi, result likhna band', async () 
   ],{DATABASE_PATH:file,OMNI_USER_ID:'2'});
   assert.ok(out.includes('•••@x.com'), out);
   assert.ok(!out.includes('owner@x.com'), out);
-  assert.ok(out.includes('result likhne ki ijazat nahi'), out);
+  assert.ok(out.includes('Not authorized to update post results'), out);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

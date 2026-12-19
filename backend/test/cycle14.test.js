@@ -168,7 +168,7 @@ test('Cycle14 379/380/394: analytics account aik, mustaqbil latest nahi, zyada r
     bindAnalyticsFixture(db, owner.token);
     const ref = await call('POST', '/api/analytics/refresh', {}, owner.token);
     assert.strictEqual(ref.status, 200, JSON.stringify(ref.json));
-    assert.ok(ref.json.skipped.some((x) => /100 se zyada/.test(x.error || '')),
+    assert.ok(ref.json.skipped.some((x) => /more than 100 records/.test(x.error || '')),
       'baqi record chup chaap ghayab nahi hue');
   } finally {
     delete process.env.ANALYTICS_API_URL;

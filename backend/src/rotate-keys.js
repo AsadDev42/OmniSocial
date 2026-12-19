@@ -41,14 +41,14 @@ if (require.main === module) {
   const oldRaw = process.env.OLD_TOKEN_ENCRYPTION_KEY || '';
   const newRaw = process.env.TOKEN_ENCRYPTION_KEY || '';
   if (!oldRaw || !newRaw) {
-    console.error('OLD_TOKEN_ENCRYPTION_KEY aur TOKEN_ENCRYPTION_KEY (nayi, alag) dono set karo');
+    console.error('Set both OLD_TOKEN_ENCRYPTION_KEY and TOKEN_ENCRYPTION_KEY (the new, different key)');
     process.exit(1);
   }
   // Cycle 20 (531): wahi key hex aur base64 mein alag likhi ho tab
   // bhi wahi key hai, rotate ka jhoota kaam nahi hota
   const oldKey = loadKey(oldRaw), newKey = loadKey(newRaw);
   if (oldKey.equals(newKey)) {
-    console.error('OLD_TOKEN_ENCRYPTION_KEY aur TOKEN_ENCRYPTION_KEY (nayi, alag) dono set karo');
+    console.error('Set both OLD_TOKEN_ENCRYPTION_KEY and TOKEN_ENCRYPTION_KEY (the new, different key)');
     process.exit(1);
   }
   if (process.env.DATABASE_PATH && process.env.DATABASE_PATH !== ':memory:' && !fs.existsSync(process.env.DATABASE_PATH)) {
@@ -62,7 +62,7 @@ if (require.main === module) {
       console.error(`Rotation rolled back: ${failed} connection(s) could not be decrypted with OLD_TOKEN_ENCRYPTION_KEY.`);
       process.exit(1);
     }
-    console.log(`Key badal gayi: ${rotated} connections rotate hue, ${failed} nahi khulay (wo reconnect mangenge)`);
+    console.log(`Key rotated: ${rotated} connections rotated, ${failed} could not be decrypted (they will need to reconnect)`);
   } finally {
     try { db.close(); } catch { /* already closed */ }
   }

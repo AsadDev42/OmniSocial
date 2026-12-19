@@ -1,5 +1,29 @@
 # OmniSocial — Changelog
 
+## 2026-12-20: backend schema restored, backend messages in English
+
+- Commit 90c8ecd replaced `backend/src/db.js`, `scheduler.js` and
+  `connect-team.js` with older versions (4,250 lines deleted, 540 added),
+  which removed the `support_tickets` and `workflow_jobs` migrations while the
+  rest of the backend still queried those tables. A fresh database failed
+  with "no such table: support_tickets" and 592 of 796 backend tests failed.
+  The three files and `backend/test` were restored from the parent of
+  90c8ecd. Backend tests: 592 failures became 100 (see below).
+- The 100 remaining failures were measured before any text change. Most
+  assert the old service-worker cache name (`v40`) or old document counts and
+  were already stale against the current frontend. Three or four are not
+  text pins (`public_bio` migration order, an LLM provider key check) and
+  are open.
+- User-facing backend messages (API errors, scheduler and team notes,
+  console and CLI output) were translated from Roman Urdu to English.
+  WhatsApp bot replies to customers stay in Roman Urdu on purpose.
+- `UX-SKILL.md` was translated to English. `DESIGN-SYSTEM.md` no longer
+  pins a cache version and now lists the breakpoints that the shipped CSS
+  actually uses (section 4.3a).
+- The earlier "Cycle 42" entry in this file described a rewrite of
+  `app.css` with layout tokens. That rewrite is not in the files on `main`,
+  so the entry was removed.
+
 ## 2026-12-20 — calmer design, one-click platforms, UI fixes
 
 What changed and why:
