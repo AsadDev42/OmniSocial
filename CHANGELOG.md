@@ -26,6 +26,13 @@
 
 ## 2026-12-20 — calmer design, one-click platforms, UI fixes
 
+- Analytics now starts with your own posting: posted, scheduled and draft
+  counts, a posts-per-day (or per-week) chart, posts by platform, your most
+  active weekday and posting streak, counted from the queue. The 37 empty
+  "Add numbers" platform cards are gone; only platforms with numbers get a
+  card, and the report and print include the posting summary.
+- The queue no longer labels an already Posted post "Overdue", and Today no
+  longer says "9 posts in queue" when all nine are Posted.
 - One date picker for every date field: Monday-first month grid, Today /
   Tomorrow / In a week quick picks, arrow-key movement, a bottom sheet on
   phones, replacing the browser's grey popup.
