@@ -188,15 +188,15 @@ test('Cycle13 355-361/365/371: tool ke flow fix mojood hain', () => {
   }
   assert.ok(appJs.includes('Media: '), 'media link sync hota hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache naya hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache naya hai');
 });
 
 test('Cycle13 366/370: website copy sach hai, MCP pehchan saaf hai', () => {
   const root = path.join(__dirname, '..', '..');
-  const web = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
+  const web = fs.readFileSync(path.join(root, 'website', 'publishing.html'), 'utf8');
   assert.ok(!web.includes('direct publishing and scheduling work'),
     'baghair test wala dawa nahi hai');
-  assert.ok(web.includes('that path is not proven on a real account yet'), 'sach likha hai');
+  assert.ok(web.includes('A ready post in OmniSocial is not proof that it was published'), 'sach likha hai');
   const mcp = fs.readFileSync(path.join(root, 'backend', 'mcp-server.js'), 'utf8');
   assert.ok(mcp.includes('Cycle 13 (370)'), 'MCP account/analytics pehchan saaf hai');
   assert.ok(mcp.includes('Cycle 13 (351)'), 'MCP outreach tareekh jaanch hai');

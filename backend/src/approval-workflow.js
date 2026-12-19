@@ -76,7 +76,7 @@ function decide(a, { userId, role, decision, comment, now = new Date() } = {}) {
   if (a.mode === "ordered") {
     step = currentStep(a);
     if (!step || !mine(step)) return { ok:false, code:"not_your_turn",
-      message:"Ordered approval: pehle wale approver ki bari hai." };
+      message:"Ordered approval: it is the previous approver's turn." };
   } else {
     step = a.steps.find(s => !s.decision && mine(s));
     if (!step) return { ok:false, code:"not_an_approver" };

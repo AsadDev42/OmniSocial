@@ -190,14 +190,17 @@ test('Cycle11 298/303/304/305/309/310/311/312/319/320/321: tool, website aur SW 
   assert.ok(appJs.includes('Cycle 11 (298)'), 'login par puranay hash saaf hotay hain');
   assert.ok(!appJs.includes('version:Number.isInteger(d.sync_version)?d.sync_version:null}))}catch(e){}\n    loadConnections'),
     'login wala d wala bug gaya');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw) && sw.includes('"./404.html"'), 'SW anjaan rastay par 404');
+  assert.ok(sw.includes('omnisocial-v41') && sw.includes('"./404.html"'), 'SW anjaan rastay par 404');
   assert.ok(sw.includes('self.registration.scope'), 'SW sirf apnay scope ki file cache karta hai');
   assert.ok(webJs.includes('Intl.Segmenter'), 'website emoji aik character ginti hai');
-  assert.ok(appJs.includes('charCount(text)>LIMITS[plat]'), 'bulk emoji ginati sahi hai');
-  assert.ok(appJs.includes('window.open("about:blank"'), 'connect screen click ke saath khulti hai');
+  assert.ok(appJs.includes('captionLength(plat,text)>LIMITS[plat]'), 'bulk emoji ginati sahi hai');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(html, /id="ask-link" target="_blank" rel="noopener noreferrer"/);
+  assert.ok(appJs.includes('href:setupUrl,okLabel:"Verify connection"'));
+  assert.ok(!appJs.includes('window.open("about:blank"'), 'setup must not rely on an automatic popup');
   assert.ok(appJs.includes('completeList'), 'adhoori team list local post nahi urati');
   assert.ok(appJs.includes('dialog[open]'), 'modal khula ho to shortcut peeche nahi chalta');
-  assert.ok(appJs.includes('applyImportSettings'), 'import settings save ke baad lagti hain');
+  assert.match(appJs, /if\(!persistRows\(coreWrites\)\)\{restoreAll\(snapshot\);renderAll\(\);return;\}\s*let changedPrefs/);
   assert.ok(appJs.includes('addPostBusy'), 'double click duplicate post nahi banata');
   assert.ok(appJs.includes('prevByIdx') && appJs.includes('cmdCache'), 'analytics aur command palette tez hain');
   assert.ok(appJs.includes('AUDIT_LABEL'), 'audit record Roman Urdu mein hai');
@@ -226,7 +229,7 @@ test('Cycle11 302: bahar ke jawab had mein parhay jatay hain', () => {
 
 test('Cycle11 317: zinda docs ki test ginati asal par hai', () => {
   const root = path.join(__dirname, '..', '..');
-  for (const f of ['README.md', 'BACKEND.md', 'REQUIREMENTS.md']) {
+  for (const f of ['README.md', 'BACKEND.md', 'PRODUCT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests'), f + ' nayi ginati par hai');
     assert.ok(!text.includes('123 tests'), f + ' purani ginati par nahi');

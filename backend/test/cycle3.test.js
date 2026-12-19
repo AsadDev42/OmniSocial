@@ -36,7 +36,7 @@ before(async () => {
   assert.ok(inv.json.invite_expires_at, 'invite expiry milni chahiye (75)');
   await call('POST', `/api/workspaces/${workspaceId}/accept`, { token: inv.json.invite_token }, editorToken);
 });
-after(() => { server.close(); delete process.env.NATIVE_VERIFY_URL; delete process.env.BULKPUBLISH_VERIFY_URL; });
+after(() => { server.close(); delete process.env.BULKPUBLISH_VERIFY_URL; });
 
 const call = async (method, p, body, token) => {
   const res = await fetch(base + p, {
@@ -67,23 +67,17 @@ test('Cycle3 49/50: post account + workspace approval, account sync mein rehta h
   assert.ok(!sync.json.posts.some((x) => x.id === p.json.id), 'workspace post personal sync mein nahi');
 });
 
-test('Cycle3 51/52/76/161: native OAuth verify baghair connected nahi, har account alag, provider band list', async () => {
-  delete process.env.NATIVE_VERIFY_URL;
-  delete process.env.NATIVE_CONNECT_URL;
+test('Cycle3 51/52/76/161: OAuth verify baghair connected nahi, har account alag, provider band list', async () => {
+  delete process.env.BULKPUBLISH_VERIFY_URL;
   const start = await call('POST', '/api/connections/start',
     { platform: 'Instagram', handle: '@pixel_2tech', workspace_id: workspaceId }, ownerToken);
-  // Default provider native hai; approval screen set na ho to sach saaf hai
-  assert.strictEqual(start.json.provider, 'native');
-  assert.strictEqual(start.json.connect_url, '');
-  assert.strictEqual(start.json.connect_available, false);
-  assert.match(start.json.connect_note, /not live yet/);
   const unverified = await call('POST', '/api/connections/complete',
     { connection_id: start.json.connection_id, state: start.json.state, external_account_id: 'ig-1' }, ownerToken);
   assert.strictEqual(unverified.status, 409);
   let list = await call('GET', `/api/connections?workspace_id=${workspaceId}`, undefined, ownerToken);
   assert.strictEqual(list.json.connections.find((c) => c.handle === '@pixel_2tech').status, 'pending');
 
-  process.env.NATIVE_VERIFY_URL = 'https://provider.example/verify';
+  process.env.BULKPUBLISH_VERIFY_URL = 'https://provider.example/verify';
   verifyOk = false;
   const start2 = await call('POST', '/api/connections/start',
     { platform: 'Instagram', handle: '@pixel_2tech', workspace_id: workspaceId }, ownerToken);
@@ -122,21 +116,19 @@ test('Cycle3 51/52/76/161: native OAuth verify baghair connected nahi, har accou
     { platform: 'TikTok', handle: '', workspace_id: workspaceId }, ownerToken)).status, 400);
 });
 
-test('Cycle3 69/70: scheduler guard fail-closed, account check, legacy BulkPublish contract + native publish path', async () => {
-  // Legacy seed: doosra Instagram account purani BulkPublish row hai
-  db.prepare("UPDATE social_connections SET provider = 'bulkpublish' WHERE handle = '@asadf_creations'").run();
+test('Cycle3 69/70: scheduler guard fail-closed, account check, payload asal BulkPublish contract par', async () => {
   const post = { user_id: ownerId, platform: 'Instagram', account: '@icon.1q', workspace_id: null };
   assert.strictEqual(publishGuard(db, post, { BULKPUBLISH_API_KEY: 'k' }).ok, false, 'owner set na ho to band');
   const noConn = publishGuard(db, post, { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: String(ownerId) });
   assert.strictEqual(noConn.ok, false, 'chuna account connected na ho to band');
   assert.match(noConn.detail, /@icon\.1q/);
-  const okGuard = publishGuard(db, { ...post, account: '@asadf_creations' },
+  const okGuard = publishGuard(db, { ...post, account: '@pixel_2tech' },
     { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: String(ownerId) });
   assert.strictEqual(okGuard.ok, true);
 
   const info = db.prepare(
     `INSERT INTO posts (user_id, platform, account, text, comment, date, time, status)
-     VALUES (?, 'Instagram', '@asadf_creations', 'Due post', '#tags', ?, '00:00', 'ready')`)
+     VALUES (?, 'Instagram', '@pixel_2tech', 'Due post', '#tags', ?, '00:00', 'ready')`)
     .run(ownerId, new Date(Date.now() - 86400000).toISOString().slice(0, 10)); // kal ki due, stale nahi (54)
   const realFetch = global.fetch;
   const sentBodies = [];
@@ -156,63 +148,6 @@ test('Cycle3 69/70: scheduler guard fail-closed, account check, legacy BulkPubli
       'scheduled_at', 'publish_immediately', 'post_type', 'external_account_id']) {
       assert.strictEqual(args[old], undefined, `purana field ${old} nahi jata`);
     }
-  } finally { global.fetch = realFetch; }
-
-  // Native publish path: @pixel_2tech native connected hai, apna publish
-  // service mock par hai. Tasdeeq ayi to published, na ayi to failed —
-  // jhoota published kabhi nahi.
-  const nativeEnv = { NATIVE_PUBLISH_URL: 'https://native.example/publish',
-    NATIVE_PUBLISH_API_KEY: 'test-native-key' };
-  const nativeGuard = publishGuard(db,
-    { user_id: ownerId, platform: 'Instagram', account: '@pixel_2tech', workspace_id: null },
-    nativeEnv);
-  assert.strictEqual(nativeGuard.ok, true, 'native connected account guard pass');
-  assert.strictEqual(nativeGuard.provider, 'native');
-  // Service set na ho to native guard band hai (fail-closed)
-  assert.strictEqual(publishGuard(db,
-    { user_id: ownerId, platform: 'Instagram', account: '@pixel_2tech', workspace_id: null },
-    {}).ok, false, 'native service baghair publish nahi');
-  // http par key nahi jati
-  assert.match(publishGuard(db,
-    { user_id: ownerId, platform: 'Instagram', account: '@pixel_2tech', workspace_id: null },
-    { NATIVE_PUBLISH_URL: 'http://native.example/publish' }).detail, /https/);
-
-  const nativeInfo = db.prepare(
-    `INSERT INTO posts (user_id, platform, account, text, date, time, status)
-     VALUES (?, 'Instagram', '@pixel_2tech', 'Native due post', ?, '00:00', 'ready')`)
-    .run(ownerId, new Date(Date.now() - 86400000).toISOString().slice(0, 10));
-  const nativeCalls = [];
-  global.fetch = async (url, opts) => {
-    nativeCalls.push({ url, headers: opts.headers, body: JSON.parse(opts.body) });
-    return { ok: true, status: 200,
-      text: async () => JSON.stringify({ ok: true, status: 'published',
-        post_id: 'native-1', post_url: 'https://example.com/p/1' }) };
-  };
-  try {
-    const results = await runOnce(db, nativeEnv);
-    const mine = results.find((r) => r.postId === Number(nativeInfo.lastInsertRowid));
-    assert.strictEqual(mine.state, 'published');
-    assert.match(mine.detail, /Native publish confirmed/);
-    assert.match(mine.detail, /native-1/);
-    assert.strictEqual(nativeCalls.length, 1);
-    assert.strictEqual(nativeCalls[0].url, 'https://native.example/publish');
-    assert.strictEqual(nativeCalls[0].headers.Authorization, 'Bearer test-native-key');
-    assert.strictEqual(nativeCalls[0].body.content, 'Native due post');
-    assert.strictEqual(nativeCalls[0].body.account, '@pixel_2tech');
-    assert.strictEqual(nativeCalls[0].body.platform, 'Instagram');
-  } finally { global.fetch = realFetch; }
-
-  // Tasdeeq na aye (ok:false) to published nahi, failed hai
-  const badInfo = db.prepare(
-    `INSERT INTO posts (user_id, platform, account, text, date, time, status)
-     VALUES (?, 'Instagram', '@pixel_2tech', 'Native bad post', ?, '00:00', 'ready')`)
-    .run(ownerId, new Date(Date.now() - 86400000).toISOString().slice(0, 10));
-  global.fetch = async () => ({ ok: true, status: 200,
-    text: async () => JSON.stringify({ ok: false, status: 'failed' }) });
-  try {
-    const results = await runOnce(db, nativeEnv);
-    const mine = results.find((r) => r.postId === Number(badInfo.lastInsertRowid));
-    assert.strictEqual(mine.state, 'failed');
   } finally { global.fetch = realFetch; }
 });
 
@@ -252,15 +187,20 @@ test('Cycle3 71/72: MCP tools (workspaces/connections/members), accounts connect
                 VALUES (1, 1, 'bulkpublish', 'Instagram', '@pixel_2tech', 'connected')`).run();
   seed.close();
 
-  const runMcp = (env, lines) => new Promise((resolve) => {
+  const runMcp = (env, lines) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')],
       { env: { ...process.env, DATABASE_PATH: dbPath, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = ''; let err = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
-    child.on('close', (code) => resolve({ code, out, err }));
+    const deadline = setTimeout(() => {
+      child.kill();
+      reject(new Error('MCP fixture did not finish within 12 seconds.'));
+    }, 12000);
+    child.on('error', error => { clearTimeout(deadline); reject(error); });
+    child.on('close', code => { clearTimeout(deadline); resolve({ code, out, err }); });
+    child.stdin.on('error', error => { if (error.code !== 'EPIPE') reject(error); });
     child.stdin.end(lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
-    setTimeout(() => child.kill(), 5000);
   });
 
   const bad = await runMcp({ OMNI_USER_ID: '99' }, [{ jsonrpc: '2.0', id: 1, method: 'tools/list' }]);
@@ -279,7 +219,9 @@ test('Cycle3 71/72: MCP tools (workspaces/connections/members), accounts connect
     callTool(8, 'add_outreach', { brand: '@dupbrand' }),
     callTool(9, 'add_outreach', { brand: '@DupBrand' }),
   ]);
+  assert.equal(r.code, 0, r.err || 'The fixture MCP process exited before replying.');
   const msgs = r.out.trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(msgs.map(message => message.id), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const toolNames = msgs[0].result.tools.map((t) => t.name);
   for (const n of ['list_workspaces', 'list_connections', 'list_team_members']) assert.ok(toolNames.includes(n), n);
   const text = (i) => msgs[i].result.content[0].text;

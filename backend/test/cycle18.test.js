@@ -166,9 +166,10 @@ test('Cycle18 484/485: scheduled published nahi, qism/timezone create_post mein 
     const basePost = { id: 18, platform: 'Instagram', account: '@x', text: 'hi',
       comment: '', media: '', date: karachiToday(), time: '09:00',
       variants: '{}', timezone: 'Asia/Karachi', post_type: 'post' };
-    await publishPost(basePost, process.env);
-    await publishPost({ ...basePost, post_type: 'reel' }, process.env);
-    await publishPost({ ...basePost, timezone: 'Asia/Dubai' }, process.env);
+    const dueOptions = { now: new Date(basePost.date + 'T12:00:00Z') };
+    await publishPost(basePost, process.env, dueOptions);
+    await publishPost({ ...basePost, post_type: 'reel', media: 'https://example.com/reel.mp4' }, process.env, dueOptions);
+    await publishPost({ ...basePost, timezone: 'Asia/Dubai' }, process.env, dueOptions);
     const creates = bodies.filter((b) => b.params.name === 'create_post')
       .map((b) => b.params.arguments);
     assert.strictEqual(creates.length, 3);
@@ -268,5 +269,5 @@ test('Cycle18 tool fixes: sanitize, tareekh, emoji, tartib, search, cache', () =
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(!html.includes('maxlength='), 'emoji maxlength par nahi rukta (490)');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay (500)');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 (500)');
 });

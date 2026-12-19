@@ -721,7 +721,7 @@ function createNativeDeps(opts = {}) {
     },
   };
   const INBOX_NO_API = {
-    "WhatsApp Business": "WhatsApp inbox Meta webhook / QR session se ata hai (complete-routes webhook receiver store karta hai); fetch API nahi hai.",
+    "WhatsApp Business": "The WhatsApp inbox comes from the Meta webhook or QR session (the complete-routes webhook receiver stores it); there is no fetch API.",
     "LinkedIn Profile": "LinkedIn DM API is not public.",
     "LinkedIn Page": "LinkedIn DM API is not public.",
     "Threads": "Threads API has no DM endpoints.",
@@ -1155,15 +1155,15 @@ function createNativeDeps(opts = {}) {
   // analyticsNote se saaf hai; WhatsApp inbox fetch API nahi, webhook/QR
   // store se ata hai, is liye "webhook_only" — "native" ka jhoota dawa nahi.
   const ANALYTICS_PARTIAL = {
-    "LinkedIn Profile": "Partial: public API sirf profile (userinfo) deti hai, follower/analytics counts nahi.",
-    "WordPress": "Partial: sirf post count (REST); views/followers ke liye Jetpack chahiye.",
-    "WhatsApp Business": "Partial: number health (quality rating, messaging tier); follower analytics nahi hoti.",
-    "Blogger": "Partial: sirf blog/post count; views/followers API mein nahi.",
+    "LinkedIn Profile": "Partial: the public API only returns the profile (userinfo), with no follower or analytics counts.",
+    "WordPress": "Partial: post count only (REST); views and followers need Jetpack.",
+    "WhatsApp Business": "Partial: number health (quality rating, messaging tier); no follower analytics.",
+    "Blogger": "Partial: blog and post count only; views and followers are not in the API.",
   };
   const COVERAGE_NOTES = {
-    "Twitch": "Publish unsupported: live streaming hai, post-publishing API nahi. Analytics live hai.",
-    "Tumblr": "Publish/analytics unsupported: OAuth 1.0a signing native engine mein abhi nahi.",
-    "WhatsApp Business": "Inbox webhook_only: incoming Meta webhook / QR session se store mein ata hai, fetch API nahi. DM send native hai.",
+    "Twitch": "Publish unsupported: it is live streaming, with no post-publishing API. Analytics is live.",
+    "Tumblr": "Publish/analytics unsupported: OAuth 1.0a signing is not in the native engine yet.",
+    "WhatsApp Business": "Inbox webhook_only: incoming messages reach the store from the Meta webhook or QR session; there is no fetch API. DM send is native.",
   };
   function coverage(user = null) {
     return PLATFORMS.map((p) => {

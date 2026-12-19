@@ -1519,7 +1519,7 @@ function createMcpEngine(db, options = {}) {
           if (existing.workspace_id) {
             const role = memberRole(userId, existing.workspace_id);
             if (!role || role === 'viewer') {
-              throw new Error('Not authorized to update post results in this workspace (result likhne ki ijazat nahi).');
+              throw new Error('Not authorized to update post results in this workspace.');
             }
             if (role === 'editor' && existing.author_id !== userId && existing.user_id !== userId) {
               throw new Error('Editors can only record results on their own posts.');

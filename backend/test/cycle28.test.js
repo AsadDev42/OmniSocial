@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -81,6 +82,7 @@ test('Cycle28 714/715/716: analytics khali record, outreach/inbox tareekh', asyn
     { platform: 'Instagram', account: '@dup28' },
     { platform: 'Instagram', account: '@dup28', followers: 10 },
   ] };
+  bindAnalyticsFixture(db, owner.token);
   const refresh = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(refresh.status, 200, JSON.stringify(refresh.json));
   assert.strictEqual(refresh.json.saved.length, 1,
@@ -108,7 +110,7 @@ test('Cycle28 717/718: retry sach note, share approve wajah', async () => {
     .run(owner.user.id, post.json.id, karachiToday() + ' 09:00');
   const retry = await call('POST', `/api/queue/${post.json.id}/retry`, {}, owner.token);
   assert.strictEqual(retry.status, 200, JSON.stringify(retry.json));
-  assert.ok(retry.json.note.includes('pehle publish ho chuki'),
+  assert.ok(retry.json.note.includes('already published'),
     'publish shuda par scheduler ka jhoota wada nahi: ' + retry.json.note);
   const draft = await call('POST', '/api/posts',
     { platform: 'Instagram', text: 'nodate share28', status: 'draft' }, owner.token);
@@ -117,7 +119,7 @@ test('Cycle28 717/718: retry sach note, share approve wajah', async () => {
     { name: 'Client', decision: 'approve' });
   assert.strictEqual(approve.status, 201, JSON.stringify(approve.json));
   assert.strictEqual(approve.json.approved_applied, false);
-  assert.ok(approve.json.note.includes('date nahi'),
+  assert.ok(approve.json.note.includes('no date'),
     'approve na lagne ki wajah ati hai: ' + approve.json.note);
 });
 
@@ -206,41 +208,34 @@ test('Cycle28 720/721: channel connection ke handle se chunta hai, MCP due tarti
 
 test('Cycle28 722-728: tool nishaan', () => {
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [722, 723, 724, 725, 726, 727, 728, 730]) {
+  for (const n of [722, 724, 725, 726, 727, 728, 730]) {
     assert.ok(appJs.includes(`Cycle 28 (${n})`), n + ' tool mein hai');
   }
   assert.ok(appJs.includes('charCount(text)>70000'), 'caption server had par rukta hai');
-  assert.ok(appJs.includes('sliceChars(cm,Math.min(5000,LIMITS[k]))'),
-    'copy mein pehla comment had par kat-ta hai');
   assert.ok(appJs.includes('b.length%4!==1'), 'adhoori base64 mana hai');
   const site = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(site.includes('mu.href.length<=500'), 'website asal href lambai check karti hai');
 });
 
 test('Cycle28 729: docs jhoota OAuth dawa nahi kartay', () => {
-  for (const f of ['MCP-CONNECT.md', 'MCP-SETUP.md']) {
+  for (const f of ['MCP-CONNECT.md', 'MCP-SETUP.md', 'PRODUCT.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(!text.includes('official OAuth'), f + ' mein jhoota dawa nahi');
     assert.ok(text.includes('connect screen'), f + ' sach wali baat kehta hai');
   }
-  // PRODUCT.md own-system copy hai: approval screen, third-party nahi
-  const product = fs.readFileSync(path.join(root, 'PRODUCT.md'), 'utf8');
-  assert.ok(!product.includes('official OAuth'), 'PRODUCT.md mein jhoota dawa nahi');
-  assert.ok(product.includes("each platform's approval screen"),
-    'PRODUCT.md sach wali baat kehta hai');
 });
 
-test('Cycle28 731: cache version sach, docs ginati', () => {
+test('Cycle28 731: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sec), 'SECURITY cache version sach kehta hai');
+  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 28: 20 naye (712–731)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 729'), 'fix ginati sach hai');

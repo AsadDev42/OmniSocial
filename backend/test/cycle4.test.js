@@ -128,7 +128,7 @@ test('Cycle4 89: direct token browser se default band hai', async () => {
   const done = await call('POST', '/api/connections/complete',
     { connection_id: start.json.connection_id, state: start.json.state, access_token: 'browser-token' }, token);
   assert.strictEqual(done.status, 400);
-  assert.match(done.json.error, /Direct token browser se nahi/);
+  assert.match(done.json.error, /Direct tokens are not accepted from the browser/);
   const row = db.prepare('SELECT status, access_token_enc FROM social_connections WHERE id = ?')
     .get(start.json.connection_id);
   assert.notStrictEqual(row.status, 'connected');

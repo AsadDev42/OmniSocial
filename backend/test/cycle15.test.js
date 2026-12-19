@@ -173,7 +173,7 @@ test('Cycle15 409/415: share variant dikhata hai, retry sach batata hai', async 
   await call('PUT', `/api/posts/${post.json.id}`, { status: 'ready' }, owner.token);
   const retry = await call('POST', `/api/queue/${post.json.id}/retry`, {}, owner.token);
   assert.strictEqual(retry.json.cleared, 0);
-  assert.ok(retry.json.note.includes('koi fail entry nahi'), 'retry jhooti tasalli nahi deta');
+  assert.ok(retry.json.note.includes('no failed entry'), 'retry jhooti tasalli nahi deta');
 });
 
 test('Cycle15 418: CORS origin ke akhir wala slash masla nahi', async () => {
@@ -193,17 +193,21 @@ test('Cycle15 418: CORS origin ke akhir wala slash masla nahi', async () => {
 test('Cycle15 404-407/410-412/416/420-423: tool walay fix mojood hain', () => {
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(appJs.includes('sliceChars(_clean(val),LIMITS[k])'), 'variant 3000 par nahi kat-ti'); // Cycle 18 (480) + Cycle 27 (703)
-  assert.ok(appJs.includes('doosray platforms ki variant edit mein nahi urti'));
+  assert.ok(appJs.includes('posts.find(p=>p.id===editId)?.variants'));
   assert.ok(appJs.includes('phone wali photo reload par nahi urti'));
   assert.ok(appJs.includes('base64 ka poora text preview mein nahi chapta'));
-  assert.ok(appJs.includes("normAcc(x.account)===normAcc(account)"), 'analytics @ grouping');
+  // Analytics grouping shares the normalized connection identity.
+  assert.match(appJs, /const reportKey=row=>analyticsKey\(row\.platform,row\.account\)/, 'analytics groups by platform and account');
+  assert.match(appJs, /const analyticsKey=\(platform,account\)=>connKey\(platform,account\)/, 'analytics shares @ and case normalization');
   assert.ok(appJs.includes('aria-label="${esc(p.name)} note"'), 'account naam escape hai');
   assert.ok(appJs.includes('anjaan platform wala account connect bhi'));
   assert.ok(appJs.includes('effectiveVariant(p)'), 'bulk copy variant'); // Cycle 19 (501)
   assert.ok(appJs.includes('"post_type","timezone","variants"'), 'CSV roundtrip columns');
   assert.ok(appJs.includes('sm-custom-accounts'), 'backup mein apnay accounts');
-  assert.ok(appJs.includes('lambi baat chup chaap kat-ti nahi'));
-  assert.ok(appJs.includes('#media-list .item'), 'library search media bhi');
+  assert.match(appJs, /OUTREACH_NOTE_FIELDS=\[\s*\["website_issue","Website issue",1000\],\["note","Note",1000\],\s*\["reply","Reply",1000\],\["next_action","Next step",500\]/);
+  assert.match(appJs, /if\(OUTREACH_NOTE_FIELDS\.some\(\(\[key,,limit\]\)=>charCount\(preserveText\(values\[key\]\)\)>limit\)\)\s*return toast\("[^"]*Nothing was saved\."\);/);
+  assert.match(appJs, /links=renderMediaLinks\(q\)/, 'Library forwards the current search to the media renderer');
+  assert.match(appJs, /if\(q&&!name\.includes\(q\)&&!url\.includes\(q\)\)continue;[\s\S]*?rows=matches\.slice\(0,200\)/, 'Media search filters names and URLs before limiting visible rows');
   assert.ok(appJs.includes('page khula rahe to due ki khabar'), 'notification interval');
   assert.ok(appJs.includes('curWs?curWs.name:""'), 'rename par purana naam');
 });
@@ -213,7 +217,7 @@ test('Cycle15 408/413/414: MCP rok, docs ginati, cache naya', () => {
   assert.ok(mcp.includes('Editor sirf apni post ka result likh sakta hai'));
   assert.ok(mcp.includes('MCP wali post bhi line ke akhir mein lagti'));
   const backend = fs.readFileSync(path.join(root, 'BACKEND.md'), 'utf8');
-  assert.ok(backend.includes('kul 70 endpoints'), 'endpoint ginati sach hai');
+  assert.ok(backend.includes('The public GitHub Pages app does not run this service.'), 'the backend guide distinguishes Pages from a server');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'naya shell cache');
+  assert.ok(sw.includes('omnisocial-v41'), 'naya shell cache');
 });
