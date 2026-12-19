@@ -3217,3 +3217,10 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .an-bars .ak{margin:0 -18px;position:relative;z-index:1;pointer-events:none}
 #an-cards:empty{display:none}
 @media(max-width:760px){.strip.an-act-kpis>div:first-child{grid-column:auto;grid-row:auto}}
+
+/* Comparison table: the platform name stays readable while the numbers scroll sideways */
+.an-table th:first-child,.an-table td:first-child{position:sticky;inset-inline-start:0;z-index:2;min-width:176px;background:var(--color-surface)}
+.an-table th:first-child{background:var(--color-surface-deep,var(--color-surface))}
+.an-table td:first-child button.plain{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;text-align:left}
+.an-table tr.sel td:first-child,.an-table tr:hover td:first-child{background:var(--color-surface-raised,var(--color-surface))}
+@media(max-width:760px){.an-table th:first-child,.an-table td:first-child{min-width:150px}}

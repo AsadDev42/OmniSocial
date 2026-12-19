@@ -3119,7 +3119,8 @@ function renderAnalytics(){
       <div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args='["${escArg(chosen.def.name)}"]'>Add first record</button></div></div>`;
   }else detEl.innerHTML="";
   // Muqabla table: followers ke hisaab se
-  const sorted=data.slice().sort((a,b)=>(b.latest?b.latest.followers:-1)-(a.latest?a.latest.followers:-1));
+  /* Only platforms with numbers get a row; the "no record" rows for every other platform made the table 37 rows long */
+  const sorted=data.filter(x=>x.latest).sort((a,b)=>b.latest.followers-a.latest.followers);
   cmpEl.innerHTML=data.some(x=>x.latest)?`<table class="an-table"><thead><tr>
     <th>Platform</th><th class="num">Followers</th><th class="num">Growth</th><th class="num">Reach</th>
     <th class="num">Engagement</th><th class="num">Engagement %</th><th class="num">Posts</th><th>Latest record</th></tr></thead>

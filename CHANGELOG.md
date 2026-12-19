@@ -31,6 +31,7 @@
   active weekday and posting streak, counted from the queue. The 37 empty
   "Add numbers" platform cards are gone; only platforms with numbers get a
   card, and the report and print include the posting summary.
+- The Analytics comparison table lists only platforms with numbers, and its platform column stays pinned and readable while the numbers scroll sideways.
 - The queue no longer labels an already Posted post "Overdue", and Today no
   longer says "9 posts in queue" when all nine are Posted.
 - One date picker for every date field: Monday-first month grid, Today /
