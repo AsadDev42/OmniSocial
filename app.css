@@ -2713,29 +2713,19 @@ nav button.active .count{background:var(--vz-violet);color:#fff}
 .onboard li .ghost{background:#ede9fe!important;color:#5b21b6!important;border:0!important}
 .onboard li:first-child .ghost{background:var(--role-brand)!important;color:white!important}
 #s-connect .panel{max-width:760px}
-@media(max-width:760px){
-  #accounts,#connect-list{grid-template-columns:1fr 1fr;gap:8px}
-  #accounts .item,#connect-list .item{flex-direction:column;padding:12px;gap:8px}
-  #accounts .acts,#connect-list .acts{justify-content:flex-start}
-  #accounts .title,#connect-list .title{font-size:14px;word-break:break-word}
-  .conn-group{grid-column:1/-1}
-}
-#dash-stats>.hero-kpi .l,.an-kpis>.hero-kpi .l{color:#ede9fe!important}
 .badge .bdot{display:none}
+/* Account and connect cards: one column on phones, text wraps instead of clipping */
 @media(max-width:760px){
-  #accounts .item,#connect-list .item{min-width:0;overflow:hidden}
+  #accounts,#connect-list{grid-template-columns:minmax(0,1fr);gap:8px}
+  #accounts .item,#connect-list .item{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:12px;gap:8px;min-width:0}
   #accounts .main,#connect-list .main{min-width:0}
-  #connect-list .meta-text{display:block;word-break:break-word}
-  #accounts .acts button,#connect-list .acts button{padding:0 10px}
-}
-@media(max-width:760px){
-  #connect-list .title,#accounts .title{white-space:normal!important;overflow-wrap:anywhere}
+  #accounts .acts,#connect-list .acts{justify-content:flex-start}
+  #accounts .acts button,#connect-list .acts button{padding:0 14px}
+  #accounts .title,#connect-list .title{font-size:14px;flex-wrap:wrap;white-space:normal!important;overflow-wrap:anywhere}
+  #connect-list .title .meta-text{flex:1 1 100%;min-width:0;display:block;overflow-wrap:anywhere}
+  #accounts .title .badge{flex:0 1 auto}
   #connect-list .desc{overflow-wrap:anywhere}
-}
-@media(max-width:760px){#connect-list .title,#accounts .title{flex-wrap:wrap}}
-@media(max-width:760px){
-  #connect-list .title .meta-text{flex:1 1 100%;min-width:0}
-  #accounts .title .badge{flex:1 1 100%}
+  .conn-group{grid-column:1/-1}
 }
 
 /* Asad 2026-12-19: purana Today wapas. Vibrant lavender base,
@@ -2976,3 +2966,93 @@ button[aria-busy="true"]::after,.btn.loading::after{content:"";display:inline-bl
 @media (hover:hover) and (pointer:fine){
   #nav button{height:36px;min-height:36px}
 }
+
+/* Calendar: weekday name is only needed once the grid is stacked (phones) */
+.cal .dow{display:none;margin-left:8px;color:var(--color-text-muted);font-weight:400}
+.cal .chip{gap:6px}
+#s-calendar{container:calendar/inline-size}
+.cal .cal-n{display:none}
+/* Narrow calendar (phones, or a laptop with the sidebar open and a small window):
+   the month stays a seven column grid with a count per day, the week becomes a list.
+   Tap a day with posts to open them in the Queue. */
+@container calendar (max-width:720px){
+  .cal:not(.week){grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;background:transparent;border:0}
+  .cal:not(.week) .head{display:block;padding:4px 0;font-size:11px;letter-spacing:0;text-transform:none;text-align:center}
+  #s-calendar .cal:not(.week) .day{min-height:48px;padding:2px;border-radius:10px;display:block}
+  .cal:not(.week) .day.blank{border-color:transparent}
+  .cal:not(.week) .day .day-post,.cal:not(.week) .day .chip,.cal:not(.week) .day .addhint,.cal:not(.week) .day .dow{display:none}
+  .cal:not(.week) .daybtn{display:grid;place-items:center;align-content:center;gap:2px;width:100%;min-height:44px;padding:0}
+  .cal:not(.week) .dnum{margin:0;text-align:center;font-size:14px}
+  .cal:not(.week) .cal-n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--bu-violet-bg,#ede9fe);color:var(--bu-violet-tx,#5b21b6);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+  .cal.week .dow{display:inline}
+  #s-calendar .cal.week .day{min-height:0;padding:2px var(--space-3)}
+  .cal.week .dnum{margin-bottom:0}
+  .cal.week .day .daybtn{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+}
+
+/* Inbox rows: actions drop under the message instead of squeezing it into a one-letter column */
+.inbox-row{flex-wrap:wrap}
+.inbox-row .main{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.inbox-row .acts{flex:1 1 100%;justify-content:flex-start}
+
+/* Dark theme: violet text uses the light violet, tags keep 4.5:1 */
+[data-theme="dark"] .note-add summary,[data-theme="dark"] .nodata{color:#c4b5fd}
+.plan-app-tag{background:#c2410c;color:#fff}
+.pv-avatar{background:#be185d;color:#fff}
+
+/* One control size. Fields and buttons are 44px tall with 12px corners everywhere; the
+   older layers above used 40, 42, 44 and 48px and 8px, 10px, 12px and pill corners. */
+:root{--control-h:44px;--control-r:12px}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([type=hidden]),select,textarea{min-height:var(--control-h);border-radius:var(--control-r)}
+.toolbar :is(input,select){border-radius:var(--control-r)}
+button.btn,a.btn,button.ghost,a.ghost,.btn,.ghost{min-height:var(--control-h);border-radius:var(--control-r)}
+#platform-dd-btn,.ai-row input,.ai-row .btn,#chat-send,.loggrid .btn,.slotrow input[type="time"]{min-height:var(--control-h)}
+/* Form rows: equal-width fields on a grid so labels and controls share one line */
+.row-end{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px 16px;align-items:end}
+.row-end>*{min-width:0}
+.row-end textarea{height:var(--control-h);resize:vertical}
+.row-end>.grow2-200{grid-column:span 2}
+@media(max-width:700px){.row-end>.grow2-200{grid-column:1/-1}}
+.row-end .plat-select{display:flex;width:100%}
+.row-end .plat-select select{flex:1;min-width:0}
+.row-end>.btn,.row-end>button{justify-self:start;min-width:120px}
+
+/* Alive, but only where it reflects real state: a live countdown, a bump when a count changes,
+   a pop when a platform is picked. The bell and badge pulse above are unchanged. */
+.live-next{display:inline-flex;align-items:center;gap:8px;margin:8px 0 0;padding:6px 14px;border-radius:999px;background:var(--bu-violet-bg,#ede9fe);color:var(--bu-violet-tx,#5b21b6);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.live-next[hidden]{display:none}
+.live-dot{position:relative;width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.live-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:currentColor;animation:livePing 1.8s ease-out infinite}
+@keyframes livePing{0%{transform:scale(1);opacity:.45}100%{transform:scale(2.8);opacity:0}}
+nav button .count.bump{animation:countBump .55s var(--spring,ease)}
+@keyframes countBump{0%{transform:scale(1)}35%{transform:scale(1.35)}100%{transform:scale(1)}}
+.plat-pill{transition:transform .12s var(--spring,ease),background-color .15s ease,border-color .15s ease}
+.plat-pill:active{transform:scale(.95)}
+.plat-pill.pop{animation:checkPop .32s var(--spring,ease)}
+[data-theme="dark"] .live-next{background:rgb(139 92 246/.18);color:#ddd6fe}
+
+/* Phones: one clean header and a floating tab bar */
+.live-next{border-radius:16px;line-height:1.35}
+@media(max-width:760px){
+  aside{background:#f4f1fb;border-bottom:0}
+  [data-theme="dark"] aside{background:var(--color-bg)}
+  .topbar{background:#f4f1fb;border-bottom:0}
+  [data-theme="dark"] .topbar{background:var(--color-bg)}
+  main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
+  #bottomnav{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:6px;gap:2px;border:1px solid rgb(46 16 101/.08);border-radius:26px;background:var(--color-surface,#fff);box-shadow:0 12px 32px rgb(46 16 101/.18)}
+  [data-theme="dark"] #bottomnav{border-color:rgb(255 255 255/.1);box-shadow:0 12px 32px rgb(0 0 0/.5)}
+  #bottomnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:4px 0;border-radius:20px;background:none;box-shadow:none;color:var(--color-text-muted);font-size:11px;font-weight:600}
+  #bottomnav button svg{box-sizing:content-box;width:20px;height:20px;padding:4px 16px;border-radius:999px;transition:background-color .2s ease,color .2s ease,transform .2s var(--spring,ease)}
+  #bottomnav button.active,#bottomnav button.active:hover{background:none;box-shadow:none;color:var(--bu-violet-tx,#5b21b6)}
+  #bottomnav button.active svg{background:var(--bu-violet-bg,#ede9fe)}
+  #bottomnav button:active svg{transform:scale(.9)}
+  #bottomnav button[data-s="composer"] svg{background:var(--vz-violet,#6d28d9);color:#fff}
+  #bottomnav button[data-s="composer"].active svg{background:#5b21b6}
+  [data-theme="dark"] #bottomnav button.active{color:#ddd6fe}
+  [data-theme="dark"] #bottomnav button.active svg{background:rgb(139 92 246/.22)}
+}
+
+/* Composer action row: wrap on phones so the character count keeps a full line */
+.composer-actions{flex-wrap:wrap;align-items:center;row-gap:8px}
+@media(max-width:600px){.composer-actions .ringwrap,.composer-actions>.meta-text{flex:1 1 100%;min-width:0}}

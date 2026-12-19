@@ -28,6 +28,28 @@ What changed and why:
   placeholders next to "Connect accounts 0/22").
 - Service worker cache `omnisocial-v68`.
 
+Second pass, same day:
+
+- Account cards were forced into two columns on phones, so Edit, Delete and Connect were
+  cut off. One column now, one rule set instead of five patches. The per-platform coloured
+  card borders are gone; the platform icon already carries the colour.
+- Calendar: on a narrow calendar (phone, or a small window with the sidebar open) the month
+  stays a seven column grid with a count per day instead of tall unreadable chips. Tap a day
+  with posts to open them in the Queue; tap an empty day to write a post. The week view
+  becomes a short list. The switch uses a container query on the calendar, not the screen.
+- Inbox rows: the action buttons drop under the message. They used to squeeze the text into a
+  one-letter column.
+- One control size: inputs, selects and buttons are 44px tall with 12px corners. The old
+  layers used 40, 42, 44 and 48px and four corner styles. Form rows are a grid, so labels
+  and fields line up.
+- Phone: one header surface (the logo bar and search bar were two coloured slabs) and a
+  floating tab bar with a soft indicator; Write is always the filled action.
+- Dark theme: violet text on dark surfaces uses the lighter violet; two tags reach 4.5:1.
+- Live state: Today shows "Next post in 2h 10m" (refreshes every 30 seconds), nav counts
+  bump once when they change, platform pills pop when picked. The bell and badge pulse are
+  unchanged.
+- Service worker cache `omnisocial-v69`.
+
 Not done: the owner's own handles are still the default saved accounts in `PLATFORMS`
 (`app.js`); older cycle tests depend on them.
 

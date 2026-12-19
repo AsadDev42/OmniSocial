@@ -683,7 +683,12 @@ document.getElementById("ask-input").addEventListener("keydown",e=>{
 const askConfirm=msg=>askDialog(msg,false);
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
 function dueCount(){return outreach.filter(isDue).length;}
-function setCount(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
+function setCount(id,txt){const el=document.getElementById(id);if(!el)return;
+  const prev=el.textContent;el.textContent=txt;
+  /* A count that really changed gives one small bump, so a queued post or a new reply is felt */
+  if(prev&&txt&&prev!==txt&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    el.classList.remove("bump");void el.offsetWidth;el.classList.add("bump");
+    setTimeout(()=>el.classList.remove("bump"),700);}}
 function renderNavCounts(){
   const freshInbox=inbox.filter(x=>x.status==="new").length;
   const ready=posts.filter(p=>p.status==="ready").length;
@@ -832,8 +837,24 @@ function reorderPost(dragId,targetId){
   const sortEl=document.getElementById("q-sort");if(sortEl)sortEl.value="manual";
   renderPosts();renderDash();if(saved)toast("Order saved");
 }
+/* Live line on Today: time to the next scheduled post, refreshed while the page is open */
+function renderLiveNext(){
+  const el=document.getElementById("dash-live");if(!el)return;
+  const now=Date.now();
+  const up=posts.filter(p=>p.status!=="posted").map(p=>({p,t:postDueMs(p)})).filter(x=>isFinite(x.t)).sort((a,b)=>a.t-b.t);
+  const next=up.find(x=>x.t>=now);
+  const late=up.filter(x=>x.t<now&&x.p.status==="ready").length;
+  if(!next&&!late){el.hidden=true;return;}
+  const fmt=ms=>{const m=Math.max(1,Math.round(ms/60000));if(m<60)return m+" min";const h=Math.floor(m/60);
+    if(h<24)return h+"h "+(m%60)+"m";return Math.floor(h/24)+"d "+(h%24)+"h";};
+  el.hidden=false;
+  el.innerHTML='<span class="live-dot" aria-hidden="true"></span><span>'
+    +(next?"Next post in "+fmt(next.t-now)+" · "+esc(next.p.platform):"")
+    +(late?(next?" · ":"")+late+" overdue":"")+"</span>";}
+setInterval(()=>{if(!document.hidden&&document.getElementById("s-dashboard")?.classList.contains("active"))renderLiveNext();},30000);
 function renderDash(){
   const now=new Date();
+  renderLiveNext();
   document.getElementById("dash-title").textContent="Today";
   const counts={draft:0,review:0,ready:0,posted:0};
   posts.forEach(p=>counts[p.status]=(counts[p.status]||0)+1);
@@ -1798,6 +1819,9 @@ function calMove(d){
   else calOffset=d===0?0:Math.max(-120,Math.min(120,calOffset+d));
   renderCal();}
 async function calDay(ds){
+  /* Narrow month grid shows only a count per day: a day with posts opens them in the Queue */
+  const calEl=document.getElementById("cal");
+  if(calEl&&!calEl.classList.contains("week")&&calEl.clientWidth<=720&&!editId&&posts.some(p=>p.date===ds&&calVisible(p)))return openQueueDay(ds);
   if(editId){
     if(!(await askConfirm("You are editing a post. Cancel that edit and create a new post for "+ds+"? The original post will stay unchanged and your draft will be restored.")))return;
     cancelEdit();
@@ -1824,7 +1848,7 @@ function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
   const today=ds===karachiDate(); /* Cycle 23 (614) */
   const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"no posts";
-  const _wd=new Date(ds+"T12:00:00").getDay();return `<div class="day ${today?"today":""}${(_wd===0||_wd===6)?" weekend":""}${ds<karachiDate()?" past":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?'<span class="today-dot" title="Today"></span>':""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>${platIcon(p.platform,"cal-ico")}<b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
+  const _wd=new Date(ds+"T12:00:00").getDay();return `<div class="day ${today?"today":""}${(_wd===0||_wd===6)?" weekend":""}${ds<karachiDate()?" past":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}<span class="dow">${esc(new Date(ds+"T12:00:00").toLocaleDateString("en",{weekday:"short"}))}</span>${today?'<span class="today-dot" title="Today"></span>':""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span><span class="cal-n" aria-hidden="true">${dayPosts.length}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>${platIcon(p.platform,"cal-ico")}<b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
 }
 function renderCal(){
   const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
@@ -1964,7 +1988,7 @@ function renderAccounts(){
     '<div class="empty"><b>No accounts yet.</b> Add the first handle with the button above, then log its numbers in Analytics.</div>';
     renderNavCounts();return;}
   document.getElementById("accounts").innerHTML=rows.length?rows.map(({p,i})=>{const _conn=isConnectedAccount(basePlatform(p.name),p.user);return `
-   <div class="item acc-card" data-dyn="border-left:4px solid ${esc(platColor(basePlatform(p.name)))}">${platChip(basePlatform(p.name))}<div class="main">
+   <div class="item acc-card">${platChip(basePlatform(p.name))}<div class="main">
      <div class="title">${esc(p.name)} <span class="badge ${_conn?"posted":"draft"}"><span class="bdot" aria-hidden="true"></span>${_conn?"Connected":"Not connected"}</span></div>
      <div class="desc">${esc(p.user)}</div>
      ${notes[i]?`<input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
@@ -2026,7 +2050,7 @@ function renderConnect(){
         ? `<button type="button" class="btn small" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Reconnect</button><button type="button" class="ghost small danger" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
         : `<button type="button" class="btn small" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Connect</button>`;
     const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
-    return head+`<div class="item conn-card" data-dyn="border-left:4px solid ${esc(platColor(r.platform))}">${platChip(r.platform)}<div class="main">
+    return head+`<div class="item conn-card">${platChip(r.platform)}<div class="main">
      <div class="title">${esc(r.label)} <span class="meta-text">${esc(r.handle)}</span> ${st==="disconnected"?"":`<span class="badge ${st==="connected"?"posted":"due"}"><span class="bdot" aria-hidden="true"></span>${label[st]||esc(st)}</span>`}${c&&c.pending_reconnect?' <span class="badge ready">reconnect incomplete, previous connection still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">token expires soon, reconnect</span>':""}</div>
      <div class="desc">${esc(info.hint||"")}${c&&c.connected_at?" · connected "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" · expires "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
@@ -4383,11 +4407,13 @@ function renderPlatformChips(){
   if(count)count.textContent=sel.length+" selected";
   // One-click row: the common platforms plus anything else already picked.
   const pills=document.getElementById("plat-pills");
+  const popName=window.__pillPop;window.__pillPop=null;
   if(pills){
     const names=[...new Set([...COMMON_PLATFORMS.filter(n=>LIMITS[n]),...sel])];
     pills.innerHTML=names.map(n=>{const on=sel.includes(n);
-      return `<button type="button" class="plat-pill${on?" on":""}" aria-pressed="${on}" data-quick-platform="${esc(n)}">${platIcon(n)}<span>${esc(n)}</span>${on&&n===cur&&sel.length>1?"<em>Main</em>":""}</button>`;}).join("");
+      return `<button type="button" class="plat-pill${on?" on":""}${n===popName?" pop":""}" aria-pressed="${on}" data-quick-platform="${esc(n)}">${platIcon(n)}<span>${esc(n)}</span>${on&&n===cur&&sel.length>1?"<em>Main</em>":""}</button>`;}).join("");
     pills.querySelectorAll("[data-quick-platform]").forEach(b=>b.addEventListener("click",()=>{
+      window.__pillPop=b.dataset.quickPlatform;
       if(window.__togglePlatformSelection)window.__togglePlatformSelection(b.dataset.quickPlatform);}));
   }
   box.innerHTML=sel.map(n=>`<span class="sel-chip">${platIcon(n,"on-violet")}${esc(n)}${n===cur?' <em>Main</em>':""}<button type="button" aria-label="Remove ${esc(n)}" data-remove-platform="${esc(n)}">\u00d7</button></span>`).join("");
