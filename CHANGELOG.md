@@ -19,8 +19,9 @@
   (`WIRED_*` / `PENDING_*`); pending modules are asserted to stay unloaded
   until they are moved to the wired list. No test was removed or skipped.
 - Sites & Funnels (`sites-funnels.js`, `site-preview.css`) is wired the same way (nav row, section, SW cache `v75`).
+- Comments is a separate page again (`#s-comments`, built in `app.js`) with `meta-inbox.js`, `yt-comments.js` and `listening.js`; the app now defines `window.OmniAppHooks` (minimal bridge) and `currentSection`. The Comments nav row opens it; the manual comment log stays under Messages. SW cache `v76`.
 - Still open: composer UTM button and media studio wiring (flow-map-states
-  Chunk 2 & 3 and Chunk 6), the full Competitors module, Meta inbox, YouTube comments, listening, shell chrome. Meta inbox, YouTube comments and listening need `window.OmniAppHooks` and a Comments page that the current app does not have.
+  Chunk 2 & 3 and Chunk 6), the full Competitors module (the app has a lighter page), shell chrome, public bio publish.
 
 ## 2026-12-20: backend schema restored, backend messages in English
 
