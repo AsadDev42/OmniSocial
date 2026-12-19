@@ -2230,7 +2230,7 @@ function renderAccounts(){
   const rowHtml=({p,i,plat,ph,st})=>{
     const [cls,txt]=ST_UI[st]||ST_UI.disconnected;
     const act=st==="connected"?`<button type="button" class="ghost small" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>Manage</button>`
-      :`<button type="button" class="ghost small go" data-act="popConnect" data-ev="click" data-args='[${i}]'>${st==="reconnect_needed"?"Reconnect":"Connect"}</button>`;
+      :`<button type="button" class="ghost small go" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>${st==="reconnect_needed"?"Reconnect":"Connect"}</button>`;
     return `<div class="acc-row">
    <button type="button" class="acc-id" data-act="openAccountPop" data-ev="click" data-args='[${i}]' aria-label="Open ${esc(p.name)}">${platChip(plat)}<span class="acc-t"><b>${esc(p.name)}</b><span class="${ph?"ph":""}">${ph?"Add the real handle":esc(p.user)}</span></span></button>
    <div class="acc-st">${stDot(cls,txt)}</div>
@@ -2240,8 +2240,8 @@ function renderAccounts(){
   let html="";
   order.forEach(k=>{const g=rows.filter(r=>r.st===k);
     if(!g.length&&!(k==="connected"&&!connF&&!q&&!grp))return;
-    html+=`<div class="conn-group">${title[k]}<span>${g.length}</span></div>`;
-    html+=g.length?g.map(rowHtml).join(""):'<div class="acc-none">No account is connected yet. Press Connect on a row below, or use Connect account.</div>';});
+    html+=`<div class="conn-group${g.length?"":" nogrp"}">${title[k]}<span>${g.length}</span>${g.length?"":'<em>None yet. Press Connect on a row below, or use Connect account.</em>'}</div>`;
+    html+=g.map(rowHtml).join("");});
   document.getElementById("accounts").innerHTML=rows.length?html:
    '<div class="empty"><b>No account matches that search.</b> Check the spelling, or clear the search to see every account.</div>';
   renderNavCounts();
