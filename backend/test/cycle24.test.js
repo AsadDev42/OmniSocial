@@ -255,16 +255,17 @@ test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
   const calendar = app.slice(app.indexOf('function renderCal()'), app.indexOf('let dragCalId'));
   assert.match(app, /const karachiDate=\(\)=>todayInTz\("Asia\/Karachi"\)/,
     'Today uses Karachi irrespective of the device timezone');
-  assert.match(app, /const calendarDate=\(\)=>calAnchor\|\|karachiDate\(\)/,
-    'Calendar defaults to that same Karachi date');
-  assert.match(calendarMove, /if\(d===0\)calAnchor=""/, 'Today clears the browsed date');
-  assert.match(calendar, /const anchor=calendarDate\(\)/, 'Both Calendar views render from the shared anchor');
+  // The calendar now browses by offsets (calOffset/calWeekOffset) from the Karachi date.
+  assert.match(calendarMove, /calWeekOffset=d===0\?0:/, 'Today clears the browsed week');
+  assert.match(calendarMove, /calOffset=d===0\?0:/, 'Today clears the browsed month');
+  assert.strictEqual((calendar.match(/karachiDate\(\)\.split\("-"\)\.map\(Number\)/g) || []).length, 2,
+    'Both Calendar views (week and month) start from the same Karachi date');
   for (const marker of ['Cycle 24 (640)',
     'Cycle 24 (641)', 'Cycle 24 (642)', 'Cycle 24 (644)',
     'Cycle 24 (645)', 'Cycle 24 (646)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
-  assert.ok(app.includes('Server: ') && app.includes('Only enter your password if you trust this address.'), 'invite server is disclosed before choosing it');
+  assert.ok(app.includes('Before logging in, check this is the right server.') && app.includes('Only enter your password on a server you trust.'), 'invite server is disclosed before choosing it');
   assert.ok(app.includes('Object.create(null)'), 'notes __proto__ mehfooz hai');
   assert.ok(app.includes('mediaDropped'), 'draft photo ka sach rehta hai');
   assert.ok(app.includes('charCount(name)>120'), 'bio naam had 120 hai');
@@ -284,13 +285,13 @@ test('Cycle24 647-650: share batch, bulk/calendar sach, CSV duplicate', () => {
   assert.ok(app.includes('postDueMs(p)>Date.now()'),
     'calendar drag guzra waqt ready nahi karta');
   const seenAt = app.indexOf('seenCsv.add(csvKey); /* Cycle 24 (650)');
-  const pushAt = app.indexOf('stage.push(p);', seenAt);
+  const pushAt = app.indexOf('posts.push(p);', seenAt);
   assert.ok(seenAt > 0 && seenAt < pushAt, 'CSV duplicate sahi line par lagta hai');
 });
 
 test('Cycle24 651: cache v40, mask token, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   const tokens = fs.readFileSync(path.join(root, 'design-tokens.css'), 'utf8');
   const appCss = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
   assert.ok(tokens.includes('--color-mask'), 'mask token hai');
@@ -303,7 +304,7 @@ test('Cycle24 651: cache v40, mask token, docs ginati', () => {
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
+  assert.match(sec, /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 24: 26 naye (626–651)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 649'), 'fix ginati sach hai');

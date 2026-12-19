@@ -26,6 +26,19 @@
 
 ## 2026-12-20 — calmer design, one-click platforms, UI fixes
 
+- One date picker for every date field: Monday-first month grid, Today /
+  Tomorrow / In a week quick picks, arrow-key movement, a bottom sheet on
+  phones, replacing the browser's grey popup.
+- Team members now travel in the backup file and are cleaned on import. A
+  member card shows a WhatsApp link when the number has a country code. The
+  Settings sign-in button has an id so the website's Sign in link lands on it.
+- Restored small tools: a first-comment character counter, Discard draft in
+  More actions, a queue filter by team member, Keyboard shortcuts in the profile
+  card, an analytics report (Markdown, print or save as PDF) and Competitors
+  Find with AI. The AI button gives you a request to copy into your own AI
+  assistant and adds the list you paste back; the browser app runs no model.
+- Calendar chips are 8px rounded with the time and caption readable, and the
+  platform list only animates the row you just ticked.
 - CI fixes: the approved wordmark is back on the app, website home, help,
   privacy and terms; `manifest-light` uses its light icons again; the 18
   channel definitions that commit 64a4794 removed are back, so the app,

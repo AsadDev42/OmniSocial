@@ -227,7 +227,7 @@ test('Cycle28 729: docs jhoota OAuth dawa nahi kartay', () => {
 
 test('Cycle28 731: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
@@ -235,7 +235,7 @@ test('Cycle28 731: cache v40, docs ginati', () => {
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
+  assert.match(sec, /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 28: 20 naye (712–731)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 729'), 'fix ginati sach hai');

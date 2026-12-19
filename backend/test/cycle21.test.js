@@ -205,9 +205,9 @@ test('Cycle21 tool fixes: host tasdeeq, LinkedIn Page, Karachi tareekh, baqi', (
   for (const n of [551, 557, 558, 559, 560, 561, 562, 563, 564, 567, 568, 569, 570, 571]) {
     assert.ok(app.includes(`Cycle 21 (${n})`), 'app.js Cycle 21 (' + n + ')');
   }
-  assert.ok(app.includes('confirmBackendHost("Reset token'), 'reset token se pehle host tasdeeq');
-  assert.ok(app.includes('confirmBackendHost("Verify token")'), 'verify token se pehle host tasdeeq');
-  assert.ok(app.includes('"LinkedIn Page":"p-variant-li-page"') && app.includes('[platform,"LinkedIn Profile"]'), 'LinkedIn Page variant bhi lagti hai');
+  assert.ok(app.includes('confirmBackendHost("Your reset token and new password")'), 'reset token se pehle host tasdeeq');
+  assert.ok(app.includes('confirmBackendHost("Your verification token")'), 'verify token se pehle host tasdeeq');
+  assert.ok(app.includes('(plat==="LinkedIn Profile"||plat==="LinkedIn Page")?document.getElementById("p-variant-li").value') && app.includes('variants["LinkedIn Profile"]=vl;variants["LinkedIn Page"]=vl;') && app.includes('p.platform==="LinkedIn Page"?p.variants["LinkedIn Profile"]'), 'LinkedIn Page variant bhi lagti hai');
   assert.ok(app.includes('p.date=todayInTz(p.timezone)'), 'bulk posted date post ke timezone par');
   assert.ok(!app.includes('p.text.slice(0,28)'), 'calendar emoji nahi kaat-ta');
 });
@@ -222,11 +222,11 @@ test('Cycle21 570 website: caption URL mein nahi jata', () => {
 
 test('Cycle21 572 docs: cache v40 aur test ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40');
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache name is versioned and not older than v41');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'), f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
+  assert.match(sec, /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
 });

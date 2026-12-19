@@ -832,14 +832,17 @@ function toast(msg,undoFn){
 /* Cycle 7 (42): browser confirm/prompt ki jagah apna dialog.
    Esc ya bahar click = Cancel. Password wala prompt type=password. */
 let askResolve=null;const askQueue=[];
-function askDialog(msg,withInput,def,type){
+function askDialog(msg,withInput,def,type,opts){
   // Cycle 8 (237): do dialog aik saath ayein to doosra line mein lagta
   // hai, pehla promise atka nahi rehta
-  if(askResolve)return new Promise(resolve=>askQueue.push([msg,withInput,def,type,resolve]));
+  if(askResolve)return new Promise(resolve=>askQueue.push([msg,withInput,def,type,resolve,opts]));
   return new Promise(resolve=>{
     const dlg=document.getElementById("ask-dialog");
     const input=document.getElementById("ask-input");
     document.getElementById("ask-msg").textContent=msg;
+    const link=document.getElementById("ask-link"),okBtn=document.getElementById("ask-ok");
+    link.hidden=!(opts&&opts.href);if(opts&&opts.href){link.href=opts.href;link.textContent="Open platform screen";}
+    okBtn.textContent=(opts&&opts.okLabel)||"OK";
     input.hidden=!withInput;
     input.type=type||"text";
     input.value=def||"";
@@ -854,7 +857,7 @@ function askDone(val){
   if(dlg.open)dlg.close();
   if(askResolve){const r=askResolve;askResolve=null;r(val);}
   const next=askQueue.shift();
-  if(next)askDialog(next[0],next[1],next[2],next[3]).then(next[4]);
+  if(next)askDialog(next[0],next[1],next[2],next[3],next[5]).then(next[4]);
 }
 document.getElementById("ask-ok").addEventListener("click",()=>{
   const input=document.getElementById("ask-input");
@@ -878,7 +881,7 @@ document.getElementById("ask-dialog").addEventListener("click",e=>{
 document.getElementById("ask-input").addEventListener("keydown",e=>{
   if(e.key==="Enter"){e.preventDefault();askDone(e.target.value);}
 });
-const askConfirm=msg=>askDialog(msg,false);
+const askConfirm=(msg,opts)=>askDialog(msg,false,undefined,undefined,opts);
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(!el)return;
@@ -1206,7 +1209,8 @@ function renderPosts(){
   // Cycle 10 (284): filter select ke dobara banne ke baad parho, warna
   // ghayab workspace ka purana filter khali list dikhata rehta tha
   const wf=(document.getElementById("q-workspace")||{}).value||"";
-  const queueSig=[q,f,pf,sort,wf,recycleOnly].join("|");
+  const af=(document.getElementById("q-assignee")||{}).value||"";
+  const queueSig=[q,f,pf,sort,wf,af,recycleOnly].join("|");
   if(queueSig!==queueShowSig){queueShowSig=queueSig;queueShowLimit=200;} /* Cycle 33 (829) */
   // Cycle 35 (874): har post ke saaray field aik dafa fold hotay
   // hain, har field alag nahi; 5,000 posts par search sust thi.
@@ -1219,6 +1223,7 @@ function renderPosts(){
     (p.history||[]).map(h=>h.what).join("\n")].join("\n"));
   list=list.filter(p=>(!f||p.status===f)&&(!pf||p.platform===pf)&&(!recycleOnly||p.recycle)
     &&(!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
+    &&(!af||(af==="none"?!p.assignee:p.assignee===af))
     &&(!q||postSearch35(p).includes(q)
       ||(qAccount&&searchFold(p.account||"").replace(/^@+/,"").includes(qAccount))));
   if(recycleOnly&&list.length)list=[...list];
@@ -2297,17 +2302,13 @@ async function addAccountConnect(btn){
   await connectPlatform(plat,handle,btn);
 }
 async function connectPlatform(name,presetHandle,btn){
-  // Cycle 11 (309): provider ki screen click ke saath khulti hai.
-  // Fetch ke baad window.open mobile browser rok deta tha.
-  const providerWin=window.open("about:blank","_blank");
-  if(providerWin)providerWin.opener=null;
-  const closeWin=()=>{try{if(providerWin&&!providerWin.closed)providerWin.close();}catch(e){}};
+  /* The platform screen opens from a link inside the confirm dialog, so a pop-up blocker can never stop it. */
   const handleInput=await askPrompt(name+" — enter the account handle, e.g. @pixel_2tech",isPlaceholderHandle(presetHandle)?"":(presetHandle||""));
-  if(handleInput===null){closeWin();return;} // cancel par khali tab bhi band
+  if(handleInput===null)return;
   const handle=normHandle40(handleInput.trim()); /* Cycle 40 (957) */
-  if(!handle){closeWin();return toast("Enter a handle. The account cannot be identified without one");}
-  if(charCount(handle)>120) /* Cycle 18 (490) */{closeWin();return toast("Keep the handle within 120 characters");} /* Cycle 12 (341) */
-  if(/:\/\//.test(handle)||/\.(com|net|org|io|social)\//i.test(handle)||badHandleShape(handle)||/^@+$/.test(handle)||invisibleHandle(handle)){closeWin();return toast("Enter only the username, not a full profile link or a handle with unusual characters. E.g. @pixel_2tech");} /* Cycle 15 (422) + Cycle 37 (901) */
+  if(!handle){return toast("Enter a handle. The account cannot be identified without one");}
+  if(charCount(handle)>120) /* Cycle 18 (490) */{return toast("Keep the handle within 120 characters");} /* Cycle 12 (341) */
+  if(/:\/\//.test(handle)||/\.(com|net|org|io|social)\//i.test(handle)||badHandleShape(handle)||/^@+$/.test(handle)||invisibleHandle(handle)){return toast("Enter only the username, not a full profile link or a handle with unusual characters. E.g. @pixel_2tech");} /* Cycle 15 (422) + Cycle 37 (901) */
   const info=PLATFORM_DEFS.find(p=>p.name===name)||{};
   const provider="native"; /* Own system only: no third-party connect service. */
   if(btn)btn.disabled=true;
@@ -2315,12 +2316,7 @@ async function connectPlatform(name,presetHandle,btn){
     if(!backend.token){
       /* Cycle 24 (643): manual platform par Facebook Groups nahi
          khulta. Wahan khud connect karo, yahan sirf nishaan lagta hai. */
-      const localUrl=""; /* Native connect happens on the platform screen via the backend, never a third-party service. */
-      if(localUrl){
-        if(providerWin&&!providerWin.closed)providerWin.location.href=localUrl;
-        else window.open(localUrl,"_blank","noopener");
-      }else closeWin();
-      if(await askConfirm(name+" "+handle+(localUrl?" connected there?":" connected in its own app or site?")+" Selecting OK only marks it here. The backend check with the platform happens after backend login.")){
+      if(await askConfirm(name+" "+handle+" connected in its own app or site? Selecting OK only marks it here. The backend check with the platform happens after backend login.")){
         const key=connKey(name,handle),prev=connected[key];connected[key]=true;
         if(!store.set("sm-connected",connected)){connected[key]=prev;renderConnect();return;}
         renderConnect();renderAccountSelect();toast(handle+" marked in this browser only. Log in to the backend so it can confirm the account with the platform");
@@ -2329,18 +2325,14 @@ async function connectPlatform(name,presetHandle,btn){
     }
     if(!workspaceId)await loadWorkspaces();
     const start=await beFetch("/api/connections/start",{method:"POST",body:JSON.stringify({platform:name,handle:handle,provider:provider,workspace_id:workspaceId||undefined})});
-    if(start.connect_url){
-      if(providerWin&&!providerWin.closed)providerWin.location.href=start.connect_url;
-      else window.open(start.connect_url,"_blank","noopener");
-    }else closeWin();
-    if(!(await askConfirm("Approve access for "+name+" "+handle+" on the platform screen, then select OK here. OmniSocial's backend will mark it Connected only after checking with the platform."))){
+    const setupUrl=/^https:\/\//.test(start.connect_url||"")?start.connect_url:"";
+    if(!(await askConfirm("Open the platform screen and approve access for "+name+" "+handle+", then select Verify connection here. OmniSocial's backend will mark it Connected only after checking with the platform.",{href:setupUrl,okLabel:"Verify connection"}))){
       toast("Connection not finished, so the previous status stands. Start Connect again when ready");
       await loadConnections();return;
     }
     await beFetch("/api/connections/complete",{method:"POST",body:JSON.stringify({connection_id:start.connection_id,state:start.state}) /* Cycle 23 (606): handle provider pehchan nahi hai */});
     await loadConnections();toast(handle+" connected. OmniSocial's backend confirmed it with the platform");
   }catch(e){
-    closeWin();
     toast("Connection could not be confirmed: "+e.message);
     await loadConnections();
   }finally{if(btn)btn.disabled=false;}
@@ -3291,7 +3283,7 @@ function exportData(){
      queue waqt aur timezone bhi backup mein jatay hain */
   const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz"].forEach(k=>{
     try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,extra:extra,settings:{theme:theme,backendUrl:backend.url||"",backendEmail:backend.email||""}},null,2)],{type:"application/json"}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),employees:members,posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,extra:extra,settings:{theme:theme,backendUrl:backend.url||"",backendEmail:backend.email||""}},null,2)],{type:"application/json"}));
   a.download="omnisocial-backup-"+karachiDate()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}renderBackupNote();toast("Backup downloaded"); /* Cycle 24 (646): backup tareekh Karachi par hai */
 }
 function renderBackupNote(){const el=document.getElementById("backup-note");if(!el)return;
@@ -3349,6 +3341,7 @@ function importData(input){
     if(Array.isArray(d.inbox))inbox=newInbox; /* Cycle 31 (778) */
     if(Array.isArray(d.customItems))customItems=newCustom;
     if(Array.isArray(d.mediaLinks))mediaLinks=newMedia;
+    if(Array.isArray(d.employees)){members=sanitizeMembers(d.employees);saveMembers();renderEmployees();paintAssigneeSelect();}
     // Cycle 11 (312): settings tab lagti hain jab data save ho jaye.
     // Pehle save fail honay par bhi theme/backend badal jata tha aur
     // token saaf ho jata tha, purana data wapis anay ke bawajood.
@@ -3357,34 +3350,8 @@ function importData(input){
       if(d.settings.theme==="light"||d.settings.theme==="dark"){
         document.documentElement.dataset.theme=d.settings.theme;
         try{localStorage.setItem("sm-theme",d.settings.theme)}catch(e){}paintTheme();}
-      if(typeof d.settings.backendUrl==="string"&&d.settings.backendUrl){
-        // Cycle 9 (252): backup file se aya address jaanch kar lagta hai.
-        // Address badlay to purana token saaf, warna kisi aur ki backup
-        // file tumhara token us ke server ko bhej sakti thi.
-        /* Cycle 13 (360): password/query/hash wala address backup
-           se bhi nahi lagta, aur lamba address kat kar nahi lagta */
-        let importedUrl="";try{const raw=d.settings.backendUrl.trim();const u=new URL(raw);
-          if(raw.length<=500&&!u.username&&!u.password&&!u.search&&!u.hash
-            &&(u.protocol==="https:"||["localhost","127.0.0.1","[::1]"].includes(u.hostname))) /* Cycle 31 (785) */
-            importedUrl=raw.replace(/\/+$/,"").replace(/^http:\/\/\[::1\]/i,"http://127.0.0.1");}catch(e){} /* Scan fix: CSP [::1] rokta hai */
-        if(importedUrl&&importedUrl!==(backend.url||"").replace(/\/+$/,"")){
-          backend.token="";connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
-          try{localStorage.removeItem("sm-sync-hashes");localStorage.removeItem("sm-backend-host");}catch(e){}
-          backend.url=importedUrl;document.getElementById("be-url").value=backend.url;
-          beStatus("Backend address came from the backup. Check it, then log in again: "+backend.url);
-        }}
-      if(typeof d.settings.backendEmail==="string"&&d.settings.backendEmail){
-        /* Cycle 37 (912): backup wali email asal shakl mein ho tabhi
-           lagti hai, kati/kharab email purani ko nahi badalti */
-        const importedEmail=d.settings.backendEmail.trim().toLowerCase();
-        const tld37=importedEmail.split("@").pop().split(".").pop();
-        if(importedEmail.length<=254&&!/\s/.test(importedEmail)&&!hasBadChars(importedEmail)
-            &&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(importedEmail)
-            &&(/^[a-z]{2,63}$/.test(tld37)||/^xn--[a-z0-9-]{2,59}$/.test(tld37))){
-          backend.email=importedEmail; /* Cycle 21 (568) */
-          document.getElementById("be-email").value=backend.email;
-        }else beStatus("The backup email was not in a valid format, so your existing email was kept");
-      }
+      /* A backup file never changes where you sign in. Legacy URL/email are ignored, so a file from someone else
+         cannot point your login at another server or swap your account email. */
       beSave();}
     };
     if(!saveAll()){restoreAll(snapshot);saveAll();renderAll();return;}
@@ -3413,6 +3380,7 @@ function importData(input){
   }).catch(()=>toast("Import failed. Check the file and try again."));
 }
 function updateCount(){
+  if(window.__paintCommentCount)window.__paintCommentCount();
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
   /* Cycle 23 (618): ginati usi shakl par hai jo asal mein jayegi */
   const ownVar=preserveText(plat==="X (Twitter)"?document.getElementById("p-variant-x").value
@@ -4779,7 +4747,7 @@ document.getElementById("notif-allread")?.addEventListener("click",()=>{
   document.getElementById("notif-panel").hidden=true;goInbox();});
 (function(){
   const btn=document.getElementById("profile-btn"),pop=document.getElementById("profile-pop");if(!btn||!pop)return;
-  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">AF</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Backend login</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
+  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">AF</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Backend login</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
   const initials=n=>(n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"AF").toUpperCase();
   function paint(){const name=store.get("sm-profile-name","")||"";
     document.getElementById("pp-name").textContent=name||"Add your name";
@@ -4794,6 +4762,7 @@ document.getElementById("notif-allread")?.addEventListener("click",()=>{
   pop.addEventListener("click",async e=>{const b=e.target.closest("[data-pgo]");if(!b)return;const k=b.dataset.pgo;toggle(false);
     if(k==="rename"){const v=await askPrompt("Your name, shown on your profile.",store.get("sm-profile-name","")||"");
       if(v===null||v===undefined)return;const t=String(v).trim().slice(0,60);store.set("sm-profile-name",t);paint();toast(t?"Name saved":"Name cleared");return;}
+    if(k==="shortcuts"){shortcutsDlg.showModal();return;}
     if(k==="backend"){openSection("settings");setTimeout(()=>document.getElementById("backend-anchor")?.scrollIntoView({block:"start"}),60);return;}
     openSection(k);});
   paint();})();
@@ -4967,7 +4936,6 @@ function closeAndOpen(id,section){closeDialog(id);openSection(section);}
 function goInbox(){openSection("inbox");}
 function goSettings(){openSection("settings");}
 function closeAndInbox(id){closeDialog(id);goInbox();}
-function closeAndSettings(id){closeDialog(id);goSettings();}
 function closeAndCmd(id){closeDialog(id);openCmd();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
@@ -5009,19 +4977,39 @@ function whatsappConnect(kind){
   toast("WhatsApp is not connected yet. The backend must be deployed first.");
 }
 /* Team members on this device: add, edit, remove, assign posts */
-var members=(()=>{const a=store.get("sm-assignees",[]);return Array.isArray(a)?a.filter(m=>m&&typeof m.id==="string"&&typeof m.name==="string").slice(0,200):[];})();
+/* Clean a list of team members from storage or a backup file: valid shape, unique ids, bounded text */
+function sanitizeMembers(list){const seen=new Set(),out=[];
+  (Array.isArray(list)?list:[]).forEach(m=>{if(out.length>=200||!m||typeof m!=="object")return;
+    const id=String(m.id||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,40),name=String(m.name||"").replace(/\s+/g," ").trim().slice(0,60);
+    if(!id||!name||seen.has(id))return;seen.add(id);
+    const email=String(m.email||"").trim().slice(0,120),phone=String(m.phone||"").trim().slice(0,24);
+    out.push({id,name,job:String(m.job||"").trim().slice(0,60),email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:"",
+      phone:/^\+?[0-9 ()-]{6,24}$/.test(phone)?phone:"",role:["editor","admin","viewer"].includes(m.role)?m.role:"editor"});});
+  return out;}
+var members=sanitizeMembers(store.get("sm-assignees",[]));
 function memberName(id){const m=(members||[]).find(x=>x.id===id);return m?m.name:"";}
 function saveMembers(){const ok=store.set("sm-assignees",members);return ok!==false;}
 function paintAssigneeSelect(){const sel=document.getElementById("p-assignee");if(!sel||!members)return;const cur=sel.value;
   sel.innerHTML='<option value="">Nobody</option>'+members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}${m.job?" — "+esc(m.job):""}</option>`).join("");
-  sel.value=members.some(m=>m.id===cur)?cur:"";}
+  sel.value=members.some(m=>m.id===cur)?cur:"";paintQueueAssignee();}
+function paintQueueAssignee(){const w=document.getElementById("q-workspace");if(!w||!members)return;
+  let sel=document.getElementById("q-assignee");
+  if(!sel){sel=document.createElement("select");sel.id="q-assignee";sel.setAttribute("aria-label","Filter by team member");
+    sel.setAttribute("data-act","renderPosts");sel.setAttribute("data-ev","change");w.insertAdjacentElement("afterend",sel);}
+  const cur=sel.value;
+  sel.innerHTML='<option value="">Anyone</option><option value="none">Not assigned</option>'+members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:"";sel.hidden=!members.length;}
+/* A WhatsApp chat link only when the number carries its country code (+ or 00), so no country is ever guessed */
+function waLink(phone){const p=String(phone||"").trim();if(!/^(\+|00)/.test(p))return"";
+  const d=p.replace(/\D/g,"").replace(/^00/,"");if(d.length<8||d.length>15)return"";
+  return '<a class="ghost small" href="https://wa.me/'+d+'" target="_blank" rel="noopener noreferrer" aria-label="Message on WhatsApp">WhatsApp</a>';}
 function renderEmployees(){const box=document.getElementById("emp-list");if(!box||!members)return;
   const used=id=>posts.filter(p=>p.assignee===id).length;
   document.getElementById("emp-count").textContent=members.length?plural(members.length,"member","members"):"No members yet";
   box.innerHTML=members.length?members.map(m=>`<div class="item" data-emp="${esc(m.id)}"><div class="main"><div class="meta"><span class="sup sup-ava" aria-hidden="true">${esc((m.name.split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase())}</span><b>${esc(m.name)}</b><span class="badge">${esc(m.role||"editor")}</span></div>
     <div class="desc">${[m.job,m.email,m.phone].filter(Boolean).map(esc).join(" · ")||"No contact details"}</div>
     <div class="desc">${plural(used(m.id),"post","posts")} assigned</div></div>
-    <div class="acts"><button type="button" class="ghost small" data-act="openEmployee" data-ev="click" data-args='["${esc(m.id)}"]'>Edit</button>
+    <div class="acts">${waLink(m.phone)}<button type="button" class="ghost small" data-act="openEmployee" data-ev="click" data-args='["${esc(m.id)}"]'>Edit</button>
     <button type="button" class="ghost small danger" data-act="removeEmployee" data-ev="click" data-args='["${esc(m.id)}"]'>Remove</button></div></div>`).join("")
     :'<div class="empty">Nobody here yet. Add a team member, then pick them in Write a post under More options.</div>';
   paintAssigneeSelect();}
@@ -5055,6 +5043,152 @@ document.body.insertAdjacentHTML("beforeend",`<dialog class="ask employee-dialog
     dlg.close();renderEmployees();toast(name+(empEditId?" updated":" added"));
     const sel=document.getElementById("p-assignee");if(sel&&!empEditId&&document.getElementById("s-composer").classList.contains("active"))sel.value=rec.id;
     if(typeof renderPosts==="function")renderPosts();});})();
+/* Restored small tools: first-comment counter, discard draft, analytics report, competitor list from an AI assistant */
+async function discardDraft(){
+  if(editId)return toast("You are editing a saved post. Use Cancel edit instead.");
+  if(!draftHasContent(collectComposerDraft()))return toast("There is no draft to discard");
+  if(!await askConfirm("Discard this draft? The caption and settings will be cleared."))return;
+  restoreStashOrClear(null);
+  if(window.__clearCrossSelection)window.__clearCrossSelection();
+  renderPlatformChips();updateCount();renderPreview();toast("Draft discarded");
+}
+function analyticsReportMD(){
+  const rows=statsInRange();if(!rows.length)return "";
+  const groups=new Map();
+  rows.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(r=>{const k=r.platform+"\u0000"+(r.account||"");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
+  const sum=(a,f)=>a.reduce((t,x)=>t+(Number(x[f])||0),0);
+  const lines=["# OmniSocial analytics report","",
+    "Range: "+(analyticsRange?"last "+analyticsRange+" days":"all records")+". Generated "+karachiDate()+". "+plural(rows.length,"record","records")+".","",
+    "| Platform | Account | Records | Followers now | Change | Reach | Engagement | Posts |","| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"];
+  groups.forEach((a,k)=>{const [plat,acc]=k.split("\u0000");const ch=a[a.length-1].followers-a[0].followers;
+    lines.push("| "+[plat,acc||"-",a.length,fmtNum(a[a.length-1].followers),(ch>0?"+":"")+fmtNum(ch),fmtNum(sum(a,"reach")),fmtNum(sum(a,"engagement")),fmtNum(sum(a,"posts_count"))].join(" | ")+" |");});
+  lines.push("","Numbers are the records you logged in OmniSocial or refreshed from a connected backend.");
+  return lines.join("\n")+"\n";
+}
+function exportAnalyticsReport(){
+  const md=analyticsReportMD();if(!md)return toast("Add a record first to build a report");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));
+  a.download="omnisocial-analytics-report.md";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Report saved as Markdown");
+}
+function printAnalytics(){
+  if(!statsInRange().length)return toast("Add a record first to print a report");
+  toast("In the print window choose Save as PDF");setTimeout(()=>window.print(),350);
+}
+function openCompetitorAI(){const d=document.getElementById("comp-ai-dialog");if(!d)return;
+  const niche=document.getElementById("comp-ai-niche"),plat=(document.getElementById("comp-platform")||{}).value||"Instagram";
+  const paint=()=>{document.getElementById("comp-ai-prompt").value="List 10 real social media accounts that compete with this business: "+(niche.value.trim()||"[describe your business and city]")+".\nFocus on "+plat+" where possible.\nAnswer with one account per line in exactly this format: Name | @handle | Platform\nOnly include accounts you are sure exist. No other text.";};
+  niche.oninput=paint;paint();document.getElementById("comp-ai-error").textContent="";d.showModal();niche.focus();}
+function parseCompetitorLines(text,defPlat){
+  const alias=[["instagram","Instagram"],["youtube","YouTube"],["tiktok","TikTok"],["linkedin","LinkedIn Page"],["facebook","Facebook Page"],["twitter","X (Twitter)"],["threads","Threads"],["pinterest","Pinterest"],["snapchat","Snapchat"]];
+  const out=[];
+  String(text||"").split(/\r?\n/).forEach(raw=>{
+    const line=raw.replace(/^\s*(?:[-*\u2022>]|\d{1,2}[.)])\s+/,"").replace(/[*_`]/g,"").trim();
+    if(!line||/^name\s*\|/i.test(line)||/^[-| :]+$/.test(line))return;
+    const parts=line.split(/\s*[|\t]\s*|\s+[-\u2013\u2014]\s+/).map(x=>x.trim()).filter(Boolean);
+    let name=parts[0]||"";
+    const handle=(parts.find(p=>/^@[\w.]{2,}$/.test(p))||(line.match(/@[\w.]{2,}/)||[])[0]||"");
+    const low=line.toLowerCase();const hit=alias.find(([k])=>low.includes(k));
+    name=name.replace(/@[\w.]+/g,"").trim()||handle.replace(/^@/,"");
+    if(name.length<2||name.length>120)return;
+    out.push({name,handle:handle.slice(0,120),platform:hit?hit[1]:defPlat});});
+  return out;
+}
+(function(){
+  const c=document.getElementById("p-comment");
+  if(c&&!document.getElementById("first-comment-count")){
+    const p=document.createElement("p");p.className="hintline";p.id="first-comment-count";p.setAttribute("aria-live","polite");c.insertAdjacentElement("afterend",p);
+    window.__paintCommentCount=()=>{const n=charCount(preserveText(c.value));const lim=Math.min(5000,LIMITS[document.getElementById("p-platform").value]||2200);
+      p.textContent=n?n.toLocaleString("en")+" of "+lim.toLocaleString("en")+" characters in the first comment":"";p.classList.toggle("over",n>lim);};
+    c.addEventListener("input",window.__paintCommentCount);window.__paintCommentCount();}
+  const more=document.querySelector("#s-composer .more-actions-menu");
+  if(more&&!more.querySelector('[data-act="discardDraft"]'))more.insertAdjacentHTML("beforeend",'<button type="button" class="ghost" data-act="discardDraft" data-ev="click">Discard draft</button>');
+  const csv=document.querySelector('[data-act="exportAnalyticsCSV"]');
+  if(csv&&!document.querySelector('[data-act="exportAnalyticsReport"]'))csv.insertAdjacentHTML("afterend",' <button type="button" class="ghost small" data-act="exportAnalyticsReport" data-ev="click">Report (Markdown)</button> <button type="button" class="ghost small" data-act="printAnalytics" data-ev="click">Print or save PDF</button>');
+  const add=document.querySelector('#s-competitors [data-act="addCompetitor"]');
+  if(add&&!document.querySelector('[data-act="openCompetitorAI"]'))add.insertAdjacentHTML("afterend",' <button type="button" class="ghost" data-act="openCompetitorAI" data-ev="click">Find with AI</button>');
+  document.body.insertAdjacentHTML("beforeend",`<dialog class="ask comp-ai-dialog" id="comp-ai-dialog" aria-labelledby="comp-ai-title"><div class="ask-pad">
+    <h2 class="sectitle nomargin" id="comp-ai-title">Find competitors with an AI assistant</h2>
+    <p class="sub">OmniSocial does not run an AI model in this browser. Copy the request into ChatGPT, Claude or Gemini, then paste its answer here.</p>
+    <div class="field"><label class="flabel" for="comp-ai-niche">Your business or niche</label><input id="comp-ai-niche" maxlength="160" autocomplete="off" placeholder="Video editing studio in Lahore"></div>
+    <div class="field"><label class="flabel" for="comp-ai-prompt">Request to copy</label><textarea id="comp-ai-prompt" rows="5" readonly></textarea><p class="hintline"><button type="button" class="ghost small" id="comp-ai-copy">Copy request</button></p></div>
+    <div class="field"><label class="flabel" for="comp-ai-paste">Paste the answer</label><textarea id="comp-ai-paste" rows="6" placeholder="Name | @handle | Platform"></textarea></div>
+    <p class="field-error" id="comp-ai-error" role="alert"></p>
+    <div class="row"><button type="button" class="btn" id="comp-ai-add">Add to my list</button><button type="button" class="ghost" id="comp-ai-close">Close</button></div></div></dialog>`);
+  const dlg=document.getElementById("comp-ai-dialog");
+  if(new URLSearchParams(location.search).get("entry")==="signin")setTimeout(()=>{openSection("settings");
+    document.getElementById("backend-anchor")?.scrollIntoView({block:"start"});document.getElementById("be-email")?.focus({preventScroll:true});},200);
+  document.getElementById("comp-ai-close").addEventListener("click",()=>dlg.close());
+  document.getElementById("comp-ai-copy").addEventListener("click",()=>copyText(document.getElementById("comp-ai-prompt").value,"Request copied. Paste it into your AI assistant."));
+  document.getElementById("comp-ai-add").addEventListener("click",()=>{const err=document.getElementById("comp-ai-error");
+    const found=parseCompetitorLines(document.getElementById("comp-ai-paste").value,(document.getElementById("comp-platform")||{}).value||"Instagram");
+    if(!found.length){err.textContent="No accounts found. Use one per line: Name | @handle | Platform.";return;}
+    let added=0,skipped=0;
+    found.slice(0,20).forEach(x=>{if(competitors.length>=100||competitors.some(k=>k.name.toLowerCase()===x.name.toLowerCase()&&k.handle.toLowerCase()===x.handle.toLowerCase())){skipped++;return;}
+      competitors.push({id:uid(),name:x.name,handle:x.handle,platform:x.platform});added++;});
+    saveCompetitors();renderCompetitors();dlg.close();document.getElementById("comp-ai-paste").value="";
+    toast(added?(plural(added,"competitor","competitors")+" added"+(skipped?", "+skipped+" already on the list":"")):"All of those are already on your list");});
+})();
+/* Date picker: replaces the browser's grey date popup with one that matches the app (Monday first, quick picks, keyboard) */
+(function(){
+  const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const DOW=["Mo","Tu","We","Th","Fr","Sa","Su"];
+  const pad=n=>String(n).padStart(2,"0"),iso=(y,m,d)=>y+"-"+pad(m+1)+"-"+pad(d);
+  const parse=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?{y:+m[1],m:+m[2]-1,d:+m[3]}:null;};
+  const fmtLong=(y,m,d)=>new Date(y,m,d).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const addDays=(o,n)=>{const t=new Date(o.y,o.m,o.d+n);return {y:t.getFullYear(),m:t.getMonth(),d:t.getDate()};};
+  let pop=null,input=null,view=null,focus=null;
+  const todayObj=()=>parse(karachiDate())||{y:new Date().getFullYear(),m:new Date().getMonth(),d:new Date().getDate()};
+  const svg='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+  function close(restore){if(!pop)return;pop.hidden=true;if(restore&&input)input.focus();input=null;}
+  function inRange(o){const v=iso(o.y,o.m,o.d);return !(input.min&&v<input.min)&&!(input.max&&v>input.max);}
+  function pick(o){if(!inRange(o))return;input.value=iso(o.y,o.m,o.d);
+    input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));close(true);}
+  function paint(){
+    const t=todayObj(),sel=parse(input.value),first=new Date(view.y,view.m,1);
+    const lead=(first.getDay()+6)%7,cells=[];
+    for(let i=0;i<42;i++){const o=addDays({y:view.y,m:view.m,d:1},i-lead);cells.push(o);}
+    const same=(a,b)=>a&&b&&a.y===b.y&&a.m===b.m&&a.d===b.d;
+    pop.innerHTML=`<div class="dp-head"><button type="button" class="dp-nav" data-dp="prev" aria-label="Previous month"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <b class="dp-title" aria-live="polite">${MONTHS[view.m]} ${view.y}</b>
+      <button type="button" class="dp-nav" data-dp="next" aria-label="Next month"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+      <div class="dp-grid" role="grid" aria-label="${MONTHS[view.m]} ${view.y}">${DOW.map(d=>`<span class="dp-dow" role="columnheader">${d}</span>`).join("")}${cells.map(o=>{
+        const out=o.m!==view.m,cls=["dp-day",out?"out":"",same(o,t)?"today":"",same(o,sel)?"sel":"",same(o,focus)?"focus":""].filter(Boolean).join(" ");
+        return `<button type="button" role="gridcell" class="${cls}" tabindex="${same(o,focus)?0:-1}" data-d="${iso(o.y,o.m,o.d)}" aria-label="${fmtLong(o.y,o.m,o.d)}" aria-selected="${same(o,sel)}"${inRange(o)?"":" disabled"}>${o.d}</button>`;}).join("")}</div>
+      <div class="dp-foot"><button type="button" class="dp-quick" data-dp="today">Today</button><button type="button" class="dp-quick" data-dp="tomorrow">Tomorrow</button><button type="button" class="dp-quick" data-dp="week">In a week</button>${input.required?"":'<button type="button" class="dp-quick dp-clear" data-dp="clear">Clear</button>'}</div>`;
+  }
+  function place(){const r=input.getBoundingClientRect(),w=Math.min(300,innerWidth-16);
+    pop.style.width=w+"px";pop.classList.toggle("dp-sheet",innerWidth<=560);
+    if(innerWidth<=560){pop.style.left="8px";pop.style.top="";return;}
+    const h=pop.offsetHeight||330;let top=r.bottom+6;if(top+h>innerHeight-8&&r.top-h-6>8)top=r.top-h-6;
+    pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+"px";pop.style.top=Math.max(8,top)+"px";}
+  function open(el){
+    if(!pop){pop=document.createElement("div");pop.id="dp-pop";pop.className="dp-pop";pop.setAttribute("role","dialog");pop.setAttribute("aria-label","Choose a date");pop.hidden=true;document.body.appendChild(pop);
+      pop.addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("button");if(!b)return;
+        if(b.dataset.d){pick(parse(b.dataset.d));return;}
+        const k=b.dataset.dp,t=todayObj();
+        if(k==="prev"||k==="next"){const n=new Date(view.y,view.m+(k==="next"?1:-1),1);view={y:n.getFullYear(),m:n.getMonth(),d:1};focus={y:view.y,m:view.m,d:1};paint();return;}
+        if(k==="today")pick(t);if(k==="tomorrow")pick(addDays(t,1));if(k==="week")pick(addDays(t,7));
+        if(k==="clear"){input.value="";input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));close(true);}});
+      pop.addEventListener("keydown",e=>{
+        const f=focus||todayObj();let n=null;
+        if(e.key==="Escape"){e.preventDefault();close(true);return;}
+        if(e.key==="ArrowLeft")n=addDays(f,-1);else if(e.key==="ArrowRight")n=addDays(f,1);else if(e.key==="ArrowUp")n=addDays(f,-7);else if(e.key==="ArrowDown")n=addDays(f,7);
+        else if(e.key==="PageUp")n=new Date(f.y,f.m-1,f.d);else if(e.key==="PageDown")n=new Date(f.y,f.m+1,f.d);
+        else if(e.key==="Home")n=addDays(f,-((new Date(f.y,f.m,f.d).getDay()+6)%7));else if(e.key==="End")n=addDays(f,6-((new Date(f.y,f.m,f.d).getDay()+6)%7));
+        if(n){e.preventDefault();if(n instanceof Date)n={y:n.getFullYear(),m:n.getMonth(),d:n.getDate()};focus=n;view={y:n.y,m:n.m,d:1};paint();const b=pop.querySelector(".dp-day.focus");if(b)b.focus();}});
+      document.addEventListener("click",e=>{if(pop&&!pop.hidden&&!e.target.closest(".dp-wrap"))close(false);});
+      addEventListener("resize",()=>{if(pop&&!pop.hidden&&input)place();});
+      addEventListener("scroll",()=>{if(pop&&!pop.hidden&&input&&innerWidth>560)place();},true);}
+    if(input===el&&!pop.hidden){close(true);return;}
+    input=el;const cur=parse(el.value)||todayObj();focus={y:cur.y,m:cur.m,d:cur.d};view={y:cur.y,m:cur.m,d:1};
+    paint();pop.hidden=false;place();const b=pop.querySelector(".dp-day.focus");if(b)b.focus({preventScroll:true});}
+  function enhance(el){if(el.dataset.dp)return;el.dataset.dp="1";
+    const wrap=document.createElement("span");wrap.className="dp-wrap";el.before(wrap);wrap.appendChild(el);
+    const btn=document.createElement("button");btn.type="button";btn.className="dp-open";btn.innerHTML=svg;btn.setAttribute("aria-label","Choose "+(el.getAttribute("aria-label")||"date").toLowerCase());
+    btn.addEventListener("click",e=>{e.stopPropagation();open(el);});wrap.appendChild(btn);}
+  document.querySelectorAll('input[type="date"]').forEach(enhance);
+  new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.matches&&n.matches('input[type="date"]'))enhance(n);n.querySelectorAll&&n.querySelectorAll('input[type="date"]').forEach(enhance);}))).observe(document.body,{childList:true,subtree:true});
+})();
 /* Settings: jump bar, theme choice (reuses the topbar toggle so there is one code path), default time zone */
 function jumpTo(id){const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});}
 function syncThemeSeg(){const t=document.documentElement.dataset.theme;
@@ -5068,7 +5202,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,whatsappConnect,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndSettings,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,whatsappConnect,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

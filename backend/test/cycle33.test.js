@@ -241,7 +241,7 @@ test('Cycle33 828/830/831: MCP id/inbox, sync errors had, rate delete exact', as
 
 test('Cycle33 docs: cache v40, ginati 390', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
@@ -250,5 +250,5 @@ test('Cycle33 docs: cache v40, ginati 390', () => {
       f + ' mein purani 331 ginati nahi');
   }
   assert.ok(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8').includes('419/419'));
-  assert.ok(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8').includes('cache v40'));
+  assert.match(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8'), /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
 });

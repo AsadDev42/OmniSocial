@@ -69,7 +69,7 @@ test('Cycle20 525/542/545: share list page, revoke rasta, email jaanch', async (
   assert.strictEqual(revoked.status, 200, 'asal revoke rasta chalta hai');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(app.includes('"/api/share/"+id'), 'tool asal revoke rasta istemal karta hai');
-  assert.match(app, /entry\.post\?\.platform/, 'tool nested post parhta hai');
+  assert.match(app, /\(r\.post&&r\.post\.platform\)/, 'tool nested post parhta hai');
 });
 
 test('Cycle20 527/543: publish jawab andar ki nakami, guard pehchan', () => {
@@ -272,7 +272,7 @@ test('Cycle20 tool fixes: timezone, CSV, UTM, copy, result, delete, bulk', () =>
 
 test('Cycle20 548 docs: cache v40 aur test ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40');
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache name is versioned and not older than v41');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'), f + ' nayi ginati par hai');

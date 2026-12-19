@@ -31,8 +31,11 @@ test('Chunk 2 & 3 flow fixes: zero Overview growth nav-clone, single AI DM simul
   // V-02: No legacy prompt-based addUtm button in index.html Compose tools
   assert.ok(!indexHtml.includes('data-act="addUtm"'), 'index.html removes legacy addUtm duplicate button');
   // V-19: Dead closeAnd* keys removed from app.js
+  // The phone "More" sheet now uses closeAndCmd and closeAndTheme, so a closeAnd* helper is dead only when nothing references it.
   for (const dead of ['closeAndCmd', 'closeAndSettings', 'closeAndShortcuts', 'closeAndTheme']) {
-    assert.ok(!appJs.includes(`function ${dead}(`), `dead function ${dead} removed from app.js`);
+    const defined = appJs.includes(`function ${dead}(`);
+    const referenced = appJs.includes(`data-act="${dead}"`) || indexHtml.includes(`data-act="${dead}"`);
+    assert.ok(!defined || referenced, `dead function ${dead} removed from app.js`);
   }
   // V-11 & V-10: Inline Accounts connection strip and Library -> Sites Link-in-Bio handoff wired
   assert.ok(ccJs.includes('accounts-conn-summary'), 'channel-connect.js mounts inline #accounts-conn-summary in #s-accounts');

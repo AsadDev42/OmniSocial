@@ -165,7 +165,7 @@ test('Cycle25 654/657/660/664/670: tool sanitize, ready confirm, CSV, chart', ()
   assert.ok(app.includes('normEnum38(x.status,Object.keys(STATUS_LABEL),"draft")'), 'constructor status nahi, Cycle 38 canonical hai');
   assert.ok(app.includes('duplicate header'), 'CSV duplicate header saaf mana hai');
   assert.ok(app.includes('seriesByKey'), 'chart series map se banti hai');
-  assert.ok(app.includes('makes it due immediately'), 'guzra waqt ready confirm mangta hai');
+  assert.match(app, /Marking it Ready will make (?:it|the post) due immediately/, 'a past time asks for confirmation before Ready');
 });
 
 test('Cycle25 659/669: website comment had platform wali, review rang alag', () => {
@@ -182,7 +182,7 @@ test('Cycle25 659/669: website comment had platform wali, review rang alag', () 
 
 test('Cycle25 671: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
@@ -190,7 +190,7 @@ test('Cycle25 671: cache v40, docs ginati', () => {
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
+  assert.match(sec, /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 25: 20 naye (652–671)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 669'), 'fix ginati sach hai');

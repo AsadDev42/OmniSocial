@@ -77,12 +77,16 @@ test('Three.js stage enforces Euler rail alignment, WebGL probe context release,
 test('Service worker cache and sitemap metadata reference only existing files on disk', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const cachedPaths = [...sw.matchAll(/"(\.\/[^"]+)"/g)].map((m) => m[1]);
-  assert.ok(cachedPaths.length >= 70, 'sw.js must retain full offline shell and proof manifest');
+  // The offline shell was deliberately slimmed to the app, public site entry and legal pages.
+  assert.ok(cachedPaths.length >= 25, 'sw.js must retain the full offline shell manifest');
+  for (const core of ['./index.html', './app.js', './app.css', './website/index.html', './privacy.html', './terms.html', './404.html']) {
+    assert.ok(cachedPaths.includes(core), `sw.js offline shell must cache ${core}`);
+  }
   for (const rel of cachedPaths) {
     const full = path.join(ROOT, rel.slice(2));
     assert.ok(fs.existsSync(full), `sw.js cached asset missing on disk: ${rel}`);
   }
-  assert.match(sw, /isWebsiteRoot/, 'sw.js must refresh ./website/ directory navigations');
+  assert.match(sw, /rel === "website\/"[^\n]*\.\/website\/index\.html/, 'sw.js must serve ./website/ directory navigations from the cached website index');
 
   const sitemap = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
   const prefix = 'https://asaddev42.github.io/OmniSocial/';
@@ -123,7 +127,7 @@ test('Live layout geometry contracts prevent 1024px website header overflow, Com
   );
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  const rev = (sw.match(/omnisocial-v41-(r\d+)/) || [])[1];
+  const rev = (sw.match(/omnisocial-(v\d+(?:-r\d+)?)/) || [])[1];
   const techDiag = fs.readFileSync(path.join(ROOT, 'docs', 'product', 'diagrams', 'technical-architecture.drawio'), 'utf8');
   assert.ok(rev && techDiag.includes(`sw.js ${rev}`), `technical-architecture.drawio must match sw.js revision (${rev})`);
 });

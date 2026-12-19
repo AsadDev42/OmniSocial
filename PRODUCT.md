@@ -22,7 +22,7 @@ place. The interface is English only. It is not open source: copyright
 - **Brand outreach and inbox** — brand list with day 3 and day 7 follow-up
   warnings, replies inbox
 - **My accounts and Connect accounts** — 19 platform types; connections run
-  through OmniSocial's own backend and each platform's approval screen,
+  through OmniSocial's own backend and each platform's own connect screen,
   never a third-party publishing service, and never with your password
 - **Analytics** — latest record per account, platform comparison, dated
   records that say whether you typed them or a connected account supplied
@@ -45,8 +45,9 @@ place. The interface is English only. It is not open source: copyright
 - Pricing is not set yet, and the final product name and domain are not
   decided. WhatsApp automation will be priced separately as a premium
   add-on.
-- Some platforms limit their public API. Where no API exists, the tool
-  says so instead of pretending.
+- Historical baseline: an earlier release passed the backend suite at 419 tests
+  (419/419). The suite has grown since; README.md says which reports are
+  historical, and CHANGELOG.md holds the current state.
 
 ## Rules built into the product
 

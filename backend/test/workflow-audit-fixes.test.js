@@ -431,15 +431,21 @@ test('WA-08: Frontend workflow safety invariants and SW cache asset integrity', 
   assert.match(waJs, /const consumed = progressed && sameSession && sentDraft && consumeServerDraft\(sentDraftKey, sentDraft\);/);
   assert.match(waJs, /stored\.body !== saved\.body \|\| stored\.templateName !== saved\.templateName \|\|\s*stored\.revision !== saved\.revision\) return false;/);
 
+});
+
+test('WA-08b: SW cache release matches the architecture diagram and every cached asset exists on disk', () => {
+  const ROOT = path.resolve(__dirname, '..', '..');
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const swJs = read('sw.js');
-  const cacheRevision = swJs.match(/const CACHE = "omnisocial-v41-r([1-9]\d*)";/);
-  assert.ok(cacheRevision && Number.isSafeInteger(Number(cacheRevision[1])) && Number(cacheRevision[1]) >= 193,
-    'Expected a valid v41 release revision at or after the audited baseline');
+  const cacheRelease = swJs.match(/const CACHE = "omnisocial-v([1-9]\d*)(?:-r([1-9]\d*))?"/);
+  assert.ok(cacheRelease, 'Expected sw.js to declare const CACHE = "omnisocial-v<N>[-r<M>]"');
+  const release = cacheRelease[2] || cacheRelease[1];
   const architecture = read('docs/product/diagrams/technical-architecture.drawio');
-  const diagramRevisions = Array.from(architecture.matchAll(/sw\.js r(\d+)/g), match => match[1]);
-  assert.deepEqual(diagramRevisions, [cacheRevision[1]], 'The architecture diagram must match the cache release');
+  const diagramRevisions = Array.from(architecture.matchAll(/sw\.js [rv](\d+)/g), match => match[1]);
+  assert.deepEqual(diagramRevisions, [release], 'The architecture diagram must match the cache release');
   const assetRefs = [...swJs.matchAll(/"(\.\/[^"]+)"/g)].map((m) => m[1]);
-  assert.ok(assetRefs.length >= 85, `Expected >= 85 cached assets in sw.js, found ${assetRefs.length}`);
+  // The 16 optional feature modules are no longer precached, so the shell is the single-page app plus its pages and icons.
+  assert.ok(assetRefs.length >= 25, `Expected >= 25 cached assets in sw.js, found ${assetRefs.length}`);
   for (const rel of assetRefs) {
     const abs = path.join(ROOT, rel.replace(/^\.\//, ''));
     assert.ok(fs.existsSync(abs), `sw.js cached asset missing on disk: ${rel}`);

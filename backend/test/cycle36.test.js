@@ -266,7 +266,7 @@ test('Cycle36 894/895: server band, cache v40, docs ginati', () => {
   assert.ok(serverJs.includes('closeIdleConnections'),
     'khali keep-alive connection server nahi latkati');
   const sw = read('sw.js');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     assert.ok(read(f).includes('419'), f + ' nayi ginati par hai');

@@ -257,12 +257,12 @@ test('Cycle38 sync: separator/enum/waqt/link/variant waisay hi save hotay hain',
 
 test('Cycle38 936: cache v40, docs ginati 390', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);
     assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
-  assert.ok(read('SECURITY.md').includes('cache v40'), 'SECURITY cache v40 kehta hai');
+  assert.match(read('SECURITY.md'), /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
 });

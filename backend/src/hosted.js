@@ -14,13 +14,30 @@ function installHosted(app, sandbox) {
     'llms.txt',
     'llms-full.txt',
   ]);
+  // SHELL is mandatory; WEBSITE_PROOF is an optional second list that older
+  // service workers carried for marketing visuals.
   for (const name of ['SHELL','WEBSITE_PROOF']) {
-    const list = sw.match(new RegExp('const '+name+' = (\\[[^\\]]+\\])'))[1];
-    for (const item of JSON.parse(list.replace(/,\s*\]$/,']'))) {
+    const match = sw.match(new RegExp('const '+name+' = (\\[[^\\]]+\\])'));
+    if (!match) {
+      if (name === 'SHELL') throw Error('sw.js has no SHELL list');
+      continue;
+    }
+    for (const item of JSON.parse(match[1].replace(/,\s*\]$/,']'))) {
       if (!item.startsWith('./') || item.includes('..')) throw Error('Invalid shell asset');
       files.add(item.slice(2));
     }
   }
+  // Public marketing pages and their visuals live in website/. Serve the
+  // shipped web assets there (never markdown notes or anything else).
+  const publicExt = new Set(['.html','.css','.js','.svg','.webp','.png','.jpg','.jpeg','.ico','.json','.webmanifest','.txt','.xml']);
+  const addPublicTree = (dir) => {
+    for (const entry of fs.readdirSync(path.join(root,dir),{withFileTypes:true})) {
+      const rel = dir+'/'+entry.name;
+      if (entry.isDirectory()) addPublicTree(rel);
+      else if (publicExt.has(path.extname(entry.name).toLowerCase())) files.add(rel);
+    }
+  };
+  if (fs.existsSync(path.join(root,'website'))) addPublicTree('website');
   const hostedMeta = '<meta name="omni-hosted" content="'+(sandbox?'test':'hosted')+'">';
   const cachedHtml = new Map();
   for (const htmlFile of ['index.html','website/pricing.html']) {

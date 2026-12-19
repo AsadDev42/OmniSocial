@@ -120,10 +120,15 @@ test('Phase 2 MCP Core: 26 English tools, 4 zero-CDN ui:// widgets, Streamable H
     assert.deepEqual(init.capabilities, { tools: {}, resources: {} });
 
     const { tools } = await rpc('tools/list', {});
-    assert.equal(tools.length, 26, 'MCP must expose exactly 26 tools');
-    assert.equal(TOOLS.length, 26);
-    assert.equal(tools.filter((t) => t.annotations.readOnlyHint === true).length, 17);
-    assert.equal(tools.filter((t) => t.annotations.readOnlyHint === false).length, 9);
+    // 26 core tools plus the 10 omnisocial_* completion-layer tools (complete-mcp-tools.js).
+    const coreTools = tools.filter((t) => !t.name.startsWith('omnisocial_'));
+    const completionTools = tools.filter((t) => t.name.startsWith('omnisocial_'));
+    assert.equal(coreTools.length, 26, 'MCP must expose exactly 26 core tools');
+    assert.equal(completionTools.length, 10, 'MCP must expose exactly 10 completion tools');
+    assert.equal(tools.length, 36, 'MCP must expose exactly 36 tools in total');
+    assert.equal(TOOLS.length, 36);
+    assert.equal(coreTools.filter((t) => t.annotations.readOnlyHint === true).length, 17);
+    assert.equal(coreTools.filter((t) => t.annotations.readOnlyHint === false).length, 9);
 
     // 2. Notification returns 202 Accepted
     const notif = await httpJson(base, 'POST', '/api/mcp', { jsonrpc: '2.0', method: 'notifications/initialized' }, mcpAuth);

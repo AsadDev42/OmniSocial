@@ -222,7 +222,7 @@ test('Cycle31 tool: sanitize, CSV, backup, performance nishaan', () => {
     'Cycle 31 (775)', 'Cycle 31 (776)', 'Cycle 31 (777)',
     'Cycle 31 (778)', 'Cycle 31 (785)', 'Cycle 31 (791)',
     'series.slice(-60)', 'dueList.slice(0,20)', 'rows.slice(0,200)',
-    'No account recorded', 'newInbox.length',
+    'account not set', 'newInbox.length',
   ]) assert.ok(appJs.includes(marker), marker);
   assert.ok(!appJs.includes('class="pdot"'), 'analytics dot gaya');
   const css = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
@@ -238,13 +238,13 @@ test('Cycle31 website/og/docs: sach copy, cache v40, ginati 390', () => {
   assert.ok(!og.includes('one file'), 'one file wala jhoot nahi');
   assert.ok(!og.includes('My 10 social'), 'purani ginati nahi');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419'), f + ' nayi ginati par hai');
   }
-  assert.ok(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8').includes('cache v40'));
+  assert.match(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8'), /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
   const product = fs.readFileSync(path.join(root, 'PRODUCT.md'), 'utf8');
   assert.ok(!product.includes('rang walay platform dots,'));
 });

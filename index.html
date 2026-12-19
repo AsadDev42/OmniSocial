@@ -262,7 +262,7 @@
   </section>
 
   <section id="s-queue" class="section">
-    <h2 class="pagetitle">Queue</h2><p class="sub">Drafts, Ready and posted posts, grouped by day. Drag to reorder.</p>
+    <h2 class="pagetitle">Queue</h2><p class="sub">Drafts, Ready and posted posts, grouped by day. Ready does not mean published. Drag to reorder.</p>
     <button type="button" class="ghost small qfilter-btn" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filter</button>
     <div class="toolbar" id="q-toolbar">
       <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
@@ -641,7 +641,7 @@
       <input id="be-pass" type="password" autocomplete="current-password" required aria-label="Password" placeholder="Password"></div>
     </div>
     <div class="row">
-      <button type="button" class="btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Log in</button>
+      <button type="button" class="btn" id="be-signin-btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Log in</button>
       <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
     </div>
     <details class="more-fields"><summary>More account actions</summary><div class="row">
@@ -709,6 +709,7 @@
     <input id="ask-input" autocomplete="off" aria-labelledby="ask-msg" hidden>
     <div class="ask-actions">
       <button type="button" class="ghost" id="ask-cancel">Cancel</button>
+      <a id="ask-link" target="_blank" rel="noopener noreferrer" class="ghost" hidden></a>
       <button type="button" class="btn" id="ask-ok">OK</button>
     </div>
   </div>

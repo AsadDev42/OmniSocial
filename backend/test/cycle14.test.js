@@ -243,16 +243,16 @@ test('Cycle14 382/384-392: tool, MCP aur env fix mojood hain', () => {
   const calendar = appJs.slice(appJs.indexOf('function renderCal()'), appJs.indexOf('let dragCalId'));
   assert.match(calendar, /const weekday=new Date\(anchor\+"T12:00:00Z"\)\.getUTCDay\(\)/,
     'Week uses the UTC weekday for the selected civil date');
-  assert.match(calendar, /const monday=addDaysISO\(anchor,-\(\(weekday\+6\)%7\)\)/,
+  assert.match(calendar, /monday\.setDate\(monday\.getDate\(\)-\(\(monday\.getDay\(\)\+6\)%7\)\+calWeekOffset\*7\)/,
     'Week computes the preceding Monday, including Sundays');
-  assert.match(calendar, /const first=\(now\.getUTCDay\(\)\+6\)%7/,
+  assert.match(calendar, /const first=\(new Date\(y,m,1\)\.getDay\(\)\+6\)%7/,
     'Month offsets its first row from Monday in UTC');
   assert.ok(appJs.includes('Cycle 14 (389)'), 'CSV jaanch');
   assert.ok(appJs.includes('Cycle 14 (384)') && appJs.includes('Cycle 14 (387)'), 'lambai jaanch + puranay nishaan saaf');
   assert.ok(mcp.includes('text_length') && mcp.includes('checkPlatformLimit'), 'MCP jawab had mein, limit jaanch');
   assert.ok(mcp.includes('ensureWorkspace(db, USER_ID)'), 'MCP naya user workspace ke saath');
   assert.ok(env.includes('TOKEN_REFRESH_URL=') && env.includes('OLD_TOKEN_ENCRYPTION_KEY='), 'env example mukammal');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache naya hai');
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache naya hai');
 });
 
 test('Retry is offered only for the latest eligible attempt to a workspace manager', async () => {

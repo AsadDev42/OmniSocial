@@ -133,7 +133,7 @@ function buildOpenApiSpec(baseUrl = '') {
     '/api/v1/trust/evidence/verify': { get: { summary: 'Verify workspace SHA-256 + Ed25519 evidence chain integrity', tags: ['Zero-Trust'] } },
     '/api/v1/trust/evidence/export': { get: { summary: 'Export offline compliance bundle JSON', tags: ['Zero-Trust'] } },
     '/api/v1/trust/traces': { get: { summary: 'List structured agent_trace_spans observability rows', tags: ['Zero-Trust'] } },
-    '/api/v1/mcp/tools/call': { post: { summary: 'Invoke any of the 26 MCP tools directly over REST v1', tags: ['MCP'] } },
+    '/api/v1/mcp/tools/call': { post: { summary: 'Invoke any of the 36 MCP tools directly over REST v1', tags: ['MCP'] } },
   };
   return {
     openapi: '3.1.0',

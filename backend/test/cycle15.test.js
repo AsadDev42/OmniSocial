@@ -193,19 +193,19 @@ test('Cycle15 418: CORS origin ke akhir wala slash masla nahi', async () => {
 test('Cycle15 404-407/410-412/416/420-423: tool walay fix mojood hain', () => {
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(appJs.includes('sliceChars(_clean(val),LIMITS[k])'), 'variant 3000 par nahi kat-ti'); // Cycle 18 (480) + Cycle 27 (703)
-  assert.ok(appJs.includes('posts.find(p=>p.id===editId)?.variants'));
+  assert.ok(appJs.includes('editingPost&&editingPost.variants?editingPost.variants:{}'));
   assert.ok(appJs.includes('phone wali photo reload par nahi urti'));
   assert.ok(appJs.includes('base64 ka poora text preview mein nahi chapta'));
   // Analytics grouping shares the normalized connection identity.
-  assert.match(appJs, /const reportKey=row=>analyticsKey\(row\.platform,row\.account\)/, 'analytics groups by platform and account');
-  assert.match(appJs, /const analyticsKey=\(platform,account\)=>connKey\(platform,account\)/, 'analytics shares @ and case normalization');
+  assert.match(appJs, /stats\.filter\(x=>x\.platform===def\.name&&normAcc\(x\.account\)===normAcc\(account\)\)/, 'analytics groups by platform and account');
+  assert.match(appJs, /const normAcc=a=>String\(a\|\|""\)\.trim\(\)\.replace\(\/\^@\+\/,""\)[\s\S]*?\.toLowerCase\(\)/, 'analytics shares @ and case normalization');
   assert.ok(appJs.includes('aria-label="${esc(p.name)} note"'), 'account naam escape hai');
-  assert.ok(appJs.includes('anjaan platform wala account connect bhi'));
+  assert.match(appJs, /const plat=resolvePlatform\(basePlatform\(c\.name\)\);\s*if\(!plat\|\|!validHandle29\(c\.user\)/, 'an account record with an unknown platform is dropped, not connected or synced');
   assert.ok(appJs.includes('effectiveVariant(p)'), 'bulk copy variant'); // Cycle 19 (501)
   assert.ok(appJs.includes('"post_type","timezone","variants"'), 'CSV roundtrip columns');
   assert.ok(appJs.includes('sm-custom-accounts'), 'backup mein apnay accounts');
-  assert.match(appJs, /OUTREACH_NOTE_FIELDS=\[\s*\["website_issue","Website issue",1000\],\["note","Note",1000\],\s*\["reply","Reply",1000\],\["next_action","Next step",500\]/);
-  assert.match(appJs, /if\(OUTREACH_NOTE_FIELDS\.some\(\(\[key,,limit\]\)=>charCount\(preserveText\(values\[key\]\)\)>limit\)\)\s*return toast\("[^"]*Nothing was saved\."\);/);
+  assert.match(appJs, /charCount\(preserveText\(issue\)\)>1000\|\|charCount\(preserveText\(note\)\)>1000\|\|charCount\(preserveText\(reply\)\)>1000\|\|charCount\(preserveText\(next\)\)>500/);
+  assert.match(appJs, /charCount\(preserveText\(next\)\)>500\)[^\n]*\n\s*return toast\("[^"]*Nothing was saved\."\);/);
   assert.match(appJs, /links=renderMediaLinks\(q\)/, 'Library forwards the current search to the media renderer');
   assert.match(appJs, /if\(q&&!name\.includes\(q\)&&!url\.includes\(q\)\)continue;[\s\S]*?rows=matches\.slice\(0,200\)/, 'Media search filters names and URLs before limiting visible rows');
   assert.ok(appJs.includes('page khula rahe to due ki khabar'), 'notification interval');
@@ -219,5 +219,5 @@ test('Cycle15 408/413/414: MCP rok, docs ginati, cache naya', () => {
   const backend = fs.readFileSync(path.join(root, 'BACKEND.md'), 'utf8');
   assert.ok(backend.includes('The public GitHub Pages app does not run this service.'), 'the backend guide distinguishes Pages from a server');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'naya shell cache');
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'naya shell cache');
 });

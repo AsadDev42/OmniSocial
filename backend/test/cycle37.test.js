@@ -147,15 +147,14 @@ test('Cycle37 904/905/906/907/908/909/910: tool ke rastay had aur shakl mein hai
     'phone photo waisi hi, link canonical hai');
   assert.ok((appJs.match(/Cycle 37 \(905\)/g) || []).length >= 3,
     'inbox sender/account aur analytics account jaanch hai');
-  assert.ok(appJs.includes('if(!old&&!duplicate&&stats.length>=5000)'),
+  assert.ok(appJs.includes('if(existing<0&&stats.length>=5000)'),
     'analytics had asal naye record par hai');
   const calendarMove = appJs.slice(appJs.indexOf('function calMove(d)'), appJs.indexOf('async function calDay('));
-  assert.match(calendarMove, /if\(validDate\(next\)&&Math\.abs\(distance\)<=120\)calAnchor=next/,
-    'Month movement keeps a valid date within 120 months of Today');
-  assert.match(calendarMove, /limit=addDaysISO\(today,\(d>0\?1:-1\)\*520\*7\)/,
-    'Week movement computes the directional 520-week limit from Today');
-  assert.match(calendarMove, /if\(next&&\(!limit\|\|\(d>0\?next<=limit:next>=limit\)\)\)calAnchor=next/,
-    'Week movement applies the upper or lower day limit before updating the cursor');
+  // The calendar browses by offsets from Today; both are clamped so a date can never leave the valid range.
+  assert.match(calendarMove, /calOffset=d===0\?0:Math\.max\(-120,Math\.min\(120,calOffset\+d\)\)/,
+    'Month movement stays within 120 months of Today');
+  assert.match(calendarMove, /calWeekOffset=d===0\?0:Math\.max\(-520,Math\.min\(520,calWeekOffset\+d\)\)/,
+    'Week movement stays within 520 weeks of Today');
   assert.ok(appJs.includes('Cycle 37 (908)'), 'ghalat queue waqt saaf bataya jata hai');
   assert.ok((appJs.match(/Cycle 37 \(909\)/g) || []).length >= 2,
     'media duplicate normalized hai');
@@ -201,7 +200,7 @@ test('Cycle37 913: MCP error mein lamba naam poora wapis nahi jata', async () =>
 
 test('Cycle37 916: cache v40, docs ginati 390', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);

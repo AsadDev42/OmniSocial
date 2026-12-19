@@ -181,7 +181,17 @@
     { name: "list_webhooks", access: "Read-only", cls: "", desc: "List outbound HMAC-SHA256 webhooks without returning signing secrets" },
     { name: "create_short_link", access: "Write", cls: "accent", desc: "Create a self-hosted /r/:slug or BYOK shortlink with privacy-safe click tracking" },
     { name: "get_posting_streak", access: "Read-only", cls: "", desc: "Return server-synced current and longest posting streak metrics" },
-    { name: "get_agent_trust_status", access: "Read-only", cls: "", desc: "Inspect an agent's Ed25519 identity status, penalty trust score, and ledger health" }
+    { name: "get_agent_trust_status", access: "Read-only", cls: "", desc: "Inspect an agent's Ed25519 identity status, penalty trust score, and ledger health" },
+    { name: "omnisocial_publish_now", access: "Write", cls: "accent", desc: "Publish a ready post now after the trust gate and role checks" },
+    { name: "omnisocial_dm_reply", access: "Write", cls: "accent", desc: "Send a reply to a direct message through a connected channel" },
+    { name: "omnisocial_schedule_report", access: "Write", cls: "accent", desc: "Schedule a recurring analytics report for a workspace" },
+    { name: "omnisocial_inbox_all", access: "Read-only", cls: "", desc: "Read the combined inbox across connected channels" },
+    { name: "omnisocial_live_analytics", access: "Read-only", cls: "", desc: "Read live provider analytics for connected accounts" },
+    { name: "omnisocial_competitor_analysis", access: "Read-only", cls: "", desc: "Compare your accounts with saved competitors" },
+    { name: "omnisocial_ai", access: "Read-only", cls: "", desc: "Ask the built-in assistant about your queue and results" },
+    { name: "omnisocial_team_roles", access: "Read-only", cls: "", desc: "List workspace members and their roles" },
+    { name: "omnisocial_whatsapp_plan", access: "Read-only", cls: "", desc: "Read the WhatsApp plan and usage limits" },
+    { name: "omnisocial_listening_score", access: "Read-only", cls: "", desc: "Score recent mentions found by social listening" }
   ];
 
   let campaigns = [];

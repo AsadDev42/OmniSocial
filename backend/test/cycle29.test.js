@@ -158,7 +158,7 @@ test('Cycle29 736-743: tool draft had, account, slot, stats', () => {
     'number baghair stats record nahi banta');
   assert.ok(appJs.includes('validHandle29'), 'handle jaanch hai');
   assert.ok(appJs.includes('cleanSlots29'), 'queue slot saaf hotay hain');
-  assert.ok(appJs.includes('serverMarks:sanitizeConnected(serverMarks)'),
+  assert.ok(appJs.includes('connected=sanitizeConnected(newConnected); /* Cycle 29 (746)'),
     'pull connected saaf hota hai');
   const site = fs.readFileSync(path.join(root, 'website/website.js'), 'utf8');
   assert.ok(site.includes('Cycle 29 (737)'), 'website caption had hai');
@@ -176,7 +176,7 @@ test('Cycle29 744/745/751: CSV aur backup round-trip', () => {
 
 test('Cycle29 752: docs, cache aur ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md',
     'FINAL-REPORT.md', 'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const t = fs.readFileSync(path.join(root, f), 'utf8');

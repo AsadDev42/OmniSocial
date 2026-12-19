@@ -48,11 +48,20 @@ function extractFunction(src, signature, nextMarker) {
   return src.slice(start, end);
 }
 
+test('sw.js keeps the versioned omnisocial cache name and a SHELL array of files that exist', () => {
+  const sw = read('sw.js');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+(?:-r\d+)?"/, 'sw.js keeps the omnisocial-v<N> cache prefix');
+  const shellMatch = sw.match(/const SHELL = \[([^\]]+)\]/);
+  assert.ok(shellMatch, 'sw.js declares SHELL array');
+  for (const m of shellMatch[1].matchAll(/"\.\/([^"]+)"/g)) {
+    assert.ok(fs.existsSync(path.join(root, m[1])), `SHELL entry exists on disk: ${m[1]}`);
+  }
+});
+
 test('Platform static assets exist on disk, parse cleanly, and are wired in sw.js SHELL and index.html', () => {
   const sw = read('sw.js');
   const html = read('index.html');
 
-  assert.match(sw, /const CACHE = "omnisocial-v41(?:-r\d+)?"/, 'sw.js retains omnisocial-v41 cache prefix');
   const shellMatch = sw.match(/const SHELL = \[([^\]]+)\]/);
   assert.ok(shellMatch, 'sw.js declares SHELL array');
   const shellEntries = new Set([...shellMatch[1].matchAll(/"\.\/([^"]+)"/g)].map((m) => m[1]));
@@ -260,12 +269,34 @@ test('index.html mounts all 4 new nav buttons, mobile #more-sheet entries, and s
   }
 });
 
+test('index.html keeps the competitors and WhatsApp nav buttons, their sections, and the core DOM contracts that exist today', () => {
+  const html = read('index.html');
+  const navMatch = html.match(/<nav id="nav"[\s\S]*?<\/nav>/);
+  const mainMatch = html.match(/<main id="main"[\s\S]*?<\/main>/);
+  assert.ok(navMatch, 'Sidebar #nav exists');
+  assert.ok(mainMatch, 'Main #main container exists');
+  assert.ok(html.match(/<dialog[^>]*id="more-sheet"/), 'Mobile #more-sheet exists');
+  for (const id of ['competitors', 'whatsapp']) {
+    assert.match(navMatch[0], new RegExp(`<button[^>]*data-s="${id}"`), `Sidebar #nav has the ${id} button`);
+    assert.match(mainMatch[0], new RegExp(`<section\\s+id="s-${id}"\\s+class="section">`), `Main contains section s-${id}`);
+  }
+  for (const coreId of ['s-whatsapp', 'p-media-file', 'pv-body', 'ask-dialog', 'cmd-open', 'theme-toggle']) {
+    assert.ok(html.includes(`id="${coreId}"`), `Core DOM contract preserved: #${coreId}`);
+  }
+});
+
+test('app.js keeps the WhatsApp and Competitors command palette entries', () => {
+  const appJs = read('app.js');
+  assert.ok(appJs.includes('["whatsapp","WhatsApp"]'), 'command palette keeps the WhatsApp entry');
+  assert.ok(appJs.includes('["competitors","Competitors"]'), 'command palette keeps the Competitors entry');
+});
+
 test('app.js exports & validates all new personal backup keys and keeps WhatsApp automation palette entry intact', () => {
   const appJs = read('app.js');
 
   assert.ok(
-    appJs.includes('["whatsapp","WhatsApp automation"]'),
-    'app.js keeps ["whatsapp","WhatsApp automation"] command palette entry intact'
+    appJs.includes('["whatsapp","WhatsApp"]'),
+    'app.js keeps the ["whatsapp","WhatsApp"] command palette entry intact'
   );
   for (const { id } of NEW_SECTIONS) {
     assert.match(

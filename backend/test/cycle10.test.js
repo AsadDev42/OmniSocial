@@ -195,7 +195,7 @@ test('Cycle10 280/281: MCP typo argument, notification aur batch saaf sambhalta 
 test('Cycle10 282/288/289: SW sirf apna cache urata hai, dialog label, website theme-color', () => {
   const root = path.join(__dirname, '..', '..');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'));
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache name is versioned and not older than v41');
   assert.ok(sw.includes('k.startsWith("omnisocial-")'), 'doosray project ke cache mehfooz');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(html.includes('id="ask-input" autocomplete="off" aria-labelledby="ask-msg"'));
@@ -206,7 +206,7 @@ test('Cycle10 282/288/289: SW sirf apna cache urata hai, dialog label, website t
 test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   const root = path.join(__dirname, '..', '..');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.ok(appJs.includes('canDragCalendarPost=p=>!!p&&!p.workspace_id&&!p.server_id'), 'calendar drag team rok');
+  assert.ok(appJs.includes('Change a team post date in Edit so it goes through the approval flow'), 'calendar drag team rok');
   assert.ok(appJs.includes('ghayab workspace ka purana filter'), 'queue filter taza');
   assert.ok(appJs.includes('edit wali post ka account list mein na ho'), 'edit account mehfooz');
   assert.match(appJs, /if\(pendingCache\)return retrySavedComposerCache\(pendingCache\)/,
@@ -215,10 +215,10 @@ test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('Totals use each account’s latest matching record.'), 'totals ka sach wala label');
   // The old local-clock assignment was replaced by an instant conversion.
   // scripts/qa_posting_time_review.py checks the actual control, DST, date crossing and save.
-  assert.match(appJs, /function postingSuggestion\(\{platform,date,tz\}\)[\s\S]*?timeZone:tz/,
+  assert.match(appJs, /function bestTime\(\)[\s\S]*?timeZone:tzSel/,
     'suggested instant is formatted for the draft time zone'); // Cycle 20 (533)
   assert.ok(appJs.includes('Intl.Segmenter'), 'emoji aik character');
-  assert.ok(appJs.includes('Only categories explicitly present are replaced'), 'import absent hisa nahi urata');
+  assert.ok(appJs.includes('Only the sections in the backup will change; other data stays as is.'), 'import absent hisa nahi urata');
   assert.ok(fs.readFileSync(path.join(root, 'composer-media.js'), 'utf8').includes('parsed.searchParams.set("utm_source"'), 'the one Compose link builder sets query parameters before the fragment');
   assert.ok(appJs.includes('Bulk status: '), 'bulk history');
   assert.ok(appJs.includes('delete row.id'), 'sync par local id server record nahi pakarta');

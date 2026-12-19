@@ -12,42 +12,55 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const app = read('app.js');
 const html = read('index.html');
 
-function loadSanitizer() {
-  const start = app.indexOf('const EMP_ROLES=');
-  const end = app.indexOf('let employees=');
-  assert.ok(start > 0 && end > start, 'employee safai ka code mila');
-  // eslint-disable-next-line no-new-func
-  return new Function(`${app.slice(start, end)}; return {sanitizeEmployees, EMP_LIMIT, cleanPhone};`)();
-}
-
-test('Team page par Employee add karo ka button aur form hai', () => {
-  assert.match(html, /id="emp-open"[^>]*data-act="toggleEmployeeForm"/);
-  for (const id of ['emp-form', 'emp-name', 'emp-job', 'emp-email', 'emp-phone', 'emp-role', 'emp-list', 'emp-save']) {
-    assert.ok(html.includes(`id="${id}"`), id);
+test('Team page has the Add team member button, the member list and the member dialog', () => {
+  // The team page lists members on this device; the add/edit dialog markup is inserted by app.js.
+  assert.match(html, /id="emp-add-btn"[^>]*data-act="openEmployee"/);
+  for (const id of ['emp-count', 'emp-list']) assert.ok(html.includes(`id="${id}"`), id);
+  for (const id of ['emp-form', 'emp-name', 'emp-job', 'emp-email', 'emp-phone', 'emp-role', 'emp-save']) {
+    assert.ok(app.includes(`id="${id}"`), id);
   }
-  assert.match(html, /<dialog[^>]*id="emp-dialog"/);
+  assert.match(app, /<dialog[^>]*id="emp-dialog"/);
 });
 
-test('employee actions ACTIONS registry mein hain', () => {
-  for (const a of ['toggleEmployeeForm', 'addEmployee', 'removeEmployee',
-    'editEmployee', 'filterByEmployee', 'saveWhatsAppUrl', 'checkWhatsApp']) {
+test('team member dialog validates name, email, phone, duplicate names and the 200 limit', () => {
+  for (const message of ['Enter a name.', 'That email does not look right.',
+    'Use digits, spaces, + or dashes for the number.', 'Someone with this name is already on the list.',
+    'The list is full (200 members).']) {
+    assert.ok(app.includes(message), message);
+  }
+  assert.ok(app.includes('store.get("sm-assignees",[])'), 'members are saved on this device only');
+});
+
+test('team member actions are in the ACTIONS registry', () => {
+  // openEmployee handles both add and edit; the queue filter is the q-assignee select.
+  for (const a of ['openEmployee', 'removeEmployee']) {
+    assert.match(app, new RegExp(`const ACTIONS=\\{[^}]*\\b${a}\\b`), a);
+  }
+});
+
+test('WhatsApp companion address actions are in the ACTIONS registry', () => {
+  for (const a of ['saveWhatsAppUrl', 'checkWhatsApp']) {
     assert.match(app, new RegExp(`const ACTIONS=\\{[^}]*\\b${a}\\b`), a);
   }
 });
 
 test('one local assignee role editor; no instant workspace role claim', () => {
-  assert.equal((html.match(/id="emp-role"/g) || []).length, 1);
+  assert.equal((app.match(/id="emp-role"/g) || []).length, 1);
+  assert.equal((html.match(/id="emp-role"/g) || []).length, 0);
   assert.match(app, /getElementById\("emp-role"\).value/);
   assert.doesNotMatch(app, /changeEmployeeRole/);
-  assert.match(app, /Local role: /);
+  assert.match(app, /Role \(for reference\)/);
+  assert.match(app, /Saved in this browser only\. No invitation is sent\./);
 });
 
-test('post employee ko di ja sakti hai: composer, queue filter, card', () => {
+test('a post can be assigned to a team member: composer, queue filter, card', () => {
   assert.ok(html.includes('id="p-assignee"'));
-  assert.ok(html.includes('id="q-assignee"'));
-  assert.ok(app.includes('assigneeChip(p)'));
-  assert.ok(app.includes('function setAssignee('));
-  assert.ok(app.includes('assigneesWith([savedId,...sideIds],assigneeVal)'), 'cross-post bhi usi employee ko');
+  assert.ok(app.includes('sel.id="q-assignee"'), 'queue assignee filter is created by app.js');
+  assert.ok(app.includes('(af==="none"?!p.assignee:p.assignee===af)'), 'queue filters by assignee or unassigned');
+  assert.ok(app.includes('Assigned to ${esc(memberName(p.assignee))}'), 'queue card shows the assignee');
+  assert.ok(app.includes('assignee:(document.getElementById("p-assignee")||{}).value||""'), 'composer saves the assignee');
+  assert.ok(app.includes('posts.push(Object.assign(clonePost(data),{id:uid()'), 'cross-posted copies keep the same assignee');
+  assert.ok(app.includes('if(p.assignee===id)p.assignee=""'), 'removing a member unassigns their posts');
 });
 
 test('queue card mein comment ka matn nahi chhapta', () => {
@@ -56,43 +69,30 @@ test('queue card mein comment ka matn nahi chhapta', () => {
   assert.ok(!/\)\s*\/\*[^*]*\*\/\s*<span/.test(body), 'template ke text mein /* comment */ nahi');
 });
 
-test('employee safai: ghalat shakl, duplicate id, had', () => {
-  const { sanitizeEmployees, EMP_LIMIT, cleanPhone } = loadSanitizer();
-  assert.deepStrictEqual(sanitizeEmployees('x'), []);
-  assert.deepStrictEqual(sanitizeEmployees(null), []);
-  const out = sanitizeEmployees([
-    { id: 1, name: '  Ali Raza  ', job: ' Editor ', email: 'ali@x.com', role: 'admin', added: '2026-12-13T10:00' },
-    { id: 1, name: 'Duplicate id', role: 'editor' },
-    { id: 2, name: 'Sara', role: 'owner' },
-    { id: 3, name: '   ' },
-    { id: 'abc', name: 'Bad id' },
-    { id: 4, name: 123 },
-    null,
-  ]);
-  assert.strictEqual(out.length, 2);
-  assert.deepStrictEqual(out[0], { id: 1, name: 'Ali Raza', job: 'Editor', email: 'ali@x.com', phone: '', role: 'admin', added: '2026-12-13' });
-  assert.strictEqual(cleanPhone('+92 300 1234567'), '923001234567');
-  assert.strictEqual(cleanPhone('0092 300 1234567'), '923001234567');
-  assert.strictEqual(cleanPhone('12'), '');
-  assert.strictEqual(cleanPhone('abc'), '');
-  assert.strictEqual(sanitizeEmployees([{ id: 9, name: 'Z', phone: '0300-1234567' }])[0].phone, '03001234567');
-  assert.strictEqual(out[1].role, 'editor', 'ajeeb role editor ban jata hai, owner nahi');
-  const many = Array.from({ length: EMP_LIMIT + 50 }, (_, i) => ({ id: i + 1, name: `E${i}` }));
-  assert.strictEqual(sanitizeEmployees(many).length, EMP_LIMIT);
-  assert.strictEqual(sanitizeEmployees([{ id: 1, name: 'x'.repeat(500) }])[0].name.length, 80);
-});
-
 test('employees backup mein jatay hain aur import par jaanche jatay hain', () => {
-  assert.match(app, /employees:sanitizeEmployees\(value\("sm-employees",\[\]\)\),assignees:Object\.fromEntries\(/, 'exports saved employees and assignments');
-  assert.ok(app.includes('Object.entries(value("sm-assign",{})).filter(([id])=>localIds.has(id))'), 'backup assignments stay scoped to exported Personal posts');
-  assert.ok(app.includes('sanitizeEmployees(d.employees)'), 'import');
-  assert.match(app, /okIds\.has\(\+v\)/, 'ghalat employee ki assignment import nahi hoti');
+  assert.ok(app.includes('employees:members,'), 'exports saved team members');
+  assert.ok(app.includes('members=sanitizeMembers(d.employees)'), 'import cleans the members before saving');
+  const start = app.indexOf('function sanitizeMembers(');
+  const { sanitizeMembers } = new Function(`${app.slice(start, app.indexOf('var members=', start))}; return {sanitizeMembers};`)();
+  const clean = sanitizeMembers([
+    { id: 'a1', name: '  Ayesha   Khan ', email: 'bad', phone: '+92 300 1234567', role: 'owner' },
+    { id: 'a1', name: 'Duplicate id' }, { id: '', name: 'No id' }, { id: 'b2', name: '' }, null, 'x',
+    { id: 'c<3>', name: 'Bilal', email: 'bilal@example.com', role: 'viewer' }]);
+  assert.deepEqual(clean.map(m => m.id), ['a1', 'c3']);
+  assert.equal(clean[0].name, 'Ayesha Khan');
+  assert.equal(clean[0].email, '');
+  assert.equal(clean[0].role, 'editor');
+  assert.equal(clean[1].role, 'viewer');
+  assert.equal(sanitizeMembers(Array.from({ length: 300 }, (_, i) => ({ id: 'm' + i, name: 'N' + i }))).length, 200);
 });
 
-test('WhatsApp section: nav, section, palette, sirf http(s) address', () => {
+test('WhatsApp section: nav, section and palette entry', () => {
   assert.ok(html.includes('data-s="whatsapp"'));
   assert.ok(html.includes('id="s-whatsapp"'));
-  assert.ok(app.includes('["whatsapp","WhatsApp automation"]'));
+  assert.ok(app.includes('["whatsapp","WhatsApp"]'));
+});
+
+test('WhatsApp companion address accepts only a clean http(s) address', () => {
   const start = app.indexOf('function cleanWaUrl(');
   // eslint-disable-next-line no-new-func
   const { cleanWaUrl } = new Function(`${app.slice(start, app.indexOf('function waUrl('))}; return {cleanWaUrl};`)();
@@ -126,23 +126,31 @@ test('icons aur og images asal mein hain (service worker shell inhi par tikta ha
   for (const f of ['icon-192.png', 'icon-512.png', 'website/og.png', 'privacy-og.png']) {
     assert.ok(fs.existsSync(path.join(root, f)), f);
   }
-  for (const asset of ['workspace.css', 'workspace.js', 'brand/icon.svg', 'brand/omnisocial.svg', 'brand/omnisocial-dark.svg']) {
+  const sw = read('sw.js');
+  for (const asset of ['brand/icon-light.svg', 'brand/icon-dark.svg', 'favicon.svg']) {
     assert.ok(fs.existsSync(path.join(root, asset)), asset);
-    assert.ok(read('sw.js').includes('"./' + asset + '"'), asset + ' cached');
+    assert.ok(sw.includes('"./' + asset + '"'), asset + ' cached');
   }
+  // Every file the service worker precaches must exist, or cache.addAll fails and the shell never installs.
+  const shell = [...sw.slice(sw.indexOf('const SHELL'), sw.indexOf('self.addEventListener')).matchAll(/"\.\/([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(shell.length > 10, 'SHELL list found');
+  for (const asset of shell) assert.ok(fs.existsSync(path.join(root, asset)), asset + ' in SHELL exists');
 });
 
-test('Employee ko WhatsApp par bhejo: action, menu button, wa.me link', () => {
-  assert.ok(app.includes('function sendToEmployee('));
-  assert.ok(app.includes('data-act="sendToEmployee"'));
-  assert.match(app, /https:\/\/wa\.me\/"\+e\.phone/);
+test('Team member card links to WhatsApp only when the number has a country code', () => {
+  const start = app.indexOf('function waLink(');
+  const { waLink } = new Function(`${app.slice(start, app.indexOf('function renderEmployees('))}; return {waLink};`)();
+  assert.match(waLink('+92 300 1234567'), /href="https:\/\/wa\.me\/923001234567"/);
+  assert.match(waLink('0092 300 1234567'), /wa\.me\/923001234567/);
+  assert.strictEqual(waLink('0300 1234567'), '', 'no country is guessed');
+  assert.strictEqual(waLink(''), '');
+  assert.match(waLink('+923001234567'), /rel="noopener noreferrer"/);
 });
 
-test('backup: employees atomic save, snapshot, employees-only file pehchani jati hai', () => {
-  assert.ok(app.includes('["sm-employees",employees],["sm-assign",assignees]'), 'saveAll mein');
-  assert.ok(app.includes('employees:employees,assignees:assignees}));}'), 'snapshotAll mein');
-  assert.ok(app.includes('"mediaLinks","inbox","employees"'), 'known array categories');
-  assert.ok(!app.includes('store.set("sm-employees",employees);\n      const okIds'), 'import save se pehle nahi likhta');
+test('backup: team members are saved on their own key and exported with the backup', () => {
+  assert.ok(app.includes('store.set("sm-assignees",members)'), 'members saved under sm-assignees');
+  assert.ok(app.includes('employees:members,'), 'backup export');
+  assert.ok(app.includes('Array.isArray(d.employees)'), 'import only touches members when the file has them');
 });
 
 test('template text mein /* comment */ nahi chhapta (queue, calendar, share, outreach, bio, preview)', () => {
