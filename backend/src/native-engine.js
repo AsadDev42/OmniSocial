@@ -1150,19 +1150,38 @@ function createNativeDeps(opts = {}) {
   }
 
   // ================= COVERAGE (honest capability map) =================
+  // Dawa sach (chunk B): jo "live/native" likha hai wahi asal code karta hai.
+  // Partial analytics (live fetch hai magar follower/audience metrics nahi)
+  // analyticsNote se saaf hai; WhatsApp inbox fetch API nahi, webhook/QR
+  // store se ata hai, is liye "webhook_only" — "native" ka jhoota dawa nahi.
+  const ANALYTICS_PARTIAL = {
+    "LinkedIn Profile": "Partial: public API sirf profile (userinfo) deti hai, follower/analytics counts nahi.",
+    "WordPress": "Partial: sirf post count (REST); views/followers ke liye Jetpack chahiye.",
+    "WhatsApp Business": "Partial: number health (quality rating, messaging tier); follower analytics nahi hoti.",
+    "Blogger": "Partial: sirf blog/post count; views/followers API mein nahi.",
+  };
+  const COVERAGE_NOTES = {
+    "Twitch": "Publish unsupported: live streaming hai, post-publishing API nahi. Analytics live hai.",
+    "Tumblr": "Publish/analytics unsupported: OAuth 1.0a signing native engine mein abhi nahi.",
+    "WhatsApp Business": "Inbox webhook_only: incoming Meta webhook / QR session se store mein ata hai, fetch API nahi. DM send native hai.",
+  };
   function coverage(user = null) {
     return PLATFORMS.map((p) => {
       const a = accountFor(p, user);
+      const note = MANUAL[p] || COVERAGE_NOTES[p] || null;
       return { platform: p,
         connected: !MANUAL[p] && hasCreds(a),
         publish: MANUAL[p] ? "manual_route"
           : (publishers[p] && !["Twitch", "Tumblr"].includes(p)) ? "native" : "unsupported",
         analytics: MANUAL[p] ? "manual_route" : analytics[p] ? "live" : "unsupported",
-        inbox: MANUAL[p] ? "manual_route" : inboxFetchers[p] ? "native" : "no_api",
+        ...(ANALYTICS_PARTIAL[p] ? { analyticsPartial: true, analyticsNote: ANALYTICS_PARTIAL[p] } : {}),
+        inbox: MANUAL[p] ? "manual_route"
+          : p === "WhatsApp Business" ? "webhook_only"
+          : inboxFetchers[p] ? "native" : "no_api",
         dmSend: MANUAL[p] ? "manual_route" : dmSenders[p] ? "native" : "no_api",
         comments: MANUAL[p] ? "manual_route" : commentFetchers[p] ? "native" : "no_api",
         commentReply: MANUAL[p] ? "manual_route" : commentRepliers[p] ? "native" : "no_api",
-        ...(MANUAL[p] ? { note: MANUAL[p] } : {}) };
+        ...(note ? { note } : {}) };
     });
   }
 

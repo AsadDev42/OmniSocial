@@ -312,7 +312,7 @@ test("coverage map: native/manual/no_api per platform, connected flag", () => {
   assert.strictEqual(Object.keys(cov).length, 25);
   assert.strictEqual(cov["X"].publish, "native"); assert.strictEqual(cov["X"].connected, true);
   assert.strictEqual(cov["Facebook Group"].publish, "manual_route");
-  assert.strictEqual(cov["WhatsApp Business"].inbox, "no_api");
+  assert.strictEqual(cov["WhatsApp Business"].inbox, "webhook_only"); // fetch API nahi, webhook/QR store
   assert.strictEqual(cov["WhatsApp Business"].dmSend, "native");
   assert.strictEqual(cov["YouTube"].comments, "native");
   assert.strictEqual(cov["Twitch"].publish, "unsupported"); // live-only, honest no_api at runtime

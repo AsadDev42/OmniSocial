@@ -75,6 +75,11 @@ function sqliteStore(db) {
 function shapeApproval(input, existing) {
   if (!input || typeof input !== "object") throw new TypeError("approval object required");
   const a = clone(input);
+  // Share token security: raw token kabhi persist nahi hota, sirf SHA-256
+  // hash. Legacy raw token aye to hash bana kar raw hata do (migration).
+  if (a.shareToken && !a.shareTokenHash)
+    a.shareTokenHash = crypto.createHash("sha256").update(String(a.shareToken)).digest("hex");
+  delete a.shareToken;
   a.id = String(a.id || (existing && existing.id) || genId("apr"));
   a.createdAt = a.createdAt || (existing && existing.createdAt) || nowIso();
   a.updatedAt = nowIso();

@@ -10,7 +10,14 @@ const PLATFORMS = [
   "Telegram","Discord","Reddit","Google Business Profile","Bluesky","Mastodon",
   "Tumblr","WordPress","Medium","Dev.to","Hashnode","Twitch","Blogger",
 ];
-const DM_PLATFORMS = PLATFORMS.filter(p => !["YouTube","Pinterest","Google Business Profile","WordPress","Medium","Dev.to","Hashnode","Blogger"].includes(p));
+// Dawa sach (chunk B): DM_PLATFORMS sirf woh 9 hain jahan native engine asal
+// mein DM bhej sakta hai (coverage dmSend="native"). Purani list 17 ka dawa
+// karti thi — LinkedIn/TikTok/Threads/Snapchat/Facebook Group/Tumblr/Twitch
+// par DM API hai hi nahi. Test coverage se cross-check karta hai.
+// INBOX_PLATFORMS = 8 jahan inbox fetch hota hai; WhatsApp inbox webhook/QR
+// store se ata hai (coverage inbox="webhook_only"), fetch se nahi.
+const DM_PLATFORMS = ["Instagram","Facebook Page","WhatsApp Business","X","Telegram","Discord","Reddit","Bluesky","Mastodon"];
+const INBOX_PLATFORMS = ["Instagram","Facebook Page","X","Telegram","Discord","Reddit","Bluesky","Mastodon"];
 
 // ---- Team roles (complete) ----
 const ROLES = {
@@ -127,6 +134,135 @@ function teamInviteAllowed(plan, currentMembers) {
       : `Plan limit reached (${limit} members). Premium mein unlimited invite hain.` };
   return { ok:true, plan, limit: limit === Infinity ? "unlimited" : limit, remaining: limit === Infinity ? "unlimited" : limit - currentMembers };
 }
+// ---- Coverage summary: dawa numbers coverage rows se bante hain, hardcode nahi ----
+function coverageSummary(rows = []) {
+  const count = field => rows.reduce((m, r) => (m[r[field]] = (m[r[field]] || 0) + 1, m), {});
+  const publish = count("publish"), analytics = count("analytics"), inbox = count("inbox"),
+    dmSend = count("dmSend"), comments = count("comments"), commentReply = count("commentReply");
+  const partial = rows.filter(r => r.analyticsPartial).length;
+  const connected = rows.filter(r => r.connected).length;
+  const claim = `${rows.length} platforms listed. Publish: ${publish.native || 0} native, ` +
+    `${publish.manual_route || 0} manual_route, ${publish.unsupported || 0} unsupported. ` +
+    `Analytics live fetch: ${analytics.live || 0} (${partial} partial, follower metrics nahi), ` +
+    `${analytics.manual_route || 0} manual_route, ${analytics.unsupported || 0} unsupported. ` +
+    `DM send: ${dmSend.native || 0} native. Inbox fetch: ${inbox.native || 0} native` +
+    `${inbox.webhook_only ? `, ${inbox.webhook_only} webhook_only (WhatsApp)` : ""}. ` +
+    `Comments: ${comments.native || 0} native, reply ${commentReply.native || 0} native. ` +
+    `Connected now: ${connected}.`;
+  return { platforms: rows.length, publish, analytics, analyticsPartial: partial,
+    inbox, dmSend, comments, commentReply, connected, claim };
+}
+
+// ---- Team invite gate: order lazmi hai — pehle login, phir role, phir plan
+// limit, us ke baad hi input validation / invite. Limit pehle check hota hai
+// taake free-plan user ko ghalat email par 400 ki jagah asal wajah (402) mile,
+// aur bina login ke koi invite na bane (401, role ka 403 nahi). ----
+function teamInviteGate({ user, plan, currentMembers } = {}) {
+  if (!user || !(user.id || user.email))
+    return { ok:false, status:401, code:"login_required",
+      message:"Team invite ke liye pehle login karo." };
+  if (!can(user.role || "viewer", "team:invite"))
+    return { ok:false, status:403, code:"forbidden",
+      message:`Role ${user.role || "viewer"} cannot team:invite` };
+  const allowed = teamInviteAllowed(plan, currentMembers);
+  if (!allowed.ok) return { ...allowed, status:402 };
+  return { ...allowed, status:200 };
+}
+
+// ---- Onboarding ek-click list: har step, asal action, aur sach ke kaunsi
+// platform ek-click hai, kaunsi paste-token, kaunsi developer-app pehle. ----
+function onboardingChecklist({ user = {}, coverage = [], catalog = null, plan = "free",
+    teamMembers = 0, state = {} } = {}) {
+  const rows = catalog || require("./connect-catalog").connectStatus();
+  const byMode = mode => rows.filter(r => r.connectMode === mode).map(r => r.platform);
+  const oneClickPlatforms = byMode("one_click_oauth");
+  const oneStepPlatforms = rows.filter(r => r.oneStep).map(r => r.platform);
+  const pasteTokenPlatforms = byMode("paste_token");
+  const needsDeveloperApp = byMode("developer_app_first");
+  const manualRoutePlatforms = byMode("manual_route");
+  const connected = coverage.filter(c => c.connected).map(c => c.platform);
+  const invite = teamInviteAllowed(plan, teamMembers);
+  const steps = [
+    { id:"verify_email", label:"Email verify karo", done: user.emailVerified === true,
+      action:{ method:"POST", path:"/api/auth/resend-verify" }, oneClick:true },
+    { id:"connect_first_account", label:"Pehla account connect karo",
+      done: connected.length > 0, connected,
+      action:{ method:"GET", path:"/api/complete/connect/catalog" },
+      oneClick: oneClickPlatforms.length > 0, oneClickPlatforms, pasteTokenPlatforms,
+      needsDeveloperApp, manualRoutePlatforms,
+      note:"Ek-click sirf oneClickPlatforms hain. Paste-token ek step hai, developer-app wali pehle app/review mangti hain, manual wali API se connect nahi hotin." },
+    { id:"invite_team", label:"Team member invite karo",
+      done: state.teamInvited === true || teamMembers > 1,
+      action:{ method:"POST", path:"/api/complete/team/invite" },
+      loginRequired:true, oneClick:false,
+      ...(invite.ok ? {} : { blocked:{ code:invite.code, message:invite.message } }) },
+    { id:"create_first_post", label:"Pehli post banao", done: state.hasPost === true,
+      action:{ method:"POST", path:"/api/posts" }, oneClick:false },
+    { id:"schedule_first_post", label:"Pehli post schedule karo",
+      done: state.hasScheduledPost === true,
+      action:{ method:"POST", path:"/api/posts" }, oneClick:false },
+    { id:"email_preferences", label:"Email notifications set karo",
+      done: state.emailPrefsSet === true,
+      action:{ method:"POST", path:"/api/complete/email/preferences" }, oneClick:true,
+      note:"Security + billing email hamesha on rehte hain." },
+    { id:"whatsapp_premium", label:"WhatsApp premium connect karo (optional)",
+      done: state.whatsappConnected === true, optional:true,
+      action:{ method:"POST", path:"/api/complete/whatsapp/connect" }, oneClick:false,
+      note:"QR scan ya Meta API; premium alag plan hai." },
+  ];
+  const required = steps.filter(x => !x.optional);
+  const doneCount = required.filter(x => x.done).length;
+  return { steps, doneCount, total: required.length,
+    percent: required.length ? Math.round(doneCount / required.length * 100) : 100,
+    nextStep: (steps.find(x => !x.done && !x.blocked) || steps.find(x => !x.done) || null)?.id || null,
+    oneClickPlatforms, oneStepPlatforms, pasteTokenPlatforms,
+    needsDeveloperApp, manualRoutePlatforms, connected };
+}
+
+// ---- Calendar label: chip label + full label + aria label, timezone ke saath ----
+const CALENDAR_STATUS_LABELS = { scheduled:"Scheduled", queued:"Queued",
+  published:"Published", failed:"Failed", draft:"Draft", cancelled:"Cancelled",
+  canceled:"Cancelled", pending_approval:"Pending approval",
+  approval_pending:"Pending approval", manual_route:"Manual post",
+  needs_manual:"Manual post" };
+function calendarLabel(post, { timezone = "Asia/Karachi", locale = "en-GB" } = {}) {
+  post = post && typeof post === "object" ? post : {};
+  const platforms = Array.isArray(post.platforms) && post.platforms.length
+    ? post.platforms : (post.platform ? [post.platform] : []);
+  const platformLabel = platforms.length ? platforms.join(", ") : "No platform";
+  const rawStatus = String(post.status || "draft").toLowerCase();
+  const statusLabel = CALENDAR_STATUS_LABELS[rawStatus] ||
+    rawStatus.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  const title = String(post.title || post.text || post.content || "Untitled post")
+    .replace(/\s+/g, " ").trim().slice(0, 60) || "Untitled post";
+  const when = post.scheduledAt || post.scheduled_at || post.publishAt || post.date || null;
+  const d = when ? new Date(when) : null;
+  let tz = timezone, dateLabel = "No date set", timeLabel = "", validDate = false;
+  if (d && !Number.isNaN(d.getTime())) {
+    try {
+      dateLabel = new Intl.DateTimeFormat(locale,
+        { timeZone: tz, day:"numeric", month:"short", year:"numeric" }).format(d);
+      timeLabel = new Intl.DateTimeFormat(locale,
+        { timeZone: tz, hour:"numeric", minute:"2-digit", hour12:true }).format(d);
+      validDate = true;
+    } catch { // ghalat timezone naam: UTC par gir jao, chup-chaap ghalat waqt nahi
+      tz = "UTC";
+      dateLabel = new Intl.DateTimeFormat(locale,
+        { timeZone: tz, day:"numeric", month:"short", year:"numeric" }).format(d);
+      timeLabel = new Intl.DateTimeFormat(locale,
+        { timeZone: tz, hour:"numeric", minute:"2-digit", hour12:true }).format(d);
+      validDate = true;
+    }
+  }
+  const whenLabel = validDate ? `${dateLabel}, ${timeLabel} (${tz})` : dateLabel;
+  return { id: post.id ?? null, title, platforms, platformLabel,
+    status: rawStatus, statusLabel, timezone: tz, validDate, dateLabel, timeLabel,
+    chipLabel: `${validDate ? timeLabel + " " : ""}${platformLabel} · ${statusLabel}`,
+    label: `${platformLabel} · ${statusLabel} · ${whenLabel}`,
+    ariaLabel: `Calendar post: ${title}. ${platformLabel}. ${statusLabel}. ${whenLabel}.` };
+}
+const calendarLabels = (posts = [], opts) => (Array.isArray(posts) ? posts : []).map(p => calendarLabel(p, opts));
+
 // ---- Competitor layout data: top 5 accounts + mixed content from ALL competitors ----
 function competitorLayout(competitors = [], content = []) {
   const ranked = [...competitors].sort((a,b) => (b.reach||0) - (a.reach||0));
@@ -161,19 +297,51 @@ function completeRouter(deps = {}) {
   const guard = perm => (req, res, next) =>
     can(req.user?.role || "viewer", perm) ? next()
       : res.status(403).json({ ok:false, code:"forbidden", message:`Role ${req.user?.role || "viewer"} cannot ${perm}` });
+  // Login gate: req.user na ho to 401 (guard ka viewer-403 nahi). app.js
+  // /api/complete ko requireAuth ke peeche mount karta hai; ye gate
+  // standalone mount par bhi sach rakhta hai.
+  const requireLogin = (req, res, next) =>
+    (req.user && (req.user.id || req.user.email)) ? next()
+      : res.status(401).json({ ok:false, code:"login_required", message:"Pehle login karo." });
+  // CSP note (chunk B): ye router sirf JSON API hai, is liye sakht CSP
+  // (default-src 'none'; frame-ancestors 'none') sahi hai — app.js pehle se
+  // yehi lagata hai, standalone mount par bhi ab lagta hai. KHABARDAR: ye
+  // header panel/website HTML par mat lagana, wahan script-src 'self' wali
+  // alag CSP chahiye warna panel scripts band ho jayengi.
+  r.use((_req, res, next) => {
+    res.set({ "Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer",
+      "Cache-Control":"no-store" });
+    next();
+  });
 
-  r.get("/platforms", (_req, res) => res.json({ ok:true, platforms:PLATFORMS, dmPlatforms:DM_PLATFORMS, count:PLATFORMS.length }));
+  r.get("/platforms", (req, res) => {
+    const rows = typeof deps.coverage === "function" ? deps.coverage(req.user) : null;
+    res.json({ ok:true, platforms:PLATFORMS, dmPlatforms:DM_PLATFORMS,
+      inboxPlatforms:INBOX_PLATFORMS, count:PLATFORMS.length,
+      dmCount:DM_PLATFORMS.length, inboxCount:INBOX_PLATFORMS.length,
+      ...(rows ? { summary:coverageSummary(rows) } : {}),
+      note:"DM sirf dmPlatforms par hai (9 native). WhatsApp inbox webhook/QR se ata hai, fetch se nahi." });
+  });
   r.get("/team/roles", (_req, res) => res.json({ ok:true, ...roleMatrix() }));
   r.get("/team/plans", (_req, res) => res.json({ ok:true,
     plans:{ free:{ teamMembers:0 }, mid:{ teamMembers:2 }, premium:{ teamMembers:"unlimited" } } }));
-  r.post("/team/invite", guard("team:invite"), (req, res) => {
-    const { email, role } = req.body || {}; // client plan/currentMembers IGNORED (spoof-proof)
-    if (!email || !ROLES[role]) return res.status(400).json({ ok:false, code:"bad_request", message:"email + valid role required" });
+  r.post("/team/invite", (req, res) => {
+    // Order: login gate -> role -> plan limit PEHLE -> phir input validation.
+    // client plan/currentMembers IGNORED (spoof-proof).
     const info = (deps.store && req.user?.workspaceId && deps.store.teamInfo(req.user.workspaceId)) || null;
     const plan = info?.plan || req.user?.plan || (deps.env || process.env).OMNI_PLAN || "free";
-    const currentMembers = info?.members ?? info?.memberCount ?? req.user?.teamSize ?? 0;
-    const allowed = teamInviteAllowed(plan, currentMembers);
-    if (!allowed.ok) return res.status(402).json(allowed);
+    // memberCount pehle: info.members ARRAY hai, usay number samajhna limit
+    // bypass tha (array >= limit hamesha false). Pending invites bhi gine
+    // jate hain kyunki memberCount sab rows ginta hai.
+    const currentMembers = info?.memberCount
+      ?? (Array.isArray(info?.members) ? info.members.length : undefined)
+      ?? req.user?.teamSize ?? 0;
+    const gate = teamInviteGate({ user:req.user, plan, currentMembers });
+    if (!gate.ok) return res.status(gate.status).json(gate);
+    const allowed = gate;
+    const { email, role } = req.body || {};
+    if (!email || !ROLES[role]) return res.status(400).json({ ok:false, code:"bad_request", message:"email + valid role required" });
     res.json({ ok:true, invite:{ email, role, status:"pending", plan:allowed.plan, remaining:allowed.remaining,
       note:"Invite email company email se jayegi jab mail server live connect hoga." } });
   });
@@ -200,8 +368,32 @@ function completeRouter(deps = {}) {
       coverage: typeof deps.coverage === "function" ? deps.coverage(req.user) : null,
       note:"Har platform ka status coverage mein hai: native / manual_route / no_api — koi platform chup-chaap miss nahi." });
   });
-  r.get("/coverage", guard("inbox:read"), (req, res) => res.json({ ok:true, platforms:PLATFORMS,
-    coverage: typeof deps.coverage === "function" ? deps.coverage(req.user) : null }));
+  r.get("/coverage", guard("inbox:read"), (req, res) => {
+    const rows = typeof deps.coverage === "function" ? deps.coverage(req.user) : null;
+    res.json({ ok:true, platforms:PLATFORMS, coverage:rows,
+      summary: rows ? coverageSummary(rows) : null,
+      claim: rows ? coverageSummary(rows).claim : null });
+  });
+  // Onboarding ek-click list (login lazmi: steps user ke apne hain)
+  r.get("/onboarding/checklist", requireLogin, (req, res) => {
+    const info = (deps.store && req.user?.workspaceId && deps.store.teamInfo(req.user.workspaceId)) || null;
+    const plan = info?.plan || req.user?.plan || (deps.env || process.env).OMNI_PLAN || "free";
+    const teamMembers = info?.memberCount
+      ?? (Array.isArray(info?.members) ? info.members.length : undefined)
+      ?? req.user?.teamSize ?? 0;
+    const { connectStatus } = require("./connect-catalog");
+    res.json({ ok:true, ...onboardingChecklist({ user:req.user,
+      coverage: typeof deps.coverage === "function" ? deps.coverage(req.user) : [],
+      catalog: connectStatus(deps.env || process.env), plan, teamMembers,
+      state: req.user?.onboardingState || {} }) });
+  });
+  // Calendar labels: chip/label/aria, timezone ke saath
+  r.post("/calendar/labels", requireLogin, guard("posts:read"), (req, res) => {
+    const posts = Array.isArray(req.body?.posts) ? req.body.posts : [];
+    res.json({ ok:true, count:posts.length,
+      labels: calendarLabels(posts, { timezone: req.body?.timezone || req.user?.timezone || "Asia/Karachi",
+        locale: req.body?.locale || "en-GB" }) });
+  });
   r.post("/inbox/reply", guard("inbox:reply"), async (req, res) => {
     const miss = need(deps.sendDm, "DM reply"); if (miss) return res.json(miss);
     const { platform, threadId, text } = req.body || {};
@@ -221,7 +413,11 @@ function completeRouter(deps = {}) {
     const rows = connectStatus();
     res.json({ ok:true, count:rows.length, ready:rows.filter(x=>x.status==="ready_to_connect").length,
       needsDeveloperApp:rows.filter(x=>x.status==="needs_developer_app_credentials").length,
-      manual:rows.filter(x=>x.status==="manual_route").length, platforms:rows });
+      manual:rows.filter(x=>x.status==="manual_route").length,
+      oneClickPlatforms:rows.filter(x=>x.oneClick).map(x=>x.platform),
+      oneStepPlatforms:rows.filter(x=>x.oneStep).map(x=>x.platform),
+      pasteTokenPlatforms:rows.filter(x=>x.connectMode==="paste_token").map(x=>x.platform),
+      platforms:rows });
   });
   r.get("/comments/all", guard("inbox:read"), async (req, res) => {
     const miss = need(deps.fetchComments, "Unified comments");
@@ -393,9 +589,10 @@ function completeRouter(deps = {}) {
     const r2 = Email.render(req.body?.template, req.body?.data || {});
     res.status(r2.ok ? 200 : 400).json(r2);
   });
-  r.post("/email/test", async (req, res) => {
-    // Company email se sirf user ki signup/sign-in email par (Asad) — arbitrary to nahi.
-    const to = req.user?.email || req.body?.to;
+  r.post("/email/test", requireLogin, async (req, res) => {
+    // Company email se sirf user ki signup/sign-in email par (Asad) —
+    // arbitrary to kabhi nahi, bina login test email bhi nahi.
+    const to = req.user.email;
     res.json(await Email.sendEmail(deps.mailer, { to, template:req.body?.template || "welcome",
       data:{ name:req.user?.name, ...(req.body?.data || {}) }, prefs:req.body?.prefs }));
   });
@@ -423,13 +620,16 @@ function completeRouter(deps = {}) {
     if (st.nextApprover && deps.mailer && req.body?.approverEmail)
       Email.sendEmail(deps.mailer, { to:req.body.approverEmail, template:"approval_requested",
         data:{ title:a.title, from:req.user?.name } }).catch(() => {});
-    res.json({ ok:true, approval:a, state:st,
+    // Raw share token SIRF is jawab mein ek dafa; store mein hash hai,
+    // dobara nahi milega. Baqi har jawab publicApproval (token/hash nahi).
+    res.json({ ok:true, approval:{ ...Approval.publicApproval(a), shareToken:a.shareToken },
+      state:st, shareNote:"Share token sirf abhi dikh raha hai; server par sirf us ka hash save hai.",
       emailEvent: st.status === "pending" ? "approval_requested" : null });
   });
-  r.get("/approvals/:id", (req, res) => {
+  r.get("/approvals/:id", requireLogin, (req, res) => {
     const a = approvals.get(req.params.id);
     if (!a) return res.status(404).json({ ok:false, code:"not_found" });
-    res.json({ ok:true, approval:a, state:Approval.state(a), reminderDue:Approval.reminderDue(a) });
+    res.json({ ok:true, approval:Approval.publicApproval(a), state:Approval.state(a), reminderDue:Approval.reminderDue(a) });
   });
   r.post("/approvals/:id/decide", guard("approvals:decide"), (req, res) => {
     const a = approvals.get(req.params.id);
@@ -438,14 +638,14 @@ function completeRouter(deps = {}) {
     if (out.ok) approvals.set(a.id, a);
     res.status(out.ok ? 200 : 409).json(out);
   });
-  r.post("/approvals/:id/delegate", (req, res) => {
+  r.post("/approvals/:id/delegate", requireLogin, (req, res) => {
     const a = approvals.get(req.params.id);
     if (!a) return res.status(404).json({ ok:false, code:"not_found" });
     const out = Approval.delegate(a, { fromUserId:req.user?.id, toUserId:req.body?.toUserId });
     if (out.ok) approvals.set(a.id, a);
     res.json(out);
   });
-  r.post("/approvals/:id/comment", (req, res) => {
+  r.post("/approvals/:id/comment", requireLogin, (req, res) => {
     const a = approvals.get(req.params.id);
     if (!a) return res.status(404).json({ ok:false, code:"not_found" });
     const out = Approval.addComment(a, { by:req.user?.id || req.user?.role, text:req.body?.text });
@@ -465,6 +665,7 @@ function completeRouter(deps = {}) {
   return r;
 }
 
-module.exports = { PLATFORMS, DM_PLATFORMS, ROLES, can, roleMatrix, TEAM_PLAN_LIMITS, teamInviteAllowed,
+module.exports = { PLATFORMS, DM_PLATFORMS, INBOX_PLATFORMS, ROLES, can, roleMatrix, TEAM_PLAN_LIMITS, teamInviteAllowed,
+  teamInviteGate, coverageSummary, onboardingChecklist, calendarLabel, calendarLabels,
   competitorLayout, localAi, ownAi,
   approvalState, dueReports, nextRun, scoreMention, WHATSAPP_PLAN, whatsappAgentAllowed, completeRouter };

@@ -511,11 +511,12 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
   finder.hidden=false;
 })();
 
-// Marginal channel rates in USD. Annual rates are per year, including the final tier.
+// Marginal monthly channel rates in USD. No billing-period toggle:
+// paid plans are a preview, so prices are shown monthly only.
 // https://support.buffer.com/articles/buffer-pricing-and-features-6pJrOPuzIt
 function setupPlanEstimator(controls) {
   const channels = controls.querySelector("#channels");
-  const [monthly, yearly, less, more] = controls.querySelectorAll("button");
+  const [less, more] = controls.querySelectorAll("button");
   const cards = document.querySelectorAll(".plan-grid article");
   const usd = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", minimumFractionDigits:0});
   const expenses = document.querySelector(".expenses");
@@ -540,33 +541,27 @@ function setupPlanEstimator(controls) {
     }
     const missing=fees.filter(field=>!field.value).length;
     const extra=fees.reduce((sum,field)=>sum+Number(field.value),0);
-    const total=plan=>usd.format(extra+channelPrice(plan,annual?"year":"month",count)/(annual?12:1));
+    const total=plan=>usd.format(extra+channelPrice(plan,"month",count));
     summary.textContent=(missing?"Subtotal excluding "+missing+" unknown "+(missing===1?"cost":"costs"):"Estimated total")+
-      " per month · Essentials "+total("essentials")+" · Team "+total("team")+
-      (annual?" · Annual plan averaged over 12 months.":"");
+      " per month · Essentials "+total("essentials")+" · Team "+total("team")+".";
   }
   expenses.addEventListener("input",()=>estimateFees(channels.valueAsNumber));
-  let annual = false;
   function update(count) {
     count = Math.min(Number(channels.max), Math.max(1, Math.floor(count) || 1));
     channels.value = count;
     less.disabled = count === 1;
     more.disabled = count === Number(channels.max);
-    monthly.setAttribute("aria-pressed", String(!annual));
-    yearly.setAttribute("aria-pressed", String(annual));
     estimateFees(count);
     const label = count + (count === 1 ? " channel" : " channels");
     const totals = ["Essentials","Team"].map((name, i) => {
-      const total=channelPrice(name.toLowerCase(),annual?"year":"month",count);
+      const total=channelPrice(name.toLowerCase(),"month",count);
       const card = cards[i+1];
-      card.querySelector("strong").textContent = usd.format(annual ? total/12 : total);
-      card.querySelector(".billing").textContent = label + " · " + usd.format(total) + (annual ? " yearly" : " monthly");
+      card.querySelector("strong").textContent = usd.format(total);
+      card.querySelector(".billing").textContent = label + " · " + usd.format(total) + " monthly";
       return name + " " + usd.format(total);
     });
-    document.getElementById("estimate").textContent = "USD for " + label + (annual ? " per year. " : " per month. ") + totals.join(", ") + ". One channel per social account. Volume rates apply after 10 channels.";
+    document.getElementById("estimate").textContent = "USD for " + label + " per month. " + totals.join(", ") + ". One channel per social account. Volume rates apply after 10 channels.";
   }
-  monthly.onclick = () => { annual = false; update(channels.value); };
-  yearly.onclick = () => { annual = true; update(channels.value); };
   less.onclick = () => update(channels.valueAsNumber - 1);
   more.onclick = () => update(channels.valueAsNumber + 1);
   channels.oninput = () => {

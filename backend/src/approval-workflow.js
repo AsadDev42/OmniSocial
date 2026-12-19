@@ -9,9 +9,27 @@
 const crypto = require("crypto");
 const id = p => p + "_" + crypto.randomBytes(6).toString("hex");
 
+// Share token security (chunk B): raw token sirf create ke jawab mein ek dafa
+// jata hai. Store/DB mein sirf SHA-256 hash rehta hai (shareTokenHash) —
+// complete-store raw token strip kar deta hai, aur publicApproval() hash bhi
+// bahar nahi bhejta. Token 24 random bytes (192-bit), purana 6-byte wala nahi.
+const hashShareToken = token =>
+  crypto.createHash("sha256").update(String(token || "")).digest("hex");
+function safeEqual(a, b) {
+  const ba = Buffer.from(String(a || "")), bb = Buffer.from(String(b || ""));
+  return ba.length === bb.length && ba.length > 0 && crypto.timingSafeEqual(ba, bb);
+}
+// Bahar bhejne wala view: raw token aur us ka hash dono kabhi nahi.
+function publicApproval(a) {
+  if (!a) return a;
+  const { shareToken, shareTokenHash, ...safe } = a;
+  return safe;
+}
+
 // chain: [{userId|role, mode:"ordered"|"parallel"}] — default ordered.
 // quorum: approvals needed in parallel mode (default all).
 function createApproval(post, { chain = [], mode = "ordered", quorum, expiresInHours = 72, now = new Date() } = {}) {
+  const shareToken = "shr_" + crypto.randomBytes(24).toString("hex");
   return {
     id: id("apr"), postId: post.id, title: post.title || "Untitled post",
     version: post.version || 1, mode,
@@ -21,7 +39,10 @@ function createApproval(post, { chain = [], mode = "ordered", quorum, expiresInH
       decision:null, comment:null, decidedAt:null, delegatedTo:null })),
     comments: [], audit: [{ at:now.toISOString(), event:"created", by:post.authorId || null }],
     expiresAt: new Date(now.getTime() + expiresInHours * 3600e3).toISOString(),
-    shareToken: id("shr"), shareExpiresAt: new Date(now.getTime() + 7 * 24 * 3600e3).toISOString(),
+    // shareToken = raw, sirf caller ko ek dafa dikhane ke liye; persist
+    // karte waqt store isay hata kar sirf shareTokenHash rakhta hai.
+    shareToken, shareTokenHash: hashShareToken(shareToken),
+    shareExpiresAt: new Date(now.getTime() + 7 * 24 * 3600e3).toISOString(),
   };
 }
 
@@ -103,9 +124,14 @@ function reminderDue(a, now = new Date()) {
 }
 
 // Client share link: no-login review, token + expiry checked.
+// Hash se compare (timing-safe). Legacy rows jin mein raw shareToken save
+// tha, wo bhi chalte hain — agli save par store unhein hash mein badal
+// kar raw hata deta hai (complete-store shapeApproval).
 function shareValid(a, token, now = new Date()) {
-  return !!a && token === a.shareToken && new Date(a.shareExpiresAt) > now;
+  if (!a || !token || !(new Date(a.shareExpiresAt) > now)) return false;
+  if (a.shareTokenHash) return safeEqual(hashShareToken(token), a.shareTokenHash);
+  return !!a.shareToken && safeEqual(token, a.shareToken);
 }
 
 module.exports = { createApproval, state, decide, invalidateOnEdit, delegate,
-  addComment, reminderDue, shareValid };
+  addComment, reminderDue, shareValid, hashShareToken, publicApproval };

@@ -4,16 +4,11 @@
 #oc-root{--oc-bg:var(--color-bg,#141415);--oc-surface:var(--color-surface,#19191b);--oc-raised:var(--color-surface-raised,#232325);--oc-fg:var(--color-text,#ededed);--oc-secondary:var(--color-text-secondary,#a1a1a6);--oc-muted:var(--color-text-muted,#9d9da4);--oc-border:var(--color-border,rgba(237,237,237,.08));--oc-border-control:var(--color-border-control,rgba(237,237,237,.4));--oc-accent:var(--button-primary-bg,#7c3aed);--oc-accent-hover:var(--button-primary-bg-hover,#8b5cf6);--oc-on:var(--button-primary-text,#fff);--oc-warn:var(--color-warning,#e5a13d);font-family:var(--font-sans,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif);font-size:14px;line-height:1.55;color:var(--oc-fg)}
 #oc-root *,#oc-root *::before,#oc-root *::after{box-sizing:border-box}
 #oc-root :focus-visible{outline:2px solid var(--color-accent,#8b5cf6);outline-offset:2px}
-.oc-fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9998;min-height:44px;background:var(--oc-accent);color:var(--oc-on);border:0;border-radius:8px;padding:12px 20px;font:inherit;font-weight:600;cursor:pointer;box-shadow:var(--shadow-float,0 8px 24px rgba(0,0,0,.35))}
-.oc-fab:hover,.oc-btn:hover{background:var(--oc-accent-hover)}
+.oc-btn:hover{background:var(--oc-accent-hover)}
 .oc-panel{position:fixed;inset:auto 12px calc(76px + env(safe-area-inset-bottom)) 12px;z-index:9999;max-height:82dvh;overflow:auto;overscroll-behavior:contain;background:var(--oc-bg);border:1px solid var(--oc-border);border-radius:14px;padding:20px;box-shadow:var(--shadow-float,0 8px 24px rgba(0,0,0,.35))}
 @media(min-width:900px){.oc-panel{left:auto;width:min(920px,94vw);padding:24px}}
 .oc-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .oc-head h2{margin:0;font-size:20px;line-height:1.25;letter-spacing:-.01em;font-weight:600}
-.oc-nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
-.oc-tab{min-height:44px;border:1px solid var(--oc-border-control);background:transparent;color:var(--oc-fg);border-radius:8px;padding:10px 14px;font:inherit;font-weight:500;cursor:pointer}
-.oc-tab:hover{border-color:var(--oc-secondary)}
-.oc-tab.active{background:var(--oc-accent);border-color:transparent;color:var(--oc-on)}
 .oc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:12px}
 .oc-card{background:var(--oc-surface);border:1px solid var(--oc-border);border-radius:14px;padding:16px;min-width:0}
 .oc-card h3{margin:0 0 6px;font-size:15px;line-height:1.4;font-weight:600;overflow-wrap:anywhere}
@@ -24,7 +19,7 @@
 .oc-btn{min-height:44px;background:var(--oc-accent);color:var(--oc-on);border:1px solid transparent;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
 .oc-btn.ghost{background:transparent;color:var(--oc-fg);border-color:var(--oc-border-control)}
 .oc-btn.ghost:hover{background:var(--oc-raised)}
-.oc-btn:disabled,.oc-tab:disabled{opacity:.55;cursor:not-allowed}
+.oc-btn:disabled{opacity:.55;cursor:not-allowed}
 .oc-empty{border:1px dashed var(--oc-border-control);border-radius:14px;padding:24px;text-align:center}
 .oc-empty p,.oc-note{color:var(--oc-secondary)}
 .oc-note{margin:0 0 16px;max-width:72ch}
@@ -97,3 +92,76 @@ h3{font-size:15px;line-height:1.4;font-weight:600;margin:16px 0 8px}
 /* Settings nav: visible current state */
 .settings-layout nav [aria-current="page"],.settings-layout [aria-current="true"]{background:var(--button-primary-bg,#7c3aed);color:#fff;border-color:transparent;font-weight:600}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ===== Chunk A 2026-12-19: ek product, ek nav, ek zaban =====
+   Panel ki apni nav/FAB khatam (host nav se khulta hai), composer 3 step,
+   queue card 3 controls, dashboard Aaj karo, connect bara button,
+   library/settings alag + danger zone, analytics sirf connected auto,
+   WhatsApp button pehle, contrast/44px/h3/toast. */
+
+/* Panel contrast: dark secondary upar, light theme asal light */
+#oc-root{--oc-secondary:#c4c4cc;--oc-muted:#b8b8c0}
+[data-theme="light"] #oc-root{--oc-bg:#ffffff;--oc-surface:#f4f4f5;--oc-raised:#e4e4e7;--oc-fg:#18181b;--oc-secondary:#3f3f46;--oc-muted:#52525b;--oc-border:rgba(24,24,27,.14);--oc-border-control:rgba(24,24,27,.55);--oc-warn:#92400e}
+.oc-card h3{font-size:16px}
+.oc-head h2{font-size:22px}
+.oc-panel{inset:auto 12px 12px 12px}
+@media(min-width:900px){.oc-panel{bottom:16px}}
+
+/* Bara button (connect / WhatsApp / schedule) */
+.oc-big,#s-connect .oc-connect-hero-btn{min-height:56px;padding:14px 24px;font-size:16px;font-weight:650;border-radius:10px}
+.oc-connect-btn{width:100%;margin-top:12px}
+.oc-connect-hero{margin:16px 0}
+.oc-connect-hero-btn{width:100%}
+@media(min-width:700px){.oc-connect-hero-btn{width:auto;min-width:340px}}
+#connect-list button{min-height:52px;padding:12px 20px;font-size:15px;font-weight:600}
+.oc-wa-actions{margin:0 0 16px}
+.oc-wa-actions .oc-big{flex:1 1 220px}
+.oc-wa-first{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.oc-wa-first .oc-big{flex:1 1 260px}
+
+/* Dashboard: Aaj karo */
+.oc-aaj{margin:16px 0}
+.oc-aaj h2{font-size:18px;font-weight:650;margin:0 0 12px}
+.oc-aaj-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+.oc-aaj-grid button{min-height:72px;text-align:left;padding:16px;border:1px solid var(--color-border-control,rgba(237,237,237,.4));border-radius:14px;background:var(--color-surface,#19191b);color:var(--color-text,#ededed);cursor:pointer;font:inherit}
+.oc-aaj-grid button:hover{border-color:var(--color-accent,#8b5cf6)}
+.oc-aaj-grid b{display:block;font-size:16px;margin-bottom:4px}
+.oc-aaj-grid small{color:var(--color-text-secondary,#c4c4cc);font-size:14px}
+[data-theme="light"] .oc-aaj-grid button{background:#fff;color:#18181b;border-color:rgba(24,24,27,.35)}
+[data-theme="light"] .oc-aaj-grid small{color:#3f3f46}
+
+/* Composer: 3-step groups */
+#s-composer .composer{display:block}
+.oc-step{border:1px solid var(--color-border,rgba(237,237,237,.14));border-radius:14px;padding:20px;margin:0 0 16px;background:var(--color-surface,transparent)}
+.oc-step>h2{font-size:18px;font-weight:650;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+.oc-step-num{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:none;border-radius:50%;background:var(--button-primary-bg,#7c3aed);color:#fff;font-size:16px;font-weight:700}
+.oc-step>.sub{margin:0 0 16px}
+.oc-step .side{width:auto}
+#add-post-btn{min-width:min(320px,100%)}
+
+/* Queue card: 3 controls, baaki Aur options mein */
+.oc-more-toggle{min-height:44px}
+.oc-more-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed var(--color-border-control,rgba(237,237,237,.4))}
+.oc-more-controls[hidden]{display:none}
+
+/* Library / Settings: alag jump nav + alag danger zone */
+.oc-jumpnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.oc-jumpnav a{min-height:44px;display:inline-flex;align-items:center;padding:10px 14px;border:1px solid var(--color-border-control,rgba(237,237,237,.4));border-radius:999px;color:var(--color-text,#ededed);text-decoration:none;font-weight:550}
+.oc-jumpnav a:hover{border-color:var(--color-accent,#8b5cf6)}
+[data-theme="light"] .oc-jumpnav a{color:#18181b;border-color:rgba(24,24,27,.4)}
+.oc-danger-zone{border:1.5px solid var(--oc-danger-border)!important;border-radius:14px;padding:20px;margin:24px 0;background:rgba(185,28,28,.07)}
+.oc-danger-zone h2{color:var(--oc-danger-text)}
+#s-library .oc-danger,#s-settings .oc-danger{min-height:48px;padding:12px 20px}
+
+/* Analytics: manual entry band, sirf connected auto */
+.oc-manual-analytics{display:none!important}
+.oc-analytics-note{max-width:72ch;margin:0 0 16px}
+
+/* Design: 44px har jagah, h3 hierarchy, toast */
+summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer}
+a.plain,a.btn,.plain,.cmd-item,#nav button,#bottomnav button,.filelabel,.importlabel{min-height:44px}
+.cmd-item,#nav button{display:flex;align-items:center;width:100%;text-align:left}
+input[type="password"],input[type="tel"],textarea{min-height:44px}
+h3.sectitle{font-size:15px}
+[id*="toast"],[class*="toast"]{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:15px;font-weight:550}
+#toast:empty{display:none}

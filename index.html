@@ -42,6 +42,7 @@
 <link rel="stylesheet" href="modules.css">
 <link rel="stylesheet" href="shell-chrome.css">
 <link rel="stylesheet" href="shadcn.css">
+<link rel="stylesheet" href="complete-ui.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -53,7 +54,7 @@
 <nav id="nav" aria-label="Workspace sections">
 <div class="shell-nav-group" role="group" aria-labelledby="nav-group-work">
 <div class="navgroup" id="nav-group-work">Daily work</div>
-<button data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-nav-label">Overview</span></button>
+<button data-s="dashboard" class="active" aria-current="page"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#layout-grid"/></svg><span class="shell-nav-label">Aaj karo</span></button>
 <button data-s="composer"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#square-pen"/></svg><span class="shell-nav-label">Compose</span><span class="count" id="nav-composer"></span></button>
 <button data-s="queue"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#list-ordered"/></svg><span class="shell-nav-label">Queue</span><span class="count" id="nav-queue"></span></button>
 <button data-s="calendar"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#calendar-days"/></svg><span class="shell-nav-label">Calendar</span><span class="count" id="nav-calendar"></span></button>
@@ -61,9 +62,9 @@
 </div>
 <div class="shell-nav-group" role="group" aria-labelledby="nav-group-audience">
 <div class="navgroup" id="nav-group-audience">Conversations</div>
+<button data-s="whatsapp"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-nav-label">WhatsApp</span><span class="count" id="nav-whatsapp"></span></button>
 <button data-s="contacts"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#user-check"/></svg><span class="shell-nav-label">Contacts</span><span class="count" id="nav-contacts"></span></button>
 <button data-s="outreach"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#send"/></svg><span class="shell-nav-label">Outreach</span><span class="count" id="nav-outreach"></span></button>
-<button data-s="whatsapp"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#message-circle"/></svg><span class="shell-nav-label">WhatsApp</span><span class="count" id="nav-whatsapp"></span></button>
 </div>
 <div class="shell-nav-group" role="group" aria-labelledby="nav-group-growth">
 <div class="navgroup" id="nav-group-growth">Growth</div>
@@ -78,6 +79,19 @@
 <div class="navgroup" id="nav-group-workspace">Workspace</div>
 <button data-s="accounts"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#contact"/></svg><span class="shell-nav-label">Accounts</span><span class="count" id="nav-accounts"></span></button>
 <button data-s="team"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#users-round"/></svg><span class="shell-nav-label">Team</span><span class="count" id="nav-team"></span></button>
+<details id="nav-oc-tools"><summary>Sab tools</summary>
+<button type="button" data-oc-view="connect"><span class="shell-nav-label">Account joro</span></button>
+<button type="button" data-oc-view="analytics"><span class="shell-nav-label">Live numbers</span></button>
+<button type="button" data-oc-view="inbox"><span class="shell-nav-label">Messages</span></button>
+<button type="button" data-oc-view="comments"><span class="shell-nav-label">Comments</span></button>
+<button type="button" data-oc-view="whatsapp"><span class="shell-nav-label">WhatsApp joro</span></button>
+<button type="button" data-oc-view="competitors"><span class="shell-nav-label">Competitors</span></button>
+<button type="button" data-oc-view="team"><span class="shell-nav-label">Team roles</span></button>
+<button type="button" data-oc-view="approvals"><span class="shell-nav-label">Approval</span></button>
+<button type="button" data-oc-view="reports"><span class="shell-nav-label">Reports</span></button>
+<button type="button" data-oc-view="email"><span class="shell-nav-label">Email</span></button>
+<button type="button" data-oc-view="ai"><span class="shell-nav-label">Apni AI</span></button>
+</details>
 <button id="nav-settings"><svg class="shell-icon" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#settings"/></svg><span class="shell-nav-label">Settings</span></button>
 </div>
 </nav>
@@ -102,21 +116,23 @@
 </section>
 <section id="s-dashboard" class="section active">
 <div class="workspace-intro">
-<div class="workspace-intro-title"><h1 id="dash-title">Overview</h1><p id="dash-sub" class="sub"></p></div>
-<button type="button" class="btn" id="overview-compose" data-act="openNewPost" data-ev="click"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i5"/></svg><span>New post</span></button>
+<div class="workspace-intro-title"><h1 id="dash-title">Aaj karo</h1><p id="dash-sub" class="sub"></p></div>
+<button type="button" class="btn" id="overview-compose" data-act="openNewPost" data-ev="click"><svg width="18" height="18" aria-hidden="true"><use href="vendor/design/workspace-icons.svg#i5"/></svg><span>Post banao</span></button>
 </div>
+<section class="oc-aaj" aria-labelledby="oc-aaj-title"><h2 id="oc-aaj-title">Aaj ye 3 kaam karo</h2><div class="oc-aaj-grid"><button type="button" data-act="openNewPost" data-ev="click"><b>1. Post banao</b><small>Caption likho, schedule karo</small></button><button type="button" data-queue-view="review"><b>2. Queue check karo</b><small>Approval aur ready posts dekho</small></button><button type="button" data-act="openSection" data-ev="click" data-args='["whatsapp"]'><b>3. WhatsApp jawab do</b><small>Messages check karke jawab bhejo</small></button></div></section>
 <div class="overview-grid">
 <section class="workspace-surface workspace-next" aria-labelledby="next-posts-title"><div class="workspace-surface-head"><div><h2 id="next-posts-title">Next in your queue</h2><p>Open a draft or review a post</p></div><button type="button" class="plain" data-queue-view="all">View queue</button></div><div class="list" id="dash-next"></div></section>
 <section class="workspace-surface workspace-actions" aria-labelledby="workspace-actions-title"><div class="workspace-surface-head"><div><h2 id="workspace-actions-title">Post status</h2></div></div><div class="workspace-action-list"><button type="button" data-queue-view="draft"><span><b>Open drafts</b><small>Finish a caption or add a date</small></span><span aria-hidden="true">→</span></button><button type="button" data-queue-view="review"><span><b>In review</b><small>See posts waiting for a decision</small></span><span aria-hidden="true">→</span></button><button type="button" data-queue-view="ready"><span><b>Marked ready</b><small>Check the delivery path</small></span><span aria-hidden="true">→</span></button></div></section>
 <div class="workspace-setup" id="onboard"></div>
 <section class="workspace-surface workspace-secondary" aria-labelledby="follow-up-title"><div class="workspace-surface-head"><div><h2 id="follow-up-title">Follow-ups due</h2><p>See who needs a reply</p></div><button type="button" class="plain" data-outreach-due="">View due</button></div><div class="list" id="dash-due"></div><h3 class="sectitle">Outreach status</h3><div class="list" id="dash-outreach"></div></section>
-<section class="workspace-surface workspace-secondary" aria-labelledby="followers-title"><div class="workspace-surface-head"><div><h2 id="followers-title">Followers by platform</h2><p id="overview-analytics-source"></p></div><button type="button" class="plain" id="overview-metrics">Record metrics</button></div><div id="dash-chart"></div></section>
+<section class="workspace-surface workspace-secondary" aria-labelledby="followers-title"><div class="workspace-surface-head"><div><h2 id="followers-title">Followers — connected accounts se auto</h2><p id="overview-analytics-source"></p></div><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["analytics"]'>Live numbers dekho</button></div><div id="dash-chart"></div></section>
 <details class="workspace-times overview-aid"><summary>Suggested posting times</summary><p class="hintline">Pakistan time · General guidance</p><div class="times" id="best-times"></div></details>
 </div>
 </section>
 <section id="s-composer" class="section">
-<div class="pagehead"><div><h1 class="pagetitle">Compose</h1></div></div>
+<div class="pagehead"><div><h1 class="pagetitle">Post banao</h1><p class="sub">3 step: post banao, schedule karo, queue mein dalo.</p></div></div>
 <div class="composer">
+<section class="oc-step" aria-labelledby="oc-step1-title"><h2 id="oc-step1-title"><span class="oc-step-num">1</span> Post banao</h2><p class="sub">Platform chuno, caption likho, media lagao.</p>
 <div class="composer-main"><div class="post-destination"><div class="field"><label class="flabel" for="p-platform">Platform</label><select id="p-platform"><option>Instagram</option></select></div><div class="field mw420"><label class="flabel" for="p-account">Account</label>
 <select id="p-account" aria-label="Account for this post"></select>
 </div>
@@ -171,23 +187,13 @@
 <input id="p-variant-li-page" autocomplete="off" placeholder="Uses Profile caption"></div>
 <div id="p-variants-extra"></div></details>
 </div>
+</section>
+<section class="oc-step" aria-labelledby="oc-step2-title"><h2 id="oc-step2-title"><span class="oc-step-num">2</span> Schedule karo</h2><p class="sub">Date aur time chuno. Date na do to draft banega, publish nahi hoga.</p>
 <div class="side">
-<div id="composer-preview-desktop"><div class="previewbox" id="composer-preview" aria-label="Post preview">
-<div class="pv-head"><h2 class="who" id="pv-who">Preview</h2>
-<label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" class="sel-auto"></select>
-</div>
-<p class="hintline" id="pv-route"></p><div class="pv-body" id="pv-body"></div>
-<div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
-</div>
-</div>
-<div class="field" id="wa-compose-next" hidden>
-<p class="hintline">WhatsApp is for messages. Draft here or open WhatsApp Automation.</p>
-<button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp Automation</button>
-</div>
 <div class="field"><label class="flabel" for="p-type">Post type</label>
 <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Long video</option><option value="text">Text only</option></select></div>
-<details class="composer-tools composer-disclosure" id="composer-schedule">
-<summary class="composer-settings-title" id="composer-schedule-summary">Schedule and team <span class="meta-text" id="composer-schedule-context"></span></summary>
+<details class="composer-tools composer-disclosure" id="composer-schedule" open>
+<summary class="composer-settings-title" id="composer-schedule-summary">Schedule karo — date, time aur team <span class="meta-text" id="composer-schedule-context"></span></summary>
 <div class="workbench-date-pair"><div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
 <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
 </div>
@@ -217,18 +223,33 @@
 <select id="p-recycle"><option value="0">No repeat</option><option value="7">After 7 days</option><option value="14">After 14 days</option><option value="30">After 30 days</option></select></div>
 </details>
 </div>
+</section>
+<section class="oc-step" aria-labelledby="oc-step3-title"><h2 id="oc-step3-title"><span class="oc-step-num">3</span> Check karke queue mein dalo</h2><p class="sub">Preview dekho, phir Schedule karo dabao.</p>
+<div id="composer-preview-desktop"><div class="previewbox" id="composer-preview" aria-label="Post preview">
+<div class="pv-head"><h2 class="who" id="pv-who">Preview</h2>
+<label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" class="sel-auto"></select>
+</div>
+<p class="hintline" id="pv-route"></p><div class="pv-body" id="pv-body"></div>
+<div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
+</div>
+</div>
+<div class="field" id="wa-compose-next" hidden>
+<p class="hintline">WhatsApp is for messages. Draft here or open WhatsApp Automation.</p>
+<button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["whatsapp"]'>Open WhatsApp Automation</button>
+</div>
 <div class="composer-review panel" aria-labelledby="composer-review-title">
-<div><h2 id="composer-review-title" tabindex="-1">Review and save</h2><p class="hintline">Saving does not publish</p></div>
+<div><h2 id="composer-review-title" tabindex="-1">Check karo, phir schedule karo</h2><p class="hintline">Queue mein dalne se post abhi publish nahi hota</p></div>
 <div class="row composer-actions">
-<button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
+<button type="button" class="btn oc-big" id="add-post-btn" data-act="addPost" data-ev="click">Schedule karo</button>
 <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel editing</button>
-<button type="button" class="plain" id="discard-draft" hidden data-act="discardComposerDraft" data-ev="click">Discard draft</button>
+<button type="button" class="plain danger" id="discard-draft" hidden data-act="discardComposerDraft" data-ev="click">Discard draft</button>
 </div>
 <div class="row composer-actions" id="draft-conflict" hidden>
 <button type="button" class="ghost" id="load-latest-draft" data-act="loadLatestPersonalDraft" data-ev="click">Load saved draft</button>
 <button type="button" class="plain" id="keep-tab-draft" data-act="keepThisPersonalDraft" data-ev="click">Keep this tab’s draft</button>
 </div>
 </div>
+</section>
 <details class="composer-extra" id="composer-bulk">
 <summary>Paste multiple posts</summary>
 <p class="sub mb3">One post per line. Use <b>2026-12-20 | Instagram | caption</b> to schedule in the Composer time zone. To pick a different saved account, use <b>2026-12-20 | Instagram | Account: @handle | caption</b>. Undated lines become drafts.</p>
@@ -336,6 +357,7 @@
 <div class="row"><button type="submit" class="btn">Save preferences</button><span class="meta-text" id="profile-feedback" role="status">Optional · Saved in this tab only</span></div>
 </form>
 </details>
+<div class="oc-connect-hero"><button type="button" class="btn oc-big oc-connect-hero-btn" data-act="addAccountConnect" data-ev="click" data-args='["$this"]'>Account joro — platform chuno</button><p class="hintline">Jorne ke baad posts, messages aur live numbers khud ayenge.</p></div>
 <div class="connection-directory"><div class="toolbar" id="conn-toolbar">
 <input id="conn-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search platforms" placeholder="Search platforms" data-act="debouncedRender" data-ev="input" data-args='["renderConnect"]'>
 <select id="conn-filter" aria-label="Filter by connection status" data-act="renderConnect" data-ev="change">
@@ -349,7 +371,6 @@
 <option value="disconnected">Not connected</option>
 </select>
 <span class="resultcount" id="conn-count" role="status"></span>
-<button type="button" class="ghost small" data-act="addAccountConnect" data-ev="click" data-args='["$this"]'>Connect account</button>
 </div>
 <div class="list" id="connect-list"></div>
 </div>
@@ -410,9 +431,9 @@
 <section id="s-analytics" class="section">
 <div class="pagehead"><h1 class="pagetitle">Analytics</h1>
 <div class="an-actions">
-<button type="button" class="ghost small" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Refresh Personal source</button>
-<a class="btn" href="#record-metrics-title" data-in-page="record-metrics-title">Record metrics</a>
+<button type="button" class="btn" data-act="refreshLiveAnalytics" data-ev="click" data-args='["$this"]'>Live numbers refresh karo</button>
 </div></div>
+<p class="sub oc-analytics-note">Numbers sirf connected accounts se khud (auto) ate hain. Manual numbers likhna band hai — account joro, numbers khud ayenge.</p>
 <div class="analytics-workbench">
 <div class="an-report-head"><div id="an-evidence" role="status"></div><a class="plain" href="#an-history-title" data-in-page="an-history-title">View records</a></div>
 <div class="an-filters">
@@ -451,7 +472,7 @@
 <span class="resultcount" id="a-count" role="status"></span>
 <div class="list" id="stats"></div>
 </div>
-<div class="analytics-entry">
+<div class="analytics-entry oc-manual-analytics" hidden aria-hidden="true">
 <h2 class="sectitle" id="record-metrics-title" tabindex="-1">Record metrics</h2>
 <p class="sub">Dates use Karachi time. Leave unknown metrics blank.</p>
 <div class="row row-end6">
@@ -476,6 +497,7 @@
 </section>
 <section id="s-whatsapp" class="section">
 <div class="pagehead"><div><h1 class="pagetitle">WhatsApp</h1><p class="sub">Read conversations or test rules without sending.</p></div></div>
+<div class="oc-wa-first"><button type="button" class="btn oc-big" data-oc-view="whatsapp">WhatsApp joro — QR ya Meta API</button><button type="button" class="ghost" data-oc-open="wa-companion">Companion service setup dekho</button></div>
 <div id="wa-inbox-mount"></div>
 <details id="wa-companion"><summary>Companion service setup</summary>
 <div class="wa-setup" data-wa-state="unchecked">
@@ -588,8 +610,9 @@
 <section id="s-library" class="section">
 <div id="library-content">
 <div class="pagehead"><div><h1 class="pagetitle">Library</h1></div></div>
+<nav class="oc-jumpnav" aria-label="Library ke hisse"><a href="#library-bio">Link in bio</a><a href="#library-create">Naya saved item</a><a href="#library-hashtags">Hashtag sets</a><a href="#library-captions">Captions</a><a href="#library-media">Media links</a><a href="#library-csv">CSV</a><a href="#library-danger">Khatra zone</a></nav>
 <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search saved items" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
-<h2 class="sectitle">Link in bio</h2>
+<h2 class="sectitle" id="library-bio">Link in bio</h2>
 <p class="sub mb3">Saving a link here does not update a public page.</p>
 <div class="row row-end">
 <div class="grow160"><label class="flabel" for="bio-name">Link name</label>
@@ -601,7 +624,7 @@
 </div>
 <div class="list" id="bio-list"></div>
 <button type="button" class="plain" id="bio-open">Manage public bio page in Settings</button>
-<h2 class="sectitle">Create a saved item</h2>
+<h2 class="sectitle" id="library-create">Create a saved item</h2>
 <p class="sub mb3">Backups include saved items</p>
 <div class="row mb4">
 <select id="custom-kind" aria-label="Item type" class="wauto"><option value="hashtag">Hashtag set</option><option value="prompt">Prompt</option><option value="template">Caption template</option></select>
@@ -609,11 +632,11 @@
 <textarea id="custom-content" rows="2" aria-label="Item text" placeholder="Tags, prompt or caption" class="flex2"></textarea>
 <button type="button" class="btn" data-act="addCustomItem" data-ev="click">Save item</button>
 </div>
-<h2 class="sectitle">Hashtag sets</h2>
+<h2 class="sectitle" id="library-hashtags">Hashtag sets</h2>
 <div class="list" id="tags"></div>
 <h2 class="sectitle" id="library-captions">Captions and prompts</h2>
 <div class="list" id="prompts"></div>
-<h2 class="sectitle">Media links</h2>
+<h2 class="sectitle" id="library-media">Media links</h2>
 <p class="sub mb3">Save HTTPS links for future posts</p>
 <div class="row mb4">
 <input id="media-name" autocomplete="off" aria-label="Media name" placeholder="Name, e.g. Reel cover" class="flex1">
@@ -621,7 +644,7 @@
 <button type="button" class="btn" data-act="addMediaLink" data-ev="click">Save media link</button>
 </div>
 <div class="list" id="media-list"></div>
-<h2 class="sectitle">Import and export CSV</h2>
+<h2 class="sectitle" id="library-csv">Import and export CSV</h2>
 <p class="sub mb3">Post CSVs omit Team posts and device files. Imports become personal drafts.</p>
 <div class="row mb4">
 <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["posts"]'>Export personal posts CSV</button>
@@ -630,10 +653,12 @@
 <label class="ghost importlabel filelabel">Import brands CSV<input type="file" accept=".csv" class="sr-file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>
 </div>
 <div id="post-csv-review" hidden></div>
+<section class="oc-danger-zone" id="library-danger" aria-labelledby="library-danger-title"><h2 class="sectitle" id="library-danger-title">Khatra zone — delete</h2><p class="sub">Saved items ke delete buttons isi zone ki pehchan hain: laal rang, alag jagah. Delete kiya item wapas nahi ata — pehle CSV ya backup export kar lo.</p></section>
 </div>
 </section>
 <section class="section" id="s-settings" data-signed-in="false" aria-labelledby="settings-title">
 <div class="pagehead"><div><h1 class="pagetitle" id="settings-title" tabindex="-1">Settings</h1><p class="sub">Sign-in, scheduling and personal data</p></div><button type="button" id="entry-back" class="ghost" hidden>Back to options</button></div>
+<nav class="oc-jumpnav" aria-label="Settings ke hisse"><a href="#backend-anchor">Account aur sync</a><a href="#settings-notifications">Notifications</a><a href="#settings-slots">Queue time slots</a><a href="#library-backup-title">Data backup</a><a href="#settings-danger">Khatra zone</a></nav>
 <div class="settings-layout">
 <section class="workspace-surface settings-account">
 <h2 class="sectitle" id="backend-anchor" tabindex="-1">Account and sync</h2>
@@ -669,11 +694,11 @@
 </section>
 <section class="workspace-surface settings-plan">
 <details id="install-planner" class="settings-disclosure"><summary>Install OmniSocial</summary><p class="sub" role="status">On iPhone or iPad, use Share → Add to Home Screen in Safari. On Android, choose Install app or Add to Home screen in the browser menu. Local drafts stay in this browser. Back them up before switching devices.</p><button type="button" class="ghost" hidden>Install app</button></details>
-<h2 class="sectitle">Notifications</h2>
+<h2 class="sectitle" id="settings-notifications">Notifications</h2>
 <p class="sub mb3">Allow browser notifications for follow-ups and expiring connections</p>
 <div class="row mb4"><button type="button" class="ghost" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Enable notifications</button>
 <span class="meta-text" id="notify-state" role="status"></span></div>
-<h2 class="sectitle">Queue time slots</h2>
+<h2 class="sectitle" id="settings-slots">Queue time slots</h2>
 <p class="sub">Set daily times for this browser. Personal accounts can use their own times. Composer uses the draft’s time zone and suggests a slot without publishing.</p>
 <div class="field"><label class="flabel" for="slot-scope">Posting schedule</label>
 <select id="slot-scope"><option value="">Default for this browser</option></select></div>
@@ -699,8 +724,14 @@
 <div class="row">
 <button type="button" class="ghost" data-act="exportData" data-ev="click">Export backup</button>
 <label class="ghost importlabel filelabel2">Import backup<input type="file" accept=".json" class="sr-file0" data-act="importData" data-ev="change" data-args='["$this"]'></label>
-<button type="button" class="ghost danger-text" id="reset-data-btn">Clear local data</button>
-<button type="button" class="ghost danger-text" id="delete-account-btn">Delete server account</button>
+</div>
+</section>
+<section class="workspace-surface oc-danger-zone" id="settings-danger" aria-labelledby="settings-danger-title">
+<h2 class="sectitle" id="settings-danger-title">Khatra zone — wapas nahi ayega</h2>
+<p class="sub mb4">Ye dono kaam ultay nahi hote. Pehle backup export kar lo, phir hi dabao.</p>
+<div class="row">
+<button type="button" class="btn danger" id="reset-data-btn">Clear local data</button>
+<button type="button" class="btn danger" id="delete-account-btn">Delete server account</button>
 </div>
 </section>
 </div>
@@ -711,7 +742,7 @@
 <section id="s-campaigns" class="section"></section>
 </main>
 <nav id="bottomnav" aria-label="Primary navigation">
-<button type="button" data-s="dashboard" class="active" aria-current="page"><span class="shell-bottom-label">Overview</span></button>
+<button type="button" data-s="dashboard" class="active" aria-current="page"><span class="shell-bottom-label">Aaj karo</span></button>
 <button type="button" data-s="composer"><span class="shell-bottom-label">Compose</span></button>
 <button type="button" data-s="queue"><span class="shell-bottom-label">Queue</span><span class="bn" id="bn-queue"></span></button>
 <button type="button" data-s="calendar"><span class="shell-bottom-label">Calendar</span></button>
@@ -724,15 +755,28 @@
 <button type="button" class="cmd-item" data-more-section="library" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","library"]'>Library</button>
 </div>
 <div class="more-group" role="group" aria-label="Conversations"><p>Conversations</p>
+<button type="button" class="cmd-item" data-more-section="whatsapp" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","whatsapp"]'>WhatsApp</button>
 <button type="button" class="cmd-item" data-more-section="contacts" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","contacts"]'>Contacts</button>
 <button type="button" class="cmd-item" data-more-section="outreach" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","outreach"]'>Outreach</button>
-<button type="button" class="cmd-item" data-more-section="whatsapp" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","whatsapp"]'>WhatsApp</button>
 </div>
 <div class="more-group" role="group" aria-label="Growth"><p>Growth</p>
 <button type="button" class="cmd-item" data-more-section="analytics" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","analytics"]'>Analytics</button>
 <button type="button" class="cmd-item" data-more-section="competitors" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","competitors"]'>Competitors</button>
 <button type="button" class="cmd-item" data-more-section="campaigns" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","campaigns"]'>Campaigns &amp; AI</button>
 <button type="button" class="cmd-item" data-more-section="sites" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","sites"]'>Sites &amp; Funnels</button>
+</div>
+<div class="more-group" role="group" aria-label="Sab tools"><p>Sab tools</p>
+<button type="button" class="cmd-item" data-oc-view="connect">Account joro</button>
+<button type="button" class="cmd-item" data-oc-view="analytics">Live numbers</button>
+<button type="button" class="cmd-item" data-oc-view="inbox">Messages</button>
+<button type="button" class="cmd-item" data-oc-view="comments">Comments</button>
+<button type="button" class="cmd-item" data-oc-view="whatsapp">WhatsApp joro</button>
+<button type="button" class="cmd-item" data-oc-view="competitors">Competitors</button>
+<button type="button" class="cmd-item" data-oc-view="team">Team roles</button>
+<button type="button" class="cmd-item" data-oc-view="approvals">Approval</button>
+<button type="button" class="cmd-item" data-oc-view="reports">Reports</button>
+<button type="button" class="cmd-item" data-oc-view="email">Email</button>
+<button type="button" class="cmd-item" data-oc-view="ai">Apni AI</button>
 </div>
 <div class="more-group" role="group" aria-label="Workspace"><p>Workspace</p>
 <button class="cmd-item" id="more-support" aria-haspopup="dialog">Help and support</button>
@@ -855,7 +899,6 @@
 <script src="meta-inbox.js" defer></script>
 <script src="public-bio.js" defer></script>
 <script src="listening.js" defer></script>
-<link rel="stylesheet" href="complete-ui.css">
 <script src="complete-ui.js" defer></script>
 </body>
 </html>
