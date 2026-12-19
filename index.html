@@ -267,7 +267,7 @@
       <select id="q-filter" class="sr-only" tabindex="-1" aria-label="Filter by status" data-act="renderPosts" data-ev="change"><option value="">All statuses</option><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
       <select id="q-platform" aria-label="Filter by platform" data-act="renderPosts" data-ev="change"><option value="">All platforms</option></select>
       <select id="q-sort" aria-label="Sort" data-act="renderPosts" data-ev="change">
-        <option value="date" selected>By date, grouped by day</option>
+        <option value="date" selected>By date</option>
         <option value="manual">My order (dragged)</option>
         <option value="new">Newest first</option>
         <option value="platform">By platform</option>
@@ -638,6 +638,15 @@
       </div>
     </div>
 
+    <h2 class="sectitle" id="billing-anchor">Plan and billing</h2>
+    <p class="sub mb3">You are on the <b>Free</b> plan. Paid checkout opens with the live backend.</p>
+    <div class="plans-app">
+      <article class="plan-app current"><h3>Free</h3><div class="plan-app-price">$0<span>/month</span></div><ul><li>3 accounts · 30 posts a month</li><li>Queue, calendar, basic analytics</li><li>No team seats</li></ul><button type="button" class="ghost" disabled>Current plan</button></article>
+      <article class="plan-app pop"><span class="plan-app-tag">Most popular</span><h3>Starter</h3><div class="plan-app-price">$15<span>/month</span></div><p class="meta-text">$12/month billed yearly</p><ul><li>10 accounts · 300 posts a month</li><li>Inbox, live analytics, AI assistant</li><li>2 team seats</li></ul><a class="btn" href="website/index.html#pricing">Choose Starter</a></article>
+      <article class="plan-app"><h3>Pro</h3><div class="plan-app-price">$39<span>/month</span></div><p class="meta-text">$32/month billed yearly</p><ul><li>25 accounts · unlimited posts</li><li>Competitors, listening, MCP</li><li>Unlimited team seats</li></ul><a class="btn" href="website/index.html#pricing">Choose Pro</a></article>
+      <article class="plan-app"><h3>Enterprise</h3><div class="plan-app-price contact">Contact us</div><ul><li>Custom accounts and seats</li><li>Dedicated support and SLA</li><li>Security review</li></ul><a class="ghost" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Enterprise">Contact sales</a></article>
+    </div>
+    <p class="sub mt3"><b>WhatsApp add-on: $19/month</b> per number, on Starter, Pro and Enterprise.</p>
     <h2 class="sectitle">Help</h2>
     <div class="row mb4"><a class="ghost" href="help.html">Open help</a></div>
   </section>
@@ -717,6 +726,7 @@
   <button type="button" class="btn" id="shortcuts-close">Close</button>
 </dialog>
 
+<script src="vendor/gsap.min.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

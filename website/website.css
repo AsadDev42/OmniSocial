@@ -743,3 +743,21 @@ button:active,.btn:active{transform:scale(.98)}
 
 /* Asad 2026-12-19: heading sajawati line AI slop, hata di */
 h2::before{content:none!important;display:none!important}
+
+/* ---- Pricing plans 2026-12-19 ---- */
+.plans{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}
+.plan{background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:22px;display:flex;flex-direction:column;position:relative}
+.plan h3{margin:0;font-size:17px}
+.plan-price{font-size:38px;font-weight:820;margin:12px 0 2px;color:var(--vz-violet-deep);font-variant-numeric:tabular-nums}
+.plan-price span{font-size:14px;font-weight:600;color:var(--color-text-secondary)}
+.plan-contact{font-size:28px}
+.plan-note{margin:0;color:var(--vz-lime-tx);font-weight:650;font-size:13px}
+.plan-for{color:var(--color-text-secondary);margin:8px 0 14px}
+.plan ul{margin:0 0 20px;padding:0;list-style:none;display:grid;gap:9px;font-size:14px}
+.plan li::before{content:"✓ ";color:var(--vz-lime);font-weight:800}
+.plan .btn{margin-top:auto;text-align:center;border-radius:12px}
+.plan-pop{border:2px solid var(--vz-violet);background:var(--vz-violet-bg)}
+.plan-tag{position:absolute;top:-12px;right:16px;background:var(--vz-coral);color:#fff;font-size:12px;font-weight:750;padding:4px 10px;border-radius:999px}
+.addon{background:var(--vz-coral-bg);color:var(--vz-coral-tx);border-radius:14px;padding:16px 20px;margin-top:16px}
+@media(max-width:1000px){.plans{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.plans{grid-template-columns:1fr}}

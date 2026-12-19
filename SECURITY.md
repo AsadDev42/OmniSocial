@@ -31,7 +31,7 @@ hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
 - **Tracking**: koi analytics, cookie ya pixel nahi.
 - **Load-time sanitize**: purana ya kharab localStorage load par bhi wahi
   whitelist/safe-link check se guzarta hai jo import par lagta hai.
-- **Service worker** (cache v62): sirf apni site ki app-shell files cache
+- **Service worker** (cache v65): sirf apni site ki app-shell files cache
   karta hai (offline ke liye), sirf kamyab (ok) jawab cache hota hai,
   backend API (`/api/`) aur health check kabhi cache nahi hotay aur unhein
   haath bhi nahi lagata, bahir ki request ko bhi nahi. Data kahin nahi bhejta.
@@ -93,3 +93,10 @@ GitHub repo par issue kholo: https://github.com/AsadDev42/OmniSocial
 
 ## 2026-12-19 Heading sajawati line hata di (cache v62)
 - Asad: Today text ke neeche line AI slop hai. Page title aur section title ki accent bars app aur website se hata dein. 419 tests.
+
+## 2026-12-19 Modern animation + asal GSAP library (cache v64)
+- GSAP 3.12.5 core `vendor/gsap.min.js` mein vendor hai (CDN nahi, CSP
+  `script-src 'self'` waisa hi hai, koi bahar ki request nahi).
+  License header file mein hai, tafseel `vendor/README.md`.
+- Animation sirf transform/opacity par hai, reduced-motion par band,
+  library load na ho to content seedha solid dikhta hai.

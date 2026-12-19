@@ -40,7 +40,7 @@
 {"@type":"Question","name":"Does it publish directly?","acceptedAnswer":{"@type":"Answer","text":"Not yet, it's copy-paste. Direct publishing needs the OmniSocial backend deployed with a connected account, and that path is not proven on a real account yet."}},
 {"@type":"Question","name":"Do I have to give my password?","acceptedAnswer":{"@type":"Answer","text":"Never. Run from any tool that asks for your Instagram password. Accounts connect on each platform's own approval screen through the OmniSocial backend. OmniSocial itself never asks for your social password."}},
 {"@type":"Question","name":"Does it work on a phone?","acceptedAnswer":{"@type":"Answer","text":"Yes, but honestly the desktop is where it shines, with queue and calendar side by side. On a phone, writing a post and changing status is easy."}},
-{"@type":"Question","name":"Who built this, and why?","acceptedAnswer":{"@type":"Answer","text":"I did, Asad Farooq. I am a video editor and designer from Lahore, and I run Pixel2Tech. I built OmniSocial to plan posts for my own accounts across the platforms I use. It is proprietary software in pre-launch development, and its final name and pricing are not set yet."}}]}]}
+{"@type":"Question","name":"Who built this, and why?","acceptedAnswer":{"@type":"Answer","text":"I did, Asad Farooq. I am a video editor and designer from Lahore, and I run Pixel2Tech. I built OmniSocial to plan posts for my own accounts across the platforms I use. It is proprietary software in pre-launch development, and plans start free, then $15 a month."}}]}]}
 </script>
 <link rel="icon" id="favicon" type="image/svg+xml" href="../favicon.svg">
 <script src="../theme.js"></script>
@@ -236,10 +236,14 @@
 
   <section id="pricing" class="reveal">
     <h2>Price</h2>
-    <div class="price">
-      <div class="amount">Not set yet</div>
-      <p>No price today, final name not decided either. Pricing will be stated here before any paid version. WhatsApp is a separate premium add-on, also unpriced.</p>
+    <div class="plans">
+      <article class="plan"><h3>Free</h3><div class="plan-price">$0<span>/month</span></div><p class="plan-for">Start posting on your own.</p><ul><li>3 social accounts</li><li>30 scheduled posts a month</li><li>Queue and calendar</li><li>Basic analytics</li><li>No team seats</li></ul><a class="btn ghost-btn" href="../index.html">Start free</a></article>
+      <article class="plan plan-pop"><span class="plan-tag">Most popular</span><h3>Starter</h3><div class="plan-price">$15<span>/month</span></div><p class="plan-note">$12/month billed yearly</p><p class="plan-for">Creators and small brands.</p><ul><li>10 social accounts</li><li>300 scheduled posts a month</li><li>DM and comments inbox</li><li>Live analytics</li><li>AI assistant</li><li>2 team seats</li></ul><a class="btn" href="../index.html">Choose Starter</a></article>
+      <article class="plan"><h3>Pro</h3><div class="plan-price">$39<span>/month</span></div><p class="plan-note">$32/month billed yearly</p><p class="plan-for">Agencies and growing teams.</p><ul><li>25 social accounts</li><li>Unlimited scheduled posts</li><li>Competitor analysis and listening</li><li>Approvals and MCP control</li><li>Unlimited team seats</li><li>Priority support</li></ul><a class="btn ghost-btn" href="../index.html">Choose Pro</a></article>
+      <article class="plan"><h3>Enterprise</h3><div class="plan-price plan-contact">Contact us</div><p class="plan-for">Large teams and custom needs.</p><ul><li>Custom accounts and team seats</li><li>Custom limits and onboarding</li><li>Dedicated support and SLA</li><li>Security review</li></ul><a class="btn ghost-btn" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Enterprise">Contact sales</a></article>
     </div>
+    <p class="addon"><b>WhatsApp add-on: $19/month</b> per number. QR or Meta API, live agent inbox and human takeover. Available on Starter, Pro and Enterprise.</p>
+    <p class="muted-sm">Prices in USD. Paid checkout opens with the live backend; the Free plan works in the current build today.</p>
     <div class="body">
       <p>Honest gap: Buffer, Later, Hootsuite and Metricool publish directly today; OmniSocial does not yet. Full comparison in <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md" target="_blank" rel="noopener noreferrer">COMPETITORS.md</a>.</p>
     </div>
@@ -251,7 +255,7 @@
     <div class="tablewrap" tabindex="0" role="region" aria-label="Price comparison table, scroll sideways on small screens"><table class="compare">
       <thead><tr><th scope="col">Tool</th><th scope="col" id="bill-head">Cost per month</th><th scope="col">What you get that I don't have</th></tr></thead>
       <tbody>
-        <tr><td>OmniSocial</td><td class="num" data-month="Not set yet" data-year="Not set yet">Not set yet</td><td>Direct publishing and cloud sync. Publishing is copy-paste today.</td></tr>
+        <tr><td>OmniSocial</td><td class="num" data-month="Free, then from $15" data-year="Free, then from $144">Free, then from $15</td><td>Direct publishing and cloud sync. Publishing is copy-paste today.</td></tr>
         <tr><td><a href="https://buffer.com/pricing" target="_blank" rel="noopener noreferrer">Buffer pricing</a></td><td class="num" data-month="about $60" data-year="about $720">about $60</td><td>Direct publishing, cloud data, approvals on paid plans.</td></tr>
         <tr><td><a href="https://later.com/pricing/" target="_blank" rel="noopener noreferrer">Later pricing</a></td><td class="num" data-month="from $18.75" data-year="from $225">from $18.75</td><td>Visual grid preview, link in bio page. Post limits apply.</td></tr>
         <tr><td><a href="https://www.hootsuite.com/plans" target="_blank" rel="noopener noreferrer">Hootsuite pricing</a></td><td class="num" data-month="from $99" data-year="from $1,188">from $99</td><td>Unified inbox and listening, built for teams.</td></tr>

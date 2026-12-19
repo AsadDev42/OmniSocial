@@ -715,10 +715,10 @@ document.getElementById("nav").addEventListener("click",e=>{
   b.classList.add("active");b.setAttribute("aria-current","page");
   const swapSection=()=>{document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
   const secEl=document.getElementById("s-"+b.dataset.s);if(secEl)secEl.classList.add("active");};
-  /* Modern motion (2026-12-19): View Transitions API jahan hai, warna seedha swap.
-     Reduced motion par kabhi nahi. */
-  if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
-    document.startViewTransition(swapSection);else swapSection();
+  /* Modern motion v2 (2026-12-19): View Transition crossfade GSAP entrance
+     ke saath double layer ban kar ghost/halka karta tha (screenshot saboot),
+     is liye swap seedha hai aur ek hi tez GSAP stagger transition hai. */
+  swapSection();
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,assistant:renderAssistant,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
     accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
@@ -727,6 +727,7 @@ document.getElementById("nav").addEventListener("click",e=>{
   if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();}
   if(b.dataset.s==="composer")renderComposerWorkspace();
   syncBottom(b.dataset.s);history.replaceState(null,"","#"+b.dataset.s);window.scrollTo({top:0});
+  requestAnimationFrame(()=>{animateSection(document.getElementById("s-"+b.dataset.s));if(b.dataset.s==="library"&&window.moveLibInd)moveLibInd(false);});
 });
 function openSection(name){const b=[...document.querySelectorAll("nav button[data-s]")].find(x=>x.dataset.s===name);if(b)b.click();} /* Cycle 12 (339): ghalat hash selector gira nahi sakta */
 function applyInviteHash(){
@@ -872,13 +873,18 @@ function renderDash(){
 function countUp(root){
   if(!root||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   root.querySelectorAll(".n").forEach(el=>{
-    if(el.querySelector(".n-of"))return;const target=parseInt(String(el.childNodes[0]?.textContent||"").replace(/[^0-9-]/g,""),10);
-    if(!isFinite(target)||target<=0||target>999999)return;
-    const t0=performance.now(),dur=520;
-    const tick=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
-      el.textContent=String(Math.round(target*e));
-      if(k<1&&el.isConnected)requestAnimationFrame(tick);else el.textContent=String(target);};
-    requestAnimationFrame(tick);
+    if(el.querySelector(".n-of"))return; /* "0/22" wala bug wapas nahi: denominator wala number chhoona nahi */
+    const target=parseInt(String(el.childNodes[0]?.textContent||"").replace(/[^0-9-]/g,""),10);
+    if(!isFinite(target)||target<=0||target>999999)return; /* 0 seedha 0 rehta hai */
+    if(window.gsap){const o={v:0};
+      gsap.to(o,{v:target,duration:.55,ease:"power3.out",overwrite:"auto",
+        onUpdate:()=>{if(el.isConnected)el.textContent=String(Math.round(o.v));},
+        onComplete:()=>{el.textContent=String(target);}});
+    }else{const t0=performance.now(),dur=520;
+      const tick=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
+        el.textContent=String(Math.round(target*e));
+        if(k<1&&el.isConnected)requestAnimationFrame(tick);else el.textContent=String(target);};
+      requestAnimationFrame(tick);}
   });
 }
 function latestStats(){
@@ -5149,3 +5155,51 @@ function paintSlotTimes(){
     if(name&&f)name.textContent=f.name;
   });
 })();
+
+/* ============================================================
+   Motion module (2026-12-19): asal GSAP library (vendor/gsap.min.js)
+   — pattern copy nahi. Section stagger entrance, chart bar stagger,
+   tab indicator slide. Count-up upar countUp() mein GSAP par hai.
+   Sirf transform/opacity, reduced-motion par kuch nahi chalta,
+   GSAP load na ho to content seedha solid (halka kabhi nahi).
+   ============================================================ */
+const MOTION_RM=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+if(window.gsap&&!MOTION_RM())document.body.classList.add("gsap-on");
+function animateSection(sec){
+  if(!sec||!window.gsap||MOTION_RM())return;
+  const mobile=innerWidth<=760;
+  const cards=[...sec.querySelectorAll(".item,.an-card,#dash-stats>div,.strip>div,.an-kpis>div")]
+    .filter(el=>el.offsetParent!==null).slice(0,mobile?8:14);
+  if(cards.length)gsap.fromTo(cards,
+    {opacity:0,y:mobile?5:9},
+    {opacity:1,y:0,duration:.24,ease:"power3.out",stagger:mobile?.018:.025,
+     delay:0,overwrite:"auto",clearProps:"transform,opacity"});
+  const bars=[...sec.querySelectorAll(".chart .col i")].slice(0,24);
+  if(bars.length)gsap.fromTo(bars,{scaleY:.12},
+    {scaleY:1,duration:.42,ease:"power3.out",stagger:.028,delay:.06,
+     overwrite:"auto",clearProps:"transform"});
+}
+/* Tab indicator slide: libtabs + notif-tabs, GSAP spring (back.out halka) */
+function initTabIndicator(containerSel,btnSel){
+  const box=document.querySelector(containerSel);if(!box||!window.gsap)return;
+  const ind=document.createElement("span");ind.className="tab-ind";ind.setAttribute("aria-hidden","true");
+  box.prepend(ind);
+  const move=(animate)=>{
+    const active=box.querySelector(btnSel+'[aria-pressed="true"]');
+    if(!active||box.offsetParent===null&&!box.closest(".notif-panel"))return;
+    const x=active.offsetLeft,w=active.offsetWidth,h=active.offsetHeight,y=active.offsetTop;
+    if(!w)return;
+    if(animate&&!MOTION_RM())gsap.to(ind,{x,y,width:w,height:h,opacity:1,duration:.26,ease:"back.out(1.4)",overwrite:"auto"});
+    else gsap.set(ind,{x,y,width:w,height:h,opacity:1});
+  };
+  box.addEventListener("click",e=>{if(e.target.closest(btnSel))requestAnimationFrame(()=>move(true));});
+  addEventListener("resize",()=>move(false));
+  requestAnimationFrame(()=>move(false));
+  return move;
+}
+window.moveLibInd=initTabIndicator(".libtabs","[data-libtab]");
+window.moveNotifInd=initTabIndicator(".notif-tabs","[data-notif-tab]");
+/* Notif panel khulay to indicator sahi jagah par (hidden mein width 0 hoti hai) */
+document.getElementById("notif-btn")?.addEventListener("click",()=>setTimeout(()=>moveNotifInd&&moveNotifInd(false),30));
+/* Pehli load par jo section khula hai us ka entrance */
+requestAnimationFrame(()=>animateSection(document.querySelector(".section.active")));

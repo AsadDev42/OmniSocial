@@ -2905,3 +2905,110 @@ details>summary{gap:8px}
 .section>.pagetitle::after,.section>h1::after{content:none!important;display:none!important}
 .sectitle{padding-left:0}
 .sectitle::before{content:none!important;display:none!important}
+
+/* ============================================================
+   MODERN ANIMATION v2 (2026-12-19, Asad: animation modern karo,
+   asal library use karo). GSAP 3.12.5 vendor/ mein hai, entrance/
+   count-up/chart/tab-slide usi se chalta hai (app.js motion module).
+   Purana masla sach: section fade 200ms + View Transition 260ms +
+   card riseIn 420ms + stagger delay 220ms tak = teen layer stack,
+   kul ~640ms cards halke. Ab: ek hi tez layer, kul <350ms,
+   transform/opacity hi, layout property (height/width) transition
+   khatam. GSAP na ho / reduced-motion ho to sab seedha solid.
+   ============================================================ */
+:root{--spring:cubic-bezier(.34,1.4,.64,1);--ease-out:cubic-bezier(.16,1,.3,1);
+  --motion-micro:110ms;--motion-ui:200ms}
+/* Teen-layer fade khatam: section aur card CSS entrance band,
+   GSAP ek dafa stagger karta hai. Bina GSAP ke content solid. */
+.section.active{animation:none!important}
+.section.active .item,.section.active .an-card,
+.section.active #dash-stats>div,.section.active .strip>div,
+.section.active .an-kpis>div,.an-insight{animation:none!important}
+.chat-msg{animation:popIn .2s var(--ease-out) both}
+/* View Transition tez: purana 90ms, naya 170ms, halka sa rise */
+::view-transition-old(root){animation:vtOut .09s var(--ease-out) both}
+::view-transition-new(root){animation:vtIn .17s var(--ease-out) both}
+@keyframes vtOut{to{opacity:0}}
+@keyframes vtIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* Micro 100-150ms: button press, hover pop supporting element */
+button,.btn,.ghost,.chipbtn,.plain{transition:background-color var(--motion-micro) var(--ease-out),
+  border-color var(--motion-micro) var(--ease-out),color var(--motion-micro) var(--ease-out),
+  transform var(--motion-micro) var(--ease-out)}
+button:active,.btn:active,.ghost:active,.chipbtn:active{transform:scale(.97)}
+.sup{transition:transform 150ms var(--spring),border-color 140ms,background-color 140ms}
+.iconbtn:hover svg{transform:translateY(-1px) scale(1.06);transition:transform 150ms var(--spring)}
+.item .sup,.an-card .sup,.panel .sup{transition:transform 150ms var(--spring)}
+/* Dialog/menu/toast spring, tez, origin se */
+dialog[open]{animation:popIn .22s var(--spring)}
+.more-menu,.notif-panel,.platform-dd-panel{animation:popIn .18s var(--spring);transform-origin:top right}
+@keyframes popIn{from{opacity:0;transform:translateY(5px) scale(.975)}to{opacity:1;transform:none}}
+#toast{transition:opacity 160ms var(--ease-out),transform 260ms var(--spring),visibility 160ms}
+/* Chart/progress: height/width transition layout thrash thi, band.
+   Bar grow GSAP scaleY se (transform-origin bottom). */
+.chart .col i,.bar i,.bars i{transition:opacity 140ms ease;transform-origin:bottom}
+.charbar i,.progress i{transition:none;transform-origin:left}
+.spark-line{animation:sparkDraw .55s var(--ease-out) forwards}
+/* Skeleton asal shimmer: sweep transform se, opacity pulse nahi */
+.skel,.skeleton{position:relative;overflow:hidden;animation:none!important}
+.skel::after,.skeleton::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.55) 50%,transparent 80%);
+  transform:translateX(-100%);animation:skelSweep 1.15s ease-in-out infinite}
+[data-theme="dark"] .skel::after,[data-theme="dark"] .skeleton::after{
+  background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.09) 50%,transparent 80%)}
+@keyframes skelSweep{to{transform:translateX(100%)}}
+/* Tab sliding indicator (GSAP x/width spring). Sirf jab GSAP on ho
+   tab active button ka apna bg hata hai, warna purana style safe. */
+.libtabs,.notif-tabs{position:relative}
+.tab-ind{position:absolute;top:0;left:0;height:100%;border-radius:999px;
+  background:var(--role-brand,#6d28d9);pointer-events:none;z-index:0;opacity:0}
+.libtabs .chipbtn,.notif-tabs .chipbtn{position:relative;z-index:1}
+body.gsap-on .libtabs .chipbtn[aria-pressed="true"],
+body.gsap-on .notif-tabs .chipbtn[aria-pressed="true"]{
+  background:transparent!important;color:rgb(255 255 255)!important}
+/* Mobile halki animation: VT aur bhi tez, pop chhota */
+@media(max-width:760px){
+  ::view-transition-new(root){animation-duration:.13s}
+  dialog[open]{animation-duration:.18s}
+}
+@media(prefers-reduced-motion:reduce){
+  .section.active,.skel::after,.skeleton::after,dialog[open],.more-menu,
+  .notif-panel,.platform-dd-panel,.spark-line{animation:none!important}
+  ::view-transition-old(root),::view-transition-new(root){animation:none!important}
+  button:active,.btn:active{transform:none!important}
+  .sup,.iconbtn:hover svg{transition:none!important}
+}
+
+/* Pricing plans in Settings 2026-12-19 */
+.plans-app{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:8px}
+.plan-app{background:var(--card-bg);border:1px solid var(--color-border);border-radius:14px;padding:18px;display:flex;flex-direction:column;position:relative}
+.plan-app h3{margin:0;font-size:16px}
+.plan-app-price{font-size:32px;font-weight:800;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.plan-app-price span{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
+.plan-app-price.contact{font-size:24px}
+.plan-app ul{margin:10px 0 18px;padding:0;list-style:none;display:grid;gap:8px;font-size:13.5px;color:var(--color-text-secondary)}
+.plan-app .btn,.plan-app .ghost{margin-top:auto;text-align:center;border-radius:12px}
+.plan-app.pop{border:2px solid var(--color-accent,#6d28d9)}
+.plan-app.current{outline:2px solid var(--vz-lime,#65a30d)}
+.plan-app-tag{position:absolute;top:-11px;right:14px;background:#ea580c;color:var(--color-on-accent,#fff);font-size:11.5px;font-weight:750;padding:3px 9px;border-radius:999px}
+@media(max-width:1100px){.plans-app{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.plans-app{grid-template-columns:1fr}}
+
+/* Chhoti polish + accessibility 2026-12-19 (visual QA) */
+.sidefoot{white-space:nowrap;text-align:left}
+.sidefoot a{min-height:44px}
+button,.btn,.ghost,.chipbtn{min-height:44px}
+.chipbtn .count,.chipbtn [class*="count"]{color:inherit!important;opacity:.85}
+.toolbar select{min-width:9.5rem}
+#q-sort{min-width:11rem}
+:focus-visible{outline:3px solid var(--color-accent,#6d28d9);outline-offset:2px}
+.connect-grid .item,.accounts-grid .item{height:100%}
+@media(max-width:760px){
+  main{padding-bottom:104px!important}
+  .toolbar select{min-width:0;flex:1 1 44%}
+  #q-sort{flex:1 1 52%}
+  .ai-chips,.suggest-chips,.chips-scroll{scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,var(--color-mask) 88%,transparent);mask-image:linear-gradient(90deg,var(--color-mask) 88%,transparent);padding-right:28px}
+}
+@media(prefers-reduced-motion:reduce){.section.active .item{animation:none!important}}
+.item .acts .ghost,.item .acts .btn,.item .acts .plain,.onboard li .ghost,nav button{min-height:44px!important}
+nav button{height:auto}
+.app-sidebar .sidefoot{display:flex;flex-direction:row;align-items:center;gap:6px;flex-wrap:nowrap}
