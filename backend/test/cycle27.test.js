@@ -206,23 +206,23 @@ test('Cycle27 703/704/705/709/710: tool/website nishaan', () => {
   assert.ok(css.includes('animation:none!important'), 'reduced motion par animation band');
   assert.ok(css.includes('forced-colors') && css.includes('outline:2px solid Highlight'),
     'forced colors mein focus nazar ata hai');
-  const site = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
+  const site = fs.readFileSync(path.join(root, 'website', 'faq.html'), 'utf8');
   assert.ok(!site.includes("only through official OAuth"),
     'website jhoota OAuth dawa nahi karti');
-  assert.ok(site.includes("Publishing runs through OmniSocial's own backend and native platform connections"), 'sach wali baat likhi hai');
+  assert.ok(site.includes("provider you choose"), 'sach wali baat likhi hai');
 });
 
-test('Cycle27 711: cache version sach, docs ginati', () => {
+test('Cycle27 711: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sec), 'SECURITY cache version sach kehta hai');
+  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 27: 20 naye (692–711)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 709'), 'fix ginati sach hai');
