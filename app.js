@@ -378,8 +378,30 @@ const escArg=s=>esc(JSON.stringify(String(s??"")).slice(1,-1));
    har card mein chhota visual jo card ko support kare — platform chip,
    avatar initials, progress ring, mini bars. Hover par CSS se pop hota hai.
    Data asal hai, sajawat ke number nahi bantay. */
-const platColor=name=>{const d=PLATFORM_DEFS.find(x=>x.name===name)||PLATFORMS.find(x=>x.name===name);return (d&&d.color)||"#6938dc";};
-const platChip=name=>`<span class="sup sup-plat" aria-hidden="true"><i data-dyn="background:${esc(platColor(name))}"></i>${esc(String(name||"").slice(0,1)||"O")}</span>`;
+const platColor=name=>{const n=String(name||"");if(n.startsWith("X"))return"#14101f";if(n.startsWith("Threads"))return"#14101f";if(n.startsWith("Snapchat"))return"#a16207";if(n.startsWith("TikTok"))return"#0e7490";const d=PLATFORM_DEFS.find(x=>x.name===name)||PLATFORMS.find(x=>x.name===name);return (d&&d.color)||"#6938dc";};
+/* Platform icons (2026-12-19, Asad: naam ke saath asal icon, letter chip nahi).
+   Saaf SVG har platform ka, brand rang mein, design system ke saath. */
+const PLAT_ICONS={
+Instagram:'<rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.2" cy="6.8" r="1.3" fill="currentColor"/>',
+Facebook:'<path fill="currentColor" d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5Z"/>',
+LinkedIn:'<path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3zM9 9h3.8v1.7h.1c.5-1 1.8-2 3.7-2 4 0 4.7 2.6 4.7 6V21h-4v-5.5c0-1.3 0-3-1.9-3s-2.2 1.4-2.2 2.9V21H9z"/>',
+YouTube:'<path fill="currentColor" d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.2V8.8L15.5 12Z"/>',
+TikTok:'<path fill="currentColor" d="M16.6 3c.4 2 1.8 3.6 3.9 3.9v3c-1.5 0-2.9-.5-3.9-1.3v6.6a5.9 5.9 0 1 1-5.9-5.9c.3 0 .7 0 1 .1v3.1a2.8 2.8 0 1 0 1.9 2.7V3h3Z"/>',
+X:'<path fill="currentColor" d="M17.8 3h3l-6.7 7.7L22 21h-6.2l-4.8-6.3L5.4 21h-3l7.2-8.2L2 3h6.4l4.4 5.8L17.8 3Zm-1.1 16.1h1.7L7.4 4.8H5.6l11.1 14.3Z"/>',
+Threads:'<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3a9 9 0 1 0 9 9c0-3-2-5-5-5a4.5 4.5 0 1 0 4.5 4.5c0 2.8-2 4.5-4.5 4.5a5 5 0 0 1-5-5c0-2.2 1.6-4 3.8-4 1.8 0 3.2 1.2 3.2 3"/>',
+Pinterest:'<path fill="currentColor" d="M12 2a10 10 0 0 0-3.6 19.3c-.1-.8-.2-2 0-2.9l1.2-5s-.3-.6-.3-1.5c0-1.4.8-2.4 1.8-2.4.9 0 1.3.6 1.3 1.4 0 .9-.6 2.2-.9 3.4-.2 1 .5 1.9 1.6 1.9 1.9 0 3.3-2 3.3-4.8 0-2.5-1.8-4.3-4.4-4.3a4.6 4.6 0 0 0-4.7 4.6c0 .9.3 1.9.8 2.4l-.3 1.2c-.1.4-.3.5-.7.3-1.2-.6-2-2.3-2-3.8C4.9 6.7 8.1 4 12.3 4c3.9 0 6.7 2.8 6.7 6.5 0 3.9-2.4 7-5.8 7-1.1 0-2.2-.6-2.6-1.3l-.7 2.7c-.3 1-1 2.2-1.4 3A10 10 0 1 0 12 2Z"/>',
+Snapchat:'<path fill="currentColor" d="M12 2c3 0 5 2.2 5 5.4 0 1 .1 2 .4 2.8.6-.3 1.6-.8 2.2-.2.5.5.2 1.2-.4 1.7-.4.3-.9.6-1.2 1 .3.7.9 1.3 1.8 1.6-.2.9-1.2 1.3-2.3 1.5-.3.6-.9 1-1.7 1.1-.6.1-1.2-.2-1.8-.2s-1.2.3-1.8.2c-.8-.1-1.4-.5-1.7-1.1-1.1-.2-2.1-.6-2.3-1.5.9-.3 1.5-.9 1.8-1.6-.3-.4-.8-.7-1.2-1-.6-.5-.9-1.2-.4-1.7.6-.6 1.6-.1 2.2.2.3-.8.4-1.8.4-2.8C7 4.2 9 2 12 2Z"/>',
+WhatsApp:'<path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.3Z"/>',
+Telegram:'<path fill="currentColor" d="M21.9 4.4 19 19.1c-.2 1-.8 1.2-1.6.8l-4.5-3.3-2.2 2.1c-.2.2-.4.4-.9.4l.3-4.6L18.5 7c.4-.3-.1-.5-.6-.2L7.6 13.3 3.1 11.9c-1-.3-1-1 .2-1.4l17.4-6.7c.8-.3 1.5.2 1.2.6Z"/>',
+Discord:'<path fill="currentColor" d="M18.6 5.3A16 16 0 0 0 14.6 4l-.2.4a13 13 0 0 1 3.4 1.7 12.6 12.6 0 0 0-11.6 0A13 13 0 0 1 9.6 4.4L9.4 4a16 16 0 0 0-4 1.3C2.9 9.1 2.2 12.8 2.5 16.4A16 16 0 0 0 7.4 19l.4-.6a10 10 0 0 1-1.6-.8l.4-.3a11.4 11.4 0 0 0 10.8 0l.4.3c-.5.3-1 .6-1.6.8l.4.6a16 16 0 0 0 4.9-2.6c.4-4.2-.7-7.8-2.9-11.1ZM8.7 14.6c-1 0-1.7-.9-1.7-2s.7-2 1.7-2 1.8.9 1.7 2c0 1.1-.7 2-1.7 2Zm6.6 0c-1 0-1.7-.9-1.7-2s.7-2 1.7-2 1.8.9 1.7 2c0 1.1-.7 2-1.7 2Z"/>',
+Reddit:'<path fill="currentColor" d="M22 12a2.3 2.3 0 0 0-3.9-1.7A11.4 11.4 0 0 0 13 8.2l.9-4.3 3 .7a2 2 0 1 0 .2-1.1l-3.4-.8a.6.6 0 0 0-.7.5L11.9 8a11.4 11.4 0 0 0-5.8 2.3A2.3 2.3 0 1 0 4 14.6a5.7 5.7 0 0 0-.1 1c0 3.2 3.6 5.7 8.1 5.7s8.1-2.5 8.1-5.7c0-.3 0-.7-.1-1A2.3 2.3 0 0 0 22 12ZM8.6 13.9a1.7 1.7 0 1 1 1.7-1.7 1.7 1.7 0 0 1-1.7 1.7Zm6.8 3.6a5.2 5.2 0 0 1-3.4 1 5.2 5.2 0 0 1-3.4-1 .6.6 0 0 1 .8-.9 4 4 0 0 0 5.2 0 .6.6 0 0 1 .8.9Zm-.4-1.9a1.7 1.7 0 1 1 1.7-1.7 1.7 1.7 0 0 1-1.7 1.7Z"/>',
+Google:'<path fill="currentColor" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4Z"/><path fill="currentColor" opacity=".65" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5A6 6 0 0 1 12 18.4a6 6 0 0 1-5.7-4.1H3v2.6A10 10 0 0 0 12 22Z"/><path fill="currentColor" opacity=".45" d="M6.3 14.3a6 6 0 0 1 0-4.6V7.1H3a10 10 0 0 0 0 9.8l3.3-2.6Z"/><path fill="currentColor" opacity=".8" d="M12 5.6c1.5 0 2.9.5 3.9 1.5l2.9-2.9A10 10 0 0 0 3 7.1l3.3 2.6A6 6 0 0 1 12 5.6Z"/>',
+Bluesky:'<path fill="currentColor" d="M12 10.8c-1.1-2.2-4-6.3-6.7-8.3C2.7.6 1.6 2.4 1.6 4.6c0 1.5.9 12.4 1.4 14.2.6 2.3 2.8 3.1 4.8 2.7 2.6-.5 4.2-1.7 4.2-1.7s1.6 1.2 4.2 1.7c2 .4 4.2-.4 4.8-2.7.5-1.8 1.4-12.7 1.4-14.2 0-2.2-1.1-4-3.7-2.1-2.7 2-5.6 6.1-6.7 8.3Z"/>',
+Mastodon:'<path fill="currentColor" d="M21.6 13.2c-.3 1.6-2.7 3.3-5.5 3.6-1.4.2-2.9.3-4.4.3-2.5 0-4.4-.6-4.4-.6v.7c.3 2.2 2.2 2.3 4 2.4 1.8 0 3.4-.5 3.4-.5l.1 1.7s-1.3.7-3.5.9c-1.2.1-2.8-.1-4.6-.5C2.9 20.3 2.3 16.3 2.2 12.4V8.5c0-4.2 2.7-5.4 2.7-5.4C6.3 2.5 8.6 2.3 11 2.3h.1c2.4 0 4.7.2 6.1.8 0 0 2.7 1.2 2.7 5.4 0 0 0 3.1-.3 4.7ZM18.4 8.4c0-1.2-.3-2.1-1-2.8-.7-.7-1.5-1-2.5-1-1 0-1.7.4-2.2 1.1L12 6.6l-.7-.9c-.5-.7-1.2-1.1-2.2-1.1-1 0-1.8.3-2.5 1-.7.7-1 1.6-1 2.8v5.8h2.6V8.6c0-1.3.6-2 1.7-2 .9 0 1.3.6 1.3 1.8v4h2.6v-4c0-1.2.4-1.8 1.3-1.8 1.1 0 1.7.7 1.7 2v5.6h2.6V8.4Z"/>',
+Tumblr:'<path fill="currentColor" d="M14.6 21.5c-3.4 0-5.1-1.7-5.1-4.9v-5.4H6.8V7.9c2.7-1 3.9-3.2 4.1-5.4h3v4.6h4v4.1h-4v4.7c0 1.4.7 1.9 1.9 1.9.6 0 1.2-.2 1.7-.5v3.6c-.8.4-1.8.6-2.9.6Z"/>'};
+const platIconKey=name=>{const n=String(name||"");for(const k of Object.keys(PLAT_ICONS))if(n.startsWith(k)||n.includes(k))return k;return "";};
+const platIcon=(name,cls)=>{const k=platIconKey(name);if(!k)return "";return `<svg class="plat-ico ${cls||""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-dyn="color:${esc(platColor(name))}">${PLAT_ICONS[k]}</svg>`;};
+const platChip=name=>`<span class="sup sup-plat" aria-hidden="true">${platIcon(name)||esc(String(name||"").slice(0,1)||"O")}</span>`;
 const avaChip=name=>{const t=String(name||"?").replace(/^@/,"").trim();const ini=(t.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase();return `<span class="sup sup-ava" aria-hidden="true">${esc(ini)}</span>`;};
 const ringChip=(done,total,label)=>{const pct=total>0?Math.max(0,Math.min(100,Math.round(done/total*100))):0;const c=2*Math.PI*9;return `<span class="sup sup-ring" role="img" aria-label="${esc(label)}: ${done} of ${total}"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--color-border)" stroke-width="3"/><circle cx="13" cy="13" r="9" fill="none" stroke="var(--color-accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-pct/100)).toFixed(1)}" transform="rotate(-90 13 13)"/></svg><b>${pct}%</b></span>`;};
 const barsChip=(vals,label)=>{const v=(vals||[]).filter(n=>isFinite(n));if(!v.length)return "";const mx=Math.max.apply(null,v.concat([1]));return `<span class="sup sup-bars" role="img" aria-label="${esc(label)}">${v.map(n=>`<i data-dyn="height:${Math.max(18,Math.round(n/mx*100))}%"></i>`).join("")}</span>`;};
@@ -884,7 +906,7 @@ function renderChart(elId){
     rows.map((x,i)=>'<div class="col"><span class="v">'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</span><i data-dyn="height:'+Math.max(3,Math.round(Math.abs(growth[i]||0)/max*88))+'px'+(growth[i]<0?';background:var(--color-danger)':'')+'"></i><span class="k">'+esc(x.platform)+(x.account?'<br>'+esc(x.account):'')+'<br>'+Number(x.followers).toLocaleString("en")+' followers</span></div>').join("")+"</div>"
     +'<p class="hintline">Bars show change from the previous record; total followers are listed below.</p>'
     +'<details class="chartdata"><summary>View chart numbers as a list</summary><table><thead><tr><th>Platform</th><th>Followers</th><th>Growth</th><th>Date</th></tr></thead><tbody>'
-    +rows.map((x,i)=>'<tr><td>'+esc(x.platform)+'</td><td>'+Number(x.followers).toLocaleString("en")+'</td><td>'+(growth[i]===null?"—":growth[i])+'</td><td>'+esc(x.date||"")+'</td></tr>').join("")
+    +rows.map((x,i)=>'<tr><td>'+platChip(x.platform)+esc(x.platform)+'</td><td>'+Number(x.followers).toLocaleString("en")+'</td><td>'+(growth[i]===null?"—":growth[i])+'</td><td>'+esc(x.date||"")+'</td></tr>').join("")
     +'</tbody></table></details>';
 }
 const STATUS_ORDER={ready:0,review:1,draft:2,posted:3};
@@ -1785,7 +1807,7 @@ function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
   const today=ds===karachiDate(); /* Cycle 23 (614) */
   const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"no posts";
-  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (today)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="sup sup-dot" aria-hidden="true" data-dyn="background:${esc(platColor(p.platform))}"></span><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
+  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (today)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>${platIcon(p.platform,"cal-ico")}<b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
 }
 function renderCal(){
   const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
@@ -2583,7 +2605,7 @@ function renderInbox(){
   setCount("in-count",shownIn.length+" / "+plural(inbox.length,"message","messages")
     +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?", use search or filters to find the rest":""));
   el.innerHTML=list.length?shownIn.map(x=>`<div class="item">${avaChip(x.sender||x.platform)}<div class="main">
-    <div class="meta"><span>${esc(x.platform)}${x.account?" — "+esc(x.account):""}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
+    <div class="meta"><span class="plat-name">${platChip(x.platform)}${esc(x.platform)}${x.account?" — "+esc(x.account):""}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
     <span>${esc(x.received_at)}</span><span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":"ready"}">${INBOX_LABEL[x.status]||esc(x.status)}</span></div>
     <div class="text">${esc(x.message)}</div>
     ${x.reply?`<div class="desc mt2">My reply: ${esc(x.reply)}</div>`:""}</div>
@@ -2775,13 +2797,13 @@ function renderAnalytics(){
     <th>Platform</th><th class="num">Followers</th><th class="num">Growth</th><th class="num">Reach</th>
     <th class="num">Engagement</th><th class="num">Engagement %</th><th class="num">Posts</th><th>Latest record</th></tr></thead>
     <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}">
-      <td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(def.name)}${account?" — "+esc(account):""}</button></td>
+      <td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${platChip(def.name)}${esc(def.name)}${account?" — "+esc(account):""}</button></td>
       <td class="num">${fmtNum(latest.followers)}</td>
       <td class="num">${growth?(growth.diff>0?`<span class="an-up">+${fmtNum(growth.diff)}</span>`:growth.diff<0?`<span class="an-down">-${fmtNum(Math.abs(growth.diff))}</span>`:"0"):"—"}</td>
       <td class="num">${fmtNum(latest.reach)}</td><td class="num">${fmtNum(latest.engagement)}</td>
       <td class="num">${latest.reach>0?Math.round(latest.engagement/latest.reach*1000)/10+"%":"—"}</td>
       <td class="num">${fmtNum(latest.posts_count)}</td><td>${esc(latest.date)}${stale?" (older record)":""}</td></tr>`:
-      `<tr><td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(def.name)}${account?" — "+esc(account):""}</button></td>
+      `<tr><td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${platChip(def.name)}${esc(def.name)}${account?" — "+esc(account):""}</button></td>
       <td class="num muted-cell" colspan="7">no record</td></tr>`).join("")}</tbody></table>`:
     '<div class="empty"><b>No records for any platform yet.</b> Add one dated record and the comparison table starts here.<div class="emptyact"><button type="button" class="ghost" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';
 }
@@ -3228,7 +3250,7 @@ function renderPreview(){
   document.getElementById("pv-body").innerHTML=`<div class="pv-card">
     <div class="pv-profile"><span class="pv-avatar" data-dyn="background:${esc(info.color)};color:${avatarTextColor(info.color)}" aria-hidden="true">${esc(initials)}</span>
       <span><span class="pv-name">${esc(chosenAccount)}</span><br><span class="pv-handle">${esc(plat)}${isConnectedAccount(plat,chosenAccount)?" — connected":""}</span></span>
-      <span class="pv-platform">${esc(plat)}</span></div>
+      <span class="pv-platform plat-name">${platChip(plat)}${esc(plat)}</span></div>
     <div>${text?pvTags(visible)+(cut?`<span class="pv-cut" title="This part is over the limit">${pvTags(cut)}${textCount>lim+280?"…":""}</span>`:""):'<span class="placeholder">Write a caption and the preview will build here.</span>'}</div>
     ${pvSpecific(plat,text)}
     ${media?(/^data:image\//i.test(media)
@@ -3256,7 +3278,7 @@ function renderBestTimes(){
   const el=document.getElementById("best-times");if(!el)return;
   const sorted=PLATFORM_DEFS.slice().sort((a,b)=>(anyConnectedPlatform(b.name)?1:0)-(anyConnectedPlatform(a.name)?1:0));
   const rows=showAllTimes?sorted:sorted.slice(0,7);
-  el.innerHTML=rows.map(p=>`<div><span>${esc(p.name)}${anyConnectedPlatform(p.name)?" — connected":""}</span><b>${esc(p.bestLabel)}</b></div>`).join("")
+  el.innerHTML=rows.map(p=>`<div><span class="plat-name">${platChip(p.name)}${esc(p.name)}${anyConnectedPlatform(p.name)?" — connected":""}</span><b>${esc(p.bestLabel)}</b></div>`).join("")
     +(PLATFORM_DEFS.length>7?`<button type="button" class="more-times" data-act="toggleAllTimes" data-ev="click">${showAllTimes?"Show less":"Show times for the other "+(PLATFORM_DEFS.length-7)+" platforms"}</button>`:"");
 }
 renderBestTimes();
@@ -4339,7 +4361,7 @@ function renderPlatformChips(){
   if(label)label.textContent=cur+(sel.length>1?" +"+(sel.length-1)+" more":"");
   const count=document.getElementById("platform-dd-count");
   if(count)count.textContent=sel.length+" selected";
-  box.innerHTML=sel.map(n=>`<span class="sel-chip">${esc(n)}${n===cur?' <em>Main</em>':""}<button type="button" aria-label="Remove ${esc(n)}" data-remove-platform="${esc(n)}">\u00d7</button></span>`).join("");
+  box.innerHTML=sel.map(n=>`<span class="sel-chip">${platIcon(n,"on-violet")}${esc(n)}${n===cur?' <em>Main</em>':""}<button type="button" aria-label="Remove ${esc(n)}" data-remove-platform="${esc(n)}">\u00d7</button></span>`).join("");
   box.querySelectorAll("[data-remove-platform]").forEach(b=>b.addEventListener("click",()=>{
     if(window.__togglePlatformSelection)window.__togglePlatformSelection(b.dataset.removePlatform);}));
 }
@@ -4674,7 +4696,7 @@ let competitors=(()=>{const v=store.get("sm-competitors",[]);return Array.isArra
 function saveCompetitors(){store.set("sm-competitors",competitors);renderNavCounts();}
 function renderCompetitors(){
   const top=document.getElementById("comp-top"),mixed=document.getElementById("comp-mixed");if(!top||!mixed)return;
-  const card=(c,i)=>`<div class="item"><div class="main"><b>${esc(c.name)}</b> <span class="sub">${esc(c.handle)}${c.platform?" · "+esc(c.platform):""}</span>${i<5?' <span class="sub">Top '+(i+1)+'</span>':""}</div><button type="button" class="plain danger" data-act="delCompetitor" data-ev="click" data-args='[${numId(c.id)}]'>Remove</button></div>`;
+  const card=(c,i)=>`<div class="item"><div class="main"><b>${esc(c.name)}</b> <span class="sub">${esc(c.handle)}${c.platform?" · "+platIcon(c.platform)+" "+esc(c.platform):""}</span>${i<5?' <span class="sub">Top '+(i+1)+'</span>':""}</div><button type="button" class="plain danger" data-act="delCompetitor" data-ev="click" data-args='[${numId(c.id)}]'>Remove</button></div>`;
   top.innerHTML=competitors.length?competitors.slice(0,5).map(card).join(""):'<div class="empty"><b>No competitors yet.</b> Add the accounts you compete with. After a backend account connection, OmniSocial can suggest competitors for you to approve.</div>';
   mixed.innerHTML=competitors.length?'<div class="empty"><b>No competitor posts loaded yet.</b> Mixed content from '+plural(competitors.length,"competitor","competitors")+' appears here after a connected account supplies it. No sample posts are shown as if they were real.</div>':'<div class="empty"><b>Nothing to mix yet.</b> Add a competitor above first.</div>';
 }
@@ -4795,7 +4817,7 @@ async function applyTryIt(){
       return `<label class="platform-row${on?" on":""}">
         <input type="checkbox" data-cross="${esc(p.name)}" ${on?"checked":""} aria-label="Post to ${esc(p.name)}">
         <span class="platform-dot" style="background:${esc(p.color||"#888")}" aria-hidden="true"></span>
-        <span class="platform-row-main"><b>${esc(p.name)}</b><span>${esc(defaultAccountFor(p.name)||p.who||"")}</span></span>
+        <span class="platform-row-main"><b class="plat-name">${platChip(p.name)}${esc(p.name)}</b><span>${esc(defaultAccountFor(p.name)||p.who||"")}</span></span>
         ${p.name===cur?'<span class="badge review">Main</span>':""}
       </label>`;
     }).join(""):'<p class="hintline">No platform matches that search.</p>';

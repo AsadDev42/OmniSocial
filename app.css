@@ -2372,3 +2372,93 @@ nav button.active .navicon{color:white}
 .unread-dot{background:var(--vz-coral)}
 .badge.due,.tag.due{background:var(--vz-coral-bg);color:var(--vz-coral-tx)}
 [data-theme="dark"] .badge.due,[data-theme="dark"] .tag.due{background:#7c2d12;color:#fed7aa}
+
+/* === Vibrant all screens (2026-12-19, Asad: dashboard bohat achha,
+   baqi sab screens bhi aisay hi) + platform icons (naam ke saath asal icon).
+   Wahi palette violet+lime+coral+cyan+pink, BoardUI sense, shadow nahi,
+   chipke blocks nahi, supporting element right-top, hover pop. */
+/* Platform icon system */
+.plat-ico{width:18px;height:18px;flex:none;display:inline-block;vertical-align:-4px}
+.plat-ico.on-violet{color:white!important;width:15px;height:15px}
+.plat-ico.cal-ico{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+.sup-plat{background:var(--bu-violet-bg);display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px}
+.sup-plat .plat-ico{width:18px;height:18px}
+.plat-name{display:inline-flex;align-items:center;gap:7px}
+.pname{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sel-chip{display:inline-flex;align-items:center;gap:6px}
+.chart .k .sup-plat{width:24px;height:24px;border-radius:7px;margin:0 auto 3px}
+.chart .k .plat-ico{width:14px;height:14px}
+/* Har section title ke neeche vibrant accent bar, ek hi system */
+.section>.pagetitle,.section>h1{position:relative;padding-bottom:10px}
+.section>.pagetitle::after,.section>h1::after{content:"";position:absolute;left:0;bottom:0;width:56px;height:5px;border-radius:99px;background:var(--vz-violet)}
+.sectitle{position:relative;padding-left:14px}
+.sectitle::before{content:"";position:absolute;left:0;top:15%;height:70%;width:5px;border-radius:99px;background:var(--vz-coral)}
+#s-analytics .sectitle::before{background:#84cc16}
+#s-calendar .sectitle::before{background:#06b6d4}
+#s-competitors .sectitle::before{background:var(--vz-pink)}
+#s-whatsapp .sectitle::before{background:#22c55e}
+#s-team .sectitle::before{background:var(--vz-violet)}
+#s-library .sectitle::before{background:var(--vz-coral)}
+/* Panels/cards har screen: saaf border, rang pop left, hover border+pop */
+.panel,.item,.an-card,.previewbox,.chat-shell{border:1.5px solid var(--color-border);border-radius:14px;background:var(--color-surface);transition:border-color .18s ease,transform .18s cubic-bezier(.34,1.56,.64,1)}
+.item:hover,.an-card:hover,.panel:hover{border-color:var(--vz-violet)}
+.item .sup,.an-card .sup,.panel .sup{transition:transform .22s cubic-bezier(.34,1.8,.64,1)}
+.item:hover .sup,.an-card:hover .sup{transform:translateY(-3px) scale(1.12) rotate(-3deg)}
+.list{gap:12px}
+/* Composer */
+#s-composer .composer,#s-composer .side .panel{border-top:4px solid var(--vz-violet)}
+#s-composer textarea:focus,#s-composer input:focus,#s-composer select:focus{border-color:var(--vz-violet);outline:2px solid var(--bu-violet-bg)}
+.platform-dd-btn{border:1.5px solid var(--color-border-strong);border-radius:12px}
+.platform-row{border-radius:10px}
+.platform-row:hover{background:var(--bu-violet-bg)}
+.previewbox{border-top:4px solid var(--vz-pink)}
+.pv-head .sup-ava{background:var(--vz-pink);color:white}
+/* Queue / calendar */
+.qfilter-btn[aria-pressed="true"],#q-chips .chipbtn[aria-pressed="true"]{background:var(--vz-violet);color:white;font-weight:700}
+.cal .day{border-radius:12px;border:1.5px solid var(--color-border);background:var(--color-surface)}
+.cal .day:hover{border-color:#06b6d4}
+.cal .chip{border-radius:99px;font-weight:600}
+/* Inbox / outreach */
+#inbox-list .item{border-left:4px solid #06b6d4}
+#outreach-list .item{border-left:4px solid var(--vz-coral)}
+/* Accounts / connect */
+#accounts .item:nth-child(5n+1),#connect-list .item:nth-child(5n+1){border-left:4px solid var(--vz-violet)}
+#accounts .item:nth-child(5n+2),#connect-list .item:nth-child(5n+2){border-left:4px solid #84cc16}
+#accounts .item:nth-child(5n+3),#connect-list .item:nth-child(5n+3){border-left:4px solid var(--vz-pink)}
+#accounts .item:nth-child(5n+4),#connect-list .item:nth-child(5n+4){border-left:4px solid #06b6d4}
+#accounts .item:nth-child(5n),#connect-list .item:nth-child(5n){border-left:4px solid var(--vz-coral)}
+/* Analytics */
+.an-card[aria-pressed="true"]{border-color:var(--vz-violet);background:var(--bu-violet-bg)}
+.an-insight{border-left:4px solid #84cc16;border-radius:12px}
+table th{background:var(--bu-violet-bg);color:var(--bu-violet-tx);font-weight:700}
+table tr:hover td{background:var(--color-surface-raised)}
+/* Competitors / whatsapp / team / library / settings */
+#comp-top .item,#comp-mixed .item{border-left:4px solid var(--vz-pink)}
+#s-whatsapp .panel{border-top:4px solid #22c55e}
+#team-list .item{border-left:4px solid var(--vz-violet)}
+#s-library .panel{border-top:4px solid var(--vz-coral)}
+#settings-anchor{border-top:4px solid var(--vz-violet)}
+/* Assistant */
+.chat-shell{border-top:4px solid var(--vz-coral)}
+.chat-messages .msg.me,.chat-messages .bubble.me{background:var(--vz-violet);color:white}
+.chat-new{background:var(--vz-violet);color:white;font-weight:700;border-radius:12px}
+/* Toolbar inputs pill, ek system */
+.toolbar input,.toolbar select{border-radius:99px;border:1.5px solid var(--color-border)}
+.toolbar input:focus,.toolbar select:focus{border-color:var(--vz-violet);outline:2px solid var(--bu-violet-bg)}
+button.btn{border-radius:12px;font-weight:700}
+button.btn:active,.chipbtn:active{transform:scale(.97)}
+/* Dark: wahi vibrant, gehra indigo */
+[data-theme="dark"] .sup-plat{background:var(--color-surface-raised)}
+[data-theme="dark"] .panel,[data-theme="dark"] .item,[data-theme="dark"] .an-card{background:var(--color-surface)}
+/* Mobile: wahi rang, saans wali spacing */
+@media(max-width:760px){
+  .section>.pagetitle::after{width:44px}
+  .list{gap:10px}
+  .sup-plat{width:28px;height:28px}
+  .toolbar input,.toolbar select{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  .panel,.item,.an-card,.item .sup,.an-card .sup{transition:none!important}
+  .item:hover .sup,.an-card:hover .sup{transform:none!important}
+}
+[data-theme="dark"] .plat-ico{filter:brightness(1.35)}
