@@ -2568,3 +2568,278 @@ button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav butt
   .chat-empty .sup-ava,.chat-empty .chat-plat-row .sup-plat{transition:none!important}
   .chat-empty:hover .sup-ava,.chat-empty .chat-plat-row .sup-plat:hover{transform:none!important}
 }
+
+/* ============================================================
+   DEEP-FIX 2026-12-19 — research rules apply:
+   85% quiet premium + 15% vibrant hero. Rang ka fix matlab:
+   lime=growth, coral=attention, cyan=info, pink=AI,
+   violet=brand. Max 2-3 saturated rang per screen.
+   Pastel pill + saturated dot + dark text. Gradient nahi.
+   Micro 100-150ms, transition 200-300ms, reduced-motion.
+   ============================================================ */
+:root{--role-growth:#65a30d;--role-attention:#ea580c;--role-info:#0891b2;
+  --role-ai:#db2777;--role-brand:#6d28d9;--role-danger:#dc2626;
+  --role-danger-bg:#fef2f2;--motion-micro:120ms;--motion-ui:240ms;
+  --ease-sig:cubic-bezier(.22,1,.36,1)}
+[data-theme="dark"]{--role-danger:#f87171;--role-danger-bg:#450a0a}
+
+/* Quiet base: lavender wash kam, saaf off-white, hairline border */
+body{background:#f7f7f5}
+[data-theme="dark"] body{background:var(--color-bg)}
+aside{background:#f1eff8}
+[data-theme="dark"] aside{background:var(--color-surface)}
+.panel,.item,.an-card,.empty,.previewbox,.chart{
+  border:1px solid #e3e0ee;background:var(--color-surface)}
+[data-theme="dark"] .panel,[data-theme="dark"] .item,
+[data-theme="dark"] .an-card,[data-theme="dark"] .empty{border-color:var(--color-border)}
+
+/* Har screen ek jaisa skeleton nahi: title accent chhota, section
+   rang matlab se (dashboard violet, composer pink=AI/creative,
+   queue/calendar cyan=info, outreach/inbox coral=attention,
+   analytics lime=growth, accounts/connect violet=brand) */
+.section>.pagetitle::after,#s-dashboard>h1::after{width:36px;height:4px}
+#s-composer>.pagetitle::after,#s-assistant>.pagetitle::after{background:var(--role-ai)}
+#s-queue>.pagetitle::after,#s-calendar>.pagetitle::after{background:var(--role-info)}
+#s-outreach>.pagetitle::after,#s-inbox>.pagetitle::after{background:var(--role-attention)}
+#s-analytics>.pagetitle::after{background:var(--role-growth)}
+#s-whatsapp>.pagetitle::after{background:#16a34a}
+.sectitle{font-size:17px;font-weight:750;letter-spacing:-.01em;margin-top:26px}
+
+/* Type hierarchy: body 14, headings wazeh */
+body{font-size:14px}
+.sub{font-size:14px}
+.desc,.meta-text{font-size:13px}
+.pagetitle,#dash-title{font-size:30px;letter-spacing:-.02em}
+
+/* Destructive = red, hamesha */
+button.danger,a.danger,.plain.danger{color:var(--role-danger)!important;
+  border-color:#fecaca!important;background:var(--role-danger-bg)!important}
+button.danger:hover,a.danger:hover{background:#fee2e2!important;border-color:var(--role-danger)!important}
+[data-theme="dark"] button.danger:hover{background:#7f1d1d!important}
+.plain.danger{background:transparent!important;border:0!important}
+.plain.danger:hover{background:var(--role-danger-bg)!important}
+
+/* Primary action sab se mazboot, touch target 44 */
+.btn{min-height:44px;font-weight:700}
+.btn.small{min-height:44px;padding:0 18px}
+.ghost.small{min-height:44px}
+.acts button,.acts a{min-height:44px}
+button:active,.btn:active,.ghost:active{transform:scale(.98)}
+button,.btn,.ghost,.chipbtn{transition:background-color var(--motion-micro) var(--ease-sig),
+  border-color var(--motion-micro) var(--ease-sig),color var(--motion-micro) var(--ease-sig),
+  transform var(--motion-micro) var(--ease-sig)}
+
+/* Hero KPI: ek bara number, baqi supporting (bento) */
+.strip{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 1fr;gap:12px}
+.strip>div{position:relative;padding:16px;border-radius:var(--radius-card);
+  border:1px solid #e3e0ee;background:var(--color-surface);overflow:hidden}
+.strip>div::before{content:none!important}
+.strip .n{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.strip .n-of{font-size:16px;color:var(--color-text-secondary);font-weight:600}
+.strip .hero-kpi{background:var(--role-brand);border-color:var(--role-brand);color:white}
+.strip .hero-kpi .l{color:#ede9fe;font-weight:700;text-transform:uppercase;
+  letter-spacing:.05em;font-size:12px}
+.strip .hero-kpi .n{font-size:52px;line-height:1.05;color:white}
+.hero-sub{font-size:13px;color:#ede9fe;margin-top:4px}
+.an-kpis{grid-template-columns:1.6fr 1fr 1fr 1fr}
+.an-kpis>div::before{content:none!important}
+.kpi-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-bottom:8px}
+.dot-lime{background:#84cc16}.dot-coral{background:#f97316}
+.dot-cyan{background:#06b6d4}.dot-pink{background:#ec4899}
+.strip>div.hot{border-color:#fdba74;background:#fff7ed}
+[data-theme="dark"] .strip>div.hot{background:#431407}
+@media(max-width:900px){.strip{grid-template-columns:1fr 1fr}
+  .strip .hero-kpi{grid-column:1/-1}.an-kpis{grid-template-columns:1fr 1fr}}
+
+/* Random accent strips khatam — rang sirf matlab se */
+#accounts .item,#connect-list .item{border-left-width:4px}
+.strip>div,.an-kpis>div{border-top:1px solid #e3e0ee}
+.chat-main{border-top:4px solid var(--role-ai)}
+.chat-side{border-top:4px solid var(--role-brand)}
+.ai-assistant{border-left:4px solid var(--role-ai)}
+/* Suggestion chips: pastel pill + dark text, rainbow nahi */
+.chat-suggest .chipbtn,.ai-chips .chipbtn{background:#fce7f3!important;color:#9d174d!important}
+[data-theme="dark"] .chat-suggest .chipbtn,[data-theme="dark"] .ai-chips .chipbtn{
+  background:#500724!important;color:#fbcfe8!important}
+
+/* Empty state: icon-ish dot, center, chhota — slab nahi */
+.empty{padding:22px;text-align:left;position:relative}
+.empty b{display:block;font-size:15px;margin-bottom:2px}
+.empty::before{content:"";display:block;width:34px;height:34px;border-radius:12px;
+  background:#ede9fe;margin-bottom:10px;
+  background-image:radial-gradient(circle at 50% 50%,var(--role-brand) 0 5px,transparent 6px)}
+[data-theme="dark"] .empty::before{background-color:#2e1065}
+.emptyact{margin-top:12px}
+
+/* Sidebar counts ek style: pastel pill + dark text */
+nav button .count{background:#ede9fe;color:#5b21b6;border-radius:999px;
+  padding:1px 8px;font-size:12px;font-weight:700}
+nav button.active .count{background:#fff;color:#5b21b6}
+[data-theme="dark"] nav button .count{background:#2e1065;color:#ddd6fe}
+
+/* Search contrast */
+#cmd-open{background:#fff;border:1px solid #d8d3ea;color:#3f3a52}
+[data-theme="dark"] #cmd-open{background:var(--color-surface);color:var(--color-text)}
+
+/* Form inputs ek shape: 12px (search pill rehta hai) */
+.toolbar select,.toolbar input[type="search"]{border-radius:999px}
+.toolbar input:not([type="search"]){border-radius:12px}
+.formcard{padding:16px;margin-bottom:16px}
+.formcard .row{margin-bottom:0}
+.mb0{margin-bottom:0!important}
+
+/* Platform select with icon */
+.plat-select{display:inline-flex;align-items:center;gap:8px}
+.plat-select-ico{display:inline-flex}
+.plat-select-ico .sup-plat{width:34px;height:34px;border-radius:10px}
+.wa-title-ico{vertical-align:-6px;margin-right:8px}
+.wa-title-ico .sup-plat{width:36px;height:36px;border-radius:10px}
+
+/* Composer: file picker styled, details saaf */
+.filepick{display:flex;align-items:center;gap:12px;cursor:pointer;
+  border:1.5px dashed #c4b5fd;border-radius:14px;padding:12px;background:#faf5ff}
+[data-theme="dark"] .filepick{background:#2e1065}
+.filepick input[type="file"]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.filepick-btn{background:var(--role-brand);color:white;font-weight:700;
+  border-radius:12px;padding:10px 16px;white-space:nowrap}
+.filepick-name{font-size:13px;color:var(--color-text-secondary)}
+.filepick:focus-within{outline:2px solid var(--role-brand);outline-offset:2px}
+.more-fields{border:1px solid #e3e0ee;border-radius:14px;padding:12px 16px;
+  margin:14px 0;background:var(--color-surface)}
+[data-theme="dark"] .more-fields{border-color:var(--color-border)}
+.more-fields>summary{cursor:pointer;font-weight:700;min-height:44px;
+  display:flex;align-items:center;color:var(--role-brand)}
+[data-theme="dark"] .more-fields>summary{color:#c4b5fd}
+#templates{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+#templates .item{text-align:left;width:100%}
+.tag,.plat-chip,.sel-chip{border-radius:999px!important}
+
+/* Accounts + Connect: grid cards, slabs nahi */
+#accounts,#connect-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+#accounts .item,#connect-list .item{align-items:flex-start}
+#accounts .acts,#connect-list .acts{flex-wrap:wrap;justify-content:flex-end}
+.conn-group{grid-column:1/-1;font-weight:800;font-size:13px;text-transform:uppercase;
+  letter-spacing:.05em;color:var(--color-text-secondary);margin-top:8px}
+.badge .bdot{display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:currentColor;margin-right:5px;vertical-align:1px}
+.note-add summary{cursor:pointer;color:var(--role-brand);font-weight:600;
+  font-size:13px;min-height:32px;display:flex;align-items:center}
+@media(max-width:760px){#accounts,#connect-list{grid-template-columns:1fr}}
+
+/* Inbox rows */
+.inbox-row.unread{border-left:4px solid var(--role-attention)}
+.unread-dot{width:10px;height:10px;border-radius:50%;background:#f97316;flex:none;margin-top:8px}
+#in-message{min-height:52px}
+
+/* Analytics: log grid saaf, cards grid */
+.loggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:12px;align-items:end;background:var(--color-surface);
+  border:1px solid #e3e0ee;border-radius:14px;padding:16px;margin-bottom:16px}
+[data-theme="dark"] .loggrid{border-color:var(--color-border)}
+.loggrid .btn{min-height:48px}
+.loggrid input,.loggrid select{width:100%}
+.an-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.an-card{text-align:left}
+.an-empty .nodata{color:var(--role-brand);font-weight:700}
+
+/* Calendar: today dot, weekend/past farq, mobile cut nahi */
+.cal .day.today{outline:2px solid var(--role-brand);outline-offset:-2px}
+.today-dot{display:inline-block;width:8px;height:8px;border-radius:50%;
+  background:var(--role-brand);margin-left:5px;vertical-align:2px}
+.cal .day.weekend{background:#faf9fd}
+.cal .day.past .dnum{color:var(--color-text-secondary);opacity:.6}
+[data-theme="dark"] .cal .day.weekend{background:var(--color-surface)}
+.cal .dnum{font-size:14px;font-weight:700}
+@media(max-width:760px){.cal .day{min-height:64px;padding:4px}
+  .cal .addhint{display:none}.cal .chip{font-size:11px}}
+
+/* Library tabs */
+.libtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.libtabs .chipbtn{min-height:44px;border-radius:999px;padding:0 18px;font-weight:700;
+  background:#ede9fe;color:#5b21b6;border:0}
+.libtabs .chipbtn[aria-pressed="true"]{background:var(--role-brand);color:white}
+[data-theme="dark"] .libtabs .chipbtn{background:#2e1065;color:#ddd6fe}
+[data-theme="dark"] .libtabs .chipbtn[aria-pressed="true"]{background:var(--role-brand);color:white}
+#tags,#prompts{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.slotrow input[type="time"]{width:auto;min-height:48px}
+
+/* Onboard steps numbered */
+.onboard ol{list-style:none;padding:0;display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.onboard li{display:flex;gap:12px;align-items:flex-start;background:var(--color-surface);
+  border:1px solid #e3e0ee;border-radius:14px;padding:16px}
+.stepnum{flex:none;width:30px;height:30px;border-radius:50%;background:var(--role-brand);
+  color:white;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.onboard li.done .stepnum{background:#65a30d}
+.slot-empty{opacity:.75;border-style:dashed!important}
+
+/* Assistant balance */
+.chat-shell{display:grid;grid-template-columns:260px 1fr;gap:14px;align-items:start}
+.chat-side{position:sticky;top:76px}
+@media(max-width:900px){.chat-shell{grid-template-columns:1fr}
+  .chat-side{position:static;order:2}.chat-main{order:1}}
+
+/* Chips scroll cue (fade) */
+.chat-suggest,.ai-chips,.chips{scrollbar-width:none;
+  padding-right:18px}
+
+/* Skeleton shimmer (loading state) */
+.skel{border-radius:14px;background:#eceaf4;min-height:72px;position:relative;overflow:hidden}
+.skel{animation:skel-pulse 1.2s var(--ease-sig) infinite}
+@keyframes skel-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+
+/* Mobile: sticky primary action, targets, no cut */
+@media(max-width:760px){
+  .composer-actions{position:sticky;bottom:76px;background:var(--color-surface);
+    border:1px solid #e3e0ee;border-radius:14px;padding:10px;z-index:5}
+  .pagetitle,#dash-title{font-size:26px}
+  .strip .hero-kpi .n{font-size:42px}
+  input,select,textarea{font-size:16px}
+  .toolbar{flex-wrap:wrap}
+  .loggrid{grid-template-columns:1fr 1fr}
+  #inbox-list .acts{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;
+    animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .skel{animation:none!important}
+  button:active,.btn:active{transform:none!important}
+}
+
+/* Deep-fix round 2 (screenshot check): hero asal violet, top
+   strips khatam, ek primary onboard, mobile compact cards */
+#dash-stats>div,.strip>div,.an-kpis>div{border-top:1px solid #e3e0ee!important}
+#dash-stats>.hero-kpi,.an-kpis>.hero-kpi{background:var(--role-brand)!important;
+  border-color:var(--role-brand)!important;color:white}
+#dash-stats>.hero-kpi .n,.an-kpis>.hero-kpi .n{color:white}
+#s-composer .composer{border-top:0!important;padding-top:0}
+.previewbox{border-top:1px solid #e3e0ee}
+#s-whatsapp .panel{border-top:1px solid #e3e0ee}
+.onboard li .ghost{background:#ede9fe!important;color:#5b21b6!important;border:0!important}
+.onboard li:first-child .ghost{background:var(--role-brand)!important;color:white!important}
+.an-insight{border-left:4px solid #84cc16!important}
+#s-connect .panel{max-width:760px}
+@media(max-width:760px){
+  #accounts,#connect-list{grid-template-columns:1fr 1fr;gap:8px}
+  #accounts .item,#connect-list .item{flex-direction:column;padding:12px;gap:8px}
+  #accounts .acts,#connect-list .acts{justify-content:flex-start}
+  #accounts .title,#connect-list .title{font-size:14px;word-break:break-word}
+  .conn-group{grid-column:1/-1}
+}
+#dash-stats>.hero-kpi .l,.an-kpis>.hero-kpi .l{color:#ede9fe!important}
+.badge .bdot{display:none}
+@media(max-width:760px){
+  #accounts .item,#connect-list .item{min-width:0;overflow:hidden}
+  #accounts .main,#connect-list .main{min-width:0}
+  #connect-list .meta-text{display:block;word-break:break-word}
+  #accounts .acts button,#connect-list .acts button{padding:0 10px}
+}
+@media(max-width:760px){
+  #connect-list .title,#accounts .title{white-space:normal!important;overflow-wrap:anywhere}
+  #connect-list .desc{overflow-wrap:anywhere}
+}
+@media(max-width:760px){#connect-list .title,#accounts .title{flex-wrap:wrap}}
+@media(max-width:760px){
+  #connect-list .title .meta-text{flex:1 1 100%;min-width:0}
+  #accounts .title .badge{flex:1 1 100%}
+}

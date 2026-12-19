@@ -64,7 +64,7 @@ hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
   Permissions-Policy camera/microphone/geolocation band. Backend API par ye
   headers pehle se lagtay hain.
 - localStorage usi browser mein hai. Browser data saaf kiya to data gaya,
-  is liye Library se backup export karte raho. Optional backend par sync
+  is liye Settings se backup export karte raho. Optional backend par sync
   kiya ho to data wahan bhi hai, lekin backend deploy karna aur us ki
   hifazat tumhari zimmedari hai.
 - Apni machine par koi aur script chal raha ho to wo localStorage parh sakta
@@ -73,3 +73,13 @@ hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
 ## Masla mile to
 
 GitHub repo par issue kholo: https://github.com/AsadDev42/OmniSocial
+
+## 2026-12-19 deep-fix design pass (cache v60)
+
+- Inbox aur Settings asal alag sections ban gaye; Library sirf
+  hashtags/prompts/links/CSV hai. Koi naya data rasta nahi khula,
+  wahi localStorage keys, wahi backend endpoints.
+- Destructive buttons (Delete, Clear all data, Delete backend
+  account, Disconnect) ab red hain taake galti se click na ho.
+- File picker styled label hai; file wahi purani 1.5 MB had aur
+  type check se guzarti hai. Inline style nahi, CSP waisi hi hai.

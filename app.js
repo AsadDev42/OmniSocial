@@ -30,7 +30,7 @@ const PLATFORM_DEFS=[
   "who": "@pixel_2tech",
   "handle": "Pixel2Tech",
   "color": "#e1306c",
-  "hint": "Each account connects separately",
+  "hint": "Reels, posts and DMs",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -256,7 +256,7 @@ const PROMPTS=[
  ["LinkedIn post","Write a LinkedIn post about my experience: simple English, short lines, a question at the end."],
  ["Outreach DM","Write a short English DM for this brand: start with Hello, name one real problem, soft close, no double dashes."]];
 const _debTimers={};function debouncedRender(fn){clearTimeout(_debTimers[fn]);_debTimers[fn]=setTimeout(()=>window[fn]&&window[fn](),180);}
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("Could not save. Browser storage is full. Export a backup from Library and clear old data.");return false}}};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("Could not save. Browser storage is full. Export a backup from Settings and clear old data.");return false}}};
 const localDate=(d=new Date())=>String(d.getFullYear()).padStart(4,"0")+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); /* Cycle 28 (726) */
 const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||""))return false;const d=new Date(v+"T00:00:00Z");return !isNaN(d)&&d.toISOString().slice(0,10)===v}; /* Cycle 28 (726): saal 0999 bhi asal tareekh hai, backend jaisa hisaab */
 const validTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v||"");
@@ -721,7 +721,7 @@ document.getElementById("nav").addEventListener("click",e=>{
     document.startViewTransition(swapSection);else swapSection();
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,assistant:renderAssistant,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
   if(b.dataset.s==="connect")loadConnections();
   if(b.dataset.s==="team")loadTeam();
   if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();}
@@ -745,10 +745,10 @@ function applyInviteHash(){
     if(beEl&&!beEl.value){beEl.value=be;
       beStatus("The invite link set the backend address to "+be+". Before logging in, check this is the right server. Only enter your password on a server you trust.");}
     else if(beEl&&beEl.value.replace(/\/+$/,"")!==be.replace(/\/+$/,""))
-      beStatus("The invite link contains the backend address "+be+". Before logging in, check this is the right server, then update the address in Library and log in.");}
+      beStatus("The invite link contains the backend address "+be+". Before logging in, check this is the right server, then update the address in Settings and log in.");}
   history.replaceState(null,"","#team");
   toast(backend.token?"Invite filled in. Tap Join team."
-    :"Invite filled in. First log in to the backend with your email in Library, then tap Join team here.");
+    :"Invite filled in. First log in to the backend with your email in Settings, then tap Join team here.");
   return true;
 }
 window.addEventListener("hashchange",()=>{if(!applyInviteHash())openSection(location.hash.slice(1));});
@@ -841,26 +841,26 @@ function renderDash(){
   const dateStr=new Date(karachiDate()+"T12:00:00Z").toLocaleString("en",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
   document.getElementById("dash-sub").textContent=dateStr+" — "+(
     counts.ready?plural(counts.ready,"post ready","posts ready")+" to publish or copy-paste.":
-    posts.length?"The queue has "+plural(posts.length,"post","posts")+", none marked Ready. Open one, set the date, and mark it Ready.":
-    "No posts in the queue yet. Write the first one and give it a date.");
+    posts.length?plural(posts.length,"post","posts")+" in queue, none Ready yet.":
+    "No posts yet. Write the first one.");
   const connDone=backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount();
   document.getElementById("dash-stats").innerHTML=`
-    <div>${ringChip(counts.ready,Math.max(posts.length,counts.ready),"Posts ready")}<div class="n">${counts.ready}</div><div class="l">${counts.ready===1?"Post ready":"Posts ready"}</div></div>
-    <div class="${due?"hot":""}">${barsChip([counts.draft,counts.review,counts.ready,counts.posted],"Posts by status: drafts, in review, ready, posted")}<div class="n">${due}</div><div class="l">Follow-up due</div></div>
-    <div><span class="sup sup-plat" aria-hidden="true"><i data-dyn="background:#d97706"></i>D</span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
-    <div><span class="sup sup-plat" aria-hidden="true"><i data-dyn="background:var(--color-accent)"></i>R</span><div class="n">${counts.review}</div><div class="l">In review</div></div>
-    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}">${ringChip(connDone,PLATFORMS.length,"Accounts connected")}<div class="n">${connDone}</div><div class="l">${backend.token?(connections.some(c=>c.status==="reconnect_needed")?"Accounts connected, some need reconnecting":"Accounts connected"):"Accounts marked as connected"}</div></div>`;
+    <div class="hero-kpi"><div class="l">Posts ready to publish</div><div class="n">${counts.ready}</div><div class="hero-sub">${counts.ready?plural(counts.ready,"post","posts")+" waiting in the queue":"Write one, give it a date, mark it Ready"}</div></div>
+    <div class="${due?"hot":""}"><span class="kpi-dot dot-coral" aria-hidden="true"></span><div class="n">${due}</div><div class="l">Follow-up due</div></div>
+    <div><span class="kpi-dot dot-cyan" aria-hidden="true"></span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
+    <div><span class="kpi-dot dot-pink" aria-hidden="true"></span><div class="n">${counts.review}</div><div class="l">In review</div></div>
+    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}"><span class="kpi-dot dot-lime" aria-hidden="true"></span><div class="n">${connDone}<span class="n-of">/${PLATFORMS.length}</span></div><div class="l">${backend.token?"Accounts connected":"Accounts marked connected"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):
-    '<div class="empty"><b>No posts yet.</b> Write a caption, pick a platform and date, and it will sit here until it is due.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
+    '<div class="empty"><b>No posts yet.</b> Write the first one and give it a date.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
   document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups due. See them all in Outreach.</div>':""):
-    '<div class="empty"><b>No follow-ups due today.</b> A brand DM sent 3 days ago with no reply will appear here.</div>';
+    '<div class="empty"><b>No follow-ups due.</b> Day-3 and day-7 reminders land here.</div>';
   renderChart("dash-chart");
   const recent=[...outreach].sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
   document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
-    '<div class="empty"><b>No brands logged yet.</b> Add each brand you DM, with the date and the account you sent it from.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
+    '<div class="empty"><b>No brands logged yet.</b> Add each brand you DM.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
   renderOnboard();renderNavCounts();countUp(document.getElementById("dash-stats"));
 }
 /* KPI number count-up (Framer/GSAP pattern, WAAPI par): sirf transform/opacity
@@ -888,7 +888,7 @@ function latestStats(){
 function renderChart(elId){
   const el=document.getElementById(elId);if(!el)return;
   const rows=latestStats();
-  if(!rows.length){el.innerHTML='<div class="empty"><b>No follower records yet.</b> Add one dated record per account and the change since the previous record will chart here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"analytics\"]\'>Add numbers</button></div></div>';return;}
+  if(!rows.length){el.innerHTML='<div class="empty"><b>No follower records yet.</b> Add numbers in Analytics to see growth here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"analytics\"]\'>Add numbers</button></div></div>';return;}
   // Cycle 6 (10): bar pichlay record se growth dikhata hai, kul followers
   // nahi, taake bara platform chhotay ko daba na de
   /* Cycle 25 (670): series aik dafa map mein banti hai, har row par
@@ -944,7 +944,7 @@ function renderBulkBar(){
     <button type="button" class="ghost small" data-act="bulkStatus" data-ev="click" data-args='["posted"]'>Mark posted</button>
     <button type="button" class="ghost small" data-act="bulkStatus" data-ev="click" data-args='["draft"]'>Mark draft</button>
     <button type="button" class="ghost small" data-act="bulkCopy" data-ev="click">Copy</button>
-    <button type="button" class="ghost small" data-act="bulkDelete" data-ev="click">Delete</button>
+    <button type="button" class="ghost small danger" data-act="bulkDelete" data-ev="click">Delete</button>
     <button type="button" class="plain" data-act="clearSelect" data-ev="click">Clear selection</button>`:"";
 }
 let queueShowLimit=200,queueShowSig=""; /* Cycle 33 (829) */
@@ -1044,7 +1044,7 @@ function fieldError(msg,el){const e=document.getElementById("p-error");e.textCon
 function paintTzHint(){
   const el=document.getElementById("tz-hint");if(!el)return;
   const tz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
-  el.textContent="Schedule times are read in this timezone. This choice is remembered ("+tz+") and will apply to your next post too. Change it here anytime.";
+  el.textContent="Remembered for your next post ("+tz+").";
 }
 function resetComposerSettings(){
   // Post save ke baad agli post chup chaap purani setting mein na jaye:
@@ -1168,7 +1168,7 @@ function renderComposerWorkspace(){
   sel.value=cur||"";
   const hint=document.getElementById("ws-hint");
   if(hint)hint.textContent=!backend.token
-    ? "Log in to the backend in Library first for team posts. Without login, this post stays personal."
+    ? "Log in to the backend in Settings first for team posts. Without login, this post stays personal."
     : workspaces.length
       ? "Choose a team and the post enters the approval flow: editors send it for review, admins/owners mark it ready."
       : "You are logged in to the backend, but no workspace has loaded yet. Open the Team section to load it.";
@@ -1276,7 +1276,7 @@ async function addPostInner(){
     /* Cycle 15 (405): phone wali photo server par nahi jati, team
        post ke liye link lazmi hai, ye pehle saaf batao */
     if(/^data:/.test(data.media))return fieldError("A photo added from your phone stays only in this browser. For a team post, add an https media link.",mediaEl);
-    if(!backend.token)return fieldError("Backend login is required for a team post. Log in in Library, or keep the post personal.",document.getElementById("p-workspace"));
+    if(!backend.token)return fieldError("Backend login is required for a team post. Log in in Settings, or keep the post personal.",document.getElementById("p-workspace"));
     if(wsObj&&wsObj.role==="viewer")return fieldError("Viewers cannot create posts. Ask an admin to change your role.",document.getElementById("p-workspace"));
     if(wsObj&&wsObj.role==="editor"&&["ready","posted"].includes(data.status))
       return fieldError("Editors can send a post for review. An admin or owner marks it Ready, so set the status to Review.",document.getElementById("p-status"));
@@ -1417,7 +1417,7 @@ async function sharePostLink(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   const serverId=p.server_id||(p.workspace_id?p.id:null);
   if(!backend.token||!serverId)
-    return toast("To create a share link, first log in to the backend in Library and send your data to the server");
+    return toast("To create a share link, first log in to the backend in Settings and send your data to the server");
   try{
     const d=await beFetch("/api/posts/"+serverId+"/share",{method:"POST",body:"{}"});
     const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)
@@ -1430,7 +1430,7 @@ let shareNewsCount=0;
 async function loadShareLinks(){
   const el=document.getElementById("share-links-list");if(!el)return;
   if(!backend.token){
-    el.innerHTML='<div class="empty"><b>Backend login required.</b> Share links are created by the backend. Log in in Library, then your links and client replies will appear here.</div>';
+    el.innerHTML='<div class="empty"><b>Backend login required.</b> Share links are created by the backend. Log in in Settings, then your links and client replies will appear here.</div>';
     return;
   }
   try{
@@ -1807,7 +1807,7 @@ function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
   const today=ds===karachiDate(); /* Cycle 23 (614) */
   const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"no posts";
-  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (today)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>${platIcon(p.platform,"cal-ico")}<b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
+  const _wd=new Date(ds+"T12:00:00").getDay();return `<div class="day ${today?"today":""}${(_wd===0||_wd===6)?" weekend":""}${ds<karachiDate()?" past":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?'<span class="today-dot" title="Today"></span>':""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>${platIcon(p.platform,"cal-ico")}<b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
 }
 function renderCal(){
   const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
@@ -1834,7 +1834,7 @@ function renderCal(){
   const kParts=karachiDate().split("-").map(Number); /* Cycle 24 (639) */
   const now=new Date(kParts[0],kParts[1]-1,1);now.setMonth(now.getMonth()+calOffset);
   const y=now.getFullYear(),m=now.getMonth();
-  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"})+" — select an empty day to create a post for that date";
+  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"});
   const first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(); /* Cycle 14 (388): mahina bhi Monday se, haftay jaisa */
   let html=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("");
   for(let i=0;i<first;i++)html+='<div class="day blank"></div>';
@@ -1946,13 +1946,16 @@ function renderAccounts(){
   if(!PLATFORMS.length){document.getElementById("accounts").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Add the first handle with the button above, then log its numbers in Analytics.</div>';
     renderNavCounts();return;}
-  document.getElementById("accounts").innerHTML=rows.length?rows.map(({p,i})=>`
-   <div class="item">${platChip(basePlatform(p.name))}<div class="main">
-     <div class="title">${esc(p.name)} <span class="meta-text">${esc(p.user)}</span></div>
-     <input aria-label="${esc(p.name)} note" placeholder="Add a note, e.g. followers" value="${esc(notes[i]||"")}" class="note-input"
-       data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
+  document.getElementById("accounts").innerHTML=rows.length?rows.map(({p,i})=>{const _conn=isConnectedAccount(basePlatform(p.name),p.user);return `
+   <div class="item acc-card" data-dyn="border-left:4px solid ${esc(platColor(basePlatform(p.name)))}">${platChip(basePlatform(p.name))}<div class="main">
+     <div class="title">${esc(p.name)} <span class="badge ${_conn?"posted":"draft"}"><span class="bdot" aria-hidden="true"></span>${_conn?"Connected":"Not connected"}</span></div>
+     <div class="desc">${esc(p.user)}</div>
+     ${notes[i]?`<input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
+       data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>`
+     :`<details class="note-add"><summary>Add a note</summary><input aria-label="${esc(p.name)} note" placeholder="Add a note, e.g. followers" value="" class="note-input"
+       data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'></details>`}
    </div>
-   <div class="acts"><button type="button" class="ghost small" data-edit-account="${i}">Edit</button><button type="button" class="ghost small" data-delete-account="${i}">Delete</button>${profileUrl(p)?`<a href="${esc(profileUrl(p))}" target="_blank" rel="noopener noreferrer">Open</a>`:""}</div></div>`).join(""):
+   <div class="acts"><button type="button" class="ghost small" data-edit-account="${i}">Edit</button><button type="button" class="ghost small danger" data-delete-account="${i}">Delete</button>${profileUrl(p)?`<a class="ghost small" href="${esc(profileUrl(p))}" target="_blank" rel="noopener noreferrer">Open</a>`:""}</div></div>`;}).join(""):
    '<div class="empty"><b>No account matches that search.</b> Check the spelling, or clear the search to see every account.</div>';
   renderNavCounts();
 }
@@ -1982,7 +1985,7 @@ function renderConnect(){
   const done=allRows.filter(r=>connStatus(r)==="connected").length;
   const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
   document.getElementById("connect-summary").textContent=
-    (backend.token?"Backend confirmed. ":"Local marks only, not confirmed. ")+
+    (backend.token?"Backend confirmed. ":"")+
     done+" / "+allRows.length+" connected."+(need?" "+need+" to reconnect.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some tokens expire soon.":"")
     +(window._lastPublish?" Last published: "+window._lastPublish+".":"");
   const label={connected:backend.token?"Connected":"Marked connected",reconnect_needed:"Reconnect",pending:"Connection incomplete",disconnected:"Not connected"};
@@ -2001,13 +2004,13 @@ function renderConnect(){
     const st=connStatus(r),c=connFor(r.platform,r.handle);
     const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};
     const acts=st==="connected"
-      ? `<button type="button" class="plain" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
+      ? `<button type="button" class="ghost small danger" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
       : st==="reconnect_needed"||st==="pending"
-        ? `<button type="button" class="plain" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Reconnect</button><button type="button" class="plain" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
-        : `<button type="button" class="plain" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Connect</button>`;
+        ? `<button type="button" class="btn small" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Reconnect</button><button type="button" class="ghost small danger" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
+        : `<button type="button" class="btn small" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Connect</button>`;
     const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
-    return head+`<div class="item">${platChip(r.platform)}<div class="main">
-     <div class="title">${esc(r.label)} <span class="meta-text">${esc(r.handle)}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">reconnect incomplete, previous connection still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">token expires soon, reconnect</span>':""}</div>
+    return head+`<div class="item conn-card" data-dyn="border-left:4px solid ${esc(platColor(r.platform))}">${platChip(r.platform)}<div class="main">
+     <div class="title">${esc(r.label)} <span class="meta-text">${esc(r.handle)}</span> ${st==="disconnected"?"":`<span class="badge ${st==="connected"?"posted":"due"}"><span class="bdot" aria-hidden="true"></span>${label[st]||esc(st)}</span>`}${c&&c.pending_reconnect?' <span class="badge ready">reconnect incomplete, previous connection still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">token expires soon, reconnect</span>':""}</div>
      <div class="desc">${esc(info.hint||"")}${c&&c.connected_at?" · connected "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" · expires "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
     :'<div class="empty"><b>No accounts found.</b> Check the name or set the filter to All platforms.</div>';
@@ -2121,8 +2124,8 @@ function renderTeam(){
   const el=document.getElementById("team-list");if(!el)return;
   const st=document.getElementById("team-status");
   if(!backend.token){
-    st.textContent="Backend login required. Add the backend address and log in in Library, then your team will appear here.";
-    el.innerHTML='<div class="empty"><b>Team work needs the backend.</b> Log in under Library, then invite members here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"library\"]\'>Log in to backend</button></div></div>';
+    st.textContent="Backend login required. Add the backend address and log in in Settings, then your team will appear here.";
+    el.innerHTML='<div class="empty"><b>Team work needs the backend.</b> Log in under Settings, then invite members here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"library\"]\'>Log in to backend</button></div></div>';
     const au=document.getElementById("team-audit");if(au)au.innerHTML="";
     return;
   }
@@ -2305,7 +2308,7 @@ async function createWorkspace(btn){return withBusy(btn,()=>createWorkspaceInner
 async function createWorkspaceInner(){
   const name=document.getElementById("team-new-ws").value.trim();
   if(!name)return toast("Enter a workspace name");
-  if(!backend.token)return toast("Log in to the backend in Library first");
+  if(!backend.token)return toast("Log in to the backend in Settings first");
   try{const d=await beFetch("/api/workspaces",{method:"POST",body:JSON.stringify({name:name})});
     workspaceId=d.workspace.id;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}document.getElementById("team-new-ws").value="";
     await loadTeam();await loadConnections();toast("Workspace created: "+name);
@@ -2356,7 +2359,7 @@ async function inviteMemberInner(){
   const email=document.getElementById("team-email").value.trim();
   const role=document.getElementById("team-role").value;
   if(!email)return toast("Enter an email");
-  if(!backend.token)return toast("Log in to the backend in Library first");
+  if(!backend.token)return toast("Log in to the backend in Settings first");
   try{
     if(!workspaceId)await loadTeam();
     const d=await beFetch("/api/workspaces/"+workspaceId+"/invite",{method:"POST",body:JSON.stringify({email:email,role:role})});
@@ -2373,7 +2376,7 @@ async function acceptInviteInner(){
   if(!/^\d+$/.test(wsId))return toast("Enter the workspace number using numbers only");
   const token=document.getElementById("team-accept-token").value.trim();
   if(!wsId||!token)return toast("Enter both the workspace number and token");
-  if(!backend.token)return toast("Log in to the backend in Library first, using your own email");
+  if(!backend.token)return toast("Log in to the backend in Settings first, using your own email");
   try{const d=await beFetch("/api/workspaces/"+wsId+"/accept",{method:"POST",body:JSON.stringify({token:token})});
     workspaceId=+wsId;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}
     document.getElementById("team-accept-token").value="";
@@ -2604,7 +2607,7 @@ function renderInbox(){
   const shownIn=list.slice(0,200); /* Cycle 34 (853) */
   setCount("in-count",shownIn.length+" / "+plural(inbox.length,"message","messages")
     +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?", use search or filters to find the rest":""));
-  el.innerHTML=list.length?shownIn.map(x=>`<div class="item">${avaChip(x.sender||x.platform)}<div class="main">
+  el.innerHTML=list.length?shownIn.map(x=>`<div class="item inbox-row${x.status==="new"?" unread":""}">${x.status==="new"?'<span class="unread-dot" title="New"></span>':""}${avaChip(x.sender||x.platform)}<div class="main">
     <div class="meta"><span class="plat-name">${platChip(x.platform)}${esc(x.platform)}${x.account?" — "+esc(x.account):""}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
     <span>${esc(x.received_at)}</span><span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":"ready"}">${INBOX_LABEL[x.status]||esc(x.status)}</span></div>
     <div class="text">${esc(x.message)}</div>
@@ -2613,10 +2616,10 @@ function renderInbox(){
       <button type="button" class="plain" data-act="cycleInbox" data-ev="click" data-args='[${numId(x.id)}]'>Change status</button>
       <button type="button" class="plain" data-act="replyInbox" data-ev="click" data-args='[${numId(x.id)}]'>Write reply</button>
       <button type="button" class="plain" data-act="editInboxAccount" data-ev="click" data-args='[${numId(x.id)}]'>Change account</button>
-      <button type="button" class="plain" data-act="delInbox" data-ev="click" data-args='[${numId(x.id)}]'>Delete</button>
+      <button type="button" class="plain danger" data-act="delInbox" data-ev="click" data-args='[${numId(x.id)}]'>Delete</button>
     </div></div>`).join("")
     :inbox.length?'<div class="empty"><b>No message matches this search or filter.</b> Clear the search, or set the filter to All statuses.</div>'
-    :'<div class="empty"><b>Inbox is empty.</b> Add a comment or DM above and mark it replied or closed as you work through it.</div>';
+    :'<div class="empty"><b>Inbox is empty.</b> New comments and DMs will land here.</div>';
 }
 function cycleInbox(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
@@ -2742,24 +2745,24 @@ function renderAnalytics(){
   const staleCount=data.filter(x=>x.stale).length;
   const tot=k=>withData.reduce((n,x)=>n+(+x.latest[k]||0),0);
   totEl.innerHTML=`
-    <div>${barsChip(withData.map(x=>+x.latest.followers||0).slice(0,7),"Followers by account")}<div class="n">${fmtNum(tot("followers"))}</div><div class="l">Total followers across ${withData.length} accounts/platforms</div></div>
-    <div><div class="n">${fmtNum(tot("reach"))}</div><div class="l">Total reach, from latest record${analyticsRange?", records from the last "+analyticsRange+" days":""}</div></div>
-    <div><div class="n">${fmtNum(tot("engagement"))}</div><div class="l">Total engagement, from latest record</div></div>
-    <div><div class="n">${fmtNum(tot("posts_count"))}</div><div class="l">Posts, from latest record</div></div>`
-    +(staleCount?`<div><div class="n">${staleCount}</div><div class="l">Older records outside this range are labelled below and excluded from totals</div></div>`:"");
+    <div class="hero-kpi"><div class="l">Total followers</div><div class="n">${fmtNum(tot("followers"))}</div><div class="hero-sub">${withData.length?("across "+withData.length+" accounts"):"Add your first record below"}</div></div>
+    <div><span class="kpi-dot dot-cyan" aria-hidden="true"></span><div class="n">${fmtNum(tot("reach"))}</div><div class="l">Reach (latest)</div></div>
+    <div><span class="kpi-dot dot-pink" aria-hidden="true"></span><div class="n">${fmtNum(tot("engagement"))}</div><div class="l">Engagement (latest)</div></div>
+    <div><span class="kpi-dot dot-lime" aria-hidden="true"></span><div class="n">${fmtNum(tot("posts_count"))}</div><div class="l">Posts (latest)</div></div>`
+    +(staleCount?`<div><span class="kpi-dot dot-coral" aria-hidden="true"></span><div class="n">${staleCount}</div><div class="l">Older records, not in totals</div></div>`:"");
   const insEl=document.getElementById("an-insight");
   if(insEl){const live=data.filter(x=>x.latest&&!x.stale);
-    if(!live.length)insEl.innerHTML="<b>No records yet.</b><span>Add a dated record for one account. The platform with the most followers and its growth will show here.</span>";
+    if(!live.length)insEl.innerHTML="<b>Start with one account.</b><span>Log its followers below — growth and your top platform show here.</span>";
     else{const top=live.slice().sort((a,b)=>b.latest.followers-a.latest.followers)[0];
       const grow=live.filter(x=>x.growth&&x.growth.diff>0).sort((a,b)=>b.growth.diff-a.growth.diff)[0];
       const rate=tot("reach")>0?Math.round(tot("engagement")/tot("reach")*1000)/10:null;
       insEl.innerHTML=`<b>${esc(top.def.name)} has the most followers in the latest records: ${fmtNum(top.latest.followers)}.</b><span>${grow?esc(grow.def.name)+" grew most since its previous record, +"+fmtNum(grow.growth.diff)+". ":""}${rate!==null?"Engagement is "+rate+"% of reach across the latest records.":""}</span>`;}}
   const cardOrder=data.slice().sort((a,b)=>(b.latest&&!b.stale?1:0)-(a.latest&&!a.stale?1:0)||(b.latest?b.latest.followers:-1)-(a.latest?a.latest.followers:-1));
-  let emptyShown=0;const visibleCards=cardOrder.filter(x=>x.latest||++emptyShown<=8);cardsEl.innerHTML=visibleCards.map(({def,account,key,series,latest,growth,stale})=>{
+  const visibleCards=cardOrder;cardsEl.innerHTML=visibleCards.map(({def,account,key,series,latest,growth,stale})=>{
     const sel=analyticsPlatform===key;
     if(!latest)return `<button type="button" class="an-card an-empty" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
       <span class="pname">${platChip(def.name)}${esc(def.name)}${account?" — "+esc(account):""}</span>
-      <span class="nodata dblock">No record yet. Select to add numbers.</span></button>`;
+      <span class="nodata dblock">Add numbers</span></button>`;
     const rate=latest.reach>0?Math.round(latest.engagement/latest.reach*1000)/10:null;
     return `<button type="button" class="an-card" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
       <span class="pname">${platChip(def.name)}${esc(def.name)}${account?" — "+esc(account):""}</span>
@@ -2805,7 +2808,7 @@ function renderAnalytics(){
       <td class="num">${fmtNum(latest.posts_count)}</td><td>${esc(latest.date)}${stale?" (older record)":""}</td></tr>`:
       `<tr><td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${platChip(def.name)}${esc(def.name)}${account?" — "+esc(account):""}</button></td>
       <td class="num muted-cell" colspan="7">no record</td></tr>`).join("")}</tbody></table>`:
-    '<div class="empty"><b>No records for any platform yet.</b> Add one dated record and the comparison table starts here.<div class="emptyact"><button type="button" class="ghost" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';
+    '<div class="empty"><b>Comparison starts with your first record.</b></div>';
 }
 function renderAnalyticsAccountSelect(keep){
   const sel=document.getElementById("a-account");if(!sel||sel.tagName!=="SELECT")return;
@@ -2842,18 +2845,18 @@ function exportAnalyticsCSV(){
 async function refreshLiveAnalytics(btn){return withBusy(btn,()=>refreshLiveAnalyticsInner());}
 async function refreshLiveAnalyticsInner(){
   if(typeof backend==="undefined"||!backend.token)
-    return toast("Log in to the backend under Library first. Account-supplied numbers need a confirmed connection; until then, records are the ones you type in");
+    return toast("Log in to the backend under Settings first. Account-supplied numbers need a confirmed connection; until then, records are the ones you type in");
   try{
     const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
     if(!data.ok){toast(data.message||"No connected account supplied numbers yet. Manual records are unchanged");return;}
-    toast("Numbers received for "+(data.saved||[]).join(", ")+". Pull server data under Library to see them here.");
+    toast("Numbers received for "+(data.saved||[]).join(", ")+". Pull server data under Settings to see them here.");
   }catch(e){toast(e.message);}
 }
 
 function renderStats(){
   const el=document.getElementById("stats");
   renderAnalytics();
-  if(!stats.length){el.innerHTML='<div class="empty"><b>No records yet.</b> Pick a platform card above, enter its numbers and the date, then save. Growth needs a second record.<div class="emptyact"><button type="button" class="ghost" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';setCount("a-count","");renderNavCounts();return;}
+  if(!stats.length){el.innerHTML='<div class="empty"><b>No records yet.</b> Use Log numbers above.</div>';setCount("a-count","");renderNavCounts();return;}
   const q=searchFold(((document.getElementById("a-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const f=(document.getElementById("a-filter")||{}).value||"";
   const sort=(document.getElementById("a-sort")||{}).value||"new";
@@ -2881,10 +2884,10 @@ function renderStats(){
     const diff=prev?(+s.followers)-(+prev.followers):null;
     const growth=diff===null?"":diff>0?`, <span class="ok">${diff.toLocaleString("en")} more</span> than last record`:diff<0?`, <span data-dyn="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} less</span> than last record`:", same as last record";
     return `<div class="item"><div class="main">
-    <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(["bulkpublish","upload-post","postfast"].includes(s.source)?"imported":s.source)}</span>`:""}</div>
+    <div class="meta"><span>${esc(s.date)}</span><span class="plat-name">${platChip(s.platform)}${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(["bulkpublish","upload-post","postfast"].includes(s.source)?"imported":s.source)}</span>`:""}</div>
     <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}, engagement ${Number(s.engagement||0).toLocaleString("en")}, posts ${Number(s.posts_count||0).toLocaleString("en")}${growth}</div>
     <div class="bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
-  </div><div class="acts"><button type="button" class="plain" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit</button><button type="button" class="plain" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]'>Delete</button></div></div>`;}).join(""):
+  </div><div class="acts"><button type="button" class="plain" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit</button><button type="button" class="plain danger" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]'>Delete</button></div></div>`;}).join(""):
     '<div class="empty"><b>No record matches.</b> Change the search or platform filter to see the rest.</div>';
   renderNavCounts();
 }
@@ -3077,7 +3080,7 @@ function importData(input){
       +(rawCount(d.inbox)-newInbox.length) /* Cycle 15 (412) */
       +(d.notes&&typeof d.notes==="object"&&!Array.isArray(d.notes)?Math.max(0,noteCount(d.notes)-noteCount(newNotes)):0)
       +(d.connected&&typeof d.connected==="object"&&!Array.isArray(d.connected)?Math.max(0,noteCount(d.connected)-Object.keys(newConnected).length):0); /* Cycle 31 (778) */
-    if(!(await askConfirm(counts+"."+(dropped?" "+plural(dropped,"record","records")+" will be skipped as invalid or duplicate.":"")+" Only the sections in the backup will change; other data stays as is. Exporting from Library first is recommended. Import now?")))return;
+    if(!(await askConfirm(counts+"."+(dropped?" "+plural(dropped,"record","records")+" will be skipped as invalid or duplicate.":"")+" Only the sections in the backup will change; other data stays as is. Exporting from Settings first is recommended. Import now?")))return;
     const snapshot=snapshotAll();
     // Cycle 10 (292): jo hisa backup mein hai hi nahi, wo yahan ka
     // data nahi urata. Sirf aya hua hisa badalta hai.
@@ -3172,7 +3175,7 @@ function updateCount(){
   const ring=document.getElementById("p-ring"),rv=document.getElementById("p-ring-val");
   if(ring&&rv){rv.style.strokeDashoffset=String(50.3*(1-Math.min(1,n/lim)));ring.classList.toggle("over",n>lim);}
   const info=pvInfo(plat),hint=document.getElementById("best-hint");
-  if(hint)hint.textContent="Suggested window for "+plat+": "+info.bestLabel+", Pakistan time. It is a starting estimate, not a measured result for your account. Compare it with your own records and move it if they disagree.";
+  if(hint)hint.textContent="Suggested: "+info.bestLabel+" Pakistan time (estimate).";
   try{renderPlatformChips()}catch(e){}
 }
 async function addUtm(){const el=document.getElementById("p-text");
@@ -3600,6 +3603,7 @@ function checkNotifications(force){
 }
 function renderLibrary(){
   const q=searchFold(((document.getElementById("lib-search")||{}).value||"").trim()); /* Cycle 26 (682) */
+  if(q)document.querySelectorAll(".libgroup").forEach(g=>g.style.display="");
   let shown=0;
   document.querySelectorAll("#tags .clickrow, #prompts .clickrow").forEach(el=>{
     const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
@@ -3776,7 +3780,7 @@ function setSync(state,msg){
   if(txt)txt.textContent=msg;
 }
 function syncIdle(){
-  if(backend.token&&backend.url)setSync("on","Backend logged in as "+(backend.email||"")+" — local data may be out of date; pull it from Library");
+  if(backend.token&&backend.url)setSync("on","Backend logged in as "+(backend.email||"")+" — local data may be out of date; pull it from Settings");
   else setSync("","Local mode — data is stored in this browser");
 }
 function syncDone(what){
@@ -3834,10 +3838,10 @@ async function beFetch(path,opts){
     if(res.status===401&&backend.token&&!path.startsWith("/api/auth/")){
       backend.token="";beSave();connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
       try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null /* Cycle 11 (298): yahan d tha hi nahi, puranay hash saaf nahi hotay thay */}))}catch(e){}
-      setSync("err","Backend login expired. Log in again in Library");
-      beStatus("Your login has expired. Log in again in Library. Local data is safe.");
+      setSync("err","Backend login expired. Log in again in Settings");
+      beStatus("Your login has expired. Log in again in Settings. Local data is safe.");
       renderConnect();renderTeam();renderComposerWorkspace();
-      throw new Error("Your login has expired. Log in again in Library");
+      throw new Error("Your login has expired. Log in again in Settings");
     }
     setSync("err","The backend rejected the request. See Library for details");throw new Error(data.error||("Server response: "+res.status));
   }
@@ -4170,7 +4174,7 @@ function renderAll(){
   const active=document.querySelector(".section.active");
   const name=active?active.id.replace("s-",""):"dashboard";
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,
+    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,inbox:renderInbox,competitors:renderCompetitors,whatsapp:renderWhatsapp,
     library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[name]||(()=>{}))();
 }
 renderAll();
@@ -4339,8 +4343,7 @@ function renderOnboard(){
   if(dismissed){box.innerHTML='<p class="hintline">Getting-started steps are hidden. '
     +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show again</button></p>';return;}
   box.innerHTML=`<div class="onboard"><h2>Three steps to a working queue</h2>
-    <p>Finish all three and this panel goes away.</p>
-    <ol>${steps.map(x=>`<li class="${x.done?"done":""}"><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
+    <ol>${steps.map((x,i)=>`<li class="${x.done?"done":""}"><span class="stepnum" aria-hidden="true">${x.done?"✓":i+1}</span><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
       ${x.done?'<span class="done-mark">Done</span>':`<button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>`}</li>`).join("")}</ol>
     <div class="row mt4"><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div></div>`;
 }
@@ -4403,8 +4406,8 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 // workspace sirf draft mein rehta hai, agli post par chup chaap nahi lagta
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
-const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["accounts","My accounts"],["connect","Connect accounts"],
-  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"]];
+const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["inbox","Inbox"],["accounts","My accounts"],["connect","Connect accounts"],
+  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"],["settings","Settings"]];
 function syncBottom(name){
   document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
     b.classList.toggle("active",b.dataset.s===name));
@@ -4419,9 +4422,7 @@ document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
 const moreSheet=document.getElementById("more-sheet");
 document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l])=>
   `<button type="button" class="cmd-item" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l}</button>`).join("")+
-  `<button type="button" class="cmd-item" data-act="closeAndInbox" data-ev="click" data-args='["more-sheet"]'>Inbox / replies</button>
-   <button type="button" class="cmd-item" data-act="closeAndSettings" data-ev="click" data-args='["more-sheet"]'>Settings</button>
-   <button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button>
+  `<button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button>
    <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button>`;
 document.getElementById("more-open").addEventListener("click",()=>moreSheet.showModal());
 moreSheet.addEventListener("click",e=>{if(e.target===moreSheet)moreSheet.close();});
@@ -4436,7 +4437,7 @@ function cmdData(){
    ["outreach","Brand outreach"],["accounts","My accounts"],["connect","Connect accounts"],
    ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"]]
    .forEach(([s,l])=>items.push({label:l,where:"Section",run:()=>openSection(s)}));
-  items.push({label:"Inbox / replies",where:"Section",run:()=>goInbox()});
+  items.push({label:"Inbox",where:"Section",run:()=>goInbox()});
   items.push({label:"Settings",where:"Section",run:()=>goSettings()});
   items.push({label:"Apply suggested time",where:"Action",run:()=>{openSection("composer");bestTime();}});
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
@@ -4682,8 +4683,8 @@ function toggleQueueFilter(el){document.body.classList.toggle("qfilter-open");
   el.setAttribute("aria-expanded",document.body.classList.contains("qfilter-open"));}
 function closeDialog(id){const d=document.getElementById(id);if(d)d.close();}
 function closeAndOpen(id,section){closeDialog(id);openSection(section);}
-function goInbox(){openSection("outreach");setTimeout(()=>{const el=document.getElementById("inbox-anchor");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});},60);}
-function goSettings(){openSection("library");setTimeout(()=>{const el=document.getElementById("settings-anchor");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});},60);}
+function goInbox(){openSection("inbox");}
+function goSettings(){openSection("settings");}
 function closeAndInbox(id){closeDialog(id);goInbox();}
 function closeAndSettings(id){closeDialog(id);goSettings();}
 function closeAndCmd(id){closeDialog(id);openCmd();}
@@ -4698,15 +4699,16 @@ function saveCompetitors(){store.set("sm-competitors",competitors);renderNavCoun
 function renderCompetitors(){
   const top=document.getElementById("comp-top"),mixed=document.getElementById("comp-mixed");if(!top||!mixed)return;
   const card=(c,i)=>`<div class="item"><div class="main"><b>${esc(c.name)}</b> <span class="sub">${esc(c.handle)}${c.platform?" · "+platIcon(c.platform)+" "+esc(c.platform):""}</span>${i<5?' <span class="sub">Top '+(i+1)+'</span>':""}</div><button type="button" class="plain danger" data-act="delCompetitor" data-ev="click" data-args='[${numId(c.id)}]'>Remove</button></div>`;
-  top.innerHTML=competitors.length?competitors.slice(0,5).map(card).join(""):'<div class="empty"><b>No competitors yet.</b> Add the accounts you compete with. After a backend account connection, OmniSocial can suggest competitors for you to approve.</div>';
-  mixed.innerHTML=competitors.length?'<div class="empty"><b>No competitor posts loaded yet.</b> Mixed content from '+plural(competitors.length,"competitor","competitors")+' appears here after a connected account supplies it. No sample posts are shown as if they were real.</div>':'<div class="empty"><b>Nothing to mix yet.</b> Add a competitor above first.</div>';
+  top.innerHTML=competitors.length?competitors.slice(0,5).map(card).join("")+Array.from({length:Math.max(0,5-competitors.length)},(_,i)=>`<div class="item slot-empty"><span class="stepnum" aria-hidden="true">${competitors.length+i+1}</span><div class="main"><b>Empty slot</b> <span class="sub">Add a rival above</span></div></div>`).join("")
+    :Array.from({length:5},(_,i)=>`<div class="item slot-empty"><span class="stepnum" aria-hidden="true">${i+1}</span><div class="main"><b>Empty slot</b> <span class="sub">Add a rival above</span></div></div>`).join("");
+  mixed.innerHTML=competitors.length?'<div class="empty"><b>No competitor posts yet.</b> They appear here once an account is connected.</div>':'<div class="empty"><b>Nothing to mix yet.</b> Add a competitor above.</div>';
 }
 function addCompetitor(){
   const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
   const name=g("comp-name");if(!name)return toast("Write the competitor name first");
   if(competitors.some(c=>c.name.toLowerCase()===name.toLowerCase()&&c.handle.toLowerCase()===g("comp-handle").toLowerCase()))return toast("That competitor is already in your list");
   competitors.push({id:uid(),name:name.slice(0,120),handle:g("comp-handle").slice(0,120),platform:g("comp-platform").slice(0,60)});
-  ["comp-name","comp-handle","comp-platform"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
+  ["comp-name","comp-handle"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
   saveCompetitors();renderCompetitors();toast("Competitor added: "+name);
 }
 function delCompetitor(id){competitors=competitors.filter(c=>numId(c.id)!==numId(id));saveCompetitors();renderCompetitors();}
@@ -5037,7 +5039,7 @@ async function applyTryIt(){
         +(parts.filter(x=>normTime(x)).length>24?". Only the first 24 times were saved":""));return;}
     if(e.target.id==="queue-slot-btn"){
       const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
-      if(!slots.length)return toast("Add queue times in Library first");
+      if(!slots.length)return toast("Add queue times in Settings first");
       const slotTz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
       const slotPlat=document.getElementById("p-platform").value;
       const slotAccount=(document.getElementById("p-account")||{}).value||"";
@@ -5057,7 +5059,7 @@ async function applyTryIt(){
         time=slots.find(t=>!taken.has(t)&&(dayOff>0||t>(nowTime.hour+":"+nowTime.minute)))||"";
         if(time)date=ds;
       }
-      if(!time)return toast("Every queue time that day already has a post. Add another time under Library, or set the date and time yourself");
+      if(!time)return toast("Every queue time that day already has a post. Add another time under Settings, or set the date and time yourself");
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
       if(document.getElementById("p-status").value==="draft")document.getElementById("p-status").value="ready";
       renderPreview();saveComposerDraft();toast("Queue time set: "+date+" "+time);return;}
@@ -5065,7 +5067,7 @@ async function applyTryIt(){
   function renderSlotHint(){
     const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
     const inp=document.getElementById("slot-times");if(inp&&!inp.value)inp.value=slots.join(", ");
-    const hint=document.getElementById("slot-hint");if(hint)hint.textContent="Queue times: "+slots.join(", ")+" (change in Library)";
+    const hint=document.getElementById("slot-hint");if(hint)hint.textContent="Queue times: "+slots.join(", ")+" (change in Settings)";
   }
   // 3) Media upload: sirf link tha, phone se photo chunna hi nahi tha
   const fileEl=document.getElementById("p-media-file");
@@ -5094,4 +5096,52 @@ async function applyTryIt(){
   const oDate=document.getElementById("o-date");
   if(oDate&&!oDate.value)oDate.value=karachiDate(); /* Cycle 21 (562) */
   applyTryIt();
+})();
+
+/* Deep-fix 2026-12-19: platform select icons, library tabs, slot time
+   inputs, file picker label. Rang ka matlab fix hai: lime growth,
+   coral attention, cyan info, pink AI, violet brand. */
+function paintPlatSelect(selId,icoId){
+  const sel=document.getElementById(selId),ico=document.getElementById(icoId);
+  if(!sel||!ico)return;
+  ico.innerHTML=platChip(sel.value||"Instagram");
+}
+function paintSlotTimes(){
+  const raw=store.get("sm-queue-slots",null);
+  const slots=Array.isArray(raw)?raw.filter(t=>/^\d{2}:\d{2}$/.test(t)).slice(0,5):["09:00","13:00","19:00"];
+  const inputs=[...document.querySelectorAll(".slot-time")];
+  inputs.forEach((el,i)=>{el.value=slots[i]||"";});
+  const hidden=document.getElementById("slot-times");
+  if(hidden)hidden.value=slots.join(", ");
+}
+(function deepFixWire(){
+  const comp=document.getElementById("comp-platform");
+  if(comp&&!comp.options.length)comp.innerHTML=PLATFORM_DEFS.map(d=>`<option>${esc(d.name)}</option>`).join("");
+  [["in-platform","in-platform-ico"],["a-platform","a-platform-ico"],["comp-platform","comp-platform-ico"]]
+    .forEach(([a,b])=>{const el=document.getElementById(a);if(el){paintPlatSelect(a,b);
+      el.addEventListener("change",()=>paintPlatSelect(a,b));}});
+  const wa=document.getElementById("wa-title-ico");
+  if(wa)wa.innerHTML=platChip("WhatsApp Business");
+  document.querySelectorAll("[data-libtab]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      document.querySelectorAll("[data-libtab]").forEach(x=>x.setAttribute("aria-pressed",String(x===btn)));
+      document.querySelectorAll(".libgroup").forEach(g=>{
+        g.style.display=g.dataset.libgroup===btn.dataset.libtab?"":"none";});
+    });});
+  const firstTab=document.querySelector('[data-libtab="bio"]');
+  if(firstTab)firstTab.click();
+  paintSlotTimes();
+  document.addEventListener("click",e=>{
+    if(e.target&&e.target.id==="slot-save"){
+      const vals=[...document.querySelectorAll(".slot-time")].map(el=>el.value).filter(Boolean);
+      const hidden=document.getElementById("slot-times");
+      if(hidden&&vals.length)hidden.value=vals.join(", ");
+    }
+  },true);
+  const fileEl=document.getElementById("p-media-file");
+  if(fileEl)fileEl.addEventListener("change",()=>{
+    const name=document.getElementById("p-media-name");
+    const f=fileEl.files&&fileEl.files[0];
+    if(name&&f)name.textContent=f.name;
+  });
 })();
