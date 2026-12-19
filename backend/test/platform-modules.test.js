@@ -33,12 +33,13 @@ const NEW_SECTIONS = [
 // piece at a time (docs/product/FEATURE-GAP.md). Every old pin below applies in full to a wired module. A module
 // that is not wired yet is listed under PENDING_* and the guard test checks it is really not loaded, so the two
 // lists cannot drift. Wiring a module means moving it from PENDING to WIRED, which switches on all pins for it.
-// Inbox and CRM piece: WhatsApp inbox, Contacts CRM, Campaigns.
-const WIRED_JS = ['whatsapp-inbox.js', 'contacts-crm.js', 'campaigns-ai.js'];
+// Inbox and CRM piece: WhatsApp inbox, Contacts CRM, Campaigns, Sites & Funnels.
+const WIRED_JS = ['whatsapp-inbox.js', 'contacts-crm.js', 'campaigns-ai.js', 'sites-funnels.js'];
 const WIRED_CSS = ['modules.css'];
 const WIRED_SECTIONS = [
   { id: 'contacts', icon: 'user-check', label: 'Contacts' },
   { id: 'campaigns', icon: 'megaphone', label: 'Campaigns & AI' },
+  { id: 'sites', icon: 'globe', label: 'Sites & Funnels' },
 ];
 const PENDING_JS = ALL_MODULE_JS_WITH_WA.filter((f) => !WIRED_JS.includes(f));
 const PENDING_CSS = NEW_CSS_ASSETS.filter((f) => !WIRED_CSS.includes(f) && f !== 'site-preview.css');
@@ -86,7 +87,8 @@ test('Platform static assets exist on disk, parse cleanly, and are wired in sw.j
     const content = fs.readFileSync(fullPath, 'utf8');
     assert.ok(content.trim().length > 0, `Asset is non-empty: ${asset}`);
   }
-  for (const asset of [...WIRED_CSS, ...WIRED_JS]) assert.ok(shellEntries.has(asset), `sw.js SHELL lists ./${asset}`);
+  // site-preview.css is loaded into the Sites preview iframe, not linked from index.html, so it only needs the SW precache.
+  for (const asset of [...WIRED_CSS, ...WIRED_JS, 'site-preview.css']) assert.ok(shellEntries.has(asset), `sw.js SHELL lists ./${asset}`);
 
   for (const jsFile of ALL_MODULE_JS_WITH_WA) {
     const code = read(jsFile);
