@@ -3187,3 +3187,76 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 @media(prefers-reduced-motion:reduce){.dp-pop{animation:none}}
 .field>.dp-wrap{display:flex;width:100%}
 .field>.dp-wrap>input[type="date"]{flex:1;width:100%;min-width:0}
+
+/* WhatsApp shared inbox (ported from the workspace build). */
+#s-whatsapp #wa-status.statusline{border:0;border-top:1px solid var(--color-border);border-radius:0;background:transparent;padding:var(--space-3) 0 0;margin-block:var(--space-3) 0}
+/* WhatsApp inbox: workspace reads, not a second dashboard. */
+.wa-inbox{margin-bottom:var(--space-5);min-width:0}
+.wa-inbox-head,.wa-inbox-tools{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;min-width:0}
+.wa-inbox-tools label{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);max-width:100%;min-width:0}
+.wa-inbox-tools select{width:auto;min-width:0;max-width:min(100%,220px)}
+.wa-inbox-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:0;margin-top:var(--space-4);border-top:1px solid var(--color-border)}
+.wa-inbox-grid[hidden],.wa-inbox [hidden]{display:none}
+.wa-inbox-grid>section{min-width:0;padding:var(--space-4) var(--space-4) var(--space-2) 0;border:0;border-radius:0}
+.wa-inbox-grid>section+section{padding:var(--space-4) 0 var(--space-2) var(--space-4);border-inline-start:1px solid var(--color-border)}
+.wa-inbox-grid h3,.wa-inbox-grid h4{margin:0 0 var(--space-2);font-size:var(--text-base);font-weight:var(--weight-semibold);overflow-wrap:anywhere}
+.wa-inbox-list,.wa-inbox-thread{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
+.wa-inbox-list button.ghost,
+.wa-inbox-list button{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--space-1) var(--space-2);width:100%;min-height:var(--control-touch);padding:var(--space-2) var(--space-3);text-align:start;overflow-wrap:anywhere}
+.wa-inbox-list button strong{flex:1 1 100%;min-width:0;color:var(--color-text)}
+.wa-inbox-list button[aria-current="true"]{border-color:var(--color-accent);background:var(--color-surface-raised)}
+.wa-inbox-thread li{padding:var(--space-3);border-radius:var(--radius-md);background:var(--color-surface-raised);overflow-wrap:anywhere}
+.wa-inbox-thread li p{margin:var(--space-1) 0 0;white-space:pre-wrap}
+.wa-inbox-message-meta{margin:0;color:var(--color-text-secondary);font-size:var(--text-sm)}
+@media(max-width:700px){
+  .wa-inbox-grid{grid-template-columns:minmax(0,1fr)}
+  .wa-inbox-grid>section{padding:var(--space-3) 0}
+  .wa-inbox-grid>section+section{padding:var(--space-4) 0 0;border-inline-start:0;border-top:1px solid var(--color-border)}
+}
+/* WhatsApp: keep the conversation desk and test boundary ahead of configuration. */
+#s-whatsapp .wa-inbox{margin-block:0 var(--space-5);padding-block-end:var(--space-4);border-block-end:1px solid var(--color-border)}
+#s-whatsapp .wa-inbox-head h2{font-size:var(--text-lg);margin:0}
+#s-whatsapp #wa-inbox-status{margin-block:var(--space-3);color:var(--color-text-secondary)}
+#s-whatsapp #wa-companion{margin-block:var(--space-4);border-block-end:1px solid var(--color-border);padding-block-end:var(--space-3)}
+#s-whatsapp #wa-companion > summary{font-weight:var(--weight-medium);color:var(--color-text);width:fit-content;min-block-size:var(--control-touch);align-content:center;cursor:pointer}
+#s-whatsapp #wa-companion > summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+#s-whatsapp #wa-companion .wa-setup{padding:var(--space-2) 0 0;margin-block-end:var(--space-4)}
+#s-whatsapp .wa-related{color:var(--color-text-secondary)}
+.wa-connection-methods {margin-block:var(--space-5);min-inline-size:0}
+.wa-connection-methods h2 {font-size:var(--text-lg);margin:0 0 var(--space-2)}
+.wa-method {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:var(--space-2) var(--space-4);padding-block:var(--space-3);border-block-end:1px solid var(--color-border)
+}
+.wa-method h3 {font-size:var(--text-base);margin:0;font-weight:var(--weight-medium)}
+.wa-method .hintline {margin:var(--space-1) 0 0}
+.wa-method button,.wa-back-to-list {min-block-size:var(--control-touch)}
+.wa-thread-more {flex:1 0 100%;min-inline-size:0}
+.wa-thread-options {
+  display:flex;align-items:flex-end;flex-wrap:wrap;gap:var(--space-2);padding-block-end:var(--space-2)
+}
+.wa-thread-options label {display:grid;gap:var(--space-1);max-inline-size:100%}
+.wa-thread-options :is(button,select) {min-block-size:var(--control-touch)}
+.wa-inbox .wa-back-to-list {display:none;color:var(--color-accent-hover)}
+.wa-inbox .wa-inbox-list {gap:0}
+.wa-inbox .wa-inbox-list li + li {border-block-start:1px solid var(--color-border)}
+.wa-inbox .wa-inbox-list button[data-conversation] {
+  border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;
+  padding:var(--space-3) var(--space-2)
+}
+.wa-inbox .wa-inbox-list button[data-conversation]:is(:hover,[aria-current="true"]) {background:var(--color-surface-raised)}
+.wa-inbox .wa-inbox-list button[data-conversation][aria-current="true"] {border-inline-start-color:var(--color-accent)}
+@media(max-width:700px){
+  .wa-inbox:not([data-thread-view="open"]) .wa-thread-pane {display:none}
+  .wa-inbox[data-thread-view="open"] :is(.wa-list-pane,.wa-triage-bar) {display:none}
+  .wa-inbox[data-thread-view="open"] .wa-thread-pane {border-block-start:0}
+  .wa-inbox .wa-back-to-list {display:inline-flex;margin-block-end:var(--space-2);padding-inline:0;align-items:center}
+}
+.wa-inbox #wa-back-to-list{min-height:var(--control-touch)}
+.wa-inbox #wa-inbox-thread-title{scroll-margin-block:112px 88px}
+.wa-inbox .wa-thread-bar{background:transparent;border:0;padding-inline:0;box-shadow:none}
+.wa-inbox .wa-thread-extra{margin-block-start:var(--space-2);border-block-start:1px solid var(--color-border)}
+.wa-inbox .wa-thread-extra:has(> div[hidden]){display:none}
+.wa-inbox .wa-thread-extra > summary{cursor:pointer;min-block-size:var(--control-touch);align-content:center;font-weight:var(--weight-medium)}
+.wa-inbox .wa-thread-extra > summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.wa-inbox .wa-thread-extra > div{background:transparent;border:0;padding-inline:0;margin-block:0 var(--space-2)}

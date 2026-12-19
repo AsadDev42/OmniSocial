@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="design-tokens.css">
 <link rel="stylesheet" href="preview.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="modules.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -470,31 +471,10 @@
     <div class="list" id="comp-mixed"></div>
   </section>
 
-  <section id="s-whatsapp" class="section">
-    <h2 class="pagetitle"><span class="plat-select-ico wa-title-ico" id="wa-title-ico" aria-hidden="true"></span>WhatsApp</h2>
-    <p class="sub">Reply to customers from one inbox. Premium add-on.</p>
-    <div class="panel mb6">
-      <div class="fwmed">Connection</div>
-      <p class="sub mb3" id="wa-status" role="status">Not connected. QR scan and Meta API connection need the deployed backend.</p>
-      <div class="row">
-        <button type="button" class="btn" data-act="whatsappConnect" data-ev="click" data-args='["qr"]'>Connect by QR scan</button>
-        <button type="button" class="ghost" data-act="whatsappConnect" data-ev="click" data-args='["meta"]'>Connect with Meta API</button>
-      </div>
-    </div>
-    <h2 class="sectitle">Agent settings</h2>
-    <div class="panel formcard">
-    <div class="row mb4">
-      <div class="grow200"><label class="flabel" for="wa-agent">Agent name</label><input id="wa-agent" aria-label="Agent name" placeholder="Name customers see"></div>
-      <div><label class="flabel" for="wa-limit">Daily message limit</label><input id="wa-limit" type="number" min="1" max="10000" inputmode="numeric" aria-label="Daily message limit" placeholder="e.g. 200" class="w170"></div>
-    </div>
-    <div class="row mb4">
-      <div class="grow200"><label class="flabel" for="wa-welcome">Welcome message</label><textarea id="wa-welcome" rows="2" aria-label="Welcome message" placeholder="Hello! Thanks for messaging us."></textarea></div>
-      <div class="grow200"><label class="flabel" for="wa-away">Away message</label><textarea id="wa-away" rows="2" aria-label="Away message" placeholder="We are away right now."></textarea></div>
-    </div>
-    <div class="row"><button type="button" class="btn" data-act="saveWhatsapp" data-ev="click">Save settings</button></div>
-    </div>
-    <p class="sub">A person can take over any chat. Applies when WhatsApp is live.</p>
-  </section>
+  <section id="s-whatsapp" class="section"><div id="wa-inbox-mount"></div></section>
+
+  <section id="s-contacts" class="section"></section>
+  <section id="s-campaigns" class="section"></section>
 
   <section id="s-team" class="section">
     <h2 class="pagetitle">My team</h2>
@@ -754,5 +734,8 @@
 
 <script src="vendor/gsap.min.js" defer></script>
 <script src="app.js" defer></script>
+<script src="whatsapp-inbox.js" defer></script>
+<script src="contacts-crm.js" defer></script>
+<script src="campaigns-ai.js" defer></script>
 </body>
 </html>

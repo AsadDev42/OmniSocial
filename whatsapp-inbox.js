@@ -1124,7 +1124,7 @@
       mine.add("owner");
     }
     try {
-      const emps = JSON.parse(localStorage.getItem("sm-employees") || "[]");
+      const emps = JSON.parse(localStorage.getItem("sm-assignees") || "[]");
       if (Array.isArray(emps)) {
         const named = emps.filter(e => e && typeof e.name === "string" && e.name.trim());
         for (const e of named) {
@@ -1219,7 +1219,7 @@
     assignSel.disabled = false;
     const names = new Set();
     try {
-      const emps = JSON.parse(localStorage.getItem("sm-employees") || "[]");
+      const emps = JSON.parse(localStorage.getItem("sm-assignees") || "[]");
       if (Array.isArray(emps)) emps.forEach(e => { if (e && e.name) names.add(e.name); });
     } catch {}
     if (typeof backend === "object" && backend.email) names.add(backend.email);

@@ -917,6 +917,11 @@ function renderNavCounts(){
   setCount("nav-composer",String(draft).trim()?"draft saved":"");
 }
 
+/* Contacts and Campaigns rows: built here so index.html stays under its byte budget. Icons come from the shared sprite. */
+[["whatsapp","contacts","Contacts","user-check"],["competitors","campaigns","Campaigns & AI","megaphone"]].forEach(([after,id,label,icon])=>{
+  const ref=document.querySelector('#nav button[data-s="'+after+'"]');if(!ref||document.getElementById("nav-"+id))return;
+  ref.insertAdjacentHTML("afterend",'<button type="button" data-s="'+id+'" title="'+label.replace("&","&amp;")+'"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#'+icon+'"/></svg>'+label.replace("&","&amp;")+'<span class="count" id="nav-'+id+'"></span></button>');
+});
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(!b.dataset.s)return; /* Inbox/Settings jump entries: document handler opens the real section */
@@ -934,7 +939,12 @@ document.getElementById("nav").addEventListener("click",e=>{
   swapSection();
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,assistant:renderAssistant,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),campaigns:()=>window.OmniCampaigns?.render(),inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+  if(b.dataset.s==="whatsapp"){
+    if(cleanWaUrl(store.get("sm-whatsapp-url","")))checkWhatsApp();
+    else paintWaStatus("Status not checked. Save a companion URL or choose Check again to test "+WA_DEFAULT_URL+".",null,"unchecked");
+    window.OmniWhatsAppInbox?.enter();
+  }else window.OmniWhatsAppInbox?.leave();
   if(b.dataset.s==="connect")loadConnections();
   if(b.dataset.s==="team")loadTeam();
   if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();}
@@ -2412,10 +2422,12 @@ async function loadWorkspaces(){
   return workspaces;
 }
 async function switchWorkspace(id){
+  window.OmniWhatsAppInbox?.leave();
   workspaceId=+id||null;
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
   await loadTeam();await loadConnections();
+  if(document.getElementById("s-whatsapp")?.classList.contains("active"))void window.OmniWhatsAppInbox?.enter();
 }
 async function mergeTeamPosts(){
   const seq=++loadSeq.merge;
@@ -3276,13 +3288,22 @@ function copyBio(){
   copyText(rows.map(b=>b.name+": "+b.url).join("\n"),
     "Full list copied"+(rows.length<bio.length?". "+plural(bio.length-rows.length,"invalid link","invalid links")+" skipped":""));
 }
+/* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
+const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz",
+  "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads",
+  "sm-wa-saved-replies","sm-wa-thread-meta"];
+function readPersonalBackupSnapshot(){
+  const extra={};
+  BACKUP_EXTRA_KEYS.filter(k=>{try{return localStorage.getItem(k)!==null;}catch(e){return false;}}).forEach(k=>{
+    try{extra[k]=JSON.parse(localStorage.getItem(k));}catch(e){}});
+  return extra;
+}
 function exportData(){
   const a=document.createElement("a");
   let theme="";try{theme=localStorage.getItem("sm-theme")||""}catch(e){}
   /* Cycle 15 (412): apnay add kiye accounts, naam ki tabdeeli,
      queue waqt aur timezone bhi backup mein jatay hain */
-  const extra={};["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz"].forEach(k=>{
-    try{const v=localStorage.getItem(k);if(v!==null)extra[k]=JSON.parse(v);}catch(e){}});
+  const extra=readPersonalBackupSnapshot();
   a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),employees:members,posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,extra:extra,settings:{theme:theme,backendUrl:backend.url||"",backendEmail:backend.email||""}},null,2)],{type:"application/json"}));
   a.download="omnisocial-backup-"+karachiDate()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}renderBackupNote();toast("Backup downloaded"); /* Cycle 24 (646): backup tareekh Karachi par hai */
 }
@@ -3291,6 +3312,59 @@ function renderBackupNote(){const el=document.getElementById("backup-note");if(!
   el.textContent=!last?"No backup yet. Export one today.":
     daysSince(last)>=7?"Last backup was on "+last+". Export again.":
     "Last backup taken on "+last+".";}
+/* Module data from a backup file: known keys only, right shape, size caps, no script URLs or prototype keys. Self-contained on purpose. */
+function validateBackupPreferences(extra){
+  const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
+  const badKeys=new Set(["__proto__","constructor","prototype"]);
+  const badUrl=/^\s*(?:javascript|vbscript|file):|^\s*data:\s*(?!image\/(?:png|jpeg|webp|gif);base64,)/i;
+  const urlKeys=new Set(["url","src","thumbSrc","media","formAction","href","website","link","avatar"]);
+  const strip=(t,max)=>String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").slice(0,max);
+  const clean=(val,depth,hint)=>{
+    if(depth>8)return undefined;
+    if(val===null||typeof val==="boolean")return val;
+    if(typeof val==="number")return Number.isFinite(val)?val:0;
+    if(typeof val==="string"){
+      const big=["customHtml","customCss","customJs","thumbSrc","src"].includes(hint);
+      const text=strip(val,big?120000:8000);
+      return urlKeys.has(hint)&&badUrl.test(text)?"":text;}
+    if(Array.isArray(val)){const out=[];
+      for(let i=0;i<val.length&&i<(depth===0?2000:200);i++){const item=clean(val[i],depth+1,"");if(item!==undefined)out.push(item);}
+      return out;}
+    if(isObj(val)){const out={};let n=0;
+      for(const [k,v] of Object.entries(val)){if(badKeys.has(k)||n>=(depth===0?500:64))continue;
+        const item=clean(v,depth+1,k);if(item!==undefined){out[k]=item;n++;}}
+      return out;}
+    return undefined;};
+  const safeCount=n=>{const num=Number(n);return Number.isSafeInteger(num)&&num>=0?num:0;};
+  const cleanSites=list=>list.map(raw=>{
+    const proj=clean(raw,1,"");if(!isObj(proj))return null;
+    if(Object.hasOwn(proj,"kind")&&!["website","funnel","bio"].includes(proj.kind))proj.kind="website";
+    if(Object.hasOwn(proj,"accent")&&!/^#[0-9a-f]{6}$/i.test(String(proj.accent||"")))proj.accent="#6d28d9";
+    if(Array.isArray(proj.versions))proj.versions=proj.versions.filter(isObj).slice(0,50).map((ver,i)=>({...ver,num:Number.isSafeInteger(Number(ver.num))&&Number(ver.num)>0?Number(ver.num):i+1}));
+    if(Array.isArray(proj.pages))proj.pages=proj.pages.filter(isObj).slice(0,30).map(pg=>{
+      const next={...pg};
+      if(Object.hasOwn(next,"mode")&&next.mode!=="code")next.mode="visual";
+      if(Object.hasOwn(next,"leads"))next.leads=safeCount(next.leads);
+      if(isObj(next.ab)){const ab={...next.ab};
+        if(Object.hasOwn(ab,"active")&&ab.active!=="B")ab.active="A";
+        if(isObj(ab.leads))ab.leads={A:safeCount(ab.leads.A),B:safeCount(ab.leads.B)};
+        next.ab=ab;}
+      return next;});
+    return proj;}).filter(Boolean);
+  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-wa-local-threads":200,"sm-wa-saved-replies":100};
+  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500};
+  const out={};
+  for(const [k,value] of Object.entries(isObj(extra)?extra:{})){
+    if(Object.hasOwn(listCaps,k)){
+      if(!Array.isArray(value)||value.length>listCaps[k]||!value.every(isObj))continue;
+      out[k]=k==="sm-sites"?cleanSites(value):value.map(item=>clean(item,1,"")).filter(isObj);
+    }else if(Object.hasOwn(mapCaps,k)){
+      if(!isObj(value)||Object.keys(value).length>mapCaps[k])continue;
+      out[k]=clean(value,0,"")||{};
+    }
+  }
+  return out;
+}
 function importData(input){
   const file=input.files[0];input.value="";
   if(!file)return;
@@ -3374,6 +3448,10 @@ function importData(input){
           :k==="sm-tz"?normTz38(d.extra[k]):d.extra[k]; /* Cycle 38 (920) */
         try{localStorage.setItem(k,JSON.stringify(extraVal));extraApplied=true;}catch(e){}}});
     }
+    const modulePrefs=validateBackupPreferences(d.extra);
+    Object.entries(modulePrefs).forEach(([k,v])=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}});
+    if(Object.keys(modulePrefs).length){window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniWhatsAppInbox?.refresh?.();
+      window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();}
     resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
     clearComposerDraftStorage();paintDraftState();
     renderAll();toast("Data imported: "+counts+(extraApplied?". Refresh the page to apply accounts and queue times":"")); /* Cycle 15 (412) */
@@ -4103,12 +4181,14 @@ async function backendAuthInner(mode){
   }catch(e){beStatus("Failed: "+e.message);toast(e.message);}
 }
 async function backendLogout(){
+  window.OmniWhatsAppInbox?.leave();
   // Issue 74: server par bhi token band, saaray devices se logout
   if(backend.token&&backend.url){try{await beFetch("/api/auth/logout",{method:"POST",body:"{}"});}catch(e){}}
   backend.token="";beSave();connected={};store.set("sm-connected",connected); /* Cycle 14 (387) */
   try{localStorage.removeItem("sm-sync-hashes")}catch(e){}
   connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
   syncIdle();renderConnect();renderTeam();paintSyncBanner(true);
+  if(document.getElementById("s-whatsapp")?.classList.contains("active"))void window.OmniWhatsAppInbox?.enter();
   beStatus("Logged out of the backend. Local data is unchanged");toast("Logged out of the backend");}
 async function changePassword(btn){
   if(!backend.token)return toast("Log in to the backend first");
@@ -4392,13 +4472,158 @@ async function backendPullInner(){
     .finally(()=>{healthBusy=false;});
   }},120000);
 })();
+/* ---- WhatsApp: shared inbox (whatsapp-inbox.js mounts at #wa-inbox-mount) and the companion service address ---- */
+const WA_DEFAULT_URL="http://localhost:4000";
+const WA_LOCAL_HOSTS=["localhost","127.0.0.1"];
+function cleanWaUrl(v){
+  try{const u=new URL(String(v||"").trim());
+    if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.href.includes("?")||u.href.includes("#"))return "";
+    if(u.protocol==="http:"&&!["localhost","127.0.0.1"].includes(u.hostname))return "";
+    return u.origin+u.pathname.replace(/\/+$/,"");}catch(e){return "";}
+}
+function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_URL;}
+/* The page is built here, not in index.html, to keep that file under its byte budget. The inbox itself mounts at #wa-inbox-mount. */
+(function buildWhatsappPage(){
+  const sec=document.getElementById("s-whatsapp"),mount=document.getElementById("wa-inbox-mount");if(!sec||!mount)return;
+  mount.insertAdjacentHTML("beforebegin",'<h2 class="pagetitle"><span class="plat-select-ico wa-title-ico" id="wa-title-ico" aria-hidden="true"></span>WhatsApp</h2>'
+    +'<p class="sub">Read and reply to customer conversations in one shared inbox. Premium add-on.</p>');
+  const card=(t,d)=>'<div class="item"><div class="main"><div class="title">'+t+'</div><div class="desc">'+d+'</div></div></div>';
+  sec.insertAdjacentHTML("beforeend",
+    '<details id="wa-companion" class="wa-companion"><summary>Companion service setup</summary>'
+    +'<div class="wa-setup" data-wa-state="unchecked"><div class="wa-setup-head"><div><h2>Check service</h2>'
+    +'<p class="hintline">Saving this URL checks service reachability only. It does not connect the workspace inbox or verify your WhatsApp number.</p></div>'
+    +'<div id="wa-ready-action"></div></div>'
+    +'<div class="row row-end"><div class="grow2-200"><label class="flabel" for="wa-url">Service URL</label>'
+    +'<input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="WhatsApp service URL" placeholder="http://localhost:4000"></div>'
+    +'<button type="button" class="btn" data-act="saveWhatsAppUrl" data-ev="click" data-args=\'["$this"]\'>Save and check</button>'
+    +'<button type="button" class="ghost" data-act="checkWhatsApp" data-ev="click" data-args=\'["$this"]\'>Check again</button></div>'
+    +'<div class="desc statusline" id="wa-status" role="status">Status not checked</div><div class="list" id="wa-facts"></div></div>'
+    +'<details class="wa-guide" id="wa-setup-guide"><summary>Set up the WhatsApp tool</summary><ol class="steps">'
+    +'<li>In a terminal, open the tool folder: <code>cd whatsapp-tool</code></li>'
+    +'<li><code>npm install</code>, then <code>npm run build</code></li>'
+    +'<li>Copy <code>apps/api/.env.example</code> to <code>apps/api/.env</code> and set <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code> and <code>JWT_SECRET</code> in that file</li>'
+    +'<li><code>npm start</code>. The dashboard opens at <code>http://localhost:4000</code>.</li>'
+    +'<li>Ask the OmniSocial server administrator to bind the companion installation to the selected workspace. Keep the service key on the server, never in the browser.</li>'
+    +'<li>In the companion dashboard, connect and verify your WhatsApp Business number through Meta Cloud API before using live messaging.</li></ol>'
+    +'<div id="wa-manual-action"><a class="ghost" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a></div></details>'
+    +'<details class="wa-guide"><summary>What the companion inbox can do</summary><div class="list">'
+    +card("Owner inbox","Once the workspace is set up, authorized teammates can read and reply above. Use the companion dashboard for orders and automation settings.")
+    +card("Reply drafts","In draft mode, approve replies before they are sent.")
+    +card("Shopping in chat","Customers can browse products and build a cart in WhatsApp. Orders need your confirmation.")
+    +card("Payment review","Compare the payment screenshot against the order amount and time. Orders need approval.")
+    +card("Voice notes and photos","Review voice notes and match photos to your catalog.")
+    +card("Manual takeover","Taking over pauses automation. A manual reply does not resume it. Resume allows the companion\u2019s configured rules again.")
+    +card("Reply language","Set the reply language in the companion dashboard.")
+    +'</div></details><p class="sub">Service reachability does not confirm a connected number or message delivery. See <code>whatsapp-tool/README.md</code> for details.</p></details>'
+    +'<details class="wa-companion"><summary>Agent preferences on this device</summary><div class="panel formcard">'
+    +'<div class="row mb4"><div class="grow200"><label class="flabel" for="wa-agent">Agent name</label><input id="wa-agent" aria-label="Agent name" placeholder="Name customers see"></div>'
+    +'<div><label class="flabel" for="wa-limit">Daily message limit</label><input id="wa-limit" type="number" min="1" max="10000" inputmode="numeric" aria-label="Daily message limit" placeholder="e.g. 200" class="w170"></div></div>'
+    +'<div class="row mb4"><div class="grow200"><label class="flabel" for="wa-welcome">Welcome message</label><textarea id="wa-welcome" rows="2" aria-label="Welcome message" placeholder="Hello! Thanks for messaging us."></textarea></div>'
+    +'<div class="grow200"><label class="flabel" for="wa-away">Away message</label><textarea id="wa-away" rows="2" aria-label="Away message" placeholder="We are away right now."></textarea></div></div>'
+    +'<div class="row"><button type="button" class="btn" data-act="saveWhatsapp" data-ev="click">Save settings</button></div></div>'
+    +'<p class="sub">A person can take over any chat. These preferences apply when the WhatsApp service is live.</p></details>'
+    +'<p class="wa-related"><button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["inbox"]\'>Go to Manual inbox</button> <span class="meta-text">For DMs and comments you log by hand.</span></p>');
+})();
+function paintWaStatus(text,facts,state="unavailable"){
+  const panel=document.querySelector(".wa-setup");
+  if(panel){
+    panel.dataset.waState=state;
+    panel.querySelector('[data-act="saveWhatsAppUrl"]').disabled=state==="checking";
+    panel.querySelector('[data-act="checkWhatsApp"]').disabled=state==="checking"||state==="unsaved";
+  }
+  const action=document.getElementById("wa-open");
+  const location=document.getElementById(state==="reachable"?"wa-ready-action":"wa-manual-action");
+  if(action){
+    action.hidden=state==="unsaved";
+    if(location&&action.parentElement!==location)location.append(action);
+  }
+  const st=document.getElementById("wa-status"),box=document.getElementById("wa-facts");
+  if(st)st.textContent=text;
+  if(box)box.innerHTML=(facts||[]).length?`<dl class="facts">${facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:"";
+}
+let waCheckSeq=0;
+const waUrlField=document.getElementById("wa-url");
+function waServiceAddressEdited(){
+  const raw=waUrlField.value.trim();
+  return (raw?cleanWaUrl(raw):WA_DEFAULT_URL)!==waUrl();
+}
+function paintWaServiceAddressEdit(){
+  const state=document.querySelector(".wa-setup").dataset.waState;
+  if(waServiceAddressEdited()){
+    if(state!=="unsaved"){
+      waCheckSeq++;
+      paintWaStatus("Service URL changed. Choose Save and check to test this address.",null,"unsaved");
+    }
+  }else if(state==="unsaved"){
+    paintWaStatus("Saved service URL restored. Choose Check again to test it.",null,"unchecked");
+  }
+}
+waUrlField.addEventListener("input",paintWaServiceAddressEdit);
+waUrlField.addEventListener("change",paintWaServiceAddressEdit);
+async function checkWhatsApp(){
+  if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
+  const base=waUrl(),seq=++waCheckSeq;
+  const open=document.getElementById("wa-open");
+  if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
+  paintWaStatus("Checking…",null,"checking");
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5000);
+  try{
+    const r=await fetch(base+"/ready",{signal:ctl.signal,cache:"no-store"});
+    const d=await r.json().catch(()=>null);
+    if(seq!==waCheckSeq)return;
+    if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
+    if(d?.service!=="whatsapp-automation-tool-api"||!["live","stub"].includes(d.mode)||!["ready","not_ready"].includes(d.status)){
+      paintWaStatus("The address did not return a WhatsApp readiness response. Check the service base URL and try again.");
+      return;
+    }
+    if(!r.ok||d.status!=="ready"){
+      paintWaStatus("WhatsApp service is not ready. Check the service and database, then try again.");
+      return;
+    }
+    const live=d.mode==="live",checks=d.checks||{};
+    const warnings=Array.isArray(d.configWarnings)?d.configWarnings.filter(w=>typeof w==="string").slice(0,3):[];
+    paintWaStatus(
+      live?"Service is ready. Meta Cloud API settings are present; the number and message delivery are not verified.":"Service is ready in test mode. No live WhatsApp messages are sent.",
+      [["Mode",live?"Cloud API configured":"Test mode"],
+       ["Database",({ok:"OK",memory:"In-memory only; restarting clears data",error:"Error"})[checks.database]||"Unknown"],
+       ["AI assistant",({fixture:"Sample replies only",live:"Live assistant configured",off:"Off"})[checks.aiMode]||"Unknown"],
+       ["Store",checks.storeBackend==="fixture"?"Sample products only":(["http","shopify","woocommerce","live"].includes(checks.storeBackend)?"Store configured; availability not checked":"Unknown")],
+       ["Reply approval","Check the reply approval settings in the companion dashboard."]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])),"reachable");
+  }catch(e){
+    if(seq!==waCheckSeq)return;
+    if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
+    paintWaStatus("Service unavailable ("+base+"). Check the address and make sure the service is running, then try again.");
+  }finally{clearTimeout(timer);}
+}
+function saveWhatsAppUrl(){
+  const el=document.getElementById("wa-url"),raw=el.value.trim(),clean=cleanWaUrl(raw);
+  if(raw&&!clean){el.focus();return toast("Use an HTTPS base URL or local HTTP (localhost or 127.0.0.1), without a login, query or fragment.");}
+  if(!store.set("sm-whatsapp-url",clean))return;
+  el.value=clean||WA_DEFAULT_URL;
+  toast(clean?"Service URL saved.":"Default service URL restored.");
+  return checkWhatsApp();
+}
+function renderWhatsapp(){
+  const s=store.get("sm-whatsapp",{});const set=(id,val)=>{const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=val||"";};
+  set("wa-agent",s.agent);set("wa-limit",s.limit);set("wa-welcome",s.welcome);set("wa-away",s.away);
+  const base=waUrl(),url=document.getElementById("wa-url");
+  if(url&&document.activeElement!==url&&document.querySelector(".wa-setup")?.dataset.waState!=="unsaved")url.value=base;
+  const open=document.getElementById("wa-open");
+  if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
+}
+function saveWhatsapp(){
+  const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
+  const limit=Math.min(10000,Math.max(0,parseInt(g("wa-limit"),10)||0));
+  store.set("sm-whatsapp",{agent:g("wa-agent").slice(0,80),limit:limit||"",welcome:g("wa-welcome").slice(0,1000),away:g("wa-away").slice(0,1000)});
+  toast("WhatsApp settings saved. They apply when the WhatsApp service is live.");
+}
 function renderAll(){
   // Cycle 6 (124): saaray section har dafa nahi bante, sirf khula wala
   renderBackupNote();renderNavCounts();updateCount();renderPreview();updateBulkCount();
   const active=document.querySelector(".section.active");
   const name=active?active.id.replace("s-",""):"dashboard";
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,inbox:renderInbox,competitors:renderCompetitors,whatsapp:renderWhatsapp,
+    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,inbox:renderInbox,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),campaigns:()=>window.OmniCampaigns?.render(),
     library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[name]||(()=>{}))();
 }
 renderAll();
@@ -4637,7 +4862,7 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
 const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["inbox","Inbox"],["accounts","Accounts"],["connect","Connect a platform"],
-  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"],["settings","Settings"]];
+  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["contacts","Contacts"],["campaigns","Campaigns & AI"],["team","My team"],["library","Library"],["settings","Settings"]];
 function syncBottom(name){
   document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
     b.classList.toggle("active",b.dataset.s===name));
@@ -4665,7 +4890,7 @@ function cmdData(){
   const items=[];
   [["dashboard","Today"],["assistant","AI assistant"],["composer","Write a new post"],["queue","Queue"],["calendar","Calendar"],
    ["outreach","Brand outreach"],["accounts","My accounts"],["connect","Connect accounts"],
-   ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"]]
+   ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["contacts","Contacts"],["campaigns","Campaigns & AI"],["team","My team"],["library","Library"]]
    .forEach(([s,l])=>items.push({label:l,where:"Section",run:()=>openSection(s)}));
   items.push({label:"Inbox",where:"Section",run:()=>goInbox()});
   items.push({label:"Settings",where:"Section",run:()=>goSettings()});
@@ -4935,6 +5160,10 @@ function closeDialog(id){const d=document.getElementById(id);if(d)d.close();}
 function closeAndOpen(id,section){closeDialog(id);openSection(section);}
 function goInbox(){openSection("inbox");}
 function goSettings(){openSection("settings");}
+/* Opens Settings; with true it also focuses the first backend sign-in field. Used by the WhatsApp inbox sign-in prompt. */
+function openSettings(focusSignIn=false){openSection("settings");
+  if(focusSignIn===true)requestAnimationFrame(()=>{const input=document.getElementById("be-url");
+    if(input&&input.getClientRects().length){input.scrollIntoView({block:"center",behavior:"instant"});input.focus({preventScroll:true});}});}
 function closeAndInbox(id){closeDialog(id);goInbox();}
 function closeAndCmd(id){closeDialog(id);openCmd();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
@@ -4961,21 +5190,6 @@ function addCompetitor(){
   saveCompetitors();renderCompetitors();toast("Competitor added: "+name);
 }
 function delCompetitor(id){competitors=competitors.filter(c=>numId(c.id)!==numId(id));saveCompetitors();renderCompetitors();}
-function renderWhatsapp(){
-  const s=store.get("sm-whatsapp",{});const set=(id,val)=>{const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=val||"";};
-  set("wa-agent",s.agent);set("wa-limit",s.limit);set("wa-welcome",s.welcome);set("wa-away",s.away);
-}
-function saveWhatsapp(){
-  const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
-  const limit=Math.min(10000,Math.max(0,parseInt(g("wa-limit"),10)||0));
-  store.set("sm-whatsapp",{agent:g("wa-agent").slice(0,80),limit:limit||"",welcome:g("wa-welcome").slice(0,1000),away:g("wa-away").slice(0,1000)});
-  toast("WhatsApp settings saved. They apply when the WhatsApp service is live.");
-}
-function whatsappConnect(kind){
-  const el=document.getElementById("wa-status");
-  if(el)el.textContent=(kind==="qr"?"QR scan":"Meta API")+" connection needs the deployed backend. Nothing was connected from this page.";
-  toast("WhatsApp is not connected yet. The backend must be deployed first.");
-}
 /* Team members on this device: add, edit, remove, assign posts */
 /* Clean a list of team members from storage or a backup file: valid shape, unique ids, bounded text */
 function sanitizeMembers(list){const seen=new Set(),out=[];
@@ -5202,7 +5416,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,whatsappConnect,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

@@ -29,6 +29,20 @@ const NEW_SECTIONS = [
   { id: 'sites', icon: 'globe' },
   { id: 'campaigns', icon: 'megaphone' },
 ];
+// NOTE (2026-12-20 port): the English-only rewrite left these modules dormant on disk. They are wired back one
+// piece at a time (docs/product/FEATURE-GAP.md). Every old pin below applies in full to a wired module. A module
+// that is not wired yet is listed under PENDING_* and the guard test checks it is really not loaded, so the two
+// lists cannot drift. Wiring a module means moving it from PENDING to WIRED, which switches on all pins for it.
+// Inbox and CRM piece: WhatsApp inbox, Contacts CRM, Campaigns.
+const WIRED_JS = ['whatsapp-inbox.js', 'contacts-crm.js', 'campaigns-ai.js'];
+const WIRED_CSS = ['modules.css'];
+const WIRED_SECTIONS = [
+  { id: 'contacts', icon: 'user-check', label: 'Contacts' },
+  { id: 'campaigns', icon: 'megaphone', label: 'Campaigns & AI' },
+];
+const PENDING_JS = ALL_MODULE_JS_WITH_WA.filter((f) => !WIRED_JS.includes(f));
+const PENDING_CSS = NEW_CSS_ASSETS.filter((f) => !WIRED_CSS.includes(f) && f !== 'site-preview.css');
+const PENDING_SECTIONS = NEW_SECTIONS.filter((x) => !WIRED_SECTIONS.some((w) => w.id === x.id));
 const NEW_BACKUP_KEYS = [
   'sm-contacts',
   'sm-competitors',
@@ -71,21 +85,29 @@ test('Platform static assets exist on disk, parse cleanly, and are wired in sw.j
     assert.ok(fs.existsSync(fullPath), `Asset exists on disk: ${asset}`);
     const content = fs.readFileSync(fullPath, 'utf8');
     assert.ok(content.trim().length > 0, `Asset is non-empty: ${asset}`);
-    assert.ok(shellEntries.has(asset), `sw.js SHELL lists ./${asset}`);
   }
+  for (const asset of [...WIRED_CSS, ...WIRED_JS]) assert.ok(shellEntries.has(asset), `sw.js SHELL lists ./${asset}`);
 
   for (const jsFile of ALL_MODULE_JS_WITH_WA) {
     const code = read(jsFile);
     assert.doesNotThrow(() => new vm.Script(code, { filename: jsFile }), `JS syntax check passes: ${jsFile}`);
+  }
+  for (const jsFile of WIRED_JS) {
     assert.match(
       html,
       new RegExp(`<script\\s+src="${jsFile.replace('.', '\\.')}"\\s+defer></script>`),
       `index.html loads deferred script ${jsFile}`
     );
   }
+  // Guard: a module that is not wired must not be loaded, or it belongs in WIRED_* above.
+  for (const jsFile of PENDING_JS) {
+    assert.doesNotMatch(html, new RegExp(`<script[^>]+src="${jsFile.replace('.', '\\.')}"`), `${jsFile} is loaded: move it from PENDING to WIRED`);
+  }
+  for (const cssFile of PENDING_CSS) {
+    assert.doesNotMatch(html, new RegExp(`<link[^>]+href="${cssFile.replace('.', '\\.')}"`), `${cssFile} is linked: move it from PENDING to WIRED`);
+  }
 
   assert.match(html, /<link\s+rel="stylesheet"\s+href="modules\.css">/, 'index.html links modules.css');
-  assert.match(html, /<link\s+rel="stylesheet"\s+href="shell-chrome\.css">/, 'index.html links shell-chrome.css');
   assert.doesNotMatch(
     html,
     /<link\s+rel="stylesheet"\s+href="site-preview\.css">/,
@@ -205,22 +227,24 @@ test('vendor/design/lucide-nav.svg defines all 4 new nav icons and every sprite 
   const html = read('index.html');
   const symbols = new Set([...svg.matchAll(/<symbol\s+id="([^"]+)"/g)].map((m) => m[1]));
 
-  for (const { icon } of NEW_SECTIONS) {
-    assert.ok(symbols.has(icon), `lucide-nav.svg defines <symbol id="${icon}">`);
-    assert.ok(
-      html.includes(`vendor/design/lucide-nav.svg#${icon}`),
-      `index.html references lucide-nav.svg#${icon}`
-    );
+  for (const { icon } of NEW_SECTIONS) assert.ok(symbols.has(icon), `lucide-nav.svg defines <symbol id="${icon}">`);
+  // index.html is at its byte budget, so app.js builds the wired nav rows from the sprite (see MODULE nav rows).
+  const appSrc = read('app.js');
+  assert.ok(appSrc.includes('vendor/design/lucide-nav.svg#'), 'app.js builds nav icons from the sprite');
+  for (const { id, icon, label } of WIRED_SECTIONS) {
+    assert.ok(appSrc.includes(`,"${id}","${label}","${icon}"]`), `app.js nav row for ${id} uses lucide-nav.svg#${icon}`);
   }
 
-  const referenced = [...html.matchAll(/vendor\/design\/lucide-nav\.svg#([a-z0-9-]+)/g)].map((m) => m[1]);
-  assert.ok(referenced.length >= NEW_SECTIONS.length, 'index.html references lucide-nav.svg sprite symbols');
+  const referenced = [...html.matchAll(/vendor\/design\/lucide-nav\.svg#([a-z0-9-]+)/g)].map((m) => m[1])
+    .concat(WIRED_SECTIONS.map((w) => w.icon));
+  assert.ok(referenced.length >= WIRED_SECTIONS.length, 'the app references lucide-nav.svg sprite symbols');
   const missing = [...new Set(referenced.filter((id) => !symbols.has(id)))];
   assert.deepEqual(missing, [], `All sprite icon references resolve in lucide-nav.svg (missing: ${missing.join(', ')})`);
 });
 
-test('index.html mounts all 4 new nav buttons, mobile #more-sheet entries, and section containers', () => {
+test('the wired sections have nav buttons, mobile #more-sheet entries, and section containers', () => {
   const html = read('index.html');
+  const appSrc = read('app.js');
   const navMatch = html.match(/<nav id="nav"[\s\S]*?<\/nav>/);
   const moreMatch = html.match(/<dialog[^>]*id="more-sheet"[\s\S]*?<\/dialog>/);
   const mainMatch = html.match(/<main id="main"[\s\S]*?<\/main>/);
@@ -229,15 +253,14 @@ test('index.html mounts all 4 new nav buttons, mobile #more-sheet entries, and s
   assert.ok(moreMatch, 'Mobile #more-sheet exists');
   assert.ok(mainMatch, 'Main #main container exists');
 
-  for (const { id, icon } of NEW_SECTIONS) {
-    assert.match(
-      navMatch[0],
-      new RegExp(`<button[^>]*data-s="${id}"[\\s\\S]*?lucide-nav\\.svg#${icon}[\\s\\S]*?id="nav-${id}"`),
-      `Sidebar #nav has button, sprite icon, and badge counter for ${id}`
+  for (const { id, icon, label } of WIRED_SECTIONS) {
+    // The nav row (button, sprite icon, badge counter) and the #more-sheet entry are built by app.js.
+    assert.ok(
+      appSrc.includes(`,"${id}","${label}","${icon}"]`) && appSrc.includes('id="nav-\'+id+\'"') && appSrc.includes('data-s="\'+id+\'"'),
+      `app.js builds the sidebar #nav button, sprite icon, and badge counter for ${id}`
     );
-    assert.match(
-      moreMatch[0],
-      new RegExp(`<button[^>]*data-more-section="${id}"[^>]*data-act="closeAndOpen"[^>]*data-args='\\["more-sheet","${id}"\\]'`),
+    assert.ok(
+      appSrc.includes(`["${id}","${label}"]`) && /const MORE_SECTIONS=\[/.test(appSrc) && appSrc.includes('data-act="closeAndOpen" data-ev="click" data-args=\'["more-sheet","${escArg(s)}"]\''),
       `Mobile #more-sheet has entry for ${id}`
     );
     assert.match(
@@ -245,6 +268,9 @@ test('index.html mounts all 4 new nav buttons, mobile #more-sheet entries, and s
       new RegExp(`<section\\s+id="s-${id}"\\s+class="section">`),
       `Main contains <section id="s-${id}" class="section">`
     );
+  }
+  for (const { id } of PENDING_SECTIONS.filter((x) => x.id !== 'competitors')) {
+    assert.doesNotMatch(mainMatch[0], new RegExp(`<section\\s+id="s-${id}"`), `s-${id} exists: move ${id} from PENDING to WIRED`);
   }
 
   // Preserved core DOM contracts + shell-chrome header/sidebar anchors
@@ -255,14 +281,11 @@ test('index.html mounts all 4 new nav buttons, mobile #more-sheet entries, and s
     'pv-body',
     'ask-dialog',
     'cmd-open',
-    'sync-line',
-    'sync-dot',
-    'sync-text',
-    'shortcuts-btn',
     'theme-toggle',
   ]) {
     assert.ok(html.includes(`id="${coreId}"`), `Core DOM contract preserved: #${coreId}`);
   }
+  // sync-line, sync-dot, sync-text and shortcuts-btn (plus the header menus) come from shell-chrome.js, still PENDING.
   const shellJs = read('shell-chrome.js');
   for (const shellId of ['header-notif-btn', 'header-notif-menu', 'header-profile-btn', 'header-profile-menu']) {
     assert.ok(shellJs.includes(`id="${shellId}"`), `shell-chrome.js mounts #${shellId}`);
@@ -298,7 +321,7 @@ test('app.js exports & validates all new personal backup keys and keeps WhatsApp
     appJs.includes('["whatsapp","WhatsApp"]'),
     'app.js keeps the ["whatsapp","WhatsApp"] command palette entry intact'
   );
-  for (const { id } of NEW_SECTIONS) {
+  for (const { id } of [...WIRED_SECTIONS, { id: 'competitors' }]) {
     assert.match(
       appJs,
       new RegExp(`\\["${id}","[^"]+"\\]`),
