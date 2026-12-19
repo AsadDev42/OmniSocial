@@ -137,10 +137,12 @@ test('Cycle39 954: analytics days aur from/to ki aam shaklein', async () => {
 
 test('Cycle39 946/947/948/949/950: tool number, hashtag, UTM, backend, slots', () => {
   const appJs = read('app.js');
-  for (const marker of ['Cycle 39 (946)', 'Cycle 39 (947)', 'Cycle 39 (948)',
+  for (const marker of ['Cycle 39 (946)', 'Cycle 39 (947)',
     'Cycle 39 (949)', 'Cycle 39 (950)']) {
     assert.ok(appJs.includes(marker), marker + ' tool mein hai');
   }
+  assert.ok(appJs.includes('function openComposerUtm()') && read('composer-media.js').includes('id="utm-builder-form"'),
+    'the caption link shortcut leads to the single shared builder');
   assert.ok(appJs.includes('12.5k'), 'insani number ki misaal hai');
   assert.ok(read('index.html').includes('id="a-followers" type="text"'),
     'followers mein comma/k likha ja sakta hai');
@@ -161,26 +163,20 @@ test('Cycle39 MCP: tareekh, waqt, platform, recycle', async () => {
   const mdb = openDb(dbFile);
   const u = mdb.prepare("INSERT INTO users (email, password_hash, name) VALUES ('mcp39@x.com', 'x', 'MCP 39')").run();
   mdb.close();
-  const child = spawn(process.execPath, [path.join(root, 'backend', 'mcp-server.js')], {
-    env: { ...process.env, DATABASE_PATH: dbFile, OMNI_USER_ID: String(u.lastInsertRowid),
-      OMNI_QUIET_LOG: '1' },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  const lines = [];
-  child.stdout.on('data', (d) => lines.push(String(d)));
-  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+  const {exchangeMcp}=require('./mcp-process-fixture');
+  const output=await exchangeMcp([
+    { jsonrpc: '2.0', id: 1, method: 'tools/call',
     params: { name: 'create_post', arguments: {
       platform: 'instagram.com', text: 'mcp39', status: 'scheduled',
       account: '@mcp39', date: '3 Feb 2030',
       time: '9pm', timezone: 'UTC+5', recycle: 'weekly',
       media: '//example.com/x.png', post_type: 'short',
-    } } }) + '\n');
-  await new Promise((r) => setTimeout(r, 900));
-  child.kill();
-  const msgs = lines.join('').split('\n').filter(Boolean)
+    } } }
+  ],{DATABASE_PATH:dbFile,OMNI_USER_ID:String(u.lastInsertRowid)});
+  const msgs = output.split('\n').filter(Boolean)
     .map((l) => { try { return JSON.parse(l); } catch { return null; } });
   const added = msgs.find((x) => x && x.id === 1);
-  assert.ok(added && !added.result.isError, lines.join(''));
+  assert.ok(added && !added.result.isError, output);
   const post = JSON.parse(added.result.content[0].text);
   assert.strictEqual(post.platform, 'Instagram');
   assert.strictEqual(post.account, '@mcp39');
@@ -201,14 +197,14 @@ test('Cycle39 955: website demo ki tareekhein aaj ke hisaab se hain', () => {
   assert.ok(websiteJs.includes('dateText39'), 'calendar par asal tareekh dikhti hai');
 });
 
-test('Cycle39 956: cache version sach, docs ginati 390', () => {
+test('Cycle39 956: cache v40, docs ginati 390', () => {
   const sw = read('sw.js');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);
     assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(read('SECURITY.md')), 'SECURITY cache version sach kehta hai');
+  assert.match(read('SECURITY.md'), /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
 });

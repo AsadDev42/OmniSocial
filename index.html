@@ -39,31 +39,28 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <aside>
-  <div class="logo"><img class="logo-mark mark-light" src="brand/icon-light.svg" width="28" height="28" alt=""><img class="logo-mark mark-dark" src="brand/icon-dark.svg" width="28" height="28" alt="">OmniSocial</div>
+  <div class="logo"><img class="logo-lockup mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></div>
   <button type="button" id="create-post" data-act="openSection" data-ev="click" data-args='["composer"]'>+ Create post</button>
   <nav id="nav" aria-label="Tool sections">
-    <div class="navgroup">Daily work</div>
     <button type="button" data-s="assistant" title="AI assistant"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>AI assistant<span class="count" id="nav-assistant"></span></button>
     <button type="button" data-s="dashboard" class="active" aria-current="page" title="Today"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Today</button>
     <button type="button" data-s="composer" title="Write a post"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Write a post<span class="count" id="nav-composer"></span></button>
     <button type="button" data-s="queue" title="Queue"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Queue<span class="count" id="nav-queue"></span></button>
     <button type="button" data-s="calendar" title="Calendar"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar<span class="count" id="nav-calendar"></span></button>
     <button type="button" data-s="outreach" title="Brand outreach"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Brand outreach<span class="count" id="nav-outreach"></span></button>
-    <button type="button" data-s="inbox" title="Inbox"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg>Inbox<span class="count" id="nav-inbox-count"></span></button>
-    <div class="navgroup">Accounts</div>
-    <button type="button" data-s="accounts" title="My accounts"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>My accounts<span class="count" id="nav-accounts"></span></button>
-    <button type="button" data-s="connect" title="Connect accounts"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Connect accounts<span class="count" id="nav-connect"></span></button>
+    <button type="button" data-s="inbox" data-view="dm" title="Direct messages"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7Z"/></svg>Messages<span class="count" id="nav-inbox-count"></span></button>
+    <button type="button" data-s="inbox" data-view="comment" title="Comments"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Comments<span class="count" id="nav-comments-count"></span></button>
+    <div class="navsep" role="separator"></div>
+    <button type="button" data-s="accounts" title="Accounts"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>Accounts<span class="count" id="nav-accounts"></span></button>
+    <button type="button" data-s="connect" title="Connect accounts" hidden tabindex="-1" aria-hidden="true"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Connect accounts<span class="count" id="nav-connect"></span></button>
     <button type="button" data-s="analytics" title="Analytics"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analytics<span class="count" id="nav-analytics"></span></button>
     <button type="button" data-s="competitors" title="Competitors"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.8.2 4.8 1.7 5.5 4.8"/></svg>Competitors<span class="count" id="nav-competitors"></span></button>
-    <div class="navgroup">System</div>
+    <div class="navsep" role="separator"></div>
     <button type="button" data-s="whatsapp" title="WhatsApp"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.2 8L3 21l1.1-4.6A9 9 0 1 1 21 12Z"/></svg>WhatsApp<span class="count" id="nav-whatsapp"></span></button>
     <button type="button" data-s="team" title="My team"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 5.5a3.5 3.5 0 0 1 0 6.8M17.5 15.3c2.2.6 3.6 2.1 4 4.7"/></svg>My team<span class="count" id="nav-team"></span></button>
     <button type="button" data-s="library" title="Library"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>Library<span class="count" id="nav-library"></span></button>
     <button type="button" data-s="settings" title="Settings"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1Z"/></svg>Settings</button>
   </nav>
-  <div class="sidefoot">
-    <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
-  </div>
 </aside>
 <main id="main">
   <div class="topbar">
@@ -84,12 +81,13 @@
           <div id="notif-list"></div>
         </div>
       </div>
-      <button type="button" id="profile-btn" class="profilebtn" aria-label="Profile and settings" title="Profile and settings"><span class="sup sup-ava" aria-hidden="true">AF</span></button>
+      <div class="profile-wrap"><button type="button" id="profile-btn" class="profilebtn" aria-label="Profile and settings" title="Profile and settings" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-pop"><span class="sup sup-ava" aria-hidden="true">AF</span></button><div class="profile-pop" id="profile-pop" role="menu" aria-label="Profile" hidden></div></div>
     </div>
   </div>
   <section id="s-dashboard" class="section active">
     <h1 id="dash-title">Today</h1>
     <p class="sub" id="dash-sub"></p>
+    <p class="live-next" id="dash-live" role="status" hidden></p>
     <div class="panel ai-assistant" id="ai-assistant">
       <div class="ai-head"><span class="sup sup-ava" aria-hidden="true">AI</span>
         <div><div class="fwmed">AI assistant</div>
@@ -165,8 +163,8 @@
       <div>
         <span class="flabel" id="platform-label">Post to</span>
         <div class="platform-dd">
-          <button type="button" id="platform-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="platform-dd-panel">
-            <span id="platform-dd-label">Choose accounts</span><span class="platform-dd-count" id="platform-dd-count"></span>
+          <button type="button" id="platform-dd-btn" aria-labelledby="platform-label platform-dd-label" aria-haspopup="listbox" aria-expanded="false" aria-controls="platform-dd-panel">
+            <span id="platform-dd-label">Choose platforms</span><span class="platform-dd-count" id="platform-dd-count"></span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
           <div class="platform-dd-panel" id="platform-dd-panel" hidden>
@@ -176,7 +174,7 @@
           </div>
         </div>
         <div class="chips selected-chips" id="platform-chips" role="group" aria-label="Selected accounts"></div>
-        <div class="field mw420"><label class="flabel" for="p-account">Main account</label>
+        <div class="field mw420" id="account-field"><label class="flabel" for="p-account">Account to post from</label>
           <select id="p-account" aria-label="Main account to post from"></select>
           <p class="hintline" id="account-hint"></p></div>
         <label class="flabel" for="p-text">Caption</label>
@@ -196,6 +194,10 @@
         </div>
         <p class="field-error" id="p-error" role="alert"></p>
         <div id="hook-panel" class="chips" role="group" aria-label="First-line options"></div>
+        <div id="pv-slot-mobile"></div>
+      </div>
+      <div class="side">
+        <div id="pv-slot-side">
         <div class="previewbox" aria-label="Post preview">
           <div class="pv-head"><span class="who" id="pv-who">Preview</span>
             <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" aria-label="Preview platform" class="sel-auto"></select>
@@ -204,8 +206,7 @@
           <div class="pv-media" id="pv-media" hidden></div>
           <div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
         </div>
-      </div>
-      <div class="side">
+        </div>
         <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
           <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
         <div class="field"><label class="flabel" for="p-type">Post type</label>
@@ -231,6 +232,7 @@
           <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="Drive link, etc."></div>
         <div class="field"><label class="flabel" for="p-comment">First comment (hashtags here)</label>
           <input id="p-comment" autocapitalize="off" spellcheck="false" aria-label="First comment, hashtags" placeholder="#videoeditor #reels"><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
+        <div class="field"><label class="flabel" for="p-assignee">Assigned to</label><select id="p-assignee" aria-label="Assign this post to a team member"><option value="">Nobody</option></select><p class="hintline"><button type="button" class="plain" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button> Assignments stay in this browser.</p></div>
         <div class="field"><label class="flabel" for="p-recycle">Repeat?</label>
           <select id="p-recycle"><option value="0">No, once only</option><option value="7">Every 7 days</option><option value="14">Every 14 days</option><option value="30">Every 30 days</option></select></div>
         <div class="field"><label class="flabel" for="p-variant-x">Short version for X (optional)</label>
@@ -260,7 +262,7 @@
   </section>
 
   <section id="s-queue" class="section">
-    <h2 class="pagetitle">Queue</h2><p class="sub">Drafts, Ready and posted posts, grouped by day. Drag to reorder.</p>
+    <h2 class="pagetitle">Queue</h2><p class="sub">Drafts, Ready and posted posts, grouped by day. Ready does not mean published. Drag to reorder.</p>
     <button type="button" class="ghost small qfilter-btn" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filter</button>
     <div class="toolbar" id="q-toolbar">
       <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
@@ -308,17 +310,27 @@
   </section>
 
   <section id="s-accounts" class="section">
-    <h2 class="pagetitle">My accounts</h2>
+    <h2 class="pagetitle">Accounts</h2>
+    <div class="seg acc-switch" role="tablist" aria-label="Accounts"><button type="button" class="chipbtn" role="tab" aria-pressed="true" data-act="openSection" data-ev="click" data-args='["accounts"]'>Your accounts</button><button type="button" class="chipbtn" role="tab" aria-pressed="false" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect a platform</button></div>
     <p class="sub">Your handles, notes and connection status.</p>
     <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by platform group" data-act="renderAccounts" data-ev="change"><option value="">All groups</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Chat</option></select>
       <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected / marked</option><option value="disconnected">Not yet</option></select>
       <span class="resultcount" id="acc-count" role="status"></span></div>
-    <div class="row mb4"><button type="button" class="btn" id="add-account-btn">Add your account</button></div>
+    <div class="row mb4"><button type="button" class="btn" id="add-account-btn">Add accounts</button></div>
+    <details class="more-fields" id="acc-add"><summary>Add one or several accounts</summary>
+    <div class="row row-end">
+      <div class="grow160"><label class="flabel" for="acc-add-platform">Platform</label>
+      <span class="plat-select"><span class="plat-select-ico" id="acc-add-platform-ico" aria-hidden="true"></span><select id="acc-add-platform" aria-label="Platform for the new accounts"></select></span></div>
+      <div class="grow2-200"><label class="flabel" for="acc-add-handles">Handles, one per line</label>
+      <textarea id="acc-add-handles" rows="3" autocomplete="off" spellcheck="false" aria-label="Handles, one per line" placeholder="@brand_one&#10;@brand_two"></textarea></div>
+      <button type="button" class="btn" id="acc-add-submit">Add to list</button>
+    </div></details>
     <div class="list" id="accounts"></div>
   </section>
 
   <section id="s-connect" class="section">
-    <h2 class="pagetitle">Connect accounts</h2>
+    <h2 class="pagetitle">Accounts</h2>
+    <div class="seg acc-switch" role="tablist" aria-label="Accounts"><button type="button" class="chipbtn" role="tab" aria-pressed="false" data-act="openSection" data-ev="click" data-args='["accounts"]'>Your accounts</button><button type="button" class="chipbtn" role="tab" aria-pressed="true" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect a platform</button></div>
     <p class="sub">Approve on the platform's own screen. Your password never enters OmniSocial.</p>
     <div class="panel mb6">
       <div class="fwmed">Account connections</div>
@@ -368,14 +380,17 @@
 
 
   <section id="s-inbox" class="section">
-    <h2 class="pagetitle">Inbox</h2>
-    <p class="sub">Comments and DMs waiting for a reply.</p>
-    <details class="more-fields" open><summary>Add a message by hand</summary>
+    <h2 class="pagetitle">Messages and comments</h2>
+    <p class="sub">Log what people send you, write the reply here, then send it on the platform. OmniSocial saves and copies your reply.</p>
+    <div class="seg acc-switch" role="tablist" aria-label="Inbox view"><button type="button" class="chipbtn" role="tab" id="in-tab-all" aria-pressed="true" data-act="setInboxView" data-ev="click" data-args='["all"]'>All</button><button type="button" class="chipbtn" role="tab" id="in-tab-dm" aria-pressed="false" data-act="setInboxView" data-ev="click" data-args='["dm"]'>Direct messages</button><button type="button" class="chipbtn" role="tab" id="in-tab-comment" aria-pressed="false" data-act="setInboxView" data-ev="click" data-args='["comment"]'>Comments</button></div>
+    <details class="more-fields" open><summary>Add a message or comment</summary>
     <div class="row row-end">
       <div class="grow160"><label class="flabel" for="in-platform">Platform</label>
       <span class="plat-select"><span class="plat-select-ico" id="in-platform-ico" aria-hidden="true"></span><select id="in-platform" aria-label="Inbox platform"></select></span></div>
       <div class="grow160"><label class="flabel" for="in-account">Account</label>
       <select id="in-account" aria-label="Inbox account — which account received the message"></select></div>
+      <div class="grow160"><label class="flabel" for="in-kind">Type</label>
+      <select id="in-kind" aria-label="Message type"><option value="dm">Direct message</option><option value="comment">Comment on a post</option></select></div>
       <div class="grow160"><label class="flabel" for="in-sender">Sender</label>
       <input id="in-sender" autocomplete="off" aria-label="Sender" placeholder="@brand or name"></div>
       <div class="grow2-200"><label class="flabel" for="in-message">Message</label>
@@ -484,6 +499,10 @@
   <section id="s-team" class="section">
     <h2 class="pagetitle">My team</h2>
     <p class="sub">Editors write, admins approve, viewers look. Needs backend login.</p>
+    <h2 class="sectitle" id="local-team-anchor">Team members on this device</h2>
+    <p class="sub mb3">Add the people you work with, then assign posts to them. This does not send an invitation. Details stay in this browser.</p>
+    <div class="row mb3"><button type="button" class="btn" id="emp-add-btn" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button><span class="meta-text" id="emp-count" role="status"></span></div>
+    <div class="list mb6" id="emp-list"></div>
     <div class="panel mb6">
       <div class="fwmed" id="team-ws-name">Workspace</div>
       <div class="desc statusline" id="team-status" role="status"></div>
@@ -499,7 +518,7 @@
         <button type="button" class="ghost" data-act="loadTeam" data-ev="click" data-args='["$this"]'>Reload</button>
       </div>
     </div>
-    <h2 class="sectitle">Add a member</h2>
+    <h2 class="sectitle">Invite by email (backend login)</h2>
     <div class="row mb4">
       <input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member email" placeholder="Their email" class="grow2-200">
       <select id="team-role" aria-label="Role" class="wauto">
@@ -587,7 +606,13 @@
   </section>
   <section id="s-settings" class="section">
     <h2 class="pagetitle">Settings</h2>
-    <p class="sub">Notifications, queue times, backup and backend login.</p>
+    <p class="sub">Appearance, time zone, notifications, queue times, backup, login and plan.</p>
+    <div class="seg set-jump" role="group" aria-label="Jump to a settings section"><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["appearance-anchor"]'>Appearance</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["notifications-anchor"]'>Notifications</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["queue-times-anchor"]'>Queue times</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["backup-anchor"]'>Backup</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["backend-anchor"]'>Login</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["billing-anchor"]'>Plan</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["help-legal-anchor"]'>Help</button></div>
+    <h2 class="sectitle" id="appearance-anchor">Appearance and time zone</h2>
+    <div class="row row-end set-row mb4">
+      <div class="grow160"><span class="flabel" id="theme-label">Theme</span><div class="seg" role="group" aria-labelledby="theme-label"><button type="button" class="chipbtn" data-theme-choice="light" aria-pressed="true" data-act="setTheme" data-ev="click" data-args='["light"]'>Light</button><button type="button" class="chipbtn" data-theme-choice="dark" aria-pressed="false" data-act="setTheme" data-ev="click" data-args='["dark"]'>Dark</button></div></div>
+      <div class="grow200"><label class="flabel" for="set-tz">Default time zone</label><select id="set-tz" aria-label="Default time zone for new posts"></select><p class="hintline">Used when you schedule a new post. You can still change it per post.</p></div>
+    </div>
     <h2 class="sectitle" id="notifications-anchor">Notifications</h2>
     <p class="sub mb3">Alerts for follow-ups and expiring tokens. Allow notifications first.</p>
     <div class="row mb4"><button type="button" class="ghost" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Turn on notifications</button>
@@ -616,7 +641,7 @@
       <input id="be-pass" type="password" autocomplete="current-password" required aria-label="Password" placeholder="Password"></div>
     </div>
     <div class="row">
-      <button type="button" class="btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Log in</button>
+      <button type="button" class="btn" id="be-signin-btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Log in</button>
       <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
     </div>
     <details class="more-fields"><summary>More account actions</summary><div class="row">
@@ -647,8 +672,8 @@
       <article class="plan-app"><h3>Enterprise</h3><div class="plan-app-price contact">Contact us</div><ul><li>Custom accounts and seats</li><li>Dedicated support and SLA</li><li>Security review</li></ul><a class="ghost" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Enterprise">Contact sales</a></article>
     </div>
     <p class="sub mt3"><b>WhatsApp add-on: $19/month</b> per number, on Starter, Pro and Enterprise.</p>
-    <h2 class="sectitle">Help</h2>
-    <div class="row mb4"><a class="ghost" href="help.html">Open help</a></div>
+    <h2 class="sectitle" id="help-legal-anchor">Help and legal</h2>
+    <div class="row mb4"><a class="ghost" href="help.html">Open help</a><a class="ghost" href="privacy.html">Privacy policy</a><a class="ghost" href="terms.html">Terms of service</a></div>
   </section>
 </main>
 <nav id="bottomnav" aria-label="Daily work">
@@ -684,6 +709,7 @@
     <input id="ask-input" autocomplete="off" aria-labelledby="ask-msg" hidden>
     <div class="ask-actions">
       <button type="button" class="ghost" id="ask-cancel">Cancel</button>
+      <a id="ask-link" target="_blank" rel="noopener noreferrer" class="ghost" hidden></a>
       <button type="button" class="btn" id="ask-ok">OK</button>
     </div>
   </div>

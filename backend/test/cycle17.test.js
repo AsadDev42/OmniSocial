@@ -176,12 +176,19 @@ test('Cycle17 459/460/474: MCP expiry flag, offset, tartib', async () => {
 
 test('Cycle17 tool fixes: bio, order, search, csv, media kind, bulk wajah', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [454, 455, 456, 457, 458, 467, 468, 470, 472, 473]) {
+  for (const n of [454, 456, 457, 458, 467, 468, 470, 472, 473]) {
     assert.ok(app.includes(`Cycle 17 (${n})`), 'app.js Cycle 17 (' + n + ')');
   }
-  assert.ok(app.includes('prevBefore'), 'growth range se pehlay record se (471)');
+  const start=app.indexOf('function manualOrder()');
+  const end=app.indexOf('function saveOrder',start);
+  assert.ok(start>=0&&end>start);
+  const records=[{id:10,order:1,date:'2026-01-03'},{id:8,order:1,date:'2026-01-01'},
+    {id:6,order:1,date:'2026-01-01'},{id:9,order:0,date:'2026-01-04'}];
+  const order=new Function('posts',app.slice(start,end)+'return manualOrder();')(records);
+  assert.deepEqual(order.map(row=>row.id),[9,6,8,10],'Manual order still breaks ties by date and ID');
+  assert.ok(app.includes('growth:stale?null:growthOf([...prevBefore,...series])'), 'growth includes prior observations, only with an in-range snapshot (471)');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay');
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache name is versioned and not older than v41');
   const site = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
   assert.ok(!site.includes('view-only share link'), 'website share wording sach hai');
 });

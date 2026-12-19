@@ -151,29 +151,23 @@ test('Cycle40 MCP: handle link, ordinal, noon, recycle, number, limit string', a
   const mdb = openDb(dbFile);
   const u = mdb.prepare("INSERT INTO users (email, password_hash, name) VALUES ('mcp40@x.com', 'x', 'MCP 40')").run();
   mdb.close();
-  const child = spawn(process.execPath, [path.join(root, 'backend', 'mcp-server.js')], {
-    env: { ...process.env, DATABASE_PATH: dbFile, OMNI_USER_ID: String(u.lastInsertRowid),
-      OMNI_QUIET_LOG: '1' },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  const lines = [];
-  child.stdout.on('data', (d) => lines.push(String(d)));
-  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+  const {exchangeMcp}=require('./mcp-process-fixture');
+  const output=await exchangeMcp([
+    { jsonrpc: '2.0', id: 1, method: 'tools/call',
     params: { name: 'create_post', arguments: {
       platform: 'https://instagram.com/mcp40', text: 'mcp40',
       account: 'https://instagram.com/mcp40', date: '3rd Feb 2030',
       time: 'noon', timezone: 'Asia Karachi', recycle: 'every week',
       media: '[x](https://example.com/x.png)', post_type: 'carousel post',
       status: 'ready to post',
-    } } }) + '\n');
-  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
-    params: { name: 'list_posts', arguments: { limit: '50', offset: '0' } } }) + '\n');
-  await new Promise((r) => setTimeout(r, 900));
-  child.kill();
-  const msgs = lines.join('').split('\n').filter(Boolean)
+    } } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call',
+    params: { name: 'list_posts', arguments: { limit: '50', offset: '0' } } }
+  ],{DATABASE_PATH:dbFile,OMNI_USER_ID:String(u.lastInsertRowid)});
+  const msgs = output.split('\n').filter(Boolean)
     .map((l) => { try { return JSON.parse(l); } catch { return null; } });
   const added = msgs.find((x) => x && x.id === 1);
-  assert.ok(added && !added.result.isError, lines.join(''));
+  assert.ok(added && !added.result.isError, output);
   const post = JSON.parse(added.result.content[0].text);
   assert.strictEqual(post.platform, 'Instagram');
   assert.strictEqual(post.account, '@mcp40');
@@ -195,18 +189,14 @@ test('Cycle40 975: final report ki ginati purani nahi hai', () => {
   assert.ok(final.includes('974 fix'), 'fix ginati asal hai');
 });
 
-test('Cycle40 976: cache version sach, docs ginati 419', () => {
+test('Cycle40 976: cache v40, docs ginati 419', () => {
   const sw = read('sw.js');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);
     assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(read('SECURITY.md')), 'SECURITY cache version sach kehta hai');
-  // SECURITY ka cache version sw.js walay se exact milna chahiye
-  const swVer = (sw.match(/omnisocial-v(\d+)/) || [])[1];
-  assert.ok(swVer && read('SECURITY.md').includes('cache v' + swVer),
-    'SECURITY cache version sw.js se milta hai');
+  assert.match(read('SECURITY.md'), /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
 });

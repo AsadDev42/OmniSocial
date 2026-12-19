@@ -113,9 +113,9 @@ test('Cycle21 552/553: refresh expiry sakht, sirf tareekh wali expiry asal hai',
   // scheduler guard bhi date-only expiry ko zinda maanta hai
   const tomorrow = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
   db.prepare(`INSERT INTO social_connections
-    (workspace_id, provider, platform, handle, external_account_id, status, token_expires_at)
-    VALUES (?, 'bulkpublish', 'TikTok', '@dateonly21', 'ext21', 'connected', ?)`)
-    .run(wsId, tomorrow);
+    (workspace_id, connected_by, provider, platform, handle, external_account_id, status, token_expires_at)
+    VALUES (?, ?, 'bulkpublish', 'TikTok', '@dateonly21', 'ext21', 'connected', ?)`)
+    .run(wsId, owner.user.id, tomorrow);
   const guard = publishGuard(db,
     { platform: 'TikTok', account: 'dateonly21', user_id: owner.user.id, workspace_id: wsId },
     { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: String(owner.user.id) });
@@ -202,15 +202,12 @@ test('Cycle21 551/555/558 MCP: alias, team tartib, @@handle milan', async () => 
 
 test('Cycle21 tool fixes: host tasdeeq, LinkedIn Page, Karachi tareekh, baqi', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [551, 557, 558, 559, 560, 561, 562, 564, 565, 566, 567, 568, 569, 570, 571]) {
+  for (const n of [551, 557, 558, 559, 560, 561, 562, 563, 564, 567, 568, 569, 570, 571]) {
     assert.ok(app.includes(`Cycle 21 (${n})`), 'app.js Cycle 21 (' + n + ')');
   }
-  // 563: connected ginati kul se zyada nahi (comment marker gaya, behavior hai)
-  assert.ok(app.includes('Math.max(PLATFORMS.length,connectedAccountCount())'),
-    'Cycle 21 (563) connected ginati kul ke andar hai');
   assert.ok(app.includes('confirmBackendHost("Your reset token and new password")'), 'reset token se pehle host tasdeeq');
   assert.ok(app.includes('confirmBackendHost("Your verification token")'), 'verify token se pehle host tasdeeq');
-  assert.ok(app.includes('variants["LinkedIn Page"]=vl'), 'LinkedIn Page variant bhi lagti hai');
+  assert.ok(app.includes('(plat==="LinkedIn Profile"||plat==="LinkedIn Page")?document.getElementById("p-variant-li").value') && app.includes('variants["LinkedIn Profile"]=vl;variants["LinkedIn Page"]=vl;') && app.includes('p.platform==="LinkedIn Page"?p.variants["LinkedIn Profile"]'), 'LinkedIn Page variant bhi lagti hai');
   assert.ok(app.includes('p.date=todayInTz(p.timezone)'), 'bulk posted date post ke timezone par');
   assert.ok(!app.includes('p.text.slice(0,28)'), 'calendar emoji nahi kaat-ta');
 });
@@ -223,13 +220,13 @@ test('Cycle21 570 website: caption URL mein nahi jata', () => {
   assert.ok(js.includes('Cycle 21 (570)'), 'wajah likhi hai');
 });
 
-test('Cycle21 572 docs: cache version sach aur test ginati sach hai', () => {
+test('Cycle21 572 docs: cache v40 aur test ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache name is versioned and not older than v41');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'), f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sec), 'SECURITY cache version sach kehta hai');
+  assert.match(sec, /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
 });

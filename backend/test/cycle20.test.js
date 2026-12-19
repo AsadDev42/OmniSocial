@@ -69,7 +69,7 @@ test('Cycle20 525/542/545: share list page, revoke rasta, email jaanch', async (
   assert.strictEqual(revoked.status, 200, 'asal revoke rasta chalta hai');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(app.includes('"/api/share/"+id'), 'tool asal revoke rasta istemal karta hai');
-  assert.ok(app.includes('r.post&&r.post.platform'), 'tool nested post parhta hai');
+  assert.match(app, /\(r\.post&&r\.post\.platform\)/, 'tool nested post parhta hai');
 });
 
 test('Cycle20 527/543: publish jawab andar ki nakami, guard pehchan', () => {
@@ -87,8 +87,8 @@ test('Cycle20 527/543: publish jawab andar ki nakami, guard pehchan', () => {
   const ws = db.prepare('SELECT id FROM workspaces WHERE owner_id = ? ORDER BY id LIMIT 1')
     .get(owner.user.id);
   db.prepare(`INSERT INTO social_connections
-    (workspace_id, provider, platform, handle, external_account_id, status)
-    VALUES (?, 'bulkpublish', 'Instagram', '@@guard20', 'ext20', 'connected')`).run(ws.id);
+    (workspace_id, connected_by, provider, platform, handle, external_account_id, status)
+    VALUES (?, ?, 'bulkpublish', 'Instagram', '@@guard20', 'ext20', 'connected')`).run(ws.id, owner.user.id);
   const post = { platform: 'Instagram', account: 'guard20', user_id: owner.user.id, workspace_id: null };
   const env = { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: String(owner.user.id) };
   assert.strictEqual(publishGuard(db, post, env).ok, true, '@@handle milta hai');
@@ -101,25 +101,32 @@ test('Cycle20 526: publish ke beech edit hui post dobara due hoti hai', async ()
   const ws = db.prepare('SELECT id FROM workspaces WHERE owner_id = ? ORDER BY id LIMIT 1')
     .get(owner.user.id);
   db.prepare(`INSERT INTO social_connections
-    (workspace_id, provider, platform, handle, external_account_id, status)
-    VALUES (?, 'bulkpublish', 'TikTok', '@edit20', 'ext-edit20', 'connected')`).run(ws.id);
+    (workspace_id, connected_by, provider, platform, handle, external_account_id, status)
+    VALUES (?, ?, 'bulkpublish', 'TikTok', '@edit20', 'ext-edit20', 'connected')`).run(ws.id, owner.user.id);
   const info = db.prepare(`INSERT INTO posts
     (user_id, platform, account, text, date, time, status)
     VALUES (?, 'TikTok', '@edit20', 'pehli shakl', ?, '00:01', 'ready')`)
     .run(owner.user.id, karachiToday());
   const postId = Number(info.lastInsertRowid);
   const realFetch = global.fetch;
+  let handoffMarker = '';
   global.fetch = bulkpublishFetch((body) => {
-    if (JSON.stringify(body).includes('pehli shakl')) {
-      db.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
-    }
+    // Preparation is reversible; this fixture edits only after dispatch.
+    if (body.params.name !== 'publish_post' || handoffMarker) return;
+    const marker = db.prepare('SELECT detail FROM publish_queue WHERE post_id = ?')
+      .get(postId)?.detail || '';
+    if (!marker.startsWith('delivery-verification-required:')) return;
+    handoffMarker = marker;
+    db.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
   });
   try {
     const results = await runOnce(db, { BULKPUBLISH_API_KEY: 'k',
       BULKPUBLISH_OWNER_USER_ID: String(owner.user.id) });
     assert.ok(results.some((r) => r.postId === postId && r.state === 'published'), JSON.stringify(results));
   } finally { global.fetch = realFetch; }
+  assert.match(handoffMarker, /^delivery-verification-required:/);
   const row = db.prepare('SELECT status, text FROM posts WHERE id = ?').get(postId);
+  assert.strictEqual(row.text, 'nayi shakl');
   assert.strictEqual(row.status, 'ready', 'nayi shakl ready rehti hai');
   assert.ok(duePosts(db, { BULKPUBLISH_API_KEY: 'k',
     BULKPUBLISH_OWNER_USER_ID: String(owner.user.id) })
@@ -189,7 +196,7 @@ test('Cycle20 538/539: sync natural key, editor posted wapis nahi karta', async 
     'naam ke harf farq par duplicate set nahi banta');
   // editor posted ko draft nahi karta
   const team = await call('POST', '/api/posts', { platform: 'Instagram',
-    text: 'posted20', date: karachiToday(), status: 'review', workspace_id: wsId }, editor.token);
+    text: 'posted20', date: karachiToday(), time: '00:00', status: 'review', workspace_id: wsId }, editor.token);
   await call('PUT', `/api/posts/${team.json.id}`, { status: 'ready' }, owner.token);
   await call('PUT', `/api/posts/${team.json.id}`, { status: 'posted' }, owner.token);
   assert.strictEqual((await call('PUT', `/api/posts/${team.json.id}`,
@@ -253,20 +260,20 @@ test('Cycle20 532/539 MCP: expired status sach, editor posted rok', async () => 
 
 test('Cycle20 tool fixes: timezone, CSV, UTM, copy, result, delete, bulk', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [525, 533, 534, 535, 536, 540, 541, 547]) {
+  // Regression 533: keep the exact Pakistan-time instant through the draft's time zone.
+  assert.match(app, /postDueMs\(\{date:sourceDate,time:sourceTime,timezone:"Asia\/Karachi"\}\)/);
+  assert.match(app, /postDueMs\(local\)!==instant/);
+  const media = fs.readFileSync(path.join(root, 'composer-media.js'), 'utf8');
+  assert.ok(media.includes('parsed.searchParams.delete("utm_campaign")'), 'the canonical link builder removes an empty campaign parameter');
+  for (const n of [525, 534, 535, 540, 541, 547]) {
     assert.ok(app.includes(`Cycle 20 (${n})`), 'app.js Cycle 20 (' + n + ')');
   }
-  // 537: khali/space variant par asal caption copy hota hai
-  // (comment marker gaya, behavior preserveText + fallback mein hai)
-  assert.ok(app.includes('const preserveText=v=>hasVisible(v)?String(v):""')
-    && app.includes('sliceChars(variants[k]||t,LIMITS[k])'),
-    'Cycle 20 (537) khali variant asal caption par girta hai');
 });
 
-test('Cycle20 548 docs: cache version sach aur test ginati sach hai', () => {
+test('Cycle20 548 docs: cache v40 aur test ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache name is versioned and not older than v41');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'), f + ' nayi ginati par hai');
   }

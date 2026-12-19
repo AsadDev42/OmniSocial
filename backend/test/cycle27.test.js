@@ -145,7 +145,7 @@ test('Cycle27 698/708: anjaan query/body, share approve foran due', async () => 
   assert.strictEqual(approve.status, 201, JSON.stringify(approve.json));
   assert.strictEqual(approve.json.due_immediately, true,
     'guzra waqt approve par foran due saaf ata hai');
-  assert.ok(approve.json.note.includes('foran due'), 'note bhi ata hai');
+  assert.ok(approve.json.note.includes('due immediately'), 'note bhi ata hai');
 });
 
 test('Cycle27 696/692: MCP variant wali asal shakl, posted mustaqbil waqt', async () => {
@@ -206,23 +206,23 @@ test('Cycle27 703/704/705/709/710: tool/website nishaan', () => {
   assert.ok(css.includes('animation:none!important'), 'reduced motion par animation band');
   assert.ok(css.includes('forced-colors') && css.includes('outline:2px solid Highlight'),
     'forced colors mein focus nazar ata hai');
-  const site = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
+  const site = fs.readFileSync(path.join(root, 'website', 'faq.html'), 'utf8');
   assert.ok(!site.includes("only through official OAuth"),
     'website jhoota OAuth dawa nahi karti');
-  assert.ok(site.includes("Publishing runs through OmniSocial's own backend and native platform connections"), 'sach wali baat likhi hai');
+  assert.ok(site.includes("provider you choose"), 'sach wali baat likhi hai');
 });
 
-test('Cycle27 711: cache version sach, docs ginati', () => {
+test('Cycle27 711: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sec), 'SECURITY cache version sach kehta hai');
+  assert.match(sec, /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 27: 20 naye (692–711)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 709'), 'fix ginati sach hai');

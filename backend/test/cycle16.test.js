@@ -197,5 +197,5 @@ test('Cycle16 tool fixes: variant limit, password prompt, CSV quote, slots, caps
   assert.ok(app.includes('Cycle 16 (440)'), 'account duplicate edit');
   assert.ok(app.includes('Cycle 16 (441)') && app.includes('Cycle 16 (442)'), 'search wider');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay');
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache name is versioned and not older than v41');
 });

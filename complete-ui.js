@@ -169,7 +169,7 @@
       });
     },
     team: function (box) {
-      box.innerHTML = "<p class='oc-note'><b>Plan ki limit:</b> Free plan mein team add nahi hoti · Mid plan mein 2 members · Premium mein jitne chaho.</p>";
+      box.innerHTML = "<p class='oc-note'><b>Plan limit:</b> Free plan has no team members · Mid plan allows 2 members · Premium has no limit.</p>";
       var wrap = el("div","oc-list"); box.append(wrap);
       api("/api/complete/team/roles").then(function (d) {
         if (!d.ok) return empty(wrap,"Team ke roles","Owner, Admin, Editor, Viewer aur Client reviewer. Backend live hote hi members yahan se sambhalo ge.");

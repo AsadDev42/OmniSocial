@@ -141,6 +141,7 @@ test('llm-providers: supports Ollama $0, BYOK OpenAI/Anthropic/Gemini/Groq, dete
 
   const costTracker = new CostBudgetTracker({ hardCeilingUsd: 0.15 });
   const router = createLlmRouter({
+    env: {}, // hermetic: a developer's ANTHROPIC_BASE_URL/OPENAI_BASE_URL must not redirect the mocked endpoints
     fetchImpl: fakeFetch,
     lookupImpl: null,
     costTracker,

@@ -36,7 +36,7 @@ function mailerStatus(env = process.env) {
     port: Number(env.SMTP_PORT) || 587, auth: !!(env.SMTP_USER && env.SMTP_PASS) };
   return { connected: false, provider: null, own: true, thirdParty: false, code: "not_connected",
     pending: "backend_live",
-    message: "Company email abhi connect nahi hai. Live/deploy par company mail server lagega (SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS + COMPANY_EMAIL) — tab templates signup email par jayenge. Email NOT sent." };
+    message: "Company email is not connected yet. A live deployment needs a company mail server (SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS + COMPANY_EMAIL), after which templates will be sent to the signup email. Email NOT sent." };
 }
 function pickTransport(env = {}) { return env.SMTP_HOST ? "smtp" : null; }
 
@@ -105,7 +105,7 @@ function smtpMailer(env) {
     let recipients;
     try {
       recipients = validate({ to, subject, text, html });
-      if (!from) throw Object.assign(new Error("COMPANY_EMAIL not set (company email se hi mail jayegi)."), { code: "mailer_not_configured" });
+      if (!from) throw Object.assign(new Error("COMPANY_EMAIL not set (mail is only sent from the company email)."), { code: "mailer_not_configured" });
     } catch (e) { return reject(e); }
 
     let socket = null, buffer = "", waiter = null, settled = false;

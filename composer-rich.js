@@ -2081,7 +2081,7 @@
     // An older server can lack the optional inline route. Only its explicit
     // unavailability response retires the main review.
     const unavailable = [404,410].includes(res.status)
-      && (data?.code === "review_unavailable" || data?.error === "Ye link ab kaam nahi karta, naya link mango");
+      && (data?.code === "review_unavailable" || ["This link no longer works, request a new link", "Ye link ab kaam nahi karta, naya link mango"].includes(data?.error));
     if (!changed && !unavailable) return false;
     if (currentShareInlineView(session)) session.onUnavailable(changed);
     return true;

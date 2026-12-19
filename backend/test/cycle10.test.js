@@ -100,21 +100,28 @@ test('Cycle10 277/278: publish ke beech edit posted nahi mani jati, content crea
   const d = openDb(':memory:');
   d.prepare("INSERT INTO users (id,email,password_hash,name) VALUES (1,'o@x.com','x','O')").run();
   d.prepare("INSERT INTO workspaces (id,name,owner_id) VALUES (1,'Team',1)").run();
-  d.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
-    VALUES (1,'bulkpublish','Instagram','@pixel_2tech','connected')`).run();
+  d.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
+    VALUES (1,1,'bulkpublish','Instagram','@pixel_2tech','connected')`).run();
   const post = d.prepare(`INSERT INTO posts (user_id,platform,account,text,date,time,status,recycle)
     VALUES (1,'Instagram','@pixel_2tech','purani shakl',?,'00:01','ready',7)`).run(karachiToday());
   const postId = Number(post.lastInsertRowid);
   const bodies = [];
+  let handoffMarker = null;
   const srv = http.createServer(bulkpublishHttpHandler((body) => {
     bodies.push(body);
-    d.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
+    // Edit only after the final dispatch is handed off. Changes during
+    // provider preparation are still reversible and must not be published.
+    if (body.params.name === 'publish_post' && handoffMarker === null) {
+      handoffMarker = d.prepare('SELECT detail FROM publish_queue WHERE post_id=?').get(postId)?.detail || '';
+      d.prepare("UPDATE posts SET text = 'nayi shakl' WHERE id = ?").run(postId);
+    }
   }));
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   try {
     const env = { BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_OWNER_USER_ID: '1',
       BULKPUBLISH_API_URL: `http://127.0.0.1:${srv.address().port}/mcp` };
     const results = await runOnce(d, env);
+    assert.match(handoffMarker || '', /^delivery-verification-required:/);
     assert.strictEqual(results[0].state, 'published');
     const cur = d.prepare('SELECT status, text FROM posts WHERE id = ?').get(postId);
     assert.strictEqual(cur.status, 'ready', 'nayi shakl abhi jani hai');
@@ -170,20 +177,13 @@ test('Cycle10 280/281: MCP typo argument, notification aur batch saaf sambhalta 
   const d = openDb(file);
   d.prepare("INSERT INTO users (id,email,password_hash,name) VALUES (1,'owner@x.com','x','Owner')").run();
   d.close();
-  const out = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')], {
-      env: { ...process.env, DATABASE_PATH: file, OMNI_USER_ID: '1' },
-    });
-    let buf = '';
-    child.stdout.on('data', (c) => { buf += c; });
-    child.on('error', reject);
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
-    child.stdin.write(JSON.stringify([{ jsonrpc: '2.0', id: 9, method: 'ping' }]) + '\n');
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
-      params: { name: 'create_post', arguments: { platform: 'Instagram', text: 'hi', workspaceId: 1 } } }) + '\n');
-    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'ping' }) + '\n');
-    setTimeout(() => { child.kill(); resolve(buf); }, 1200);
-  });
+  const {exchangeMcp}=require('./mcp-process-fixture');
+  const out=await exchangeMcp([
+    {jsonrpc:'2.0',method:'notifications/initialized'},
+    [{jsonrpc:'2.0',id:9,method:'ping'}],
+    {jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'create_post',arguments:{platform:'Instagram',text:'hi',workspaceId:1}}},
+    {jsonrpc:'2.0',id:3,method:'ping'},
+  ],{DATABASE_PATH:file,OMNI_USER_ID:'1'});
   const lines = out.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
   assert.strictEqual(lines.length, 3, out);
   assert.strictEqual(lines[0].error.code, -32600);
@@ -195,7 +195,7 @@ test('Cycle10 280/281: MCP typo argument, notification aur batch saaf sambhalta 
 test('Cycle10 282/288/289: SW sirf apna cache urata hai, dialog label, website theme-color', () => {
   const root = path.join(__dirname, '..', '..');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw));
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache name is versioned and not older than v41');
   assert.ok(sw.includes('k.startsWith("omnisocial-")'), 'doosray project ke cache mehfooz');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(html.includes('id="ask-input" autocomplete="off" aria-labelledby="ask-msg"'));
@@ -206,23 +206,27 @@ test('Cycle10 282/288/289: SW sirf apna cache urata hai, dialog label, website t
 test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   const root = path.join(__dirname, '..', '..');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.ok(appJs.includes('Change a team post date in Edit'), 'calendar drag team rok');
+  assert.ok(appJs.includes('Change a team post date in Edit so it goes through the approval flow'), 'calendar drag team rok');
   assert.ok(appJs.includes('ghayab workspace ka purana filter'), 'queue filter taza');
   assert.ok(appJs.includes('edit wali post ka account list mein na ho'), 'edit account mehfooz');
-  assert.ok(appJs.includes('Saving again will update this same post'), 'team save duplicate rok');
+  assert.match(appJs, /if\(pendingCache\)return retrySavedComposerCache\(pendingCache\)/,
+    'confirmed server saves retry browser reconciliation without a second request');
   assert.ok(appJs.includes('mustaqbil ka ya be-had bara record'), 'analytics sanitize');
-  assert.ok(appJs.includes('since last record'), 'totals ka sach wala label');
-  assert.ok(appJs.includes('timeZone:tzSel'), 'best time post ke timezone se'); // Cycle 20 (533)
+  assert.ok(appJs.includes('Totals use each account’s latest matching record.'), 'totals ka sach wala label');
+  // The old local-clock assignment was replaced by an instant conversion.
+  // scripts/qa_posting_time_review.py checks the actual control, DST, date crossing and save.
+  assert.match(appJs, /function bestTime\(\)[\s\S]*?timeZone:tzSel/,
+    'suggested instant is formatted for the draft time zone'); // Cycle 20 (533)
   assert.ok(appJs.includes('Intl.Segmenter'), 'emoji aik character');
-  assert.ok(appJs.includes('jo hisa backup mein hai hi nahi'), 'import absent hisa nahi urata');
-  assert.ok(appJs.includes('u.searchParams.set("utm_source"'), 'UTM hash se pehle');
+  assert.ok(appJs.includes('Only the sections in the backup will change; other data stays as is.'), 'import absent hisa nahi urata');
+  assert.ok(fs.readFileSync(path.join(root, 'composer-media.js'), 'utf8').includes('parsed.searchParams.set("utm_source"'), 'the one Compose link builder sets query parameters before the fragment');
   assert.ok(appJs.includes('Bulk status: '), 'bulk history');
   assert.ok(appJs.includes('delete row.id'), 'sync par local id server record nahi pakarta');
 });
 
 test('Cycle10 295: zinda docs ki ginati aik jaisi hai', () => {
   const root = path.join(__dirname, '..', '..');
-  for (const f of ['README.md', 'BACKEND.md', 'REQUIREMENTS.md']) {
+  for (const f of ['README.md', 'BACKEND.md', 'PRODUCT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(!text.includes('115 tests'), f + ' purani ginati par nahi');
     assert.ok(text.includes('419 tests'), f + ' nayi ginati par hai'); // Cycle 11 (317)

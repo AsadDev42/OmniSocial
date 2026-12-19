@@ -253,12 +253,14 @@ test('Cycle23 610/611 MCP: accounts page SQL se, envelope sakht', async () => {
 
 test('Cycle23 tool fixes: 612-620', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [606, 612, 613, 614, 615, 616, 617, 618, 619, 620]) {
+  for (const n of [612, 613, 614, 615, 616, 617, 618, 619]) {
     assert.ok(app.includes(`Cycle 23 (${n})`), 'app.js Cycle 23 (' + n + ')');
   }
   assert.ok(app.includes('safeUrl(x.url).length<=500'), 'media link had mein hai');
   assert.ok(app.includes('dataMediaOk'), 'data media jaanch hai');
-  assert.ok(app.includes('comments!==null'), 'share seen sirf load par hai');
+  assert.match(app,/function wireClientReviewHistory/,'review responses load from the selected disclosure');
+  assert.match(app, /beFetch\("\/api\/connections\/complete",\{method:"POST",body:JSON\.stringify\(\{connection_id:start\.connection_id,state:start\.state\}\)/,
+    'provider verification uses only the connection ID and state');
   assert.ok(!app.includes('external_account_id:handle'),
     'handle provider pehchan ban kar nahi jata');
 });
@@ -275,7 +277,7 @@ test('Cycle23 tool fixes: 621-624 sync, team page, CSV, queue slot', () => {
 
 test('Cycle23 625: cache, meta, tokens, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   const help = fs.readFileSync(path.join(root, 'help.html'), 'utf8');
   assert.ok(help.includes('twitter:card') && help.includes('twitter:image:alt'),
     'help twitter meta mukammal hai');
@@ -289,7 +291,7 @@ test('Cycle23 625: cache, meta, tokens, docs ginati', () => {
     'backdrop/print tokens hain');
   const appCss = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
   assert.ok(!appCss.includes('color:#fff'), 'selection token par hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'),

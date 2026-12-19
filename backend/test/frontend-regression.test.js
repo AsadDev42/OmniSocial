@@ -35,7 +35,8 @@ test('Frontend CSP, byte budget, WhatsApp dist CSP, and sw.js cache integrity ho
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const cachedPaths = [...sw.matchAll(/['"](\.\/[^'"]+)['"]/g)].map((m) => m[1]);
-  assert.ok(cachedPaths.length >= 60, `Expected sw.js to cache >=60 local paths, found ${cachedPaths.length}`);
+  // The optional feature modules are no longer precached; the shell is the app, its pages and its icons.
+  assert.ok(cachedPaths.length >= 25, `Expected sw.js to cache >=25 local paths, found ${cachedPaths.length}`);
   for (const rel of cachedPaths) {
     const clean = rel.replace(/^\.\//, '');
     const target = clean.endsWith('/') || clean === '' ? path.join(ROOT, clean, 'index.html') : path.join(ROOT, clean);

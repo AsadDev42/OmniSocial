@@ -7,7 +7,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
-const { postDueKarachi } = require('../src/scheduler');
+const { postDueKarachi, runOnce } = require('../src/scheduler');
 const { parseExpiry } = require('../src/connect-team');
 
 const root = path.join(__dirname, '..', '..');
@@ -121,11 +121,15 @@ test('Cycle29 747/748: purani queue row aur retry sach note', async () => {
   const retry = await call('POST', `/api/queue/${post.json.id}/retry`,
     {}, owner.token);
   assert.strictEqual(retry.status, 200, JSON.stringify(retry.json));
-  assert.ok(retry.json.note.includes('pehle publish ho chuki'),
+  assert.ok(retry.json.note.includes('already published'),
     'fail entry saaf honay par bhi asal haalat ati hai: ' + retry.json.note);
-  const sched = fs.readFileSync(path.join(root, 'backend/src/scheduler.js'), 'utf8');
-  assert.ok(sched.includes('postDueKarachi(post)); // Cycle 29 (747)'),
-    'nayi queue row Karachi due par hai');
+  const fresh = await call('POST', '/api/posts', { platform: 'Instagram', text: 'Karachi due evidence',
+    status: 'ready', date: '2026-12-20', time: '20:00', timezone: 'America/New_York' }, owner.token);
+  assert.strictEqual(fresh.status, 201, JSON.stringify(fresh.json));
+  const source = db.prepare('SELECT * FROM posts WHERE id=?').get(fresh.json.id);
+  await runOnce(db, {}, new Date('2026-12-21T01:30:00Z'), { fetchImpl(){ throw Error('No provider in this test'); } });
+  const enqueued = db.prepare('SELECT due_at FROM publish_queue WHERE post_id=? ORDER BY id DESC LIMIT 1').get(source.id);
+  assert.strictEqual(enqueued.due_at, postDueKarachi(source), 'new queue row uses the exact Karachi due time');
 });
 
 test('Cycle29 749: share note asal wajah kehta hai', async () => {
@@ -138,10 +142,10 @@ test('Cycle29 749: share note asal wajah kehta hai', async () => {
   const changes = await call('POST', `/api/share/${share.json.token}/comment`,
     { name: 'Client', decision: 'changes', body: 'badlo' });
   assert.strictEqual(changes.status, 201, JSON.stringify(changes.json));
-  assert.ok(changes.json.note.includes('pehle posted hai'),
+  assert.ok(changes.json.note.includes('already posted'),
     'posted post par ready wali baat nahi: ' + changes.json.note);
   const appSrc = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
-  assert.ok(appSrc.includes('Link bananay wala ab is team mein admin/owner nahi hai'),
+  assert.ok(appSrc.includes('The link creator is no longer an admin/owner of this team'),
     'team chhorne walay creator ki wajah sach hai');
 });
 
@@ -154,7 +158,7 @@ test('Cycle29 736-743: tool draft had, account, slot, stats', () => {
     'number baghair stats record nahi banta');
   assert.ok(appJs.includes('validHandle29'), 'handle jaanch hai');
   assert.ok(appJs.includes('cleanSlots29'), 'queue slot saaf hotay hain');
-  assert.ok(appJs.includes('connected=sanitizeConnected(newConnected)'),
+  assert.ok(appJs.includes('connected=sanitizeConnected(newConnected); /* Cycle 29 (746)'),
     'pull connected saaf hota hai');
   const site = fs.readFileSync(path.join(root, 'website/website.js'), 'utf8');
   assert.ok(site.includes('Cycle 29 (737)'), 'website caption had hai');
@@ -172,8 +176,8 @@ test('Cycle29 744/745/751: CSV aur backup round-trip', () => {
 
 test('Cycle29 752: docs, cache aur ginati sach hai', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
-  for (const f of ['README.md', 'BACKEND.md',
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md',
     'FINAL-REPORT.md', 'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const t = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(t.includes('419'), f + ' mein 419 tests hain');

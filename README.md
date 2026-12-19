@@ -44,7 +44,7 @@ The [current QA report](QA-JOURNEYS-2026-12-13.md) lists the checks and limitati
 
 ## UX Design Skill
 
-- **[UX-SKILL.md](UX-SKILL.md)** — har design change kya/kyun/kaise/reason/rule/design-sense, 17 design polish tips (reel Dg2mDu4Rx75 extract), AI slop na lage wala lazmi check. Har UI kaam se pehle ye parho.
+- **[UX-SKILL.md](UX-SKILL.md)**: every design change is written up as what, why, how, reason, rule and design sense. It also holds the 17 design polish tips (extracted from reel Dg2mDu4Rx75) and the required check that the UI does not look AI-generated. Read it before any UI work.
 
 ## License
 

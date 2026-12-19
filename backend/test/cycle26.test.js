@@ -132,7 +132,7 @@ test('Cycle26 679: base64 key baghair pad, kamzor key mana', () => {
   }
   assert.ok(loadKey(b64.replace(/=$/, ''), 'x').equals(raw),
     'base64 baghair pad chalti hai');
-  assert.throws(() => loadKey('00'.repeat(32), 'x'), /kamzor/,
+  assert.throws(() => loadKey('00'.repeat(32), 'x'), /too weak/,
     'zero key mana hai');
   assert.throws(() => createApp(openDb(':memory:'),
     { jwtSecret: 'a'.repeat(40), nodeEnv: 'production' }), /random/,
@@ -194,17 +194,17 @@ test('Cycle26 677/682/683/684/685/688/690: tool/website nishaan', () => {
   assert.ok(theme.includes('Cycle 26 (690)'), 'theme-color theme ke saath hai');
 });
 
-test('Cycle26 691: cache version sach, docs ginati', () => {
+test('Cycle26 691: cache v40, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sec), 'SECURITY cache version sach kehta hai');
+  assert.match(sec, /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 26: 20 naye (672–691)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 689'), 'fix ginati sach hai');

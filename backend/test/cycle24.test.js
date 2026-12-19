@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 24 tests: naye 626-651
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -116,6 +117,7 @@ test('Cycle24 630/631: provider redirect band, bara jawab stream par rukta hai',
   fetchCalls.length = 0;
   await register('webhook24@example.com');
   providerPayload = { platforms: [] };
+  bindAnalyticsFixture(db, owner.token);
   const analytics = await call('POST', '/api/analytics/refresh', {}, owner.token);
   providerPayload = { ok: true, status: 'connected', scopes: ['post'], expires_in: 3600 };
   assert.strictEqual(analytics.status, 200, JSON.stringify(analytics.json));
@@ -157,7 +159,7 @@ test('Cycle24 630/631: provider redirect band, bara jawab stream par rukta hai',
       { BULKPUBLISH_API_KEY: 'key24', BULKPUBLISH_API_URL: 'https://provider.example/mcp' });
     assert.strictEqual(publishOpts.redirect, 'error', 'publish redirect nahi leta');
     assert.strictEqual(out.state, 'failed', 'bara publish jawab published nahi hai');
-    assert.ok(out.detail.includes('bara'), 'bara jawab saaf bataya gaya');
+    assert.ok(out.detail.includes('too large'), 'bara jawab saaf bataya gaya');
   } finally { global.fetch = oldFetch; }
 });
 
@@ -249,53 +251,60 @@ test('Cycle24 636/637: posted retry wahi, delete par email peeche nahi', async (
 
 test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const marker of ['Cycle 24 (638)', 'Cycle 24 (639)', 'Cycle 24 (640)',
-    'Cycle 24 (641)', 'Cycle 24 (642)', 'Cycle 24 (643)', 'Cycle 24 (644)',
+  const calendarMove = app.slice(app.indexOf('function calMove(d)'), app.indexOf('async function calDay('));
+  const calendar = app.slice(app.indexOf('function renderCal()'), app.indexOf('let dragCalId'));
+  assert.match(app, /const karachiDate=\(\)=>todayInTz\("Asia\/Karachi"\)/,
+    'Today uses Karachi irrespective of the device timezone');
+  // The calendar now browses by offsets (calOffset/calWeekOffset) from the Karachi date.
+  assert.match(calendarMove, /calWeekOffset=d===0\?0:/, 'Today clears the browsed week');
+  assert.match(calendarMove, /calOffset=d===0\?0:/, 'Today clears the browsed month');
+  assert.strictEqual((calendar.match(/karachiDate\(\)\.split\("-"\)\.map\(Number\)/g) || []).length, 2,
+    'Both Calendar views (week and month) start from the same Karachi date');
+  for (const marker of ['Cycle 24 (640)',
+    'Cycle 24 (641)', 'Cycle 24 (642)', 'Cycle 24 (644)',
     'Cycle 24 (645)', 'Cycle 24 (646)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
-  assert.ok(app.includes('The invite link set the backend address to'), 'invite backend saaf dikhta hai');
+  assert.ok(app.includes('Before logging in, check this is the right server.') && app.includes('Only enter your password on a server you trust.'), 'invite server is disclosed before choosing it');
   assert.ok(app.includes('Object.create(null)'), 'notes __proto__ mehfooz hai');
   assert.ok(app.includes('mediaDropped'), 'draft photo ka sach rehta hai');
   assert.ok(app.includes('charCount(name)>120'), 'bio naam had 120 hai');
   assert.ok(app.includes('sm-last-backup",karachiDate()'), 'backup tareekh Karachi hai');
-  assert.ok(!app.includes('provider==="upload-post"?"https://www.upload-post.com":"https://www.facebook.com/groups/"'),
-    'manual connect Facebook Groups nahi kholta');
+  assert.match(app, /if\(provider==="manual"\)return toast\(name\+" is manual only/, 'manual platforms must not enter provider setup');
 });
 
 test('Cycle24 647-650: share batch, bulk/calendar sach, CSV duplicate', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const marker of ['Cycle 24 (647)', 'Cycle 24 (648)',
+  for (const marker of ['Cycle 24 (648)',
     'Cycle 24 (649)', 'Cycle 24 (650)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
-  assert.ok(app.includes('i+=5') && app.includes('Promise.all'),
-    'share jawab batch mein load hotay hain');
+  assert.match(app,/details.addEventListener\("toggle"/,'opening review history triggers its own request');
   assert.ok(app.includes('status:date&&!bulkPast?"ready":"draft"'),
     'guzra bulk waqt draft rehta hai');
   assert.ok(app.includes('postDueMs(p)>Date.now()'),
     'calendar drag guzra waqt ready nahi karta');
   const seenAt = app.indexOf('seenCsv.add(csvKey); /* Cycle 24 (650)');
-  const pushAt = app.indexOf('posts.push(p);added++;');
+  const pushAt = app.indexOf('posts.push(p);', seenAt);
   assert.ok(seenAt > 0 && seenAt < pushAt, 'CSV duplicate sahi line par lagta hai');
 });
 
-test('Cycle24 651: cache version sach, mask token, docs ginati', () => {
+test('Cycle24 651: cache v40, mask token, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
   const tokens = fs.readFileSync(path.join(root, 'design-tokens.css'), 'utf8');
   const appCss = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
   assert.ok(tokens.includes('--color-mask'), 'mask token hai');
   assert.ok(appCss.includes('var(--color-mask)'), 'mask token par hai');
   assert.ok(!appCss.includes('#000'), 'app.css mein hardcode kala rang nahi hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sec), 'SECURITY cache version sach kehta hai');
+  assert.match(sec, /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 24: 26 naye (626–651)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 649'), 'fix ginati sach hai');

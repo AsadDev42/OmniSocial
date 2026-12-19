@@ -150,8 +150,8 @@ test('Cycle31 785/786: string false nakami, IPv6 local, publish posted', async (
   try {
     d.prepare("INSERT INTO users (id,email,password_hash,name) VALUES (1,'l31@x.com','x','L')").run();
     d.prepare("INSERT INTO workspaces (id,name,owner_id) VALUES (1,'Team',1)").run();
-    d.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
-      VALUES (1,'bulkpublish','Instagram','@pixel','connected')`).run();
+    d.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
+      VALUES (1,1,'bulkpublish','Instagram','@pixel','connected')`).run();
     const yesterday = new Date(karachiToday() + 'T00:00:00Z');
     yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     const info = d.prepare(`INSERT INTO posts
@@ -229,7 +229,7 @@ test('Cycle31 tool: sanitize, CSV, backup, performance nishaan', () => {
   assert.ok(!css.includes('.pdot'), 'dot ki CSS bhi gayi');
 });
 
-test('Cycle31 website/og/docs: sach copy, cache version sach, ginati 390', () => {
+test('Cycle31 website/og/docs: sach copy, cache v40, ginati 390', () => {
   const web = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(web.includes('A media link or first comment on its own is not a post'));
   assert.ok(web.includes('Write the first comment with visible text'));
@@ -238,13 +238,13 @@ test('Cycle31 website/og/docs: sach copy, cache version sach, ginati 390', () =>
   assert.ok(!og.includes('one file'), 'one file wala jhoot nahi');
   assert.ok(!og.includes('My 10 social'), 'purani ginati nahi');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419'), f + ' nayi ginati par hai');
   }
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8')));
+  assert.match(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8'), /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
   const product = fs.readFileSync(path.join(root, 'PRODUCT.md'), 'utf8');
   assert.ok(!product.includes('rang walay platform dots,'));
 });

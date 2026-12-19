@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 14 tests: naye 372-397
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -80,8 +81,8 @@ test('Cycle14 372/373/374/382: scheduler atka nahi, nakami published nahi, varia
     VALUES (1,?,?,'copy_paste','connected account nahi hai, copy-paste mode')`).run(id, `${today} 00:00`);
   const env = { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: '1' };
   assert.strictEqual(duePosts(d, env).length, 0, 'guard fail ho to dobara queue nahi');
-  d.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
-    VALUES (1,'bulkpublish','Instagram','@pixel','connected')`).run();
+  d.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
+    VALUES (1,1,'bulkpublish','Instagram','@pixel','connected')`).run();
   assert.strictEqual(duePosts(d, env).length, 1, 'account connect hotay hi post due hai, edit lazmi nahi');
   // Failed 3 dafa, phir edit: dobara due
   d.prepare("DELETE FROM publish_queue WHERE post_id = ?").run(id);
@@ -164,9 +165,10 @@ test('Cycle14 379/380/394: analytics account aik, mustaqbil latest nahi, zyada r
   process.env.ANALYTICS_API_URL = 'https://example.com/analytics';
   process.env.ANALYTICS_API_KEY = 'test-key';
   try {
+    bindAnalyticsFixture(db, owner.token);
     const ref = await call('POST', '/api/analytics/refresh', {}, owner.token);
     assert.strictEqual(ref.status, 200, JSON.stringify(ref.json));
-    assert.ok(ref.json.skipped.some((x) => /100 se zyada/.test(x.error || '')),
+    assert.ok(ref.json.skipped.some((x) => /more than 100 records/.test(x.error || '')),
       'baqi record chup chaap ghayab nahi hue');
   } finally {
     delete process.env.ANALYTICS_API_URL;
@@ -238,10 +240,63 @@ test('Cycle14 382/384-392: tool, MCP aur env fix mojood hain', () => {
   const env = fs.readFileSync(path.join(root, 'backend', '.env.example'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.ok(appJs.includes('Cycle 14 (385)') && appJs.includes('Cycle 14 (386)'), 'owner demote + disconnect confirm');
-  assert.ok(appJs.includes('Cycle 14 (388)') && appJs.includes('Cycle 14 (389)'), 'calendar Monday + CSV jaanch');
+  const calendar = appJs.slice(appJs.indexOf('function renderCal()'), appJs.indexOf('let dragCalId'));
+  assert.match(calendar, /const weekday=new Date\(anchor\+"T12:00:00Z"\)\.getUTCDay\(\)/,
+    'Week uses the UTC weekday for the selected civil date');
+  assert.match(calendar, /monday\.setDate\(monday\.getDate\(\)-\(\(monday\.getDay\(\)\+6\)%7\)\+calWeekOffset\*7\)/,
+    'Week computes the preceding Monday, including Sundays');
+  assert.match(calendar, /const first=\(new Date\(y,m,1\)\.getDay\(\)\+6\)%7/,
+    'Month offsets its first row from Monday in UTC');
+  assert.ok(appJs.includes('Cycle 14 (389)'), 'CSV jaanch');
   assert.ok(appJs.includes('Cycle 14 (384)') && appJs.includes('Cycle 14 (387)'), 'lambai jaanch + puranay nishaan saaf');
   assert.ok(mcp.includes('text_length') && mcp.includes('checkPlatformLimit'), 'MCP jawab had mein, limit jaanch');
   assert.ok(mcp.includes('ensureWorkspace(db, USER_ID)'), 'MCP naya user workspace ke saath');
   assert.ok(env.includes('TOKEN_REFRESH_URL=') && env.includes('OLD_TOKEN_ENCRYPTION_KEY='), 'env example mukammal');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache naya hai');
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache naya hai');
+});
+
+test('Retry is offered only for the latest eligible attempt to a workspace manager', async () => {
+  const due = karachiToday();
+  const ready = await call('POST','/api/posts',{ platform:'Instagram', text:'Fixture retry one',
+    status:'ready', date:due, time:'09:00', workspace_id:wsId }, owner.token);
+  const draft = await call('POST','/api/posts',{ platform:'Instagram', text:'Fixture retry two',
+    status:'draft', date:due, time:'09:00', workspace_id:wsId }, owner.token);
+  assert.equal(ready.status, 201); assert.equal(draft.status, 201);
+  const add = db.prepare(`INSERT INTO publish_queue (user_id,post_id,due_at,state,detail) VALUES (?,?,?,?,?)`);
+  add.run(owner.user.id, ready.json.id, due+' 08:00', 'failed', 'Older attempt');
+  add.run(owner.user.id, ready.json.id, due+' 09:00', 'failed', 'Definitely unsent');
+  add.run(owner.user.id, draft.json.id, due+' 09:00', 'failed', 'No longer Ready');
+  const get = (id,u) => call('GET',`/api/queue?post_id=${id}`,undefined,u.token);
+  const manager = await get(ready.json.id,owner);
+  assert.deepStrictEqual(manager.json.queue.map(r=>[r.post_id,r.can_retry]),[[ready.json.id,true],[ready.json.id,false]]);
+  assert.deepStrictEqual((await get(ready.json.id,editor)).json.queue.map(r=>r.can_retry),[false,false]);
+  assert.deepStrictEqual((await get(draft.json.id,owner)).json.queue.map(r=>r.can_retry),[false]);
+});
+
+test('Server repeat draft and stop stay within the source workspace', async () => {
+  const original=await call('POST','/api/posts',{platform:'Instagram',text:'Team repeat fixture',account:'@scope',
+    time:'19:00',timezone:'Asia/Karachi',recycle:7,workspace_id:wsId},owner.token);
+  assert.equal(original.status,201);
+  const dest=db.prepare("SELECT date(?, '+7 days') d").get(karachiToday()).d;
+  const lookalike=await call('POST','/api/posts',{platform:'Instagram',text:'Team repeat fixture',account:'@scope',
+    date:dest,time:'19:00',timezone:'Asia/Karachi',recycle:7},owner.token);
+  assert.equal(lookalike.status,201);
+  const url=`/api/posts/${original.json.id}/repeat`;
+  assert.equal((await call('POST',url,{action:'draft',date:'2020-01-01'},owner.token)).status,409);
+  const created=await call('POST',url,{action:'draft',date:dest},owner.token);
+  assert.equal(created.status,201);
+  assert.equal(created.json.post.workspace_id,wsId);
+  assert.notEqual(created.json.post.id,lookalike.json.id);
+  assert.equal(created.json.post.status,'draft');
+  const promoted=await call('PUT',`/api/posts/${created.json.post.id}`,{status:'ready'},owner.token);
+  assert.equal(promoted.status,200);
+  const again=await call('POST',url,{action:'draft',date:dest},owner.token);
+  assert.equal(again.status,200);
+  assert.equal(again.json.post.id,created.json.post.id);
+  assert.equal(again.json.post.status,'ready');
+  assert.equal(again.json.created,false);
+  const stop=await call('POST',url,{action:'stop'},owner.token);
+  assert.equal(stop.status,200);
+  assert.equal(stop.json.post.recycle,0);
+  assert.equal(db.prepare('SELECT recycle FROM posts WHERE id=?').get(created.json.post.id).recycle,7);
 });

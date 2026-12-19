@@ -1,5 +1,112 @@
 # OmniSocial — Changelog
 
+## 2026-12-20: backend schema restored, backend messages in English
+
+- Commit 90c8ecd replaced `backend/src/db.js`, `scheduler.js` and
+  `connect-team.js` with older versions (4,250 lines deleted, 540 added),
+  which removed the `support_tickets` and `workflow_jobs` migrations while the
+  rest of the backend still queried those tables. A fresh database failed
+  with "no such table: support_tickets" and 592 of 796 backend tests failed.
+  The three files and `backend/test` were restored from the parent of
+  90c8ecd. Backend tests: 592 failures became 100 (see below).
+- The 100 remaining failures were measured before any text change. Most
+  assert the old service-worker cache name (`v40`) or old document counts and
+  were already stale against the current frontend. Three or four are not
+  text pins (`public_bio` migration order, an LLM provider key check) and
+  are open.
+- User-facing backend messages (API errors, scheduler and team notes,
+  console and CLI output) were translated from Roman Urdu to English.
+  WhatsApp bot replies to customers stay in Roman Urdu on purpose.
+- `UX-SKILL.md` was translated to English. `DESIGN-SYSTEM.md` no longer
+  pins a cache version and now lists the breakpoints that the shipped CSS
+  actually uses (section 4.3a).
+- The earlier "Cycle 42" entry in this file described a rewrite of
+  `app.css` with layout tokens. That rewrite is not in the files on `main`,
+  so the entry was removed.
+
+## 2026-12-20 — calmer design, one-click platforms, UI fixes
+
+- One date picker for every date field: Monday-first month grid, Today /
+  Tomorrow / In a week quick picks, arrow-key movement, a bottom sheet on
+  phones, replacing the browser's grey popup.
+- Team members now travel in the backup file and are cleaned on import. A
+  member card shows a WhatsApp link when the number has a country code. The
+  Settings sign-in button has an id so the website's Sign in link lands on it.
+- Restored small tools: a first-comment character counter, Discard draft in
+  More actions, a queue filter by team member, Keyboard shortcuts in the profile
+  card, an analytics report (Markdown, print or save as PDF) and Competitors
+  Find with AI. The AI button gives you a request to copy into your own AI
+  assistant and adds the list you paste back; the browser app runs no model.
+- Calendar chips are 8px rounded with the time and caption readable, and the
+  platform list only animates the row you just ticked.
+- CI fixes: the approved wordmark is back on the app, website home, help,
+  privacy and terms; `manifest-light` uses its light icons again; the 18
+  channel definitions that commit 64a4794 removed are back, so the app,
+  backend and public directory agree on all 37 names.
+- Profile card: the avatar opens name, status, Accounts, Settings, backend
+  login, Help, Privacy and Terms.
+- Write a post: "Post to" is one tick-list dropdown (common platforms first);
+  the live preview sits beside the caption on wide screens and under it on
+  phones.
+- Team members on this device: add, edit, remove, assign a post, and see
+  "Assigned to" in the queue.
+- Accounts: add several handles for one platform at once. Settings: theme and
+  default time zone, plus a jump bar.
+- Fixed list rows whose text column collapsed to one letter per line.
+- `docs/product/FEATURE-GAP.md` lists the modules and controls that commit
+  64a4794 unwired and what is still to port.
+
+What changed and why:
+
+- Sidebar count badge ("0/22") stayed on one line. About 25 overlapping `.count` rules
+  were replaced with one rule set; one of them forced `white-space: normal`.
+- Composer platform chip: the remove button was stretched into an oval by the global
+  44px button height. It is now a 24px circle with a 44px touch area. Seven
+  duplicate chip rule blocks became one.
+- Dropdown lists (queue filters, timezone, post type) use Chrome's styleable select
+  (`appearance: base-select`) so the open list matches the app. Other browsers keep
+  their native list.
+- Privacy and Terms moved from the sidebar footer to Settings, next to Help.
+- Composer: the common platforms (Instagram, LinkedIn, Facebook, YouTube, TikTok, X,
+  Threads) are one-click toggles under "Post to". The other platforms stay in
+  "More platforms". "Account to post from" only shows when there is a real choice or
+  the account is not connected, with a plain note that an unconnected post stays in
+  the queue.
+- One accent colour. Removed the 4px coloured strips on cards, rainbow chart bars,
+  lime/pink/coral chips, coloured KPI dots and the coloured bars next to headings.
+  Active navigation is a soft violet tint instead of a solid block.
+- Assistant: history is a slim bar above one full-width chat. The old side column
+  pushed the chat off screen at 768 and 1024 px.
+- Sidebar rows are 36px with a mouse (44px on touch) so the list fits a laptop screen.
+- Counters: "My accounts" shows connected accounts only (it showed all 22 saved
+  placeholders next to "Connect accounts 0/22").
+- Service worker cache `omnisocial-v68`.
+
+Second pass, same day:
+
+- Account cards were forced into two columns on phones, so Edit, Delete and Connect were
+  cut off. One column now, one rule set instead of five patches. The per-platform coloured
+  card borders are gone; the platform icon already carries the colour.
+- Calendar: on a narrow calendar (phone, or a small window with the sidebar open) the month
+  stays a seven column grid with a count per day instead of tall unreadable chips. Tap a day
+  with posts to open them in the Queue; tap an empty day to write a post. The week view
+  becomes a short list. The switch uses a container query on the calendar, not the screen.
+- Inbox rows: the action buttons drop under the message. They used to squeeze the text into a
+  one-letter column.
+- One control size: inputs, selects and buttons are 44px tall with 12px corners. The old
+  layers used 40, 42, 44 and 48px and four corner styles. Form rows are a grid, so labels
+  and fields line up.
+- Phone: one header surface (the logo bar and search bar were two coloured slabs) and a
+  floating tab bar with a soft indicator; Write is always the filled action.
+- Dark theme: violet text on dark surfaces uses the lighter violet; two tags reach 4.5:1.
+- Live state: Today shows "Next post in 2h 10m" (refreshes every 30 seconds), nav counts
+  bump once when they change, platform pills pop when picked. The bell and badge pulse are
+  unchanged.
+- Service worker cache `omnisocial-v69`.
+
+Not done: the owner's own handles are still the default saved accounts in `PLATFORMS`
+(`app.js`); older cycle tests depend on them.
+
 ## Cycle 42 — responsive redesign, English interface (2026-12-13)
 
 - The whole interface is now English: app, help pages, manifests, docs and

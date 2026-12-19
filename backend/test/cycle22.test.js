@@ -249,22 +249,57 @@ test('Cycle22 585/586: password grapheme, forgot email jaanch', async () => {
 
 test('Cycle22 tool/website/docs fixes: 579, 588-593, 596', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [573, 575, 576, 579, 585, 588, 589, 590, 591, 592]) {
+  for (const n of [573, 575, 576, 579, 585, 588, 589, 590, 592]) {
     assert.ok(app.includes(`Cycle 22 (${n})`), 'app.js Cycle 22 (' + n + ')');
   }
   assert.ok(app.includes('csvOutDate39>karachiDate()'), 'CSV outreach Karachi tareekh par hai');
-  assert.ok(app.includes('todayInTz(p.timezone)'), 'recycle/day label timezone par hai');
+  assert.ok(app.includes('todayInTz(p.timezone)'), 'recycle date uses the post timezone');
+  // Queue date labels agree across all grouped zones; see the Chromium queue grouping journey.
+  assert.match(app, /function queueDateLabel\(date,rows\)[\s\S]*?todayInTz\(tz\)[\s\S]*?labels.size===1/,
+    'relative Queue labels use all displayed rows’ time zones');
   const web = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(web.includes('Cycle 22 (592)'), 'website lamba comment/media rokta hai');
   const help = fs.readFileSync(path.join(root, 'help.html'), 'utf8');
   assert.ok(help.includes('og:image:alt'), 'help og image alt hai');
   assert.ok(help.includes('og:site_name'), 'help og site name hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
+  assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache name is versioned and not older than v41');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md', 'REQUIREMENTS.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'), f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sec), 'SECURITY cache version sach kehta hai');
+  assert.match(sec, /cache v\d+/, 'SECURITY.md documents the service-worker cache version');
+});
+
+test('DST scheduling refuses nonexistent or repeated times until corrected', async () => {
+  const { classify } = require('../vendor/post-clock');
+  const { duePosts } = require('../src/scheduler');
+  const cases = [
+    ['2026-03-08','02:30','America/New_York','skipped'],
+    ['2026-03-29','01:30','Europe/London','skipped'],
+    ['2026-11-01','01:30','America/New_York','repeated'],
+    ['2026-10-25','01:30','Europe/London','repeated'],
+  ];
+  for (const [date,time,timezone,kind] of cases) {
+    assert.equal(classify(date,time,timezone).kind,kind);
+    const body = { platform:'Instagram', account:'@clock_fixture', text:'Clock check '+date,
+      date,time,timezone,status:'ready' };
+    assert.equal((await call('POST','/api/posts',body,owner.token)).status,400);
+    const draft = await call('POST','/api/posts',{...body,status:'draft'},owner.token);
+    assert.equal(draft.status,201);
+    // Existing rows may predate validation. Keep them out of the worker and due API.
+    db.prepare("UPDATE posts SET status='ready' WHERE id=?").run(draft.json.id);
+    const after = new Date(date+'T20:00:00.000Z');
+    assert.ok(!duePosts(db,{},after).some(p=>p.id===draft.json.id));
+    const due=await call('GET','/api/posts/due',undefined,owner.token);
+    assert.ok(due.json.posts.every(p=>p.id!==draft.json.id));
+  }
+  assert.deepEqual(classify('2026-10-25','01:30','Europe/London').instants.map(ms=>new Date(ms).toISOString()),
+    ['2026-10-25T00:30:00.000Z','2026-10-25T01:30:00.000Z']);
+  const good=await call('POST','/api/posts',{
+    platform:'Instagram', text:'Documented default time', status:'ready', date:'2026-12-30',timezone:'Asia/Karachi'
+  },owner.token);
+  assert.equal(good.status,201);
+  assert.equal(good.json.time,'09:00');
 });

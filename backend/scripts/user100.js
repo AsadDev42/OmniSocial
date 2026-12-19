@@ -7,7 +7,7 @@ const PLATFORMS=["Instagram","Facebook Page","Facebook Group","LinkedIn Profile"
 const ARCH=[
  ['creator','Mobile creator'],['agency','Agency owner'],['freelancer','Freelancer'],['smallbiz','Small business'],
  ['editor','Team editor'],['viewer','Team viewer/client'],['heavy','Heavy poster 100 posts'],['analytics','Analytics watcher'],
- ['outreach','Outreach wala'],['newbie','Naya user / galat data']];
+ ['outreach','Outreach user'],['newbie','New user / invalid data']];
 const personas=[];
 for(let a=0;a<10;a++)for(let v=0;v<10;v++)personas.push({id:a*10+v+1,arch:ARCH[a][0],label:`${ARCH[a][1]} #${v+1}`,variant:v,
  device:v%2?'desktop':'mobile',platform:PLATFORMS[(a*10+v)%19]});
@@ -27,7 +27,7 @@ async function runPersona(p){
  const email=`user${p.id}@test.pk`, pw='password123';
  let r=await call(p,'POST','/api/auth/register',{email,password:pw,name:p.label});
  chk('register',r.status===201,JSON.stringify(r.json).slice(0,120)); const token=r.json.token; const uid=r.json.user&&r.json.user.id;
- r=await call(p,'POST','/api/auth/login',{email,password:'ghalat-password'}); chk('ghalat login 401',r.status===401,''+r.status);
+ r=await call(p,'POST','/api/auth/login',{email,password:'ghalat-password'}); chk('wrong password login 401',r.status===401,''+r.status);
  r=await call(p,'POST','/api/auth/login',{email,password:pw}); chk('login',r.status===200,''+r.status);
  r=await call(p,'GET','/api/auth/me',undefined,token); chk('me',r.status===200&&r.json.user.email===email);
  r=await call(p,'GET','/api/workspaces',undefined,token); chk('personal workspace',r.status===200&&r.json.workspaces.length>=1);
@@ -37,12 +37,12 @@ async function runPersona(p){
  chk('connect start',r.status===200&&r.json.state,JSON.stringify(r.json).slice(0,120));
  const connId=r.json.connection_id, state=r.json.state;
  r=await call(p,'POST','/api/connections/complete',{connection_id:connId,state,external_account_id:'ext'+p.id},token);
- chk('connect complete bina verify pending (409, jhoota connected nahi)',r.status===409,''+r.status+' '+JSON.stringify(r.json).slice(0,100));
+ chk('connect complete without verify stays pending (409, not falsely connected)',r.status===409,''+r.status+' '+JSON.stringify(r.json).slice(0,100));
  r=await call(p,'GET','/api/connections',undefined,token); chk('connections list',r.status===200&&r.json.connections.length===1);
  r=await call(p,'DELETE',`/api/connections/${connId}`,undefined,token);
  chk('disconnect',r.status===200&&r.json.connection.status==='disconnected');
  // posts: draft -> review -> ready (schedule)
- const texts=[`Post ${p.id} hello duniya`,`اردو caption ${p.id} 🎬 #video`,`Line1\nLine2 ${p.id}`];
+ const texts=[`Post ${p.id} hello world`,`اردو caption ${p.id} 🎬 #video`,`Line1\nLine2 ${p.id}`];
  let postId;
  for(let i=0;i<3;i++){ r=await call(p,'POST','/api/posts',{platform:p.platform,text:texts[i],date:future,time:'09:00',status:i===0?'draft':i===1?'review':'ready',workspace_id:ws},token);
    chk('post create '+i,r.status===201,JSON.stringify(r.json).slice(0,120)); if(i===0)postId=r.json.id; }
@@ -59,23 +59,23 @@ async function runPersona(p){
  r=await call(p,'POST','/api/outreach',{brand:'Brand '+p.id,from_account:'@user'+p.id,status:'sent',date:today},token); chk('outreach',r.status===201);
  r=await call(p,'POST','/api/library',{kind:'hashtag',name:'Set '+p.id,content:'#design #video'},token); chk('library',r.status===201);
  r=await call(p,'POST','/api/bio-links',{name:'Portfolio',url:'https://example.com/'+p.id},token); chk('bio link',r.status===201);
- r=await call(p,'POST','/api/inbox',{platform:p.platform,sender:'@fan'+p.id,message:'Salam, price kya hai?',status:'new'},token); chk('inbox',r.status===201,JSON.stringify(r.json).slice(0,100));
+ r=await call(p,'POST','/api/inbox',{platform:p.platform,sender:'@fan'+p.id,message:'Hi, what is the price?',status:'new'},token); chk('inbox',r.status===201,JSON.stringify(r.json).slice(0,100));
  r=await call(p,'POST','/api/accounts',{platform:p.platform,handle:'@user'+p.id,connected:false},token); chk('account note',r.status===201);
  // share link client approval
  r=await call(p,'POST',`/api/posts/${postId}/share`,{},token); chk('share link',r.status===200||r.status===201,JSON.stringify(r.json).slice(0,150));
  const shareTok=r.json.token||r.json.share_token||(r.json.url||'').split('/').pop();
  if(shareTok){ const pub={id:p.id}; let r2=await call(pub,'GET',`/api/share/${shareTok}`); chk('share public view',r2.status===200,''+r2.status);
-   r2=await call(pub,'POST',`/api/share/${shareTok}/comment`,{name:'Client',body:'Theek hai',decision:'approve'}); chk('share approve',r2.status===200||r2.status===201,''+r2.status); }
+   r2=await call(pub,'POST',`/api/share/${shareTok}/comment`,{name:'Client',body:'Looks good',decision:'approve'}); chk('share approve',r2.status===200||r2.status===201,''+r2.status); }
  // export / sync round-trip
  r=await call(p,'GET','/api/auth/export',undefined,token); chk('account export',r.status===200&&Array.isArray(r.json.posts)&&r.json.posts.length>=3);
  r=await call(p,'GET','/api/sync',undefined,token); chk('sync load',r.status===200);
  // invalid / empty / edge data (har persona kuch na kuch)
- r=await call(p,'POST','/api/posts',{platform:p.platform,text:'',status:'draft'},token); chk('khali post reject',r.status===400,''+r.status);
- r=await call(p,'POST','/api/posts',{platform:'NoSuchPlatform',text:'x'},token); chk('ghalat platform reject',r.status===400,''+r.status);
- r=await call(p,'POST','/api/posts',{platform:p.platform,text:'x',date:'2026-02-30'},token); chk('ghalat date reject',r.status===400,''+r.status);
- r=await call(p,'POST','/api/posts',{platform:p.platform,text:'x'.repeat(5000),status:'draft'},token); chk('lambi post 5000 chars',r.status===201,''+r.status);
- r=await call(p,'GET','/api/posts?limit=abc',undefined,token); chk('ghalat limit reject',r.status===400,''+r.status);
- r=await call(p,'GET','/api/posts',undefined,'nakli-token'); chk('nakli token 401',r.status===401,''+r.status);
+ r=await call(p,'POST','/api/posts',{platform:p.platform,text:'',status:'draft'},token); chk('empty post rejected',r.status===400,''+r.status);
+ r=await call(p,'POST','/api/posts',{platform:'NoSuchPlatform',text:'x'},token); chk('invalid platform rejected',r.status===400,''+r.status);
+ r=await call(p,'POST','/api/posts',{platform:p.platform,text:'x',date:'2026-02-30'},token); chk('invalid date rejected',r.status===400,''+r.status);
+ r=await call(p,'POST','/api/posts',{platform:p.platform,text:'x'.repeat(5000),status:'draft'},token); chk('long post 5000 chars',r.status===201,''+r.status);
+ r=await call(p,'GET','/api/posts?limit=abc',undefined,token); chk('invalid limit rejected',r.status===400,''+r.status);
+ r=await call(p,'GET','/api/posts',undefined,'nakli-token'); chk('fake token 401',r.status===401,''+r.status);
  // archetype khaas
  if(p.arch==='heavy'){ const posts=Array.from({length:100},(_,i)=>({platform:p.platform,text:`Bulk post ${i} user ${p.id}`,date:future,time:'10:00',status:'draft'}));
    r=await call(p,'POST','/api/sync',{posts},token); chk('100 posts sync import',r.status===200&&r.json.counts&&r.json.counts.posts===100,JSON.stringify(r.json).slice(0,150));
@@ -98,22 +98,22 @@ async function runPersona(p){
    const jp={id:p.id}; let r2=await call(jp,'POST','/api/auth/register',{email:`joiner${p.id}@test.pk`,password:pw,name:'Joiner '+p.id});
    const jtok=r2.json.token; chk('joiner register',r2.status===201,''+r2.status);
    r2=await call(jp,'POST',`/api/workspaces/${tws}/accept`,{token:invTok},jtok); chk(role+' accept invite',r2.status===200&&r2.json.role===role,JSON.stringify(r2.json).slice(0,100));
-   r2=await call(jp,'POST','/api/posts',{platform:p.platform,text:role+' ki post',date:future,time:'11:00',status:'draft',workspace_id:tws},jtok);
-   if(role==='editor'){ chk('editor draft bana sakta hai',r2.status===201,''+r2.status);
+   r2=await call(jp,'POST','/api/posts',{platform:p.platform,text:role+' post',date:future,time:'11:00',status:'draft',workspace_id:tws},jtok);
+   if(role==='editor'){ chk('editor can create a draft',r2.status===201,''+r2.status);
      const ep=r2.json.id; r2=await call(jp,'PUT',`/api/posts/${ep}`,{status:'ready'},jtok);
-     chk('editor approve NAHI kar sakta',r2.status===403,''+r2.status);
-     r=await call(p,'PUT',`/api/posts/${ep}`,{status:'ready'},token); chk('owner approve karta hai',r.status===200,''+r.status);
-   } else { chk('viewer post NAHI bana sakta',r2.status===403,''+r2.status);
-     r2=await call(jp,'GET','/api/posts?limit=10',undefined,jtok); chk('viewer dekh sakta hai',r2.status===200); }
+     chk('editor can NOT approve',r2.status===403,''+r2.status);
+     r=await call(p,'PUT',`/api/posts/${ep}`,{status:'ready'},token); chk('owner can approve',r.status===200,''+r.status);
+   } else { chk('viewer can NOT create a post',r2.status===403,''+r2.status);
+     r2=await call(jp,'GET','/api/posts?limit=10',undefined,jtok); chk('viewer can view',r2.status===200); }
    // disconnect ijazat: editor/viewer connect nahi kar sakta
    r2=await call(jp,'POST','/api/connections/start',{platform:p.platform,handle:'@x'+p.id,provider:'bulkpublish',workspace_id:tws},jtok);
-   chk(role+' connect NAHI kar sakta (admin+)',r2.status===403,''+r2.status);
+   chk(role+' can NOT connect (admin+)',r2.status===403,''+r2.status);
  }
  if(p.arch==='newbie'){
-   r=await call(p,'POST','/api/auth/register',{email:'ghalat-email',password:'short'}); chk('ghalat register reject',r.status===400,''+r.status);
-   r=await call(p,'POST','/api/posts',{platform:p.platform,text:'ready baghair date',status:'ready'},token); chk('ready baghair date reject',r.status===400,''+r.status);
-   r=await call(p,'POST','/api/analytics',{platform:p.platform,date:'2999-01-01',followers:10},token); chk('mustaqbil analytics reject',r.status===400,''+r.status);
-   r=await call(p,'POST','/api/bio-links',{name:'Bad',url:'javascript:alert(1)'},token); chk('javascript link reject',r.status===400,''+r.status);
+   r=await call(p,'POST','/api/auth/register',{email:'ghalat-email',password:'short'}); chk('invalid register rejected',r.status===400,''+r.status);
+   r=await call(p,'POST','/api/posts',{platform:p.platform,text:'ready without date',status:'ready'},token); chk('ready without date rejected',r.status===400,''+r.status);
+   r=await call(p,'POST','/api/analytics',{platform:p.platform,date:'2999-01-01',followers:10},token); chk('future analytics rejected',r.status===400,''+r.status);
+   r=await call(p,'POST','/api/bio-links',{name:'Bad',url:'javascript:alert(1)'},token); chk('javascript link rejected',r.status===400,''+r.status);
  }
  const passed=checks.filter(c=>c.ok).length;
  return {id:p.id,label:p.label,arch:p.arch,device:p.device,platform:p.platform,checks:checks.length,passed,failed:checks.filter(c=>!c.ok)};
@@ -145,9 +145,9 @@ async function runPersona(p){
  let r=await natCall('GET','/api/sync',undefined,u.json.token); const v0=r.json.sync_version;
  r=await natCall('POST','/api/sync',{posts:[{platform:'Instagram',text:'device A',status:'draft'}],base_version:v0},u.json.token);
  console.log('sync device A:',r.status,'version',r.json.sync_version);
- r=await natCall('POST','/api/sync',{posts:[{platform:'Instagram',text:'device B purana base',status:'draft'}],base_version:v0},u.json.token);
- console.log('sync device B purana base (409 hona chahiye):',r.status);
+ r=await natCall('POST','/api/sync',{posts:[{platform:'Instagram',text:'device B stale base',status:'draft'}],base_version:v0},u.json.token);
+ console.log('sync device B stale base (expect 409):',r.status);
  r=await natCall('GET','/api/sync',undefined,u.json.token);
- console.log('sync final posts (device A mehfooz):',r.json.posts.map(p=>p.text).join(' | '));
+ console.log('sync final posts (device A preserved):',r.json.posts.map(p=>p.text).join(' | '));
  srv.close();
 })().catch(e=>{console.error(e);process.exit(1)});

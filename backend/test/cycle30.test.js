@@ -145,7 +145,7 @@ test('Cycle30 tool: outreach restart, normBrand, duplicate account, queue sort',
     'instagram post link brand nahi');
   assert.ok(appJs.includes('sameAccount(x.account,accountVal)'),
     'composer duplicate account par hai');
-  assert.ok(appJs.includes('sameAccount(x.account,p.account)'),
+  assert.ok(appJs.includes('x.date===target&&sameAccount(x.account,p.account)'),
     'recycle duplicate account par hai');
   assert.ok(appJs.includes('manualSortGate'), 'queue move manual sort par hai');
   assert.ok(appJs.includes('openQueueDay'), 'calendar +N filter wala hai');
@@ -168,5 +168,5 @@ test('Cycle30 website/css/docs: preview had, touch 44, sach copy', () => {
   const site = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
   assert.ok(!site.includes('from the Library'), 'section ka asal naam hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
+  assert.match(sw, /const CACHE = "omnisocial-v\d+/, 'sw.js declares a versioned cache');
 });

@@ -66,7 +66,7 @@ test('App workflow hardening: backup baseline, error localization, cross-account
   assert.match(app, /if\(!personalQueueWriteAllowed\(\)\)return;/);
   assert.match(app, /canUseReadyAccount\(plat,bulkAccount,null\)/);
   assert.match(app, /data-refresh-connection-id=/);
-  assert.match(app, /if\(k==="n"\)\{e\.preventDefault\(\);openNewPost\(\);\}/);
+  assert.match(app, /if\(k==="n"\)\{e\.preventDefault\(\);openSection\("composer"\);document\.getElementById\("p-text"\)\.focus\(\);\}/);
   assert.ok(!app.includes('function cycleOutreach'), 'dead cycleOutreach function should be removed');
 
   assert.match(wa, /typeof data\.meta\.humanTakeover === "boolean"/);
