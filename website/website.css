@@ -740,3 +740,6 @@ button:active,.btn:active{transform:scale(.98)}
 .prow .what b::before{content:none!important;display:none!important}
 .hero .small{background:transparent!important;border-left:3px solid #6d28d9;
   color:var(--color-text-secondary);padding:4px 0 4px 14px;border-radius:0}
+
+/* Asad 2026-12-19: heading sajawati line AI slop, hata di */
+h2::before{content:none!important;display:none!important}

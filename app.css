@@ -2898,3 +2898,10 @@ nav button{gap:10px}
 .chipbtn{gap:8px}
 details>summary{gap:8px}
 #dash-stats>div::before{content:""!important}
+
+/* Asad 2026-12-19: heading ke neeche sajawati line AI slop hai, hata di.
+   Page title aur section title saaf, koi accent bar nahi. */
+.section>.pagetitle,.section>h1{padding-bottom:0}
+.section>.pagetitle::after,.section>h1::after{content:none!important;display:none!important}
+.sectitle{padding-left:0}
+.sectitle::before{content:none!important;display:none!important}
