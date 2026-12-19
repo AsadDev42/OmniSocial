@@ -2502,6 +2502,12 @@ button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav butt
 .badge,.tag,.pill,.plat-chip,.sel-chip,.state,.conn-state{border-radius:var(--radius-pill)}
 .panel,.item,.an-card,.chart,.empty,.toolbar{border-radius:var(--radius-card)}
 
-/* Asad final logo restore 2026-12-19: black rounded square + violet circle, change mat karo */
+/* Asad final logo: PR 116 / 2026-12-18 brand icon, change mat karo */
 .logo::before{display:none!important}
 .logo-mark{width:28px;height:28px;flex:none;border-radius:7px}
+
+/* Asad final logo PR116: light/dark mark */
+.mark-dark{display:none}
+:root[data-theme="dark"] .mark-light{display:none}
+:root[data-theme="dark"] .mark-dark{display:block}
+.logo-mark{border-radius:0}

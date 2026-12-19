@@ -696,3 +696,9 @@ footer a:hover{background:var(--vz-violet-bg);color:var(--vz-violet-tx)}
 .logo-mark{width:28px;height:28px;flex:none;border-radius:7px}
 .logo:hover .logo-mark{transform:rotate(-6deg) scale(1.06)}
 .logo-mark{transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+
+/* Asad final logo PR116: light/dark mark */
+.mark-dark{display:none}
+:root[data-theme="dark"] .mark-light{display:none}
+:root[data-theme="dark"] .mark-dark{display:block}
+.logo-mark{border-radius:0}

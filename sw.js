@@ -1,11 +1,11 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v57"; /* 2026-12-19: naya shell (English/own-system), purana cache nahi chalega */
+const CACHE = "omnisocial-v58"; /* 2026-12-19: naya shell (English/own-system), purana cache nahi chalega */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js", "./theme.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
-  "./icon-192.png", "./icon-512.png", "./website/index.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
+  "./brand/icon-light.svg", "./brand/icon-dark.svg", "./favicon.svg", "./icon-192.png", "./icon-512.png", "./website/index.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
   "./404.html", "./404.css", "./terms.html", "./terms.css"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
