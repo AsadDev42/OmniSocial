@@ -36,10 +36,10 @@ mein hai, wahi sach mano.
 | Design checklist 100 | Website 98 done / 2 partial, tool 98 / 2, missing 0. Partial sirf 320px/200% zoom visual check hai, is machine par browser nahi |
 | Security aur har cheez | XSS escape, javascript: links band, import validation, CSP, noopener, encrypted tokens, rate limit, secret scan saaf, koi tracking nahi. SECURITY.md |
 | Proper backend | 70 endpoints, 419 tests pass, scheduler, MCP server, deploy guide BACKEND.md |
-| Requirements aur broken flows, aik aik button/card | REQUIREMENTS.md + QA-REPORT.md: buttons, links, inputs, 15 flows A-to-Z check hue, baad mein har cycle mein dobara |
+| Requirements aur broken flows, aik aik button/card | REQUIREMENTS.md + docs/reports/QA-REPORT.md: buttons, links, inputs, 15 flows A-to-Z check hue, baad mein har cycle mein dobara |
 | UX basic nahi, pro, clean messy nahi | Onboarding, Ctrl+K, composer chips/preview/ring, queue group + bulk action, calendar hafta/mahina, mobile bottom nav, khali states agla qadam batatay hain |
 | Redesign jahan zaroorat ho | Connect search/filter, dashboard KPI/rail, preview tabs, team, forms card panel, website hero/pricing mobile. Jo saaf tha wahan haath nahi lagaya |
-| Git walay MCP, skills, agents | Neeche poori list hai, SKILLS-APPLIED.md mein har aik ka verdict |
+| Git walay MCP, skills, agents | Neeche poori list hai, docs/reports/SKILLS-APPLIED.md mein har aik ka verdict |
 | Last post: 100 Things to Install in Claude | Neeche list hai, mcp-skills-plugins repo mein add, categories se OmniSocial check hua |
 
 ## Git walay MCP, skills aur agents — list aur istemal
@@ -82,7 +82,7 @@ posts), `video-editing-collection` (105 repos), `muse-tools` (36 folders),
   hook/shot-list prompts, hashtag sets, Reels/Shorts/TikTok best times,
   media link field. Render walay tools scheduler ke andar nahi chaltay.
 
-### Relevant nahi thay, wajah SKILLS-APPLIED.md mein hai
+### Relevant nahi thay, wajah docs/reports/SKILLS-APPLIED.md mein hai
 
 Video editing MCPs (DaVinci, Premiere, FFmpeg, Whisper, Remotion,
 ComfyUI, Three.js waghera), backend MCPs (Firebase, Supabase, Prisma —

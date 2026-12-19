@@ -7,7 +7,7 @@
 > tracked `mcp.json` mein 3 server hain (BulkPublish sirf
 > `mcp.local.json.example` mein hai), aur backend ki asal ginati
 > BACKEND.md mein hai. Asal taaza haal FINAL-REPORT.md, BACKEND.md,
-> ISSUES-150.md aur ALL-CHECKS.md mein dekho, is file ko sirf tareekh
+> ISSUES-150.md aur docs/reports/ALL-CHECKS.md mein dekho, is file ko sirf tareekh
 > samajh kar parho.
 
 Tarih: 2026-12-12. Asad ke kehne par Git se dobara recheck: saari skills,
@@ -75,7 +75,7 @@ wo neeche saaf likha hai.
   GSC/Bing sitemap submit, backlinks, measurement).
 - Skills/MCP recheck: 16 custom skills, 34 muse-tools repos,
   mcp-skills-plugins collection, video-editing-collection (105 repos),
-  The Agency 271 agent roles — verdict SKILLS-APPLIED.md mein.
+  The Agency 271 agent roles — verdict docs/reports/SKILLS-APPLIED.md mein.
 
 ## Is recheck mein kya fix hua
 

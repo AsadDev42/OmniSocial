@@ -69,7 +69,7 @@ python scripts/qa_workspace_draft_isolation.py
 python scripts/qa_backup_active_team.py
 ```
 
-Stop the fixture server when finished. See [the review ledger](REVAMP-48-REVIEW.md) for measured widths, exceptions, and the evidence behind each verdict. A CSS width check is not actual browser zoom. Loopback is not a deployed tenant and does not contact providers.
+Stop the fixture server when finished. See [the review ledger](docs/reports/REVAMP-48-REVIEW.md) for measured widths, exceptions, and the evidence behind each verdict. A CSS width check is not actual browser zoom. Loopback is not a deployed tenant and does not contact providers.
 
 ## Release gate
 

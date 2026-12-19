@@ -903,7 +903,7 @@ Not done: the owner's own handles are still the default saved accounts in `PLATF
   team roles, dynamic UX, backend, MCP, design 100 aur SEO 292 checklist
 - Docs ke counts theek: 45 endpoints, 35 tests; BACKEND.md mein
   connections aur workspaces endpoints ki list add
-- COMPLETE-REPORT.md: kul counts, verify, fix aur Asad ke sirf steps
+- docs/reports/COMPLETE-REPORT.md: kul counts, verify, fix aur Asad ke sirf steps
 
 ## Fix batch D — 2026-12-12
 
@@ -922,7 +922,7 @@ Not done: the owner's own handles are still the default saved accounts in `PLATF
 ## Skills pass — 2026-12-12
 
 - Saari Git skills/MCP check karke relevant implement ki, tafseel
-  SKILLS-APPLIED.md mein (jo relevant nahi, wajah ke saath)
+  docs/reports/SKILLS-APPLIED.md mein (jo relevant nahi, wajah ke saath)
 - Light theme toggle, PWA install + offline, delete Undo, inline
   validation, composer draft autosave, hash deep links
 - Data safety: kharab localStorage sanitize, storage full par saaf
@@ -1006,7 +1006,7 @@ Website aur SMM tool ke ilawa product ko ready karnay wala saara samaan:
   (v1 ka export/import bug fix, functions ab kaam karte hain)
 - Data localStorage mein: `sm-notes`, `sm-posts`, `sm-stats`,
   `sm-outreach`
-- `MCP-SETUP.md`, `SKILLS-USED.md` aur `mcp.json` add hue
+- `MCP-SETUP.md`, `docs/reports/SKILLS-USED.md` aur `mcp.json` add hue
 
 ## v1 — 2026-12-12
 
