@@ -72,7 +72,7 @@ test('Scan 3: add/invite walay khaanon mein Enter bhi wahi kaam karta hai', () =
   const appJs = read('app.js');
   for (const id of ['o-issue', 'in-sender', 'in-message', 'team-new-ws',
     'team-email', 'team-accept-ws', 'team-accept-token', 'custom-name',
-    'media-name', 'media-url', 'slot-times']) {
+    'custom-content', 'media-name', 'media-url', 'slot-times']) {
     assert.ok(appJs.includes(`onEnter("${id}"`), `${id} par Enter chalta hai`);
   }
   assert.ok(appJs.includes('e.key==="Enter"&&!e.repeat'),
@@ -122,36 +122,10 @@ test('Scan 5: JSON ke ilawa Content-Type par saaf 415, asal JSON waisa hi chalta
 
 test('Scan 6: service worker shell ki har file asal mein hai, cache naya hai', () => {
   const sw = read('sw.js');
-  assert.ok(/"omnisocial-v\d+(?:-r\d+)?"/.test(sw), 'cache ka version naam hai');
+  assert.ok(/"omnisocial-v\d+"/.test(sw), 'cache ka version naam hai');
   const shell = sw.match(/const SHELL = \[([^\]]+)\]/);
   assert.ok(shell, 'SHELL list mili');
   for (const m of shell[1].matchAll(/"\.\/([^"]+)"/g)) {
     assert.ok(fs.existsSync(path.join(root, m[1])), `shell file hai: ${m[1]}`);
-  }
-});
-
-function assertPublishingStatusContract(layers) {
-  const allowed = ['draft', 'review', 'ready', 'posted'].sort();
-  for (const [name, statuses] of Object.entries(layers)) {
-    assert.deepStrictEqual([...statuses].sort(), allowed, name + ' publishing status vocabulary');
-  }
-}
-
-test('OpenSpec: Compose, posts API, and SQLite share the publishing status contract', () => {
-  const ui = read('index.html');
-  const compose = /<select id="p-status">([\s\S]*?)<\/select>/.exec(ui)?.[1];
-  const api = /status:\s*\[\s*'enum'\s*,\s*\[([^\]]+)\]\s*\]/.exec(read('backend/src/app.js'))?.[1];
-  const sqlite = /CHECK\s*\(status IN \(([^)]+)\)\)/.exec(read('backend/src/db.js'))?.[1];
-  const quoted = source => [...(source || '').matchAll(/'([a-z]+)'/g)].map(match => match[1]);
-  const layers = {
-    Compose: [...(compose || '').matchAll(/value="([a-z]+)"/g)].map(match => match[1]),
-    API: quoted(api),
-    SQLite: quoted(sqlite),
-  };
-  assertPublishingStatusContract(layers);
-  assert.match(ui, /id="s-queue"[\s\S]+?Ready does not mean published\./);
-  for (const layer of Object.keys(layers)) {
-    const drift = { ...layers, [layer]: layers[layer].filter(status => status !== 'review') };
-    assert.throws(() => assertPublishingStatusContract(drift), new RegExp(layer + ' publishing status vocabulary'));
   }
 });

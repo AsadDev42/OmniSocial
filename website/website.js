@@ -1,14 +1,11 @@
 var themeBtn=document.getElementById("theme-toggle");
 function paintTheme(){var light=document.documentElement.dataset.theme==="light";
-  themeBtn.textContent=light?"Dark theme":"Light theme";themeBtn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");
+  themeBtn.innerHTML=light?'Dark <span class="hide-sm">theme</span>':'Light <span class="hide-sm">theme</span>';themeBtn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");
   // Cycle 10 (289): browser chrome bhi theme ke saath badalta hai
   var meta=document.querySelector('meta[name="theme-color"]');
-  if(meta){var paper=getComputedStyle(document.documentElement).getPropertyValue("--press-paper").trim();meta.setAttribute("content",paper||(light?"#ffffff":"#141415"));}
-  var fav=document.getElementById("favicon");
-  if(fav)fav.setAttribute("href",light?"../brand/icon-light.svg":"../brand/icon-dark.svg");
-  if(typeof trySelect!=="undefined"&&trySelect)renderTry();}
+  if(meta)meta.setAttribute("content",light?"#f7f7f5":"#141415");}
 themeBtn.addEventListener("click",function(){var next=document.documentElement.dataset.theme==="light"?"dark":"light";
-  document.documentElement.dataset.theme=next;try{saveOmniTheme(next)}catch(e){}paintTheme();});
+  document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
 paintTheme();
 document.documentElement.classList.add("js");
 
@@ -35,12 +32,11 @@ wireTabs(demoTabs,function(tab){
   });
 });
 
-var PLATFORMS=[{"name": "Instagram", "icon": "instagram", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#c71f5a"}, {"name": "Facebook Page", "icon": "facebook", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "Facebook Group", "icon": "facebook", "limit": 63206, "who": "@northline_studio", "handle": "Northline Studio", "color": "#1877f2"}, {"name": "LinkedIn Profile", "icon": "linkedin", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "LinkedIn Page", "icon": "linkedin", "limit": 3000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0a66c2"}, {"name": "YouTube", "icon": "youtube", "limit": 5000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff0000"}, {"name": "TikTok", "icon": "tiktok", "limit": 2200, "who": "@northline_studio", "handle": "Northline Studio", "color": "#69c9d0"}, {"name": "X (Twitter)", "icon": "x", "limit": 280, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e7e9ea", "lightColor": "#171717"}, {"name": "Threads", "icon": "threads", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#aaaaaa", "lightColor": "#171717"}, {"name": "Pinterest", "icon": "pinterest", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#e60023"}, {"name": "Snapchat", "icon": "snapchat", "limit": 250, "who": "@northline_studio", "handle": "Northline Studio", "color": "#f7e600"}, {"name": "WhatsApp Business", "icon": "whatsapp", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#25d366"}, {"name": "Telegram Channel", "icon": "telegram", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#229ed9"}, {"name": "Discord", "icon": "discord", "limit": 2000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#5865f2"}, {"name": "Reddit", "icon": "reddit", "limit": 40000, "who": "@northline_studio", "handle": "Northline Studio", "color": "#ff4500"}, {"name": "Google Business Profile", "icon": "google", "limit": 1500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#4285f4"}, {"name": "Bluesky", "icon": "bluesky", "limit": 300, "who": "@northline_studio", "handle": "Northline Studio", "color": "#0085ff"}, {"name": "Mastodon", "icon": "mastodon", "limit": 500, "who": "@northline_studio", "handle": "Northline Studio", "color": "#6364ff"}, {"name": "Tumblr", "icon": "tumblr", "limit": 4096, "who": "@northline_studio", "handle": "Northline Studio", "color": "#36465d"}];
-var POST_PLATFORMS=PLATFORMS.filter(function(p){return p.name!=="WhatsApp Business";});
+var PLATFORMS=[{"name": "Instagram", "limit": 2200, "who": "@pixel_2tech", "handle": "Pixel2Tech", "color": "#e1306c"}, {"name": "Facebook Page", "limit": 63206, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#1877f2"}, {"name": "Facebook Group", "limit": 63206, "who": "Group name", "handle": "Pixel2Tech", "color": "#1877f2"}, {"name": "LinkedIn Profile", "limit": 3000, "who": "Asad Farooq", "handle": "Asad Farooq", "color": "#0a66c2"}, {"name": "LinkedIn Page", "limit": 3000, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#0a66c2"}, {"name": "YouTube", "limit": 5000, "who": "@Pixel2Tech", "handle": "Pixel2Tech", "color": "#ff0000"}, {"name": "TikTok", "limit": 2200, "who": "@pixel2tech", "handle": "Pixel2Tech", "color": "#69c9d0"}, {"name": "X (Twitter)", "limit": 280, "who": "@asadfarooq", "handle": "Asad Farooq", "color": "#e7e9ea"}, {"name": "Threads", "limit": 500, "who": "@asadf_creations", "handle": "Asad Farooq", "color": "#aaaaaa"}, {"name": "Pinterest", "limit": 500, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#e60023"}, {"name": "Snapchat", "limit": 250, "who": "pixel2tech", "handle": "Pixel2Tech", "color": "#f7e600"}, {"name": "WhatsApp Business", "limit": 4096, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#25d366"}, {"name": "Telegram Channel", "limit": 4096, "who": "@pixel2tech", "handle": "Pixel2Tech", "color": "#229ed9"}, {"name": "Discord", "limit": 2000, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#5865f2"}, {"name": "Reddit", "limit": 40000, "who": "u/pixel2tech", "handle": "Pixel2Tech", "color": "#ff4500"}, {"name": "Google Business Profile", "limit": 1500, "who": "Pixel2Tech", "handle": "Pixel2Tech", "color": "#4285f4"}, {"name": "Bluesky", "limit": 300, "who": "@pixel2tech.bsky.social", "handle": "Pixel2Tech", "color": "#0085ff"}, {"name": "Mastodon", "limit": 500, "who": "@pixel2tech@mastodon.social", "handle": "Pixel2Tech", "color": "#6364ff"}, {"name": "Tumblr", "limit": 4096, "who": "pixel2tech", "handle": "Pixel2Tech", "color": "#36465d"}];
 var pvPlatform="Instagram";
 var tryText=document.getElementById("try-text");
 var trySelect=document.getElementById("try-platform");
-if(trySelect)trySelect.innerHTML=POST_PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
+trySelect.innerHTML=PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
 function escHtml(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function avatarTextColor(hex){var mm=/^#([0-9a-f]{6})$/i.exec(String(hex||''));if(!mm)return '#fff';var n=parseInt(mm[1],16),lum=(0.2126*(n>>16&255)+0.7152*(n>>8&255)+0.0722*(n&255))/255;return lum>0.6?'#141415':'#fff';}
 function sliceGraphemes(t,n){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;var str=String(t||"");if(n<=0)return"";if(!seg)return Array.from(str).slice(0,n).join("");var out="",c=0;for(var part of seg.segment(str)){if(c++>=n)break;out+=part.segment;}return out;} /* Cycle 32 (801) + Cycle 33 (819) */
@@ -50,16 +46,8 @@ function graphemeOver(t,n){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmente
 /* Cycle 34 (850): URL/email ke andar wala # aur sirf number wala #123 hashtag nahi hai */
 function pvTags(t){return escHtml(t).replace(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gu,'$1<span class="pv-tag">$2</span>');} /* Cycle 35 (856): lookbehind nahi, purana Safari bhi chalta hai */
 function renderTry(){
-  var info=POST_PLATFORMS.find(function(p){return p.name===pvPlatform;})||POST_PLATFORMS[0];
+  var info=PLATFORMS.find(function(p){return p.name===pvPlatform;})||PLATFORMS[0];
   var lim=info.limit,text=tryText.value;
-  var guidance={
-    "X (Twitter)":"X weights links, emoji and some characters differently.",
-    "Facebook Group":"Publish manually in the group after preparing your post.",
-    "Reddit":"Copy the draft and post it on Reddit yourself.",
-    "YouTube":"This count applies to a description, not the video title.",
-    "Mastodon":"Check your server’s limit before you post."
-  };
-  document.getElementById("try-limit-note").textContent=guidance[info.name]||"";
   var media=document.getElementById("try-media").value.trim();
   var comment=/[^\s\p{M}\u00AD\u180E\u200C\u200D\u2800\u3164\uFE0E\uFE0F\uFFA0\u206A-\u206F\uFFF0-\uFFF8\u{E0000}-\u{E007F}]/u.test(document.getElementById("try-comment").value)?document.getElementById("try-comment").value:""; /* Cycle 32 (801) */
   // Cycle 11 (304): emoji aik character gina jata hai, tool ki tarah
@@ -73,64 +61,20 @@ function renderTry(){
   var total=0,overCap=false;
   if(seg){for(var _s of seg.segment(text)){total++;if(total>70000){overCap=true;break;}}}
   else{total=Array.from(text).length;overCap=total>70000;}
-  var isX=info.name==="X (Twitter)",overflowShortened=total>lim+280,plainShortened=false,countStatus="";
-  if(isX){
-    // Match the app's NFC text and the shared parser's UTF-16 endpoint.
-    // Do not imply link length, emoji weight, or overflow if the parser is absent.
-    if(overCap||text.length>1120000||!globalThis.OmniXText){
-      visible=parts.join("");cut="";plainShortened=visible.length<text.length;
-      countStatus=overCap||text.length>1120000
-        ?"Caption exceeds the draft size limit. Shorten it to check the X character count."
-        :"X character count unavailable. You can still open your draft in OmniSocial.";
-    }else{
-      var normalized=text.normalize(),parsed=globalThis.OmniXText.parseTweet(normalized);
-      total=parsed.weightedLength;
-      var end=total<=lim?normalized.length:parsed.validRangeEnd+1;
-      visible=normalized.slice(0,end);
-      var overflow=normalized.slice(end);
-      cut=sliceGraphemes(overflow,280);
-      overflowShortened=overflow.length>cut.length;
-    }
-  }
   var initials=info.who.replace(/^@/,"").split(/[\s._-]+/).filter(Boolean).slice(0,2).map(function(x){return sliceGraphemes(x,1).toUpperCase();}) /* Cycle 32 (813) */.join("")||"OS";
-  var isLight=document.documentElement.dataset.theme==="light";
-  var badgeColor=(isLight&&info.lightColor)?info.lightColor:info.color;
-  var iconSvg=info.icon?'<svg class="pf-icon pf-icon-sm pf-c-'+escHtml(info.icon)+'" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#'+escHtml(info.icon)+'"/></svg>':"";
   document.getElementById("try-card").innerHTML=
-    '<div class="pv-profile"><span class="pv-avatar" data-dyn="background:'+escHtml(badgeColor)+';color:'+avatarTextColor(badgeColor)+'" aria-hidden="true">'+escHtml(initials)+'</span>'+
+    '<div class="pv-profile"><span class="pv-avatar" data-dyn="background:'+escHtml(info.color)+';color:'+avatarTextColor(info.color)+'" aria-hidden="true">'+escHtml(initials)+'</span>'+
     '<span><span class="pv-name">'+escHtml(info.who)+'</span><br><span class="pv-handle">'+escHtml(info.handle)+'</span></span>'+
-    '<span class="pv-platform">'+iconSvg+escHtml(info.name)+'</span></div>'+
-    '<div class="txt">'+(text?pvTags(visible)+(plainShortened?"…":"")+(cut?'<span class="pv-cut" title="Past the limit">'+pvTags(cut)+(overflowShortened?"…":"")+'</span>':""):'<span class="muted">Type something above and it shows up here.</span>')+'</div>'+
+    '<span class="pv-platform">'+escHtml(info.name)+'</span></div>'+
+    '<div class="txt">'+(text?pvTags(visible)+(cut?'<span class="pv-cut" title="Past the limit">'+pvTags(cut)+(total>lim+280?"…":"")+'</span>':""):'<span class="muted">Type something above and it shows up here.</span>')+'</div>'+
     (media?'<div class="pv-media-box">Photo / video<br>'+escHtml(sliceGraphemes(media,300))+(graphemeOver(media,300)?"…":"") /* Cycle 34 (850) */ /* Cycle 32 (801) */+'</div>':"")+
     (comment?'<div class="pv-comment"><b>'+escHtml(info.handle)+'</b> '+pvTags(sliceGraphemes(comment,500))+(graphemeOver(comment,500)?"…":"") /* Cycle 34 (850) */ /* Cycle 32 (801) */+'</div>':"");
-  document.getElementById("try-count").innerHTML=countStatus||((overCap?"over 70,000":total.toLocaleString("en"))+" / "+lim.toLocaleString("en")+(isX?" weighted characters":" characters")+
-    (total>lim?' <span class="over">'+(overCap?"far":(total-lim).toLocaleString("en"))+" over the limit, struck through in red</span>":""));
-  var meter=document.getElementById("try-meter"),fill=document.getElementById("try-meter-fill");
-  if(meter&&fill){
-    var pct=overCap?100:Math.min(100,Math.round((total/Math.max(1,lim))*100));
-    meter.setAttribute("aria-valuenow",String(pct));
-    meter.classList.toggle("is-warn",!overCap&&pct>=85&&total<=lim);
-    meter.classList.toggle("is-over",overCap||total>lim);
-    fill.setAttribute("data-dyn","width:"+pct+"%");
-    if(typeof DYN_ALLOWED_PROPS!=="undefined"&&DYN_ALLOWED_PROPS)applyDynEl(fill);
-  }
-
+  document.getElementById("try-count").innerHTML=(overCap?"over 70,000":total.toLocaleString("en"))+" / "+lim.toLocaleString("en")+" characters"+
+    (total>lim?' <span class="over">'+(overCap?"far":(total-lim).toLocaleString("en"))+" over the limit, struck through in red</span>":"");
 }
-if(trySelect){
-  // The directory links only carry a public platform name. Draft content stays in this tab.
-  var requestedPlatform=new URLSearchParams(location.search).get("preview");
-  if(POST_PLATFORMS.some(function(p){return p.name===requestedPlatform;})){
-    trySelect.value=requestedPlatform;
-    pvPlatform=requestedPlatform;
-  }
-  trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
-  // Browser history may restore the form after initialization.
-  window.addEventListener("pageshow",function(){
-    requestAnimationFrame(function(){pvPlatform=trySelect.value;renderTry();});
-  });
+trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
 ["try-text","try-media","try-comment"].forEach(function(id){document.getElementById(id).addEventListener("input",renderTry);});
-  renderTry();
-}
+renderTry();
 
 var billTabs=[].slice.call(document.querySelectorAll(".bill-tab"));
 billTabs.forEach(function(tab,bi){
@@ -169,6 +113,17 @@ if("IntersectionObserver" in window&&!window.matchMedia("(prefers-reduced-motion
   document.querySelectorAll(".reveal").forEach(function(el){el.classList.add("in");});
 }
 
+// Sticky nav scrollspy: jis section mein ho, wahi link saaf nazar aye
+var navLinks=[].slice.call(document.querySelectorAll('.nav nav a[href^="#"]'));
+if("IntersectionObserver" in window){
+  var spy=new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if(en.isIntersecting)navLinks.forEach(function(a){
+        a.classList.toggle("active",a.getAttribute("href")==="#"+en.target.id);});
+    });
+  },{rootMargin:"-30% 0px -60% 0px"});
+  navLinks.forEach(function(a){var el=document.querySelector(a.getAttribute("href"));if(el)spy.observe(el);});
+}
 // Demo asal jaisa: status click se badalta hai
 var CYCLE=[["Draft","draft"],["Review","review"],["Ready","ready"],["Posted","posted"]]; /* Cycle 12 (345): Review ka apna rang hai, Draft wala nahi */
 document.querySelectorAll("[data-cycle]").forEach(function(btn){
@@ -186,74 +141,53 @@ document.querySelectorAll("[data-follow]").forEach(function(btn){
     // due ho jata hai, demo atka nahi rehta
     if(btn.dataset.done){delete btn.dataset.done;btn.textContent="Follow-up due";
       btn.className="tag tagbtn due";btn.setAttribute("aria-pressed","false"); /* Cycle 38 (925) */
-      btn.setAttribute("aria-label","Mark follow-up sent");refreshDueCount();return;}
+      btn.setAttribute("aria-label","Mark follow-up sent");return;}
     btn.dataset.done="1";btn.textContent="Follow-up sent";
     btn.className="tag tagbtn posted";btn.setAttribute("aria-pressed","true"); /* Cycle 38 (925) */
-    btn.setAttribute("aria-label","Follow-up sent, click to undo");refreshDueCount();
+    btn.setAttribute("aria-label","Follow-up sent, click to undo");
   });
 });
-function refreshDueCount(){
-  var open=document.querySelectorAll('#panel-outreach [data-follow][aria-pressed="false"]').length;
-  var summary=open===1?"1 follow-up due":open+" follow-ups due";
-  document.querySelector("[data-outreach-due]").textContent=summary;
-  document.querySelector("[data-week-due]").textContent=document.querySelectorAll("[data-cycle]").length+" posts, "+summary;
-}
-document.querySelector("[data-show-reminders]")?.addEventListener("click",function(){
-  var outreach=document.getElementById("tab-outreach");
-  outreach.click();
-  outreach.focus();
+/* Cycle 37 (915): demo calendar mein aaj wahi din hai jo asal mein
+   hai, hamesha Tuesday nahi */
+(function(){var names=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var todayName=names[new Date().getDay()];
+  document.querySelectorAll(".calmini [data-day]").forEach(function(day){
+    var isToday=day.getAttribute("data-day")===todayName;
+    day.classList.toggle("today",isToday);
+    var b=day.querySelector("b");
+    if(b)b.textContent=day.getAttribute("data-day").slice(0,3)+(isToday?", today":"");
+  });})();
+/* Cycle 39 (955): demo ki tareekhein aaj ke hisaab se hain, guzra
+   hua din posted hai aur anay walay din ready/draft hain */
+document.querySelectorAll("[data-when-offset]").forEach(function(el){
+  var off=Number(el.getAttribute("data-when-offset"))||0;
+  var d=new Date();d.setDate(d.getDate()+off);
+  var names39=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  var label39=off===0?"today":off===1?"tomorrow":off===-1?"yesterday":names39[d.getDay()];
+  el.textContent=label39+" "+el.getAttribute("data-when-time");
 });
-// Cycle 37 (915) and Cycle 39 (955): both tabs describe the same seven days.
-// Use one local date snapshot so even a midnight boundary keeps them aligned.
-(function(){
-  var calendar=document.querySelector(".calmini");
-  if(!calendar)return;
-  var start=new Date();
-  var entries=Array.from(document.querySelectorAll("#panel-queue [data-when-offset]"));
-  var days=Array.from(calendar.querySelectorAll("[data-day]"));
-  days.forEach(function(day,index){
-    var offset=index-1;
-    var date=new Date(start);
-    date.setDate(start.getDate()+offset);
-    var weekday=date.toLocaleDateString("en",{weekday:"long"});
-    var dateText39=date.toLocaleDateString("en",{day:"numeric",month:"long"});
-    var relative=offset===-1?"yesterday":offset===0?"today":offset===1?"tomorrow":weekday.slice(0,3);
-    day.dataset.day=weekday;
-    day.dataset.offset=String(offset);
-    day.classList.toggle("today",offset===0);
-    var heading=document.createElement("b");
-    heading.textContent=weekday.slice(0,3)+(offset===0?", today":"");
-    day.replaceChildren(heading);
-    entries.filter(function(post){return Number(post.dataset.whenOffset)===offset;}).forEach(function(post){
-      post.textContent=relative+" "+post.dataset.whenTime;
-      var line=document.createElement("span");
-      line.textContent=post.dataset.channel+" "+post.dataset.whenTime;
-      day.append(line);
-    });
-    if(day.childElementCount===1)day.append("No post");
-    day.addEventListener("click",function(){
-      days.forEach(function(other){
-        other.classList.toggle("picked",other===day);
-        other.setAttribute("aria-pressed",String(other===day));
-      });
-      document.getElementById("cal-note").textContent=
-        weekday+", "+dateText39+(offset<=1?" ("+relative+")":"")+". Choose a day in the app’s calendar to start a draft.";
-    });
+document.querySelectorAll(".calmini [data-day]").forEach(function(day){
+  day.addEventListener("click",function(){
+    document.querySelectorAll(".calmini [data-day]").forEach(function(d){d.classList.remove("picked");d.setAttribute("aria-pressed","false");}); /* Cycle 38 (925) */
+    day.classList.add("picked");day.setAttribute("aria-pressed","true");
+    var names39=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    var off39=(names39.indexOf(day.dataset.day)-new Date().getDay()+7)%7;
+    var date39=new Date();date39.setDate(date39.getDate()+off39);
+    var dateText39=date39.toLocaleDateString("en",{day:"numeric",month:"long"});
+    document.getElementById("cal-note").textContent=
+      day.dataset.day+" picked ("+(off39===0?"today, ":"")+dateText39+"). In the tool the composer opens with that date and the platform's best time already set.";
   });
-})();
+});
 /* Dynamic rang data-dyn se lagta hai, inline style nahi (CSP sakht hai) */
-var DYN_ALLOWED_PROPS={"width":1,"height":1,"min-width":1,"max-width":1,"background":1,"background-color":1,"color":1,"border-color":1,"opacity":1,"grid-template-columns":1};
-var DYN_BAD_VAL=/url\s*\(|expression\s*\(|@import|javascript:|\\|\/\*|[{}]/i;
-function applyDynEl(el){var raw=el&&el.dataset?el.dataset.dyn:"";if(!raw)return;el.removeAttribute("data-dyn");String(raw).split(";").forEach(function(d){var i=d.indexOf(":");if(i<=0)return;var p=d.slice(0,i).trim().toLowerCase(),v=d.slice(i+1).trim();if(!v||DYN_BAD_VAL.test(v))return;if(DYN_ALLOWED_PROPS[p]||/^--[a-z0-9-]+$/.test(p))el.style.setProperty(p,v);});}
-function applyDyn(root){root.querySelectorAll("[data-dyn]").forEach(applyDynEl);}
+function applyDyn(root){root.querySelectorAll("[data-dyn]").forEach(el=>{el.style.cssText=el.dataset.dyn;el.removeAttribute("data-dyn");});}
 applyDyn(document);
-new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.dataset&&n.dataset.dyn)applyDynEl(n);applyDyn(n);}}))).observe(document.body,{childList:true,subtree:true}); /* Cycle 35 (865): har keystroke par poora document scan nahi hota */
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.dataset&&n.dataset.dyn){n.style.cssText=n.dataset.dyn;n.removeAttribute("data-dyn");}applyDyn(n);}}))).observe(document.body,{childList:true,subtree:true}); /* Cycle 35 (865): har keystroke par poora document scan nahi hota */
 
 
 // Cycle 21 (570): caption URL/query mein nahi jata (server log aur
 // browser history mein reh jata tha). Wahi browser ki session
 // storage se tool tak jata hai, server ko kuch nahi bheja jata.
-document.getElementById("try-form")?.addEventListener("submit",function(e){
+document.getElementById("try-form").addEventListener("submit",function(e){
   e.preventDefault();
   // Cycle 22 (592): lamba comment/media link chup chaap kat kar
   // tool nahi jata, yahin saaf rukta hai
@@ -261,10 +195,7 @@ document.getElementById("try-form")?.addEventListener("submit",function(e){
   var gcount=function(t){return seg2?Array.from(seg2.segment(t)).length:Array.from(t).length;};
   // Cycle 25 (659): first comment limit is the platform's own,
   // same as the tool. X is 280, Facebook allows more.
-  var info2=POST_PLATFORMS.find(function(p){return p.name===trySelect.value;});
-  if(!info2){
-    document.getElementById("try-count").textContent="Select a posting platform. Use the separate WhatsApp link for messages.";trySelect.focus();return;
-  }
+  var info2=PLATFORMS.find(function(p){return p.name===trySelect.value;})||PLATFORMS[0];
   var commentLim=Math.min(5000,info2.limit);
   // Cycle 29 (737): 70,000 se lamba caption tool mein chup chaap
   // kat jata tha, yahin saaf rukta hai.
@@ -325,7 +256,7 @@ document.getElementById("try-form")?.addEventListener("submit",function(e){
   }
   try{
     sessionStorage.setItem("sm-try-caption",JSON.stringify({
-      platform:info2.name,text:tryText.value,
+      platform:trySelect.value,text:tryText.value,
       media:mediaVal?mu.href:"", /* Cycle 38 (923): www wala link asal https shakl mein jata hai */
       comment:commentVal})); /* Cycle 32 (801) */
   }catch(err){
@@ -340,352 +271,3 @@ document.getElementById("try-form")?.addEventListener("submit",function(e){
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
   navigator.serviceWorker.register("../sw.js").catch(function(){});
 }
-
-// A progressive product tour. The real Calendar is also the no-script fallback.
-(function(){
-  var submit=document.querySelector("#try-form button[type=submit]");
-  if(submit){
-    var workbench=submit.closest("form");
-    workbench.querySelectorAll(".trial-fields,.trial-result,.try-platform-note").forEach(function(section){section.hidden=false;});
-    submit.disabled=false;
-  }
-
-  var picker=document.querySelector(".tour-picker");
-  if(picker){
-    var controls=Array.from(picker.querySelectorAll("button"));
-    // Mobile crops are optional proof assets, not a reason to lose the route.
-    // If one is missing during rollout or offline, keep the existing desktop shot.
-    document.querySelectorAll(".home-intro .tour-responsive").forEach(function(picture){
-      var img=picture.querySelector("img"),source=picture.querySelector("source");
-      function useDesktopProof(){
-        // Failed picture requests can report an empty currentSrc, and a
-        // missing image can finish before this deferred script runs.
-        if(source.isConnected&&(!source.media||matchMedia(source.media).matches)&&img.complete&&!img.naturalWidth){
-          source.remove();
-        }
-      }
-      img.addEventListener("error",useDesktopProof);
-      useDesktopProof();
-    });
-    wireTabs(controls,function(selected){
-      if(selected.getAttribute("aria-pressed")==="true")return;
-      picker.closest(".tour").dataset.previewChanged="true";
-      controls.forEach(function(button){
-        button.setAttribute("aria-pressed",String(button===selected));
-        document.getElementById(button.getAttribute("aria-controls")).hidden=button!==selected;
-      });
-    });
-    picker.hidden=false;
-  }
-
-  // Native modal handles Escape and focus containment. Offer only when supported.
-  var dialog=document.createElement("dialog");
-  if(!dialog.showModal)return;
-  dialog.className="product-closeup";
-  dialog.setAttribute("aria-labelledby","closeup-title");
-  var title=document.createElement("p");
-  title.id="closeup-title";
-  var close=document.createElement("button");
-  close.type="button";
-  close.className="quiet";
-  close.textContent="Close";
-  var head=document.createElement("div");
-  head.append(title,close);
-  var body=document.createElement("div");
-  body.className="closeup-body";
-  body.tabIndex=0;
-  dialog.append(head,body);
-  document.body.append(dialog);
-  close.addEventListener("click",function(){dialog.close();});
-  dialog.addEventListener("close",function(){
-    // A delayed close event cannot clear a different shot opened by keyboard.
-    if(!dialog.open)body.replaceChildren();
-  });
-
-  document.querySelectorAll("main figure").forEach(function(figure){
-    var image=figure.querySelector("img"),caption=figure.querySelector("figcaption");
-    if(!image||!caption)return;
-    var zoom=document.createElement("button");
-    zoom.type="button";
-    zoom.className="zoom-shot";
-    zoom.setAttribute("aria-haspopup","dialog");
-    zoom.setAttribute("aria-label","Enlarge: "+image.alt);
-    zoom.textContent="Enlarge";
-    zoom.addEventListener("click",function(){
-      title.textContent=image.alt;
-      var larger=new Image();
-      larger.alt=image.alt;
-      larger.addEventListener("error",function(){
-        if(larger.parentNode===body)body.textContent="The screenshot could not load. Close this view and reload the page.";
-      });
-      body.replaceChildren(larger);
-      larger.src=image.currentSrc||image.src;
-      dialog.showModal();
-      body.scrollTo(0,0);
-    });
-    caption.append(zoom);
-  });
-})();
-
-// Dismiss both navigation disclosures on Escape, outside interaction or resize.
-(function(){
-  var menus=Array.from(document.querySelectorAll(".editorial-header details"));
-  function closeExcept(target){
-    menus.forEach(function(menu){
-      if(menu.open&&!menu.contains(target))menu.open=false;
-    });
-  }
-  document.addEventListener("click",function(event){closeExcept(event.target);});
-  document.addEventListener("focusin",function(event){closeExcept(event.target);});
-  document.addEventListener("keydown",function(event){
-    if(event.key!=="Escape")return;
-    var active=menus.find(function(menu){return menu.open;});
-    if(!active)return;
-    active.open=false;
-    active.querySelector("summary").focus();
-  });
-  window.matchMedia("(max-width: 980px)").addEventListener("change",function(){closeExcept(null);});
-})();
-
-// The public directory is readable without JS. Enhance its real rows rather
-// than keeping another collection of limits or delivery claims in the client.
-(function(){
-  var finder=document.getElementById("platform-finder");
-  if(!finder)return;
-  var search=document.getElementById("find-platform");
-  var delivery=document.getElementById("delivery-filter");
-  var summary=document.getElementById("destination-count");
-  var clear=document.getElementById("reset-platforms");
-  var empty=document.getElementById("no-destinations");
-  var groups=Array.from(document.querySelectorAll("#platform-results section"));
-  var rows=Array.from(document.querySelectorAll("#platform-results .platform-row"));
-  var allowed=new Set(POST_PLATFORMS.map(function(p){return p.name;}));
-  var aliases=new Map([["ig","instagram"],["fb","facebook"],["yt","youtube"],["wa","whatsapp"],["gmb","google business profile"],["gbp","google business profile"],["devto","dev.to"]]);
-  rows.forEach(function(row){
-    var name=row.querySelector("[data-platform]").textContent.trim();
-    // Messaging is a separate workflow. Never offer a WhatsApp feed preview.
-    if(row.dataset.route==="messaging"||!allowed.has(name))return;
-    var link=document.createElement("a");
-    link.href="./?preview="+encodeURIComponent(name)+"#try-form";
-    link.className="platform-action";
-    link.textContent=name==="YouTube"?"Preview description":"Preview caption";
-    link.setAttribute("aria-label",link.textContent+" for "+name);
-    row.append(link);
-  });
-  function update(){
-    var query=search.value.toLowerCase().trim().replace(/\s+/g," ");
-    query=aliases.get(query)||query;
-    var count=0;
-    rows.forEach(function(row){
-      var name=row.querySelector("[data-platform]").textContent.trim();
-      var mode=delivery.value;
-      // Local drafting is available for every feed preview, not just the
-      // destinations where we recommend manual handoff over provider delivery.
-      var deliveryMatch=!mode||(mode==="local"?allowed.has(name):row.dataset.route===mode);
-      row.hidden=!name.toLowerCase().includes(query)||!deliveryMatch;
-      if(!row.hidden)count++;
-    });
-    groups.forEach(function(group){group.hidden=!group.querySelector(".platform-row:not([hidden])");});
-    empty.hidden=count>0;
-    clear.hidden=!search.value&&!delivery.value;
-    summary.textContent=count?count+" of "+rows.length+" destinations":"No matches";
-  }
-  function filterFromTop(){
-    // Filtering far down a sticky desktop list should not land in the footer.
-    var rail=finder.parentElement;
-    if(getComputedStyle(rail).position==="sticky"&&rail.parentElement.getBoundingClientRect().top<0){
-      rail.parentElement.scrollIntoView({behavior:"instant",block:"start"});
-    }
-    update();
-  }
-  search.addEventListener("input",filterFromTop);
-  delivery.addEventListener("change",filterFromTop);
-  clear.addEventListener("click",function(){
-    search.value="";
-    delivery.value="";
-    filterFromTop();
-    search.focus();
-  });
-  window.addEventListener("pageshow",function(){requestAnimationFrame(update);});
-  update();
-  finder.hidden=false;
-})();
-
-// Marginal monthly channel rates in USD. No billing-period toggle:
-// paid plans are a preview, so prices are shown monthly only.
-// https://support.buffer.com/articles/buffer-pricing-and-features-6pJrOPuzIt
-function setupPlanEstimator(controls) {
-  const channels = controls.querySelector("#channels");
-  const [less, more] = controls.querySelectorAll("button");
-  const cards = document.querySelectorAll(".plan-grid article");
-  const usd = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", minimumFractionDigits:0});
-  const expenses = document.querySelector(".expenses");
-  const fees = [...expenses.querySelectorAll("input")];
-  const summary = expenses.querySelector("output");
-  expenses.hidden=false;
-  if(document.querySelector('meta[name="omni-hosted"]')?.content==="test"){
-    const link=document.createElement("a");
-    link.href="../index.html#team";
-    link.textContent="Primary owners can open test billing in Team";
-    link.addEventListener("click",()=>{try{sessionStorage.setItem("omni-test-billing","open");}catch{}});
-    document.getElementById("pricing-connected").after(link);
-  }
-  function estimateFees(count) {
-    if(!channels.value || !channels.validity.valid || !Number.isFinite(count) || count < 1){
-      summary.textContent="Enter 1 to 9,999 whole channels.";
-      return;
-    }
-    if (fees.some(field=>!field.validity.valid)) {
-      summary.textContent="Use positive amounts or zero, with up to two decimal places.";
-      return;
-    }
-    const missing=fees.filter(field=>!field.value).length;
-    const extra=fees.reduce((sum,field)=>sum+Number(field.value),0);
-    const total=plan=>usd.format(extra+channelPrice(plan,"month",count));
-    summary.textContent=(missing?"Subtotal excluding "+missing+" unknown "+(missing===1?"cost":"costs"):"Estimated total")+
-      " per month · Essentials "+total("essentials")+" · Team "+total("team")+".";
-  }
-  expenses.addEventListener("input",()=>estimateFees(channels.valueAsNumber));
-  function update(count) {
-    count = Math.min(Number(channels.max), Math.max(1, Math.floor(count) || 1));
-    channels.value = count;
-    less.disabled = count === 1;
-    more.disabled = count === Number(channels.max);
-    estimateFees(count);
-    const label = count + (count === 1 ? " channel" : " channels");
-    const totals = ["Essentials","Team"].map((name, i) => {
-      const total=channelPrice(name.toLowerCase(),"month",count);
-      const card = cards[i+1];
-      card.querySelector("strong").textContent = usd.format(total);
-      card.querySelector(".billing").textContent = label + " · " + usd.format(total) + " monthly";
-      return name + " " + usd.format(total);
-    });
-    document.getElementById("estimate").textContent = "USD for " + label + " per month. " + totals.join(", ") + ". One channel per social account. Volume rates apply after 10 channels.";
-  }
-  less.onclick = () => update(channels.valueAsNumber - 1);
-  more.onclick = () => update(channels.valueAsNumber + 1);
-  channels.oninput = () => {
-    if (channels.validity.valid && channels.value) update(channels.value);
-    else estimateFees(channels.valueAsNumber);
-  };
-  channels.onchange = () => update(channels.value);
-  update(channels.value);
-  controls.hidden = false;
-}
-const planControls = document.querySelector(".plan-controls");
-if (planControls) setupPlanEstimator(planControls);
-
-function setupClientExample(example) {
-  const steps = [
-    ["1 of 4 · Draft", "The caption is ready for the client. Ask for feedback before setting a date.", "Request sample review", "Draft", "draft"],
-    ["2 of 4 · In review", "The client can review the caption and request edits. For this example, approve the Friday launch.", "Approve sample draft", "In review", "review"],
-    ["3 of 4 · Ready for Friday", "Approval does not publish the post. For manual handoff, copy it to Instagram and confirm it is live before marking it posted.", "Simulate manual posting", "Ready for Friday", "ready"],
-    ["4 of 4 · Follow-up", "The studio recorded a manual post. Log the brand message separately in Outreach to see the first follow-up three days later.", "Restart example", "Follow-up due", "posted"]
-  ];
-  const next=example.querySelector(".sample-post .btn");
-  const back=example.querySelector(".sample-post .ghost");
-  const pill=example.querySelector("#sample-status-pill");
-  const items=[...example.querySelectorAll("ol li")];
-  let index=0;
-  function render(){
-    const [title,copy,action,pillLabel,pillState]=steps[index];
-    example.querySelector("h3").textContent=title;
-    example.querySelector("[aria-live] p").textContent=copy;
-    if(pill){pill.textContent=pillLabel;pill.dataset.state=pillState;}
-    items.forEach((item,i)=>{
-      if(i===index)item.setAttribute("aria-current","step");
-      else item.removeAttribute("aria-current");
-      if(i<index)item.dataset.stepState="done";
-      else delete item.dataset.stepState;
-    });
-    next.textContent=action;
-    if(index===0 && document.activeElement===back)next.focus();
-    back.hidden=index===0;
-  }
-  items.forEach((item,i)=>{
-    item.tabIndex=0;
-    item.setAttribute("role","button");
-    item.addEventListener("click",()=>{index=i;render();});
-    item.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();index=i;render();}});
-  });
-  next.onclick=()=>{index=(index+1)%steps.length;render();};
-  back.onclick=()=>{index=Math.max(0,index-1);render();};
-  render();
-  example.hidden=false;
-}
-const example=document.getElementById("client-example");
-if(example)setupClientExample(example);
-
-(function(){
-  const practice=document.getElementById("home-practice");
-  if(!practice)return;
-  practice.hidden=false;
-  // Preserve old links from the signed-in and local workspaces.
-  function openPracticeTarget(){
-    const target=Array.from(practice.querySelectorAll("[id]")).find(node=>"#"+node.id===location.hash);
-    if(!target)return;
-    practice.open=true;
-    requestAnimationFrame(()=>target.scrollIntoView({block:"start"}));
-  }
-  openPracticeTarget();
-  window.addEventListener("hashchange",openPracticeTarget);
-})();
-
-// Keep every answer readable when scripting is unavailable.
-(function () {
-  const finder = document.getElementById("faq-finder");
-  if (!finder) return;
-  const input = document.getElementById("faq-search");
-  const status = document.getElementById("faq-status");
-  const answers = Array.from(document.querySelectorAll("#faq-answers details"));
-  function filterAnswers() {
-    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-    let count = 0;
-    for (const answer of answers) {
-      const content = answer.textContent.toLowerCase();
-      answer.hidden = !words.every(word => content.includes(word));
-      if (!answer.hidden) count++;
-    }
-    status.textContent = !words.length ? "" : count ? count + (count === 1 ? " answer" : " answers") :
-      "No matches. Try a shorter phrase or clear your search.";
-  }
-  input.addEventListener("input", filterAnswers);
-  finder.hidden = false;
-  filterAnswers();
-})();
-
-// Anchor links work normally. Scroll only changes chapter context and proof feedback.
-(function(){
-  var story=document.querySelector(".workflow-story");
-  if(!story||!window.IntersectionObserver)return;
-  var links=Array.from(story.querySelectorAll(".workflow-index a"));
-  var chapters=Array.from(story.querySelectorAll(".workflow-chapter"));
-  function mark(id){
-    links.forEach(function(link){
-      if(link.hash==="#"+id)link.setAttribute("aria-current","step");
-      else link.removeAttribute("aria-current");
-    });
-  }
-  links.forEach(function(link){link.addEventListener("click",function(){mark(link.hash.slice(1));});});
-  var current;
-  function watchChapters(){
-    if(current)current.disconnect();
-    var height=window.innerHeight;
-    current=new IntersectionObserver(function(entries){
-      var visible=entries.filter(function(entry){return entry.isIntersecting;});
-      if(visible.length)mark(visible[visible.length-1].target.id);
-    },{rootMargin:"-"+Math.round(height*.25)+"px 0px -"+Math.round(height*.55)+"px 0px"});
-    chapters.forEach(function(chapter){current.observe(chapter);});
-  }
-  watchChapters();
-  window.addEventListener("resize",watchChapters,{passive:true});
-  if(!matchMedia("(prefers-reduced-motion: no-preference)").matches)return;
-  var arrivals=new IntersectionObserver(function(entries){
-    entries.forEach(function(entry){
-      if(!entry.isIntersecting)return;
-      entry.target.setAttribute("data-arrived","");
-      arrivals.unobserve(entry.target);
-    });
-  },{threshold:.15});
-  story.querySelectorAll(".workflow-proof").forEach(function(proof){arrivals.observe(proof);});
-})();

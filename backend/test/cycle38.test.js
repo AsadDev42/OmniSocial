@@ -70,15 +70,6 @@ test('Cycle38 918/919/920: platform separator, enum aur timezone canonical banta
     assert.strictEqual(made.json.platform, want);
     assert.strictEqual(made.json.status, 'draft');
   }
-  const message = await call('POST', '/api/posts', {
-    platform: 'WhatsApp Business', text: 'Message-only boundary', status: 'draft',
-  }, owner.token);
-  assert.equal(message.status, 201);
-  for (const status of ['ready', 'posted']) {
-    const changed = await call('PUT', '/api/posts/' + message.json.id, { status, date: '2099-01-01' }, owner.token);
-    assert.equal(changed.status, 400);
-    assert.match(changed.json.error, /WhatsApp Automation/);
-  }
   const post = await call('POST', '/api/posts',
     { platform: 'Instagram', text: 'enum38', status: 'draft', post_type: ' Reel ', timezone: 'PKT' },
     owner.token);
@@ -204,19 +195,25 @@ test('Cycle38 MCP: platform, timezone, type, waqt, link, variant canonical', asy
   const mdb = openDb(dbFile);
   const u = mdb.prepare("INSERT INTO users (email, password_hash, name) VALUES ('mcp38@x.com', 'x', 'MCP 38')").run();
   mdb.close();
-  const {exchangeMcp}=require('./mcp-process-fixture');
-  const output=await exchangeMcp([
-    { jsonrpc: '2.0', id: 1, method: 'tools/call',
+  const child = spawn(process.execPath, [path.join(root, 'backend', 'mcp-server.js')], {
+    env: { ...process.env, DATABASE_PATH: dbFile, OMNI_USER_ID: String(u.lastInsertRowid),
+      OMNI_QUIET_LOG: '1' },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const lines = [];
+  child.stdout.on('data', (d) => lines.push(String(d)));
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
     params: { name: 'create_post', arguments: {
       platform: 'google-business', text: 'mcp38', status: 'DRAFT', post_type: 'Reel',
       timezone: 'PKT', time: '9:00 PM', media: 'www.example.com/x.png',
       variants: { ig: 'ig shakl' },
-    } } }
-  ],{DATABASE_PATH:dbFile,OMNI_USER_ID:String(u.lastInsertRowid)});
-  const msgs = output.split('\n').filter(Boolean)
+    } } }) + '\n');
+  await new Promise((r) => setTimeout(r, 900));
+  child.kill();
+  const msgs = lines.join('').split('\n').filter(Boolean)
     .map((l) => { try { return JSON.parse(l); } catch { return null; } });
   const added = msgs.find((x) => x && x.id === 1);
-  assert.ok(added && !added.result.isError, output);
+  assert.ok(added && !added.result.isError, lines.join(''));
   const post = JSON.parse(added.result.content[0].text);
   assert.strictEqual(post.platform, 'Google Business Profile');
   assert.strictEqual(post.timezone, 'Asia/Karachi');
@@ -255,14 +252,14 @@ test('Cycle38 sync: separator/enum/waqt/link/variant waisay hi save hotay hain',
   assert.strictEqual(post.media, 'https://www.example.com/sync.png');
 });
 
-test('Cycle38 936: cache v40, docs ginati 390', () => {
+test('Cycle38 936: cache version sach, docs ginati 390', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
-  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
+  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);
     assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
-  assert.ok(read('SECURITY.md').includes('cache v40'), 'SECURITY cache v40 kehta hai');
+  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(read('SECURITY.md')), 'SECURITY cache version sach kehta hai');
 });

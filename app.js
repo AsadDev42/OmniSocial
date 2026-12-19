@@ -31,7 +31,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#e1306c",
   "hint": "Connect @asadf_creations and @pixel_2tech separately",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Facebook Page",
@@ -42,7 +42,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#1877f2",
   "hint": "Candy Page or Pixel2Tech page",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Facebook Group",
@@ -53,7 +53,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#1877f2",
   "hint": "Group admin access required. MCP support is not confirmed yet; direct OAuth is on the roadmap",
-  "mcp": "Roadmap, manual for now"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "LinkedIn Profile",
@@ -64,7 +64,7 @@ const PLATFORM_DEFS=[
   "handle": "Asad Farooq",
   "color": "#0a66c2",
   "hint": "Your personal profile",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "LinkedIn Page",
@@ -75,7 +75,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#0a66c2",
   "hint": "Company page, connected separately from your profile",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "YouTube",
@@ -86,7 +86,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#ff0000",
   "hint": "Your channel. The limit is for the description; titles are 100 characters",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "TikTok",
@@ -97,7 +97,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#69c9d0",
   "hint": "Your account",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "X (Twitter)",
@@ -108,7 +108,7 @@ const PLATFORM_DEFS=[
   "handle": "Asad Farooq",
   "color": "#e7e9ea",
   "hint": "Your account",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Threads",
@@ -119,7 +119,7 @@ const PLATFORM_DEFS=[
   "handle": "Asad Farooq",
   "color": "#aaaaaa",
   "hint": "Your account",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Pinterest",
@@ -130,7 +130,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#e60023",
   "hint": "Business account and a board required",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Snapchat",
@@ -141,7 +141,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#f7e600",
   "hint": "Public profile. The caption limit is approximate; the media is what matters",
-  "mcp": "BulkPublish"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "WhatsApp Business",
@@ -152,7 +152,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#25d366",
   "hint": "On Upload-Post this connects messages/templates, not feed posts. Broadcasts require opt-in",
-  "mcp": "Upload-Post, messages only"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Telegram Channel",
@@ -163,7 +163,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#229ed9",
   "hint": "Connects with a bot token and channel/chat ID",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Discord",
@@ -174,7 +174,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#5865f2",
   "hint": "Add the bot to your server, then choose a channel",
-  "mcp": "BulkPublish, Upload-Post"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Reddit",
@@ -184,8 +184,8 @@ const PLATFORM_DEFS=[
   "who": "u/pixel2tech",
   "handle": "Pixel2Tech",
   "color": "#ff4500",
-  "hint": "Read the subreddit rules first. Not in BulkPublish's current list",
-  "mcp": "Upload-Post"
+  "hint": "Read the subreddit rules first. Connects through the OmniSocial backend",
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Google Business Profile",
@@ -196,7 +196,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#4285f4",
   "hint": "Business location required. Posts up to 1,500 characters",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Bluesky",
@@ -207,7 +207,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#0085ff",
   "hint": "Connects with your handle and an app password, not your real password",
-  "mcp": "BulkPublish, Upload-Post, PostFast"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Mastodon",
@@ -218,7 +218,7 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#6364ff",
   "hint": "The limit depends on the instance; 500 is typical",
-  "mcp": "BulkPublish, Upload-Post"
+  "mcp": "OmniSocial native connection"
  },
  {
   "name": "Tumblr",
@@ -229,18 +229,18 @@ const PLATFORM_DEFS=[
   "handle": "Pixel2Tech",
   "color": "#36465d",
   "hint": "Your blog",
-  "mcp": "BulkPublish"
+  "mcp": "OmniSocial native connection"
  }
 ];
 const LIMITS=Object.fromEntries(PLATFORM_DEFS.map(p=>[p.name,p.limit]));
 const BEST=Object.fromEntries(PLATFORM_DEFS.map(p=>[p.name,p.best]));
 const CONNECT_PLATFORMS=PLATFORM_DEFS;
 const TEMPLATES=[
- ["Reel hook","Stop scrolling. Learn this in 3 seconds: [topic]. Save it, you will need it."],
- ["Before / after","Before vs after. See the difference. Which style do you like? Comment below."],
+ ["Reel hook","[Result or mistake] in [number] steps. Step one: [first action]. Save this for [specific use]."],
+ ["Before / after","Before: [starting point]. After: [what changed, with the number]. Which version would you post?"],
  ["Client result","For this brand, [write what actually happened]. DM us for your brand."],
- ["Tutorial","Step 1, 2, 3. It really is that simple. Follow for daily tips."],
- ["LinkedIn post","In 5 years of video editing, I learned one thing: [lesson]. What has your experience been?"],
+ ["Tutorial","[Task] in 3 steps: 1) [action] 2) [action] 3) [action]. The part most people skip is [detail]."],
+ ["LinkedIn post","After [time] doing [work], the lesson I keep relearning is [lesson]. A recent example: [example]."],
  ["Available slots post","I have [actual number of slots] slots left this week. DM me for reel editing."]];
 const TAGSETS=[
  ["Video editing","#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
@@ -251,7 +251,7 @@ const TAGSETS=[
 const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post plus a design post"],["Wednesday","Before/after reel"],
  ["Thursday","Client result or testimonial"],["Friday","AI video experiment"],["Saturday","Behind the scenes"],["Sunday","Weekly recap and next-week teaser"]];
 const PROMPTS=[
- ["Write a caption","Write 3 caption options for this reel: hook in the first line, short, CTA at the end, 5 hashtags."],
+ ["Write a caption","Write 3 caption options for this reel. First line states the result, body stays under 80 words, one call to action, 5 hashtags. Do not invent numbers."],
  ["Content ideas","Give me 7 reel ideas for a video editor this week, with a hook for each."],
  ["LinkedIn post","Write a LinkedIn post about my experience: simple English, short lines, a question at the end."],
  ["Outreach DM","Write a short English DM for this brand: start with Hello, name one real problem, soft close, no double dashes."]];
@@ -280,7 +280,7 @@ const uid=()=>{const now=Date.now()*1000;uidLast=now>uidLast?now:uidLast+1;retur
 const STATUS_LABEL={draft:"Draft",review:"In review",ready:"Ready",posted:"Posted"};
 const OUT_LABEL={sent:"DM sent",followup:"Follow-up 1",followup2:"Follow-up 2",replied:"Reply received",closed:"Closed"};
 const OUT_ORDER=["sent","followup","followup2","replied","closed"];
-const plural=(n,one,many)=>n+" "+(n===1?one:many);
+const plural=(n,one,many)=>Number(n)+" "+(Number(n)===1?one:many); /* 1 new reply, 3 new replies: string count bhi sahi plural leta hai */
 // Cycle 10 (291): emoji/aksar harf aik character gina jata hai,
 // UTF-16 ke do hisay nahi. Platform limit ke qareeb yehi sach hai.
 const _segmenter=typeof Intl!=="undefined"&&Intl.Segmenter?new Intl.Segmenter("ur",{granularity:"grapheme"}):null;
@@ -361,7 +361,7 @@ try{if(new URLSearchParams(location.search).get("demo")==="1"&&!posts.length){
 const _d=new Date(),_iso=n=>{const x=new Date(_d);x.setDate(x.getDate()+n);return x.toISOString().slice(0,10);};
 posts=[["Instagram","ready",0,"19:00","[DEMO] Stop scrolling. This reel explains the hook in 3 seconds."],
 ["LinkedIn Profile","review",1,"09:00","[DEMO] What 5 years of editing taught me about retention."],
-["Facebook Page","draft",2,"13:00","[DEMO] Before vs after: one cut that doubled watch time."],
+["Facebook Page","draft",2,"13:00","[DEMO] Before vs after: the same clip, trimmed from 40 seconds to 25."],
 ["YouTube","ready",3,"18:00","[DEMO] Full breakdown: captions, pacing and sound design."]]
 .map((p,i)=>({id:"demo-"+i,order:i+1,platform:p[0],account:"",date:_iso(p[2]),time:p[3],status:p[1],text:p[4],media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",variants:{},post_type:"post",timezone:"Asia/Karachi",history:[]}));
 if(!inbox.length)inbox=[["Instagram","demo_brand","[DEMO] Loved the reel. Can you share your rates?"],
@@ -657,16 +657,18 @@ function renderNavCounts(){
   const freshInbox=inbox.filter(x=>x.status==="new").length;
   const ready=posts.filter(p=>p.status==="ready").length;
   setCount("nav-queue",(posts.length?plural(posts.length,"post","posts")+(ready?", "+ready+" ready":""):"")
-    +(typeof shareNewsCount!=="undefined"&&shareNewsCount?", "+shareNewsCount+" new client reply":""));
+    +(typeof shareNewsCount!=="undefined"&&shareNewsCount?", "+plural(shareNewsCount,"new client reply","new client replies"):""));
   const due=dueCount();
-  setCount("nav-outreach",(due?due+" due":"")+(freshInbox?(due?", ":"")+freshInbox+" new reply":"")||(outreach.length?plural(outreach.length,"brand","brands"):""));
-  setCount("nav-connect",connectedAccountCount()+"/"+Math.max(PLATFORMS.length,connectedAccountCount())+" accounts"); /* Cycle 21 (563): ginati kul se zyada nahi dikhti */
+  setCount("nav-outreach",due?due+" due":(outreach.length?plural(outreach.length,"brand","brands"):""));
+  setCount("nav-inbox-count",freshInbox?plural(freshInbox,"new reply","new replies"):"");
+  setCount("nav-connect",connectedAccountCount()+"/"+Math.max(PLATFORMS.length,connectedAccountCount())); /* Badge sirf ginati: "0/22 accounts" sidebar mein clip hota tha, label pehle hi Connect accounts hai */
   /* Cycle 23 (614): anay wali post asal due waqt par hai, device tareekh par nahi */
   const upcoming=posts.filter(p=>p.status!=="posted"&&p.date&&postDueMs(p)>=Date.now()).length;
   setCount("nav-calendar",upcoming?upcoming+" upcoming":"");
-  setCount("nav-accounts",PLATFORMS.length+" accounts");
+  setCount("nav-accounts",String(PLATFORMS.length)); /* Badge sirf ginati, label My accounts hai */
   setCount("nav-analytics",stats.length?plural(stats.length,"record","records"):"");
-  setCount("nav-library",(bio.length+TAGSETS.length+PROMPTS.length+customItems.length+mediaLinks.length)+" items");
+  setCount("nav-competitors",(()=>{const v=store.get("sm-competitors",[]);const n=Array.isArray(v)?v.length:0;return n?plural(n,"competitor","competitors"):"";})());
+  setCount("nav-library",plural(bio.length+TAGSETS.length+PROMPTS.length+customItems.length+mediaLinks.length,"item","items"));
   let draft="";try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
     draft=dv2&&typeof dv2==="object"?(dv2.text||""):(localStorage.getItem("sm-composer-draft")||"");}catch(e){}
   setCount("nav-composer",String(draft).trim()?"draft saved":"");
@@ -674,13 +676,14 @@ function renderNavCounts(){
 
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
+  if(!b.dataset.s)return; /* Inbox/Settings jump entries: document handler opens the real section */
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
   b.classList.add("active");b.setAttribute("aria-current","page");
   document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
   const secEl=document.getElementById("s-"+b.dataset.s);if(secEl)secEl.classList.add("active");
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
   if(b.dataset.s==="connect")loadConnections();
   if(b.dataset.s==="team")loadTeam();
   if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();}
@@ -719,7 +722,7 @@ function postHTML(p,selectable){
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (full caption in Edit or Copy)":effText;
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" draggable="true" title="Drag to reorder, or use the up/down buttons" aria-hidden="true">⠿</span><div class="main">
-    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date set")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""} /* Cycle 19 (518) */<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date set")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
@@ -799,9 +802,9 @@ function renderDash(){
   /* Cycle 23 (614): dashboard ki tareekh Karachi par hai */
   const dateStr=new Date(karachiDate()+"T12:00:00Z").toLocaleString("en",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
   document.getElementById("dash-sub").textContent=dateStr+" — "+(
-    counts.ready?plural(counts.ready,"post ready","posts ready")+", publish when ready.":
-    posts.length?"The queue has "+plural(posts.length,"post","posts")+", but none are ready. Mark one as ready.":
-    "Your queue is empty. Write your first post to get started.");
+    counts.ready?plural(counts.ready,"post ready","posts ready")+" to publish or copy-paste.":
+    posts.length?"The queue has "+plural(posts.length,"post","posts")+", none marked Ready. Open one, set the date, and mark it Ready.":
+    "No posts in the queue yet. Write the first one and give it a date.");
   document.getElementById("dash-stats").innerHTML=`
     <div><div class="n">${counts.ready}</div><div class="l">${counts.ready===1?"Post ready":"Posts ready"}</div></div>
     <div class="${due?"hot":""}"><div class="n">${due}</div><div class="l">Follow-up due</div></div>
@@ -810,15 +813,15 @@ function renderDash(){
     <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount()}</div><div class="l">${backend.token?(connections.some(c=>c.status==="reconnect_needed")?"Accounts connected, some need reconnecting":"Accounts connected"):"Accounts marked as connected"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):
-    '<div class="empty"><b>No posts yet.</b> Write your first post. It takes two minutes.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
+    '<div class="empty"><b>No posts yet.</b> Write a caption, pick a platform and date, and it will sit here until it is due.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
   document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups due. See them all in Outreach.</div>':""):
-    '<div class="empty"><b>No follow-ups due.</b> Follow-ups due on day 3 will appear here.</div>';
+    '<div class="empty"><b>No follow-ups due today.</b> A brand DM sent 3 days ago with no reply will appear here.</div>';
   renderChart("dash-chart");
   const recent=[...outreach].sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
   document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
-    '<div class="empty"><b>No brands added yet.</b> Add the brands you DM today here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
+    '<div class="empty"><b>No brands logged yet.</b> Add each brand you DM, with the date and the account you sent it from.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
   renderOnboard();renderNavCounts();
 }
 function latestStats(){
@@ -832,7 +835,7 @@ function latestStats(){
 function renderChart(elId){
   const el=document.getElementById(elId);if(!el)return;
   const rows=latestStats();
-  if(!rows.length){el.innerHTML='<div class="empty"><b>No numbers yet.</b> Add follower counts and the chart will appear here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"analytics\"]\'>Add numbers</button></div></div>';return;}
+  if(!rows.length){el.innerHTML='<div class="empty"><b>No follower records yet.</b> Add one dated record per account and the change since the previous record will chart here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"analytics\"]\'>Add numbers</button></div></div>';return;}
   // Cycle 6 (10): bar pichlay record se growth dikhata hai, kul followers
   // nahi, taake bara platform chhotay ko daba na de
   /* Cycle 25 (670): series aik dafa map mein banti hai, har row par
@@ -933,8 +936,8 @@ function renderPosts(){
   let moreHtml=list.length>shownList.length?'<div class="empty">Showing first '+shownList.length+' of '+list.length+' posts.<div class="emptyact"><button type="button" class="ghost" data-act="showMorePosts" data-ev="click">Show 200 more</button></div></div>':"";
   if(!list.length){
     document.getElementById("posts").innerHTML=!posts.length?
-      '<div class="empty"><b>Your queue is empty.</b> Write your first post. It takes two minutes.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>':
-      '<div class="empty"><b>Nothing matches this search or filter.</b> There are posts in the queue; this filter is just narrow.<div class="emptyact"><button type="button" class="ghost" data-act="clearQueueFilters" data-ev="click">Clear search and filters</button></div></div>';
+      '<div class="empty"><b>Your queue is empty.</b> Write a caption, pick a platform and date, and it will sit here until it is due.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>':
+      '<div class="empty"><b>No post matches this search or filter.</b> The queue still holds your posts; widen the filter to see them.<div class="emptyact"><button type="button" class="ghost" data-act="clearQueueFilters" data-ev="click">Clear search and filters</button></div></div>';
   }else if(sort==="date"){
     /* Cycle 23 (615): aik hi din wali posts timezone ki wajah se
        beech mein kat kar do dafa header nahi banati. Pehle guzri
@@ -1413,11 +1416,11 @@ async function loadShareLinks(){
       const link=r.url||(r.token?location.origin+location.pathname+"?share="+encodeURIComponent(r.token)+"&be="+encodeURIComponent(backend.url):"");
       const latest=comments&&comments.length?comments[comments.length-1]:null;
       return `<div class="item"><div class="main">
-        <div class="meta"><span>${esc((r.post&&r.post.platform)||r.platform||"Post")}${((r.post&&r.post.account)||r.account)?" — "+esc((r.post&&r.post.account)||r.account):""}</span> /* Cycle 20 (525): backend post nested bhejta hai */
+        <div class="meta"><span>${esc((r.post&&r.post.platform)||r.platform||"Post")}${((r.post&&r.post.account)||r.account)?" — "+esc((r.post&&r.post.account)||r.account):""}</span>
         <span class="badge ${revoked||expired?"closed":"posted"}">${state}</span>
         ${r.expires_at?`<span>Expire: ${esc(String(r.expires_at).slice(0,10))}</span>`:""}
         <span>${plural(count,"client reply","client replies")}${fresh?", "+fresh+" new":""}</span></div>
-        <div class="text">${esc(sliceChars(String((r.post&&r.post.text)||r.text||r.post_text||""),160))} /* Cycle 21 (559) */</div>
+        <div class="text">${esc(sliceChars(String((r.post&&r.post.text)||r.text||r.post_text||""),160))}</div>
         ${latest?`<div class="desc mt2"><b>${esc(decLabel[latest.decision]||"Client reply")}</b>${latest.name?" — "+esc(latest.name):""}${latest.body?": "+esc(latest.body):""}</div>`:""}
         ${comments&&comments.length>1?`<details class="desc mt2"><summary>All replies (${comments.length})</summary>${comments.map(c=>esc(decLabel[c.decision]||c.decision||"Reply")+(c.name?" — "+esc(c.name):"")+(c.body?": "+esc(c.body):"")).join("<br>")}</details>`:""}
         ${comments===null?'<div class="desc mt2">Client replies could not be loaded. Select Reload.</div>':""}
@@ -1425,7 +1428,7 @@ async function loadShareLinks(){
         ${link&&!revoked&&!expired?`<button type="button" class="plain" data-act="copyText" data-ev="click" data-args='["${escArg(link)}","Share link copied"]'>Copy link</button>`:""}
         ${!revoked&&r.id?`<button type="button" class="plain" data-act="revokeShareLink" data-ev="click" data-args='[${serverId(r.id)},"$this"]'>Revoke</button>`:""}
       </div></div>`;}).join("")
-      :'<div class="empty"><b>No share links yet.</b> Select Share with client from a post More menu. The link and client replies will appear here.</div>';
+      :'<div class="empty"><b>No share links yet.</b> Open a post More menu and choose Share with client. The link, comments and approval will be listed here.</div>';
     renderNavCounts();
   }catch(e){
     el.innerHTML='<div class="empty"><b>Share links could not be loaded from the backend.</b> '+esc(e.message)
@@ -1463,7 +1466,7 @@ function copySelectedText(){
     "LinkedIn Profile":preserveText(document.getElementById("p-variant-li").value),
     "LinkedIn Page":preserveText(document.getElementById("p-variant-li").value)}; /* Cycle 21 (560) */
   const picks=[...document.querySelectorAll(".copy-pick:checked")].map(c=>c.value);
-  return picks.map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${sliceChars(variants[k]||t,LIMITS[k]) /* Cycle 32 (798) */} /* Cycle 20 (537) */${cm?"\n\nFirst comment: "+sliceChars(cm,Math.min(5000,LIMITS[k])):""}`).join("\n\n"); /* Cycle 28 (723) */
+  return picks.map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${sliceChars(variants[k]||t,LIMITS[k]) /* Cycle 32 (798) */}${cm?"\n\nFirst comment: "+sliceChars(cm,Math.min(5000,LIMITS[k])):""}`).join("\n\n"); /* Cycle 28 (723) */
 }
 function paintCopyPreview(){document.getElementById("copy-preview").value=copySelectedText();}
 function doCopySelected(){
@@ -1489,7 +1492,7 @@ function hookHelp(){
   panel.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
     el.value=options[+b.dataset.i]+(rest?"\n"+rest:"");
     el.dispatchEvent(new Event("input"));panel.innerHTML="";el.focus();
-    toast("First line added. Edit it in your own words");}));
+    toast("First line replaced. Check it still says what the post delivers");}));
 }
 async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
@@ -1567,7 +1570,7 @@ function bestTime(){const plat=document.getElementById("p-platform").value;
     if(bt<=parts.hour+":"+parts.minute)d.setDate(d.getDate()+1);
     document.getElementById("p-date").value=localDate(d);}
   renderPreview();saveComposerDraft();
-  toast(plat+" best time set ("+(((document.getElementById("p-tz")||{}).value)||"Asia/Karachi")+")");}
+  toast(plat+" suggested time set ("+(((document.getElementById("p-tz")||{}).value)||"Asia/Karachi")+")");}
 function updateBulkCount(){
   const el=document.getElementById("bulk-text"),out=document.getElementById("bulk-count");
   if(!el||!out)return;
@@ -1751,7 +1754,7 @@ function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
   const today=ds===karachiDate(); /* Cycle 23 (614) */
   const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"no posts";
-  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (today)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" /* Cycle 32 (810) */ data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""} /* Cycle 21 (559) */</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""} /* Cycle 30 (758) */</div>`;
+  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (today)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
 }
 function renderCal(){
   const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
@@ -1888,16 +1891,16 @@ function renderAccounts(){
     &&(!connF||(connF==="connected")===isConnectedAccount(basePlatform(p.name),p.user)));
   setCount("acc-count",rows.length+" / "+PLATFORMS.length+" accounts");
   if(!PLATFORMS.length){document.getElementById("accounts").innerHTML=
-    '<div class="empty"><b>No accounts yet.</b> Add your first account using the button above.</div>';
+    '<div class="empty"><b>No accounts yet.</b> Add the first handle with the button above, then log its numbers in Analytics.</div>';
     renderNavCounts();return;}
   document.getElementById("accounts").innerHTML=rows.length?rows.map(({p,i})=>`
    <div class="item"><div class="main">
      <div class="title">${esc(p.name)} <span class="meta-text">${esc(p.user)}</span></div>
-     <input aria-label="${esc(p.name)} note" /* Cycle 15 (407) */ placeholder="Add a note, e.g. followers" value="${esc(notes[i]||"")}" class="note-input"
+     <input aria-label="${esc(p.name)} note" placeholder="Add a note, e.g. followers" value="${esc(notes[i]||"")}" class="note-input"
        data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
    </div>
    <div class="acts"><button type="button" class="ghost small" data-edit-account="${i}">Edit</button><button type="button" class="ghost small" data-delete-account="${i}">Delete</button>${profileUrl(p)?`<a href="${esc(profileUrl(p))}" target="_blank" rel="noopener noreferrer">Open</a>`:""}</div></div>`).join(""):
-   '<div class="empty"><b>Account not found.</b> Try a different search.</div>';
+   '<div class="empty"><b>No account matches that search.</b> Check the spelling, or clear the search to see every account.</div>';
   renderNavCounts();
 }
 let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[];
@@ -1926,8 +1929,8 @@ function renderConnect(){
   const done=allRows.filter(r=>connStatus(r)==="connected").length;
   const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
   document.getElementById("connect-summary").textContent=
-    (backend.token?"Backend mode: Connected means the provider confirmed it on the server. ":"Local mode: Connected here is only a marker in this browser and has not been verified. Log in to the backend to confirm and save connections on the server. ")+
-    done+" / "+allRows.length+" accounts connected."+(need?" "+need+" need to reconnect. Their tokens have expired.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some account tokens expire within 7 days and are marked below.":"")
+    (backend.token?"Backend mode: Connected means OmniSocial's backend confirmed that account with the platform. ":"Local mode: a Connected mark here lives in this browser and proves nothing yet. Log in to the backend so it can confirm each account with the platform. ")+
+    done+" / "+allRows.length+" accounts connected."+(need?" "+plural(need,"account needs","accounts need")+" to reconnect. "+(need===1?"Its token has":"Their tokens have")+" expired.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some account tokens expire within 7 days and are marked below.":"")
     +(window._lastPublish?" Last published: "+window._lastPublish+".":"");
   const label={connected:backend.token?"Connected":"Marked connected",reconnect_needed:"Reconnect",pending:"Connection incomplete",disconnected:"Not connected"};
   const q=searchFold((document.getElementById("conn-search")?.value||"").trim()); /* Cycle 26 (682) */
@@ -1948,7 +1951,7 @@ function renderConnect(){
       ? `<button type="button" class="plain" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
       : st==="reconnect_needed"||st==="pending"
         ? `<button type="button" class="plain" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Reconnect</button><button type="button" class="plain" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
-        : `<button type="button" class="plain" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Connect once</button>`;
+        : `<button type="button" class="plain" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Connect</button>`;
     const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
     return head+`<div class="item"><div class="main">
      <div class="title">${esc(r.label)} <span class="meta-text">${esc(r.handle)}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">reconnect incomplete, previous connection still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">token expires soon, reconnect</span>':""}</div>
@@ -2002,21 +2005,21 @@ async function connectPlatform(name,presetHandle,btn){
   if(charCount(handle)>120) /* Cycle 18 (490) */{closeWin();return toast("Keep the handle within 120 characters");} /* Cycle 12 (341) */
   if(/:\/\//.test(handle)||/\.(com|net|org|io|social)\//i.test(handle)||badHandleShape(handle)||/^@+$/.test(handle)||invisibleHandle(handle)){closeWin();return toast("Enter only the username, not a full profile link or a handle with unusual characters. E.g. @pixel_2tech");} /* Cycle 15 (422) + Cycle 37 (901) */
   const info=PLATFORM_DEFS.find(p=>p.name===name)||{};
-  const provider=info.mcp&&info.mcp.includes("BulkPublish")?"bulkpublish":info.mcp&&info.mcp.includes("Upload-Post")?"upload-post":"manual";
+  const provider="native"; /* Own system only: no third-party connect service. */
   if(btn)btn.disabled=true;
   try{
     if(!backend.token){
       /* Cycle 24 (643): manual platform par Facebook Groups nahi
          khulta. Wahan khud connect karo, yahan sirf nishaan lagta hai. */
-      const localUrl=provider==="bulkpublish"?"https://app.bulkpublish.com":provider==="upload-post"?"https://www.upload-post.com":"";
+      const localUrl=""; /* Native connect happens on the platform screen via the backend, never a third-party service. */
       if(localUrl){
         if(providerWin&&!providerWin.closed)providerWin.location.href=localUrl;
         else window.open(localUrl,"_blank","noopener");
       }else closeWin();
-      if(await askConfirm(name+" "+handle+(localUrl?" connected there?":" connected in its own app or site?")+" Selecting OK only marks it here. The provider check happens after backend login.")){
+      if(await askConfirm(name+" "+handle+(localUrl?" connected there?":" connected in its own app or site?")+" Selecting OK only marks it here. The backend check with the platform happens after backend login.")){
         const key=connKey(name,handle),prev=connected[key];connected[key]=true;
         if(!store.set("sm-connected",connected)){connected[key]=prev;renderConnect();return;}
-        renderConnect();renderAccountSelect();toast(handle+" marked as connected. Backend confirmation is still required");
+        renderConnect();renderAccountSelect();toast(handle+" marked in this browser only. Log in to the backend so it can confirm the account with the platform");
       }
       return;
     }
@@ -2026,12 +2029,12 @@ async function connectPlatform(name,presetHandle,btn){
       if(providerWin&&!providerWin.closed)providerWin.location.href=start.connect_url;
       else window.open(start.connect_url,"_blank","noopener");
     }else closeWin();
-    if(!(await askConfirm(name+" "+handle+" screen once, then select OK here. The server will mark it Connected only after checking with the provider."))){
-      toast("Connection incomplete. The previous status is unchanged. Try again any time");
+    if(!(await askConfirm("Approve access for "+name+" "+handle+" on the platform screen, then select OK here. OmniSocial's backend will mark it Connected only after checking with the platform."))){
+      toast("Connection not finished, so the previous status stands. Start Connect again when ready");
       await loadConnections();return;
     }
     await beFetch("/api/connections/complete",{method:"POST",body:JSON.stringify({connection_id:start.connection_id,state:start.state}) /* Cycle 23 (606): handle provider pehchan nahi hai */});
-    await loadConnections();toast(handle+" connected and confirmed by the provider");
+    await loadConnections();toast(handle+" connected. OmniSocial's backend confirmed it with the platform");
   }catch(e){
     closeWin();
     toast("Connection could not be confirmed: "+e.message);
@@ -2066,7 +2069,7 @@ function renderTeam(){
   const st=document.getElementById("team-status");
   if(!backend.token){
     st.textContent="Backend login required. Add the backend address and log in in Library, then your team will appear here.";
-    el.innerHTML='<div class="empty"><b>Teams work with the backend.</b> Log in in Library first.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"library\"]\'>Log in to backend</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Team work needs the backend.</b> Log in under Library, then invite members here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"library\"]\'>Log in to backend</button></div></div>';
     const au=document.getElementById("team-audit");if(au)au.innerHTML="";
     return;
   }
@@ -2080,7 +2083,7 @@ function renderTeam(){
     ${m.status!=="active"?`<button type="button" class="plain" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invite link</button>`:""}
     ${m.role!=="owner"&&(myRole==="owner"||myRole==="admin")?`<button type="button" class="plain" data-act="removeMember" data-ev="click" data-args='[${serverId(m.id)},"${escArg(m.email)}","$this",${m.status!=="active"}]'>${m.status!=="active"?"Cancel invite":"Remove"}</button>`:""}
    </div></div>`).join("")
-   :'<div class="empty"><b>You are the only team member.</b> Enter an email above to add the first person.</div>';
+   :'<div class="empty"><b>You are the only member so far.</b> Enter an email above and send the first invite.</div>';
   const nav=document.getElementById("nav-team");
   if(nav)nav.textContent=teamMembers.filter(m=>m.status==="active").length?teamMembers.filter(m=>m.status==="active").length+" members":"";
   const au=document.getElementById("team-audit");
@@ -2191,7 +2194,7 @@ async function loadPublishQueue(){
   const seq=++loadSeq.queue;
   const el=document.getElementById("publish-queue");if(!el)return;
   if(!backend.token){
-    el.innerHTML='<div class="empty"><b>Backend login required.</b> Publishing is copy-paste for now. Start the backend and log in to see scheduler status here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"library\"]\'>Log in to backend</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Log in to see publishing status.</b> Until an account connection is confirmed, posts go out by copy-paste and there is no scheduler record to show.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"library\"]\'>Log in to backend</button></div></div>';
     return;
   }
   try{
@@ -2204,10 +2207,10 @@ async function loadPublishQueue(){
     el.innerHTML=rows.length?rows.slice(0,20).map(q=>`<div class="item"><div class="main">
       <div class="meta"><span>${esc(q.platform)}${q.account?" — "+esc(q.account):""}</span><span>${esc(q.due_at||"")}</span>
       <span class="badge ${q.state==="published"?"posted":q.state==="failed"?"due":"ready"}">${label[q.state]||esc(q.state)}</span></div>
-      <div class="text">${esc(sliceChars(String(q.text||""),120))} /* Cycle 21 (559) */</div>
+      <div class="text">${esc(sliceChars(String(q.text||""),120))}</div>
       ${q.detail?`<div class="desc">${esc(q.detail)}</div>`:""}</div>
       ${q.state==="failed"?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Requeue</button></div>`:""}</div>`).join("")
-      :'<div class="empty"><b>No posts have entered the publishing queue yet.</b> The scheduler will update this when a Ready post is due.</div>';
+      :'<div class="empty"><b>Nothing has reached the scheduler yet.</b> When a Ready post comes due on a confirmed account, its result will be recorded here.</div>';
   }catch(e){
     if(seq!==loadSeq.queue)return;
     el.innerHTML=errorRow("Publishing status could not be loaded.",e.message,"loadPublishQueue");
@@ -2379,7 +2382,7 @@ function outreachHTML(o){
   const due=isDue(o)?(o.status==="sent"?"Follow-up 1 due":"Follow-up 2 due"):"";
   const badgeCls=o.status==="replied"?"posted":o.status==="closed"?"closed":"ready";
   return `<div class="item"><div class="main">
-    <div class="meta"><span>${o.from?esc(o.from)+" sent":"account not set"}</span> /* Cycle 31 (776) */<span>DM: ${esc(o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
+    <div class="meta"><span>${o.from?esc(o.from)+" sent":"account not set"}</span><span>DM: ${esc(o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
     <span class="badge ${badgeCls}">${OUT_LABEL[o.status]||esc(o.status)}</span>
     <span>${esc(OUT_LABEL[o.status]||o.status)}: ${esc(o.statusDate||o.date)}</span>
     ${due?`<span class="badge due">${due}</span>`:""}</div>
@@ -2409,8 +2412,8 @@ function renderOutreach(){
   const shownOut=list.slice(0,200); /* Cycle 34 (853): 5,000 card mobile par nahi bantay */
   setCount("o-count",shownOut.length+" / "+plural(outreach.length,"brand","brands")+" shown"+(list.length>shownOut.length?", use search or filters to find the rest":""));
   el.innerHTML=list.length?shownOut.map(outreachHTML).join(""):
-    outreach.length?'<div class="empty"><b>Nothing matches this search or filter.</b> Clear the search or set the filter to All statuses.</div>':
-    '<div class="empty"><b>No brands yet.</b> Add the first brand you sent a DM to today above.</div>';
+    outreach.length?'<div class="empty"><b>No brand matches this search or filter.</b> Clear the search, or set the filter to All statuses.</div>':
+    '<div class="empty"><b>No brands logged yet.</b> Add the first brand above, with the date you sent the DM.</div>';
   renderInbox();
 }
 async function editOutreachNote(id){const o=outreach.find(x=>x.id===id);if(!o)return;
@@ -2559,8 +2562,8 @@ function renderInbox(){
       <button type="button" class="plain" data-act="editInboxAccount" data-ev="click" data-args='[${numId(x.id)}]'>Change account</button>
       <button type="button" class="plain" data-act="delInbox" data-ev="click" data-args='[${numId(x.id)}]'>Delete</button>
     </div></div>`).join("")
-    :inbox.length?'<div class="empty"><b>No results for this search or filter.</b> Clear the search or set the filter to "All statuses".</div>'
-    :'<div class="empty"><b>Inbox is empty.</b> Add any comment or DM above and track your reply here.</div>';
+    :inbox.length?'<div class="empty"><b>No message matches this search or filter.</b> Clear the search, or set the filter to All statuses.</div>'
+    :'<div class="empty"><b>Inbox is empty.</b> Add a comment or DM above and mark it replied or closed as you work through it.</div>';
 }
 function cycleInbox(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
@@ -2609,7 +2612,7 @@ function delInbox(id){
 }
 
 // ---- Analytics: har platform ka card, tafseel, muqabla ----
-// Data abhi manual record + backend stats se ata hai. Live number MCP/BulkPublish
+// Data abhi manual record + backend stats se ata hai. Live number native connection
 // connect honay ke baad backend /api/analytics/refresh se ayega.
 let analyticsRange=30, analyticsPlatform="";
 const fmtNum=n=>Number(n||0).toLocaleString("en");
@@ -2693,11 +2696,11 @@ function renderAnalytics(){
     +(staleCount?`<div><div class="n">${staleCount}</div><div class="l">Older records outside this range are labelled below and excluded from totals</div></div>`:"");
   const insEl=document.getElementById("an-insight");
   if(insEl){const live=data.filter(x=>x.latest&&!x.stale);
-    if(!live.length)insEl.innerHTML="<b>No numbers yet.</b><span>Add your first record to see your top platform and growth here.</span>";
+    if(!live.length)insEl.innerHTML="<b>No records yet.</b><span>Add a dated record for one account. The platform with the most followers and its growth will show here.</span>";
     else{const top=live.slice().sort((a,b)=>b.latest.followers-a.latest.followers)[0];
       const grow=live.filter(x=>x.growth&&x.growth.diff>0).sort((a,b)=>b.growth.diff-a.growth.diff)[0];
       const rate=tot("reach")>0?Math.round(tot("engagement")/tot("reach")*1000)/10:null;
-      insEl.innerHTML=`<b>${esc(top.def.name)} is leading with ${fmtNum(top.latest.followers)} followers.</b><span>${grow?esc(grow.def.name)+" has the highest growth, +"+fmtNum(grow.growth.diff)+". ":""}${rate!==null?"Overall engagement rate is "+rate+"%.":""}</span>`;}}
+      insEl.innerHTML=`<b>${esc(top.def.name)} has the most followers in the latest records: ${fmtNum(top.latest.followers)}.</b><span>${grow?esc(grow.def.name)+" grew most since its previous record, +"+fmtNum(grow.growth.diff)+". ":""}${rate!==null?"Engagement is "+rate+"% of reach across the latest records.":""}</span>`;}}
   const cardOrder=data.slice().sort((a,b)=>(b.latest&&!b.stale?1:0)-(a.latest&&!a.stale?1:0)||(b.latest?b.latest.followers:-1)-(a.latest?a.latest.followers:-1));
   cardsEl.innerHTML=cardOrder.map(({def,account,key,series,latest,growth,stale})=>{
     const sel=analyticsPlatform===key;
@@ -2711,7 +2714,7 @@ function renderAnalytics(){
       <span class="lbl">followers · ${growthHTML(growth)}</span>
       <span class="mini"><span>Reach <b>${fmtNum(latest.reach)}</b></span><span>Engagement <b>${fmtNum(latest.engagement)}</b>${rate!==null?" ("+rate+"%)":""}</span><span>Posts <b>${fmtNum(latest.posts_count)}</b></span></span>
       ${sparkline(series,def.color)}
-      <span class="lbl lbl-block">${stale?"Older record, from before this range: ":"Latest record "}${esc(latest.date)}${latest.source&&latest.source!=="manual"?" · "+esc(latest.source):""}${stale?". Add new numbers to update it":""}</span>
+      <span class="lbl lbl-block">${stale?"Older record, from before this range: ":"Latest record "}${esc(latest.date)}${latest.source&&latest.source!=="manual"?" · "+esc(["bulkpublish","upload-post","postfast"].includes(latest.source)?"imported":latest.source):""}${stale?". Add new numbers to update it":""}</span>
     </button>`;
   }).join("");
   // Tafseel: chuna hua platform, waqt ke saath chart
@@ -2749,7 +2752,7 @@ function renderAnalytics(){
       <td class="num">${fmtNum(latest.posts_count)}</td><td>${esc(latest.date)}${stale?" (older record)":""}</td></tr>`:
       `<tr><td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${esc(def.name)}${account?" — "+esc(account):""}</button></td>
       <td class="num muted-cell" colspan="7">no record</td></tr>`).join("")}</tbody></table>`:
-    '<div class="empty"><b>No numbers for any platform yet.</b> Add your first record to see the comparison here.<div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';
+    '<div class="empty"><b>No records for any platform yet.</b> Add one dated record and the comparison table starts here.<div class="emptyact"><button type="button" class="ghost" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';
 }
 function renderAnalyticsAccountSelect(keep){
   const sel=document.getElementById("a-account");if(!sel||sel.tagName!=="SELECT")return;
@@ -2786,18 +2789,18 @@ function exportAnalyticsCSV(){
 async function refreshLiveAnalytics(btn){return withBusy(btn,()=>refreshLiveAnalyticsInner());}
 async function refreshLiveAnalyticsInner(){
   if(typeof backend==="undefined"||!backend.token)
-    return toast("Log in to the backend in Library first for live data. Real numbers will appear once social accounts are connected via MCP/BulkPublish; for now, records are manual.");
+    return toast("Log in to the backend under Library first. Account-supplied numbers need a confirmed connection; until then, records are the ones you type in");
   try{
     const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
-    if(!data.ok){toast(data.message||"Live analytics is not connected yet");return;}
-    toast("Live data received: "+(data.saved||[]).join(", ")+". Load the server data from Library to see it here.");
+    if(!data.ok){toast(data.message||"No connected account supplied numbers yet. Manual records are unchanged");return;}
+    toast("Numbers received for "+(data.saved||[]).join(", ")+". Pull server data under Library to see them here.");
   }catch(e){toast(e.message);}
 }
 
 function renderStats(){
   const el=document.getElementById("stats");
   renderAnalytics();
-  if(!stats.length){el.innerHTML='<div class="empty"><b>No records yet.</b> Select a platform card above or enter and save your first numbers to see growth here.<div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';setCount("a-count","");renderNavCounts();return;}
+  if(!stats.length){el.innerHTML='<div class="empty"><b>No records yet.</b> Pick a platform card above, enter its numbers and the date, then save. Growth needs a second record.<div class="emptyact"><button type="button" class="ghost" data-act="focusStatForm" data-ev="click" data-args=\'[\"Instagram\"]\'>Add first record</button></div></div>';setCount("a-count","");renderNavCounts();return;}
   const q=searchFold(((document.getElementById("a-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const f=(document.getElementById("a-filter")||{}).value||"";
   const sort=(document.getElementById("a-sort")||{}).value||"new";
@@ -2825,11 +2828,11 @@ function renderStats(){
     const diff=prev?(+s.followers)-(+prev.followers):null;
     const growth=diff===null?"":diff>0?`, <span class="ok">${diff.toLocaleString("en")} more</span> than last record`:diff<0?`, <span data-dyn="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} less</span> than last record`:", same as last record";
     return `<div class="item"><div class="main">
-    <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(s.source)}</span>`:""}</div>
+    <div class="meta"><span>${esc(s.date)}</span><span>${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(["bulkpublish","upload-post","postfast"].includes(s.source)?"imported":s.source)}</span>`:""}</div>
     <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}, engagement ${Number(s.engagement||0).toLocaleString("en")}, posts ${Number(s.posts_count||0).toLocaleString("en")}${growth}</div>
     <div class="bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
   </div><div class="acts"><button type="button" class="plain" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit</button><button type="button" class="plain" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]'>Delete</button></div></div>`;}).join(""):
-    '<div class="empty"><b>Nothing found here.</b> Try changing your search or filter.</div>';
+    '<div class="empty"><b>No record matches.</b> Change the search or platform filter to see the rest.</div>';
   renderNavCounts();
 }
 function delStat(idx){const removed=stats[idx];if(!removed)return;
@@ -2906,13 +2909,13 @@ async function addStat(){
 }
 function renderBio(){const el=document.getElementById("bio-list");
   el.innerHTML=(bio.length?bio.slice(0,200).map((b,i)=> /* Cycle 34 (853) */`<div class="item"><div class="main">
-    <div class="title">${esc(b.name)}</div><div class="desc">${safeBioUrl(b.url)?`<a href="${esc(safeBioUrl(b.url))}"${/^https?:/.test(safeBioUrl(b.url))?' target="_blank" rel="noopener noreferrer"':""}>${esc(b.url)}</a>`:esc(b.url)} /* Cycle 39 (943) */</div></div>
+    <div class="title">${esc(b.name)}</div><div class="desc">${safeBioUrl(b.url)?`<a href="${esc(safeBioUrl(b.url))}"${/^https?:/.test(safeBioUrl(b.url))?' target="_blank" rel="noopener noreferrer"':""}>${esc(b.url)}</a>`:esc(b.url)}</div></div>
     <div class="acts"><button type="button" class="plain" aria-label="Move up" data-act="moveBio" data-ev="click" data-args='[${i},-1]'>↑</button>
     <button type="button" class="plain" aria-label="Move down" data-act="moveBio" data-ev="click" data-args='[${i},1]'>↓</button>
     <button type="button" class="plain" data-act="editBio" data-ev="click" data-args='[${i}]'>Edit</button>
     <button type="button" class="plain" data-act="copyBioLink" data-ev="click" data-args='[${i}]'>Copy</button>
     <button type="button" class="plain" data-act="delBio" data-ev="click" data-args='[${i}]'>Delete</button></div></div>`).join(""):
-    '<div class="empty"><b>No links yet.</b> Add your portfolio link first; it is usually the most useful.</div>')+(bio.length>200?'<div class="empty">Showing the first 200 links of '+bio.length+' total.</div>':"");} /* Cycle 34 (853) */
+    '<div class="empty"><b>No bio links yet.</b> Add the link people ask for most, such as your portfolio, then the rest.</div>')+(bio.length>200?'<div class="empty">Showing the first 200 links of '+bio.length+' total.</div>':"");} /* Cycle 34 (853) */
 function addBio(){
   const nameEl=document.getElementById("bio-name"),urlEl=document.getElementById("bio-url");
   const name=nameEl.value.trim(),url=urlEl.value.trim();
@@ -3116,7 +3119,7 @@ function updateCount(){
   const ring=document.getElementById("p-ring"),rv=document.getElementById("p-ring-val");
   if(ring&&rv){rv.style.strokeDashoffset=String(50.3*(1-Math.min(1,n/lim)));ring.classList.toggle("over",n>lim);}
   const info=pvInfo(plat),hint=document.getElementById("best-hint");
-  if(hint)hint.textContent="Typical best time for "+plat+" is "+info.bestLabel+", Pakistan time. This is an estimate; adjust it based on your analytics. The best-time button can set it for you.";
+  if(hint)hint.textContent="Suggested window for "+plat+": "+info.bestLabel+", Pakistan time. It is a starting estimate, not a measured result for your account. Compare it with your own records and move it if they disagree.";
   try{renderPlatformChips()}catch(e){}
 }
 async function addUtm(){const el=document.getElementById("p-text");
@@ -3202,7 +3205,7 @@ function renderPreview(){
       :/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(media)&&safeUrl(media).startsWith("https://")
       ?`<div class="pv-media-box mt3"><button type="button" class="ghost" data-url="${esc(safeUrl(media))}" data-act="loadMediaPreview" data-ev="click" data-args='["$this"]'>Load photo preview (from an external server)</button></div>`
       :`<div class="pv-media-box mt3">Photo / video<br>${esc(/^data:/.test(media)?"File attached from your phone, stored only in this browser":media)}</div>`):""}
-    ${comment?`<div class="pv-comment"><b>${esc(chosenAccount)}</b> ${pvTags(sliceChars(comment,500))}${charCount(comment)>500?"…":""}</div>`:""} /* Cycle 30 (764) */
+    ${comment?`<div class="pv-comment"><b>${esc(chosenAccount)}</b> ${pvTags(sliceChars(comment,500))}${charCount(comment)>500?"…":""}</div>`:""}
   </div>`;
   const mediaEl=document.getElementById("pv-media");mediaEl.hidden=true;mediaEl.textContent="";
   document.getElementById("pv-count").innerHTML=textCount.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
@@ -3290,7 +3293,7 @@ function renderCustomItems(){
   const baseTags=TAGSETS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Hashtags copied"]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["hashtag",${i}]'>Edit</button></div>`).join("");
   const basePrompts=PROMPTS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Prompt copied"]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["prompt",${i}]'>Edit</button></div>`).join("");
   const mine=kind=>customItems.map((x,i)=>({x:x,i:i})).filter(({x})=>x.kind===kind).slice(0,200).map(({x,i})=> /* Cycle 34 (853) */
-    `<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Copied"]' data-t="${esc(x.content)}"><span class="title">${esc(x.name)} (mera)</span><span class="desc dblock">${esc(x.content)}</span></button><button type="button" class="plain" data-act="editCustomItem" data-ev="click" data-args='[${i}]'>Edit</button><button type="button" class="plain" data-act="delCustomItem" data-ev="click" data-args='[${i}]'>Delete</button></div>`).join("");
+    `<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Copied"]' data-t="${esc(x.content)}"><span class="title">${esc(x.name)} (yours)</span><span class="desc dblock">${esc(x.content)}</span></button><button type="button" class="plain" data-act="editCustomItem" data-ev="click" data-args='[${i}]'>Edit</button><button type="button" class="plain" data-act="delCustomItem" data-ev="click" data-args='[${i}]'>Delete</button></div>`).join("");
   tagBox.innerHTML=mine("hashtag")+baseTags;
   promptBox.innerHTML=mine("prompt")+mine("template")+mine("note")+mine("media")+basePrompts; /* Cycle 13 (365) + Cycle 39 (953) */
   const sug=document.getElementById("tag-suggest");
@@ -3326,7 +3329,7 @@ function renderMediaLinks(){
     <div class="desc"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></div></div>
     <div class="acts"><button type="button" class="plain" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in composer</button><button type="button" class="plain" data-act="copyText" data-ev="click" data-args='["${escArg(x.url)}","Media link copied"]'>Copy</button>
     ${x.post?"":`<button type="button" class="plain" data-act="delMediaLink" data-ev="click" data-args='[${x.i}]'>Delete</button>`}</div></div>`).join("")
-    :'<div class="empty"><b>No media links saved yet.</b> Add your first link above.</div>')
+    :'<div class="empty"><b>No media links saved yet.</b> Add a photo or video link above and attach it from the composer.</div>')
     +(rows.length>200?'<div class="empty">Showing the first 200 media links of '+rows.length+' total.</div>':"");
 }
 async function useMediaInComposer(url){
@@ -3560,7 +3563,7 @@ async function useTemplate(el){
   if(t.value.trim()&&t.value.trim()!==el.dataset.t.trim()&&
      !(await askConfirm("A caption is already written. Applying this template will replace it. Continue?")))return;
   t.value=el.dataset.t;t.dispatchEvent(new Event("input"));updateCount();renderPreview();t.focus();
-  toast("Template added above. Edit it in your own words.");
+  toast("Template loaded. Replace the bracketed parts with your own detail");
 }
 document.getElementById("templates").innerHTML=TEMPLATES.map(([n,t])=>
  `<button type="button" class="item clickrow" data-act="useTemplate" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">
@@ -4271,17 +4274,17 @@ function renderOnboard(){
   const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
   const localMark=!backend.token&&connectedAccountCount()>0;
   const steps=[
-    {done:realConnected||localMark,title:"Connect an account",sub:localMark?"A local marker is set, so this step is complete here. Note that this is only a marker in this browser; real confirmation comes from the provider after backend login.":"Approve once and you will not be asked to log in repeatedly. The tool also works without connecting; publishing will be copy-paste. In local mode, setting the marker also completes this step.",btn:"Connect",go:"connect"},
-    {done:posts.length>0,title:"Write your first post",sub:"Write a caption, choose a platform, and watch the preview update live.",btn:"Write a post",go:"composer"},
-    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Schedule the post",sub:"Add a date and the best time, and the post will be ready.",btn:"View queue",go:"queue"}];
+    {done:realConnected||localMark,title:"Connect an account",sub:localMark?"This account is marked in this browser only. Log in to the backend and let it confirm the account with the platform before you rely on scheduled publishing.":"Approve access on the platform screen; your password never goes into OmniSocial. Until OmniSocial's backend confirms a connection with the platform, publishing stays copy-paste.",btn:"Connect",go:"connect"},
+    {done:posts.length>0,title:"Write your first post",sub:"Write the caption, pick the platform and account, and check the preview against that platform's character limit.",btn:"Write a post",go:"composer"},
+    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Set the date and time, then mark the post Ready. Ready posts due today sit at the top of this page.",btn:"Open queue",go:"queue"}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
   if(dismissed){box.innerHTML='<p class="hintline">Getting-started steps are hidden. '
     +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show again</button></p>';return;}
-  box.innerHTML=`<div class="onboard"><h2>Get started in three steps</h2>
-    <p>This only shows the first time. Once all three are done, this section disappears on its own.</p>
+  box.innerHTML=`<div class="onboard"><h2>Three steps to a working queue</h2>
+    <p>Finish all three and this panel goes away. Skip it and you can reopen it from the note that replaces it.</p>
     <ol>${steps.map(x=>`<li class="${x.done?"done":""}"><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
       ${x.done?'<span class="done-mark">Done</span>':`<button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>`}</li>`).join("")}</ol>
-    <div class="row mt4"><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Not now, skip</button></div></div>`;
+    <div class="row mt4"><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div></div>`;
 }
 function skipOnboard(){try{localStorage.setItem("sm-onboard-done","1")}catch(e){}renderOnboard();}
 function reopenOnboard(){try{localStorage.removeItem("sm-onboard-done")}catch(e){}renderOnboard();}
@@ -4322,7 +4325,7 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
 const MORE_SECTIONS=[["outreach","Outreach"],["accounts","My accounts"],["connect","Connect accounts"],
-  ["analytics","Analytics"],["team","My team"],["library","Library"]];
+  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"]];
 function syncBottom(name){
   document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
     b.classList.toggle("active",b.dataset.s===name));
@@ -4337,7 +4340,9 @@ document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
 const moreSheet=document.getElementById("more-sheet");
 document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l])=>
   `<button type="button" class="cmd-item" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l}</button>`).join("")+
-  `<button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button>
+  `<button type="button" class="cmd-item" data-act="closeAndInbox" data-ev="click" data-args='["more-sheet"]'>Inbox / replies</button>
+   <button type="button" class="cmd-item" data-act="closeAndSettings" data-ev="click" data-args='["more-sheet"]'>Settings</button>
+   <button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button>
    <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button>`;
 document.getElementById("more-open").addEventListener("click",()=>moreSheet.showModal());
 moreSheet.addEventListener("click",e=>{if(e.target===moreSheet)moreSheet.close();});
@@ -4350,9 +4355,11 @@ function cmdData(){
   const items=[];
   [["dashboard","Today"],["composer","Write a new post"],["queue","Queue"],["calendar","Calendar"],
    ["outreach","Brand outreach"],["accounts","My accounts"],["connect","Connect accounts"],
-   ["analytics","Analytics"],["team","My team"],["library","Library"]]
+   ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"]]
    .forEach(([s,l])=>items.push({label:l,where:"Section",run:()=>openSection(s)}));
-  items.push({label:"Apply best time",where:"Action",run:()=>{openSection("composer");bestTime();}});
+  items.push({label:"Inbox / replies",where:"Section",run:()=>goInbox()});
+  items.push({label:"Settings",where:"Section",run:()=>goSettings()});
+  items.push({label:"Apply suggested time",where:"Action",run:()=>{openSection("composer");bestTime();}});
   items.push({label:"Export backup",where:"Action",run:()=>exportData()});
   items.push({label:"Switch theme",where:"Action",run:()=>themeBtn.click()});
   posts.slice().sort((a,b)=>b.id-a.id).forEach(p=>items.push({
@@ -4467,12 +4474,50 @@ function toggleQueueFilter(el){document.body.classList.toggle("qfilter-open");
   el.setAttribute("aria-expanded",document.body.classList.contains("qfilter-open"));}
 function closeDialog(id){const d=document.getElementById(id);if(d)d.close();}
 function closeAndOpen(id,section){closeDialog(id);openSection(section);}
+function goInbox(){openSection("outreach");setTimeout(()=>{const el=document.getElementById("inbox-anchor");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});},60);}
+function goSettings(){openSection("library");setTimeout(()=>{const el=document.getElementById("settings-anchor");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});},60);}
+function closeAndInbox(id){closeDialog(id);goInbox();}
+function closeAndSettings(id){closeDialog(id);goSettings();}
 function closeAndCmd(id){closeDialog(id);openCmd();}
 function closeAndTheme(id){closeDialog(id);document.getElementById("theme-toggle").click();}
 function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
-const ACTIONS={openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+
+// Competitors + WhatsApp (idea match, 2026-12-19): top 5 first, mixed below; WhatsApp premium separate.
+let competitors=(()=>{const v=store.get("sm-competitors",[]);return Array.isArray(v)?v.filter(x=>x&&typeof x==="object"&&String(x.name||"").trim()).slice(0,100).map(x=>({id:numId(x.id)||uid(),name:String(x.name).slice(0,120),handle:String(x.handle||"").slice(0,120),platform:String(x.platform||"").slice(0,60)})):[];})();
+function saveCompetitors(){store.set("sm-competitors",competitors);renderNavCounts();}
+function renderCompetitors(){
+  const top=document.getElementById("comp-top"),mixed=document.getElementById("comp-mixed");if(!top||!mixed)return;
+  const card=(c,i)=>`<div class="item"><div class="main"><b>${esc(c.name)}</b> <span class="sub">${esc(c.handle)}${c.platform?" · "+esc(c.platform):""}</span>${i<5?' <span class="sub">Top '+(i+1)+'</span>':""}</div><button type="button" class="plain danger" data-act="delCompetitor" data-ev="click" data-args='[${numId(c.id)}]'>Remove</button></div>`;
+  top.innerHTML=competitors.length?competitors.slice(0,5).map(card).join(""):'<div class="empty"><b>No competitors yet.</b> Add the accounts you compete with. After a backend account connection, OmniSocial can suggest competitors for you to approve.</div>';
+  mixed.innerHTML=competitors.length?'<div class="empty"><b>No competitor posts loaded yet.</b> Mixed content from '+plural(competitors.length,"competitor","competitors")+' appears here after a connected account supplies it. No sample posts are shown as if they were real.</div>':'<div class="empty"><b>Nothing to mix yet.</b> Add a competitor above first.</div>';
+}
+function addCompetitor(){
+  const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
+  const name=g("comp-name");if(!name)return toast("Write the competitor name first");
+  if(competitors.some(c=>c.name.toLowerCase()===name.toLowerCase()&&c.handle.toLowerCase()===g("comp-handle").toLowerCase()))return toast("That competitor is already in your list");
+  competitors.push({id:uid(),name:name.slice(0,120),handle:g("comp-handle").slice(0,120),platform:g("comp-platform").slice(0,60)});
+  ["comp-name","comp-handle","comp-platform"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
+  saveCompetitors();renderCompetitors();toast("Competitor added: "+name);
+}
+function delCompetitor(id){competitors=competitors.filter(c=>numId(c.id)!==numId(id));saveCompetitors();renderCompetitors();}
+function renderWhatsapp(){
+  const s=store.get("sm-whatsapp",{});const set=(id,val)=>{const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=val||"";};
+  set("wa-agent",s.agent);set("wa-limit",s.limit);set("wa-welcome",s.welcome);set("wa-away",s.away);
+}
+function saveWhatsapp(){
+  const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
+  const limit=Math.min(10000,Math.max(0,parseInt(g("wa-limit"),10)||0));
+  store.set("sm-whatsapp",{agent:g("wa-agent").slice(0,80),limit:limit||"",welcome:g("wa-welcome").slice(0,1000),away:g("wa-away").slice(0,1000)});
+  toast("WhatsApp settings saved. They apply when the WhatsApp service is live.");
+}
+function whatsappConnect(kind){
+  const el=document.getElementById("wa-status");
+  if(el)el.textContent=(kind==="qr"?"QR scan":"Meta API")+" connection needs the deployed backend. Nothing was connected from this page.";
+  toast("WhatsApp is not connected yet. The backend must be deployed first.");
+}
+const ACTIONS={addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,whatsappConnect,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndSettings,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -4718,8 +4763,8 @@ async function applyTryIt(){
       savedCustom.push(acc);store.set("sm-custom-accounts",savedCustom);
       renderAccounts();renderConnect();refreshAccountDropdowns();
       toast("Account added. Connect it from the Connect section");return;}
-    if(e.target.id==="nav-settings"){openSection("library");
-      setTimeout(()=>{const el=document.getElementById("backend-anchor");if(el)el.scrollIntoView({behavior:"smooth"});},60);return;}
+    if(e.target.id==="nav-settings"){goSettings();return;}
+    if(e.target.id==="nav-inbox"){goInbox();return;}
     if(e.target.id==="reset-data-btn"){
       if(!(await askConfirm("All local data will be cleared: posts, outreach, analytics, everything. Have you exported a backup first?")))return;
       if(!(await askConfirm("Are you sure? This cannot be undone.")))return;
@@ -4789,7 +4834,7 @@ async function applyTryIt(){
         time=slots.find(t=>!taken.has(t)&&(dayOff>0||t>(nowTime.hour+":"+nowTime.minute)))||"";
         if(time)date=ds;
       }
-      if(!time)return toast("No free queue slot found. Add more times in Library or choose a date manually");
+      if(!time)return toast("Every queue time that day already has a post. Add another time under Library, or set the date and time yourself");
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
       if(document.getElementById("p-status").value==="draft")document.getElementById("p-status").value="ready";
       renderPreview();saveComposerDraft();toast("Queue time set: "+date+" "+time);return;}

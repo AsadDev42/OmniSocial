@@ -4,29 +4,17 @@
     "productivity",
     "social"
   ],
-  "description": "Free social media planner: post queue, calendar, brand outreach. Data stays in your browser.",
+  "description": "Social media workspace: post queue, calendar, inbox, competitors and analytics by account.",
   "display": "standalone",
   "icons": [
     {
-      "purpose": "any",
+      "purpose": "any maskable",
       "sizes": "192x192",
       "src": "icon-192.png",
       "type": "image/png"
     },
     {
-      "purpose": "maskable",
-      "sizes": "192x192",
-      "src": "icon-192.png",
-      "type": "image/png"
-    },
-    {
-      "purpose": "any",
-      "sizes": "512x512",
-      "src": "icon-512.png",
-      "type": "image/png"
-    },
-    {
-      "purpose": "maskable",
+      "purpose": "any maskable",
       "sizes": "512x512",
       "src": "icon-512.png",
       "type": "image/png"
@@ -47,12 +35,12 @@
           "type": "image/png"
         }
       ],
-      "name": "Compose",
-      "short_name": "Compose",
+      "name": "Write a post",
+      "short_name": "Write a post",
       "url": "./index.html#composer"
     },
     {
-      "description": "View the post queue",
+      "description": "See the post queue",
       "icons": [
         {
           "sizes": "192x192",
@@ -65,7 +53,7 @@
       "url": "./index.html#queue"
     },
     {
-      "description": "View the content calendar",
+      "description": "See the month calendar",
       "icons": [
         {
           "sizes": "192x192",

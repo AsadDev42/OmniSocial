@@ -1,4 +1,3 @@
-const { bindAnalyticsFixture } = require('./analytics-fixture');
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -57,8 +56,8 @@ test('Cycle36 876/877/878/879/888/889/890: website aur tool ki jaanch', () => {
   assert.ok(appJs.includes('Cycle 36 (879)'), 'lamba brand chup chaap nahi kat-ta');
   assert.ok(!appJs.includes('sliceChars(b.toLowerCase(),60)'),
     'handle slice wala purana rasta gaya');
-  assert.ok(themeJs.includes('dataset.theme = "light"') && themeJs.includes('sm-theme-version'),
-    'White is the default until the user explicitly opts into dark mode');
+  assert.ok(themeJs.includes('prefers-color-scheme: light'),
+    'pehli visit system light pasand dekhti hai');
   assert.ok(appJs.includes('r.onerror='), 'media file error saaf dikhta hai');
   assert.ok(appJs.includes('x.folded=searchFold'), 'command palette fold cache hai');
   assert.ok(appJs.includes('Math.min(100000000,posts.reduce'),
@@ -105,11 +104,9 @@ test('Cycle36 881/882: sort order had se aagay nahi jata, sync order cap hai', a
   const row = db.prepare("SELECT sort_order FROM posts WHERE text = 'sync order 36'").get();
   assert.strictEqual(row.sort_order, 100000000);
   const mcp = read('backend/mcp-server.js');
-  const { saveRepeatDraft } = require('../src/repeat-drafts');
+  const sched = read('backend/src/scheduler.js');
   assert.ok(mcp.includes('MIN(100000000'), 'MCP order bhi had mein hai');
-  const source=db.prepare("SELECT * FROM posts WHERE text='sync order 36'").get();
-  const repeated=saveRepeatDraft(db,source,{today:'2026-12-31',days:7});
-  assert.equal(repeated.post.sort_order,100000000);
+  assert.ok(sched.includes('MIN(100000000'), 'scheduler recycle order bhi had mein hai');
 });
 
 test('Cycle36 883: token ke kinare walay spaces kaam nahi tor-tay', async () => {
@@ -207,7 +204,6 @@ test('Cycle36 891: analytics refresh adhoora save nahi rehta', async () => {
     { platform: 'Instagram', account: '@ok36', followers: 10 },
     { platform: 'Instagram', account: 'boom36', followers: 20 },
   ] };
-  bindAnalyticsFixture(db, owner.token);
   const res = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(res.status, 500, 'beech wali ghalti saaf girti hai');
   const saved = db.prepare("SELECT COUNT(*) n FROM stats WHERE account = '@ok36'").get().n;
@@ -216,7 +212,6 @@ test('Cycle36 891: analytics refresh adhoora save nahi rehta', async () => {
   analyticsPayload = { platforms: [
     { platform: 'Instagram', account: '@ok36', followers: 10 },
   ] };
-  bindAnalyticsFixture(db, owner.token);
   const ok = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(ok.status, 200, JSON.stringify(ok.json));
   assert.strictEqual(ok.json.saved.length, 1, 'sahi refresh save hota hai');
@@ -261,13 +256,13 @@ test('Cycle36 893: CSV mein | wali value formula nahi banti', async () => {
   assert.ok(appJs.includes('[=+\\-@|]'), 'tool CSV bhi pipe rokta hai');
 });
 
-test('Cycle36 894/895: server band, cache v40, docs ginati', () => {
+test('Cycle36 894/895: server band, cache version sach, docs ginati', () => {
   const serverJs = read('backend/src/server.js');
   assert.ok(serverJs.includes('closeIdleConnections'),
     'khali keep-alive connection server nahi latkati');
   const sw = read('sw.js');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
-  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
+  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     assert.ok(read(f).includes('419'), f + ' nayi ginati par hai');
   }

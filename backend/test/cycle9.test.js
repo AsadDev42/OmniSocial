@@ -51,7 +51,7 @@ test('Cycle9 249/267/268: duplicate attribute nahi, data-act2 hai, SW mein 404 h
   const actions = appJs.match(/const ACTIONS=\{([^}]+)\}/)[1].split(',').map((x) => x.trim());
   assert.strictEqual(new Set(actions).size, actions.length, 'ACTIONS mein duplicate nahi');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('./404.html') && sw.includes('./404.css') && sw.includes('omnisocial-v41'));
+  assert.ok(sw.includes('./404.html') && sw.includes('./404.css') && /omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw));
 });
 
 test('Cycle9 251/252/260/261/262/263/264/270/271/272/273: tool walay fix mojood hain', () => {
@@ -59,18 +59,18 @@ test('Cycle9 251/252/260/261/262/263/264/270/271/272/273: tool walay fix mojood 
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(appJs.includes('const noAuth=['), 'auth par purana token nahi jata');
   assert.ok(appJs.includes('setBackendUrlFromInput'), 'address badlay to token saaf');
-  assert.ok(appJs.includes('Legacy URL/email are ignored'), 'backup cannot change the sign-in address');
-  assert.ok(appJs.includes('Delete team posts individually through the workspace'), 'bulkDelete team skip');
+  assert.ok(appJs.includes('backup file se aya address jaanch'), 'import URL jaanch');
+  assert.ok(appJs.includes('Team posts cannot be deleted in bulk'), 'bulkDelete team skip');
   assert.ok(appJs.includes('server se delete hui team post'), 'merge deleted hatata hai');
   assert.ok(appJs.includes('const clonePost='), 'copy history/variants alag');
   assert.ok(!appJs.includes('text.slice(0,63206)'), 'CSV purani had nahi');
   assert.ok(appJs.includes('\\uFEFF'), 'CSV BOM saaf');
   assert.ok(appJs.includes('.map(csvCell).join'), 'analytics CSV formula rok');
-  assert.ok(appJs.includes('Could not save the result to the server'), 'team result server par');
+  assert.ok(appJs.includes('Result could not be saved on the server'), 'team result server par');
   assert.ok(appJs.includes('["owner","admin","editor","viewer"]'), 'owner transfer UI');
   assert.ok(appJs.includes('details[open]'), 'dashboard refresh focus nahi torta');
   assert.ok(appJs.includes('shareSending'), 'share do click rok');
-  assert.ok(appJs.includes('View all ${dayPosts.length} posts'), 'calendar +N aur');
+  assert.ok(appJs.includes('more — view in Queue'), 'calendar +N aur');
 });
 
 test('Cycle9 250: sync pull mein team post duplicate nahi ati', async () => {
@@ -118,9 +118,8 @@ test('Cycle9 253/254: BulkPublish http par key nahi, result:null published nahi'
   assert.strictEqual(parsePublishResponse('{"ok":false}').ok, false);
   assert.strictEqual(parsePublishResponse('{"jsonrpc":"2.0","id":1,"result":{"ok":true}}').ok, true);
   const out = await publishPost(
-    { id: 1, platform: 'Instagram', text: 'hi', date: '2026-01-01', time: '09:00' },
-    { BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_API_URL: 'http://example.test/mcp' },
-    { now: new Date('2026-01-01T12:00:00Z') });
+    { id: 1, platform: 'Instagram', text: 'hi', date: karachiToday(), time: '09:00' },
+    { BULKPUBLISH_API_KEY: 'test-key', BULKPUBLISH_API_URL: 'http://example.test/mcp' });
   assert.strictEqual(out.state, 'failed');
   assert.ok(out.detail.includes('https'), out.detail);
 });
@@ -178,14 +177,20 @@ test('Cycle9 259: MCP outreach sent tareekh aur result had', async () => {
   const post = d.prepare(`INSERT INTO posts (user_id,platform,text,status)
     VALUES (1,'Instagram','hi','posted')`).run();
   d.close();
-  const {exchangeMcp}=require('./mcp-process-fixture');
-  const out=await exchangeMcp([
-    { jsonrpc: '2.0', id: 1, method: 'tools/call',
-      params: { name: 'add_outreach', arguments: { brand: '@c9brand', status: 'followup' } } },
-    { jsonrpc: '2.0', id: 2, method: 'tools/call',
+  const out = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')], {
+      env: { ...process.env, DATABASE_PATH: file, OMNI_USER_ID: '1' },
+    });
+    let buf = '';
+    child.stdout.on('data', (c) => { buf += c; });
+    child.on('error', reject);
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'add_outreach', arguments: { brand: '@c9brand', status: 'followup' } } }) + '\n');
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
       params: { name: 'update_post_result',
-        arguments: { id: Number(post.lastInsertRowid), reach: 10000000000000 } } }
-  ],{DATABASE_PATH:file,OMNI_USER_ID:'1'});
+        arguments: { id: Number(post.lastInsertRowid), reach: 10000000000000 } } }) + '\n');
+    setTimeout(() => { child.kill(); resolve(buf); }, 1200);
+  });
   assert.ok(out.includes('sent') && out.includes('followup'), out);
   assert.ok(out.includes('1000000000000'), out);
   fs.rmSync(dir, { recursive: true, force: true });

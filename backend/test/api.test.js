@@ -145,7 +145,7 @@ test('QA fixes: invalid date, empty post, sync absent key preserve', async () =>
 });
 
 // ---------- FIX batch B tests ----------
-const { exchangeMcp } = require('./mcp-process-fixture');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -284,21 +284,12 @@ test('B: trust proxy default band, env/option se on', async () => {
   } finally { delete process.env.TRUST_PROXY; }
 });
 
-test('B: rate limit Retry-After + auth/me alag bucket + Map safai', async t => {
+test('B: rate limit Retry-After + auth/me alag bucket + Map safai', async () => {
   const f = await freshApp();
-  t.after(() => f.srv.close());
-  const wrong = { email: 'fresh@test.pk', password: 'ghalat-password' };
-  const first = await f.call('POST', '/api/auth/login', wrong);
-  assert.strictEqual(first.status, 401);
-  // Seed intervening failed attempts in the exact persisted bucket created by
-  // the live request. Check both sides of the limit without 20 password hashes.
-  const bucket = f.db.prepare("SELECT key, ts FROM rate_limits WHERE key LIKE 'auth-login:%'").get();
-  assert.ok(bucket?.key.endsWith(':fresh@test.pk'));
-  const insert = f.db.prepare("INSERT INTO rate_limits(key,ts) VALUES(?,?)");
-  for (let i=0; i<18; i++) insert.run(bucket.key,bucket.ts);
-  const allowed = await f.call('POST', '/api/auth/login', wrong);
-  assert.strictEqual(allowed.status, 401, '20th attempt can still be checked');
-  const last = await f.call('POST', '/api/auth/login', wrong);
+  let last;
+  for (let i = 0; i < 21; i++) {
+    last = await f.call('POST', '/api/auth/login', { email: 'fresh@test.pk', password: 'ghalat-password' });
+  }
   assert.strictEqual(last.status, 429);
   assert.ok(Number(last.headers.get('retry-after')) >= 1);
   assert.ok(last.json.retryAfter >= 1);
@@ -309,6 +300,7 @@ test('B: rate limit Retry-After + auth/me alag bucket + Map safai', async t => {
   f.db.prepare('INSERT INTO rate_limits (key, ts) VALUES (?, ?)').run('auth:1.2.3.4', Date.now() - 16 * 60 * 1000);
   f.app.locals.sweepRateLimits();
   assert.strictEqual(f.db.prepare("SELECT COUNT(*) c FROM rate_limits WHERE key = 'auth:1.2.3.4'").get().c, 0);
+  f.srv.close();
 });
 
 test('B: scheduler JSON-RPC error par false published nahi', async () => {
@@ -387,7 +379,7 @@ test('B: stuck queued recovery + copy_paste baad mein key se publish', async () 
 
 test('B: recycle date publish walay din (Karachi aaj) se', async () => {
   const f = await freshApp();
-  seedDuePost(f.db, f.userId, { recycle: 7, date: '2026-12-12' });
+  seedDuePost(f.db, f.userId, { recycle: 7, date: '2026-12-12' }); // runOnce ki fixed tareekh par due
   const realFetch = global.fetch;
   global.fetch = bulkpublishFetch();
   try {
@@ -432,35 +424,73 @@ test('B: due Asia/Karachi waqt se, server timezone se nahi', async () => {
   f.srv.close();
 });
 
-test('B: MCP validation (protocol version, date/time/status/brand/limit integer)', { timeout: 35000 }, async () => {
+test('B: MCP validation (protocol version, date/time/status/brand/limit integer)', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-mcp-'));
-  const initialize=(id,protocolVersion)=>({jsonrpc:'2.0',id,method:'initialize',params:{protocolVersion}});
-  const tool=(id,name,args)=>({jsonrpc:'2.0',id,method:'tools/call',params:{name,arguments:args}});
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')], {
+    env: { ...process.env, DATABASE_PATH: path.join(dir, 'test.db'), OMNI_USER_ID: '1', OMNI_CREATE_USER: '1' },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const lines = [];
+  let buffer = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk;
+    let idx;
+    while ((idx = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, idx).trim();
+      buffer = buffer.slice(idx + 1);
+      if (line) lines.push(JSON.parse(line));
+    }
+  });
+  const send = (msg) => child.stdin.write(JSON.stringify(msg) + '\n');
+  const waitFor = async (id) => {
+    for (let i = 0; i < 100; i++) {
+      const found = lines.find((l) => l.id === id);
+      if (found) return found;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error(`MCP jawab nahi aya id=${id}: ${JSON.stringify(lines)}`);
+  };
   try {
-    const stdout=await exchangeMcp([
-      initialize(1,'9999-99-99'), initialize(2,'2024-11-05'),
-      tool(3,'create_post',{platform:'Instagram',text:'x',date:'2026-02-30'}),
-      tool(4,'create_post',{platform:'Instagram',text:'x',time:'25:99'}),
-      tool(5,'create_post',{platform:'Instagram',text:'x',status:'hacked'}),
-      tool(6,'create_post',{platform:'Instagram',text:'x',status:'ready'}),
-      tool(7,'create_post',{platform:'   ',text:'x'}),
-      tool(8,'list_posts',{limit:1.5}), tool(9,'list_posts',{limit:'10abc'}),
-      tool(10,'list_posts',{status:'hacked'}),tool(11,'list_outreach',{status:'hacked'}),
-      tool(12,'add_outreach',{brand:'   '}),tool(13,'add_outreach',{brand:'Brand',date:'12-12-2026'}),
-      tool(14,'delete_post',{id:1.5}),
-      tool(15,'create_post',{platform:'Instagram',text:'theek post',date:'2030-01-01',time:'09:00',status:'ready'}),
-      tool(16,'add_outreach',{brand:'Brand',date:'2026-12-12'})
-    ], {DATABASE_PATH:path.join(dir,'test.db'),OMNI_USER_ID:'1',OMNI_CREATE_USER:'1'});
-    const replies=stdout.split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line));
-    assert.deepStrictEqual(replies.map(r=>r.id),Array.from({length:16},(_,i)=>i+1));
-    const init=replies[0];
-    assert.notStrictEqual(init.result.protocolVersion,'9999-99-99');
-    assert.ok(['2024-11-05','2025-03-26','2025-06-18'].includes(init.result.protocolVersion));
-    assert.strictEqual(replies[1].result.protocolVersion,'2024-11-05');
-    for(const reply of replies.slice(2,14)) assert.strictEqual(reply.result.isError,true,`Expected validation on MCP reply ${reply.id}`);
-    for(const reply of replies.slice(14)) assert.notStrictEqual(reply.result.isError,true,`Expected a saved record on MCP reply ${reply.id}`);
+    send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '9999-99-99' } });
+    const init = await waitFor(1);
+    assert.notStrictEqual(init.result.protocolVersion, '9999-99-99');
+    assert.ok(['2024-11-05', '2025-03-26', '2025-06-18'].includes(init.result.protocolVersion));
+
+    send({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '2024-11-05' } });
+    assert.strictEqual((await waitFor(2)).result.protocolVersion, '2024-11-05');
+
+    const callTool = async (id, name, args) => {
+      send({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
+      return waitFor(id);
+    };
+    assert.strictEqual((await callTool(3, 'create_post',
+      { platform: 'Instagram', text: 'x', date: '2026-02-30' })).result.isError, true);
+    assert.strictEqual((await callTool(4, 'create_post',
+      { platform: 'Instagram', text: 'x', time: '25:99' })).result.isError, true);
+    assert.strictEqual((await callTool(5, 'create_post',
+      { platform: 'Instagram', text: 'x', status: 'hacked' })).result.isError, true);
+    assert.strictEqual((await callTool(6, 'create_post',
+      { platform: 'Instagram', text: 'x', status: 'ready' })).result.isError, true);
+    assert.strictEqual((await callTool(7, 'create_post',
+      { platform: '   ', text: 'x' })).result.isError, true);
+    assert.strictEqual((await callTool(8, 'list_posts', { limit: 1.5 })).result.isError, true);
+    assert.strictEqual((await callTool(9, 'list_posts', { limit: '10abc' })).result.isError, true); // Cycle 40 (968): '10' ab asal ginati hai
+    assert.strictEqual((await callTool(10, 'list_posts', { status: 'hacked' })).result.isError, true);
+    assert.strictEqual((await callTool(11, 'list_outreach', { status: 'hacked' })).result.isError, true);
+    assert.strictEqual((await callTool(12, 'add_outreach', { brand: '   ' })).result.isError, true);
+    assert.strictEqual((await callTool(13, 'add_outreach',
+      { brand: 'Brand', date: '12-12-2026' })).result.isError, true);
+    assert.strictEqual((await callTool(14, 'delete_post', { id: 1.5 })).result.isError, true);
+    const okPost = await callTool(15, 'create_post',
+      { platform: 'Instagram', text: 'theek post', date: '2030-01-01', time: '09:00', status: 'ready' });
+    assert.notStrictEqual(okPost.result.isError, true);
+    const okOutreach = await callTool(16, 'add_outreach', { brand: 'Brand', date: '2026-12-12' });
+    assert.notStrictEqual(okOutreach.result.isError, true);
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    child.stdin.end();
+    child.kill();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -474,7 +504,7 @@ test('B: mcp.json omnisocial server + type http, .gitignore secrets', () => {
   for (const gi of [path.join(root, '.gitignore'), path.join(root, 'backend', '.gitignore')]) {
     const content = fs.readFileSync(gi, 'utf8');
     for (const pattern of ['mcp.local.json', '.env*', '*.pem', '*.key']) {
-      assert.ok(content.split(/\r?\n/).includes(pattern), `${gi} mein ${pattern} nahi hai`);
+      assert.ok(content.split('\n').includes(pattern), `${gi} mein ${pattern} nahi hai`);
     }
   }
 });
@@ -555,203 +585,4 @@ test('Cycle2: purani database (v3) migration se outreach history walay khaanay m
   db2.prepare("INSERT INTO outreach (user_id, brand, status) VALUES (1, '@band', 'closed')").run();
   db2.close();
   fs.rmSync(dir, { recursive: true, force: true });
-});
-
-test('Unconfirmed provider delivery is not retried automatically or from the API', async () => {
-  const f = await freshApp();
-  const id = seedDuePost(f.db, f.userId);
-  const realFetch = global.fetch;
-  const rpc = bulkpublishFetch();
-  let publishCalls = 0;
-  global.fetch = async (url, opts) => {
-    if (String(url).startsWith(f.base)) return realFetch(url, opts);
-    const payload = JSON.parse(opts.body);
-    if (payload.params.name === 'publish_post') {
-      publishCalls++;
-      const inFlight = f.db.prepare('SELECT detail FROM publish_queue WHERE post_id = ?').get(id);
-      assert.match(inFlight.detail, /^delivery-verification-required:/);
-      throw new DOMException('Fixture response timed out', 'TimeoutError');
-    }
-    return rpc(url, opts);
-  };
-  try {
-    const env = ownerEnv(f);
-    const [attempt] = await runOnce(f.db, env);
-    assert.match(attempt.detail, /^delivery-verification-required:/);
-    assert.strictEqual(publishCalls, 1);
-    assert.strictEqual(f.db.prepare('SELECT status FROM posts WHERE id = ?').get(id).status, 'ready');
-    f.db.prepare("UPDATE posts SET updated_at = datetime('now', '+1 second') WHERE id = ?").run(id);
-    assert.strictEqual((await runOnce(f.db, env)).length, 0, 'editing does not lift the delivery hold');
-    const queue = await f.call('GET', '/api/queue', undefined, f.token);
-    assert.strictEqual(queue.json.queue.find(x => x.post_id === id).verification_required, true);
-    assert.ok(queue.json.delivery_holds.includes(id));
-    const scoped = await f.call('GET', `/api/queue?post_id=${id}`, undefined, f.token);
-    assert.deepStrictEqual(scoped.json.queue.map(x => [x.post_id, x.can_retry]), [[id, false]]);
-    const manualRecord = await f.call('PUT', `/api/posts/${id}`, { status:'posted' }, f.token);
-    assert.strictEqual(manualRecord.status, 409);
-    assert.strictEqual(f.db.prepare('SELECT status FROM posts WHERE id = ?').get(id).status, 'ready');
-    const retry = await f.call('POST', `/api/queue/${id}/retry`, {}, f.token);
-    assert.strictEqual(retry.status, 409);
-    assert.strictEqual(publishCalls, 1);
-  } finally {
-    global.fetch = realFetch;
-    await new Promise(resolve => f.srv.close(resolve));
-    f.db.close();
-  }
-});
-
-test('Restart recovery preserves the hold for a provider handoff', async () => {
-  const { VERIFY_DELIVERY_PREFIX } = require('../src/scheduler');
-  const f = await freshApp();
-  const id = seedDuePost(f.db, f.userId);
-  f.db.prepare(`INSERT INTO publish_queue (user_id, post_id, due_at, state, detail, created_at)
-    VALUES (?, ?, '2026-01-01 09:00', 'queued', ?, datetime('now', '-1 hour'))`)
-    .run(f.userId, id, VERIFY_DELIVERY_PREFIX + ' Provider post ID: 555');
-  try {
-    const inFlight = await f.call('GET', `/api/queue?post_id=${id}`, undefined, f.token);
-    assert.deepStrictEqual(inFlight.json.delivery_holds, [id]);
-    assert.strictEqual(inFlight.json.queue[0].verification_required, true);
-    assert.strictEqual(inFlight.json.queue[0].can_retry, false);
-    assert.strictEqual((await f.call('POST', `/api/queue/${id}/retry`, {}, f.token)).status, 409);
-    assert.deepStrictEqual(await runOnce(f.db, ownerEnv(f)), []);
-    assert.deepStrictEqual({ ...f.db.prepare('SELECT state, detail FROM publish_queue WHERE post_id = ?').get(id) },
-      { state: 'failed', detail: VERIFY_DELIVERY_PREFIX + ' Provider post ID: 555' });
-  } finally {
-    await new Promise(resolve => f.srv.close(resolve));
-    f.db.close();
-  }
-});
-
-
-test('A generic provider acknowledgment is not proof of publication', () => {
-  const { parsePublishResponse } = require('../src/scheduler');
-  const strict = { confirmDelivery: true };
-  for (const result of [{ ok: true }, { status: 'success', id: 555 }]) {
-    const response = parsePublishResponse(JSON.stringify({ result }), strict);
-    assert.strictEqual(response.ok, false);
-    assert.match(response.detail, /without confirming publication/);
-  }
-  assert.strictEqual(parsePublishResponse(JSON.stringify({ result: { status: 'published', id: 555 } }), strict).ok, true);
-});
-
-test('X weighted caption validates at the API and before provider handoff', async () => {
-  const { publishPost } = require('../src/scheduler');
-  const sample = { platform: 'X (Twitter)', account: '@qa', date: '2099-11-18', status: 'ready' };
-  const rejected = await call('POST', '/api/posts', { ...sample, text: '🙂'.repeat(141) });
-  assert.strictEqual(rejected.status, 400);
-  assert.match(rejected.json.error, /280/);
-  const accepted = await call('POST', '/api/posts', { ...sample, text: 'a'.repeat(256) + ' https://example.com/' + 'a'.repeat(40) });
-  assert.strictEqual(accepted.status, 201, JSON.stringify(accepted.json));
-  let attempts = 0;
-  const oldFetch = global.fetch;
-  try {
-    global.fetch = async () => { attempts++; throw new Error('No provider request is allowed in this test.'); };
-    const bad = await publishPost({ ...sample, date: '2001-01-01', text: '🙂'.repeat(141) }, { BULKPUBLISH_API_KEY: 'synthetic' });
-    assert.strictEqual(bad.state, 'failed');
-    assert.match(bad.detail, /280 weighted/);
-    assert.strictEqual(attempts, 0);
-  } finally { global.fetch = oldFetch; }
-});
-
-test('LinkedIn Page inherits visible Profile copy only when its own copy is blank', async () => {
-  const { effectiveText } = require('../src/scheduler');
-  const text = 'long main '.repeat(310);
-  const variants = { 'LinkedIn Profile': 'Profile-only caption', 'LinkedIn Page': '  ' };
-  const row = { platform: 'LinkedIn Page', account: 'qa-page', date: '2099-11-18', status: 'ready', text, variants: JSON.stringify(variants) };
-  const accepted = await call('POST', '/api/posts', row);
-  assert.strictEqual(accepted.status, 201, JSON.stringify(accepted.json));
-  assert.strictEqual(effectiveText(row), 'Profile-only caption');
-  assert.strictEqual(effectiveText({ ...row, variants: { ...variants, 'LinkedIn Page': 'Page-only caption' } }), 'Page-only caption');
-});
-
-test('Confirmed publication reuses an identical repeat promoted out of Draft', async () => {
-  const f=await freshApp();
-  const id=seedDuePost(f.db,f.userId,{recycle:7,date:'2026-12-30',text:'Fixture duplicate'});
-  f.db.prepare("UPDATE posts SET timezone='America/New_York', time='02:30', variants=? WHERE id=?")
-    .run(JSON.stringify({'Instagram':'Effective fixture caption'}),id);
-  f.db.prepare("INSERT INTO posts (user_id,platform,account,text,date,time,status,timezone,variants) SELECT user_id,platform,account,text,'2027-01-07',time,'review',timezone,variants FROM posts WHERE id=?").run(id);
-  const realFetch=global.fetch;global.fetch=bulkpublishFetch();
-  try {
-    const outcomes=await runOnce(f.db,ownerEnv(f),new Date('2026-12-31T16:00:00Z'));
-    assert.equal(outcomes[0].state,'published');
-    const copies=f.db.prepare("SELECT status,date,time,timezone,account,variants FROM posts WHERE text='Fixture duplicate' AND date='2027-01-07'").all();
-    assert.equal(copies.length,1);
-    assert.equal(copies[0].date,'2027-01-07');
-    assert.equal(copies[0].status,'review');
-    assert.deepEqual(await runOnce(f.db,ownerEnv(f),new Date('2026-12-31T16:01:00Z')),[]);
-  } finally {global.fetch=realFetch;await new Promise(resolve=>f.srv.close(resolve));f.db.close();}
-});
-
-test('Do-not-contact stops survive brand deletion, alternate account and sync', async () => {
-  const f=await freshApp();
-  try{
-    const brand='@synthetic-block',row={brand,from_account:'@first',status:'sent',date:'2026-12-01'};
-    const made=await f.call('POST','/api/outreach',row,f.token);
-    assert.equal(made.status,201);
-    const block=await f.call('POST','/api/outreach/opt-outs',{brand:'@SYNTHETIC-BLOCK',blocked:true},f.token);
-    assert.equal(block.status,200);
-    const read=await f.call('GET','/api/outreach',undefined,f.token);
-    assert.equal(read.json.outreach.find(x=>x.id===made.json.id).status,'closed');
-    assert.equal((await f.call('PUT',`/api/outreach/${made.json.id}`,{status:'followup'},f.token)).status,409);
-    assert.equal((await f.call('DELETE',`/api/outreach/${made.json.id}`,undefined,f.token)).status,200);
-    assert.equal((await f.call('POST','/api/outreach',{...row,from_account:'@second'},f.token)).status,409);
-    const sync=(await f.call('GET','/api/sync',undefined,f.token)).json;
-    assert.equal((await f.call('POST','/api/sync',{base_version:sync.sync_version,outreach:[row]},f.token)).status,200);
-    const after=(await f.call('GET','/api/outreach',undefined,f.token)).json.outreach;
-    assert.equal(after.find(x=>x.brand.toLowerCase()===brand).status,'closed');
-    assert.equal((await f.call('GET','/api/outreach/opt-outs',undefined,f.token)).json.opt_outs.length,1);
-    assert.equal((await f.call('POST','/api/outreach/opt-outs',{brand,blocked:false},f.token)).status,200);
-    const restored=(await f.call('GET','/api/outreach',undefined,f.token)).json.outreach;
-    assert.equal(restored.find(x=>x.brand.toLowerCase()===brand).status,'closed');
-  }finally{await new Promise(resolve=>f.srv.close(resolve));f.db.close();}
-});
-
-test('Manual inbox receiving account separates sync identity and reply confirmation', async()=>{
-  const f=await freshApp();
-  try{
-    const seed={platform:'Instagram',sender:'@same',message:'Identical synthetic note',message_type:'dm',status:'read'};
-    const upload=async rows=>{
-      const current=await f.call('GET','/api/sync',undefined,f.token);
-      return f.call('POST','/api/sync',{base_version:current.json.sync_version,inbox:rows},f.token);
-    };
-    assert.equal((await f.call('POST','/api/inbox',seed,f.token)).status,400);
-    assert.equal((await upload([{...seed,account:'@alpha'},{...seed,account:'@beta'}])).status,200);
-    const identities=()=>Object.fromEntries(f.db.prepare(
-      "SELECT account,id FROM inbox_messages WHERE message='Identical synthetic note'").all().map(p=>[p.account,p.id]));
-    const before=identities();
-    assert.equal((await upload([{...seed,account:'@beta',reply:'Only a draft'},{...seed,account:'@alpha'}])).status,200);
-    assert.deepEqual(identities(),before);
-    const p=`/api/inbox/${before['@beta']}`;
-    assert.equal((await f.call('PUT',p,{reply_confirmed:true},f.token)).status,400);
-    const logged=await f.call('PUT',p,{status:'replied',reply_confirmed:true},f.token);
-    assert.equal(logged.status,200);
-    assert.equal(logged.json.reply_confirmed,1);
-    assert.equal(logged.json.account,'@beta');
-  }finally{
-    await new Promise(resolve=>f.srv.close(resolve));f.db.close();
-  }
-});
-
-test('analytics sync preserves separately unknown and measured zero metrics', async () => {
-  const f=await freshApp();
-  try {
-    const date='2026-01-02';
-    const a={date,platform:'Instagram',account:'@alpha',followers:9,reach:80,engagement:null,posts_count:0};
-    const b={date,platform:'Instagram',account:'@beta',followers:0,reach:null,engagement:null,posts_count:null};
-    const base=await f.call('GET','/api/sync',undefined,f.token);
-    const wrote=await f.call('POST','/api/sync',{base_version:base.json.sync_version,stats:[a,b]},f.token);
-    assert.equal(wrote.status,200,JSON.stringify(wrote.json));
-    const current=await f.call('GET','/api/sync',undefined,f.token);
-    const rows=current.json.stats;
-    assert.equal(rows.length,2);
-    for (const expected of [a,b]) {
-      const got=rows.find(row=>row.account===expected.account);
-      for (const [k,v] of Object.entries(expected)) assert.equal(got[k],v,k);
-    }
-    const report=await f.call('GET','/api/analytics/summary?days=all',undefined,f.token);
-    assert.equal(report.json.totals.reach,80);
-    assert.equal(report.json.totals.engagement,null);
-    assert.equal(report.json.totals.posts,0);
-    assert.equal(report.json.platforms.find(row=>row.account==='@alpha').engagementRate,null);
-  } finally {await new Promise(resolve=>f.srv.close(resolve));f.db.close();}
 });

@@ -194,17 +194,17 @@ test('Cycle26 677/682/683/684/685/688/690: tool/website nishaan', () => {
   assert.ok(theme.includes('Cycle 26 (690)'), 'theme-color theme ke saath hai');
 });
 
-test('Cycle26 691: cache v40, docs ginati', () => {
+test('Cycle26 691: cache version sach, docs ginati', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
-  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
+  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'CHANGELOG.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419 tests') || text.includes('419/419'),
       f + ' nayi ginati par hai');
   }
   const sec = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
-  assert.ok(sec.includes('cache v40'), 'SECURITY cache v40 kehta hai');
+  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sec), 'SECURITY cache version sach kehta hai');
   const issues = fs.readFileSync(path.join(root, 'ISSUES-150.md'), 'utf8');
   assert.ok(issues.includes('Cycle 26: 20 naye (672–691)'), 'issues ginati sach hai');
   assert.ok(issues.includes('Kul fix 689'), 'fix ginati sach hai');

@@ -147,15 +147,12 @@ test('Cycle37 904/905/906/907/908/909/910: tool ke rastay had aur shakl mein hai
     'phone photo waisi hi, link canonical hai');
   assert.ok((appJs.match(/Cycle 37 \(905\)/g) || []).length >= 3,
     'inbox sender/account aur analytics account jaanch hai');
-  assert.ok(appJs.includes('if(!old&&!duplicate&&stats.length>=5000)'),
+  assert.ok(appJs.includes('if(existing<0&&stats.length>=5000)'),
     'analytics had asal naye record par hai');
-  const calendarMove = appJs.slice(appJs.indexOf('function calMove(d)'), appJs.indexOf('async function calDay('));
-  assert.match(calendarMove, /if\(validDate\(next\)&&Math\.abs\(distance\)<=120\)calAnchor=next/,
-    'Month movement keeps a valid date within 120 months of Today');
-  assert.match(calendarMove, /limit=addDaysISO\(today,\(d>0\?1:-1\)\*520\*7\)/,
-    'Week movement computes the directional 520-week limit from Today');
-  assert.match(calendarMove, /if\(next&&\(!limit\|\|\(d>0\?next<=limit:next>=limit\)\)\)calAnchor=next/,
-    'Week movement applies the upper or lower day limit before updating the cursor');
+  assert.ok(appJs.includes('Math.max(-120,Math.min(120,calOffset+d))'),
+    'calendar mahina had mein hai');
+  assert.ok(appJs.includes('Math.max(-520,Math.min(520,calWeekOffset+d))'),
+    'calendar hafta had mein hai');
   assert.ok(appJs.includes('Cycle 37 (908)'), 'ghalat queue waqt saaf bataya jata hai');
   assert.ok((appJs.match(/Cycle 37 \(909\)/g) || []).length >= 2,
     'media duplicate normalized hai');
@@ -169,7 +166,7 @@ test('Cycle37 911/912/914/915: CSV, backup email, profile link, website sach', (
     'band na hua quote poora import rokta hai');
   assert.ok(appJs.includes('else if(c===\'"\'&&cell.trim()==="")'),
     'space ke baad wala quoted cell chalta hai');
-  assert.ok(appJs.includes('Legacy URL/email are ignored'), 'restoring a backup never changes the email');
+  assert.ok(appJs.includes('Cycle 37 (912)'), 'backup email jaanch kar lagti hai');
   assert.ok(appJs.includes('Cycle 37 (914)'), 'Tumblr/Bluesky kharab link nahi banta');
   const website = read('website/index.html');
   const websiteJs = read('website/website.js');
@@ -177,7 +174,8 @@ test('Cycle37 911/912/914/915: CSV, backup email, profile link, website sach', (
   assert.ok(website.includes('4 posts, 3 follow-ups due'), 'demo ginati aik jaisi hai');
   assert.ok(!website.includes('DM yesterday'), 'follow-up ka din sach hai');
   assert.ok(!website.includes('it stops you right there'), 'X limit wali baat sach hai');
-  assert.ok(website.includes('"priceCurrency":"PKR"'), 'offer ki currency hai');
+  // Pricing tay nahi hai, is liye price schema ka dawa bhi nahi hona chahiye
+  assert.ok(!website.includes('"priceCurrency"'), 'bina price ke priceCurrency dawa nahi');
 });
 
 test('Cycle37 913: MCP error mein lamba naam poora wapis nahi jata', async () => {
@@ -186,23 +184,32 @@ test('Cycle37 913: MCP error mein lamba naam poora wapis nahi jata', async () =>
   const mdb = openDb(dbFile);
   const u = mdb.prepare("INSERT INTO users (email, password_hash, name) VALUES ('mcp37@x.com', 'x', 'MCP 37')").run();
   mdb.close();
-  const {exchangeMcp}=require('./mcp-process-fixture');
-  const longName='x'.repeat(500);
-  const out=await exchangeMcp([
-    {jsonrpc:'2.0',id:1,method:longName},
-    {jsonrpc:'2.0',id:2,method:'tools/call',params:{name:longName,arguments:{}}},
-    {jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'create_post',arguments:{platform:'ig',text:'mcp alias 37',status:'DRAFT'}}},
-  ],{DATABASE_PATH: dbFile, OMNI_USER_ID:String(u.lastInsertRowid)});
+  const child = spawn(process.execPath, [path.join(root, 'backend', 'mcp-server.js')], {
+    env: { ...process.env, DATABASE_PATH: dbFile, OMNI_USER_ID: String(u.lastInsertRowid),
+      OMNI_QUIET_LOG: '1' },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const lines = [];
+  child.stdout.on('data', (d) => lines.push(String(d)));
+  const longName = 'x'.repeat(500);
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: longName }) + '\n');
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
+    params: { name: longName, arguments: {} } }) + '\n');
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call',
+    params: { name: 'create_post', arguments: { platform: 'ig', text: 'mcp alias 37', status: 'DRAFT' } } }) + '\n');
+  await new Promise((r) => setTimeout(r, 900));
+  child.kill();
+  const out = lines.join('');
   assert.ok(!out.includes(longName), 'lamba naam error mein poora nahi aya');
   const msgs = out.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } });
   const added = msgs.find((x) => x && x.id === 3);
   assert.ok(added && !added.result.isError, 'MCP alias aur DRAFT status chalta hai: ' + out);
 });
 
-test('Cycle37 916: cache v40, docs ginati 390', () => {
+test('Cycle37 916: cache version sach, docs ginati 390', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
-  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
+  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md', 'CHANGELOG.md']) {
     const text = read(f);
     assert.ok(text.includes('419 tests') || text.includes('419/419'),

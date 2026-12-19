@@ -23,8 +23,7 @@
   --text-display:56px;
   --leading-body:1.55;
   --weight-regular:400; --weight-medium:500; --weight-semibold:600;
-  /* Carbon @carbon/layout 11.64.0 spacing scale (IBM, Apache-2.0).
-     See vendor/design/Carbon-Apache-2.0.txt. */
+  /* Carbon @carbon/layout 11.64.0 spacing scale (IBM, Apache-2.0). */
   --space-1:0.25rem; --space-2:0.5rem; --space-3:0.75rem; --space-4:1rem;
   --space-5:20px; --space-6:1.5rem; --space-8:2rem; --space-10:2.5rem;
   --space-12:3rem; --space-16:4rem; --space-20:5rem; --space-24:6rem;
@@ -57,6 +56,7 @@
   --color-selection-text:#ffffff;
   --color-accent:var(--violet-500);
   --color-accent-hover:var(--violet-400);
+  --color-on-accent:#ffffff; /* accent par text (pressed chip) */
   --color-success:var(--green-400);
   --color-warning:var(--amber-400);
   --color-danger:var(--red-400);
@@ -94,7 +94,7 @@
   --color-placeholder:#55555e;
   /* Safed text is par 7.1:1. */
   --color-selection-bg:#6d28d9; --color-selection-text:#ffffff;
-  --color-accent:#6d28d9; --color-accent-hover:#5b21b6;
+  --color-accent:#6d28d9; --color-accent-hover:#5b21b6; --color-on-accent:#ffffff;
   --color-success:#14713f; --color-warning:#92580a; --color-danger:#b4232a; --color-info:#1d4ed8;
   --button-primary-bg:var(--color-text); --button-primary-text:var(--color-surface);
   --button-primary-bg-hover:color-mix(in srgb,var(--color-text) 84%,var(--color-surface));
@@ -179,27 +179,28 @@ a.skip:not(:focus){clip-path:inset(50%);inline-size:1px;block-size:1px;min-block
 :where(h1,h2,h3,p,.hintline,.meta-text){overflow-wrap:break-word}
 
 /* OmniSocial's shadcn/ui theme. Shared by the static app, site and support pages. */
-@font-face{font-family:Geist;src:url("vendor/design/geist.woff2") format("woff2");font-weight:100 900;font-display:swap}
+/* No webfont file is bundled, so the system font stack below is the real
+   stack on every device. Add a licensed font file before naming one here. */
 :root[data-theme]{
-  --font-sans:Geist,system-ui,sans-serif;
+  --font-sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --weight-medium:500;--weight-semibold:600;
   --card-radius:14px;--button-radius:8px;--radius-control:8px;
   --studio-heading:clamp(1.65rem,2.4vw,2rem);
   --ui-tint:color-mix(in srgb,var(--color-accent) 9%,var(--color-surface));
   --ui-border:color-mix(in srgb,var(--color-accent) 22%,var(--color-border));
-  --ui-shadow:0 1px 2px rgb(24 24 27 / .05),0 3px 8px rgb(24 24 27 / .025);
-  --ui-elevated:0 12px 36px -12px rgb(32 23 60 / .18),0 2px 5px rgb(24 24 27 / .04);
+  --ui-shadow:0 1px 2px rgb(40 30 70 / .06),0 3px 8px rgb(40 30 70 / .04); /* Polish tip 16: shadow background hue se tinted, plain gray nahi */
+  --ui-elevated:0 12px 36px -12px rgb(32 23 60 / .18),0 2px 5px rgb(40 30 70 / .05);
   --button-primary-bg:#6938dc;--button-primary-bg-hover:#5825c5;--button-primary-text:#fff;
 }
 :root[data-theme=light]{
   --color-bg:#fff;--color-surface:#fff;--color-surface-deep:#fafafa;--color-surface-raised:#f4f4f5;
   --color-text:#18181b;--color-text-secondary:#52525b;--color-text-muted:#64646f;
   --color-placeholder:#70707a;--color-border:#e4e4e7;--color-border-strong:#c4c4cc;
-  --color-border-control:#90909a;--ui-ghost-border:#93939d;--color-accent:#6634d9;--color-accent-hover:#5221b9;
+  --color-border-control:#90909a;--ui-ghost-border:#93939d;--color-accent:#6634d9;--color-accent-hover:#5221b9;--color-on-accent:#fff;
   --color-selection-bg:#6938dc;--input-bg:#fff;--shadow-float:var(--ui-elevated);
 }
 :root[data-theme=dark]{
-  --color-accent:#a78bfa;--color-accent-hover:#c4b5fd;
+  --color-accent:#a78bfa;--color-accent-hover:#c4b5fd;--color-on-accent:#1c1033;
   --ui-tint:color-mix(in srgb,#8b5cf6 9%,var(--color-surface));
   --ui-border:color-mix(in srgb,#a78bfa 26%,var(--color-border));
   --ui-ghost-border:rgba(237,237,237,.36);

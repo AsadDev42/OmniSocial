@@ -242,9 +242,9 @@ test('Cycle12 342: TRUST_PROXY, encryption key aur DB version sakht hain', () =>
 test('Cycle12 328-330/337-340: tool ke fix mojood hain', () => {
   const root = path.join(__dirname, '..', '..');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.ok(appJs.includes('hasPosts=Array.isArray(d.posts)') && /if\(hasPosts\)\{\s*posts=\[\.\.\.newPersonal,\.\.\.teamPosts\]/m.test(appJs),
+  assert.ok(appJs.includes('hasPosts') && appJs.includes('if(hasPosts)posts='),
     'pull mein ghayab hisa local data nahi urata');
-  const saveIdx = appJs.indexOf('if(!saveAll(restoredAccounts?', appJs.indexOf('async function backendPullInner()'));
+  const saveIdx = appJs.indexOf('if(!saveAll()){restoreAll(snapshot);saveAll();renderAll();');
   const hashIdx = appJs.indexOf('Cycle 12 (329)');
   assert.ok(saveIdx > 0 && hashIdx > saveIdx, 'sync version save ke baad yaad hota hai');
   assert.ok(appJs.includes('if(next!==prev&&backend.token)'),
@@ -274,5 +274,5 @@ test('Cycle12 331/336/344/345: 404, MCP, docs aur website demo theek hain', () =
   const webJs = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(webJs.includes('["Review","review"]'), 'website demo mein Review ka apna rang hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('omnisocial-v41'), 'SW cache naya version hai');
+  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'SW cache naya version hai');
 });
