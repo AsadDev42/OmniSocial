@@ -698,7 +698,7 @@ document.getElementById("nav").addEventListener("click",e=>{
   if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
     document.startViewTransition(swapSection);else swapSection();
   // Cycle 6 (124): sirf khula section render hota hai
-  ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
+  ({dashboard:renderDash,assistant:renderAssistant,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
     accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
   if(b.dataset.s==="connect")loadConnections();
   if(b.dataset.s==="team")loadTeam();
@@ -4360,7 +4360,7 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 // workspace sirf draft mein rehta hai, agli post par chup chaap nahi lagta
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
-const MORE_SECTIONS=[["outreach","Outreach"],["accounts","My accounts"],["connect","Connect accounts"],
+const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["accounts","My accounts"],["connect","Connect accounts"],
   ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"]];
 function syncBottom(name){
   document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
@@ -4382,14 +4382,14 @@ document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l])=>
    <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button>`;
 document.getElementById("more-open").addEventListener("click",()=>moreSheet.showModal());
 moreSheet.addEventListener("click",e=>{if(e.target===moreSheet)moreSheet.close();});
-syncBottom("dashboard");
+syncBottom((location.hash||"#dashboard").slice(1)||"dashboard");
 
 // Command palette Ctrl+K
 const cmdDlg=document.getElementById("cmd"),cmdInput=document.getElementById("cmd-input"),cmdList=document.getElementById("cmd-list");
 let cmdItems=[],cmdActive=0,cmdCache=null; // Cycle 11 (320): har harf par poori list dobara nahi banti
 function cmdData(){
   const items=[];
-  [["dashboard","Today"],["composer","Write a new post"],["queue","Queue"],["calendar","Calendar"],
+  [["dashboard","Today"],["assistant","AI assistant"],["composer","Write a new post"],["queue","Queue"],["calendar","Calendar"],
    ["outreach","Brand outreach"],["accounts","My accounts"],["connect","Connect accounts"],
    ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"]]
    .forEach(([s,l])=>items.push({label:l,where:"Section",run:()=>openSection(s)}));
@@ -4482,6 +4482,14 @@ function aiAnswer(q){
     return "Caption angles from your ready posts: "+(ready.length?ready.slice(0,3).map(p=>p.platform+" — "+sliceChars(effectiveVariant(p),60)).join(" · "):"no ready post yet. Write one in Write a post and I will build angles from it.")+" Open Write a post to draft with the character counter and preview.";
   if(t.includes("plan"))
     return "Today: "+plural(ready.length,"ready post","ready posts")+" to publish, "+plural(due.length,"follow-up","follow-ups")+" due, "+plural(fresh.length,"new reply","new replies")+" in the inbox, "+plural(draft.length,"draft","drafts")+" waiting. Start with follow-ups, then publish the ready post at its suggested time.";
+  if(t.includes("follow"))
+    return due.length?plural(due.length,"follow-up","follow-ups")+" due: "+due.slice(0,5).map(o=>o.brand+" (DM "+o.date+")").join(", ")+". Follow up on day 3, then day 7, then close the thread.":"No follow-up is due right now. New brand DMs get a follow-up on day 3 and day 7.";
+  if(t.includes("queue")||t.includes("post"))
+    return "Queue: "+plural(ready.length,"ready post","ready posts")+", "+plural(draft.length,"draft","drafts")+", "+plural(posts.filter(p=>p.status==="review").length,"post in review","posts in review")+". "+(ready.length?"Next ready: "+ready[0].platform+" — "+sliceChars(effectiveVariant(ready[0]),70):"Nothing is marked Ready yet.");
+  if(t.includes("inbox")||t.includes("repl"))
+    return fresh.length?plural(fresh.length,"new reply","new replies")+" waiting. First: "+(fresh[0].sender||fresh[0].platform)+" — "+sliceChars(fresh[0].message,80):"Inbox is clear. No new reply is waiting.";
+  if(t.includes("connect")||t.includes("account"))
+    return "Accounts: "+PLATFORMS.length+" preset handles are listed under My accounts. Connected accounts are confirmed only in Connect accounts after the backend confirms with the platform.";
   return "Due today: "+plural(ready.length,"ready post","ready posts")+", "+plural(due.length,"brand follow-up","brand follow-ups")+" (day 3 / day 7), and "+plural(fresh.length,"new inbox reply","new inbox replies")+". "+(due.length?"First follow-up: "+due[0].brand+".":"No follow-up is due right now.");
 }
 function askAI(q){
@@ -4492,6 +4500,61 @@ document.getElementById("ai-ask")?.addEventListener("click",()=>askAI(document.g
 document.getElementById("ai-input")?.addEventListener("keydown",e=>{if(e.key==="Enter")askAI(e.target.value);});
 document.querySelectorAll("[data-ai-q]").forEach(b=>b.addEventListener("click",()=>{
   const inp=document.getElementById("ai-input");if(inp)inp.value=b.dataset.aiQ;askAI(b.dataset.aiQ);}));
+/* AI Assistant proper chat screen (2026-12-19, Asad: GHL/ChatGPT jaisa
+   alag feature). History is device par localStorage mein, jawab asal
+   queue/follow-up/inbox data se local preview — live AI backend key par. */
+let aiChats=(()=>{try{const v=JSON.parse(localStorage.getItem("sm-ai-chats")||"[]");
+  return Array.isArray(v)?v.filter(c=>c&&Array.isArray(c.msgs)):[];}catch(e){return[];}})();
+let aiChatId=aiChats.length?aiChats[0].id:null;
+function saveAiChats(){try{localStorage.setItem("sm-ai-chats",JSON.stringify(aiChats.slice(0,30)));}catch(e){}}
+function currentChat(){return aiChats.find(c=>c.id===aiChatId)||null;}
+function renderAssistant(){
+  try{void aiChats;}catch(e){return;} /* hash se seedha khule to init ke baad render hoga */
+  const hist=document.getElementById("chat-history"),box=document.getElementById("chat-messages");
+  if(!hist||!box)return;
+  hist.innerHTML=aiChats.length?aiChats.map(c=>
+    `<div class="chat-hist-item${c.id===aiChatId?" active":""}" role="listitem">
+       <button type="button" class="chat-hist-open" data-chat-open="${numId(c.id)}">${esc(c.title||"New chat")}</button>
+       <button type="button" class="chat-hist-del" data-chat-del="${numId(c.id)}" aria-label="Delete chat ${esc(c.title||"")}">×</button>
+     </div>`).join("")
+    :'<div class="chat-hist-empty">No chats yet. Ask your first question.</div>';
+  hist.querySelectorAll("[data-chat-open]").forEach(b=>b.addEventListener("click",()=>{
+    aiChatId=+b.dataset.chatOpen;renderAssistant();}));
+  hist.querySelectorAll("[data-chat-del]").forEach(b=>b.addEventListener("click",()=>{
+    aiChats=aiChats.filter(c=>c.id!==+b.dataset.chatDel);
+    if(aiChatId===+b.dataset.chatDel)aiChatId=aiChats.length?aiChats[0].id:null;
+    saveAiChats();renderAssistant();}));
+  const chat=currentChat();
+  box.innerHTML=chat&&chat.msgs.length?chat.msgs.map(m=>
+    `<div class="chat-msg ${m.role==="user"?"user":"ai"}">
+       <span class="sup sup-ava" aria-hidden="true">${m.role==="user"?"AF":"AI"}</span>
+       <div class="chat-bubble">${esc(m.text)}</div>
+     </div>`).join("")
+    :`<div class="chat-empty"><span class="sup sup-ava" aria-hidden="true">AI</span>
+       <b>How can I help with today's work?</b>
+       <span>Ask about ready posts, follow-ups due, new replies, or caption ideas. I answer from your queue, outreach and inbox on this device.</span></div>`;
+  box.scrollTop=box.scrollHeight;
+}
+function sendChat(q){
+  const text=String(q||"").trim();if(!text)return;
+  let chat=currentChat();
+  if(!chat){chat={id:Date.now(),title:sliceChars(text,42),msgs:[]};aiChats.unshift(chat);aiChatId=chat.id;}
+  if(!chat.msgs.length)chat.title=sliceChars(text,42);
+  chat.msgs.push({role:"user",text});
+  chat.msgs.push({role:"ai",text:aiAnswer(text)});
+  aiChats=[chat,...aiChats.filter(c=>c.id!==chat.id)];
+  saveAiChats();renderAssistant();
+  const inp=document.getElementById("chat-input");if(inp){inp.value="";inp.focus();}
+}
+document.getElementById("chat-send")?.addEventListener("click",()=>
+  sendChat(document.getElementById("chat-input")?.value));
+document.getElementById("chat-input")?.addEventListener("keydown",e=>{
+  if(e.key==="Enter")sendChat(e.target.value);});
+document.getElementById("chat-new")?.addEventListener("click",()=>{
+  aiChatId=null;renderAssistant();document.getElementById("chat-input")?.focus();});
+document.querySelectorAll("[data-chat-q]").forEach(b=>b.addEventListener("click",()=>sendChat(b.dataset.chatQ)));
+renderAssistant();
+
 cmdInput.addEventListener("input",()=>{cmdActive=0;renderCmd();});
 cmdInput.addEventListener("keydown",e=>{
   if(e.key==="ArrowDown"){e.preventDefault();cmdActive=Math.min(cmdActive+1,cmdItems.length-1);renderCmd();}

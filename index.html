@@ -49,6 +49,7 @@
     <button type="button" data-s="calendar" title="Calendar"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar<span class="count" id="nav-calendar"></span></button>
     <button type="button" data-s="outreach" title="Brand outreach"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Brand outreach<span class="count" id="nav-outreach"></span></button>
     <button type="button" id="nav-inbox" title="Inbox and replies"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg>Inbox / replies<span class="count" id="nav-inbox-count"></span></button>
+    <button type="button" data-s="assistant" title="AI assistant"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>AI assistant<span class="count" id="nav-assistant"></span></button>
     <div class="navgroup">Accounts</div>
     <button type="button" data-s="accounts" title="My accounts"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>My accounts<span class="count" id="nav-accounts"></span></button>
     <button type="button" data-s="connect" title="Connect accounts"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Connect accounts<span class="count" id="nav-connect"></span></button>
@@ -61,7 +62,7 @@
     <button type="button" id="nav-settings" title="Settings"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1Z"/></svg>Settings</button>
   </nav>
   <div class="sidefoot">
-    <a href="website/index.html">Website</a><br><a href="help.html">Help</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+    <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
   </div>
 </aside>
 <main id="main">
@@ -126,6 +127,34 @@
           <div><span>Outreach DMs</span><b>General tab, not Primary</b></div>
           <div><span>Backup</span><b>Export from Library</b></div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-assistant" class="section">
+    <h2 class="pagetitle">AI assistant</h2>
+    <p class="sub">Ask about your queue, follow-ups, inbox and accounts. Answers use the data on this device. Live AI replies need the backend AI key connected; until then this is a local preview, not a live model.</p>
+    <div class="chat-shell">
+      <div class="chat-side">
+        <button type="button" class="btn chat-new" id="chat-new">+ New chat</button>
+        <div class="chat-history-label">History</div>
+        <div class="chat-history" id="chat-history" role="list" aria-label="Chat history"></div>
+      </div>
+      <div class="chat-main">
+        <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-label="Conversation"></div>
+        <div class="chat-suggest" id="chat-suggest">
+          <button type="button" class="chipbtn" data-chat-q="What is due today?">What is due today?</button>
+          <button type="button" class="chipbtn" data-chat-q="Plan my day">Plan my day</button>
+          <button type="button" class="chipbtn" data-chat-q="Caption ideas">Caption ideas</button>
+          <button type="button" class="chipbtn" data-chat-q="Which follow-ups are due?">Which follow-ups are due?</button>
+          <button type="button" class="chipbtn" data-chat-q="How is my queue looking?">How is my queue looking?</button>
+        </div>
+        <div class="chat-input-row">
+          <label class="sr-only" for="chat-input">Message the AI assistant</label>
+          <input id="chat-input" type="text" placeholder="Ask anything about your work..." aria-label="Message the AI assistant" autocomplete="off">
+          <button type="button" class="btn" id="chat-send">Send</button>
+        </div>
+        <p class="chat-note">Local preview on this device. Connect the backend AI key for live AI replies.</p>
       </div>
     </div>
   </section>
@@ -485,12 +514,13 @@
     <h2 class="pagetitle">Library</h2><p class="sub">Hashtag sets, prompts, bio links and media links you reuse. Select an item to copy it into a post or message.</p>
     <div class="panel mb6" id="settings-anchor">
       <div class="fwmed">Settings</div>
-      <p class="sub mb3">Notifications, queue times, data backup and backend login live in this section. Jump straight to the one you need:</p>
+      <p class="sub mb3">Notifications, queue times, data backup, backend login and help live in this section. Jump straight to the one you need:</p>
       <div class="row">
         <a class="ghost" href="#notifications-anchor">Notifications</a>
         <a class="ghost" href="#queue-times-anchor">Queue times</a>
         <a class="ghost" href="#backup-anchor">Data backup</a>
         <a class="ghost" href="#backend-anchor">Backend login</a>
+        <a class="ghost" href="help.html">Help</a>
       </div>
     </div>
     <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search hashtags, prompts, or links" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
@@ -583,11 +613,11 @@
   </section>
 </main>
 <nav id="bottomnav" aria-label="Daily work">
-  <button type="button" data-s="dashboard" class="active" title="Today">Today<span class="bn"></span></button>
-  <button type="button" data-s="composer" title="Write a post">Write<span class="bn"></span></button>
-  <button type="button" data-s="queue" title="Queue">Queue<span class="bn" id="bn-queue"></span></button>
-  <button type="button" data-s="calendar" title="Calendar">Calendar<span class="bn"></span></button>
-  <button type="button" id="more-open" aria-haspopup="dialog" title="More">More<span class="bn" id="bn-due"></span></button>
+  <button type="button" data-s="dashboard" class="active" title="Today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="bn-label">Today</span><span class="bn"></span></button>
+  <button type="button" data-s="composer" title="Write a post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="bn-label">Write</span><span class="bn"></span></button>
+  <button type="button" data-s="assistant" title="AI assistant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg><span class="bn-label">AI</span><span class="bn"></span></button>
+  <button type="button" data-s="queue" title="Queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="bn-label">Queue</span><span class="bn" id="bn-queue"></span></button>
+  <button type="button" id="more-open" aria-haspopup="dialog" title="More"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span class="bn-label">More</span><span class="bn" id="bn-due"></span></button>
 </nav>
 <dialog class="cmd" id="more-sheet" aria-labelledby="more-title">
   <div class="row sheet-head"><h2 id="more-title" class="sheet-title">More sections</h2><button type="button" class="ghost small" data-act="closeDialog" data-ev="click" data-args='["more-sheet"]' >Close</button></div>

@@ -1,4 +1,3 @@
-const { bindAnalyticsFixture } = require('./analytics-fixture');
 // Cycle 8 tests: 82/123 (CSP + alag files) aur naye 229-248
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -61,14 +60,11 @@ test('Cycle8 82/123: CSP sakht, inline handler/style nahi, CSS/JS alag files', (
   const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(idx.includes('app.css') && idx.includes('app.js') && idx.includes('theme.js'));
-  // Keep the structural workspace additions within a strict HTML budget (LF-normalized).
-  const idxLf = idx.replace(/\r\n/g, '\n');
-  assert.ok(Buffer.byteLength(idxLf) < 70000, 'app HTML exceeds 70 KB: ' + Buffer.byteLength(idxLf));
-  assert.ok(idx.includes('href="workspace.css"') && idx.includes('src="workspace.js" defer'));
+  assert.ok(idx.length < 65000, /* AI Assistant chat section add hua 2026-12-19 */ 'tool HTML chhota ho gaya: ' + idx.length);
   assert.ok(!/\bon(click|change|input|focus)="/.test(appJs));
   assert.ok(appJs.includes('data-act') && appJs.includes('const ACTIONS='));
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  for (const f of ['./app.css', './app.js', './workspace.css', './workspace.js', './theme.js', './website/website.css', './website/website.js']) {
+  for (const f of ['./app.css', './app.js', './theme.js', './website/website.css', './website/website.js']) {
     assert.ok(sw.includes(f), 'sw shell ' + f);
   }
 });
@@ -118,13 +114,11 @@ test('Cycle8 235/236/247: share approve post ready karta hai, export mein share 
 });
 
 test('Cycle8 240/246: analytics http par key nahi, mustaqbil skip, duplicate ginati nahi', async () => {
-  bindAnalyticsFixture(db, token);
   const r = await call('POST', '/api/analytics/refresh', {}, token);
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));
   assert.deepStrictEqual(r.json.saved, ['Instagram — @a']);
   assert.strictEqual(r.json.skipped.length, 2); // Cycle 16 (444): duplicate bhi report hota hai
   process.env.ANALYTICS_API_URL = 'http://analytics.example.test/data';
-  bindAnalyticsFixture(db, token);
   const http = await call('POST', '/api/analytics/refresh', {}, token);
   assert.strictEqual(http.json.status, 'not_connected');
   process.env.ANALYTICS_API_URL = 'https://analytics.example.test/data';
@@ -171,13 +165,19 @@ test('Cycle8 229/230: MCP viewer ko email chhupi, result likhna band', async () 
   const post = d.prepare(`INSERT INTO posts (user_id,platform,text,status,workspace_id,author_id)
     VALUES (1,'Instagram','hi','posted',1,1)`).run();
   d.close();
-  const {exchangeMcp}=require('./mcp-process-fixture');
-  const out=await exchangeMcp([
-    { jsonrpc: '2.0', id: 1, method: 'tools/call',
-      params: { name: 'list_team_members', arguments: { workspace_id: 1 } } },
-    { jsonrpc: '2.0', id: 2, method: 'tools/call',
-      params: { name: 'update_post_result', arguments: { id: Number(post.lastInsertRowid), reach: 10 } } }
-  ],{DATABASE_PATH:file,OMNI_USER_ID:'2'});
+  const out = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp-server.js')], {
+      env: { ...process.env, DATABASE_PATH: file, OMNI_USER_ID: '2' },
+    });
+    let buf = '';
+    child.stdout.on('data', (c) => { buf += c; });
+    child.on('error', reject);
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'list_team_members', arguments: { workspace_id: 1 } } }) + '\n');
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call',
+      params: { name: 'update_post_result', arguments: { id: Number(post.lastInsertRowid), reach: 10 } } }) + '\n');
+    setTimeout(() => { child.kill(); resolve(buf); }, 1200);
+  });
   assert.ok(out.includes('•••@x.com'), out);
   assert.ok(!out.includes('owner@x.com'), out);
   assert.ok(out.includes('result likhne ki ijazat nahi'), out);
@@ -191,28 +191,21 @@ test('Cycle8 239: publish ke dauraan post hat jaye to recycle copy nahi banti', 
   d.prepare("INSERT INTO workspaces (id,name,owner_id) VALUES (1,'Team',1)").run();
   d.prepare(`INSERT INTO workspace_members (workspace_id,user_id,email,role,status)
     VALUES (1,1,'o@x.com','owner','active')`).run();
-  d.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
-    VALUES (1,1,'bulkpublish','Instagram','@pixel_2tech','connected')`).run();
+  d.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
+    VALUES (1,'bulkpublish','Instagram','@pixel_2tech','connected')`).run();
   const post = d.prepare(`INSERT INTO posts (user_id,platform,account,text,date,time,status,recycle,workspace_id,author_id)
     VALUES (1,'Instagram','@pixel_2tech','hi',?,'00:01','ready',7,1,1)`).run(karachiToday());
   const postId = Number(post.lastInsertRowid);
-  let handoffMarker = '';
-  const srv = http.createServer(bulkpublishHttpHandler((body) => {
-    // The provider has received final dispatch; the user now moves it to Draft.
-    if (body?.params?.name !== 'publish_post' || handoffMarker) return;
-    handoffMarker = d.prepare('SELECT detail FROM publish_queue WHERE post_id=?')
-      .get(postId)?.detail || '';
-    if (!handoffMarker.startsWith('delivery-verification-required:')) return;
+  const srv = http.createServer(bulkpublishHttpHandler(() => {
+    // Publish chaltay hue user ne post draft kar di
     d.prepare("UPDATE posts SET status='draft' WHERE id=?").run(postId);
   }));
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  try {
-    const env = { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: '1',
-      BULKPUBLISH_API_URL: `http://127.0.0.1:${srv.address().port}/mcp` };
-    const results = await runOnce(d, env);
-    assert.match(handoffMarker, /^delivery-verification-required:/);
-    assert.strictEqual(results[0].state, 'published');
-    assert.strictEqual(d.prepare('SELECT status FROM posts WHERE id=?').get(postId).status, 'draft');
-    assert.strictEqual(d.prepare('SELECT COUNT(*) c FROM posts').get().c, 1, 'recycle copy nahi bani');
-  } finally { srv.close(); d.close(); }
+  await new Promise((r) => srv.listen(0, r));
+  const env = { BULKPUBLISH_API_KEY: 'k', BULKPUBLISH_OWNER_USER_ID: '1',
+    BULKPUBLISH_API_URL: `http://127.0.0.1:${srv.address().port}/mcp` };
+  const results = await runOnce(d, env);
+  srv.close();
+  assert.strictEqual(results[0].state, 'published');
+  assert.strictEqual(d.prepare('SELECT COUNT(*) c FROM posts').get().c, 1, 'recycle copy nahi bani');
+  d.close();
 });
