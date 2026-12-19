@@ -1905,3 +1905,22 @@ dialog[open]{animation:popIn .28s var(--spring)}
 .notif-main .badge{align-self:flex-start;margin-top:3px}
 .notif-dot{width:8px;height:8px;border-radius:50%;background:var(--color-accent);flex:none;margin-top:6px}
 @media(prefers-reduced-motion:reduce){.notif-panel{animation:none!important}.notif-item:hover .sup-ava{transform:none!important}}
+
+/* Asad 2026-12-19: KPI supporting element right top, topbar ek line */
+#dash-stats>div,.strip>div,.an-kpis>div{position:relative;overflow:visible}
+#dash-stats>div>.sup,.strip>div>.sup,.an-kpis>div>.sup{
+  position:absolute;top:12px;right:12px;margin:0;z-index:2}
+#dash-stats>div .n,.strip>div .n,.an-kpis>div .n{padding-right:64px}
+#dash-stats>div .l,.strip>div .l,.an-kpis>div .l{padding-right:8px}
+.topbar-right{display:flex;align-items:center;gap:8px;justify-self:end;height:40px}
+.topbar-right>*{margin:0!important;flex:none;align-self:center}
+.topbar-right .iconbtn,.topbar-right .themebtn{width:40px;height:40px;min-height:40px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.topbar-right #theme-icon{display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.topbar-right #theme-icon svg{width:19px;height:19px;display:block}
+.topbar-right .profilebtn{width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.topbar-right .profilebtn .sup-ava{width:40px;height:40px;margin:0}
+@media(max-width:760px){
+  #dash-stats>div>.sup,.strip>div>.sup,.an-kpis>div>.sup{top:10px;right:10px}
+  #dash-stats>div .n,.strip>div .n,.an-kpis>div .n{padding-right:58px}
+}
