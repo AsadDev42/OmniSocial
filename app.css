@@ -1201,3 +1201,139 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
   #s-library #media-list .item { display: grid; grid-template-columns: minmax(0, 1fr); min-inline-size: 0; }
   #s-library #media-list .acts { min-inline-size: 0; justify-content: flex-start; }
 }
+
+  /* Analytics design choice + platform easy UX (2026-12-19)
+     Animations/interactions rakhi hain, hatayi nahi. */
+  html{scroll-behavior:smooth}
+  .an-insight{display:flex;flex-direction:column;gap:2px;background:linear-gradient(135deg,color-mix(in srgb,var(--color-accent) 18%,var(--card-bg)) 0%,color-mix(in srgb,var(--color-accent) 11%,var(--card-bg)) 38%,color-mix(in srgb,var(--color-accent) 4%,var(--card-bg)) 72%,var(--card-bg) 100%) /* Polish tip 6: eased gradient, hard fade nahi */;border:1px solid color-mix(in srgb,var(--color-accent) 38%,var(--color-border));border-radius:20px;padding:var(--space-5) var(--space-6);margin-bottom:var(--space-5);animation:fadeUp .28s var(--ease)}
+  .an-insight b{font-size:var(--text-lg);font-weight:var(--weight-semibold);letter-spacing:-.01em}
+  .an-insight span{color:var(--color-text-secondary);font-size:var(--text-base)}
+  .an-range{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--color-bg) 88%,transparent);backdrop-filter:blur(10px);padding:var(--space-3) 0}
+  .an-range .chipbtn{min-height:40px;padding:0 var(--space-4)}
+  .an-range .chipbtn[aria-pressed="true"]{background:var(--color-accent);border-color:var(--color-accent);color:#fff}
+  .strip.an-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .an-kpis>div{position:relative;overflow:hidden;transition:transform var(--duration-base) var(--ease),border-color var(--duration-base) var(--ease)}
+  .an-kpis>div:hover{transform:translateY(-2px);border-color:var(--color-border-strong)}
+  .an-kpis>div::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--color-accent);opacity:.75}
+  .an-kpis .n{font-size:var(--text-3xl)}
+  .an-grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+  .an-card{border-radius:20px;box-shadow:0 1px 0 rgba(0,0,0,.12)}
+  .an-card:hover{transform:translateY(-3px)}
+  .an-card[aria-pressed="true"]{box-shadow:var(--focus-ring)}
+  .an-card .big{font-size:var(--text-3xl);font-weight:var(--weight-semibold)}
+  .an-card .spark{width:100%}
+  .spark-line{stroke-dasharray:320;stroke-dashoffset:320;animation:sparkDraw .7s var(--ease) forwards}
+  @keyframes sparkDraw{to{stroke-dashoffset:0}}
+  .an-empty{opacity:.72;padding:var(--space-4) var(--space-5)}
+  .an-empty:hover{opacity:1}
+  .an-detail .chart .col i{transform-origin:bottom;animation:barGrow .45s var(--ease)}
+  @keyframes barGrow{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
+  .an-tablewrap{background:var(--card-bg);border:1px solid var(--color-border);border-radius:20px;padding:var(--space-2) var(--space-4)}
+  .an-table th{position:sticky;top:0;background:var(--card-bg)}
+  .an-table tbody tr{transition:background var(--duration-fast) var(--ease)}
+  .an-table tbody tr:hover{background:var(--color-surface-raised)}
+  /* Poora platform: asaan nazar, bara dabana, saaf primary */
+  nav button{min-height:40px}
+  .item .acts .btn,.item .acts .ghost{min-height:40px}
+  input:hover,select:hover,textarea:hover{border-color:var(--color-border-strong)}
+  .toolbar{position:sticky;top:0;z-index:4;background:color-mix(in srgb,var(--color-bg) 88%,transparent);backdrop-filter:blur(10px);padding:var(--space-3) 0}
+  #bottomnav button.active{background:var(--color-surface-raised)}
+  @media(max-width:900px){.strip.an-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:760px){.an-insight{padding:var(--space-4)}.an-range{top:64px}.an-kpis .n{font-size:var(--text-2xl)}}
+  /* Mahsa channel rules apply (2026-12-19): hierarchy, chips saaf active,
+     thumb target, same-height cards. Animations rakhi hain. */
+  .chipbtn[aria-pressed="true"]{background:var(--color-accent);border-color:var(--color-accent);color:#fff;font-weight:var(--weight-semibold)}
+  .strip>div,.an-kpis>div{height:100%}
+  @media(pointer:coarse){.pick,.copy-pick{width:28px;height:28px}.chipbtn{min-height:44px}}
+  .item{transition:border-color var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
+  .item:hover{border-color:var(--color-border-strong)}
+
+/* ============================================================
+   Visual redesign pass (2026-12-19) — UX skill ke hisaab se
+   Problem ek jumlay mein: har screen flat thi, nazar ko pehla
+   kaam nahi milta tha, card/row/button sab ek jaisay lagtay thay.
+   Animations/interactions rakhi hain, hatayi nahi (Asad rule).
+   ============================================================ */
+/* Hierarchy: title pehli nazar ka jawab, sub us ke neeche halka */
+h1,.pagetitle{font-size:32px;font-weight:var(--weight-semibold);letter-spacing:-.025em;line-height:1.12}
+.sub{font-size:var(--text-base);color:var(--color-text-secondary);margin:var(--space-2) 0 var(--space-8);max-width:62ch}
+.sectitle{font-size:var(--text-lg);font-weight:var(--weight-semibold);letter-spacing:-.01em;display:flex;align-items:center;gap:var(--space-3)}
+.sectitle::before{content:"";width:3px;height:18px;border-radius:2px;background:var(--color-accent);flex-shrink:0}
+main{max-width:1160px}
+/* Sidebar: pehchan aur active haal door se saaf */
+aside{background:linear-gradient(180deg,var(--color-surface-deep),color-mix(in srgb,var(--color-surface-deep) 88%,var(--color-accent)))}
+.logo{font-size:var(--text-xl);font-weight:var(--weight-semibold)}
+.logo::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--color-accent);margin-left:var(--space-2);vertical-align:2px}
+nav button{height:42px;border-radius:12px;font-size:var(--text-md)}
+nav button.active{background:color-mix(in srgb,var(--color-accent) 16%,var(--color-surface));color:var(--color-text);font-weight:var(--weight-semibold);box-shadow:inset 3px 0 0 var(--color-accent)}
+nav button .count{background:var(--color-surface-raised);border-radius:999px;padding:1px var(--space-2);min-width:24px;text-align:center}
+nav button.active .count{background:color-mix(in srgb,var(--color-accent) 28%,var(--color-surface));color:var(--color-text)}
+.navgroup{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted)}
+#cmd-open{min-height:44px;border-radius:12px;box-shadow:var(--shadow-card)}
+/* Primary action: ek screen, ek bara button, uthaa hua */
+button.btn,a.btn{min-height:44px;padding:0 var(--space-6);font-weight:var(--weight-semibold);box-shadow:0 6px 18px color-mix(in srgb,var(--color-accent) 34%,transparent);transition:background var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease),box-shadow var(--duration-fast) var(--ease)}
+button.btn:hover,a.btn:hover{transform:translateY(-1px);box-shadow:0 10px 24px color-mix(in srgb,var(--color-accent) 40%,transparent)}
+button.btn:active,a.btn:active{transform:scale(.98);box-shadow:0 3px 10px color-mix(in srgb,var(--color-accent) 30%,transparent)}
+button.ghost,a.ghost{min-height:44px;padding:0 var(--space-4);background:var(--color-surface)}
+button.ghost:hover,a.ghost:hover{background:var(--color-surface-raised);transform:translateY(-1px)}
+/* Cards/rows: depth, hover lift, selected saaf */
+.item,.panel,.previewbox,.onboard,.an-card,.strip>div,.rail .times,.composer .side,.chart,.an-tablewrap{box-shadow:var(--shadow-card)}
+.item{border-radius:16px;padding:var(--space-5);transition:border-color var(--duration-base) var(--ease),transform var(--duration-base) var(--ease),box-shadow var(--duration-base) var(--ease)}
+.item:hover{transform:translateY(-2px);box-shadow:var(--shadow-lift)}
+.item.selected{border-color:var(--color-accent);box-shadow:inset 3px 0 0 var(--color-accent),var(--shadow-card)}
+.item .title{font-size:var(--text-md);font-weight:var(--weight-semibold)}
+.item .meta{font-size:12px;letter-spacing:.02em;text-transform:uppercase;color:var(--color-text-muted)}
+.badge{background:var(--color-surface-raised);border-radius:999px;padding:2px var(--space-2);text-transform:none;letter-spacing:0}
+/* KPI strip: hero number, label halka, hot haal rang + lafz */
+.strip>div{border-radius:18px;padding:var(--space-6)}
+.strip .n{font-size:32px;font-weight:var(--weight-semibold);letter-spacing:-.02em}
+.strip .l{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-muted)}
+.strip .hot{background:color-mix(in srgb,var(--color-warning) 10%,var(--card-bg))}
+/* Inputs: likhne ki jagah saaf, focus nazar aye */
+input,select,textarea{background:var(--color-surface-deep);border-radius:12px;min-height:44px;padding:var(--space-3) var(--space-4)}
+textarea{font-size:var(--text-read);line-height:1.6}
+input:focus,select:focus,textarea:focus{border-color:var(--color-accent);box-shadow:var(--focus-ring);outline:none}
+label.flabel,.flabel{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-muted);font-weight:var(--weight-semibold)}
+/* Composer: caption hero, side settings chipki hui */
+#s-composer textarea#p-text{min-height:220px;border-radius:18px;padding:var(--space-5)}
+.composer .side{position:sticky;top:var(--space-6);border-radius:18px}
+.composer-actions{position:sticky;bottom:var(--space-4);background:color-mix(in srgb,var(--color-bg) 90%,transparent);backdrop-filter:blur(12px);padding:var(--space-3);border:1px solid var(--color-border);border-radius:16px;box-shadow:var(--shadow-lift);z-index:6}
+/* Chips: ek tap, active bhara hua */
+.chipbtn{min-height:40px;padding:0 var(--space-4);font-size:var(--text-base);background:var(--color-surface)}
+.chipbtn:hover{transform:translateY(-1px)}
+/* Calendar: aaj ka din ring se, chip parhi jaye */
+.cal .day{border-radius:14px;transition:border-color var(--duration-fast) var(--ease),transform var(--duration-fast) var(--ease)}
+.cal .day:hover{transform:translateY(-1px);border-color:var(--color-border-strong)}
+.cal .day.today{border-color:var(--color-accent);box-shadow:inset 0 0 0 1px var(--color-accent)}
+.cal .chip{background:color-mix(in srgb,var(--color-accent) 14%,var(--color-surface));color:var(--color-text);border-radius:8px;padding:3px var(--space-2)}
+.cal .head{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted)}
+/* Empty/loading/error: wajah + CTA, blank kabhi nahi */
+.empty{border-radius:18px;background:var(--color-surface);font-size:var(--text-base)}
+.empty .btn,.empty .ghost{margin-top:var(--space-4)}
+.errbox{border:1px solid color-mix(in srgb,var(--color-danger) 45%,transparent);background:color-mix(in srgb,var(--color-danger) 8%,var(--card-bg));border-radius:16px;padding:var(--space-5)}
+/* Table: header chhota caps, number dayein, row hover */
+.an-table th,.chartdata th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-muted)}
+.an-table td{padding:var(--space-4) var(--space-3)}
+/* Dialog/toast: uthay hue, kinare naram */
+dialog.cmd,dialog.ask,dialog#shortcuts{border-radius:20px;box-shadow:var(--shadow-lift)}
+#toast{border-radius:14px;padding:var(--space-4) var(--space-6);box-shadow:var(--shadow-lift)}
+/* Section aana: halki stagger, harkat matlab ke liye */
+.section.active .item,.section.active .strip>div,.section.active .an-card{animation:fadeUp .3s var(--ease) both}
+.section.active .item:nth-child(2),.section.active .strip>div:nth-child(2){animation-delay:.04s}
+.section.active .item:nth-child(3),.section.active .strip>div:nth-child(3){animation-delay:.08s}
+.section.active .item:nth-child(4),.section.active .strip>div:nth-child(4){animation-delay:.12s}
+/* Scrollbar: patla, theme ke saath */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--color-surface-raised);border-radius:8px;border:2px solid var(--color-bg)}
+::-webkit-scrollbar-track{background:transparent}
+/* Mobile: title chhota, primary thumb zone, bottom nav saaf */
+#bottomnav button.active{background:color-mix(in srgb,var(--color-accent) 18%,var(--color-surface));color:var(--color-text);box-shadow:inset 0 3px 0 var(--color-accent)}
+@media(max-width:760px){
+  h1,.pagetitle{font-size:26px}
+  .sub{margin-bottom:var(--space-6)}
+  .strip .n{font-size:24px}
+  .item{padding:var(--space-4)}
+  .composer .side{position:static}
+  .composer-actions{bottom:calc(84px + env(safe-area-inset-bottom))}
+  button.btn,a.btn{flex:1}
+}
