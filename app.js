@@ -922,11 +922,12 @@ function renderNavCounts(){
   const ref=document.querySelector('#nav button[data-s="'+after+'"]');if(!ref||document.getElementById("nav-"+id))return;
   ref.insertAdjacentHTML("afterend",'<button type="button" data-s="'+id+'" title="'+label.replace("&","&amp;")+'"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#'+icon+'"/></svg>'+label.replace("&","&amp;")+'<span class="count" id="nav-'+id+'"></span></button>');
 });
+let currentSection="dashboard"; /* name of the open section; yt-comments.js, composer-media.js and others read it */
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(!b.dataset.s)return; /* Inbox/Settings jump entries: document handler opens the real section */
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
-  b.classList.add("active");b.setAttribute("aria-current","page");
+  b.classList.add("active");b.setAttribute("aria-current","page");currentSection=b.dataset.s;
   /* Connect lives under Accounts in the menu: highlight that row, the hidden one only routes */
   if(b.dataset.s==="connect"){b.classList.remove("active");b.removeAttribute("aria-current");
     const ac=document.querySelector('#nav button[data-s="accounts"]');if(ac){ac.classList.add("active");ac.setAttribute("aria-current","page");}}
@@ -939,7 +940,7 @@ document.getElementById("nav").addEventListener("click",e=>{
   swapSection();
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,assistant:renderAssistant,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),comments:paintCommentsSignIn,campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
   if(b.dataset.s==="whatsapp"){
     if(cleanWaUrl(store.get("sm-whatsapp-url","")))checkWhatsApp();
     else paintWaStatus("Status not checked. Save a companion URL or choose Check again to test "+WA_DEFAULT_URL+".",null,"unchecked");
@@ -2592,7 +2593,7 @@ async function loadWorkspaces(){
   return workspaces;
 }
 async function switchWorkspace(id){
-  window.OmniWhatsAppInbox?.leave();window.OmniSites?.resetSelection?.();
+  window.OmniWhatsAppInbox?.leave();window.OmniSites?.resetSelection?.();window.OmniYouTubeComments?.reset();
   workspaceId=+id||null;
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
@@ -4565,7 +4566,7 @@ async function backendAuthInner(mode){
   }catch(e){beStatus("Failed: "+e.message);toast(e.message);}
 }
 async function backendLogout(){
-  window.OmniWhatsAppInbox?.leave();window.OmniSites?.resetSelection?.();
+  window.OmniWhatsAppInbox?.leave();window.OmniSites?.resetSelection?.();window.OmniYouTubeComments?.reset();
   // Issue 74: server par bhi token band, saaray devices se logout
   if(backend.token&&backend.url){try{await beFetch("/api/auth/logout",{method:"POST",body:"{}"});}catch(e){}}
   backend.token="";beSave();connected={};store.set("sm-connected",connected); /* Cycle 14 (387) */
@@ -5001,13 +5002,28 @@ function saveWhatsapp(){
   store.set("sm-whatsapp",{agent:g("wa-agent").slice(0,80),limit:limit||"",welcome:g("wa-welcome").slice(0,1000),away:g("wa-away").slice(0,1000)});
   toast("WhatsApp settings saved. They apply when the WhatsApp service is live.");
 }
+/* Connected comments page and the app bridge used by meta-inbox.js, yt-comments.js and listening.js. */
+window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId:()=>workspaceId,getSessionEpoch:()=>authEpoch});
+(function buildCommentsPage(){
+  const inbox=document.getElementById("s-inbox");
+  const title=inbox?.querySelector(".pagetitle"),sub=inbox?.querySelector(".pagetitle ~ .sub");
+  if(title&&sub&&!inbox.querySelector(".pagehead")){
+    const head=document.createElement("div"),inner=document.createElement("div");
+    head.className="pagehead";title.before(head);head.append(inner);inner.append(title,sub);
+  }
+  const section=document.createElement("section");
+  section.id="s-comments";section.className="section";
+  section.innerHTML='<div class="pagehead"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">Read-only: eligible Instagram posts and public YouTube videos. Replies are not sent here. To log comments by hand, use the Messages page.</p></div><button type="button" class="btn" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button></div><div id="comments-sources"></div>';
+  inbox.after(section);
+})();
+function paintCommentsSignIn(){const b=document.getElementById("comments-signin");if(b)b.hidden=!!backend.token;}
 function renderAll(){
   // Cycle 6 (124): saaray section har dafa nahi bante, sirf khula wala
   renderBackupNote();renderNavCounts();updateCount();renderPreview();updateBulkCount();
   const active=document.querySelector(".section.active");
   const name=active?active.id.replace("s-",""):"dashboard";
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,inbox:renderInbox,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),
+    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,inbox:renderInbox,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),comments:paintCommentsSignIn,campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),
     library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[name]||(()=>{}))();
 }
 renderAll();
@@ -5246,7 +5262,7 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
 const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["inbox","Inbox"],["accounts","Accounts"],["connect","Connect a platform"],
-  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["contacts","Contacts"],["campaigns","Campaigns & AI"],["sites","Sites & Funnels"],["team","My team"],["library","Library"],["settings","Settings"]];
+  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["contacts","Contacts"],["campaigns","Campaigns & AI"],["sites","Sites & Funnels"],["comments","Comments"],["team","My team"],["library","Library"],["settings","Settings"]];
 function syncBottom(name){
   document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
     b.classList.toggle("active",b.dataset.s===name));

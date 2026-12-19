@@ -1,13 +1,13 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v79"; /* 2026-12-20: sticky analytics table, analytics from your own posts, own date picker, phone tab bar, compact calendar, one control size, live countdown; WhatsApp shared inbox and companion check, Contacts CRM, Campaigns & AI, Sites & Funnels */
+const CACHE = "omnisocial-v80"; /* 2026-12-20: sticky analytics table, analytics from your own posts, own date picker, phone tab bar, compact calendar, one control size, live countdown; WhatsApp shared inbox and companion check, Contacts CRM, Campaigns & AI, Sites & Funnels, connected comments */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js", "./vendor/gsap.min.js", "./theme.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
   "./brand/icon-light.svg", "./brand/icon-dark.svg", "./favicon.svg", "./icon-192.png", "./icon-512.png", "./website/index.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
   "./404.html", "./404.css", "./terms.html", "./terms.css",
-  "./modules.css", "./vendor/design/lucide-nav.svg", "./whatsapp-inbox.js", "./contacts-crm.js", "./campaigns-ai.js", "./sites-funnels.js", "./site-preview.css"];
+  "./modules.css", "./vendor/design/lucide-nav.svg", "./whatsapp-inbox.js", "./contacts-crm.js", "./campaigns-ai.js", "./sites-funnels.js", "./site-preview.css", "./meta-inbox.js", "./yt-comments.js", "./listening.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

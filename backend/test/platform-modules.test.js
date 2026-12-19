@@ -34,7 +34,7 @@ const NEW_SECTIONS = [
 // that is not wired yet is listed under PENDING_* and the guard test checks it is really not loaded, so the two
 // lists cannot drift. Wiring a module means moving it from PENDING to WIRED, which switches on all pins for it.
 // Inbox and CRM piece: WhatsApp inbox, Contacts CRM, Campaigns, Sites & Funnels.
-const WIRED_JS = ['whatsapp-inbox.js', 'contacts-crm.js', 'campaigns-ai.js', 'sites-funnels.js'];
+const WIRED_JS = ['whatsapp-inbox.js', 'contacts-crm.js', 'campaigns-ai.js', 'sites-funnels.js', 'meta-inbox.js', 'yt-comments.js', 'listening.js'];
 const WIRED_CSS = ['modules.css'];
 const WIRED_SECTIONS = [
   { id: 'contacts', icon: 'user-check', label: 'Contacts' },
@@ -598,4 +598,19 @@ test('backend/src/whatsapp-inbox.js write endpoints (/assign, /takeover, /reply)
   const revoked = await rpc(base + '/reply', users.editor.token, { body: 'Mid-flight demotion' });
   assert.equal(revoked.status, 403);
   assert.equal((await revoked.json()).code, 'whatsapp_forbidden');
+});
+
+// Connected comments: meta-inbox.js, yt-comments.js and listening.js mount into a separate Comments page that
+// app.js builds (index.html is under a byte budget), and read the app through window.OmniAppHooks.
+test('connected comments modules have their Comments page, nav entry and app bridge', () => {
+  const appJs = read('app.js');
+  for (const jsFile of ['meta-inbox.js', 'yt-comments.js', 'listening.js']) {
+    assert.doesNotThrow(() => new vm.Script(read(jsFile), { filename: jsFile }), `${jsFile} parses`);
+  }
+  assert.match(appJs, /section\.id="s-comments"/, 'app.js builds the #s-comments section');
+  assert.match(appJs, /id="comments-sources"/, 'the Comments page has #comments-sources');
+  assert.match(appJs, /window\.OmniAppHooks=Object\.freeze\(\{beFetch,getBackend/, 'app.js defines the OmniAppHooks bridge');
+  assert.match(appJs, /OmniYouTubeComments\?\.reset\(\)/, 'workspace switch and logout reset YouTube comments');
+  assert.match(read('index.html'), /<button type="button" data-s="comments" title="Comments">/, 'the Comments nav row opens #s-comments');
+  assert.match(appJs, /\["comments","Comments"\]/, 'More sheet and palette list Comments');
 });

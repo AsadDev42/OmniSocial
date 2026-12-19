@@ -48,6 +48,7 @@ Added after the full audit on 2026-12-20:
 | Contacts CRM (`contacts-crm.js`): people, tags, notes, follow-ups, UTM source | Contacts |
 | Campaigns & AI (`campaigns-ai.js`): campaign drafts, AI request copy and paste-back | Campaigns & AI |
 | Sites & Funnels (`sites-funnels.js`): multi-page sites, funnels with A/B steps, Link-in-Bio page, sandboxed preview, HTML and ZIP export, versions | Sites & Funnels, Library |
+| Connected Comments page: Instagram comments and Meta DMs reader (`meta-inbox.js`), public YouTube comments (`yt-comments.js`), social listening (`listening.js`); read-only | Comments, Messages |
 | Backup file now carries contacts, campaigns, sites, competitors, media library and WhatsApp local threads, validated on import | Settings |
 
 
@@ -58,9 +59,6 @@ Added after the full audit on 2026-12-20:
 | `competitors.js` | 94 KB | Competitor benchmarks against your own accounts, signals |
 | `composer-media.js` | 209 KB | Upload, crop and edit media, carousels, phone photo drafts |
 | `hosted-carousel.js` | 21 KB | Hosted carousel export |
-| `meta-inbox.js` | 41 KB | Facebook and Instagram inbox |
-| `yt-comments.js` | 10 KB | YouTube comments |
-| `listening.js` | 5 KB | Social listening |
 | `public-bio.js` | 4 KB | Publish and unpublish a public bio page |
 | `channel-connect.js` | 201 KB | Per-channel connect flows and price notes |
 | `assistant.js` | 18 KB | Assistant panel actions |
@@ -82,7 +80,7 @@ publish, first-run entry screen (local or team workspace).
 1. Composer: first comment, caption check, variants, media attach.
 2. Queue: assignee filter.
 3. (Contacts, Campaigns and Sites are restored.)
-4. Meta inbox (WhatsApp is restored; it needs the backend and real connections).
+4. (WhatsApp and the Meta inbox reader are restored; both need the backend and real connections.)
 5. Competitor benchmarks.
 
 Each port should replace Roman Urdu text, avoid inline styles (the CSP blocks
@@ -100,8 +98,8 @@ for removed features; the main branch had 99 failing before this branch):
 - Queue and calendar: day scope, pause and shuffle, calendar day and list view,
   best-times overlay, ICS export, dragging undated drafts, newer-draft-in-other-tab
   conflict notice.
-- Inbox: Meta inbox, YouTube comments, saved replies, comment-to-DM rules,
-  WhatsApp shared inbox is restored (see above).
+- Inbox: saved replies, comment-to-DM rules (Meta inbox, YouTube comments and
+  WhatsApp shared inbox are restored, see above).
 - Public bio publish.
 - Analytics: Excel and PowerPoint reports, top posts, streaks; the rollup
   helpers pinned by the model-QA tests.
