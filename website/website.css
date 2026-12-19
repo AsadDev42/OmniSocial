@@ -233,3 +233,16 @@ code,kbd{font-variant-numeric:tabular-nums slashed-zero}
 header{backdrop-filter:none}
 .btn{border-radius:8px}
 .preview{border-radius:12px}
+
+/* Consistent design system, no AI shadow (2026-12-19, Asad): white+violet,
+   radius control 8 / card 12, border se depth, shadow kahin nahi. */
+:root{--shadow-card:none;--shadow-lift:none;--shadow-float:none;--ui-shadow:none;--ui-elevated:none}
+*,*::before,*::after{text-shadow:none!important}
+.preview,.tryit .pv,.mobile-menu[open],details,.card{box-shadow:none!important;border:1px solid var(--color-border);border-radius:12px}
+.btn{border-radius:8px;min-height:40px;padding:0 16px;font-size:14px;font-weight:600;box-shadow:none!important}
+.btn:hover{transform:none;box-shadow:none!important}
+input,select,textarea{border:1px solid var(--color-border-strong);border-radius:8px;min-height:40px;box-shadow:none!important}
+
+/* Halki density (2026-12-19): blocks chhotay, spacing saans wali. */
+section{padding-block:clamp(40px,6vw,72px)}
+.preview,.tryit .pv{padding:16px}

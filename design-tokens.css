@@ -62,7 +62,7 @@
   --color-danger:var(--red-400);
   --color-info:var(--blue-300);
   --focus-ring:0 0 0 2px var(--color-bg),0 0 0 4px var(--color-accent);
-  --shadow-float:0 8px 24px rgba(24,16,48,.38);
+  --shadow-float:none;
   /* Cycle 23 (625): backdrop, print aur avatar bhi token par hain */
   --color-backdrop:rgba(0,0,0,.55); --color-backdrop-soft:rgba(0,0,0,.45);
   --color-print-bg:#ffffff; --color-print-text:#000000; --color-print-muted:#222222;
@@ -98,7 +98,7 @@
   --color-success:#14713f; --color-warning:#92580a; --color-danger:#b4232a; --color-info:#1d4ed8;
   --button-primary-bg:var(--color-text); --button-primary-text:var(--color-surface);
   --button-primary-bg-hover:color-mix(in srgb,var(--color-text) 84%,var(--color-surface));
-  --shadow-float:0 8px 24px rgba(76,29,149,.14);
+  --shadow-float:none;
   --color-backdrop:rgba(20,20,21,.45); --color-backdrop-soft:rgba(20,20,21,.35);
 }
 
@@ -188,8 +188,8 @@ a.skip:not(:focus){clip-path:inset(50%);inline-size:1px;block-size:1px;min-block
   --studio-heading:clamp(1.65rem,2.4vw,2rem);
   --ui-tint:color-mix(in srgb,var(--color-accent) 9%,var(--color-surface));
   --ui-border:color-mix(in srgb,var(--color-accent) 22%,var(--color-border));
-  --ui-shadow:0 1px 2px rgb(23 32 30 / .06),0 3px 8px rgb(23 32 30 / .04); /* Polish tip 16: shadow background hue se tinted, plain gray nahi */
-  --ui-elevated:0 12px 36px -12px rgb(20 28 26 / .16),0 2px 5px rgb(23 32 30 / .05);
+  --ui-shadow:none; /* Polish tip 16: shadow background hue se tinted, plain gray nahi */
+  --ui-elevated:none;
   --button-primary-bg:#18181b;--button-primary-bg-hover:#3f3f46;--button-primary-text:#fafaf9;
 }
 :root[data-theme=light]{
@@ -197,7 +197,7 @@ a.skip:not(:focus){clip-path:inset(50%);inline-size:1px;block-size:1px;min-block
   --color-text:#18181b;--color-text-secondary:#52525b;--color-text-muted:#64646f;
   --color-placeholder:#70707a;--color-border:#e4e4e7;--color-border-strong:#c4c4cc;
   --color-border-control:#90909a;--ui-ghost-border:#93939d;--color-accent:#0f766e;--color-accent-hover:#115e59;--color-on-accent:#ffffff;
-  --color-selection-bg:#0f766e;--input-bg:#fdfdfc;--shadow-float:var(--ui-elevated);
+  --color-selection-bg:#0f766e;--input-bg:#fdfdfc;--shadow-float:none;
 }
 :root[data-theme=dark]{
   --color-accent:#5eead4;--color-accent-hover:#99f6e4;--color-on-accent:#042f2e;
@@ -207,28 +207,23 @@ a.skip:not(:focus){clip-path:inset(50%);inline-size:1px;block-size:1px;min-block
 }
 
 /* Visual redesign shadow tokens (2026-12-19) */
-:root{--shadow-card:0 1px 2px rgba(20,24,23,.24),0 8px 24px rgba(20,24,23,.14);--shadow-lift:0 4px 10px rgba(20,24,23,.26),0 18px 40px rgba(20,24,23,.24)}
-:root[data-theme="light"]{--shadow-card:0 1px 2px rgba(23,32,30,.07),0 8px 24px rgba(23,32,30,.06);--shadow-lift:0 4px 10px rgba(23,32,30,.09),0 18px 40px rgba(23,32,30,.11)}
-
-/* White theme restore (2026-12-19, Asad: pehli white theme achhi thi,
-   color theme kharab kar di gayi thi). Git history se asal values:
-   bg/surface white, sidebar #fafafa, violet primary #6938dc.
-   Teal/black mix khatam, ek hi brand rang violet. */
+:root{--shadow-card:none;--shadow-lift:none}
+:root[data-theme=light]{--shadow-card:none;--shadow-lift:none}
 :root[data-theme]{
   --button-primary-bg:#6938dc;--button-primary-bg-hover:#5825c5;--button-primary-text:#ffffff;
   --ui-tint:color-mix(in srgb,var(--color-accent) 9%,var(--color-surface));
   --ui-border:color-mix(in srgb,var(--color-accent) 24%,var(--color-border));
-  --ui-shadow:0 1px 2px rgb(40 30 70 / .06),0 4px 14px rgb(40 30 70 / .05);
-  --ui-elevated:0 12px 36px -12px rgb(50 32 110 / .22),0 2px 6px rgb(40 30 70 / .06);
+  --ui-shadow:none;
+  --ui-elevated:none;
 }
 :root[data-theme=light]{
   --color-bg:#fafafa;--color-surface:#ffffff;--color-surface-deep:#fafafa;--color-surface-raised:#f4f4f5;
   --color-text:#18181b;--color-text-secondary:#52525b;--color-text-muted:#64646f;
   --color-border:#e4e4e7;--color-border-strong:#c9c9d1;--color-border-control:#90909a;
   --color-accent:#6634d9;--color-accent-hover:#5221b9;--color-on-accent:#ffffff;
-  --color-selection-bg:#6938dc;--input-bg:#ffffff;--shadow-float:var(--ui-elevated);
-  --shadow-card:0 1px 2px rgba(40,30,70,.06),0 6px 18px rgba(40,30,70,.05);
-  --shadow-lift:0 4px 12px rgba(40,30,70,.10),0 18px 40px rgba(40,30,70,.12);
+  --color-selection-bg:#6938dc;--input-bg:#ffffff;--shadow-float:none;
+  --shadow-card:none;
+  --shadow-lift:none;
 }
 :root[data-theme=dark]{
   --color-accent:#a78bfa;--color-accent-hover:#c4b5fd;--color-on-accent:#ffffff;

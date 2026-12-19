@@ -1649,3 +1649,73 @@ dialog.cmd,dialog.ask,dialog#shortcuts{border-radius:16px;box-shadow:var(--shado
 .an-empty .nodata{font-size:13px;color:var(--color-text-muted)}
 @media(max-width:760px){#s-queue .qfilter-btn{display:inline-flex}}
 .cal .chip{white-space:normal;text-align:left;line-height:1.4;overflow:hidden}
+
+/* === Consistent design system, no AI shadow (2026-12-19, Asad) ===
+   Ek system har screen: white+violet, spacing 4/8/12/16/24/32,
+   type 13/14/16/20/28, radius control 8 / card 12, border se depth.
+   Shadow kahin nahi; hover par sirf border/background badalta hai. */
+:root{--shadow-card:none;--shadow-lift:none;--shadow-float:none;--ui-shadow:none;--ui-elevated:none;
+  --ds-radius-control:8px;--ds-radius-card:12px;--ds-border:1px solid var(--color-border);
+  --ds-border-strong:1px solid var(--color-border-strong)}
+*,*::before,*::after{text-shadow:none!important}
+.item,.panel,.previewbox,.onboard,.an-card,.strip>div,#dash-stats>div,.rail .times,.composer .side,.chart,.an-tablewrap,.toolbar,.cal,.empty,.skeleton,.an-kpis>div,.an-grid>*,dialog.cmd,dialog.ask,dialog#shortcuts,dialog.employee-dialog,#toast,.more-menu,.more-actions-menu,.composer-actions,#bottomnav,#cmd-open,.logo::before{box-shadow:none!important}
+.item,.panel,.previewbox,.onboard,.an-card,.strip>div,#dash-stats>div,.rail .times,.composer .side,.chart,.an-tablewrap,.toolbar,.cal,.empty,.an-kpis>div,.an-grid>*{border:var(--ds-border);border-radius:var(--ds-radius-card);background:var(--color-surface)}
+.item:hover,.strip>div:hover,#dash-stats>div:hover,.an-grid>*:hover{transform:none;box-shadow:none!important;border-color:var(--color-border-strong)}
+dialog.cmd,dialog.ask,dialog#shortcuts,dialog.employee-dialog{border:var(--ds-border-strong);border-radius:var(--ds-radius-card)}
+#toast{border:var(--ds-border-strong);border-radius:var(--ds-radius-control)}
+.more-menu,.more-actions-menu{border:var(--ds-border-strong);border-radius:var(--ds-radius-card);background:var(--color-surface)}
+.composer-actions{border:var(--ds-border);border-radius:var(--ds-radius-card);background:var(--color-surface);backdrop-filter:none}
+#bottomnav{border-top:var(--ds-border);background:var(--color-surface)}
+/* Buttons: ek matlab har jagah. Primary violet, secondary white+border, ghost text. */
+button.btn,a.btn,#create-post{background:var(--button-primary-bg);color:var(--button-primary-text);border:1px solid var(--button-primary-bg);border-radius:var(--ds-radius-control);min-height:40px;padding:0 16px;font-size:14px;font-weight:600;box-shadow:none!important;transition:background .15s ease,border-color .15s ease}
+button.btn:hover,a.btn:hover,#create-post:hover{background:var(--button-primary-bg-hover);border-color:var(--button-primary-bg-hover);transform:none;box-shadow:none!important}
+button.btn:active,a.btn:active,#create-post:active{transform:none;box-shadow:none!important}
+button.ghost,a.ghost,.ghost{background:var(--color-surface);color:var(--color-text);border:var(--ds-border-strong);border-radius:var(--ds-radius-control);min-height:40px;padding:0 16px;font-size:14px;font-weight:550;box-shadow:none!important}
+button.ghost:hover,a.ghost:hover,.ghost:hover{background:var(--color-surface-raised);border-color:var(--color-text-muted);transform:none;box-shadow:none!important}
+.logo::before{box-shadow:none!important;border-radius:var(--ds-radius-control)}
+/* Inputs: ek style */
+input,select,textarea{background:var(--input-bg);border:var(--ds-border-strong);border-radius:var(--ds-radius-control);min-height:40px;padding:8px 12px;font-size:14px;box-shadow:none!important}
+#p-text{border:var(--ds-border-strong);border-radius:var(--ds-radius-card);box-shadow:none!important}
+input:focus,select:focus,textarea:focus,#p-text:focus{border-color:var(--color-accent);outline:2px solid color-mix(in srgb,var(--color-accent) 35%,transparent);outline-offset:1px;box-shadow:none!important}
+/* Nav/icons/badges/status: ek size, ek matlab */
+nav button,#bottomnav button{border-radius:var(--ds-radius-control);font-size:14px}
+nav button svg,#bottomnav button svg,.item svg,.toolbar svg{width:18px;height:18px;flex:none}
+.badge{border-radius:999px;font-size:12px;font-weight:600;padding:2px 8px;border:1px solid transparent}
+.badge.ready{border-color:color-mix(in srgb,var(--color-success) 35%,transparent)}
+.badge.review{border-color:var(--ui-border)}
+.badge.draft,.badge.due{border-color:color-mix(in srgb,var(--color-warning) 40%,transparent)}
+.badge.posted{border-color:var(--color-border)}
+.chip,.cal .chip{border-radius:var(--ds-radius-control);border:1px solid var(--ui-border);background:var(--ui-tint);box-shadow:none!important}
+table,.an-table{border-collapse:collapse}
+.an-table th,.an-table td{border-bottom:var(--ds-border);padding:10px 12px;font-size:14px;text-align:left}
+.an-table th{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
+/* Type scale ek jaisi */
+h1,.pagetitle{font-size:28px;line-height:1.2;letter-spacing:-.01em}
+h2,.sectitle{font-size:20px;line-height:1.3}
+h3{font-size:16px;line-height:1.35}
+body,.sub,.item,.panel{font-size:14px}
+small,.meta,.badge{font-size:12px}
+@media(max-width:760px){h1,.pagetitle{font-size:24px}h2,.sectitle{font-size:18px}}
+/* Dark: wahi system, sirf rang badle, shadow phir bhi nahi */
+:root[data-theme=dark] .item,:root[data-theme=dark] .panel,:root[data-theme=dark] .strip>div,:root[data-theme=dark] #dash-stats>div,:root[data-theme=dark] .an-kpis>div,:root[data-theme=dark] .an-grid>*,:root[data-theme=dark] .toolbar,:root[data-theme=dark] .composer .side,:root[data-theme=dark] .previewbox,:root[data-theme=dark] #bottomnav{box-shadow:none!important;border-color:var(--color-border)}
+
+/* Halki density, chipka feel khatam (2026-12-19, Asad: baray blocks sticky lagte hain).
+   Cards chhotay, darmiyan saans wali spacing, har screen halki. */
+main{padding:32px clamp(20px,3vw,40px) 48px}
+.list{display:flex;flex-direction:column;gap:12px}
+.item{padding:14px 16px}
+.strip,#dash-stats{gap:12px;margin:20px 0}
+.strip>div,#dash-stats>div{padding:14px 16px}
+.onboard{padding:14px 16px;margin-bottom:20px}
+.panel,.previewbox,.composer .side,.rail .times{padding:16px}
+.an-kpis,.an-grid{gap:12px}
+.an-kpis>div,.an-grid>*{padding:14px 16px!important}
+.toolbar{padding:10px 12px;margin-bottom:16px}
+.sectitle{margin:28px 0 12px}
+.sub{margin-bottom:20px}
+.dash{gap:24px}
+.composer{gap:20px}
+#p-text{min-height:150px;padding:16px}
+.cal .day{min-height:88px;padding:8px}
+.empty{padding:24px}
+@media(max-width:760px){main{padding:20px 16px calc(96px + env(safe-area-inset-bottom))}.list{gap:10px}.item{padding:12px 14px}.strip,#dash-stats{gap:10px}}
