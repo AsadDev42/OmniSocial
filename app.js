@@ -670,6 +670,9 @@ function renderNavCounts(){
   const due=dueCount();
   setCount("nav-outreach",due?due+" due":(outreach.length?plural(outreach.length,"brand","brands"):""));
   setCount("nav-inbox-count",freshInbox?plural(freshInbox,"new reply","new replies"):"");
+  const nb=document.getElementById("notif-badge");
+  if(nb){const n=freshInbox+dueCount();nb.hidden=!n;nb.textContent=n>9?"9+":String(n);
+    document.getElementById("notif-btn")?.setAttribute("aria-label","Notifications, "+plural(n,"unread item","unread items")); }
   setCount("nav-connect",connectedAccountCount()+"/"+Math.max(PLATFORMS.length,connectedAccountCount())); /* Badge sirf ginati: "0/22 accounts" sidebar mein clip hota tha, label pehle hi Connect accounts hai */
   /* Cycle 23 (614): anay wali post asal due waqt par hai, device tareekh par nahi */
   const upcoming=posts.filter(p=>p.status!=="posted"&&p.date&&postDueMs(p)>=Date.now()).length;
@@ -3650,7 +3653,12 @@ onEnter("media-name",addMediaLink);onEnter("media-url",addMediaLink);
 onEnter("slot-times",()=>document.getElementById("slot-save").click());
 const themeBtn=document.getElementById("theme-toggle");
 function paintTheme(){const light=document.documentElement.dataset.theme==="light";
-  themeBtn.textContent=light?"Switch to dark theme":"Switch to light theme";themeBtn.setAttribute("aria-pressed",String(light));
+  themeBtn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");
+  themeBtn.title=light?"Switch to dark theme":"Switch to light theme";
+  const ti=document.getElementById("theme-icon");if(ti)ti.innerHTML=light
+    ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>'
+    :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  themeBtn.setAttribute("aria-pressed",String(light));
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute("content",light?"#f7f7f5":"#141415");
   // Issue 6: favicon aur manifest bhi theme ke saath badaltay hain
@@ -4419,6 +4427,28 @@ function renderCmd(){
 function runCmd(i){const x=cmdItems[i];if(!x)return;cmdDlg.close();x.run();}
 function openCmd(){cmdInput.value="";cmdActive=0;cmdCache=null;renderCmd();cmdDlg.showModal();cmdInput.focus();}
 document.getElementById("cmd-open").addEventListener("click",openCmd);
+document.getElementById("notif-btn")?.addEventListener("click",()=>goInbox());
+document.getElementById("profile-btn")?.addEventListener("click",()=>goSettings());
+/* AI assistant (local preview): jawab asal queue/inbox/follow-up data se,
+   live AI ka dawa nahi — backend AI key lagne par wahi jagah live hogi. */
+function aiAnswer(q){
+  const ready=posts.filter(p=>p.status==="ready"),due=outreach.filter(isDue),
+        fresh=inbox.filter(x=>x.status==="new"),draft=posts.filter(p=>p.status==="draft");
+  const t=String(q||"").toLowerCase();
+  if(t.includes("caption")||t.includes("idea"))
+    return "Caption angles from your ready posts: "+(ready.length?ready.slice(0,3).map(p=>p.platform+" — "+sliceChars(effectiveVariant(p),60)).join(" · "):"no ready post yet. Write one in Write a post and I will build angles from it.")+" Open Write a post to draft with the character counter and preview.";
+  if(t.includes("plan"))
+    return "Today: "+plural(ready.length,"ready post","ready posts")+" to publish, "+plural(due.length,"follow-up","follow-ups")+" due, "+plural(fresh.length,"new reply","new replies")+" in the inbox, "+plural(draft.length,"draft","drafts")+" waiting. Start with follow-ups, then publish the ready post at its suggested time.";
+  return "Due today: "+plural(ready.length,"ready post","ready posts")+", "+plural(due.length,"brand follow-up","brand follow-ups")+" (day 3 / day 7), and "+plural(fresh.length,"new inbox reply","new inbox replies")+". "+(due.length?"First follow-up: "+due[0].brand+".":"No follow-up is due right now.");
+}
+function askAI(q){
+  const out=document.getElementById("ai-answer");if(!out)return;
+  out.textContent=aiAnswer(q);
+}
+document.getElementById("ai-ask")?.addEventListener("click",()=>askAI(document.getElementById("ai-input")?.value));
+document.getElementById("ai-input")?.addEventListener("keydown",e=>{if(e.key==="Enter")askAI(e.target.value);});
+document.querySelectorAll("[data-ai-q]").forEach(b=>b.addEventListener("click",()=>{
+  const inp=document.getElementById("ai-input");if(inp)inp.value=b.dataset.aiQ;askAI(b.dataset.aiQ);}));
 cmdInput.addEventListener("input",()=>{cmdActive=0;renderCmd();});
 cmdInput.addEventListener("keydown",e=>{
   if(e.key==="ArrowDown"){e.preventDefault();cmdActive=Math.min(cmdActive+1,cmdItems.length-1);renderCmd();}

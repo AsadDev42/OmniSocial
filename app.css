@@ -1782,7 +1782,6 @@ main{padding:32px clamp(20px,3vw,40px) 48px}
 /* Premium designer layer (2026-12-19 research: anti-slop + Linear/Stripe/Vercel).
    Designer ki nazar: pehle hierarchy, phir restraint. Chrome khamosh, data ooncha.
    Ek accent sirf action/active par, baqi neutral. Shadow nahi. */
-::selection{background:color-mix(in srgb,var(--color-accent) 22%,transparent)}
 h1,.pagetitle{letter-spacing:-.022em;font-weight:650}
 h2,.sectitle{letter-spacing:-.014em;font-weight:620}
 .sub{max-width:68ch;line-height:1.6;color:var(--color-text-secondary)}
@@ -1854,3 +1853,35 @@ dialog[open]{animation:popIn .28s var(--spring)}
   .section.active .strip>div,dialog[open],.more-menu,.an-detail .chart .col i{animation:none!important}
   ::view-transition-old(root),::view-transition-new(root){animation:none!important}
 }
+
+/* Topbar layout (2026-12-19, Asad): search top center, notifications +
+   theme + profile top right. White+violet, shadow nahi. */
+.topbar{display:grid;grid-template-columns:1fr minmax(240px,520px) 1fr;align-items:center;gap:16px;margin-bottom:24px}
+.topbar #cmd-open{width:100%;margin:0;min-height:40px;border-radius:8px}
+.topbar-right{display:flex;align-items:center;gap:8px;justify-self:end}
+.iconbtn{position:relative;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--color-border);border-radius:8px;background:var(--card-bg,#fff);color:var(--color-text-secondary);cursor:pointer}
+.iconbtn svg{width:19px;height:19px;display:block}
+.iconbtn:hover{color:var(--color-accent);border-color:color-mix(in srgb,var(--color-accent) 45%,var(--color-border))}
+.iconbtn:hover svg{transform:translateY(-2px) scale(1.08);transition:transform 300ms var(--spring)}
+.notif-badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
+  background:var(--color-accent);color:var(--color-on-accent,#fff);font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.profilebtn{border:0;background:none;padding:0;cursor:pointer;border-radius:50%}
+.profilebtn .sup-ava{width:40px;height:40px;font-size:13px}
+.profilebtn:hover .sup-ava{transform:translateY(-3px) scale(1.08) rotate(3deg)}
+/* AI assistant card Today ke top par */
+.ai-assistant{margin-bottom:20px}
+.ai-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.ai-row{display:flex;gap:8px}
+.ai-row input{flex:1;min-width:0;min-height:40px}
+.ai-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ai-answer{margin-top:12px;color:var(--color-text-secondary);line-height:1.6;max-width:68ch}
+.ai-answer:empty{margin:0}
+@media(max-width:760px){
+  .topbar{grid-template-columns:1fr auto;gap:10px}
+  .topbar-left{display:none}
+  .topbar #cmd-open{min-width:0}
+  .topbar #cmd-open .cmd-keys{display:none}
+}
+@media(prefers-reduced-motion:reduce){.iconbtn:hover svg,.profilebtn:hover .sup-ava{transform:none!important}}
+@media(max-width:760px){.ai-row input{flex:1 1 auto}.ai-row .btn{flex:none;padding:0 18px}}
