@@ -26,6 +26,23 @@
 
 ## 2026-12-20 — calmer design, one-click platforms, UI fixes
 
+- CI fixes: the approved wordmark is back on the app, website home, help,
+  privacy and terms; `manifest-light` uses its light icons again; the 18
+  channel definitions that commit 64a4794 removed are back, so the app,
+  backend and public directory agree on all 37 names.
+- Profile card: the avatar opens name, status, Accounts, Settings, backend
+  login, Help, Privacy and Terms.
+- Write a post: "Post to" is one tick-list dropdown (common platforms first);
+  the live preview sits beside the caption on wide screens and under it on
+  phones.
+- Team members on this device: add, edit, remove, assign a post, and see
+  "Assigned to" in the queue.
+- Accounts: add several handles for one platform at once. Settings: theme and
+  default time zone, plus a jump bar.
+- Fixed list rows whose text column collapsed to one letter per line.
+- `docs/product/FEATURE-GAP.md` lists the modules and controls that commit
+  64a4794 unwired and what is still to port.
+
 What changed and why:
 
 - Sidebar count badge ("0/22") stayed on one line. About 25 overlapping `.count` rules

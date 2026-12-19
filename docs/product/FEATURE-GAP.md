@@ -1,0 +1,72 @@
+# Feature gap: what existed before 2026-12-19 and what the app has now
+
+Compared: `0c8c328` (last build with all modules wired) against this branch.
+
+## What happened
+
+Commit `64a4794` ("English-only platform UI + security audit fixes") shrank
+`app.js` from about 979 KB to 374 KB, `index.html` from 77 KB to 47 KB, and
+removed the `<script>` and `<link>` tags for 16 feature modules. The module
+files are still in the repository, byte for byte the same, but nothing loads
+them. Section count in `index.html` went from 18 to 10.
+
+The modules cannot be switched back on as they are. A test page that loaded all
+of them on top of the current `app.js` threw `ReferenceError` for
+`savedPostAccount` and `draftMediaRestorePending`, `TypeError` on missing
+elements, and about 500 CSP inline-style violations. They depend on globals and
+element ids from the old 979 KB `app.js`. Each one has to be ported, not
+re-enabled.
+
+## Restored in this branch
+
+| Feature | Where |
+| --- | --- |
+| Approved wordmark on app, website home, help, privacy, terms | `index.html`, `website/index.html`, legal pages |
+| 18 channel definitions (WordPress, Dev.to, Hashnode, Slack, Lemmy, Medium, Nostr, Instagram Standalone, TikTok Business, Farcaster, Dribbble, Twitch, Kick, Whop, VK, MeWe, Moltbook, Listmonk) | `PLATFORM_DEFS` in `app.js` |
+| Team members on this device: add, edit, remove, assign a post, "Assigned to" in the queue | My team, Write a post, Queue |
+| Profile card behind the avatar | top bar |
+| Add several accounts at once, per platform | Accounts |
+| Theme and default time zone | Settings |
+| Backend schema, scheduler and team routes dropped by `90c8ecd` | `backend/src` (from PR 133) |
+
+## Still missing (module exists on disk, not wired)
+
+| Module | Size | What it gave the user |
+| --- | --- | --- |
+| `contacts-crm.js` | 64 KB | Contacts section: people, tags, notes, follow-ups |
+| `sites-funnels.js` | 101 KB | Sites and funnels: link-in-bio pages and landing flows |
+| `campaigns-ai.js` | 98 KB | Campaigns section with AI drafting |
+| `competitors.js` | 94 KB | Competitor benchmarks against your own accounts, signals |
+| `composer-media.js` | 209 KB | Upload, crop and edit media, carousels, phone photo drafts |
+| `hosted-carousel.js` | 21 KB | Hosted carousel export |
+| `whatsapp-inbox.js` | 117 KB | WhatsApp inbox inside the app, companion link |
+| `meta-inbox.js` | 41 KB | Facebook and Instagram inbox |
+| `yt-comments.js` | 10 KB | YouTube comments |
+| `listening.js` | 5 KB | Social listening |
+| `public-bio.js` | 4 KB | Publish and unpublish a public bio page |
+| `channel-connect.js` | 201 KB | Per-channel connect flows and price notes |
+| `assistant.js` | 18 KB | Assistant panel actions |
+| `workspace.js` | 17 KB | Workspace assignee filter and employee workspace |
+| `shell-chrome.js` | 37 KB | Sync status line, shortcuts button, support entry |
+| `complete-ui.js` | 32 KB | Complete-panel tools (approval, replies, PDFs) |
+
+## Composer and settings controls that existed and are gone
+
+First comment as its own field with a counter, caption check, caption
+templates, UTM builder, per-platform variants beyond X, bulk composer, discard
+draft and draft-conflict choice (newer draft in another tab), media attach with
+preview, queue filter by assignee, queue date scope, backend register / sign in /
+push / pull buttons with a sync status line, install planner, public bio
+publish, first-run entry screen (local or team workspace).
+
+## Suggested order for porting
+
+1. Composer: first comment, caption check, variants, media attach.
+2. Queue: assignee filter.
+3. Contacts, then Campaigns, then Sites.
+4. WhatsApp and Meta inbox (needs the backend and real connections).
+5. Competitor benchmarks.
+
+Each port should replace Roman Urdu text, avoid inline styles (the CSP blocks
+them), and keep the `data-act` registry rule: every `data-act` is registered in
+`ACTIONS`.
