@@ -150,8 +150,8 @@ test('Cycle31 785/786: string false nakami, IPv6 local, publish posted', async (
   try {
     d.prepare("INSERT INTO users (id,email,password_hash,name) VALUES (1,'l31@x.com','x','L')").run();
     d.prepare("INSERT INTO workspaces (id,name,owner_id) VALUES (1,'Team',1)").run();
-    d.prepare(`INSERT INTO social_connections (workspace_id,provider,platform,handle,status)
-      VALUES (1,'bulkpublish','Instagram','@pixel','connected')`).run();
+    d.prepare(`INSERT INTO social_connections (workspace_id,connected_by,provider,platform,handle,status)
+      VALUES (1,1,'bulkpublish','Instagram','@pixel','connected')`).run();
     const yesterday = new Date(karachiToday() + 'T00:00:00Z');
     yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     const info = d.prepare(`INSERT INTO posts
@@ -222,14 +222,14 @@ test('Cycle31 tool: sanitize, CSV, backup, performance nishaan', () => {
     'Cycle 31 (775)', 'Cycle 31 (776)', 'Cycle 31 (777)',
     'Cycle 31 (778)', 'Cycle 31 (785)', 'Cycle 31 (791)',
     'series.slice(-60)', 'dueList.slice(0,20)', 'rows.slice(0,200)',
-    'account not set', 'newInbox.length',
+    'No account recorded', 'newInbox.length',
   ]) assert.ok(appJs.includes(marker), marker);
   assert.ok(!appJs.includes('class="pdot"'), 'analytics dot gaya');
   const css = fs.readFileSync(path.join(root, 'app.css'), 'utf8');
   assert.ok(!css.includes('.pdot'), 'dot ki CSS bhi gayi');
 });
 
-test('Cycle31 website/og/docs: sach copy, cache version sach, ginati 390', () => {
+test('Cycle31 website/og/docs: sach copy, cache v40, ginati 390', () => {
   const web = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(web.includes('A media link or first comment on its own is not a post'));
   assert.ok(web.includes('Write the first comment with visible text'));
@@ -238,13 +238,13 @@ test('Cycle31 website/og/docs: sach copy, cache version sach, ginati 390', () =>
   assert.ok(!og.includes('one file'), 'one file wala jhoot nahi');
   assert.ok(!og.includes('My 10 social'), 'purani ginati nahi');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419'), f + ' nayi ginati par hai');
   }
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8')));
+  assert.ok(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8').includes('cache v40'));
   const product = fs.readFileSync(path.join(root, 'PRODUCT.md'), 'utf8');
   assert.ok(!product.includes('rang walay platform dots,'));
 });

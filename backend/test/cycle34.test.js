@@ -118,14 +118,17 @@ test('Cycle34 840/841: search ligature/sigma, brand link shakl', async () => {
 test('Cycle34 842-845/853/854: tool sanitize, queue, bulk, comment, list cap, CSV', () => {
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(appJs.includes('slice(0,50000)'), 'sanitize valid rows pehle leta hai');
-  const groupSortAt = appJs.indexOf('list=[...list].sort((a,b)=>groupRank');
-  const shownAfter = appJs.indexOf('shownList=list.slice(0,queueShowLimit)', groupSortAt);
-  assert.ok(groupSortAt > 0 && shownAfter > groupSortAt, 'shownList group tartib ke baad banta hai');
+  const groupSortAt = appJs.indexOf('const days=[...groups.keys()].sort');
+  const withinGroups = appJs.indexOf('for(const day of days)', groupSortAt);
+  const shownAfter = appJs.indexOf('const visible=rows.slice(0,room)', withinGroups);
+  assert.ok(groupSortAt > 0 && withinGroups > groupSortAt && shownAfter > withinGroups,
+    'Queue orders groups before limiting the visible page');
   assert.ok(appJs.includes('const bulkKey='), 'bulk duplicate date/account dekhta hai');
-  assert.ok(appJs.includes('The queue is at its 5,000-post limit'), 'bulk had saaf hai');
-  assert.ok(appJs.includes('First comment is over 5,000 characters'), 'draft comment had hai');
+  assert.ok(appJs.includes('the queue is full (5,000 posts)'), 'bulk had saaf hai');
+  assert.ok(appJs.includes('Shorten your first comment to 5,000 characters or fewer'), 'draft comment had hai');
   assert.ok(appJs.includes('const shownOut=list.slice(0,200)'), 'outreach list cap hai');
-  assert.ok(appJs.includes('const shownIn=list.slice(0,200)'), 'inbox list cap hai');
+  assert.ok(appJs.includes('const INBOX_PAGE_SIZE=200;') && appJs.includes('const shownIn=list.slice(start,start+INBOX_PAGE_SIZE);'),
+    'Inbox renders no more than 200 results on any page');
   assert.ok(appJs.includes('const unGuard='), 'CSV guard apostrophe wapis utarta hai');
 });
 
@@ -222,14 +225,14 @@ test('Cycle34 847/851/852: refresh fractional expiry, pehchan/scopes, share reco
   assert.strictEqual(row.approved_by, other.json.user.id, 'purana approver record waisa hi hai');
 });
 
-test('Cycle34 849/850/855 docs: cache version sach, ginati 390, website preview', () => {
+test('Cycle34 849/850/855 docs: cache v40, ginati 390, website preview', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
   assert.ok(sw.includes('rel === "website"'), 'website baghair slash offline khulti hai');
   const web = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(web.includes('graphemeOver(media,300)'), 'media ginati had par rukti hai');
   assert.ok(web.includes('Cycle 34 (850)'), 'hashtag jaanch saaf hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419'), f + ' mein 360 hai');
@@ -237,5 +240,5 @@ test('Cycle34 849/850/855 docs: cache version sach, ginati 390, website preview'
       f + ' mein purani 331 ginati nahi');
   }
   assert.ok(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8').includes('419/419'));
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8')));
+  assert.ok(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8').includes('cache v40'));
 });

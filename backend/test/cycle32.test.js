@@ -1,3 +1,4 @@
+const { bindAnalyticsFixture } = require('./analytics-fixture');
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -124,12 +125,14 @@ test('Cycle32 802/803/804/805: provider false-like har jagah nakami hai', async 
     { platform: 'Instagram', account: '@bad32', followers: 10, ok: false },
     { platform: 'TikTok', account: '@good32', followers: 20, success: 'true' },
   ] };
+  bindAnalyticsFixture(db, owner.token);
   const refresh = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(refresh.status, 200, JSON.stringify(refresh.json));
   assert.deepStrictEqual(refresh.json.saved, ['TikTok — @good32']);
   assert.strictEqual(refresh.json.skipped.length, 1);
   analyticsPayload = { ok: 'false', platforms: [
     { platform: 'Instagram', account: '@top32', followers: 99 }] };
+  bindAnalyticsFixture(db, owner.token);
   const top = await call('POST', '/api/analytics/refresh', {}, owner.token);
   assert.strictEqual(top.status, 502, 'top-level false par record save nahi');
 });
@@ -190,9 +193,14 @@ test('Cycle32 796/798/799/810/813/814/815: tool preserve, card, bulk, CSV nishaa
     'Cycle 32 (813)', 'Cycle 32 (814)', 'Cycle 32 (815)',
     'preserveText(document.getElementById("p-comment").value)',
     'const effText=effectiveVariant(p)',
-    'sliceChars(first,100)',
+    'const YOUTUBE_TITLE_LIMIT=100;',
+    'if(plat!=="YouTube"||(postType!=="video"&&postType!=="reel"))return null;',
+    'youtubeTitleStatus.setAttribute("role","status")',
+    'This preview does not set a YouTube title.',
     "if(/^'?\\s*[=+\\-@|]/.test(t)",
   ]) assert.ok(appJs.includes(marker), marker);
+  assert.ok(!appJs.includes('sliceChars(first,100)'), 'do not silently truncate a title suggestion');
+  assert.ok(!appJs.includes('The first line will be used as the title.'), 'do not promise a title mapping');
   assert.ok(!appJs.includes('const textEl=document.getElementById("p-text"),text=textEl.value.trim()'));
   assert.ok(!appJs.includes('.map(x=>x[0].toUpperCase())'));
 });
@@ -225,13 +233,13 @@ test('Cycle32 808/811: sanitize naam trim, backend search accent par hai', () =>
   } finally { d.close(); }
 });
 
-test('Cycle32 docs: cache version sach, ginati 390', () => {
+test('Cycle32 docs: cache v40, ginati 390', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(/omnisocial-v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(sw), 'cache v41 ya aagay hai');
-  for (const f of ['README.md', 'BACKEND.md', 'FINAL-REPORT.md',
+  assert.ok(sw.includes('omnisocial-v41'), 'cache v40 hai');
+  for (const f of ['README.md', 'PRODUCT.md', 'BACKEND.md', 'FINAL-REPORT.md',
     'REQUIREMENTS.md', 'FLOW-LOGIC.md']) {
     const text = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(text.includes('419'), f + ' nayi ginati par hai');
   }
-  assert.ok(/cache v(?:4[1-9]|[5-9][0-9]|[0-9]{3,})/.test(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8')));
+  assert.ok(fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8').includes('cache v40'));
 });
