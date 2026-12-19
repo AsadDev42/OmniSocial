@@ -148,19 +148,24 @@ function render(id, data = {}) {
   const url = data.ctaUrl || (base + ctaPath);
   const text = [`Hi ${data.name || "there"},`, "", ...body, "", `${ctaLabel}: ${url}`, "",
     `— Team ${APP}`, "You get this email because it is your sign-in email for OmniSocial. Manage notifications in Settings > Email."].join("\n");
-  // Design: same shadcn/ui tokens as platform/website (complete-ui.css):
-  // bg #fff, fg #111, muted #6b7280, border #e5e7eb, accent #111827,
-  // Inter/Geist, card radius 16, pill button. Copy refined (copywriting):
-  // one clear benefit per line, one CTA, no hype, no fake claims.
-  const html = `<div style="background:#f9fafb;padding:32px 16px;font-family:Inter,Geist,Arial,sans-serif">`
-    + `<div style="max-width:560px;margin:auto;background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:32px;color:#111">`
-    + `<div style="font-size:18px;font-weight:700;letter-spacing:-.02em;margin-bottom:20px">${esc(APP)}</div>`
-    + `<p style="margin:0 0 14px;font-size:15px;line-height:1.6">Hi ${esc(data.name || "there")},</p>`
-    + body.map(l => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151">${esc(l)}</p>`).join("")
-    + `<p style="margin:22px 0 6px"><a href="${esc(url)}" style="display:inline-block;background:#111827;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px">${esc(ctaLabel)}</a></p>`
-    + `<p style="margin:18px 0 0;color:#6b7280;font-size:13px;line-height:1.6">— Team ${APP}<br>You get this email because it is your sign-in email for OmniSocial. Manage notifications in Settings &gt; Email.</p>`
-    + `</div></div>`;
-  return { ok:true, id, category, subject: subject(data), text, html, cta:{ label:ctaLabel, url } };
+  const subjectLine = subject(data);
+  // Design: SAME tokens as design-tokens.css (platform/website) — graphite
+  // dark bg #141415, surface #19191b, text #ededed, secondary #a1a1a6,
+  // violet-600 button, system font, card radius 14, control radius 8.
+  // (Not white/Inter/pill — that was a different system, fixed 2026-12-19.)
+  const html = `<div lang="en" style="background:#141415;padding:24px 12px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif">`
+    + `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(body[0] || subjectLine)}</div>`
+    + `<div style="max-width:560px;margin:auto;background:#19191b;border:1px solid rgba(237,237,237,.08);border-radius:14px;padding:28px 24px;color:#ededed">`
+    + `<div style="font-size:15px;font-weight:600;letter-spacing:-.01em;margin-bottom:20px">${esc(APP)}</div>`
+    + `<h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.01em;color:#ededed">${esc(subjectLine)}</h1>`
+    + `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#ededed">Hi ${esc(data.name || "there")},</p>`
+    + body.map(l => `<p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#a1a1a6;overflow-wrap:anywhere">${esc(l)}</p>`).join("")
+    + `<p style="margin:20px 0 12px"><a href="${esc(url)}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;line-height:1.4">${esc(ctaLabel)}</a></p>`
+    + `<p style="margin:0 0 20px;font-size:13px;line-height:1.55;color:#a1a1a6">Button not working? Open this link:<br><a href="${esc(url)}" style="color:#a78bfa;overflow-wrap:anywhere">${esc(url)}</a></p>`
+    + `<div style="border-top:1px solid rgba(237,237,237,.08);padding-top:16px">`
+    + `<p style="margin:0;color:#a1a1a6;font-size:13px;line-height:1.55">— Team ${APP}<br>You get this email because it is your sign-in email for OmniSocial. <a href="${esc(base + "/settings/email")}" style="color:#a78bfa">Manage notifications</a></p>`
+    + `</div></div></div>`;
+  return { ok:true, id, category, subject: subjectLine, text, html, cta:{ label:ctaLabel, url } };
 }
 
 function catalog() {
