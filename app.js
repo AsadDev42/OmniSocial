@@ -4327,15 +4327,36 @@ function reopenOnboard(){try{localStorage.removeItem("sm-onboard-done")}catch(e)
 
 // Composer platform chips: aam platform pehle, baqi "Saaray" ke peeche
 const COMMON_PLATFORMS=["Instagram","LinkedIn Profile","Facebook Page","YouTube","TikTok","X (Twitter)","Threads"];
+function selectedPlatforms(){
+  const cur=document.getElementById("p-platform").value;
+  const cross=window.__crossSelection?window.__crossSelection():[];
+  return [cur,...cross.filter(n=>n!==cur)];
+}
 function renderPlatformChips(){
   const box=document.getElementById("platform-chips");if(!box)return;
-  const cur=document.getElementById("p-platform").value;
-  let recent=[];try{recent=JSON.parse(localStorage.getItem("sm-recent-platforms")||"[]")}catch(e){}
-  const names=showAllPlatforms?PLATFORM_DEFS.map(p=>p.name)
-    :[...new Set([...recent.filter(n=>PLATFORM_DEFS.some(p=>p.name===n)),...COMMON_PLATFORMS,cur])].slice(0,9);
-  box.innerHTML=names.map(n=>`<button type="button" class="chipbtn" aria-pressed="${n===cur}" data-act="pickPlatform" data-ev="click" data-args='["${escArg(n)}"]'>${esc(n)}</button>`).join("")+
-    `<button type="button" class="chipbtn" aria-expanded="${showAllPlatforms}" data-act="toggleAllPlatforms" data-ev="click">${showAllPlatforms?"Show fewer":"All "+PLATFORM_DEFS.length}</button>`;
+  const sel=selectedPlatforms(),cur=sel[0];
+  const label=document.getElementById("platform-dd-label");
+  if(label)label.textContent=cur+(sel.length>1?" +"+(sel.length-1)+" more":"");
+  const count=document.getElementById("platform-dd-count");
+  if(count)count.textContent=sel.length+" selected";
+  box.innerHTML=sel.map(n=>`<span class="sel-chip">${esc(n)}${n===cur?' <em>Main</em>':""}<button type="button" aria-label="Remove ${esc(n)}" data-remove-platform="${esc(n)}">\u00d7</button></span>`).join("");
+  box.querySelectorAll("[data-remove-platform]").forEach(b=>b.addEventListener("click",()=>{
+    if(window.__togglePlatformSelection)window.__togglePlatformSelection(b.dataset.removePlatform);}));
 }
+function togglePlatformDropdown(force){
+  const panel=document.getElementById("platform-dd-panel"),btn=document.getElementById("platform-dd-btn");
+  if(!panel||!btn)return;
+  const open=force!==undefined?force:panel.hidden;
+  panel.hidden=!open;btn.setAttribute("aria-expanded",String(open));
+  if(open){if(window.__renderCross)window.__renderCross();
+    const q=document.getElementById("platform-search");if(q)q.focus();}
+}
+document.getElementById("platform-dd-btn")?.addEventListener("click",e=>{e.stopPropagation();togglePlatformDropdown();});
+document.getElementById("platform-dd-panel")?.addEventListener("click",e=>e.stopPropagation());
+document.addEventListener("click",()=>togglePlatformDropdown(false));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")togglePlatformDropdown(false);});
+document.getElementById("platform-search")?.addEventListener("input",()=>{
+  if(window.__renderCross)window.__renderCross();});
 function pickPlatform(name){
   const sel=document.getElementById("p-platform");sel.value=name;
   try{const r=[name,...JSON.parse(localStorage.getItem("sm-recent-platforms")||"[]").filter(x=>x!==name)].slice(0,4);
@@ -4532,7 +4553,7 @@ function renderAssistant(){
      </div>`).join("")
     :`<div class="chat-empty"><span class="sup sup-ava" aria-hidden="true">AI</span>
        <b>How can I help with today's work?</b>
-       <span>Ask about ready posts, follow-ups due, new replies, or caption ideas. I answer from your queue, outreach and inbox on this device.</span></div>`;
+       <span>Ask about ready posts, follow-ups or caption ideas. I answer from your work on this device.</span></div>`;
   box.scrollTop=box.scrollHeight;
 }
 function sendChat(q){
@@ -4764,18 +4785,33 @@ async function applyTryIt(){
     (window.__pendingCross||(dv2&&Array.isArray(dv2.cross)?dv2.cross:[]))
       .forEach(n=>{if(LIMITS[n])crossSel.add(n);});}catch(e){}
   function renderCross(){
-    const box=document.getElementById("cross-chips");if(!box)return;
+    const box=document.getElementById("platform-list");if(!box)return;
     const cur=document.getElementById("p-platform").value;
     crossSel.delete(cur);
-    box.innerHTML=PLATFORM_DEFS.map(p=>{
-      const on=crossSel.has(p.name),same=p.name===cur;
-      return `<button type="button" class="chipbtn" aria-pressed="${on}" ${same?"disabled":""} data-cross="${esc(p.name)}">${esc(p.name)}${same?" (current)":""}</button>`;
-    }).join("");
-    box.querySelectorAll("[data-cross]").forEach(b=>b.addEventListener("click",()=>{
-      const n=b.dataset.cross;crossSel.has(n)?crossSel.delete(n):crossSel.add(n);renderCross();
-      if(window.__saveComposerDraft)window.__saveComposerDraft();
-    }));
+    const q=(document.getElementById("platform-search")?.value||"").trim().toLowerCase();
+    const rows=PLATFORM_DEFS.filter(p=>!q||p.name.toLowerCase().includes(q));
+    box.innerHTML=rows.length?rows.map(p=>{
+      const on=p.name===cur||crossSel.has(p.name);
+      return `<label class="platform-row${on?" on":""}">
+        <input type="checkbox" data-cross="${esc(p.name)}" ${on?"checked":""} aria-label="Post to ${esc(p.name)}">
+        <span class="platform-dot" style="background:${esc(p.color||"#888")}" aria-hidden="true"></span>
+        <span class="platform-row-main"><b>${esc(p.name)}</b><span>${esc(defaultAccountFor(p.name)||p.who||"")}</span></span>
+        ${p.name===cur?'<span class="badge review">Main</span>':""}
+      </label>`;
+    }).join(""):'<p class="hintline">No platform matches that search.</p>';
+    box.querySelectorAll("[data-cross]").forEach(c=>c.addEventListener("change",()=>{
+      window.__togglePlatformSelection(c.dataset.cross);}));
+    renderPlatformChips();
   }
+  window.__togglePlatformSelection=function(name){
+    const cur=document.getElementById("p-platform").value;
+    if(name===cur){
+      if(!crossSel.size){toast("Pick at least one account to post to");renderCross();return;}
+      const next=[...crossSel][0];crossSel.delete(next);pickPlatform(next);
+    }else if(crossSel.has(name)){crossSel.delete(name);renderCross();}
+    else{crossSel.add(name);renderCross();}
+    if(window.__saveComposerDraft)window.__saveComposerDraft();
+  };
   window.__renderCross=renderCross;
   window.__crossSelection=()=>[...crossSel];
   window.__setCrossSelection=arr=>{crossSel.clear();

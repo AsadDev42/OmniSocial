@@ -2050,3 +2050,82 @@ dialog[open]{animation:popIn .28s var(--spring)}
 
 .chat-input-row .btn{flex:none;width:auto}
 .chat-input-row input{flex:1 1 auto}
+
+/* AI Assistant polish (2026-12-19, Asad): responsive full-width chat,
+   New chat/History saaf, text 2 lines, 4 chips ek line mein. */
+#s-assistant .chat-sub{max-width:64ch;text-wrap:balance}
+.ai-assistant .desc{max-width:58ch;text-wrap:balance}
+.chat-shell{width:100%;grid-template-columns:260px minmax(0,1fr);align-items:stretch}
+.chat-side{position:sticky;top:16px;align-self:start;max-height:calc(100dvh - 32px);overflow-y:auto}
+.chat-new{min-height:44px;font-weight:650}
+.chat-history-label{display:flex;align-items:center;gap:8px}
+.chat-history-label::after{content:"";flex:1;border-top:var(--ds-border)}
+.chat-hist-item{min-height:44px;border:1px solid transparent}
+.chat-hist-item.active{border-color:var(--ui-border)}
+.chat-main{min-height:min(640px,calc(100dvh - 250px));width:100%}
+.chat-messages{max-height:none;min-height:280px}
+.chat-empty{max-width:54ch}
+.chat-empty span{text-wrap:balance}
+.chat-suggest{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chat-suggest::-webkit-scrollbar{display:none}
+.chat-suggest .chipbtn{flex:none;white-space:nowrap;min-height:40px}
+@media(max-width:1100px){
+  .chat-shell{grid-template-columns:minmax(0,1fr)}
+  .chat-side{position:static;max-height:none;overflow:visible;display:flex;align-items:center;gap:12px;padding:12px}
+  .chat-new{width:auto;flex:none;padding:0 18px}
+  .chat-history-label{margin:0;flex:none}
+  .chat-history-label::after{display:none}
+  .chat-history{flex:1;min-width:0;flex-direction:row;overflow-x:auto;scrollbar-width:none}
+  .chat-history::-webkit-scrollbar{display:none}
+  .chat-hist-item{flex:none;max-width:220px;border:var(--ds-border)}
+  .chat-hist-empty{white-space:nowrap}
+  .chat-main{min-height:min(600px,calc(100dvh - 300px))}
+}
+@media(max-width:760px){
+  .chat-side{gap:8px}
+  .chat-history-label{display:none}
+  .chat-main{min-height:0}
+  .chat-messages{min-height:240px;max-height:52dvh}
+  .chat-empty{padding:20px 4px}
+}
+
+/* Composer platform dropdown (2026-12-19, Asad): 19-20 labels nahi,
+   dropdown khule, search ho, tick karke accounts select hon. */
+.platform-dd{position:relative;max-width:560px}
+#platform-dd-btn{width:100%;min-height:48px;display:flex;align-items:center;gap:10px;padding:0 16px;
+  border:var(--ds-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);
+  font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-align:left}
+#platform-dd-btn:hover{border-color:var(--ui-border)}
+#platform-dd-btn svg{width:18px;height:18px;margin-inline-start:auto;flex:none;color:var(--color-text-muted);
+  transition:transform .25s var(--spring)}
+#platform-dd-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.platform-dd-count{font-size:12px;font-weight:650;color:var(--color-accent);background:var(--ui-tint);
+  border-radius:999px;padding:3px 9px;white-space:nowrap}
+.platform-dd-panel{position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:50;
+  background:var(--color-surface);border:1px solid var(--color-border-strong);border-radius:12px;
+  padding:12px;background:#fff;transform-origin:top left}
+.platform-dd-panel #platform-search{width:100%;min-height:44px;margin-bottom:8px}
+.platform-list{max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.platform-row{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 10px;border-radius:8px;cursor:pointer}
+.platform-row:hover{background:var(--color-surface-raised)}
+.platform-row.on{background:var(--ui-tint)}
+.platform-row input[type="checkbox"]{width:20px;height:20px;flex:none;accent-color:var(--color-accent);cursor:pointer}
+.platform-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.platform-row-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.platform-row-main b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.platform-row-main span{font-size:12px;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.selected-chips{margin:10px 0 14px}
+.sel-chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:5px 6px 5px 12px;
+  border:1px solid var(--ui-border);background:var(--ui-tint);border-radius:999px;font-size:13px;font-weight:600}
+.sel-chip em{font-style:normal;font-size:11px;color:var(--color-accent);font-weight:700}
+.sel-chip button{width:26px;height:26px;border:0;border-radius:50%;background:var(--color-surface);
+  color:var(--color-text-secondary);font-size:15px;cursor:pointer;line-height:1}
+.sel-chip button:hover{color:var(--color-text)}
+@media(max-width:760px){
+  .platform-dd{max-width:none}
+  .platform-list{max-height:46dvh}
+  .platform-row{min-height:56px}
+}
+@media(prefers-reduced-motion:reduce){.platform-dd-panel{animation:none!important}#platform-dd-btn svg{transition:none}}
+
+[data-theme="dark"] .platform-dd-panel{background:var(--color-surface)}
