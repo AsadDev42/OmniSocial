@@ -3136,3 +3136,5 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .pp-list>*:hover,.pp-list>*:focus-visible{background:var(--color-surface-raised)}
 .pp-list svg{width:18px;height:18px;flex:none;color:var(--color-text-secondary)}
 .pp-sep{height:1px;background:var(--color-border);margin:6px 4px}
+/* Near-black brand icons (X, Threads) stay visible on dark surfaces */
+:root[data-theme="dark"] .plat-ico[style*="20, 16, 31"]{color:#e7e9ea!important}
