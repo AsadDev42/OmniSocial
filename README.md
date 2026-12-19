@@ -41,3 +41,7 @@ and [provider publishing](MCP-CONNECT.md) are separate setup steps.
 The [current QA report](QA-JOURNEYS-2026-12-13.md) lists the checks and limitations. Older internal reports that cite 419 tests describe a historical baseline, not the current verified result.
 
 [Feature build status and demo evidence](docs/product/FEATURE-BUILD-STATUS.md)
+
+## UX Design Skill
+
+- **[UX-SKILL.md](UX-SKILL.md)** — har design change kya/kyun/kaise/reason/rule/design-sense, 17 design polish tips (reel Dg2mDu4Rx75 extract), AI slop na lage wala lazmi check. Har UI kaam se pehle ye parho.

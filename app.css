@@ -1,11 +1,16 @@
   *{box-sizing:border-box;margin:0}
+  html,body{overflow-x:clip} /* Polish tip 12 */
+  h1,h2,h3,.pagetitle,.sectitle{text-wrap:balance} p,.sub,.tagline{text-wrap:pretty}
+  code,kbd,.mono{font-feature-settings:"zero" 1} /* Polish tip 7 */
+  blockquote{hanging-punctuation:first} /* Polish tip 17 */
+  img,video{max-width:100%}
   b,strong{font-weight:var(--weight-semibold)}
   ::selection{background:var(--color-selection-bg);color:var(--color-selection-text)}
   .skip{position:absolute;left:var(--space-4);top:-48px;background:var(--button-primary-bg);color:var(--button-primary-text);padding:var(--space-3) var(--space-4);border-radius:var(--button-radius);z-index:60;text-decoration:none;font-weight:var(--weight-medium)}
   .skip:focus{top:var(--space-4)}
-  body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);display:flex;min-height:100vh;font-size:var(--text-base)}
+  body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);display:flex;min-height:100svh;font-size:var(--text-base)}
   /* Sidebar: dense, groups ke saath, marketing nahi */
-  aside{width:240px;background:var(--color-surface-deep);border-right:1px solid var(--color-border);padding:var(--space-5) var(--space-3);position:sticky;top:0;height:100vh;flex-shrink:0;overflow-y:auto}
+  aside{width:240px;background:var(--color-surface-deep);border-right:1px solid var(--color-border);padding:var(--space-5) var(--space-3);position:sticky;top:0;height:100svh;flex-shrink:0;overflow-y:auto}
   .logo{font-size:var(--text-md);font-weight:var(--weight-semibold);letter-spacing:0;padding:0 var(--space-3)}
     .tagline{color:var(--color-text-secondary);font-size:var(--text-sm);padding:var(--space-1) var(--space-3) var(--space-5);line-height:1.45}
   .navgroup{color:var(--color-text-secondary);font-size:var(--text-sm);font-weight:var(--weight-medium);padding:var(--space-6) var(--space-3) var(--space-2)}
@@ -13,7 +18,7 @@
   nav button{display:flex;align-items:center;gap:var(--space-2);width:100%;height:36px;text-align:left;background:none;border:0;color:var(--color-text-secondary);padding:0 var(--space-3);border-radius:var(--nav-radius);font-size:var(--text-base);font-family:inherit;cursor:pointer;transition:background-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease),border-color var(--duration-fast) var(--ease)}
   nav button .count{margin-left:auto;font-size:var(--text-sm);color:var(--color-text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
   nav button:hover{background:var(--color-surface);color:var(--color-text)}
-  nav button.active{background:var(--color-surface-raised);color:var(--color-text);font-weight:var(--weight-medium)}
+  nav button.active{background:var(--color-surface-raised);color:var(--color-text);font-weight:var(--weight-medium);box-shadow:inset 2px 0 0 var(--color-accent)} /* Polish tip 9 */
   nav button.active .count{color:var(--color-text-secondary)}
   .sidefoot{margin-top:var(--space-8);padding:var(--space-4) var(--space-3) 0;border-top:1px solid var(--color-border);color:var(--color-text-secondary);font-size:var(--text-sm);line-height:1.6}
   .sidefoot a{color:var(--color-text-secondary)}
@@ -276,7 +281,7 @@
     #toast{bottom:calc(76px + env(safe-area-inset-bottom));max-width:calc(100vw - 32px)}
     #bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--color-surface-deep);border-top:1px solid var(--color-border-strong);padding:7px var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom))}
     #bottomnav button{flex:1;background:none;border:0;color:var(--color-text-secondary);font:inherit;font-size:var(--text-sm);min-height:52px;border-radius:var(--radius-control);cursor:pointer;padding:var(--space-1);transition:background-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease)}
-    #bottomnav button.active{background:var(--color-surface-raised);color:var(--color-text);font-weight:var(--weight-medium)}
+    #bottomnav button.active{background:var(--color-surface-raised);color:var(--color-text);font-weight:var(--weight-medium);box-shadow:inset 2px 0 0 var(--color-accent)} /* Polish tip 9 */
     #bottomnav button .bn{display:block;font-size:var(--text-sm);font-variant-numeric:tabular-nums;color:var(--color-warning);min-height:16px}
     #s-composer textarea#p-text{min-height:34vh;font-size:var(--text-read)}
     .item .acts button{min-height:44px}

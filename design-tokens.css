@@ -62,7 +62,7 @@
   --color-danger:var(--red-400);
   --color-info:var(--blue-300);
   --focus-ring:0 0 0 2px var(--color-bg),0 0 0 4px var(--color-accent);
-  --shadow-float:0 8px 24px rgba(0,0,0,.35);
+  --shadow-float:0 8px 24px rgba(24,16,48,.38);
   /* Cycle 23 (625): backdrop, print aur avatar bhi token par hain */
   --color-backdrop:rgba(0,0,0,.55); --color-backdrop-soft:rgba(0,0,0,.45);
   --color-print-bg:#ffffff; --color-print-text:#000000; --color-print-muted:#222222;
@@ -98,7 +98,7 @@
   --color-success:#14713f; --color-warning:#92580a; --color-danger:#b4232a; --color-info:#1d4ed8;
   --button-primary-bg:var(--color-text); --button-primary-text:var(--color-surface);
   --button-primary-bg-hover:color-mix(in srgb,var(--color-text) 84%,var(--color-surface));
-  --shadow-float:0 8px 24px rgba(20,20,21,.16);
+  --shadow-float:0 8px 24px rgba(76,29,149,.14);
   --color-backdrop:rgba(20,20,21,.45); --color-backdrop-soft:rgba(20,20,21,.35);
 }
 
