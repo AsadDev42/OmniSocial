@@ -2071,7 +2071,7 @@ function migrate(db) {
   // Cycle 12 (342): nayi DB puranay code par khulay to chup chaap
   // aadha kaam nahi hota, saaf wajah ke saath rukta hai
   if (version > MIGRATIONS.length) {
-    throw new Error(`Database version ${version} is code se naya hai (code ${MIGRATIONS.length} tak samajhta hai). Pehle code update karo.`);
+    throw new Error(`Database version ${version} is newer than the code (the code supports up to ${MIGRATIONS.length}). Update the code first.`);
   }
   for (let i = version; i < MIGRATIONS.length; i++) {
     // Issue 168: analytics duplicate saaf karne wali migration (index 4)
@@ -2082,7 +2082,7 @@ function migrate(db) {
           `SELECT COUNT(*) c FROM stats WHERE platform != '' AND date != '' AND id NOT IN (
              SELECT MAX(id) FROM stats WHERE platform != '' AND date != ''
              GROUP BY user_id, platform, date)`).get().c;
-        if (dup) console.warn(`[migrate] stats ke ${dup} duplicate record saaf ho rahe hain (har platform/date ka aakhri record rahega)`);
+        if (dup) console.warn(`[migrate] removing ${dup} duplicate stats records (the last record for each platform/date is kept)`);
       } catch { /* stats table na ho to migration khud sambhalegi */ }
     }
     db.exec('BEGIN');

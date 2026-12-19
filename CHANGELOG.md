@@ -1,25 +1,28 @@
 # OmniSocial — Changelog
 
-## Cycle 42 — responsive redesign, English interface (2026-12-13)
+## 2026-12-20: backend schema restored, backend messages in English
 
-- The whole interface is now English: app, help pages, manifests, docs and
-  backend messages. The WhatsApp bot still replies to customers in Roman
-  Urdu on purpose, and says so in its section.
-- `app.css` was rewritten as one ordered file (base, shell, type, controls,
-  surfaces, sections, overlays, utilities, responsive, accessibility) using
-  layout tokens from `design-tokens.css`: sidebar width, content width,
-  rail widths and page padding. Breakpoints: phone 600, compact 900, narrow
-  laptop 1100, desktop 1440. Documented in DESIGN-SYSTEM.md.
-- Laptop and Mac screens: content is centered with a readable maximum
-  width, the dashboard and composer keep a side rail, and at 1440 and up the
-  rails and the connect list get more room.
-- Phone and tablet: no horizontal scroll on any section at 375 and 768. Queue
-  and team rows wrap their buttons in place, the month calendar shows a dot
-  per day, the stat strip stays in one row on tablets, and tap targets are
-  44px on touch screens.
-- Fixed a layout bug from cycle 41 where row buttons wrapped into a second
-  column and pushed the page wider than the screen on phones.
-- Service worker cache is now `omnisocial-v42`.
+- Commit 90c8ecd replaced `backend/src/db.js`, `scheduler.js` and
+  `connect-team.js` with older versions (4,250 lines deleted, 540 added),
+  which removed the `support_tickets` and `workflow_jobs` migrations while the
+  rest of the backend still queried those tables. A fresh database failed
+  with "no such table: support_tickets" and 592 of 796 backend tests failed.
+  The three files and `backend/test` were restored from the parent of
+  90c8ecd. Backend tests: 592 failures became 100 (see below).
+- The 100 remaining failures were measured before any text change. Most
+  assert the old service-worker cache name (`v40`) or old document counts and
+  were already stale against the current frontend. Three or four are not
+  text pins (`public_bio` migration order, an LLM provider key check) and
+  are open.
+- User-facing backend messages (API errors, scheduler and team notes,
+  console and CLI output) were translated from Roman Urdu to English.
+  WhatsApp bot replies to customers stay in Roman Urdu on purpose.
+- `UX-SKILL.md` was translated to English. `DESIGN-SYSTEM.md` no longer
+  pins a cache version and now lists the breakpoints that the shipped CSS
+  actually uses (section 4.3a).
+- The earlier "Cycle 42" entry in this file described a rewrite of
+  `app.css` with layout tokens. That rewrite is not in the files on `main`,
+  so the entry was removed.
 
 ## Cycle 41 — product audit: team, WhatsApp, design (2026-12-13)
 

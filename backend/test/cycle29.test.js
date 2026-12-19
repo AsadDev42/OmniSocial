@@ -121,7 +121,7 @@ test('Cycle29 747/748: purani queue row aur retry sach note', async () => {
   const retry = await call('POST', `/api/queue/${post.json.id}/retry`,
     {}, owner.token);
   assert.strictEqual(retry.status, 200, JSON.stringify(retry.json));
-  assert.ok(retry.json.note.includes('pehle publish ho chuki'),
+  assert.ok(retry.json.note.includes('already published'),
     'fail entry saaf honay par bhi asal haalat ati hai: ' + retry.json.note);
   const fresh = await call('POST', '/api/posts', { platform: 'Instagram', text: 'Karachi due evidence',
     status: 'ready', date: '2026-12-20', time: '20:00', timezone: 'America/New_York' }, owner.token);
@@ -142,10 +142,10 @@ test('Cycle29 749: share note asal wajah kehta hai', async () => {
   const changes = await call('POST', `/api/share/${share.json.token}/comment`,
     { name: 'Client', decision: 'changes', body: 'badlo' });
   assert.strictEqual(changes.status, 201, JSON.stringify(changes.json));
-  assert.ok(changes.json.note.includes('pehle posted hai'),
+  assert.ok(changes.json.note.includes('already posted'),
     'posted post par ready wali baat nahi: ' + changes.json.note);
   const appSrc = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
-  assert.ok(appSrc.includes('Link bananay wala ab is team mein admin/owner nahi hai'),
+  assert.ok(appSrc.includes('The link creator is no longer an admin/owner of this team'),
     'team chhorne walay creator ki wajah sach hai');
 });
 

@@ -132,7 +132,7 @@ test('Cycle26 679: base64 key baghair pad, kamzor key mana', () => {
   }
   assert.ok(loadKey(b64.replace(/=$/, ''), 'x').equals(raw),
     'base64 baghair pad chalti hai');
-  assert.throws(() => loadKey('00'.repeat(32), 'x'), /kamzor/,
+  assert.throws(() => loadKey('00'.repeat(32), 'x'), /too weak/,
     'zero key mana hai');
   assert.throws(() => createApp(openDb(':memory:'),
     { jwtSecret: 'a'.repeat(40), nodeEnv: 'production' }), /random/,
