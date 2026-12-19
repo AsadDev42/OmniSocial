@@ -1337,3 +1337,10 @@ dialog.cmd,dialog.ask,dialog#shortcuts{border-radius:20px;box-shadow:var(--shado
   .composer-actions{bottom:calc(84px + env(safe-area-inset-bottom))}
   button.btn,a.btn{flex:1}
 }
+
+
+/* Nav wrap fix (pending 2026-12-19): labels/count/Ctrl+K never wrap or truncate */
+#nav button{white-space:nowrap}
+#nav button .count{flex:none;max-inline-size:none;overflow:visible;text-overflow:clip}
+#cmd-open span{flex:none;white-space:nowrap}
+#cmd-open{white-space:nowrap}
