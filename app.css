@@ -3361,3 +3361,12 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 #accounts .acc-note .note-input{background-color:transparent}
 #accounts .acc-note .note-input:focus{background-color:var(--color-surface)}
 @media(max-width:560px){.acc-t b{white-space:normal;overflow-wrap:anywhere}}
+
+.ad-sample{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border:1px dashed color-mix(in srgb,var(--color-accent) 55%,transparent);border-radius:12px;background:color-mix(in srgb,var(--color-accent) 7%,transparent);font-size:13px;color:var(--color-text-secondary)}
+.ad-sample b{color:var(--color-text)}
+.ad-kpis-start{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
+.ad-start{gap:8px}
+.ad-start>b{font-size:16px;font-weight:600}
+.ad-start .ad-delta{max-width:60ch}
+.ad-start .emptyact{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+@media(max-width:900px){.ad-kpis-start{grid-template-columns:minmax(0,1fr)}}
