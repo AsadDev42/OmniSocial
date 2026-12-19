@@ -31,7 +31,7 @@ hai. Backend na chalao to kuch bhi browser se bahir nahi jata.
 - **Tracking**: koi analytics, cookie ya pixel nahi.
 - **Load-time sanitize**: purana ya kharab localStorage load par bhi wahi
   whitelist/safe-link check se guzarta hai jo import par lagta hai.
-- **Service worker** (cache v74): sirf apni site ki app-shell files cache
+- **Service worker** (cache v75): sirf apni site ki app-shell files cache
   karta hai (offline ke liye), sirf kamyab (ok) jawab cache hota hai,
   backend API (`/api/`) aur health check kabhi cache nahi hotay aur unhein
   haath bhi nahi lagata, bahir ki request ko bhi nahi. Data kahin nahi bhejta.
