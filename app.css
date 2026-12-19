@@ -2152,3 +2152,137 @@ input[type="search"]{border-radius:999px!important;padding-inline:16px}
   background:var(--color-surface);color:var(--color-text);font-weight:650}
 .chart .col i{border-radius:6px 6px 2px 2px;max-width:34px}
 .list>.item,.notif-item{border-radius:12px}
+
+/* === BoardUI v2 (2026-12-19, Asad: BoardUI ke according aur behtar karo) ===
+   Research: BoardUI = 103 components, 19 charts, data tables, app shell,
+   400+ tokens, dashboard + agent chat ek system mein (boardui.com).
+   Patterns har screen par: pastel status pills, segmented tabs, search pill,
+   rounded chart bars, KPI stat tiles, data table, status dot, avatar,
+   period switcher. White+violet system, AI shadow nahi, chipke blocks nahi,
+   modern spring animations, reduced-motion respect. */
+/* Tokens: BoardUI pastel set, light + dark */
+:root{--bu-green-bg:#dcf5c8;--bu-green-tx:#3f7a12;--bu-amber-bg:#fde3c2;--bu-amber-tx:#9a5b08;
+  --bu-blue-bg:#dbeafe;--bu-blue-tx:#1d4ed8;--bu-violet-bg:#ede9fe;--bu-violet-tx:#6d28d9;
+  --bu-gray-bg:#e9eaee;--bu-gray-tx:#4b5563;--bu-red-bg:#fee2e2;--bu-red-tx:#b4232a;
+  --bu-track:color-mix(in srgb,var(--color-text) 7%,transparent);
+  --bu-card-radius:14px;--bu-pill-radius:999px}
+[data-theme="dark"]{--bu-green-bg:#23400f;--bu-green-tx:#a7e37a;--bu-amber-bg:#4a2f08;--bu-amber-tx:#fbbf24;
+  --bu-blue-bg:#172c52;--bu-blue-tx:#93c5fd;--bu-violet-bg:#2e1065;--bu-violet-tx:#c4b5fd;
+  --bu-gray-bg:#2a2a2e;--bu-gray-tx:#c4c4cc;--bu-red-bg:#450a0a;--bu-red-tx:#fca5a5}
+/* Pastel pills har jagah: badge, tag, status, delta, count */
+.badge,.tag,.status-pill,.delta{border:0!important;border-radius:var(--bu-pill-radius);padding:3px 10px;
+  font-size:12px;font-weight:650;line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}
+.badge.ready,.tag.ready,.delta.up{background:var(--bu-green-bg);color:var(--bu-green-tx)}
+.badge.draft,.badge.due,.tag.draft,.tag.due{background:var(--bu-amber-bg);color:var(--bu-amber-tx)}
+.badge.review,.tag.review{background:var(--bu-blue-bg);color:var(--bu-blue-tx)}
+.badge.posted,.tag.posted{background:var(--bu-gray-bg);color:var(--bu-gray-tx)}
+.badge.closed,.delta.down{background:var(--bu-red-bg);color:var(--bu-red-tx)}
+nav button .count,#bottomnav .bn{background:var(--bu-violet-bg);color:var(--bu-violet-tx);
+  border-radius:var(--bu-pill-radius);padding:1px 8px;font-size:11.5px;font-weight:650}
+nav button.active .count{background:var(--color-accent);color:var(--color-on-accent)}
+/* Segmented tabs / period switcher: track + sliding-feel active pill */
+.notif-tabs,.an-range,.chips[role="tablist"],.seg{display:inline-flex;gap:2px;padding:4px;
+  background:var(--bu-track);border:0;border-radius:var(--bu-pill-radius)}
+.notif-tabs .chipbtn,.an-range .chipbtn,.seg .chipbtn{border:0!important;background:transparent;
+  border-radius:var(--bu-pill-radius);min-height:34px;padding:0 14px;font-size:13px;font-weight:550;
+  color:var(--color-text-secondary);transition:background .2s var(--spring),color .2s ease,transform .2s var(--spring)}
+.notif-tabs .chipbtn:hover,.an-range .chipbtn:hover{color:var(--color-text)}
+.notif-tabs .chipbtn[aria-pressed="true"],.an-range .chipbtn[aria-pressed="true"],.seg .chipbtn[aria-pressed="true"]{
+  background:var(--color-surface);color:var(--color-text);font-weight:650}
+.notif-tabs .chipbtn:active,.an-range .chipbtn:active{transform:scale(.96)}
+/* Search pill har screen */
+input[type="search"],.toolbar input[type="search"],#cmd-open{border-radius:var(--bu-pill-radius)!important;padding-inline:18px}
+#cmd-open{background:var(--bu-track);border:1px solid transparent}
+#cmd-open:hover{border-color:var(--ui-border);background:var(--color-surface)}
+input[type="search"]:focus{background:var(--color-surface)}
+/* KPI stat tiles: bara number, label neeche, supporting element right-top */
+.strip>div,#dash-stats>div,.an-kpis>div{border-radius:var(--bu-card-radius);position:relative}
+.strip .n,#dash-stats .n,.an-kpis .n{font-size:30px;font-weight:700;letter-spacing:-.025em;
+  font-variant-numeric:tabular-nums;line-height:1.05}
+.strip .l,.an-kpis .l{font-size:13px;color:var(--color-text-secondary);font-weight:550}
+.strip>div .sup,#dash-stats>div .sup{position:absolute;top:12px;right:12px;margin:0}
+@media(hover:hover){.strip>div:hover .sup,#dash-stats>div:hover .sup{transform:translateY(-4px) scale(1.1)}}
+/* Cards har screen ek radius, halki border, hover sirf border */
+.item,.panel,.previewbox,.onboard,.an-card,.an-grid>*,.rail .times,.composer .side,.chart,
+.an-tablewrap,.toolbar,.chat-main,.chat-side,.ai-assistant,.empty{border-radius:var(--bu-card-radius)}
+.item{transition:border-color .2s ease,background .2s ease}
+.item:hover{border-color:var(--ui-border)}
+.item.selected{border-color:var(--color-accent);background:var(--ui-tint)}
+/* Data table (BoardUI): header muted, row hover, number right, status dot */
+.an-tablewrap{overflow-x:auto}
+.an-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.an-table th{font-size:12px;font-weight:650;color:var(--color-text-muted);text-align:left;
+  padding:10px 14px;border-bottom:var(--ds-border);white-space:nowrap}
+.an-table td{padding:11px 14px;border-bottom:var(--ds-border);font-size:14px;vertical-align:middle}
+.an-table tbody tr{transition:background .15s ease}
+.an-table tbody tr:hover{background:var(--bu-track)}
+.an-table td.num,.an-table th.num{text-align:right;font-variant-numeric:tabular-nums}
+/* Rounded chart bars + legend dots */
+.chart .col i,.bar i,.bars i{border-radius:7px 7px 3px 3px!important;max-width:36px;
+  transition:height .5s var(--spring),opacity .2s ease}
+.chart .col:hover i{opacity:.75}
+.legend-dot,.chart .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:6px}
+/* Calendar: gol din, pastel chip, today violet ring */
+.cal{border-radius:var(--bu-card-radius);overflow:hidden}
+.cal .day{border-radius:10px;transition:background .15s ease,border-color .15s ease}
+.cal .day:hover{background:var(--bu-track)}
+.cal .day.today{background:var(--bu-violet-bg);box-shadow:inset 0 0 0 2px var(--color-accent)}
+.cal .day.today .dnum{color:var(--bu-violet-tx);font-weight:700}
+.cal .chip{border:0;border-radius:var(--bu-pill-radius);background:var(--bu-blue-bg);color:var(--bu-blue-tx);
+  font-size:11.5px;font-weight:600;padding:3px 9px}
+.cal .head{font-size:12px;font-weight:650;color:var(--color-text-muted)}
+/* Inbox/outreach: avatar, unread dot, time muted */
+.notif-item,.item .sup-ava{border-radius:12px}
+.notif-item:hover{background:var(--bu-track)}
+.unread-dot{width:8px;height:8px;border-radius:50%;background:var(--color-accent);flex:none}
+.item .meta time,.notif-item time{color:var(--color-text-muted);font-size:12px;font-variant-numeric:tabular-nums}
+/* Composer: caption hero, preview card, dropdown panel BoardUI card */
+#p-text{border-radius:var(--bu-card-radius);line-height:1.6}
+.previewbox .pv-head{font-weight:650}
+.platform-dd-panel{border-radius:var(--bu-card-radius)}
+.platform-row{border-radius:10px}
+.platform-row.on{background:var(--bu-violet-bg)}
+.selected-chips .sel-chip{background:var(--bu-violet-bg);color:var(--bu-violet-tx);border:0}
+.composer-actions{border-radius:var(--bu-card-radius)}
+/* Connect/library/team/settings rows: status dot + pastel state */
+.state,.conn-state{border-radius:var(--bu-pill-radius);padding:3px 10px;font-size:12px;font-weight:650}
+.state.on,.conn-state.on{background:var(--bu-green-bg);color:var(--bu-green-tx)}
+.state.off,.conn-state.off{background:var(--bu-gray-bg);color:var(--bu-gray-tx)}
+.state.half{background:var(--bu-amber-bg);color:var(--bu-amber-tx)}
+/* Buttons BoardUI: primary violet pill-feel radius, press feedback */
+button.btn,a.btn,#create-post{border-radius:10px;transition:background .15s ease,transform .15s var(--spring)}
+button.btn:active,a.btn:active,#create-post:active,button.ghost:active{transform:scale(.97)}
+.iconbtn,.profilebtn{border-radius:50%;transition:background .15s ease,transform .15s var(--spring)}
+.iconbtn:hover,.profilebtn:hover{background:var(--bu-track)}
+.iconbtn:active,.profilebtn:active{transform:scale(.93)}
+/* Sidebar app shell: quiet, active violet pill */
+nav button{border-radius:10px;transition:background .15s ease,color .15s ease}
+nav button:hover{background:var(--bu-track)}
+nav button.active{background:var(--bu-violet-bg);color:var(--bu-violet-tx);font-weight:650;box-shadow:none}
+/* Chat/agent surface BoardUI: bubbles, composer pill */
+.chat-msg{border-radius:16px}
+.chat-input-row input{border-radius:var(--bu-pill-radius);padding-inline:18px}
+.chat-suggest .chipbtn,.ai-chips .chipbtn{border-radius:var(--bu-pill-radius);background:var(--bu-track);border:0}
+.chat-suggest .chipbtn:hover,.ai-chips .chipbtn:hover{background:var(--bu-violet-bg);color:var(--bu-violet-tx)}
+/* Progress/ring track pastel */
+.charbar,.progress{border-radius:var(--bu-pill-radius);background:var(--bu-track);overflow:hidden}
+.charbar i,.progress i{border-radius:var(--bu-pill-radius);background:var(--color-accent);
+  transition:width .4s var(--spring)}
+/* Empty state: saaf, center, halka */
+.empty{text-align:center;color:var(--color-text-secondary);padding:32px 20px}
+/* Mobile: segmented scroll, KPI 2-col, bottom nav active pill */
+@media(max-width:760px){
+  .notif-tabs,.an-range{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .notif-tabs::-webkit-scrollbar,.an-range::-webkit-scrollbar{display:none}
+  .strip .n,#dash-stats .n,.an-kpis .n{font-size:26px}
+  #bottomnav button{border-radius:12px}
+  #bottomnav button.active{background:var(--bu-violet-bg);color:var(--bu-violet-tx)}
+  .an-table td,.an-table th{padding:10px 12px}
+  .cal .chip{font-size:11px;padding:2px 7px}
+}
+@media(prefers-reduced-motion:reduce){
+  .chart .col i,.bar i,.charbar i,.progress i,button.btn,.iconbtn,.notif-tabs .chipbtn{transition:none!important}
+  .strip>div:hover .sup,#dash-stats>div:hover .sup{transform:none!important}
+}
+nav button .count{white-space:nowrap;flex:none}
+.ai-row input,.ask input{border-radius:999px;padding-inline:18px}

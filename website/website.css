@@ -271,3 +271,38 @@ section{padding-block:clamp(40px,6vw,72px)}
   .rowitem h3::before{transition:none!important}
   .rowitem:hover h3::before,.rowitem:active h3::before{transform:none!important}
 }
+
+/* BoardUI v2 website (2026-12-19, Asad): pastel pills, segmented demo tabs,
+   rounded bars, KPI numbers, data table, search pill. Shadow nahi. */
+:root{--bu-green-bg:#dcf5c8;--bu-green-tx:#3f7a12;--bu-amber-bg:#fde3c2;--bu-amber-tx:#9a5b08;
+  --bu-blue-bg:#dbeafe;--bu-blue-tx:#1d4ed8;--bu-violet-bg:#ede9fe;--bu-violet-tx:#6d28d9;
+  --bu-gray-bg:#e9eaee;--bu-gray-tx:#4b5563;--bu-track:color-mix(in srgb,var(--color-text) 7%,transparent)}
+[data-theme="dark"]{--bu-green-bg:#23400f;--bu-green-tx:#a7e37a;--bu-amber-bg:#4a2f08;--bu-amber-tx:#fbbf24;
+  --bu-blue-bg:#172c52;--bu-blue-tx:#93c5fd;--bu-violet-bg:#2e1065;--bu-violet-tx:#c4b5fd;
+  --bu-gray-bg:#2a2a2e;--bu-gray-tx:#c4c4cc}
+.tag{border:0!important;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:650}
+.tag.ready{background:var(--bu-green-bg);color:var(--bu-green-tx)}
+.tag.draft,.tag.due{background:var(--bu-amber-bg);color:var(--bu-amber-tx)}
+.tag.posted{background:var(--bu-gray-bg);color:var(--bu-gray-tx)}
+.state{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:650}
+.state.half{background:var(--bu-amber-bg);color:var(--bu-amber-tx)}
+.state.off{background:var(--bu-gray-bg);color:var(--bu-gray-tx)}
+.demo-tabs{display:inline-flex;gap:2px;padding:4px;background:var(--bu-track);border-radius:999px}
+.demo-tab{border:0;background:transparent;border-radius:999px;min-height:36px;padding:0 16px;
+  font-size:13.5px;font-weight:550;color:var(--color-text-secondary);cursor:pointer;
+  transition:background .2s cubic-bezier(.22,1.36,.36,1),color .2s ease,transform .2s cubic-bezier(.22,1.36,.36,1)}
+.demo-tab[aria-selected="true"],.demo-tab.active{background:var(--color-surface);color:var(--color-text);font-weight:650}
+.demo-tab:active{transform:scale(.96)}
+.bar i,.calmini i{border-radius:7px 7px 3px 3px!important}
+.num,.amount{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.preview,.tryit .pv,.demo-panel,.price{border-radius:14px}
+.tablewrap{border-radius:14px;overflow-x:auto}
+.tablewrap table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.tablewrap th{font-size:12px;font-weight:650;color:var(--color-text-muted);text-align:left;padding:10px 14px}
+.tablewrap td{padding:11px 14px;border-top:1px solid var(--color-border)}
+.tablewrap tbody tr:hover{background:var(--bu-track)}
+input[type="search"]{border-radius:999px!important;padding-inline:18px}
+.btn{border-radius:10px;transition:background .15s ease,transform .15s cubic-bezier(.22,1.36,.36,1)}
+.btn:active{transform:scale(.97)}
+@media(max-width:760px){.demo-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}}
+@media(prefers-reduced-motion:reduce){.demo-tab,.btn{transition:none!important}}
