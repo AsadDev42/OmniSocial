@@ -918,7 +918,7 @@ function renderNavCounts(){
 }
 
 /* Contacts and Campaigns rows: built here so index.html stays under its byte budget. Icons come from the shared sprite. */
-[["whatsapp","contacts","Contacts","user-check"],["competitors","campaigns","Campaigns & AI","megaphone"]].forEach(([after,id,label,icon])=>{
+[["whatsapp","contacts","Contacts","user-check"],["competitors","campaigns","Campaigns & AI","megaphone"],["campaigns","sites","Sites & Funnels","globe"]].forEach(([after,id,label,icon])=>{
   const ref=document.querySelector('#nav button[data-s="'+after+'"]');if(!ref||document.getElementById("nav-"+id))return;
   ref.insertAdjacentHTML("afterend",'<button type="button" data-s="'+id+'" title="'+label.replace("&","&amp;")+'"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#'+icon+'"/></svg>'+label.replace("&","&amp;")+'<span class="count" id="nav-'+id+'"></span></button>');
 });
@@ -939,7 +939,7 @@ document.getElementById("nav").addEventListener("click",e=>{
   swapSection();
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,assistant:renderAssistant,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),campaigns:()=>window.OmniCampaigns?.render(),inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
   if(b.dataset.s==="whatsapp"){
     if(cleanWaUrl(store.get("sm-whatsapp-url","")))checkWhatsApp();
     else paintWaStatus("Status not checked. Save a companion URL or choose Check again to test "+WA_DEFAULT_URL+".",null,"unchecked");
@@ -2592,7 +2592,7 @@ async function loadWorkspaces(){
   return workspaces;
 }
 async function switchWorkspace(id){
-  window.OmniWhatsAppInbox?.leave();
+  window.OmniWhatsAppInbox?.leave();window.OmniSites?.resetSelection?.();
   workspaceId=+id||null;
   try{workspaceId?localStorage.setItem("sm-workspace-id",String(workspaceId)):localStorage.removeItem("sm-workspace-id")}catch(e){}
   const cur=workspaces.find(w=>w.id===workspaceId);if(cur)myRole=cur.role;
@@ -3834,8 +3834,8 @@ function importData(input){
     }
     const modulePrefs=validateBackupPreferences(d.extra);
     Object.entries(modulePrefs).forEach(([k,v])=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}});
-    if(Object.keys(modulePrefs).length){window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniWhatsAppInbox?.refresh?.();
-      window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();}
+    if(Object.keys(modulePrefs).length){window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniSites?.load?.();window.OmniWhatsAppInbox?.refresh?.();
+      window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();window.OmniSites?.render?.();}
     resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
     clearComposerDraftStorage();paintDraftState();
     renderAll();toast("Data imported: "+counts+(extraApplied?". Refresh the page to apply accounts and queue times":"")); /* Cycle 15 (412) */
@@ -4565,7 +4565,7 @@ async function backendAuthInner(mode){
   }catch(e){beStatus("Failed: "+e.message);toast(e.message);}
 }
 async function backendLogout(){
-  window.OmniWhatsAppInbox?.leave();
+  window.OmniWhatsAppInbox?.leave();window.OmniSites?.resetSelection?.();
   // Issue 74: server par bhi token band, saaray devices se logout
   if(backend.token&&backend.url){try{await beFetch("/api/auth/logout",{method:"POST",body:"{}"});}catch(e){}}
   backend.token="";beSave();connected={};store.set("sm-connected",connected); /* Cycle 14 (387) */
@@ -5007,7 +5007,7 @@ function renderAll(){
   const active=document.querySelector(".section.active");
   const name=active?active.id.replace("s-",""):"dashboard";
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,inbox:renderInbox,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),campaigns:()=>window.OmniCampaigns?.render(),
+    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,inbox:renderInbox,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),
     library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[name]||(()=>{}))();
 }
 renderAll();
@@ -5246,7 +5246,7 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
 const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["inbox","Inbox"],["accounts","Accounts"],["connect","Connect a platform"],
-  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["contacts","Contacts"],["campaigns","Campaigns & AI"],["team","My team"],["library","Library"],["settings","Settings"]];
+  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["contacts","Contacts"],["campaigns","Campaigns & AI"],["sites","Sites & Funnels"],["team","My team"],["library","Library"],["settings","Settings"]];
 function syncBottom(name){
   document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
     b.classList.toggle("active",b.dataset.s===name));

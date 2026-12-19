@@ -47,6 +47,7 @@ Added after the full audit on 2026-12-20:
 | WhatsApp shared inbox (`whatsapp-inbox.js`) with local practice mode, plus the companion service check: `cleanWaUrl`, `saveWhatsAppUrl`, `checkWhatsApp` | WhatsApp |
 | Contacts CRM (`contacts-crm.js`): people, tags, notes, follow-ups, UTM source | Contacts |
 | Campaigns & AI (`campaigns-ai.js`): campaign drafts, AI request copy and paste-back | Campaigns & AI |
+| Sites & Funnels (`sites-funnels.js`): multi-page sites, funnels with A/B steps, Link-in-Bio page, sandboxed preview, HTML and ZIP export, versions | Sites & Funnels, Library |
 | Backup file now carries contacts, campaigns, sites, competitors, media library and WhatsApp local threads, validated on import | Settings |
 
 
@@ -54,7 +55,6 @@ Added after the full audit on 2026-12-20:
 
 | Module | Size | What it gave the user |
 | --- | --- | --- |
-| `sites-funnels.js` | 101 KB | Sites and funnels: link-in-bio pages and landing flows |
 | `competitors.js` | 94 KB | Competitor benchmarks against your own accounts, signals |
 | `composer-media.js` | 209 KB | Upload, crop and edit media, carousels, phone photo drafts |
 | `hosted-carousel.js` | 21 KB | Hosted carousel export |
@@ -81,7 +81,7 @@ publish, first-run entry screen (local or team workspace).
 
 1. Composer: first comment, caption check, variants, media attach.
 2. Queue: assignee filter.
-3. Sites (Contacts and Campaigns are restored).
+3. (Contacts, Campaigns and Sites are restored.)
 4. Meta inbox (WhatsApp is restored; it needs the backend and real connections).
 5. Competitor benchmarks.
 
@@ -102,7 +102,7 @@ for removed features; the main branch had 99 failing before this branch):
   conflict notice.
 - Inbox: Meta inbox, YouTube comments, saved replies, comment-to-DM rules,
   WhatsApp shared inbox is restored (see above).
-- Sites and funnels, public bio publish.
+- Public bio publish.
 - Analytics: Excel and PowerPoint reports, top posts, streaks; the rollup
   helpers pinned by the model-QA tests.
 - Workspace: OmniTasks panel (`workspace.js`), client authorisation link, 2FA,
