@@ -2286,3 +2286,89 @@ nav button.active{background:var(--bu-violet-bg);color:var(--bu-violet-tx);font-
 }
 nav button .count{white-space:nowrap;flex:none}
 .ai-row input,.ask input{border-radius:999px;padding-inline:18px}
+
+/* === Vibrant Gen Z (2026-12-19, Asad: dull nahi, contrast/vibrant/modern) ===
+   BoardUI sense wahi, rang tez: saturated violet primary, lime/pink/cyan/
+   amber pops solid blocks mein (gradient nahi), mazboot contrast, shadow
+   nahi, parhai saaf. Text rang contrast-checked (4.5:1 se oopar). */
+:root{--vz-violet:#6d28d9;--vz-violet-deep:#5b21b6;--vz-lime:#65a30d;--vz-lime-bg:#ecfccb;
+  --vz-pink:#db2777;--vz-pink-bg:#fce7f3;--vz-cyan:#0891b2;--vz-cyan-bg:#cffafe;
+  --vz-amber:#d97706;--vz-amber-bg:#fef3c7;--vz-ink:#14101f}
+:root[data-theme="light"]{--color-bg:#f4f2fb;--color-surface:#ffffff;--color-surface-raised:#ece8fa;
+  --color-surface-deep:#ece8fa;--color-text:#14101f;--color-text-secondary:#3d3a52;
+  --color-text-muted:#4c4964;--color-border:#ddd6f3;--color-border-strong:#b8aede;
+  --color-accent:#6d28d9;--color-accent-hover:#5b21b6;--button-primary-bg:#6d28d9;
+  --button-primary-bg-hover:#5b21b6;--bu-violet-bg:#ede9fe;--bu-violet-tx:#5b21b6;
+  --bu-green-bg:#ecfccb;--bu-green-tx:#3f6212;--bu-blue-bg:#cffafe;--bu-blue-tx:#155e75;
+  --bu-amber-bg:#fef3c7;--bu-amber-tx:#92400e}
+:root[data-theme="dark"]{--color-bg:#100d1c;--color-surface:#1a1629;--color-surface-raised:#241e3a;
+  --color-surface-deep:#0c0a16;--color-text:#f5f3ff;--color-text-secondary:#d6d0f2;
+  --color-text-muted:#b8b0dd;--color-border:#372e57;--color-border-strong:#554a85;
+  --color-accent:#c4b5fd;--button-primary-bg:#7c3aed;--button-primary-bg-hover:#8b5cf6;
+  --bu-violet-bg:#3b1d8f;--bu-violet-tx:#ede9fe;--bu-green-bg:#365314;--bu-green-tx:#d9f99d;
+  --bu-blue-bg:#164e63;--bu-blue-tx:#a5f3fc;--bu-amber-bg:#78350f;--bu-amber-tx:#fde68a}
+/* Sidebar: active saturated violet pill, safed text, count lime pop */
+nav button.active{background:var(--vz-violet);color:white;font-weight:700}
+nav button.active .count{background:#a3e635;color:#1a2e05}
+nav button:hover{background:var(--bu-violet-bg);color:var(--bu-violet-tx)}
+#create-post{background:var(--vz-violet);color:white;font-weight:700}
+#create-post:hover{background:var(--vz-violet-deep)}
+/* KPI tiles: har tile ka apna rang pop (top bar + number), dull strip khatam */
+.strip>div,#dash-stats>div,.an-kpis>div{border-top:4px solid var(--vz-violet);background:var(--color-surface)}
+.strip>div:nth-child(2),#dash-stats>div:nth-child(2),.an-kpis>div:nth-child(2){border-top-color:#84cc16}
+.strip>div:nth-child(3),#dash-stats>div:nth-child(3),.an-kpis>div:nth-child(3){border-top-color:var(--vz-pink)}
+.strip>div:nth-child(4),#dash-stats>div:nth-child(4),.an-kpis>div:nth-child(4){border-top-color:#06b6d4}
+.strip>div:nth-child(5),#dash-stats>div:nth-child(5),.an-kpis>div:nth-child(5){border-top-color:#f59e0b}
+.strip .n,#dash-stats .n,.an-kpis .n{color:var(--color-text);font-weight:800}
+/* Chart bars: multi-rang solid pops */
+.chart .col i,.bars i{background:var(--vz-violet)!important}
+.chart .col:nth-child(2n) i,.bars i:nth-child(2n){background:#84cc16!important}
+.chart .col:nth-child(3n) i,.bars i:nth-child(3n){background:var(--vz-pink)!important}
+.chart .col:nth-child(4n) i,.bars i:nth-child(4n){background:#06b6d4!important}
+.chart .col:nth-child(5n) i,.bars i:nth-child(5n){background:#f59e0b!important}
+/* Segmented active: violet pill safed text */
+.notif-tabs .chipbtn[aria-pressed="true"],.an-range .chipbtn[aria-pressed="true"],
+.seg .chipbtn[aria-pressed="true"]{background:var(--vz-violet);color:white;font-weight:700}
+/* Badges tez pastel, gehra text */
+.badge,.tag{font-weight:700}
+.unread-dot{background:var(--vz-pink)}
+.cal .day.today{background:var(--bu-violet-bg);box-shadow:inset 0 0 0 2px var(--vz-violet)}
+.cal .chip{background:var(--vz-cyan-bg);color:#155e75}
+[data-theme="dark"] .cal .chip{background:#164e63;color:#a5f3fc}
+.platform-row.on{background:var(--bu-violet-bg);outline:2px solid var(--vz-violet);outline-offset:-2px}
+.selected-chips .sel-chip{background:var(--vz-violet);color:white}
+.sel-chip em{color:#d9f99d}
+.chat-suggest .chipbtn:hover,.ai-chips .chipbtn:hover{background:var(--vz-violet);color:white}
+.progress i,.charbar i{background:var(--vz-violet)}
+.item:hover{border-color:var(--vz-violet)}
+.item.selected{border-color:var(--vz-violet);background:var(--bu-violet-bg)}
+h1,h2{letter-spacing:-.03em}
+@media(max-width:760px){
+  #bottomnav button.active{background:var(--vz-violet);color:white}
+  #bottomnav button.active .bn{background:#a3e635;color:#1a2e05}
+}
+nav button.active,#bottomnav button.active{background:var(--vz-violet)!important;color:white!important;font-weight:700}
+nav button.active .navicon{color:white}
+
+/* Palette v2 (2026-12-19, Asad ijazat: aur color use kar lo): coral pop add,
+   violet + lime + coral + cyan + pink, har rang ka ek matlab, solid blocks. */
+:root{--vz-coral:#ea580c;--vz-coral-bg:#ffedd5;--vz-coral-tx:#9a3412}
+.strip>div:nth-child(5),#dash-stats>div:nth-child(5),.an-kpis>div:nth-child(5){border-top-color:var(--vz-coral)}
+.chart .col:nth-child(5n) i,.bars i:nth-child(5n){background:var(--vz-coral)!important}
+.an-kpis>div{border-left:4px solid var(--vz-violet)}
+.an-kpis>div:nth-child(2){border-left-color:#84cc16}
+.an-kpis>div:nth-child(3){border-left-color:var(--vz-pink)}
+.an-kpis>div:nth-child(4){border-left-color:#06b6d4}
+.an-kpis>div:nth-child(5){border-left-color:var(--vz-coral)}
+.ai-assistant,.ask{border-left:4px solid var(--vz-coral)}
+.chat-suggest .chipbtn:nth-child(1),.ai-chips .chipbtn:nth-child(1){background:#ede9fe;color:#5b21b6}
+.chat-suggest .chipbtn:nth-child(2),.ai-chips .chipbtn:nth-child(2){background:#ecfccb;color:#3f6212}
+.chat-suggest .chipbtn:nth-child(3),.ai-chips .chipbtn:nth-child(3){background:#ffedd5;color:#9a3412}
+.chat-suggest .chipbtn:nth-child(4),.ai-chips .chipbtn:nth-child(4){background:#cffafe;color:#155e75}
+[data-theme="dark"] .chat-suggest .chipbtn:nth-child(1),[data-theme="dark"] .ai-chips .chipbtn:nth-child(1){background:#3b1d8f;color:#ede9fe}
+[data-theme="dark"] .chat-suggest .chipbtn:nth-child(2),[data-theme="dark"] .ai-chips .chipbtn:nth-child(2){background:#365314;color:#d9f99d}
+[data-theme="dark"] .chat-suggest .chipbtn:nth-child(3),[data-theme="dark"] .ai-chips .chipbtn:nth-child(3){background:#7c2d12;color:#fed7aa}
+[data-theme="dark"] .chat-suggest .chipbtn:nth-child(4),[data-theme="dark"] .ai-chips .chipbtn:nth-child(4){background:#164e63;color:#a5f3fc}
+.unread-dot{background:var(--vz-coral)}
+.badge.due,.tag.due{background:var(--vz-coral-bg);color:var(--vz-coral-tx)}
+[data-theme="dark"] .badge.due,[data-theme="dark"] .tag.due{background:#7c2d12;color:#fed7aa}

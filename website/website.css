@@ -306,3 +306,29 @@ input[type="search"]{border-radius:999px!important;padding-inline:18px}
 .btn:active{transform:scale(.97)}
 @media(max-width:760px){.demo-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}}
 @media(prefers-reduced-motion:reduce){.demo-tab,.btn{transition:none!important}}
+
+/* Vibrant Gen Z website (2026-12-19, Asad): BoardUI sense, rang tez, dull nahi */
+:root{--vz-violet:#6d28d9;--vz-pink:#db2777}
+:root[data-theme="light"]{--color-bg:#f4f2fb;--color-text:#14101f;--color-text-secondary:#3d3a52;
+  --color-text-muted:#4c4964;--color-border:#ddd6f3;--color-accent:#6d28d9;
+  --button-primary-bg:#6d28d9;--button-primary-bg-hover:#5b21b6;
+  --bu-violet-bg:#ede9fe;--bu-violet-tx:#5b21b6;--bu-green-bg:#ecfccb;--bu-green-tx:#3f6212;
+  --bu-amber-bg:#fef3c7;--bu-amber-tx:#92400e}
+:root[data-theme="dark"]{--color-bg:#100d1c;--color-surface:#1a1629;--color-text:#f5f3ff;
+  --color-text-secondary:#d6d0f2;--color-text-muted:#b8b0dd;--color-border:#372e57;
+  --color-accent:#c4b5fd;--button-primary-bg:#7c3aed;--button-primary-bg-hover:#8b5cf6}
+.demo-tab[aria-selected="true"],.demo-tab.active{background:var(--vz-violet);color:#fff;font-weight:700}
+.bar i{background:var(--vz-violet)!important}
+.bar i:nth-child(2n){background:#84cc16!important}
+.bar i:nth-child(3n){background:var(--vz-pink)!important}
+.bar i:nth-child(4n){background:#06b6d4!important}
+.rowitem:nth-child(1) h3::before{background:#ede9fe;color:#5b21b6;border-color:#c4b5fd}
+.rowitem:nth-child(2) h3::before{background:#ecfccb;color:#3f6212;border-color:#bef264}
+.rowitem:nth-child(3) h3::before{background:#fce7f3;color:#9d174d;border-color:#f9a8d4}
+.rowitem:nth-child(4) h3::before{background:#cffafe;color:#155e75;border-color:#67e8f9}
+.rowitem:nth-child(5) h3::before{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+.rowitem:nth-child(6) h3::before{background:#ede9fe;color:#5b21b6;border-color:#c4b5fd}
+.rowitem:nth-child(7) h3::before{background:#ecfccb;color:#3f6212;border-color:#bef264}
+h1,h2{letter-spacing:-.03em}
+.bar i:nth-child(5n){background:#ea580c!important}
+.rowitem:nth-child(3) h3::before{background:#ffedd5;color:#9a3412;border-color:#fdba74}
