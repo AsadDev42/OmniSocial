@@ -1072,7 +1072,8 @@ function renderDash(){
   const dateStr=new Date(karachiDate()+"T12:00:00Z").toLocaleString("en",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
   document.getElementById("dash-sub").textContent=dateStr+" — "+(
     counts.ready?plural(counts.ready,"post ready","posts ready")+" to publish or copy-paste.":
-    posts.length?plural(posts.length,"post","posts")+" in queue, none Ready yet.":
+    posts.length>counts.posted?plural(posts.length-counts.posted,"post","posts")+" waiting in the queue, none Ready yet.":
+    posts.length?"All "+plural(posts.length,"post is","posts are")+" marked Posted. Write the next one.":
     "No posts yet. Write the first one.");
   const connDone=backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount();
   /* Asad 2026-12-19: purane Today cards wapas — bara number,
@@ -1150,14 +1151,14 @@ function renderChart(elId){
     +'</tbody></table></details>';
 }
 const STATUS_ORDER={ready:0,review:1,draft:2,posted:3};
-function dayLabel(ds,tz){
+function dayLabel(ds,tz,keepDate){
   if(!ds)return "No date set";
   /* Cycle 22 (591): Aaj/Kal post ke timezone se hai, device se nahi */
   const t=todayInTz(tz||"Asia/Karachi");
   const tomorrow=addDaysISO(t,1); /* Cycle 33 (832) */
   if(ds===t)return "Today";if(ds===tomorrow)return "Tomorrow";
-  if(ds<t)return "Overdue";
-  return new Date(ds+"T00:00:00").toLocaleDateString("en",{weekday:"long",day:"numeric",month:"long"});
+  if(ds<t&&!keepDate)return "Overdue";
+  return new Date(ds+"T00:00:00").toLocaleDateString("en",ds<t?{weekday:"short",day:"numeric",month:"long",year:"numeric"}:{weekday:"long",day:"numeric",month:"long"});
 }
 function renderQueueChips(){
   const counts={draft:0,review:0,ready:0,posted:0};posts.forEach(p=>counts[p.status]++);
@@ -1248,7 +1249,7 @@ function renderPosts(){
     shownList.forEach(p=>{
       const key=groupKey(p); /* Cycle 19 (518) */
       if(key!==lastKey){lastKey=key;const n=list.filter(x=>(isOverduePost(x)?"past":(x.date||"none"))===key).length;
-        html+=`<div class="daygroup">${esc(dayLabel(key==="past"?"2000-01-01":p.date,p.timezone))}<span>${plural(n,"post","posts")}${p.date&&key!=="past"?" — "+esc(p.date):""}</span></div>`;}
+        html+=`<div class="daygroup">${esc(dayLabel(key==="past"?"2000-01-01":p.date,p.timezone,key!=="past"))}<span>${plural(n,"post","posts")}${p.date&&key!=="past"?" — "+esc(p.date):""}</span></div>`;}
       html+=postHTML(p,true);
     });
     document.getElementById("posts").innerHTML=html+moreHtml;
@@ -2954,11 +2955,82 @@ function sparkline(series,color){
   const c=esc(color||"var(--color-accent)"),last=pts.split(" ").pop().split(",");
   return `<svg class="spark" width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Followers chart, from ${fmtNum(vals[0])} to ${fmtNum(vals[vals.length-1])}"><polygon points="0,${h} ${pts} ${w},${h}" fill="${c}" opacity="0.14"/><polyline class="spark-line" points="${pts}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="${c}"/></svg>`;
 }
+
+/* Analytics, content side: what you actually posted, where and when, counted from your own queue (not platform reach) */
+let actSummary="";
+function paintActivity(){
+  const tot=document.getElementById("an-totals");if(!tot)return;
+  let box=document.getElementById("an-activity");
+  if(!box){
+    box=document.createElement("div");box.id="an-activity";
+    tot.before(box);
+    const h=document.createElement("div");h.id="an-acc-head";
+    h.innerHTML='<h2 class="sectitle">Account numbers</h2><p class="sub">Followers, reach and engagement you log per account, or load from a connected account.</p>';
+    tot.before(h);
+    const none=document.createElement("div");none.id="an-nonums";none.className="empty";none.hidden=true;
+    none.innerHTML='<b>No account numbers yet.</b> Log followers for one account and its growth, comparison and chart appear here.<div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args=\'[""]\'>Add first record</button></div>';
+    document.getElementById("an-cards").after(none);
+    const more=document.createElement("div");more.id="an-add-more";more.className="an-more";more.hidden=true;
+    more.innerHTML='<button type="button" class="ghost small" data-act="focusStatForm" data-ev="click" data-args=\'[""]\'>Add numbers for another platform</button>';
+    document.getElementById("an-cards").after(more);
+  }
+  const today=karachiDate(),days=analyticsRange||0;
+  const start=days?addDaysISO(today,-(days-1)):"";
+  const inWin=p=>p.date&&(!start||p.date>=start);
+  const done=posts.filter(p=>p.status==="posted"&&inWin(p)&&p.date<=today);
+  const sched=posts.filter(p=>(p.status==="ready"||p.status==="review")&&p.date&&p.date>=(start||"0000-01-01"));
+  const drafts=posts.filter(p=>p.status==="draft").length;
+  if(!done.length&&!sched.length&&!drafts){
+    actSummary="";
+    box.innerHTML='<h2 class="sectitle">Your posting</h2><div class="empty"><b>Nothing posted or scheduled yet.</b> Write a post and its activity, platform mix and best day show up here.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'["composer"]\'>Write a post</button></div></div>';
+    return;}
+  const dayN=d=>Math.round((Date.parse(d+"T00:00:00Z")-Date.parse(today+"T00:00:00Z"))/864e5);
+  const weekly=!days;
+  const first=weekly?(posts.filter(p=>p.date).map(p=>p.date).sort()[0]||today):start;
+  const endD=addDaysISO(today,6);
+  const buckets=[];
+  if(!weekly){for(let d=start;d<=endD&&buckets.length<60;d=addDaysISO(d,1))buckets.push({from:d,to:d,label:d.slice(5),done:0,sched:0});}
+  else{const dow=(new Date(first+"T00:00:00Z").getUTCDay()+6)%7;let d=addDaysISO(first,-dow);
+    const lastWeek=addDaysISO(endD,-((new Date(endD+"T00:00:00Z").getUTCDay()+6)%7));
+    const n=Math.min(26,Math.round(dayN(lastWeek)/7-dayN(d)/7)+1);d=addDaysISO(lastWeek,-(n-1)*7);
+    for(let i=0;i<n;i++){buckets.push({from:d,to:addDaysISO(d,6),label:d.slice(5),done:0,sched:0});d=addDaysISO(d,7);}}
+  const put=(p,k)=>{const b=buckets.find(x=>p.date>=x.from&&p.date<=x.to);if(b)b[k]++;};
+  done.forEach(p=>put(p,"done"));sched.forEach(p=>put(p,"sched"));
+  actSummary=done.length+" posted and "+sched.length+" scheduled"+(days?" in the last "+days+" days":"")+".";
+  const maxB=Math.max(1,...buckets.map(b=>b.done+b.sched));
+  const byPlat={};done.concat(sched).forEach(p=>{byPlat[p.platform]=(byPlat[p.platform]||0)+1;});
+  const plat=Object.entries(byPlat).sort((a,b)=>b[1]-a[1]).slice(0,8),maxP=plat.length?plat[0][1]:1;
+  const names=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],byDow=[0,0,0,0,0,0,0];
+  done.forEach(p=>{byDow[(new Date(p.date+"T00:00:00Z").getUTCDay()+6)%7]++;});
+  const bestDow=Math.max(...byDow),bestDay=bestDow>0?names[byDow.indexOf(bestDow)]:"";
+  const postedDays=new Set(posts.filter(p=>p.status==="posted"&&p.date&&p.date<=today).map(p=>p.date));
+  let streak=0,d=postedDays.has(today)?today:addDaysISO(today,-1);while(d&&postedDays.has(d)&&streak<3650){streak++;d=addDaysISO(d,-1);}
+  const spanDays=days||Math.max(7,-dayN(first)+1),perWeek=Math.round(done.length/(spanDays/7)*10)/10;
+  const nextUp=sched.filter(p=>p.date>=today).sort((a,b)=>(a.date+(a.time||""))<(b.date+(b.time||""))?-1:1)[0];
+  box.innerHTML=`<h2 class="sectitle">Your posting</h2>
+    <p class="sub">Counted from your own queue. Reach and likes come from the account numbers below.</p>
+    <div class="strip an-kpis an-act-kpis">
+      <div><div class="n">${fmtNum(done.length)}</div><div class="l">Posted${days?" in "+days+" days":""}</div></div>
+      <div><div class="n">${fmtNum(sched.length)}</div><div class="l">Scheduled or in review</div></div>
+      <div><div class="n">${fmtNum(drafts)}</div><div class="l">Drafts</div></div>
+      <div><div class="n">${done.length?perWeek:"0"}</div><div class="l">Posts per week</div></div>
+    </div>
+    <div class="an-act-grid">
+      <div class="panel an-act-chart"><div class="title an-title">${weekly?"Posts per week":"Posts per day"}</div>
+        <div class="an-bars" role="img" aria-label="${weekly?"Posts per week":"Posts per day"}: ${buckets.filter(b=>b.done+b.sched).map(b=>b.label+" "+b.done+" posted, "+b.sched+" scheduled").join("; ")||"no posts"}">
+        ${buckets.map((b,bi)=>`<div class="abar${b.from<=today&&b.to>=today?" now":""}" title="${esc(b.label)}: ${b.done} posted, ${b.sched} scheduled"><span class="astk"><i class="s" data-dyn="height:${Math.round(b.sched/maxB*100)}%"></i><i class="d" data-dyn="height:${Math.round(b.done/maxB*100)}%"></i></span>${buckets.length<=14||bi%7===0?`<span class="ak">${esc(b.label)}</span>`:'<span class="ak"></span>'}</div>`).join("")}</div>
+        <p class="legend"><span class="lg d"></span>Posted <span class="lg s"></span>Scheduled</p></div>
+      <div class="panel an-act-plat"><div class="title an-title">By platform</div>
+        ${plat.length?plat.map(([n,c])=>`<div class="rowbar"><span class="rn">${platChip(n)}${esc(n)}</span><span class="rt"><i data-dyn="width:${Math.round(c/maxP*100)}%"></i></span><b>${fmtNum(c)}</b></div>`).join(""):'<p class="sub">No dated posts in this range.</p>'}
+        <p class="sub an-facts">${bestDay?"Most posts go out on <b>"+bestDay+"</b>. ":""}${streak?"Posting streak: <b>"+streak+(streak===1?" day":" days")+"</b>. ":""}${nextUp?"Next up: "+esc(nextUp.platform)+" on "+esc(nextUp.date)+(nextUp.time?" at "+esc(nextUp.time):"")+".":""}</p></div>
+    </div>`;
+}
 function renderAnalytics(){
   const rows=statsInRange();
   const cardsEl=document.getElementById("an-cards"),totEl=document.getElementById("an-totals"),
         detEl=document.getElementById("an-detail"),cmpEl=document.getElementById("an-compare");
   if(!cardsEl)return;
+  paintActivity();
   // Cycle 7 (215): card platform+account ka hai, 4 Instagram accounts
   // aik series mein nahi ghultay
   const data=[];
@@ -3000,13 +3072,17 @@ function renderAnalytics(){
     +(staleCount?`<div><div class="n">${staleCount}</div><div class="l">Older records, not in totals</div></div>`:"");
   const insEl=document.getElementById("an-insight");
   if(insEl){const live=data.filter(x=>x.latest&&!x.stale);
-    if(!live.length)insEl.innerHTML="<b>Start with one account.</b><span>Log its followers below — growth and your top platform show here.</span>";
+    if(!live.length)insEl.innerHTML=actSummary?"<b>"+actSummary+"</b><span>Log followers for one account below to add growth and your top platform.</span>":"<b>Start with one account.</b><span>Log its followers below — growth and your top platform show here.</span>";
     else{const top=live.slice().sort((a,b)=>b.latest.followers-a.latest.followers)[0];
       const grow=live.filter(x=>x.growth&&x.growth.diff>0).sort((a,b)=>b.growth.diff-a.growth.diff)[0];
       const rate=tot("reach")>0?Math.round(tot("engagement")/tot("reach")*1000)/10:null;
       insEl.innerHTML=`<b>${esc(top.def.name)} has the most followers in the latest records: ${fmtNum(top.latest.followers)}.</b><span>${grow?esc(grow.def.name)+" grew most since its previous record, +"+fmtNum(grow.growth.diff)+". ":""}${rate!==null?"Engagement is "+rate+"% of reach across the latest records.":""}</span>`;}}
   const cardOrder=data.slice().sort((a,b)=>(b.latest&&!b.stale?1:0)-(a.latest&&!a.stale?1:0)||(b.latest?b.latest.followers:-1)-(a.latest?a.latest.followers:-1));
-  const visibleCards=cardOrder;cardsEl.innerHTML=visibleCards.map(({def,account,key,series,latest,growth,stale})=>{
+  /* Only platforms with numbers get a card; 37 empty "Add numbers" cards said nothing */
+  const visibleCards=cardOrder.filter(x=>x.latest);
+  const addMore=document.getElementById("an-add-more");if(addMore)addMore.hidden=!visibleCards.length;
+  const noNums=document.getElementById("an-nonums");if(noNums)noNums.hidden=!!visibleCards.length;
+  cardsEl.innerHTML=visibleCards.map(({def,account,key,series,latest,growth,stale})=>{
     const sel=analyticsPlatform===key;
     if(!latest)return `<button type="button" class="an-card an-empty" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
       <span class="pname">${platChip(def.name)}${esc(def.name)}${account?" — "+esc(account):""}</span>
@@ -3072,7 +3148,7 @@ function renderAnalyticsAccountSelect(keep){
 }
 window.__renderAnalyticsAccount=renderAnalyticsAccountSelect;
 function focusStatForm(platform){
-  const sel=document.getElementById("a-platform");if(sel)sel.value=platform;
+  const sel=document.getElementById("a-platform");if(sel&&platform)sel.value=platform;
   renderAnalyticsAccountSelect(false);
   const f=document.getElementById("a-followers");
   if(f){f.scrollIntoView({behavior:"smooth",block:"center"});f.focus({preventScroll:true});}
@@ -5053,25 +5129,26 @@ async function discardDraft(){
   renderPlatformChips();updateCount();renderPreview();toast("Draft discarded");
 }
 function analyticsReportMD(){
-  const rows=statsInRange();if(!rows.length)return "";
+  const rows=statsInRange();paintActivity();if(!rows.length&&!actSummary)return "";
   const groups=new Map();
   rows.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(r=>{const k=r.platform+"\u0000"+(r.account||"");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
   const sum=(a,f)=>a.reduce((t,x)=>t+(Number(x[f])||0),0);
   const lines=["# OmniSocial analytics report","",
     "Range: "+(analyticsRange?"last "+analyticsRange+" days":"all records")+". Generated "+karachiDate()+". "+plural(rows.length,"record","records")+".","",
-    "| Platform | Account | Records | Followers now | Change | Reach | Engagement | Posts |","| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"];
+    ...(actSummary?["## Posting","",actSummary+" Counted from the OmniSocial queue.",""]:[]),
+    ...(rows.length?["## Account numbers","","| Platform | Account | Records | Followers now | Change | Reach | Engagement | Posts |","| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"]:[])];
   groups.forEach((a,k)=>{const [plat,acc]=k.split("\u0000");const ch=a[a.length-1].followers-a[0].followers;
     lines.push("| "+[plat,acc||"-",a.length,fmtNum(a[a.length-1].followers),(ch>0?"+":"")+fmtNum(ch),fmtNum(sum(a,"reach")),fmtNum(sum(a,"engagement")),fmtNum(sum(a,"posts_count"))].join(" | ")+" |");});
   lines.push("","Numbers are the records you logged in OmniSocial or refreshed from a connected backend.");
   return lines.join("\n")+"\n";
 }
 function exportAnalyticsReport(){
-  const md=analyticsReportMD();if(!md)return toast("Add a record first to build a report");
+  const md=analyticsReportMD();if(!md)return toast("Post or log a record first to build a report");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));
   a.download="omnisocial-analytics-report.md";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Report saved as Markdown");
 }
 function printAnalytics(){
-  if(!statsInRange().length)return toast("Add a record first to print a report");
+  paintActivity();if(!statsInRange().length&&!actSummary)return toast("Post or log a record first to print a report");
   toast("In the print window choose Save as PDF");setTimeout(()=>window.print(),350);
 }
 function openCompetitorAI(){const d=document.getElementById("comp-ai-dialog");if(!d)return;
