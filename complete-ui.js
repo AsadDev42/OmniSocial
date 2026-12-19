@@ -10,7 +10,7 @@
   var TABS = [
     ["analytics","Live Analytics"],["connect","Connect All"],["inbox","DM Inbox"],["comments","Comments"],
     ["whatsapp","WhatsApp Premium"],["competitors","AI Competitors"],["team","Team Roles"],
-    ["approvals","Approvals"],["reports","Reports"],["listening","Listening"],["ai","Own AI"],["mcp","MCP Control"]
+    ["approvals","Approvals"],["reports","Reports"],["email","Email"],["listening","Listening"],["ai","Own AI"],["mcp","MCP Control"]
   ];
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function api(path, opts) {
@@ -161,7 +161,23 @@
       row.append(email, role, invite); box.append(row);
     },
     approvals: function (box) {
-      empty(box,"Multi-level approval, hard gate","Editor → Admin → Client, in order. A post cannot publish until every level approves. Client reviewers decide from a no-login share link.");
+      box.innerHTML = "<p class='oc-note'>Multi-level approval, hard gate. Ordered (Editor → Admin → Client) ya parallel quorum. Approve, changes request ya reject — post tab tak publish nahi hoga jab tak approval complete na ho. Client no-login share link se decide karta hai, edit par approval reset ho jata hai.</p>";
+      var grid = el("div","oc-grid"); box.append(grid);
+      [["Ordered chain","Ek ke baad ek approver. Bari se pehle koi decide nahi kar sakta."],
+       ["Parallel + quorum","Sab ek saath review, maslan 3 mein se 2 approve = pass."],
+       ["Changes requested","Approver comment ke saath wapas bhejta hai, author fix karke dobara bhejta hai."],
+       ["Delegate","Approver apni bari kisi aur ko de sakta hai, audit trail ke saath."],
+       ["Client share link","Token wala link, 7 din expiry, bina login approve/reject."],
+       ["Reminders + expiry","24 ghante pending ho to email reminder, 72 ghante par expire."]
+      ].forEach(function(x){ card(grid,x[0],x[1]); });
+      var row=el("div","oc-row");
+      var title=el("input","oc-input"); title.placeholder="Post title";
+      var mode=el("select","oc-input"); mode.innerHTML="<option>ordered</option><option>parallel</option>";
+      var btn=el("button","oc-btn","Request approval");
+      var out=el("div","oc-list");
+      btn.onclick=function(){ api("/api/complete/approvals",{method:"POST",body:JSON.stringify({post:{id:"draft",title:title.value||"Untitled"},mode:mode.value,chain:[{role:"editor"},{role:"admin"},{role:"client"}]})})
+        .then(function(d){ out.innerHTML=""; card(out,d.ok?("Approval pending — next: "+d.state.nextApprover):"Backend needed",d.ok?("Share token: "+d.approval.shareToken+" · expires "+d.state.expiresAt.slice(0,10)):(d.message||"Deploy backend to run approvals.")); }); };
+      row.append(title,mode,btn); box.append(row,out);
     },
     reports: function (box) {
       box.innerHTML = "";
@@ -174,6 +190,30 @@
         .then(function(d){ btn.textContent = d.ok ? ("Scheduled ✓ next " + d.schedule.nextRunAt.slice(0,10)) : (d.message || "Backend needed"); }); };
       row.append(email, cadence, btn); box.append(row);
       card(box,"Branded / white-label","Reports carry your logo and colors. PDF, CSV, Excel and PowerPoint exports stay available for download.");
+    },
+    email: function (box) {
+      box.innerHTML = "<p class='oc-note'>Automated emails sign-in email par jati hain: post scheduled/published/failed, comment, DM, payment, onboarding, account connected thank-you, team invite, approval, report ready, plan limits, WhatsApp aur security.</p>";
+      var list = el("div","oc-list"); box.append(list);
+      empty(list,"Loading email templates…","");
+      api("/api/complete/email/catalog").then(function(d){
+        if(!d.ok) return empty(list,"Email templates backend se load honge",d.message||"Deploy backend + SMTP/Resend mailer to send. Templates code mein ready hain.");
+        list.innerHTML="";
+        var cats={}; d.templates.forEach(function(t){ (cats[t.category]=cats[t.category]||[]).push(t); });
+        Object.keys(cats).forEach(function(c){
+          card(list,c+(d.lockedOn.includes(c)?" (always on)":""),cats[c].map(function(t){return t.id+" — "+t.subjectExample;}).join("\n"));
+        });
+        var row=el("div","oc-row");
+        var to=el("input","oc-input"); to.placeholder="your sign-in email"; to.type="email";
+        var sel=el("select","oc-input"); sel.innerHTML=d.templates.map(function(t){return "<option>"+t.id+"</option>";}).join("");
+        var prev=el("button","oc-btn ghost","Preview");
+        var out=el("div","oc-list");
+        prev.onclick=function(){ api("/api/complete/email/preview",{method:"POST",body:JSON.stringify({template:sel.value,data:{name:"Asad",platform:"Instagram"}})})
+          .then(function(r){ out.innerHTML=""; if(r.ok) card(out,r.subject,r.text); }); };
+        var test=el("button","oc-btn","Send test email");
+        test.onclick=function(){ api("/api/complete/email/test",{method:"POST",body:JSON.stringify({to:to.value,template:sel.value})})
+          .then(function(r){ test.textContent=r.sent?"Sent ✓":(r.message||"Mailer not connected"); }); };
+        row.append(to,sel,prev,test); box.append(row,out);
+      });
     },
     listening: function (box) {
       empty(box,"Social listening","Brand and keyword mentions with sentiment and spike alerts. Backend poller is ready; connect provider keys at deploy for continuous monitoring.");

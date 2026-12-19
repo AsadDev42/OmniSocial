@@ -234,6 +234,69 @@ function completeRouter(deps = {}) {
     s.nextRunAt = nextRun(s);
     res.json({ ok:true, schedule:s, note:"Sending runs from scheduler + mailer at deploy." });
   });
+  // ---- Automated email feature: catalog, preview, test, preferences ----
+  const Email = require("./email-templates");
+  r.get("/email/catalog", (_req, res) => res.json({ ok:true, count:Email.catalog().length,
+    categories:Email.CATEGORIES, lockedOn:Email.LOCKED_ON, templates:Email.catalog(),
+    note:"Notifications go to the sign-in email. Sending needs SMTP/Resend mailer at deploy." }));
+  r.post("/email/preview", (req, res) => {
+    const r2 = Email.render(req.body?.template, req.body?.data || {});
+    res.status(r2.ok ? 200 : 400).json(r2);
+  });
+  r.post("/email/test", async (req, res) => {
+    const to = req.body?.to || req.user?.email;
+    res.json(await Email.sendEmail(deps.mailer, { to, template:req.body?.template || "welcome",
+      data:{ name:req.user?.name, ...(req.body?.data || {}) }, prefs:req.body?.prefs }));
+  });
+  r.get("/email/preferences", (req, res) => res.json({ ok:true,
+    preferences:{ ...Email.defaultPreferences(), ...(req.user?.emailPrefs || {}) }, lockedOn:Email.LOCKED_ON }));
+  r.post("/email/preferences", (req, res) => {
+    const prefs = { ...Email.defaultPreferences(), ...(req.body?.preferences || {}) };
+    for (const c of Email.LOCKED_ON) prefs[c] = true; // security + billing always on
+    res.json({ ok:true, preferences:prefs, note:"Save on user record at deploy (db dep)." });
+  });
+  r.post("/reports/dispatch-due", guard("reports:*"), async (req, res) => {
+    res.json(await Email.dispatchDueReportEmails(req.body?.schedules || [],
+      { mailer:deps.mailer, buildReport:deps.buildReport, nextRun }));
+  });
+  // ---- Approval workflow complete: ordered/parallel, quorum, delegate, share ----
+  const Approval = require("./approval-workflow");
+  const approvals = deps.approvals || new Map();
+  r.post("/approvals", guard("approvals:request"), async (req, res) => {
+    const a = Approval.createApproval(req.body?.post || {}, req.body || {});
+    approvals.set(a.id, a);
+    const st = Approval.state(a);
+    if (st.nextApprover && deps.mailer) { /* email hook at deploy */ }
+    res.json({ ok:true, approval:a, state:st,
+      emailEvent: st.status === "pending" ? "approval_requested" : null });
+  });
+  r.get("/approvals/:id", (req, res) => {
+    const a = approvals.get(req.params.id);
+    if (!a) return res.status(404).json({ ok:false, code:"not_found" });
+    res.json({ ok:true, approval:a, state:Approval.state(a), reminderDue:Approval.reminderDue(a) });
+  });
+  r.post("/approvals/:id/decide", guard("approvals:decide"), (req, res) => {
+    const a = approvals.get(req.params.id);
+    if (!a) return res.status(404).json({ ok:false, code:"not_found" });
+    const out = Approval.decide(a, { userId:req.user?.id, role:req.user?.role, ...(req.body || {}) });
+    res.status(out.ok ? 200 : 409).json(out);
+  });
+  r.post("/approvals/:id/delegate", (req, res) => {
+    const a = approvals.get(req.params.id);
+    if (!a) return res.status(404).json({ ok:false, code:"not_found" });
+    res.json(Approval.delegate(a, { fromUserId:req.user?.id, toUserId:req.body?.toUserId }));
+  });
+  r.post("/approvals/:id/comment", (req, res) => {
+    const a = approvals.get(req.params.id);
+    if (!a) return res.status(404).json({ ok:false, code:"not_found" });
+    res.json(Approval.addComment(a, { by:req.user?.id || req.user?.role, text:req.body?.text }));
+  });
+  r.post("/approvals/:id/share-decide", (req, res) => { // client no-login link
+    const a = approvals.get(req.params.id);
+    if (!Approval.shareValid(a, req.body?.token))
+      return res.status(403).json({ ok:false, code:"share_expired_or_invalid" });
+    res.json(Approval.decide(a, { role:"client", decision:req.body?.decision, comment:req.body?.comment }));
+  });
   r.post("/listening/score", (req, res) =>
     res.json({ ok:true, mentions:(req.body?.mentions || []).map(m => ({ ...m, ...scoreMention(m.text) })) }));
   return r;

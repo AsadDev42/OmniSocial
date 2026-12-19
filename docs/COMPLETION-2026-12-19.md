@@ -69,3 +69,38 @@ live-analytics, meta-inbox, notifications-mailer). Missing dep =
 - Comments unified like DM: `/comments/all` + `/comments/reply`, Comments tab —
   YouTube, Instagram, Facebook, TikTok, X and every platform in one place.
 - Tests now 11/11.
+
+## Email feature (Asad, 2026-12-19 05:03 PKT)
+- `backend/src/email-templates.js` — 39 automated email templates, 8 categories:
+  onboarding (welcome, verify, step reminder, account connected thank-you,
+  disconnected, reconnect needed), posts (scheduled, published, failed,
+  reminder, queue empty, best-time tip), engagement (comment, DM, mention,
+  listening alert), team (approval requested/decided, invite, member joined,
+  role changed, client share), reports (report ready, report scheduled,
+  analytics digest, competitor alert), billing (payment success/failed/
+  missing, plan upgraded, plan limit, trial ending, invoice), WhatsApp
+  (connected, human needed, daily limit), security (new sign-in, password
+  changed, password reset).
+- All go to the sign-in email. Preferences per category; security + billing
+  always on. Endpoints: `/email/catalog`, `/email/preview`, `/email/test`,
+  `/email/preferences`, `/reports/dispatch-due` (scheduled report email).
+- Frontend: Email tab (13th tab) — catalog by category, preview, send test.
+- Honest: sending needs SMTP/Resend mailer env at deploy; without it the API
+  returns `not_connected` with preview — never fake "sent".
+- Tests now 13/13.
+
+## Open-source check + approval workflow (Asad, 2026-12-19)
+- Checked GitHub free/open-source schedulers: Postiz gitroomhq/postiz-app
+  (~44k stars, AGPL-3.0), Mixpost inovector/mixpost (~4k, MIT Lite; approval
+  is paid Pro), TryPost (AGPL-3.0, approval built in).
+- Licence respect: AGPL code NOT copied into OmniSocial (copying would force
+  OmniSocial itself open-source under AGPL). Mixpost MIT code is PHP/Laravel
+  and its approval flow is not in the free edition. Pattern learned, code
+  written original.
+- `backend/src/approval-workflow.js` — complete approval: ordered chain
+  (turn enforced), parallel + quorum, approve/reject/changes-requested with
+  comments, delegate, client no-login share token (7-day expiry), 72h expiry,
+  24h email reminder due, edit invalidates approvals, full audit trail.
+  Endpoints `/approvals`, `/approvals/:id`, `/decide`, `/delegate`,
+  `/comment`, `/share-decide`. Approvals tab rebuilt functional.
+- Tests now 14/14.

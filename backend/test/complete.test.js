@@ -80,3 +80,69 @@ test("competitor layout: top5 accounts, mixed content from all", () => {
   assert.strictEqual(l.top5.length,5); assert.strictEqual(l.top5[0].name,"c99");
   assert.strictEqual(l.mixedCount,4000); assert.strictEqual(l.mixedContent[0].engagement,3999);
 });
+
+test("email templates: all Asad categories drafted, render + honest send", async () => {
+  const E = require("../src/email-templates");
+  const ids = E.catalog().map(t => t.id);
+  for (const id of ["welcome","account_connected","post_scheduled","post_published","post_failed",
+    "comment_received","dm_received","payment_success","payment_failed","payment_missing",
+    "team_invite","approval_requested","report_ready","report_scheduled","plan_limit_reached",
+    "whatsapp_connected","security_new_signin","password_reset"])
+    assert.ok(ids.includes(id), id);
+  assert.ok(ids.length >= 30, "count " + ids.length);
+  const r = E.render("account_connected", { name:"Asad", platform:"Instagram", handle:"@x" });
+  assert.ok(r.ok && /Thank you/.test(r.subject) && /Instagram/.test(r.text) && r.html.includes("Connect") === false);
+  assert.strictEqual(E.render("nope").ok, false);
+  const noMailer = await E.sendEmail(null, { to:"a@b.c", template:"welcome" });
+  assert.strictEqual(noMailer.code, "not_connected"); // honest, not fake sent
+  let sent = null;
+  const ok = await E.sendEmail(async m => { sent = m; return { id:"1" }; },
+    { to:"a@b.c", template:"payment_missing", prefs:{ billing:false } });
+  assert.ok(ok.sent && sent.subject.length > 5); // billing locked on
+  const skipped = await E.sendEmail(async () => ({}),
+    { to:"a@b.c", template:"dm_received", prefs:{ engagement:false } });
+  assert.ok(skipped.skipped);
+});
+test("scheduled report email dispatch: due only, honest without mailer", async () => {
+  const E = require("../src/email-templates");
+  const out = await E.dispatchDueReportEmails(
+    [{id:1,enabled:true,email:"a@b.c",cadence:"weekly",nextRunAt:"2026-12-19T07:00:00Z"},
+     {id:2,enabled:true,email:"a@b.c",cadence:"weekly",nextRunAt:"2026-12-26T07:00:00Z"}],
+    { mailer:null, now:new Date("2026-12-19T08:00:00Z"), nextRun:C.nextRun });
+  assert.strictEqual(out.due,1);
+  assert.strictEqual(out.dispatched[0].code,"not_connected");
+  assert.ok(out.dispatched[0].nextRunAt.startsWith("2026-12-26"));
+});
+
+test("approval workflow complete: ordered, quorum, changes, delegate, share, edit-reset", () => {
+  const A = require("../src/approval-workflow");
+  const a = A.createApproval({ id:"p1", title:"Launch" }, { chain:[{role:"editor"},{role:"admin"},{role:"client"}] });
+  assert.strictEqual(A.state(a).nextApprover, "editor");
+  assert.strictEqual(A.decide(a, { role:"admin", decision:"approved" }).code, "not_your_turn");
+  assert.ok(A.decide(a, { role:"editor", decision:"approved" }).ok);
+  assert.ok(A.decide(a, { role:"admin", decision:"changes_requested", comment:"Fix headline" }).ok);
+  assert.strictEqual(A.state(a).status, "changes_requested");
+  assert.strictEqual(A.state(a).publishable, false);
+  A.invalidateOnEdit(a, 2);
+  assert.strictEqual(A.state(a).status, "pending");
+  assert.strictEqual(A.state(a).approved, 0);
+  // parallel quorum 2 of 3
+  const b = A.createApproval({ id:"p2" }, { mode:"parallel", quorum:2,
+    chain:[{userId:"u1"},{userId:"u2"},{userId:"u3"}] });
+  A.decide(b, { userId:"u1", decision:"approved" });
+  assert.strictEqual(A.state(b).publishable, false);
+  A.decide(b, { userId:"u2", decision:"approved" });
+  assert.strictEqual(A.state(b).publishable, true);
+  // delegate + share link + expiry
+  const c = A.createApproval({ id:"p3" }, { chain:[{userId:"u1"},{role:"client"}] });
+  assert.ok(A.delegate(c, { fromUserId:"u1", toUserId:"u9" }).ok);
+  assert.ok(A.decide(c, { userId:"u9", decision:"approved" }).ok);
+  assert.ok(A.shareValid(c, c.shareToken));
+  assert.strictEqual(A.shareValid(c, "wrong"), false);
+  assert.ok(A.decide(c, { role:"client", decision:"approved" }).ok);
+  assert.strictEqual(A.state(c).status, "approved");
+  const d = A.createApproval({ id:"p4" }, { chain:[{role:"editor"}], expiresInHours:1,
+    now:new Date("2026-12-19T00:00:00Z") });
+  assert.strictEqual(A.state(d, new Date("2026-12-19T02:00:00Z")).status, "expired");
+  assert.ok(A.reminderDue(d, new Date("2026-12-19T00:30:00Z")) === false);
+});
