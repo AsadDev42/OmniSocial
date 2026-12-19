@@ -3299,3 +3299,65 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .ad-tabs .chipbtn:not([aria-pressed="true"]):hover{background-color:var(--ui-tint,rgba(109,40,217,.08));color:var(--color-text)}
 @media(max-width:560px){.ad-log .loggrid{grid-template-columns:minmax(0,1fr)}.ad-log>:not(summary){margin-inline:16px}.ad-log>summary{padding:16px}}
 .ad-log .loggrid .dp-wrap{display:flex;width:100%}
+
+/* ===== Accounts: summary tiles, one compact list, quiet status ===== */
+.acc-dash,.conn-dash .ad-kpis{margin:var(--space-4) 0}
+.conn-dash .ad-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+#s-accounts .toolbar{align-items:center}
+#s-accounts .toolbar #add-account-btn{margin-inline-start:auto;order:5}
+#acc-add{margin:0 0 var(--space-4)}
+#acc-add>summary{display:none}
+#acc-add[open]{padding:16px 20px;border:1px solid var(--color-border);border-radius:16px;background:var(--color-surface)}
+#acc-add:not([open])>*{display:none}
+#accounts.list,#connect-list.list{display:block;padding:0;border:1px solid var(--color-border);border-radius:16px;background:var(--color-surface);overflow:hidden}
+#accounts .empty,#connect-list .empty{margin:16px}
+.acc-row{display:grid;grid-template-columns:minmax(220px,1.3fr) 150px minmax(140px,1fr) auto;gap:12px 16px;align-items:center;padding:10px 16px;border-top:1px solid var(--color-border);min-height:56px;transition:background-color .15s ease}
+.acc-row:first-child,.conn-group+.acc-row{border-top:0}
+.acc-row:hover{background:var(--ui-tint,rgba(109,40,217,.04))}
+.acc-id{display:flex;align-items:center;gap:12px;min-width:0}
+.acc-t{display:grid;min-width:0;line-height:1.3}
+.acc-t b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc-t span{font-size:13px;color:var(--color-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc-t span.ph{color:var(--color-text-muted);font-style:normal}
+.acc-st{display:grid;gap:2px;font-size:13px}
+.acc-st small{font-size:12px;color:var(--color-text-muted)}
+.st{display:inline-flex;align-items:center;gap:8px;color:var(--color-text-secondary);white-space:nowrap}
+.st i{width:8px;height:8px;border-radius:50%;background:var(--color-text-muted);flex:none}
+.st.ok{color:var(--color-success,#1a7f4b)}.st.ok i{background:var(--color-success,#1a7f4b)}
+.st.warn{color:var(--color-warning,#9a5b00)}.st.warn i{background:var(--color-warning,#b45309)}
+.acc-note .note-input{width:100%;border-color:transparent;background:transparent;min-height:36px;font-size:13px;padding:0 10px;border-radius:8px}
+.acc-note .note-input:hover{border-color:var(--color-border)}
+.acc-note .note-input:focus{border-color:var(--color-accent);background:var(--color-surface)}
+.acc-sub{font-size:13px;color:var(--color-text-muted);line-height:1.4}
+.acc-row .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap}
+.acc-row .acts .danger{background:transparent;border-color:transparent;color:var(--color-danger,#b42318)}
+.acc-row .acts .danger:hover{background:rgba(180,35,24,.08);border-color:transparent}
+.acc-row .acts .go{border-color:color-mix(in srgb,var(--color-accent) 45%,transparent);color:var(--color-accent-hover,var(--color-accent))}
+.acc-row .acts .go:hover{background:var(--color-accent);color:var(--color-on-accent,#fff)}
+.conn-group{display:flex;align-items:center;gap:8px;padding:12px 16px 8px;font-size:12px;font-weight:600;letter-spacing:0;color:var(--color-text-secondary);background:var(--color-surface-deep,transparent);border-top:1px solid var(--color-border);text-transform:none}
+.conn-group:first-child{border-top:0}
+.conn-group span{font-weight:500;color:var(--color-text-muted)}
+.conn-links.panel{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0;border:0;background:transparent;box-shadow:none;margin:0 0 var(--space-4)}
+.conn-links .fwmed,.conn-links .statusline{display:none}
+.conn-links .row{margin:0;gap:8px}
+.conn-bar{display:block;height:6px;border-radius:3px;background:var(--color-surface-2,rgba(109,40,217,.1));overflow:hidden;margin-top:6px}
+.conn-bar i{display:block;height:100%;background:var(--color-accent);border-radius:3px}
+#s-accounts .acc-switch,#s-connect .acc-switch{margin:var(--space-2) 0 var(--space-4)}
+@media(max-width:900px){.acc-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id st" "note note" "acts acts"}.acc-row .acc-id{grid-area:id}.acc-row .acc-st{grid-area:st;justify-items:end}.acc-row .acc-note{grid-area:note}.acc-row .acts{grid-area:acts;justify-content:flex-start}.conn-dash .ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#s-accounts .toolbar #add-account-btn{order:0;margin-inline-start:0;width:100%}.acc-row .acc-sub:empty{display:none}}
+.acc-row{grid-template-columns:minmax(220px,1.3fr) 150px minmax(140px,1fr) 212px}
+#acc-add:not([open]){display:none}
+#accounts .acc-row .acts .ghost,#connect-list .acc-row .acts .ghost,#connect-list .acc-row .acts .btn{min-height:34px;height:34px;padding:0 12px;font-size:13px;font-weight:500;box-shadow:none}
+#accounts .acc-row .acts .danger,#connect-list .acc-row .acts .danger{background:transparent;border-color:transparent;color:var(--color-danger,#b42318)}
+#accounts .acc-row .acts .danger:hover,#connect-list .acc-row .acts .danger:hover{background:rgba(180,35,24,.08)}
+@media(max-width:900px){.acc-row{grid-template-columns:minmax(0,1fr) auto}}
+#accounts .acc-row .acts .danger,#connect-list .acc-row .acts .danger{border-color:transparent!important;background:transparent!important}
+#accounts .acc-row .acts .danger:hover,#connect-list .acc-row .acts .danger:hover{background:var(--role-danger-bg)!important}
+#connect-list .conn-group{margin:0}
+.conn-links .row .ghost{min-height:34px;height:34px;padding:0 12px;font-size:13px;font-weight:500}
+@media(max-width:900px){.acc-row{grid-template-areas:"id st" "note acts";gap:4px 12px;padding:12px 16px}.acc-row .acts{gap:4px}.acc-row .acc-note{min-width:0}.acc-row .acc-note .note-input{min-height:34px;height:34px}}
+@media(max-width:560px){#accounts .acc-row .acts .ghost,#connect-list .acc-row .acts .ghost,#connect-list .acc-row .acts .btn{padding:0 10px}.conn-row{grid-template-areas:"id st" "note acts"}.conn-row .acc-sub{font-size:12px}}
+@media(max-width:560px){#accounts .st.off{font-size:0;gap:0}#accounts .st.off i{width:10px;height:10px}.acc-row .acc-st{align-self:start;padding-top:6px}}
+#accounts .acc-note .note-input{background-color:transparent}
+#accounts .acc-note .note-input:focus{background-color:var(--color-surface)}
+@media(max-width:560px){.acc-t b{white-space:normal;overflow-wrap:anywhere}}

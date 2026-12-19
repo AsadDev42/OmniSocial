@@ -31,6 +31,7 @@
   active weekday and posting streak, counted from the queue. The 37 empty
   "Add numbers" platform cards are gone; only platforms with numbers get a
   card, and the report and print include the posting summary.
+- Accounts is a summary plus one compact list instead of 22 large cards: four tiles (accounts, connected, not connected, need a handle), a single Add accounts button, one row per account with a quiet status dot, an always-editable note and Open, Edit and Delete. The Connect a platform tab has the same tiles with a progress bar and a compact list grouped by status with outline Connect buttons.
 - Analytics is now a real dashboard: insight line, four KPI tiles with change versus the previous period (or since the first record), a switchable trend chart (Followers, Reach, Engagement, Posts), accounts ranked by followers (click one to filter the chart), posting activity by day or week, a weekday-by-time heatmap of when you post, and Log numbers moved into a collapsible panel that opens by itself when nothing is logged yet. Range adds 90 days; exports sit under one Export menu.
 - The Analytics comparison table lists only platforms with numbers, and its platform column stays pinned and readable while the numbers scroll sideways.
 - The queue no longer labels an already Posted post "Overdue", and Today no
