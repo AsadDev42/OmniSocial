@@ -1719,3 +1719,138 @@ main{padding:32px clamp(20px,3vw,40px) 48px}
 .cal .day{min-height:88px;padding:8px}
 .empty{padding:24px}
 @media(max-width:760px){main{padding:20px 16px calc(96px + env(safe-area-inset-bottom))}.list{gap:10px}.item{padding:12px 14px}.strip,#dash-stats{gap:10px}}
+
+/* Supporting card elements + hover pop (2026-12-19, Asad designer feedback,
+   Pinterest/Dribbble SaaS patterns: bento KPI, avatar stack, progress ring,
+   sparkline, hover par second layer). Shadow nahi — border + transform hi depth hai.
+   White + violet design system, baray chipke blocks nahi. */
+.sup{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;
+  border:1px solid var(--color-border);background:var(--card-bg,var(--color-surface));
+  border-radius:999px;font-size:11px;font-weight:600;line-height:1;color:var(--color-text);
+  transition:transform 260ms cubic-bezier(.16,1,.3,1),border-color 260ms cubic-bezier(.16,1,.3,1),background-color 260ms cubic-bezier(.16,1,.3,1);
+  will-change:transform;box-shadow:none!important}
+.sup-plat{width:26px;height:26px;padding:0 6px 0 5px;border-radius:8px}
+.sup-plat i{width:7px;height:7px;border-radius:50%;flex:none}
+.sup-ava{width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--color-accent) 12%,var(--card-bg,#fff));
+  border-color:color-mix(in srgb,var(--color-accent) 35%,var(--color-border));color:var(--color-accent)}
+.sup-ring{padding:3px 8px 3px 3px}
+.sup-ring b{font-size:11px;font-variant-numeric:tabular-nums}
+.sup-ring svg{display:block;transition:transform 260ms cubic-bezier(.16,1,.3,1)}
+.sup-bars{align-items:flex-end;gap:3px;height:28px;padding:5px 8px;border-radius:8px}
+.sup-bars i{width:5px;border-radius:2px 2px 0 0;background:var(--color-accent);opacity:.55;
+  transition:transform 260ms cubic-bezier(.16,1,.3,1),opacity 260ms}
+.sup-bars i:nth-child(odd){opacity:.32}
+.sup-dot{width:8px;height:8px;border:0;padding:0;vertical-align:1px;margin-inline-end:5px}
+/* KPI strip: supporting element number ke oopar, card saans leta hai */
+#dash-stats{overflow:visible}
+#dash-stats>div,.strip>div{position:relative}
+#dash-stats>div .sup,.strip>div .sup{margin-bottom:8px}
+.an-card .pname .sup{margin-inline-end:2px}
+.item>.sup-ava,.item>.sup-plat{align-self:flex-start;margin-top:2px}
+.meta .sup-plat{width:auto;height:22px}
+/* Hover / keyboard focus / tap: card halka uthta hai, supporting element
+   card se thoda bahar pop hota hai — designer wala interact feel. */
+.item,.an-card,#dash-stats>div,.strip>div,.cal .chip{
+  transition:transform 260ms cubic-bezier(.16,1,.3,1),border-color 260ms cubic-bezier(.16,1,.3,1),background-color 260ms cubic-bezier(.16,1,.3,1)}
+@media(hover:hover){
+  .item:hover,.an-card:hover,#dash-stats>div:hover,.strip>div:hover{
+    transform:translateY(-2px);border-color:color-mix(in srgb,var(--color-accent) 45%,var(--color-border))}
+  .item:hover .sup,.an-card:hover .sup,#dash-stats>div:hover .sup,.strip>div:hover .sup,
+  .item:focus-within .sup,.an-card:focus-visible .sup{
+    transform:translateY(-5px) scale(1.1) rotate(-3deg);
+    border-color:color-mix(in srgb,var(--color-accent) 55%,var(--color-border))}
+  .item:hover .sup-ava{transform:translateY(-5px) scale(1.12) rotate(3deg)}
+  #dash-stats>div:hover .sup-ring svg,.strip>div:hover .sup-ring svg{transform:rotate(24deg) scale(1.06)}
+  #dash-stats>div:hover .sup-bars i{transform:scaleY(1.18);transform-origin:bottom;opacity:.9}
+  .cal .chip:hover{transform:translateY(-2px) scale(1.03)}
+  .cal .chip:hover .sup-dot{transform:scale(1.5)}
+  .an-card:hover .spark{transform:translateY(-2px)}
+  .an-card .spark{transition:transform 260ms cubic-bezier(.16,1,.3,1)}
+}
+/* Mobile: hover nahi, tap par wahi pop */
+.item:active .sup,.an-card:active .sup,#dash-stats>div:active .sup,.strip>div:active .sup{
+  transform:translateY(-4px) scale(1.08) rotate(-2deg)}
+.item:active,.an-card:active{transform:translateY(-1px)}
+@media(prefers-reduced-motion:reduce){
+  .sup,.sup-ring svg,.sup-bars i,.item,.an-card,#dash-stats>div,.strip>div,.cal .chip,.an-card .spark{
+    transition:none!important}
+  .item:hover,.an-card:hover,#dash-stats>div:hover,.strip>div:hover,.cal .chip:hover,
+  .item:hover .sup,.an-card:hover .sup,#dash-stats>div:hover .sup,.strip>div:hover .sup,
+  .item:active .sup,.an-card:active .sup{transform:none!important}
+}
+
+/* Premium designer layer (2026-12-19 research: anti-slop + Linear/Stripe/Vercel).
+   Designer ki nazar: pehle hierarchy, phir restraint. Chrome khamosh, data ooncha.
+   Ek accent sirf action/active par, baqi neutral. Shadow nahi. */
+::selection{background:color-mix(in srgb,var(--color-accent) 22%,transparent)}
+h1,.pagetitle{letter-spacing:-.022em;font-weight:650}
+h2,.sectitle{letter-spacing:-.014em;font-weight:620}
+.sub{max-width:68ch;line-height:1.6;color:var(--color-text-secondary)}
+.item .text{font-weight:560;letter-spacing:-.004em;line-height:1.5}
+.item .meta,.meta-text{color:var(--color-text-muted);font-variant-numeric:tabular-nums}
+#dash-stats .n,.strip .n,.an-card .big{letter-spacing:-.03em;font-variant-numeric:tabular-nums;font-weight:650}
+#dash-stats .l,.strip .l{color:var(--color-text-secondary);line-height:1.45}
+/* Quiet chrome: sidebar peeche, content aagay */
+.app-sidebar #nav button{color:var(--color-text-secondary)}
+.app-sidebar #nav button:hover{color:var(--color-text)}
+.app-sidebar #nav [aria-current="page"]{color:var(--color-accent);font-weight:620}
+/* Press feedback: premium response, button dabta hai phir wapas */
+button{transition:transform 160ms cubic-bezier(.16,1,.3,1),background-color 160ms,border-color 160ms,color 160ms}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+/* Gestalt: andar ki spacing bahar se kam, groups saaf parhe jayen */
+.list{gap:14px}
+.item .meta{gap:6px 10px}
+.sectitle{margin-top:34px}
+/* Status rang matlab ke liye, sajawat nahi: naram bg, saaf text */
+.badge{font-weight:600;letter-spacing:.01em}
+/* Numbers hamesha tabular, table mein right align jahan number hai */
+.an-table .num,td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+/* Empty state designed lage, khali box nahi */
+.empty{color:var(--color-text-secondary);line-height:1.6}
+.empty b{color:var(--color-text)}
+/* Quiet scrollbar */
+*{scrollbar-width:thin;scrollbar-color:var(--color-border-strong) transparent}
+@media(prefers-reduced-motion:reduce){button{transition:none!important}button:active{transform:none!important}}
+
+/* Modern motion system (2026-12-19, Asad: GSAP/Framer/Lottie type patterns,
+   AI slop animation nahi). Library bundle nahi laya — CSP/offline/performance
+   ki wajah se wahi patterns native CSS + WAAPI + View Transitions par hain:
+   spring physics easing, stagger, transform/opacity hi, layout kabhi nahi. */
+:root{--spring:cubic-bezier(.22,1.36,.36,1);--ease-out-expo:cubic-bezier(.16,1,.3,1)}
+/* Slop khatam: analytics insight ka gradient flat tint ban gaya */
+.an-insight{background:color-mix(in srgb,var(--color-accent) 8%,var(--card-bg))!important}
+/* Stagger entrance: GSAP stagger pattern, 45ms qadam, pehle 8 tak */
+.section.active .item,.section.active .an-card,.section.active #dash-stats>div,.section.active .strip>div{
+  animation:riseIn .42s var(--ease-out-expo) both}
+.section.active :is(.item,.an-card):nth-child(2){animation-delay:45ms}
+.section.active :is(.item,.an-card):nth-child(3){animation-delay:90ms}
+.section.active :is(.item,.an-card):nth-child(4){animation-delay:135ms}
+.section.active :is(.item,.an-card):nth-child(5){animation-delay:180ms}
+.section.active :is(.item,.an-card):nth-child(n+6){animation-delay:220ms}
+@keyframes riseIn{from{opacity:0;transform:translateY(10px) scale(.995)}to{opacity:1;transform:none}}
+/* Supporting element pop ab spring par hai, halka overshoot, bounce soup nahi */
+.sup{transition:transform 340ms var(--spring),border-color 200ms,background-color 200ms}
+button:active{transform:scale(.97)}
+.btn,.plain,.ghost{transition:transform 180ms var(--spring),background-color 160ms,border-color 160ms,color 160ms}
+/* Dialog/menu: Framer pop pattern, origin se khulta hai */
+dialog[open]{animation:popIn .28s var(--spring)}
+.more-menu{animation:popIn .22s var(--spring);transform-origin:top right}
+@keyframes popIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
+/* Toast spring slide */
+#toast{transition:opacity 240ms var(--ease-out-expo),transform 340ms var(--spring),visibility 240ms}
+/* Chart bars stagger grow */
+.an-detail .chart .col i{animation:barGrow .5s var(--ease-out-expo) both}
+.an-detail .chart .col:nth-child(2) i{animation-delay:40ms}
+.an-detail .chart .col:nth-child(3) i{animation-delay:80ms}
+.an-detail .chart .col:nth-child(n+4) i{animation-delay:120ms}
+/* View Transition: purana halka fade, naya rise — crossfade soup nahi */
+::view-transition-old(root){animation:vtOut .16s var(--ease-out-expo) both}
+::view-transition-new(root){animation:vtIn .26s var(--ease-out-expo) both}
+@keyframes vtOut{to{opacity:0}}
+@keyframes vtIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){
+  .section.active .item,.section.active .an-card,.section.active #dash-stats>div,
+  .section.active .strip>div,dialog[open],.more-menu,.an-detail .chart .col i{animation:none!important}
+  ::view-transition-old(root),::view-transition-new(root){animation:none!important}
+}

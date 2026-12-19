@@ -374,6 +374,15 @@ const selectedPosts=new Set();
 let showAllPlatforms=false;
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const escArg=s=>esc(JSON.stringify(String(s??"")).slice(1,-1));
+/* Supporting card elements (2026-12-19, Asad designer feedback):
+   har card mein chhota visual jo card ko support kare — platform chip,
+   avatar initials, progress ring, mini bars. Hover par CSS se pop hota hai.
+   Data asal hai, sajawat ke number nahi bantay. */
+const platColor=name=>{const d=PLATFORM_DEFS.find(x=>x.name===name)||PLATFORMS.find(x=>x.name===name);return (d&&d.color)||"#6938dc";};
+const platChip=name=>`<span class="sup sup-plat" aria-hidden="true"><i data-dyn="background:${esc(platColor(name))}"></i>${esc(String(name||"").slice(0,1)||"O")}</span>`;
+const avaChip=name=>{const t=String(name||"?").replace(/^@/,"").trim();const ini=(t.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase();return `<span class="sup sup-ava" aria-hidden="true">${esc(ini)}</span>`;};
+const ringChip=(done,total,label)=>{const pct=total>0?Math.max(0,Math.min(100,Math.round(done/total*100))):0;const c=2*Math.PI*9;return `<span class="sup sup-ring" role="img" aria-label="${esc(label)}: ${done} of ${total}"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--color-border)" stroke-width="3"/><circle cx="13" cy="13" r="9" fill="none" stroke="var(--color-accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-pct/100)).toFixed(1)}" transform="rotate(-90 13 13)"/></svg><b>${pct}%</b></span>`;};
+const barsChip=(vals,label)=>{const v=(vals||[]).filter(n=>isFinite(n));if(!v.length)return "";const mx=Math.max.apply(null,v.concat([1]));return `<span class="sup sup-bars" role="img" aria-label="${esc(label)}">${v.map(n=>`<i data-dyn="height:${Math.max(18,Math.round(n/mx*100))}%"></i>`).join("")}</span>`;};
 const safeUrl=u=>{try{let raw=String(u||"").trim();const md40=/^\[[^\]]*\]\(([^\s)]+)\)$/.exec(raw)||/^<([^\s>]+)>$/.exec(raw)||/^["']([^\s"']+)["']$/.exec(raw);if(md40)raw=md40[1]; /* Cycle 40 (964) */const bare=raw.startsWith("//")?"https:"+raw:(! /^[A-Za-z][A-Za-z0-9+.-]*:(?!\d+(?:[/?#]|$))/.test(raw)&&/^(?:[A-Za-z0-9-]+\.)+(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]{2,})(?::\d+)?(?:[/?#].*)?$/.test(raw)?"https://"+raw:raw);const x=new URL(bare);return((x.protocol==="http:"||x.protocol==="https:")&&!x.username&&!x.password&&!raw.includes("\\"))?x.href:""}catch(e){return""}}; /* Cycle 38 (923) + Cycle 39 (942): //example.com/x, example.com:8080/x */ /* Cycle 12 (333): password wala link nahi chalta */
 const safeBioUrl=u=>{const raw=String(u||"").trim();const mail39=/^mailto:([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/i.exec(raw)||/^([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/.exec(raw);if(mail39)return"mailto:"+mail39[1].toLowerCase();const tel39=/^tel:(\+?[0-9][0-9\s-]{5,18}[0-9])$/i.exec(raw)||/^(\+[0-9][0-9\s-]{5,18}[0-9])$/.exec(raw);if(tel39)return"tel:"+tel39[1].replace(/[\s-]/g,"");return safeUrl(raw);}; /* Cycle 39 (943): bio mein email/phone bhi asal rabta hai */
 /* Cycle 15 (405): phone wali photo reload par nahi urti.
@@ -679,8 +688,12 @@ document.getElementById("nav").addEventListener("click",e=>{
   if(!b.dataset.s)return; /* Inbox/Settings jump entries: document handler opens the real section */
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
   b.classList.add("active");b.setAttribute("aria-current","page");
-  document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
-  const secEl=document.getElementById("s-"+b.dataset.s);if(secEl)secEl.classList.add("active");
+  const swapSection=()=>{document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
+  const secEl=document.getElementById("s-"+b.dataset.s);if(secEl)secEl.classList.add("active");};
+  /* Modern motion (2026-12-19): View Transitions API jahan hai, warna seedha swap.
+     Reduced motion par kabhi nahi. */
+  if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    document.startViewTransition(swapSection);else swapSection();
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
     accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
@@ -722,7 +735,7 @@ function postHTML(p,selectable){
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (full caption in Edit or Copy)":effText;
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" draggable="true" title="Drag to reorder, or use the up/down buttons" aria-hidden="true">⠿</span><div class="main">
-    <div class="meta"><span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date set")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date set")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
@@ -805,12 +818,13 @@ function renderDash(){
     counts.ready?plural(counts.ready,"post ready","posts ready")+" to publish or copy-paste.":
     posts.length?"The queue has "+plural(posts.length,"post","posts")+", none marked Ready. Open one, set the date, and mark it Ready.":
     "No posts in the queue yet. Write the first one and give it a date.");
+  const connDone=backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount();
   document.getElementById("dash-stats").innerHTML=`
-    <div><div class="n">${counts.ready}</div><div class="l">${counts.ready===1?"Post ready":"Posts ready"}</div></div>
-    <div class="${due?"hot":""}"><div class="n">${due}</div><div class="l">Follow-up due</div></div>
-    <div><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
-    <div><div class="n">${counts.review}</div><div class="l">In review</div></div>
-    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}"><div class="n">${backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount()}</div><div class="l">${backend.token?(connections.some(c=>c.status==="reconnect_needed")?"Accounts connected, some need reconnecting":"Accounts connected"):"Accounts marked as connected"}</div></div>`;
+    <div>${ringChip(counts.ready,Math.max(posts.length,counts.ready),"Posts ready")}<div class="n">${counts.ready}</div><div class="l">${counts.ready===1?"Post ready":"Posts ready"}</div></div>
+    <div class="${due?"hot":""}">${barsChip([counts.draft,counts.review,counts.ready,counts.posted],"Posts by status: drafts, in review, ready, posted")}<div class="n">${due}</div><div class="l">Follow-up due</div></div>
+    <div><span class="sup sup-plat" aria-hidden="true"><i data-dyn="background:#d97706"></i>D</span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
+    <div><span class="sup sup-plat" aria-hidden="true"><i data-dyn="background:var(--color-accent)"></i>R</span><div class="n">${counts.review}</div><div class="l">In review</div></div>
+    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}">${ringChip(connDone,PLATFORMS.length,"Accounts connected")}<div class="n">${connDone}</div><div class="l">${backend.token?(connections.some(c=>c.status==="reconnect_needed")?"Accounts connected, some need reconnecting":"Accounts connected"):"Accounts marked as connected"}</div></div>`;
   const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):
     '<div class="empty"><b>No posts yet.</b> Write a caption, pick a platform and date, and it will sit here until it is due.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
@@ -822,7 +836,21 @@ function renderDash(){
   const recent=[...outreach].sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
   document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
     '<div class="empty"><b>No brands logged yet.</b> Add each brand you DM, with the date and the account you sent it from.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
-  renderOnboard();renderNavCounts();
+  renderOnboard();renderNavCounts();countUp(document.getElementById("dash-stats"));
+}
+/* KPI number count-up (Framer/GSAP pattern, WAAPI par): sirf transform/opacity
+   wali duniya, number rAF se, reduced motion par seedha final number. */
+function countUp(root){
+  if(!root||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  root.querySelectorAll(".n").forEach(el=>{
+    const target=parseInt(String(el.textContent).replace(/[^0-9-]/g,""),10);
+    if(!isFinite(target)||target<=0||target>999999)return;
+    const t0=performance.now(),dur=520;
+    const tick=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
+      el.textContent=String(Math.round(target*e));
+      if(k<1&&el.isConnected)requestAnimationFrame(tick);else el.textContent=String(target);};
+    requestAnimationFrame(tick);
+  });
 }
 function latestStats(){
   const by={};
@@ -1754,7 +1782,7 @@ function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
   const today=ds===karachiDate(); /* Cycle 23 (614) */
   const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"no posts";
-  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (today)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
+  return `<div class="day ${today?"today":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}${today?" (today)":""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'><span class="sup sup-dot" aria-hidden="true" data-dyn="background:${esc(platColor(p.platform))}"></span><b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
 }
 function renderCal(){
   const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
@@ -1894,7 +1922,7 @@ function renderAccounts(){
     '<div class="empty"><b>No accounts yet.</b> Add the first handle with the button above, then log its numbers in Analytics.</div>';
     renderNavCounts();return;}
   document.getElementById("accounts").innerHTML=rows.length?rows.map(({p,i})=>`
-   <div class="item"><div class="main">
+   <div class="item">${platChip(basePlatform(p.name))}<div class="main">
      <div class="title">${esc(p.name)} <span class="meta-text">${esc(p.user)}</span></div>
      <input aria-label="${esc(p.name)} note" placeholder="Add a note, e.g. followers" value="${esc(notes[i]||"")}" class="note-input"
        data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>
@@ -1953,7 +1981,7 @@ function renderConnect(){
         ? `<button type="button" class="plain" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Reconnect</button><button type="button" class="plain" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
         : `<button type="button" class="plain" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Connect</button>`;
     const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
-    return head+`<div class="item"><div class="main">
+    return head+`<div class="item">${platChip(r.platform)}<div class="main">
      <div class="title">${esc(r.label)} <span class="meta-text">${esc(r.handle)}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">reconnect incomplete, previous connection still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">token expires soon, reconnect</span>':""}</div>
      <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${c&&c.connected_at?" — connected: "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" — token expire: "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
@@ -2381,7 +2409,7 @@ function outreachHTML(o){
   const days=daysSince(o.date);
   const due=isDue(o)?(o.status==="sent"?"Follow-up 1 due":"Follow-up 2 due"):"";
   const badgeCls=o.status==="replied"?"posted":o.status==="closed"?"closed":"ready";
-  return `<div class="item"><div class="main">
+  return `<div class="item">${avaChip(o.brand)}<div class="main">
     <div class="meta"><span>${o.from?esc(o.from)+" sent":"account not set"}</span><span>DM: ${esc(o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
     <span class="badge ${badgeCls}">${OUT_LABEL[o.status]||esc(o.status)}</span>
     <span>${esc(OUT_LABEL[o.status]||o.status)}: ${esc(o.statusDate||o.date)}</span>
@@ -2551,7 +2579,7 @@ function renderInbox(){
   const shownIn=list.slice(0,200); /* Cycle 34 (853) */
   setCount("in-count",shownIn.length+" / "+plural(inbox.length,"message","messages")
     +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?", use search or filters to find the rest":""));
-  el.innerHTML=list.length?shownIn.map(x=>`<div class="item"><div class="main">
+  el.innerHTML=list.length?shownIn.map(x=>`<div class="item">${avaChip(x.sender||x.platform)}<div class="main">
     <div class="meta"><span>${esc(x.platform)}${x.account?" — "+esc(x.account):""}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
     <span>${esc(x.received_at)}</span><span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":"ready"}">${INBOX_LABEL[x.status]||esc(x.status)}</span></div>
     <div class="text">${esc(x.message)}</div>
@@ -2689,7 +2717,7 @@ function renderAnalytics(){
   const staleCount=data.filter(x=>x.stale).length;
   const tot=k=>withData.reduce((n,x)=>n+(+x.latest[k]||0),0);
   totEl.innerHTML=`
-    <div><div class="n">${fmtNum(tot("followers"))}</div><div class="l">Total followers across ${withData.length} accounts/platforms</div></div>
+    <div>${barsChip(withData.map(x=>+x.latest.followers||0).slice(0,7),"Followers by account")}<div class="n">${fmtNum(tot("followers"))}</div><div class="l">Total followers across ${withData.length} accounts/platforms</div></div>
     <div><div class="n">${fmtNum(tot("reach"))}</div><div class="l">Total reach, from latest record${analyticsRange?", records from the last "+analyticsRange+" days":""}</div></div>
     <div><div class="n">${fmtNum(tot("engagement"))}</div><div class="l">Total engagement, from latest record</div></div>
     <div><div class="n">${fmtNum(tot("posts_count"))}</div><div class="l">Posts, from latest record</div></div>`
@@ -2705,11 +2733,11 @@ function renderAnalytics(){
   let emptyShown=0;const visibleCards=cardOrder.filter(x=>x.latest||++emptyShown<=8);cardsEl.innerHTML=visibleCards.map(({def,account,key,series,latest,growth,stale})=>{
     const sel=analyticsPlatform===key;
     if(!latest)return `<button type="button" class="an-card an-empty" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
-      <span class="pname">${esc(def.name)}${account?" — "+esc(account):""}</span>
+      <span class="pname">${platChip(def.name)}${esc(def.name)}${account?" — "+esc(account):""}</span>
       <span class="nodata dblock">No record yet. Select to add numbers.</span></button>`;
     const rate=latest.reach>0?Math.round(latest.engagement/latest.reach*1000)/10:null;
     return `<button type="button" class="an-card" aria-pressed="${sel}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>
-      <span class="pname">${esc(def.name)}${account?" — "+esc(account):""}</span>
+      <span class="pname">${platChip(def.name)}${esc(def.name)}${account?" — "+esc(account):""}</span>
       <span class="big dblock">${fmtNum(latest.followers)}</span>
       <span class="lbl">followers · ${growthHTML(growth)}</span>
       <span class="mini"><span>Reach <b>${fmtNum(latest.reach)}</b></span><span>Engagement <b>${fmtNum(latest.engagement)}</b>${rate!==null?" ("+rate+"%)":""}</span><span>Posts <b>${fmtNum(latest.posts_count)}</b></span></span>

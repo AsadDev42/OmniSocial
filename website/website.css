@@ -246,3 +246,28 @@ input,select,textarea{border:1px solid var(--color-border-strong);border-radius:
 /* Halki density (2026-12-19): blocks chhotay, spacing saans wali. */
 section{padding-block:clamp(40px,6vw,72px)}
 .preview,.tryit .pv{padding:16px}
+
+/* Supporting element + hover pop (2026-12-19, Asad designer feedback):
+   har feature row ke saath chhota letter chip jo row ko support kare,
+   hover/tap par card se thoda bahar pop ho. Shadow nahi. */
+.rowitem h3::before{display:inline-flex;align-items:center;justify-content:center;
+  width:28px;height:28px;margin-inline-end:10px;vertical-align:-7px;border-radius:8px;
+  border:1px solid color-mix(in srgb,var(--color-accent) 35%,var(--color-border));
+  background:color-mix(in srgb,var(--color-accent) 10%,transparent);
+  color:var(--color-accent);font-size:12px;font-weight:700;
+  transition:transform 260ms cubic-bezier(.16,1,.3,1);box-shadow:none!important}
+.rowitem:nth-child(1) h3::before{content:"Q"}
+.rowitem:nth-child(2) h3::before{content:"C"}
+.rowitem:nth-child(3) h3::before{content:"B"}
+.rowitem:nth-child(4) h3::before{content:"A"}
+.rowitem:nth-child(5) h3::before{content:"M"}
+.rowitem:nth-child(6) h3::before{content:"G"}
+.rowitem:nth-child(7) h3::before{content:"S"}
+@media(hover:hover){
+  .rowitem:hover h3::before{transform:translateY(-5px) scale(1.12) rotate(-4deg)}
+}
+.rowitem:active h3::before{transform:translateY(-4px) scale(1.08) rotate(-3deg)}
+@media(prefers-reduced-motion:reduce){
+  .rowitem h3::before{transition:none!important}
+  .rowitem:hover h3::before,.rowitem:active h3::before{transform:none!important}
+}
