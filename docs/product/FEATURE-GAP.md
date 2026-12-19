@@ -44,19 +44,20 @@ Added after the full audit on 2026-12-20:
 | Platform connect opens the platform screen from a link in the dialog, never a blank pop-up | Accounts |
 | Backup import never changes the sign-in address or email | Settings |
 | 10 more MCP tool descriptions (36 in total) | MCP setup |
+| WhatsApp shared inbox (`whatsapp-inbox.js`) with local practice mode, plus the companion service check: `cleanWaUrl`, `saveWhatsAppUrl`, `checkWhatsApp` | WhatsApp |
+| Contacts CRM (`contacts-crm.js`): people, tags, notes, follow-ups, UTM source | Contacts |
+| Campaigns & AI (`campaigns-ai.js`): campaign drafts, AI request copy and paste-back | Campaigns & AI |
+| Backup file now carries contacts, campaigns, sites, competitors, media library and WhatsApp local threads, validated on import | Settings |
 
 
 ## Still missing (module exists on disk, not wired)
 
 | Module | Size | What it gave the user |
 | --- | --- | --- |
-| `contacts-crm.js` | 64 KB | Contacts section: people, tags, notes, follow-ups |
 | `sites-funnels.js` | 101 KB | Sites and funnels: link-in-bio pages and landing flows |
-| `campaigns-ai.js` | 98 KB | Campaigns section with AI drafting |
 | `competitors.js` | 94 KB | Competitor benchmarks against your own accounts, signals |
 | `composer-media.js` | 209 KB | Upload, crop and edit media, carousels, phone photo drafts |
 | `hosted-carousel.js` | 21 KB | Hosted carousel export |
-| `whatsapp-inbox.js` | 117 KB | WhatsApp inbox inside the app, companion link |
 | `meta-inbox.js` | 41 KB | Facebook and Instagram inbox |
 | `yt-comments.js` | 10 KB | YouTube comments |
 | `listening.js` | 5 KB | Social listening |
@@ -80,8 +81,8 @@ publish, first-run entry screen (local or team workspace).
 
 1. Composer: first comment, caption check, variants, media attach.
 2. Queue: assignee filter.
-3. Contacts, then Campaigns, then Sites.
-4. WhatsApp and Meta inbox (needs the backend and real connections).
+3. Sites (Contacts and Campaigns are restored).
+4. Meta inbox (WhatsApp is restored; it needs the backend and real connections).
 5. Competitor benchmarks.
 
 Each port should replace Roman Urdu text, avoid inline styles (the CSP blocks
@@ -100,9 +101,8 @@ for removed features; the main branch had 99 failing before this branch):
   best-times overlay, ICS export, dragging undated drafts, newer-draft-in-other-tab
   conflict notice.
 - Inbox: Meta inbox, YouTube comments, saved replies, comment-to-DM rules,
-  WhatsApp shared inbox (the WhatsApp page is a stub; the companion address
-  helpers are gone).
-- Contacts CRM, Campaigns, Sites and funnels, public bio publish.
+  WhatsApp shared inbox is restored (see above).
+- Sites and funnels, public bio publish.
 - Analytics: Excel and PowerPoint reports, top posts, streaks; the rollup
   helpers pinned by the model-QA tests.
 - Workspace: OmniTasks panel (`workspace.js`), client authorisation link, 2FA,

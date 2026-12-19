@@ -1,5 +1,26 @@
 # OmniSocial — Changelog
 
+## 2026-12-20: WhatsApp inbox, Contacts CRM and Campaigns are back
+
+- `index.html` loads `modules.css`, `whatsapp-inbox.js`, `contacts-crm.js` and
+  `campaigns-ai.js`. The WhatsApp page mounts the shared inbox (with local
+  practice mode) and keeps the companion service setup. Contacts and
+  Campaigns & AI have their own sections and nav rows; the nav rows and the
+  mobile "More" entries are built in `app.js` to stay under the 70,000-byte
+  `index.html` budget.
+- Restored `cleanWaUrl`, `saveWhatsAppUrl` and `checkWhatsApp` with their
+  `ACTIONS` entries (the companion check calls `/ready`). Removed the stub
+  `whatsappConnect` action.
+- Backup export and import include the module data (`sm-contacts`,
+  `sm-campaigns`, `sm-sites`, `sm-competitors`, `sm-wa-*` and others) with
+  validation on import. The inbox reads team members from `sm-assignees`.
+- `sw.js` cache `omnisocial-v74`; the draw.io architecture diagram agrees.
+- `platform-modules.test.js` now lists wired and pending modules separately
+  (`WIRED_*` / `PENDING_*`); pending modules are asserted to stay unloaded
+  until they are moved to the wired list. No test was removed or skipped.
+- Still open: composer UTM button and media studio wiring (flow-map-states
+  Chunk 2 & 3 and Chunk 6), Sites, Competitors, Meta inbox, shell chrome.
+
 ## 2026-12-20: backend schema restored, backend messages in English
 
 - Commit 90c8ecd replaced `backend/src/db.js`, `scheduler.js` and
