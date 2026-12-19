@@ -82,14 +82,32 @@
        ["Message fine-tune","While typing, one tap polishes your message before sending."],
        ["Limits & safety","Daily caps, opt-out handling and saved replies keep the number safe."]
       ].forEach(function (x) { card(grid, x[0], x[1]); });
-      var row = el("div","oc-row");
+      var row = el("div","oc-row"); var out = el("div","oc-list");
       ["qr_scan","meta_api"].forEach(function (m) {
         var b = el("button","oc-btn", m === "qr_scan" ? "Connect with QR" : "Connect with Meta API");
         b.onclick = function () { api("/api/complete/whatsapp/connect",{method:"POST",body:JSON.stringify({method:m})})
-          .then(function(d){ b.textContent = d.message || "Starting…"; }); };
+          .then(function(d){
+            out.innerHTML = "";
+            card(out, d.ok ? "WhatsApp " + (d.status || "starting") : "Abhi connected nahi (backend live pending)", d.message || "");
+            if (d.qr) { var img = el("img","oc-qr"); img.src = d.qr; img.alt = "WhatsApp QR code — phone se scan karo"; img.width = 220; out.append(img); }
+            if (m === "qr_scan" && d.ok) {
+              var poll = el("button","oc-btn ghost","Scan ho gaya? Status check");
+              poll.onclick = function(){ api("/api/complete/whatsapp/qr/status").then(function(x){ poll.textContent = "Status: " + (x.status || x.message || "unknown"); }); };
+              out.append(poll);
+            }
+          }); };
         row.append(b);
       });
-      box.append(row);
+      var agentBtn = el("button","oc-btn ghost","Agent + rules save");
+      agentBtn.onclick = function(){ api("/api/complete/whatsapp/agent",{method:"POST",body:JSON.stringify({agent:{enabled:true},rules:{welcome:{enabled:true}}})})
+        .then(function(d){ agentBtn.textContent = d.ok ? "Agent saved ✓" : "Backend needed"; }); };
+      row.append(agentBtn);
+      box.append(row, out);
+      api("/api/complete/whatsapp/status").then(function(d){
+        if (d.ok) card(out, "WhatsApp status", "Connection: " + (d.connection ? d.connection.method + " · " + d.connection.status : "not connected")
+          + " · Meta API configured: " + d.metaApi.configured + " · QR service configured: " + d.qr.configured
+          + (d.pending ? " · Pending: backend live" : ""));
+      });
     },
     connect: function (box) {
       box.innerHTML = "<p class='oc-note'>Sab platforms connect karo. Jahan developer app/review chahiye, wahan saaf likha hai — code ready hai, credentials deploy par lagenge.</p>";
@@ -196,11 +214,11 @@
       card(box,"Branded / white-label","Reports carry your logo and colors. PDF, CSV, Excel and PowerPoint exports stay available for download.");
     },
     email: function (box) {
-      box.innerHTML = "<p class='oc-note'>Automated emails sign-in email par jati hain: post scheduled/published/failed, comment, DM, payment, onboarding, account connected thank-you, team invite, approval, report ready, plan limits, WhatsApp aur security.</p>";
+      box.innerHTML = "<p class='oc-note'>Company email se automated templates signup/sign-in email par jate hain (third-party nahi, company mail server live par connect hoga): post scheduled/published/failed, comment, DM, payment, onboarding, account connected thank-you, team invite, approval, report ready, plan limits, WhatsApp aur security.</p>";
       var list = el("div","oc-list"); box.append(list);
       empty(list,"Loading email templates…","");
       api("/api/complete/email/catalog").then(function(d){
-        if(!d.ok) return empty(list,"Email templates backend se load honge",d.message||"Deploy backend + SMTP/Resend mailer to send. Templates code mein ready hain.");
+        if(!d.ok) return empty(list,"Email templates backend se load honge",d.message||"Backend live + company email connect honay par send hoga. Templates code mein ready hain.");
         list.innerHTML="";
         var cats={}; d.templates.forEach(function(t){ (cats[t.category]=cats[t.category]||[]).push(t); });
         Object.keys(cats).forEach(function(c){

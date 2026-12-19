@@ -2,7 +2,7 @@
 // All notifications go to the email the user signed in with (or a chosen
 // report/invite address). Templates are pure functions: render(id, data)
 // -> {subject, text, html}. Sending needs a mailer at deploy
-// (SMTP/Resend env) — sendEmail() returns honest not_connected without one.
+// (company email env) — sendEmail() returns honest not_connected without one.
 // Never fake "sent".
 "use strict";
 
@@ -182,7 +182,7 @@ async function sendEmail(mailer, { to, template, data = {}, prefs } = {}) {
     return { ok:true, skipped:true, reason:"preference_off", category:r.category, template };
   if (typeof mailer !== "function")
     return { ok:false, code:"not_connected", template, category:r.category,
-      message:"Mailer not connected yet. Add SMTP/Resend env at deploy — email was NOT sent.", preview:{ to, subject:r.subject } };
+      message:"Mailer not connected yet. Add company email env at deploy — email was NOT sent.", preview:{ to, subject:r.subject } };
   const result = await mailer({ to, subject:r.subject, text:r.text, html:r.html });
   return { ok:true, sent:true, to, template, category:r.category, result };
 }

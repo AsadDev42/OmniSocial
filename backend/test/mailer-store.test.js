@@ -20,46 +20,15 @@ test("mailer: no env => null (honest not_connected, sendEmail agrees)", async ()
   assert.strictEqual(out.code, "not_connected");
 });
 
-test("mailer: own SMTP is default even when Resend key also present", () => {
-  const env = { SMTP_HOST: "mail.example.com", SMTP_FROM: "OmniSocial <hi@example.com>",
-    RESEND_API_KEY: "re_test_key" };
+test("mailer: sirf company SMTP, third-party (Resend) khatam", () => {
+  const env = { SMTP_HOST: "mail.company.example", COMPANY_EMAIL: "OmniSocial <hello@company.example>",
+    RESEND_API_KEY: "re_ignored" };
   assert.strictEqual(pickTransport(env), "smtp");
   assert.strictEqual(createMailer(env).provider, "smtp");
   assert.strictEqual(mailerStatus(env).own, true);
-  // Resend only when explicitly chosen or SMTP absent (optional transport).
-  assert.strictEqual(pickTransport({ ...env, MAIL_TRANSPORT: "resend" }), "resend");
-  assert.strictEqual(pickTransport({ RESEND_API_KEY: "re_test_key" }), "resend");
-});
-
-test("mailer: Resend optional transport via mock fetch + sendEmail integration", async () => {
-  let seen = null;
-  const fetchFn = async (url, opts) => {
-    seen = { url, opts };
-    return { ok: true, status: 200, json: async () => ({ id: "re_123" }) };
-  };
-  const mailer = createMailer(
-    { RESEND_API_KEY: "re_test_key", RESEND_FROM: "OmniSocial <hi@example.com>" }, fetchFn);
-  assert.strictEqual(mailer.provider, "resend");
-  const out = await Email.sendEmail(mailer,
-    { to: "user@example.com", template: "account_connected", data: { name: "Asad", platform: "Instagram" } });
-  assert.ok(out.sent);
-  assert.strictEqual(out.result.id, "re_123");
-  assert.strictEqual(seen.url, "https://api.resend.com/emails");
-  assert.strictEqual(seen.opts.headers.authorization, "Bearer re_test_key");
-  const body = JSON.parse(seen.opts.body);
-  assert.strictEqual(body.from, "OmniSocial <hi@example.com>");
-  assert.deepStrictEqual(body.to, ["user@example.com"]);
-  assert.match(body.subject, /Instagram is connected/);
-  assert.ok(body.text && body.html);
-});
-
-test("mailer: Resend failure throws, key never leaks into error", async () => {
-  const mailer = createMailer({ RESEND_API_KEY: "re_secret_key" }, async () => ({
-    ok: false, status: 422, json: async () => ({ message: "domain not verified" }),
-  }));
-  await assert.rejects(
-    () => mailer({ to: "a@b.c", subject: "Hi", text: "hello" }),
-    e => e.code === "mailer_send_failed" && e.status === 422 && !e.message.includes("re_secret_key"));
+  assert.strictEqual(mailerStatus(env).thirdParty, false);
+  assert.strictEqual(pickTransport({ RESEND_API_KEY: "re_only" }), null);
+  assert.strictEqual(createMailer({ RESEND_API_KEY: "re_only" }), null);
 });
 
 // Fake SMTP server: greeting/EHLO/AUTH LOGIN/MAIL/RCPT/DATA/QUIT.

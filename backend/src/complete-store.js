@@ -24,7 +24,7 @@ const genId = p => p + "_" + crypto.randomBytes(6).toString("hex");
 const LOCKED_ON = ["security", "billing"]; // mirror email-templates.js
 
 function emptyData() {
-  return { approvals: {}, emailPrefs: {}, reportSchedules: {}, teamInfo: {} };
+  return { approvals: {}, emailPrefs: {}, reportSchedules: {}, teamInfo: {}, whatsapp: {} };
 }
 
 // ---------------------------------------------------------------- JSON mode
@@ -66,6 +66,8 @@ function sqliteStore(db) {
     next_run_at TEXT, data TEXT NOT NULL, created_at TEXT, updated_at TEXT)`).run();
   db.prepare(`CREATE TABLE IF NOT EXISTS complete_team_info (
     workspace_id TEXT PRIMARY KEY, plan TEXT, data TEXT NOT NULL, updated_at TEXT)`).run();
+  db.prepare(`CREATE TABLE IF NOT EXISTS complete_whatsapp (
+    id TEXT PRIMARY KEY, workspace_id TEXT, data TEXT NOT NULL, updated_at TEXT)`).run();
   return { kind: "sqlite", db };
 }
 
@@ -297,6 +299,32 @@ function createCompleteStore({ db, filePath, env = process.env } = {}) {
       workspace && workspace.name ? { name: workspace.name } : {});
   }
 
+  // -- WhatsApp automation state (agent/rules/conversations/messages) -------
+  function getWhatsApp(id) {
+    if (id == null) return null;
+    if (useDb) {
+      const row = db.prepare("SELECT data FROM complete_whatsapp WHERE id = ?").get(String(id));
+      return row ? JSON.parse(row.data) : null;
+    }
+    return backend.read(d => clone((d.whatsapp || {})[String(id)] || null));
+  }
+  function setWhatsApp(id, data) {
+    if (id == null || id === "") throw new TypeError("whatsapp id required");
+    const value = { ...clone(data || {}), updatedAt: nowIso() };
+    if (useDb) {
+      db.prepare(`INSERT INTO complete_whatsapp (id, workspace_id, data, updated_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET workspace_id=excluded.workspace_id, data=excluded.data, updated_at=excluded.updated_at`)
+        .run(String(id), value.workspaceId != null ? String(value.workspaceId) : null, JSON.stringify(value), value.updatedAt);
+    } else backend.write(d => { d.whatsapp = d.whatsapp || {}; d.whatsapp[String(id)] = value; });
+    return clone(value);
+  }
+  function listWhatsApp(prefix = "") {
+    const rows = useDb
+      ? db.prepare("SELECT id, data FROM complete_whatsapp").all().map(r => [r.id, JSON.parse(r.data)])
+      : backend.read(d => Object.entries(d.whatsapp || {}));
+    return clone(Object.fromEntries(rows.filter(([id]) => String(id).startsWith(prefix))));
+  }
+
   return {
     kind: backend.kind,
     filePath: backend.filePath || null,
@@ -306,7 +334,7 @@ function createCompleteStore({ db, filePath, env = process.env } = {}) {
     getSchedule, setSchedule, saveSchedule: setSchedule, listSchedules, deleteSchedule,
     getReportSchedule: getSchedule, setReportSchedule: setSchedule,
     listReportSchedules: listSchedules, deleteReportSchedule: deleteSchedule,
-    teamInfo, setTeamInfo,
+    teamInfo, setTeamInfo, getWhatsApp, setWhatsApp, listWhatsApp,
   };
 }
 

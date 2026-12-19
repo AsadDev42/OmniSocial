@@ -4,15 +4,13 @@
 // or null when nothing is configured. null is honest: sendEmail then
 // returns {ok:false, code:"not_connected"} — email is never faked as sent.
 //
-// Apna system pehle (Asad, 2026-12-19): default transport is OUR OWN SMTP
-// client below — original code, Node builtins only (net/tls), no third-party
-// library, nothing copied (licence-clean). Resend is ONLY an optional
-// transport when the owner sets its key and no SMTP is configured, or when
-// MAIL_TRANSPORT=resend is chosen explicitly.
-// Priority:
-//   1. SMTP (own) — SMTP_HOST (+ SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM)
-//   2. Resend (optional) — RESEND_API_KEY (+ RESEND_FROM | MAIL_FROM | SMTP_FROM)
-//   3. null    — not connected
+// Company email hi bhejegai (Asad, 2026-12-19): koi third-party mail
+// service NAHI (Resend waghera khatam). Transport sirf apna SMTP client hai
+// — original code, Node builtins only (net/tls), no third-party library.
+// From = company email (COMPANY_EMAIL / MAIL_FROM / SMTP_FROM), To = user
+// ki signup/sign-in email (routes enforce karte hain). Company mail server
+// deploy/live par connect hoga; tab tak honest not_connected, fake sent nahi.
+// Env: SMTP_HOST (+ SMTP_PORT, SMTP_USER, SMTP_PASS, COMPANY_EMAIL)
 // No secrets in code; everything via env. Keys/passwords are never put in
 // error messages or return values.
 "use strict";
@@ -28,24 +26,19 @@ const addrOnly = v => {
 };
 const asList = to => (Array.isArray(to) ? to : [to]).map(cleanHeader).filter(Boolean);
 
+function companyFrom(env = {}) {
+  return cleanHeader(env.COMPANY_EMAIL || env.MAIL_FROM || env.SMTP_FROM
+    || (env.SMTP_USER && env.SMTP_USER.includes("@") ? env.SMTP_USER : ""));
+}
 function mailerStatus(env = process.env) {
-  const chosen = pickTransport(env);
-  if (chosen === "smtp") return { connected: true, provider: "smtp", own: true, host: env.SMTP_HOST,
+  if (env.SMTP_HOST) return { connected: true, provider: "company_smtp", own: true, thirdParty: false,
+    from: companyFrom(env) || null, host: env.SMTP_HOST,
     port: Number(env.SMTP_PORT) || 587, auth: !!(env.SMTP_USER && env.SMTP_PASS) };
-  if (chosen === "resend") return { connected: true, provider: "resend", own: false, optional: true };
-  return { connected: false, provider: null, code: "not_connected",
-    message: "Mailer not connected. Set SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS/SMTP_FROM (own SMTP, default) or optionally RESEND_API_KEY." };
+  return { connected: false, provider: null, own: true, thirdParty: false, code: "not_connected",
+    pending: "backend_live",
+    message: "Company email abhi connect nahi hai. Live/deploy par company mail server lagega (SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS + COMPANY_EMAIL) — tab templates signup email par jayenge. Email NOT sent." };
 }
-
-// Own SMTP wins by default; Resend only if explicitly chosen or SMTP absent.
-function pickTransport(env = {}) {
-  const explicit = String(env.MAIL_TRANSPORT || "").toLowerCase();
-  if (explicit === "resend" && env.RESEND_API_KEY) return "resend";
-  if (explicit === "smtp" && env.SMTP_HOST) return "smtp";
-  if (env.SMTP_HOST) return "smtp";
-  if (env.RESEND_API_KEY) return "resend";
-  return null;
-}
+function pickTransport(env = {}) { return env.SMTP_HOST ? "smtp" : null; }
 
 function validate({ to, subject, text, html }) {
   const recipients = asList(to);
@@ -53,43 +46,6 @@ function validate({ to, subject, text, html }) {
   if (!cleanHeader(subject)) throw Object.assign(new Error("Email subject required."), { code: "no_subject" });
   if (!text && !html) throw Object.assign(new Error("Email text or html required."), { code: "no_body" });
   return recipients;
-}
-
-// ---- Resend (https://resend.com/docs/api-reference/emails/send-email) ----
-function resendMailer(env, fetchFn) {
-  const from = cleanHeader(env.RESEND_FROM || env.MAIL_FROM || env.SMTP_FROM
-    || "OmniSocial <onboarding@resend.dev>");
-  const mailer = async ({ to, subject, text, html, replyTo, cc, bcc } = {}) => {
-    const recipients = validate({ to, subject, text, html });
-    const body = { from, to: recipients, subject: cleanHeader(subject) };
-    if (text) body.text = String(text);
-    if (html) body.html = String(html);
-    if (replyTo) body.reply_to = cleanHeader(replyTo);
-    if (cc) body.cc = asList(cc);
-    if (bcc) body.bcc = asList(bcc);
-    let res;
-    try {
-      res = await fetchFn("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-    } catch (e) {
-      throw Object.assign(new Error(`Resend request failed: ${e.message}`),
-        { code: "mailer_network_error", provider: "resend" });
-    }
-    let data = null;
-    try { data = typeof res.json === "function" ? await res.json() : null; } catch { /* non-JSON body */ }
-    if (!res.ok) {
-      const detail = (data && (data.message || data.name)) || `HTTP ${res.status}`;
-      throw Object.assign(new Error(`Resend send failed: ${detail}`),
-        { code: "mailer_send_failed", provider: "resend", status: res.status });
-    }
-    return { ok: true, provider: "resend", id: (data && data.id) || null, status: res.status };
-  };
-  mailer.provider = "resend";
-  mailer.from = from;
-  return mailer;
 }
 
 // ---- Minimal SMTP client (net/tls, AUTH LOGIN, STARTTLS when offered) ----
@@ -139,7 +95,7 @@ function smtpMailer(env) {
   const port = Number(env.SMTP_PORT) || 587;
   const user = env.SMTP_USER || null;
   const pass = env.SMTP_PASS || null;
-  const from = cleanHeader(env.SMTP_FROM || env.MAIL_FROM || (user && user.includes("@") ? user : ""));
+  const from = companyFrom(env);
   const implicitTls = /^(1|true|yes)$/i.test(env.SMTP_SECURE || "") || port === 465;
   const wantStartTls = !/^(0|false|no)$/i.test(env.SMTP_STARTTLS || "");
   const timeoutMs = Number(env.SMTP_TIMEOUT_MS) || 15000;
@@ -149,7 +105,7 @@ function smtpMailer(env) {
     let recipients;
     try {
       recipients = validate({ to, subject, text, html });
-      if (!from) throw Object.assign(new Error("SMTP_FROM not set."), { code: "mailer_not_configured" });
+      if (!from) throw Object.assign(new Error("COMPANY_EMAIL not set (company email se hi mail jayegi)."), { code: "mailer_not_configured" });
     } catch (e) { return reject(e); }
 
     let socket = null, buffer = "", waiter = null, settled = false;
@@ -236,14 +192,8 @@ function smtpMailer(env) {
   return mailer;
 }
 
-function createMailer(env = process.env, fetchFn = globalThis.fetch) {
-  const chosen = pickTransport(env || {});
-  if (chosen === "smtp") return smtpMailer(env); // own system, default
-  if (chosen === "resend") {
-    if (typeof fetchFn !== "function") return null; // cannot call Resend honestly
-    return resendMailer(env, fetchFn); // optional transport only
-  }
-  return null; // honest not_connected — sendEmail reports it, nothing faked
+function createMailer(env = process.env) {
+  return pickTransport(env || {}) === "smtp" ? smtpMailer(env) : null; // honest not_connected
 }
 
-module.exports = { createMailer, mailerStatus, pickTransport };
+module.exports = { createMailer, mailerStatus, pickTransport, companyFrom };

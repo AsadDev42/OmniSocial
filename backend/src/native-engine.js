@@ -721,7 +721,7 @@ function createNativeDeps(opts = {}) {
     },
   };
   const INBOX_NO_API = {
-    "WhatsApp Business": "WhatsApp inbox arrives via Meta webhooks, there is no fetch API. Sending works; incoming messages must be stored by the webhook receiver.",
+    "WhatsApp Business": "WhatsApp inbox Meta webhook / QR session se ata hai (complete-routes webhook receiver store karta hai); fetch API nahi hai.",
     "LinkedIn Profile": "LinkedIn DM API is not public.",
     "LinkedIn Page": "LinkedIn DM API is not public.",
     "Threads": "Threads API has no DM endpoints.",
@@ -731,8 +731,7 @@ function createNativeDeps(opts = {}) {
   };
 
   async function fetchInbox(user, platform = null) {
-    const targets = platform ? [canonical(platform)].filter(Boolean)
-      : PLATFORMS.filter((p) => inboxFetchers[p] || MANUAL[p]);
+    const targets = platform ? [canonical(platform)].filter(Boolean) : PLATFORMS; // sab platforms, no_api bhi saaf
     const perPlatform = await Promise.all(targets.map(async (p) => {
       if (MANUAL[p]) return [{ platform: p, ...manualResult(p) }];
       if (!inboxFetchers[p]) return [{ platform: p, ...noApi(p, INBOX_NO_API[p] || `${p} inbox is not available via API.`) }];
@@ -1034,8 +1033,7 @@ function createNativeDeps(opts = {}) {
   };
 
   async function fetchComments(user, platform = null) {
-    const targets = platform ? [canonical(platform)].filter(Boolean)
-      : PLATFORMS.filter((p) => commentFetchers[p] || MANUAL[p]);
+    const targets = platform ? [canonical(platform)].filter(Boolean) : PLATFORMS; // sab platforms, no_api bhi saaf
     const perPlatform = await Promise.all(targets.map(async (p) => {
       if (MANUAL[p]) return [{ platform: p, ...manualResult(p) }];
       if (!commentFetchers[p]) return [{ platform: p, ...noApi(p, COMMENT_NO_API[p] || `${p} comments are not available via API.`) }];

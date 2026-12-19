@@ -57,3 +57,10 @@ Status har chunk ke complete honay par yahi file update hogi, proof commit ke sa
 - Chunk 8 website: overlay mein website nahi, panel Roman Urdu disclosure ho gaya; website copy edit baaki honest.
 - Chunk 9 tests: backend/test/*.test.js 46/46 pass. Live account/deploy test nahi (deploy chora gaya), mock/fake-server verify hua.
 - Manual sach: Facebook Group/Snapchat/Medium manual_route; Twitch publish nahi; Tumblr OAuth1 baaki; WhatsApp inbox webhook receiver baaki.
+
+## Chunk 10 — DM/Comments sab platforms + WhatsApp QR/Meta automation + company email
+- [x] Inbox/comments sab 25 platforms status ke saath, /coverage
+- [x] WhatsApp Meta webhook receiver + automation engine + QR session client/UI
+- [x] Email third-party khatam, company SMTP, signup email par
+- [x] Tests 50/50
+- Pending (backend live): company mail server, Meta tokens/webhook set, QR service deploy, live account test

@@ -175,7 +175,7 @@ function completeRouter(deps = {}) {
     const allowed = teamInviteAllowed(plan, currentMembers);
     if (!allowed.ok) return res.status(402).json(allowed);
     res.json({ ok:true, invite:{ email, role, status:"pending", plan:allowed.plan, remaining:allowed.remaining,
-      note:"Email send uses mailer at deploy (SMTP/Resend env)." } });
+      note:"Invite email company email se jayegi jab mail server live connect hoga." } });
   });
   r.post("/team/role", guard("team:role"), (req, res) => {
     const { userId, role } = req.body || {};
@@ -191,9 +191,17 @@ function completeRouter(deps = {}) {
     res.json({ ok:true, source:"live", platforms:PLATFORMS.map(p => ({ platform:p, ...(data[p] || { connected:false }) })) });
   });
   r.get("/inbox/all", guard("inbox:read"), async (req, res) => {
-    const miss = need(deps.fetchInbox, "Unified DM inbox"); if (miss) return res.json({ ...miss, dmPlatforms:DM_PLATFORMS });
-    res.json({ ok:true, threads: await deps.fetchInbox(req.user, req.query.platform || null) });
+    const miss = need(deps.fetchInbox, "Unified DM inbox"); if (miss) return res.json({ ...miss, dmPlatforms:DM_PLATFORMS, platforms:PLATFORMS });
+    const threads = await deps.fetchInbox(req.user, req.query.platform || null);
+    // WhatsApp incoming webhook store se bhi inbox mein (Meta API / QR dono)
+    const wa = whatsappThreads(req);
+    const all = [...wa, ...threads];
+    res.json({ ok:true, threads:all, platforms:PLATFORMS, dmPlatforms:DM_PLATFORMS,
+      coverage: typeof deps.coverage === "function" ? deps.coverage(req.user) : null,
+      note:"Har platform ka status coverage mein hai: native / manual_route / no_api — koi platform chup-chaap miss nahi." });
   });
+  r.get("/coverage", guard("inbox:read"), (req, res) => res.json({ ok:true, platforms:PLATFORMS,
+    coverage: typeof deps.coverage === "function" ? deps.coverage(req.user) : null }));
   r.post("/inbox/reply", guard("inbox:reply"), async (req, res) => {
     const miss = need(deps.sendDm, "DM reply"); if (miss) return res.json(miss);
     const { platform, threadId, text } = req.body || {};
@@ -219,7 +227,10 @@ function completeRouter(deps = {}) {
     const miss = need(deps.fetchComments, "Unified comments");
     if (miss) return res.json({ ...miss, platforms:PLATFORMS,
       message:"Har platform ke comments ek jagah ayenge — YouTube, Instagram, Facebook, TikTok, X sab. Connect account/backend to load live." });
-    res.json({ ok:true, comments: await deps.fetchComments(req.user, req.query.platform || null) });
+    const comments = await deps.fetchComments(req.user, req.query.platform || null);
+    res.json({ ok:true, comments, platforms:PLATFORMS,
+      coverage: typeof deps.coverage === "function" ? deps.coverage(req.user) : null,
+      note:"Har platform ke comments ek jagah; jahan API nahi wahan coverage mein no_api/manual saaf hai." });
   });
   r.post("/comments/reply", guard("inbox:reply"), async (req, res) => {
     const miss = need(deps.replyComment, "Comment reply"); if (miss) return res.json(miss);
@@ -235,18 +246,135 @@ function completeRouter(deps = {}) {
     const data = await deps.fetchCompetitors(req.user, req.body || {});
     res.json({ ok:true, ...competitorLayout(data.competitors || [], data.content || []) });
   });
+  // ---- WhatsApp premium: Meta API + QR scan + automation (apna system) ----
+  const WA = require("./whatsapp-automation");
+  const waKey = (req, kind) => `wa:${req.user?.workspaceId || "default"}:${kind}`;
+  function waState(req) {
+    const stored = deps.store?.getWhatsApp ? deps.store.getWhatsApp(waKey(req, "state")) : null;
+    return { agent:{ ...WA.DEFAULT_AGENT, ...(stored?.agent || {}) },
+      rules:{ ...WA.DEFAULT_RULES, ...(stored?.rules || {}) },
+      connection: stored?.connection || null, usage: stored?.usage || {}, optedOut: stored?.optedOut || {} };
+  }
+  function waSave(req, patch) {
+    if (!deps.store?.setWhatsApp) return null;
+    return deps.store.setWhatsApp(waKey(req, "state"), { workspaceId:req.user?.workspaceId || null, ...waState(req), ...patch });
+  }
+  function whatsappThreads(req) {
+    if (!deps.store?.listWhatsApp) return [];
+    const prefix = `wa:${req.user?.workspaceId || "default"}:conv:`;
+    return Object.values(deps.store.listWhatsApp(prefix)).map(c => ({ platform:"WhatsApp Business",
+      ok:true, id:c.from, from:c.name || c.from, text:c.lastText || "", at:c.lastIncomingAt || null,
+      humanTakeover:!!c.humanTakeover, optedOut:!!c.optedOut }));
+  }
+  async function waSend(req, to, text) {
+    const st = waState(req);
+    if (st.connection?.method === "qr_scan" && st.connection.sessionId) {
+      const qr = WA.createQrClient(deps.env || process.env, deps.fetchFn);
+      if (!qr) return WA.QR_NOT_CONNECTED;
+      return qr.send(st.connection.sessionId, to, text);
+    }
+    const miss = need(deps.sendWhatsApp, "WhatsApp Meta API send"); if (miss) return { ...miss, pending:"backend_live" };
+    return deps.sendWhatsApp(req.user, to, text);
+  }
   r.get("/whatsapp/plan", (_req, res) => res.json({ ok:true, plan:WHATSAPP_PLAN }));
-  r.post("/whatsapp/connect", guard("whatsapp:*"), (req, res) => {
-    const method = req.body?.method;
+  r.get("/whatsapp/status", guard("whatsapp:*"), (req, res) => {
+    const env = deps.env || process.env, st = waState(req);
+    res.json({ ok:true, premium:true, separatePricing:true, connection:st.connection, agent:st.agent, rules:st.rules,
+      metaApi:{ configured: !!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID), webhookVerify: !!env.WHATSAPP_VERIFY_TOKEN },
+      qr:{ configured: !!env.WHATSAPP_QR_SERVICE_URL },
+      pending: (!env.WHATSAPP_TOKEN && !env.WHATSAPP_QR_SERVICE_URL) ? "backend_live" : null });
+  });
+  r.post("/whatsapp/connect", guard("whatsapp:*"), async (req, res) => {
+    const method = req.body?.method, env = deps.env || process.env;
     if (!WHATSAPP_PLAN.connect.includes(method))
       return res.status(400).json({ ok:false, code:"bad_request", message:"method: qr_scan | meta_api" });
-    const env = deps.env || process.env;
-    if (method === "meta_api" && env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID)
+    if (method === "meta_api") {
+      if (!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID)) return res.json(WA.META_NOT_CONNECTED);
+      waSave(req, { connection:{ method, status:"connected", phoneNumberId:env.WHATSAPP_PHONE_NUMBER_ID, at:new Date().toISOString() } });
       return res.json({ ok:true, method, status:"connected", premium:true,
-        message:"WhatsApp Meta API connected (apna system). Agent, limits, human takeover ready." });
-    res.json({ ok:false, code:"needs_provider", method,
-      message: method === "qr_scan" ? "QR session starts from whatsapp-tool service at deploy."
-                                     : "Meta API needs WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID env at deploy." });
+        message:"WhatsApp Meta API connected (apna system). Webhook par incoming ayega, automation/agent/takeover ready." });
+    }
+    const qr = WA.createQrClient(env, deps.fetchFn);
+    if (!qr) return res.json(WA.QR_NOT_CONNECTED);
+    const out = await qr.start(req.user?.workspaceId || null);
+    if (out.ok) waSave(req, { connection:{ method, status:out.status || "awaiting_scan", sessionId:out.sessionId || null, at:new Date().toISOString() } });
+    res.json({ ...out, method, premium:true,
+      message: out.ok ? "Phone se QR scan karo (WhatsApp > Linked devices). Scan ke baad automation live hogi." : out.message });
+  });
+  r.get("/whatsapp/qr/status", guard("whatsapp:*"), async (req, res) => {
+    const st = waState(req), qr = WA.createQrClient(deps.env || process.env, deps.fetchFn);
+    if (!qr || !st.connection?.sessionId) return res.json(WA.QR_NOT_CONNECTED);
+    const out = await qr.status(st.connection.sessionId);
+    if (out.ok && out.status) waSave(req, { connection:{ ...st.connection, status:out.status, number:out.number || st.connection.number || null } });
+    res.json(out);
+  });
+  r.post("/whatsapp/disconnect", guard("whatsapp:*"), async (req, res) => {
+    const st = waState(req), qr = WA.createQrClient(deps.env || process.env, deps.fetchFn);
+    if (qr && st.connection?.sessionId) await qr.logout(st.connection.sessionId).catch(() => {});
+    waSave(req, { connection:null });
+    res.json({ ok:true, status:"disconnected" });
+  });
+  r.post("/whatsapp/agent", guard("whatsapp:*"), (req, res) => {
+    const st = waState(req);
+    const agent = { ...st.agent, ...(req.body?.agent || {}) };
+    const rules = { ...st.rules, ...(req.body?.rules || {}) };
+    waSave(req, { agent, rules });
+    res.json({ ok:true, agent, rules, persisted: !!deps.store });
+  });
+  r.get("/whatsapp/inbox", guard("whatsapp:*"), (req, res) => res.json({ ok:true, threads:whatsappThreads(req) }));
+  r.post("/whatsapp/takeover", guard("whatsapp:*"), (req, res) => {
+    const { from, takeover } = req.body || {};
+    if (!from) return res.status(400).json({ ok:false, code:"bad_request", message:"from required" });
+    const key = waKey(req, "conv:" + from);
+    const conv = deps.store?.getWhatsApp ? (deps.store.getWhatsApp(key) || { from }) : { from };
+    conv.humanTakeover = takeover !== false;
+    if (deps.store?.setWhatsApp) deps.store.setWhatsApp(key, { workspaceId:req.user?.workspaceId || null, ...conv });
+    res.json({ ok:true, from, humanTakeover:conv.humanTakeover, note:conv.humanTakeover ? "Agent paused, live human chat sambhalega." : "Agent wapas on." });
+  });
+  r.post("/whatsapp/reply", guard("whatsapp:*"), async (req, res) => {
+    const { to, text, fineTune } = req.body || {};
+    if (!to || !text) return res.status(400).json({ ok:false, code:"bad_request", message:"to + text required" });
+    let finalText = String(text);
+    if (fineTune) { const ft = await ownAi("fine_tune", { text:finalText, tone:waState(req).agent.tone }, deps.env || process.env, deps.fetchFn); if (ft.ok) finalText = ft.text; }
+    res.json({ ok:true, text:finalText, result: await waSend(req, to, finalText) });
+  });
+  // Meta webhook: GET verify, POST incoming -> store + automation reply.
+  // NOTE: app.js ko raw body chahiye signature ke liye (req.rawBody); na ho to
+  // signature check honest skip-note ke saath sirf tab jab secret set na ho.
+  r.get("/whatsapp/webhook", (req, res) => {
+    const out = WA.verifyWebhook(req.query, deps.env || process.env);
+    return out.ok ? res.status(200).send(out.challenge) : res.status(403).json({ ok:false, code:out.code });
+  });
+  r.post("/whatsapp/webhook", async (req, res) => {
+    const env = deps.env || process.env;
+    const sig = WA.verifySignature(req.rawBody ?? JSON.stringify(req.body || {}),
+      req.headers?.["x-hub-signature-256"], env);
+    if ((env.WHATSAPP_APP_SECRET || env.META_APP_SECRET) && !sig.ok)
+      return res.status(403).json({ ok:false, code:"bad_signature" });
+    const { messages, statuses } = WA.parseWebhook(req.body || {});
+    const st = waState(req), today = new Date().toISOString().slice(0,10);
+    const results = [];
+    for (const m of messages) {
+      const key = waKey(req, "conv:" + m.from);
+      const conv = deps.store?.getWhatsApp ? (deps.store.getWhatsApp(key) || null) : null;
+      const isFirst = !conv;
+      const decision = WA.automationReply(m, { agent:st.agent, rules:st.rules,
+        usageToday: st.usage[today] || 0, isFirstMessage:isFirst,
+        optedOut: conv?.optedOut, humanTakeover: conv?.humanTakeover });
+      let sent = null;
+      if (decision.reply && decision.action !== "none") {
+        sent = await waSend(req, m.from, decision.reply).catch(e => ({ ok:false, message:String(e.message || e) }));
+        if (sent?.ok !== false) { st.usage[today] = (st.usage[today] || 0) + 1; }
+      }
+      if (deps.store?.setWhatsApp) deps.store.setWhatsApp(key, { workspaceId:req.user?.workspaceId || null,
+        from:m.from, name:m.name, lastText:m.text, lastIncomingAt:m.at || new Date().toISOString(),
+        humanTakeover: !!conv?.humanTakeover, optedOut: decision.action === "opt_out" ? true : /^\s*start\s*$/i.test(m.text) ? false : !!conv?.optedOut,
+        messages:[...((conv?.messages || []).slice(-49)), m] });
+      results.push({ from:m.from, decision:decision.action, via:decision.via || decision.reason || null, sent: sent?.ok ?? null });
+    }
+    if (deps.store) waSave(req, { usage:st.usage });
+    res.json({ ok:true, received:messages.length, statuses:statuses.length, results,
+      signature: sig.ok ? "verified" : sig.code });
   });
   r.post("/reports/schedule", guard("reports:*"), (req, res) => {
     const s = { id:"rep_" + Date.now(), enabled:true, cadence:req.body?.cadence || "weekly",
@@ -260,13 +388,14 @@ function completeRouter(deps = {}) {
   const Email = require("./email-templates");
   r.get("/email/catalog", (_req, res) => res.json({ ok:true, count:Email.catalog().length,
     categories:Email.CATEGORIES, lockedOn:Email.LOCKED_ON, templates:Email.catalog(),
-    note:"Notifications go to the sign-in email. Sending needs SMTP/Resend mailer at deploy." }));
+    note:"Notifications go to the sign-in email. Sending needs company email at deploy." }));
   r.post("/email/preview", (req, res) => {
     const r2 = Email.render(req.body?.template, req.body?.data || {});
     res.status(r2.ok ? 200 : 400).json(r2);
   });
   r.post("/email/test", async (req, res) => {
-    const to = req.body?.to || req.user?.email;
+    // Company email se sirf user ki signup/sign-in email par (Asad) — arbitrary to nahi.
+    const to = req.user?.email || req.body?.to;
     res.json(await Email.sendEmail(deps.mailer, { to, template:req.body?.template || "welcome",
       data:{ name:req.user?.name, ...(req.body?.data || {}) }, prefs:req.body?.prefs }));
   });
