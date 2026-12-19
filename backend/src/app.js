@@ -5997,6 +5997,21 @@ function createApp(db, options = {}) {
     now: options.now,
   }));
 
+  // Completion layer wiring (2026-12-19): panel + email/approval/team routes.
+  // Auth reuses requireAuth; role = highest active workspace role (owner fallback
+  // for a solo account). Provider deps stay honest not_connected until connected.
+  app.use('/api/complete', requireAuth, (req, res, next) => {
+    try {
+      const u = db.prepare('SELECT id, email, name FROM users WHERE id = ?').get(req.userId);
+      const roles = db.prepare("SELECT role FROM workspace_members WHERE user_id = ? AND status = 'active'").all(req.userId).map((r) => r.role);
+      const rank = { owner: 4, admin: 3, editor: 2, viewer: 1 };
+      const role = roles.sort((a, b) => (rank[b] || 0) - (rank[a] || 0))[0] || 'owner';
+      const teamSize = db.prepare("SELECT COUNT(*) c FROM workspace_members WHERE status = 'active' AND workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active')").get(req.userId).c;
+      req.user = { id: req.userId, email: u && u.email, name: u && u.name, role, plan: (options.completeDeps && options.completeDeps.plan) || process.env.OMNI_PLAN || 'free', teamSize };
+    } catch { req.user = { id: req.userId, role: 'viewer' }; }
+    next();
+  }, require('./complete-routes').completeRouter({ mailer: options.mailer, ...(options.completeDeps || {}) }));
+
   // Cycle 36 (885): maloom rasta ghalat method se aye to 404 ki
   // jagah 405 aur Allow header milta hai, client ko sahi rasta pata chalta hai
   app.use((req, res) => {

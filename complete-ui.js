@@ -14,7 +14,11 @@
   ];
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function api(path, opts) {
-    return fetch(path, Object.assign({ headers:{ "content-type":"application/json" } }, opts || {}))
+    var be = {}; try { be = JSON.parse(localStorage.getItem("sm-backend") || "{}"); } catch (e) {}
+    var base = String(be.url || "").replace(/\/$/, "");
+    var headers = { "content-type":"application/json" };
+    if (be.token) headers.Authorization = "Bearer " + be.token;
+    return fetch(base + path, Object.assign({ headers: headers }, opts || {}))
       .then(function (r) { return r.json(); })
       .catch(function () { return { ok:false, code:"offline", message:"Backend not reachable yet. Frontend is ready; deploy backend to go live." }; });
   }

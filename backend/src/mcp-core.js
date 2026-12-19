@@ -36,6 +36,8 @@ const { listWidgetResources, readWidgetResource } = require('./mcp-widgets');
 const { listRssFeeds, createRssFeed } = require('./rss-poller');
 const { listWebhooks, enqueueWebhookEvent } = require('./webhooks-dispatcher');
 const { createShortLink } = require('./shortlinks');
+const COMPLETE_TOOLS = require('./complete-mcp-tools').TOOLS.map((t) => ({ ...t, annotations: { readOnlyHint: !/publish|reply|schedule/.test(t.name) } }));
+const completeLogic = require('./complete-routes');
 
 const SUPPORTED_PROTOCOLS = Object.freeze(['2024-11-05', '2025-03-26', '2025-06-18']);
 const POST_STATUS_GUIDANCE = 'Draft saves work without scheduling. Review is an internal marker; it does not notify reviewers. Ready requires a date and can be picked up by a configured scheduler. Posted only records an already confirmed publication; it does not send a post.';
@@ -429,8 +431,8 @@ const TOOLS = Object.freeze([
       },
     },
   },
+  ...COMPLETE_TOOLS,
 ]);
-
 const WRITE_TOOL_NAMES = new Set(TOOLS.filter((t) => t.annotations.readOnlyHint !== true).map((t) => t.name));
 
 // Shared strict validation helpers (preserving all Cycle 10-40 invariants in plain English)
@@ -1788,6 +1790,18 @@ function createMcpEngine(db, options = {}) {
           };
           break;
         }
+        case 'omnisocial_ai': result = await completeLogic.ownAi(args.task, args); break;
+        case 'omnisocial_team_roles': result = { ok: true, ...completeLogic.roleMatrix() }; break;
+        case 'omnisocial_whatsapp_plan': result = { ok: true, plan: completeLogic.WHATSAPP_PLAN }; break;
+        case 'omnisocial_listening_score': result = { ok: true, mentions: (args.mentions || []).map((x) => ({ ...x, ...completeLogic.scoreMention(x.text) })) }; break;
+        case 'omnisocial_competitor_analysis': result = { ok: true, ...completeLogic.competitorLayout(args.competitors || [], []) }; break;
+        case 'omnisocial_publish_now':
+        case 'omnisocial_dm_reply':
+        case 'omnisocial_inbox_all':
+        case 'omnisocial_live_analytics':
+        case 'omnisocial_schedule_report':
+          result = { ok: false, code: 'not_connected', message: 'Provider/account not connected yet — use /api/complete with connected deps at deploy. No fake success.' }; break;
+
 
         default:
           throw new Error(`Unknown MCP tool: ${sliceGraphemes(name, 60)}`);
