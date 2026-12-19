@@ -30,7 +30,7 @@ const PLATFORM_DEFS=[
   "who": "@pixel_2tech",
   "handle": "Pixel2Tech",
   "color": "#e1306c",
-  "hint": "Connect @asadf_creations and @pixel_2tech separately",
+  "hint": "Each account connects separately",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -52,7 +52,7 @@ const PLATFORM_DEFS=[
   "who": "Group name",
   "handle": "Pixel2Tech",
   "color": "#1877f2",
-  "hint": "Group admin access required. MCP support is not confirmed yet; direct OAuth is on the roadmap",
+  "hint": "Group admin access needed",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -74,7 +74,7 @@ const PLATFORM_DEFS=[
   "who": "Pixel2Tech",
   "handle": "Pixel2Tech",
   "color": "#0a66c2",
-  "hint": "Company page, connected separately from your profile",
+  "hint": "Company page, separate from profile",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -85,7 +85,7 @@ const PLATFORM_DEFS=[
   "who": "@Pixel2Tech",
   "handle": "Pixel2Tech",
   "color": "#ff0000",
-  "hint": "Your channel. The limit is for the description; titles are 100 characters",
+  "hint": "Your channel",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -129,7 +129,7 @@ const PLATFORM_DEFS=[
   "who": "Pixel2Tech",
   "handle": "Pixel2Tech",
   "color": "#e60023",
-  "hint": "Business account and a board required",
+  "hint": "Business account + board",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -140,7 +140,7 @@ const PLATFORM_DEFS=[
   "who": "pixel2tech",
   "handle": "Pixel2Tech",
   "color": "#f7e600",
-  "hint": "Public profile. The caption limit is approximate; the media is what matters",
+  "hint": "Public profile",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -151,7 +151,7 @@ const PLATFORM_DEFS=[
   "who": "Pixel2Tech",
   "handle": "Pixel2Tech",
   "color": "#25d366",
-  "hint": "On Upload-Post this connects messages/templates, not feed posts. Broadcasts require opt-in",
+  "hint": "Messages and templates, opt-in first",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -162,7 +162,7 @@ const PLATFORM_DEFS=[
   "who": "@pixel2tech",
   "handle": "Pixel2Tech",
   "color": "#229ed9",
-  "hint": "Connects with a bot token and channel/chat ID",
+  "hint": "Bot token + channel ID",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -173,7 +173,7 @@ const PLATFORM_DEFS=[
   "who": "Pixel2Tech",
   "handle": "Pixel2Tech",
   "color": "#5865f2",
-  "hint": "Add the bot to your server, then choose a channel",
+  "hint": "Add bot, pick a channel",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -184,7 +184,7 @@ const PLATFORM_DEFS=[
   "who": "u/pixel2tech",
   "handle": "Pixel2Tech",
   "color": "#ff4500",
-  "hint": "Read the subreddit rules first. Connects through the OmniSocial backend",
+  "hint": "Check subreddit rules first",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -195,7 +195,7 @@ const PLATFORM_DEFS=[
   "who": "Pixel2Tech",
   "handle": "Pixel2Tech",
   "color": "#4285f4",
-  "hint": "Business location required. Posts up to 1,500 characters",
+  "hint": "Business location needed",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -206,7 +206,7 @@ const PLATFORM_DEFS=[
   "who": "@pixel2tech.bsky.social",
   "handle": "Pixel2Tech",
   "color": "#0085ff",
-  "hint": "Connects with your handle and an app password, not your real password",
+  "hint": "Handle + app password",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -217,7 +217,7 @@ const PLATFORM_DEFS=[
   "who": "@pixel2tech@mastodon.social",
   "handle": "Pixel2Tech",
   "color": "#6364ff",
-  "hint": "The limit depends on the instance; 500 is typical",
+  "hint": "Limit depends on instance",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -1982,8 +1982,8 @@ function renderConnect(){
   const done=allRows.filter(r=>connStatus(r)==="connected").length;
   const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
   document.getElementById("connect-summary").textContent=
-    (backend.token?"Backend mode: Connected means OmniSocial's backend confirmed that account with the platform. ":"Local mode: a Connected mark here lives in this browser and proves nothing yet. Log in to the backend so it can confirm each account with the platform. ")+
-    done+" / "+allRows.length+" accounts connected."+(need?" "+plural(need,"account needs","accounts need")+" to reconnect. "+(need===1?"Its token has":"Their tokens have")+" expired.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some account tokens expire within 7 days and are marked below.":"")
+    (backend.token?"Backend confirmed. ":"Local marks only, not confirmed. ")+
+    done+" / "+allRows.length+" connected."+(need?" "+need+" to reconnect.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some tokens expire soon.":"")
     +(window._lastPublish?" Last published: "+window._lastPublish+".":"");
   const label={connected:backend.token?"Connected":"Marked connected",reconnect_needed:"Reconnect",pending:"Connection incomplete",disconnected:"Not connected"};
   const q=searchFold((document.getElementById("conn-search")?.value||"").trim()); /* Cycle 26 (682) */
@@ -2008,7 +2008,7 @@ function renderConnect(){
     const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
     return head+`<div class="item">${platChip(r.platform)}<div class="main">
      <div class="title">${esc(r.label)} <span class="meta-text">${esc(r.handle)}</span> <span class="badge ${st==="connected"?"posted":st==="reconnect_needed"?"due":"draft"}">${label[st]||esc(st)}</span>${c&&c.pending_reconnect?' <span class="badge ready">reconnect incomplete, previous connection still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">token expires soon, reconnect</span>':""}</div>
-     <div class="desc">${esc(info.hint||"")} — MCP: ${esc(info.mcp||"")}${c&&c.connected_at?" — connected: "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" — token expire: "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
+     <div class="desc">${esc(info.hint||"")}${c&&c.connected_at?" · connected "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" · expires "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
    </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
     :'<div class="empty"><b>No accounts found.</b> Check the name or set the filter to All platforms.</div>';
   renderNavCounts();renderBestTimes();
@@ -4332,14 +4332,14 @@ function renderOnboard(){
   const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
   const localMark=!backend.token&&connectedAccountCount()>0;
   const steps=[
-    {done:realConnected||localMark,title:"Connect an account",sub:localMark?"This account is marked in this browser only. Log in to the backend and let it confirm the account with the platform before you rely on scheduled publishing.":"Approve access on the platform screen; your password never goes into OmniSocial. Until OmniSocial's backend confirms a connection with the platform, publishing stays copy-paste.",btn:"Connect",go:"connect"},
-    {done:posts.length>0,title:"Write your first post",sub:"Write the caption, pick the platform and account, and check the preview against that platform's character limit.",btn:"Write a post",go:"composer"},
-    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Set the date and time, then mark the post Ready. Ready posts due today sit at the top of this page.",btn:"Open queue",go:"queue"}];
+    {done:realConnected||localMark,title:"Connect an account",sub:localMark?"Marked locally only. Log in so the backend confirms it.":"Approve on the platform screen. Password stays out.",btn:"Connect",go:"connect"},
+    {done:posts.length>0,title:"Write your first post",sub:"Caption, platform, account. Preview checks the limit.",btn:"Write a post",go:"composer"},
+    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Pick a time, mark Ready. Due today shows first.",btn:"Open queue",go:"queue"}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
   if(dismissed){box.innerHTML='<p class="hintline">Getting-started steps are hidden. '
     +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show again</button></p>';return;}
   box.innerHTML=`<div class="onboard"><h2>Three steps to a working queue</h2>
-    <p>Finish all three and this panel goes away. Skip it and you can reopen it from the note that replaces it.</p>
+    <p>Finish all three and this panel goes away.</p>
     <ol>${steps.map(x=>`<li class="${x.done?"done":""}"><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
       ${x.done?'<span class="done-mark">Done</span>':`<button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>`}</li>`).join("")}</ol>
     <div class="row mt4"><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div></div>`;

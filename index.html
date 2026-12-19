@@ -133,7 +133,7 @@
 
   <section id="s-assistant" class="section">
     <h2 class="pagetitle">AI assistant</h2>
-    <p class="sub chat-sub">Ask about your queue, follow-ups and inbox. Live AI needs the backend key; this is a local preview.</p>
+    <p class="sub chat-sub">Queue, follow-ups, inbox. Live AI needs the backend key.</p>
     <div class="chat-shell">
       <div class="chat-side">
         <button type="button" class="btn chat-new" id="chat-new">+ New chat</button>
@@ -241,10 +241,10 @@
       </div>
       <div class="composer-extra">
         <h2 class="sectitle">Templates</h2>
-        <p class="sub mb3">Select a template to load it into the caption box. Replace every bracketed part with your own detail before you queue it.</p>
+        <p class="sub mb3">Pick a template. Replace the [brackets] with your detail.</p>
         <div class="list" id="templates"></div>
         <h2 class="sectitle">Bulk add posts</h2>
-        <p class="sub mb3">One post per line. Add a date and platform like this: <b>2026-12-20 | Instagram | caption</b>. A line with no date becomes a draft on the platform selected above.</p>
+        <p class="sub mb3">One post per line: <b>2026-12-20 | Instagram | caption</b>. No date = draft.</p>
         <label class="flabel" for="bulk-text">Posts, one per line</label>
         <textarea id="bulk-text" autocapitalize="off" spellcheck="false" aria-label="Bulk posts, one per line" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | What 5 years of editing taught me&#10;This one has no date" class="bulkarea"></textarea>
         <div class="row mt3">
@@ -278,11 +278,11 @@
     <div class="bulkbar" id="bulkbar" role="region" aria-label="Actions for selected posts"></div>
     <div class="list" id="posts"></div>
     <h2 class="sectitle">Client share links</h2>
-    <p class="sub mb3">Each link you sent a client for review, with their comments and approval decision. Revoke a link here and it stops opening.</p>
+    <p class="sub mb3">Client review links, comments and approvals. Revoke to close a link.</p>
     <div class="row mb4"><button type="button" class="ghost small" data-act="loadShareLinks" data-ev="click">Reload</button></div>
     <div class="list" id="share-links-list"></div>
     <h2 class="sectitle">Publishing status</h2>
-    <p class="sub mb3">What the scheduler sent, what you posted by copy-paste, and what failed. Failures show the reason the platform or backend returned.</p>
+    <p class="sub mb3">Sent, copy-pasted and failed posts, with the failure reason.</p>
     <div class="list" id="publish-queue"></div>
   </section>
 
@@ -298,13 +298,13 @@
     </div>
     <div class="cal" id="cal"></div>
     <h2 class="sectitle">Weekly plan</h2>
-    <p class="sub mb3">A starting weekly rhythm: one main post type per day. Change the plan to match the accounts you run.</p>
+    <p class="sub mb3">One post type per day. Edit to match your accounts.</p>
     <div class="list" id="week"></div>
   </section>
 
   <section id="s-accounts" class="section">
     <h2 class="pagetitle">My accounts</h2>
-    <p class="sub">The handle, platform and your note for each account. Select outside a note to save it. Use Edit to correct a handle, or add an account that is missing.</p>
+    <p class="sub">Handles and notes. Click outside a note to save.</p>
     <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by platform group" data-act="renderAccounts" data-ev="change"><option value="">All groups</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Chat</option></select>
       <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected / marked</option><option value="disconnected">Not yet</option></select>
       <span class="resultcount" id="acc-count" role="status"></span></div>
@@ -314,14 +314,14 @@
 
   <section id="s-connect" class="section">
     <h2 class="pagetitle">Connect accounts</h2>
-    <p class="sub">Approve access on the platform's own screen; never type your social password into OmniSocial. Connections run through OmniSocial's own backend, and an account counts as connected only after the backend confirms it with the platform. Tokens can expire, and those accounts are marked for reconnecting. No public OmniSocial server is live yet, so until one is, publishing stays copy-paste.</p>
+    <p class="sub">Approve on the platform's own screen. Your password never enters OmniSocial.</p>
     <div class="panel mb6">
       <div class="fwmed">Account connections</div>
       <div class="desc statusline" id="connect-summary"></div>
       <div class="row">
-        <button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["library"]'>Log in to OmniSocial backend</button>
-        <a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connection and team guide</a>
-        <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Getting started guide</a>
+        <button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["library"]'>Log in</button>
+        <a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connection guide</a>
+        <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Getting started</a>
       </div>
     </div>
     <div class="toolbar">
@@ -340,7 +340,7 @@
 
   <section id="s-outreach" class="section">
     <h2 class="pagetitle">Brand outreach</h2>
-    <p class="sub">Log every brand DM with the date and the account you sent it from. OmniSocial flags a follow-up on day 3, a second one four days after that, and then the thread is closed.</p>
+    <p class="sub">Log each brand DM. Follow-ups flag on day 3 and day 7.</p>
     <div class="row row-end">
       <div class="grow200"><label class="flabel" for="o-brand">Brand username</label>
       <input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Brand username" placeholder="Brand @username"></div>
@@ -360,7 +360,7 @@
     </div>
     <div class="list" id="outreach-list"></div>
     <h2 class="sectitle" id="inbox-anchor">Replies / inbox</h2>
-    <p class="sub mb3">Comments and DMs that still need a reply, with the account they came to. Entries are added by hand until a confirmed account connection can import them.</p>
+    <p class="sub mb3">Comments and DMs waiting for a reply. Added by hand for now.</p>
     <div class="row row-end">
       <div class="grow160"><label class="flabel" for="in-platform">Platform</label>
       <select id="in-platform" aria-label="Inbox platform"></select></div>
@@ -402,7 +402,7 @@
     <h2 class="sectitle">Platform comparison</h2>
     <div class="an-tablewrap" id="an-compare"></div>
     <h2 class="sectitle">Log numbers</h2>
-    <p class="sub">Log followers, 7-day reach, 7-day engagement and post count once a week per account. Growth is the difference between two dated records, so a small real number is enough to start.</p>
+    <p class="sub">Log weekly numbers per account. Growth compares dated records.</p>
     <div class="row row-end6">
       <div><label class="flabel" for="a-platform">Platform</label>
       <select id="a-platform" aria-label="Platform" class="wauto"></select></div>
@@ -433,7 +433,7 @@
 
   <section id="s-competitors" class="section">
     <h2 class="pagetitle">Competitors</h2>
-    <p class="sub">Your top 5 competitor accounts sit at the top. Below them, content from every competitor you track is mixed together, so one strong post is easy to spot. Automatic competitor detection starts after an account is connected to the backend; until then, add competitors here yourself. Nothing here is invented for you.</p>
+    <p class="sub">Top 5 competitors first, then all their content mixed. Add competitors by hand for now.</p>
     <div class="row mb4">
       <input id="comp-name" aria-label="Competitor name" placeholder="Competitor name" class="grow200">
       <input id="comp-handle" aria-label="Competitor handle" placeholder="Handle, e.g. @brand" class="grow200">
@@ -448,7 +448,7 @@
 
   <section id="s-whatsapp" class="section">
     <h2 class="pagetitle">WhatsApp</h2>
-    <p class="sub">WhatsApp automation is a premium add-on with its own pricing, separate from the main plans. Pricing is not set yet. Connect by QR scan or through the Meta WhatsApp API once the backend is deployed; live sending does not work from this page alone, and this screen will not pretend otherwise.</p>
+    <p class="sub">Premium add-on, price not set. QR or Meta API, once the backend is live.</p>
     <div class="panel mb6">
       <div class="fwmed">Connection</div>
       <p class="sub mb3" id="wa-status" role="status">Not connected. QR scan and Meta API connection need the deployed backend.</p>
@@ -467,12 +467,12 @@
       <input id="wa-away" aria-label="Away message" placeholder="Away message" class="grow200">
       <button type="button" class="btn" data-act="saveWhatsapp" data-ev="click">Save settings</button>
     </div>
-    <p class="sub">A person can take over any chat from the inbox. Saved settings apply when the WhatsApp service is live.</p>
+    <p class="sub">A person can take over any chat. Applies when WhatsApp is live.</p>
   </section>
 
   <section id="s-team" class="section">
     <h2 class="pagetitle">My team</h2>
-    <p class="sub">Editors write posts and send them for review. Admins and owners approve and mark them Ready. Viewers can look, and change nothing. Team work needs a backend login, under Library.</p>
+    <p class="sub">Editors write, admins approve, viewers look. Needs backend login.</p>
     <div class="panel mb6">
       <div class="fwmed" id="team-ws-name">Workspace</div>
       <div class="desc statusline" id="team-status" role="status"></div>
@@ -513,15 +513,15 @@
     </div>
     <div class="list" id="team-list"></div>
     <h2 class="sectitle">Team activity</h2>
-    <p class="sub mb3">A record of connections, invites, approvals, and role changes. Visible to admins and owners only.</p>
+    <p class="sub mb3">Connections, invites and role changes. Admins only.</p>
     <div class="list" id="team-audit"></div>
   </section>
 
   <section id="s-library" class="section">
-    <h2 class="pagetitle">Library</h2><p class="sub">Hashtag sets, prompts, bio links and media links you reuse. Select an item to copy it into a post or message.</p>
+    <h2 class="pagetitle">Library</h2><p class="sub">Hashtags, prompts and links you reuse. Click to copy.</p>
     <div class="panel mb6" id="settings-anchor">
       <div class="fwmed">Settings</div>
-      <p class="sub mb3">Notifications, queue times, data backup, backend login and help live in this section. Jump straight to the one you need:</p>
+      <p class="sub mb3">Notifications, queue times, backup, login and help:</p>
       <div class="row">
         <a class="ghost" href="#notifications-anchor">Notifications</a>
         <a class="ghost" href="#queue-times-anchor">Queue times</a>
@@ -532,7 +532,7 @@
     </div>
     <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search hashtags, prompts, or links" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
     <h2 class="sectitle">Link in bio</h2>
-    <p class="sub mb3">Most bios allow one link. Keep the full list here, then copy it into a bio page, a caption or a client message.</p>
+    <p class="sub mb3">Keep every bio link here. Copy where you need it.</p>
     <div class="row row-end">
       <div class="grow160"><label class="flabel" for="bio-name">Link name</label>
       <input id="bio-name" required autocapitalize="words" aria-label="Link name" placeholder="Name, e.g. Portfolio"></div>
@@ -543,7 +543,7 @@
     </div>
     <div class="list" id="bio-list"></div>
     <h2 class="sectitle">Create your own set</h2>
-    <p class="sub mb3">Save a hashtag set or prompt under your own name. It is included when you export a backup.</p>
+    <p class="sub mb3">Save hashtag sets and prompts. Included in backups.</p>
     <div class="row mb4">
       <select id="custom-kind" aria-label="What to create" class="wauto"><option value="hashtag">Hashtag set</option><option value="prompt">Prompt</option></select>
       <input id="custom-name" autocomplete="off" aria-label="Set name" placeholder="Name" class="flex1">
@@ -555,7 +555,7 @@
     <h2 class="sectitle">AI prompts</h2>
     <div class="list" id="prompts"></div>
     <h2 class="sectitle">Media links</h2>
-    <p class="sub mb3">Save photo and video links here, then attach one while writing a post. Recommended sizes for each platform sit under the media field in the composer.</p>
+    <p class="sub mb3">Save media links, attach them while writing a post.</p>
     <div class="row mb4">
       <input id="media-name" autocomplete="off" aria-label="Media name" placeholder="Name, e.g. reel cover" class="flex1">
       <input id="media-url" type="url" autocomplete="off" aria-label="Media link" placeholder="https://..." class="flex2">
@@ -563,7 +563,7 @@
     </div>
     <div class="list" id="media-list"></div>
     <h2 class="sectitle">CSV import &amp; export</h2>
-    <p class="sub mb3">Export posts or brands to a spreadsheet, or import them back. Lines that cannot be read are skipped, and OmniSocial tells you how many.</p>
+    <p class="sub mb3">Export or import spreadsheets. Bad lines are skipped and counted.</p>
     <div class="row mb4">
       <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["posts"]'>Posts CSV export</button>
       <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["outreach"]'>Brands CSV export</button>
@@ -571,15 +571,15 @@
       <label class="ghost importlabel filelabel">Brands CSV import<input type="file" accept=".csv" class="sr-file" aria-label="Import brands from a CSV file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>
     </div>
     <h2 class="sectitle" id="notifications-anchor">Notifications</h2>
-    <p class="sub mb3">A browser notification when a brand follow-up is due or an account token is close to expiring. Nothing is sent until you allow notifications in this browser.</p>
+    <p class="sub mb3">Alerts for follow-ups and expiring tokens. Allow notifications first.</p>
     <div class="row mb4"><button type="button" class="ghost" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Turn on notifications</button>
     <span class="meta-text" id="notify-state" role="status"></span></div>
     <h2 class="sectitle" id="queue-times-anchor">Queue times</h2>
-      <p class="sub">The posting times you offer each day. In the composer, "Use next queue slot" picks the next one of these times with no post on it.</p>
+      <p class="sub">Your daily posting times. The composer picks the next free slot.</p>
       <div class="row"><input id="slot-times" aria-label="Queue times, comma-separated" placeholder="09:00, 13:00, 19:00">
       <button type="button" class="ghost" id="slot-save">Save times</button></div>
       <h2 class="sectitle" id="backup-anchor">Data backup</h2>
-    <p class="sub mb4">In local mode your posts, brands and records sit in this browser. Clear the browser data and they go with it, so export a backup after a busy week. <span id="backup-note" role="status"></span></p>
+    <p class="sub mb4">Local data lives in this browser. Export a backup weekly. <span id="backup-note" role="status"></span></p>
     <div class="row">
       <button type="button" class="ghost" data-act="exportData" data-ev="click">Export</button>
       <label class="ghost importlabel filelabel2">Import<input type="file" accept=".json" class="sr-file0" aria-label="Import a backup JSON file" data-act="importData" data-ev="change" data-args='["$this"]'></label>
@@ -587,7 +587,7 @@
       <button type="button" class="ghost" id="delete-account-btn">Delete backend account</button>
     </div>
     <h2 class="sectitle" id="backend-anchor">Backend login</h2>
-    <p class="sub mb4">Log in to sync this browser with the server, work with a team, and get connection status confirmed by OmniSocial's own backend. Signed out, OmniSocial keeps working in local mode in this browser, and team and confirmed-connection features stay off.</p>
+    <p class="sub mb4">Log in for team work and confirmed connections. Signed out stays local.</p>
     <div class="row row-end3">
       <div class="grow2-220"><label class="flabel" for="be-url">Backend address</label>
       <input id="be-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Backend address" placeholder="Backend address, e.g. https://omnisocial.onrender.com"></div>
@@ -637,7 +637,7 @@
 <dialog class="cmd" id="copy-dialog" aria-labelledby="copy-title">
   <div class="sheet-pad">
     <h2 id="copy-title" class="sheet-title">Copy for which platforms?</h2>
-    <p class="sub mb3">Check the exact text for each platform before copying. If a caption has to be trimmed to fit a limit, that is marked before you copy.</p>
+    <p class="sub mb3">Exact text per platform. Trims are marked before you copy.</p>
     <div id="copy-options" class="copy-opts"></div>
     <textarea id="copy-preview" readonly aria-label="Text to copy" class="copy-prev"></textarea>
     <div class="row mt4">
