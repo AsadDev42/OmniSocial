@@ -2188,30 +2188,176 @@ function refreshAccountDropdowns(){
   if(window.__renderInboxAccount)window.__renderInboxAccount(true);
   if(window.__renderAnalyticsAccount)window.__renderAnalyticsAccount(true);
 }
+const stDot=(cls,txt)=>`<span class="st ${cls}"><i aria-hidden="true"></i>${txt}</span>`;
+function accTiles(id,tiles){
+  const sec=document.getElementById(id);if(!sec)return;
+  sec.innerHTML=tiles.map(([l,v,s2])=>`<div class="ad-kpi"><span class="ad-kl">${l}</span><b class="ad-kv">${v}</b><span class="ad-delta flat">${s2}</span></div>`).join("");
+}
+function closeAccAdd(){const b=document.getElementById("acc-add");if(b)b.open=false;}
+const accRow=(p,i)=>({p,i,plat:basePlatform(p.name),ph:isPlaceholderHandle(p.user)});
+const accState=r=>{const st=typeof connStatus==="function"?connStatus({platform:r.plat,handle:r.p.user}):(isConnectedAccount(r.plat,r.p.user)?"connected":"disconnected");return st==="pending"?"disconnected":st;};
+const ST_UI={connected:["ok","Connected"],reconnect_needed:["warn","Needs reconnecting"],disconnected:["off","Not connected"]};
 function renderAccounts(){
   const q=searchFold(((document.getElementById("acc-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const grp=(document.getElementById("acc-group")||{}).value||"";
   const connF=(document.getElementById("acc-conn")||{}).value||"";
+  const sec=document.getElementById("s-accounts");
+  if(sec&&!document.getElementById("acc-dash")){
+    const d=document.createElement("div");d.id="acc-dash";d.className="ad-kpis acc-dash";
+    const tb=sec.querySelector(".toolbar");tb.before(d);
+    const add=document.getElementById("add-account-btn");
+    if(add){add.className="ghost";tb.append(add);
+      const cb=document.createElement("button");cb.type="button";cb.className="btn";cb.id="connect-account-btn";cb.textContent="Connect account";
+      cb.setAttribute("data-act","openConnectPop");cb.setAttribute("data-ev","click");tb.append(cb);}
+    const panel=document.getElementById("acc-add");
+    if(panel){const c=document.createElement("button");c.type="button";c.className="ghost small";c.textContent="Cancel";c.setAttribute("data-act","closeAccAdd");c.setAttribute("data-ev","click");panel.querySelector(".row").append(c);}
+    sec.querySelectorAll(":scope > .row.mb4").forEach(r=>{if(!r.children.length)r.remove();});
+  }
   const groups={video:["Instagram","YouTube","TikTok","Snapchat"],text:["LinkedIn Profile","LinkedIn Page","X (Twitter)","Threads","Reddit","Bluesky","Mastodon","Tumblr","Pinterest","Facebook Page","Facebook Group","Google Business Profile"],chat:["WhatsApp Business","Telegram Channel","Discord"]};
-  const rows=PLATFORMS.map((p,i)=>({p:p,i:i})).filter(({p,i})=>(!q||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
-    &&(!grp||(groups[grp]||[]).includes(basePlatform(p.name)))
-    &&(!connF||(connF==="connected")===isConnectedAccount(basePlatform(p.name),p.user)));
+  const all=PLATFORMS.map(accRow);all.forEach(r=>{r.st=accState(r);});
+  const rows=all.filter(({p,i,plat,st})=>(!q||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
+    &&(!grp||(groups[grp]||[]).includes(plat))
+    &&(!connF||(connF==="connected")===(st==="connected")));
   setCount("acc-count",rows.length===PLATFORMS.length?PLATFORMS.length+" listed":rows.length+" of "+PLATFORMS.length+" shown");
+  const nConn=all.filter(r=>r.st==="connected").length,nRe=all.filter(r=>r.st==="reconnect_needed").length;
+  const nHandle=all.filter(r=>r.ph).length;
+  const nPlat=new Set(all.map(r=>r.plat)).size;
+  accTiles("acc-dash",[["Accounts",PLATFORMS.length,"across "+nPlat+(nPlat===1?" platform":" platforms")],["Connected",nConn,"of "+PLATFORMS.length+" accounts"],[nRe?"Need reconnecting":"Not connected",nRe||PLATFORMS.length-nConn,nRe?"approve them again":(PLATFORMS.length-nConn?"press Connect on a row":"all connected")],["Need a handle",nHandle,nHandle?"open one and choose Edit details":"all have a handle"]]);
   if(!PLATFORMS.length){document.getElementById("accounts").innerHTML=
-    '<div class="empty"><b>No accounts yet.</b> Add the first handle with the button above, then log its numbers in Analytics.</div>';
+    '<div class="empty"><b>No accounts yet.</b> Use Connect account to add the first one, then log its numbers in Analytics.</div>';
     renderNavCounts();return;}
-  document.getElementById("accounts").innerHTML=rows.length?rows.map(({p,i})=>{const _conn=isConnectedAccount(basePlatform(p.name),p.user);return `
-   <div class="item acc-card">${platChip(basePlatform(p.name))}<div class="main">
-     <div class="title">${esc(p.name)} <span class="badge ${_conn?"posted":"draft"}"><span class="bdot" aria-hidden="true"></span>${_conn?"Connected":"Not connected"}</span></div>
-     <div class="desc">${esc(p.user)}</div>
-     ${notes[i]?`<input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
-       data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'>`
-     :`<details class="note-add"><summary>Add a note</summary><input aria-label="${esc(p.name)} note" placeholder="Add a note, e.g. followers" value="" class="note-input"
-       data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'></details>`}
-   </div>
-   <div class="acts"><button type="button" class="ghost small" data-edit-account="${i}">Edit</button><button type="button" class="ghost small danger" data-delete-account="${i}">Delete</button>${profileUrl(p)?`<a class="ghost small" href="${esc(profileUrl(p))}" target="_blank" rel="noopener noreferrer">Open</a>`:""}</div></div>`;}).join(""):
+  const order=["connected","reconnect_needed","disconnected"],title={connected:"Connected",reconnect_needed:"Needs reconnecting",disconnected:"Not connected yet"};
+  const rowHtml=({p,i,plat,ph,st})=>{
+    const [cls,txt]=ST_UI[st]||ST_UI.disconnected;
+    const act=st==="connected"?`<button type="button" class="ghost small" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>Manage</button>`
+      :`<button type="button" class="ghost small go" data-act="popConnect" data-ev="click" data-args='[${i}]'>${st==="reconnect_needed"?"Reconnect":"Connect"}</button>`;
+    return `<div class="acc-row">
+   <button type="button" class="acc-id" data-act="openAccountPop" data-ev="click" data-args='[${i}]' aria-label="Open ${esc(p.name)}">${platChip(plat)}<span class="acc-t"><b>${esc(p.name)}</b><span class="${ph?"ph":""}">${ph?"Add the real handle":esc(p.user)}</span></span></button>
+   <div class="acc-st">${stDot(cls,txt)}</div>
+   <div class="acc-note"><input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
+       data-act="saveNote" data-ev="change" data-args='[${i},"$this"]' data-act2="rememberPrev" data-ev2="focus" data-args2='["$this"]'></div>
+   <div class="acts">${act}</div></div>`;};
+  let html="";
+  order.forEach(k=>{const g=rows.filter(r=>r.st===k);
+    if(!g.length&&!(k==="connected"&&!connF&&!q&&!grp))return;
+    html+=`<div class="conn-group">${title[k]}<span>${g.length}</span></div>`;
+    html+=g.length?g.map(rowHtml).join(""):'<div class="acc-none">No account is connected yet. Press Connect on a row below, or use Connect account.</div>';});
+  document.getElementById("accounts").innerHTML=rows.length?html:
    '<div class="empty"><b>No account matches that search.</b> Check the spelling, or clear the search to see every account.</div>';
   renderNavCounts();
+}
+/* How each platform really connects. Mirrors backend/src/connect-catalog.js (auth, publish, dm, analytics, note). */
+const CONNECT_HOW={
+ "Instagram":["oauth_meta",1,1,1,"Needs a Business or Creator account linked to a Facebook Page."],
+ "Facebook Page":["oauth_meta",1,1,1,""],
+ "Facebook Group":["manual",0,0,0,"Meta removed group publishing, so posts are copied in by hand."],
+ "LinkedIn Profile":["oauth",1,0,0,"LinkedIn does not offer DMs to apps. Only profile analytics, no follower counts."],
+ "LinkedIn Page":["oauth",1,0,1,""],
+ "YouTube":["oauth_google",1,0,1,""],
+ "TikTok":["oauth",1,0,1,"Until TikTok audits the app, posts are private only."],
+ "X (Twitter)":["oauth2",1,1,1,"DMs and analytics need a paid X API tier."],
+ "Threads":["oauth_meta",1,0,1,""],
+ "Pinterest":["oauth",1,0,1,""],
+ "Snapchat":["manual",0,0,0,"Snapchat has no public posting API, so posts are copied in by hand."],
+ "WhatsApp Business":["meta_api_or_qr",1,1,0,"Premium automation. Only number health is available as analytics."],
+ "Telegram Channel":["bot_token",1,1,1,"The bot must be an admin of the channel or group."],
+ "Discord":["bot_token",1,1,1,"Member and online counts come from the server."],
+ "Reddit":["oauth",1,1,1,"Check each subreddit's rules before posting."],
+ "Google Business Profile":["oauth_google",1,0,1,"Needs a verified business location."],
+ "Bluesky":["app_password",1,1,1,"Use an app password, never your main password."],
+ "Mastodon":["oauth_instance",1,1,1,"You log in on your own server, so the limits depend on it."],
+ "Tumblr":["oauth",0,0,0,"Connects for identity. Publishing is not supported yet."],
+ "WordPress":["app_password",1,0,0,"Analytics are limited to the post count."],
+ "Medium":["manual",0,0,0,"Medium closed integration tokens to new apps. Plan here and publish by hand or by import."],
+ "Dev.to":["api_key",1,0,1,""],
+ "Hashnode":["api_key",1,0,1,"Needs Hashnode Pro on your publication."],
+ "Twitch":["oauth",0,0,1,"Clips and analytics only. Live streams are not posts."]};
+const CONNECT_KEY_HELP={
+ "Telegram Channel":["Bot token and channel ID","Message @BotFather, create a bot and copy its token. Add the bot as an admin of your channel, then note the channel ID."],
+ "Discord":["Bot token and a channel","In the Discord Developer Portal open your app, then Bot, and copy the token. Invite the bot to your server and pick the channel."],
+ "Bluesky":["Handle and an app password","In Bluesky open Settings, Privacy and security, App passwords, and create one for OmniSocial."],
+ "WordPress":["Site address, user and an application password","In WordPress open Users, Profile, Application Passwords, and create one for OmniSocial."],
+ "Dev.to":["A Dev.to API key","On Dev.to open Settings, Extensions, and generate a DEV Community API key."],
+ "Hashnode":["A personal access token and the publication ID","In Hashnode open Account settings, Developer, and create a personal access token. Copy your publication ID."],
+ "WhatsApp Business":["A QR scan, or the Meta API phone number ID and token","Scan the QR code from the WhatsApp Business app, or use the phone number ID and token from your Meta developer app."]};
+function connHow(name){
+  const def=PLATFORM_DEFS.find(x=>x.name===name)||{},row=CONNECT_HOW[name];
+  let auth,pub=0,dm=0,an=0,note="";
+  if(row){[auth,pub,dm,an,note]=row;}
+  else{const m=String(def.mcp||"");auth=/manual/i.test(m)?"manual":/oauth|web3|claim/i.test(m)?"oauth":"api_key";note=def.hint||"";}
+  const kind=auth==="manual"?"manual":/^(bot_token|app_password|api_key)$/.test(auth)?"token":auth==="meta_api_or_qr"?"qr":"login";
+  const label={login:"Log in on "+name,token:"Paste a key",qr:"QR code or Meta API",manual:"Copy and post by hand"}[kind];
+  const badge={login:"Log in",token:"Key or token",qr:"QR or API",manual:"Manual"}[kind];
+  const help=CONNECT_KEY_HELP[name];
+  const need=kind==="login"?["An account you can log in to on "+name+"."]:kind==="manual"?["Nothing to connect. OmniSocial plans and reminds you."]:[help?help[0]:"The key or token from "+name+"."];
+  const steps=kind==="login"?["Press Connect. OmniSocial's backend opens "+name+"'s own approval screen.","Log in there and approve access. Your password never enters OmniSocial.","Come back and press Verify connection. It shows Connected only after "+name+" confirms it."]
+    :kind==="manual"?["Write and schedule the post in OmniSocial as usual.","When it is due, use Copy post and paste it into "+name+".","Mark the account as connected here so it appears in your lists."]
+    :[help?help[1]:"Create the key or token in "+name+"'s developer or account settings.","Press Connect and follow the setup screen it opens. The key is checked with "+name+" and stored encrypted by the backend.","Press Verify connection. It shows Connected only after "+name+" confirms it."];
+  return {kind,label,badge,need,steps,can:[["Publish",pub],["Messages",dm],["Analytics",an]],note,def};
+}
+/* ---- Account and connect pop-ups ---- */
+let accPopState={mode:"",i:-1,platform:"",q:""};
+function accPopEl(){
+  let d=document.getElementById("acc-pop");
+  if(!d){d=document.createElement("dialog");d.id="acc-pop";d.className="acc-pop";d.setAttribute("aria-labelledby","acc-pop-title");document.body.appendChild(d);
+    d.addEventListener("click",e=>{if(e.target===d){d.close();return;}
+      if(e.target.closest("[data-edit-account],[data-delete-account]"))d.close();
+      const pb=e.target.closest("[data-pick-platform]");if(pb){accPopState={mode:"add",i:-1,platform:pb.dataset.pickPlatform,q:""};paintAccPop();return;}
+      if(e.target.closest("[data-pop-back]")){accPopState={mode:"pick",i:-1,platform:"",q:""};paintAccPop();}});
+    d.addEventListener("input",e=>{if(e.target.id==="pop-q"){accPopState.q=e.target.value;const pos=e.target.selectionStart;paintAccPop();const n=document.getElementById("pop-q");if(n){n.focus();n.setSelectionRange(pos,pos);}}});
+    d.addEventListener("close",()=>{accPopState.mode="";});}
+  return d;
+}
+function howCard(name){
+  const h=connHow(name);
+  return `<section class="acc-how ${h.kind}" aria-label="How ${esc(name)} connects"><div class="acc-how-h"><em class="acc-badge ${h.kind}">${h.badge}</em><b>${esc(h.label)}</b></div>
+   <div class="acc-how-n"><span>You need</span><ul>${h.need.map(n=>"<li>"+esc(n)+"</li>").join("")}</ul></div>
+   <ol class="acc-how-s">${h.steps.map(t=>"<li>"+esc(t)+"</li>").join("")}</ol>
+   <div class="acc-can">${h.can.map(([l,v])=>`<span class="${v?"yes":"no"}"><i aria-hidden="true"></i>${l}</span>`).join("")}</div>${h.note?`<p class="acc-how-note">${esc(h.note)}</p>`:""}</section>`;
+}
+function paintAccPop(){
+  const d=accPopEl(),st=accPopState;let h="";
+  const head=(inner,back)=>`<header class="acc-pop-h">${back?'<button type="button" class="ghost small" data-pop-back aria-label="Back">Back</button>':""}${inner}<button type="button" class="acc-pop-x" data-act="closeAccPop" data-ev="click" aria-label="Close">&times;</button></header>`;
+  if(st.mode==="account"){
+    const p=PLATFORMS[st.i];if(!p){d.close();return;}
+    const r=accRow(p,st.i);r.st=accState(r);const c=connFor(r.plat,p.user),info=PLATFORM_DEFS.find(x=>x.name===r.plat)||{};
+    const [cls,txt]=ST_UI[r.st]||ST_UI.disconnected,url=profileUrl(p);
+    const facts=[info.hint,c&&c.connected_at?"Connected "+String(c.connected_at).slice(0,10):"",c&&c.token_expires_at?"Token expires "+String(c.token_expires_at).slice(0,10):"",r.st==="connected"&&!backend.token?"Marked connected in this browser only. Log in to the backend so it can confirm with the platform.":""].filter(Boolean);
+    h=head(`<span class="acc-pop-id">${platChip(r.plat)}<span><b id="acc-pop-title">${esc(p.name)}</b><small class="${r.ph?"ph":""}">${r.ph?"Add the real handle":esc(p.user)}</small></span></span>`)+
+      `<div class="acc-pop-b"><div class="acc-pop-st">${stDot(cls,txt)}</div>${facts.length?'<ul class="acc-pop-f">'+facts.map(f=>"<li>"+esc(f)+"</li>").join("")+"</ul>":""}
+      ${r.st==="connected"?"":howCard(r.plat)}<div class="acc-pop-a">${r.st==="connected"?`<button type="button" class="ghost danger" data-act="popDisconnect" data-ev="click" data-args='[${st.i}]'>Disconnect</button>`:`<button type="button" class="btn" data-act="popConnect" data-ev="click" data-args='[${st.i}]'>${r.st==="reconnect_needed"?"Reconnect":connHow(r.plat).kind==="manual"?"Mark as connected":"Connect"}</button>${r.st==="reconnect_needed"?`<button type="button" class="ghost danger" data-act="popDisconnect" data-ev="click" data-args='[${st.i}]'>Disconnect</button>`:""}`}
+      <button type="button" class="ghost" data-edit-account="${st.i}">Edit details</button>${url?`<a class="ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open profile</a>`:""}</div></div>
+      <footer class="acc-pop-f2"><button type="button" class="plain danger" data-delete-account="${st.i}">Delete this account</button><span>Removes it from OmniSocial only. Your real account is not touched.</span></footer>`;
+  }else if(st.mode==="pick"){
+    const q=searchFold(st.q||"");
+    const list=PLATFORM_DEFS.filter(x=>!q||searchFold(x.name).includes(q));
+    h=head('<b id="acc-pop-title">Connect an account</b>')+`<div class="acc-pop-b"><p class="sub">Choose the platform first. You approve access on the platform's own screen; your password never enters OmniSocial.</p>
+      <input id="pop-q" type="search" autocomplete="off" aria-label="Search platforms" placeholder="Search platforms" value="${esc(st.q||"")}">
+      <div class="acc-pop-grid">${list.map(x=>{const n=PLATFORMS.filter(p=>basePlatform(p.name)===x.name).length;const hw=connHow(x.name);return `<button type="button" class="acc-pick" data-pick-platform="${esc(x.name)}">${platChip(x.name)}<span><b>${esc(x.name)}</b><small>${n?plural(n,"account","accounts"):"none yet"}</small></span><em class="acc-badge ${hw.kind}">${hw.badge}</em></button>`;}).join("")||'<div class="empty">No platform matches that name.</div>'}</div></div>`;
+  }else if(st.mode==="add"){
+    const pl=st.platform,mine=PLATFORMS.map((p,i)=>({p,i,r:accRow(p,i)})).filter(x=>x.r.plat===pl);
+    h=head(`<span class="acc-pop-id">${platChip(pl)}<span><b id="acc-pop-title">Connect ${esc(pl)}</b><small>Pick an account below or add a new handle</small></span></span>`,true)+
+      `<div class="acc-pop-b">${howCard(pl)}${mine.length?'<div class="acc-pop-list">'+mine.map(({p,i,r})=>{r.st=accState(r);const [cls,txt]=ST_UI[r.st]||ST_UI.disconnected;return `<div class="acc-pop-row"><span class="acc-t"><b>${esc(p.name)}</b><span>${r.ph?"Add the real handle":esc(p.user)}</span></span>${stDot(cls,txt)}${r.st==="connected"?`<button type="button" class="ghost small" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>Manage</button>`:`<button type="button" class="ghost small go" data-act="popConnect" data-ev="click" data-args='[${i}]'>${r.st==="reconnect_needed"?"Reconnect":"Connect"}</button>`}</div>`;}).join("")+"</div>":""}
+      <label class="flabel" for="pop-handle">${mine.length?"Or add a new handle":"Account handle"}</label>
+      <div class="acc-pop-new"><input id="pop-handle" autocomplete="off" spellcheck="false" placeholder="@brand" aria-label="New account handle"><button type="button" class="btn" data-act="popAddConnect" data-ev="click" data-args='["${escArg(pl)}"]'>Add and connect</button></div></div>`;
+  }
+  d.innerHTML=h;
+}
+function showAccPop(state){accPopState=state;const d=accPopEl();paintAccPop();if(!d.open)d.showModal();
+  const f=d.querySelector("#pop-q,#pop-handle,.acc-pop-a .btn,.acc-pop-a button");if(f)f.focus({preventScroll:true});}
+function openAccountPop(i){showAccPop({mode:"account",i:+i,platform:"",q:""});}
+function openConnectPop(){showAccPop({mode:"pick",i:-1,platform:"",q:""});}
+function closeAccPop(){const d=document.getElementById("acc-pop");if(d&&d.open)d.close();}
+function popConnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();return connectPlatform(basePlatform(p.name),p.user,null);}
+function popDisconnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();return disconnectPlatform(basePlatform(p.name),p.user,null);}
+async function popAddConnect(platform){
+  const inp=document.getElementById("pop-handle"),handle=(inp&&inp.value||"").trim();
+  if(!handle)return toast("Enter the account handle first");
+  document.getElementById("acc-add-platform").value=platform;document.getElementById("acc-add-handles").value=handle;
+  document.getElementById("acc-add-submit").click();
+  const p=PLATFORMS.find(x=>basePlatform(x.name)===platform&&normHandle(x.user)===normHandle(handle));
+  if(!p)return; /* the add step already explained why (invalid or already listed) */
+  closeAccPop();return connectPlatform(platform,p.user,null);
 }
 let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[];
 let loadSeq={connections:0,team:0,queue:0,merge:0}; /* Cycle 12 (338): purana jawab naye ko nahi dabata */
@@ -2253,6 +2399,12 @@ function renderConnect(){
     .slice().sort((a,b)=>rank[connStatus(a)]-rank[connStatus(b)]||a.platform.localeCompare(b.platform)||a.handle.localeCompare(b.handle));
   const cc=document.getElementById("conn-count");if(cc)cc.textContent=rows.length===allRows.length?allRows.length+" listed":rows.length+" of "+allRows.length+" shown";
   const groupLabel={connected:"Connected",reconnect_needed:"Needs reconnecting",pending:"Connection incomplete",disconnected:"Not connected yet"};
+  const sec=document.getElementById("s-connect");
+  if(sec&&!document.getElementById("conn-dash")){const d=document.createElement("div");d.id="conn-dash";d.className="conn-dash";const p=sec.querySelector(".panel.mb6");p.before(d);p.classList.add("conn-links");}
+  {const tot=allRows.length,rec=need,off=tot-done-need,pct=tot?Math.round(done/tot*100):0;
+   const dd=document.getElementById("conn-dash");
+   if(dd)dd.innerHTML='<div class="ad-kpis">'+[["Connected",done,"of "+tot+" accounts"],["Need reconnecting",rec,rec?"approve them again":"nothing to renew"],["Not connected yet",off,off?"pick one and press Connect":"all done"]].map(([l,v,t])=>`<div class="ad-kpi"><span class="ad-kl">${l}</span><b class="ad-kv">${v}</b><span class="ad-delta flat">${t}</span></div>`).join("")+`<div class="ad-kpi conn-prog"><span class="ad-kl">Progress</span><b class="ad-kv">${pct}%</b><i class="conn-bar" aria-hidden="true"><i data-dyn="width:${pct}%"></i></i></div></div>`;}
+  const counts={};rows.forEach(r=>{const k=connStatus(r);counts[k]=(counts[k]||0)+1;});
   let lastGroup=null;
   document.getElementById("connect-list").innerHTML=rows.length?rows.map(r=>{
     const st=connStatus(r),c=connFor(r.platform,r.handle);
@@ -2261,14 +2413,16 @@ function renderConnect(){
       ? `<button type="button" class="ghost small danger" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
       : st==="reconnect_needed"||st==="pending"
         ? `<button type="button" class="btn small" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Reconnect</button><button type="button" class="ghost small danger" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
-        : `<button type="button" class="btn small" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Connect</button>`;
-    const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}</div>`:"";lastGroup=st;
-    return head+`<div class="item conn-card">${platChip(r.platform)}<div class="main">
-     <div class="title">${esc(r.label)} <span class="meta-text">${esc(r.handle)}</span> ${st==="disconnected"?"":`<span class="badge ${st==="connected"?"posted":"due"}"><span class="bdot" aria-hidden="true"></span>${label[st]||esc(st)}</span>`}${c&&c.pending_reconnect?' <span class="badge ready">reconnect incomplete, previous connection still active</span>':""}${c&&c.expiry_state==="expiring_soon"?' <span class="badge due">token expires soon, reconnect</span>':""}</div>
-     <div class="desc">${esc(info.hint||"")}${c&&c.connected_at?" · connected "+esc(String(c.connected_at).slice(0,10)):""}${c&&c.token_expires_at?" · expires "+esc(String(c.token_expires_at).slice(0,10)):""}</div>
-   </div><div class="acts acts-center">${acts}</div></div>`;}).join("")
+        : `<button type="button" class="ghost small go" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Connect</button>`;
+    const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}<span>${counts[st]||0}</span></div>`:"";lastGroup=st;
+    const stHtml=stDot(st==="connected"?"ok":st==="disconnected"?"off":"warn",label[st]||esc(st))+(c&&c.pending_reconnect?'<small>previous connection still active</small>':"")+(c&&c.expiry_state==="expiring_soon"?'<small>token expires soon</small>':"");
+    const sub=[info.hint||"",c&&c.connected_at?"connected "+String(c.connected_at).slice(0,10):"",c&&c.token_expires_at?"expires "+String(c.token_expires_at).slice(0,10):""].filter(Boolean).map(esc).join(" · ");
+    return head+`<div class="acc-row conn-row">
+   <div class="acc-id">${platChip(r.platform)}<div class="acc-t"><b>${esc(r.label)}</b><span>${esc(r.handle)}</span></div></div>
+   <div class="acc-st">${stHtml}</div><div class="acc-note acc-sub">${sub}</div>
+   <div class="acts">${acts}</div></div>`;}).join("")
     :'<div class="empty"><b>No accounts found.</b> Check the name or set the filter to All platforms.</div>';
-  renderNavCounts();renderBestTimes();
+  renderNavCounts();renderBestTimes();renderAccounts(); /* the Accounts list shows the same connection state */
 }
 async function loadConnections(){
   const seq=++loadSeq.connections;
@@ -2957,14 +3111,24 @@ function sparkline(series,color){
 }
 
 /* ===== Analytics dashboard: trend, period comparison, insights, accounts, posting rhythm ===== */
-let actSummary="",analyticsMetric="";
+let actSummary="",analyticsMetric="",anSample=null;
 const AN_METRICS=[["followers","Followers"],["reach","Reach"],["engagement","Engagement"],["posts","Posts"]];
 const anNorm=a=>String(a||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase();
 const anShort=n=>{n=Number(n)||0;const a=Math.abs(n);return a>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,"")+"M":a>=1e4?Math.round(n/1e3)+"K":a>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,"")+"K":String(Math.round(n));};
 const anArrow=up=>'<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="'+(up?"M6 2.5 10 8.5H2z":"M6 9.5 2 3.5h8z")+'" fill="currentColor"/></svg>';
+function anSampleStats(){
+  const t=karachiDate(),rows=[];
+  [["Instagram","@yourbrand",[2100,2180,2290,2350,2480],[5200,6100,5800,7400,7900],[310,360,340,450,480]],
+   ["LinkedIn Profile","",[860,880,905,930,960],[1400,1500,1900,1700,2100],[88,95,130,110,150]],
+   ["YouTube","",[1240,1260,1310,1390,1450],[3100,2900,3800,4200,4600],[190,170,240,300,330]]].forEach(([pl,ac,f,r,e])=>f.forEach((v,i)=>
+    rows.push({id:"sample"+pl+i,platform:pl,account:ac,date:addDaysISO(t,-(4-i)*7+1),followers:v,reach:r[i],engagement:e[i],posts_count:3})));
+  return rows;
+}
+const anUseSample=()=>stats.length===0&&anSample!==false;
+function toggleAnalyticsSample(){anSample=!anUseSample();analyticsPlatform="";renderStats();}
 function anGroups(){
   const m=new Map();
-  stats.forEach(x=>{const k=x.platform+"|"+anNorm(x.account);let g=m.get(k);
+  (anUseSample()?anSampleStats():stats).forEach(x=>{const k=x.platform+"|"+anNorm(x.account);let g=m.get(k);
     if(!g){g={key:k,raw:x.platform+"|"+(x.account||""),platform:x.platform,account:x.account||"",rows:[]};m.set(k,g);}g.rows.push(x);});
   const all=[...m.values()];all.forEach(g=>g.rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0));
   const named=new Set(all.filter(g=>g.account).map(g=>g.platform));
@@ -3044,6 +3208,7 @@ function renderAnalyticsDash(){
   const groupsAll=anGroups(),sel=groupsAll.find(g=>g.raw===analyticsPlatform||g.key===analyticsPlatform);
   const groups=sel?[sel]:groupsAll;
   const hasStats=groupsAll.length>0;
+  const realStats=statsInRange().length>0||stats.length>0;
   const inWin=p=>p.date&&(!start||p.date>=start);
   const done=posts.filter(p=>p.status==="posted"&&inWin(p)&&p.date<=today);
   const prevDone=days?posts.filter(p=>p.status==="posted"&&p.date&&p.date>=addDaysISO(today,-(2*days-1))&&p.date<addDaysISO(today,-(days-1))):[];
@@ -3051,8 +3216,9 @@ function renderAnalyticsDash(){
   const drafts=posts.filter(p=>p.status==="draft").length;
   actSummary=(done.length||sched.length)?done.length+" posted and "+sched.length+" scheduled"+(days?" in the last "+days+" days":"")+".":"";
   const cmp0=document.getElementById("an-compare");
-  const logd=document.getElementById("an-log");if(logd&&!logd.dataset.seen){logd.dataset.seen="1";logd.open=!hasStats;}
-  if(cmp0){cmp0.hidden=!hasStats;if(cmp0.previousElementSibling)cmp0.previousElementSibling.hidden=!hasStats;}
+  const logd=document.getElementById("an-log");if(logd&&!logd.dataset.seen){logd.dataset.seen="1";logd.open=stats.length===0&&!anUseSample();}
+  const real0=stats.length>0;
+  if(cmp0){cmp0.hidden=!real0;if(cmp0.previousElementSibling)cmp0.previousElementSibling.hidden=!real0;}
   if(!hasStats&&!posts.length){
     box.innerHTML='<div class="empty ad-empty"><b>Nothing to analyse yet.</b> Write a post to see your posting rhythm, or log follower numbers to see growth.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'["composer"]\'>Write a post</button><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div></div>';
     return;
@@ -3072,7 +3238,9 @@ function renderAnalyticsDash(){
   const word=days?"vs previous "+days+" days":"since the first record";
   const card=(label,val,delta,spark)=>`<div class="ad-kpi"><span class="ad-kl">${label}</span><b class="ad-kv">${val}</b>${delta}${spark}</div>`;
   const dash='<span class="ad-delta flat">Log numbers to see this</span>';
-  const kpis='<div class="ad-kpis">'+
+  const sampleBar=anUseSample()?'<div class="ad-sample"><span><b>Demo numbers.</b> These are not yours and nothing is saved. Log your own numbers and they replace this preview.</span><button type="button" class="btn small" data-act="openLog" data-ev="click">Log my numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Exit preview</button></div>':"";
+  const startCard='<div class="ad-kpi ad-start"><b>Add your first numbers to see growth</b><span class="ad-delta flat">Followers, reach and engagement are not fetched from the platforms. Log them once a week and OmniSocial draws the trend, the ranking and the change versus last period. It takes about 20 seconds.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Preview with sample numbers</button></span></div>';
+  const kpis=!hasStats?'<div class="ad-kpis ad-kpis-start">'+card("Posts published",fmtNum(done.length),days?anDelta(done.length,prevDone.length,word):'<span class="ad-delta flat">Since the first post</span>',"")+startCard+"</div>":'<div class="ad-kpis">'+
     card("Followers",kf.cur===null?"—":fmtNum(kf.cur),kf.cur===null?dash:anDelta(kf.cur,kf.prev,kf.since||word),anMini(kf.spark))+
     card("Reach",kr.cur===null?"—":fmtNum(kr.cur),kr.cur===null?dash:anDelta(kr.cur,kr.prev,kr.since||word),anMini(kr.spark))+
     card("Engagement rate",rateNow===null?"—":rateNow+"%",rateNow===null?dash:anDelta(rateNow,ratePrev,ke.since||word,"pp"),"")+
@@ -3143,9 +3311,9 @@ function renderAnalyticsDash(){
   const spanDays=days||Math.max(7,Math.round((Date.parse(today+"T00:00:00Z")-Date.parse((posts.filter(p=>p.date).map(p=>p.date).sort()[0]||today)+"T00:00:00Z"))/864e5)+1);
   const perWeek=Math.round(done.length/(spanDays/7)*10)/10;
   const act=`<section class="panel ad-act"><div class="ad-ct">Posting activity</div><div class="ad-cs">${fmtNum(done.length)} posted · ${fmtNum(sched.length)} scheduled or in review · ${fmtNum(drafts)} drafts · ${done.length?perWeek:0} per week</div>${barsHTML(120)}${plat.length?'<div class="ad-bp">'+plat.map(([n,c])=>`<div class="rowbar"><span class="rn">${platChip(n)}${esc(n)}</span><span class="rt"><i data-dyn="width:${Math.round(c/maxP*100)}%"></i></span><b>${fmtNum(c)}</b></div>`).join("")+"</div>":""}</section>`;
-  box.innerHTML=insights+kpis+'<div class="ad-main">'+main+accs+'</div><div class="ad-two">'+act+rhythm+"</div>";
+  box.innerHTML=sampleBar+insights+kpis+'<div class="ad-main">'+main+accs+'</div><div class="ad-two">'+act+rhythm+"</div>";
   const cmp=document.getElementById("an-compare"),cmpH=cmp&&cmp.previousElementSibling;
-  if(cmp){cmp.hidden=!hasStats;if(cmpH)cmpH.hidden=!hasStats;}
+  if(cmp){cmp.hidden=!realStats;if(cmpH)cmpH.hidden=!realStats;}
 }
 function openLog(){const d=document.getElementById("an-log");if(d){d.open=true;d.scrollIntoView({behavior:"smooth",block:"start"});const f=document.getElementById("a-followers");if(f)setTimeout(()=>f.focus({preventScroll:true}),250);}}
 
@@ -5404,7 +5572,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,whatsappConnect,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,whatsappConnect,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
