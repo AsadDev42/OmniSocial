@@ -1,6 +1,6 @@
 # OmniSocial — Product Overview
 
-**All your social accounts, one place.** OmniSocial is a free social media management
+**All your social accounts, one place.** OmniSocial is a proprietary social media management
 product where Instagram, LinkedIn, Facebook, YouTube, TikTok, X and
 Threads are managed from one tool: writing posts, scheduling, calendar,
 brand outreach and analytics. The plan for the AI agent teams is on the website/AGENTS.md; the tool has no Agents section. It has a dark/light design and a Roman Urdu
@@ -48,7 +48,7 @@ copy-paste for now; direct publish will come after the BulkPublish MCP is connec
 
 ### Website (website/index.html)
 - Landing page: hero, platforms, features, 5 AI agent teams, MCP
-  integration, free pricing, FAQ, SEO meta + og tags, dark/light design
+  integration, pricing, FAQ, SEO meta + og tags, dark/light design
 
 ### MCP integration
 - Once the BulkPublish MCP (free) is connected, the AI assistant will manage posts,
@@ -73,9 +73,9 @@ copy-paste for now; direct publish will come after the BulkPublish MCP is connec
 
 ## Pricing
 
-**Free.** The whole product is free:
-- The tool and website are open source, MIT license (LICENSE file, GitHub repo)
-- OmniSocial's browser planner is free. Manual publishing does not require a third-party publishing subscription.
+**Proprietary product.** OmniSocial is not open-source software:
+- The tool, website, source code, design, and documentation are proprietary. Copyright (c) 2026 Asad Farooq. All rights reserved. See LICENSE and NOTICE.md; no copying, modification, distribution, self-hosting, or derivative use without prior written permission.
+- Access and pricing are as offered by OmniSocial. Manual publishing does not require a third-party publishing subscription.
 - Optional provider delivery has its own quotas and charges. Upload-Post and PostFast are separate MCP services, not fallbacks in OmniSocial's scheduler. PostFast offers a trial, not a permanent free plan. See [current provider limits and setup requirements](MCP-CONNECT.md).
 
 ## Roadmap

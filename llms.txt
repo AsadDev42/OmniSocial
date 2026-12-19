@@ -5,6 +5,6 @@ OmniSocial is a free browser workspace for preparing social posts, planning a ca
 - [Product website](https://asaddev42.github.io/OmniSocial/website/)
 - [Browser workspace](https://asaddev42.github.io/OmniSocial/)
 - [Help](https://asaddev42.github.io/OmniSocial/help.html)
-- [Source and setup](https://github.com/AsadDev42/OmniSocial)
+- Proprietary software: Copyright (c) 2026 Asad Farooq. All rights reserved. Not open-source software.
 
 The browser app is local by default and uses manual publishing. Team access, server sync, and optional publishing require a separate backend. Live provider publishing and WhatsApp delivery were not verified in the current QA run.

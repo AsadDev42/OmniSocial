@@ -4,7 +4,7 @@
 
 Product scope, owner feedback, design rules and current QA: [Product handbook](docs/product/README.md).
 
-OmniSocial is a workspace for drafting social posts, planning a calendar, recording outreach, and tracking metrics. The browser app is free and does not require an account. It provides platform-specific editing and preview formats, not a verified connection to every platform.
+OmniSocial is a workspace for drafting social posts, planning a calendar, recording outreach, and tracking metrics. The browser app does not require an account. It provides platform-specific editing and preview formats, not a verified connection to every platform.
 
 - [Open the public browser app](https://asaddev42.github.io/OmniSocial/)
 - [Visit the product website](https://asaddev42.github.io/OmniSocial/website/)
@@ -45,3 +45,7 @@ The [current QA report](QA-JOURNEYS-2026-12-13.md) lists the checks and limitati
 ## UX Design Skill
 
 - **[UX-SKILL.md](UX-SKILL.md)** — har design change kya/kyun/kaise/reason/rule/design-sense, 17 design polish tips (reel Dg2mDu4Rx75 extract), AI slop na lage wala lazmi check. Har UI kaam se pehle ye parho.
+
+## License
+
+OmniSocial is proprietary software, not open-source software. Copyright (c) 2026 Asad Farooq. All rights reserved. No copying, modification, distribution, self-hosting, or derivative use is permitted without prior written permission. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

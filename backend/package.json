@@ -27,5 +27,6 @@
     "pptxgenjs": {
       "image-size": "2.4.0"
     }
-  }
+  },
+  "license": "UNLICENSED"
 }
