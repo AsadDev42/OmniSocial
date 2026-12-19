@@ -690,3 +690,9 @@ footer a:hover{background:var(--vz-violet-bg);color:var(--vz-violet-tx)}
 .btn,button,.demo-tab,.theme-btn{border-radius:12px}
 .badge,.tag,.pill,.chip,.state{border-radius:999px}
 .card,.panel,.preview,.tryit .pv,.price,.end,.quote{border-radius:14px}
+
+/* Asad final logo restore 2026-12-19 */
+.logo::before{display:none!important}
+.logo-mark{width:28px;height:28px;flex:none;border-radius:7px}
+.logo:hover .logo-mark{transform:rotate(-6deg) scale(1.06)}
+.logo-mark{transition:transform .25s cubic-bezier(.34,1.56,.64,1)}

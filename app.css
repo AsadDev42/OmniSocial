@@ -2501,3 +2501,7 @@ input:not([type="search"]),select,textarea{border-radius:var(--radius-button)}
 button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav button{border-radius:var(--radius-button)}
 .badge,.tag,.pill,.plat-chip,.sel-chip,.state,.conn-state{border-radius:var(--radius-pill)}
 .panel,.item,.an-card,.chart,.empty,.toolbar{border-radius:var(--radius-card)}
+
+/* Asad final logo restore 2026-12-19: black rounded square + violet circle, change mat karo */
+.logo::before{display:none!important}
+.logo-mark{width:28px;height:28px;flex:none;border-radius:7px}
