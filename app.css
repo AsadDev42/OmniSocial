@@ -2630,7 +2630,6 @@ nav button.active .count{background:var(--vz-violet);color:#fff}
 /* Inbox rows */
 .inbox-row.unread{border-left:4px solid var(--role-attention)}
 .unread-dot{width:10px;height:10px;border-radius:50%;background:#f97316;flex:none;margin-top:8px}
-#in-message{min-height:52px}
 
 /* Analytics: log grid saaf, cards grid */
 .loggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
@@ -2916,7 +2915,6 @@ button[aria-busy="true"],.btn.loading{pointer-events:none;opacity:.85}
 button[aria-busy="true"]::after,.btn.loading::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:spin .7s linear infinite;vertical-align:-2px} /* Loading */
 @keyframes spin{to{transform:rotate(360deg)}}
 .refreshing svg{animation:spin .8s linear infinite} /* Refresh spin */
-#toast{border-radius:999px} /* Success/error pill toast */
 #toast.show{animation:toastPop .35s var(--spring,ease)}
 @keyframes toastPop{0%{transform:translate(-50%,8px) scale(.96)}100%{transform:translate(-50%,0) scale(1)}}
 @media(max-width:760px){#toast.show{animation:none}}
@@ -3056,3 +3054,85 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 /* Composer action row: wrap on phones so the character count keeps a full line */
 .composer-actions{flex-wrap:wrap;align-items:center;row-gap:8px}
 @media(max-width:600px){.composer-actions .ringwrap,.composer-actions>.meta-text{flex:1 1 100%;min-width:0}}
+
+/* Notification panel: only the overflow, the dot position and the spacing are fixed. The chips keep their look.
+   The bell and badge pulse are untouched. */
+.notif-panel .notif-item{position:relative;gap:12px;padding:10px 28px 10px 8px;align-items:flex-start}
+.notif-panel .notif-main{gap:2px}
+.notif-panel .notif-main b{font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.notif-panel .notif-main>span:not(.badge){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:13px;line-height:1.45}
+.notif-panel .notif-dot{position:absolute;top:16px;right:10px;margin:0}
+.notif-panel .notif-group{margin:14px 4px 4px}
+.notif-panel .notif-item{white-space:normal}
+
+/* Sidebar: no section labels, hairline separators between the groups; the active bar sits on its own row */
+#nav button{position:relative}
+#nav button[hidden]{display:none}
+#nav .navsep{height:1px;margin:10px var(--space-3);background:var(--color-border)}
+#nav button{color:var(--color-text-secondary)}
+#nav button .navicon{opacity:.8}
+#nav button:hover{background:rgb(109 40 217/.06);color:var(--color-text)}
+#nav button.active,#nav button[aria-current="page"]{background:var(--bu-violet-bg,#ede9fe);color:var(--bu-violet-tx,#5b21b6);font-weight:600}
+#nav button.active .navicon,#nav button[aria-current="page"] .navicon{opacity:1}
+#nav button[aria-current="page"]::before{inset-block:8px;inset-inline-start:0;inline-size:3px;border-radius:0 3px 3px 0}
+#nav button .count{margin-inline-start:auto;font-size:12px;font-weight:500;color:var(--color-text-muted);font-variant-numeric:tabular-nums}
+#nav button .count:empty{display:none}
+[data-theme="dark"] #nav button.active,[data-theme="dark"] #nav button[aria-current="page"]{background:rgb(139 92 246/.18);color:#ddd6fe}
+.acc-switch{margin:0 0 var(--space-4)}
+
+/* Onboarding steps: rows are separate cards with a gap, not stacked borders */
+.onboard ol{gap:var(--space-2)}
+.onboard li{padding:var(--space-3) var(--space-4)}
+#nav button .count,#nav button.active .count,#nav button[aria-current="page"] .count{background:none;padding:0;border-radius:0}
+#nav button.active .count,#nav button[aria-current="page"] .count{color:var(--bu-violet-tx,#5b21b6)}
+[data-theme="dark"] #nav button.active .count{color:#ddd6fe}
+
+/* Sidebar counts: a dot at rest, the full label on hover or keyboard focus */
+#nav button .count{flex:none;overflow:hidden;min-width:0;min-height:0;width:0;height:0;padding:0;font-size:0;line-height:0;background:none;border-radius:0;white-space:nowrap}
+#nav button .count.alert{width:8px;height:8px;border-radius:50%;background:var(--color-accent)}
+#nav button:is(:hover,:focus-visible) .count{width:auto;height:auto;overflow:visible;font-size:12px;line-height:1.2;background:none;border-radius:0;color:var(--color-text-secondary)}
+#nav button.active:is(:hover,:focus-visible) .count{color:var(--bu-violet-tx,#5b21b6)}
+[data-theme="dark"] #nav button.active:is(:hover,:focus-visible) .count{color:#ddd6fe}
+@media(hover:none){#nav button .count.alert{width:8px;height:8px}}
+.notif-panel .notif-main .badge{margin-top:4px}
+.row-end textarea{min-height:var(--control-h)}
+.row-end #acc-add-handles{height:96px;resize:vertical}
+#acc-add .row-end{align-items:start}#acc-add .row-end>.btn{align-self:end}
+#toast{border-radius:var(--control-r,12px)}
+
+/* List rows (Up next, Queue, Inbox, Outreach): the text column never collapses; the action buttons drop below it when there is no room */
+.list>.item{flex-wrap:wrap}
+.list>.item>.main{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.list>.item>.acts{flex:0 1 auto;max-width:100%;flex-wrap:wrap;justify-content:flex-start}
+.set-jump{max-width:100%;overflow-x:auto;scrollbar-width:none;margin:0 0 var(--space-4)}.set-jump::-webkit-scrollbar{display:none}
+.row-end.set-row{align-items:start}
+
+/* One tick-list dropdown for "Post to" */
+#platform-dd-btn{width:100%;max-width:420px;justify-content:space-between}
+#platform-dd-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start;font-weight:var(--weight-medium)}
+.platform-dd-panel{max-width:420px;max-height:min(420px,60vh);overflow:auto}
+.platform-dd-count[hidden]{display:none}
+
+/* Live preview: first thing in the right column on desktop */
+#pv-slot-side .previewbox{margin:0 0 var(--space-4)}
+#pv-slot-mobile .previewbox{margin:var(--space-3) 0}
+.pv-profile>span:nth-child(2){flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+#pv-slot-side .pv-platform{display:none}
+@media(min-width:901px){#s-composer .composer{grid-template-columns:minmax(0,1fr) 300px}}
+.platform-dd-panel{background:var(--color-surface);border:1px solid var(--color-border-strong);box-shadow:var(--shadow-lift,0 12px 32px rgb(20 16 31/.16))}
+
+/* Profile card */
+.profile-wrap{position:relative;display:inline-flex}
+.profile-pop{position:absolute;inset-block-start:calc(100% + 8px);inset-inline-end:0;width:min(300px,calc(100vw - 24px));z-index:60;background:var(--color-surface);border:1px solid var(--color-border-strong);border-radius:14px;box-shadow:0 16px 40px rgb(20 16 31/.18);padding:12px}
+.profile-pop[hidden]{display:none}
+.pp-head{display:flex;align-items:center;gap:12px;padding:4px 4px 8px}
+.pp-ava{width:44px;height:44px;font-size:15px;flex:none}
+.pp-id{display:flex;flex-direction:column;min-width:0}
+.pp-id b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-id span{font-size:13px;color:var(--color-text-secondary);line-height:1.35}
+.pp-edit{margin:0 4px 8px;padding:0;border:0;background:none;color:var(--color-accent-hover);font:inherit;font-size:13px;font-weight:600;cursor:pointer;min-height:0}
+.pp-list{display:flex;flex-direction:column;gap:2px}
+.pp-list>*{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--color-text);font:inherit;font-size:14px;text-decoration:none;text-align:start;cursor:pointer}
+.pp-list>*:hover,.pp-list>*:focus-visible{background:var(--color-surface-raised)}
+.pp-list svg{width:18px;height:18px;flex:none;color:var(--color-text-secondary)}
+.pp-sep{height:1px;background:var(--color-border);margin:6px 4px}

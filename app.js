@@ -230,6 +230,204 @@ const PLATFORM_DEFS=[
   "color": "#36465d",
   "hint": "Your blog",
   "mcp": "OmniSocial native connection"
+ },
+ {
+  "name": "WordPress",
+  "limit": 70000,
+  "best": "10:00",
+  "bestLabel": "9–11 AM",
+  "who": "blog.example.com",
+  "handle": "WordPress",
+  "color": "#21759b",
+  "hint": "Connect directly at $0/mo via WordPress REST API v2 and Application Passwords.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Dev.to",
+  "limit": 70000,
+  "best": "14:00",
+  "bestLabel": "Tue–Thu, 1–4 PM",
+  "who": "@pixel2tech",
+  "handle": "Dev.to",
+  "color": "#0a0a0a",
+  "hint": "Connect directly at $0/mo with a free Forem / Dev.to API key.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Hashnode",
+  "limit": 70000,
+  "best": "14:00",
+  "bestLabel": "Tue–Thu, 1–4 PM",
+  "who": "pixel2tech.hashnode.dev",
+  "handle": "Hashnode",
+  "color": "#2962ff",
+  "hint": "Publish manually, or connect via GraphQL with Hashnode Pro on your publication, a personal access token and the publication ID.",
+  "mcp": "Direct API (Pro required)"
+ },
+ {
+  "name": "Listmonk",
+  "limit": 70000,
+  "best": "09:30",
+  "bestLabel": "Tue–Thu, 9–11 AM",
+  "who": "newsletter",
+  "handle": "Listmonk",
+  "color": "#0055d4",
+  "hint": "Connect directly at $0/mo to your self-hosted Listmonk instance (creates campaign drafts safely).",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Slack",
+  "limit": 40000,
+  "best": "10:00",
+  "bestLabel": "Mon–Fri, 9–11 AM",
+  "who": "team-updates",
+  "handle": "Slack",
+  "color": "#4a154b",
+  "hint": "Connect directly at $0/mo using a Slack Incoming Webhook URL.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Lemmy",
+  "limit": 50000,
+  "best": "18:00",
+  "bestLabel": "5–9 PM",
+  "who": "@pixel2tech@lemmy.world",
+  "handle": "Lemmy",
+  "color": "#00bc8c",
+  "hint": "Connect directly at $0/mo via Lemmy Federated API v3 with your instance URL and JWT.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Medium",
+  "limit": 70000,
+  "best": "10:00",
+  "bestLabel": "Tue–Thu, 9–11 AM",
+  "who": "@pixel2tech",
+  "handle": "Medium",
+  "color": "#12100e",
+  "hint": "Medium discontinued self-serve integration tokens for new accounts. Plan in Markdown and publish manually or via RSS import.",
+  "mcp": "Manual only"
+ },
+ {
+  "name": "Nostr",
+  "limit": 100000,
+  "best": "14:00",
+  "bestLabel": "12–4 PM",
+  "who": "npub1...",
+  "handle": "Nostr",
+  "color": "#8e30eb",
+  "hint": "Connect directly at $0/mo via NIP-01 Nostr relays with an encrypted nsec private key.",
+  "mcp": "Direct API ($0)"
+ },
+ {
+  "name": "Instagram Standalone",
+  "limit": 2200,
+  "best": "19:30",
+  "bestLabel": "7–9 PM",
+  "who": "@pixel_2tech",
+  "handle": "Instagram Standalone",
+  "color": "#c13584",
+  "hint": "Direct Instagram Login OAuth2 without a Facebook Page.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "TikTok Business",
+  "limit": 2200,
+  "best": "20:00",
+  "bestLabel": "7–10 PM",
+  "who": "@pixel2tech",
+  "handle": "TikTok Business",
+  "color": "#fe2c55",
+  "hint": "TikTok Business API v1.3 with music search, audio mix, and location POI.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Farcaster",
+  "limit": 800,
+  "best": "15:00",
+  "bestLabel": "2–5 PM",
+  "who": "@pixel2tech",
+  "handle": "Farcaster",
+  "color": "#8a63d2",
+  "hint": "Decentralized Farcaster casts and channels via Neynar signer.",
+  "mcp": "Web3 Signer"
+ },
+ {
+  "name": "Dribbble",
+  "limit": 40000,
+  "best": "11:00",
+  "bestLabel": "Tue–Thu, 10 AM–1 PM",
+  "who": "pixel2tech",
+  "handle": "Dribbble",
+  "color": "#ea4c89",
+  "hint": "Design shots (400×300 or 800×600 image required) via Dribbble OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Twitch",
+  "limit": 500,
+  "best": "20:00",
+  "bestLabel": "7–11 PM",
+  "who": "pixel2tech",
+  "handle": "Twitch",
+  "color": "#9146ff",
+  "hint": "Live chat messages and colored announcements via Twitch Helix OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Kick",
+  "limit": 500,
+  "best": "20:00",
+  "bestLabel": "7–11 PM",
+  "who": "pixel2tech",
+  "handle": "Kick",
+  "color": "#53fc18",
+  "hint": "Live-stream chat updates via Kick OAuth2 PKCE.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Whop",
+  "limit": 50000,
+  "best": "14:00",
+  "bestLabel": "1–4 PM",
+  "who": "pixel2tech",
+  "handle": "Whop",
+  "color": "#fa4616",
+  "hint": "Community forum posts and Markdown threads via Whop OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "VK",
+  "limit": 2048,
+  "best": "19:00",
+  "bestLabel": "6–9 PM",
+  "who": "pixel2tech",
+  "handle": "VK",
+  "color": "#0077ff",
+  "hint": "Wall posts, photos, and comment threads via VK ID OAuth2 PKCE.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "MeWe",
+  "limit": 63206,
+  "best": "18:00",
+  "bestLabel": "5–8 PM",
+  "who": "pixel2tech",
+  "handle": "MeWe",
+  "color": "#007ee5",
+  "hint": "Timeline and group updates via MeWe OAuth2.",
+  "mcp": "Native OAuth2"
+ },
+ {
+  "name": "Moltbook",
+  "limit": 300,
+  "best": "14:00",
+  "bestLabel": "12–4 PM",
+  "who": "agent",
+  "handle": "Moltbook",
+  "color": "#e03e36",
+  "hint": "Agent-native submolt posts via Moltbook claim flow.",
+  "mcp": "Agent Claim"
  }
 ];
 const LIMITS=Object.fromEntries(PLATFORM_DEFS.map(p=>[p.name,p.limit]));
@@ -364,10 +562,10 @@ posts=[["Instagram","ready",0,"19:00","[DEMO] Stop scrolling. This reel explains
 ["Facebook Page","draft",2,"13:00","[DEMO] Before vs after: the same clip, trimmed from 40 seconds to 25."],
 ["YouTube","ready",3,"18:00","[DEMO] Full breakdown: captions, pacing and sound design."]]
 .map((p,i)=>({id:"demo-"+i,order:i+1,platform:p[0],account:"",date:_iso(p[2]),time:p[3],status:p[1],text:p[4],media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",variants:{},post_type:"post",timezone:"Asia/Karachi",history:[]}));
-if(!inbox.length)inbox=[["Instagram","demo_brand","[DEMO] Loved the reel. Can you share your rates?"],
-["Facebook Page","demo_client","[DEMO] Please send the revised cover today."],
-["WhatsApp","demo_lead","[DEMO] Assalamualaikum, I need a monthly content package."]]
-.map((m,i)=>({id:"demo-in-"+i,platform:m[0],account:"",sender:m[1],message:m[2],reply:"",status:"new",received_at:_iso(0)}));
+if(!inbox.length)inbox=[["Instagram","demo_brand","[DEMO] Loved the reel. Can you share your rates?","comment"],
+["Facebook Page","demo_client","[DEMO] Please send the revised cover today.","dm"],
+["WhatsApp","demo_lead","[DEMO] Assalamualaikum, I need a monthly content package.","dm"]]
+.map((m,i)=>({id:"demo-in-"+i,platform:m[0],account:"",sender:m[1],message:m[2],kind:m[3],reply:"",status:"new",received_at:_iso(0)}));
 }}catch(e){}
 let editId=null,toastTimer=null,preEditDraft=null;
 const selectedPosts=new Set();
@@ -685,6 +883,7 @@ const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(!el)return;
   const prev=el.textContent;el.textContent=txt;
+  el.classList.toggle("alert",/\b(new|due|ready|overdue)\b/i.test(txt)); /* attention counts show a dot, the rest only on hover */
   /* A count that really changed gives one small bump, so a queued post or a new reply is felt */
   if(prev&&txt&&prev!==txt&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
     el.classList.remove("bump");void el.offsetWidth;el.classList.add("bump");
@@ -696,7 +895,9 @@ function renderNavCounts(){
     +(typeof shareNewsCount!=="undefined"&&shareNewsCount?", "+plural(shareNewsCount,"new client reply","new client replies"):""));
   const due=dueCount();
   setCount("nav-outreach",due?due+" due":(outreach.length?plural(outreach.length,"brand","brands"):""));
-  setCount("nav-inbox-count",freshInbox?plural(freshInbox,"new reply","new replies"):"");
+  const freshCm=inbox.filter(x=>x.status==="new"&&x.kind==="comment").length,freshDm=freshInbox-freshCm;
+  setCount("nav-inbox-count",freshDm?freshDm+" new":"");
+  setCount("nav-comments-count",freshCm?freshCm+" new":"");
   const nb=document.getElementById("notif-badge");
   if(nb){const n=freshInbox+dueCount();nb.hidden=!n;nb.textContent=n>9?"9+":String(n);
     document.getElementById("notif-btn")?.setAttribute("aria-label","Notifications, "+plural(n,"unread item","unread items")); }
@@ -718,6 +919,10 @@ document.getElementById("nav").addEventListener("click",e=>{
   if(!b.dataset.s)return; /* Inbox/Settings jump entries: document handler opens the real section */
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
   b.classList.add("active");b.setAttribute("aria-current","page");
+  /* Connect lives under Accounts in the menu: highlight that row, the hidden one only routes */
+  if(b.dataset.s==="connect"){b.classList.remove("active");b.removeAttribute("aria-current");
+    const ac=document.querySelector('#nav button[data-s="accounts"]');if(ac){ac.classList.add("active");ac.setAttribute("aria-current","page");}}
+  if(b.dataset.s==="inbox"&&b.dataset.view&&b.isTrusted)inboxView=b.dataset.view; /* a real click picks the view; openSection("inbox") keeps the current one */
   const swapSection=()=>{document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
   const secEl=document.getElementById("s-"+b.dataset.s);if(secEl)secEl.classList.add("active");};
   /* Modern motion v2 (2026-12-19): View Transition crossfade GSAP entrance
@@ -726,7 +931,7 @@ document.getElementById("nav").addEventListener("click",e=>{
   swapSection();
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,assistant:renderAssistant,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
   if(b.dataset.s==="connect")loadConnections();
   if(b.dataset.s==="team")loadTeam();
   if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();}
@@ -2632,16 +2837,24 @@ function addInbox(){
   if(inbox.length>=5000)return toast("Inbox is at the 5,000-message limit. Delete some older messages first."); /* Cycle 34 (853) */
   inbox.unshift({id:uid(),platform:document.getElementById("in-platform").value,
     account:inAccount,sender:document.getElementById("in-sender").value.trim(),
-    message:message,reply:"",status:"new",received_at:karachiDate()}); /* Cycle 21 (562) */
+    message:message,kind:(document.getElementById("in-kind")||{}).value==="comment"?"comment":"dm",reply:"",status:"new",received_at:karachiDate()}); /* Cycle 21 (562) */
   if(!store.set("sm-inbox",inbox)){inbox.shift();return;}
   msgEl.value="";document.getElementById("in-sender").value="";
   renderInbox();renderNavCounts();toast("Added to inbox");
 }
+/* Where each platform lets you send the reply. Public inbox pages only, no account data. */
+const PLATFORM_INBOX={"Instagram":"https://www.instagram.com/direct/inbox/","Facebook Page":"https://business.facebook.com/latest/inbox","Facebook Group":"https://www.facebook.com/messages/","X (Twitter)":"https://x.com/messages","LinkedIn Profile":"https://www.linkedin.com/messaging/","LinkedIn Page":"https://www.linkedin.com/messaging/","YouTube":"https://studio.youtube.com/","TikTok":"https://www.tiktok.com/messages","Threads":"https://www.threads.net/","Pinterest":"https://www.pinterest.com/notifications/","Reddit":"https://www.reddit.com/message/inbox/","WhatsApp Business":"https://web.whatsapp.com/","WhatsApp":"https://web.whatsapp.com/","Telegram Channel":"https://web.telegram.org/","Bluesky":"https://bsky.app/messages","Discord":"https://discord.com/channels/@me"};
+let inboxView="all";
+function setInboxView(v){inboxView=["dm","comment"].includes(v)?v:"all";
+  document.querySelectorAll('#nav button[data-s="inbox"]').forEach(b=>{const on=(b.dataset.view==="comment")===(inboxView==="comment");
+    b.classList.toggle("active",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
+  renderInbox();}
 function renderInbox(){
   const el=document.getElementById("inbox-list");if(!el)return;
+  ["all","dm","comment"].forEach(k=>{const t=document.getElementById("in-tab-"+k);if(t)t.setAttribute("aria-pressed",String(inboxView===k));});
   const f=(document.getElementById("in-filter")||{}).value||"";
   const q=searchFold(((document.getElementById("in-search")||{}).value||"").trim()); /* Cycle 26 (682) */
-  const list=inbox.filter(x=>(!f||x.status===f)
+  const list=inbox.filter(x=>(!f||x.status===f)&&(inboxView==="all"||(inboxView==="comment")===(x.kind==="comment"))
     &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,INBOX_LABEL[x.status]||"",x.received_at||""]
       .join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)); /* Cycle 18 (492) */
   const fresh=inbox.filter(x=>x.status==="new").length;
@@ -2650,12 +2863,12 @@ function renderInbox(){
     +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?", use search or filters to find the rest":""));
   el.innerHTML=list.length?shownIn.map(x=>`<div class="item inbox-row${x.status==="new"?" unread":""}">${x.status==="new"?'<span class="unread-dot" title="New"></span>':""}${avaChip(x.sender||x.platform)}<div class="main">
     <div class="meta"><span class="plat-name">${platChip(x.platform)}${esc(x.platform)}${x.account?" — "+esc(x.account):""}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
-    <span>${esc(x.received_at)}</span><span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":"ready"}">${INBOX_LABEL[x.status]||esc(x.status)}</span></div>
+    ${x.kind?`<span>${x.kind==="comment"?"Comment":"Direct message"}</span>`:""}<span>${esc(x.received_at)}</span><span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":"ready"}">${INBOX_LABEL[x.status]||esc(x.status)}</span></div>
     <div class="text">${esc(x.message)}</div>
     ${x.reply?`<div class="desc mt2">My reply: ${esc(x.reply)}</div>`:""}</div>
     <div class="acts">
       <button type="button" class="plain" data-act="cycleInbox" data-ev="click" data-args='[${numId(x.id)}]'>Change status</button>
-      <button type="button" class="plain" data-act="replyInbox" data-ev="click" data-args='[${numId(x.id)}]'>Write reply</button>
+      <button type="button" class="plain" data-act="replyInbox" data-ev="click" data-args='[${numId(x.id)}]'>${x.reply?"Edit reply":"Reply"}</button>${PLATFORM_INBOX[x.platform]?`<a class="plain" href="${PLATFORM_INBOX[x.platform]}" target="_blank" rel="noopener noreferrer">Open in ${esc(x.platform)}</a>`:""}
       <button type="button" class="plain" data-act="editInboxAccount" data-ev="click" data-args='[${numId(x.id)}]'>Change account</button>
       <button type="button" class="plain danger" data-act="delInbox" data-ev="click" data-args='[${numId(x.id)}]'>Delete</button>
     </div></div>`).join("")
@@ -2673,7 +2886,7 @@ function cycleInbox(id){
 }
 async function replyInbox(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
-  const reply=await askPrompt("Write a reply (copy it into the app to send)",x.reply||"");
+  const reply=await askPrompt("Write your reply. It is saved and copied. Send it on "+x.platform+".",x.reply||"");
   if(reply===null)return;
   if(charCount(preserveText(reply))>5000) /* Cycle 32 (799) */ /* Cycle 18 (490) */return toast("Keep the reply within 5,000 characters. Nothing was saved."); /* Cycle 15 (416) */
   if(hasBadChars(reply))return toast("The reply contains hidden control characters. Paste plain text. Nothing was saved."); /* Cycle 36 (878) */
@@ -2683,7 +2896,7 @@ async function replyInbox(id){
   else if(x.status==="replied")x.status="read"; /* Cycle 24 (644): jawab saaf ho to haal bhi sach par wapis */
   if(!store.set("sm-inbox",inbox)){x.reply=before.reply;x.status=before.status;return;}
   renderInbox();renderNavCounts();
-  if(x.reply)copyText(x.reply,"Reply saved and copied. Paste it in the app.");
+  if(x.reply)copyText(x.reply,"Reply saved and copied. Paste it on "+x.platform+".");
   else toast("Reply cleared");
 }
 async function editInboxAccount(id){
@@ -3313,7 +3526,7 @@ function renderPreview(){
 function fillPlatformSelect(id,all){const el=document.getElementById(id);if(!el)return;const cur=el.value;
   el.innerHTML=(all?'<option value="">All platforms</option>':"")+PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
   if([...el.options].some(o=>o.value===cur))el.value=cur;}
-["p-platform","a-platform","in-platform"].forEach(id=>fillPlatformSelect(id,false));
+["p-platform","a-platform","in-platform","acc-add-platform"].forEach(id=>fillPlatformSelect(id,false));
 ["q-platform","a-filter"].forEach(id=>fillPlatformSelect(id,true));
 document.getElementById("pv-select").innerHTML=PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
 document.getElementById("q-platform").innerHTML='<option value="">All platforms</option>'+PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
@@ -4402,24 +4615,19 @@ function renderPlatformChips(){
   const box=document.getElementById("platform-chips");if(!box)return;
   const sel=selectedPlatforms(),cur=sel[0];
   const label=document.getElementById("platform-dd-label");
-  if(label)label.textContent="More platforms";
+  if(label)label.textContent=sel.length>2?sel.slice(0,2).join(", ")+" +"+(sel.length-2):sel.join(", ");
   const count=document.getElementById("platform-dd-count");
-  if(count)count.textContent=sel.length+" selected";
-  // One-click row: the common platforms plus anything else already picked.
-  const pills=document.getElementById("plat-pills");
-  const popName=window.__pillPop;window.__pillPop=null;
-  if(pills){
-    const names=[...new Set([...COMMON_PLATFORMS.filter(n=>LIMITS[n]),...sel])];
-    pills.innerHTML=names.map(n=>{const on=sel.includes(n);
-      return `<button type="button" class="plat-pill${on?" on":""}${n===popName?" pop":""}" aria-pressed="${on}" data-quick-platform="${esc(n)}">${platIcon(n)}<span>${esc(n)}</span>${on&&n===cur&&sel.length>1?"<em>Main</em>":""}</button>`;}).join("");
-    pills.querySelectorAll("[data-quick-platform]").forEach(b=>b.addEventListener("click",()=>{
-      window.__pillPop=b.dataset.quickPlatform;
-      if(window.__togglePlatformSelection)window.__togglePlatformSelection(b.dataset.quickPlatform);}));
-  }
+  if(count){count.textContent=sel.length+" selected";count.hidden=sel.length<2;}
+  window.__pillPop=null;
   box.innerHTML=sel.map(n=>`<span class="sel-chip">${platIcon(n,"on-violet")}${esc(n)}${n===cur?' <em>Main</em>':""}<button type="button" aria-label="Remove ${esc(n)}" data-remove-platform="${esc(n)}">\u00d7</button></span>`).join("");
   box.querySelectorAll("[data-remove-platform]").forEach(b=>b.addEventListener("click",()=>{
     if(window.__togglePlatformSelection)window.__togglePlatformSelection(b.dataset.removePlatform);}));
 }
+/* The live preview sits beside the caption on wide screens and right under it on phones. */
+(function(){const box=document.querySelector("#s-composer .previewbox"),side=document.getElementById("pv-slot-side"),low=document.getElementById("pv-slot-mobile");
+  if(!box||!side||!low)return;const mq=matchMedia("(max-width:900px)");
+  const place=()=>{(mq.matches?low:side).appendChild(box);};place();
+  mq.addEventListener?mq.addEventListener("change",place):mq.addListener(place);})();
 function togglePlatformDropdown(force){
   const panel=document.getElementById("platform-dd-panel"),btn=document.getElementById("platform-dd-btn");
   if(!panel||!btn)return;
@@ -4458,7 +4666,7 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 // workspace sirf draft mein rehta hai, agli post par chup chaap nahi lagta
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
-const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["inbox","Inbox"],["accounts","My accounts"],["connect","Connect accounts"],
+const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["inbox","Inbox"],["accounts","Accounts"],["connect","Connect a platform"],
   ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["team","My team"],["library","Library"],["settings","Settings"]];
 function syncBottom(name){
   document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
@@ -4567,7 +4775,25 @@ document.querySelectorAll("[data-notif-tab]").forEach(b=>b.addEventListener("cli
   renderNotif();}));
 document.getElementById("notif-allread")?.addEventListener("click",()=>{
   document.getElementById("notif-panel").hidden=true;goInbox();});
-document.getElementById("profile-btn")?.addEventListener("click",()=>goSettings());
+(function(){
+  const btn=document.getElementById("profile-btn"),pop=document.getElementById("profile-pop");if(!btn||!pop)return;
+  const initials=n=>(n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"AF").toUpperCase();
+  function paint(){const name=store.get("sm-profile-name","")||"";
+    document.getElementById("pp-name").textContent=name||"Add your name";
+    const ini=initials(name||"Asad Farooq");document.getElementById("pp-ava").textContent=ini;btn.querySelector(".sup-ava").textContent=ini;
+    document.getElementById("pp-status").textContent=backend&&backend.token?"Signed in as "+(backend.email||"your backend account"):"Local only. Data stays in this browser.";}
+  function toggle(force){const open=force!==undefined?force:pop.hidden;pop.hidden=!open;btn.setAttribute("aria-expanded",String(open));
+    if(open){paint();const f=pop.querySelector("button,a");if(f)f.focus();}}
+  btn.addEventListener("click",e=>{e.stopPropagation();toggle();});
+  pop.addEventListener("click",e=>e.stopPropagation());
+  document.addEventListener("click",()=>toggle(false));
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!pop.hidden){toggle(false);btn.focus();}});
+  pop.addEventListener("click",async e=>{const b=e.target.closest("[data-pgo]");if(!b)return;const k=b.dataset.pgo;toggle(false);
+    if(k==="rename"){const v=await askPrompt("Your name, shown on your profile.",store.get("sm-profile-name","")||"");
+      if(v===null||v===undefined)return;const t=String(v).trim().slice(0,60);store.set("sm-profile-name",t);paint();toast(t?"Name saved":"Name cleared");return;}
+    if(k==="backend"){openSection("settings");setTimeout(()=>document.getElementById("backend-anchor")?.scrollIntoView({block:"start"}),60);return;}
+    openSection(k);});
+  paint();})();
 /* AI assistant (local preview): jawab asal queue/inbox/follow-up data se,
    live AI ka dawa nahi — backend AI key lagne par wahi jagah live hogi. */
 function aiAnswer(q){
@@ -4779,7 +5005,20 @@ function whatsappConnect(kind){
   if(el)el.textContent=(kind==="qr"?"QR scan":"Meta API")+" connection needs the deployed backend. Nothing was connected from this page.";
   toast("WhatsApp is not connected yet. The backend must be deployed first.");
 }
-const ACTIONS={addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,whatsappConnect,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndSettings,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+/* Settings: jump bar, theme choice (reuses the topbar toggle so there is one code path), default time zone */
+function jumpTo(id){const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});}
+function syncThemeSeg(){const t=document.documentElement.dataset.theme;
+  document.querySelectorAll("[data-theme-choice]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.themeChoice===t)));}
+function setTheme(t){if(document.documentElement.dataset.theme!==t){const b=document.getElementById("theme-toggle");if(b)b.click();}syncThemeSeg();}
+new MutationObserver(syncThemeSeg).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+function paintSettingsExtras(){syncThemeSeg();
+  const sel=document.getElementById("set-tz"),src=document.getElementById("p-tz");if(!sel||!src)return;
+  if(!sel.options.length)sel.innerHTML=src.innerHTML;
+  sel.value=store.get("sm-tz","Asia/Karachi");}
+document.getElementById("set-tz")?.addEventListener("change",e=>{
+  const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
+  if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
+const ACTIONS={jumpTo,setTheme,setInboxView,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,whatsappConnect,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndSettings,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -4866,7 +5105,8 @@ async function applyTryIt(){
     const cur=document.getElementById("p-platform").value;
     crossSel.delete(cur);
     const q=(document.getElementById("platform-search")?.value||"").trim().toLowerCase();
-    const rows=PLATFORM_DEFS.filter(p=>!q||p.name.toLowerCase().includes(q));
+    const rank=n=>{const i=COMMON_PLATFORMS.indexOf(n);return i<0?99:i;};
+    const rows=PLATFORM_DEFS.filter(p=>!q||p.name.toLowerCase().includes(q)).sort((a,b)=>rank(a.name)-rank(b.name));
     box.innerHTML=rows.length?rows.map(p=>{
       const on=p.name===cur||crossSel.has(p.name);
       return `<label class="platform-row${on?" on":""}">
@@ -5016,30 +5256,35 @@ async function applyTryIt(){
       overrides[i]={name:p.name,user:p.user};store.set("sm-account-overrides",overrides);
       renderAccounts();renderConnect();refreshAccountDropdowns();toast("Account updated");return;}
     if(e.target.id==="add-account-btn"){
-      const plat=await askPrompt("Platform name, e.g. Instagram","Instagram");if(plat===null)return;
-      const userRaw39=await askPrompt("Handle / username, e.g. @your_brand","");if(userRaw39===null)return;
-      const user=userRaw39.trim();
-      if(!plat.trim()||!user.trim())return toast("Enter both the platform and the handle");
-      const resolved=resolvePlatform(plat);
-      /* Cycle 15 (407): anjaan platform wala account connect bhi
-         nahi hota tha aur sync bhi girata tha, saaf mana hai */
-      if(!resolved)return toast("Platform not recognized. Enter the name exactly as it appears in the list, e.g. Instagram");
-      if(charCount(user.trim())>120) /* Cycle 18 (490) */return toast("Keep the handle within 120 characters");
-      if(!validHandle29(user))return toast("Enter only the username as the handle, not a full link or just @"); /* Cycle 29 (742) */
-      if(PLATFORMS.some(p=>basePlatform(p.name)===resolved&&normHandle(p.user)===normHandle(user))
-        ||connections.some(c=>c.platform===resolved&&normHandle(c.handle)===normHandle(user)))
-        return toast("This account is already in the list");
+      const box=document.getElementById("acc-add");
+      if(box){box.open=true;box.scrollIntoView({block:"nearest"});document.getElementById("acc-add-handles").focus();}
+      return;}
+    if(e.target.id==="acc-add-submit"){
+      /* One platform, any number of handles (one per line). Each handle is checked like a single add. */
+      const resolved=resolvePlatform(document.getElementById("acc-add-platform").value);
+      if(!resolved)return toast("Choose a platform");
+      const handles=[...new Set(document.getElementById("acc-add-handles").value.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean))];
+      if(!handles.length)return toast("Enter at least one handle");
+      if(handles.length>20)return toast("Add up to 20 accounts at a time");
       const def=PLATFORM_DEFS.find(d=>d.name===resolved);
-      const acc={name:resolved+" — "+user.trim().replace(/^@+/,""),user:user.trim(),url:"",color:def?def.color:"#888"}; /* Cycle 21 (558) */
-      acc.url=profileUrl(acc)||"";
-      PLATFORMS.push(acc);
-      if(!persistAccounts()){PLATFORMS.pop();
+      const added=[],skipped=[];
+      for(const user of handles){
+        if(charCount(user)>120||!validHandle29(user)){skipped.push(user);continue;}
+        if(PLATFORMS.length>=100){skipped.push(user);continue;}
+        if(PLATFORMS.some(p=>basePlatform(p.name)===resolved&&normHandle(p.user)===normHandle(user))
+          ||connections.some(c=>c.platform===resolved&&normHandle(c.handle)===normHandle(user))){skipped.push(user);continue;}
+        const acc={name:resolved+" — "+user.replace(/^@+/,""),user,url:"",color:def?def.color:"#888"};
+        acc.url=profileUrl(acc)||"";PLATFORMS.push(acc);added.push(acc);}
+      if(added.length&&!persistAccounts()){PLATFORMS.splice(PLATFORMS.length-added.length,added.length);
         renderAccounts();renderConnect();refreshAccountDropdowns();
-        return toast("Account could not be saved and was not added");}
-      const savedCustom=Array.isArray(customAccounts)?customAccounts:[];
-      savedCustom.push(acc);store.set("sm-custom-accounts",savedCustom);
-      renderAccounts();renderConnect();refreshAccountDropdowns();
-      toast("Account added. Connect it from the Connect section");return;}
+        return toast("Accounts could not be saved and were not added");}
+      if(added.length){const savedCustom=Array.isArray(customAccounts)?customAccounts:[];
+        added.forEach(a=>savedCustom.push(a));store.set("sm-custom-accounts",savedCustom);
+        document.getElementById("acc-add-handles").value="";
+        renderAccounts();renderConnect();refreshAccountDropdowns();}
+      toast(added.length?plural(added.length,"account","accounts")+" added to "+resolved+(skipped.length?". Skipped "+skipped.length+": "+skipped.slice(0,3).join(", ")+(skipped.length>3?"...":"")+" (not a valid handle, or already listed)":"")+". Connect them from the Connect tab."
+        :"Nothing added. Each handle was invalid or already listed.");
+      return;}
     if(e.target.id==="nav-settings"){goSettings();return;}
     if(e.target.id==="nav-inbox"){goInbox();return;}
     if(e.target.id==="reset-data-btn"){
@@ -5169,7 +5414,7 @@ function paintSlotTimes(){
 (function deepFixWire(){
   const comp=document.getElementById("comp-platform");
   if(comp&&!comp.options.length)comp.innerHTML=PLATFORM_DEFS.map(d=>`<option>${esc(d.name)}</option>`).join("");
-  [["in-platform","in-platform-ico"],["a-platform","a-platform-ico"],["comp-platform","comp-platform-ico"]]
+  [["in-platform","in-platform-ico"],["a-platform","a-platform-ico"],["comp-platform","comp-platform-ico"],["acc-add-platform","acc-add-platform-ico"]]
     .forEach(([a,b])=>{const el=document.getElementById(a);if(el){paintPlatSelect(a,b);
       el.addEventListener("change",()=>paintPlatSelect(a,b));}});
   const wa=document.getElementById("wa-title-ico");
