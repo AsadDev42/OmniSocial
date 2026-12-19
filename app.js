@@ -4427,7 +4427,50 @@ function renderCmd(){
 function runCmd(i){const x=cmdItems[i];if(!x)return;cmdDlg.close();x.run();}
 function openCmd(){cmdInput.value="";cmdActive=0;cmdCache=null;renderCmd();cmdDlg.showModal();cmdInput.focus();}
 document.getElementById("cmd-open").addEventListener("click",openCmd);
-document.getElementById("notif-btn")?.addEventListener("click",()=>goInbox());
+/* Notifications panel (reel Df8Nh5iBFPO pattern): Needs you pehle,
+   severity label, unread dot, tabs. Data asal inbox/follow-up/ready se. */
+let notifTab="all";
+function notifItems(){
+  const needs=[],alerts=[];
+  outreach.filter(isDue).forEach(o=>needs.push({icon:o.brand,title:"Follow up "+o.brand,
+    sub:"DM sent "+o.date+" — day 3 / day 7 follow-up due",sev:"Waiting",cls:"due",go:"outreach"}));
+  posts.filter(p=>p.status==="ready").forEach(p=>needs.push({icon:p.platform,title:"Ready to publish: "+p.platform,
+    sub:sliceChars(effectiveVariant(p),70),sev:"Ready",cls:"ready",go:"queue"}));
+  inbox.filter(x=>x.status==="new").forEach(x=>alerts.push({icon:x.sender||x.platform,
+    title:"New reply from "+(x.sender||x.platform),sub:sliceChars(x.message,70),sev:"New",cls:"review",go:"inbox"}));
+  posts.filter(p=>isOverduePost(p)).forEach(p=>alerts.push({icon:p.platform,title:"Overdue: "+p.platform+" post",
+    sub:(p.date||"")+" "+(p.time||"")+" — "+sliceChars(effectiveVariant(p),50),sev:"High",cls:"due",go:"queue"}));
+  return {needs,alerts};
+}
+function renderNotif(){
+  const {needs,alerts}=notifItems();
+  const total=needs.length+alerts.length;
+  const nn=document.getElementById("notif-new");if(nn)nn.textContent=total?plural(total,"new","new"):"";
+  const group=(label,items)=>items.length?'<div class="notif-group">'+label+'<span>'+items.length+'</span></div>'+
+    items.slice(0,6).map(n=>'<button type="button" class="notif-item" data-notif-go="'+n.go+'">'+avaChip(n.icon)+
+      '<span class="notif-main"><b>'+esc(n.title)+'</b><span>'+esc(n.sub)+'</span>'+
+      '<span class="badge '+n.cls+'">'+esc(n.sev)+'</span></span><i class="notif-dot" aria-hidden="true"></i></button>').join(""):"";
+  const el=document.getElementById("notif-list");if(!el)return;
+  el.innerHTML=total?((notifTab!=="alerts"?group("Needs you",needs):"")+(notifTab!=="needs"?group("Alerts",alerts):""))
+    :'<div class="empty"><b>All clear.</b> No follow-up due, no new reply, nothing overdue.</div>';
+  el.querySelectorAll("[data-notif-go]").forEach(b=>b.addEventListener("click",()=>{
+    document.getElementById("notif-panel").hidden=true;
+    if(b.dataset.notifGo==="inbox")goInbox();else openSection(b.dataset.notifGo);}));
+}
+document.getElementById("notif-btn")?.addEventListener("click",e=>{
+  const panel=document.getElementById("notif-panel");if(!panel)return;
+  panel.hidden=!panel.hidden;if(!panel.hidden)renderNotif();e.stopPropagation();});
+document.addEventListener("click",e=>{
+  const panel=document.getElementById("notif-panel");
+  if(panel&&!panel.hidden&&!e.target.closest(".notif-panel")&&!e.target.closest("#notif-btn"))panel.hidden=true;});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){const panel=document.getElementById("notif-panel");if(panel)panel.hidden=true;}});
+document.querySelectorAll("[data-notif-tab]").forEach(b=>b.addEventListener("click",()=>{
+  notifTab=b.dataset.notifTab;
+  document.querySelectorAll("[data-notif-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+  renderNotif();}));
+document.getElementById("notif-allread")?.addEventListener("click",()=>{
+  document.getElementById("notif-panel").hidden=true;goInbox();});
 document.getElementById("profile-btn")?.addEventListener("click",()=>goSettings());
 /* AI assistant (local preview): jawab asal queue/inbox/follow-up data se,
    live AI ka dawa nahi — backend AI key lagne par wahi jagah live hogi. */

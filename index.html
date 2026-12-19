@@ -71,6 +71,18 @@
     <div class="topbar-right">
       <button type="button" id="notif-btn" class="iconbtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span class="notif-badge" id="notif-badge" hidden></span></button>
       <button type="button" class="iconbtn themebtn" id="theme-toggle" aria-pressed="false" aria-label="Switch theme" title="Switch theme"><span id="theme-icon" aria-hidden="true"></span></button>
+      <div class="notif-wrap">
+        <div class="notif-panel" id="notif-panel" hidden role="dialog" aria-label="Notifications">
+          <div class="notif-head"><b>Notifications</b><span class="badge review" id="notif-new"></span>
+            <button type="button" class="plain" id="notif-allread">Open inbox</button></div>
+          <div class="notif-tabs" role="tablist" aria-label="Notification filters">
+            <button type="button" class="chipbtn" data-notif-tab="all" aria-pressed="true">All</button>
+            <button type="button" class="chipbtn" data-notif-tab="needs" aria-pressed="false">Needs you</button>
+            <button type="button" class="chipbtn" data-notif-tab="alerts" aria-pressed="false">Alerts</button>
+          </div>
+          <div id="notif-list"></div>
+        </div>
+      </div>
       <button type="button" id="profile-btn" class="profilebtn" aria-label="Profile and settings" title="Profile and settings"><span class="sup sup-ava" aria-hidden="true">AF</span></button>
     </div>
   </div>

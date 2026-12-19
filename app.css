@@ -1885,3 +1885,23 @@ dialog[open]{animation:popIn .28s var(--spring)}
 }
 @media(prefers-reduced-motion:reduce){.iconbtn:hover svg,.profilebtn:hover .sup-ava{transform:none!important}}
 @media(max-width:760px){.ai-row input{flex:1 1 auto}.ai-row .btn{flex:none;padding:0 18px}}
+
+/* Notifications panel (reel Df8Nh5iBFPO: tabs, Needs you pehle, severity, unread dot) */
+.topbar-right{position:relative}
+.notif-panel{position:absolute;top:calc(100% + 10px);right:0;width:min(380px,calc(100vw - 32px));z-index:60;
+  background:var(--card-bg,#fff);border:1px solid var(--color-border-strong);border-radius:12px;padding:14px;
+  box-shadow:none!important;animation:popIn .26s var(--spring);transform-origin:top right}
+.notif-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.notif-head .plain{margin-inline-start:auto}
+.notif-tabs{display:flex;gap:6px;margin-bottom:8px}
+.notif-group{display:flex;justify-content:space-between;font-size:12px;font-weight:650;color:var(--color-text-secondary);margin:12px 2px 6px}
+.notif-item{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;
+  border-radius:8px;padding:9px 8px;cursor:pointer;font:inherit;color:inherit}
+.notif-item:hover{background:var(--color-surface-raised)}
+.notif-item:hover .sup-ava{transform:translateY(-3px) scale(1.1) rotate(3deg)}
+.notif-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.notif-main b{font-size:14px;font-weight:600}
+.notif-main>span{font-size:13px;color:var(--color-text-secondary);line-height:1.45}
+.notif-main .badge{align-self:flex-start;margin-top:3px}
+.notif-dot{width:8px;height:8px;border-radius:50%;background:var(--color-accent);flex:none;margin-top:6px}
+@media(prefers-reduced-motion:reduce){.notif-panel{animation:none!important}.notif-item:hover .sup-ava{transform:none!important}}
