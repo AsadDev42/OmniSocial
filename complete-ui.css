@@ -38,3 +38,62 @@
 .oc-top5 .oc-card{border-color:var(--oc-border-control)}
 @media(max-width:560px){.oc-panel{padding:16px}.oc-head{align-items:flex-start}.oc-row>*{flex:1 1 auto}}
 @media(prefers-reduced-motion:reduce){#oc-root *{transition:none!important;animation:none!important}}
+
+/* ===== Audit fixes 2026-12-19 (chunk C, overlay-only) =====
+   Safe overrides for main-app audit issues. Graphite/violet tokens kept.
+   Load order: this file must come AFTER app.css/workspace.css/modules.css. */
+:root{--oc-danger:#b91c1c;--oc-danger-hover:#991b1b;--oc-danger-text:#fca5a5;--oc-danger-border:rgba(248,113,113,.55)}
+[data-theme="light"]{--oc-danger-text:#b91c1c;--oc-danger-border:rgba(185,28,28,.5)}
+
+/* Focus visible everywhere (was panel-only) */
+:focus-visible{outline:2px solid var(--color-accent,#8b5cf6);outline-offset:2px;border-radius:4px}
+
+/* 44px touch targets */
+button,.btn,.chipbtn,.themebtn,input[type="submit"],input[type="button"]{min-height:44px}
+select,input[type="text"],input[type="email"],input[type="search"],input[type="url"],input[type="number"],input[type="date"],input[type="time"]{min-height:44px}
+.chips>*{min-height:44px;display:inline-flex;align-items:center}
+.checkrow,label:has(>input[type="checkbox"]),label:has(>input[type="radio"]){min-height:44px;display:flex;align-items:center;gap:10px;cursor:pointer}
+input[type="checkbox"],input[type="radio"]{width:20px;height:20px;flex:none;accent-color:var(--button-primary-bg,#7c3aed);cursor:pointer}
+/* Calendar chips: 36px visual + expanded hit area = 44px effective;
+   full 44px visual on touch devices so day-cell density survives desktop. */
+.cal .chipbtn,.cal [class*="chip"]{min-height:36px;position:relative;font-size:12px;line-height:1.3;padding:6px 8px;overflow:hidden;text-overflow:ellipsis}
+.cal .chipbtn::after,.cal [class*="chip"]::after{content:"";position:absolute;inset:-4px 0}
+@media(pointer:coarse){.cal .chipbtn,.cal [class*="chip"]{min-height:44px}}
+
+/* Danger buttons must not look ghost (JS tags .oc-danger by label) */
+.oc-danger,.btn.danger,button.danger{background:var(--oc-danger)!important;color:#fff!important;border:1px solid var(--oc-danger)!important;font-weight:600}
+.oc-danger:hover,.btn.danger:hover,button.danger:hover{background:var(--oc-danger-hover)!important;border-color:var(--oc-danger-hover)!important;color:#fff!important}
+.danger-text{color:var(--oc-danger-text)!important;font-weight:600}
+
+/* Contrast: secondary/muted text, hover states, avatars */
+.small,.small-note,.hintline,.meta-text,.desc,.sub{color:var(--color-text-secondary,#c4c4cc)}
+[data-theme="light"] .small,[data-theme="light"] .small-note,[data-theme="light"] .hintline,[data-theme="light"] .meta-text,[data-theme="light"] .desc,[data-theme="light"] .sub{color:#3f3f46}
+.btn.ghost:hover,button.ghost:hover{background:var(--color-surface-raised,#232325);color:var(--color-text,#ededed);border-color:var(--color-border-control,rgba(237,237,237,.4))}
+.chipbtn:hover{border-color:var(--color-accent,#8b5cf6);color:var(--color-text,#ededed)}
+a:hover{color:var(--color-accent,#a78bfa)}
+[class*="avatar"],.who .mark,.shell-brand-mark{background:var(--button-primary-bg,#7c3aed);color:#fff;font-weight:600;min-width:32px;min-height:32px}
+[data-theme="light"] a:hover{color:#6d28d9}
+
+/* Heading hierarchy: one clear scale h1 > h2 > h3 */
+h1.pagetitle,.pagetitle{font-size:28px;line-height:1.2;font-weight:650;letter-spacing:-.015em;margin:0 0 16px}
+h2.sectitle,.sectitle{font-size:18px;line-height:1.35;font-weight:600;letter-spacing:-.01em;margin:24px 0 12px}
+h3{font-size:15px;line-height:1.4;font-weight:600;margin:16px 0 8px}
+.composer-settings-title,.sheet-title{font-size:16px;font-weight:600}
+
+/* Toast: readable size/contrast (duration extended in JS) */
+[id*="toast"],[class*="toast"]{font-size:14px;line-height:1.5;padding:14px 18px;max-width:min(440px,92vw);border-radius:10px;background:#232325;color:#ededed;border:1px solid rgba(237,237,237,.25);box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:10000}
+[data-theme="light"] [id*="toast"],[data-theme="light"] [class*="toast"]{background:#18181b;color:#fafafa}
+
+/* Composer: calmer chips, advanced section toggle */
+.composer .chips{gap:8px}
+.oc-advanced-toggle{margin:12px 0}
+.oc-collapsed{display:none!important}
+
+/* Library quick-jump grouping nav (inserted by JS) */
+.oc-libnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.oc-libnav a{min-height:44px;display:inline-flex;align-items:center;padding:10px 14px;border:1px solid var(--color-border-control,rgba(237,237,237,.4));border-radius:999px;color:var(--color-text,#ededed);text-decoration:none;font-weight:500}
+.oc-libnav a:hover{border-color:var(--color-accent,#8b5cf6)}
+
+/* Settings nav: visible current state */
+.settings-layout nav [aria-current="page"],.settings-layout [aria-current="true"]{background:var(--button-primary-bg,#7c3aed);color:#fff;border-color:transparent;font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

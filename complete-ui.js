@@ -278,3 +278,162 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
 })();
+
+/* ===== Audit fixes 2026-12-19 (chunk C, overlay-only) =====
+   Non-destructive DOM enhancements; every change is idempotent and
+   reversible (classes/attributes only, nothing deleted). Main-app
+   structural fixes are listed in docs/AUDIT-FIXES-2026-12-19.md. */
+(function () {
+  "use strict";
+  var DANGER = /\b(delete|remove|saaf|clear all|disconnect|revoke|erase)\b/i;
+  var DANGER_EXCLUDE = /\b(filter|search|selection)\b/i;
+  var TOAST_MIN_MS = 6000;
+
+  function label(el) { return (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " "); }
+
+  /* 1. Danger styling: destructive buttons must not look ghost. */
+  function tagDanger(root) {
+    root.querySelectorAll("button, [role='button'], input[type='button'], input[type='submit']").forEach(function (b) {
+      if (b.dataset.ocDanger) return;
+      var t = label(b) || b.value || "";
+      if (DANGER.test(t) && !DANGER_EXCLUDE.test(t)) {
+        b.classList.add("oc-danger"); b.dataset.ocDanger = "1";
+      }
+    });
+  }
+
+  /* 2. Duplicate chips + duplicate post controls: within ONE container,
+        hide later exact-label duplicates (kept in DOM, reversible). */
+  function dedupeIn(container, selector) {
+    var seen = {};
+    container.querySelectorAll(":scope > " + selector).forEach(function (el) {
+      var key = label(el).toLowerCase();
+      if (!key) return;
+      if (seen[key]) { el.classList.add("oc-collapsed"); el.dataset.ocDeduped = "1"; el.setAttribute("aria-hidden", "true"); }
+      else seen[key] = el;
+    });
+  }
+  function dedupe(root) {
+    root.querySelectorAll(".chips").forEach(function (c) { dedupeIn(c, "*"); });
+    root.querySelectorAll(".composer-actions,.composer-tools,.row-end,.row-end3,.row-end6,.bulkbar,.toolbar")
+      .forEach(function (c) { dedupeIn(c, "button"); });
+  }
+
+  /* 3. Composer advanced collapse: .composer-extra starts collapsed
+        behind one clear toggle; choice remembered per browser. */
+  function composerCollapse(root) {
+    root.querySelectorAll(".composer-extra").forEach(function (sec) {
+      if (sec.dataset.ocCollapse) return;
+      sec.dataset.ocCollapse = "1";
+      if (!sec.id) sec.id = "oc-composer-advanced";
+      var open = false;
+      try { open = localStorage.getItem("oc-composer-advanced") === "open"; } catch (e) {}
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "btn ghost oc-advanced-toggle";
+      btn.setAttribute("aria-controls", sec.id);
+      function sync() {
+        sec.classList.toggle("oc-collapsed", !open);
+        btn.setAttribute("aria-expanded", String(open));
+        btn.textContent = open ? "Hide advanced options" : "Advanced options";
+      }
+      btn.onclick = function () {
+        open = !open;
+        try { localStorage.setItem("oc-composer-advanced", open ? "open" : "closed"); } catch (e) {}
+        sync();
+      };
+      sec.parentNode.insertBefore(btn, sec);
+      sync();
+    });
+  }
+
+  /* 4. Library grouping: quick-jump nav over existing h2 sections. */
+  function libraryNav(root) {
+    root.querySelectorAll("h1.pagetitle").forEach(function (h1) {
+      if (!/library/i.test(h1.textContent)) return;
+      var scope = h1.closest("section,main,div") || document.body;
+      if (scope.querySelector(".oc-libnav")) return;
+      var heads = scope.querySelectorAll("h2.sectitle");
+      if (heads.length < 3) return;
+      var nav = document.createElement("nav");
+      nav.className = "oc-libnav"; nav.setAttribute("aria-label", "Library sections");
+      heads.forEach(function (h, i) {
+        if (!h.id) h.id = "oc-library-" + i;
+        var a = document.createElement("a");
+        a.href = "#" + h.id; a.textContent = h.textContent.trim();
+        nav.append(a);
+      });
+      h1.after(nav);
+    });
+  }
+
+  /* 5. Settings nav correctness: aria-current follows hash/visible
+        section; nav items get focusable semantics if missing. */
+  function settingsNav(root) {
+    root.querySelectorAll(".settings-layout nav, .settings-layout [role='navigation']").forEach(function (nav) {
+      var items = nav.querySelectorAll("a,button,[role='tab']");
+      if (!items.length) return;
+      var hash = (location.hash || "").replace("#", "");
+      var matched = null;
+      items.forEach(function (it) {
+        if (it.tagName !== "A" && it.tagName !== "BUTTON" && !it.hasAttribute("tabindex")) it.setAttribute("tabindex", "0");
+        var target = (it.getAttribute("href") || it.dataset.target || it.dataset.section || "").replace("#", "");
+        var text = label(it).toLowerCase();
+        if (hash && (target === hash || text === hash.toLowerCase())) matched = it;
+        if (it.classList.contains("active") && !matched) matched = it;
+      });
+      items.forEach(function (it) {
+        if (it === matched) it.setAttribute("aria-current", "page");
+        else it.removeAttribute("aria-current");
+      });
+      nav.dataset.ocSettingsChecked = matched ? "current:" + label(matched) : "no-current-found";
+    });
+  }
+
+  /* 6. Toast longer: keep toast visible at least 6s unless user
+        clicks it to dismiss. Fights no app state, only visibility. */
+  var toastTimers = new WeakMap();
+  function watchToasts(root) {
+    root.querySelectorAll("[id*='toast'],[class*='toast']").forEach(function (t) {
+      if (t.dataset.ocToast) return;
+      t.dataset.ocToast = "1";
+      t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite");
+      var shownAt = 0, dismissed = false;
+      t.addEventListener("click", function () { dismissed = true; });
+      new MutationObserver(function () {
+        var visible = t.offsetParent !== null && getComputedStyle(t).visibility !== "hidden" && getComputedStyle(t).opacity !== "0";
+        if (visible && t.textContent.trim()) { shownAt = Date.now(); dismissed = false; }
+        else if (!visible && shownAt && !dismissed && Date.now() - shownAt < TOAST_MIN_MS) {
+          t.style.visibility = "visible"; t.style.opacity = "1"; t.removeAttribute("hidden");
+          clearTimeout(toastTimers.get(t));
+          toastTimers.set(t, setTimeout(function () {
+            t.style.visibility = ""; t.style.opacity = ""; shownAt = 0;
+          }, TOAST_MIN_MS - (Date.now() - shownAt)));
+        }
+      }).observe(t, { attributes: true, attributeFilter: ["class", "style", "hidden"], childList: true, subtree: true, characterData: true });
+    });
+  }
+
+  /* 7. Roman Urdu disclosure inside the completion panel itself. */
+  function disclose(root) {
+    root.querySelectorAll(".oc-panel").forEach(function (p) {
+      if (p.querySelector(".oc-lang-note")) return;
+      var n = document.createElement("p");
+      n.className = "oc-note oc-lang-note";
+      n.textContent = "Note: kuch labels Roman Urdu mein hain (some labels are in Roman Urdu).";
+      var head = p.querySelector(".oc-head");
+      if (head) head.after(n); else p.prepend(n);
+    });
+  }
+
+  function run() {
+    try {
+      tagDanger(document); dedupe(document); composerCollapse(document);
+      libraryNav(document); settingsNav(document); watchToasts(document); disclose(document);
+    } catch (e) { /* overlay must never break the main app */ }
+  }
+  var pending = null;
+  function schedule() { clearTimeout(pending); pending = setTimeout(run, 250); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
+  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener("hashchange", schedule);
+})();

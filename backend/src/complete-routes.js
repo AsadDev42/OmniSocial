@@ -140,6 +140,20 @@ function competitorLayout(competitors = [], content = []) {
 // deps: { db, publishNow, fetchAnalytics, fetchInbox, sendDm, mailer, scheduler } — all optional;
 // missing deps return honest not_connected instead of fake success.
 function completeRouter(deps = {}) {
+  // Apna system defaults (2026-12-19): native engine (NO BulkPublish/third-party
+  // publisher), apna mailer (SMTP direct), persistent store (approval DB).
+  // Explicit deps always win; missing accounts/keys stay honest not_connected.
+  try {
+    const native = require("./native-engine").createNativeDeps({ accounts: deps.accounts || {}, env: deps.env || process.env, fetchFn: deps.fetchFn });
+    for (const k of ["publishNow","fetchAnalytics","fetchInbox","sendDm","fetchComments","replyComment","fetchCompetitors","sendWhatsApp","coverage"])
+      if (typeof deps[k] !== "function" && typeof native[k] === "function") deps[k] = native[k];
+  } catch (e) { deps._nativeError = String(e.message || e); }
+  if (typeof deps.mailer !== "function") {
+    try { deps.mailer = require("./mailer").createMailer(deps.env || process.env, deps.fetchFn) || undefined; } catch {}
+  }
+  if (!deps.store) {
+    try { deps.store = require("./complete-store").createCompleteStore({ db: deps.db, filePath: deps.storePath, env: deps.env || process.env }); } catch {}
+  }
   let express; try { express = require("express"); } catch { return null; }
   const r = express.Router();
   const need = (fn, what) => typeof fn === "function" ? null
@@ -153,9 +167,12 @@ function completeRouter(deps = {}) {
   r.get("/team/plans", (_req, res) => res.json({ ok:true,
     plans:{ free:{ teamMembers:0 }, mid:{ teamMembers:2 }, premium:{ teamMembers:"unlimited" } } }));
   r.post("/team/invite", guard("team:invite"), (req, res) => {
-    const { email, role, plan, currentMembers } = req.body || {};
+    const { email, role } = req.body || {}; // client plan/currentMembers IGNORED (spoof-proof)
     if (!email || !ROLES[role]) return res.status(400).json({ ok:false, code:"bad_request", message:"email + valid role required" });
-    const allowed = teamInviteAllowed(plan || req.user?.plan || "free", currentMembers ?? req.user?.teamSize ?? 0);
+    const info = (deps.store && req.user?.workspaceId && deps.store.teamInfo(req.user.workspaceId)) || null;
+    const plan = info?.plan || req.user?.plan || (deps.env || process.env).OMNI_PLAN || "free";
+    const currentMembers = info?.members ?? info?.memberCount ?? req.user?.teamSize ?? 0;
+    const allowed = teamInviteAllowed(plan, currentMembers);
     if (!allowed.ok) return res.status(402).json(allowed);
     res.json({ ok:true, invite:{ email, role, status:"pending", plan:allowed.plan, remaining:allowed.remaining,
       note:"Email send uses mailer at deploy (SMTP/Resend env)." } });
@@ -223,16 +240,21 @@ function completeRouter(deps = {}) {
     const method = req.body?.method;
     if (!WHATSAPP_PLAN.connect.includes(method))
       return res.status(400).json({ ok:false, code:"bad_request", message:"method: qr_scan | meta_api" });
+    const env = deps.env || process.env;
+    if (method === "meta_api" && env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID)
+      return res.json({ ok:true, method, status:"connected", premium:true,
+        message:"WhatsApp Meta API connected (apna system). Agent, limits, human takeover ready." });
     res.json({ ok:false, code:"needs_provider", method,
       message: method === "qr_scan" ? "QR session starts from whatsapp-tool service at deploy."
-                                     : "Meta API needs WHATSAPP_TOKEN + PHONE_NUMBER_ID env at deploy." });
+                                     : "Meta API needs WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID env at deploy." });
   });
   r.post("/reports/schedule", guard("reports:*"), (req, res) => {
     const s = { id:"rep_" + Date.now(), enabled:true, cadence:req.body?.cadence || "weekly",
       email:req.body?.email, format:req.body?.format || "pdf", whiteLabel:!!req.body?.whiteLabel };
     if (!s.email) return res.status(400).json({ ok:false, code:"bad_request", message:"email required" });
     s.nextRunAt = nextRun(s);
-    res.json({ ok:true, schedule:s, note:"Sending runs from scheduler + mailer at deploy." });
+    if (deps.store) deps.store.setReportSchedule({ ...s, workspaceId: req.user?.workspaceId || null, userId: req.user?.id || null });
+    res.json({ ok:true, schedule:s, persisted: !!deps.store, note:"Sending runs from scheduler + apna mailer." });
   });
   // ---- Automated email feature: catalog, preview, test, preferences ----
   const Email = require("./email-templates");
@@ -249,24 +271,29 @@ function completeRouter(deps = {}) {
       data:{ name:req.user?.name, ...(req.body?.data || {}) }, prefs:req.body?.prefs }));
   });
   r.get("/email/preferences", (req, res) => res.json({ ok:true,
-    preferences:{ ...Email.defaultPreferences(), ...(req.user?.emailPrefs || {}) }, lockedOn:Email.LOCKED_ON }));
+    preferences:{ ...Email.defaultPreferences(), ...((deps.store && req.user?.id && deps.store.getPrefs(req.user.id)) || {}), ...(req.user?.emailPrefs || {}) }, lockedOn:Email.LOCKED_ON }));
   r.post("/email/preferences", (req, res) => {
     const prefs = { ...Email.defaultPreferences(), ...(req.body?.preferences || {}) };
     for (const c of Email.LOCKED_ON) prefs[c] = true; // security + billing always on
-    res.json({ ok:true, preferences:prefs, note:"Save on user record at deploy (db dep)." });
+    if (deps.store && req.user?.id) deps.store.setPrefs(req.user.id, prefs);
+    res.json({ ok:true, preferences:prefs, persisted: !!(deps.store && req.user?.id) });
   });
   r.post("/reports/dispatch-due", guard("reports:*"), async (req, res) => {
-    res.json(await Email.dispatchDueReportEmails(req.body?.schedules || [],
+    res.json(await Email.dispatchDueReportEmails(req.body?.schedules || (deps.store ? deps.store.listReportSchedules({ enabled:true }) : []),
       { mailer:deps.mailer, buildReport:deps.buildReport, nextRun }));
   });
   // ---- Approval workflow complete: ordered/parallel, quorum, delegate, share ----
   const Approval = require("./approval-workflow");
-  const approvals = deps.approvals || new Map();
+  const approvals = deps.approvals || { // DB/file store adapter (memory khatam)
+    get: id => deps.store ? deps.store.getApproval(id) : null,
+    set: (id, a) => { if (deps.store) deps.store.setApproval(a); return a; } };
   r.post("/approvals", guard("approvals:request"), async (req, res) => {
     const a = Approval.createApproval(req.body?.post || {}, req.body || {});
     approvals.set(a.id, a);
     const st = Approval.state(a);
-    if (st.nextApprover && deps.mailer) { /* email hook at deploy */ }
+    if (st.nextApprover && deps.mailer && req.body?.approverEmail)
+      Email.sendEmail(deps.mailer, { to:req.body.approverEmail, template:"approval_requested",
+        data:{ title:a.title, from:req.user?.name } }).catch(() => {});
     res.json({ ok:true, approval:a, state:st,
       emailEvent: st.status === "pending" ? "approval_requested" : null });
   });
@@ -279,23 +306,30 @@ function completeRouter(deps = {}) {
     const a = approvals.get(req.params.id);
     if (!a) return res.status(404).json({ ok:false, code:"not_found" });
     const out = Approval.decide(a, { userId:req.user?.id, role:req.user?.role, ...(req.body || {}) });
+    if (out.ok) approvals.set(a.id, a);
     res.status(out.ok ? 200 : 409).json(out);
   });
   r.post("/approvals/:id/delegate", (req, res) => {
     const a = approvals.get(req.params.id);
     if (!a) return res.status(404).json({ ok:false, code:"not_found" });
-    res.json(Approval.delegate(a, { fromUserId:req.user?.id, toUserId:req.body?.toUserId }));
+    const out = Approval.delegate(a, { fromUserId:req.user?.id, toUserId:req.body?.toUserId });
+    if (out.ok) approvals.set(a.id, a);
+    res.json(out);
   });
   r.post("/approvals/:id/comment", (req, res) => {
     const a = approvals.get(req.params.id);
     if (!a) return res.status(404).json({ ok:false, code:"not_found" });
-    res.json(Approval.addComment(a, { by:req.user?.id || req.user?.role, text:req.body?.text }));
+    const out = Approval.addComment(a, { by:req.user?.id || req.user?.role, text:req.body?.text });
+    if (out.ok) approvals.set(a.id, a);
+    res.json(out);
   });
   r.post("/approvals/:id/share-decide", (req, res) => { // client no-login link
     const a = approvals.get(req.params.id);
     if (!Approval.shareValid(a, req.body?.token))
       return res.status(403).json({ ok:false, code:"share_expired_or_invalid" });
-    res.json(Approval.decide(a, { role:"client", decision:req.body?.decision, comment:req.body?.comment }));
+    const out = Approval.decide(a, { role:"client", decision:req.body?.decision, comment:req.body?.comment });
+    if (out.ok) approvals.set(a.id, a);
+    res.json(out);
   });
   r.post("/listening/score", (req, res) =>
     res.json({ ok:true, mentions:(req.body?.mentions || []).map(m => ({ ...m, ...scoreMention(m.text) })) }));
