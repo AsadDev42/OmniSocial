@@ -679,3 +679,14 @@ footer a:hover{background:var(--vz-violet-bg);color:var(--vz-violet-tx)}
   .compare th,.compare td,.compare th:first-child,.compare td:first-child{min-width:0}
   .tablewrap th,.tablewrap td{padding:10px}
 }
+
+/* Radius system (Asad, 2026-12-19): app jaisa hi, button 12px,
+   chips/badges pill 999px, cards 14px. */
+:root{--radius-button:12px;--radius-pill:999px;--radius-card:14px;
+  --button-radius:12px;--radius-control:12px;--card-radius:14px}
+.btn,.demo-tab,.theme-btn,.nav nav a.btn,button{border-radius:var(--radius-button)}
+.badge,.tag,.pill,.chip{border-radius:var(--radius-pill)}
+.card,.panel,.feature,.price-card{border-radius:var(--radius-card)}
+.btn,button,.demo-tab,.theme-btn{border-radius:12px}
+.badge,.tag,.pill,.chip,.state{border-radius:999px}
+.card,.panel,.preview,.tryit .pv,.price,.end,.quote{border-radius:14px}

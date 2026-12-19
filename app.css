@@ -2462,3 +2462,42 @@ button.btn:active,.chipbtn:active{transform:scale(.97)}
   .item:hover .sup,.an-card:hover .sup{transform:none!important}
 }
 [data-theme="dark"] .plat-ico{filter:brightness(1.35)}
+
+/* Radius system (Asad, 2026-12-19): har button ek hi radius 12px.
+   Chips/badges/status pill 999px. Cards 14px. Avatar/icon circle.
+   Search aur toolbar pill rehte hain, pill system ka hissa. */
+:root{--radius-button:12px;--radius-pill:999px;--radius-card:14px;
+  --button-radius:12px;--radius-control:12px;--input-radius:12px;--nav-radius:12px;
+  --card-radius:14px;--bu-card-radius:14px;--bu-pill-radius:999px;
+  --ds-radius-control:12px;--ds-radius-card:14px}
+button.btn,a.btn,button.ghost,a.ghost,button.plain,a.plain,
+nav button,#create-post,#bottomnav button,.chipbtn,.pvtab,
+.chat-new,.chat-input-row .btn,.platform-dd-btn,.more-menu button,
+.cmd-item,#toast button,label.ghost.importlabel,.filelabel,.filelabel2,
+.seg button,.segmented button{
+  border-radius:var(--radius-button)}
+input:not([type="search"]),select,textarea{border-radius:var(--radius-button)}
+.toolbar select{border-radius:var(--radius-pill)}
+.badge,.status-pill,.notif-badge,nav button .count,.cal .chip,
+.plat-chip,.tag,.pill,.sel-chip,.chat-suggest button,.ai-chips button{border-radius:var(--radius-pill)}
+.panel,.item,.an-card,.onboard,.previewbox,.chart,.empty,.strip>div{
+  border-radius:var(--radius-card)}
+
+/* Radius fix mobile analytics (Asad, 2026-12-19): range bar pill blob khatam.
+   Buttons 12px, chips pill, cards 14px har jagah ek system. */
+.an-range{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;
+  border-radius:var(--radius-card);padding:8px}
+.an-range .chipbtn,.an-range button.ghost{border-radius:var(--radius-button);min-height:40px}
+.an-range .chipbtn[aria-pressed="true"]{background:var(--vz-violet);color:white}
+.an-kpis>div,.strip>div{border-radius:var(--radius-card);overflow:hidden}
+.an-kpis>div{border-left:1.5px solid var(--color-border);padding-left:22px}
+.an-kpis>div::before{content:"";position:absolute;left:10px;top:12px;bottom:12px;
+  width:4px;border-radius:var(--radius-pill);background:var(--vz-violet)}
+.an-kpis>div:nth-child(2)::before{background:#84cc16}
+.an-kpis>div:nth-child(3)::before{background:var(--vz-pink)}
+.an-kpis>div:nth-child(4)::before{background:#06b6d4}
+.an-kpis>div:nth-child(5)::before{background:var(--vz-coral)}
+.an-insight{border-left:1.5px solid var(--color-border);border-radius:var(--radius-card)}
+button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav button{border-radius:var(--radius-button)}
+.badge,.tag,.pill,.plat-chip,.sel-chip,.state,.conn-state{border-radius:var(--radius-pill)}
+.panel,.item,.an-card,.chart,.empty,.toolbar{border-radius:var(--radius-card)}
