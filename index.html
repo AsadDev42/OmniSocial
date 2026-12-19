@@ -61,9 +61,6 @@
     <button type="button" data-s="library" title="Library"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>Library<span class="count" id="nav-library"></span></button>
     <button type="button" data-s="settings" title="Settings"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1Z"/></svg>Settings</button>
   </nav>
-  <div class="sidefoot">
-    <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
-  </div>
 </aside>
 <main id="main">
   <div class="topbar">
@@ -164,9 +161,10 @@
     <div class="composer">
       <div>
         <span class="flabel" id="platform-label">Post to</span>
+        <div class="plat-pills" id="plat-pills" role="group" aria-labelledby="platform-label"></div>
         <div class="platform-dd">
           <button type="button" id="platform-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="platform-dd-panel">
-            <span id="platform-dd-label">Choose accounts</span><span class="platform-dd-count" id="platform-dd-count"></span>
+            <span id="platform-dd-label">More platforms</span><span class="platform-dd-count" id="platform-dd-count"></span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
           <div class="platform-dd-panel" id="platform-dd-panel" hidden>
@@ -176,7 +174,7 @@
           </div>
         </div>
         <div class="chips selected-chips" id="platform-chips" role="group" aria-label="Selected accounts"></div>
-        <div class="field mw420"><label class="flabel" for="p-account">Main account</label>
+        <div class="field mw420" id="account-field"><label class="flabel" for="p-account">Account to post from</label>
           <select id="p-account" aria-label="Main account to post from"></select>
           <p class="hintline" id="account-hint"></p></div>
         <label class="flabel" for="p-text">Caption</label>
@@ -647,8 +645,8 @@
       <article class="plan-app"><h3>Enterprise</h3><div class="plan-app-price contact">Contact us</div><ul><li>Custom accounts and seats</li><li>Dedicated support and SLA</li><li>Security review</li></ul><a class="ghost" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Enterprise">Contact sales</a></article>
     </div>
     <p class="sub mt3"><b>WhatsApp add-on: $19/month</b> per number, on Starter, Pro and Enterprise.</p>
-    <h2 class="sectitle">Help</h2>
-    <div class="row mb4"><a class="ghost" href="help.html">Open help</a></div>
+    <h2 class="sectitle" id="help-legal-anchor">Help and legal</h2>
+    <div class="row mb4"><a class="ghost" href="help.html">Open help</a><a class="ghost" href="privacy.html">Privacy policy</a><a class="ghost" href="terms.html">Terms of service</a></div>
   </section>
 </main>
 <nav id="bottomnav" aria-label="Daily work">

@@ -699,7 +699,7 @@ function renderNavCounts(){
   /* Cycle 23 (614): anay wali post asal due waqt par hai, device tareekh par nahi */
   const upcoming=posts.filter(p=>p.status!=="posted"&&p.date&&postDueMs(p)>=Date.now()).length;
   setCount("nav-calendar",upcoming?upcoming+" upcoming":"");
-  setCount("nav-accounts",String(PLATFORMS.length)); /* Badge sirf ginati, label My accounts hai */
+  setCount("nav-accounts",connectedAccountCount()?String(connectedAccountCount()):""); /* Connected only; saved placeholders are not accounts yet */
   setCount("nav-analytics",stats.length?plural(stats.length,"record","records"):"");
   setCount("nav-competitors",(()=>{const v=store.get("sm-competitors",[]);const n=Array.isArray(v)?v.length:0;return n?plural(n,"competitor","competitors"):"";})());
   setCount("nav-library",plural(bio.length+TAGSETS.length+PROMPTS.length+customItems.length+mediaLinks.length,"item","items"));
@@ -1163,9 +1163,16 @@ function renderAccountSelect(keep){
   sel.dataset.platform=plat;
   sel.value=accounts.includes(cur)&&(keep||samePlatform)?cur:(accounts.includes(remembered)?remembered:(accounts.includes(defaultAccountFor(plat))?defaultAccountFor(plat):accounts[0]));
   const hint=document.getElementById("account-hint");
-  if(hint)hint.textContent=accounts.length>1
-    ? plat+" has "+accounts.length+" accounts. The post will go to the selected account."
-    : "The post will go to this account.";
+  const chosen=sel.value;
+  const live=isConnectedAccount(plat,chosen);
+  if(hint)hint.textContent=!live
+    ? plat+" is not connected yet. The post is saved in your queue and will not publish until you connect it in Connect accounts."
+    : (accounts.length>1
+      ? plat+" has "+accounts.length+" accounts. The post will go to the selected account."
+      : "The post will go to this account.");
+  // Only ask which account when there is a real choice.
+  const accField=document.getElementById("account-field");
+  if(accField)accField.hidden=accounts.length<2&&live; /* still show it when the single account is not connected, so the warning is visible */
 }
 function renderComposerWorkspace(){
   const sel=document.getElementById("p-workspace");if(!sel)return;
@@ -1952,7 +1959,7 @@ function renderAccounts(){
   const rows=PLATFORMS.map((p,i)=>({p:p,i:i})).filter(({p,i})=>(!q||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
     &&(!grp||(groups[grp]||[]).includes(basePlatform(p.name)))
     &&(!connF||(connF==="connected")===isConnectedAccount(basePlatform(p.name),p.user)));
-  setCount("acc-count",rows.length+" / "+PLATFORMS.length+" accounts");
+  setCount("acc-count",rows.length===PLATFORMS.length?PLATFORMS.length+" listed":rows.length+" of "+PLATFORMS.length+" shown");
   if(!PLATFORMS.length){document.getElementById("accounts").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Add the first handle with the button above, then log its numbers in Analytics.</div>';
     renderNavCounts();return;}
@@ -2007,7 +2014,7 @@ function renderConnect(){
       return (!q||searchFold([r.platform,r.handle,r.label,connStatus(r),label[connStatus(r)]||"",c?c.provider:"",info.hint||"",info.mcp||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 18 (492) */
       &&(!f||connStatus(r)===f||(f==="disconnected"&&connStatus(r)==="pending"));})
     .slice().sort((a,b)=>rank[connStatus(a)]-rank[connStatus(b)]||a.platform.localeCompare(b.platform)||a.handle.localeCompare(b.handle));
-  const cc=document.getElementById("conn-count");if(cc)cc.textContent=rows.length+" / "+allRows.length+" accounts";
+  const cc=document.getElementById("conn-count");if(cc)cc.textContent=rows.length===allRows.length?allRows.length+" listed":rows.length+" of "+allRows.length+" shown";
   const groupLabel={connected:"Connected",reconnect_needed:"Needs reconnecting",pending:"Connection incomplete",disconnected:"Not connected yet"};
   let lastGroup=null;
   document.getElementById("connect-list").innerHTML=rows.length?rows.map(r=>{
@@ -2756,10 +2763,10 @@ function renderAnalytics(){
   const tot=k=>withData.reduce((n,x)=>n+(+x.latest[k]||0),0);
   totEl.innerHTML=`
     <div class="hero-kpi"><div class="l">Total followers</div><div class="n">${fmtNum(tot("followers"))}</div><div class="hero-sub">${withData.length?("across "+withData.length+" accounts"):"Add your first record below"}</div></div>
-    <div><span class="kpi-dot dot-cyan" aria-hidden="true"></span><div class="n">${fmtNum(tot("reach"))}</div><div class="l">Reach (latest)</div></div>
-    <div><span class="kpi-dot dot-pink" aria-hidden="true"></span><div class="n">${fmtNum(tot("engagement"))}</div><div class="l">Engagement (latest)</div></div>
-    <div><span class="kpi-dot dot-lime" aria-hidden="true"></span><div class="n">${fmtNum(tot("posts_count"))}</div><div class="l">Posts (latest)</div></div>`
-    +(staleCount?`<div><span class="kpi-dot dot-coral" aria-hidden="true"></span><div class="n">${staleCount}</div><div class="l">Older records, not in totals</div></div>`:"");
+    <div><div class="n">${fmtNum(tot("reach"))}</div><div class="l">Reach (latest)</div></div>
+    <div><div class="n">${fmtNum(tot("engagement"))}</div><div class="l">Engagement (latest)</div></div>
+    <div><div class="n">${fmtNum(tot("posts_count"))}</div><div class="l">Posts (latest)</div></div>`
+    +(staleCount?`<div><div class="n">${staleCount}</div><div class="l">Older records, not in totals</div></div>`:"");
   const insEl=document.getElementById("an-insight");
   if(insEl){const live=data.filter(x=>x.latest&&!x.stale);
     if(!live.length)insEl.innerHTML="<b>Start with one account.</b><span>Log its followers below — growth and your top platform show here.</span>";
@@ -4371,9 +4378,18 @@ function renderPlatformChips(){
   const box=document.getElementById("platform-chips");if(!box)return;
   const sel=selectedPlatforms(),cur=sel[0];
   const label=document.getElementById("platform-dd-label");
-  if(label)label.textContent=cur+(sel.length>1?" +"+(sel.length-1)+" more":"");
+  if(label)label.textContent="More platforms";
   const count=document.getElementById("platform-dd-count");
   if(count)count.textContent=sel.length+" selected";
+  // One-click row: the common platforms plus anything else already picked.
+  const pills=document.getElementById("plat-pills");
+  if(pills){
+    const names=[...new Set([...COMMON_PLATFORMS.filter(n=>LIMITS[n]),...sel])];
+    pills.innerHTML=names.map(n=>{const on=sel.includes(n);
+      return `<button type="button" class="plat-pill${on?" on":""}" aria-pressed="${on}" data-quick-platform="${esc(n)}">${platIcon(n)}<span>${esc(n)}</span>${on&&n===cur&&sel.length>1?"<em>Main</em>":""}</button>`;}).join("");
+    pills.querySelectorAll("[data-quick-platform]").forEach(b=>b.addEventListener("click",()=>{
+      if(window.__togglePlatformSelection)window.__togglePlatformSelection(b.dataset.quickPlatform);}));
+  }
   box.innerHTML=sel.map(n=>`<span class="sel-chip">${platIcon(n,"on-violet")}${esc(n)}${n===cur?' <em>Main</em>':""}<button type="button" aria-label="Remove ${esc(n)}" data-remove-platform="${esc(n)}">\u00d7</button></span>`).join("");
   box.querySelectorAll("[data-remove-platform]").forEach(b=>b.addEventListener("click",()=>{
     if(window.__togglePlatformSelection)window.__togglePlatformSelection(b.dataset.removePlatform);}));

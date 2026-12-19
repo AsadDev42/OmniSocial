@@ -1,5 +1,36 @@
 # OmniSocial — Changelog
 
+## 2026-12-20 — calmer design, one-click platforms, UI fixes
+
+What changed and why:
+
+- Sidebar count badge ("0/22") stayed on one line. About 25 overlapping `.count` rules
+  were replaced with one rule set; one of them forced `white-space: normal`.
+- Composer platform chip: the remove button was stretched into an oval by the global
+  44px button height. It is now a 24px circle with a 44px touch area. Seven
+  duplicate chip rule blocks became one.
+- Dropdown lists (queue filters, timezone, post type) use Chrome's styleable select
+  (`appearance: base-select`) so the open list matches the app. Other browsers keep
+  their native list.
+- Privacy and Terms moved from the sidebar footer to Settings, next to Help.
+- Composer: the common platforms (Instagram, LinkedIn, Facebook, YouTube, TikTok, X,
+  Threads) are one-click toggles under "Post to". The other platforms stay in
+  "More platforms". "Account to post from" only shows when there is a real choice or
+  the account is not connected, with a plain note that an unconnected post stays in
+  the queue.
+- One accent colour. Removed the 4px coloured strips on cards, rainbow chart bars,
+  lime/pink/coral chips, coloured KPI dots and the coloured bars next to headings.
+  Active navigation is a soft violet tint instead of a solid block.
+- Assistant: history is a slim bar above one full-width chat. The old side column
+  pushed the chat off screen at 768 and 1024 px.
+- Sidebar rows are 36px with a mouse (44px on touch) so the list fits a laptop screen.
+- Counters: "My accounts" shows connected accounts only (it showed all 22 saved
+  placeholders next to "Connect accounts 0/22").
+- Service worker cache `omnisocial-v68`.
+
+Not done: the owner's own handles are still the default saved accounts in `PLATFORMS`
+(`app.js`); older cycle tests depend on them.
+
 ## Cycle 42 — responsive redesign, English interface (2026-12-13)
 
 - The whole interface is now English: app, help pages, manifests, docs and

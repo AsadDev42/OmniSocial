@@ -16,10 +16,8 @@
   .navgroup{color:var(--color-text-secondary);font-size:var(--text-sm);font-weight:var(--weight-medium);padding:var(--space-6) var(--space-3) var(--space-2)}
   .navgroup:first-of-type{padding-top:0}
   nav button{display:flex;align-items:center;gap:var(--space-2);width:100%;height:36px;text-align:left;background:none;border:0;color:var(--color-text-secondary);padding:0 var(--space-3);border-radius:var(--nav-radius);font-size:var(--text-base);font-family:inherit;cursor:pointer;transition:background-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease),border-color var(--duration-fast) var(--ease)}
-  nav button .count{margin-left:auto;font-size:var(--text-sm);color:var(--color-text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
   nav button:hover{background:var(--color-surface);color:var(--color-text)}
   nav button.active{background:var(--color-surface-raised);color:var(--color-text);font-weight:var(--weight-medium);box-shadow:inset 2px 0 0 var(--color-accent)} /* Polish tip 9 */
-  nav button.active .count{color:var(--color-text-secondary)}
   .sidefoot{margin-top:var(--space-8);padding:var(--space-4) var(--space-3) 0;border-top:1px solid var(--color-border);color:var(--color-text-secondary);font-size:var(--text-sm);line-height:1.6}
   .sidefoot a{color:var(--color-text-secondary)}
 
@@ -119,7 +117,6 @@
     nav{display:flex;gap:var(--space-1);overflow-x:auto;padding-bottom:var(--space-1);scrollbar-width:none}
     nav::-webkit-scrollbar{display:none}
     nav button{width:auto;flex-shrink:0;padding:0 var(--space-3);white-space:nowrap}
-    nav button .count{margin-left:var(--space-2)}
     main{padding:var(--space-6) var(--space-4) var(--space-12);width:100%}
     .item{flex-direction:column;gap:var(--space-2)}
     .item .acts{justify-content:flex-start}
@@ -479,7 +476,6 @@
   .sync-banner p{color:var(--color-text);margin-bottom:var(--space-3);max-width:44rem}
 
 /* Design audit (cycle 41): chhoti, saaf theek-thaak */
-nav button .count{white-space:nowrap}
 nav button{height:auto;min-height:var(--nav-row-height)}
 .list>.conn-group{grid-column:1/-1}
 .toolbar select{min-width:7rem;flex:1 1 7rem}
@@ -586,8 +582,6 @@ body {
 .shell-nav-group > button + button { margin-top:var(--space-1); }
 .shell-icon { display:block; flex:none; }
 .shell-nav-label { min-inline-size:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#nav .count { min-inline-size:0; max-inline-size:45%; overflow:hidden; text-overflow:ellipsis; font-size:12px; color:var(--color-text-muted); }
-#nav .count:empty { display:none; }
 #nav [aria-current="page"]::before {
   content:"";
   position:absolute;
@@ -1266,8 +1260,6 @@ aside{background:linear-gradient(180deg,var(--color-surface-deep),color-mix(in s
 .logo::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--color-accent);margin-left:var(--space-2);vertical-align:2px}
 nav button{height:42px;border-radius:12px;font-size:var(--text-md)}
 nav button.active{background:color-mix(in srgb,var(--color-accent) 16%,var(--color-surface));color:var(--color-text);font-weight:var(--weight-semibold);box-shadow:inset 3px 0 0 var(--color-accent)}
-nav button .count{background:var(--color-surface-raised);border-radius:999px;padding:1px var(--space-2);min-width:24px;text-align:center}
-nav button.active .count{background:color-mix(in srgb,var(--color-accent) 28%,var(--color-surface));color:var(--color-text)}
 .navgroup{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted)}
 #cmd-open{min-height:44px;border-radius:12px;box-shadow:var(--shadow-card)}
 /* Primary action: ek screen, ek bara button, uthaa hua */
@@ -1335,13 +1327,12 @@ dialog.cmd,dialog.ask,dialog#shortcuts{border-radius:20px;box-shadow:var(--shado
   .item{padding:var(--space-4)}
   .composer .side{position:static}
   .composer-actions{bottom:calc(84px + env(safe-area-inset-bottom))}
-  button.btn,a.btn{flex:1}
+  button.btn,a.btn{flex:1 1 auto;min-width:max-content}
 }
 
 
 /* Nav wrap fix (pending 2026-12-19): labels/count/Ctrl+K never wrap or truncate */
 #nav button{white-space:nowrap}
-#nav button .count{flex:none;max-inline-size:none;overflow:visible;text-overflow:clip}
 #cmd-open span{flex:none;white-space:nowrap}
 #cmd-open{white-space:nowrap}
 
@@ -1349,7 +1340,6 @@ dialog.cmd,dialog.ask,dialog#shortcuts{border-radius:20px;box-shadow:var(--shado
 #cmd-open{min-width:0}
 #cmd-open>span{flex:none;white-space:nowrap;padding-right:2px}
 #nav button{min-width:0}
-#nav button .count{flex:none;white-space:nowrap}
 @media (max-width:640px){main{padding-bottom:96px}}
 
 /* Text-fix chunk 2026-12-19: sidebar clip asal wajah se band.
@@ -1367,7 +1357,6 @@ dialog.cmd,dialog.ask,dialog#shortcuts{border-radius:20px;box-shadow:var(--shado
   aside{width:240px}
 }
 #nav button{height:auto;min-height:42px}
-#nav button .count{flex:0 1 auto;min-width:0;max-inline-size:58%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;text-align:right;line-height:1.35}
 #cmd-open>.cmd-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding-right:0}
 #cmd-open>.cmd-keys{flex:none;white-space:nowrap}
 @media(max-width:760px){
@@ -1398,7 +1387,6 @@ dialog#shortcuts td kbd{font-size:var(--text-sm)}
 #dash-stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 .clickrow .grow-left{flex-direction:column;align-items:flex-start;justify-content:center;gap:var(--space-1);min-height:44px;text-align:left}
 #bottomnav button{white-space:nowrap}
-#nav .count{font-size:var(--text-sm)}
 #settings-anchor,#inbox-anchor,#notifications-anchor,#queue-times-anchor,#backup-anchor,#backend-anchor{scroll-margin-top:84px}
 @media(max-width:760px){
   .composer-actions{gap:var(--space-2);padding:var(--space-2)}
@@ -1486,8 +1474,6 @@ nav button:hover{background:var(--color-surface-raised);color:var(--color-text)}
 nav button.active{background:var(--ui-tint);color:var(--color-text);font-weight:var(--weight-semibold);box-shadow:inset 0 0 0 1px var(--ui-border)}
 nav button.active .navicon{color:var(--color-accent)}
 .navicon{width:18px;height:18px;flex:none}
-nav .count{margin-left:auto;font-size:12px;color:var(--color-text-muted);background:var(--color-surface-raised);border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums}
-nav .count:empty{display:none}
 .sidefoot{margin-top:auto;padding:var(--space-4) var(--space-3) 0;border-top:1px solid var(--color-border);display:flex;flex-direction:column;gap:var(--space-2);align-items:flex-start}
 .sidefoot .themebtn{min-height:36px}
 /* Analytics cards button hain, nowrap se text overlap ho raha tha */
@@ -1529,8 +1515,6 @@ nav button{min-height:38px;border-radius:9px;font-size:14px;color:var(--color-te
 nav button:hover{background:var(--color-surface-raised);color:var(--color-text)}
 nav button.active{background:var(--ui-tint);color:var(--color-accent-hover);font-weight:650;box-shadow:inset 0 0 0 1px var(--ui-border)}
 nav button.active .navicon{color:var(--color-accent)}
-nav .count{background:var(--color-surface-raised);color:var(--color-text-secondary);font-weight:600}
-nav button.active .count{background:var(--color-accent);color:var(--color-on-accent)}
 .navgroup{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--color-text-muted);padding-top:18px}
 /* Buttons: primary hamesha violet, ghost white, plain sirf halka kaam */
 button.btn,a.btn{background:var(--button-primary-bg);color:var(--button-primary-text);border:0;border-radius:10px;min-height:42px;padding:0 20px;font-weight:650;box-shadow:0 6px 16px color-mix(in srgb,var(--button-primary-bg) 30%,transparent)}
@@ -1961,10 +1945,10 @@ dialog[open]{animation:popIn .28s var(--spring)}
 .chat-note{font-size:12px;color:var(--color-text-muted);margin:0}
 @media(max-width:760px){
   .chat-shell{grid-template-columns:1fr;gap:12px}
-  .chat-side{order:2;padding:12px}
+  .chat-side{padding:10px 12px}
   .chat-history{flex-direction:row;overflow-x:auto;padding-bottom:2px}
   .chat-hist-item{flex:none;max-width:200px;border:var(--ds-border)}
-  .chat-main{order:1;min-height:0;padding:14px}
+  .chat-main{min-height:0;padding:14px}
   .chat-messages{max-height:48vh}
   .chat-bubble{max-width:86%}
   .chat-suggest{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
@@ -2055,8 +2039,9 @@ dialog[open]{animation:popIn .28s var(--spring)}
    New chat/History saaf, text 2 lines, 4 chips ek line mein. */
 #s-assistant .chat-sub{max-width:64ch;text-wrap:balance}
 .ai-assistant .desc{max-width:58ch;text-wrap:balance}
-.chat-shell{width:100%;grid-template-columns:260px minmax(0,1fr);align-items:stretch}
-.chat-side{position:sticky;top:16px;align-self:start;max-height:calc(100dvh - 32px);overflow-y:auto}
+/* Layout: a slim bar (New chat + history) above one full-width chat. No side column, so the chat never loses width. */
+.chat-shell{width:100%;grid-template-columns:minmax(0,1fr);align-items:stretch}
+.chat-side{position:static;display:flex;align-items:center;gap:12px;padding:10px 12px;min-width:0}
 .chat-new{min-height:44px;font-weight:650}
 .chat-history-label{display:flex;align-items:center;gap:8px}
 .chat-history-label::after{content:"";flex:1;border-top:var(--ds-border)}
@@ -2069,18 +2054,13 @@ dialog[open]{animation:popIn .28s var(--spring)}
 .chat-suggest{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .chat-suggest::-webkit-scrollbar{display:none}
 .chat-suggest .chipbtn{flex:none;white-space:nowrap;min-height:40px}
-@media(max-width:1100px){
-  .chat-shell{grid-template-columns:minmax(0,1fr)}
-  .chat-side{position:static;max-height:none;overflow:visible;display:flex;align-items:center;gap:12px;padding:12px}
-  .chat-new{width:auto;flex:none;padding:0 18px}
-  .chat-history-label{margin:0;flex:none}
-  .chat-history-label::after{display:none}
-  .chat-history{flex:1;min-width:0;flex-direction:row;overflow-x:auto;scrollbar-width:none}
-  .chat-history::-webkit-scrollbar{display:none}
-  .chat-hist-item{flex:none;max-width:220px;border:var(--ds-border)}
-  .chat-hist-empty{white-space:nowrap}
-  .chat-main{min-height:min(600px,calc(100dvh - 300px))}
-}
+.chat-new{width:auto;flex:none;padding:0 18px}
+.chat-history-label{margin:0;flex:none}
+.chat-history-label::after{display:none}
+.chat-history{flex:1;min-width:0;flex-direction:row;overflow-x:auto;scrollbar-width:none}
+.chat-history::-webkit-scrollbar{display:none}
+.chat-hist-item{flex:none;max-width:220px;border:var(--ds-border)}
+.chat-hist-empty{white-space:nowrap;padding:0 4px}
 @media(max-width:760px){
   .chat-side{gap:8px}
   .chat-history-label{display:none}
@@ -2115,12 +2095,15 @@ dialog[open]{animation:popIn .28s var(--spring)}
 .platform-row-main b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .platform-row-main span{font-size:12px;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .selected-chips{margin:10px 0 14px}
-.sel-chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:5px 6px 5px 12px;
-  border:1px solid var(--ui-border);background:var(--ui-tint);border-radius:999px;font-size:13px;font-weight:600}
-.sel-chip em{font-style:normal;font-size:11px;color:var(--color-accent);font-weight:700}
-.sel-chip button{width:26px;height:26px;border:0;border-radius:50%;background:var(--color-surface);
-  color:var(--color-text-secondary);font-size:15px;cursor:pointer;line-height:1}
-.sel-chip button:hover{color:var(--color-text)}
+/* Selected-platform chip: one rule set (was 7 overlapping blocks plus an !important). */
+.sel-chip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 6px 0 12px;border:0;border-radius:999px;
+  background:var(--vz-violet);color:#fff;font-size:13px;font-weight:600;white-space:nowrap}
+.sel-chip em{font-style:normal;font-size:11px;font-weight:700;color:#d9f99d}
+/* Icon button: the global `button{min-height:44px}` stretched it into an oval. The ::after keeps a 44px touch target. */
+.sel-chip button{position:relative;display:grid;place-items:center;flex:none;width:24px;height:24px;min-width:0;min-height:0;padding:0;
+  border:0;border-radius:50%;background:rgb(255 255 255 / .2);color:inherit;font-size:16px;line-height:1;cursor:pointer}
+.sel-chip button::after{content:"";position:absolute;inset:-10px}
+.sel-chip button:hover{background:rgb(255 255 255 / .35)}
 @media(max-width:760px){
   .platform-dd{max-width:none}
   .platform-list{max-height:46dvh}
@@ -2177,9 +2160,8 @@ input[type="search"]{border-radius:999px!important;padding-inline:16px}
 .badge.review,.tag.review{background:var(--bu-blue-bg);color:var(--bu-blue-tx)}
 .badge.posted,.tag.posted{background:var(--bu-gray-bg);color:var(--bu-gray-tx)}
 .badge.closed,.delta.down{background:var(--bu-red-bg);color:var(--bu-red-tx)}
-nav button .count,#bottomnav .bn{background:var(--bu-violet-bg);color:var(--bu-violet-tx);
+#bottomnav .bn{background:var(--bu-violet-bg);color:var(--bu-violet-tx);
   border-radius:var(--bu-pill-radius);padding:1px 8px;font-size:11.5px;font-weight:650}
-nav button.active .count{background:var(--color-accent);color:var(--color-on-accent)}
 /* Segmented tabs / period switcher: track + sliding-feel active pill */
 .notif-tabs,.an-range,.chips[role="tablist"],.seg{display:inline-flex;gap:2px;padding:4px;
   background:var(--bu-track);border:0;border-radius:var(--bu-pill-radius)}
@@ -2242,7 +2224,6 @@ input[type="search"]:focus{background:var(--color-surface)}
 .platform-dd-panel{border-radius:var(--bu-card-radius)}
 .platform-row{border-radius:10px}
 .platform-row.on{background:var(--bu-violet-bg)}
-.selected-chips .sel-chip{background:var(--bu-violet-bg);color:var(--bu-violet-tx);border:0}
 .composer-actions{border-radius:var(--bu-card-radius)}
 /* Connect/library/team/settings rows: status dot + pastel state */
 .state,.conn-state{border-radius:var(--bu-pill-radius);padding:3px 10px;font-size:12px;font-weight:650}
@@ -2284,7 +2265,6 @@ nav button.active{background:var(--bu-violet-bg);color:var(--bu-violet-tx);font-
   .chart .col i,.bar i,.charbar i,.progress i,button.btn,.iconbtn,.notif-tabs .chipbtn{transition:none!important}
   .strip>div:hover .sup,#dash-stats>div:hover .sup{transform:none!important}
 }
-nav button .count{white-space:nowrap;flex:none}
 .ai-row input,.ask input{border-radius:999px;padding-inline:18px}
 
 /* === Vibrant Gen Z (2026-12-19, Asad: dull nahi, contrast/vibrant/modern) ===
@@ -2308,68 +2288,37 @@ nav button .count{white-space:nowrap;flex:none}
   --bu-violet-bg:#3b1d8f;--bu-violet-tx:#ede9fe;--bu-green-bg:#365314;--bu-green-tx:#d9f99d;
   --bu-blue-bg:#164e63;--bu-blue-tx:#a5f3fc;--bu-amber-bg:#78350f;--bu-amber-tx:#fde68a}
 /* Sidebar: active saturated violet pill, safed text, count lime pop */
-nav button.active{background:var(--vz-violet);color:white;font-weight:700}
-nav button.active .count{background:#a3e635;color:#1a2e05}
+nav button.active{background:var(--bu-violet-bg);color:var(--bu-violet-tx);font-weight:600}
 nav button:hover{background:var(--bu-violet-bg);color:var(--bu-violet-tx)}
 #create-post{background:var(--vz-violet);color:white;font-weight:700}
 #create-post:hover{background:var(--vz-violet-deep)}
 /* KPI tiles: har tile ka apna rang pop (top bar + number), dull strip khatam */
-.strip>div,#dash-stats>div,.an-kpis>div{border-top:4px solid var(--vz-violet);background:var(--color-surface)}
-.strip>div:nth-child(2),#dash-stats>div:nth-child(2),.an-kpis>div:nth-child(2){border-top-color:#84cc16}
-.strip>div:nth-child(3),#dash-stats>div:nth-child(3),.an-kpis>div:nth-child(3){border-top-color:var(--vz-pink)}
-.strip>div:nth-child(4),#dash-stats>div:nth-child(4),.an-kpis>div:nth-child(4){border-top-color:#06b6d4}
-.strip>div:nth-child(5),#dash-stats>div:nth-child(5),.an-kpis>div:nth-child(5){border-top-color:#f59e0b}
+.strip>div,#dash-stats>div,.an-kpis>div{background:var(--color-surface)}
 .strip .n,#dash-stats .n,.an-kpis .n{color:var(--color-text);font-weight:800}
 /* Chart bars: multi-rang solid pops */
 .chart .col i,.bars i{background:var(--vz-violet)!important}
-.chart .col:nth-child(2n) i,.bars i:nth-child(2n){background:#84cc16!important}
-.chart .col:nth-child(3n) i,.bars i:nth-child(3n){background:var(--vz-pink)!important}
-.chart .col:nth-child(4n) i,.bars i:nth-child(4n){background:#06b6d4!important}
-.chart .col:nth-child(5n) i,.bars i:nth-child(5n){background:#f59e0b!important}
 /* Segmented active: violet pill safed text */
 .notif-tabs .chipbtn[aria-pressed="true"],.an-range .chipbtn[aria-pressed="true"],
 .seg .chipbtn[aria-pressed="true"]{background:var(--vz-violet);color:white;font-weight:700}
 /* Badges tez pastel, gehra text */
 .badge,.tag{font-weight:700}
-.unread-dot{background:var(--vz-pink)}
+.unread-dot{background:var(--vz-violet)}
 .cal .day.today{background:var(--bu-violet-bg);box-shadow:inset 0 0 0 2px var(--vz-violet)}
-.cal .chip{background:var(--vz-cyan-bg);color:#155e75}
-[data-theme="dark"] .cal .chip{background:#164e63;color:#a5f3fc}
+.cal .chip{background:var(--bu-violet-bg);color:var(--bu-violet-tx)}
 .platform-row.on{background:var(--bu-violet-bg);outline:2px solid var(--vz-violet);outline-offset:-2px}
-.selected-chips .sel-chip{background:var(--vz-violet);color:white}
-.sel-chip em{color:#d9f99d}
 .chat-suggest .chipbtn:hover,.ai-chips .chipbtn:hover{background:var(--vz-violet);color:white}
 .progress i,.charbar i{background:var(--vz-violet)}
 .item:hover{border-color:var(--vz-violet)}
 .item.selected{border-color:var(--vz-violet);background:var(--bu-violet-bg)}
 h1,h2{letter-spacing:-.03em}
 @media(max-width:760px){
-  #bottomnav button.active{background:var(--vz-violet);color:white}
-  #bottomnav button.active .bn{background:#a3e635;color:#1a2e05}
 }
-nav button.active,#bottomnav button.active{background:var(--vz-violet)!important;color:white!important;font-weight:700}
-nav button.active .navicon{color:white}
+nav button.active,#bottomnav button.active{background:var(--bu-violet-bg)!important;color:var(--bu-violet-tx)!important;font-weight:600}
+nav button.active .navicon{color:inherit}
 
 /* Palette v2 (2026-12-19, Asad ijazat: aur color use kar lo): coral pop add,
    violet + lime + coral + cyan + pink, har rang ka ek matlab, solid blocks. */
 :root{--vz-coral:#ea580c;--vz-coral-bg:#ffedd5;--vz-coral-tx:#9a3412}
-.strip>div:nth-child(5),#dash-stats>div:nth-child(5),.an-kpis>div:nth-child(5){border-top-color:var(--vz-coral)}
-.chart .col:nth-child(5n) i,.bars i:nth-child(5n){background:var(--vz-coral)!important}
-.an-kpis>div{border-left:4px solid var(--vz-violet)}
-.an-kpis>div:nth-child(2){border-left-color:#84cc16}
-.an-kpis>div:nth-child(3){border-left-color:var(--vz-pink)}
-.an-kpis>div:nth-child(4){border-left-color:#06b6d4}
-.an-kpis>div:nth-child(5){border-left-color:var(--vz-coral)}
-.ai-assistant,.ask{border-left:4px solid var(--vz-coral)}
-.chat-suggest .chipbtn:nth-child(1),.ai-chips .chipbtn:nth-child(1){background:#ede9fe;color:#5b21b6}
-.chat-suggest .chipbtn:nth-child(2),.ai-chips .chipbtn:nth-child(2){background:#ecfccb;color:#3f6212}
-.chat-suggest .chipbtn:nth-child(3),.ai-chips .chipbtn:nth-child(3){background:#ffedd5;color:#9a3412}
-.chat-suggest .chipbtn:nth-child(4),.ai-chips .chipbtn:nth-child(4){background:#cffafe;color:#155e75}
-[data-theme="dark"] .chat-suggest .chipbtn:nth-child(1),[data-theme="dark"] .ai-chips .chipbtn:nth-child(1){background:#3b1d8f;color:#ede9fe}
-[data-theme="dark"] .chat-suggest .chipbtn:nth-child(2),[data-theme="dark"] .ai-chips .chipbtn:nth-child(2){background:#365314;color:#d9f99d}
-[data-theme="dark"] .chat-suggest .chipbtn:nth-child(3),[data-theme="dark"] .ai-chips .chipbtn:nth-child(3){background:#7c2d12;color:#fed7aa}
-[data-theme="dark"] .chat-suggest .chipbtn:nth-child(4),[data-theme="dark"] .ai-chips .chipbtn:nth-child(4){background:#164e63;color:#a5f3fc}
-.unread-dot{background:var(--vz-coral)}
 .badge.due,.tag.due{background:var(--vz-coral-bg);color:var(--vz-coral-tx)}
 [data-theme="dark"] .badge.due,[data-theme="dark"] .tag.due{background:#7c2d12;color:#fed7aa}
 
@@ -2385,20 +2334,10 @@ nav button.active .navicon{color:white}
 .sup-plat .plat-ico{width:18px;height:18px}
 .plat-name{display:inline-flex;align-items:center;gap:7px}
 .pname{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
-.sel-chip{display:inline-flex;align-items:center;gap:6px}
 .chart .k .sup-plat{width:24px;height:24px;border-radius:7px;margin:0 auto 3px}
 .chart .k .plat-ico{width:14px;height:14px}
 /* Har section title ke neeche vibrant accent bar, ek hi system */
 .section>.pagetitle,.section>h1{position:relative;padding-bottom:10px}
-.section>.pagetitle::after,.section>h1::after{content:"";position:absolute;left:0;bottom:0;width:56px;height:5px;border-radius:99px;background:var(--vz-violet)}
-.sectitle{position:relative;padding-left:14px}
-.sectitle::before{content:"";position:absolute;left:0;top:15%;height:70%;width:5px;border-radius:99px;background:var(--vz-coral)}
-#s-analytics .sectitle::before{background:#84cc16}
-#s-calendar .sectitle::before{background:#06b6d4}
-#s-competitors .sectitle::before{background:var(--vz-pink)}
-#s-whatsapp .sectitle::before{background:#22c55e}
-#s-team .sectitle::before{background:var(--vz-violet)}
-#s-library .sectitle::before{background:var(--vz-coral)}
 /* Panels/cards har screen: saaf border, rang pop left, hover border+pop */
 .panel,.item,.an-card,.previewbox,.chat-shell{border:1.5px solid var(--color-border);border-radius:14px;background:var(--color-surface);transition:border-color .18s ease,transform .18s cubic-bezier(.34,1.56,.64,1)}
 .item:hover,.an-card:hover,.panel:hover{border-color:var(--vz-violet)}
@@ -2406,40 +2345,25 @@ nav button.active .navicon{color:white}
 .item:hover .sup,.an-card:hover .sup{transform:translateY(-3px) scale(1.12) rotate(-3deg)}
 .list{gap:12px}
 /* Composer */
-#s-composer .composer,#s-composer .side .panel{border-top:4px solid var(--vz-violet)}
 #s-composer textarea:focus,#s-composer input:focus,#s-composer select:focus{border-color:var(--vz-violet);outline:2px solid var(--bu-violet-bg)}
 .platform-dd-btn{border:1.5px solid var(--color-border-strong);border-radius:12px}
 .platform-row{border-radius:10px}
 .platform-row:hover{background:var(--bu-violet-bg)}
-.previewbox{border-top:4px solid var(--vz-pink)}
-.pv-head .sup-ava{background:var(--vz-pink);color:white}
+.pv-head .sup-ava{background:var(--vz-violet);color:white}
 /* Queue / calendar */
 .qfilter-btn[aria-pressed="true"],#q-chips .chipbtn[aria-pressed="true"]{background:var(--vz-violet);color:white;font-weight:700}
 .cal .day{border-radius:12px;border:1.5px solid var(--color-border);background:var(--color-surface)}
-.cal .day:hover{border-color:#06b6d4}
+.cal .day:hover{border-color:var(--vz-violet)}
 .cal .chip{border-radius:99px;font-weight:600}
 /* Inbox / outreach */
-#inbox-list .item{border-left:4px solid #06b6d4}
-#outreach-list .item{border-left:4px solid var(--vz-coral)}
 /* Accounts / connect */
-#accounts .item:nth-child(5n+1),#connect-list .item:nth-child(5n+1){border-left:4px solid var(--vz-violet)}
-#accounts .item:nth-child(5n+2),#connect-list .item:nth-child(5n+2){border-left:4px solid #84cc16}
-#accounts .item:nth-child(5n+3),#connect-list .item:nth-child(5n+3){border-left:4px solid var(--vz-pink)}
-#accounts .item:nth-child(5n+4),#connect-list .item:nth-child(5n+4){border-left:4px solid #06b6d4}
-#accounts .item:nth-child(5n),#connect-list .item:nth-child(5n){border-left:4px solid var(--vz-coral)}
 /* Analytics */
 .an-card[aria-pressed="true"]{border-color:var(--vz-violet);background:var(--bu-violet-bg)}
-.an-insight{border-left:4px solid #84cc16;border-radius:12px}
+.an-insight{border-radius:12px}
 table th{background:var(--bu-violet-bg);color:var(--bu-violet-tx);font-weight:700}
 table tr:hover td{background:var(--color-surface-raised)}
 /* Competitors / whatsapp / team / library / settings */
-#comp-top .item,#comp-mixed .item{border-left:4px solid var(--vz-pink)}
-#s-whatsapp .panel{border-top:4px solid #22c55e}
-#team-list .item{border-left:4px solid var(--vz-violet)}
-#s-library .panel{border-top:4px solid var(--vz-coral)}
-#settings-anchor{border-top:4px solid var(--vz-violet)}
 /* Assistant */
-.chat-shell{border-top:4px solid var(--vz-coral)}
 .chat-messages .msg.me,.chat-messages .bubble.me{background:var(--vz-violet);color:white}
 .chat-new{background:var(--vz-violet);color:white;font-weight:700;border-radius:12px}
 /* Toolbar inputs pill, ek system */
@@ -2452,7 +2376,6 @@ button.btn:active,.chipbtn:active{transform:scale(.97)}
 [data-theme="dark"] .panel,[data-theme="dark"] .item,[data-theme="dark"] .an-card{background:var(--color-surface)}
 /* Mobile: wahi rang, saans wali spacing */
 @media(max-width:760px){
-  .section>.pagetitle::after{width:44px}
   .list{gap:10px}
   .sup-plat{width:28px;height:28px}
   .toolbar input,.toolbar select{min-height:44px}
@@ -2478,8 +2401,8 @@ nav button,#create-post,#bottomnav button,.chipbtn,.pvtab,
   border-radius:var(--radius-button)}
 input:not([type="search"]),select,textarea{border-radius:var(--radius-button)}
 .toolbar select{border-radius:var(--radius-pill)}
-.badge,.status-pill,.notif-badge,nav button .count,.cal .chip,
-.plat-chip,.tag,.pill,.sel-chip,.chat-suggest button,.ai-chips button{border-radius:var(--radius-pill)}
+.badge,.status-pill,.notif-badge,.cal .chip,
+.plat-chip,.tag,.pill,.chat-suggest button,.ai-chips button{border-radius:var(--radius-pill)}
 .panel,.item,.an-card,.onboard,.previewbox,.chart,.empty,.strip>div{
   border-radius:var(--radius-card)}
 
@@ -2491,15 +2414,9 @@ input:not([type="search"]),select,textarea{border-radius:var(--radius-button)}
 .an-range .chipbtn[aria-pressed="true"]{background:var(--vz-violet);color:white}
 .an-kpis>div,.strip>div{border-radius:var(--radius-card);overflow:hidden}
 .an-kpis>div{border-left:1.5px solid var(--color-border);padding-left:22px}
-.an-kpis>div::before{content:"";position:absolute;left:10px;top:12px;bottom:12px;
-  width:4px;border-radius:var(--radius-pill);background:var(--vz-violet)}
-.an-kpis>div:nth-child(2)::before{background:#84cc16}
-.an-kpis>div:nth-child(3)::before{background:var(--vz-pink)}
-.an-kpis>div:nth-child(4)::before{background:#06b6d4}
-.an-kpis>div:nth-child(5)::before{background:var(--vz-coral)}
 .an-insight{border-left:1.5px solid var(--color-border);border-radius:var(--radius-card)}
 button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav button{border-radius:var(--radius-button)}
-.badge,.tag,.pill,.plat-chip,.sel-chip,.state,.conn-state{border-radius:var(--radius-pill)}
+.badge,.tag,.pill,.plat-chip,.state,.conn-state{border-radius:var(--radius-pill)}
 .panel,.item,.an-card,.chart,.empty,.toolbar{border-radius:var(--radius-card)}
 
 /* Asad final logo: PR 116 / 2026-12-18 brand icon, change mat karo */
@@ -2518,8 +2435,6 @@ button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav butt
 .chat-shell{border:0;background:transparent;border-radius:0}
 .chat-side,.chat-main{border:1.5px solid var(--color-border);border-radius:var(--radius-card);
   background:var(--color-surface)}
-.chat-side{border-top:4px solid var(--vz-violet)}
-.chat-main{border-top:4px solid var(--vz-coral)}
 .chat-side:hover,.chat-main:hover{border-color:var(--vz-violet)}
 .chat-new,#chat-send{background:var(--vz-violet);color:white;border:1px solid var(--vz-violet);
   border-radius:var(--radius-button);min-height:44px;font-weight:700;box-shadow:none}
@@ -2530,8 +2445,7 @@ button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav butt
 .chat-hist-item{border-radius:var(--radius-button);min-height:44px}
 .chat-hist-item.active{background:var(--bu-violet-bg);border-color:var(--vz-violet)}
 .chat-hist-item.active .chat-hist-open{color:var(--bu-violet-tx);font-weight:700}
-.chat-hist-empty{background:var(--bu-violet-bg);color:var(--bu-violet-tx);border-radius:var(--radius-card);
-  padding:12px;font-size:13px;font-weight:600}
+.chat-hist-empty{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--color-text-muted);font-size:13px}
 .chat-empty .sup-ava{width:56px;height:56px;font-size:16px;font-weight:800;background:var(--vz-violet);color:white;
   border-radius:50%;transition:transform .22s cubic-bezier(.34,1.8,.64,1)}
 .chat-empty:hover .sup-ava{transform:translateY(-4px) scale(1.1) rotate(-3deg)}
@@ -2541,7 +2455,7 @@ button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav butt
 .chat-empty .chat-plat-row .sup-plat{width:34px;height:34px;border-radius:10px;transition:transform .22s cubic-bezier(.34,1.8,.64,1)}
 .chat-empty .chat-plat-row .sup-plat:hover{transform:translateY(-4px) scale(1.12) rotate(-3deg)}
 .chat-msg .sup-ava{background:var(--vz-violet);color:white;font-weight:800}
-.chat-msg.user .sup-ava{background:var(--vz-coral);color:white}
+.chat-msg.user .sup-ava{background:var(--vz-violet);color:white}
 .chat-bubble{border-radius:var(--radius-card);border:1.5px solid var(--color-border);background:var(--color-surface)}
 .chat-msg.user .chat-bubble{background:var(--bu-violet-bg);border-color:var(--vz-violet);color:var(--color-text)}
 .chat-suggest .chipbtn{border-radius:var(--radius-pill);min-height:44px;padding:0 16px;font-weight:700;border:0}
@@ -2551,7 +2465,7 @@ button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav butt
 #chat-send{min-height:48px;padding:0 24px}
 .chat-note{color:var(--color-text-muted)}
 /* Dashboard AI card bhi wahi system */
-.ai-assistant{border:1.5px solid var(--color-border);border-left:4px solid var(--vz-coral);
+.ai-assistant{border:1.5px solid var(--color-border);
   border-radius:var(--radius-card);background:var(--color-surface)}
 .ai-assistant .sup-ava{background:var(--vz-violet);color:white;font-weight:800}
 .ai-row input{border-radius:var(--radius-button);border:1.5px solid var(--color-border-strong);min-height:48px}
@@ -2559,7 +2473,6 @@ button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav butt
 .ai-row .btn{border-radius:var(--radius-button);min-height:48px}
 .ai-chips .chipbtn{border-radius:var(--radius-pill);min-height:44px;font-weight:700;border:0}
 @media(max-width:760px){
-  .chat-side{border-top:4px solid var(--vz-violet)}
   .chat-main{padding:14px}
   .chat-suggest .chipbtn{min-height:44px}
   #chat-send{padding:0 18px}
@@ -2597,12 +2510,6 @@ aside{background:#f1eff8}
    rang matlab se (dashboard violet, composer pink=AI/creative,
    queue/calendar cyan=info, outreach/inbox coral=attention,
    analytics lime=growth, accounts/connect violet=brand) */
-.section>.pagetitle::after,#s-dashboard>h1::after{width:36px;height:4px}
-#s-composer>.pagetitle::after,#s-assistant>.pagetitle::after{background:var(--role-ai)}
-#s-queue>.pagetitle::after,#s-calendar>.pagetitle::after{background:var(--role-info)}
-#s-outreach>.pagetitle::after,#s-inbox>.pagetitle::after{background:var(--role-attention)}
-#s-analytics>.pagetitle::after{background:var(--role-growth)}
-#s-whatsapp>.pagetitle::after{background:#16a34a}
 .sectitle{font-size:17px;font-weight:750;letter-spacing:-.01em;margin-top:26px}
 
 /* Type hierarchy: body 14, headings wazeh */
@@ -2643,24 +2550,15 @@ button,.btn,.ghost,.chipbtn{transition:background-color var(--motion-micro) var(
 .hero-sub{font-size:13px;color:#ede9fe;margin-top:4px}
 .an-kpis{grid-template-columns:1.6fr 1fr 1fr 1fr}
 .an-kpis>div::before{content:none!important}
-.kpi-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-bottom:8px}
-.dot-lime{background:#84cc16}.dot-coral{background:#f97316}
-.dot-cyan{background:#06b6d4}.dot-pink{background:#ec4899}
 .strip>div.hot{border-color:#fdba74;background:#fff7ed}
 [data-theme="dark"] .strip>div.hot{background:#431407}
 @media(max-width:900px){.strip{grid-template-columns:1fr 1fr}
   .strip .hero-kpi{grid-column:1/-1}.an-kpis{grid-template-columns:1fr 1fr}}
 
 /* Random accent strips khatam — rang sirf matlab se */
-#accounts .item,#connect-list .item{border-left-width:4px}
 .strip>div,.an-kpis>div{border-top:1px solid #e3e0ee}
-.chat-main{border-top:4px solid var(--role-ai)}
-.chat-side{border-top:4px solid var(--role-brand)}
-.ai-assistant{border-left:4px solid var(--role-ai)}
-/* Suggestion chips: pastel pill + dark text, rainbow nahi */
-.chat-suggest .chipbtn,.ai-chips .chipbtn{background:#fce7f3!important;color:#9d174d!important}
-[data-theme="dark"] .chat-suggest .chipbtn,[data-theme="dark"] .ai-chips .chipbtn{
-  background:#500724!important;color:#fbcfe8!important}
+/* Suggestion chips: one quiet violet tint */
+.chat-suggest .chipbtn,.ai-chips .chipbtn{background:var(--bu-violet-bg);color:var(--bu-violet-tx)}
 
 /* Empty state: icon-ish dot, center, chhota — slab nahi */
 .empty{padding:22px;text-align:left;position:relative}
@@ -2672,9 +2570,12 @@ button,.btn,.ghost,.chipbtn{transition:background-color var(--motion-micro) var(
 .emptyact{margin-top:12px}
 
 /* Sidebar counts ek style: pastel pill + dark text */
-nav button .count{background:#ede9fe;color:#5b21b6;border-radius:999px;
-  padding:1px 8px;font-size:12px;font-weight:700}
-nav button.active .count{background:#fff;color:#5b21b6}
+/* Sidebar count badge: single rule set. It replaces about 25 overlapping rules that
+   let a later `white-space:normal; max-width:58%` split "0/22" over two lines. */
+nav button .count{flex:none;margin-left:auto;min-width:24px;padding:1px 8px;border-radius:999px;background:#ede9fe;color:#5b21b6;
+  font-size:12px;font-weight:700;line-height:1.35;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+nav button .count:empty{display:none}
+nav button.active .count{background:var(--vz-violet);color:#fff}
 [data-theme="dark"] nav button .count{background:#2e1065;color:#ddd6fe}
 
 /* Search contrast */
@@ -2712,7 +2613,7 @@ nav button.active .count{background:#fff;color:#5b21b6}
 [data-theme="dark"] .more-fields>summary{color:#c4b5fd}
 #templates{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
 #templates .item{text-align:left;width:100%}
-.tag,.plat-chip,.sel-chip{border-radius:999px!important}
+.tag,.plat-chip{border-radius:999px!important}
 
 /* Accounts + Connect: grid cards, slabs nahi */
 #accounts,#connect-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
@@ -2773,12 +2674,6 @@ nav button.active .count{background:#fff;color:#5b21b6}
 .onboard li.done .stepnum{background:#65a30d}
 .slot-empty{opacity:.75;border-style:dashed!important}
 
-/* Assistant balance */
-.chat-shell{display:grid;grid-template-columns:260px 1fr;gap:14px;align-items:start}
-.chat-side{position:sticky;top:76px}
-@media(max-width:900px){.chat-shell{grid-template-columns:1fr}
-  .chat-side{position:static;order:2}.chat-main{order:1}}
-
 /* Chips scroll cue (fade) */
 .chat-suggest,.ai-chips,.chips{scrollbar-width:none;
   padding-right:18px}
@@ -2817,7 +2712,6 @@ nav button.active .count{background:#fff;color:#5b21b6}
 #s-whatsapp .panel{border-top:1px solid #e3e0ee}
 .onboard li .ghost{background:#ede9fe!important;color:#5b21b6!important;border:0!important}
 .onboard li:first-child .ghost{background:var(--role-brand)!important;color:white!important}
-.an-insight{border-left:4px solid #84cc16!important}
 #s-connect .panel{max-width:760px}
 @media(max-width:760px){
   #accounts,#connect-list{grid-template-columns:1fr 1fr;gap:8px}
@@ -2854,12 +2748,6 @@ aside{background:#efebfa}
 #dash-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:20px 0}
 #dash-stats>div{position:relative;overflow:hidden;background:var(--color-surface);
   border:1px solid #e3e0ee;border-radius:14px;padding:18px;box-shadow:none!important}
-#dash-stats>div::before{content:"";position:absolute;top:0;left:0;right:0;height:4px}
-#dash-stats>div:nth-child(1)::before{background:var(--role-brand)}
-#dash-stats>div:nth-child(2)::before{background:#84cc16}
-#dash-stats>div:nth-child(3)::before{background:#f43f5e}
-#dash-stats>div:nth-child(4)::before{background:#06b6d4}
-#dash-stats>div:nth-child(5)::before{background:#f97316}
 #dash-stats .n{font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1;
   font-variant-numeric:tabular-nums;padding-right:64px}
 #dash-stats .l{margin-top:8px;font-size:14px;color:var(--color-text-secondary)}
@@ -2897,14 +2785,11 @@ nav button{gap:10px}
 .item .title{gap:8px}
 .chipbtn{gap:8px}
 details>summary{gap:8px}
-#dash-stats>div::before{content:""!important}
 
 /* Asad 2026-12-19: heading ke neeche sajawati line AI slop hai, hata di.
    Page title aur section title saaf, koi accent bar nahi. */
 .section>.pagetitle,.section>h1{padding-bottom:0}
-.section>.pagetitle::after,.section>h1::after{content:none!important;display:none!important}
 .sectitle{padding-left:0}
-.sectitle::before{content:none!important;display:none!important}
 
 /* ============================================================
    MODERN ANIMATION v2 (2026-12-19, Asad: animation modern karo,
@@ -3009,7 +2894,7 @@ button,.btn,.ghost,.chipbtn{min-height:44px}
   .ai-chips,.suggest-chips,.chips-scroll{scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,var(--color-mask) 88%,transparent);mask-image:linear-gradient(90deg,var(--color-mask) 88%,transparent);padding-right:28px}
 }
 @media(prefers-reduced-motion:reduce){.section.active .item{animation:none!important}}
-.item .acts .ghost,.item .acts .btn,.item .acts .plain,.onboard li .ghost,nav button{min-height:44px!important}
+.item .acts .ghost,.item .acts .btn,.item .acts .plain,.onboard li .ghost{min-height:44px!important}
 nav button{height:auto}
 .app-sidebar .sidefoot{display:flex;flex-direction:row;align-items:center;gap:6px;flex-wrap:nowrap}
 
@@ -3050,3 +2935,44 @@ button[aria-busy="true"]::after,.btn.loading::after{content:"";display:inline-bl
 .chipbtn{transition:transform .11s var(--spring,ease),background-color .15s ease,color .15s ease}
 .chipbtn:active{transform:scale(.95)} /* Segmented press */
 @media(prefers-reduced-motion:reduce){.iconbtn:hover svg,.notif-btn .dot,.notif-badge,input[type="checkbox"]:checked,input[type="radio"]:checked,#toast.show{animation:none!important}:is(button,a).btn:hover,button.ghost:hover{transform:none}}
+
+
+/* Dropdown lists. Chromium 135+ lets the list that opens from a <select> be styled, so it matches the
+   rest of the app instead of the operating system's blue highlight. Other browsers keep their native list. */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]), select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
+  select:not([multiple]):not([size]) { align-items: center; }
+  select:not([multiple]):not([size])::picker-icon { display: none; }
+  select:not([multiple]):not([size])::picker(select) {
+    box-sizing: border-box; min-width: anchor-size(width); margin-block: var(--space-1);
+    padding: var(--space-1); border: 1px solid var(--color-border); border-radius: var(--radius-card);
+    background: var(--color-surface); color: var(--color-text); box-shadow: 0 10px 30px rgb(46 16 101 / .14);
+  }
+  select:not([multiple]):not([size]) option {
+    display: flex; align-items: center; min-height: 36px; padding: 0 var(--space-3);
+    border-radius: var(--radius-button); font-size: var(--text-sm); cursor: pointer;
+  }
+  select:not([multiple]):not([size]) option::checkmark { display: none; }
+  select:not([multiple]):not([size]) option:hover,
+  select:not([multiple]):not([size]) option:focus-visible { background: var(--bu-violet-bg); color: var(--bu-violet-tx); outline: none; }
+  select:not([multiple]):not([size]) option:checked { background: var(--vz-violet); color: #fff; }
+  select:not([multiple]):not([size]) option:disabled { color: var(--color-text-muted); cursor: not-allowed; }
+}
+
+
+/* Post to: common platforms are one-click toggles; the dropdown holds the rest. */
+.plat-pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.plat-pill{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--color-border);
+  border-radius:999px;background:var(--color-surface);color:var(--color-text);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.plat-pill .plat-ico{width:16px;height:16px;flex:none}
+.plat-pill:hover{border-color:var(--vz-violet)}
+.plat-pill.on{background:var(--bu-violet-bg);border-color:var(--vz-violet);color:var(--bu-violet-tx)}
+.plat-pill em{font-style:normal;font-size:11px;font-weight:700;opacity:.8}
+#platform-chips{display:none}
+#account-field[hidden]{display:none}
+
+
+/* Sidebar rows: 36px with a mouse, 44px on touch. The global button min-height made the list taller than a laptop screen. */
+@media (hover:hover) and (pointer:fine){
+  #nav button{height:36px;min-height:36px}
+}
