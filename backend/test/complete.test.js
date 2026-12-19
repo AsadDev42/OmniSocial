@@ -46,3 +46,37 @@ test("MCP tools cover publish + DM reply + analytics", () => {
   for (const n of ["omnisocial_publish_now","omnisocial_dm_reply","omnisocial_live_analytics","omnisocial_team_roles"]) assert.ok(names.includes(n), n);
   assert.strictEqual(TOOLS.length, 10);
 });
+
+test("team plan limits: free 0, mid 2, premium unlimited", () => {
+  assert.strictEqual(C.teamInviteAllowed("free",0).ok,false);
+  assert.ok(C.teamInviteAllowed("mid",1).ok);
+  assert.strictEqual(C.teamInviteAllowed("mid",2).code,"plan_limit");
+  assert.ok(C.teamInviteAllowed("premium",4000).ok);
+});
+test("connect catalog covers all 25 incl developer-app channels", () => {
+  const { connectStatus } = require("../src/connect-catalog");
+  const rows = connectStatus({});
+  assert.strictEqual(rows.length,25);
+  assert.ok(rows.find(r=>r.platform==="Instagram").developerApp);
+  assert.strictEqual(rows.find(r=>r.platform==="Facebook Group").status,"manual_route");
+  assert.strictEqual(rows.find(r=>r.platform==="Bluesky").status,"ready_to_connect");
+});
+test("scheduler wires native adapters, approval gate, honest skips", async () => {
+  const S = require("../src/complete-scheduler");
+  const out = await S.dispatchDuePosts(
+    [{id:1,status:"scheduled",scheduledAt:"2026-12-19T00:00:00Z",platforms:["Instagram","X","TikTok"]},
+     {id:2,status:"scheduled",scheduledAt:"2999-01-01T00:00:00Z",platforms:["Instagram"]}],
+    { Instagram: async()=>({id:"p1",url:"https://example.com/p1"}) },
+    { Instagram:{handle:"@x"} }, new Date("2026-12-19T08:00:00Z"), {backoffMs:1});
+  assert.strictEqual(out.due,1);
+  assert.deepStrictEqual(out.dispatched[0].results.map(r=>r.status),["published","skipped","skipped"]);
+  const gated = await S.publishPost({platforms:["Instagram"],approvalChain:[{role:"client"}]},{Instagram:async()=>({})},{Instagram:{}});
+  assert.strictEqual(gated.code,"approval_gate");
+});
+test("competitor layout: top5 accounts, mixed content from all", () => {
+  const comps = Array.from({length:100},(_,i)=>({name:"c"+i,reach:i}));
+  const content = Array.from({length:4000},(_,i)=>({competitor:"c"+(i%100),engagement:i}));
+  const l = C.competitorLayout(comps,content);
+  assert.strictEqual(l.top5.length,5); assert.strictEqual(l.top5[0].name,"c99");
+  assert.strictEqual(l.mixedCount,4000); assert.strictEqual(l.mixedContent[0].engagement,3999);
+});

@@ -26,3 +26,6 @@
 .oc-bar{margin-bottom:12px}
 :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){#oc-root *{transition:none!important;animation:none!important}}
+.oc-h{margin:18px 0 10px;font-size:16px}
+.oc-top5{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.oc-top5 .oc-card{border-width:2px}

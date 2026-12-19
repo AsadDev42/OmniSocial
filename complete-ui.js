@@ -8,9 +8,9 @@
   "use strict";
   var PLATFORMS = ["Instagram","Facebook Page","Facebook Group","LinkedIn Profile","LinkedIn Page","YouTube","TikTok","X","Threads","Pinterest","Snapchat","WhatsApp Business","Telegram","Discord","Reddit","Google Business Profile","Bluesky","Mastodon","Tumblr","WordPress","Medium","Dev.to","Hashnode","Twitch","Blogger"];
   var TABS = [
-    ["analytics","Live Analytics"],["inbox","DM Inbox"],["whatsapp","WhatsApp Premium"],
-    ["competitors","AI Competitors"],["team","Team Roles"],["approvals","Approvals"],
-    ["reports","Reports"],["listening","Listening"],["ai","Own AI"],["mcp","MCP Control"]
+    ["analytics","Live Analytics"],["connect","Connect All"],["inbox","DM Inbox"],["comments","Comments"],
+    ["whatsapp","WhatsApp Premium"],["competitors","AI Competitors"],["team","Team Roles"],
+    ["approvals","Approvals"],["reports","Reports"],["listening","Listening"],["ai","Own AI"],["mcp","MCP Control"]
   ];
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function api(path, opts) {
@@ -87,11 +87,58 @@
       });
       box.append(row);
     },
+    connect: function (box) {
+      box.innerHTML = "<p class='oc-note'>Sab platforms connect karo. Jahan developer app/review chahiye, wahan saaf likha hai — code ready hai, credentials deploy par lagenge.</p>";
+      var grid = el("div","oc-grid"); box.append(grid);
+      PLATFORMS.forEach(function(p){ card(grid,p,"Checking connection route…"); });
+      api("/api/complete/connect/catalog").then(function(d){
+        if(!d.ok) return;
+        grid.innerHTML="";
+        d.platforms.forEach(function(p){
+          var c=card(grid,p.platform,(p.status==="ready_to_connect"?"Ready to connect":p.status==="manual_route"?"Manual route (API nahi hai)":"Developer app credentials chahiye")
+            +" · "+p.auth+(p.appReview!=="none"?" · review: "+p.appReview:"")+(p.note?"\n"+p.note:""));
+          var b=el("button","oc-btn",p.status==="manual_route"?"Manual guide":"Connect");
+          b.onclick=function(){ b.textContent=p.env.length?("Env: "+p.env.join(", ")):"Connect flow backend se chalega"; };
+          c.append(b);
+        });
+      });
+    },
+    comments: function (box) {
+      box.innerHTML = "<p class='oc-note'>Har platform ke comments ek jagah — YouTube, Instagram, Facebook, TikTok, X sab. DM ki tarah ek hi Comments feature.</p>";
+      var list = el("div","oc-list"); box.append(list);
+      api("/api/complete/comments/all").then(function(d){
+        if(!d.ok) return empty(list,"Comments not connected yet",d.message||"Connect accounts to load comments here.");
+        if(!d.comments.length) return empty(list,"No comments yet","New comments from connected platforms will appear here.");
+        list.innerHTML="";
+        d.comments.forEach(function(c){
+          var cardEl=card(list,c.platform+" · "+(c.from||"Unknown"),c.text||"");
+          var input=el("input","oc-input"); input.placeholder="Reply…";
+          var send=el("button","oc-btn","Reply");
+          send.onclick=function(){ api("/api/complete/comments/reply",{method:"POST",body:JSON.stringify({platform:c.platform,commentId:c.id,text:input.value})})
+            .then(function(r){ send.textContent=r.ok?"Sent ✓":(r.message||"Not connected"); }); };
+          var row=el("div","oc-row"); row.append(input,send); cardEl.append(row);
+        });
+      });
+    },
     competitors: function (box) {
-      empty(box,"AI competitor analysis on connect","When an account connects, OmniSocial auto-discovers top competitors, compares reach, audits your profile vs theirs, and suggests content. Connect an account + backend to run it live.");
+      box.innerHTML = "";
+      box.append(el("h3","oc-h","Top 5 competitors"));
+      var top = el("div","oc-top5"); box.append(top);
+      box.append(el("h3","oc-h","Sab competitors ka mixed content"));
+      var mixed = el("div","oc-grid"); box.append(mixed);
+      empty(top,"Account connect karo","Connect hote hi AI competitors point out karega, top 5 accounts yahan cards mein ayenge.");
+      empty(mixed,"Mixed content yahan ayega","Sirf top 5 ka nahi — 100, 200, 4000 jitne competitors hon, sab ka content engagement ke hisab se mixed ayega.");
+      api("/api/complete/competitors/on-connect",{method:"POST",body:"{}"}).then(function(d){
+        if(!d.ok || !d.top5 || !d.top5.length) return;
+        top.innerHTML=""; mixed.innerHTML="";
+        d.top5.forEach(function(c,i){ card(top,"#"+(i+1)+" "+(c.name||c.handle||"Competitor"),
+          (c.platform||"")+" · Reach "+(c.reach??"—")+" · Followers "+(c.followers??"—")); });
+        (d.mixedContent||[]).forEach(function(p){ card(mixed,(p.competitor||"")+" · "+(p.platform||""),
+          (p.caption||p.title||"")+"\nEngagement "+(p.engagement??"—")); });
+      });
     },
     team: function (box) {
-      box.innerHTML = "";
+      box.innerHTML = "<p class='oc-note'><b>Plan limits:</b> Free plan mein team add nahi hota · Mid plan 2 members · Premium unlimited members invite.</p>";
       var wrap = el("div","oc-list"); box.append(wrap);
       api("/api/complete/team/roles").then(function (d) {
         if (!d.ok) return empty(wrap,"Team roles","Owner, Admin, Editor, Viewer and Client reviewer. Deploy backend to manage members live.");

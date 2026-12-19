@@ -49,3 +49,23 @@ live-analytics, meta-inbox, notifications-mailer). Missing dep =
 - Buffer/Postly parity gaps covered in UI/API: RSS/white-label reports,
   multi-level approval, scheduled reports, listening, MCP control.
   Ads launch + bookings remain provider-dependent (not faked).
+
+## Additions (same day, Asad follow-ups)
+- Team plan limits: Free = no team add, Mid = 2 members, Premium = unlimited
+  invites. Enforced in `/team/invite` (402 plan_limit), shown in Team tab,
+  `/team/plans` endpoint.
+- Connect all: `backend/src/connect-catalog.js` — all 25 platforms with auth
+  type, developer-app/app-review requirement, env credential names, DM/publish/
+  analytics capability, manual-route honesty (Facebook Group, Snapchat, Medium).
+  `/connect/catalog` + Connect All tab.
+- Live publishing: `backend/src/complete-scheduler.js` wires due posts to
+  native publish adapters, approval hard gate, retry/backoff, per-platform
+  published/skipped/failed results. Deploy: interval calling
+  `dispatchDuePosts(loadScheduled(), nativeAdapters, connectedAccounts())`.
+- Competitor design fix: top = Top 5 competitor account cards; below = mixed
+  content cards from ALL competitors (100/200/4000), engagement-sorted.
+  `competitorLayout()` + redesigned Competitors tab; AI points out competitors
+  on account connect via `/competitors/on-connect`.
+- Comments unified like DM: `/comments/all` + `/comments/reply`, Comments tab —
+  YouTube, Instagram, Facebook, TikTok, X and every platform in one place.
+- Tests now 11/11.

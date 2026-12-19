@@ -118,6 +118,24 @@ function whatsappAgentAllowed(agent, usage) {
   return { ok:true };
 }
 
+// ---- Team plan limits (Asad 2026-12-19): free 0, mid 2, premium unlimited ----
+const TEAM_PLAN_LIMITS = { free:0, mid:2, premium:Infinity };
+function teamInviteAllowed(plan, currentMembers) {
+  const limit = TEAM_PLAN_LIMITS[plan] ?? 0;
+  if (currentMembers >= limit) return { ok:false, code:"plan_limit", plan, limit: limit === Infinity ? "unlimited" : limit,
+    message: plan === "free" ? "Free plan mein team add nahi hota. Mid plan: 2 members, Premium: unlimited."
+      : `Plan limit reached (${limit} members). Premium mein unlimited invite hain.` };
+  return { ok:true, plan, limit: limit === Infinity ? "unlimited" : limit, remaining: limit === Infinity ? "unlimited" : limit - currentMembers };
+}
+// ---- Competitor layout data: top 5 accounts + mixed content from ALL competitors ----
+function competitorLayout(competitors = [], content = []) {
+  const ranked = [...competitors].sort((a,b) => (b.reach||0) - (a.reach||0));
+  const mixed = [...content].sort((a,b) => (b.engagement||0) - (a.engagement||0));
+  return { totalCompetitors: ranked.length, top5: ranked.slice(0,5),
+    mixedContent: mixed, mixedCount: mixed.length,
+    note:"Top par top 5 accounts; neeche sab competitors ka mixed content, sirf top 5 ka nahi." };
+}
+
 // ---- Router factory: mount in backend/src/app.js at deploy: app.use("/api/complete", completeRouter(deps)) ----
 // deps: { db, publishNow, fetchAnalytics, fetchInbox, sendDm, mailer, scheduler } — all optional;
 // missing deps return honest not_connected instead of fake success.
@@ -132,10 +150,15 @@ function completeRouter(deps = {}) {
 
   r.get("/platforms", (_req, res) => res.json({ ok:true, platforms:PLATFORMS, dmPlatforms:DM_PLATFORMS, count:PLATFORMS.length }));
   r.get("/team/roles", (_req, res) => res.json({ ok:true, ...roleMatrix() }));
+  r.get("/team/plans", (_req, res) => res.json({ ok:true,
+    plans:{ free:{ teamMembers:0 }, mid:{ teamMembers:2 }, premium:{ teamMembers:"unlimited" } } }));
   r.post("/team/invite", guard("team:invite"), (req, res) => {
-    const { email, role } = req.body || {};
+    const { email, role, plan, currentMembers } = req.body || {};
     if (!email || !ROLES[role]) return res.status(400).json({ ok:false, code:"bad_request", message:"email + valid role required" });
-    res.json({ ok:true, invite:{ email, role, status:"pending", note:"Email send uses mailer at deploy (SMTP/Resend env)." } });
+    const allowed = teamInviteAllowed(plan || req.user?.plan || "free", currentMembers ?? req.user?.teamSize ?? 0);
+    if (!allowed.ok) return res.status(402).json(allowed);
+    res.json({ ok:true, invite:{ email, role, status:"pending", plan:allowed.plan, remaining:allowed.remaining,
+      note:"Email send uses mailer at deploy (SMTP/Resend env)." } });
   });
   r.post("/team/role", guard("team:role"), (req, res) => {
     const { userId, role } = req.body || {};
@@ -168,10 +191,32 @@ function completeRouter(deps = {}) {
     res.json({ ok:true, result: await deps.publishNow(req.user, req.body.post) });
   });
   r.post("/ai/:task", async (req, res) => res.json(await ownAi(req.params.task, req.body || {})));
+  r.get("/connect/catalog", (_req, res) => {
+    const { connectStatus } = require("./connect-catalog");
+    const rows = connectStatus();
+    res.json({ ok:true, count:rows.length, ready:rows.filter(x=>x.status==="ready_to_connect").length,
+      needsDeveloperApp:rows.filter(x=>x.status==="needs_developer_app_credentials").length,
+      manual:rows.filter(x=>x.status==="manual_route").length, platforms:rows });
+  });
+  r.get("/comments/all", guard("inbox:read"), async (req, res) => {
+    const miss = need(deps.fetchComments, "Unified comments");
+    if (miss) return res.json({ ...miss, platforms:PLATFORMS,
+      message:"Har platform ke comments ek jagah ayenge — YouTube, Instagram, Facebook, TikTok, X sab. Connect account/backend to load live." });
+    res.json({ ok:true, comments: await deps.fetchComments(req.user, req.query.platform || null) });
+  });
+  r.post("/comments/reply", guard("inbox:reply"), async (req, res) => {
+    const miss = need(deps.replyComment, "Comment reply"); if (miss) return res.json(miss);
+    const { platform, commentId, text } = req.body || {};
+    if (!PLATFORMS.includes(platform) || !commentId || !text)
+      return res.status(400).json({ ok:false, code:"bad_request", message:"platform, commentId, text required" });
+    res.json({ ok:true, result: await deps.replyComment(req.user, platform, commentId, text) });
+  });
   r.post("/competitors/on-connect", guard("analytics:read"), async (req, res) => {
-    const miss = need(deps.fetchAnalytics, "Competitor analysis");
-    if (miss) return res.json({ ...miss, flow:["connect account","auto-discover competitors","reach comparison","profile audit + score","content suggestions"] });
-    res.json(await ownAi("competitor_summary", req.body || {}));
+    const miss = need(deps.fetchCompetitors, "Competitor analysis");
+    if (miss) return res.json({ ...miss, layout: competitorLayout([], []),
+      flow:["connect account","AI auto-discover competitors","top 5 account cards","mixed content from all competitors","reach comparison + profile audit"] });
+    const data = await deps.fetchCompetitors(req.user, req.body || {});
+    res.json({ ok:true, ...competitorLayout(data.competitors || [], data.content || []) });
   });
   r.get("/whatsapp/plan", (_req, res) => res.json({ ok:true, plan:WHATSAPP_PLAN }));
   r.post("/whatsapp/connect", guard("whatsapp:*"), (req, res) => {
@@ -194,5 +239,6 @@ function completeRouter(deps = {}) {
   return r;
 }
 
-module.exports = { PLATFORMS, DM_PLATFORMS, ROLES, can, roleMatrix, localAi, ownAi,
+module.exports = { PLATFORMS, DM_PLATFORMS, ROLES, can, roleMatrix, TEAM_PLAN_LIMITS, teamInviteAllowed,
+  competitorLayout, localAi, ownAi,
   approvalState, dueReports, nextRun, scoreMention, WHATSAPP_PLAN, whatsappAgentAllowed, completeRouter };
