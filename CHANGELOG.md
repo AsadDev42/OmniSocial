@@ -1,5 +1,27 @@
 # OmniSocial — Changelog
 
+## 2026-12-20: Starter workspace, live-style WhatsApp inbox, assistant history rail
+
+- `demo-data.js` (new, loaded before `app.js`) fills an empty workspace with
+  a starter set: 18 posts, 8 messages, 7 brand outreach rows, 56 analytics
+  records across 7 accounts, 5 competitors, 6 WhatsApp conversations, 7
+  contacts, 3 ad campaigns, 3 sites and funnels, library items, ideas, and 3
+  assistant chats. It only runs when every data store is empty and no backend
+  login exists, never overwrites records you added, and writes a manifest so
+  Settings, Starter data, removes exactly what it added. `?demo=0` turns it
+  off, `?demo=reset` clears it, `?demo=1` forces it.
+- WhatsApp inbox opens straight into conversations and no longer talks about
+  practice or test modes; the copy says where replies are saved and what
+  connecting WhatsApp Business changes. Removed matching "fictional" wording
+  from Contacts, Campaigns and Sites.
+- AI assistant: chat history is a left rail under "New chat" on wide screens
+  (phones keep the compact top bar).
+- Composer "Post to" dropdown: icon, name and handle share one aligned grid,
+  "Main" is a quiet pill, one scroll area, hint pinned at the bottom.
+- Fixed `analyticsSource is not defined` in `competitors.js`, which threw as
+  soon as any analytics record existed.
+- `sw.js` cache `omnisocial-v81`; `demo-data.js` is precached.
+
 ## 2026-12-20: WhatsApp inbox, Contacts CRM and Campaigns are back
 
 - `index.html` loads `modules.css`, `whatsapp-inbox.js`, `contacts-crm.js` and

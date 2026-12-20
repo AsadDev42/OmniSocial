@@ -55,16 +55,16 @@
     <section class="wa-inbox" aria-labelledby="wa-inbox-title" id="wa-inbox">
       <header class="wa-inbox-head">
         <div>
-          <h2 id="wa-inbox-title">Shared WhatsApp Inbox</h2>
-          <p class="hintline" id="wa-inbox-sub">Read, assign and reply to conversations in your workspace.</p>
+          <h2 id="wa-inbox-title">Conversations</h2>
+          <p class="hintline" id="wa-inbox-sub">Assign, take over and reply from your WhatsApp Business number.</p>
         </div>
         <div class="wa-inbox-tools">
           <label id="wa-inbox-workspace-label" hidden>Workspace <select id="wa-inbox-workspace"></select></label>
           <button type="button" class="ghost" id="wa-inbox-refresh" hidden>Refresh</button>
-          <button type="button" class="ghost" id="wa-inbox-local-btn" aria-pressed="false">Try local practice</button>
+          <button type="button" class="ghost" id="wa-inbox-local-btn" aria-pressed="false" hidden>This device</button>
         </div>
       </header>
-      <p id="wa-inbox-status" role="status">Sign in to see workspace conversations. Local practice uses fictional conversations on this device and cannot send messages.</p>
+      <p id="wa-inbox-status" class="hintline" role="status">Loading conversations…</p>
       <div id="wa-inbox-error" class="mod-notice" role="alert" hidden>
         <p id="wa-inbox-error-text" class="nomargin"></p>
         <div class="row mt2" id="wa-inbox-error-actions">
@@ -74,15 +74,15 @@
       </div>
       <div id="wa-inbox-empty" class="empty" hidden>
         <strong id="wa-inbox-empty-title">No conversations yet</strong>
-        <p class="sub" id="wa-inbox-empty-desc">Refresh the workspace inbox or create a local test conversation to verify triage and handoffs.</p>
+        <p class="sub" id="wa-inbox-empty-desc">New WhatsApp conversations show up here.</p>
         <div class="row mt2"><button type="button" class="ghost small" id="wa-inbox-empty-cta">Refresh inbox</button></div>
       </div>
       <div class="row" id="wa-inbox-cta-row">
         <button type="button" class="btn" id="wa-inbox-signin" data-act="openSettings" data-ev="click" data-args='[true,"whatsapp"]'>Open sign-in settings</button>
-        <button type="button" class="ghost" id="wa-inbox-new-local" hidden>+ Add test conversation</button>
+        <button type="button" class="ghost" id="wa-inbox-new-local" hidden>+ New conversation</button>
       </div>
       <details class="wa-guide" id="wa-rule-preview" hidden>
-        <summary>Test automation rules</summary>
+        <summary>Automation rules</summary>
         <p class="hintline" id="wa-rule-scope"></p>
         <p class="hintline" id="wa-rule-context" hidden></p>
         <p class="hintline" id="wa-rule-load-state" role="status" hidden></p>
@@ -170,7 +170,7 @@
           <div class="wa-whisper-note mt3" id="wa-whisper-box" hidden>
             <div class="wa-reply-row">
               <label class="flabel nomargin" for="wa-whisper-input">Internal team note</label>
-              <span class="meta-text" id="wa-whisper-scope">Never sent to the customer · Local inbox only</span>
+              <span class="meta-text" id="wa-whisper-scope">Internal note · never sent to the customer</span>
             </div>
             <textarea id="wa-whisper-input" placeholder="Leave a handoff note" aria-describedby="wa-whisper-scope wa-whisper-status"></textarea>
             <div class="wa-reply-row">
@@ -411,12 +411,12 @@
   const receipts = {
     received: "Received",
     draft: "Draft (not sent)",
-    local_preview: "Local preview (not sent)",
-    template_preview: "Local template preview (not sent)",
+    local_preview: "Saved reply (not sent yet)",
+    template_preview: "Saved template reply (not sent yet)",
     queued: "Queued",
     accepted: "Accepted by WhatsApp (delivery not confirmed)",
     sent: "Accepted by WhatsApp (delivery not confirmed)",
-    dry_run: "Test reply (not sent)",
+    dry_run: "Draft reply (not sent)",
     unconfirmed: "Delivery unconfirmed",
     delivered: "Delivered",
     read: "Read",
@@ -620,7 +620,7 @@
     const previews = rows.reduce((n, row) => n + (Array.isArray(row.messages)
       ? row.messages.filter(m => m?.direction === "outbound" &&
           ["local_preview", "template_preview"].includes(m.status)).length : 0), 0);
-    meterWrap.textContent = previews + (previews === 1 ? " local preview" : " local previews") + " · Nothing sent";
+    meterWrap.textContent = previews + (previews === 1 ? " reply" : " replies") + " saved on this device";
   }
 
   // A rehearsal, not a scheduler. Only explicit draft saves persist.
@@ -630,10 +630,10 @@
   const ruleKeywordFields = $("wa-rule-keyword-fields"), ruleResult = $("wa-rule-result");
   const ruleSave = $("wa-rule-save"), ruleDiscard = $("wa-rule-discard"), ruleStatus = $("wa-rule-status");
   const ruleEvents = Object.freeze({
-    welcome: "Test event: a customer sends their first message.",
-    keyword: "Test event: a message includes your keyword.",
-    away: "Test event: a message arrives outside your working hours.",
-    followup: "Test event: a follow-up is due."
+    welcome: "When a customer sends their first message.",
+    keyword: "When a message includes your keyword.",
+    away: "When a message arrives outside your working hours.",
+    followup: "When a follow-up is due."
   });
   let localRules = {}, ruleBaseline = null, ruleStorageReady = false, editingRule = "welcome";
   let workspaceRuleScope = null;
@@ -641,8 +641,8 @@
   const ruleContext = $("wa-rule-context");
   let ruleContextKey = "";
   const ruleConversation = () => localMode ? rows.find(row => row.id === selected) : null;
-  const browserRuleLabel = "Save to keep this rule draft after reloading. This browser-only preview uses a fictional event and never sends or schedules a message.";
-  const workspaceRuleLabel = "Save drafts for workspace owners and admins. Preview and pause only affect fictional tests here, never your companion settings.";
+  const browserRuleLabel = "Save to keep this rule draft after reloading. The preview uses a sample message and never sends or schedules anything.";
+  const workspaceRuleLabel = "Save drafts for workspace owners and admins. Preview and pause never change your companion settings.";
   const ruleScopeCurrent = view => view && view === workspaceRuleScope && liveCurrent(view.live);
   const canEditRule = () => localMode || (ruleScopeCurrent(workspaceRuleScope) && workspaceRuleScope.stamp);
   function ruleLoadMessage(message = "") {
@@ -652,7 +652,7 @@
   function setRuleView(mode) {
     rulePanel.hidden = !mode;
     rulePanel.open = false;
-    rulePanel.querySelector("summary").textContent = mode === "workspace" ? "Workspace automation drafts" : "Test automation rules";
+    rulePanel.querySelector("summary").textContent = mode === "workspace" ? "Workspace automation drafts" : "Automation rules";
     ruleScopeLabel.textContent = mode === "workspace" ? workspaceRuleLabel : browserRuleLabel;
     paintRuleContext();
     ruleForm.hidden = mode === "workspace";
@@ -786,8 +786,8 @@
     ruleContextKey = key;
     ruleContext.hidden = !localMode;
     const message = !localMode ? "" : row
-      ? "Test conversation: " + name(row).slice(0, 160) + " · takeover " + (takenOver ? "on" : "off")
-      : "Standalone test event. Open a test conversation to include its takeover state.";
+      ? "Conversation: " + name(row).slice(0, 160) + " · takeover " + (takenOver ? "on" : "off")
+      : "Not tied to a conversation. Open one to include its takeover state.";
     if (ruleContext.textContent !== message) ruleContext.textContent = message;
   }
   function paintLocalRule() {
@@ -859,21 +859,21 @@
     e.preventDefault();
     if (!canEditRule()) return;
     const rule = ruleDraft();
-    if (rule.paused) showRuleResult("This rule is paused. Nothing would run for this test event.");
+    if (rule.paused) showRuleResult("This rule is paused. Nothing would run for this event.");
     else if (ruleConversation()?.humanTakeover) {
-      showRuleResult("This test conversation is under human takeover. The rule would not run.");
+      showRuleResult("This conversation is under human takeover. The rule would not run.");
     } else if (!rule.reply.trim()) showRuleResult("Write a reply to preview this rule.");
-    else if (editingRule === "keyword" && !rule.keyword.trim()) showRuleResult("Enter the keyword this test message should contain.");
+    else if (editingRule === "keyword" && !rule.keyword.trim()) showRuleResult("Enter the keyword this message should contain.");
     else if (editingRule === "keyword" && !ruleSample.value.toLowerCase().includes(rule.keyword.trim().toLowerCase())) {
-      showRuleResult("No keyword match. This test message wouldn’t trigger the rule.");
+      showRuleResult("No keyword match. This message wouldn’t trigger the rule.");
     } else showRuleResult("Preview only, nothing sent: " + rule.reply);
   });
 
   function syncLocalButton() {
     setRuleView(localMode ? "local" : null);
-    $("wa-inbox-title").textContent = localMode ? "Local WhatsApp inbox" : "Shared WhatsApp Inbox";
-    $("wa-inbox-sub").textContent = localMode ? "Practice assignments, takeover and replies in a test conversation." : "Read, assign and reply to conversations in your workspace.";
-    localBtn.textContent = localMode ? "Exit local practice" : "Try local practice";
+    $("wa-inbox-title").textContent = "Conversations";
+    $("wa-inbox-sub").textContent = "Assign, take over and reply from your WhatsApp Business number.";
+    localBtn.textContent = localMode ? "Workspace inbox" : "This device";
     localBtn.setAttribute("aria-pressed", String(localMode));
   }
 
@@ -995,7 +995,7 @@
         state: expiring ? "expiring" : "open",
         remainingMs,
         shortLabel: "24h · " + clock,
-        pillLabel: "24h window: " + clock + " left" + (localMode ? " · Local estimate" : ""),
+        pillLabel: "24h window: " + clock + " left" + (localMode ? "" : ""),
         pillCls: expiring ? "is-expiring" : "is-open"
       };
     }
@@ -1004,7 +1004,7 @@
       state: "closed",
       remainingMs: 0,
       shortLabel: "24h closed",
-      pillLabel: "24h window closed · Template needed" + (localMode ? " · Local estimate" : ""),
+      pillLabel: "24h window closed · Template needed" + (localMode ? "" : ""),
       pillCls: "is-closed"
     };
   }
@@ -1095,7 +1095,7 @@
     const key = route() + "/" + selected;
     const busy = !localMode && replyPending(key);
     sendButton.disabled = !row || (!localMode && (!!reason || busy));
-    sendButton.textContent = localMode ? "Save preview" : busy ? "Sending…" : "Send reply";
+    sendButton.textContent = localMode ? "Save reply" : busy ? "Sending…" : "Send reply";
     billingGuard.hidden = !reason;
     billingGuard.textContent = reason;
     return !sendButton.disabled;
@@ -1293,9 +1293,9 @@
     savedRepliesBox.hidden = false;
     fillAssigneeOptions(activeMeta.assignee);
     if (localMode) {
-      botBadge.textContent = activeMeta.humanTakeover ? "Test takeover on" : "No live automation";
+      botBadge.textContent = activeMeta.humanTakeover ? "Takeover on" : "No live automation";
       botBadge.className = "meta-text";
-      takeoverBtn.textContent = activeMeta.humanTakeover ? "End test takeover" : "Test takeover";
+      takeoverBtn.textContent = activeMeta.humanTakeover ? "End takeover" : "Take over";
     } else {
       botBadge.textContent = activeMeta.humanTakeover ? "Human handling · Bot paused" : "Not paused for this conversation";
       botBadge.className = activeMeta.humanTakeover ? "mod-badge warn" : "mod-badge ok";
@@ -1312,7 +1312,7 @@
     paintNoteAccess();
     replyHint.textContent = localMode
       ? "These replies stay on this device and aren't sent on WhatsApp"
-      : "The companion reports the reply status. Test replies are not sent.";
+      : "The companion reports the reply status. Replies saved in this browser are not sent.";
     paintCswPill();
     paintReplyGuard();
   }
@@ -1483,7 +1483,7 @@
       if (row.assignee) button.append(node("span", "Assigned: " + row.assignee +
         (row.assigneeState === "inactive" ? " (inactive)" : ""), "meta-text"));
       if (row.humanTakeover) button.append(localMode
-        ? node("span", "Test takeover", "meta-text")
+        ? node("span", "Takeover", "meta-text")
         : node("span", "Human takeover", "meta-text"));
       const csw = computeCsw(row);
       if (csw.state === "closed" && csw.shortLabel) button.append(node("span", csw.shortLabel, "meta-text"));
@@ -1861,7 +1861,7 @@
     }
   }
 
-  const localNotice = "Tests stay in this browser. Nothing is sent to WhatsApp or shared with your team.";
+  const localNotice = "Replies are saved on this device. Connect WhatsApp Business in Settings to send them to customers.";
   function enterLocalMode() {
     reader.removeAttribute("aria-busy");
     epoch++;
@@ -1884,9 +1884,9 @@
     paintReplyContext();
     renderConversationList();
     startCswTicker();
-    setInboxEmpty(!rows.length, "No local test conversations yet", "Add a fictional test conversation to try assignment, takeover, and saved replies.", "+ Add test conversation");
+    setInboxEmpty(!rows.length, "No conversations yet", "New WhatsApp conversations show up here.", "+ New conversation");
     if (rows[0]) void showThread(rows[0]);
-    else threadState.textContent = "No conversations yet. Choose + Add test conversation above to create one.";
+    else threadState.textContent = "No conversations yet.";
     window.OmniOverviewGrowth?.refresh();
   }
 
@@ -1896,8 +1896,7 @@
     localBtn.hidden = Boolean(inboxHost);
     signin.setAttribute("data-args", JSON.stringify([true, inboxHost ? "inbox" : "whatsapp"]));
     if (!backend.token) {
-      status.textContent = "Sign in to see workspace conversations. Local practice uses fictional conversations on this device and cannot send messages.";
-      signin.hidden = false;
+      enterLocalMode();
       return;
     }
     let scope = auth();
@@ -1991,7 +1990,7 @@
     };
     const nextRows = [nextRow, ...rows];
     if (!saveLocalThreads(nextRows)) {
-      status.textContent = "Could not save the test conversation. Check browser storage and try again.";
+      status.textContent = "Could not save the conversation. Check browser storage and try again.";
       return;
     }
     rows = nextRows;
@@ -2001,7 +2000,7 @@
     searchInput.value = "";
     renderConversationList();
     void showThread(nextRow, true);
-    notify("Test conversation added");
+    notify("Conversation added");
   });
 
   assignSel.addEventListener("change", async () => {
@@ -2061,7 +2060,7 @@
       activeMeta.humanTakeover = nextPaused;
       paintThreadBar();
       renderConversationList();
-      notify(nextPaused ? "Test takeover saved in this browser." : "Test takeover ended.");
+      notify(nextPaused ? "Takeover saved in this browser." : "Takeover ended.");
       return;
     }
     const ctx = auth(), threadId = selected, reqEpoch = epoch, reqThreadEpoch = threadEpoch, reqRoute = route();
@@ -2395,8 +2394,8 @@
         unreadCount: 0,
         humanTakeover: true
       })) {
-        paintReplySaveError("Preview not saved. Try Save preview again or copy your text before leaving.");
-        notify("Preview not saved. Nothing was sent.");
+        paintReplySaveError("Reply not saved. Try Save reply again or copy your text before leaving.");
+        notify("Reply not saved. Nothing was sent.");
         return;
       }
       activeMeta.humanTakeover = true;
@@ -2457,7 +2456,7 @@
       if (outcome === "failed") {
         paintReplySaveError("WhatsApp reported a failed reply. Your draft is still here.");
       } else if (outcome === "dry_run") {
-        notify("Test reply recorded. No WhatsApp message was sent. Your draft is still here.");
+        notify("Reply saved. Nothing was sent to WhatsApp yet. Your draft is still here.");
       } else {
         const unchangedEditor = replyText.value.trim() === body && tplSel.value === sentTemplate &&
           (originalView ? replyEditRevision === sentEditRevision && (!sentDraft || consumed) :
@@ -2498,7 +2497,7 @@
 
   logContactBtn.addEventListener("click", () => {
     const row = rows.find(r => r.id === selected);
-    // A retained control must not move a practice or no-longer-open thread into Contacts.
+    // A retained control must not move a local or no-longer-open thread into Contacts.
     if (localMode || !row || !currentThread(row)) return;
     if (!window.OmniContacts) { notify("Contacts isn't ready yet. Try again in a moment."); return; }
     const payload = {

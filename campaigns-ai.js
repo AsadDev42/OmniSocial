@@ -1409,7 +1409,7 @@
         <div id="ai-llm-status" role="region" aria-live="polite" aria-label="LLM provider test result"></div>
 
         <div class="ai-privacy-note">
-          <b>Privacy and safety:</b> Use fictional inputs when testing. Built-in rules make no model requests; Ollama sends inputs only to the local service you select. Opt-out and human-escalation messages skip both.
+          <b>Privacy and safety:</b> Keep customer details out of prompts you do not need to send. Built-in rules make no model requests; Ollama sends inputs only to the local service you select. Opt-out and human-escalation messages skip both.
         </div>
       </div>
 
