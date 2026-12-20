@@ -3113,7 +3113,7 @@ function inboxRowHTML(x,kind){
     </span></button>`;
 }
 function inboxChatHTML(x,kind){
-  const id=numId(x.id),reacts=kind==="comment"?(PLATFORM_REACTIONS[x.platform]||[]):[],link=inboxLink(x.platform,kind);
+  const id=numId(x.id),reacts=kind==="comment"?(PLATFORM_REACTIONS[x.platform]||[]):[];
   const accts=["",...accountsForPlatform(x.platform)];if(x.account&&!accts.includes(x.account))accts.push(x.account);
   return `<div class="chat">
     <div class="chat-head">
@@ -3134,8 +3134,7 @@ function inboxChatHTML(x,kind){
     ${reacts.length?`<div class="chat-react" role="group" aria-label="React to this comment"><span class="chat-react-label">React on ${esc(x.platform)}</span>${reacts.map(r=>`<button type="button" class="chipbtn" aria-pressed="${x.reaction===r[0]}" data-act="setInboxReaction" data-ev="click" data-args='[${id},"${r[0]}"]'><span aria-hidden="true">${REACTION_EMOJI[r[0]]||""}</span> ${r[1]}</button>`).join("")}</div>`:""}
     <div class="chat-compose">
       <textarea id="chat-reply-${kind}" rows="2" autocomplete="off" aria-label="Your reply" placeholder="Write a reply"></textarea>
-      <div class="chat-send"><button type="button" class="btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",false]'>Save and copy</button>
-      ${link?`<button type="button" class="ghost" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",true]'>Copy and open ${esc(x.platform)}</button>`:""}</div>
+      <div class="chat-send"><button type="button" class="btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",false]'>Save and copy</button></div>
     </div>
     <p class="hintline">Opening a message marks it Seen; saving a reply marks it Replied. Replies are copied, so paste on ${esc(x.platform)}${x.account?" as "+esc(x.account):""}.</p>
     <div class="chat-foot">
