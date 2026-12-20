@@ -3669,7 +3669,7 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
 .inbox-chip-ico .plat-ico{width:18px;height:18px}
 .inbox-chip-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inbox-chip-n{margin-inline-start:auto;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--color-surface-raised);color:var(--color-text-secondary);font-size:12px;font-variant-numeric:tabular-nums;text-align:center}
-.inbox-chip-n.new{background:var(--color-accent);color:#fff}
+.inbox-chip-n.new{background:var(--color-accent);color:white}
 .inbox-post{margin:2px 0 4px;font-size:var(--text-sm);color:var(--color-text-secondary)}
 .inbox-post b{font-weight:500;color:var(--color-text)}
 .inbox-row .acts .primary-act{border-color:var(--color-accent);color:var(--color-accent);font-weight:600}
@@ -3772,7 +3772,7 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
 .comp-mixed-filter{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 .comp-posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-4)}
 .comp-post{display:grid;grid-template-rows:auto 1fr;border:1px solid var(--color-border);border-radius:var(--radius-card,14px);background:var(--color-surface);overflow:hidden;min-width:0}
-.comp-thumb{position:relative;aspect-ratio:4/3;display:flex;align-items:flex-end;justify-content:space-between;padding:var(--space-3);color:#fff}
+.comp-thumb{position:relative;aspect-ratio:4/3;display:flex;align-items:flex-end;justify-content:space-between;padding:var(--space-3);color:white}
 .comp-thumb.t0{background:linear-gradient(135deg,#6d28d9,#a78bfa)}
 .comp-thumb.t1{background:linear-gradient(135deg,#0e7490,#67e8f9)}
 .comp-thumb.t2{background:linear-gradient(135deg,#be185d,#f9a8d4)}
@@ -3806,7 +3806,7 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
 .comp-card .plain{padding-inline:0}
 .comp-add{justify-items:center;align-content:center;text-align:center;border-style:dashed;cursor:pointer;min-height:168px;font:inherit;color:inherit}
 .comp-add:hover,.comp-add:focus-visible{border-color:var(--color-accent);background:var(--color-surface-raised)}
-.comp-add-plus{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--color-accent);color:#fff;font-size:var(--text-lg);line-height:1}
+.comp-add-plus{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--color-accent);color:white;font-size:var(--text-lg);line-height:1}
 
 /* Queue card actions: one Edit button and a three-dot menu (2026-12-20). */
 #posts .item .acts{align-items:center;gap:var(--space-2);flex-wrap:nowrap}

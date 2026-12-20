@@ -1,5 +1,19 @@
 # OmniSocial — Changelog
 
+## 2026-12-20: Cleaner actions, drag reorder, competitor cards, one account picker
+
+- Inbox thread: "Mark as done" (or "Reopen") sits at the top, the platform link
+  is gone from the footer, reactions show an emoji, alignment is tidied.
+- Queue cards: one Edit button and a three-dot menu (Copy caption, Change status,
+  Duplicate, Recycle, Add results, Share, Move up/down, Delete). The up/down
+  arrows are gone; the handle drags the card, which follows the pointer while the
+  others slide aside. Outreach, Bio links and Media links use the same menu.
+- Competitors: Top 5 are cards with an "Add another competitor" card at the end;
+  Mixed content shows sample carousel and video cards until accounts connect.
+- Write a post: one "Post to" picker; the account for the main platform is chosen
+  inside it and shown on each selected chip. The separate account field is gone.
+- Contacts, Campaigns, Sites and WhatsApp use one vertical spacing rhythm.
+
 ## 2026-12-20: Seen and status logic, inline account, correct platform links
 
 - Status now reads Unread, Seen, Replied, Closed (same stored values). In the
