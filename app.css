@@ -3766,3 +3766,58 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
 .site-preview-shell{padding:var(--space-4);display:grid;gap:var(--space-3);min-width:0}
 #site-selected-editor .mod-split{gap:var(--space-4);align-items:start}
 #site-selected-editor .mod-split>div>.mod-card+.mod-card{margin-block-start:0}
+
+/* Competitors: carousel and video cards (2026-12-20). */
+.comp-mixed-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);margin-block-end:var(--space-4)}
+.comp-mixed-filter{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.comp-posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-4)}
+.comp-post{display:grid;grid-template-rows:auto 1fr;border:1px solid var(--color-border);border-radius:var(--radius-card,14px);background:var(--color-surface);overflow:hidden;min-width:0}
+.comp-thumb{position:relative;aspect-ratio:4/3;display:flex;align-items:flex-end;justify-content:space-between;padding:var(--space-3);color:#fff}
+.comp-thumb.t0{background:linear-gradient(135deg,#6d28d9,#a78bfa)}
+.comp-thumb.t1{background:linear-gradient(135deg,#0e7490,#67e8f9)}
+.comp-thumb.t2{background:linear-gradient(135deg,#be185d,#f9a8d4)}
+.comp-thumb.t3{background:linear-gradient(135deg,#b45309,#fcd34d)}
+.comp-thumb.t4{background:linear-gradient(135deg,#15803d,#86efac)}
+.comp-fmt{font-size:var(--text-sm);font-weight:var(--weight-semibold);padding:2px 10px;border-radius:999px;background:rgba(0,0,0,.45)}
+.comp-dots{display:flex;gap:4px;align-items:center}
+.comp-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55)}
+.comp-dots i:first-child{background:#fff}
+.comp-play{position:absolute;inset:0;margin:auto;width:48px;height:48px;border-radius:50%;background:rgba(0,0,0,.45)}
+.comp-play::after{content:"";position:absolute;inset:0;margin:auto;width:0;height:0;border-style:solid;border-width:9px 0 9px 15px;border-color:transparent transparent transparent #fff;transform:translateX(2px)}
+.comp-post-body{display:grid;gap:var(--space-1);align-content:start;padding:var(--space-3) var(--space-4) var(--space-4)}
+.comp-post-body>b{font-weight:var(--weight-semibold);overflow-wrap:anywhere}
+.comp-post-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);margin-block-start:var(--space-2)}
+.comp-post-foot .plain{padding-inline:0}
+
+/* Queue reorder by dragging the handle: lifted card follows the pointer, neighbours slide (2026-12-20). */
+#posts .draghandle{touch-action:none;cursor:grab}
+#posts .item.drag-shift{transition:transform var(--duration-base,200ms) var(--ease,ease)}
+#posts .item.dragging{position:relative;z-index:5;opacity:1;cursor:grabbing;box-shadow:0 14px 32px rgba(40,20,90,.28);transform-origin:center;transition:box-shadow var(--duration-base,200ms) var(--ease,ease)}
+#posts.is-reordering{user-select:none;-webkit-user-select:none}
+#posts.is-reordering .item{pointer-events:none}
+@media(prefers-reduced-motion:reduce){#posts .item.drag-shift{transition:none}}
+/* Competitors: Top 5 as cards with an add card at the end (2026-12-20). */
+#comp-top.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-4)}
+.comp-card{position:relative;display:grid;justify-items:start;align-content:start;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-card,14px);background:var(--color-surface);min-width:0;text-align:start}
+.comp-card-main{display:grid;gap:var(--space-1);min-width:0;width:100%}
+.comp-card-main b{overflow-wrap:anywhere}
+.comp-card-plat{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--text-sm);color:var(--color-text-secondary)}
+.comp-rank{justify-self:start;font-size:var(--text-sm);font-weight:var(--weight-semibold);padding:2px 10px;border-radius:999px;background:var(--color-surface-raised);color:var(--color-accent)}
+.comp-card .plain{padding-inline:0}
+.comp-add{justify-items:center;align-content:center;text-align:center;border-style:dashed;cursor:pointer;min-height:168px;font:inherit;color:inherit}
+.comp-add:hover,.comp-add:focus-visible{border-color:var(--color-accent);background:var(--color-surface-raised)}
+.comp-add-plus{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--color-accent);color:#fff;font-size:var(--text-lg);line-height:1}
+
+/* Queue card actions: one Edit button and a three-dot menu (2026-12-20). */
+#posts .item .acts{align-items:center;gap:var(--space-2);flex-wrap:nowrap}
+.item .acts .icon-more{display:inline-grid;place-items:center;width:var(--control-h,40px);min-width:0;padding:0}
+#posts .item .acts .ghost{min-height:var(--control-h,40px)}
+#posts .more-menu button{white-space:nowrap}
+#posts .more-menu button.danger{border-top:1px solid var(--color-border);margin-top:var(--space-1);padding-top:var(--space-3)}
+
+/* Three-dot action menus on every list, and the single account picker in Write a post (2026-12-20). */
+.item .acts{align-items:center}
+.item .acts .icon-more{display:inline-grid;place-items:center;width:var(--control-h,40px);min-width:0;padding:0}
+.more-menu button.danger{border-top:1px solid var(--color-border);margin-top:var(--space-1);padding-top:var(--space-3)}
+.sel-chip-acct{font-size:var(--text-sm);opacity:.85}
+.platform-row-main .row-account{width:auto;max-width:100%;min-height:30px;margin-top:2px;padding:2px 26px 2px 8px;font-size:12px}

@@ -87,9 +87,9 @@ with sync_playwright() as pw:
     open_section(p,'post queue')
     expect(p.locator('#s-queue')).to_be_visible()
     for id,msg in ((longCaption,'The caption is too long'),(longComment,'The first comment is too long')):
-      item(p,id).get_by_role('button',name='Change status').click()
+      item(p,id).get_by_role('button',name='More actions for this post').click(); item(p,id).get_by_role('menuitem',name='Change status').click()
       check_status(p,id,'review')
-      item(p,id).get_by_role('button',name='Change status').click()
+      item(p,id).get_by_role('button',name='More actions for this post').click(); item(p,id).get_by_role('menuitem',name='Change status').click()
       expect(p.locator('#toast')).to_contain_text(msg)
       check_status(p,id,'review')
       select_row(p,id)

@@ -159,7 +159,7 @@
 
   <section id="s-composer" class="section">
     <h2 class="pagetitle">Write a post</h2>
-    <p class="sub">Write the caption, pick the platform and time, then add it to the queue.</p>
+    <p class="sub">Write the caption, pick the accounts and time, then add it to the queue.</p>
     <div class="composer">
       <div>
         <span class="flabel" id="platform-label">Post to</span>
@@ -175,9 +175,8 @@
           </div>
         </div>
         <div class="chips selected-chips" id="platform-chips" role="group" aria-label="Selected accounts"></div>
-        <div class="field mw420" id="account-field"><label class="flabel" for="p-account">Account to post from</label>
-          <select id="p-account" aria-label="Main account to post from"></select>
-          <p class="hintline" id="account-hint"></p></div>
+        <div class="field" id="account-field" hidden><select id="p-account" aria-label="Main account to post from"></select></div>
+        <p class="hintline" id="account-hint"></p>
         <label class="flabel" for="p-text">Caption</label>
         <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="First line: the result. Then the steps or proof."></textarea>
         <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
