@@ -400,9 +400,10 @@
     <div class="toolbar">
       <input id="in-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search inbox" placeholder="Search message, person, or account" data-act="debouncedRender" data-ev="input" data-args='["renderInbox"]'>
       <select id="in-filter" aria-label="Filter by inbox status" data-act="renderInbox" data-ev="change">
-        <option value="">All statuses</option><option value="new">New</option>
-        <option value="read">Read</option><option value="replied">Replied</option>
+        <option value="">All statuses</option><option value="new">Unread</option>
+        <option value="read">Seen</option><option value="replied">Replied</option>
         <option value="closed">Closed</option></select>
+      <button type="button" class="ghost small" data-act="markAllSeen" data-ev="click" data-args='["dm"]'>Mark all seen</button>
       <span class="resultcount" id="in-count" role="status"></span>
     </div>
     <div class="list" id="inbox-list"></div>

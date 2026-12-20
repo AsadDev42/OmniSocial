@@ -1,5 +1,19 @@
 # OmniSocial — Changelog
 
+## 2026-12-20: Seen and status logic, inline account, correct platform links
+
+- Status now reads Unread, Seen, Replied, Closed (same stored values). In the
+  chat they are four one-tap buttons plus "Mark unread"; opening marks Seen,
+  saving a reply marks Replied, removing it goes back to Seen. "Mark all
+  seen" (per platform filter, with undo) sits in both toolbars. Lists show
+  the newest first.
+- The account that received a message is changed inline from a menu in the
+  chat header; the popup is gone.
+- "Open in platform" is per kind: DMs go to the platform's message inbox,
+  comments to where that platform shows comments or notifications. "Copy and
+  open" saves the reply, copies it and opens the right page in one click.
+- `sw.js` cache `omnisocial-v84`.
+
 ## 2026-12-20: Inbox rows open as a chat
 
 - Messages and Comments rows are compact (sender, platform, status, two-line
