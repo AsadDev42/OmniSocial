@@ -718,7 +718,7 @@ function sanitizeStats(v){
     byKey.set(row.platform+"|"+row.date+"|"+row.account.trim().replace(/^@+/,"") /* Cycle 32 (808) */.normalize("NFC").toLowerCase(),row); /* Cycle 25 (663) */}); /* Cycle 14 (380) */
   return [...byKey.values()].slice(0,5000); /* Cycle 34 (842) */}
 const INBOX_LABEL={new:"New",read:"Read",replied:"Replied",closed:"Closed"};
-function sanitizeInbox(v){return dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.message,5000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform)||"",account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */,sender: /* Cycle 19 (520) + Cycle 26 (687) + Cycle 27 (706): link ya sirf @ wala sender naam nahi hai */(linkLikeAccount(_str(x.sender,120))||/^@+$/.test(_str(x.sender,120).trim())||invisibleHandle(_str(x.sender,120))||(_str(x.sender,120).trim().startsWith("@")&&badHandleShape(_str(x.sender,120))))?"":_str(x.sender,120).trim() /* Cycle 32 (808) */ /* Cycle 31 (773) */,message:_str(x.message,5000),reply:_str(x.reply,5000),status:normEnum38(x.status,Object.keys(INBOX_LABEL),"new") /* Cycle 38 (931) */ /* Cycle 25 (654) */,received_at:normDate39(x.received_at)&&normDate39(x.received_at)<=karachiDate()?normDate39(x.received_at):karachiDate() /* Cycle 39 (937) */ /* Cycle 21 (562) */ /* Cycle 18 (489/494) */})).slice(0,5000)); /* Cycle 34 (842) */}
+function sanitizeInbox(v){return dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.message,5000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform)||"",account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */,sender: /* Cycle 19 (520) + Cycle 26 (687) + Cycle 27 (706): link ya sirf @ wala sender naam nahi hai */(linkLikeAccount(_str(x.sender,120))||/^@+$/.test(_str(x.sender,120).trim())||invisibleHandle(_str(x.sender,120))||(_str(x.sender,120).trim().startsWith("@")&&badHandleShape(_str(x.sender,120))))?"":_str(x.sender,120).trim() /* Cycle 32 (808) */ /* Cycle 31 (773) */,message:_str(x.message,5000),reply:_str(x.reply,5000),status:normEnum38(x.status,Object.keys(INBOX_LABEL),"new") /* Cycle 38 (931) */ /* Cycle 25 (654) */,kind:x.kind==="comment"?"comment":"dm",post:_str(x.post,120).trim(),received_at:normDate39(x.received_at)&&normDate39(x.received_at)<=karachiDate()?normDate39(x.received_at):karachiDate() /* Cycle 39 (937) */ /* Cycle 21 (562) */ /* Cycle 18 (489/494) */})).slice(0,5000)); /* Cycle 34 (842) */}
 function sanitizeBio(v){const seenBio=new Set();return _arr(v).slice(0,50000) /* Cycle 34 (842) */ /* Cycle 16 (433) */.filter(x=>x&&typeof x==="object"&&safeBioUrl(x.url)&&safeBioUrl(x.url).length<=500&&hasVisible(_str(x.name,120))) /* Cycle 39 (943) */ /* Cycle 22 (573) + Cycle 30 (753) */ /* Cycle 17 (454): khali naam wala link sync nahi girata */.map((x,i)=>({name:_str(x.name,120).trim() /* Cycle 32 (808) */,url:safeBioUrl(x.url),sort:Number.isFinite(_num(x.sort))?Math.min(100000,Math.max(0,Math.round(_num(x.sort)))):i /* Cycle 23 (613) */})).sort((a,b)=>a.sort-b.sort)
   /* Cycle 27 (704): duplicate link import par pehla rehta hai,
      warna poora sync duplicate par girta tha. Path case asal hai,
@@ -940,7 +940,7 @@ document.getElementById("nav").addEventListener("click",e=>{
   swapSection();
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,assistant:renderAssistant,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),comments:paintCommentsSignIn,campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),comments:()=>{paintCommentsSignIn();renderInbox();},campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
   if(b.dataset.s==="whatsapp"){
     if(cleanWaUrl(store.get("sm-whatsapp-url","")))checkWhatsApp();
     else paintWaStatus("Status not checked. Save a companion URL or choose Check again to test "+WA_DEFAULT_URL+".",null,"unchecked");
@@ -3017,41 +3017,76 @@ function addInbox(){
     message:message,kind:(document.getElementById("in-kind")||{}).value==="comment"?"comment":"dm",reply:"",status:"new",received_at:karachiDate()}); /* Cycle 21 (562) */
   if(!store.set("sm-inbox",inbox)){inbox.shift();return;}
   msgEl.value="";document.getElementById("in-sender").value="";
-  renderInbox();renderNavCounts();toast("Added to inbox");
+  renderInbox();renderNavCounts();toast(inbox[0].kind==="comment"?"Added to Comments":"Added to Messages");
 }
 /* Where each platform lets you send the reply. Public inbox pages only, no account data. */
 const PLATFORM_INBOX={"Instagram":"https://www.instagram.com/direct/inbox/","Facebook Page":"https://business.facebook.com/latest/inbox","Facebook Group":"https://www.facebook.com/messages/","X (Twitter)":"https://x.com/messages","LinkedIn Profile":"https://www.linkedin.com/messaging/","LinkedIn Page":"https://www.linkedin.com/messaging/","YouTube":"https://studio.youtube.com/","TikTok":"https://www.tiktok.com/messages","Threads":"https://www.threads.net/","Pinterest":"https://www.pinterest.com/notifications/","Reddit":"https://www.reddit.com/message/inbox/","WhatsApp Business":"https://web.whatsapp.com/","WhatsApp":"https://web.whatsapp.com/","Telegram Channel":"https://web.telegram.org/","Bluesky":"https://bsky.app/messages","Discord":"https://discord.com/channels/@me"};
-let inboxView="all";
+let inboxView="dm";
 function setInboxView(v){inboxView=["dm","comment"].includes(v)?v:"all";
   document.querySelectorAll('#nav button[data-s="inbox"]').forEach(b=>{const on=(b.dataset.view==="comment")===(inboxView==="comment");
     b.classList.toggle("active",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
   renderInbox();}
-function renderInbox(){
-  const el=document.getElementById("inbox-list");if(!el)return;
-  ["all","dm","comment"].forEach(k=>{const t=document.getElementById("in-tab-"+k);if(t)t.setAttribute("aria-pressed",String(inboxView===k));});
-  const f=(document.getElementById("in-filter")||{}).value||"";
-  const q=searchFold(((document.getElementById("in-search")||{}).value||"").trim()); /* Cycle 26 (682) */
-  const list=inbox.filter(x=>(!f||x.status===f)&&(inboxView==="all"||(inboxView==="comment")===(x.kind==="comment"))
-    &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,INBOX_LABEL[x.status]||"",x.received_at||""]
+/* Messages (direct messages) and Comments are two panes over the same saved inbox, each with a platform rail. */
+const INBOX_PANES={dm:{rail:"inbox-rail",list:"inbox-list",count:"in-count",search:"in-search",filter:"in-filter",noun:["message","messages"]},
+  comment:{rail:"cm-rail",list:"cm-list",count:"cm-count",search:"cm-search",filter:"cm-filter",noun:["comment","comments"]}};
+const inboxPlat={dm:"",comment:""};
+function inboxRailPlatforms(kind){
+  const seen=new Set(inbox.map(x=>x.platform));
+  ["Instagram","Facebook Page","LinkedIn Profile","YouTube","TikTok","X (Twitter)"].forEach(n=>seen.add(n));
+  if(typeof connections!=="undefined")connections.forEach(c=>c.platform&&seen.add(c.platform));
+  if(inboxPlat[kind])seen.add(inboxPlat[kind]);
+  const known=PLATFORM_DEFS.map(d=>d.name).filter(n=>seen.has(n));
+  [...seen].forEach(n=>{if(n&&!known.includes(n))known.push(n);});
+  return known;
+}
+function renderInboxRail(kind){
+  const cfg=INBOX_PANES[kind],rail=document.getElementById(cfg.rail);if(!rail)return;
+  const inView=inbox.filter(x=>(kind==="comment")===(x.kind==="comment"));
+  const cnt=name=>{const rows=name?inView.filter(x=>x.platform===name):inView;return {n:rows.length,fresh:rows.filter(x=>x.status==="new").length};};
+  const btn=(name,label,icon)=>{const c=cnt(name),on=inboxPlat[kind]===name;
+    return `<button type="button" class="inbox-chip${on?" on":""}${c.n?"":" idle"}" aria-pressed="${on}" data-act="setInboxPlatform" data-ev="click" data-args='${esc(JSON.stringify([name,kind]))}'>`
+      +`<span class="inbox-chip-ico" aria-hidden="true">${icon}</span><span class="inbox-chip-name">${esc(label)}</span>`
+      +(c.fresh?`<span class="inbox-chip-n new" title="${c.fresh} new">${c.fresh}</span>`:c.n?`<span class="inbox-chip-n">${c.n}</span>`:"")+`</button>`;};
+  const allIcon='<svg class="plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>';
+  rail.innerHTML=btn("","All platforms",allIcon)+inboxRailPlatforms(kind).map(n=>btn(n,n,platChip(n))).join("");
+}
+function setInboxPlatform(name,kind){
+  kind=kind==="comment"?"comment":"dm";
+  inboxPlat[kind]=inboxPlat[kind]===name?"":String(name||"");
+  const sel=document.getElementById("in-platform");
+  if(kind==="dm"&&inboxPlat.dm&&sel&&[...sel.options].some(o=>o.value===inboxPlat.dm)){sel.value=inboxPlat.dm;sel.dispatchEvent(new Event("change"));}
+  renderInbox();
+}
+function renderInboxPane(kind){
+  const cfg=INBOX_PANES[kind],el=document.getElementById(cfg.list);if(!el)return;
+  renderInboxRail(kind);
+  const f=(document.getElementById(cfg.filter)||{}).value||"",plat=inboxPlat[kind];
+  const q=searchFold(((document.getElementById(cfg.search)||{}).value||"").trim()); /* Cycle 26 (682) */
+  const mine=inbox.filter(x=>(kind==="comment")===(x.kind==="comment"));
+  const list=mine.filter(x=>(!f||x.status===f)&&(!plat||x.platform===plat)
+    &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,x.post||"",INBOX_LABEL[x.status]||"",x.received_at||""]
       .join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)); /* Cycle 18 (492) */
-  const fresh=inbox.filter(x=>x.status==="new").length;
+  const fresh=mine.filter(x=>x.status==="new").length;
   const shownIn=list.slice(0,200); /* Cycle 34 (853) */
-  setCount("in-count",shownIn.length+" / "+plural(inbox.length,"message","messages")
+  setCount(cfg.count,shownIn.length+" / "+plural(mine.length,cfg.noun[0],cfg.noun[1])
     +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?", use search or filters to find the rest":""));
+  const noun=cfg.noun[1];
   el.innerHTML=list.length?shownIn.map(x=>`<div class="item inbox-row${x.status==="new"?" unread":""}">${x.status==="new"?'<span class="unread-dot" title="New"></span>':""}${avaChip(x.sender||x.platform)}<div class="main">
     <div class="meta"><span class="plat-name">${platChip(x.platform)}${esc(x.platform)}${x.account?" — "+esc(x.account):""}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
-    ${x.kind?`<span>${x.kind==="comment"?"Comment":"Direct message"}</span>`:""}<span>${esc(x.received_at)}</span><span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":"ready"}">${INBOX_LABEL[x.status]||esc(x.status)}</span></div>
+    <span>${esc(x.received_at)}</span><span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":"ready"}">${INBOX_LABEL[x.status]||esc(x.status)}</span></div>
+    ${x.post?`<div class="inbox-post">On your post: <b>${esc(x.post)}</b></div>`:""}
     <div class="text">${esc(x.message)}</div>
     ${x.reply?`<div class="desc mt2">My reply: ${esc(x.reply)}</div>`:""}</div>
     <div class="acts">
-      <button type="button" class="plain" data-act="cycleInbox" data-ev="click" data-args='[${numId(x.id)}]'>Change status</button>
-      <button type="button" class="plain" data-act="replyInbox" data-ev="click" data-args='[${numId(x.id)}]'>${x.reply?"Edit reply":"Reply"}</button>${PLATFORM_INBOX[x.platform]?`<a class="plain" href="${PLATFORM_INBOX[x.platform]}" target="_blank" rel="noopener noreferrer">Open in ${esc(x.platform)}</a>`:""}
+      <button type="button" class="plain primary-act" data-act="replyInbox" data-ev="click" data-args='[${numId(x.id)}]'>${x.reply?"Edit reply":"Reply"}</button>
+      <button type="button" class="plain" data-act="cycleInbox" data-ev="click" data-args='[${numId(x.id)}]'>Change status</button>${PLATFORM_INBOX[x.platform]?`<a class="plain" href="${PLATFORM_INBOX[x.platform]}" target="_blank" rel="noopener noreferrer">Open in ${esc(x.platform)}</a>`:""}
       <button type="button" class="plain" data-act="editInboxAccount" data-ev="click" data-args='[${numId(x.id)}]'>Change account</button>
       <button type="button" class="plain danger" data-act="delInbox" data-ev="click" data-args='[${numId(x.id)}]'>Delete</button>
     </div></div>`).join("")
-    :inbox.length?'<div class="empty"><b>No message matches this search or filter.</b> Clear the search, or set the filter to All statuses.</div>'
-    :'<div class="empty"><b>Inbox is empty.</b> New comments and DMs will land here.</div>';
+    :mine.length?`<div class="empty"><b>${plat&&!q&&!f?"No "+noun+" from "+esc(plat)+" yet.":"Nothing matches this search or filter."}</b> ${plat&&!q&&!f?"Pick another platform"+(kind==="dm"?", or open Log a message above to add one.":"."):"Clear the search, pick another platform, or set the filter to All statuses."}</div>`
+    :`<div class="empty"><b>No ${noun} yet.</b> ${kind==="dm"?"Open Log a message above to add a DM. It will show up here by platform.":"Comments on your posts show up here by platform."}</div>`;
 }
+function renderInbox(){renderInboxPane("dm");renderInboxPane("comment");}
 function cycleInbox(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
   const order=["new","read","replied","closed"];
@@ -5013,7 +5048,7 @@ window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId
   }
   const section=document.createElement("section");
   section.id="s-comments";section.className="section";
-  section.innerHTML='<div class="pagehead"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">Read-only: eligible Instagram posts and public YouTube videos. Replies are not sent here. To log comments by hand, use the Messages page.</p></div><button type="button" class="btn" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button></div><div id="comments-sources"></div>';
+  section.innerHTML='<div class="pagehead"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">What people say on your posts, sorted by platform. Write the reply here, then post it on the platform.</p></div><button type="button" class="btn" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button></div><div class="inbox-pane"><div class="inbox-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="inbox-main"><div class="toolbar"><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search comment, person, or post" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><select id="cm-filter" aria-label="Filter comments by status" data-act="renderInbox" data-ev="change"><option value="">All statuses</option><option value="new">New</option><option value="read">Read</option><option value="replied">Replied</option><option value="closed">Closed</option></select><span class="resultcount" id="cm-count" role="status"></span></div><div class="list" id="cm-list"></div></div></div><div id="comments-sources"></div>';
   inbox.after(section);
 })();
 function paintCommentsSignIn(){const b=document.getElementById("comments-signin");if(b)b.hidden=!!backend.token;}
@@ -5023,7 +5058,7 @@ function renderAll(){
   const active=document.querySelector(".section.active");
   const name=active?active.id.replace("s-",""):"dashboard";
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,inbox:renderInbox,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),comments:paintCommentsSignIn,campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),
+    accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,inbox:renderInbox,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),comments:()=>{paintCommentsSignIn();renderInbox();},campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),
     library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[name]||(()=>{}))();
 }
 renderAll();
@@ -5345,7 +5380,7 @@ function notifItems(){
   posts.filter(p=>p.status==="ready").forEach(p=>needs.push({icon:p.platform,title:"Ready to publish: "+p.platform,
     sub:sliceChars(effectiveVariant(p),70),sev:"Ready",cls:"ready",go:"queue"}));
   inbox.filter(x=>x.status==="new").forEach(x=>alerts.push({icon:x.sender||x.platform,
-    title:"New reply from "+(x.sender||x.platform),sub:sliceChars(x.message,70),sev:"New",cls:"review",go:"inbox"}));
+    title:"New reply from "+(x.sender||x.platform),sub:sliceChars(x.message,70),sev:"New",cls:"review",go:x.kind==="comment"?"comments":"inbox"}));
   posts.filter(p=>isOverduePost(p)).forEach(p=>alerts.push({icon:p.platform,title:"Overdue: "+p.platform+" post",
     sub:(p.date||"")+" "+(p.time||"")+" — "+sliceChars(effectiveVariant(p),50),sev:"High",cls:"due",go:"queue"}));
   return {needs,alerts};
@@ -5826,7 +5861,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

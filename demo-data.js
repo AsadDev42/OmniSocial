@@ -129,20 +129,49 @@
       assignee: p[5], history: [] };
   }));
 
-  /* ---- manual inbox (comments and DMs) ---- */
+  /* ---- inbox: direct messages and, per platform, comments on that platform's own posts ---- */
+  /* [platform, account, sender, message, kind, status, day offset, post commented on] */
   var I = [
-    ["Instagram", "brightcafe.lhr", "Loved the reel! Can you share your rates for a monthly package?", "comment", "new", 0],
-    ["Facebook Page", "Nadia Qureshi", "Please send the revised cover today, we are publishing tonight.", "dm", "new", 0],
-    ["Instagram", "fit.with.sana", "How long does a 60 second reel take to edit?", "comment", "new", 0],
-    ["LinkedIn Profile", "Omar Siddiqui", "Interested in a retainer for our agency. Can we talk this week?", "dm", "new", -1],
-    ["YouTube", "TechTalk Karachi", "Great breakdown. Could you do one on captions next?", "comment", "new", -1],
-    ["TikTok", "daily.dua.studio", "Which app do you use for those transitions?", "comment", "replied", -2],
-    ["Instagram", "lahore.eats", "Do you work with restaurants? We need 12 reels a month.", "dm", "replied", -3],
-    ["Facebook Page", "Ahsan Raza", "Thanks, the delivery was on time.", "dm", "done", -5]
+    ["Instagram", "@pixel_2tech", "Nadia Qureshi", "Please send the revised cover today, we are publishing tonight.", "dm", "new", 0, ""],
+    ["Instagram", "@pixel_2tech", "lahore.eats", "Do you work with restaurants? We need 12 reels a month.", "dm", "replied", -3, ""],
+    ["Instagram", "@asadf_creations", "bridal.by.mehwish", "Can you cut our wedding trailer by Friday? We can pay in advance.", "dm", "new", 0, ""],
+    ["Instagram", "@candybra.store", "sweet.tooth.pk", "Is the cake photography package still PKR 15,000?", "dm", "read", -2, ""],
+    ["Facebook Page", "Pixel2Tech", "Ahsan Raza", "Thanks, the delivery was on time.", "dm", "closed", -5, ""],
+    ["Facebook Page", "Pixel2Tech", "Hina Farooq", "Do you edit podcasts too? Two episodes a week.", "dm", "new", -1, ""],
+    ["LinkedIn Profile", "Asad Farooq", "Omar Siddiqui", "Interested in a retainer for our agency. Can we talk this week?", "dm", "new", -1, ""],
+    ["LinkedIn Profile", "Asad Farooq", "Sana Iqbal", "Loved your post on retention. Could we feature you in our newsletter?", "dm", "read", -4, ""],
+    ["YouTube", "@Pixel2Tech", "Kamran Ali", "Business email for sponsorship enquiries?", "dm", "new", -2, ""],
+    ["TikTok", "@pixel2tech", "creators.hub.pk", "We run a creator collective. Want to collaborate on a challenge?", "dm", "read", -3, ""],
+    ["X (Twitter)", "@asadfarooq", "devika.reads", "Can I get your editing checklist as a PDF?", "dm", "new", -1, ""],
+
+    ["Instagram", "@pixel_2tech", "brightcafe.lhr", "Loved the reel! Can you share your rates for a monthly package?", "comment", "new", 0, "Before vs after: the same wedding highlight, graded and cut"],
+    ["Instagram", "@pixel_2tech", "fit.with.sana", "How long does a 60 second reel take to edit?", "comment", "new", 0, "Stop scrolling. This reel explains the hook in 3 seconds"],
+    ["Instagram", "@pixel_2tech", "zainab.films", "That color grade is unreal. Which LUT is this?", "comment", "replied", -1, "Before vs after: the same wedding highlight, graded and cut"],
+    ["Instagram", "@asadf_creations", "umer.visuals", "The transition at 0:12 is so clean 🔥", "comment", "read", -2, "Behind the scenes: editing a wedding highlight"],
+    ["TikTok", "@pixel2tech", "daily.dua.studio", "Which app do you use for those transitions?", "comment", "replied", -2, "3 transitions that look expensive but take two minutes"],
+    ["TikTok", "@pixel2tech", "mariam.edits", "Part 2 please!!", "comment", "new", -1, "3 transitions that look expensive but take two minutes"],
+    ["TikTok", "@pixel2tech", "rafay_k", "Sound design is what makes it. Great work.", "comment", "read", -3, "Sound design in 60 seconds"],
+    ["YouTube", "@Pixel2Tech", "TechTalk Karachi", "Great breakdown. Could you do one on captions next?", "comment", "new", -1, "How to cut a podcast into 10 shorts"],
+    ["YouTube", "@Pixel2Tech", "Bilal Ahmed", "Timestamp 4:30 saved me hours. Thank you.", "comment", "replied", -4, "How to cut a podcast into 10 shorts"],
+    ["YouTube", "@Pixel2Tech", "Areeba S", "Can you share the project file?", "comment", "new", -2, "Full breakdown: captions, pacing and sound design"],
+    ["LinkedIn Profile", "Asad Farooq", "Taha Mirza", "The first 3 seconds point is exactly what we saw in our ad tests.", "comment", "read", -2, "What 5 years of editing taught me about retention"],
+    ["LinkedIn Profile", "Asad Farooq", "Noor Fatima", "Would love a template for the hook checklist.", "comment", "new", -1, "What 5 years of editing taught me about retention"],
+    ["Facebook Page", "Pixel2Tech", "Rabia Khan", "Which cafe is this? We want the same result.", "comment", "new", -1, "Client spotlight: how a Lahore cafe doubled its reel views"],
+    ["Facebook Page", "Pixel2Tech", "Salman Yousuf", "Congratulations to the team!", "comment", "closed", -6, "Client spotlight: how a Lahore cafe doubled its reel views"],
+    ["X (Twitter)", "@asadfarooq", "growthwithfaiz", "Agree. Five openings tested is the minimum.", "comment", "read", -3, "Hot take: your hook matters more than your edit"]
   ];
+  var REPLIES = {
+    "Do you work with restaurants? We need 12 reels a month.": "Yes, restaurants are a big part of our work. I have sent a package outline to your inbox.",
+    "That color grade is unreal. Which LUT is this?": "Thank you! It is a custom grade, I will share a free version in the Library soon.",
+    "Which app do you use for those transitions?": "Premiere Pro, all built from adjustment layers. Part 2 is coming.",
+    "Timestamp 4:30 saved me hours. Thank you.": "Glad it helped, Bilal. Next one covers captions."
+  };
   seed("sm-inbox", I.map(function (m) {
-    return { id: nid(), platform: m[0], account: "", sender: m[1], message: m[2], kind: m[3],
-      reply: m[4] === "replied" ? "Thanks for reaching out. I have sent the details to your inbox." : "", status: m[4], received_at: isoDay(m[5]) };
+    var x = { id: nid(), platform: m[0], account: m[1], sender: m[2], message: m[3], kind: m[4],
+      reply: m[5] === "replied" ? (REPLIES[m[3]] || "Thanks for reaching out. I have sent the details to your inbox.") : "",
+      status: m[5], received_at: isoDay(m[6]) };
+    if (m[7]) x.post = m[7];
+    return x;
   }));
 
   /* ---- brand outreach ---- */

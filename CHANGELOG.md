@@ -1,5 +1,20 @@
 # OmniSocial — Changelog
 
+## 2026-12-20: Messages and Comments as two platform inboxes
+
+- Messages shows direct messages only; Comments is its own page for comments
+  on your posts. Both have a platform rail (icon, name, unread count) that
+  filters the list to one platform; on phones it becomes a scrolling icon
+  strip. Reply, Change status, Open in platform, Change account and Delete are
+  unchanged and appear on every row.
+- Comment rows show the post they were left on. The starter data now has DMs
+  and platform-specific comments for Instagram, TikTok, YouTube, LinkedIn,
+  Facebook and X.
+- Fixed `sanitizeInbox` dropping `kind`, which made every logged comment turn
+  into a message after a reload; it now keeps `kind` and the post title.
+- Notifications for new comments open Comments instead of Messages.
+- `sw.js` cache `omnisocial-v82`.
+
 ## 2026-12-20: Starter workspace, live-style WhatsApp inbox, assistant history rail
 
 - `demo-data.js` (new, loaded before `app.js`) fills an empty workspace with
