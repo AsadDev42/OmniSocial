@@ -3751,3 +3751,18 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
 .chat-foot .plain{padding-inline:0}
 .chat-react .chipbtn{display:inline-flex;align-items:center;gap:var(--space-2)}
 @media(max-width:700px){.chat-head .chat-done{flex:1 1 100%}}
+
+/* Module pages (Contacts, Campaigns, Sites, WhatsApp): one vertical rhythm instead of mixed margins (2026-12-20). */
+#crm-mounted,#camp-mounted,#sites-mounted,#s-whatsapp.active{display:grid;gap:var(--space-4);align-content:start;min-width:0}
+#crm-mounted>*,#camp-mounted>*,#sites-mounted>*,#s-whatsapp>*{margin-block:0}
+#crm-detail,#crm-edit-form,#crm-add-form{display:grid;gap:var(--space-4);align-content:start;min-width:0}
+#crm-detail>*,#crm-edit-form>*,#crm-add-form>*{margin-block:0}
+#crm-detail>.sectitle{margin-block-start:var(--space-2)}
+#crm-back{justify-self:start;padding-inline:0;min-height:0}
+#crm-edit-form>.row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+.site-project-toolbar{align-items:flex-end;gap:var(--space-4)}
+.site-project-picker{display:grid;gap:var(--space-1);min-width:0}
+.site-project-picker label{font-size:var(--text-sm);font-weight:var(--weight-medium)}
+.site-preview-shell{padding:var(--space-4);display:grid;gap:var(--space-3);min-width:0}
+#site-selected-editor .mod-split{gap:var(--space-4);align-items:start}
+#site-selected-editor .mod-split>div>.mod-card+.mod-card{margin-block-start:0}
