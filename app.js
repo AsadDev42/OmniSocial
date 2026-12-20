@@ -4871,7 +4871,7 @@ function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_
 (function buildWhatsappPage(){
   const sec=document.getElementById("s-whatsapp"),mount=document.getElementById("wa-inbox-mount");if(!sec||!mount)return;
   mount.insertAdjacentHTML("beforebegin",'<h2 class="pagetitle"><span class="plat-select-ico wa-title-ico" id="wa-title-ico" aria-hidden="true"></span>WhatsApp</h2>'
-    +'<p class="sub">Read and reply to customer conversations in one shared inbox. Premium add-on.</p>');
+    +'<p class="sub">One shared inbox for every customer conversation.</p>');
   const card=(t,d)=>'<div class="item"><div class="main"><div class="title">'+t+'</div><div class="desc">'+d+'</div></div></div>';
   sec.insertAdjacentHTML("beforeend",
     '<details id="wa-companion" class="wa-companion"><summary>Companion service setup</summary>'
@@ -5920,8 +5920,8 @@ async function applyTryIt(){
       const pop=window.__rowPop===p.name;
       return `<label class="platform-row${on?" on":""}${pop?" pop":""}">
         <input type="checkbox" data-cross="${esc(p.name)}" ${on?"checked":""} aria-label="Post to ${esc(p.name)}">
-        <span class="platform-dot" style="background:${esc(p.color||"#888")}" aria-hidden="true"></span>
-        <span class="platform-row-main"><b class="plat-name">${platChip(p.name)}${esc(p.name)}</b><span>${esc(defaultAccountFor(p.name)||p.who||"")}</span></span>
+        <span class="platform-row-chip" aria-hidden="true">${platChip(p.name)}</span>
+        <span class="platform-row-main"><b>${esc(p.name)}</b><span>${esc(defaultAccountFor(p.name)||p.who||"")}</span></span>
         ${p.name===cur?'<span class="badge review">Main</span>':""}
       </label>`;
     }).join(""):'<p class="hintline">No platform matches that search.</p>';

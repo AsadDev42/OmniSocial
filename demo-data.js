@@ -1,0 +1,366 @@
+/* Starter workspace.
+   Runs before app.js. When this browser has no OmniSocial data yet, it fills every page
+   (queue, calendar, inbox, analytics, WhatsApp, contacts, sites ...) with a realistic studio
+   workspace so no page opens empty. Nothing is sent anywhere.
+   - Only runs when every data store is empty, there is no backend sign-in and it was not
+     turned off. ?demo=0 turns it off, ?demo=reset clears it, ?demo=1 forces it on.
+   - Every record it writes is listed in "sm-demo", so Settings > Starter data can remove
+     exactly those records and leave anything you added yourself. */
+(function () {
+  "use strict";
+  var MANIFEST = "sm-demo", OFF = "sm-demo-off", DAY = 86400000;
+  var ls;
+  try { ls = window.localStorage; ls.getItem("x"); } catch (e) { return; }
+
+  var get = function (k, d) { try { var v = JSON.parse(ls.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  var put = function (k, v) { try { ls.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+
+  /* how each key identifies one of its records */
+  var ID = {
+    "sm-posts": function (x) { return String(x.id); },
+    "sm-outreach": function (x) { return String(x.id); },
+    "sm-inbox": function (x) { return String(x.id); },
+    "sm-competitors": function (x) { return String(x.id); },
+    "sm-assignees": function (x) { return String(x.id); },
+    "sm-bio": function (x) { return x.name + "|" + x.url; },
+    "sm-custom": function (x) { return x.kind + "|" + x.name; },
+    "sm-media": function (x) { return x.name + "|" + x.url; },
+    "sm-stats": function (x) { return [x.date, x.platform, x.account].join("|"); },
+    "sm-ai-chats": function (x) { return String(x.id); },
+    "sm-wa-local-threads": function (x) { return String(x.id); },
+    "sm-wa-saved-replies": function (x) { return String(x.id); },
+    "sm-contacts": function (x) { return String(x.id); },
+    "sm-campaigns": function (x) { return String(x.id); },
+    "sm-sites": function (x) { return String(x.id); },
+    "sm-ideas": function (x) { return String(x.id); },
+    "sm-signatures": function (x) { return String(x.id); },
+    "sm-media-library": function (x) { return String(x.id); }
+  };
+
+  function clearDemo() {
+    var m = get(MANIFEST, null);
+    if (!m || !m.ids) return 0;
+    var removed = 0;
+    Object.keys(m.ids).forEach(function (k) {
+      var list = get(k, null), mine = {};
+      if (!Array.isArray(list)) return;
+      m.ids[k].forEach(function (i) { mine[i] = 1; });
+      var keep = list.filter(function (x) { return !(x && ID[k] && mine[ID[k](x)]); });
+      removed += list.length - keep.length;
+      if (keep.length) put(k, keep); else ls.removeItem(k);
+    });
+    ls.removeItem(MANIFEST);
+    ls.removeItem("sm-competitors-meta");
+    ls.removeItem("sm-wa-thread-meta");
+    return removed;
+  }
+  window.OmniDemoData = {
+    active: function () { return !!get(MANIFEST, null); },
+    clear: function () { var n = clearDemo(); try { ls.setItem(OFF, "1"); } catch (e) {} return n; },
+    restore: function () { try { ls.removeItem(OFF); } catch (e) {} return false; }
+  };
+
+  var q = "";
+  try { q = new URLSearchParams(location.search).get("demo") || ""; } catch (e) {}
+  if (q === "0") { try { ls.setItem(OFF, "1"); } catch (e) {} return; }
+  if (q === "reset") { clearDemo(); try { ls.setItem(OFF, "1"); } catch (e) {} return; }
+  if (ls.getItem(OFF) === "1" && q !== "1") return;
+  if (get(MANIFEST, null)) return;
+  var be = get("sm-backend", null);
+  if (be && (be.url || be.email)) return; /* signed in to a server: show that workspace, not starter data */
+  try { if (window.sessionStorage.getItem("sm-backend-token")) return; } catch (e) {}
+  var EMPTY = ["sm-posts", "sm-outreach", "sm-stats", "sm-inbox", "sm-competitors", "sm-assignees", "sm-bio", "sm-contacts",
+    "sm-campaigns", "sm-sites", "sm-wa-local-threads", "sm-custom", "sm-media"];
+  if (q !== "1") {
+    for (var i = 0; i < EMPTY.length; i++) { var v = get(EMPTY[i], null); if (Array.isArray(v) ? v.length : v) return; }
+  }
+
+  var now = Date.now();
+  var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+  var fmt = null;
+  try { fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }); } catch (e) {}
+  var isoDay = function (n) {
+    var d = new Date(now + n * DAY);
+    if (fmt) return fmt.format(d);
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  };
+  var ago = function (h) { return new Date(now - h * 3600000).toISOString(); };
+  var ids = {};
+  var seed = function (key, list) {
+    var have = get(key, []);
+    ids[key] = list.map(function (x) { return ID[key](x); });
+    put(key, Array.isArray(have) && have.length ? have.concat(list) : list); /* never overwrite records the user added */
+  };
+  var NID = 7770000000000; /* numeric ids: the app keeps ids as numbers */
+  var nid = function () { return ++NID; };
+
+  /* ---- team ---- */
+  var team = [
+    { id: "mhira", name: "Hira Malik", job: "Video editor", email: "hira@pixel2tech.com", phone: "+92 300 5550101", role: "editor" },
+    { id: "musman", name: "Usman Tariq", job: "Social media manager", email: "usman@pixel2tech.com", phone: "+92 321 5550102", role: "admin" },
+    { id: "mzara", name: "Zara Ali", job: "Client reviewer", email: "zara@brightcafe.pk", phone: "", role: "viewer" }
+  ];
+  seed("sm-assignees", team);
+
+  /* ---- posts: two weeks of queue, calendar and history ---- */
+  var P = [
+    ["Instagram", "ready", -1, "19:00", "Before vs after: the same wedding highlight, graded and cut from 6 minutes to 90 seconds.", "mhira"],
+    ["Instagram", "ready", 0, "19:00", "Stop scrolling. This reel explains the hook in 3 seconds.", "mhira"],
+    ["LinkedIn Profile", "review", 0, "09:00", "What 5 years of editing taught me about retention: the first 3 seconds decide everything.", "musman"],
+    ["TikTok", "ready", 1, "20:00", "3 transitions that look expensive but take two minutes in any editor.", "mhira"],
+    ["Facebook Page", "draft", 2, "13:00", "Client spotlight: how a Lahore cafe doubled its reel views in 30 days.", "musman"],
+    ["X (Twitter)", "review", 2, "11:30", "Hot take: your hook matters more than your edit. Test five openings before you polish one.", "musman"],
+    ["YouTube", "ready", 3, "18:00", "Full breakdown: captions, pacing and sound design in one edit.", "mhira"],
+    ["Instagram", "draft", 4, "17:00", "Carousel: 5 mistakes that make your reels feel slow, and the fix for each.", "mhira"],
+    ["Threads", "ready", 5, "12:00", "Posting daily is easier when the queue is full on Sunday night.", "musman"],
+    ["LinkedIn Page", "ready", 6, "10:00", "Pixel2Tech is booking video retainers for January. Three slots left.", "musman"],
+    ["Pinterest", "draft", 8, "15:00", "Colour grading cheat sheet: warm skin tones in three steps.", "mhira"],
+    ["Instagram", "posted", -2, "19:00", "Behind the scenes: editing a 40 minute interview into a 60 second reel.", "mhira"],
+    ["LinkedIn Profile", "posted", -3, "09:00", "We moved every client approval into one inbox. Turnaround dropped from 4 days to 1.", "musman"],
+    ["Facebook Page", "posted", -4, "13:00", "New on the page: monthly content packages for restaurants and cafes.", "musman"],
+    ["YouTube", "posted", -6, "18:00", "How to cut a podcast into ten Shorts in one afternoon.", "mhira"],
+    ["TikTok", "posted", -8, "20:00", "Sound design in 60 seconds: why silence makes your cut hit harder.", "mhira"],
+    ["Instagram", "posted", -10, "19:00", "A day in the studio: from raw footage to a published reel.", "mhira"],
+    ["LinkedIn Profile", "posted", -13, "09:00", "Three things clients ask for in every first call, and how we answer them.", "musman"]
+  ];
+  seed("sm-posts", P.map(function (p, i) {
+    return { id: nid(), order: i + 1, platform: p[0], account: "", date: isoDay(p[2]), time: p[3], status: p[1], text: p[4], media: "",
+      comment: "", recycle: 0, workspace_id: null, workspace_name: "", variants: {}, post_type: "post", timezone: "Asia/Karachi",
+      assignee: p[5], history: [] };
+  }));
+
+  /* ---- manual inbox (comments and DMs) ---- */
+  var I = [
+    ["Instagram", "brightcafe.lhr", "Loved the reel! Can you share your rates for a monthly package?", "comment", "new", 0],
+    ["Facebook Page", "Nadia Qureshi", "Please send the revised cover today, we are publishing tonight.", "dm", "new", 0],
+    ["Instagram", "fit.with.sana", "How long does a 60 second reel take to edit?", "comment", "new", 0],
+    ["LinkedIn Profile", "Omar Siddiqui", "Interested in a retainer for our agency. Can we talk this week?", "dm", "new", -1],
+    ["YouTube", "TechTalk Karachi", "Great breakdown. Could you do one on captions next?", "comment", "new", -1],
+    ["TikTok", "daily.dua.studio", "Which app do you use for those transitions?", "comment", "replied", -2],
+    ["Instagram", "lahore.eats", "Do you work with restaurants? We need 12 reels a month.", "dm", "replied", -3],
+    ["Facebook Page", "Ahsan Raza", "Thanks, the delivery was on time.", "dm", "done", -5]
+  ];
+  seed("sm-inbox", I.map(function (m) {
+    return { id: nid(), platform: m[0], account: "", sender: m[1], message: m[2], kind: m[3],
+      reply: m[4] === "replied" ? "Thanks for reaching out. I have sent the details to your inbox." : "", status: m[4], received_at: isoDay(m[5]) };
+  }));
+
+  /* ---- brand outreach ---- */
+  var O = [
+    ["Kolachi Coffee Roasters", "@pixel_2tech", -9, "closed", "Reels are 40 seconds long and have no captions.", "Signed a 3 month retainer."],
+    ["Zameen Fitness", "@pixel_2tech", -6, "replied", "Feed has no video after October.", "Asked for a sample reel and pricing."],
+    ["Lahore Bridal House", "@asadf_creations", -5, "followup", "Highlights are uploaded as one 8 minute video.", ""],
+    ["Gulberg Dental", "@pixel_2tech", -4, "followup2", "No reels or Shorts on any channel.", ""],
+    ["Bake & Co", "@candybra.store", -3, "sent", "Story highlights are out of date.", ""],
+    ["Fresh Mart", "@pixel_2tech", -1, "sent", "Product videos have no sound design.", ""],
+    ["Iqra Academy", "@asadf_creations", 0, "sent", "Course promo is a static image only.", ""]
+  ];
+  seed("sm-outreach", O.map(function (o) {
+    var d = isoDay(o[2]), sd = { sent: d }, order = ["sent", "followup", "followup2", "replied", "closed"], at = order.indexOf(o[3]);
+    for (var k = 1; k <= at; k++) sd[order[k]] = isoDay(Math.min(0, o[2] + k * 2));
+    return { id: nid(), brand: o[0], from: o[1], date: d, status: o[3], statusDate: sd[o[3]] || d, statusDates: sd,
+      website_issue: o[4], note: "", reply: o[5], next_action: "" };
+  }));
+
+  /* ---- link in bio and library ---- */
+  seed("sm-bio", [
+    { name: "Book a free 15 minute call", url: "https://cal.example.com/pixel2tech", sort: 0 },
+    { name: "Portfolio: wedding and brand films", url: "https://pixel2tech.com/portfolio", sort: 1 },
+    { name: "Monthly content packages", url: "https://pixel2tech.com/pricing", sort: 2 }
+  ]);
+  seed("sm-media", [
+    { name: "Brand kit (logo and colours)", url: "https://drive.example.com/pixel2tech/brand-kit" },
+    { name: "Reel templates", url: "https://drive.example.com/pixel2tech/reel-templates" },
+    { name: "Client feedback tracker", url: "https://docs.example.com/pixel2tech/feedback" }
+  ]);
+  seed("sm-custom", [
+    { kind: "hashtags", name: "Reels growth (mine)", content: "#reels #videoediting #contentcreator #socialmediamarketing #pixel2tech" },
+    { kind: "caption", name: "Client results (mine)", content: "Results from the last 30 days: more watch time, more saves, more enquiries. Link in bio to book a call." },
+    { kind: "cta", name: "Booking CTA (mine)", content: "Want this for your brand? Send us a message and we will plan your first month together." }
+  ]);
+
+  /* ---- AI assistant history ---- */
+  var chat = function (n, title, q1, a1) { return { id: 7770000100 + n, title: title, msgs: [{ role: "user", text: q1 }, { role: "ai", text: a1 }] }; };
+  seed("sm-ai-chats", [
+    chat(3, "What is due today?", "What is due today?", "2 posts are ready: the Instagram reel at 19:00 and the LinkedIn post waiting for review."),
+    chat(2, "Plan my day", "Plan my day", "Start with the overdue Instagram reel, then review the LinkedIn post, then answer the 3 new messages."),
+    chat(1, "Caption ideas for a wedding reel", "Caption ideas for a wedding reel", "Try: 6 minutes became 90 seconds. Here is what we kept, and what we cut.")
+  ]);
+
+  /* ---- WhatsApp inbox ---- */
+  var T = function (id, name, phone, assignee, unread, resolved, takeover, msgs, notes) {
+    var m = msgs.map(function (x, i) {
+      return { id: id + "-m" + (i + 1), conversationId: id, direction: x[0], kind: "text", body: x[1],
+        status: x[0] === "inbound" ? "received" : "local_preview", timestamp: ago(x[2]) };
+    });
+    return { id: id, displayName: name, phone: phone, assignee: assignee, humanTakeover: takeover, resolved: resolved, unreadCount: unread,
+      lastMessageAt: m[m.length - 1].timestamp, whisperNotes: (notes || []).map(function (t, i) { return { id: id + "-n" + i, author: "Owner", text: t, createdAt: ago(1) }; }), messages: m };
+  };
+  seed("sm-wa-local-threads", [
+    T("wa-amina-khan", "Amina Khan", "+92 300 1234567", "Owner", 2, false, false,
+      [["inbound", "Hi, saw your reel. Can you share pricing for monthly content?", 5], ["outbound", "Hi Amina! Packages start at $750 a month for 12 reels. Want a quick call?", 4.5], ["inbound", "Great, can we book a call tomorrow?", 0.4]],
+      ["Wants 12 reels a month, budget around $750."]),
+    T("wa-bilal-traders", "Bilal Traders", "+92 321 7654321", "Usman Tariq", 1, false, false,
+      [["inbound", "Is my order shipped? We need the video by Friday.", 3], ["outbound", "It is in final review. You will get the link today.", 2.5], ["inbound", "Thanks, please send the 9:16 version too.", 1.2]], []),
+    T("wa-nadia-qureshi", "Nadia Qureshi", "+92 333 2223344", "", 1, false, false,
+      [["inbound", "Assalamualaikum, do you edit wedding highlights?", 9]], []),
+    T("wa-kolachi-coffee", "Kolachi Coffee", "+92 300 8889900", "Hira Malik", 0, false, true,
+      [["inbound", "Can you change the music on the second reel?", 20], ["outbound", "Done, sent the new cut. Let us know.", 19], ["inbound", "Perfect, approved.", 18]], ["Client approved reel 2. Invoice next."]),
+    T("wa-iqra-academy", "Iqra Academy", "+92 345 1112233", "Usman Tariq", 0, false, false,
+      [["inbound", "What is the turnaround for a course promo video?", 40], ["outbound", "Usually 3 working days.", 39]], []),
+    T("wa-sara-ahmed", "Sara Ahmed", "+92 312 4445566", "", 0, true, false,
+      [["inbound", "Thank you, the final video looks great.", 96], ["outbound", "Glad you like it. Reach out any time.", 95]], [])
+  ]);
+  seed("sm-wa-saved-replies", [
+    { id: "sr-follow-up", title: "Follow-up check-in", templateName: "follow_up_check_in", body: "Hi, just checking in on this. Reply here whenever you are ready to continue." },
+    { id: "sr-booking-confirm", title: "Booking confirmation", templateName: "appointment_confirm", body: "Your session is confirmed. Reply here if you need to reschedule." },
+    { id: "sr-project-update", title: "Project update", templateName: "project_update", body: "Quick update: your latest draft is ready to review. Let us know what you think." },
+    { id: "sr-pricing", title: "Pricing", templateName: "pricing_info", body: "Our monthly retainers start at $750 for 12 short videos. Want a quick call?" }
+  ]);
+
+  /* ---- contacts (CRM) ---- */
+  var C = function (id, name, email, phone, handle, channel, source, stage, deal, tags, owner, daysAgo, timeline) {
+    return { id: id, name: name, email: email, phone: phone, handle: handle, channel: channel, source: source, stage: stage,
+      optedOut: stage === "opted_out", dealValue: deal, utmSource: "", utmCampaign: "", funnelName: "", tags: tags, owner: owner,
+      createdAt: ago(daysAgo * 24), updatedAt: ago(Math.max(1, daysAgo - 2) * 24 - 5),
+      timeline: timeline.map(function (t, i) { return { at: ago(Math.max(1, daysAgo - i * 2) * 24 - 5), source: t[0], text: t[1] }; }) };
+  };
+  seed("sm-contacts", [
+    C("c-amina-khan", "Amina Khan", "amina@brightcafe.pk", "+92 300 1234567", "", "WhatsApp Business", "WhatsApp Inbox", "qualified", 750, ["whatsapp", "hot"], "Owner", 8, [["WhatsApp", "Asked for monthly pricing"], ["Manual", "Added to Contacts"]]),
+    C("c-bilal-traders", "Bilal Traders", "", "+92 321 7654321", "@bilaltraders", "Instagram", "Manual inbox", "customer", 1800, ["inbox", "retainer"], "Usman Tariq", 30, [["WhatsApp", "Asked for the 9:16 version"], ["Manual", "Signed 2 month retainer"]]),
+    C("c-kolachi-coffee", "Kolachi Coffee Roasters", "hello@kolachicoffee.pk", "+92 300 8889900", "@kolachicoffee", "Instagram", "Brand outreach", "customer", 2400, ["outreach"], "Hira Malik", 21, [["Outreach", "Replied to first message"], ["Manual", "Retainer signed"]]),
+    C("c-zameen-fitness", "Zameen Fitness", "team@zameenfit.pk", "", "@zameenfitness", "Instagram", "Brand outreach", "proposal", 1200, ["outreach", "proposal"], "Owner", 6, [["Outreach", "Asked for a sample reel and pricing"]]),
+    C("c-nadia-qureshi", "Nadia Qureshi", "", "+92 333 2223344", "", "WhatsApp Business", "WhatsApp Inbox", "lead", null, ["wedding"], "", 1, [["WhatsApp", "Asked about wedding highlights"]]),
+    C("c-iqra-academy", "Iqra Academy", "admin@iqra.example", "+92 345 1112233", "", "Website / Funnel", "Lead Magnet Funnel", "lead", 900, ["course"], "Usman Tariq", 3, [["Funnel", "Downloaded the content checklist"]]),
+    C("c-noor-fatima", "Noor Fatima", "noor@example.com", "", "", "Website / Funnel", "Lead Magnet Funnel", "opted_out", null, [], "", 12, [["Manual", "Replied STOP"]])
+  ]);
+
+  /* ---- campaigns ---- */
+  seed("sm-campaigns", [
+    { id: "cmp-q1-lead-offer", name: "Q1 lead offer", status: "approved", channel: "Meta Ads (IG & FB)", objective: "Lead Generation", funnelId: "site-lead-funnel", funnelName: "Lead magnet funnel", destinationUrl: "", currency: "USD", dailyBudget: 25, audience: "Founders 24-45, English", headline: "Get 12 reels edited every month", copy: "Flat pricing, 48 hour turnaround.", cta: "Book now", spend: 180.5, clicks: 412, leads: 19, createdAt: ago(24 * 18), approvedAt: ago(24 * 17) },
+    { id: "cmp-winter-promo", name: "Winter promo (PKR)", status: "pending_approval", channel: "TikTok Ads", objective: "Website Traffic", funnelId: "", funnelName: "", destinationUrl: "https://pixel2tech.com/winter", currency: "PKR", dailyBudget: 3000, audience: "Lahore and Karachi, 18-34", headline: "Winter content bundle", copy: "", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 5) },
+    { id: "cmp-brand-awareness", name: "Studio introduction", status: "draft", channel: "Multi-Channel", objective: "Brand Awareness", funnelId: "", funnelName: "", destinationUrl: "", currency: "AED", dailyBudget: 50, audience: "", headline: "Meet the studio", copy: "Short-form video for agencies.", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 2) }
+  ]);
+
+  /* ---- sites and funnels ---- */
+  var blk = function (id, type, heading, body, cta) { var b = { id: id, type: type, heading: heading, body: body }; if (cta) b.cta = cta; return b; };
+  var page = function (id, title, slug, seo, leads, blocks, extra) {
+    var p = { id: id, title: title, slug: slug, seoDesc: seo, mode: "visual", leads: leads, blocks: blocks, customHtml: "", customCss: "", customJs: "" };
+    if (extra) p.ab = extra; return p;
+  };
+  seed("sm-sites", [
+    { id: "site-lead-funnel", name: "Lead magnet funnel", kind: "funnel", domain: "leads.pixel2tech.com", accent: "#6d28d9", versions: [],
+      pages: [
+        page("pg-optin", "Opt-in", "opt-in", "Free 30 day content checklist", 38, [
+          blk("b1", "hero", "Free 30 day content checklist", "Plan a month of posts in ten minutes.", "Get the checklist"),
+          blk("b2", "features", "What is inside", "30 day calendar | Hook swipe file | Caption templates"),
+          blk("b3", "form", "Send it to me", "Share your email and handle.", "Send request")],
+          { active: "A", variantB: [blk("b1b", "hero", "Stop guessing what to post", "A free 30 day calendar.", "Download now")], notes: { A: "Control", B: "Shorter headline" }, leads: { A: 21, B: 17 } }),
+        page("pg-thanks", "Thank you", "thank-you", "Next steps", 0, [blk("b4", "hero", "You are on the list", "Check your inbox for the checklist.", "See recent work")])] },
+    { id: "site-studio-web", name: "Studio website", kind: "website", domain: "pixel2tech.com", accent: "#0ea5e9", versions: [],
+      pages: [page("pg-home", "Home", "home", "Short-form video for brands", 11, [
+        blk("h1", "hero", "Turn viewers into booked clients", "Weekly short-form edits for brands and creators.", "Book a call"),
+        blk("h2", "pricing", "Monthly retainer from $750", "12 short videos | 4 carousels | Cancel any time", "Get started"),
+        blk("h3", "faq", "Questions", "How fast is delivery? Three working days for most edits.")])] },
+    { id: "site-link-in-bio", name: "Link in bio", kind: "bio", domain: "", accent: "#6d28d9", versions: [],
+      pages: [page("pg-bio", "Bio page", "bio", "Links and recent work", 0, [
+        { id: "bp", type: "bio-profile", heading: "Pixel2Tech", handle: "@pixel_2tech", body: "Short-form video and social content." },
+        { id: "bl", type: "bio-links", heading: "Links", body: "Book a call | https://cal.example.com/pixel2tech\nPortfolio | https://pixel2tech.com/portfolio" }])] }
+  ]);
+
+  /* ---- analytics: 7 accounts x 8 weekly records, so trends, deltas and rankings all have history ---- */
+  var A = [
+    ["Instagram", "@pixel_2tech", 3900, 9.5, 3.4, 0.065, 6],
+    ["Instagram", "@asadf_creations", 2600, 6, 2.8, 0.055, 4],
+    ["LinkedIn Profile", "Asad Farooq", 1700, 5, 3.1, 0.045, 3],
+    ["YouTube", "@Pixel2Tech", 1200, 8.5, 5.2, 0.05, 2],
+    ["TikTok", "@pixel2tech", 900, 11, 6, 0.07, 5],
+    ["Facebook Page", "Pixel2Tech", 3100, 2.5, 1.6, 0.035, 4],
+    ["X (Twitter)", "@asadfarooq", 640, 1.8, 2.2, 0.03, 7]
+  ];
+  var OFFS = [-91, -63, -35, -28, -21, -14, -7, 0], rows = [];
+  A.forEach(function (a, ai) {
+    OFFS.forEach(function (t, ti) {
+      var wob = ((ai * 7 + ti * 5) % 9) - 4;
+      var f = Math.round(a[2] + (t + 91) * a[3] + wob);
+      var r = Math.round(f * a[4] * (0.9 + ((ti * 3 + ai) % 5) * 0.05));
+      rows.push({ date: isoDay(t), platform: a[0], account: a[1], followers: f, reach: r,
+        engagement: Math.round(r * a[5] * (0.92 + ((ti + ai * 2) % 4) * 0.05)), posts_count: Math.max(1, a[6] + ((ti + ai) % 3) - 1), source: "manual" });
+    });
+  });
+  seed("sm-stats", rows);
+
+  /* ---- competitors ---- */
+  var K = [
+    ["Studio Reel Co", "Instagram", "@studioreelco", "https://www.instagram.com/studioreelco/", 18400, 5, "Reel / Short", "Before and after edit in three seconds", ["Before/after edits", "Retention hooks", "Client reels"]],
+    ["Frame & Flow", "TikTok", "@frameandflow", "https://www.tiktok.com/@frameandflow", 52300, 7, "Reel / Short", "One trick, 15 seconds, no intro", ["Quick tutorials", "Transitions", "Sound design"]],
+    ["Agency Ops", "LinkedIn Profile", "Creative Ops", "", 9200, 3, "Carousel", "We reviewed 10 homepages this week", ["Landing page audits", "Agency ops", "Pricing"]],
+    ["Cut Lab", "YouTube", "@cutlab", "https://www.youtube.com/@cutlab", 31800, 1, "Long video", "Full edit breakdown with project files", ["Editing breakdowns", "Gear", "Workflows"]],
+    ["Bright Edits PK", "Facebook Page", "Bright Edits PK", "", 12600, 4, "Post", "Client result of the week", ["Client results", "Offers"]]
+  ];
+  seed("sm-competitors", K.map(function (k) {
+    return { id: nid(), name: k[0], platform: k[1], handle: k[2], url: k[3], followers: k[4], cadence: k[5], format: k[6],
+      topHookNote: k[7], contentPillars: k[8], source: "Manual public note", checkedAt: isoDay(-3) };
+  }));
+  put("sm-competitors-meta", { niche: "Creative & Video Agency", dismissed: ["sug-ig-edit", "sug-li-agency", "sug-tt-creator"] });
+
+  /* ---- ideas, signatures, saved media ---- */
+  var iso = function (h) { return ago(h); };
+  seed("sm-ideas", [
+    { id: "idea-retention", title: "3 editing mistakes that kill retention", channel: "Instagram", notes: "Use a before/after split screen.", stage: "todo", createdAt: iso(72), updatedAt: iso(72) },
+    { id: "idea-client", title: "Client story: cafe doubled its reel views", channel: "Facebook Page", notes: "Ask Kolachi Coffee for a short quote.", stage: "in_progress", createdAt: iso(60), updatedAt: iso(20) },
+    { id: "idea-captions", title: "How we caption a reel in five minutes", channel: "YouTube", notes: "Screen recording, 6 minutes.", stage: "ready", createdAt: iso(120), updatedAt: iso(30) },
+    { id: "idea-pricing", title: "What a monthly retainer includes", channel: "LinkedIn Profile", notes: "Carousel with the three tiers.", stage: "unassigned", createdAt: iso(10), updatedAt: iso(10) }
+  ]);
+  seed("sm-signatures", [
+    { id: "sig-cta", name: "Booking CTA", channel: "", body: "Want this for your brand? Send us a message and we will plan your first month.", createdAt: iso(200) },
+    { id: "sig-follow", name: "Follow line", channel: "Instagram", body: "Follow @pixel_2tech for daily editing tips.", createdAt: iso(200) }
+  ]);
+  var cover = function (c1, c2, t) {
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='" + c1 + "'/><stop offset='1' stop-color='" + c2 + "'/></linearGradient></defs><rect width='320' height='320' fill='url(#g)'/><text x='24' y='284' font-family='Arial' font-size='26' font-weight='700' fill='white'>" + t + "</text></svg>";
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  };
+  seed("sm-media-library", [
+    { id: "media-cover-1", name: "Reel cover: wedding highlight", src: cover("#6d28d9", "#c084fc", "Wedding highlight"), kind: "image", mime: "image/svg+xml", width: 320, height: 320, savedAt: iso(48) },
+    { id: "media-cover-2", name: "Carousel cover: 5 slow-reel mistakes", src: cover("#0ea5e9", "#6366f1", "5 mistakes"), kind: "image", mime: "image/svg+xml", width: 320, height: 320, savedAt: iso(30) },
+    { id: "media-cover-3", name: "Thumbnail: caption breakdown", src: cover("#e11d48", "#f97316", "Caption breakdown"), kind: "image", mime: "image/svg+xml", width: 320, height: 320, savedAt: iso(12) }
+  ]);
+
+  try { ls.removeItem(OFF); } catch (e) {}
+  put(MANIFEST, { at: new Date(now).toISOString(), ids: ids });
+  try { ls.setItem("sm-demo-toast", "1"); } catch (e) {}
+  try { if (q === "1" && history.replaceState) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+})();
+
+/* Settings > Starter data: remove or bring back the starter workspace */
+(function () {
+  "use strict";
+  var D = window.OmniDemoData;
+  if (!D) return;
+  function paint() {
+    var sec = document.getElementById("s-settings");
+    if (!sec || document.getElementById("starter-data-card")) return;
+    var on = D.active(), card = document.createElement("div");
+    card.className = "panel"; card.id = "starter-data-card";
+    var h = document.createElement("h3"); h.textContent = "Starter data";
+    var p = document.createElement("p"); p.className = "hintline";
+    p.textContent = on
+      ? "This workspace was filled with sample posts, messages, analytics and contacts so every page has something to show. Remove them when you are ready to use your own. Anything you added yourself stays."
+      : "Sample posts, messages, analytics and contacts are not loaded. Load them to see every page filled in.";
+    var b = document.createElement("button"); b.type = "button"; b.className = on ? "ghost" : "btn"; b.id = "starter-data-btn";
+    b.textContent = on ? "Remove starter data" : "Load starter data";
+    b.addEventListener("click", function () {
+      if (on) { D.clear(); location.reload(); }
+      else { D.restore(); location.search = "?demo=1"; }
+    });
+    card.appendChild(h); card.appendChild(p); card.appendChild(b); sec.appendChild(card);
+  }
+  function toastOnce() {
+    try {
+      if (localStorage.getItem("sm-demo-toast") !== "1") return;
+      localStorage.removeItem("sm-demo-toast");
+      if (typeof window.toast === "function") window.toast("Sample workspace loaded. Remove it any time in Settings, Starter data.");
+    } catch (e) {}
+  }
+  window.addEventListener("load", function () { paint(); setTimeout(toastOnce, 900); });
+})();

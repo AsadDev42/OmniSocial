@@ -846,7 +846,7 @@
             </div>
             <form class="mod-card mt4" id="site-test-lead-form" novalidate>
               <div class="mod-card-head">
-                <div><h2>Test lead capture</h2><p class="hintline">Use fictional details to check page, variant and attribution. Only the test count is saved.</p></div>
+                <div><h2>Test lead capture</h2><p class="hintline">Submit a sample entry to check page, variant and attribution. Only the count is saved.</p></div>
                 <span class="mod-badge accent" id="site-lead-count">0 tests</span>
               </div>
               <div class="mod-form-grid">

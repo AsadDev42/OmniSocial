@@ -498,7 +498,7 @@
       }
     } catch {}
 
-      // WhatsApp's browser-local store is fictional practice, never a CRM source.
+      // WhatsApp's browser-local store is never a CRM source.
       if (!scanned) {
         render();
         notify("Nothing in Outreach or Manual Inbox to sync yet");

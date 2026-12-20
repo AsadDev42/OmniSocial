@@ -10,6 +10,7 @@
   const $ = id => document.getElementById(id);
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const uid = () => "comp" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const analyticsSource = src => ({ manual: "Manual entry", mcp: "Connected account", api: "Connected account", bulkpublish: "Bulk publish", "upload-post": "Upload-Post", postfast: "PostFast" }[String(src || "")] || "Manual entry");
 
   const FORMAT_TO_TYPE = {
     "Reel / Short": "reel",
