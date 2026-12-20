@@ -3741,3 +3741,13 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
 .toolbar .ghost.small{flex:none}
 @media(max-width:640px){.chat-send{flex-direction:column}.chat-send>*{width:100%}}
 .chat-compose{flex-direction:column;align-items:stretch}
+
+/* Inbox thread view: Mark as done button, aligned header and footer, emoji reactions (2026-12-20). */
+.chat-head .chat-back{padding-inline:0;min-width:0}
+.chat-head .chat-done{flex:none;white-space:nowrap}
+.chat-sub{flex-wrap:wrap;row-gap:var(--space-1)}
+.chat>.hintline{margin:0}
+.chat-foot{align-items:center;gap:var(--space-5)}
+.chat-foot .plain{padding-inline:0}
+.chat-react .chipbtn{display:inline-flex;align-items:center;gap:var(--space-2)}
+@media(max-width:700px){.chat-head .chat-done{flex:1 1 100%}}
