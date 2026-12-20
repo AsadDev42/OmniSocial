@@ -718,7 +718,7 @@ function sanitizeStats(v){
     byKey.set(row.platform+"|"+row.date+"|"+row.account.trim().replace(/^@+/,"") /* Cycle 32 (808) */.normalize("NFC").toLowerCase(),row); /* Cycle 25 (663) */}); /* Cycle 14 (380) */
   return [...byKey.values()].slice(0,5000); /* Cycle 34 (842) */}
 const INBOX_LABEL={new:"New",read:"Read",replied:"Replied",closed:"Closed"};
-function sanitizeInbox(v){return dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.message,5000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform)||"",account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */,sender: /* Cycle 19 (520) + Cycle 26 (687) + Cycle 27 (706): link ya sirf @ wala sender naam nahi hai */(linkLikeAccount(_str(x.sender,120))||/^@+$/.test(_str(x.sender,120).trim())||invisibleHandle(_str(x.sender,120))||(_str(x.sender,120).trim().startsWith("@")&&badHandleShape(_str(x.sender,120))))?"":_str(x.sender,120).trim() /* Cycle 32 (808) */ /* Cycle 31 (773) */,message:_str(x.message,5000),reply:_str(x.reply,5000),status:normEnum38(x.status,Object.keys(INBOX_LABEL),"new") /* Cycle 38 (931) */ /* Cycle 25 (654) */,kind:x.kind==="comment"?"comment":"dm",post:_str(x.post,120).trim(),received_at:normDate39(x.received_at)&&normDate39(x.received_at)<=karachiDate()?normDate39(x.received_at):karachiDate() /* Cycle 39 (937) */ /* Cycle 21 (562) */ /* Cycle 18 (489/494) */})).slice(0,5000)); /* Cycle 34 (842) */}
+function sanitizeInbox(v){return dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.message,5000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform)||"",account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */,sender: /* Cycle 19 (520) + Cycle 26 (687) + Cycle 27 (706): link ya sirf @ wala sender naam nahi hai */(linkLikeAccount(_str(x.sender,120))||/^@+$/.test(_str(x.sender,120).trim())||invisibleHandle(_str(x.sender,120))||(_str(x.sender,120).trim().startsWith("@")&&badHandleShape(_str(x.sender,120))))?"":_str(x.sender,120).trim() /* Cycle 32 (808) */ /* Cycle 31 (773) */,message:_str(x.message,5000),reply:_str(x.reply,5000),status:normEnum38(x.status,Object.keys(INBOX_LABEL),"new") /* Cycle 38 (931) */ /* Cycle 25 (654) */,kind:x.kind==="comment"?"comment":"dm",post:_str(x.post,120).trim(),reaction:_str(x.reaction,20).trim(),received_at:normDate39(x.received_at)&&normDate39(x.received_at)<=karachiDate()?normDate39(x.received_at):karachiDate() /* Cycle 39 (937) */ /* Cycle 21 (562) */ /* Cycle 18 (489/494) */})).slice(0,5000)); /* Cycle 34 (842) */}
 function sanitizeBio(v){const seenBio=new Set();return _arr(v).slice(0,50000) /* Cycle 34 (842) */ /* Cycle 16 (433) */.filter(x=>x&&typeof x==="object"&&safeBioUrl(x.url)&&safeBioUrl(x.url).length<=500&&hasVisible(_str(x.name,120))) /* Cycle 39 (943) */ /* Cycle 22 (573) + Cycle 30 (753) */ /* Cycle 17 (454): khali naam wala link sync nahi girata */.map((x,i)=>({name:_str(x.name,120).trim() /* Cycle 32 (808) */,url:safeBioUrl(x.url),sort:Number.isFinite(_num(x.sort))?Math.min(100000,Math.max(0,Math.round(_num(x.sort)))):i /* Cycle 23 (613) */})).sort((a,b)=>a.sort-b.sort)
   /* Cycle 27 (704): duplicate link import par pehla rehta hai,
      warna poora sync duplicate par girta tha. Path case asal hai,
@@ -3053,13 +3053,72 @@ function renderInboxRail(kind){
 function setInboxPlatform(name,kind){
   kind=kind==="comment"?"comment":"dm";
   inboxPlat[kind]=inboxPlat[kind]===name?"":String(name||"");
+  inboxOpen[kind]=null;
   const sel=document.getElementById("in-platform");
   if(kind==="dm"&&inboxPlat.dm&&sel&&[...sel.options].some(o=>o.value===inboxPlat.dm)){sel.value=inboxPlat.dm;sel.dispatchEvent(new Event("change"));}
   renderInbox();
 }
+/* Reactions each platform really offers on a comment; platforms not listed have none. */
+const _FB=[["like","Like"],["love","Love"],["care","Care"],["haha","Haha"],["wow","Wow"],["sad","Sad"],["angry","Angry"]];
+const _LI=[["like","Like"],["celebrate","Celebrate"],["support","Support"],["love","Love"],["insightful","Insightful"],["funny","Funny"]];
+const _LK=[["like","Like"]];
+const PLATFORM_REACTIONS={"Instagram":_LK,"Facebook Page":_FB,"Facebook Group":_FB,"LinkedIn Profile":_LI,"LinkedIn Page":_LI,
+  "YouTube":[["like","Like"],["dislike","Dislike"],["heart","Heart"]],"TikTok":_LK,"X (Twitter)":_LK,"Threads":_LK,"Bluesky":_LK,"Mastodon":[["fav","Favourite"]],
+  "Reddit":[["up","Upvote"],["down","Downvote"]],"Pinterest":[["love","Love"],["idea","Good idea"],["wow","Wow"],["thanks","Thanks"],["haha","Haha"]]};
+const reactionLabel=(platform,key)=>((PLATFORM_REACTIONS[platform]||[]).find(r=>r[0]===key)||[])[1]||"";
+const inboxOpen={dm:null,comment:null};
+const MONTHS_SHORT=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function inboxWhen(d){const t=karachiDate();if(!d)return "";if(d===t)return "Today";if(d===addDaysISO(t,-1))return "Yesterday";
+  return MONTHS_SHORT[+d.slice(5,7)-1]+" "+(+d.slice(8,10))+(d.slice(0,4)!==t.slice(0,4)?", "+d.slice(0,4):"");}
+const inboxBadge=x=>`<span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":x.status==="new"?"ready":"draft"}">${INBOX_LABEL[x.status]||esc(x.status)}</span>`;
+function inboxRowHTML(x,kind){
+  const re=kind==="comment"?reactionLabel(x.platform,x.reaction):"";
+  return `<button type="button" class="inbox-item${x.status==="new"?" unread":""}" data-id="${numId(x.id)}" data-act="openInboxChat" data-ev="click" data-args='[${numId(x.id)},"${kind}"]' aria-label="Open conversation with ${esc(x.sender||x.platform)}">
+    <span class="inbox-item-ava">${avaChip(x.sender||x.platform)}</span>
+    <span class="inbox-item-main">
+      <span class="inbox-item-top"><b>${esc(x.sender||"Unknown sender")}</b><span class="inbox-item-when">${esc(inboxWhen(x.received_at))}</span></span>
+      <span class="inbox-item-sub">${platChip(x.platform)}<span>${esc(x.platform)}${x.account?" · "+esc(x.account):""}</span>${inboxBadge(x)}${re?`<span class="inbox-item-react">You: ${esc(re)}</span>`:""}</span>
+      ${x.post?`<span class="inbox-item-post">On: ${esc(x.post)}</span>`:""}
+      <span class="inbox-item-text">${esc(x.message)}</span>
+      ${x.reply?`<span class="inbox-item-reply">You: ${esc(x.reply)}</span>`:""}
+    </span></button>`;
+}
+function inboxChatHTML(x,kind){
+  const id=numId(x.id),reacts=kind==="comment"?(PLATFORM_REACTIONS[x.platform]||[]):[],link=PLATFORM_INBOX[x.platform];
+  return `<div class="chat">
+    <div class="chat-head">
+      <button type="button" class="plain chat-back" data-act="closeInboxChat" data-ev="click" data-args='["${kind}"]'>Back</button>
+      ${avaChip(x.sender||x.platform)}
+      <div class="chat-who"><h3 id="chat-title-${kind}" tabindex="-1">${esc(x.sender||"Unknown sender")}</h3>
+        <span class="chat-sub">${platChip(x.platform)}<span>${esc(x.platform)}${x.account?" · "+esc(x.account):""}</span></span></div>
+      <select class="chat-status" aria-label="Status" data-act="setInboxStatus" data-ev="change" data-args='[${id},"$this"]'>${Object.keys(INBOX_LABEL).map(k=>`<option value="${k}"${x.status===k?" selected":""}>${INBOX_LABEL[k]}</option>`).join("")}</select>
+    </div>
+    <div class="chat-body">
+      ${x.post?`<div class="chat-context">${kind==="comment"?"Comment on your post":"About"}: <b>${esc(x.post)}</b></div>`:""}
+      <div class="bubble in"><p>${esc(x.message)}</p><span class="bubble-meta">${esc(x.sender||"Unknown sender")} · ${esc(inboxWhen(x.received_at))}</span></div>
+      ${x.reply?`<div class="bubble out"><p>${esc(x.reply)}</p><span class="bubble-meta">You · saved
+        <button type="button" class="plain small" data-act="editInboxReply" data-ev="click" data-args='[${id},"${kind}"]'>Edit</button>
+        <button type="button" class="plain small danger" data-act="clearInboxReply" data-ev="click" data-args='[${id}]'>Remove</button></span></div>`:""}
+    </div>
+    ${reacts.length?`<div class="chat-react" role="group" aria-label="React to this comment"><span class="chat-react-label">React on ${esc(x.platform)}</span>${reacts.map(r=>`<button type="button" class="chipbtn" aria-pressed="${x.reaction===r[0]}" data-act="setInboxReaction" data-ev="click" data-args='[${id},"${r[0]}"]'>${r[1]}</button>`).join("")}</div>`:""}
+    <div class="chat-compose">
+      <textarea id="chat-reply-${kind}" rows="2" autocomplete="off" aria-label="Your reply" placeholder="Write a reply"></textarea>
+      <button type="button" class="btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}"]'>Save and copy</button>
+    </div>
+    <p class="hintline">Replies are saved here and copied. Paste it on ${esc(x.platform)} to send.</p>
+    <div class="chat-foot">${link?`<a class="plain" href="${link}" target="_blank" rel="noopener noreferrer">Open in ${esc(x.platform)}</a>`:""}
+      <button type="button" class="plain" data-act="editInboxAccount" data-ev="click" data-args='[${id}]'>Change account</button>
+      <button type="button" class="plain danger" data-act="delInbox" data-ev="click" data-args='[${id}]'>Delete</button></div>
+  </div>`;
+}
 function renderInboxPane(kind){
   const cfg=INBOX_PANES[kind],el=document.getElementById(cfg.list);if(!el)return;
   renderInboxRail(kind);
+  const bar=(document.getElementById(cfg.search)||{}).closest?document.getElementById(cfg.search).closest(".toolbar"):null;
+  const open=inboxOpen[kind]!=null?inbox.find(y=>y.id===inboxOpen[kind]&&(kind==="comment")===(y.kind==="comment")):null;
+  if(!open)inboxOpen[kind]=null;
+  if(bar)bar.hidden=!!open;
+  if(open){el.innerHTML=inboxChatHTML(open,kind);const b=el.querySelector(".chat-body");if(b)b.scrollTop=b.scrollHeight;return;}
   const f=(document.getElementById(cfg.filter)||{}).value||"",plat=inboxPlat[kind];
   const q=searchFold(((document.getElementById(cfg.search)||{}).value||"").trim()); /* Cycle 26 (682) */
   const mine=inbox.filter(x=>(kind==="comment")===(x.kind==="comment"));
@@ -3071,20 +3130,56 @@ function renderInboxPane(kind){
   setCount(cfg.count,shownIn.length+" / "+plural(mine.length,cfg.noun[0],cfg.noun[1])
     +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?", use search or filters to find the rest":""));
   const noun=cfg.noun[1];
-  el.innerHTML=list.length?shownIn.map(x=>`<div class="item inbox-row${x.status==="new"?" unread":""}">${x.status==="new"?'<span class="unread-dot" title="New"></span>':""}${avaChip(x.sender||x.platform)}<div class="main">
-    <div class="meta"><span class="plat-name">${platChip(x.platform)}${esc(x.platform)}${x.account?" — "+esc(x.account):""}</span>${x.sender?`<span>${esc(x.sender)}</span>`:""}
-    <span>${esc(x.received_at)}</span><span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":"ready"}">${INBOX_LABEL[x.status]||esc(x.status)}</span></div>
-    ${x.post?`<div class="inbox-post">On your post: <b>${esc(x.post)}</b></div>`:""}
-    <div class="text">${esc(x.message)}</div>
-    ${x.reply?`<div class="desc mt2">My reply: ${esc(x.reply)}</div>`:""}</div>
-    <div class="acts">
-      <button type="button" class="plain primary-act" data-act="replyInbox" data-ev="click" data-args='[${numId(x.id)}]'>${x.reply?"Edit reply":"Reply"}</button>
-      <button type="button" class="plain" data-act="cycleInbox" data-ev="click" data-args='[${numId(x.id)}]'>Change status</button>${PLATFORM_INBOX[x.platform]?`<a class="plain" href="${PLATFORM_INBOX[x.platform]}" target="_blank" rel="noopener noreferrer">Open in ${esc(x.platform)}</a>`:""}
-      <button type="button" class="plain" data-act="editInboxAccount" data-ev="click" data-args='[${numId(x.id)}]'>Change account</button>
-      <button type="button" class="plain danger" data-act="delInbox" data-ev="click" data-args='[${numId(x.id)}]'>Delete</button>
-    </div></div>`).join("")
+  el.innerHTML=list.length?shownIn.map(x=>inboxRowHTML(x,kind)).join("")
     :mine.length?`<div class="empty"><b>${plat&&!q&&!f?"No "+noun+" from "+esc(plat)+" yet.":"Nothing matches this search or filter."}</b> ${plat&&!q&&!f?"Pick another platform"+(kind==="dm"?", or open Log a message above to add one.":"."):"Clear the search, pick another platform, or set the filter to All statuses."}</div>`
     :`<div class="empty"><b>No ${noun} yet.</b> ${kind==="dm"?"Open Log a message above to add a DM. It will show up here by platform.":"Comments on your posts show up here by platform."}</div>`;
+}
+function openInboxChat(id,kind){
+  kind=kind==="comment"?"comment":"dm";
+  const x=inbox.find(y=>y.id===id);if(!x)return;
+  inboxOpen[kind]=id;
+  if(x.status==="new"){x.status="read";if(!store.set("sm-inbox",inbox)){x.status="new";}else renderNavCounts();}
+  renderInbox();
+  const t=document.getElementById("chat-title-"+kind);if(t)t.focus();
+}
+function closeInboxChat(kind){
+  kind=kind==="comment"?"comment":"dm";const id=inboxOpen[kind];inboxOpen[kind]=null;renderInbox();
+  const b=id!=null?document.querySelector('#'+INBOX_PANES[kind].list+' [data-id="'+numId(id)+'"]'):null;if(b)b.focus();
+}
+function setInboxStatus(id,el){
+  const x=inbox.find(y=>y.id===id);if(!x)return;
+  const v=el&&el.value;if(!INBOX_LABEL[v])return;
+  const before=x.status;x.status=v;
+  if(!store.set("sm-inbox",inbox)){x.status=before;renderInbox();return;}
+  renderInbox();renderNavCounts();toast("Marked "+INBOX_LABEL[v].toLowerCase());
+}
+function setInboxReaction(id,key){
+  const x=inbox.find(y=>y.id===id);if(!x||!reactionLabel(x.platform,key))return;
+  const before=x.reaction||"";x.reaction=before===key?"":key;
+  if(!store.set("sm-inbox",inbox)){x.reaction=before;return;}
+  renderInbox();toast(x.reaction?"Reacted: "+reactionLabel(x.platform,key)+". Do the same on "+x.platform+".":"Reaction removed");
+}
+function editInboxReply(id,kind){
+  const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!x||!ta)return;
+  ta.value=x.reply||"";ta.focus();
+}
+function clearInboxReply(id){
+  const x=inbox.find(y=>y.id===id);if(!x||!x.reply)return;
+  const before={reply:x.reply,status:x.status};x.reply="";if(x.status==="replied")x.status="read";
+  if(!store.set("sm-inbox",inbox)){x.reply=before.reply;x.status=before.status;return;}
+  renderInbox();renderNavCounts();toast("Reply removed");
+}
+function saveInboxReply(id,kind){
+  const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!x||!ta)return;
+  const reply=ta.value;
+  if(!hasVisible(reply))return toast("Write your reply first");
+  if(charCount(preserveText(reply))>5000)return toast("Keep the reply within 5,000 characters. Nothing was saved."); /* Cycle 18 (490) */
+  if(hasBadChars(reply))return toast("The reply contains hidden control characters. Paste plain text. Nothing was saved."); /* Cycle 36 (878) */
+  const before={reply:x.reply,status:x.status};
+  x.reply=preserveText(reply);x.status="replied";
+  if(!store.set("sm-inbox",inbox)){x.reply=before.reply;x.status=before.status;return;}
+  renderInbox();renderNavCounts();
+  copyText(x.reply,"Reply saved and copied. Paste it on "+x.platform+".");
 }
 function renderInbox(){renderInboxPane("dm");renderInboxPane("comment");}
 function cycleInbox(id){
@@ -5861,7 +5956,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,setInboxStatus,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
