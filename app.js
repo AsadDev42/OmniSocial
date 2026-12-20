@@ -717,7 +717,7 @@ function sanitizeStats(v){
     const row={date:normDate39(x.date),platform:resolvePlatform(x.platform) /* Cycle 39 (937) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */followers:cap(x.followers,1000000000000),reach:cap(x.reach,1000000000000),engagement:cap(x.engagement,1000000000000),posts_count:cap(x.posts_count??x.posts,1000000000),source:normEnum38(x.source,["manual","mcp","bulkpublish","upload-post","postfast","api"],"manual") /* Cycle 38 (931) + Cycle 39 (939) */};
     byKey.set(row.platform+"|"+row.date+"|"+row.account.trim().replace(/^@+/,"") /* Cycle 32 (808) */.normalize("NFC").toLowerCase(),row); /* Cycle 25 (663) */}); /* Cycle 14 (380) */
   return [...byKey.values()].slice(0,5000); /* Cycle 34 (842) */}
-const INBOX_LABEL={new:"Unread",read:"Seen",replied:"Replied",closed:"Closed"};
+const INBOX_LABEL={new:"Unread",read:"Seen",replied:"Replied",closed:"Done"};
 function sanitizeInbox(v){return dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.message,5000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform)||"",account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */,sender: /* Cycle 19 (520) + Cycle 26 (687) + Cycle 27 (706): link ya sirf @ wala sender naam nahi hai */(linkLikeAccount(_str(x.sender,120))||/^@+$/.test(_str(x.sender,120).trim())||invisibleHandle(_str(x.sender,120))||(_str(x.sender,120).trim().startsWith("@")&&badHandleShape(_str(x.sender,120))))?"":_str(x.sender,120).trim() /* Cycle 32 (808) */ /* Cycle 31 (773) */,message:_str(x.message,5000),reply:_str(x.reply,5000),status:normEnum38(x.status,Object.keys(INBOX_LABEL),"new") /* Cycle 38 (931) */ /* Cycle 25 (654) */,kind:x.kind==="comment"?"comment":"dm",post:_str(x.post,120).trim(),reaction:_str(x.reaction,20).trim(),received_at:normDate39(x.received_at)&&normDate39(x.received_at)<=karachiDate()?normDate39(x.received_at):karachiDate() /* Cycle 39 (937) */ /* Cycle 21 (562) */ /* Cycle 18 (489/494) */})).slice(0,5000)); /* Cycle 34 (842) */}
 function sanitizeBio(v){const seenBio=new Set();return _arr(v).slice(0,50000) /* Cycle 34 (842) */ /* Cycle 16 (433) */.filter(x=>x&&typeof x==="object"&&safeBioUrl(x.url)&&safeBioUrl(x.url).length<=500&&hasVisible(_str(x.name,120))) /* Cycle 39 (943) */ /* Cycle 22 (573) + Cycle 30 (753) */ /* Cycle 17 (454): khali naam wala link sync nahi girata */.map((x,i)=>({name:_str(x.name,120).trim() /* Cycle 32 (808) */,url:safeBioUrl(x.url),sort:Number.isFinite(_num(x.sort))?Math.min(100000,Math.max(0,Math.round(_num(x.sort)))):i /* Cycle 23 (613) */})).sort((a,b)=>a.sort-b.sort)
   /* Cycle 27 (704): duplicate link import par pehla rehta hai,
@@ -978,13 +978,18 @@ function applyInviteHash(){
 }
 window.addEventListener("hashchange",()=>{if(!applyInviteHash())openSection(location.hash.slice(1));});
 
+/* One three-dot menu for the secondary actions of a row. items: [label, action, args JSON, danger?] */
+function kebabMenu(label,items){
+  return `<button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" title="More actions" data-act="toggleMore" data-ev="click" data-args='["$this",0]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
+    <div class="more-menu" role="menu" hidden>${items.map(i=>`<button type="button" role="menuitem"${i[3]?' class="danger"':""} data-act="${i[1]}" data-ev="click" data-args='${i[2]}'>${esc(i[0])}</button>`).join("")}</div>`;
+}
 function postHTML(p,selectable){
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy mein hai. */
   const effText=effectiveVariant(p); /* Cycle 32 (810): card wahi dikhata hai jo publish hogi */
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (full caption in Edit or Copy)":effText;
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
-  return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" draggable="true" title="Drag to reorder, or use the up/down buttons" aria-hidden="true">⠿</span><div class="main">
+  return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" title="Drag to reorder" aria-hidden="true">⠿</span><div class="main">
     <div class="meta">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date set")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
@@ -994,20 +999,18 @@ function postHTML(p,selectable){
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(h.what)).join("<br>")}</details>`:""}
     ${safeUrl(p.media)?`<div class="meta mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
   </div><div class="acts">
-    <button type="button" class="plain" aria-label="Move up in queue" title="Up" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>↑</button>
-    <button type="button" class="plain" aria-label="Move down in queue" title="Down" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>↓</button>
-    <button type="button" class="plain" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>Copy</button>
-    <button type="button" class="plain" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>Edit</button>
-    <button type="button" class="plain" data-fkey="post-status-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>Change status</button>
-    <button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'>More</button>
+    <button type="button" class="ghost" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>Edit</button>
+    <button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for this post" title="More actions" data-fkey="post-more-${numId(p.id)}" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
     <div class="more-menu" role="menu" hidden>
-      <button type="button" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
-      <button type="button" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Recycle</button>
-      <button type="button" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Add results (reach/saves/clicks)</button>
-      <button type="button" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client (share link)</button>
-      <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
-      <button type="button" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
-      <button type="button" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>
+      <button type="button" role="menuitem" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>Copy caption</button>
+      <button type="button" role="menuitem" data-fkey="post-more-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>Change status</button>
+      <button type="button" role="menuitem" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
+      <button type="button" role="menuitem" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Recycle</button>
+      <button type="button" role="menuitem" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Add results (reach/saves/clicks)</button>
+      <button type="button" role="menuitem" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client (share link)</button>
+      <button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
+      <button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
+      <button type="button" role="menuitem" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>
     </div>
   </div></div>`;
 }
@@ -1274,20 +1277,46 @@ function renderPosts(){
 let dragPostId=null,recycleOnly=false;
 function toggleRecycleOnly(){recycleOnly=!recycleOnly;const b=document.getElementById("q-recycle-btn");if(b)b.setAttribute("aria-pressed",String(recycleOnly));renderPosts();}
 async function stopAllRecycle(){const n=posts.filter(p=>p.recycle).length;if(!n)return toast("No recurring posts");if(!(await askConfirm("Stop "+n+" recurring post series? The posts will stay; only recycling will stop.")))return;const snap=JSON.parse(JSON.stringify(posts));posts.forEach(p=>{if(p.recycle){p.recycle=0;addHistory(p,"Recycle series stopped");}});if(!store.set("sm-posts",posts)){posts=snap;return;}renderPosts();renderDash();toast("All recycle series stopped");}
+/* Queue reorder: press the handle, the card lifts and follows the pointer, the others slide aside, and the page scrolls near the edges. Works with mouse, pen and touch. */
 function wireQueueDrag(){
-  document.querySelectorAll("#posts .item[data-post-id]").forEach(item=>{
-    const handle=item.querySelector(".draghandle");
-    if(handle){
-      handle.addEventListener("dragstart",e=>{dragPostId=+item.dataset.postId;item.classList.add("dragging");
-        try{e.dataTransfer.setData("text/plain",String(dragPostId));e.dataTransfer.effectAllowed="move";}catch(err){}});
-      handle.addEventListener("dragend",()=>{item.classList.remove("dragging");
-        document.querySelectorAll("#posts .dragover").forEach(x=>x.classList.remove("dragover"));});
-    }
-    item.addEventListener("dragover",e=>{if(dragPostId===null)return;e.preventDefault();
-      document.querySelectorAll("#posts .dragover").forEach(x=>x.classList.remove("dragover"));item.classList.add("dragover");});
-    item.addEventListener("dragleave",()=>item.classList.remove("dragover"));
-    item.addEventListener("drop",e=>{e.preventDefault();item.classList.remove("dragover");
-      const id=dragPostId;dragPostId=null;if(id!==null)reorderPost(id,+item.dataset.postId);});
+  const box=document.getElementById("posts");if(!box)return;
+  box.querySelectorAll(".item[data-post-id] .draghandle").forEach(handle=>{
+    handle.removeAttribute("draggable");
+    handle.addEventListener("pointerdown",e=>{
+      if(e.button!==undefined&&e.button!==0)return;
+      const card=handle.closest(".item"),rows=[...box.querySelectorAll(".item[data-post-id]")];
+      if(!card||rows.length<2)return;e.preventDefault();
+      try{handle.setPointerCapture(e.pointerId);}catch(err){}
+      const dragId=+card.dataset.postId,startY=e.clientY,startScroll=window.scrollY,reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const home=rows.map(r=>{const q=r.getBoundingClientRect();return{r,top:q.top+window.scrollY,h:q.height};});
+      const me=home.findIndex(x=>x.r===card),gap=rows.length>1?Math.max(0,home[1].top-home[0].top-home[0].h):0;
+      let pointerY=startY,target=me,raf=0;
+      box.classList.add("is-reordering");card.classList.add("dragging");
+      rows.forEach(r=>{if(r!==card)r.classList.add("drag-shift");});
+      const place=()=>{
+        const dy=pointerY-startY+(window.scrollY-startScroll);
+        card.style.transform="translateY("+dy+"px)";
+        const mid=home[me].top+home[me].h/2+dy;
+        let t=me;home.forEach((x,i)=>{if(i<me&&mid<x.top+x.h/2)t=Math.min(t,i);if(i>me&&mid>x.top+x.h/2)t=Math.max(t===me?me:t,i);});
+        target=t;
+        const shift=home[me].h+gap;
+        home.forEach((x,i)=>{if(i===me)return;let m=0;if(me<target&&i>me&&i<=target)m=-shift;if(me>target&&i<me&&i>=target)m=shift;x.r.style.transform=m?"translateY("+m+"px)":"";});
+      };
+      const edge=()=>{const y=pointerY,H=window.innerHeight,z=90;let v=0;if(y<z)v=-Math.ceil((z-y)/6);else if(y>H-z)v=Math.ceil((y-(H-z))/6);
+        if(v&&!reduce){window.scrollBy(0,v);place();}raf=requestAnimationFrame(edge);};
+      const move=ev=>{pointerY=ev.clientY;place();};
+      const end=ev=>{
+        handle.removeEventListener("pointermove",move);handle.removeEventListener("pointerup",end);handle.removeEventListener("pointercancel",end);
+        cancelAnimationFrame(raf);
+        try{handle.releasePointerCapture(ev.pointerId);}catch(err){}
+        const drop=ev.type==="pointerup"&&target!==me?home[target].r.dataset.postId:null;
+        box.classList.remove("is-reordering");
+        rows.forEach(r=>{r.classList.remove("drag-shift","dragging");r.style.transform="";});
+        if(drop!==null)reorderPost(dragId,+drop);
+      };
+      handle.addEventListener("pointermove",move);handle.addEventListener("pointerup",end);handle.addEventListener("pointercancel",end);
+      raf=requestAnimationFrame(edge);place();
+    });
   });
 }
 function fieldError(msg,el){const e=document.getElementById("p-error");e.textContent=msg||"";
@@ -1415,8 +1444,7 @@ function renderAccountSelect(keep){
       ? plat+" has "+accounts.length+" accounts. The post will go to the selected account."
       : "The post will go to this account.");
   // Only ask which account when there is a real choice.
-  const accField=document.getElementById("account-field");
-  if(accField)accField.hidden=accounts.length<2&&live; /* still show it when the single account is not connected, so the warning is visible */
+  if(window.__renderCross)window.__renderCross(); /* the account is chosen inside the Post to list, so refresh it */
 }
 function renderComposerWorkspace(){
   const sel=document.getElementById("p-workspace");if(!sel)return;
@@ -2874,9 +2902,7 @@ function outreachHTML(o){
     <select aria-label="${esc(o.brand)} status" data-fkey="out-status-${numId(o.id)}" data-act="setOutreachStatus" data-ev="change" data-args='[${numId(o.id)},"$value"]' class="wauto">
       ${OUT_ORDER.map(k=>`<option value="${k}"${o.status===k?" selected":""}>${OUT_LABEL[k]}</option>`).join("")}
     </select>
-    <button type="button" class="plain" data-act="editOutreachDate" data-ev="click" data-args='[${numId(o.id)}]'>Change DM date</button>
-    <button type="button" class="plain" data-act="editOutreachNote" data-ev="click" data-args='[${numId(o.id)}]'>Add note</button>
-    <button type="button" class="plain" data-fkey="out-del-${numId(o.id)}" data-act="delOutreach" data-ev="click" data-args='[${numId(o.id)}]'>Delete</button></div></div>`;
+    ${kebabMenu(o.brand+": more actions",[["Change DM date","editOutreachDate","["+numId(o.id)+"]"],["Add note","editOutreachNote","["+numId(o.id)+"]"],["Delete","delOutreach","["+numId(o.id)+"]",true]])}</div></div>`;
 }
 function renderOutreach(){
   const el=document.getElementById("outreach-list");
@@ -3067,6 +3093,7 @@ const _LK=[["like","Like"]];
 const PLATFORM_REACTIONS={"Instagram":_LK,"Facebook Page":_FB,"Facebook Group":_FB,"LinkedIn Profile":_LI,"LinkedIn Page":_LI,
   "YouTube":[["like","Like"],["dislike","Dislike"],["heart","Heart"]],"TikTok":_LK,"X (Twitter)":_LK,"Threads":_LK,"Bluesky":_LK,"Mastodon":[["fav","Favourite"]],
   "Reddit":[["up","Upvote"],["down","Downvote"]],"Pinterest":[["love","Love"],["idea","Good idea"],["wow","Wow"],["thanks","Thanks"],["haha","Haha"]]};
+const REACTION_EMOJI={like:"👍",dislike:"👎",heart:"❤️",love:"😍",care:"🥰",haha:"😂",wow:"😮",sad:"😢",angry:"😡",celebrate:"🎉",support:"🤝",insightful:"💡",funny:"😄",fav:"⭐",up:"⬆️",down:"⬇️",idea:"💡",thanks:"🙏"};
 const reactionLabel=(platform,key)=>((PLATFORM_REACTIONS[platform]||[]).find(r=>r[0]===key)||[])[1]||"";
 const inboxOpen={dm:null,comment:null};
 const MONTHS_SHORT=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -3094,9 +3121,9 @@ function inboxChatHTML(x,kind){
       ${avaChip(x.sender||x.platform)}
       <div class="chat-who"><h3 id="chat-title-${kind}" tabindex="-1">${esc(x.sender||"Unknown sender")}</h3>
         <span class="chat-sub">${platChip(x.platform)}<span>${esc(x.platform)}</span>
-          <select class="chat-account" aria-label="Account that received this" data-act="setInboxAccount" data-ev="change" data-args='[${id},"$this"]'>${accts.map(a=>`<option value="${esc(a)}"${a===x.account?" selected":""}>${a?esc(a):"No account selected"}</option>`).join("")}</select></span></div>
+          <select class="chat-account" aria-label="Account that received this" data-act="setInboxAccount" data-ev="change" data-args='[${id},"$this"]'>${accts.map(a=>`<option value="${esc(a)}"${a===x.account?" selected":""}>${a?esc(a):"No account selected"}</option>`).join("")}</select>${inboxBadge(x)}</span></div>
+      <button type="button" class="${x.status==="closed"?"ghost":"btn"} chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark as done"}</button>
     </div>
-    <div class="chat-states" role="group" aria-label="Status">${Object.keys(INBOX_LABEL).map(k=>`<button type="button" class="chipbtn" aria-pressed="${x.status===k}" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${k}"]'>${INBOX_LABEL[k]}</button>`).join("")}</div>
     <div class="chat-body">
       ${x.post?`<div class="chat-context">${kind==="comment"?"Comment on your post":"About"}: <b>${esc(x.post)}</b></div>`:""}
       <div class="bubble in"><p>${esc(x.message)}</p><span class="bubble-meta">${esc(x.sender||"Unknown sender")} · ${esc(inboxWhen(x.received_at))}</span></div>
@@ -3104,14 +3131,14 @@ function inboxChatHTML(x,kind){
         <button type="button" class="plain small" data-act="editInboxReply" data-ev="click" data-args='[${id},"${kind}"]'>Edit</button>
         <button type="button" class="plain small danger" data-act="clearInboxReply" data-ev="click" data-args='[${id}]'>Remove</button></span></div>`:""}
     </div>
-    ${reacts.length?`<div class="chat-react" role="group" aria-label="React to this comment"><span class="chat-react-label">React on ${esc(x.platform)}</span>${reacts.map(r=>`<button type="button" class="chipbtn" aria-pressed="${x.reaction===r[0]}" data-act="setInboxReaction" data-ev="click" data-args='[${id},"${r[0]}"]'>${r[1]}</button>`).join("")}</div>`:""}
+    ${reacts.length?`<div class="chat-react" role="group" aria-label="React to this comment"><span class="chat-react-label">React on ${esc(x.platform)}</span>${reacts.map(r=>`<button type="button" class="chipbtn" aria-pressed="${x.reaction===r[0]}" data-act="setInboxReaction" data-ev="click" data-args='[${id},"${r[0]}"]'><span aria-hidden="true">${REACTION_EMOJI[r[0]]||""}</span> ${r[1]}</button>`).join("")}</div>`:""}
     <div class="chat-compose">
       <textarea id="chat-reply-${kind}" rows="2" autocomplete="off" aria-label="Your reply" placeholder="Write a reply"></textarea>
       <div class="chat-send"><button type="button" class="btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",false]'>Save and copy</button>
       ${link?`<button type="button" class="ghost" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",true]'>Copy and open ${esc(x.platform)}</button>`:""}</div>
     </div>
     <p class="hintline">Opening a message marks it Seen; saving a reply marks it Replied. Replies are copied, so paste on ${esc(x.platform)}${x.account?" as "+esc(x.account):""}.</p>
-    <div class="chat-foot">${link?`<a class="plain" href="${link}" target="_blank" rel="noopener noreferrer">${kind==="comment"?"See comments on":"Open"} ${esc(x.platform)}</a>`:""}
+    <div class="chat-foot">
       <button type="button" class="plain" data-act="setInboxStatus" data-ev="click" data-args='[${id},"new"]'>Mark unread</button>
       <button type="button" class="plain danger" data-act="delInbox" data-ev="click" data-args='[${id}]'>Delete</button></div>
   </div>`;
@@ -3767,11 +3794,8 @@ async function addStat(){
 function renderBio(){const el=document.getElementById("bio-list");
   el.innerHTML=(bio.length?bio.slice(0,200).map((b,i)=> /* Cycle 34 (853) */`<div class="item"><div class="main">
     <div class="title">${esc(b.name)}</div><div class="desc">${safeBioUrl(b.url)?`<a href="${esc(safeBioUrl(b.url))}"${/^https?:/.test(safeBioUrl(b.url))?' target="_blank" rel="noopener noreferrer"':""}>${esc(b.url)}</a>`:esc(b.url)}</div></div>
-    <div class="acts"><button type="button" class="plain" aria-label="Move up" data-act="moveBio" data-ev="click" data-args='[${i},-1]'>↑</button>
-    <button type="button" class="plain" aria-label="Move down" data-act="moveBio" data-ev="click" data-args='[${i},1]'>↓</button>
-    <button type="button" class="plain" data-act="editBio" data-ev="click" data-args='[${i}]'>Edit</button>
-    <button type="button" class="plain" data-act="copyBioLink" data-ev="click" data-args='[${i}]'>Copy</button>
-    <button type="button" class="plain" data-act="delBio" data-ev="click" data-args='[${i}]'>Delete</button></div></div>`).join(""):
+    <div class="acts"><button type="button" class="ghost" data-act="editBio" data-ev="click" data-args='[${i}]'>Edit</button>
+    ${kebabMenu("More actions for "+b.name,[["Copy link","copyBioLink","["+i+"]"],["Move up","moveBio","["+i+",-1]"],["Move down","moveBio","["+i+",1]"],["Delete","delBio","["+i+"]",true]])}</div></div>`).join(""):
     '<div class="empty"><b>No bio links yet.</b> Add the link people ask for most, such as your portfolio, then the rest.</div>')+(bio.length>200?'<div class="empty">Showing the first 200 links of '+bio.length+' total.</div>':"");} /* Cycle 34 (853) */
 function addBio(){
   const nameEl=document.getElementById("bio-name"),urlEl=document.getElementById("bio-url");
@@ -4226,8 +4250,8 @@ function renderMediaLinks(){
   /* Cycle 34 (853): pehle 200 media link, kul ginati neeche hai */
   el.innerHTML=(rows.length?rows.slice(0,200).map(x=>`<div class="item"><div class="main"><div class="title">${esc(x.name)}</div>
     <div class="desc"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></div></div>
-    <div class="acts"><button type="button" class="plain" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in composer</button><button type="button" class="plain" data-act="copyText" data-ev="click" data-args='["${escArg(x.url)}","Media link copied"]'>Copy</button>
-    ${x.post?"":`<button type="button" class="plain" data-act="delMediaLink" data-ev="click" data-args='[${x.i}]'>Delete</button>`}</div></div>`).join("")
+    <div class="acts"><button type="button" class="ghost" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in composer</button>
+    ${kebabMenu("More actions for "+x.name,[["Copy link","copyText","[\""+escArg(x.url)+"\",\"Media link copied\"]"]].concat(x.post?[]:[["Delete","delMediaLink","["+x.i+"]",true]]))}</div></div>`).join("")
     :'<div class="empty"><b>No media links saved yet.</b> Add a photo or video link above and attach it from the composer.</div>')
     +(rows.length>200?'<div class="empty">Showing the first 200 media links of '+rows.length+' total.</div>':"");
 }
@@ -5370,7 +5394,7 @@ function renderPlatformChips(){
   const count=document.getElementById("platform-dd-count");
   if(count){count.textContent=sel.length+" selected";count.hidden=sel.length<2;}
   window.__pillPop=null;
-  box.innerHTML=sel.map(n=>`<span class="sel-chip">${platIcon(n,"on-violet")}${esc(n)}${n===cur?' <em>Main</em>':""}<button type="button" aria-label="Remove ${esc(n)}" data-remove-platform="${esc(n)}">\u00d7</button></span>`).join("");
+  box.innerHTML=sel.map(n=>`<span class="sel-chip">${platIcon(n,"on-violet")}${esc(n)}${(n===cur?(document.getElementById("p-account")||{}).value:defaultAccountFor(n))?' <span class="sel-chip-acct">'+esc(n===cur?document.getElementById("p-account").value:defaultAccountFor(n))+"</span>":""}${n===cur?' <em>Main</em>':""}<button type="button" aria-label="Remove ${esc(n)}" data-remove-platform="${esc(n)}">\u00d7</button></span>`).join("");
   box.querySelectorAll("[data-remove-platform]").forEach(b=>b.addEventListener("click",()=>{
     if(window.__togglePlatformSelection)window.__togglePlatformSelection(b.dataset.removePlatform);}));
 }
@@ -5740,11 +5764,30 @@ function rememberPrev(el){el.dataset.prev=el.value;}
 let competitors=(()=>{const v=store.get("sm-competitors",[]);return Array.isArray(v)?v.filter(x=>x&&typeof x==="object"&&String(x.name||"").trim()).slice(0,100).map(x=>({id:numId(x.id)||uid(),name:String(x.name).slice(0,120),handle:String(x.handle||"").slice(0,120),platform:String(x.platform||"").slice(0,60)})):[];})();
 function saveCompetitors(){store.set("sm-competitors",competitors);renderNavCounts();}
 function renderCompetitors(){
+  try{competitors;}catch(e){return;} /* opening the page straight at #competitors runs this before the list is loaded */
   const top=document.getElementById("comp-top"),mixed=document.getElementById("comp-mixed");if(!top||!mixed)return;
-  const card=(c,i)=>`<div class="item"><div class="main"><b>${esc(c.name)}</b> <span class="sub">${esc(c.handle)}${c.platform?" · "+platIcon(c.platform)+" "+esc(c.platform):""}</span>${i<5?' <span class="sub">Top '+(i+1)+'</span>':""}</div><button type="button" class="plain danger" data-act="delCompetitor" data-ev="click" data-args='[${numId(c.id)}]'>Remove</button></div>`;
-  top.innerHTML=competitors.length?competitors.slice(0,5).map(card).join("")+Array.from({length:Math.max(0,5-competitors.length)},(_,i)=>`<div class="item slot-empty"><span class="stepnum" aria-hidden="true">${competitors.length+i+1}</span><div class="main"><b>Empty slot</b> <span class="sub">Add a rival above</span></div></div>`).join("")
-    :Array.from({length:5},(_,i)=>`<div class="item slot-empty"><span class="stepnum" aria-hidden="true">${i+1}</span><div class="main"><b>Empty slot</b> <span class="sub">Add a rival above</span></div></div>`).join("");
-  mixed.innerHTML=competitors.length?'<div class="empty"><b>No competitor posts yet.</b> They appear here once an account is connected.</div>':'<div class="empty"><b>Nothing to mix yet.</b> Add a competitor above.</div>';
+  const card=(c,i)=>`<article class="comp-card">${avaChip(c.name)}<div class="comp-card-main"><span class="comp-rank">Top ${i+1}</span><b>${esc(c.name)}</b><span class="sub">${esc(c.handle||"No handle")}</span><span class="comp-card-plat">${c.platform?platIcon(c.platform)+" "+esc(c.platform):""}</span></div><button type="button" class="plain danger" data-act="delCompetitor" data-ev="click" data-args='[${numId(c.id)}]'>Remove</button></article>`;
+  const add=`<button type="button" class="comp-card comp-add" data-act="focusCompetitorForm" data-ev="click"><span class="comp-add-plus" aria-hidden="true">+</span><b>Add another competitor</b><span class="sub">${competitors.length>=5?"Only your top 5 are listed here":(5-competitors.length)+" of 5 spots left"}</span></button>`;
+  top.innerHTML=competitors.slice(0,5).map(card).join("")+add;
+  mixed.innerHTML=competitors.length?competitorPostsHTML():'<div class="empty"><b>Nothing to mix yet.</b> Add a competitor above.</div>';
+}
+/* Sample carousel and video cards for each saved competitor. They show the layout only; real posts replace them once an account is connected. */
+var compFormat="all";
+const COMP_SAMPLE_CAROUSEL=["5 hooks that doubled saves","Before and after: one reel, three edits","The weekly content checklist","Mistakes we stopped making","Behind the scenes of a client shoot"];
+const COMP_SAMPLE_VIDEO=["30-second editing walkthrough","How we plan a month of posts","One idea, five formats","Client result in 20 seconds","Quick tips for better hooks"];
+const COMP_VIDEO_WORD={"Instagram":"Reel","Facebook Page":"Reel","Facebook Group":"Video","YouTube":"Short","TikTok":"Video","LinkedIn Profile":"Video","LinkedIn Page":"Video"};
+function setCompFormat(k){compFormat=["carousel","video"].includes(k)?k:"all";renderCompetitors();}
+renderCompetitors();
+function competitorPostsHTML(){
+  const cards=[];
+  competitors.slice(0,5).forEach((c,i)=>{
+    const who=esc(c.name)+(c.platform?" · "+esc(c.platform):""),slides=4+(i%4)*1+2,vw=COMP_VIDEO_WORD[c.platform]||"Video";
+    cards.push({kind:"carousel",html:`<article class="comp-post"><div class="comp-thumb t${i%5} carousel" aria-hidden="true"><span class="comp-fmt">Carousel · ${slides} slides</span><span class="comp-dots">${"<i></i>".repeat(Math.min(slides,6))}</span></div><div class="comp-post-body"><b>${esc(COMP_SAMPLE_CAROUSEL[i%5])}</b><span class="sub">${who}</span><span class="comp-post-foot"><span class="badge draft">Sample</span><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["composer"]'>Plan a similar post</button></span></div></article>`});
+    cards.push({kind:"video",html:`<article class="comp-post"><div class="comp-thumb t${(i+2)%5} video" aria-hidden="true"><span class="comp-fmt">${vw} · 0:${String(18+i*7).padStart(2,"0")}</span><span class="comp-play"></span></div><div class="comp-post-body"><b>${esc(COMP_SAMPLE_VIDEO[i%5])}</b><span class="sub">${who}</span><span class="comp-post-foot"><span class="badge draft">Sample</span><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["composer"]'>Plan a similar post</button></span></div></article>`});
+  });
+  const shown=cards.filter(x=>compFormat==="all"||x.kind===compFormat);
+  const chip=(k,l)=>`<button type="button" class="chipbtn" aria-pressed="${compFormat===k}" data-act="setCompFormat" data-ev="click" data-args='["${k}"]'>${l}</button>`;
+  return `<div class="comp-mixed-bar"><div class="comp-mixed-filter" role="group" aria-label="Format">${chip("all","All")}${chip("carousel","Carousels")}${chip("video","Videos")}</div><span class="sub">Sample cards show the layout. Real posts replace them once an account is connected.</span></div><div class="comp-posts">${shown.map(x=>x.html).join("")}</div>`;
 }
 function addCompetitor(){
   const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
@@ -5754,6 +5797,7 @@ function addCompetitor(){
   ["comp-name","comp-handle"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
   saveCompetitors();renderCompetitors();toast("Competitor added: "+name);
 }
+function focusCompetitorForm(){const el=document.getElementById("comp-name");if(el){el.scrollIntoView({block:"center",behavior:"smooth"});el.focus({preventScroll:true});}}
 function delCompetitor(id){competitors=competitors.filter(c=>numId(c.id)!==numId(id));saveCompetitors();renderCompetitors();}
 /* Team members on this device: add, edit, remove, assign posts */
 /* Clean a list of team members from storage or a backup file: valid shape, unique ids, bounded text */
@@ -5982,7 +6026,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={setCompFormat,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -6077,11 +6121,17 @@ async function applyTryIt(){
       return `<label class="platform-row${on?" on":""}${pop?" pop":""}">
         <input type="checkbox" data-cross="${esc(p.name)}" ${on?"checked":""} aria-label="Post to ${esc(p.name)}">
         <span class="platform-row-chip" aria-hidden="true">${platChip(p.name)}</span>
-        <span class="platform-row-main"><b>${esc(p.name)}</b><span>${esc(defaultAccountFor(p.name)||p.who||"")}</span></span>
+        <span class="platform-row-main"><b>${esc(p.name)}</b>${p.name===cur&&accountsForPlatform(cur).length>1
+          ?`<select class="row-account" aria-label="Account to post from on ${esc(p.name)}">${accountsForPlatform(cur).map(a=>`<option value="${esc(a)}"${a===(document.getElementById("p-account").value||"")?" selected":""}>${esc(a)}</option>`).join("")}</select>`
+          :`<span>${esc((p.name===cur&&document.getElementById("p-account").value)||defaultAccountFor(p.name)||p.who||"")}</span>`}</span>
         ${p.name===cur?'<span class="badge review">Main</span>':""}
       </label>`;
     }).join(""):'<p class="hintline">No platform matches that search.</p>';
     window.__rowPop=null;
+    box.querySelectorAll(".row-account").forEach(sel=>{
+      sel.addEventListener("change",()=>{const pa=document.getElementById("p-account");pa.value=sel.value;
+        pa.dispatchEvent(new Event("change"));renderAccountSelect(sel.value);
+        const again=document.querySelector("#platform-list .row-account");if(again)again.focus();});});
     box.querySelectorAll("[data-cross]").forEach(c=>c.addEventListener("change",()=>{
       window.__rowPop=c.dataset.cross;window.__togglePlatformSelection(c.dataset.cross);}));
     renderPlatformChips();
