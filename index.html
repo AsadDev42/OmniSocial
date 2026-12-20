@@ -380,23 +380,23 @@
 
 
   <section id="s-inbox" class="section">
-    <h2 class="pagetitle">Messages and comments</h2>
-    <p class="sub">Log what people send you, write the reply here, then send it on the platform. OmniSocial saves and copies your reply.</p>
-    <div class="seg acc-switch" role="tablist" aria-label="Inbox view"><button type="button" class="chipbtn" role="tab" id="in-tab-all" aria-pressed="true" data-act="setInboxView" data-ev="click" data-args='["all"]'>All</button><button type="button" class="chipbtn" role="tab" id="in-tab-dm" aria-pressed="false" data-act="setInboxView" data-ev="click" data-args='["dm"]'>Direct messages</button><button type="button" class="chipbtn" role="tab" id="in-tab-comment" aria-pressed="false" data-act="setInboxView" data-ev="click" data-args='["comment"]'>Comments</button></div>
-    <details class="more-fields" open><summary>Add a message or comment</summary>
+    <h2 class="pagetitle">Messages</h2>
+    <p class="sub">Every platform's direct messages in one inbox. Pick a platform, write the reply here, then send it there.</p>
+    <details class="more-fields" id="in-add"><summary>Log a message</summary>
     <div class="row row-end">
       <div class="grow160"><label class="flabel" for="in-platform">Platform</label>
       <span class="plat-select"><span class="plat-select-ico" id="in-platform-ico" aria-hidden="true"></span><select id="in-platform" aria-label="Inbox platform"></select></span></div>
       <div class="grow160"><label class="flabel" for="in-account">Account</label>
       <select id="in-account" aria-label="Inbox account — which account received the message"></select></div>
       <div class="grow160"><label class="flabel" for="in-kind">Type</label>
-      <select id="in-kind" aria-label="Message type"><option value="dm">Direct message</option><option value="comment">Comment on a post</option></select></div>
+      <select id="in-kind" aria-label="Message type"><option value="dm">Direct message</option><option value="comment">Comment (shows on Comments)</option></select></div>
       <div class="grow160"><label class="flabel" for="in-sender">Sender</label>
       <input id="in-sender" autocomplete="off" aria-label="Sender" placeholder="@brand or name"></div>
       <div class="grow2-200"><label class="flabel" for="in-message">Message</label>
       <textarea id="in-message" rows="2" autocomplete="off" aria-label="Message" placeholder="What they said"></textarea></div>
       <button type="button" class="btn" data-act="addInbox" data-ev="click">Add</button>
     </div></details>
+    <div class="inbox-rail" id="inbox-rail" role="group" aria-label="Platforms"></div>
     <div class="toolbar">
       <input id="in-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search inbox" placeholder="Search message, person, or account" data-act="debouncedRender" data-ev="input" data-args='["renderInbox"]'>
       <select id="in-filter" aria-label="Filter by inbox status" data-act="renderInbox" data-ev="change">
