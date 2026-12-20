@@ -169,7 +169,7 @@ Verdict fix ke baad ka hai. Jo partial hai wo sach mein partial hai, chhupaya na
 
 - 320px aur 200% zoom code se theek lagta hai, asal browser mein visual check baqi hai (is machine par browser nahi)
 
-## Skills pass mein fix hua (2026-12-12, SKILLS-APPLIED.md)
+## Skills pass mein fix hua (2026-12-12, docs/reports/SKILLS-APPLIED.md)
 
 - Light theme toggle tool + website, contrast check shuda, pasand yaad rehti hai
 - Delete par Undo (post, outreach, bio), inline validation field ke paas

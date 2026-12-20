@@ -42,6 +42,19 @@ The [current QA report](QA-JOURNEYS-2026-12-13.md) lists the checks and limitati
 
 [Feature build status and demo evidence](docs/product/FEATURE-BUILD-STATUS.md)
 
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `index.html`, `app.js`, `app.css`, `sw.js` | The browser app (static, no build step) |
+| `website/` | The public marketing website |
+| `backend/` | Optional Express and SQLite server for workspaces, roles and provider connections |
+| `whatsapp-tool/` | The separate WhatsApp Cloud API companion |
+| `docs/` | Documentation index in [docs/README.md](docs/README.md): product handbook, workflows, reports and diagrams |
+| `scripts/` | Workflow gate and release checks (`node scripts/workflow-gate.mjs --ci`) |
+
+Root documents such as `BACKEND.md`, `CONNECT-TEAM.md`, `MCP-SETUP.md`, `SECURITY.md` and `CHANGELOG.md` stay in the root because the app, website and tests link to them. Older QA, audit and skills reports live in [docs/reports](docs/reports/).
+
 ## UX Design Skill
 
 - **[UX-SKILL.md](UX-SKILL.md)**: every design change is written up as what, why, how, reason, rule and design sense. It also holds the 17 design polish tips (extracted from reel Dg2mDu4Rx75) and the required check that the UI does not look AI-generated. Read it before any UI work.

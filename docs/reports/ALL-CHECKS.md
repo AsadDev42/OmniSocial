@@ -24,7 +24,7 @@ saath likhi hai, purana number naya bana kar nahi dikhaya.
 - Emoji zero, tool aur website dono mein aik aik H1, tool mein 107 buttons,
   28 inputs, 64 aria-labels; website mein 20 buttons, 20 aria-labels.
 - Is pass mein fix: docs ke puranay counts theek kiye — `BACKEND.md` ki
-  heading "kul 45" asal mein 48 endpoints thi; `COMPLETE-REPORT.md` mein
+  heading "kul 45" asal mein 48 endpoints thi; `docs/reports/COMPLETE-REPORT.md` mein
   tool size ~197 KB, 107 buttons, 48 endpoints, MCP server 12 tools aur
   tests 53/53 update kiye.
 
@@ -32,7 +32,7 @@ saath likhi hai, purana number naya bana kar nahi dikhaya.
 
 | Checklist | Kya hai | OmniSocial par check | Verdict |
 |---|---|---|---|
-| Pixel2Tech SEO checklist (292 items, 24 sections) | Asad ki master SEO checklist, `SEO-AUDIT-CHECKLIST.md` | Website + tool har item par verdict, `SEO-CHECK.md` | Done 96, partial 38, missing 22, N/A 136. Missing zyada tar live honay ke baad walay hain (GSC, GA4, Bing, backlinks) |
+| Pixel2Tech SEO checklist (292 items, 24 sections) | Asad ki master SEO checklist, `SEO-AUDIT-CHECKLIST.md` | Website + tool har item par verdict, `docs/reports/SEO-CHECK.md` | Done 96, partial 38, missing 22, N/A 136. Missing zyada tar live honay ke baad walay hain (GSC, GA4, Bing, backlinks) |
 | Design checklist (100 items) | `DESIGN-CHECKLIST.md`, typography se AI slop tak | Website aur tool dono har item par | Website 98 done / 2 partial, tool 98 / 2, missing 0. Partial sirf 320px aur 200% zoom ka visual check hai, is machine par browser nahi |
 | ISSUES-150 (40-agent cycle) | Har agent 150 issues dhundta hai, fix karta hai | Poora platform har cycle dobara | Ab tak 174 issues (66 BUG, 108 IMP), 56 fix, 118 khulay. Cycle chal raha hai, ye ginati badalti rahegi |
 | QA-REPORT | Buttons, links, inputs, flows A-to-Z | 42 buttons, 43 links, 15 flows, backend endpoints | 18 broken milay thay, sab fix. Report purani ginati par hai, us ke baad aur fix hue |

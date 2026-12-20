@@ -1,6 +1,6 @@
 # OmniSocial — Skills aur MCP Applied
 
-> Purani report hai (2026-12-12). Asal haal ab ISSUES-150.md aur ALL-CHECKS.md mein hai, is file ki ginati purani ho sakti hai.
+> Purani report hai (2026-12-12). Asal haal ab ISSUES-150.md aur docs/reports/ALL-CHECKS.md mein hai, is file ki ginati purani ho sakti hai.
 
 Tarih: 2026-12-12. Asad ki Git collections ki har skill/MCP ko OmniSocial ke
 khilaf check kiya gaya: jo relevant thi wo asal mein implement hui, jo nahi
@@ -28,12 +28,12 @@ Sources: `mcp-skills-plugins` (top 50 + installed + posts),
 ### SEO / AEO / GEO
 | Skill | Kahan | Kya |
 |---|---|---|
-| claude-seo (AgriciDaniel) + custom `claude-seo` | Website head, `SEO-CHECK.md` | Title/meta/canonical, OG/Twitter large image (PNG 1200x630), JSON-LD WebSite + SoftwareApplication (featureList, screenshot) + FAQPage |
+| claude-seo (AgriciDaniel) + custom `claude-seo` | Website head, `docs/reports/SEO-CHECK.md` | Title/meta/canonical, OG/Twitter large image (PNG 1200x630), JSON-LD WebSite + SoftwareApplication (featureList, screenshot) + FAQPage |
 | geo-optimizer + ai-visibility-audit | `llms.txt`, robots.txt | AI citation bots allowed, llms.txt mein saaf product facts, FAQ citation-friendly |
 | ai-prompt-research | Tool Library prompt bank | Caption/hook/research prompts asal kaam ke hisaab se |
 | competitor-analysis + competitive-landscape | `COMPETITORS.md` | 10 competitors ki qeemat/taqat/kamzori, website par sach wala muqabla |
 | keyword-research + keyword-clustering | Website title/H1/copy | "free social media scheduler" cluster natural jagah par, stuffing nahi |
-| seo-audit + seo-coach + seo-report + seo-project-setup | `SEO-CHECK.md` | 292 items verdict: done/partial/missing/N/A, section by section |
+| seo-audit + seo-coach + seo-report + seo-project-setup | `docs/reports/SEO-CHECK.md` | 292 items verdict: done/partial/missing/N/A, section by section |
 | seo_quality_verification | Is pass ka check | Sirf tag ki maujoodgi nahi, schema ka visible content se match, OG image asal PNG, links tootay hue check |
 | link-prospecting | Roadmap (SEO-CHECK) | Backlink jagahen likhi hain, outreach live honay ke baad, abhi jhoota dawa nahi |
 | local-seo | Website copy | Software hai, local business nahi; Lahore ka zikr sirf trust ke liye, GBP schema nahi lagaya |
@@ -161,7 +161,7 @@ Git se dobara recheck mein ye naya use/implement verify hua:
 - Video collection aur paid/API MCPs ka verdict waisa hi hai jo
   section B mein likha hai — scheduler ke andar render nahi hota,
   paisa approval ke baghair nahi.
-- Poora haal COMPLETE-REPORT.md mein hai.
+- Poora haal docs/reports/COMPLETE-REPORT.md mein hai.
 
 ## E) @aiagently "100 Things to Install in Claude" (2026-12-12)
 

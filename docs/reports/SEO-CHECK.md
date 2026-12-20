@@ -30,7 +30,7 @@ Ye chhoti static site hai (website + tool, GitHub Pages), is liye bohat se items
 | 21. Entity | 5 | 1 | 2 | 1 | 1 | Author schema aur GitHub/pixel2tech sameAs ki bunyaad hai. Wikidata abhi nahi. |
 | 22. Topical Authority | 5 | 2 | 1 | 1 | 1 | 10 competitors ka muqabla likha hai. Share of voice tracking nahi. |
 | 23. Distribution | 4 | 1 | 1 | 1 | 1 | GitHub par code public hai. RSS/social announcement live honay par. |
-| 24. Monitoring | 7 | 1 | 1 | 2 | 3 | Ye SEO-CHECK.md pehla record hai. Haftawar/monthly check live honay ke baad. |
+| 24. Monitoring | 7 | 1 | 1 | 2 | 3 | Ye docs/reports/SEO-CHECK.md pehla record hai. Haftawar/monthly check live honay ke baad. |
 
 ## Is check mein fix kiya gaya
 - Title keyword ke saath: "OmniSocial — Free Social Media Scheduler in One File"
