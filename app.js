@@ -3117,12 +3117,17 @@ function inboxChatHTML(x,kind){
   const accts=["",...accountsForPlatform(x.platform)];if(x.account&&!accts.includes(x.account))accts.push(x.account);
   return `<div class="chat">
     <div class="chat-head">
-      <button type="button" class="plain chat-back" data-act="closeInboxChat" data-ev="click" data-args='["${kind}"]'>Back</button>
-      ${avaChip(x.sender||x.platform)}
-      <div class="chat-who"><h3 id="chat-title-${kind}" tabindex="-1">${esc(x.sender||"Unknown sender")}</h3>
-        <span class="chat-sub">${platChip(x.platform)}<span>${esc(x.platform)}</span>
-          <select class="chat-account" aria-label="Account that received this" data-act="setInboxAccount" data-ev="change" data-args='[${id},"$this"]'>${accts.map(a=>`<option value="${esc(a)}"${a===x.account?" selected":""}>${a?esc(a):"No account selected"}</option>`).join("")}</select>${inboxBadge(x)}</span></div>
-      <button type="button" class="${x.status==="closed"?"ghost":"btn"} chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark as done"}</button>
+      <div class="chat-head-bar">
+        <button type="button" class="plain chat-back" data-act="closeInboxChat" data-ev="click" data-args='["${kind}"]'><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button>
+        <button type="button" class="${x.status==="closed"?"ghost":"btn"} chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark as done"}</button>
+      </div>
+      <div class="chat-id">
+        ${avaChip(x.sender||x.platform)}
+        <div class="chat-who">
+          <div class="chat-name"><h3 id="chat-title-${kind}" tabindex="-1">${esc(x.sender||"Unknown sender")}</h3>${inboxBadge(x)}</div>
+          <span class="chat-sub">${platChip(x.platform)}<span>${esc(x.platform)}</span><span class="chat-sep" aria-hidden="true">·</span><select class="chat-account" aria-label="Account that received this" data-act="setInboxAccount" data-ev="change" data-args='[${id},"$this"]'>${accts.map(a=>`<option value="${esc(a)}"${a===x.account?" selected":""}>${a?esc(a):"No account selected"}</option>`).join("")}</select></span>
+        </div>
+      </div>
     </div>
     <div class="chat-body">
       ${x.post?`<div class="chat-context">${kind==="comment"?"Comment on your post":"About"}: <b>${esc(x.post)}</b></div>`:""}
