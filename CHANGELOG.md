@@ -1,5 +1,19 @@
 # OmniSocial — Changelog
 
+## 2026-12-20: Inbox rows open as a chat
+
+- Messages and Comments rows are compact (sender, platform, status, two-line
+  preview, "Today" / "Yesterday" dates). A click opens the conversation: the
+  message as a bubble, your saved reply as a bubble, a reply box
+  ("Save and copy"), a status menu, Open in platform, Change account and
+  Delete. Opening a new message marks it Read. Back returns to the list.
+- Comments get a "React" row with the reactions that platform really has
+  (Facebook 7, LinkedIn 6, YouTube Like/Dislike/Heart, Pinterest 5, Reddit
+  up/down; Instagram, TikTok, X, Threads, Bluesky a single Like). Platforms
+  without reactions show none. The choice is saved and shown on the row.
+- `sanitizeInbox` keeps `reaction`. Starter comments carry a few reactions.
+- `sw.js` cache `omnisocial-v83`.
+
 ## 2026-12-20: Messages and Comments as two platform inboxes
 
 - Messages shows direct messages only; Comments is its own page for comments

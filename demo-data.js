@@ -160,6 +160,14 @@
     ["Facebook Page", "Pixel2Tech", "Salman Yousuf", "Congratulations to the team!", "comment", "closed", -6, "Client spotlight: how a Lahore cafe doubled its reel views"],
     ["X (Twitter)", "@asadfarooq", "growthwithfaiz", "Agree. Five openings tested is the minimum.", "comment", "read", -3, "Hot take: your hook matters more than your edit"]
   ];
+  var RX = {
+    "Loved the reel! Can you share your rates for a monthly package?": "like",
+    "That color grade is unreal. Which LUT is this?": "like",
+    "Timestamp 4:30 saved me hours. Thank you.": "heart",
+    "The first 3 seconds point is exactly what we saw in our ad tests.": "insightful",
+    "Congratulations to the team!": "love",
+    "Part 2 please!!": "like"
+  };
   var REPLIES = {
     "Do you work with restaurants? We need 12 reels a month.": "Yes, restaurants are a big part of our work. I have sent a package outline to your inbox.",
     "That color grade is unreal. Which LUT is this?": "Thank you! It is a custom grade, I will share a free version in the Library soon.",
@@ -171,6 +179,7 @@
       reply: m[5] === "replied" ? (REPLIES[m[3]] || "Thanks for reaching out. I have sent the details to your inbox.") : "",
       status: m[5], received_at: isoDay(m[6]) };
     if (m[7]) x.post = m[7];
+    if (RX[m[3]]) x.reaction = RX[m[3]];
     return x;
   }));
 
