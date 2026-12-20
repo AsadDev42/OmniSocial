@@ -3133,10 +3133,9 @@ function inboxChatHTML(x,kind){
     </div>
     ${reacts.length?`<div class="chat-react" role="group" aria-label="React to this comment"><span class="chat-react-label">React on ${esc(x.platform)}</span>${reacts.map(r=>`<button type="button" class="chipbtn" aria-pressed="${x.reaction===r[0]}" data-act="setInboxReaction" data-ev="click" data-args='[${id},"${r[0]}"]'><span aria-hidden="true">${REACTION_EMOJI[r[0]]||""}</span> ${r[1]}</button>`).join("")}</div>`:""}
     <div class="chat-compose">
-      <textarea id="chat-reply-${kind}" rows="2" autocomplete="off" aria-label="Your reply" placeholder="Write a reply"></textarea>
-      <div class="chat-send"><button type="button" class="btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",false]'>Save and copy</button></div>
+      <textarea id="chat-reply-${kind}" rows="3" autocomplete="off" aria-label="Your reply. Press Enter to save and copy it" placeholder="Write a reply and press Enter" data-chat-id="${id}" data-chat-kind="${kind}"></textarea>
     </div>
-    <p class="hintline">Opening a message marks it Seen; saving a reply marks it Replied. Replies are copied, so paste on ${esc(x.platform)}${x.account?" as "+esc(x.account):""}.</p>
+    <p class="hintline">Enter saves and copies your reply (Shift+Enter for a new line). Opening a message marks it Seen; saving a reply marks it Replied. Paste it on ${esc(x.platform)}${x.account?" as "+esc(x.account):""}.</p>
     <div class="chat-foot">
       <button type="button" class="plain" data-act="setInboxStatus" data-ev="click" data-args='[${id},"new"]'>Mark unread</button>
       <button type="button" class="plain danger" data-act="delInbox" data-ev="click" data-args='[${id}]'>Delete</button></div>
@@ -3219,6 +3218,11 @@ function clearInboxReply(id){
   if(!store.set("sm-inbox",inbox)){x.reply=before.reply;x.status=before.status;return;}
   renderInbox();renderNavCounts();toast("Reply removed");
 }
+document.addEventListener("keydown",e=>{
+  const t=e.target;
+  if(e.key!=="Enter"||e.shiftKey||e.isComposing||!t||!t.matches||!t.matches(".chat-compose textarea[data-chat-id]"))return;
+  e.preventDefault();saveInboxReply(+t.dataset.chatId,t.dataset.chatKind,false);
+});
 function saveInboxReply(id,kind,openAfter){
   const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!x||!ta)return;
   const reply=ta.value;

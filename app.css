@@ -3866,3 +3866,7 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
 .chat .chat-compose .chat-send{justify-content:flex-end;width:auto}
 .chat .chat-compose .chat-send>*{flex:0 0 auto;width:auto;min-width:150px;min-height:48px}
 @media(max-width:700px){.chat .chat-compose .chat-send>*{flex:1 1 auto;width:100%}}
+
+/* Inbox reply: no button, Enter saves (2026-12-20). */
+.chat .chat-compose{display:block}
+.chat .chat-compose textarea{width:100%;min-height:88px}
