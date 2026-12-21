@@ -1,1 +1,1 @@
-{"cache":"omnisocial-v99","notes":"Fix: Update button now unregisters old service worker and busts HTTP cache, so update actually applies.","released":"2026-12-21","version":"99"}
+{"cache":"omnisocial-v100","notes":"Fix: mobile phone par desktop layout nahi, phone-shell mobile layout forced (desktop-site viewport par bhi).","released":"2026-12-21","version":"100"}

@@ -185,3 +185,28 @@ aside{overflow-x:hidden}
 #wt-splash{background:#f7f7f5!important;border:0!important;outline:0!important;box-shadow:none!important}
 #wt-splash *{border:0!important;outline:0!important;box-shadow:none!important}
 .wt-splash-in img{background:transparent!important}
+
+/* Phone-shell: desktop-site viewport (980px) par bhi mobile layout.
+   theme.js portrait touch phone par html.phone-shell lagata hai aur zoom
+   effective width ~400px kar deta hai; ye rules sidebar hata kar top bar
+   + bottom nav + ek column force karte hain. */
+html.phone-shell body{display:flex;flex-direction:column}
+html.phone-shell aside{width:auto;height:auto;position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 16px;border-right:0;border-bottom:1px solid var(--wt-line);overflow:visible}
+html.phone-shell aside nav,html.phone-shell .sidefoot,html.phone-shell .navgroup{display:none}
+html.phone-shell .logo{padding:0;margin:0;flex-shrink:0}
+html.phone-shell #create-post{margin-left:auto;width:auto;flex:0 0 auto}
+html.phone-shell main{width:100%;max-width:none;padding:20px 16px calc(104px + env(safe-area-inset-bottom))}
+html.phone-shell #bottomnav{display:flex;flex-direction:row;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--color-surface-deep,#fff);border-top:1px solid var(--wt-line);padding:7px 8px calc(8px + env(safe-area-inset-bottom))}
+html.phone-shell #bottomnav button{flex:1;justify-content:center;text-align:center;min-height:52px}
+html.phone-shell .dash,html.phone-shell .composer,html.phone-shell .chat-shell,html.phone-shell .chat-shell.wt-collapsed,html.phone-shell .wt-wa{grid-template-columns:minmax(0,1fr)}
+html.phone-shell .wt-grid{grid-template-columns:minmax(0,1fr)}
+html.phone-shell .item{flex-direction:column;gap:8px}
+html.phone-shell h1,html.phone-shell .pagetitle{font-size:24px}
+html.phone-shell #cmd-open .cmd-keys{display:none}
+html.phone-shell .topbar{flex-wrap:wrap}
+html.phone-shell .topbar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;max-width:100%}
+html.phone-shell #cmd-open{flex:1 1 auto;min-width:0;width:auto;margin:0}
+html.phone-shell .topbar-left{display:none}
+html.phone-shell .topbar-right{flex:0 0 auto;display:flex;align-items:center;gap:6px}
+html.phone-shell #bottomnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;padding:4px 2px;min-width:0}
+html.phone-shell #bottomnav .bn{display:none}
