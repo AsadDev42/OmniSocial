@@ -166,3 +166,17 @@ aside{overflow-x:hidden}
  #nav button .count{margin-left:6px}
  img,video,table,pre{max-width:100%}
 }
+
+/* DM react + mark-as-read placement (Asad 2026-12-21) */
+.wt-cardwrap{position:relative;overflow:visible;margin-top:22px}
+.wt-cardwrap .inbox-item{border-radius:18px 18px 0 0!important}
+.wt-cardwrap .inbox-item-top{padding-right:122px}
+.wt-when-moved{display:block;text-align:right;color:var(--wt-muted,#6d687c);font-size:12px;font-weight:600}
+.wt-markread-top{position:absolute;top:10px;right:12px;z-index:3;border:1px solid #d9cffb;background:#f1edfd;color:#4c1d95;font:inherit;font-size:13px;font-weight:700;border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.wt-markread-top:hover{background:#e4dbfc}
+.wt-react-pop{position:absolute;left:50%;top:0;transform:translate(-50%,-88%) scale(.9);z-index:5;display:flex;gap:2px;background:#fff;border:1px solid var(--wt-line);border-radius:999px;padding:6px 8px;box-shadow:0 12px 32px rgba(23,20,31,.18);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s}
+.wt-react-pop button{font-size:22px;border:0;background:transparent;border-radius:99px;width:42px;height:42px;cursor:pointer;line-height:1}
+.wt-react-pop button:hover{background:var(--wt-vbg);transform:scale(1.2)}
+.wt-cardwrap.react-open .wt-react-pop,.wt-cardwrap:focus-within .wt-react-pop{opacity:1;pointer-events:auto;transform:translate(-50%,-88%) scale(1)}
+@media(hover:hover) and (pointer:fine){.wt-cardwrap:hover .wt-react-pop{opacity:1;pointer-events:auto;transform:translate(-50%,-88%) scale(1)}}
+@media(max-width:640px){.wt-react-pop button{width:44px;height:44px;font-size:23px}.wt-markread-top{font-size:12px;padding:6px 10px}.wt-cardwrap .inbox-item-top{padding-right:112px}}

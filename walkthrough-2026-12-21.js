@@ -13,9 +13,10 @@ function removeCampaigns(){
  if(location.hash==="#campaigns")history.replaceState(null,"","#dashboard");
 }
 
-/* Messages + Comments cards (Asad correction 2026-12-21, Meta/YouTube pattern):
-   ONE card. Footer: Reply button, emoji react, Mark as read button, Read more.
-   Read more expands the card in place with the full conversation. No extra text. */
+/* Messages + Comments cards (Asad 2026-12-21): ONE card.
+   React: mobile long-press par upar 5 icons, computer hover par icons.
+   Mark as read upar right (jahan pehle Today/time tha), time sub line mein.
+   Footer: Reply + Read more. Read more expands in place. */
 function quickActions(){
  const lists=[$("#inbox-list"),$("#cm-list")].filter(Boolean);
  let inboxData=[];try{inboxData=JSON.parse(localStorage.getItem("sm-inbox"))||[]}catch(e){}
@@ -35,18 +36,42 @@ function quickActions(){
    if(item.message)bubbles.push(`<div class="wt-bub in">${esc(item.message)}</div>`);
    if(item.reply)bubbles.push(`<div class="wt-bub out">${esc(item.reply)}</div>`);
    thread.innerHTML=bubbles.join("")||`<div class="wt-bub in">${esc((row.querySelector(".inbox-item-text")||{}).textContent||"")}</div>`;
+   /* Time Today wali jagah se hata kar platform wali sub line mein */
+   const when=row.querySelector(".inbox-item-when"),main=row.querySelector(".inbox-item-main");
+   if(when&&main&&when.textContent.trim()){when.classList.add("wt-when-moved");main.appendChild(when);}
+   else if(when)when.remove();
+   /* Mark as read upar right, Today ki jagah */
+   const mark=document.createElement("button");mark.type="button";
+   mark.className="wt-markread-top";mark.dataset.wt="read";mark.textContent="Mark as read";
+   card.appendChild(mark);
+   /* React pill card ke upar: hover (computer) / long-press (mobile) */
+   const pill=document.createElement("div");pill.className="wt-react-pop";
+   pill.setAttribute("role","group");pill.setAttribute("aria-label","React to this message");
+   pill.innerHTML=["❤️","👍","😂","😮","🔥"].map(e=>`<button type="button" data-emoji="${e}" aria-label="React ${e}">${e}</button>`).join("");
+   card.appendChild(pill);
+   let pressTimer=null,longPressed=false;
+   const closePill=()=>card.classList.remove("react-open");
+   card.addEventListener("pointerdown",e=>{
+     if(e.pointerType==="mouse")return;
+     if(e.target.closest("button,input,textarea,select,a"))return;
+     longPressed=false;
+     pressTimer=setTimeout(()=>{longPressed=true;card.classList.add("react-open");
+       if(navigator.vibrate)navigator.vibrate(12);},450);});
+   ["pointerup","pointercancel","pointerleave"].forEach(ev=>
+     card.addEventListener(ev,()=>{if(pressTimer)clearTimeout(pressTimer);}));
+   card.addEventListener("contextmenu",e=>{if(longPressed)e.preventDefault();});
+   document.addEventListener("pointerdown",e=>{if(!card.contains(e.target))closePill();});
    const bar=document.createElement("div");bar.className="wt-actions";
    bar.innerHTML=`<button type="button" class="wt-btn primary" data-wt="reply">Reply</button>
-    <span class="wt-emojis" role="group" aria-label="React">${["❤️","👍","😂","🔥"].map(e=>`<button type="button" data-emoji="${e}" aria-label="React ${e}">${e}</button>`).join("")}</span>
-    <button type="button" class="wt-btn" data-wt="read">Mark as read</button>
     <button type="button" class="wt-readmore" data-wt="more" aria-expanded="false">Read more</button>`;
    const reply=document.createElement("div");reply.className="wt-reply";
    reply.innerHTML=`<input type="text" placeholder="Write a reply…" aria-label="Reply to ${esc(name)}"><button type="button" class="wt-btn primary" data-wt="send">Send</button>`;
    const status=document.createElement("div");status.className="wt-status";status.setAttribute("role","status");
    card.append(thread,bar,reply,status);
    card.addEventListener("click",e=>{
+     if(longPressed&&!e.target.closest("[data-emoji]")){longPressed=false;e.preventDefault();e.stopPropagation();return;}
      const em=e.target.closest("[data-emoji]");
-     if(em){e.stopPropagation();status.textContent="Reacted "+em.dataset.emoji;return;}
+     if(em){e.stopPropagation();closePill();status.textContent="Reacted "+em.dataset.emoji;return;}
      const b=e.target.closest("[data-wt]");if(!b)return;e.stopPropagation();
      if(b.dataset.wt==="more"){const open=thread.hidden;thread.hidden=!open;card.classList.toggle("expanded",open);
        b.textContent=open?"Read less":"Read more";b.setAttribute("aria-expanded",String(open));}

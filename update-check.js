@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "96";
+  var APP_VERSION = "97";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -90,8 +90,8 @@
 
   /* Demo/proof hook: ?omni-update-demo=1 shows the gate on demand. */
   if (/[?&]omni-update-demo=1/.test(location.search)) {
-    if (document.body) showGate("97");
-    else document.addEventListener("DOMContentLoaded", function () { showGate("97"); });
+    if (document.body) showGate("98");
+    else document.addEventListener("DOMContentLoaded", function () { showGate("98"); });
     return;
   }
 
