@@ -1,4 +1,4 @@
-/* OmniSocial forced auto-update (v96).
+/* OmniSocial forced auto-update (v99).
    Rule (Asad, 2026-12-21): app version and Git version must match.
    - Checks version.json fresh from the network (never cache) on open,
      every 60 seconds, and whenever the app comes back to the front.
@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "98";
+  var APP_VERSION = "99";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -31,7 +31,9 @@
       "<p>Your app is on an old version, so it is paused here. " +
       "Update now to keep working. Your data on this device stays as it is.</p>" +
       '<p class="omni-update-versions">This app: v' + APP_VERSION +
-      " &nbsp;&rarr;&nbsp; Latest: v" + serverVersion + "</p>" +
+      " &nbsp;&rarr;&nbsp; Latest: " +
+      (/^\d+$/.test(serverVersion) ? "v" + serverVersion : "new version") +
+      "</p>" +
       '<button type="button" id="omni-update-now">Update now</button>' +
       '<p class="omni-update-note">This screen cannot be closed. ' +
       "OmniSocial only runs on the latest version.</p></div>";
@@ -51,10 +53,29 @@
   }
 
   function forceUpdate() {
+    /* v99 fix (Asad, 2026-12-21: "update par click karta hun, update
+       nahi ho raha"): the old flow only cleared Cache Storage and
+       called reg.update(), then reloaded. GitHub Pages serves files
+       with an HTTP cache lifetime, and every asset URL was
+       unversioned, so the reload (and the service worker update
+       check) quietly got the OLD update-check.js back from HTTP
+       cache and the gate came straight back. Now: unregister every
+       service worker, delete our caches, re-fetch the shell files
+       with cache:"reload" to bust + refresh the HTTP cache, and
+       only then reload on a cache-busting URL. */
+    var finished = false;
     var done = function () {
+      if (finished) return;
+      finished = true;
       var url = new URL(location.href);
+      url.searchParams.delete("omni-update-demo");
       url.searchParams.set("omni-updated", Date.now().toString());
       location.replace(url.toString());
+    };
+    var bust = function (path) {
+      return fetch(path, { cache: "reload" })
+        .then(function (res) { return res && res.ok ? res.text() : null; })
+        .catch(function () { return null; });
     };
     var jobs = [];
     if ("caches" in window) {
@@ -65,12 +86,28 @@
       }).catch(function () {}));
     }
     if ("serviceWorker" in navigator) {
-      jobs.push(navigator.serviceWorker.getRegistration()
-        .then(function (reg) { return reg ? reg.update() : null; })
+      jobs.push(navigator.serviceWorker.getRegistrations()
+        .then(function (regs) {
+          return Promise.all(regs.map(function (reg) {
+            return reg.unregister().catch(function () { return false; });
+          }));
+        })
         .catch(function () {}));
     }
-    Promise.all(jobs).then(done, done);
-    setTimeout(done, 4000); /* never leave the user stuck on Updating */
+    Promise.all(jobs)
+      .then(function () {
+        return Promise.all([
+          bust("index.html?omni-bust=" + Date.now()),
+          bust("update-check.js?v=99"),
+          bust("update-check.css?v=99"),
+          bust("sw.js?omni-bust=" + Date.now()),
+          bust("app.js?v=99"),
+          bust("app.css?v=99"),
+          bust("version.json?check=" + Date.now())
+        ]);
+      })
+      .then(done, done);
+    setTimeout(done, 8000); /* never leave the user stuck on Updating */
   }
 
   function checkVersion() {

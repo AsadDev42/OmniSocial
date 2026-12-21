@@ -1,1 +1,1 @@
-{"cache":"omnisocial-v98","notes":"Forced auto-update: app version must match Git version.","released":"2026-12-21","version":"98"}
+{"cache":"omnisocial-v99","notes":"Fix: Update button now unregisters old service worker and busts HTTP cache, so update actually applies.","released":"2026-12-21","version":"99"}

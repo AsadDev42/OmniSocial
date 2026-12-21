@@ -1,7 +1,7 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v98"; /* 2026-12-21: forced auto-update gate, version must match Git */ /* inbox thread header layout; inbox: Enter saves reply; inbox: no open-platform button; inbox reply box layout; competitor brand marks; competitor card layout; 2026-12-20: inbox thread Mark as done, emoji reactions, module page spacing, competitor carousel and video cards; sticky analytics table, analytics from your own posts, own date picker, phone tab bar, compact calendar, one control size, live countdown; WhatsApp shared inbox and companion check, Contacts CRM, Campaigns & AI, Sites & Funnels, connected comments */
+const CACHE = "omnisocial-v99"; /* 2026-12-21: forced auto-update gate, version must match Git */ /* inbox thread header layout; inbox: Enter saves reply; inbox: no open-platform button; inbox reply box layout; competitor brand marks; competitor card layout; 2026-12-20: inbox thread Mark as done, emoji reactions, module page spacing, competitor carousel and video cards; sticky analytics table, analytics from your own posts, own date picker, phone tab bar, compact calendar, one control size, live countdown; WhatsApp shared inbox and companion check, Contacts CRM, Campaigns & AI, Sites & Funnels, connected comments */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js","./walkthrough-2026-12-21.css","./walkthrough-2026-12-21.js","./update-check.css","./update-check.js", "./vendor/gsap.min.js", "./theme.js", "./demo-data.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
@@ -9,7 +9,7 @@ const SHELL = ["./index.html", "./app.css", "./app.js","./walkthrough-2026-12-21
   "./404.html", "./404.css", "./terms.html", "./terms.css",
   "./modules.css", "./vendor/design/lucide-nav.svg", "./whatsapp-inbox.js", "./contacts-crm.js", "./campaigns-ai.js", "./sites-funnels.js", "./site-preview.css", "./meta-inbox.js", "./yt-comments.js", "./listening.js"];
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(p => new Request(p, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => {
@@ -38,7 +38,7 @@ self.addEventListener("fetch", e => {
   /* Backend API aur health check: cache band, seedha network. */
   if (url.pathname.includes("/api/") || url.pathname.endsWith("/health") || url.pathname.endsWith("/version.json")) return; /* version check hamesha fresh network se */
   e.respondWith(
-    fetch(e.request).then(res => {
+    fetch(e.request, { cache: "no-cache" }).then(res => {
       /* Cycle 6 (210): sirf shell wali files cache hoti hain, har URL
          cache mein jama nahi hota. Query wali request bhi cache nahi. */
       // Cycle 11 (303): sirf apnay scope ki shell files cache hoti hain.
@@ -49,7 +49,7 @@ self.addEventListener("fetch", e => {
         url.pathname === scopePath + p.replace("./", ""));
       // Cycle 34 (849): range jawab (206) cache mein nahi jata,
       // cache.put gir jaye to bhi jawab nahi rukta
-      if (res.ok && res.status === 200 && shellPath && !url.search
+      if (res.ok && res.status === 200 && shellPath
           && !e.request.headers.get("range")) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
