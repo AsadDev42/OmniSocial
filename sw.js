@@ -1,10 +1,10 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v95"; /* inbox thread header layout; inbox: Enter saves reply; inbox: no open-platform button; inbox reply box layout; competitor brand marks; competitor card layout; 2026-12-20: inbox thread Mark as done, emoji reactions, module page spacing, competitor carousel and video cards; sticky analytics table, analytics from your own posts, own date picker, phone tab bar, compact calendar, one control size, live countdown; WhatsApp shared inbox and companion check, Contacts CRM, Campaigns & AI, Sites & Funnels, connected comments */
+const CACHE = "omnisocial-v96"; /* 2026-12-21: forced auto-update gate, version must match Git */ /* inbox thread header layout; inbox: Enter saves reply; inbox: no open-platform button; inbox reply box layout; competitor brand marks; competitor card layout; 2026-12-20: inbox thread Mark as done, emoji reactions, module page spacing, competitor carousel and video cards; sticky analytics table, analytics from your own posts, own date picker, phone tab bar, compact calendar, one control size, live countdown; WhatsApp shared inbox and companion check, Contacts CRM, Campaigns & AI, Sites & Funnels, connected comments */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
-const SHELL = ["./index.html", "./app.css", "./app.js","./walkthrough-2026-12-21.css","./walkthrough-2026-12-21.js", "./vendor/gsap.min.js", "./theme.js", "./demo-data.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
+const SHELL = ["./index.html", "./app.css", "./app.js","./walkthrough-2026-12-21.css","./walkthrough-2026-12-21.js","./update-check.css","./update-check.js", "./vendor/gsap.min.js", "./theme.js", "./demo-data.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
   "./brand/icon-light.svg", "./brand/icon-dark.svg", "./favicon.svg", "./icon-192.png", "./icon-512.png", "./icon-192-light.png", "./icon-512-light.png", "./website/index.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
   "./404.html", "./404.css", "./terms.html", "./terms.css",
   "./modules.css", "./vendor/design/lucide-nav.svg", "./whatsapp-inbox.js", "./contacts-crm.js", "./campaigns-ai.js", "./sites-funnels.js", "./site-preview.css", "./meta-inbox.js", "./yt-comments.js", "./listening.js"];
@@ -12,19 +12,31 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys =>
+  e.waitUntil(caches.keys().then(keys => {
     // Cycle 10 (282): sirf apnay puranay cache urtay hain. GitHub Pages
     // par doosray projects ke cache isi origin par hotay hain, wo nahi urtay.
-    Promise.all(keys.filter(k => k.startsWith("omnisocial-") && k !== CACHE)
-      .map(k => caches.delete(k)))
-  ).then(() => self.clients.claim()));
+    const old = keys.filter(k => k.startsWith("omnisocial-") && k !== CACHE);
+    const isUpdate = old.length > 0;
+    return Promise.all(old.map(k => caches.delete(k)))
+      .then(() => self.clients.claim())
+      .then(() => {
+        /* Forced update (Asad 2026-12-21): purani version khuli reh kar
+           chalti na rahe. Naya worker aate hi har khuli window ko nayi
+           version par reload kar do. Pehli install par reload nahi. */
+        if (!isUpdate) return;
+        return self.clients.matchAll({ type: "window" }).then(clients =>
+          Promise.all(clients.map(c => {
+            try { return c.navigate(c.url); } catch (err) { return null; }
+          })));
+      });
+  }));
 });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
   /* Backend API aur health check: cache band, seedha network. */
-  if (url.pathname.includes("/api/") || url.pathname.endsWith("/health")) return;
+  if (url.pathname.includes("/api/") || url.pathname.endsWith("/health") || url.pathname.endsWith("/version.json")) return; /* version check hamesha fresh network se */
   e.respondWith(
     fetch(e.request).then(res => {
       /* Cycle 6 (210): sirf shell wali files cache hoti hain, har URL
