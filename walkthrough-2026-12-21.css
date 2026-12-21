@@ -371,3 +371,34 @@ html.phone-shell .ad-an small{max-width:100%}
 @media(max-width:899px){.ad-acc{width:100%;margin:0;box-sizing:border-box}}
 html.phone-shell .ad-main,html.phone-shell .ad-two{grid-template-columns:minmax(0,1fr)!important}
 html.phone-shell .ad-main>*,html.phone-shell .ad-two>*{min-width:0;max-width:100%}
+/* v103 Today KPI cards phone overlap fix (Asad screenshot: 6 par 55% chip).
+   Phone-shell zoom par effective width ~400px hai lekin media query 980px
+   dekhti hai, is liye 3-column rule lag kar card ~114px ka reh jata tha aur
+   right-top ring chip bare number par chadh jata tha. Phone par mobile wala
+   2-column layout force karo; akhri card full width, chip number se door. */
+html.phone-shell #dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+html.phone-shell #dash-stats>div{min-width:0;overflow:hidden;padding:14px}
+html.phone-shell #dash-stats>div:last-child{grid-column:1/-1}
+html.phone-shell #dash-stats .n{font-size:30px;padding-right:76px}
+html.phone-shell #dash-stats>div>.sup{top:12px;right:12px;max-width:calc(100% - 24px)}
+html.phone-shell #dash-stats .l{overflow-wrap:anywhere}
+@media(max-width:760px){
+ #dash-stats>div{min-width:0;overflow:hidden}
+ #dash-stats .n{padding-right:76px}
+ #dash-stats>div>.sup{max-width:calc(100% - 20px)}
+}
+/* v104 WhatsApp mobile fix (Asad screenshot 21:18: two-column overlap).
+   Phone desktop-site 980px par app.css ka max-width:700px rule nahi lagta,
+   is liye Conversations list + thread side-by-side squeeze ho rahe thay.
+   Phone-shell par mobile wala single-column + thread-view force karo:
+   list pehle full width, conversation khule to sirf thread + Back. */
+html.phone-shell .wa-inbox-grid{grid-template-columns:minmax(0,1fr)!important}
+html.phone-shell .wa-inbox-grid>section{min-width:0;max-width:100%;box-sizing:border-box;padding:var(--space-3) 0}
+html.phone-shell .wa-inbox-grid>section+section{padding:var(--space-4) 0 0;border-inline-start:0;border-top:1px solid var(--color-border)}
+html.phone-shell .wa-inbox:not([data-thread-view="open"]) .wa-thread-pane{display:none!important}
+html.phone-shell .wa-inbox[data-thread-view="open"] :is(.wa-list-pane,.wa-triage-bar){display:none!important}
+html.phone-shell .wa-inbox[data-thread-view="open"] .wa-thread-pane{border-block-start:0}
+html.phone-shell .wa-inbox .wa-back-to-list{display:inline-flex;margin-block-end:var(--space-2);padding-inline:0;align-items:center}
+html.phone-shell .wa-inbox-list button,html.phone-shell .wa-inbox-thread li{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+html.phone-shell .wa-thread-bar,html.phone-shell .wa-reply-row,html.phone-shell .wa-triage-bar .row{flex-wrap:wrap;max-width:100%}
+html.phone-shell #wa-inbox-search,html.phone-shell .wa-reply-box textarea,html.phone-shell .wa-reply-box select{width:100%;max-width:100%;box-sizing:border-box;min-width:0}

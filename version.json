@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v102",
- "notes": "Mobile audit fix v102: Write post one column (Post type/Date/Time no overlap), AI history above chat, More sections sheet scrolls, Connect/Contacts/Analytics mobile grids fixed. All 17 screens checked at 390px and phone desktop-site 980px, no overflow.",
+ "cache": "omnisocial-v104",
+ "notes": "WhatsApp mobile single-column fix v104 + Today KPI cards overlap fix v103: phone-shell WhatsApp list/thread one column, no two-column squeeze.",
  "released": "2026-12-21",
- "version": "102"
+ "version": "104"
 }
