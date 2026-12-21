@@ -31,6 +31,7 @@ document.documentElement.classList.add("js");
       var root = document.documentElement;
       root.classList.toggle("phone-shell", phone);
       root.style.zoom = phone ? String(w / 400) : "";
+      root.style.setProperty("--phone-zoom", phone ? String(w / 400) : "1");
     } catch (e) {}
   }
   phoneShell();

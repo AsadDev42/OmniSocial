@@ -1,4 +1,4 @@
-/* OmniSocial forced auto-update (v101).
+/* OmniSocial forced auto-update (v102).
    Rule (Asad, 2026-12-21): app version and Git version must match.
    - Checks version.json fresh from the network (never cache) on open,
      every 60 seconds, and whenever the app comes back to the front.
@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "101";
+  var APP_VERSION = "102";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;

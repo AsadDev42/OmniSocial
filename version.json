@@ -1,1 +1,6 @@
-{"cache":"omnisocial-v101","notes":"Inbox cards: collapsible platforms rail, react pill at card edge, Mark as read inline in footer, Reply right, Read more inside card, chat who labels, sidebar count no cut, mobile layout on mobile.","released":"2026-12-21","version":"101"}
+{
+ "cache": "omnisocial-v102",
+ "notes": "Mobile audit fix v102: Write post one column (Post type/Date/Time no overlap), AI history above chat, More sections sheet scrolls, Connect/Contacts/Analytics mobile grids fixed. All 17 screens checked at 390px and phone desktop-site 980px, no overflow.",
+ "released": "2026-12-21",
+ "version": "102"
+}

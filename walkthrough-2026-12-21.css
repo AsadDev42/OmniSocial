@@ -286,3 +286,88 @@ aside{position:relative;z-index:2}
 #nav button{width:100%}
 @media(max-width:899px){#inbox-rail,#cm-rail{flex-direction:column!important;overflow:visible!important}}
 html.phone-shell #inbox-rail,html.phone-shell #cm-rail{flex-direction:column!important;overflow:visible!important}
+
+/* ===== v102 mobile overlap fix (Asad screenshots 2026-12-21) =====
+   Phone desktop-site viewport (980px) par app.css ke min-width:900/901px
+   desktop rules lag jate thay: #s-composer .composer 2-column (ID
+   specificity phone-shell rule se jeet jata tha) aur chat history rail.
+   Nateeja: Write post mein caption/preview side fields (Post type, Date,
+   Time) par overlap, text cut; AI chat mein history chat par.
+   Phone-shell aur asal mobile dono par ek column, sab full width. */
+@media(max-width:899px){
+ #s-composer .composer{grid-template-columns:minmax(0,1fr)!important}
+ #s-assistant .chat-shell,.chat-shell{grid-template-columns:minmax(0,1fr)!important}
+}
+html.phone-shell #s-composer .composer,
+html.phone-shell #s-assistant .chat-shell,
+html.phone-shell .chat-shell{grid-template-columns:minmax(0,1fr)!important;max-width:100%}
+html.phone-shell #s-composer .composer>*,
+html.phone-shell #s-assistant .chat-shell>*{min-width:0;max-width:100%}
+html.phone-shell #s-composer .side,
+html.phone-shell #s-composer .composer-main,
+html.phone-shell #s-composer .previewbox{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+html.phone-shell #s-composer .field,
+html.phone-shell #s-composer .field input,
+html.phone-shell #s-composer .field select,
+html.phone-shell #s-composer .field textarea,
+html.phone-shell #s-composer textarea#p-text,
+html.phone-shell #s-composer .platform-dd,
+html.phone-shell #s-composer .platform-dd-panel{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+html.phone-shell #s-composer .hintline,
+html.phone-shell #s-composer .pv-body,
+html.phone-shell #s-composer .pv-foot{overflow-wrap:anywhere;word-break:break-word}
+html.phone-shell #s-composer .composer-actions{flex-wrap:wrap;max-width:100%}
+html.phone-shell #s-composer .composer-actions .btn{flex:1 1 100%}
+html.phone-shell #s-composer .more-actions{position:relative}
+html.phone-shell #s-composer .more-actions-menu{position:absolute;right:0;left:auto;max-width:calc(100vw - 32px);z-index:20}
+html.phone-shell #s-composer .pv-head{flex-wrap:wrap}
+html.phone-shell #s-composer .pv-head select{max-width:100%;min-width:0}
+html.phone-shell .chat-side{position:static!important;max-height:none!important;flex-direction:row!important;flex-wrap:wrap;align-items:center;width:100%;box-sizing:border-box}
+html.phone-shell .chat-history{flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;flex:1 1 100%;min-width:0}
+html.phone-shell .chat-main{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+html.phone-shell main,html.phone-shell .section{overflow-x:clip;max-width:100%}
+@media(max-width:899px){
+ .chat-side{position:static!important;max-height:none!important}
+ #s-composer .composer>*,#s-composer .side,#s-composer .previewbox{min-width:0;max-width:100%;box-sizing:border-box}
+ #s-composer .field input,#s-composer .field select,#s-composer .field textarea{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+}
+/* v102 More sections sheet scroll (Asad: upar neeche scroll nahi ho raha) */
+#more-sheet[open]{display:flex;flex-direction:column;overflow:hidden}
+#more-sheet .sheet-head{flex:none}
+#more-sheet #more-list{flex:1 1 auto;min-height:0;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;max-height:none}
+html.phone-shell #more-sheet,dialog#more-sheet{width:min(560px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box}
+@media(max-width:899px){#more-sheet{max-height:calc(100dvh - 24px)}}
+/* v102 audit baqi screens: phone-shell par desktop grid rules na jeetein */
+html.phone-shell .acc-row{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"id st" "note note" "acts acts"}
+html.phone-shell .acc-row .acc-id{grid-area:id;min-width:0}
+html.phone-shell .acc-row .acc-st{grid-area:st;justify-items:end;min-width:0}
+html.phone-shell .acc-row .acc-note{grid-area:note;min-width:0}
+html.phone-shell .acc-row .acts{grid-area:acts;justify-content:flex-start;flex-wrap:wrap}
+html.phone-shell .mod-split{grid-template-columns:minmax(0,1fr)!important}
+html.phone-shell .mod-split>*{min-width:0;max-width:100%}
+html.phone-shell .an-grid{grid-template-columns:minmax(0,1fr)!important}
+html.phone-shell #s-analytics svg{max-width:100%;height:auto}
+html.phone-shell #s-analytics small{overflow-wrap:anywhere}
+html.phone-shell .more-actions-menu{left:0!important;right:auto!important;width:min(320px,calc(100vw - 32px));box-sizing:border-box}
+/* More sheet: zoom ke hisab se asal screen ke andar, list scroll ho */
+html.phone-shell #more-sheet{
+ width:calc((100vw - 24px)/var(--phone-zoom,1));
+ max-width:calc((100vw - 24px)/var(--phone-zoom,1));
+ max-height:calc((100dvh - 24px)/var(--phone-zoom,1));
+ margin:auto;
+}
+/* v102 Analytics KPI mobile: 4 squeezed cards -> 2x2, number cut nahi */
+html.phone-shell .an-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html.phone-shell .an-kpis>*{min-width:0;overflow:hidden;box-sizing:border-box}
+html.phone-shell .an-kpis small{display:block;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:899px){.an-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.an-kpis>*{min-width:0;overflow:hidden}}
+html.phone-shell .ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html.phone-shell .ad-kpis>*{min-width:0;overflow:hidden;box-sizing:border-box}
+html.phone-shell .ad-kpis small{display:block;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:899px){.ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ad-kpis>*{min-width:0;overflow:hidden}}
+html.phone-shell .ad-acc{width:100%;margin:0;box-sizing:border-box}
+html.phone-shell .ad-an,html.phone-shell .ad-an>span:last-child{min-width:0;overflow:hidden}
+html.phone-shell .ad-an small{max-width:100%}
+@media(max-width:899px){.ad-acc{width:100%;margin:0;box-sizing:border-box}}
+html.phone-shell .ad-main,html.phone-shell .ad-two{grid-template-columns:minmax(0,1fr)!important}
+html.phone-shell .ad-main>*,html.phone-shell .ad-two>*{min-width:0;max-width:100%}
