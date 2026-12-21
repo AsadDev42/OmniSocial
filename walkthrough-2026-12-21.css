@@ -94,3 +94,25 @@ aside{overflow-x:hidden}
 .inbox-item{max-width:100%;box-sizing:border-box}
 .inbox-item-main,.inbox-item-text{min-width:0;overflow-wrap:anywhere}
 @media(max-width:640px){.wt-actions .wt-btn{padding:8px 10px}}
+/* Inbox cards v93: one card, footer actions, Read more expands in place */
+.wt-cardwrap{background:#fff;border:1px solid var(--wt-line);border-radius:18px;margin:0 0 12px;overflow:hidden;transition:box-shadow .2s}
+.wt-cardwrap.unread{border-left:5px solid #f97316}
+.wt-cardwrap.expanded{box-shadow:0 10px 30px rgba(105,56,220,.12);border-color:#d9cffb}
+.wt-cardwrap .inbox-item{border:0!important;border-radius:0!important;margin:0!important;box-shadow:none!important;width:100%}
+.wt-cardwrap .wt-actions{border-top:1px solid var(--wt-line);padding:10px 14px;align-items:center;margin:0}
+.wt-emojis{display:inline-flex;gap:2px}
+.wt-emojis button{font-size:18px;border:0;background:transparent;border-radius:99px;width:36px;height:36px;cursor:pointer}
+.wt-emojis button:hover{background:var(--wt-vbg);transform:scale(1.15)}
+.wt-readmore{margin-left:auto;border:0;background:transparent;color:var(--wt-violet);font-weight:750;cursor:pointer;padding:8px 4px;font:inherit}
+.wt-conv{padding:12px 14px 4px;display:grid;gap:8px;background:#faf9ff;border-top:1px solid var(--wt-line)}
+.wt-conv[hidden]{display:none}
+.wt-bub{max-width:82%;padding:10px 13px;border-radius:16px;line-height:1.5;overflow-wrap:anywhere}
+.wt-bub.in{background:#fff;border:1px solid var(--wt-line);border-bottom-left-radius:4px}
+.wt-bub.out{background:var(--wt-violet);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+.wt-cardwrap .wt-reply{padding:0 14px}.wt-cardwrap .wt-reply.open{padding:10px 14px 0}
+.wt-cardwrap .wt-status{padding:0 14px}.wt-cardwrap .wt-status:not(:empty){padding-bottom:10px}
+@media(max-width:640px){.wt-cardwrap .wt-actions{gap:6px;padding:10px}.wt-emojis button{width:32px;height:32px;font-size:16px}.wt-readmore{margin-left:0}}
+.wt-cardwrap{max-width:100%;box-sizing:border-box}
+.wt-cardwrap .inbox-item-main{min-width:0;flex:1}
+.wt-cardwrap .inbox-item-text,.wt-cardwrap .inbox-item-post,.wt-cardwrap .inbox-item-reply{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:640px){.wt-cardwrap .wt-actions .wt-btn{flex:0 0 auto}}

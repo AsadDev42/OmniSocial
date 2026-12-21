@@ -13,44 +13,58 @@ function removeCampaigns(){
  if(location.hash==="#campaigns")history.replaceState(null,"","#dashboard");
 }
 
-/* Messages + Comments: Reply / React / Mark as read under each name, wahin.
-   Reply always from the platform/account it came to — no account select. */
+/* Messages + Comments cards (Asad correction 2026-12-21, Meta/YouTube pattern):
+   ONE card. Footer: Reply button, emoji react, Mark as read button, Read more.
+   Read more expands the card in place with the full conversation. No extra text. */
 function quickActions(){
- const lists=[$("#inbox-list")].filter(Boolean);
- $$("#s-comments .list, #comments-list").forEach(l=>{if(!lists.includes(l))lists.push(l);});
+ const lists=[$("#inbox-list"),$("#cm-list")].filter(Boolean);
+ let inboxData=[];try{inboxData=JSON.parse(localStorage.getItem("sm-inbox"))||[]}catch(e){}
  lists.forEach(list=>{
-  $$(".item,.inbox-item",list).forEach(row=>{
-   if(row.dataset.wtDone)return;row.dataset.wtDone="1";
-   const main=document.createElement("div");main.className="wt-quickwrap";row.after(main);
-   const meta=(row.querySelector(".inbox-item-sub,.meta")||{}).textContent.replace(/Unread|You: Like/g,"").trim()||"";
+  $$(".inbox-item",list).forEach(row=>{
+   if(row.closest(".wt-cardwrap"))return;
+   const card=document.createElement("div");card.className="wt-cardwrap"+(row.classList.contains("unread")?" unread":"");
+   row.before(card);card.appendChild(row);
+   const id=row.dataset.id;
+   const item=inboxData.find(x=>String(x.id)===String(id))||{};
+   const name=(row.querySelector(".inbox-item-top b")||{}).textContent||item.sender||"";
+   const others=inboxData.filter(x=>String(x.id)!==String(id)&&x.sender&&x.sender===item.sender);
+   const thread=document.createElement("div");thread.className="wt-conv";thread.hidden=true;
+   const bubbles=[];
+   others.slice().reverse().forEach(x=>{bubbles.push(`<div class="wt-bub in">${esc(x.message||"")}</div>`);
+     if(x.reply)bubbles.push(`<div class="wt-bub out">${esc(x.reply)}</div>`);});
+   if(item.message)bubbles.push(`<div class="wt-bub in">${esc(item.message)}</div>`);
+   if(item.reply)bubbles.push(`<div class="wt-bub out">${esc(item.reply)}</div>`);
+   thread.innerHTML=bubbles.join("")||`<div class="wt-bub in">${esc((row.querySelector(".inbox-item-text")||{}).textContent||"")}</div>`;
    const bar=document.createElement("div");bar.className="wt-actions";
    bar.innerHTML=`<button type="button" class="wt-btn primary" data-wt="reply">Reply</button>
-    <button type="button" class="wt-btn" data-wt="react">React</button>
+    <span class="wt-emojis" role="group" aria-label="React">${["❤️","👍","😂","🔥"].map(e=>`<button type="button" data-emoji="${e}" aria-label="React ${e}">${e}</button>`).join("")}</span>
     <button type="button" class="wt-btn" data-wt="read">Mark as read</button>
-    <span class="wt-meta">Reply from the same account it came to${meta?" ("+esc(meta.trim().slice(0,60))+")":""} — no account to select.</span>`;
-   const react=document.createElement("div");react.className="wt-react";
-   react.innerHTML=["❤️","👍","😂","😮","🔥","👏"].map(e=>`<button type="button" data-emoji="${e}" aria-label="React ${e}">${e}</button>`).join("");
+    <button type="button" class="wt-readmore" data-wt="more" aria-expanded="false">Read more</button>`;
    const reply=document.createElement("div");reply.className="wt-reply";
-   reply.innerHTML=`<input type="text" placeholder="Write a reply…" aria-label="Quick reply"><button type="button" class="wt-btn primary" data-wt="send">Send reply</button>`;
-   const thread=document.createElement("details");
-   thread.innerHTML=`<summary><b>Previous conversation</b></summary><div class="wt-thread">Earlier messages/comments from this person show here, like YouTube / Instagram, once the account is connected. [DEMO]</div>`;
+   reply.innerHTML=`<input type="text" placeholder="Write a reply…" aria-label="Reply to ${esc(name)}"><button type="button" class="wt-btn primary" data-wt="send">Send</button>`;
    const status=document.createElement("div");status.className="wt-status";status.setAttribute("role","status");
-   main.append(thread,bar,react,reply,status);
-   bar.addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-wt]");if(!b)return;
+   card.append(thread,bar,reply,status);
+   card.addEventListener("click",e=>{
+     const em=e.target.closest("[data-emoji]");
+     if(em){e.stopPropagation();status.textContent="Reacted "+em.dataset.emoji;return;}
+     const b=e.target.closest("[data-wt]");if(!b)return;e.stopPropagation();
+     if(b.dataset.wt==="more"){const open=thread.hidden;thread.hidden=!open;card.classList.toggle("expanded",open);
+       b.textContent=open?"Read less":"Read more";b.setAttribute("aria-expanded",String(open));}
      if(b.dataset.wt==="reply"){reply.classList.toggle("open");const i=reply.querySelector("input");if(i)i.focus();}
-     if(b.dataset.wt==="react")react.classList.toggle("open");
-     if(b.dataset.wt==="read"){row.classList.remove("unread");b.textContent="Read ✓";
+     if(b.dataset.wt==="read"){card.classList.remove("unread");row.classList.remove("unread");b.textContent="Read ✓";
        $$(".badge",row).forEach(x=>{if(/unread/i.test(x.textContent))x.textContent="Seen";});
-       status.textContent="Marked as read here — no need to open it.";}});
-   react.addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-emoji]");if(!b)return;
-     status.textContent="Reacted "+b.dataset.emoji+" (demo/local — live reaction needs the connected account).";});
-   reply.addEventListener("click",e=>{e.stopPropagation();if(!e.target.closest("[data-wt=send]"))return;
-     const i=reply.querySelector("input");if(!i.value.trim()){status.textContent="Reply likho pehle.";return;}
-     status.textContent="Reply ready from the same account (demo/local — live send needs backend + connected account).";i.value="";});
+       try{const d=JSON.parse(localStorage.getItem("sm-inbox"))||[];const it=d.find(x=>String(x.id)===String(id));
+         if(it&&it.status==="new"){it.status="read";localStorage.setItem("sm-inbox",JSON.stringify(d));}}catch(err){}}
+     if(b.dataset.wt==="send"){const i=reply.querySelector("input");if(!i.value.trim())return;
+       const bub=document.createElement("div");bub.className="wt-bub out";bub.textContent=i.value;
+       thread.appendChild(bub);thread.hidden=false;card.classList.add("expanded");
+       status.textContent="Reply saved here [DEMO — live send needs connected account].";i.value="";}
+   });
   });
  });
- /* account-select logic: hide change-account controls in rows */
- $$("#inbox-list button, #s-comments button").forEach(b=>{if(/change account/i.test(b.textContent))b.style.display="none";});
+ /* No account select anywhere in inbox: show the account as plain text. */
+ $$(".chat-account").forEach(sel=>{const t=document.createElement("span");t.textContent=sel.value||"";
+   t.className="wt-acct";sel.replaceWith(t);});
 }
 
 /* Sites & Funnels: AI code + publish basics on top of visual/custom editor */
@@ -178,16 +192,12 @@ function chatCollapse(){
 
 /* PWA/mobile splash animation, then platform */
 function splash(){
- const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
- const forced=new URLSearchParams(location.search).get("splash")==="1";
- if(!standalone&&!forced&&innerWidth>640)return;
- if(sessionStorage.getItem("wt-splash-shown")&&!forced)return;
- sessionStorage.setItem("wt-splash-shown","1");
+ /* Loader on every open: 2-3 seconds, then platform (Asad). */
  const d=document.createElement("div");d.id="wt-splash";d.setAttribute("role","status");d.setAttribute("aria-label","OmniSocial loading");
  d.innerHTML='<div class="wt-splash-in"><img src="brand/omnisocial.svg" alt="OmniSocial"><p>Your social work, one place.</p><div class="wt-splash-bars"><i></i><i></i><i></i><i></i></div></div>';
  document.body.appendChild(d);
  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
- setTimeout(()=>{d.classList.add("done");setTimeout(()=>d.remove(),500);},reduced?250:1500);
+ setTimeout(()=>{d.classList.add("done");setTimeout(()=>d.remove(),500);},reduced?400:2500);
 }
 
 function init(){splash();removeCampaigns();quickActions();sitesExtra();contactsExtra();
