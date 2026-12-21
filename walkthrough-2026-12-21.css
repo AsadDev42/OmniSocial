@@ -180,3 +180,8 @@ aside{overflow-x:hidden}
 .wt-cardwrap.react-open .wt-react-pop,.wt-cardwrap:focus-within .wt-react-pop{opacity:1;pointer-events:auto;transform:translate(-50%,-88%) scale(1)}
 @media(hover:hover) and (pointer:fine){.wt-cardwrap:hover .wt-react-pop{opacity:1;pointer-events:auto;transform:translate(-50%,-88%) scale(1)}}
 @media(max-width:640px){.wt-react-pop button{width:44px;height:44px;font-size:23px}.wt-markread-top{font-size:12px;padding:6px 10px}.wt-cardwrap .inbox-item-top{padding-right:112px}}
+
+/* Loader first, logo screen: no outline/stroke/shadow box (Asad 2026-12-21) */
+#wt-splash{background:#f7f7f5!important;border:0!important;outline:0!important;box-shadow:none!important}
+#wt-splash *{border:0!important;outline:0!important;box-shadow:none!important}
+.wt-splash-in img{background:transparent!important}
