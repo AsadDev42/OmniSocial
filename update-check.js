@@ -1,4 +1,4 @@
-/* OmniSocial forced auto-update (v99).
+/* OmniSocial forced auto-update (v101).
    Rule (Asad, 2026-12-21): app version and Git version must match.
    - Checks version.json fresh from the network (never cache) on open,
      every 60 seconds, and whenever the app comes back to the front.
@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "99";
+  var APP_VERSION = "101";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -53,7 +53,7 @@
   }
 
   function forceUpdate() {
-    /* v99 fix (Asad, 2026-12-21: "update par click karta hun, update
+    /* v101 fix (Asad, 2026-12-21: "update par click karta hun, update
        nahi ho raha"): the old flow only cleared Cache Storage and
        called reg.update(), then reloaded. GitHub Pages serves files
        with an HTTP cache lifetime, and every asset URL was
@@ -98,11 +98,11 @@
       .then(function () {
         return Promise.all([
           bust("index.html?omni-bust=" + Date.now()),
-          bust("update-check.js?v=99"),
-          bust("update-check.css?v=99"),
+          bust("update-check.js?v=101"),
+          bust("update-check.css?v=101"),
           bust("sw.js?omni-bust=" + Date.now()),
-          bust("app.js?v=99"),
-          bust("app.css?v=99"),
+          bust("app.js?v=101"),
+          bust("app.css?v=101"),
           bust("version.json?check=" + Date.now())
         ]);
       })
@@ -127,8 +127,8 @@
 
   /* Demo/proof hook: ?omni-update-demo=1 shows the gate on demand. */
   if (/[?&]omni-update-demo=1/.test(location.search)) {
-    if (document.body) showGate("99");
-    else document.addEventListener("DOMContentLoaded", function () { showGate("99"); });
+    if (document.body) showGate("101");
+    else document.addEventListener("DOMContentLoaded", function () { showGate("101"); });
     return;
   }
 

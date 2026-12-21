@@ -210,3 +210,79 @@ html.phone-shell .topbar-left{display:none}
 html.phone-shell .topbar-right{flex:0 0 auto;display:flex;align-items:center;gap:6px}
 html.phone-shell #bottomnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;padding:4px 2px;min-width:0}
 html.phone-shell #bottomnav .bn{display:none}
+
+/* ===== v101 inbox card fixes (Asad 2026-12-21, Meta pattern) ===== */
+/* React pill card ke top edge ke saath chipka, bohat upar nahi */
+.wt-cardwrap{margin-top:14px}
+.wt-react-pop{left:auto;right:14px;top:0;transform:translateY(-50%) scale(.92)}
+.wt-cardwrap.react-open .wt-react-pop,.wt-cardwrap:focus-within .wt-react-pop{transform:translateY(-50%) scale(1)}
+@media(hover:hover) and (pointer:fine){.wt-cardwrap:hover .wt-react-pop{transform:translateY(-50%) scale(1)}}
+/* Mark as read ab absolute nahi: footer mein inline, kisi badge/text ke upar nahi */
+.wt-cardwrap .inbox-item-top{padding-right:0}
+.wt-cardwrap .wt-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wt-readmore{margin-left:0;padding:8px 2px}
+.wt-actions-right{margin-left:auto;display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+/* Chat: kis ki taraf se hai saaf — un ka left safed naam ke saath, mera right violet "You" */
+.wt-conv{justify-items:start}
+.wt-bub{max-width:80%}
+.wt-bub.in{justify-self:start}
+.wt-bub.out{justify-self:end;margin-left:auto}
+.wt-who{display:block;font-size:11px;font-weight:800;letter-spacing:.02em;opacity:.75;margin-bottom:3px}
+.wt-bub.out .wt-who{text-align:right}
+/* Sidebar count ("5 new") right se cut nahi hoga */
+aside{overflow-x:visible}
+#nav{padding-right:10px;box-sizing:border-box}
+#nav button{box-sizing:border-box;max-width:100%;padding-right:8px;gap:8px}
+#nav button .count{margin-left:auto;flex:0 0 auto;white-space:nowrap;max-width:none;overflow:visible;font-size:11px;padding:2px 8px}
+/* Platforms rail collapsible */
+.wt-rail-toggle{border:1px solid var(--wt-line);background:#fff;border-radius:99px;padding:7px 12px;font:inherit;font-size:13px;font-weight:750;color:var(--wt-violet);cursor:pointer;margin:0 0 8px;align-self:start}
+@media(min-width:900px){
+ #s-inbox.active.wt-rail-collapsed{grid-template-columns:68px minmax(0,1fr)}
+ .inbox-pane.wt-rail-collapsed{grid-template-columns:68px minmax(0,1fr)}
+ .wt-rail-collapsed .inbox-rail{align-items:center}
+ .wt-rail-collapsed .inbox-chip{justify-content:center;padding:6px 4px;position:relative}
+ .wt-rail-collapsed .inbox-chip-name{display:none}
+ .wt-rail-collapsed .inbox-chip-n{position:absolute;top:-4px;right:-4px;margin:0;min-width:18px;padding:0 5px;font-size:11px}
+}
+/* Mobile: mobile layout — rail icons ki patli column, cards ko poori jagah */
+@media(max-width:899px){
+ .inbox-pane,#s-inbox.active{display:grid!important;grid-template-columns:56px minmax(0,1fr);column-gap:10px;align-items:start}
+ #s-inbox.active>*{grid-column:1/-1}
+ #s-inbox.active>.inbox-rail,#s-inbox.active>.wt-rail-toggle{grid-column:1}
+ #s-inbox.active>.toolbar,#s-inbox.active>#inbox-list{grid-column:2;min-width:0}
+ .inbox-rail{flex-direction:column;overflow:visible;gap:4px;padding:0;margin:0;position:sticky;top:70px}
+ .inbox-chip{width:100%;justify-content:center;padding:6px 2px;border-radius:12px;position:relative;box-sizing:border-box}
+ .inbox-chip-name{display:none}
+ .inbox-chip-n{position:absolute;top:-4px;right:-2px;margin:0;min-width:18px;padding:0 5px;font-size:11px}
+ .wt-rail-toggle{padding:6px 8px;font-size:12px}
+ /* toggle se expand: naam bhi dikhen, rail chaura */
+ .inbox-pane:not(.wt-rail-collapsed),#s-inbox.active:not(.wt-rail-collapsed){grid-template-columns:132px minmax(0,1fr)}
+ .inbox-pane:not(.wt-rail-collapsed) .inbox-chip,#s-inbox.active:not(.wt-rail-collapsed) .inbox-chip{justify-content:flex-start;padding:6px 8px}
+ .inbox-pane:not(.wt-rail-collapsed) .inbox-chip-name,#s-inbox.active:not(.wt-rail-collapsed) .inbox-chip-name{display:block;font-size:12px}
+ .inbox-pane:not(.wt-rail-collapsed) .inbox-chip-n,#s-inbox.active:not(.wt-rail-collapsed) .inbox-chip-n{position:static;margin-left:auto}
+ .toolbar{flex-wrap:wrap}.toolbar>*{min-width:0}
+}
+html.phone-shell .inbox-pane,html.phone-shell #s-inbox.active{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:10px;align-items:start}
+html.phone-shell .inbox-pane:not(.wt-rail-collapsed),html.phone-shell #s-inbox.active:not(.wt-rail-collapsed){grid-template-columns:132px minmax(0,1fr)}
+html.phone-shell .inbox-rail{flex-direction:column;overflow:visible;gap:4px}
+html.phone-shell .inbox-chip{width:100%;justify-content:center;position:relative;box-sizing:border-box}
+html.phone-shell .wt-rail-collapsed .inbox-chip-name{display:none}
+html.phone-shell .wt-rail-collapsed .inbox-chip-n{position:absolute;top:-4px;right:-2px;margin:0}
+
+.wt-rail-toggle{width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden}
+.wt-rail-collapsed .wt-rail-toggle{padding:6px 2px}
+
+@media(max-width:899px){.inbox-rail{overflow:visible!important;height:auto;align-content:start}
+ .inbox-chip{min-height:44px;background:#fff;border:1px solid var(--wt-line)}}
+html.phone-shell .inbox-rail{overflow:visible;height:auto;align-content:start}
+html.phone-shell .inbox-chip{min-height:44px;background:#fff;border:1px solid var(--wt-line)}
+#nav .count{min-width:24px;text-align:center}
+@media(max-width:899px){.inbox-rail{display:flex!important;flex-direction:column!important;width:56px;max-width:56px}
+ .inbox-pane:not(.wt-rail-collapsed) .inbox-rail,#s-inbox.active:not(.wt-rail-collapsed) .inbox-rail{width:132px;max-width:132px}}
+html.phone-shell .inbox-rail{display:flex!important;flex-direction:column!important;width:56px;max-width:56px}
+html.phone-shell .inbox-pane:not(.wt-rail-collapsed) .inbox-rail,html.phone-shell #s-inbox.active:not(.wt-rail-collapsed) .inbox-rail{width:132px;max-width:132px}
+aside{position:relative;z-index:2}
+#nav{padding-right:16px}
+#nav button{width:100%}
+@media(max-width:899px){#inbox-rail,#cm-rail{flex-direction:column!important;overflow:visible!important}}
+html.phone-shell #inbox-rail,html.phone-shell #cm-rail{flex-direction:column!important;overflow:visible!important}

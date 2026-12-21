@@ -31,19 +31,17 @@ function quickActions(){
    const others=inboxData.filter(x=>String(x.id)!==String(id)&&x.sender&&x.sender===item.sender);
    const thread=document.createElement("div");thread.className="wt-conv";thread.hidden=true;
    const bubbles=[];
-   others.slice().reverse().forEach(x=>{bubbles.push(`<div class="wt-bub in">${esc(x.message||"")}</div>`);
-     if(x.reply)bubbles.push(`<div class="wt-bub out">${esc(x.reply)}</div>`);});
-   if(item.message)bubbles.push(`<div class="wt-bub in">${esc(item.message)}</div>`);
-   if(item.reply)bubbles.push(`<div class="wt-bub out">${esc(item.reply)}</div>`);
-   thread.innerHTML=bubbles.join("")||`<div class="wt-bub in">${esc((row.querySelector(".inbox-item-text")||{}).textContent||"")}</div>`;
+   const whoIn=esc(name||"Them");
+   others.slice().reverse().forEach(x=>{bubbles.push(`<div class="wt-bub in"><span class="wt-who">${whoIn}</span>${esc(x.message||"")}</div>`);
+     if(x.reply)bubbles.push(`<div class="wt-bub out"><span class="wt-who">You</span>${esc(x.reply)}</div>`);});
+   if(item.message)bubbles.push(`<div class="wt-bub in"><span class="wt-who">${whoIn}</span>${esc(item.message)}</div>`);
+   if(item.reply)bubbles.push(`<div class="wt-bub out"><span class="wt-who">You</span>${esc(item.reply)}</div>`);
+   thread.innerHTML=bubbles.join("")||`<div class="wt-bub in"><span class="wt-who">${whoIn}</span>${esc((row.querySelector(".inbox-item-text")||{}).textContent||"")}</div>`;
    /* Time Today wali jagah se hata kar platform wali sub line mein */
    const when=row.querySelector(".inbox-item-when"),main=row.querySelector(".inbox-item-main");
    if(when&&main&&when.textContent.trim()){when.classList.add("wt-when-moved");main.appendChild(when);}
    else if(when)when.remove();
-   /* Mark as read upar right, Today ki jagah */
-   const mark=document.createElement("button");mark.type="button";
-   mark.className="wt-markread-top";mark.dataset.wt="read";mark.textContent="Mark as read";
-   card.appendChild(mark);
+   /* Mark as read footer mein inline hai, kisi cheez ke upar nahi (v101) */
    /* React pill card ke upar: hover (computer) / long-press (mobile) */
    const pill=document.createElement("div");pill.className="wt-react-pop";
    pill.setAttribute("role","group");pill.setAttribute("aria-label","React to this message");
@@ -62,8 +60,9 @@ function quickActions(){
    card.addEventListener("contextmenu",e=>{if(longPressed)e.preventDefault();});
    document.addEventListener("pointerdown",e=>{if(!card.contains(e.target))closePill();});
    const bar=document.createElement("div");bar.className="wt-actions";
-   bar.innerHTML=`<button type="button" class="wt-btn primary" data-wt="reply">Reply</button>
-    <button type="button" class="wt-readmore" data-wt="more" aria-expanded="false">Read more</button>`;
+   bar.innerHTML=`<button type="button" class="wt-readmore" data-wt="more" aria-expanded="false">Read more</button>
+    <span class="wt-actions-right"><button type="button" class="wt-btn" data-wt="read">Mark as read</button>
+    <button type="button" class="wt-btn primary" data-wt="reply">Reply</button></span>`;
    const reply=document.createElement("div");reply.className="wt-reply";
    reply.innerHTML=`<input type="text" placeholder="Write a reply…" aria-label="Reply to ${esc(name)}"><button type="button" class="wt-btn primary" data-wt="send">Send</button>`;
    const status=document.createElement("div");status.className="wt-status";status.setAttribute("role","status");
@@ -81,7 +80,7 @@ function quickActions(){
        try{const d=JSON.parse(localStorage.getItem("sm-inbox"))||[];const it=d.find(x=>String(x.id)===String(id));
          if(it&&it.status==="new"){it.status="read";localStorage.setItem("sm-inbox",JSON.stringify(d));}}catch(err){}}
      if(b.dataset.wt==="send"){const i=reply.querySelector("input");if(!i.value.trim())return;
-       const bub=document.createElement("div");bub.className="wt-bub out";bub.textContent=i.value;
+       const bub=document.createElement("div");bub.className="wt-bub out";bub.innerHTML='<span class="wt-who">You</span>'+esc(i.value);
        thread.appendChild(bub);thread.hidden=false;card.classList.add("expanded");
        status.textContent="Reply saved here [DEMO — live send needs connected account].";i.value="";}
    });
@@ -90,6 +89,31 @@ function quickActions(){
  /* No account select anywhere in inbox: show the account as plain text. */
  $$(".chat-account").forEach(sel=>{const t=document.createElement("span");t.textContent=sel.value||"";
    t.className="wt-acct";sel.replaceWith(t);});
+}
+
+
+/* Platforms rail collapsible (Asad v101): collapse = sirf icons, zyada jagah cards ko.
+   Phone par default collapsed, pasand yaad rehti hai. */
+function navCounts(){$$("#nav .count").forEach(c=>{const t=c.textContent.trim();const m=t.match(/^(\d+)/);
+ if(m&&t!==m[1]){c.title=t;c.textContent=m[1];}});}
+function railCollapse(){
+ [["inbox-rail","#s-inbox"],["cm-rail","#s-comments"]].forEach(([id,secSel])=>{
+  const rail=document.getElementById(id);if(!rail||rail.dataset.wtRail)return;
+  rail.dataset.wtRail="1";
+  const host=rail.closest(".inbox-pane")||rail.closest("section")||rail.parentElement;
+  const key="wt-rail-collapsed-"+id;
+  const saved=store.get(key,null);
+  const collapsed=saved==null?(matchMedia("(max-width:820px)").matches||document.documentElement.classList.contains("phone-shell")):!!saved;
+  const btn=document.createElement("button");btn.type="button";btn.className="wt-rail-toggle";
+  const paint=()=>{const c=host.classList.contains("wt-rail-collapsed");
+    btn.textContent=c?"›":"‹ Platforms";btn.setAttribute("aria-expanded",String(!c));
+    btn.setAttribute("aria-label",c?"Show platform names":"Collapse platforms to icons");};
+  btn.onclick=()=>{host.classList.toggle("wt-rail-collapsed");
+    store.set(key,host.classList.contains("wt-rail-collapsed"));paint();};
+  rail.prepend(btn);
+  if(collapsed)host.classList.add("wt-rail-collapsed");
+  paint();
+ });
 }
 
 /* Sites & Funnels: AI code + publish basics on top of visual/custom editor */
@@ -218,10 +242,10 @@ function chatCollapse(){
 /* PWA/mobile splash animation, then platform */
 function splash(){const d=document.getElementById("wt-splash");if(!d)return;const r=matchMedia("(prefers-reduced-motion: reduce)").matches;setTimeout(()=>{d.classList.add("done");setTimeout(()=>d.remove(),500);},r?400:3500);}
 
-function init(){splash();removeCampaigns();quickActions();sitesExtra();contactsExtra();
+function init(){splash();removeCampaigns();navCounts();railCollapse();quickActions();sitesExtra();contactsExtra();
  whatsappExtra();teamExtra();settingsExtra();chatCollapse();
  /* modules render after navigation: re-apply light enhancers */
- let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(()=>{removeCampaigns();quickActions();},250);})
+ let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(()=>{removeCampaigns();navCounts();railCollapse();quickActions();},250);})
   .observe(document.body,{childList:true,subtree:true});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();

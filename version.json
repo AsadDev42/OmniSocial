@@ -1,1 +1,1 @@
-{"cache":"omnisocial-v100","notes":"Fix: mobile phone par desktop layout nahi, phone-shell mobile layout forced (desktop-site viewport par bhi).","released":"2026-12-21","version":"100"}
+{"cache":"omnisocial-v101","notes":"Inbox cards: collapsible platforms rail, react pill at card edge, Mark as read inline in footer, Reply right, Read more inside card, chat who labels, sidebar count no cut, mobile layout on mobile.","released":"2026-12-21","version":"101"}
