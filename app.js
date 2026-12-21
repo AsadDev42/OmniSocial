@@ -4566,7 +4566,7 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
   const fav=document.getElementById("favicon");
   if(fav)fav.href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='"+(light?"%23f7f7f5":"%2319191b")+"'/><circle cx='50' cy='50' r='14' fill='%238b5cf6'/></svg>";
   const man=document.getElementById("manifest-link");
-  if(man)man.href=light?"manifest-light.webmanifest":"manifest.webmanifest";}
+  if(man)man.href="manifest-light.webmanifest";}
 themeBtn.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="light"?"dark":"light";
   document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
 paintTheme();

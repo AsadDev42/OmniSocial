@@ -191,14 +191,7 @@ function chatCollapse(){
 }
 
 /* PWA/mobile splash animation, then platform */
-function splash(){
- /* Loader on every open: 2-3 seconds, then platform (Asad). */
- const d=document.createElement("div");d.id="wt-splash";d.setAttribute("role","status");d.setAttribute("aria-label","OmniSocial loading");
- d.innerHTML='<div class="wt-loader" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
- document.body.appendChild(d);
- const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
- setTimeout(()=>{d.classList.add("done");setTimeout(()=>d.remove(),500);},reduced?400:2500);
-}
+function splash(){const d=document.getElementById("wt-splash");if(!d)return;const r=matchMedia("(prefers-reduced-motion: reduce)").matches;setTimeout(()=>{d.classList.add("done");setTimeout(()=>d.remove(),500);},r?400:3500);}
 
 function init(){splash();removeCampaigns();quickActions();sitesExtra();contactsExtra();
  whatsappExtra();teamExtra();settingsExtra();chatCollapse();

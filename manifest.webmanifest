@@ -1,5 +1,5 @@
 {
-  "background_color": "#141415",
+  "background_color": "#f6f3ff",
   "categories": [
     "productivity",
     "social"
@@ -8,15 +8,15 @@
   "display": "standalone",
   "icons": [
     {
-      "purpose": "any maskable",
+      "purpose": "any",
       "sizes": "192x192",
-      "src": "icon-192.png",
+      "src": "icon-192-light.png",
       "type": "image/png"
     },
     {
-      "purpose": "any maskable",
+      "purpose": "any",
       "sizes": "512x512",
-      "src": "icon-512.png",
+      "src": "icon-512-light.png",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
       "icons": [
         {
           "sizes": "192x192",
-          "src": "icon-192.png",
+          "src": "icon-192-light.png",
           "type": "image/png"
         }
       ],
@@ -44,7 +44,7 @@
       "icons": [
         {
           "sizes": "192x192",
-          "src": "icon-192.png",
+          "src": "icon-192-light.png",
           "type": "image/png"
         }
       ],
@@ -57,7 +57,7 @@
       "icons": [
         {
           "sizes": "192x192",
-          "src": "icon-192.png",
+          "src": "icon-192-light.png",
           "type": "image/png"
         }
       ],
@@ -67,5 +67,5 @@
     }
   ],
   "start_url": "./index.html",
-  "theme_color": "#141415"
+  "theme_color": "#f6f3ff"
 }
