@@ -116,3 +116,9 @@ aside{overflow-x:hidden}
 .wt-cardwrap .inbox-item-main{min-width:0;flex:1}
 .wt-cardwrap .inbox-item-text,.wt-cardwrap .inbox-item-post,.wt-cardwrap .inbox-item-reply{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:640px){.wt-cardwrap .wt-actions .wt-btn{flex:0 0 auto}}
+/* Loader only, no static logo screen */
+.wt-loader{display:flex;gap:7px}
+.wt-loader i{width:14px;height:14px;border-radius:99px;background:#6938dc;animation:wtDot .7s ease-in-out infinite alternate}
+.wt-loader i:nth-child(2){background:#84cc16;animation-delay:.15s}.wt-loader i:nth-child(3){background:#ec4899;animation-delay:.3s}.wt-loader i:nth-child(4){background:#06b6d4;animation-delay:.45s}
+@keyframes wtDot{from{transform:translateY(0);opacity:.5}to{transform:translateY(-12px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.wt-loader i{animation:none}}

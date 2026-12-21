@@ -194,7 +194,7 @@ function chatCollapse(){
 function splash(){
  /* Loader on every open: 2-3 seconds, then platform (Asad). */
  const d=document.createElement("div");d.id="wt-splash";d.setAttribute("role","status");d.setAttribute("aria-label","OmniSocial loading");
- d.innerHTML='<div class="wt-splash-in"><img src="brand/omnisocial.svg" alt="OmniSocial"><p>Your social work, one place.</p><div class="wt-splash-bars"><i></i><i></i><i></i><i></i></div></div>';
+ d.innerHTML='<div class="wt-loader" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
  document.body.appendChild(d);
  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
  setTimeout(()=>{d.classList.add("done");setTimeout(()=>d.remove(),500);},reduced?400:2500);
