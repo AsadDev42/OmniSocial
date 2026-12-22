@@ -31,13 +31,14 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="theme.js?v=108"></script><script src="demo-data.js?v=108"></script>
-<link rel="stylesheet" href="design-tokens.css?v=108">
-<link rel="stylesheet" href="preview.css?v=108">
-<link rel="stylesheet" href="app.css?v=108">
-<link rel="stylesheet" href="modules.css?v=108">
-<link rel="stylesheet" href="walkthrough-2026-12-21.css?v=108">
-<link rel="stylesheet" href="update-check.css?v=108">
+<script src="theme.js?v=109"></script><script src="demo-data.js?v=109"></script>
+<link rel="stylesheet" href="design-tokens.css?v=109">
+<link rel="stylesheet" href="preview.css?v=109">
+<link rel="stylesheet" href="app.css?v=109">
+<link rel="stylesheet" href="modules.css?v=109">
+<link rel="stylesheet" href="walkthrough-2026-12-21.css?v=109">
+<link rel="stylesheet" href="funnel-flow.css?v=109">
+<link rel="stylesheet" href="update-check.css?v=109">
 </head>
 <body>
 <div id="wt-splash" role="status" aria-label="OmniSocial loading"><div class="wt-loader" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
@@ -85,7 +86,7 @@
           <div id="notif-list"></div>
         </div>
       </div>
-      <div class="profile-wrap"><button type="button" id="profile-btn" class="profilebtn" aria-label="Profile and settings" title="Profile and settings" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-pop"><span class="sup sup-ava" aria-hidden="true">AF</span></button><div class="profile-pop" id="profile-pop" role="menu" aria-label="Profile" hidden></div></div>
+      <div class="profile-wrap"><button type="button" id="profile-btn" class="profilebtn" aria-label="Profile and settings" title="Profile and settings" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-pop"><span class="sup sup-ava" aria-hidden="true">Me</span></button><div class="profile-pop" id="profile-pop" role="menu" aria-label="Profile" hidden></div></div>
     </div>
   </div>
   <section id="s-dashboard" class="section active">
@@ -266,9 +267,9 @@
 
   <section id="s-queue" class="section">
     <h2 class="pagetitle">Queue</h2><p class="sub">Drafts, Ready and posted posts, grouped by day. Ready does not mean published. Drag to reorder.</p>
-    <button type="button" class="ghost small qfilter-btn" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filter</button>
     <div class="toolbar" id="q-toolbar">
       <input id="q-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search posts" placeholder="Search posts" data-act="debouncedRender" data-ev="input" data-args='["renderPosts"]'>
+      <button type="button" class="ghost small qfilter-btn" aria-expanded="false" data-act="toggleQueueFilter" data-ev="click" data-args='["$this"]'>Filter</button>
       <select id="q-filter" class="sr-only" tabindex="-1" aria-label="Filter by status" data-act="renderPosts" data-ev="change"><option value="">All statuses</option><option value="draft">Draft</option><option value="review">In review</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
       <select id="q-platform" aria-label="Filter by platform" data-act="renderPosts" data-ev="change"><option value="">All platforms</option></select>
       <select id="q-sort" aria-label="Sort" data-act="renderPosts" data-ev="change">
@@ -331,14 +332,14 @@
   </section>
 
   <section id="s-connect" class="section">
-    <h2 class="pagetitle">Accounts</h2>
+    <h2 class="pagetitle">Connect accounts</h2>
     <p class="sub">Approve on the platform's own screen. Your password never enters OmniSocial.</p>
-    <div class="seg acc-switch" role="tablist" aria-label="Accounts"><button type="button" class="chipbtn" role="tab" aria-pressed="false" data-act="openSection" data-ev="click" data-args='["accounts"]'>Your accounts</button><button type="button" class="chipbtn" role="tab" aria-pressed="true" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect a platform</button></div>
+    <button type="button" class="plain acc-back" data-act="openSection" data-ev="click" data-args='["accounts"]'>Back to your accounts</button>
     <div class="panel mb6">
       <div class="fwmed">Account connections</div>
       <div class="desc statusline" id="connect-summary"></div>
       <div class="row">
-        <button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["settings"]'>Log in</button>
+        <button type="button" class="ghost" id="conn-login" data-act="openSection" data-ev="click" data-args='["settings"]'>Log in</button>
         <a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connection guide</a>
         <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Getting started</a>
       </div>
@@ -480,7 +481,7 @@
 
   <section id="s-team" class="section">
     <h2 class="pagetitle">My team</h2>
-    <p class="sub">Editors write, admins approve, viewers look. Needs backend login.</p>
+    <p class="sub">Your brands, the people you work with, and workspaces you share online.</p>
     <h2 class="sectitle" id="local-team-anchor">Team members on this device</h2>
     <p class="sub mb3">Add the people you work with, then assign posts to them. This does not send an invitation. Details stay in this browser.</p>
     <div class="row mb3"><button type="button" class="btn" id="emp-add-btn" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button><span class="meta-text" id="emp-count" role="status"></span></div>
@@ -734,16 +735,17 @@
   <button type="button" class="btn" id="shortcuts-close">Close</button>
 </dialog>
 
-<script src="vendor/gsap.min.js?v=108" defer></script>
-<script src="app.js?v=108" defer></script>
-<script src="whatsapp-inbox.js?v=108" defer></script>
-<script src="contacts-crm.js?v=108" defer></script>
-<script src="campaigns-ai.js?v=108" defer></script>
-  <script src="sites-funnels.js?v=108" defer></script>
-  <script src="meta-inbox.js?v=108" defer></script>
-  <script src="yt-comments.js?v=108" defer></script>
-  <script src="listening.js?v=108" defer></script>
-<script src="walkthrough-2026-12-21.js?v=108" defer></script>
-<script src="update-check.js?v=108" defer></script>
+<script src="vendor/gsap.min.js?v=109" defer></script>
+<script src="app.js?v=109" defer></script>
+<script src="whatsapp-inbox.js?v=109" defer></script>
+<script src="contacts-crm.js?v=109" defer></script>
+<script src="campaigns-ai.js?v=109" defer></script>
+  <script src="funnel-flow.js?v=109" defer></script>
+  <script src="sites-funnels.js?v=109" defer></script>
+  <script src="meta-inbox.js?v=109" defer></script>
+  <script src="yt-comments.js?v=109" defer></script>
+  <script src="listening.js?v=109" defer></script>
+<script src="walkthrough-2026-12-21.js?v=109" defer></script>
+<script src="update-check.js?v=109" defer></script>
 </body>
 </html>

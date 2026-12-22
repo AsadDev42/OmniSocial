@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "108";
+  var APP_VERSION = "109";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -109,6 +109,8 @@
           bust("walkthrough-2026-12-21.js" + q),
           bust("whatsapp-inbox.js" + q),
           bust("contacts-crm.js" + q),
+          bust("funnel-flow.css" + q),
+          bust("funnel-flow.js" + q),
           bust("sites-funnels.js" + q),
           bust("meta-inbox.js" + q),
           bust("yt-comments.js" + q),

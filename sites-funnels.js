@@ -1,4 +1,5 @@
-// Phase 4: Sites & Funnels Builder — multi-page websites, multi-step funnels with
+// Sites & Funnels: a funnel map (people in, steps, leads out), a page editor and a publish
+// check. Multi-page websites, multi-step funnels with
 // A/B step variants, 1-click Link-in-Bio micro-site generator, visual block editor,
 // isolated custom HTML/CSS/JS preview (sandboxed iframe), live Desktop/Tablet/Mobile
 // preview, working exported forms, local-only lead and attribution tests, and
@@ -34,7 +35,7 @@
   const BLOCK_DEFAULTS = {
     hero: () => ({ id: uid("b"), type: "hero", heading: "Turn viewers into booked clients", body: "Weekly short-form edits, clear flat pricing, and steady turnaround times.", cta: "Book a call" }),
     features: () => ({ id: uid("b"), type: "features", heading: "What's included", body: "Short-form video editing | Weekly content calendar | Direct WhatsApp review" }),
-    proof: () => ({ id: uid("b"), type: "proof", heading: "What clients say", body: "\"We finally stick to a weekly posting schedule without spending Sundays editing.\" — Studio Client" }),
+    proof: () => ({ id: uid("b"), type: "proof", heading: "What clients say", body: "Paste a real client quote here, with their name and permission." }),
     pricing: () => ({ id: uid("b"), type: "pricing", heading: "Monthly retainer: $750/mo", body: "12 short-form videos | 4 carousels | Monthly review | Cancel anytime", cta: "Get started" }),
     faq: () => ({ id: uid("b"), type: "faq", heading: "Common questions", body: "How fast is turnaround? 48 hours for standard edits. | Do I approve before posting? Always." }),
     form: () => ({ id: uid("b"), type: "form", heading: "Ask for a free review", body: "Share your handle and what you're working on. We'll reply within one business day.", cta: "Send request", formAction: "" }),
@@ -43,6 +44,12 @@
     "bio-links": () => ({ id: uid("b"), type: "bio-links", heading: "Links", body: "Book a quick call | https://cal.example.com/intro\nPortfolio and recent work | https://portfolio.example.com\nEmail us | mailto:hello@studio.example" }),
     "bio-posts": () => ({ id: uid("b"), type: "bio-posts", heading: "Recent posts", body: "Instagram | 2026-12-14 | Behind the scenes of how we plan a week of short videos" })
   };
+
+  // Sample claims must be replaced before a page goes public. Older projects may still hold the first quote.
+  const SAMPLE_CLAIMS = new Set([
+    ...["proof", "pricing", "bio-links"].map(type => BLOCK_DEFAULTS[type]().body),
+    "\"We finally stick to a weekly posting schedule without spending Sundays editing.\" — Studio Client"
+  ]);
 
   function safeExternalUrl(raw) {
     const t = String(raw || "").trim();
@@ -200,6 +207,9 @@
   let selectionRead = false, selectionPinned = false;
   let viewport = "desktop"; // desktop | tablet | mobile
   let abCompare = false;
+  const VIEW_KEY = "sm-sites-view-v1", VIEWS = ["flow", "edit", "publish"];
+  let view = "flow";
+  try { const saved = sessionStorage.getItem(VIEW_KEY); if (VIEWS.includes(saved)) view = saved; } catch {}
 
   function sanitizeSiteBlock(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -232,6 +242,8 @@
       customCss: String(raw.customCss ?? "").slice(0, 30000),
       customJs: String(raw.customJs ?? "").slice(0, 30000)
     };
+    // Where a funnel step leads: "" follows the order, "none", "step:<page id>" or "url:<address>".
+    if (typeof raw.next === "string" && /^(none$|step:|url:)/.test(raw.next)) pg.next = raw.next.slice(0, 1000);
     if (raw.ab && typeof raw.ab === "object" && !Array.isArray(raw.ab)) {
       pg.ab = {
         active: raw.ab.active === "B" ? "B" : "A",
@@ -442,28 +454,43 @@
     const activeBlocks = activeVariant === "B" ? pg.ab.variantB : (pg.blocks || []);
 
     const firstFormIdx = activeBlocks.findIndex(b => b.type === "form");
-    const firstExportForm = exportPaths && (proj.pages || []).find(page => {
+    const isFunnel = proj.kind === "funnel";
+    const next = nextStep(proj, pg);
+    const nextHref = next?.page ? (exportPaths ? exportPaths.get(next.page.id) : "") : safeHref(next?.url);
+    const firstExportForm = (proj.pages || []).find(page => {
       if (page.mode === "code") return false;
       const blocks = proj.kind === "funnel" && page.ab?.active === "B" && Array.isArray(page.ab.variantB)
         ? page.ab.variantB : (page.blocks || []);
       return blocks.some(block => block.type === "form" && safeFormActionUrl(block.formAction));
     });
     const hasCurrentForm = activeBlocks.some(block => block.type === "form" && safeFormActionUrl(block.formAction));
-    const leadHref = !forExport
-      ? (firstFormIdx >= 0 ? "#lead-form" : "")
-      : hasCurrentForm ? "#lead-form"
-      : firstExportForm ? exportPaths.get(firstExportForm.id) + "#lead-form" : "";
+    // On a funnel step, a button opens the form on that step, or moves the visitor to the next step.
+    const leadHref = hasCurrentForm ? "#lead-form"
+      : isFunnel ? (firstFormIdx >= 0 ? "" : nextHref)
+      : exportPaths && firstExportForm ? exportPaths.get(firstExportForm.id) + "#lead-form" : "";
+    const stepAttr = !hasCurrentForm && isFunnel && next?.page ? " data-step" : "";
     const ctaLink = label => {
-      if (!label || !leadHref) return "";
-      if (forExport) return `<a class="s-btn" href="${escH(leadHref)}">${escH(label)}</a>`;
+      if (!label || (forExport && !leadHref)) return "";
+      if (forExport) return `<a class="s-btn" href="${escH(leadHref)}"${stepAttr}>${escH(label)}</a>`;
       // A fragment in srcdoc would load the parent app inside the preview.
       const hint = hasCurrentForm
         ? "Preview only. In the exported page, this button opens the lead form below."
-        : "Preview only. Set a lead form destination to include this button in the page export.";
+        : firstFormIdx >= 0
+          ? "Preview only. Set a lead form destination to include this button in the page export."
+          : isFunnel
+            ? next?.page
+              ? `Preview only. In the project ZIP, this button opens ${escH(next.page.title || "the next step")}.`
+              : nextHref
+                ? `Preview only. In the export, this button opens ${escH(hostLabel(nextHref))}.`
+                : "This button is left out of the export until you choose where it goes under After this step."
+            : firstExportForm
+              ? `Preview only. In the project ZIP, this button opens the lead form on ${escH(firstExportForm.title || "another page")}.`
+              : "Preview only. Set a lead form destination to include this button in the page export.";
       return `<details><summary class="s-btn">${escH(label)}</summary><div><small>${hint}</small></div></details>`;
     };
 
-    const showNavigation = (proj.pages || []).length > 1 && (exportPaths || (!forExport && proj.kind === "website"));
+    // A funnel has no page menu: a visitor could skip the form and open the last step.
+    const showNavigation = !isFunnel && (proj.pages || []).length > 1 && (exportPaths || (!forExport && proj.kind === "website"));
     const navHtml = isBio
       ? ""
       : showNavigation
@@ -473,7 +500,7 @@
             ? `<a href="${escH(exportPaths.get(x.id))}"${isCurrent ? ' class="on" aria-current="page"' : ""}>${escH(x.title)}</a>`
             : `<span${isCurrent ? ' class="on" aria-current="page"' : ""}>${escH(x.title)}</span>`;
         }).join("")}</div></nav>`
-        : `<header class="s-nav"><strong>${escH(proj.name)}</strong><span class="s-step">${escH(pg.title)}${hasVariantB ? " · Variant " + activeVariant : ""}</span></header>`;
+        : `<header class="s-nav"><strong>${escH(proj.name)}</strong><span class="s-step">${isFunnel && proj.pages.length > 1 ? `Step ${proj.pages.indexOf(pg) + 1} of ${proj.pages.length}` : escH(pg.title)}${hasVariantB && !forExport ? " · Variant " + activeVariant : ""}</span></header>`;
 
     const blocksHtml = activeBlocks.map((b, bIdx) => {
       if (b.type === "bio-profile") {
@@ -534,12 +561,16 @@
           const actionAttr = ` action="${escH(actionUrl)}"`;
           const encAttr = isMailto ? ' enctype="text/plain"' : "";
           const hiddenMeta = !isMailto
-            ? `<input type="hidden" name="source_project" value="${escH(proj.name)}"><input type="hidden" name="source_page" value="${escH(pg.title)}">${hasVariantB ? `<input type="hidden" name="variant" value="${escH(activeVariant)}">` : ""}`
+            ? `<input type="hidden" name="source_project" value="${escH(proj.name)}"><input type="hidden" name="source_page" value="${escH(pg.title)}">${hasVariantB ? `<input type="hidden" name="variant" value="${escH(activeVariant)}">` : ""}<input type="hidden" name="utm_source" data-utm><input type="hidden" name="utm_campaign" data-utm>`
             : "";
+          // Formspree accepts a script submission on every plan, so the visitor can go straight to the next step.
+          const followAttr = nextHref && servesNextStep(actionUrl) ? ` data-next="${escH(nextHref)}"${next.page ? " data-next-step" : ""}` : "";
+          const continueLink = isMailto && nextHref
+            ? `<a class="s-next" href="${escH(nextHref)}"${next.page ? " data-step" : ""}>Sent it? Continue</a>` : "";
           const footerNote = isMailto
             ? `<small>Opens your email app. Review the draft before you send it.</small>`
             : `<small>Sends directly to ${escH(hostLabel(actionUrl))}.</small>`;
-          return `<section class="s-sec"${secIdAttr}><form class="s-form"${actionAttr} method="POST"${encAttr}><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p>${hiddenMeta}<label class="s-field" for="${escH(fieldId)}-name"><span class="s-field-lbl">Name</span><input id="${escH(fieldId)}-name" type="text" name="name" placeholder="Your name" autocomplete="name" required></label><label class="s-field" for="${escH(fieldId)}-contact"><span class="s-field-lbl">Email or WhatsApp</span><input id="${escH(fieldId)}-contact" type="text" name="contact" placeholder="Email or WhatsApp" autocomplete="email" required></label><button type="submit">${escH(b.cta || "Submit")}</button>${footerNote}</form></section>`;
+          return `<section class="s-sec"${secIdAttr}><form class="s-form"${actionAttr} method="POST"${encAttr}${followAttr}><h2>${escH(b.heading)}</h2><p>${escH(b.body)}</p>${hiddenMeta}<label class="s-field" for="${escH(fieldId)}-name"><span class="s-field-lbl">Name</span><input id="${escH(fieldId)}-name" type="text" name="name" placeholder="Your name" autocomplete="name" required></label><label class="s-field" for="${escH(fieldId)}-contact"><span class="s-field-lbl">Email or WhatsApp</span><input id="${escH(fieldId)}-contact" type="text" name="contact" placeholder="Email or WhatsApp" autocomplete="email" required></label><button type="submit">${escH(b.cta || "Submit")}</button>${followAttr ? '<p class="s-status" role="status"></p>' : ""}${footerNote}${continueLink}</form></section>`;
         }
         const note = forExport
           ? "This form is not accepting submissions."
@@ -555,10 +586,36 @@
 
     if (forExport) {
       const accent = /^#[0-9a-f]{6}$/i.test(proj.accent || "") ? proj.accent : "#6d28d9";
-      const exportCss = `*,*::before,*::after{box-sizing:border-box;margin:0}body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fafafa;color:#171717;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}:focus-visible{outline:2px solid ${accent};outline-offset:2px}.s-nav{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;background:#ffffff;border-bottom:1px solid rgba(23,23,23,.08);flex-wrap:wrap;gap:8px 16px}.s-nav>div{display:flex;flex-wrap:wrap;align-items:center;gap:16px}.s-nav strong{font-size:15px;font-weight:600;color:#171717}.s-nav a{color:#525252;text-decoration:none;font-size:14px;padding:4px 0}.s-nav a:hover{color:#171717}.s-nav a.on{color:${accent};font-weight:500;box-shadow:inset 0 -2px 0 ${accent}}.s-step{font-size:12px;font-weight:500;color:#4c1d95;background:#f5f3ff;border:1px solid rgba(91,33,182,.16);padding:4px 8px;border-radius:6px;font-variant-numeric:tabular-nums}.s-hero{padding:48px 24px 32px;text-align:center;max-width:720px;margin:0 auto}.s-hero h1{font-size:clamp(28px,4.5vw,44px);font-weight:500;line-height:1.12;letter-spacing:-0.02em;color:#171717;margin-bottom:16px;text-wrap:balance}.s-hero p{color:#525252;font-size:16px;line-height:1.55;max-width:56ch;margin:0 auto 24px}.s-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 20px;border:1px solid transparent;border-radius:8px;background:${accent};color:#ffffff;text-decoration:none;font-weight:500;font-size:14px;cursor:pointer}.s-sec{max-width:784px;margin:0 auto;padding:24px}.s-sec h2{font-size:20px;font-weight:500;line-height:1.3;color:#171717;margin-bottom:16px}.s-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}.s-card{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:12px;padding:16px;font-size:14px;color:#171717;box-shadow:0 1px 2px rgba(23,23,23,.05)}.s-quote blockquote{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-left:3px solid ${accent};padding:20px 24px;border-radius:12px;color:#262626;font-size:15px;line-height:1.6}.s-price,.s-form{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:16px;padding:24px;box-shadow:0 1px 2px rgba(23,23,23,.05)}.s-price{font-variant-numeric:tabular-nums}.s-price ul{margin:0 0 20px 20px;color:#404040;font-size:14px;line-height:1.6}.s-price li{margin-bottom:8px}.s-form{display:grid;gap:12px}.s-form h2{margin-bottom:0}.s-form p{font-size:14px;color:#525252}.s-field{display:grid;gap:4px}.s-field-lbl{font-size:13px;font-weight:500;color:#171717}.s-form input{width:100%;min-height:44px;padding:12px;border:1px solid rgba(23,23,23,.26);border-radius:8px;font:inherit;font-size:14px;color:#171717;background:#ffffff}.s-form button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 20px;border:1px solid transparent;border-radius:8px;background:${accent};color:#ffffff;font:inherit;font-weight:500;font-size:14px;cursor:pointer}.s-form small{color:#525252;font-size:13px}.s-cta{text-align:center;background:#171717;color:#ededed;border-radius:16px;margin:24px auto 32px;max-width:min(736px,calc(100% - 32px));padding:32px 24px}.s-cta h2{color:#ededed;margin-bottom:8px}.s-cta p{color:#c4c4c9;margin:0 auto 20px;max-width:52ch}.s-cta .s-btn{background:#ededed;color:#171717}body.s-page-bio{padding:16px 0 40px}body.s-page-bio .s-sec{max-width:480px;padding:16px}body.s-page-bio .s-sec h2{font-size:16px;margin-bottom:12px}.s-bio-profile{max-width:480px;margin:0 auto;padding:24px 16px 16px;text-align:center;display:grid;justify-items:center;gap:8px}.s-bio-avatar{width:56px;height:56px;border-radius:16px;background:#171717;color:#ffffff;font-size:18px;font-weight:600;display:grid;place-items:center}.s-bio-profile h1{font-size:24px;font-weight:600;line-height:1.2;color:#171717}.s-bio-handle{font-size:14px;color:#525252}.s-bio-profile p{font-size:14px;color:#525252;max-width:38ch}.s-bio-stack{display:grid;gap:12px}.s-bio-link{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:12px 16px;background:#ffffff;border:1px solid rgba(23,23,23,.14);border-radius:12px;color:#171717;text-decoration:none;font-size:15px;font-weight:500}.s-bio-link-main{min-width:0;display:grid;gap:2px}.s-bio-link-host{font-size:12px;font-weight:400;color:#666666}.s-bio-arrow{color:${accent};font-size:15px;flex:none}.s-bio-posts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.s-bio-post-card{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:12px;padding:12px;display:grid;gap:8px;align-content:start}.s-bio-post-img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px;display:block;background:#f4f4f5}.s-bio-post-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#525252;font-variant-numeric:tabular-nums}.s-bio-post-plat{font-weight:500;color:#4c1d95;background:#f5f3ff;padding:2px 8px;border-radius:4px}.s-bio-post-text{font-size:13px;line-height:1.45;color:#171717}.s-bio-empty{font-size:14px;color:#525252;padding:16px;border:1px dashed rgba(23,23,23,.18);border-radius:12px;background:#ffffff;text-align:center}@media(max-width:480px){.s-nav{padding:12px 16px}.s-hero{padding:32px 16px 24px}.s-sec{padding:16px}.s-price,.s-form{padding:16px}.s-cta{padding:24px 16px;margin:16px auto 24px}}@media(max-width:340px){.s-bio-posts{grid-template-columns:minmax(0,1fr)}}`;
-      return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)} — ${escH(proj.name)}</title><meta name="description" content="${escH(pg.seoDesc || "")}"><style>${exportCss}</style></head>${bodyTag}${navHtml}${blocksHtml}</body></html>`;
+      const exportCss = `*,*::before,*::after{box-sizing:border-box;margin:0}body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fafafa;color:#171717;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}:focus-visible{outline:2px solid ${accent};outline-offset:2px}.s-nav{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;background:#ffffff;border-bottom:1px solid rgba(23,23,23,.08);flex-wrap:wrap;gap:8px 16px}.s-nav>div{display:flex;flex-wrap:wrap;align-items:center;gap:16px}.s-nav strong{font-size:15px;font-weight:600;color:#171717}.s-nav a{color:#525252;text-decoration:none;font-size:14px;padding:4px 0}.s-nav a:hover{color:#171717}.s-nav a.on{color:${accent};font-weight:500;box-shadow:inset 0 -2px 0 ${accent}}.s-step{font-size:12px;font-weight:500;color:#4c1d95;background:#f5f3ff;border:1px solid rgba(91,33,182,.16);padding:4px 8px;border-radius:6px;font-variant-numeric:tabular-nums}.s-hero{padding:48px 24px 32px;text-align:center;max-width:720px;margin:0 auto}.s-hero h1{font-size:clamp(28px,4.5vw,44px);font-weight:500;line-height:1.12;letter-spacing:-0.02em;color:#171717;margin-bottom:16px;text-wrap:balance}.s-hero p{color:#525252;font-size:16px;line-height:1.55;max-width:56ch;margin:0 auto 24px}.s-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 20px;border:1px solid transparent;border-radius:8px;background:${accent};color:#ffffff;text-decoration:none;font-weight:500;font-size:14px;cursor:pointer}.s-sec{max-width:784px;margin:0 auto;padding:24px}.s-sec h2{font-size:20px;font-weight:500;line-height:1.3;color:#171717;margin-bottom:16px}.s-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}.s-card{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:12px;padding:16px;font-size:14px;color:#171717;box-shadow:0 1px 2px rgba(23,23,23,.05)}.s-quote blockquote{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-left:3px solid ${accent};padding:20px 24px;border-radius:12px;color:#262626;font-size:15px;line-height:1.6}.s-price,.s-form{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:16px;padding:24px;box-shadow:0 1px 2px rgba(23,23,23,.05)}.s-price{font-variant-numeric:tabular-nums}.s-price ul{margin:0 0 20px 20px;color:#404040;font-size:14px;line-height:1.6}.s-price li{margin-bottom:8px}.s-form{display:grid;gap:12px}.s-form h2{margin-bottom:0}.s-form p{font-size:14px;color:#525252}.s-field{display:grid;gap:4px}.s-field-lbl{font-size:13px;font-weight:500;color:#171717}.s-form input{width:100%;min-height:44px;padding:12px;border:1px solid rgba(23,23,23,.26);border-radius:8px;font:inherit;font-size:14px;color:#171717;background:#ffffff}.s-form button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 20px;border:1px solid transparent;border-radius:8px;background:${accent};color:#ffffff;font:inherit;font-weight:500;font-size:14px;cursor:pointer}.s-form button:disabled{opacity:.6;cursor:progress}.s-form small{color:#525252;font-size:13px}.s-form .s-status:empty{display:none}.s-next{color:${accent};font-size:14px;font-weight:500}.s-cta{text-align:center;background:#171717;color:#ededed;border-radius:16px;margin:24px auto 32px;max-width:min(736px,calc(100% - 32px));padding:32px 24px}.s-cta h2{color:#ededed;margin-bottom:8px}.s-cta p{color:#c4c4c9;margin:0 auto 20px;max-width:52ch}.s-cta .s-btn{background:#ededed;color:#171717}body.s-page-bio{padding:16px 0 40px}body.s-page-bio .s-sec{max-width:480px;padding:16px}body.s-page-bio .s-sec h2{font-size:16px;margin-bottom:12px}.s-bio-profile{max-width:480px;margin:0 auto;padding:24px 16px 16px;text-align:center;display:grid;justify-items:center;gap:8px}.s-bio-avatar{width:56px;height:56px;border-radius:16px;background:#171717;color:#ffffff;font-size:18px;font-weight:600;display:grid;place-items:center}.s-bio-profile h1{font-size:24px;font-weight:600;line-height:1.2;color:#171717}.s-bio-handle{font-size:14px;color:#525252}.s-bio-profile p{font-size:14px;color:#525252;max-width:38ch}.s-bio-stack{display:grid;gap:12px}.s-bio-link{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:12px 16px;background:#ffffff;border:1px solid rgba(23,23,23,.14);border-radius:12px;color:#171717;text-decoration:none;font-size:15px;font-weight:500}.s-bio-link-main{min-width:0;display:grid;gap:2px}.s-bio-link-host{font-size:12px;font-weight:400;color:#666666}.s-bio-arrow{color:${accent};font-size:15px;flex:none}.s-bio-posts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.s-bio-post-card{background:#ffffff;border:1px solid rgba(23,23,23,.10);border-radius:12px;padding:12px;display:grid;gap:8px;align-content:start}.s-bio-post-img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px;display:block;background:#f4f4f5}.s-bio-post-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#525252;font-variant-numeric:tabular-nums}.s-bio-post-plat{font-weight:500;color:#4c1d95;background:#f5f3ff;padding:2px 8px;border-radius:4px}.s-bio-post-text{font-size:13px;line-height:1.45;color:#171717}.s-bio-empty{font-size:14px;color:#525252;padding:16px;border:1px dashed rgba(23,23,23,.18);border-radius:12px;background:#ffffff;text-align:center}@media(max-width:480px){.s-nav{padding:12px 16px}.s-hero{padding:32px 16px 24px}.s-sec{padding:16px}.s-price,.s-form{padding:16px}.s-cta{padding:24px 16px;margin:16px auto 24px}}@media(max-width:340px){.s-bio-posts{grid-template-columns:minmax(0,1fr)}}`;
+      return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)} — ${escH(proj.name)}</title><meta name="description" content="${escH(pg.seoDesc || "")}"><style>${exportCss}</style></head>${bodyTag}${navHtml}${blocksHtml}${/ data-(?:utm|step|next)\b/.test(blocksHtml) ? exportScript() : ""}</body></html>`;
     }
     return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">${previewCsp}<meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pg.title)} — ${escH(proj.name)}</title><link rel="stylesheet" href="${escH(cssHref)}"></head>${bodyTag}${navHtml}${blocksHtml}</body></html>`;
+  }
+
+  // Where a funnel step leads. Null means the journey ends here.
+  function nextStep(proj, pg) {
+    if (proj.kind !== "funnel") return null;
+    const pages = proj.pages || [], raw = String(pg.next || "");
+    if (raw === "none") return null;
+    if (raw.startsWith("url:")) return { url: raw.slice(4).trim() };
+    if (raw.startsWith("step:")) {
+      const page = pages.find(x => x.id === raw.slice(5));
+      return page && page !== pg ? { page } : { missing: true };
+    }
+    const page = pages[pages.indexOf(pg) + 1];
+    return page ? { page } : null;
+  }
+
+  function servesNextStep(actionUrl) {
+    try {
+      const u = new URL(actionUrl);
+      return u.protocol === "https:" && /(^|\.)formspree\.io$/.test(u.hostname);
+    } catch { return false; }
+  }
+
+  // Runs only in downloaded pages: keeps campaign tags between steps and moves on after a sent form.
+  function exportScript() {
+    return `<script>(function(){var q=location.search,p=new URLSearchParams(q);document.querySelectorAll("input[data-utm]").forEach(function(i){i.value=(p.get(i.name)||"").slice(0,120)});if(q)document.querySelectorAll("a[data-step]").forEach(function(a){a.setAttribute("href",a.getAttribute("href")+q)});document.querySelectorAll("form[data-next]").forEach(function(f){f.addEventListener("submit",function(e){e.preventDefault();var b=f.querySelector("button[type=submit]"),s=f.querySelector("[role=status]"),n=f.getAttribute("data-next");if(b.disabled)return;b.disabled=true;s.textContent="Sending…";fetch(f.getAttribute("action"),{method:"POST",body:new FormData(f),headers:{Accept:"application/json"}}).then(function(r){if(!r.ok)throw new Error();location.href=f.hasAttribute("data-next-step")?n+q:n}).catch(function(){b.disabled=false;s.textContent="That did not send. Check your details and connection, then try again."})})})})();<\/script>`;
   }
 
   function paintPreview() {
@@ -767,68 +824,186 @@
     review.querySelector("ul").innerHTML = rows.join("");
   }
 
+  // What still stands between this draft and a page that can collect leads.
+  function projectChecks(proj) {
+    const funnel = proj.kind === "funnel";
+    const forms = [], links = [], sample = [], seo = [];
+    let formCount = 0, codePages = 0;
+    proj.pages.forEach(page => {
+      const name = page.title || "Untitled";
+      const at = (text, focus, fix) => ({ text, fix, page: page.id, focus });
+      if (!String(page.seoDesc || "").trim()) seo.push(at(`${name} has no search description`, "#se-seo-desc", "Add description"));
+      if (page.mode === "code") { codePages++; return; }
+      const blocks = getEditableBlocks(proj, page);
+      const hasForm = blocks.some(b => b.type === "form"), button = blocks.find(b => String(b.cta || "").trim());
+      blocks.forEach((b, i) => {
+        if (b.type === "form") {
+          formCount++;
+          if (formDestination(b.formAction).kind === "disabled") forms.push(at(`${name}: the form has nowhere to send leads`, "#se-form-action-" + i, "Set destination"));
+        }
+        if (SAMPLE_CLAIMS.has(b.body)) sample.push(at(`${name}: ${BLOCK_LABELS[b.type]} still has sample text`, `[data-blk-idx="${i}"][data-blk-field="body"]`, "Edit text"));
+      });
+      if (!funnel) return;
+      const next = nextStep(proj, page);
+      if (next?.missing) links.push(at(`${name} leads to a step that was removed`, "#se-next-type", "Choose next step"));
+      else if (next && !next.page && !safeExternalUrl(next.url)) links.push(at(`${name} needs a working web address to lead to`, "#se-next-url", "Add address"));
+      else if (!next && !hasForm && button) links.push(at(`${name}: “${button.cta}” does not go anywhere yet`, "#se-next-type", "Choose where it goes"));
+      else if (next && !hasForm && !button) links.push(at(`${name} has no form or button, so visitors stop there`, `[data-add-block="cta"]`, "Add a button"));
+    });
+    if (!formCount && !codePages) forms.push({ text: "No lead form yet, so this project can’t collect leads", fix: "Add a form", page: proj.pages[0]?.id, focus: '[data-add-block="form"]' });
+    const checks = [{ id: "forms", label: "Lead form", done: codePages && !formCount ? "Custom code pages aren’t checked" : "Every form has a destination", problems: forms }];
+    if (funnel) checks.push({ id: "links", label: "Steps connect", done: "Every step leads somewhere", problems: links });
+    checks.push({ id: "sample", label: "Your own words", done: "No sample prices, quotes or links left", problems: sample });
+    checks.push({ id: "seo", label: "Search description", done: "Every page has one", problems: seo });
+    checks.push({ id: "domain", label: "Web address", done: proj.domain,
+      problems: safeExternalUrl(proj.domain) ? [] : [{ text: proj.domain ? "This web address doesn’t look right" : "Add it after you upload, to get share links", fix: "Add address", view: "flow", focus: "#ff-domain" }] });
+    return checks;
+  }
+
+  function showView(next, focusTab) {
+    if (VIEWS.includes(next)) view = next;
+    try { sessionStorage.setItem(VIEW_KEY, view); } catch {}
+    const ready = Boolean(currentProject() && currentPage());
+    for (const id of VIEWS) {
+      const tab = $("site-tab-" + id), on = id === view;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+      tab.disabled = !ready;
+      $("site-view-" + id).hidden = !on || (!ready && id !== "edit");
+      if (on && focusTab) tab.focus();
+    }
+    // A missing step still needs the step picker, so the choice can be repaired.
+    if (!ready) $("site-view-edit").hidden = false;
+  }
+
+  // Opens the exact field a check or a funnel card talks about.
+  function goTo(next, pageId, focus) {
+    if (pageId && pageId !== activePageId) {
+      if ($("site-form-review").dataset.unsaved) return toast("Copy your unsaved changes before switching pages.");
+      if (!exactItem(currentProject()?.pages || [], pageId)) return;
+      activePageId = pageId; abCompare = false;
+      rememberSelection();
+    }
+    view = next;
+    render();
+    const field = focus ? $("s-sites").querySelector(focus) : $("site-tab-" + next);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: focus ? "center" : "nearest" });
+  }
+
+  function openProject(id, next = "flow") {
+    if (typeof openSection === "function") openSection("sites");
+    const proj = exactItem(projects, id);
+    if (!proj) return false;
+    if (proj.id !== activeProjId) {
+      activeProjId = proj.id; activePageId = proj.pages[0]?.id || ""; abCompare = false;
+      rememberSelection();
+    }
+    goTo(next);
+    return true;
+  }
+
+  function saveDomain(value) {
+    const proj = currentProject();
+    if (!proj) return false;
+    const previous = proj.domain;
+    proj.domain = String(value || "").trim().slice(0, 200);
+    if (!save()) {
+      proj.domain = previous;
+      toast(siteSaveError("The web address was not saved. Browser storage is unavailable or full."));
+      return false;
+    }
+    render();
+    return true;
+  }
+
+  const flowApi = {
+    checks: projectChecks, nextStep, goTo, saveDomain, formDestination,
+    blocks: getEditableBlocks, safeUrl: safeExternalUrl, slug: exportBase,
+    addStep: () => { $("site-add-page").click(); }
+  };
+
+  function renderPublish(proj, pg) {
+    const checks = projectChecks(proj), left = checks.filter(c => c.problems.length).length;
+    $("site-check-count").textContent = left ? left + " left" : "All done";
+    $("site-check-count").className = "mod-badge " + (left ? "warn" : "ok");
+    $("site-checklist").innerHTML = checks.map(c => `<li class="site-check${c.problems.length ? "" : " is-done"}">
+      <span class="site-check-mark" aria-hidden="true"></span>
+      <div><b>${escH(c.label)}</b><span class="sr-only">${c.problems.length ? "Not done" : "Done"}</span>
+        ${c.problems.length ? c.problems.slice(0, 6).map(x => `<div class="site-check-row"><span>${escH(x.text)}</span>
+          <button type="button" class="plain" data-site-fix="${escH(x.view || "edit")}" data-fix-page="${escH(x.page || "")}" data-fix-focus="${escH(x.focus || "")}" aria-label="${escH(x.fix + ": " + x.text)}">${escH(x.fix)}</button></div>`).join("")
+          + (c.problems.length > 6 ? `<p class="hintline">And ${c.problems.length - 6} more.</p>` : "")
+          : `<p class="hintline">${escH(c.done)}</p>`}
+      </div></li>`).join("");
+    const many = proj.pages.length > 1;
+    $("site-download-project").classList.toggle("btn", many);
+    $("site-download-project").classList.toggle("ghost", !many);
+    $("site-download-btn").classList.toggle("btn", !many);
+    $("site-download-btn").classList.toggle("ghost", many);
+    $("site-download-scope").textContent = many
+      ? `The ZIP has all ${proj.pages.length} ${proj.kind === "funnel" ? "steps, linked together" : "pages, linked together"}. Download HTML gives you only “${pg.title || "Untitled"}”.`
+      : "One HTML file, ready to upload.";
+  }
+
   function mount() {
     const sec = $("s-sites");
     if (!sec || $("sites-mounted")) return;
     sec.innerHTML = `
       <div id="sites-mounted">
-        <div class="pagehead">
+        <div class="pagehead site-head">
           <div>
             <h1 class="pagetitle">Sites & Funnels</h1>
-            <p class="sub">Build and preview drafts in this browser. Download HTML to host it yourself.</p>
+            <p class="sub">Bring people in, guide them step by step, and follow each lead into Contacts.</p>
           </div>
+          <details id="site-new-project">
+            <summary class="btn">New project</summary>
+            <div class="site-project-choices">
+              <div><button type="button" class="plain" id="site-new-funnel">+ New funnel</button>
+                <p class="hintline">Opt-in, Offer and Thank You, already linked.</p></div>
+              <div><button type="button" class="plain" id="site-new-website">+ New website</button>
+                <p class="hintline">Start with Home, Services and Contact.</p></div>
+              <div id="site-bio-gen-bar"><button type="button" class="plain" id="site-gen-bio-btn">Build Link in Bio</button>
+                <p class="hintline" id="site-bio-gen-meta">Use saved links and recent posts on one mobile page.</p>
+                <button type="button" class="plain" id="site-open-bio-lib">Edit bio links in Library</button></div>
+            </div>
+          </details>
         </div>
-        <details id="site-new-project">
-          <summary class="btn">New project</summary>
-          <div class="site-project-choices">
-            <div><button type="button" class="plain" id="site-new-website">+ New website</button>
-              <p class="hintline">Start with Home, Services and Contact.</p></div>
-            <div><button type="button" class="plain" id="site-new-funnel">+ New funnel</button>
-              <p class="hintline">Start with Opt-in, Offer and Thank You.</p></div>
-            <div id="site-bio-gen-bar"><button type="button" class="plain" id="site-gen-bio-btn">Build Link in Bio</button>
-              <p class="hintline" id="site-bio-gen-meta">Use saved links and recent posts on one mobile page.</p>
-              <button type="button" class="plain" id="site-open-bio-lib">Edit bio links in Library</button></div>
-          </div>
-        </details>
-        <div class="toolbar site-project-toolbar">
+        <div class="site-project-toolbar">
           <div class="site-project-picker">
             <label for="site-project-select">Project</label>
             <select id="site-project-select" aria-label="Select site or funnel"></select>
           </div>
-          <div class="site-project-picker">
-            <label for="site-page-select">Page or step</label>
-            <select id="site-page-select" aria-label="Select page or funnel step"></select>
-          </div>
-          <div class="row site-page-actions" role="group" aria-label="Page actions">
-            <button type="button" class="ghost small" id="site-add-page">+ Add page / step</button>
-            <button type="button" class="ghost small" id="site-duplicate-page" disabled>Duplicate page</button>
-            <button type="button" class="plain small danger-text" id="site-remove-page" disabled>Remove page</button>
+          <div class="mod-tabs nomargin site-views" role="tablist" aria-label="Project views">
+            <button type="button" role="tab" id="site-tab-flow" data-site-view="flow" aria-controls="site-view-flow">Flow</button>
+            <button type="button" role="tab" id="site-tab-edit" data-site-view="edit" aria-controls="site-view-edit">Edit</button>
+            <button type="button" role="tab" id="site-tab-publish" data-site-view="publish" aria-controls="site-view-publish">Publish</button>
           </div>
         </div>
-        <details id="site-page-order" class="composer-tools" hidden>
-          <summary>Page order</summary>
-          <p class="hintline" id="site-page-position" role="status"></p>
-          <div class="row">
-            <button type="button" class="ghost" id="site-move-earlier">Move earlier</button>
-            <button type="button" class="ghost" id="site-move-later">Move later</button>
-          </div>
-        </details>
         <p class="mod-notice" id="site-selection-notice" role="status" hidden></p>
-        <div class="row site-file-actions" role="group" aria-label="Version and export">
-          <button type="button" class="ghost small" id="site-publish-btn">Save version</button>
-          <button type="button" class="plain" id="site-download-btn">Download HTML</button>
-          <button type="button" class="plain" id="site-download-project">Download project ZIP</button>
-          <button type="button" class="plain" id="site-delete-proj">Delete project</button>
-        </div>
         <div class="mod-notice" id="site-error-banner" role="alert" hidden></div>
-        <details class="composer-tools" id="site-form-review" hidden>
-          <summary></summary>
-          <p class="hintline">The ZIP includes every page’s active version. HTML includes only the selected page. This check reads addresses without testing delivery.</p>
-          <ul class="mod-timeline"></ul>
-        </details>
-        <div id="site-selected-editor"><div class="mod-split">
-          <div class="mod-card" id="site-editor-pane" tabindex="-1"></div>
-          <div>
+        <div id="site-view-flow" role="tabpanel" aria-labelledby="site-tab-flow"></div>
+        <div id="site-view-edit" role="tabpanel" aria-labelledby="site-tab-edit" hidden>
+          <div class="site-page-bar">
+            <div class="site-project-picker">
+              <label for="site-page-select">Page or step</label>
+              <select id="site-page-select" aria-label="Select page or funnel step"></select>
+            </div>
+            <div class="row site-page-actions" role="group" aria-label="Page actions">
+              <button type="button" class="ghost small" id="site-add-page">+ Add page / step</button>
+              <button type="button" class="ghost small" id="site-duplicate-page" disabled>Duplicate page</button>
+              <button type="button" class="plain small danger-text" id="site-remove-page" disabled>Remove page</button>
+            </div>
+          </div>
+          <details id="site-page-order" class="composer-tools" hidden>
+            <summary>Page order</summary>
+            <p class="hintline" id="site-page-position" role="status"></p>
+            <div class="row">
+              <button type="button" class="ghost" id="site-move-earlier">Move earlier</button>
+              <button type="button" class="ghost" id="site-move-later">Move later</button>
+            </div>
+          </details>
+          <div id="site-selected-editor"><div class="mod-split">
+            <div class="mod-card" id="site-editor-pane" tabindex="-1"></div>
             <div class="site-preview-shell">
               <div class="site-preview-bar">
                 <a class="plain site-back-editor" href="#site-editor-pane" data-in-page="site-editor-pane">Back to editor</a>
@@ -843,8 +1018,34 @@
               <div class="site-preview-stage">
                 <iframe id="site-preview-frame" class="site-preview-frame" title="Site or funnel live preview" sandbox=""></iframe>
               </div>
+              <div class="site-preview-next" id="site-preview-next" hidden></div>
             </div>
-            <form class="mod-card mt4" id="site-test-lead-form" novalidate>
+          </div></div>
+        </div>
+        <div id="site-view-publish" role="tabpanel" aria-labelledby="site-tab-publish" hidden>
+          <div class="site-publish-grid">
+            <section class="mod-card" aria-labelledby="site-check-title">
+              <div class="mod-card-head"><h2 id="site-check-title">Before you publish</h2><span class="mod-badge" id="site-check-count"></span></div>
+              <ul class="site-checks" id="site-checklist"></ul>
+            </section>
+            <section class="mod-card" aria-labelledby="site-download-title">
+              <div class="mod-card-head"><h2 id="site-download-title">Put it online</h2></div>
+              <p class="hintline">OmniSocial doesn’t host pages. Download the files, upload them to your web host, then add the web address in Flow.</p>
+              <div class="row site-file-actions" role="group" aria-label="Version and export">
+                <button type="button" class="btn" id="site-download-project">Download project ZIP</button>
+                <button type="button" class="ghost" id="site-download-btn">Download HTML</button>
+              </div>
+              <p class="hintline" id="site-download-scope"></p>
+            </section>
+          </div>
+          <details class="composer-tools" id="site-form-review" hidden>
+            <summary></summary>
+            <p class="hintline">The ZIP includes every page’s active version. HTML includes only the selected page. This check reads addresses without testing delivery.</p>
+            <ul class="mod-timeline"></ul>
+          </details>
+          <div class="site-publish-grid">
+            <div class="mod-card" id="site-versions-card"></div>
+            <form class="mod-card" id="site-test-lead-form" novalidate>
               <div class="mod-card-head">
                 <div><h2>Test lead capture</h2><p class="hintline">Submit a sample entry to check page, variant and attribution. Only the count is saved.</p></div>
                 <span class="mod-badge accent" id="site-lead-count">0 tests</span>
@@ -857,21 +1058,42 @@
                 <div><label class="flabel" for="sl-utm-campaign">UTM campaign (optional)</label><input id="sl-utm-campaign" placeholder="spring-offer"></div>
               </div>
               <div class="row mt3">
-                <button type="submit" class="btn" id="sl-submit">Run lead test</button>
+                <button type="submit" class="ghost" id="sl-submit">Run lead test</button>
               </div>
               <p class="hintline" id="sl-status" role="status" aria-live="polite"></p>
             </form>
-            <div class="mod-card mt4" id="site-versions-card"></div>
           </div>
-        </div></div>
+          <div class="row site-danger"><button type="button" class="plain danger-text" id="site-delete-proj">Delete project</button></div>
+        </div>
       </div>
     `;
 
     const creation = $("site-new-project");
     const finishCreation = () => {
       creation.open = false;
+      showView("edit");
       $("se-proj-name")?.focus();
     };
+    document.addEventListener("click", event => {
+      if (creation.open && !creation.contains(event.target)) creation.open = false;
+    });
+    sec.querySelector(".site-views").addEventListener("click", event => {
+      const tab = event.target.closest("[data-site-view]");
+      if (!tab) return;
+      view = tab.dataset.siteView;
+      render();
+    });
+    sec.querySelector(".site-views").addEventListener("keydown", event => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      const at = VIEWS.indexOf(view);
+      const next = step ? (at + step + VIEWS.length) % VIEWS.length : event.key === "Home" ? 0 : event.key === "End" ? VIEWS.length - 1 : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      view = VIEWS[next];
+      render();
+      showView(view, true);
+    });
+    window.OmniFunnelFlow?.bind($("site-view-flow"), flowApi, currentProject);
     creation.addEventListener("keydown", event => {
       if (event.key !== "Escape" || !creation.open) return;
       event.preventDefault();
@@ -917,9 +1139,9 @@
       const p = {
         id: uid("fun"), name: "Offer funnel " + (projects.length + 1), kind: "funnel", domain: "", accent: "#6d28d9", versions: [],
         pages: [
-          { id: uid("pg"), title: "Step 1: Opt-in", slug: "step-1", seoDesc: "Opt-in landing page", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.hero(), BLOCK_DEFAULTS.form()], customHtml: "", customCss: "", customJs: "" },
-          { id: uid("pg"), title: "Step 2: Offer", slug: "step-2", seoDesc: "Offer details", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.pricing(), BLOCK_DEFAULTS.proof()], customHtml: "", customCss: "", customJs: "" },
-          { id: uid("pg"), title: "Step 3: Thank You", slug: "step-3", seoDesc: "Confirmation", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.cta()], customHtml: "", customCss: "", customJs: "" }
+          { id: uid("pg"), title: "Opt-in", slug: "opt-in", seoDesc: "", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.hero(), BLOCK_DEFAULTS.form()], customHtml: "", customCss: "", customJs: "" },
+          { id: uid("pg"), title: "Offer", slug: "offer", seoDesc: "", mode: "visual", leads: 0, blocks: [BLOCK_DEFAULTS.pricing(), BLOCK_DEFAULTS.proof()], customHtml: "", customCss: "", customJs: "" },
+          { id: uid("pg"), title: "Thank You", slug: "thank-you", seoDesc: "", mode: "visual", leads: 0, blocks: [{ id: uid("b"), type: "hero", heading: "Thanks, we have your details", body: "We’ll reply within one business day. Want to talk sooner? Send us a message.", cta: "Message us" }], customHtml: "", customCss: "", customJs: "" }
         ]
       };
       const previous = [activeProjId, activePageId, abCompare];
@@ -959,6 +1181,7 @@
         activePageId = page.id;
         rememberSelection(); render();
       }
+      showView("edit");
       const field = $("se-form-action-" + edit.dataset.formBlock);
       field?.focus({ preventScroll: true });
       field?.scrollIntoView({ block: "center" });
@@ -985,7 +1208,9 @@
         activePageId = prevPageId;
         return toast(siteSaveError("Could not save the new page. Browser storage is unavailable or full."));
       }
+      view = "edit";
       rememberSelection(); render(); toast("Added " + pg.title);
+      $("se-page-title")?.select();
     });
 
     $("site-duplicate-page").addEventListener("click", () => {
@@ -1085,7 +1310,8 @@
     $("site-move-earlier").addEventListener("click", e => moveSelectedPage(-1, e.currentTarget));
     $("site-move-later").addEventListener("click", e => moveSelectedPage(1, e.currentTarget));
 
-    $("site-publish-btn").addEventListener("click", () => {
+    $("site-versions-card").addEventListener("click", e => {
+      if (!e.target.closest("#site-publish-btn")) return;
       const proj = currentProject(), pg = currentPage();
       if (!proj || !pg) return;
       const activeVar = getActiveVariant(proj, pg);
@@ -1110,6 +1336,7 @@
         return toast(siteSaveError("Version not saved. Browser storage is unavailable or full."));
       }
       render();
+      $("site-publish-btn").focus();
       toast("Saved version v" + ver.num + " in this browser. You can restore it anytime.");
     });
 
@@ -1128,7 +1355,8 @@
       toast("Downloaded " + filename);
     });
 
-    $("site-download-project").addEventListener("click", () => {
+    $("site-download-project").addEventListener("click", async () => {
+      await loadZipLibrary();
       if (!selectedExportAvailable() || !currentPage()) return;
       const proj = currentProject();
       const errBox = $("site-error-banner");
@@ -1143,7 +1371,7 @@
       if (proj.pages.length > 100 || new Set(proj.pages.map(pg => pg.id)).size !== proj.pages.length) {
         return showSiteErr("The project couldn’t be packaged. Use individual HTML downloads for oversized or inconsistent projects.");
       }
-      const rootEl = $("site-mounted");
+      const rootEl = $("sites-mounted");
       rootEl?.setAttribute("aria-busy", "true");
       try {
         const filenames = new Map();
@@ -1172,10 +1400,11 @@
         }
         entries["README.txt"] = encoder.encode([
           "Open index.html or upload all the HTML files together to your static host.",
-          "Visual pages link to matching local files. Custom HTML pages keep their own links and code.",
+          "Funnel buttons and forms lead to the step you chose in OmniSocial. Custom HTML pages keep their own links and code.",
+          "The utm_source and utm_campaign in a shared link are kept from step to step and sent with the form.",
           "The package contains the active variant of each funnel step, not an A/B router.",
           "Visual forms use the configured web address or open an email draft. Disabled forms cannot submit. Delivery is not verified.",
-          "This export does not deploy a website, connect Contacts, or include a hosted service.",
+          "This export does not deploy a website, connect Contacts, or include a hosted service. To bring leads in, export a CSV from your form service and choose Import leads in the funnel's Flow tab.",
           "", "Pages:", ...proj.pages.map(pg => filenames.get(pg.id) + " — " + pg.title)
         ].join("\n"));
         const zip = window.fflate.zipSync(entries, { level: 0 });
@@ -1223,6 +1452,14 @@
     });
 
     sec.addEventListener("click", e => {
+      if (e.target.closest("#se-ai-copy")) {
+        const proj = currentProject(), pg = currentPage(), ask = $("se-ai-prompt").value.trim();
+        if (!ask) { $("se-ai-prompt").focus(); return toast("Describe the page you want first"); }
+        const next = nextStep(proj, pg);
+        return copyText(`Write one web page section for "${pg.title}" in the project "${proj.name}".\n\nWhat I want: ${ask}\n\nRules:\n- Return two parts: HTML for inside <body>, then CSS. No frameworks and no external files.\n- Mobile first, readable at 360px wide, buttons at least 44px tall.\n- Accent colour ${proj.accent}.\n- Do not invent prices, reviews or results. Leave a clear placeholder where you need a fact from me.${next?.page ? `\n- The main button links to the next step, "${next.page.title}".` : ""}`, "Request copied. Paste it into your AI chat");
+      }
+      const fix = e.target.closest("[data-site-fix]");
+      if (fix) return goTo(fix.dataset.siteFix, fix.dataset.fixPage, fix.dataset.fixFocus);
       const vpBtn = e.target.closest("[data-site-vp]");
       if (vpBtn) {
         viewport = vpBtn.dataset.siteVp;
@@ -1375,6 +1612,7 @@
         const previousPages = proj.pages;
         const previousName = proj.name;
         const previousDomain = proj.domain;
+        const renamed = () => proj.name !== previousName && window.OmniContacts?.renameFunnel?.({ id: proj.id, name: proj.name }, previousName);
         proj.pages = JSON.parse(JSON.stringify(snapPages));
         if (!Array.isArray(ver.snapshot) && ver.snapshot && typeof ver.snapshot === "object") {
           if (typeof ver.snapshot.name === "string" && ver.snapshot.name.trim()) proj.name = ver.snapshot.name;
@@ -1386,6 +1624,7 @@
           proj.domain = previousDomain;
           return toast(siteSaveError("Version not restored. Browser storage is unavailable or full."));
         }
+        renamed();
         if (!proj.pages.some(page => page.id === activePageId)) rememberSelection();
         render();
         $("site-page-select").focus();
@@ -1398,6 +1637,7 @@
       if (!proj || !pg) return;
       const t = e.target;
       if (t.id === "se-proj-name") {
+        if (!t.dataset.was) t.dataset.was = proj.name;
         proj.name = t.value;
         const opt = $("site-project-select")?.selectedOptions?.[0];
         if (opt) opt.textContent = (proj.name || "Untitled") + " (" + projectKindLabel(proj.kind) + ")";
@@ -1411,7 +1651,18 @@
         pg.slug = t.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
         const opt = $("site-page-select")?.selectedOptions?.[0];
         if (opt) opt.textContent = (pg.title || "Untitled") + " (/" + (pg.slug || "") + ")";
-      } else if (t.id === "se-seo-desc") pg.seoDesc = t.value;
+      } else if (t.id === "se-next-type") {
+        if (t.value === "whatsapp") {
+          // Same link as WhatsApp › Tools. Without a saved number, the field shows the format to type.
+          const chat = window.OmniWhatsAppHub?.link?.() || "";
+          t.value = "url";
+          $("se-next-url").value = chat;
+          if (!chat) toast("Add your number in WhatsApp, Tools. Or paste your chat link here.");
+        }
+        pg.next = t.value === "url" ? "url:" + $("se-next-url").value.trim() : t.value;
+        $("se-next-url-field").hidden = t.value !== "url";
+      } else if (t.id === "se-next-url") pg.next = "url:" + t.value.trim();
+      else if (t.id === "se-seo-desc") pg.seoDesc = t.value;
       else if (t.id === "se-custom-html") pg.customHtml = t.value;
       else if (t.id === "se-custom-css") pg.customCss = t.value;
       else if (t.id === "se-custom-js") pg.customJs = t.value;
@@ -1437,7 +1688,17 @@
         review.dataset.unsaved = "true";
       } else delete review.dataset.unsaved;
       if (t.id === "se-page-title" || t.dataset.blkField === "formAction") reviewSiteForms(proj);
+      if (t.id === "se-next-type" || t.id === "se-next-url" || t.dataset.blkField === "formAction") paintNextHint(proj, pg);
       paintPreview();
+    });
+    // People already in this funnel stay attached when it gets a new name.
+    $("site-editor-pane").addEventListener("change", e => {
+      const proj = currentProject(), t = e.target;
+      if (t.id !== "se-proj-name" || !proj || !t.dataset.was || $("site-form-review").dataset.unsaved) return;
+      if (proj.name.trim()) {
+        window.OmniContacts?.renameFunnel?.({ id: proj.id, name: proj.name }, t.dataset.was);
+        delete t.dataset.was;
+      }
     });
 
     $("site-test-lead-form").addEventListener("submit", e => {
@@ -1492,6 +1753,36 @@
     });
   }
 
+  function paintNextHint(proj, pg) {
+    const hint = $("se-next-hint");
+    if (!hint) return;
+    const next = nextStep(proj, pg);
+    const form = pg.mode === "code" ? null : getEditableBlocks(proj, pg).find(b => b.type === "form");
+    const target = next?.page ? next.page.title || "the next step" : next?.url ? "that address" : "";
+    const url = form ? safeFormActionUrl(form.formAction) : "";
+    hint.textContent = pg.mode === "code" ? "Custom code pages keep the links you wrote."
+      : next?.missing ? "That step was removed. Choose another one."
+      : next && !next.page && !safeExternalUrl(next.url) ? "Enter a full web address, such as https://wa.me/923001234567."
+      : !target ? (form ? "After sending, visitors see your form service’s own thank-you page." : "The journey ends here. Buttons on this step are left out of the export.")
+      : !form ? `Buttons on this step open ${target}.`
+      : !url ? `After the form is sent, visitors go to ${target}. Set the form destination below first.`
+      : url.startsWith("mailto:") ? `The form opens an email draft, with a link to continue to ${target}.`
+      : servesNextStep(url) ? `After the form is sent, visitors go straight to ${target}.`
+      : `This form service shows its own page after sending. Set its redirect to the web address of ${target}.`;
+  }
+
+  // The ZIP library is only needed for this download, so it isn't loaded with the app.
+  function loadZipLibrary() {
+    if (window.fflate?.zipSync) return Promise.resolve();
+    return new Promise(done => {
+      const script = document.createElement("script");
+      script.src = "vendor/fflate/fflate-0.8.4.min.js";
+      script.onload = done;
+      script.onerror = () => { script.remove(); done(); };
+      document.head.append(script);
+    });
+  }
+
   function siteTestCount(value) {
     return Number.isSafeInteger(value) && value >= 0 ? value : 0;
   }
@@ -1523,6 +1814,7 @@
       ? "The selected project is no longer available. Choose a project before editing or downloading."
       : "The selected page or step is no longer available. Choose a page or step before editing or downloading.";
     $("site-selected-editor").hidden = missing;
+    showView(view);
     const position = !missing ? proj.pages.indexOf(pg) : -1;
     $("site-page-order").hidden = position < 0;
     $("site-page-order").querySelector("summary").textContent = proj?.kind === "funnel" ? "Step order" : "Page order";
@@ -1538,7 +1830,8 @@
     removePage.textContent = proj?.kind === "funnel" ? "Remove step" : "Remove page";
     removePage.disabled = missing || proj.pages.length < 2;
     removePage.title = !missing && removePage.disabled ? "Keep at least one page or step in the project" : "";
-    for (const id of ["site-add-page", "site-publish-btn", "site-download-btn", "site-download-project", "site-delete-proj"])
+    $("site-add-page").textContent = proj?.kind === "funnel" ? "+ Add step" : "+ Add page";
+    for (const id of ["site-add-page", "site-download-btn", "site-download-project", "site-delete-proj"])
       $(id).disabled = missing;
     $("site-project-select").innerHTML = (!proj ? '<option value="">Choose a project</option>' : "")
       + projects.map(p => `<option value="${escH(p.id)}"${p === proj ? " selected" : ""}>${escH(p.name)} (${projectKindLabel(p.kind)})</option>`).join("");
@@ -1633,6 +1926,24 @@
       `;
     }
 
+    const nextRaw = String(pg.next || ""), nextIsUrl = nextRaw.startsWith("url:");
+    const ordered = proj.pages[position + 1];
+    const nextHtml = proj.kind !== "funnel" ? "" : `
+      <div class="site-next-step">
+        <div><label class="flabel" for="se-next-type">After this step</label>
+          <select id="se-next-type" aria-describedby="se-next-hint">
+            <option value=""${nextRaw ? "" : " selected"}>${ordered ? "Next in order: " + escH(ordered.title || "Untitled") : "End of the funnel"}</option>
+            ${proj.pages.filter(x => x !== pg).map(x => `<option value="step:${escH(x.id)}"${nextRaw === "step:" + x.id ? " selected" : ""}>${escH(x.title || "Untitled")}</option>`).join("")}
+            <option value="url"${nextIsUrl ? " selected" : ""}>A web link (booking, checkout)</option>
+            <option value="whatsapp">WhatsApp chat with you</option>
+            ${ordered ? `<option value="none"${nextRaw === "none" ? " selected" : ""}>End here</option>` : ""}
+            ${nextStep(proj, pg)?.missing ? '<option value="' + escH(nextRaw) + '" selected>Removed step</option>' : ""}
+          </select></div>
+        <div id="se-next-url-field"${nextIsUrl ? "" : " hidden"}><label class="flabel" for="se-next-url">Web link</label>
+          <input id="se-next-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escH(nextIsUrl ? nextRaw.slice(4) : "")}" placeholder="https://wa.me/923001234567"></div>
+        <p class="hintline" id="se-next-hint" role="status"></p>
+      </div>`;
+
     const editorTitle = proj.kind === "funnel"
       ? "Funnel step editor"
       : proj.kind === "bio"
@@ -1652,10 +1963,17 @@
         <div><label class="flabel" for="se-proj-name">Project name</label><input id="se-proj-name" value="${escH(proj.name)}"></div>
         <div><label class="flabel" for="se-page-title">Page / step title</label><input id="se-page-title" value="${escH(pg.title)}"></div>
         <div><label class="flabel" for="se-page-slug">URL slug</label><input id="se-page-slug" value="${escH(pg.slug)}"></div>
-        <div><label class="flabel" for="se-domain">Custom domain (optional)</label><input id="se-domain" inputmode="url" autocapitalize="off" spellcheck="false" value="${escH(proj.domain || "")}" placeholder="offers.yourdomain.com"></div>
+        <div><label class="flabel" for="se-domain">Web address (optional)</label><input id="se-domain" inputmode="url" autocapitalize="off" spellcheck="false" value="${escH(proj.domain || "")}" placeholder="offers.yourdomain.com"></div>
       </div>
       <div class="field"><label class="flabel" for="se-seo-desc">Search description</label><input id="se-seo-desc" value="${escH(pg.seoDesc || "")}" placeholder="Short summary for search results"></div>
+      ${nextHtml}
       ${pg.mode === "code" ? `
+        <div class="site-ai-request">
+          <label class="flabel" for="se-ai-prompt">Get this page written by your AI assistant</label>
+          <textarea id="se-ai-prompt" rows="2" placeholder="Pricing section with 3 plans and a WhatsApp button"></textarea>
+          <div class="row"><button type="button" class="ghost" id="se-ai-copy">Copy request</button>
+            <span class="hintline">Paste it into any AI chat, then paste the answer below and check it.</span></div>
+        </div>
         <div class="field"><label class="flabel" for="se-custom-html">Custom HTML (previewed in a sandbox, included in export)</label><textarea id="se-custom-html" class="site-code-area">${escH(pg.customHtml || "")}</textarea></div>
         <div class="field"><label class="flabel" for="se-custom-css">Custom CSS (included in exported HTML; preview uses default styles)</label><textarea id="se-custom-css" class="site-code-area">${escH(pg.customCss || "")}</textarea></div>
         <div class="field"><label class="flabel" for="se-custom-js">Custom JS (included in exported HTML only; doesn't run in preview)</label><textarea id="se-custom-js" class="site-code-area">${escH(pg.customJs || "")}</textarea></div>
@@ -1706,16 +2024,22 @@
       `}
     `;
     $("site-editor-pane").innerHTML = editorHtml;
+    paintNextHint(proj, pg);
+    const follow = nextStep(proj, pg)?.page;
+    $("site-preview-next").hidden = !follow;
+    $("site-preview-next").innerHTML = follow ? `<span>Then visitors see</span><button type="button" class="ghost small" data-site-fix="edit" data-fix-page="${escH(follow.id)}" data-fix-focus="#site-page-select">${escH(follow.title || "Untitled")}</button>` : "";
+    renderPublish(proj, pg);
+    window.OmniFunnelFlow?.render($("site-view-flow"), proj, flowApi);
 
     const vers = proj.versions || [];
     $("site-versions-card").innerHTML = `
       <div class="mod-card-head">
-        <div><h2>Saved versions & domain</h2><p class="hintline">${proj.domain ? `Domain note: <b>${escH(proj.domain)}</b>. After downloading HTML, upload it to your host and point your DNS there.` : "No domain added yet. Download the HTML to host it yourself, or save versions in this browser."}</p></div>
-        <span class="mod-badge">${vers.length} version${vers.length === 1 ? "" : "s"}</span>
+        <div><h2>Saved versions</h2><p class="hintline">Keep a copy before a big change. Stored in this browser only.</p></div>
+        <button type="button" class="ghost small" id="site-publish-btn">Save version</button>
       </div>
       ${vers.length
         ? `<div class="list">${vers.map((v, i) => { const vNum = Number.isSafeInteger(Number(v.num)) && Number(v.num) > 0 ? Number(v.num) : (i + 1); return `<div class="item"><div class="main"><div class="meta"><b>v${escH(vNum)}</b><span>${escH(new Date(v.at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }))}</span></div><div class="desc">${escH(v.note)}</div></div><div class="acts"><button type="button" class="ghost small" data-ver-restore="${escH(v.id)}">Restore</button></div></div>`; }).join("")}</div>`
-        : '<p class="hintline">Click <b>Save version</b> above to keep a local copy you can restore anytime</p>'}
+        : '<p class="hintline">No saved versions yet.</p>'}
     `;
     paintPreview();
     mountLibrarySitesHandoff();
@@ -1732,7 +2056,11 @@
     btn.id = "lib-open-sites-bio";
     btn.textContent = "Build visual page in Sites";
     btn.addEventListener("click", () => {
+      const bio = projects.find(p => p.kind === "bio");
+      if (bio) return openProject(bio.id, "edit");
       if (typeof openSection === "function") openSection("sites");
+      // After this click has finished, or it would close the menu again.
+      setTimeout(() => { $("site-new-project").open = true; $("site-gen-bio-btn").focus(); });
     });
     copyBioBtn.after(btn);
   }
@@ -1742,6 +2070,7 @@
     render,
     generateLinkInBio,
     resetSelection,
+    openProject,
     listProjects: () => {
       try {
         return readSiteProjects(localStorage.getItem(KEY)).map(({ id, name, kind }) => ({ id, name, kind }));

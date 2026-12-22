@@ -48,13 +48,16 @@ describe('v108 Unslop WhatsApp 4-tab hub & global P0 design contracts', () => {
     assert.match(wtJs, /\$\("\.pagetitle \+ \.sub",sec\)/, 'My Team workspaces inserted after .sub');
   });
 
-  it('matches forced-update v108 lockstep across all release files', () => {
-    assert.equal(versionJson.version, '108');
-    assert.equal(versionJson.cache, 'omnisocial-v108');
-    assert.match(read('update-check.js'), /APP_VERSION\s*=\s*"108"/);
-    assert.match(read('sw.js'), /CACHE\s*=\s*"omnisocial-v108"/);
-    assert.match(read('docs/product/diagrams/technical-architecture.drawio'), /sw\.js v108/);
-    assert.doesNotMatch(read('index.html'), /\?v=107\b/);
-    assert.match(read('index.html'), /\?v=108\b/);
+  it('keeps the forced-update version in lockstep across all release files', () => {
+    const v = versionJson.version;
+    assert.match(v, /^\d+$/);
+    assert.ok(Number(v) >= 108, 'the release never goes back before v108');
+    assert.equal(versionJson.cache, `omnisocial-v${v}`);
+    assert.match(read('update-check.js'), new RegExp(`APP_VERSION\\s*=\\s*"${v}"`));
+    assert.match(read('sw.js'), new RegExp(`CACHE\\s*=\\s*"omnisocial-v${v}"`));
+    assert.match(read('docs/product/diagrams/technical-architecture.drawio'), new RegExp(`sw\\.js v${v}\\b`));
+    const used = [...read('index.html').matchAll(/\?v=(\d+)/g)].map((m) => m[1]);
+    assert.ok(used.length > 10);
+    assert.deepEqual([...new Set(used)], [v], 'every asset in index.html carries the same version');
   });
 });

@@ -56,7 +56,8 @@
     name: "name",
     fullname: "name",
     contactname: "name",
-    contact: "name",
+    contact: "contact",
+    emailorwhatsapp: "contact",
     leadname: "name",
     lead: "name",
     firstname: "firstName",
@@ -69,6 +70,7 @@
     email: "email",
     emailaddress: "email",
     mail: "email",
+    replyto: "email",
     phone: "phone",
     whatsapp: "phone",
     phonenumber: "phone",
@@ -106,6 +108,9 @@
     site: "funnelName",
     sitename: "funnelName",
     landingpage: "funnelName",
+    sourceproject: "funnelName",
+    sourcepage: "sourcePage",
+    variant: "variant",
     source: "source",
     leadsource: "source",
     optedout: "optedOut",
@@ -213,6 +218,7 @@
       utmSource: String(raw.utmSource || "").trim(),
       utmCampaign: String(raw.utmCampaign || "").trim(),
       funnelName: String(raw.funnelName || "").trim(),
+      funnelId: String(raw.funnelId || "").trim(),
       tags: Array.isArray(raw.tags) ? raw.tags.map(t => String(t || "").trim()).filter(Boolean) : [],
       owner: String(raw.owner || "").trim(),
       createdAt: raw.createdAt || new Date().toISOString(),
@@ -326,6 +332,103 @@
     );
   }
 
+  // A contact belongs to a funnel by id, by saved funnel name, or by an older "Project › Step" source.
+  function belongsToFunnel(c, funnel) {
+    if (!c || !funnel) return false;
+    if (c.funnelId) return c.funnelId === funnel.id;
+    const key = norm(funnel.name);
+    if (!key) return false;
+    if (c.funnelName) return norm(c.funnelName) === key;
+    if (c.channel !== "Website / Funnel") return false;
+    return norm(String(c.source || "").split("›")[0]) === key;
+  }
+
+  function hasFunnel(c) {
+    return Boolean(c && (c.funnelId || c.funnelName || c.channel === "Website / Funnel"));
+  }
+
+  function funnelContacts(funnel) {
+    return load().filter(c => belongsToFunnel(c, funnel));
+  }
+
+  // One pass over Contacts, then constant-time checks. Same identity rules as findExisting.
+  function createFinder() {
+    load();
+    const emails = new Map(), handles = new Map(), phones = new Map(), names = new Map();
+    const keep = (map, key, c) => { if (key && !map.has(key)) map.set(key, c); };
+    for (const c of contacts) {
+      keep(emails, norm(c.email), c);
+      if (norm(c.handle)) keep(handles, contactChannelKey(c.channel) + "|" + norm(c.handle), c);
+      const digits = phoneDigits(c.phone);
+      if (digits.length >= 7) keep(phones, digits, c);
+      if (norm(c.name)) {
+        keep(names, norm(c.channel) + "|" + norm(c.name), c);
+        keep(names, "|" + norm(c.name), c);
+      }
+    }
+    return payload => {
+      const email = norm(payload.email), handle = norm(payload.handle), digits = phoneDigits(payload.phone);
+      if (email || handle || digits.length >= 7) {
+        return (email && emails.get(email)) ||
+          (handle && handles.get(contactChannelKey(payload.channel) + "|" + handle)) ||
+          (digits.length >= 7 && phones.get(digits)) || null;
+      }
+      return names.get(norm(payload.channel) + "|" + norm(payload.name)) || null;
+    };
+  }
+
+  // Adds people the owner picked to one funnel in a single save, so a full disk never leaves half a list.
+  function addToFunnel(people, funnel) {
+    let before;
+    try { load(true, saved => { before = saved; }); } catch { return { ok: false, reason: "read" }; }
+    let added = 0, linked = 0, skipped = 0;
+    for (const person of Array.isArray(people) ? people : []) {
+      const existing = findExisting(person);
+      if (existing && (existing.optedOut || hasFunnel(existing))) { skipped++; continue; }
+      if (!existing && contacts.length >= MAX_CONTACTS) { skipped++; continue; }
+      const saved = upsert({ ...person, funnelId: funnel.id, funnelName: funnel.name }, { silent: true, skipLoad: true, dedupeTimeline: true });
+      if (!saved) { skipped++; continue; }
+      if (existing) linked++; else added++;
+    }
+    if (!added && !linked) return { ok: false, reason: "none", skipped };
+    let reason = "write";
+    if (!save(error => { if (error?.name === "QuotaExceededError") reason = "quota"; })) {
+      load();
+      return { ok: false, reason };
+    }
+    const after = localStorage.getItem(KEY);
+    render();
+    return {
+      ok: true, added, linked, skipped,
+      undo() {
+        try {
+          if (localStorage.getItem(KEY) !== after) return false;
+          if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
+        } catch { return false; }
+        load();
+        render();
+        return true;
+      }
+    };
+  }
+
+  // Keeps saved contacts attached when their project gets a new name.
+  function renameFunnel(funnel, previousName) {
+    if (!funnel?.id || !String(funnel.name || "").trim() || norm(previousName) === norm(funnel.name)) return 0;
+    try { load(true); } catch { return 0; }
+    const old = { id: funnel.id, name: previousName };
+    let changed = 0;
+    for (const c of contacts) {
+      if (!belongsToFunnel(c, old)) continue;
+      c.funnelId = funnel.id;
+      c.funnelName = funnel.name;
+      changed++;
+    }
+    if (changed && !save()) { load(); return 0; }
+    if (changed) render();
+    return changed;
+  }
+
   function upsert(payload, opts = {}) {
     if (!opts.skipLoad) load();
     const p = payload && typeof payload === "object" ? payload : {};
@@ -346,7 +449,10 @@
       if (dealValue !== null && existing.dealValue === null) existing.dealValue = dealValue;
       if (attr.utmSource && !existing.utmSource) existing.utmSource = attr.utmSource;
       if (attr.utmCampaign && !existing.utmCampaign) existing.utmCampaign = attr.utmCampaign;
-      if (attr.funnelName && !existing.funnelName) existing.funnelName = attr.funnelName;
+      if (attr.funnelName && !existing.funnelName) {
+        existing.funnelName = attr.funnelName;
+        if (p.funnelId) existing.funnelId = String(p.funnelId);
+      }
       if (p.owner && !existing.owner) existing.owner = String(p.owner).trim();
       if (p.optedOut || normalizeStage(p.stage, false) === "opted_out") {
         existing.optedOut = true;
@@ -390,6 +496,7 @@
       utmSource: attr.utmSource,
       utmCampaign: attr.utmCampaign,
       funnelName: attr.funnelName,
+      funnelId: attr.funnelName && p.funnelId ? String(p.funnelId) : "",
       tags: Array.isArray(p.tags) ? p.tags.map(t => String(t || "").trim()).filter(Boolean) : [],
       owner: String(p.owner || "").trim(),
       createdAt: now,
@@ -427,7 +534,7 @@
     }
     selectedId = selected.id;
     render();
-    return { ok: true };
+    return { ok: true, id: selected.id };
   }
 
   function syncFromWorkspace() {
@@ -457,7 +564,7 @@
           const fromAccount = o.from_account || o.from || "";
           upsert({
             name: o.brand,
-            handle: o.brand,
+            handle: String(o.brand).startsWith("@") ? o.brand : "",
             channel: "Instagram",
             source: "Brand outreach",
             stage: isDnc ? "opted_out" : (o.status === "replied" ? "qualified" : "lead"),
@@ -481,17 +588,18 @@
           if (!m || !m.sender) continue;
           scanned++;
           const before = contacts.length;
+          const isComment = m.kind === "comment" || m.message_type === "comment";
           upsert({
             name: m.sender,
             handle: String(m.sender).startsWith("@") ? m.sender : "",
             channel: m.platform || "Instagram",
-            source: "Manual inbox",
+            source: isComment ? "Comments" : "Messages",
             stage: "lead",
             utmSource: m.utmSource || m.utm_source || norm(m.platform || "instagram"),
-            utmCampaign: m.utmCampaign || m.utm_campaign || (m.message_type ? "inbox-" + norm(m.message_type) : ""),
+            utmCampaign: m.utmCampaign || m.utm_campaign || "",
             funnelName: m.funnelName || m.funnel_name || "",
-            tags: ["inbox", m.message_type || "dm"],
-            note: (m.message_type === "comment" ? "Comment: " : "DM: ") + String(m.message || "").slice(0, 180)
+            tags: ["inbox", isComment ? "comment" : "dm"],
+            note: (isComment ? "Comment: " : "DM: ") + String(m.message || "").slice(0, 180)
           }, { silent: true, skipLoad: true, dedupeTimeline: true });
           if (contacts.length > before) imported++;
         }
@@ -501,7 +609,7 @@
       // WhatsApp's browser-local store is never a CRM source.
       if (!scanned) {
         render();
-        notify("Nothing in Outreach or Manual Inbox to sync yet");
+        notify("Nothing in Outreach, Messages or Comments to sync yet");
         return;
       }
       if (!save()) {
@@ -513,7 +621,7 @@
       render();
       notify(imported
         ? "Synced " + imported + " new " + (imported === 1 ? "contact" : "contacts") + " from workspace activity"
-        : "Everything from Outreach and Manual Inbox is already in Contacts");
+        : "Everything from Outreach, Messages and Comments is already in Contacts");
     } finally {
       rootEl?.removeAttribute("aria-busy");
     }
@@ -577,12 +685,48 @@
     return str;
   }
 
+  function savedFunnels() {
+    return window.OmniSites?.listProjects?.() || [];
+  }
+
+  function funnelFilterTest() {
+    const value = $("crm-funnel-filter")?.value || "";
+    if (!value) return null;
+    if (value === "none") return c => !hasFunnel(c);
+    const project = savedFunnels().find(p => "id:" + p.id === value);
+    return project ? c => belongsToFunnel(c, project) : null;
+  }
+
+  function refreshFunnelFilter(want) {
+    const select = $("crm-funnel-filter");
+    if (!select) return;
+    const projects = savedFunnels();
+    const value = want ?? select.value;
+    select.innerHTML = '<option value="">All funnels</option>'
+      + projects.map(p => `<option value="id:${escH(p.id)}">${escH(p.name || "Untitled")}</option>`).join("")
+      + '<option value="none">Not in a funnel</option>';
+    select.value = [...select.options].some(o => o.value === value) ? value : "";
+    select.hidden = !projects.length;
+  }
+
+  // Opens Contacts showing one funnel, and one stage when the funnel map sends one.
+  function showFunnel(funnelId, stage = "") {
+    if (typeof openSection === "function") openSection("contacts");
+    if ($("crm-search")) $("crm-search").value = "";
+    if ($("crm-stage-filter")) $("crm-stage-filter").value = STAGES.some(s => s.id === stage) ? stage : "";
+    refreshFunnelFilter(funnelId ? "id:" + funnelId : "none");
+    render();
+    $("crm-funnel-filter")?.focus({ preventScroll: true });
+  }
+
   function matchingContacts() {
     const q = ($("crm-search")?.value || "").trim().toLowerCase();
     const digits = /^[+()0-9.\s-]+$/.test(q) ? phoneDigits(q) : "";
     const st = $("crm-stage-filter")?.value || "";
+    const inFunnel = funnelFilterTest();
     return contacts.filter(c => {
       if (st && c.stage !== st) return false;
+      if (inFunnel && !inFunnel(c)) return false;
       if (!q) return true;
       if (digits.length >= 3 && phoneDigits(c.phone).includes(digits)) return true;
       return [
@@ -716,7 +860,17 @@
     }
   }
 
-  function importCsvText(csvText, beforeRead) {
+  // Form services export one row per lead. A single "contact" column can hold an email or a WhatsApp number.
+  function splitContactColumn(rec) {
+    const value = rec.contact || "";
+    if (!value) return;
+    if (/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(value)) rec.email = rec.email || value;
+    else if (/^\+?[\d\s().-]{7,}$/.test(value) && phoneDigits(value).length >= 7) rec.phone = rec.phone || value;
+    else if (/^@\S+$/.test(value)) rec.handle = rec.handle || value;
+    else rec.name = rec.name || value;
+  }
+
+  function importCsvText(csvText, beforeRead, defaults = {}) {
     const rows = parseCsv(csvText);
     if (!rows.length) {
       const msg = "This CSV file is empty";
@@ -735,7 +889,7 @@
       const key = String(h || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
       return CSV_HEADER_MAP[key] || "";
     });
-    const hasIdentityCol = colMap.some(k => ["name", "firstName", "email", "phone", "handle"].includes(k));
+    const hasIdentityCol = colMap.some(k => ["name", "firstName", "email", "phone", "handle", "contact"].includes(k));
     if (!hasIdentityCol) {
       const msg = "Couldn't find any contact columns. Include at least one column for name, email, phone, or handle.";
       setImportStatus(msg);
@@ -762,6 +916,7 @@
     let merged = 0;
     let skipped = 0;
     let capped = 0;
+    const funnels = new Map(savedFunnels().map(p => [norm(p.name), p]));
 
     for (let r = 1; r < rows.length; r++) {
       const cells = rows[r];
@@ -772,6 +927,12 @@
         const val = String(cells[c] ?? "").trim();
         if (val && !rec[field]) rec[field] = val;
       }
+      splitContactColumn(rec);
+      // A row that names a saved project goes there. Otherwise it belongs to the funnel the file was opened from.
+      const funnel = funnels.get(norm(rec.funnelName)) || (defaults.funnelName ? { id: defaults.funnelId, name: defaults.funnelName } : null);
+      const funnelName = funnel?.name || rec.funnelName || "";
+      const fromForm = Boolean(rec.sourcePage || defaults.funnelName);
+      const formSource = funnelName ? funnelName + (rec.sourcePage ? " › " + rec.sourcePage : "") : rec.sourcePage;
       const combinedName = rec.name || [rec.firstName, rec.lastName].filter(Boolean).join(" ").trim();
       const email = rec.email || "";
       const phone = rec.phone || "";
@@ -785,27 +946,30 @@
       const optedOut = parseBool(rec.optedOut) || normalizeStage(rec.stage, false) === "opted_out";
       const stage = normalizeStage(rec.stage, optedOut);
       const tags = rec.tags ? rec.tags.split(/[,;|]/).map(t => t.trim()).filter(Boolean) : [];
+      if (/^[ab]$/i.test(rec.variant || "")) tags.push("variant-" + rec.variant.toLowerCase());
       const payload = {
         name: combinedName || handle || email || phone,
         email,
         phone,
         handle,
-        channel: rec.channel || "Instagram",
-        source: rec.source || "CSV import",
+        channel: rec.channel || (fromForm ? "Website / Funnel" : "Instagram"),
+        source: rec.source || (fromForm && formSource ? formSource : "CSV import"),
         stage,
         optedOut,
         dealValue: rawDeal === undefined ? null : rawDeal,
         utmSource: rec.utmSource || "",
         utmCampaign: rec.utmCampaign || "",
-        funnelName: rec.funnelName || "",
+        funnelName,
+        funnelId: funnel?.id || "",
         tags,
         owner: rec.owner || "",
-        note: rec.note || "Imported from CSV"
+        note: rec.note || (fromForm ? "Lead form entry imported" : "Imported from CSV")
       };
 
       const existing = findExisting(payload);
       if (existing) {
-        upsert(payload, { silent: true, skipLoad: true });
+        // The same form export is often opened again next month. Do not repeat its history.
+        upsert(payload, { silent: true, skipLoad: true, dedupeTimeline: fromForm });
         merged++;
       } else if (contacts.length >= MAX_CONTACTS) {
         capped++;
@@ -925,6 +1089,8 @@
       const stageEl = $("crm-stage-filter");
       if (stageEl && stageEl.value && stageEl.value !== match.stage) stageEl.value = "";
       if (searchEl && searchEl.value) searchEl.value = "";
+      const inFunnel = funnelFilterTest();
+      if (inFunnel && !inFunnel(match)) $("crm-funnel-filter").value = "";
     }
     selectedId = id;
     render();
@@ -937,6 +1103,7 @@
   function clearFilters() {
     if ($("crm-search")) $("crm-search").value = "";
     if ($("crm-stage-filter")) $("crm-stage-filter").value = "";
+    if ($("crm-funnel-filter")) $("crm-funnel-filter").value = "";
     render();
     $("crm-search")?.focus();
   }
@@ -949,7 +1116,7 @@
         <div class="pagehead">
           <div>
             <h1 class="pagetitle">Contacts</h1>
-            <p class="sub">Track leads and customers from Sites &amp; Funnels, Outreach, Manual Inbox, and WhatsApp. Saved in this browser only.</p>
+            <p class="sub">Everyone who messaged, commented or filled in a form, with their funnel and stage. Saved in this browser only.</p>
           </div>
           <button type="button" class="btn" id="crm-add-toggle" aria-controls="crm-add-form" aria-expanded="false">Add contact</button>
         </div>
@@ -983,7 +1150,7 @@
         <details class="crm-data-tools" id="crm-data-tools">
           <summary>Import, export &amp; sync</summary>
           <div class="row">
-            <button type="button" class="ghost" id="crm-sync-btn">Sync Outreach &amp; Inbox</button>
+            <button type="button" class="ghost" id="crm-sync-btn">Sync Outreach, Messages &amp; Comments</button>
             <button type="button" class="ghost" id="crm-import-btn" aria-describedby="crm-import-status">Import CSV</button>
             <input type="file" id="crm-import-file" accept=".csv,text/csv" class="sr-file" aria-label="Import contacts CSV">
             <button type="button" class="ghost" id="crm-export-btn" aria-describedby="crm-export-scope">Export all contacts</button>
@@ -1001,6 +1168,7 @@
             <option value="">All stages</option>
             ${STAGES.map(s => `<option value="${s.id}">${escH(s.label)}</option>`).join("")}
           </select>
+          <select id="crm-funnel-filter" aria-label="Filter contacts by funnel" hidden></select>
           <span class="resultcount" id="crm-count" role="status"></span>
         </div>
         <div id="crm-pipeline-wrap" class="mb4" hidden>
@@ -1061,6 +1229,7 @@
 
     $("crm-search").addEventListener("input", render);
     $("crm-stage-filter").addEventListener("change", render);
+    $("crm-funnel-filter").addEventListener("change", render);
 
     const toggleAddForm = (open, focus = true) => {
       $("crm-add-form").hidden = !open;
@@ -1231,6 +1400,11 @@
         target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
         return;
       }
+      const openFunnel = e.target.closest("#crm-open-funnel");
+      if (openFunnel) {
+        window.OmniSites?.openProject?.(openFunnel.dataset.funnel);
+        return;
+      }
       const c = contacts.find(x => x.id === selectedId);
       if (!c) return;
       if (e.target.closest("#crm-toggle-optout")) {
@@ -1306,7 +1480,7 @@
         }
         const prevFields = {
           handle: c.handle, email: c.email, phone: c.phone, dealValue: c.dealValue,
-          utmSource: c.utmSource, utmCampaign: c.utmCampaign, funnelName: c.funnelName,
+          utmSource: c.utmSource, utmCampaign: c.utmCampaign, funnelName: c.funnelName, funnelId: c.funnelId,
           tags: c.tags, updatedAt: c.updatedAt, timeline: c.timeline
         };
         c.handle = nextHandle;
@@ -1315,6 +1489,7 @@
         c.dealValue = dealValue;
         c.utmSource = nextUtmSource;
         c.utmCampaign = nextUtmCampaign;
+        if (norm(c.funnelName) !== norm(nextFunnel)) c.funnelId = savedFunnels().find(p => norm(p.name) === norm(nextFunnel))?.id || "";
         c.funnelName = nextFunnel;
         c.tags = nextTags;
         const now = new Date().toISOString();
@@ -1415,6 +1590,7 @@
     load(false, raw => { renderedContactSource = raw; });
     syncViewControls();
     refreshAttributionDatalists();
+    refreshFunnelFilter();
 
     const navCount = $("nav-contacts");
     if (navCount) navCount.textContent = contacts.length ? String(contacts.length) : "";
@@ -1444,7 +1620,7 @@
 
     const filtered = matchingContacts();
     const exporting = $("crm-export-btn");
-    const hasFilter = Boolean($("crm-search").value.trim() || $("crm-stage-filter").value);
+    const hasFilter = Boolean($("crm-search").value.trim() || $("crm-stage-filter").value || $("crm-funnel-filter").value);
     exporting.textContent = hasFilter ? "Export matching contacts" : "Export all contacts";
     exporting.disabled = !filtered.length;
     $("crm-export-scope").textContent = filtered.length
@@ -1457,7 +1633,7 @@
 
     if (!filtered.length) {
       $("crm-list").innerHTML = total === 0
-        ? '<div class="empty"><b>No contacts yet.</b> Choose Add contact, import a CSV, or sync leads from Outreach, Manual Inbox, and Sites &amp; Funnels.</div>'
+        ? '<div class="empty"><b>No contacts yet.</b> Choose Add contact, import a CSV, or sync people from Outreach, Messages and Comments.</div>'
         : '<div class="empty"><b>No matching contacts.</b> Try a different search or stage filter.<div class="emptyact"><button type="button" class="ghost small" id="crm-clear-filters">Clear filters</button></div></div>';
     } else {
       $("crm-list").innerHTML = filtered.map(c => {
@@ -1481,6 +1657,7 @@
     }
 
     const stInfo = stageInfo(active.stage);
+    const activeFunnel = savedFunnels().find(p => belongsToFunnel(active, p));
     $("crm-detail").innerHTML = `
       <div class="mod-card-head">
         <div>
@@ -1493,7 +1670,7 @@
         </div>
       </div>
       <button type="button" id="crm-back" class="plain mb4">Back to ${activeView === "pipeline" ? "pipeline" : "directory"}</button>
-      <div class="crm-utm-row mb4">${renderAttributionBadges(active)}</div>
+      <div class="crm-utm-row mb4">${renderAttributionBadges(active)}${activeFunnel ? `<button type="button" class="plain" id="crm-open-funnel" data-funnel="${escH(activeFunnel.id)}">Open funnel</button>` : ""}</div>
       <form id="crm-edit-form" novalidate>
         <div class="mod-form-grid">
           <div><label class="flabel" for="crm-detail-handle">Handle</label><input id="crm-detail-handle" value="${escH(active.handle)}" placeholder="—"></div>
@@ -1531,6 +1708,12 @@
     load,
     upsert,
     saveManualSource,
+    addToFunnel,
+    createFinder,
+    funnelContacts,
+    hasFunnel,
+    renameFunnel,
+    showFunnel,
     openContact,
     render,
     syncFromWorkspace,

@@ -1,13 +1,13 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v108"; /* 2026-12-23: v108 Unslop WhatsApp 4-Tab Hub + Global P0 Contrast & Bottom-Nav fixes; forced auto-update gate, version must match Git */
+const CACHE = "omnisocial-v109"; /* 2026-12-23: v109 funnel map, linked steps, one contact list for every channel; version must match Git */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
 const SHELL = ["./index.html", "./app.css", "./app.js","./walkthrough-2026-12-21.css","./walkthrough-2026-12-21.js","./update-check.css","./update-check.js", "./vendor/gsap.min.js", "./theme.js", "./demo-data.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
   "./brand/omnisocial.svg", "./brand/omnisocial-dark.svg", "./brand/icon-light.svg", "./brand/icon-dark.svg", "./favicon.svg", "./favicon.ico", "./favicon-32x32.png", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./icon-192-light.png", "./icon-512-light.png", "./website/index.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
   "./404.html", "./404.css", "./terms.html", "./terms.css",
-  "./modules.css", "./vendor/design/lucide-nav.svg", "./whatsapp-inbox.js", "./contacts-crm.js", "./campaigns-ai.js", "./sites-funnels.js", "./site-preview.css", "./meta-inbox.js", "./yt-comments.js", "./listening.js"];
+  "./modules.css", "./vendor/design/lucide-nav.svg", "./whatsapp-inbox.js", "./contacts-crm.js", "./campaigns-ai.js", "./funnel-flow.css", "./funnel-flow.js", "./sites-funnels.js", "./site-preview.css", "./vendor/fflate/fflate-0.8.4.min.js", "./meta-inbox.js", "./yt-comments.js", "./listening.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(p => new Request(p, { cache: "reload" })))).then(() => self.skipWaiting()));
 });

@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v108",
- "notes": "GSD v108 Unslop WhatsApp 4-Tab Single-Page Hub & Global P0 Design Fixes: consolidated WhatsApp Chats, Automation, Tools & Profile, and Setup into one calm 4-tab workspace; Master-Detail desktop split + full-screen mobile thread drill-down; true left/right chat bubbles + amber internal whisper notes; inline Reply/Internal note/Saved replies composer tabs; visible Take over/Resolve/Assign controls; fixed mobile #bottomnav flush safe-area dock (0 bottom text bleed across all 18 screens); fixed all Light/Dark WCAG AA contrast fails (0 across all 18 screens); aligned light --color-accent to OmniSocial Violet; fixed My Team orphaned subtitle.",
+ "cache": "omnisocial-v109",
+ "notes": "v109: Sites & Funnels opens on a map of sources, steps and stages, and people from Messages, Comments, WhatsApp and Outreach can join a funnel. WhatsApp tools now save and work. Messages and Comments stay separate with their own counts. Signed-in connections show the real reason when something is not set up. Phone, tablet and desktop layout fixes.",
  "released": "2026-12-23",
- "version": "108"
+ "version": "109"
 }

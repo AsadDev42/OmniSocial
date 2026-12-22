@@ -780,6 +780,14 @@
         };
       }
     } catch { /* Invalid old data can be replaced only on an explicit Save. */ }
+    // Welcome and away used to be typed a second time under Agent preferences. Offer that text here as the starting draft.
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem("sm-whatsapp") || "null"); } catch { /* Nothing to carry over. */ }
+    for (const kind of ["welcome", "away"]) {
+      if (!localRules[kind] && typeof old?.[kind] === "string" && old[kind].trim()) {
+        localRules[kind] = { reply: ruleField(old[kind], 1000), keyword: "", paused: false };
+      }
+    }
   }
   function ruleDraft() {
     return { reply: ruleText.value.slice(0, 1000), keyword: editingRule === "keyword" ? ruleKeyword.value.slice(0, 60) : "",
@@ -869,6 +877,7 @@
       ruleBaseline = saved;
       ruleStatus.textContent = "Rule draft saved in this browser.";
       paintRuleDiscard();
+      document.dispatchEvent(new Event("wa-rules-change"));
     } catch {
       ruleStatus.textContent = "Couldn’t save the draft. Your text is still here.";
     }
@@ -935,6 +944,10 @@
       return false;
     }
   }
+  const contactPayload = row => ({ name: name(row), phone: row.phone || "", channel: "WhatsApp Business", source: "WhatsApp Inbox",
+    utmSource: "whatsapp", tags: ["whatsapp"] });
+  const savedContact = row => row && window.OmniContacts?.createFinder?.()(contactPayload(row)) || null;
+  // The badge always means the same thing: messages nobody has read yet.
   function updateNavBadge() {
     const navBadge = $("nav-whatsapp");
     if (!navBadge) return;
@@ -943,12 +956,10 @@
       const u = Number(r.unreadCount);
       return sum + (Number.isSafeInteger(u) && u > 0 ? u : 0);
     }, 0);
-    if (openUnread > 0) {
-      navBadge.textContent = openUnread + " unread";
-      return;
-    }
-    const localCount = localMode ? rows.filter(r => r && !isRowResolved(r)).length : 0;
-    navBadge.textContent = localCount ? String(localCount) : "";
+    const label = openUnread > 0 ? openUnread + " unread" : "";
+    if (typeof setCount === "function") setCount("nav-whatsapp", label);
+    else navBadge.textContent = label;
+    if (typeof paintNotifBadge === "function") paintNotifBadge();
   }
 
   function saveLocalThreadChange(row, changes) {
@@ -1294,7 +1305,9 @@
 
   function paintThreadBar() {
     paintRuleContext();
-    logContactBtn.hidden = localMode || !selected || !currentThread(rows.find(row => row.id === selected));
+    const contactRow = rows.find(row => row.id === selected);
+    logContactBtn.hidden = !contactRow || !(localMode || currentThread(contactRow));
+    logContactBtn.textContent = !logContactBtn.hidden && savedContact(contactRow) ? "View contact" : "Save to Contacts";
     if (!selected) {
       threadBar.hidden = true;
       replyForm.hidden = true;
@@ -1925,9 +1938,10 @@
     } catch (error) {
       if (seq === epoch && authorized(ctx) && picker.value === requestedWorkspace) {
         status.textContent = report(error);
+        updateNavBadge(); // the count from this device doesn't belong to the workspace
         if (error?.status === 503 && error.code === "whatsapp_unavailable") {
           if (canReviewWorkspaceSetup()) {
-            setInboxError("Have your server administrator bind the companion to this workspace. Saving a service URL only checks reachability.", "setup");
+            setInboxError("This workspace has no WhatsApp number yet. Your server owner links one in the companion, then chats appear here. Chats saved on this device come back when you log out.", "setup");
           } else {
             setInboxError("Ask a workspace owner to set up the shared inbox for this workspace.", "");
           }
@@ -2581,14 +2595,18 @@
 
   logContactBtn.addEventListener("click", () => {
     const row = rows.find(r => r.id === selected);
-    // A retained control must not move a local or no-longer-open thread into Contacts.
-    if (localMode || !row || !currentThread(row)) return;
+    // A retained control must not move a no-longer-open thread into Contacts.
+    if (!row || !(localMode || currentThread(row))) return;
     if (!window.OmniContacts) { notify("Contacts isn't ready yet. Try again in a moment."); return; }
+    const known = savedContact(row);
+    if (known) {
+      $("wa-thread-more").open = false;
+      openSection("contacts");
+      window.OmniContacts.openContact(known.id);
+      return;
+    }
     const payload = {
-      name: name(row),
-      phone: row.phone || "",
-      channel: "WhatsApp Business",
-      source: "WhatsApp Inbox",
+      ...contactPayload(row),
       stage: "lead",
       note: "Linked from WhatsApp (" + (row.assignee ? "assigned to " + row.assignee : "unassigned") + ")"
     };
@@ -2601,7 +2619,9 @@
       else notify("Could not save to Contacts. Check browser storage and try again.");
       return;
     }
-    notify("Saved to Contacts");
+    $("wa-thread-more").open = false;
+    paintThreadBar();
+    notify("Saved to Contacts as a lead");
   });
 
   refresh.addEventListener("click", () => void refreshInbox(selected));
@@ -2626,6 +2646,32 @@
       return enter();
     },
     closeInInbox(host) { if (inboxHost === host) resetReaderHome(); },
+    // What the Automation and Tools tabs, the bell and the funnel map may read. Browser chats only: workspace messages stay in the inbox.
+    threads: () => (localMode ? rows : backend.token ? [] : loadLocalThreads()).map(row => ({
+      id: row.id, name: name(row), phone: row.phone || "", unread: isRowResolved(row) ? 0 : Number(row.unreadCount) || 0,
+      inbound: (Array.isArray(row.messages) ? row.messages : []).filter(m => m?.direction === "inbound").map(m => String(m.body || ""))
+    })),
+    openThread(id, draft = "") {
+      const row = rows.find(r => r.id === id);
+      if (!row) return false;
+      void showThread(row, true).then(() => {
+        if (selected !== row.id || !draft || replyText.value.trim()) return;
+        replyText.value = draft;
+        replyText.dispatchEvent(new Event("input", { bubbles: true }));
+        replyText.focus({ preventScroll: true });
+      });
+      return true;
+    },
+    rules: () => { if (!localMode) loadLocalRules(); return JSON.parse(JSON.stringify(localRules)); },
+    editRule(kind) {
+      if (ruleKind.value !== kind) {
+        ruleKind.value = kind;
+        ruleKind.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      $("wa-rule-preview").open = true;
+      $("wa-rule-preview").scrollIntoView({ block: "nearest" });
+      (kind === "keyword" && !ruleKeyword.value ? ruleKeyword : ruleText).focus({ preventScroll: true });
+    },
     refresh: () => {
       savedReplies = loadSavedReplies();
       threadMetaMap = loadThreadMeta();
@@ -2641,11 +2687,9 @@
   if (readerActive()) void enter();
   else {
     threadMetaMap = loadThreadMeta();
-    const initialLocal = loadLocalThreads();
-    if (initialLocal.length && !backend.token) {
-      const navBadge = $("nav-whatsapp");
-      const openLocal = initialLocal.filter(r => r && !r.resolved).length;
-      if (navBadge && openLocal) navBadge.textContent = String(openLocal);
+    if (!backend.token) {
+      rows = loadLocalThreads();
+      updateNavBadge();
     }
   }
 })();

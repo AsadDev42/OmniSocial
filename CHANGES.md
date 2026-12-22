@@ -2,6 +2,45 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 23 — GSD v109 Full audit: funnel, WhatsApp, connections and layout
+
+### Sites & Funnels follows a person from source to customer
+**Why and where**
+The section was a page editor. It did not say where people came from, who had joined, or what to do next, and nothing from the other pages reached it.
+- **Flow (`funnel-flow.js`, `funnel-flow.css`)**: the section opens on a map with people coming in, the steps they see, and the stage each lead reached. The first problem that stops leads shows on top with a button that fixes it.
+- **People from other pages (`contacts-crm.js`)**: pick people from Messages, Comments, WhatsApp or Outreach and add them to a funnel. They appear once in Contacts with their source. Undo is available, and people who opted out are left out.
+- **Share links**: each place gets its own link with a source tag. The tag stays through the steps and comes back with the lead.
+- **Form leads**: the exported page posts to your form service. Import its CSV and each lead joins the right funnel.
+- **How to use**: open Sites & Funnels, fix the top message, share the links under Flow, then import leads or add people.
+
+### WhatsApp controls do something real
+- **Automation and Tools (`walkthrough-2026-12-21.js`, `whatsapp-inbox.js`)**: written replies, keyword rules that add people to Contacts, follow-up reminders in the bell, a chat link, broadcast numbers and a business profile. Switches that changed nothing are gone and old entries were moved over.
+- Chats save to Contacts, and the menu count matches the unread chats.
+
+### Pages agree on what is connected
+- **Signed-in pages were broken**: commit `64a4794` (Dec 19) dropped shared session functions from `app.js`. Public YouTube comments stopped working after sign-in, and WhatsApp and Meta pages could not say why a request failed. The functions are back, with a guard that drops an answer meant for a previous account.
+- Server errors show in English. A second tap on delete or status no longer runs twice.
+- Accounts, Connect and Write a post read the same connection state. The demo says it is a demo.
+
+### Layout, duplicates and settings
+- Messages and Comments are separate in the sidebar, the More sheet and the bell, each with its own count.
+- The desktop sidebar scrolled away on long pages. It now stays in view.
+- Fixed covered controls, cut text and uneven columns from 360 to 1440 pixels in light and dark.
+- My team uses your own brands, and the brand in use picks the account in Write a post. Bell choices in Settings work. The profile circle no longer shows fixed initials.
+- Backup and Clear include the new data.
+- **Today**: its content is unchanged. The shared phone header is about 24 pixels shorter.
+
+### Verification
+- Backend suite: 911 of 929 tests pass. Untouched `main` fails 19 of its tests; no new test fails.
+- Browser: 18 pages at 360, 390, 768, 1024 and 1440 pixels, with dark at 390, plus the funnel, WhatsApp, brands, settings and ZIP export flows. No page overflow and no page errors.
+- Sign-in was tested on a temporary local server with a test account. No real platform, message or form service was contacted.
+- `workflow-gate.mjs --ci`, the carousel smoke test and the mobile bundle pass.
+
+### Known limits
+- Commit `64a4794` cut `app.js` from 14,758 to 4,829 lines. Only the parts that broke pages in use are back. Most of the 18 failing tests describe the rest.
+- 126 scripts in `scripts/qa_*.py` look for an entry screen the app no longer has. They were not run.
+- Visits and clicks are not counted, because an exported page has nothing that measures them.
+
 ## Dec 23 — GSD v108 Unslop WhatsApp 4-Tab Single-Page Hub & Global P0 Design Fixes
 
 ### Complete WhatsApp workspace redesign (zero feature removal, zero overlap, zero AI slop)

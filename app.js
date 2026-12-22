@@ -886,7 +886,7 @@ const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(!el)return;
   const prev=el.textContent;el.textContent=txt;
-  el.classList.toggle("alert",/\b(new|due|ready|overdue)\b/i.test(txt)); /* attention counts show a dot, the rest only on hover */
+  el.classList.toggle("alert",/\b(new|due|ready|overdue|unread)\b/i.test(txt)); /* attention counts show a dot, the rest only on hover */
   /* A count that really changed gives one small bump, so a queued post or a new reply is felt */
   if(prev&&txt&&prev!==txt&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
     el.classList.remove("bump");void el.offsetWidth;el.classList.add("bump");
@@ -901,9 +901,7 @@ function renderNavCounts(){
   const freshCm=inbox.filter(x=>x.status==="new"&&x.kind==="comment").length,freshDm=freshInbox-freshCm;
   setCount("nav-inbox-count",freshDm?freshDm+" new":"");
   setCount("nav-comments-count",freshCm?freshCm+" new":"");
-  const nb=document.getElementById("notif-badge");
-  if(nb){const n=freshInbox+dueCount();nb.hidden=!n;nb.textContent=n>9?"9+":String(n);
-    document.getElementById("notif-btn")?.setAttribute("aria-label","Notifications, "+plural(n,"unread item","unread items")); }
+  paintNotifBadge();
   setCount("nav-connect",connectedAccountCount()+"/"+Math.max(PLATFORMS.length,connectedAccountCount())); /* Badge sirf ginati: "0/22 accounts" sidebar mein clip hota tha, label pehle hi Connect accounts hai */
   /* Cycle 23 (614): anay wali post asal due waqt par hai, device tareekh par nahi */
   const upcoming=posts.filter(p=>p.status!=="posted"&&p.date&&postDueMs(p)>=Date.now()).length;
@@ -1452,10 +1450,14 @@ function renderAccountSelect(keep){
   const chosen=sel.value;
   const live=isConnectedAccount(plat,chosen);
   if(hint)hint.textContent=!live
-    ? plat+" is not connected yet. The post is saved in your queue and will not publish until you connect it in Connect accounts."
+    ? plat+" is not connected yet. The post waits in your queue until you connect it."
     : (accounts.length>1
       ? plat+" has "+accounts.length+" accounts. The post will go to the selected account."
       : "The post will go to this account.");
+  if(hint&&!live&&chosen){
+    const go=document.createElement("button");go.type="button";go.className="plain small hint-connect";go.textContent="Connect "+plat;
+    go.addEventListener("click",()=>connectPlatform(plat,chosen,go));hint.append(" ",go);
+  }
   // Only ask which account when there is a real choice.
   if(window.__renderCross)window.__renderCross(); /* the account is chosen inside the Post to list, so refresh it */
 }
@@ -1886,7 +1888,11 @@ function hookHelp(){
     el.dispatchEvent(new Event("input"));panel.innerHTML="";el.focus();
     toast("First line replaced. Check it still says what the post delivers");}));
 }
-async function cycleStatus(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
+/* One change at a time per post: a second tap while the server is answering used to run the action twice. */
+const postActionBusy=new Set();
+async function oncePerPost(id,work){if(postActionBusy.has(id))return;postActionBusy.add(id);try{return await work();}finally{postActionBusy.delete(id);}}
+async function cycleStatus(id){return oncePerPost(id,()=>cycleStatusNow(id));}
+async function cycleStatusNow(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
   if(p.status==="posted"&&!(await askConfirm("This post is marked as posted. Move it back to draft? Its repeat copy schedule will stay the same.")))return;
   if(next==="ready"&&!p.date)return toast("Add a date before marking Ready. Open Edit and set a date");
@@ -2086,14 +2092,16 @@ function bulkAdd(){
     (skipped.length?", "+plural(skipped.length,"line","lines")+" skipped and left in the text box":"")+
     (past?". "+plural(past,"post","posts")+" had a time in the past and were kept as drafts. Set a new date and mark them Ready":"")); /* Cycle 24 (648) */
 }
-async function delPost(id){const i=posts.findIndex(x=>x.id===id);if(i<0)return;
-  const removed=posts[i];
+async function delPost(id){return oncePerPost(id,()=>delPostNow(id));}
+async function delPostNow(id){
+  const removed=posts.find(x=>x.id===id);if(!removed)return;
   if(removed.workspace_id&&removed.server_id){
     if(!backend.token)return toast("Log in to the backend to delete a team post");
     if(!(await askConfirm("This team post will also be deleted from the server. Continue?")))return;
     try{await beFetch("/api/posts/"+removed.server_id,{method:"DELETE"});}
     catch(e){return toast("Could not delete: "+e.message);}
   }
+  const i=posts.findIndex(x=>x.id===id);if(i<0)return; /* looked up after the server answered: the list may have changed meanwhile */
   posts.splice(i,1);
   if(!store.set("sm-posts",posts)){
     /* Cycle 20 (541): server se delete ho chuki team post local
@@ -2479,8 +2487,9 @@ const accDemoSet=()=>{const seen=new Set(),ids=new Set();PLATFORMS.forEach((p,i)
 const accDemoOn=()=>accDemo!==false&&!PLATFORMS.some((p,i)=>accReal(accRow(p,i))==="connected");
 const accState=r=>{const st=accReal(r);return st==="disconnected"&&accDemoOn()&&accDemoSet().has(r.i)?"connected":st;};
 function toggleAccDemo(){accDemo=accDemoOn()?false:true;renderAccounts();}
-function endAccDemo(){if(!accDemoOn())return false;accDemo=false;renderAccounts();toast("Demo ended. Connect a real account to see it here");return true;}
-const ST_UI={connected:["ok","Connected"],reconnect_needed:["warn","Needs reconnecting"],disconnected:["off","Not connected"]};
+/* A row that is only connected in the demo says so everywhere, so this page never disagrees with Connect, Compose or Today. */
+const accIsDemo=r=>r.st==="connected"&&accReal(r)!=="connected";
+const ST_UI={demo:["demo","Demo"],connected:["ok","Connected"],reconnect_needed:["warn","Needs reconnecting"],disconnected:["off","Not connected"]};
 let accRendered=false;
 function playAccAnim(){const el=document.getElementById("accounts");if(!el)return;el.classList.remove("acc-anim");void el.offsetWidth;el.classList.add("acc-anim");setTimeout(()=>el.classList.remove("acc-anim"),1000);}
 function renderAccounts(){
@@ -2505,20 +2514,21 @@ function renderAccounts(){
     &&(!grp||(groups[grp]||[]).includes(plat))
     &&(!connF||(connF==="connected")===(st==="connected")));
   setCount("acc-count",rows.length===PLATFORMS.length?PLATFORMS.length+" listed":rows.length+" of "+PLATFORMS.length+" shown");
-  const nConn=all.filter(r=>r.st==="connected").length,nRe=all.filter(r=>r.st==="reconnect_needed").length;
+  const nConn=all.filter(r=>accReal(r)==="connected").length,nDemo=all.filter(accIsDemo).length,nRe=all.filter(r=>r.st==="reconnect_needed").length;
   const nHandle=all.filter(r=>r.ph).length;
   const nPlat=new Set(all.map(r=>r.plat)).size;
   let bar=document.getElementById("acc-demo");
   if(!bar){bar=document.createElement("div");bar.id="acc-demo";bar.className="ad-sample";document.getElementById("acc-dash").before(bar);}
   bar.hidden=!accDemoOn();
   bar.innerHTML=accDemoOn()?'<span><b>Demo view.</b> 10 platforms are shown as connected so you can see the page. Nothing is saved, and it ends when you connect a real account.</span><button type="button" class="ghost small" data-act="toggleAccDemo" data-ev="click">Exit demo</button>':"";
-  accTiles("acc-dash",[["Accounts",PLATFORMS.length,"across "+nPlat+(nPlat===1?" platform":" platforms")],["Connected",nConn,"of "+PLATFORMS.length+" accounts"],[nRe?"Need reconnecting":"Not connected",nRe||PLATFORMS.length-nConn,nRe?"approve them again":(PLATFORMS.length-nConn?"press Connect on a row":"all connected")],["Need a handle",nHandle,nHandle?"open one and choose Edit details":"all have a handle"]]);
+  accTiles("acc-dash",[["Accounts",PLATFORMS.length,"across "+nPlat+(nPlat===1?" platform":" platforms")],["Connected",nConn,nDemo?"plus "+nDemo+" shown as a demo":"of "+PLATFORMS.length+" accounts"],[nRe?"Need reconnecting":"Not connected",nRe||PLATFORMS.length-nConn,nRe?"approve them again":(PLATFORMS.length-nConn?"press Connect on a row":"all connected")],["Need a handle",nHandle,nHandle?"open one and choose Edit details":"all have a handle"]]);
   if(!PLATFORMS.length){document.getElementById("accounts").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Use Connect account to add the first one, then log its numbers in Analytics.</div>';
     renderNavCounts();return;}
   const order=["connected","reconnect_needed","disconnected"],title={connected:"Connected",reconnect_needed:"Needs reconnecting",disconnected:"Not connected yet"};
-  const rowHtml=({p,i,plat,ph,st})=>{
-    const [cls,txt]=ST_UI[st]||ST_UI.disconnected;
+  if(accDemoOn())title.connected="Shown as connected (demo)";
+  const rowHtml=r=>{const {p,i,plat,ph,st}=r;
+    const [cls,txt]=ST_UI[accIsDemo(r)?"demo":st]||ST_UI.disconnected;
     const act=st==="connected"?`<button type="button" class="ghost small" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>Manage</button>`
       :`<button type="button" class="ghost small go" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>${st==="reconnect_needed"?"Reconnect":"Connect"}</button>`;
     return `<div class="acc-row">
@@ -2611,9 +2621,9 @@ function paintAccPop(){
   const head=(inner,back)=>`<header class="acc-pop-h">${back?'<button type="button" class="ghost small" data-pop-back aria-label="Back">Back</button>':""}${inner}<button type="button" class="acc-pop-x" data-act="closeAccPop" data-ev="click" aria-label="Close">&times;</button></header>`;
   if(st.mode==="account"){
     const p=PLATFORMS[st.i];if(!p){d.close();return;}
-    const r=accRow(p,st.i);r.st=accState(r);const c=connFor(r.plat,p.user),info=PLATFORM_DEFS.find(x=>x.name===r.plat)||{};
+    const r=accRow(p,st.i),demoRow=accIsDemo({...r,st:accState(r)});r.st=accReal(r);const c=connFor(r.plat,p.user),info=PLATFORM_DEFS.find(x=>x.name===r.plat)||{};
     const [cls,txt]=ST_UI[r.st]||ST_UI.disconnected,url=profileUrl(p);
-    const facts=[info.hint,c&&c.connected_at?"Connected "+String(c.connected_at).slice(0,10):"",c&&c.token_expires_at?"Token expires "+String(c.token_expires_at).slice(0,10):"",accDemoOn()&&r.st==="connected"?"Demo only. This is not a real connection.":r.st==="connected"&&!backend.token?"Marked connected in this browser only. Log in to the backend so it can confirm with the platform.":""].filter(Boolean);
+    const facts=[info.hint,c&&c.connected_at?"Connected "+String(c.connected_at).slice(0,10):"",c&&c.token_expires_at?"Token expires "+String(c.token_expires_at).slice(0,10):"",demoRow?"Shown as connected in the demo. It is not a real connection yet.":r.st==="connected"&&!backend.token?"Marked connected in this browser only. Log in to the backend so it can confirm with the platform.":""].filter(Boolean);
     h=head(`<span class="acc-pop-id">${platChip(r.plat)}<span><b id="acc-pop-title">${esc(p.name)}</b><small class="${r.ph?"ph":""}">${r.ph?"Add the real handle":esc(p.user)}</small></span></span>`)+
       `<div class="acc-pop-b"><div class="acc-pop-st">${stDot(cls,txt)}</div>${facts.length?'<ul class="acc-pop-f">'+facts.map(f=>"<li>"+esc(f)+"</li>").join("")+"</ul>":""}
       ${r.st==="connected"?"":howCard(r.plat)}<div class="acc-pop-a">${r.st==="connected"?`<button type="button" class="ghost danger" data-act="popDisconnect" data-ev="click" data-args='[${st.i}]'>Disconnect</button>`:`<button type="button" class="btn" data-act="popConnect" data-ev="click" data-args='[${st.i}]'>${r.st==="reconnect_needed"?"Reconnect":connHow(r.plat).kind==="manual"?"Mark as connected":"Connect"}</button>${r.st==="reconnect_needed"?`<button type="button" class="ghost danger" data-act="popDisconnect" data-ev="click" data-args='[${st.i}]'>Disconnect</button>`:""}`}
@@ -2628,7 +2638,7 @@ function paintAccPop(){
   }else if(st.mode==="add"){
     const pl=st.platform,mine=PLATFORMS.map((p,i)=>({p,i,r:accRow(p,i)})).filter(x=>x.r.plat===pl);
     h=head(`<span class="acc-pop-id">${platChip(pl)}<span><b id="acc-pop-title">Connect ${esc(pl)}</b><small>Pick an account below or add a new handle</small></span></span>`,true)+
-      `<div class="acc-pop-b">${howCard(pl)}${mine.length?'<div class="acc-pop-list">'+mine.map(({p,i,r})=>{r.st=accState(r);const [cls,txt]=ST_UI[r.st]||ST_UI.disconnected;return `<div class="acc-pop-row"><span class="acc-t"><b>${esc(p.name)}</b><span>${r.ph?"Add the real handle":esc(p.user)}</span></span>${stDot(cls,txt)}${r.st==="connected"?`<button type="button" class="ghost small" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>Manage</button>`:`<button type="button" class="ghost small go" data-act="popConnect" data-ev="click" data-args='[${i}]'>${r.st==="reconnect_needed"?"Reconnect":"Connect"}</button>`}</div>`;}).join("")+"</div>":""}
+      `<div class="acc-pop-b">${howCard(pl)}${mine.length?'<div class="acc-pop-list">'+mine.map(({p,i,r})=>{r.st=accReal(r);const [cls,txt]=ST_UI[r.st]||ST_UI.disconnected;return `<div class="acc-pop-row"><span class="acc-t"><b>${esc(p.name)}</b><span>${r.ph?"Add the real handle":esc(p.user)}</span></span>${stDot(cls,txt)}${r.st==="connected"?`<button type="button" class="ghost small" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>Manage</button>`:`<button type="button" class="ghost small go" data-act="popConnect" data-ev="click" data-args='[${i}]'>${r.st==="reconnect_needed"?"Reconnect":"Connect"}</button>`}</div>`;}).join("")+"</div>":""}
       <label class="flabel" for="pop-handle">${mine.length?"Or add a new handle":"Account handle"}</label>
       <div class="acc-pop-new"><input id="pop-handle" autocomplete="off" spellcheck="false" placeholder="@brand" aria-label="New account handle"><button type="button" class="btn" data-act="popAddConnect" data-ev="click" data-args='["${escArg(pl)}"]'>Add and connect</button></div></div>`;
   }
@@ -2640,8 +2650,8 @@ function showAccPop(state){accPopState=state;const d=accPopEl();paintAccPop();if
 function openAccountPop(i){showAccPop({mode:"account",i:+i,platform:"",q:""});}
 function openConnectPop(){showAccPop({mode:"pick",i:-1,platform:"",q:""});}
 function closeAccPop(){const d=document.getElementById("acc-pop");if(d&&d.open)d.close();}
-function popConnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();if(endAccDemo())return;return connectPlatform(basePlatform(p.name),p.user,null);}
-function popDisconnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();if(endAccDemo())return;return disconnectPlatform(basePlatform(p.name),p.user,null);}
+function popConnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();return connectPlatform(basePlatform(p.name),p.user,null);}
+function popDisconnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();return disconnectPlatform(basePlatform(p.name),p.user,null);}
 async function popAddConnect(platform){
   const inp=document.getElementById("pop-handle"),handle=(inp&&inp.value||"").trim();
   if(!handle)return toast("Enter the account handle first");
@@ -2673,6 +2683,7 @@ function connStatus(row){
   return isConnectedAccount(row.platform,row.handle)?"connected":"disconnected";
 }
 function renderConnect(){
+  document.getElementById("conn-login").hidden=!!backend.token;
   const allRows=connectRows();
   const done=allRows.filter(r=>connStatus(r)==="connected").length;
   const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
@@ -3373,6 +3384,24 @@ function inboxRowHTML(x,kind,isActive){
       <span class="inbox-item-meta"><span class="inbox-item-acct">${esc(x.account||x.platform)}</span>${statusPill}${reEmoji||reLbl?`<span class="inbox-item-react" title="${esc(reLbl||"Reacted")}">${esc(reEmoji||reLbl)}</span>`:""}</span>
     </span></button>`;
 }
+/* A person in Messages or Comments becomes a contact through the CRM, never through a second list. */
+function inboxPerson(x){
+  const name=String(x.sender||"").trim(),comment=x.kind==="comment";
+  return {name,handle:name.startsWith("@")?name:"",channel:x.platform||"Instagram",source:comment?"Comments":"Messages",
+    utmSource:String(x.platform||"instagram").toLowerCase(),tags:["inbox",comment?"comment":"dm"],
+    note:(comment?"Comment: ":"DM: ")+String(x.message||"").slice(0,180)};
+}
+function inboxContact(x){const crm=window.OmniContacts;return crm&&crm.createFinder&&String(x.sender||"").trim()?crm.createFinder()(inboxPerson(x)):null;}
+function openInboxContact(id){
+  const x=inbox.find(i=>i.id===id),crm=window.OmniContacts;if(!x||!crm)return;
+  const saved=inboxContact(x);
+  if(saved){openSection("contacts");return crm.openContact(saved.id);}
+  const r=crm.saveManualSource(inboxPerson(x));
+  if(!r.ok)return toast(r.reason==="capacity"?"Contacts is full. Export and remove older entries first.":r.reason==="quota"?"Browser storage is full. The contact was not saved.":"The contact could not be saved. Check that this browser allows storage.");
+  const kind=x.kind==="comment"?"comment":"dm";
+  renderInboxPane(kind);
+  toast(x.sender+" saved to Contacts as a lead");
+}
 function inboxChatHTML(x,kind){
   const id=numId(x.id),reacts=reactionsForItem(x,kind);
   const accts=["",...accountsForPlatform(x.platform)];if(x.account&&!accts.includes(x.account))accts.push(x.account);
@@ -3396,6 +3425,7 @@ function inboxChatHTML(x,kind){
       <div class="chat-head-acts">
         <button type="button" class="${x.status==="closed"?"ghost":"btn"} small chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark done"}</button>
         ${x.status!=="new"?`<button type="button" class="ghost small chat-act-sub" data-act="setInboxStatus" data-ev="click" data-args='[${id},"new"]' title="Mark as unread">Unread</button>`:""}
+        ${String(x.sender||"").trim()?`<button type="button" class="ghost small chat-act-contact" data-act="openInboxContact" data-ev="click" data-args='[${id}]'>${inboxContact(x)?"View contact":"Save contact"}</button>`:""}
         <button type="button" class="plain small danger chat-act-del" data-act="delInbox" data-ev="click" data-args='[${id}]' title="Delete">Delete</button>
       </div>
     </div>
@@ -3465,7 +3495,7 @@ function renderInboxPane(kind){
     :`<div class="empty"><b>No ${noun} yet.</b> ${kind==="dm"?"Tap + Log message above to add a DM.":"Comments on your posts show up here by platform."}</div>`;
   if(detail){
     detail.innerHTML=activeItem?inboxChatHTML(activeItem,kind):inboxEmptyDetailHTML(kind);
-    const body=detail.querySelector(".chat-body");if(body)body.scrollTop=body.scrollHeight;
+    const body=detail.querySelector(".chat-body");if(body)body.scrollTop=kind==="comment"?0:body.scrollHeight; /* a comment opens at what the person wrote */
   }
 }
 function openInboxChat(id,kind){
@@ -4223,6 +4253,24 @@ function addBio(){
   nameEl.value="";urlEl.value="";renderBio();renderLibrary();nameEl.focus();
   toast("Link added");
 }
+/* Funnel share links: the same bio list and the same draft the rest of the app uses. */
+function addBioLink(name,url){
+  const clean=safeBioUrl(url);
+  if(!clean||clean.length>500){toast("Add a valid web address first");return false;}
+  if(bio.some(b=>safeBioUrl(b.url)===clean)){toast("This link is already in your bio links");return false;}
+  if(bio.length>=5000){toast("Links are at the 5,000 limit. Delete some older links first.");return false;}
+  bio.push({name:String(name||"Link").slice(0,120),url:clean,sort:bio.reduce((m,b)=>Math.max(m,+b.sort||0),-1)+1});
+  if(!store.set("sm-bio",bio)){bio.pop();return false;}
+  renderBio();renderLibrary();toast("Added to your bio links");return true;
+}
+function addLinkToPost(url){
+  if(!url)return toast("Add a valid web address first");
+  openSection("composer");
+  const el=document.getElementById("p-text"),had=el.value.trim();
+  if(!el.value.includes(url)){el.value=had?el.value.replace(/\s+$/,"")+"\n\n"+url:"\n\n"+url;el.dispatchEvent(new Event("input",{bubbles:true}));}
+  el.focus();if(!had)el.setSelectionRange(0,0);
+  toast(had?"Link added to the end of your draft":"Link added. Write your caption above it");
+}
 async function editBio(i){
   const b=bio[i];if(!b)return;
   const name=await askPrompt("Link name",b.name);if(name===null)return;
@@ -4265,7 +4313,7 @@ function copyBio(){
 /* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads",
-  "sm-wa-saved-replies","sm-wa-thread-meta"];
+  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs"];
 const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
 const restoreObserved=new Map();
 function recordBackupBaseline(key,raw){
@@ -4335,8 +4383,8 @@ function validateBackupPreferences(extra){
         next.ab=ab;}
       return next;});
     return proj;}).filter(Boolean);
-  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-wa-local-threads":200,"sm-wa-saved-replies":100};
-  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500};
+  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50};
+  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-prefs":8};
   const out={};
   for(const [k,value] of Object.entries(isObj(extra)?extra:{})){
     if(Object.hasOwn(listCaps,k)){
@@ -5059,7 +5107,7 @@ async function clearLocalForNewUser(){
   const total=localDataTotal();
   if(!(await askConfirm("Clear the old local data in this browser ("+total+" items: posts, brands, analytics, links, inbox)? You will stay logged in to the backend. Exporting first is recommended. The page will reload after clearing.")))return;
   const keep=new Set(["sm-backend","sm-backend-host","sm-theme","sm-tz"]);
-  Object.keys(localStorage).filter(k=>k.startsWith("sm-")&&!keep.has(k))
+  Object.keys(localStorage).filter(k=>/^(sm|wt)-/.test(k)&&!keep.has(k))
     .forEach(k=>localStorage.removeItem(k));
   setLocalOwner();
   toast("Old local data cleared. Reloading the page");
@@ -5106,10 +5154,72 @@ function setBackendUrlFromInput(){
     // dono sooraton mein purana token is server ka nahi raha.
     // Pehle khali karke naya address likhne par token bach jata tha
     // aur naye server ko chala jata tha.
-    backend.token="";connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+    backend.token="";endWorkspaceSession();
     try{localStorage.removeItem("sm-sync-hashes");localStorage.removeItem("sm-backend-host");}catch(e){}
   }
   backend.url=next;
+}
+/* Changes on every sign-in, sign-out or server change, so a slow answer for the previous account is never shown to the next one. */
+let authEpoch=0;
+function endWorkspaceSession(){authEpoch++;connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];}
+function personalSyncScope(){return backend.url+"|"+backend.email+"|"+backend.token;}
+/* Why this browser's own inbox can't be mixed with the signed-in workspace: another tab changed the login, or the records belong to someone else. */
+function manualInboxBlock(){
+  try{
+    const saved=JSON.parse(localStorage.getItem("sm-backend")||"null");
+    if(!backend.token&&!saved?.token)return "";
+    if(!backend.token||saved?.token!==backend.token||saved.url!==backend.url||saved.email!==backend.email)return "session";
+    const owner=localStorage.getItem("sm-local-owner")||"";
+    if(owner===backend.url+"|"+backend.email)return "";
+    const records=localStorage.getItem("sm-inbox");
+    if(owner||localDataTotal()||(records&&records!=="[]"))return "owner";
+    return "";
+  }catch{return backend.token?"session":"";}
+}
+/* Server errors can arrive in Roman Urdu; the interface is English only. */
+function localizeServerError(rawMessage,code,status){
+  const msg=String(rawMessage||"").trim();
+  if(!msg)return status?"Server response: "+status:"Request failed.";
+  const exact={
+    "Login lazmi hai":"Please sign in first.",
+    "Email ya password ghalat hai":"Incorrect email or password.",
+    "Sahi email likho":"Enter a valid email address.",
+    "Email lazmi hai":"Email is required.",
+    "Password kam az kam 8 harf ka ho":"Password must be at least 8 characters.",
+    "Purana aur naya password lazmi hai":"Current and new password are required.",
+    "Purana password ghalat hai":"Current password is incorrect.",
+    "Is workspace mein ye karne ki ijazat nahi hai":"You do not have permission to perform this action in this workspace.",
+    "Workspace nahi mila ya access nahi":"Workspace not found or access denied.",
+    "Workspace nahi mila":"Workspace not found.",
+    "Post nahi mili":"Post not found.",
+    "Connection nahi mila":"Account connection not found.",
+    "Member nahi mila":"Team member not found.",
+    "Invite nahi mila":"Invitation not found.",
+    "Invite expire ho chuka hai":"This invitation has expired.",
+    "Token aur naya password lazmi hai":"Reset token and new password are required.",
+    "Token ghalat ya expire ho gaya":"This token is invalid or has expired.",
+    "Account pehle se bana hua hai":"An account with this email already exists.",
+    "Naye account band hain":"New account registration is currently closed on this server.",
+    "Bohat zyada koshishein, thori dair baad dobara koshish karo":"Too many attempts. Wait a moment and try again.",
+    "Post dobara publish line mein lag gayi":"Post queued for another publishing attempt."
+  };
+  if(Object.hasOwn(exact,msg))return exact[msg];
+  const patterns=[
+    [/^(?:Handle|Account) sirf username likho/i,"Enter only the account username or handle (no links, ?, #, or /)."],
+    [/^Refresh nahi hua/i,"Token refresh is not supported for this connection mode. Reconnect the account instead."],
+    [/^Ye post pehle hi publish/i,"This post has already been published."],
+    [/^Ye post abhi publish line mein/i,"This post is already queued for publishing."],
+    [/^Ye post \d+ din purani/i,"This post is more than 7 days overdue. Update its schedule before retrying."],
+    [/^Copy-paste wali post/i,"This post requires manual publishing. Copy the caption or connect the account first."],
+    [/^Ready post ke liye tareekh lazmi/i,"Set a valid date and time before marking a post Ready."],
+    [/^Akhri owner/i,"Assign another owner before leaving or deleting this workspace."],
+    [/^Editor .* ready nahi/i,"Editors can submit posts for review; an admin or owner must mark them Ready."],
+    [/^Viewer .* sirf dekh/i,"Viewers have read-only access to this workspace."],
+    [/^Duplicate account/i,"This social account already exists."]
+  ];
+  for(const [re,en] of patterns){if(re.test(msg))return en;}
+  if(code==="CHANNEL_HOLD")return "Publishing is paused or this slot was missed. Check Connections or reschedule in Edit.";
+  return msg;
 }
 async function beFetch(path,opts){
   const url=(backend.url||"").trim().replace(/\/$/,"");
@@ -5117,29 +5227,34 @@ async function beFetch(path,opts){
   let parsed;try{parsed=new URL(url)}catch(e){throw new Error("Invalid backend address. Start it with https://")}
   if(parsed.protocol==="http:"&&parsed.hostname==="[::1]")throw new Error("Use 127.0.0.1 instead of [::1] in the backend address; browsers block [::1] addresses"); /* Scan fix */
   if((parsed.protocol!=="https:"&&!["localhost","127.0.0.1","[::1]"].includes(parsed.hostname)) /* Cycle 31 (785) */||parsed.username||parsed.password||parsed.search||parsed.hash)throw new Error("The backend address must use https with no password or query string, or the browser will block it"); /* Cycle 12 (330) */
-  setSync("busy","Contacting the backend…");
+  const quietRead=opts?.quietRead===true&&(!opts.method||opts.method==="GET"); /* background refreshes don't touch the sync status */
+  if(!quietRead)setSync("busy","Contacting the backend…");
   const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),30000);
   // Cycle 9 (251): login/register/reset/verify par purana token nahi
   // jata. Backend address badal kar login karo to puranay server ka
   // token naye server ko leak ho jata tha.
   const noAuth=["/api/auth/login","/api/auth/register","/api/auth/forgot-password",
     "/api/auth/reset-password","/api/auth/verify-email"].includes(path);
-  const extraHeaders=(opts&&opts.headers)||{};
+  const extraHeaders=(opts&&opts.headers)||{},requestToken=backend.token;
   let res;try{res=await fetch(url+path,Object.assign({},opts||{},{signal:ctrl.signal,headers:{"Content-Type":"application/json",...(backend.token&&!noAuth?{Authorization:"Bearer "+backend.token}:{}),...extraHeaders}}));}
-  catch(e){setSync("err","Could not reach the backend. Local data is safe");
+  catch(e){if(!quietRead)setSync("err","Could not reach the backend. Local data is safe");
     throw new Error(e.name==="AbortError"?"The server did not respond within 30 seconds. Try again":"Could not reach the server. Check the address and your internet connection")}
   finally{clearTimeout(timer)}
   const data=await res.json().catch(()=>({}));
+  const currentUrl=(backend.url||"").trim().replace(/\/$/,"");
+  if(!noAuth&&path!=="/api/auth/logout"&&(requestToken!==backend.token||url!==currentUrl))
+    throw new Error("The server session changed. Try again after signing in.");
   if(!res.ok){
-    if(res.status===401&&backend.token&&!path.startsWith("/api/auth/")){
-      backend.token="";beSave();connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+    if(res.status===401&&requestToken&&requestToken===backend.token&&url===currentUrl&&!path.startsWith("/api/auth/")){
+      backend.token="";beSave();endWorkspaceSession();window.OmniYouTubeComments?.reset();
       try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null /* Cycle 11 (298): yahan d tha hi nahi, puranay hash saaf nahi hotay thay */}))}catch(e){}
       setSync("err","Backend login expired. Log in again in Settings");
       beStatus("Your login has expired. Log in again in Settings. Local data is safe.");
       renderConnect();renderTeam();renderComposerWorkspace();
-      throw new Error("Your login has expired. Log in again in Settings");
+      throw Object.assign(new Error("Your login has expired. Log in again in Settings"),{status:401});
     }
-    setSync("err","The backend rejected the request. See Library for details");throw new Error(data.error||("Server response: "+res.status));
+    if(!quietRead)setSync("err","The backend rejected the request. See Settings for details");
+    throw Object.assign(new Error(localizeServerError(data.error,data.code,res.status)),{status:res.status,code:data.code});
   }
   return data;
 }
@@ -5168,7 +5283,7 @@ async function backendAuthInner(mode){
     {const scope=backend.url+"|"+backend.email,owner=localOwnerScope();
      if(localDataTotal()===0||owner===scope)setLocalOwner();}
     paintSyncBanner();
-    connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];connected={};store.set("sm-connected",connected); /* Cycle 14 (387): puranay account ke nishaan naye par nahi */
+    endWorkspaceSession();connected={};store.set("sm-connected",connected); /* Cycle 14 (387): puranay account ke nishaan naye par nahi */
     try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null}))}catch(e){}
     loadConnections();loadTeam();
     toast(mode==="register"?"Account created and logged in":"Logged in");
@@ -5180,7 +5295,7 @@ async function backendLogout(){
   if(backend.token&&backend.url){try{await beFetch("/api/auth/logout",{method:"POST",body:"{}"});}catch(e){}}
   backend.token="";beSave();connected={};store.set("sm-connected",connected); /* Cycle 14 (387) */
   try{localStorage.removeItem("sm-sync-hashes")}catch(e){}
-  connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];
+  endWorkspaceSession();
   syncIdle();renderConnect();renderTeam();paintSyncBanner(true);
   if(document.getElementById("s-whatsapp")?.classList.contains("active"))void window.OmniWhatsAppInbox?.enter();
   beStatus("Logged out of the backend. Local data is unchanged");toast("Logged out of the backend");}
@@ -5512,11 +5627,9 @@ function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_
     +'<details class="wa-companion"><summary>Agent preferences on this device</summary><div class="panel formcard">'
     +'<div class="row mb4"><div class="grow200"><label class="flabel" for="wa-agent">Agent name</label><input id="wa-agent" aria-label="Agent name" placeholder="Name customers see"></div>'
     +'<div><label class="flabel" for="wa-limit">Daily message limit</label><input id="wa-limit" type="number" min="1" max="10000" inputmode="numeric" aria-label="Daily message limit" placeholder="e.g. 200" class="w170"></div></div>'
-    +'<div class="row mb4"><div class="grow200"><label class="flabel" for="wa-welcome">Welcome message</label><textarea id="wa-welcome" rows="2" aria-label="Welcome message" placeholder="Hello! Thanks for messaging us."></textarea></div>'
-    +'<div class="grow200"><label class="flabel" for="wa-away">Away message</label><textarea id="wa-away" rows="2" aria-label="Away message" placeholder="We are away right now."></textarea></div></div>'
     +'<div class="row"><button type="button" class="btn" data-act="saveWhatsapp" data-ev="click">Save settings</button></div></div>'
-    +'<p class="sub">A person can take over any chat. These preferences apply when the WhatsApp service is live.</p></details>'
-    +'<p class="wa-related"><button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["inbox"]\'>Go to Manual inbox</button> <span class="meta-text">For DMs and comments you log by hand.</span></p>');
+    +'<p class="sub">Saved here for reference. Set the live values in the companion dashboard. A person can take over any chat.</p></details>'
+    +'<p class="wa-related"><button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["inbox"]\'>Open Messages</button> <span class="meta-text">Instagram, Facebook and other DMs are there.</span></p>');
 })();
 function paintWaStatus(text,facts,state="unavailable"){
   const panel=document.querySelector(".wa-setup");
@@ -5599,7 +5712,7 @@ function saveWhatsAppUrl(){
 }
 function renderWhatsapp(){
   const s=store.get("sm-whatsapp",{});const set=(id,val)=>{const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=val||"";};
-  set("wa-agent",s.agent);set("wa-limit",s.limit);set("wa-welcome",s.welcome);set("wa-away",s.away);
+  set("wa-agent",s.agent);set("wa-limit",s.limit);
   const base=waUrl(),url=document.getElementById("wa-url");
   if(url&&document.activeElement!==url&&document.querySelector(".wa-setup")?.dataset.waState!=="unsaved")url.value=base;
   const open=document.getElementById("wa-open");
@@ -5608,8 +5721,8 @@ function renderWhatsapp(){
 function saveWhatsapp(){
   const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
   const limit=Math.min(10000,Math.max(0,parseInt(g("wa-limit"),10)||0));
-  store.set("sm-whatsapp",{agent:g("wa-agent").slice(0,80),limit:limit||"",welcome:g("wa-welcome").slice(0,1000),away:g("wa-away").slice(0,1000)});
-  toast("WhatsApp settings saved. They apply when the WhatsApp service is live.");
+  if(!store.set("sm-whatsapp",{...store.get("sm-whatsapp",{}),agent:g("wa-agent").slice(0,80),limit:limit||""}))return;
+  toast("Agent preferences saved");
 }
 /* Connected comments page and the app bridge used by meta-inbox.js, yt-comments.js and listening.js. */
 window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId:()=>workspaceId,getSessionEpoch:()=>authEpoch});
@@ -5642,7 +5755,7 @@ window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId
   }
   const section=document.createElement("section");
   section.id="s-comments";section.className="section";
-  section.innerHTML='<div class="pagehead inbox-pagehead"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">Post comments sorted by platform — read post context, react, and copy replies in one place.</p></div><div class="inbox-head-actions"><button type="button" class="btn small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button><button type="button" class="ghost small" id="cm-sources-jump" data-act="jumpInboxSources" data-ev="click" data-args=\'["comment"]\'>Sources &amp; listening</button></div></div><div class="inbox-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="inbox-workspace" id="inbox-workspace-comment" data-thread-open="false"><div class="inbox-list-pane"><div class="toolbar inbox-list-toolbar"><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search comment, person, or post" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><select id="cm-filter" aria-label="Filter comments by status" data-act="renderInbox" data-ev="change"><option value="">All statuses</option><option value="new">Unread</option><option value="read">Seen</option><option value="replied">Replied</option><option value="closed">Done</option></select><button type="button" class="ghost small" data-act="markAllSeen" data-ev="click" data-args=\'["comment"]\'>Mark all seen</button><span class="resultcount" id="cm-count" role="status"></span></div><div class="list" id="cm-list"></div></div><div class="inbox-detail-pane" id="inbox-detail-comment" aria-live="polite"></div></div><div class="inbox-sources-dock" id="comments-sources"></div>';
+  section.innerHTML='<div class="pagehead inbox-pagehead"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">Comments from every platform, with the post they belong to. Write the reply here, then post it there.</p></div><div class="inbox-head-actions"><button type="button" class="btn small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button><button type="button" class="ghost small" id="cm-sources-jump" data-act="jumpInboxSources" data-ev="click" data-args=\'["comment"]\'>Sources &amp; listening</button></div></div><div class="inbox-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="inbox-workspace" id="inbox-workspace-comment" data-thread-open="false"><div class="inbox-list-pane"><div class="toolbar inbox-list-toolbar"><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search comment, person, or post" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><select id="cm-filter" aria-label="Filter comments by status" data-act="renderInbox" data-ev="change"><option value="">All statuses</option><option value="new">Unread</option><option value="read">Seen</option><option value="replied">Replied</option><option value="closed">Done</option></select><button type="button" class="ghost small" data-act="markAllSeen" data-ev="click" data-args=\'["comment"]\'>Mark all seen</button><span class="resultcount" id="cm-count" role="status"></span></div><div class="list" id="cm-list"></div></div><div class="inbox-detail-pane" id="inbox-detail-comment" aria-live="polite"></div></div><div class="inbox-sources-dock" id="comments-sources"></div>';
   inboxEl.after(section);
 })();
 function paintCommentsSignIn(){const b=document.getElementById("comments-signin");if(b)b.hidden=!!backend.token;}
@@ -5890,25 +6003,43 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 // workspace sirf draft mein rehta hai, agli post par chup chaap nahi lagta
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
-const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["inbox","Inbox"],["accounts","Accounts"],["connect","Connect a platform"],
-  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["contacts","Contacts"],["sites","Sites & Funnels"],["comments","Comments"],["team","My team"],["library","Library"],["settings","Settings"]];
+/* Same names, order and unread counts as the sidebar. Messages, Comments and WhatsApp are three separate places. */
+const MORE_SECTIONS=[["inbox","Messages"],["comments","Comments"],["whatsapp","WhatsApp"],["calendar","Calendar"],["outreach","Brand outreach"],["contacts","Contacts"],["sites","Sites & Funnels"],
+  ["accounts","Accounts"],["connect","Connect accounts"],["analytics","Analytics"],["competitors","Competitors"],["team","My team"],["library","Library"],["settings","Settings"]];
+/* Runs while the page is still loading too, so it only reads the page, never a constant declared further down. */
+function paintMoreCounts(){
+  let total=0;
+  for(const out of document.querySelectorAll("#more-list [data-more-count]")){
+    const src=document.getElementById(out.dataset.moreCount);
+    const n=src&&src.classList.contains("alert")?parseInt(src.textContent,10)||0:0;
+    out.textContent=n?String(n):"";out.hidden=!n;total+=n;
+  }
+  const mo=document.getElementById("more-open");if(!mo)return;
+  mo.classList.toggle("has-new",total>0);
+  mo.setAttribute("aria-label",total?"More sections, "+plural(total,"item","items")+" waiting":"More sections");
+}
 function syncBottom(name){
   document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
     b.classList.toggle("active",b.dataset.s===name));
+  document.getElementById("more-open")?.classList.toggle("active",[...document.querySelectorAll("#more-list [data-more]")].some(b=>b.dataset.more===name));
+  document.querySelectorAll("#more-list [data-more]").forEach(b=>{
+    if(b.dataset.more===name)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
   const ready=posts.filter(p=>p.status==="ready").length;
   const bn=document.getElementById("bn-queue");if(bn)bn.textContent=ready?ready+" ready":"";
   const bd=document.getElementById("bn-due");const due=dueCount();
   if(bd)bd.textContent=due?due+" outreach due":"";
-  const mo=document.getElementById("more-open");if(mo)mo.setAttribute("aria-label",due?"More sections, "+due+" outreach follow-ups due":"More sections");
+  paintMoreCounts();
 }
 document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
   b.addEventListener("click",()=>openSection(b.dataset.s)));
 const moreSheet=document.getElementById("more-sheet");
-document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l])=>
-  `<button type="button" class="cmd-item" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l}</button>`).join("")+
+/* The sidebar count each row repeats. */
+const MORE_COUNT_IDS={inbox:"nav-inbox-count",comments:"nav-comments-count",whatsapp:"nav-whatsapp",outreach:"nav-outreach"};
+document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l,id=MORE_COUNT_IDS[s]])=>
+  `<button type="button" class="cmd-item" data-more="${s}" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l.replace("&","&amp;")}${id?`<span class="more-count" data-more-count="${id}" hidden></span>`:""}</button>`).join("")+
   `<button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button>
    <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button>`;
-document.getElementById("more-open").addEventListener("click",()=>{moreSheet.showModal();const l=document.getElementById("more-list");if(l)l.scrollTop=0;moreSheet.scrollTop=0;});
+document.getElementById("more-open").addEventListener("click",()=>{paintMoreCounts();moreSheet.showModal();const l=document.getElementById("more-list");if(l)l.scrollTop=0;moreSheet.scrollTop=0;});
 moreSheet.addEventListener("click",e=>{if(e.target===moreSheet)moreSheet.close();});
 syncBottom((location.hash||"#dashboard").slice(1)||"dashboard");
 
@@ -5967,24 +6098,40 @@ document.querySelectorAll('button[data-s="accounts"]').forEach(b=>b.addEventList
 /* Notifications panel (reel Df8Nh5iBFPO pattern): Needs you pehle,
    severity label, unread dot, tabs. Data asal inbox/follow-up/ready se. */
 let notifTab="all";
+/* The bell counts exactly what its panel lists. */
+function paintNotifBadge(){
+  const nb=document.getElementById("notif-badge");if(!nb)return;
+  const {needs,alerts}=notifItems(),n=needs.length+alerts.length;
+  nb.hidden=!n;nb.textContent=n>9?"9+":String(n);
+  document.getElementById("notif-btn")?.setAttribute("aria-label","Notifications, "+plural(n,"item","items"));
+}
+/* Each kind can be switched off in Settings, Notifications. */
 function notifItems(){
-  const needs=[],alerts=[];
-  outreach.filter(isDue).forEach(o=>needs.push({icon:o.brand,title:"Follow up "+o.brand,
+  const needs=[],alerts=[],mute=store.get("sm-prefs",null)?.mute||{};
+  connections.filter(c=>c.expiry_state==="expiring_soon"||c.status==="reconnect_needed").forEach(c=>alerts.push({kind:"tokens",icon:c.platform,
+    title:"Renew "+c.platform,sub:(c.handle||"")+(c.status==="reconnect_needed"?" needs your approval again":" stops working soon"),sev:"High",cls:"due",go:"connect"}));
+  outreach.filter(isDue).forEach(o=>needs.push({kind:"followups",icon:o.brand,title:"Follow up "+o.brand,
     sub:"DM sent "+o.date+" — day 3 / day 7 follow-up due",sev:"Waiting",cls:"due",go:"outreach"}));
-  posts.filter(p=>p.status==="ready").forEach(p=>needs.push({icon:p.platform,title:"Ready to publish: "+p.platform,
+  posts.filter(p=>p.status==="ready").forEach(p=>needs.push({kind:"posts",icon:p.platform,title:"Ready to publish: "+p.platform,
     sub:sliceChars(effectiveVariant(p),70),sev:"Ready",cls:"ready",go:"queue"}));
-  inbox.filter(x=>x.status==="new").forEach(x=>alerts.push({icon:x.sender||x.platform,
+  inbox.filter(x=>x.status==="new").forEach(x=>alerts.push({kind:x.kind==="comment"?"comments":"messages",icon:x.sender||x.platform,
     title:"New reply from "+(x.sender||x.platform),sub:sliceChars(x.message,70),sev:"New",cls:"review",go:x.kind==="comment"?"comments":"inbox"}));
-  posts.filter(p=>isOverduePost(p)).forEach(p=>alerts.push({icon:p.platform,title:"Overdue: "+p.platform+" post",
+  (window.OmniWhatsAppInbox?.threads?.()||[]).filter(t=>t.unread).forEach(t=>alerts.push({kind:"messages",icon:t.name,title:"WhatsApp from "+t.name,
+    sub:sliceChars(t.inbound[t.inbound.length-1]||"New message",70),sev:"New",cls:"review",go:"whatsapp",tab:"chats"}));
+  const waTools=store.get("sm-wa-tools",{});
+  (Array.isArray(waTools?.scheduled)?waTools.scheduled:[]).filter(f=>f&&Date.parse(f.at||"")<=Date.now()).forEach(f=>needs.push({kind:"followups",icon:f.name||"WhatsApp",
+    title:"Follow up "+(f.name||"on WhatsApp"),sub:sliceChars(f.msg||"",70),sev:"Waiting",cls:"due",go:"whatsapp",tab:"tools"}));
+  posts.filter(p=>isOverduePost(p)).forEach(p=>alerts.push({kind:"posts",icon:p.platform,title:"Overdue: "+p.platform+" post",
     sub:(p.date||"")+" "+(p.time||"")+" — "+sliceChars(effectiveVariant(p),50),sev:"High",cls:"due",go:"queue"}));
-  return {needs,alerts};
+  const on=n=>!mute[n.kind];
+  return {needs:needs.filter(on),alerts:alerts.filter(on)};
 }
 function renderNotif(){
   const {needs,alerts}=notifItems();
   const total=needs.length+alerts.length;
   const nn=document.getElementById("notif-new");if(nn)nn.textContent=total?plural(total,"new","new"):"";
   const group=(label,items)=>items.length?'<div class="notif-group">'+label+'<span>'+items.length+'</span></div>'+
-    items.slice(0,6).map(n=>'<button type="button" class="notif-item" data-notif-go="'+n.go+'">'+avaChip(n.icon)+
+    items.slice(0,40).map(n=>'<button type="button" class="notif-item" data-notif-go="'+n.go+'"'+(n.tab?' data-notif-tab-to="'+n.tab+'"':"")+'>'+avaChip(n.icon)+
       '<span class="notif-main"><b>'+esc(n.title)+'</b><span>'+esc(n.sub)+'</span>'+
       '<span class="badge '+n.cls+'">'+esc(n.sev)+'</span></span><i class="notif-dot" aria-hidden="true"></i></button>').join(""):"";
   const el=document.getElementById("notif-list");if(!el)return;
@@ -5992,7 +6139,8 @@ function renderNotif(){
     :'<div class="empty"><b>All clear.</b> No follow-up due, no new reply, nothing overdue.</div>';
   el.querySelectorAll("[data-notif-go]").forEach(b=>b.addEventListener("click",()=>{
     document.getElementById("notif-panel").hidden=true;
-    if(b.dataset.notifGo==="inbox")goInbox();else openSection(b.dataset.notifGo);}));
+    if(b.dataset.notifGo==="inbox")goInbox();else openSection(b.dataset.notifGo);
+    if(b.dataset.notifTabTo)window.OmniWhatsAppHub?.show(b.dataset.notifTabTo);}));
 }
 document.getElementById("notif-btn")?.addEventListener("click",e=>{
   const panel=document.getElementById("notif-panel");if(!panel)return;
@@ -6010,11 +6158,11 @@ document.getElementById("notif-allread")?.addEventListener("click",()=>{
   document.getElementById("notif-panel").hidden=true;goInbox();});
 (function(){
   const btn=document.getElementById("profile-btn"),pop=document.getElementById("profile-pop");if(!btn||!pop)return;
-  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">AF</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Backend login</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
-  const initials=n=>(n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"AF").toUpperCase();
+  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Backend login</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
+  const initials=n=>(n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"Me").toUpperCase();
   function paint(){const name=store.get("sm-profile-name","")||"";
     document.getElementById("pp-name").textContent=name||"Add your name";
-    const ini=initials(name||"Asad Farooq");document.getElementById("pp-ava").textContent=ini;btn.querySelector(".sup-ava").textContent=ini;
+    const ini=name?initials(name):"Me";document.getElementById("pp-ava").textContent=ini;btn.querySelector(".sup-ava").textContent=ini;
     document.getElementById("pp-status").textContent=backend&&backend.token?"Signed in as "+(backend.email||"your backend account"):"Local only. Data stays in this browser.";}
   function toggle(force){const open=force!==undefined?force:pop.hidden;pop.hidden=!open;btn.setAttribute("aria-expanded",String(open));
     if(open){paint();const f=pop.querySelector("button,a");if(f)f.focus();}}
@@ -6028,6 +6176,7 @@ document.getElementById("notif-allread")?.addEventListener("click",()=>{
     if(k==="shortcuts"){shortcutsDlg.showModal();return;}
     if(k==="backend"){openSection("settings");setTimeout(()=>document.getElementById("backend-anchor")?.scrollIntoView({block:"start"}),60);return;}
     openSection(k);});
+  document.addEventListener("sm-profile-change",paint);
   paint();})();
 /* AI assistant (local preview): jawab asal queue/inbox/follow-up data se,
    live AI ka dawa nahi — backend AI key lagne par wahi jagah live hogi. */
@@ -6084,7 +6233,7 @@ function renderAssistant(){
   const chat=currentChat();
   box.innerHTML=chat&&chat.msgs.length?chat.msgs.map(m=>
     `<div class="chat-msg ${m.role==="user"?"user":"ai"}">
-       <span class="sup sup-ava" aria-hidden="true">${m.role==="user"?"AF":"AI"}</span>
+       <span class="sup sup-ava" aria-hidden="true">${m.role==="user"?"You":"AI"}</span>
        <div class="chat-bubble">${esc(m.text)}</div>
      </div>`).join("")
     :`<div class="chat-empty"><span class="sup sup-ava" aria-hidden="true">AI</span>
@@ -6480,7 +6629,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,setCompFormat,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={openInboxContact,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,setCompFormat,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -6760,7 +6909,7 @@ async function applyTryIt(){
     if(e.target.id==="reset-data-btn"){
       if(!(await askConfirm("All local data will be cleared: posts, outreach, analytics, everything. Have you exported a backup first?")))return;
       if(!(await askConfirm("Are you sure? This cannot be undone.")))return;
-      Object.keys(localStorage).filter(k=>k.startsWith("sm-")).forEach(k=>localStorage.removeItem(k));
+      Object.keys(localStorage).filter(k=>/^(sm|wt)-/.test(k)).forEach(k=>localStorage.removeItem(k)); /* wt- are v108 names */
       toast("Data cleared. Reloading the page");setTimeout(()=>location.reload(),700);return;}
 
     if(["ws-rename-btn","ws-leave-btn","ws-delete-btn","delete-account-btn"].includes(e.target.id)){
