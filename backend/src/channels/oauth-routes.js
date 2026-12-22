@@ -28,6 +28,7 @@ const {
   consumePendingPageSelection,
   previewFacebookPageSelection,
   previewLinkedInstagramSelection,
+  previewAccountSelection,
   saveLinkedInstagramSelection,
   saveProviderPages,
   createClientConnectLink,
@@ -42,7 +43,11 @@ const {
   searchChannelMentions,
   normalizeOAuthProvider,
   isSafeRedirectUri,
+  OAUTH_PROVIDERS,
+  resolveOAuthCredentials,
 } = require('./oauth-vault');
+const { CHANNEL_LIST } = require('./registry');
+const { OAUTH_SETUP } = require('../connect-catalog');
 
 const ROLE_RANK = Object.freeze({ viewer: 1, editor: 2, admin: 3, owner: 4 });
 
@@ -63,7 +68,8 @@ function baseOriginOf(req) {
   return `${proto}://${host}`;
 }
 
-function facebookManagerReturnUrl(req, res, value) {
+/* Only this same app may be the place a person returns to. */
+function appReturnUrlOf(req, res, value) {
   if (typeof value !== 'string' || !value.endsWith('#connect')) return '';
   const beforeHash = value.slice(0, -'#connect'.length);
   if (!isSafeRedirectUri(beforeHash)) return '';
@@ -74,6 +80,21 @@ function facebookManagerReturnUrl(req, res, value) {
   if (url.origin !== baseOriginOf(req) && url.origin !== front) return '';
   if (url.search || !/(?:\/|\/index\.html)$/.test(url.pathname)) return '';
   return url.toString();
+}
+
+/* Behind a proxy the server may not see its own public address; the owner can set it once. */
+const callbackAddress = (req, provider, env) => {
+  const fixed = String((env && env.OMNI_OAUTH_REDIRECT_BASE) || '').trim().replace(/\/+$/, '');
+  return `${/^https?:\/\/[^\s?#]+$/i.test(fixed) ? fixed : baseOriginOf(req)}/api/oauth/connect/${provider}/callback`;
+};
+const isLoopback = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
+
+/* The platform sends a person's browser here. Without an app to return to, show words instead of code. */
+const wantsPage = (req) => typeof req.accepts === 'function' && req.accepts(['json', 'html']) === 'html';
+function sendCallbackPage(res, status, title, text) {
+  res.set('Referrer-Policy', 'no-referrer');
+  res.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+  return res.status(status).type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><h1>${title}</h1><p>${text}</p><p>You can close this page and go back to OmniSocial.</p></html>`);
 }
 
 function defaultRequireAuth(db, jwtSecret) {
@@ -239,6 +260,33 @@ function createOAuthChannelsRouter(db, deps = {}) {
   router.delete('/api/oauth-apps/byok', requireAuth, handleDeleteByok);
   router.delete('/api/oauth-apps/byok/:providerOrId', requireAuth, handleDeleteByok);
 
+  // How each platform connects on this server, what is still missing and the exact address to register.
+  // Says whether an app id and secret exist, never their values.
+  router.get('/api/connections/options', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    const platforms = {};
+    for (const ch of CHANNEL_LIST) {
+      if (ch.directSupported) { platforms[ch.name] = { kind: 'direct', fields: ch.directFields }; continue; }
+      const provider = ch.id === 'x' || ch.authMode === 'oauth2' ? normalizeOAuthProvider(ch.id) : '';
+      const setup = provider ? OAUTH_SETUP[provider] : null;
+      if (!setup) { platforms[ch.name] = { kind: ch.id === 'whatsapp' ? 'whatsapp' : 'manual' }; continue; }
+      let creds = null;
+      let broken = false;
+      try { creds = resolveOAuthCredentials(db, ctx.ws.id, provider, { encryptionKey: encKey, env, adapters }); } catch { broken = true; }
+      const redirectUri = (creds && creds.redirectUri) || callbackAddress(req, provider, env);
+      platforms[ch.name] = {
+        kind: 'oauth', provider, configured: Boolean(creds), unreadable: broken,
+        source: creds ? (creds.source === 'server_env' ? 'server' : 'workspace') : '',
+        redirect_uri: redirectUri,
+        custom_redirect: Boolean(creds && creds.redirectUri),
+        needs_public_https: !redirectUri.startsWith('https://') && !(setup.localOk && isLoopback(redirectUri)),
+        chooser: Boolean(OAUTH_PROVIDERS[provider].multiAdd), setup,
+      };
+    }
+    return res.json({ ok: true, workspace_id: ctx.ws.id, role: ctx.role, can_connect: ROLE_RANK[ctx.role] >= ROLE_RANK.admin, platforms });
+  });
+
   // ==========================================================================
   // 2. Unified OAuth2 + PKCE Connect Start, Callback & multiAdd Pages
   // ==========================================================================
@@ -269,7 +317,6 @@ function createOAuthChannelsRouter(db, deps = {}) {
       if (!ctx) return;
       try {
         const normProv = normalizeOAuthProvider(req.params.provider);
-        const defaultRedirect = `${baseOriginOf(req)}/api/oauth/connect/${normProv || req.params.provider}/callback`;
         let reconnectId = null;
         if (b.reconnect_connection_id !== undefined && b.reconnect_connection_id !== null && b.reconnect_connection_id !== '') {
           reconnectId = strictId(b.reconnect_connection_id);
@@ -279,21 +326,28 @@ function createOAuthChannelsRouter(db, deps = {}) {
         }
         const exactMetaReturn = ['facebook','instagram','instagram-standalone'].includes(normProv);
         const managerReturn = exactMetaReturn && b.return_url
-          ? facebookManagerReturnUrl(req, res, b.return_url) : '';
+          ? appReturnUrlOf(req, res, b.return_url) : '';
         if (exactMetaReturn && b.return_url && !managerReturn) {
           return res.status(400).json({ ok: false, code: normProv === 'facebook' ? 'FACEBOOK_RETURN_URL_INVALID' : 'INSTAGRAM_RETURN_URL_INVALID', error: 'Return to the same OmniSocial app to finish connecting the account.' });
+        }
+        // The other platforms may still pass an outside address for their own scripts; only a checked one is followed.
+        const appReturn = managerReturn || (!exactMetaReturn && b.return_url ? appReturnUrlOf(req, res, b.return_url) : '');
+        if (!exactMetaReturn && String(b.return_url || '').includes('#') && !appReturn) {
+          return res.status(400).json({ ok: false, code: 'RETURN_URL_INVALID', error: 'Return to the same OmniSocial app to finish connecting the account.' });
         }
         const started = startOAuthFlow(db, {
           workspaceId: ctx.ws.id,
           userId: req.userId,
           provider: req.params.provider,
-          redirectUri: b.redirect_uri || defaultRedirect,
+          redirectUri: b.redirect_uri || '',
+          defaultRedirectUri: callbackAddress(req, normProv || req.params.provider, env),
           scopes: b.scopes || null,
           reconnectConnectionId: reconnectId,
           targetProvider: b.target_provider || null,
           customerId: b.customer_id || null,
-          returnUrl: exactMetaReturn ? managerReturn : b.return_url || '',
+          returnUrl: appReturn || (exactMetaReturn ? '' : b.return_url || ''),
           facebookManagerReturn: !!managerReturn,
+          appReturn: !!appReturn,
           facebookMessenger: normProv === 'facebook' && b.facebook_messenger === true,
           instagramMessenger: normProv === 'instagram' && b.instagram_messenger === true,
           instagramComments: normProv === 'instagram-standalone' && b.instagram_comments === true,
@@ -309,6 +363,15 @@ function createOAuthChannelsRouter(db, deps = {}) {
     });
   });
 
+  // Fragments stay in the browser: a selection token never lands in a query address, a referrer or a log.
+  // The app reloads the real connection list, so nothing here counts as proof of a connection.
+  const backToApp = (res, returnUrl, values) => {
+    const target = new URL(returnUrl);
+    target.hash = 'connect?' + new URLSearchParams(values).toString();
+    res.set('Referrer-Policy', 'no-referrer');
+    return res.redirect(302, target.toString());
+  };
+
   router.get('/api/oauth/connect/:provider/callback', asyncRoute(async (req, res) => {
     try {
       const result = await completeOAuthCallback(db, {
@@ -323,22 +386,12 @@ function createOAuthChannelsRouter(db, deps = {}) {
         now,
         adapters,
       });
-      if (result.provider === 'instagram-standalone' && result.native_instagram_manager_return_url) {
-        // Reload the actual connection list, not a browser-supplied success signal.
-        res.set('Referrer-Policy', 'no-referrer');
-        res.set('Cache-Control', 'no-store');
-        const target = new URL(result.native_instagram_manager_return_url);
-        target.hash = 'connect?connected=instagram-standalone';
-        return res.redirect(302, target.toString());
-      }
-      if (['facebook','instagram'].includes(result.provider) && result.facebook_manager_return_url) {
-        const target = new URL(result.facebook_manager_return_url);
-        const handoff = new URLSearchParams({ connected: result.provider });
-        if (result.requires_page_selection && result.selection_token) handoff.set('selection_token', result.selection_token);
-        // Fragments stay in the browser; do not log a selection token in a query URL or referrer.
-        target.hash = 'connect?' + handoff.toString();
-        res.set('Referrer-Policy', 'no-referrer');
-        return res.redirect(302, target.toString());
+      if (result.app_return_url) {
+        return backToApp(res, result.app_return_url, {
+          connected: result.provider,
+          ...(result.requires_page_selection && result.selection_token ? { selection_token: result.selection_token } : {}),
+          ...(result.connection ? { connection: String(result.connection.id) } : {}),
+        });
       }
       if (String(req.query.redirect || '') === '1' && result.return_url && isSafeRedirectUri(result.return_url)
           && !(result.provider === 'instagram' && result.requires_page_selection)) {
@@ -349,8 +402,20 @@ function createOAuthChannelsRouter(db, deps = {}) {
         }
         return res.redirect(302, target.toString());
       }
+      if (wantsPage(req) && !result.requires_page_selection) {
+        return sendCallbackPage(res, 200, 'Account connected', 'OmniSocial saved the connection.');
+      }
       return res.json(result);
     } catch (err) {
+      const provider = normalizeOAuthProvider(req.params.provider);
+      if (wantsPage(req) && err && err.appReturnUrl) {
+        return backToApp(res, err.appReturnUrl, { connect_error: String(err.code || 'UNKNOWN').slice(0, 60), ...(provider ? { provider } : {}) });
+      }
+      if (wantsPage(req)) {
+        return sendCallbackPage(res, Number.isInteger(err?.status) ? err.status : 500, 'Account not connected',
+          err?.code === 'OAUTH_ACCESS_DENIED' ? 'The platform says access was not approved. Nothing was saved.'
+            : 'This approval link is no longer valid, or the platform refused it. Nothing was saved. Start again from OmniSocial.');
+      }
       return sendVaultError(res, err);
     }
   }));
@@ -382,6 +447,18 @@ function createOAuthChannelsRouter(db, deps = {}) {
         expectedWorkspaceId:ctx.ws.id,facebookActorId:req.userId,encryptionKey:encKey,now,
       }));
     } catch (err) { return sendVaultError(res,err); }
+  });
+
+  router.post('/api/oauth/connect/:provider/pages/preview', requireAuth, (req, res, next) => {
+    const provider = normalizeOAuthProvider(req.params.provider);
+    if (!OAUTH_PROVIDERS[provider]?.multiAdd) return next();
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    try {
+      return res.json(previewAccountSelection(db, req.body?.selection_token, {
+        provider, actorId: req.userId, expectedWorkspaceId: ctx.ws.id, encryptionKey: encKey, now,
+      }));
+    } catch (err) { return sendVaultError(res, err); }
   });
 
   router.post('/api/oauth/connect/:provider/pages',(req,res,next) => {

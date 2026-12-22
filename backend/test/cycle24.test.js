@@ -270,7 +270,7 @@ test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
   assert.ok(app.includes('mediaDropped'), 'draft photo ka sach rehta hai');
   assert.ok(app.includes('charCount(name)>120'), 'bio naam had 120 hai');
   assert.ok(app.includes('sm-last-backup",karachiDate()'), 'backup tareekh Karachi hai');
-  assert.match(app, /if\(provider==="manual"\)return toast\(name\+" is manual only/, 'manual platforms must not enter provider setup');
+  assert.match(app, /step:connManual\(name\)\?"mark"/, 'manual platforms must not enter provider setup');
 });
 
 test('Cycle24 647-650: share batch, bulk/calendar sach, CSV duplicate', () => {

@@ -1,0 +1,198 @@
+/* The finish: one set of sizes for every page. Loaded last.
+   Today (#s-dashboard) keeps its own approved look, so the rules below leave it out.
+
+   Spacing    4 8 12 16 20 24 32. List cards 16 inside, panels 24. Cards 12 apart, sections 32.
+   Corners    dialog 18, card 14, menu 14, button and field 12, small control 10, inside a track 8,
+              badge and filter chip round.
+   Shadows    cards none (a line is enough), menu --lift-menu, dialog --lift-dialog.
+   Type       page 30/36, section 17/24, card title 16/24, all 650. Body 14/22, label 13/20, small 12/16.
+   Controls   44 high. Small ones 36 on a wide screen. All 44 on a phone.
+   Line       1px --color-border. Selected and focused things use --color-accent. */
+
+/* Shared values */
+:root{
+  --lift-menu:0 1px 2px rgb(20 16 31 / .06),0 8px 24px rgb(20 16 31 / .10);
+  --lift-dialog:0 2px 4px rgb(20 16 31 / .06),0 24px 48px rgb(20 16 31 / .18);
+  --lift-tab:0 1px 2px rgb(20 16 31 / .10);
+  --pick-bg:color-mix(in srgb,var(--color-accent) 10%,var(--color-surface));
+  --tab-on:#fff;
+}
+:root[data-theme="dark"]{
+  --lift-menu:0 8px 24px rgb(0 0 0 / .45);
+  --lift-dialog:0 24px 48px rgb(0 0 0 / .55);
+  --lift-tab:none;
+  --tab-on:#3a3646;
+}
+.section:not(#s-dashboard),dialog,.more-menu,.notif-panel,.profile-pop,.platform-dd-panel{
+  --radius-control:12px;
+  --mod-radius-tag:999px;
+  --bu-track:var(--color-surface-raised);
+  --wt-line:var(--color-border);
+  --wt-surf:var(--color-surface);
+  --wt-surf-alt:color-mix(in srgb,var(--color-bg) 45%,var(--color-surface));
+  --wt-violet:var(--color-accent);
+  --wt-violet-solid:var(--button-primary-bg);
+}
+/* Dark had three card colours side by side. This is the one Today uses. */
+:root[data-theme="dark"] :is(.section:not(#s-dashboard),dialog,.more-menu,.notif-panel,.profile-pop,.platform-dd-panel){
+  --color-surface:#1b1b1f;
+  --color-surface-raised:#26242e;
+  --color-surface-deep:#141417;
+  --card-bg:#1b1b1f;
+  --bu-violet-bg:#2c2543;
+  --bu-violet-tx:#ddd6fe;
+  --pick-bg:#2c2543;
+  --studio-control:#1b1b1f;
+  --color-bg:#141417;
+}
+
+/* Titles */
+.section:not(#s-dashboard) .pagetitle{font-size:30px;line-height:36px;font-weight:650}
+.section:not(#s-dashboard) .sectitle{font-size:17px;line-height:24px;font-weight:650}
+.section:not(#s-dashboard) :is(.panel,.mod-card,.wt-card,.wa-hub-card) :is(h2,h3):not(.sectitle){font-size:16px;line-height:24px;font-weight:650}
+.section:not(#s-dashboard) .sectitle + .sub{margin-top:-8px}
+.section:not(#s-dashboard) .pagetitle ~ .sub{font-size:14px;line-height:22px}
+.section:not(#s-dashboard) :is(.flabel,.wt-field>span){font-size:13px;line-height:20px;font-weight:600}
+.section:not(#s-dashboard) :is(.n,.resultcount,.badge,.mod-badge,.inbox-chip-n,.ad-kv,.mod-kpi,.stat,td,time,.dnum){font-variant-numeric:tabular-nums}
+
+/* Cards: one corner, one line, no change on hover unless the card can be pressed */
+.section:not(#s-dashboard) :is(.panel,.item,.an-card,.previewbox,.mod-card,.wt-card,.wa-hub-card,.comp-card,.comp-post,.acc-row,.ad-kpi,.ad-in,.ad-sample,.crm-col,.cal,.cal-summary,.more-fields,.chat-shell,.inbox-workspace,.wa-inbox-grid,.mod-kpi-strip,.crm-kpis,.empty){
+  border-radius:14px;
+}
+.section:not(#s-dashboard) :is(.panel,.an-card,.previewbox,.mod-card,.chat-side,.chat-main):hover{border-color:var(--color-border)}
+.section:not(#s-dashboard) .item:hover{border-color:var(--color-border-strong)}
+.section:not(#s-dashboard) :is(.ff-step,.pv-card,.wa-method,.crm-deal-card,.an-tablewrap){border-radius:10px}
+
+/* Buttons and fields */
+.section:not(#s-dashboard) :is(.btn,.ghost),dialog :is(.btn,.ghost){font-weight:600}
+.section:not(#s-dashboard) .item .acts :is(.ghost,.btn,select){border-radius:12px}
+.section:not(#s-dashboard) .toolbar input{border-radius:12px!important}
+/* Red words are enough in a list. The red fill stays on the real delete buttons in Settings and Team. */
+.section:not(#s-dashboard) :is(button,a).danger{border-color:color-mix(in srgb,var(--role-danger) 35%,var(--color-border))!important}
+.section:not(#s-dashboard) .item .acts .danger{background:var(--color-surface)!important;border-color:var(--color-border)!important}
+.section:not(#s-dashboard) .item .acts{gap:8px}
+.section:not(#s-dashboard) .wt-btn{border-radius:12px;font-weight:600}
+/* Small controls inside a bar or a card. On a phone they go back to 44. */
+.section:not(#s-dashboard) :is(.chat-head-acts,.wa-thread-header,.an-range,.acc-row .acts,.inbox-list-toolbar) :is(.btn,.ghost,select){min-height:36px;height:auto;border-radius:10px}
+@media(max-width:760px){
+  .section:not(#s-dashboard) :is(.chat-head-acts,.wa-thread-header,.an-range,.acc-row .acts,.inbox-list-toolbar) :is(.btn,.ghost,select){min-height:44px}
+}
+
+/* Every field and outline button has the same line, and example text is never bold */
+.section:not(#s-dashboard) :is(.wt-field :is(input,select,textarea),label.ghost){border-color:var(--color-border-strong)}
+.section:not(#s-dashboard) .wt-field :is(input,select,textarea){font-size:14px;font-weight:400}
+
+/* The same focus ring everywhere */
+.section:not(#s-dashboard) :is(button,a,summary,[tabindex]):focus-visible,
+dialog :is(button,a,summary):focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+
+/* Tabs in a track: light track, the chosen one is a raised tab */
+:is(.section:not(#s-dashboard),.notif-panel) :is(.seg,.an-range,.crm-view-toggle,.wa-hub-tabs,.mod-tabs,.notif-tabs){
+  gap:4px;padding:4px;border:0;border-radius:12px;background:var(--color-surface-raised);box-shadow:none;
+}
+:is(.section:not(#s-dashboard),.notif-panel) :is(.seg>button,.an-range>.chipbtn,.crm-view-toggle button,.wa-hub-tab,.mod-tabs button,.notif-tabs .chipbtn){
+  min-height:36px;border:0;border-radius:8px;background:transparent;color:var(--color-text-secondary);font-weight:600;
+}
+:is(.section:not(#s-dashboard),.notif-panel) :is(.seg>button,.an-range>.chipbtn,.crm-view-toggle button,.wa-hub-tab,.mod-tabs button,.notif-tabs .chipbtn):hover{color:var(--color-text)}
+
+/* Filter chips: the chosen one is tinted, so solid violet is left for the main action */
+.section:not(#s-dashboard) .chipbtn{font-weight:600}
+.section:not(#s-dashboard) .chipbtn[aria-pressed="true"]{background:var(--pick-bg);border-color:var(--color-accent);color:var(--color-accent)}
+.section:not(#s-dashboard) .chipbtn[aria-pressed="true"] .n{color:inherit!important}
+
+.section:not(#s-dashboard) :is(.seg,.an-range)>[aria-pressed="true"],
+:is(.section:not(#s-dashboard),.notif-panel) :is(.crm-view-toggle button.is-active,.crm-view-toggle button[aria-pressed="true"],.wa-hub-tab.is-active,.wa-hub-tab[aria-selected="true"],.mod-tabs button[aria-selected="true"],.mod-tabs button[aria-pressed="true"]){
+  background:var(--tab-on);color:var(--color-accent);box-shadow:var(--lift-tab);
+}
+/* These two rows slide a marker under the chosen tab. The marker gets the same look. */
+body :is(.libtabs,.notif-tabs) .chipbtn[data-libtab][aria-pressed="true"],body :is(.libtabs,.notif-tabs) .chipbtn[data-notif-tab][aria-pressed="true"]{color:var(--color-accent)!important}
+.section:not(#s-dashboard) .libtabs .chipbtn{border-radius:12px;padding:0 16px;font-weight:600;background:var(--color-surface);color:var(--color-text)}
+.section:not(#s-dashboard) .libtabs .tab-ind{border-radius:12px;background:var(--pick-bg);border:1px solid var(--color-accent)}
+.notif-tabs .tab-ind{border-radius:8px;background:var(--tab-on);box-shadow:var(--lift-tab)}
+
+/* Badges: the dot has the colour of its own words */
+.section:not(#s-dashboard) .badge::before,.notif-panel .badge::before{background:currentColor;width:6px;height:6px;margin-inline-end:6px}
+.section:not(#s-dashboard) :is(.badge,.mod-badge){font-weight:600}
+
+/* Menus and dialogs. !important: app.css switches every shadow off the same way. */
+:is(.more-menu,.more-actions-menu,.notif-panel,.profile-pop,.platform-dd-panel){border:1px solid var(--color-border);border-radius:14px;box-shadow:var(--lift-menu)!important}
+.more-menu{padding:6px}
+.more-menu button{border-radius:8px}
+:is(dialog.cmd#cmd,dialog.ask,dialog#shortcuts,dialog.employee-dialog,dialog.acc-pop){border:1px solid var(--color-border);border-radius:18px;box-shadow:var(--lift-dialog)!important}
+
+/* One backdrop for every dialog */
+:is(dialog.cmd#cmd,dialog.ask,dialog#shortcuts,dialog.employee-dialog,dialog.acc-pop)::backdrop{background:rgb(20 16 31 / .45);backdrop-filter:none}
+dialog.acc-pop .acc-pick .acc-badge{inset:auto}
+
+/* Forms in one row: fields share the space, the button sits at the end of the same line */
+.section:not(#s-dashboard) .row-end:has(>button){display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.section:not(#s-dashboard) .row-end:has(>button)>div{flex:1 1 180px}
+.section:not(#s-dashboard) .row-end:has(>button)>div>select{width:100%}
+.section:not(#s-dashboard) .row-end>button{flex:none}
+.section:not(#s-dashboard) .resultcount:empty{margin-inline-start:-12px}
+
+/* Queue */
+#s-queue .daygroup{padding:20px 0 0}
+#s-queue .daygroup:first-child{padding-top:0}
+
+/* Calendar: the toolbar fits on one line */
+@media(min-width:1360px){
+  #s-calendar>.row :is(button,select){font-size:13px}
+  #s-calendar>.row>.ghost.small{padding-inline:12px}
+}
+#s-calendar :is(#cal-platform,#cal-status){min-height:44px}
+.cal .day.past .dnum{opacity:.8}
+
+/* Messages, Comments, WhatsApp */
+.section:not(#s-dashboard) .inbox-head-actions :is(.btn,.ghost){min-height:44px;border-radius:12px;font-size:14px}
+.section:not(#s-dashboard) .chat-head-acts .chat-done{background:var(--color-surface);border-color:var(--color-border-strong);color:var(--color-text)}
+.section:not(#s-dashboard) .wa-hub-head-acts{gap:0}
+.section:not(#s-dashboard) .wa-hub-head-acts>.wa-inbox-tools:has(>:not([hidden])){margin-inline-start:8px}
+.section:not(#s-dashboard) .chat-history-label{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}
+.section:not(#s-dashboard) .chat-context-k{text-transform:none;letter-spacing:0}
+
+.section:not(#s-dashboard) .wa-companion .row>.btn{margin-top:12px}
+
+/* Accounts */
+.section:not(#s-dashboard) .ad-sample{border:1px solid color-mix(in srgb,var(--color-accent) 24%,var(--color-border))}
+#s-accounts #accounts .conn-group{padding:12px 0 0;border:0;background:none;font-size:14px;color:var(--color-text)}
+
+/* Contacts: wide boards scroll inside the page, never past its edge */
+#crm-mounted,#camp-mounted,#sites-mounted{grid-template-columns:minmax(0,1fr)}
+.section:not(#s-dashboard) .crm-view-toggle{justify-self:start;display:inline-flex}
+
+/* Team and Settings */
+.section:not(#s-dashboard) .plan-app{padding:20px}
+.section:not(#s-dashboard) .plan-app-price{font-weight:650}
+.section:not(#s-dashboard) .plan-app.current{outline:0;border-color:var(--color-border-strong)}
+.section:not(#s-dashboard) .plan-app.pop{border:1px solid var(--color-accent)}
+.section:not(#s-dashboard) .plan-app-tag{background:var(--color-accent);color:var(--color-surface);font-size:12px;line-height:16px;font-weight:600}
+.section:not(#s-dashboard) .plan-app:not(.pop) .btn{background:var(--color-surface);border-color:var(--color-border-strong);color:var(--color-text)}
+#starter-data-btn{margin-top:12px}
+#s-team>.row:has(>#emp-add-btn){padding:0;border:0;background:none}
+#starter-data-card{margin-top:32px}
+
+/* Dark: a few old lines were almost white */
+:root[data-theme="dark"] :is(#cmd-open,#s-dashboard .onboard li,.more-fields,.loggrid){border-color:var(--color-border)}
+:root[data-theme="dark"] #s-dashboard :is(#dash-stats,.strip)>div{border-top-color:var(--color-border)!important}
+
+/* Phone */
+.section:not(#s-dashboard) .pagehead .sub{margin-bottom:0}
+@media(max-width:760px){
+  .section:not(#s-dashboard) .pagehead{gap:12px}
+  .section:not(#s-dashboard) .inbox-head-actions{width:100%}
+  .section:not(#s-dashboard) .inbox-head-actions>*{flex:1 1 0}
+  .section:not(#s-dashboard) .row-end:has(>button)>div{flex-basis:100%}
+  .section:not(#s-dashboard) .row-end>button{flex:1 1 40%}
+  .section:not(#s-dashboard) .an-range>.chipbtn{flex:1 1 20%}
+  .section:not(#s-dashboard) .an-range>:is(.btn,.ghost,.ad-menu){flex:1 1 auto;padding-inline:12px;white-space:nowrap}
+  .section:not(#s-dashboard) .an-range>.ad-menu{padding:0}
+  .section:not(#s-dashboard) .an-range>:is(select,.plat-select,.select){flex:1 0 100%}
+  .section:not(#s-dashboard) .an-range>.spacer{flex:1 0 100%;height:0}
+  .section:not(#s-dashboard) .an-range .ad-menu>summary{justify-content:center}
+  .section:not(#s-dashboard) .chat-side>.wt-btn{margin:0}
+  .section:not(#s-dashboard) .hint-connect{padding-inline:0}
+  .section:not(#s-dashboard) .crm-deal-card select{min-height:44px;height:auto}
+  /* Under 16px an iPhone zooms the page when a field is tapped */
+  .section:not(#s-dashboard) :is(input,textarea,select){font-size:16px}
+}

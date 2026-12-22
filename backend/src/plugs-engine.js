@@ -11,6 +11,7 @@
 
 const crypto = require('node:crypto');
 const { createJobStore } = require('./job-store');
+const { POST_RULE_COLUMNS } = require('./db');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const { normalizePlatformName } = require('./channels/registry');
 const { VERIFY_DELIVERY_PREFIX, needsDeliveryVerification } = require('./scheduler');
@@ -194,6 +195,10 @@ function ensurePlugsAutomationsSchema(db) {
     throw new TypeError('ensurePlugsAutomationsSchema requires an open SQLite database instance.');
   }
   db.exec(PLUGS_AUTOMATIONS_MIGRATION_SQL);
+  const existing = new Set(db.prepare('PRAGMA table_info(automations)').all().map((col) => col.name));
+  for (const [name, def] of POST_RULE_COLUMNS) {
+    if (!existing.has(name)) db.exec(`ALTER TABLE automations ADD COLUMN ${name} ${def}`);
+  }
 }
 
 function makeId(prefix) {

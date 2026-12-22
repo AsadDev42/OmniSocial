@@ -95,7 +95,7 @@ try:
             expect(send).to_be_disabled()
             expect(guard).to_contain_text("template")
             text.press("Control+Enter")
-            loc("#wa-reply-draft-btn").click()
+            expect(loc("#wa-reply-state")).to_contain_text("Unsent text is saved")  # Drafts save by themselves.
             loc("#wa-inbox-refresh").click()
             expect(modes).to_have_value("follow_up_check_in")
             expect(send).to_be_disabled()
@@ -108,7 +108,9 @@ try:
             expect(send).to_be_disabled()
             expect(loc("#wa-csw-pill")).to_contain_text("closed")
             expect(text).to_have_value("Keep this draft")
-            loc("#wa-reply-draft-btn").click()
+            expect(loc("#wa-reply-state")).to_contain_text("Unsent text is saved")
+            if loc("#wa-back-to-list").is_visible():
+                loc("#wa-back-to-list").click()
             contact.click()
             expect(text).to_have_value("Keep this draft")
             p.clock.set_fixed_time(start - timedelta(minutes=1))
@@ -135,23 +137,26 @@ try:
             expect(text).to_have_value("Draft typed while reply was in flight")
             if width != 390:
                 loc("#wa-inbox-local-btn").click()
-            expect(send).to_have_text("Save preview")
+            expect(send).to_have_text("Save reply")
             expect(loc("#wa-inbox")).not_to_contain_text("1,000 free")
-            # A new outbound preview never refreshes the customer clock.
+            # The 24-hour window is a rule of the official connection. Chats on this device do not show it.
             p.clock.set_fixed_time(start + timedelta(hours=49))
+            if not text.is_visible():
+                loc("#wa-inbox-list button[data-conversation]").first.click()
             text.fill("Private local preview")
             send.click()
-            expect(loc("#wa-inbox-thread")).to_contain_text("Local preview (not sent)")
-            expect(loc("#wa-csw-pill")).to_contain_text("closed")
+            expect(loc("#wa-inbox-thread")).to_contain_text("Saved reply (not sent yet)")
+            expect(loc("#wa-csw-pill")).not_to_contain_text("closed")
             modes.select_option(index=1)
             send.click()
-            expect(loc("#wa-inbox-thread")).to_contain_text("Local template preview (not sent)")
-            expect(loc("#wa-meter-wrap")).to_contain_text("2 local previews")
+            expect(loc("#wa-inbox-thread")).to_contain_text("Saved template reply (not sent yet)")
+            if loc("#wa-back-to-list").is_visible():
+                loc("#wa-back-to-list").click()
             loc("#wa-inbox-new-local").click()
-            for value in ("Another QA contact", "A fresh customer message"):
-                loc("#ask-input").fill(value)
-                loc("#ask-ok").click()
-            expect(loc("#wa-csw-pill")).to_contain_text("left")
+            loc("#wa-new-name").fill("Another QA contact")
+            loc("#wa-new-text").fill("A fresh customer message")
+            p.get_by_role("button", name="Add conversation", exact=True).click()
+            expect(loc("#wa-csw-pill")).to_contain_text("Waiting")
             assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not attempts and not errors, (attempts, errors)
             print(width, "PASS WhatsApp expired/unknown/template blocked, draft retained, local previews only")

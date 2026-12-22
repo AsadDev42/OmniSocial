@@ -3118,7 +3118,9 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 #pv-slot-mobile .previewbox{margin:var(--space-3) 0}
 .pv-profile>span:nth-child(2){flex:1 1 0;min-width:0;overflow-wrap:anywhere}
 #pv-slot-side .pv-platform{display:none}
-@media(min-width:901px){#s-composer .composer{grid-template-columns:minmax(0,1fr) 300px}}
+@media(min-width:901px){#s-composer .composer{grid-template-columns:minmax(0,1fr) 300px}
+  #s-composer .composer>.side{grid-column:2;grid-row:1/span 2}
+  #s-composer .composer-extra{grid-column:1}}
 .platform-dd-panel{background:var(--color-surface);border:1px solid var(--color-border-strong);box-shadow:var(--shadow-lift,0 12px 32px rgb(20 16 31/.16))}
 
 /* Profile card */
@@ -3794,13 +3796,6 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
 .comp-post-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);margin-block-start:var(--space-2)}
 .comp-post-foot .plain{padding-inline:0}
 
-/* Queue reorder by dragging the handle: lifted card follows the pointer, neighbours slide (2026-12-20). */
-#posts .draghandle{touch-action:none;cursor:grab}
-#posts .item.drag-shift{transition:transform var(--duration-base,200ms) var(--ease,ease)}
-#posts .item.dragging{position:relative;z-index:5;opacity:1;cursor:grabbing;box-shadow:0 14px 32px rgba(40,20,90,.28);transform-origin:center;transition:box-shadow var(--duration-base,200ms) var(--ease,ease)}
-#posts.is-reordering{user-select:none;-webkit-user-select:none}
-#posts.is-reordering .item{pointer-events:none}
-@media(prefers-reduced-motion:reduce){#posts .item.drag-shift{transition:none}}
 /* Competitors: Top 5 as cards with an add card at the end (2026-12-20). */
 #comp-top.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-4)}
 .comp-card{position:relative;display:grid;justify-items:start;align-content:start;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-card,14px);background:var(--color-surface);min-width:0;text-align:start}

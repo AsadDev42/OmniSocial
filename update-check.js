@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "109";
+  var APP_VERSION = "110";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -103,8 +103,24 @@
           bust("design-tokens.css" + q),
           bust("preview.css" + q),
           bust("modules.css" + q),
+          bust("workspaces.js" + q),
+          bust("workspaces.css" + q),
           bust("theme.js" + q),
           bust("demo-data.js" + q),
+          bust("post-parts.js" + q),
+          bust("reply-ai.js" + q),
+          bust("assistant-answers.js" + q),
+          bust("comment-dm.js" + q),
+          bust("comment-dm-inbox.js" + q),
+          bust("omni-media.js" + q),
+          bust("funnel-templates.js" + q),
+          bust("motion.js" + q),
+          bust("settings-tabs.js" + q),
+          bust("comment-dm.css" + q),
+          bust("omni-media.css" + q),
+          bust("settings-tabs.css" + q),
+          bust("motion.css" + q),
+          bust("premium.css" + q),
           bust("walkthrough-2026-12-21.css" + q),
           bust("walkthrough-2026-12-21.js" + q),
           bust("whatsapp-inbox.js" + q),

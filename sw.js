@@ -1,13 +1,13 @@
 /* OmniSocial offline cache: app shell only, no data leaves the browser.
    API requests are never cached and never intercepted: backend data must
    always come fresh from the network (or fail honestly when offline). */
-const CACHE = "omnisocial-v109"; /* 2026-12-23: v109 funnel map, linked steps, one contact list for every channel; version must match Git */
+const CACHE = "omnisocial-v110"; /* 2026-12-23: v110 comment to DM, photos and videos, reply with AI; version must match Git */
 /* Shell ki har file aik hi dafa: "./" aur "./website/" directory entries
    duplicate theen (wahi index.html dobara), hata di hain. */
-const SHELL = ["./index.html", "./app.css", "./app.js","./walkthrough-2026-12-21.css","./walkthrough-2026-12-21.js","./update-check.css","./update-check.js", "./vendor/gsap.min.js", "./theme.js", "./demo-data.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
+const SHELL = ["./index.html", "./app.css", "./app.js","./walkthrough-2026-12-21.css","./walkthrough-2026-12-21.js","./update-check.css","./update-check.js", "./vendor/gsap.min.js", "./workspaces.js", "./workspaces.css", "./theme.js", "./demo-data.js", "./design-tokens.css", "./preview.css", "./help.html", "./help.css", "./manifest.webmanifest", "./manifest-light.webmanifest",
   "./brand/omnisocial.svg", "./brand/omnisocial-dark.svg", "./brand/icon-light.svg", "./brand/icon-dark.svg", "./favicon.svg", "./favicon.ico", "./favicon-32x32.png", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./icon-192-light.png", "./icon-512-light.png", "./website/index.html", "./website/website.css", "./website/website.js", "./privacy.html", "./privacy.css",
   "./404.html", "./404.css", "./terms.html", "./terms.css",
-  "./modules.css", "./vendor/design/lucide-nav.svg", "./whatsapp-inbox.js", "./contacts-crm.js", "./campaigns-ai.js", "./funnel-flow.css", "./funnel-flow.js", "./sites-funnels.js", "./site-preview.css", "./vendor/fflate/fflate-0.8.4.min.js", "./meta-inbox.js", "./yt-comments.js", "./listening.js"];
+  "./modules.css", "./vendor/design/lucide-nav.svg", "./whatsapp-inbox.js", "./contacts-crm.js", "./campaigns-ai.js", "./post-parts.js", "./reply-ai.js", "./assistant-answers.js", "./comment-dm.js", "./comment-dm-inbox.js", "./omni-media.js", "./funnel-templates.js", "./motion.js", "./settings-tabs.js", "./comment-dm.css", "./omni-media.css", "./settings-tabs.css", "./motion.css", "./premium.css", "./funnel-flow.css", "./funnel-flow.js", "./sites-funnels.js", "./site-preview.css", "./vendor/fflate/fflate-0.8.4.min.js", "./meta-inbox.js", "./yt-comments.js", "./listening.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(p => new Request(p, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
@@ -76,4 +76,16 @@ self.addEventListener("fetch", e => {
       return new Response("", { status: 504, statusText: "Offline" });
     })
   );
+});
+
+/* A click on a reminder brings the open app to the front and shows what it was about. */
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const alert = String((e.notification.data || {}).alert || ""), scope = self.registration.scope;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async list => {
+    const open = list.find(c => c.url.startsWith(scope) && !c.url.startsWith(scope + "website"));
+    if (!open) return self.clients.openWindow(scope);
+    const page = await open.focus().catch(() => open);
+    page.postMessage({ alert });
+  }));
 });

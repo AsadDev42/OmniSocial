@@ -44,7 +44,11 @@ const {
   listOptOuts,
   removeOptOut,
   handleMetaCommentWebhook,
+  findTargetPost,
+  NOT_TURNED_ON,
 } = require('./automations-engine');
+const { listPostRules, ruleState, approvePostRule, postForRule } = require('./comment-dm');
+const { cleanPostLink } = require('./meta-post-link');
 
 const ROLE_RANK = Object.freeze({ viewer: 1, editor: 2, admin: 3, owner: 4 });
 const VALID_ID_RE = /^[A-Za-z0-9_-]{3,80}$/;
@@ -429,29 +433,56 @@ function createPlugsAutomationsRouter(db, deps = {}) {
     });
     const canEnable = ROLE_RANK[ctx.role] >= ROLE_RANK.admin;
     const connections = listMetaAutomationConnections(db, ctx.ws.id, nowFn());
-    const readiness = automations.map(a => ({
-      ...a, connection_ready: connections.some(c => c.id === a.connection_id && c.platform === a.platform && (!a.send_dm || c.can_dm)),
-    }));
+    const readiness = automations.map(a => {
+      const { state, reason } = ruleState(db, a, nowFn());
+      return { ...a, state, blocked_reason: reason,
+        connection_ready: connections.some(c => c.id === a.connection_id && c.platform === a.platform && (!a.send_dm || c.can_dm)) };
+    });
     return res.json({
       ok: true, workspace_id: ctx.ws.id, automations: readiness, total: readiness.length,
       can_enable: canEnable, connections: canEnable ? connections : [],
+      post_rules: listPostRules(db, { workspaceId: ctx.ws.id, userId: req.userId, now: nowFn() }),
     });
   });
 
-  router.post('/api/automations', jsonBody, requireAuth, (req, res) => {
+  // A post published outside OmniSocial is known only by its link. Meta says which ID it has.
+  // Not found: the rule is saved paused with the reason.
+  const resolvePostLink = async (rule, body) => {
+    const found = await findTargetPost(db, rule, rule.target_post_link, {
+      encryptionKey: deps.encryptionKey, fetchImpl: deps.fetchImpl || globalThis.fetch, now: nowFn(),
+    });
+    return found.id ? { body: { ...body, target_post_id: found.id }, reason: '' }
+      : { body: { ...body, target_post_id: '', enabled: false }, reason: found.reason };
+  };
+
+  router.post('/api/automations', jsonBody, requireAuth, async (req, res) => {
     if (!isPlainObject(req.body)) {
       return res.status(400).json({ ok: false, error: 'Request body must be a JSON object.' });
     }
     const ctx = resolveWorkspaceFor(req, res, req.body.enabled === true ? 'admin' : 'editor');
     if (!ctx) return;
     try {
+      let body = req.body;
+      let reason = '';
+      const post = () => postForRule(db, { postId: req.body.post_id, platform: req.body.platform || 'Instagram', workspaceId: ctx.ws.id, userId: req.userId });
+      post();
+      if (body.target_post_link && !(body.target_post_id ?? body.targetPostId)) {
+        ({ body, reason } = await resolvePostLink({ workspace_id: ctx.ws.id, platform: body.platform || 'Instagram',
+          connection_id: body.connection_id ?? body.connectionId ?? null, target_post_link: body.target_post_link }, body));
+        // The role may have changed while Meta answered.
+        const role = memberRole(db, ctx.ws.id, req.userId);
+        if (!role || ROLE_RANK[role] < ROLE_RANK[req.body.enabled === true ? 'admin' : 'editor']) {
+          return res.status(403).json({ ok: false, error: 'Your role in this workspace has changed.' });
+        }
+      }
       const automation = createAutomation(db, {
-        ...req.body,
+        ...body,
         workspaceId: ctx.ws.id,
         userId: req.userId,
-      });
+      }, { blockedReason: reason, postId: post() });
+      if (automation.post_id && automation.enabled) approvePostRule(db, automation.post_id, req.userId);
       safeAudit(ctx.ws.id, req.userId, 'automation.created', automation.name, automation.id);
-      return res.status(201).json({ ok: true, automation });
+      return res.status(201).json({ ok: true, automation, ...(reason ? { reason } : {}) });
     } catch (err) {
       return res.status(400).json({ ok: false, error: err.message });
     }
@@ -466,25 +497,44 @@ function createPlugsAutomationsRouter(db, deps = {}) {
     return res.json({ ok: true, automation: existing });
   });
 
-  router.patch('/api/automations/:id', jsonBody, requireAuth, (req, res) => {
+  router.patch('/api/automations/:id', jsonBody, requireAuth, async (req, res) => {
     if (!isPlainObject(req.body)) {
       return res.status(400).json({ ok: false, error: 'Request body must be a JSON object.' });
     }
     const id = validIdParam(req.params.id);
-    const existing = id ? getAutomation(db, id) : null;
-    if (!existing) return res.status(404).json({ ok: false, error: 'Automation not found.' });
-    const role = memberRole(db, existing.workspace_id, req.userId);
-    if (!role || ROLE_RANK[role] < ROLE_RANK.editor) {
-      return res.status(403).json({ ok: false, error: 'Editor, admin, or owner permission required.' });
-    }
-    const editingEnabled = existing.enabled && req.body.enabled !== false;
-    if ((req.body.enabled === true || editingEnabled) && ROLE_RANK[role] < ROLE_RANK.admin) {
-      return res.status(403).json({ ok: false, error: 'Only a workspace owner or admin can enable or change an enabled rule.' });
-    }
+    const allowed = () => {
+      const existing = id ? getAutomation(db, id) : null;
+      if (!existing) return void res.status(404).json({ ok: false, error: 'Automation not found.' });
+      const role = memberRole(db, existing.workspace_id, req.userId);
+      if (!role || ROLE_RANK[role] < ROLE_RANK.editor) {
+        return void res.status(403).json({ ok: false, error: 'Editor, admin, or owner permission required.' });
+      }
+      const editingEnabled = existing.enabled && req.body.enabled !== false;
+      if ((req.body.enabled === true || editingEnabled) && ROLE_RANK[role] < ROLE_RANK.admin) {
+        return void res.status(403).json({ ok: false, error: 'Only a workspace owner or admin can enable or change an enabled rule.' });
+      }
+      return existing;
+    };
+    let existing = allowed();
+    if (!existing) return undefined;
     try {
-      const automation = updateAutomation(db, existing.id, req.body);
+      let body = req.body;
+      let reason = '';
+      const link = cleanPostLink(existing.platform, body.target_post_link ?? existing.target_post_link);
+      const target = String(body.target_post_id ?? body.targetPostId ?? existing.target_post_id).trim();
+      const connectionId = body.connection_id ?? body.connectionId ?? existing.connection_id;
+      const moved = link !== existing.target_post_link || Number(connectionId) !== Number(existing.connection_id);
+      if (link && (!target || (moved && target === existing.target_post_id))) {
+        ({ body, reason } = await resolvePostLink({ ...existing, connection_id: connectionId, target_post_link: link }, body));
+        // The rule or the role may have changed while Meta answered.
+        existing = allowed();
+        if (!existing) return undefined;
+        if (!reason && !existing.target_post_id && body.enabled !== true) reason = NOT_TURNED_ON;
+      }
+      if (existing.post_id && body.enabled === true) approvePostRule(db, existing.post_id, req.userId);
+      const automation = updateAutomation(db, existing.id, body, { blockedReason: reason });
       safeAudit(existing.workspace_id, req.userId, 'automation.updated', automation.name, automation.id);
-      return res.json({ ok: true, automation });
+      return res.json({ ok: true, automation, ...(reason && !automation.enabled ? { reason } : {}) });
     } catch (err) {
       return res.status(400).json({ ok: false, error: err.message });
     }

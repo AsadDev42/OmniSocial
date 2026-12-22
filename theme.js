@@ -6,6 +6,44 @@ try {
   if (localStorage.getItem("sm-theme-version") === "2" && localStorage.getItem("sm-theme") === "dark")
     document.documentElement.dataset.theme = "dark";
 } catch {}
+/* Watch every save. When one fails, app.js shows a notice (event "omni-storage"), whichever file tried to save.
+   state: "" = fine, "blocked" = this browser allows no storage, "full" = the last change did not fit. */
+(function () {
+  var box = null, failed = {}, tried = false;
+  var S = window.Storage && window.Storage.prototype, set = S && S.setItem;
+  var api = window.OmniStorage = { state: "", lost: function () { return api.state === "full" || (api.state === "blocked" && tried); } };
+  function tell(state) {
+    if (api.state === state) return;
+    api.state = state;
+    window.dispatchEvent(new CustomEvent("omni-storage", { detail: state }));
+  }
+  try {
+    box = window.localStorage;
+    box.setItem("sm-probe", "1");
+    box.removeItem("sm-probe");
+  } catch (e) {
+    var some = 0; try { some = box ? box.length : 0; } catch (x) {}
+    if (some) failed["sm-probe"] = 1;
+    tell(some ? "full" : "blocked");
+  }
+  if (!set) return;
+  if (api.state === "blocked") document.addEventListener("input", function () { tried = true; }, true);
+  S.setItem = function (key, value) {
+    /* With workspaces the page gets a view of the storage and the save itself arrives here on the real one.
+       A key such as "omni-ws-list" is the workspace menu's own and has its own message. */
+    var ws = window.OmniWorkspaces, mine = this === box || !!(ws && ws.isLocal(this) && !/^omni-ws-/.test(key)), name = String(key).replace(/-tmp$/, "");
+    try { set.call(this, key, value); }
+    catch (e) {
+      if (mine && api.state !== "blocked") { failed[name] = 1; tell("full"); }
+      throw e;
+    }
+    /* Clear only when what failed is saved after all; a small save that fits proves nothing */
+    if (mine && api.state === "full" && (failed[name] || failed["sm-probe"])) {
+      delete failed[name]; delete failed["sm-probe"];
+      if (!Object.keys(failed).length) tell("");
+    }
+  };
+})();
 function saveOmniTheme(theme) {
   localStorage.setItem("sm-theme", theme);
   localStorage.setItem("sm-theme-version", "2");

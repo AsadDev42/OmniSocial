@@ -980,6 +980,7 @@ async function publishPost(post, env = process.env, opts = {}) {
       detail: parsed.detail.includes('provider_post_id')
         ? parsed.detail : `${parsed.detail} | provider_post_id: ${providerPostId}`,
       provider_post_id: parsed.provider_post_id || String(providerPostId),
+      broker_post_id: String(providerPostId),
       provider_post_url: parsed.provider_post_url };
   } catch (e) {
     if ((e.channelChanged || e.postChanged) && !deliveryPending) return { state: 'skipped', detail: e.message };
@@ -1370,6 +1371,14 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
         } catch (txErr) {
           rollbackIfActive(db);
           throw txErr;
+        }
+        try {
+          require('./comment-dm').recordPostRelease(db, post.id, {
+            platform: post.platform, account: post.account, connectionId: guard.connection.id,
+            providerPostId: outcome.provider_post_id, brokerPostId: outcome.broker_post_id, now,
+          });
+        } catch (dmErr) {
+          console.error('Published, but the Comment to DM rule could not be saved:', dmErr.message);
         }
         if (!moved.changes) {
           results.push({ postId: post.id, state: 'published', detail: successDetail });
@@ -1925,8 +1934,8 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
                user_id, platform, account, text, comment, media, date, time, status,
                recycle, recycle_until, workspace_id, author_id, sort_order, history, variants,
                post_type, timezone, platform_meta, creation_method, thread_items, alt_texts,
-               post_group_id, signature_id, customer_id, repeat_every_days, thread_delay_minutes
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+               post_group_id, signature_id, customer_id, repeat_every_days, thread_delay_minutes, comment_dm
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(
             source.user_id, source.platform, source.account || '', source.text,
             source.comment || '', source.media || '', nextSlot.date, nextSlot.time || '09:00',
@@ -1935,7 +1944,7 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
             source.post_type || 'post', nextSlot.timezone || tz, source.platform_meta || '{}',
             'automation', source.thread_items || '[]', source.alt_texts || '[]',
             source.post_group_id ?? null, source.signature_id ?? null, source.customer_id ?? null,
-            repeatDays, source.thread_delay_minutes || 0
+            repeatDays, source.thread_delay_minutes || 0, source.comment_dm || null
           );
           clonedId = Number(ins.lastInsertRowid);
           if (!ws) db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(source.user_id);

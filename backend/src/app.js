@@ -46,6 +46,7 @@ const { REVIEW_REQUIRED, REVIEW_LOCKED, reviewPolicy, validDispatchApproval } = 
 const { registerTeamReviewOpinions, supportsOpinion } = require('./team-review-opinions');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const { deliveryRevisionDigest } = require('./publish-delivery-receipts');
+const { cleanCommentDm, stampCommentDm, switchedOffCommentDm, takeOverCommentDm, recordPostRelease, syncPostRule, postRuleChanged } = require('./comment-dm');
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 const PLATFORMS = PLATFORM_NAMES;
@@ -86,6 +87,7 @@ function outreachBlocked(db,userId,brand){
 }
 const PERSONAL_POST_TITLE_SCHEMA = 1;
 const PERSONAL_REPEAT_SCHEMA = 1;
+const POST_COMMENT_DM_SCHEMA = 1;
 const RESOURCES = {
   posts: {
     table: 'posts',
@@ -109,6 +111,7 @@ const RESOURCES = {
       automation_id: ['string', 120],
       repeat_every_days: ['int', 30],
       thread_delay_minutes: ['int', 120],
+      comment_dm: ['commentDm'],
       result_reach: ['int', 1000000000000], result_saves: ['int', 1000000000000],
       result_clicks: ['int', 1000000000000],
     },
@@ -507,6 +510,12 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       if (id !== null && (typeof id !== 'string' || !/^med_[a-f0-9]{18}$/.test(id)))
         return { error: 'Choose a video from this workspace’s Media Studio or detach it.' };
       out[field] = id;
+      continue;
+    }
+    if (resourceName === 'posts' && field === 'comment_dm') {
+      const rule = cleanCommentDm(body[field]);
+      if (rule.error) return { error: rule.error };
+      out[field] = rule.value;
       continue;
     }
     if (resourceName === 'posts' && field === 'youtube_title') {
@@ -1136,6 +1145,7 @@ function createApp(db, options = {}) {
         [/^\/api\/share-links\/[^/]+\/comments$/, ['GET']],
         [/^\/api\/channels\/catalog$/, ['GET']],
         [/^\/api\/connections$/, ['GET']],
+        [/^\/api\/connections\/options$/, ['GET']],
         [/^\/api\/connections\/direct$/, ['GET', 'POST']],
         [/^\/api\/connections\/direct\/capabilities$/, ['GET']],
         [/^\/api\/connections\/direct\/[^/]+$/, ['PATCH', 'DELETE']],
@@ -1192,8 +1202,10 @@ function createApp(db, options = {}) {
         [/^\/api\/workspaces\/[^/]+\/members$/, ['GET']],
         [/^\/api\/oauth\/connect\/(?:facebook|facebook[-_]page)\/(?:start|pages(?:\/preview)?)$/, ['POST']],
         [/^\/api\/oauth\/connect\/instagram\/(?:start|pages(?:\/preview)?)$/, ['POST']],
-        [/^\/api\/oauth\/connect\/instagram-standalone\/start$/, ['POST']],
+        [/^\/api\/oauth\/connect\/(?:instagram-standalone|threads|linkedin|tiktok|tiktok-business|pinterest|reddit|x|dribbble|twitch|kick|whop|vk|mewe)\/start$/, ['POST']],
+        [/^\/api\/oauth\/connect\/(?:linkedin-page|youtube|gbp|tumblr)\/(?:start|pages(?:\/preview)?)$/, ['POST']],
         [/^\/api\/oauth-apps\/byok$/, ['GET', 'POST']],
+        [/^\/api\/oauth-apps\/byok\/[a-z-]{1,40}$/, ['DELETE']],
         [/^\/api\/workspaces\/[^/]+\/members\/[^/]+$/, ['PUT', 'DELETE']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/invitations\/[1-9]\d{0,14}$/, ['DELETE']],
         ...(allowMetaInboxReplies ? [[/^\/api\/workspaces\/[1-9]\d{0,14}\/meta-inbox\/accounts\/[1-9]\d{0,14}\/conversations\/[A-Za-z0-9._-]{1,1400}\/reply$/, ['POST']]] : []),
@@ -1415,7 +1427,7 @@ function createApp(db, options = {}) {
       const s = getSchedulerState();
       const scheduler = { mode: options.schedulerMode ?? 'not_managed_here', running: s.running, started_at: s.started_at,
         last_run_at: s.last_run_at, last_results: s.last_results, has_error: Boolean(s.last_error) };
-      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, post_repeat_schema: PERSONAL_REPEAT_SCHEMA, scheduler });
+      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, post_repeat_schema: PERSONAL_REPEAT_SCHEMA, post_comment_dm_schema: POST_COMMENT_DM_SCHEMA, scheduler });
     } catch {
       res.status(503).json({ ok: false, service: 'omnisocial-backend', db: false });
     }
@@ -2734,10 +2746,12 @@ function createApp(db, options = {}) {
       if (count35 >= 5000) {
         return res.status(409).json({ error: 'The 5,000 record limit has been reached, remove some old records first' });
       }
+      if (name === 'posts' && data.comment_dm) data.comment_dm = stampCommentDm(data.comment_dm, null, req.userId);
       try {
         const row = insertRow(resource, req.userId, data);
         if (!(name === 'posts' && data.workspace_id)) bumpSync(req.userId);
         if (name === 'posts') {
+          if (data.release_id) recordPostRelease(db, row.id, { platform: row.platform, account: row.account, providerPostId: data.release_id, userId: req.userId });
           db.prepare('UPDATE posts SET author_id = ? WHERE id = ?').run(req.userId, row.id);
           if (parsedTags.provided) replacePostTags(row.id, parsedTags.tagIds);
           if (data.workspace_id && data.status === 'ready') {
@@ -2835,6 +2849,11 @@ function createApp(db, options = {}) {
       })() : rawPutBody;
       const { data, error, code } = validateBody(name, resource, putBodyForValidation, true, existing, { strictUnknown: true });
       if (error) return res.status(code === 'team_video_draft_only' ? 409 : 400).json({ error, ...(code ? { code } : {}) });
+      if (name === 'posts' && data.comment_dm !== undefined) data.comment_dm = stampCommentDm(data.comment_dm, existing.comment_dm, req.userId);
+      else if (name === 'posts' && data.platform !== undefined && data.text !== undefined) { // A full save from the composer, not one field.
+        const off = switchedOffCommentDm(existing.comment_dm);
+        if (off) data.comment_dm = off;
+      }
       const changingVideo = name === 'posts' && Object.hasOwn(data, 'team_video_asset_id');
       const expectedVideo=rawPutBody.expected_team_video_asset_id;
       const videoChanged=()=>res.status(409).json({code:'team_video_changed',
@@ -2876,7 +2895,7 @@ function createApp(db, options = {}) {
             }
             const postedFields = ['platform', 'account', 'text', 'comment', 'media',
               'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
-              'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes',
+              'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm',
               'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks'];
             if (postedFields.some((f) => data[f] !== undefined && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
               return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
@@ -2921,7 +2940,7 @@ function createApp(db, options = {}) {
             || (existing.approved_by && existing.approved_by !== req.userId))) { // Cycle 19 (506): nayi team ki approval alag hai
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
           'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
-          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes',
+          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         if (contentFields.some((f) => data[f] !== undefined
             && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
@@ -2959,7 +2978,7 @@ function createApp(db, options = {}) {
           && existing.status === 'ready') {
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
           'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
-          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes',
+          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         const changed = contentFields.some((f) => data[f] !== undefined
           && String(data[f] ?? '') !== String(existing[f] ?? ''));
@@ -2978,6 +2997,8 @@ function createApp(db, options = {}) {
           return res.status(409).json({ error: 'The 5,000 record limit has been reached, remove some old records first' });
         }
       }
+      if (name === 'posts' && data.comment_dm && !((data.status ?? existing.status) === 'ready' && reviewPolicy(db, existing.workspace_id)))
+        data.comment_dm = takeOverCommentDm(db, data.comment_dm, data.workspace_id === undefined ? existing.workspace_id : data.workspace_id, req.userId);
       const cols = Object.keys(data);
       if (!cols.length && !parsedPutTags.provided) return res.status(400).json({ error: 'Nothing to update was sent' });
       try {
@@ -2992,7 +3013,7 @@ function createApp(db, options = {}) {
           const wsId = data.workspace_id !== undefined ? data.workspace_id : existing.workspace_id;
           const approverRole = wsId ? memberRole(db, wsId, req.userId) : null;
           if (wsId && ['admin', 'owner'].includes(approverRole) && data.status === 'ready' && (existing.status !== 'ready' || !existing.approved_by ||
-              cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','platform_meta','thread_items','alt_texts','post_type','workspace_id','signature_id','customer_id','repeat_every_days','thread_delay_minutes']
+              cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','platform_meta','thread_items','alt_texts','post_type','workspace_id','signature_id','customer_id','repeat_every_days','thread_delay_minutes','comment_dm']
                 .includes(key) && String(data[key] ?? '') !== String(existing[key] ?? '')))) { // Cycle 14 (375): changed content may be approved again.
             db.prepare('UPDATE posts SET approved_by = ? WHERE id = ?').run(req.userId, existing.id);
             audit(db, wsId, req.userId, 'post.approved', `post ${existing.id}`);
@@ -3001,6 +3022,12 @@ function createApp(db, options = {}) {
           if (data.status !== undefined && ['draft', 'review'].includes(data.status)
               && existing.approved_by !== null) { // Cycle 19 (507): posted par approve karne wala record rehta hai
             db.prepare('UPDATE posts SET approved_by = NULL WHERE id = ?').run(existing.id);
+          }
+          if (data.release_id !== undefined && data.release_id !== (existing.release_id || null)) {
+            recordPostRelease(db, existing.id, { platform: data.platform ?? existing.platform, account: data.account ?? existing.account,
+              providerPostId: data.release_id, userId: req.userId });
+          } else if (postRuleChanged(db, existing, data)) {
+            syncPostRule(db, existing.id);
           }
         } else {
           db.prepare(
@@ -3829,7 +3856,7 @@ function createApp(db, options = {}) {
       });
       const ver = syncVersion(req.userId);
       db.exec('COMMIT');
-      res.end(`,"sync_version":${ver},"post_title_schema":${PERSONAL_POST_TITLE_SCHEMA},"post_repeat_schema":${PERSONAL_REPEAT_SCHEMA}}`);
+      res.end(`,"sync_version":${ver},"post_title_schema":${PERSONAL_POST_TITLE_SCHEMA},"post_repeat_schema":${PERSONAL_REPEAT_SCHEMA},"post_comment_dm_schema":${POST_COMMENT_DM_SCHEMA}}`);
     } catch (e) {
       rollbackIfActive(db);
       throw e;
@@ -3964,7 +3991,7 @@ function createApp(db, options = {}) {
         }
         const { data, error } = validateBody(resourceName, resource, item, false, null,
           { strictUnknown: true, extraOk: ['id', 'server_id', 'order', 'statusDate', 'statusDates',
-            'from', 'user_id', 'author_id', 'approved_by', 'workspace_name', 'created_at', 'updated_at'] });
+            'from', 'user_id', 'author_id', 'approved_by', 'workspace_name', 'created_at', 'updated_at', 'assignee', 'live_link'] });
         if (error) { errors.push({ key, index, error }); return; }
         // Issue 65: server wali id saath aye to wahi record update hoga
         // Cycle 10 (275): id:true ya '0x1' server record 1 par qabza
@@ -4146,13 +4173,15 @@ function createApp(db, options = {}) {
                 { deliveryConflict: true });
             }
             claimed.add(match.id);
+            if (resourceName === 'posts') data.comment_dm = data.comment_dm === undefined
+              ? switchedOffCommentDm(match.comment_dm) : stampCommentDm(data.comment_dm, match.comment_dm, req.userId);
             // Cycle 19 (508): sync poora record hai. Field na aye to
             // purani value nahi rehti, khali/default lagta hai, warna
             // delete kiya comment/note server par zinda rehta tha.
             // Nullable analytics metrics (reach, engagement, posts_count) stay NULL when unrecorded.
             for (const [field, rule] of Object.entries(resource.fields)) {
               if (data[field] !== undefined) continue;
-              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','team_video_asset_id','platform_meta','creation_method','thread_items','alt_texts','post_group_id'].includes(field)) continue;
+              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','team_video_asset_id','platform_meta','creation_method','thread_items','alt_texts','post_group_id','comment_dm','release_id'].includes(field)) continue;
               data[field] = resourceName === 'analytics' && ['reach', 'engagement', 'posts_count'].includes(field) ? null
                 : field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
@@ -4171,8 +4200,19 @@ function createApp(db, options = {}) {
               db.prepare(`UPDATE ${resource.table} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
                 .run(...cols.map((c) => data[c]), match.id);
             }
+            if (resourceName === 'posts') {
+              if (data.release_id !== undefined && data.release_id !== (match.release_id || null)) {
+                recordPostRelease(db, match.id, { platform: data.platform, account: data.account, providerPostId: data.release_id, userId: req.userId });
+              } else if (postRuleChanged(db, match, data)) {
+                syncPostRule(db, match.id);
+              }
+            }
           } else {
-            insertRow(resource, req.userId, data);
+            if (data.comment_dm) data.comment_dm = stampCommentDm(data.comment_dm, null, req.userId);
+            const added = insertRow(resource, req.userId, data);
+            if (resourceName === 'posts' && data.release_id) {
+              recordPostRelease(db, added.id, { platform: added.platform, account: added.account, providerPostId: data.release_id, userId: req.userId });
+            }
           }
         }
         // Sirf wo puranay record delete hotay hain jo sync mein aye hi nahi
@@ -4234,7 +4274,7 @@ function createApp(db, options = {}) {
       FROM post_carousel_references WHERE post_id = ?`).get(row.id) : null;
     return crypto.createHash('sha256').update(JSON.stringify([
       ...(reviewPolicy(db,row.workspace_id)
-        ? ['required-approval-v1', Object.entries(row).filter(([key])=>key!=='required_review_version').sort(([a],[b])=>a.localeCompare(b))]
+        ? ['required-approval-v1', Object.entries(row).filter(([key,value])=>key!=='required_review_version'&&!(key==='comment_dm'&&value===null)).sort(([a],[b])=>a.localeCompare(b))]
         : []),
       'team-review-v1', row.id, row.status, row.updated_at, row.history,
       row.youtube_title || '', reviewBinding({ ...row, ...carousel }),
@@ -5916,6 +5956,7 @@ function createApp(db, options = {}) {
 
   // 15. Phase 4B: Auto-Plugs, PostPlug & Comment-to-DM Automations
   app.use(createPlugsAutomationsRouter(db, {
+    fetchImpl: options.fetchImpl,
     requireAuth,
     resolveWorkspaceFor,
     memberRole,

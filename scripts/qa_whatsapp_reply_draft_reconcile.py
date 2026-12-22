@@ -88,7 +88,7 @@ def exercise(browser, width):
     p.clock.set_fixed_time(datetime.fromisoformat(NOW))
     get = p.locator
     picker, reply, thread = get("#wa-inbox-workspace"), get("#wa-reply-text"), get("#wa-inbox-thread")
-    send, save, toast = get("#wa-reply-send-btn"), get("#wa-reply-draft-btn"), get("#toast")
+    send, toast = get("#wa-reply-send-btn"), get("#toast")
 
     def act(control):
         expect(control).to_be_visible()
@@ -102,6 +102,8 @@ def exercise(browser, width):
 
     def contact(ws):
         picker.select_option(str(ws))
+        if get("#wa-back-to-list").is_visible():
+            act(get("#wa-back-to-list"))
         act(p.get_by_role("button", name=f"Studio {ws-1} contact", exact=False))
 
     def open_thread(ws):
@@ -113,9 +115,8 @@ def exercise(browser, width):
         return p.evaluate(f"k => JSON.parse(sessionStorage.getItem('{DRAFTS}') || '{{}}')[k]?.body", key)
 
     def save_text(text, ws):
-        reply.fill(text)
-        act(save)
-        expect(toast).to_contain_text("Draft saved for this session, not sent")
+        reply.fill(text)  # The draft saves by itself half a second after the last key.
+        p.wait_for_timeout(700)
         assert draft(ws) == text
 
     def submit():
@@ -158,12 +159,12 @@ def exercise(browser, width):
         submit()
         open_thread(3)
         expect(reply).to_have_value("Different Studio B draft")
-        reply.fill("Unsaved typing in Studio B")
+        save_text("Newer typing in Studio B", 3)
         toast_before = toast.inner_text()
         finish("accepted")
-        expect(reply).to_have_value("Unsaved typing in Studio B")
+        expect(reply).to_have_value("Newer typing in Studio B")
         expect(toast).to_have_text(toast_before)
-        assert draft(3) == "Different Studio B draft"
+        assert draft(3) == "Newer typing in Studio B"
         expect(thread).not_to_contain_text("Original Studio A draft")
 
         open_thread(2)  # An exact match is in history; sending it twice is not a test.
@@ -252,7 +253,7 @@ def exercise(browser, width):
             expect(send).to_have_text("Send reply")
             expect(reply).to_have_value(saved)
             assert draft(2) == saved
-        assert draft(3) == "Different Studio B draft"
+        assert draft(3) == "Newer typing in Studio B"
         assert len(writes) == 8 and not notes, notes
         print(width, "PASS: stale read ignored; accepted exact draft clears across switch/reload; newer, other and unconfirmed drafts untouched", flush=True)
     finally:

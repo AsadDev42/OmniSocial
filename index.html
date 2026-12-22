@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#f6f3ff">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>OmniSocial — Social Media Scheduler, Inbox and Analytics</title>
 <meta name="description" content="OmniSocial plans social posts in a queue and calendar, tracks brand outreach and replies, and records follower, reach and engagement numbers per account.">
@@ -31,20 +31,22 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="theme.js?v=109"></script><script src="demo-data.js?v=109"></script>
-<link rel="stylesheet" href="design-tokens.css?v=109">
-<link rel="stylesheet" href="preview.css?v=109">
-<link rel="stylesheet" href="app.css?v=109">
-<link rel="stylesheet" href="modules.css?v=109">
-<link rel="stylesheet" href="walkthrough-2026-12-21.css?v=109">
-<link rel="stylesheet" href="funnel-flow.css?v=109">
-<link rel="stylesheet" href="update-check.css?v=109">
+<script src="workspaces.js?v=110"></script><script src="theme.js?v=110"></script><script src="demo-data.js?v=110"></script>
+<link rel="stylesheet" href="design-tokens.css?v=110">
+<link rel="stylesheet" href="preview.css?v=110">
+<link rel="stylesheet" href="app.css?v=110">
+<link rel="stylesheet" href="modules.css?v=110">
+<link rel="stylesheet" href="walkthrough-2026-12-21.css?v=110">
+<link rel="stylesheet" href="funnel-flow.css?v=110">
+<link rel="stylesheet" href="comment-dm.css?v=110"><link rel="stylesheet" href="omni-media.css?v=110"><link rel="stylesheet" href="settings-tabs.css?v=110"><link rel="stylesheet" href="workspaces.css?v=110"><link rel="stylesheet" href="motion.css?v=110"><link rel="stylesheet" href="premium.css?v=110">
+<link rel="stylesheet" href="update-check.css?v=110">
 </head>
 <body>
 <div id="wt-splash" role="status" aria-label="OmniSocial loading"><div class="wt-loader" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
 <a class="skip" href="#main">Skip to content</a>
 <aside>
   <div class="logo"><img class="logo-lockup mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></div>
+  <div id="ws-switch"></div>
   <button type="button" id="create-post" data-act="openSection" data-ev="click" data-args='["composer"]'>+ Create post</button>
   <nav id="nav" aria-label="Tool sections">
     <button type="button" data-s="assistant" title="AI assistant"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>AI assistant<span class="count" id="nav-assistant"></span></button>
@@ -77,11 +79,11 @@
       <div class="notif-wrap">
         <div class="notif-panel" id="notif-panel" hidden role="dialog" aria-label="Notifications">
           <div class="notif-head"><b>Notifications</b><span class="badge review" id="notif-new"></span>
-            <button type="button" class="plain" id="notif-allread">Open inbox</button></div>
+            <button type="button" class="plain" id="notif-allread">Mark all read</button></div>
           <div class="notif-tabs" role="tablist" aria-label="Notification filters">
             <button type="button" class="chipbtn" data-notif-tab="all" aria-pressed="true">All</button>
             <button type="button" class="chipbtn" data-notif-tab="needs" aria-pressed="false">Needs you</button>
-            <button type="button" class="chipbtn" data-notif-tab="alerts" aria-pressed="false">Alerts</button>
+            <button type="button" class="chipbtn" data-notif-tab="alerts" aria-pressed="false">Messages</button>
           </div>
           <div id="notif-list"></div>
         </div>
@@ -184,6 +186,25 @@
         <label class="flabel" for="p-text">Caption</label>
         <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="First line: the result. Then the steps or proof."></textarea>
         <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
+<span class="ringwrap"><svg class="ring" id="p-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"></circle><circle class="val" id="p-ring-val" cx="10" cy="10" r="8" stroke-dasharray="50.3" stroke-dashoffset="50.3"></circle></svg><span class="meta-text" id="p-count"></span></span>
+        <div id="p-media-area">
+          <label class="filepick"><input id="p-media-file" type="file" accept="image/*,video/*" multiple aria-label="Add photos or videos from this device"><span class="filepick-btn">Add photo or video</span><span id="p-media-name"></span></label>
+          <label class="flabel" for="p-media">Link to a photo or video</label>
+          <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://... a public link"></div>
+        <div class="field"><label class="flabel" for="p-comment">First comment (hashtags here)</label>
+          <input id="p-comment" autocapitalize="off" spellcheck="false" aria-label="First comment, hashtags" placeholder="#videoeditor #reels"><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
+        <div class="om-when">
+        <div class="field"><label class="flabel" for="p-type">Post type</label>
+          <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Video (long)</option><option value="text">Text only</option></select></div>
+        <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
+        <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
+        <div class="field"><label class="flabel" for="p-tz">Timezone</label>
+          <select id="p-tz"><option value="Asia/Karachi">Pakistan (Asia/Karachi)</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London</option><option value="America/New_York">New York</option><option value="America/Los_Angeles">Los Angeles</option><option value="UTC">UTC</option></select>
+          <p class="hintline" id="tz-hint">Remembered for your next post.</p></div>
+        <div class="field"><button type="button" class="ghost" id="queue-slot-btn">Use next queue slot</button>
+          <p class="hintline" id="slot-hint"></p></div>
+        <p class="hintline" id="best-hint"></p>
+        </div>
         <div class="row composer-actions mt4">
           <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
           <details class="more-actions"><summary>More actions</summary><div class="more-actions-menu">
@@ -192,7 +213,6 @@
           <button type="button" class="ghost" data-act="addUtm" data-ev="click">Add UTM to link</button>
           <button type="button" class="ghost" data-act="hookHelp" data-ev="click">Improve first line</button>
           </div></details>
-          <span class="ringwrap"><svg class="ring" id="p-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"></circle><circle class="val" id="p-ring-val" cx="10" cy="10" r="8" stroke-dasharray="50.3" stroke-dashoffset="50.3"></circle></svg><span class="meta-text" id="p-count"></span></span>
           <span class="meta-text" id="draft-state" role="status"></span>
           <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel edit</button>
         </div>
@@ -213,29 +233,14 @@
         </div>
         <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
           <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
-        <div class="field"><label class="flabel" for="p-type">Post type</label>
-          <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Video (long)</option><option value="text">Text only</option></select></div>
-        <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
-        <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
-        <p class="hintline" id="best-hint"></p>
-        <div class="field"><label class="flabel" for="p-tz">Timezone</label>
-          <select id="p-tz"><option value="Asia/Karachi">Pakistan (Asia/Karachi)</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London</option><option value="America/New_York">New York</option><option value="America/Los_Angeles">Los Angeles</option><option value="UTC">UTC</option></select>
-          <p class="hintline" id="tz-hint">Remembered for your next post.</p></div>
-        <div class="field"><button type="button" class="ghost" id="queue-slot-btn">Use next queue slot</button>
-          <p class="hintline" id="slot-hint"></p></div>
-        <details class="more-fields"><summary>More options — team, status, media, repeat</summary>
+        <details class="more-fields"><summary>More options: team, repeat, versions</summary>
         <div class="field"><label class="flabel" for="p-workspace">Post for</label>
           <select id="p-workspace" aria-label="Personal post or team workspace">
             <option value="">Personal only</option>
           </select>
           <p class="hintline" id="ws-hint">Team posts go through review. Needs backend login in Settings.</p></div>
         <div class="field"><label class="flabel" for="p-status">Status</label>
-          <select id="p-status"><option value="draft">Draft</option><option value="review">Review — show to client</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
-        <div class="field"><label class="flabel" for="p-media">Photo or video link</label>
-          <label class="filepick"><input id="p-media-file" type="file" accept="image/*,video/*" aria-label="Choose a photo or video from this device"><span class="filepick-btn">Choose photo or video</span><span class="filepick-name" id="p-media-name">No file yet — images up to 1.5 MB save here</span></label>
-          <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="Drive link, etc."></div>
-        <div class="field"><label class="flabel" for="p-comment">First comment (hashtags here)</label>
-          <input id="p-comment" autocapitalize="off" spellcheck="false" aria-label="First comment, hashtags" placeholder="#videoeditor #reels"><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
+          <select id="p-status"><option value="draft">Draft</option><option value="review">Review (show to client)</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
         <div class="field"><label class="flabel" for="p-assignee">Assigned to</label><select id="p-assignee" aria-label="Assign this post to a team member"><option value="">Nobody</option></select><p class="hintline"><button type="button" class="plain" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button> Assignments stay in this browser.</p></div>
         <div class="field"><label class="flabel" for="p-recycle">Repeat?</label>
           <select id="p-recycle"><option value="0">No, once only</option><option value="7">Every 7 days</option><option value="14">Every 14 days</option><option value="30">Every 30 days</option></select></div>
@@ -360,10 +365,10 @@
 
   <section id="s-outreach" class="section">
     <h2 class="pagetitle">Brand outreach</h2>
-    <p class="sub">Log each brand DM. Follow-ups flag on day 3 and day 7.</p>
+    <p class="sub">Write to brands and track replies. You send each message yourself. Reminders come on day 3 and day 7.</p>
     <div class="panel formcard"><div class="row row-end mb0">
-      <div class="grow200"><label class="flabel" for="o-brand">Brand username</label>
-      <input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Brand username" placeholder="Brand @username"></div>
+      <div class="grow200"><label class="flabel" for="o-brand">Brand</label>
+      <input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="@username, name or profile link"></div>
       <div><label class="flabel" for="o-date">DM date</label>
       <input id="o-date" type="date" aria-label="DM date" class="wauto"></div>
       <div><label class="flabel" for="o-from">Sent from</label>
@@ -477,31 +482,35 @@
   <section id="s-whatsapp" class="section"><div id="wa-inbox-mount"></div></section>
 
   <section id="s-contacts" class="section"></section>
+  <section id="s-campaigns" class="section"></section>
   <section id="s-sites" class="section"></section>
 
   <section id="s-team" class="section">
     <h2 class="pagetitle">My team</h2>
-    <p class="sub">Your brands, the people you work with, and workspaces you share online.</p>
-    <h2 class="sectitle" id="local-team-anchor">Team members on this device</h2>
-    <p class="sub mb3">Add the people you work with, then assign posts to them. This does not send an invitation. Details stay in this browser.</p>
+    <p class="sub">Your workspaces, the people you work with, and teams you share online.</p>
+    <h2 class="sectitle" id="local-team-anchor">People you work with</h2>
+    <p class="sub mb3">Add people, give them posts and see what each one has left to do. The list stays in this browser. Nobody gets an invitation.</p>
     <div class="row mb3"><button type="button" class="btn" id="emp-add-btn" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button><span class="meta-text" id="emp-count" role="status"></span></div>
     <div class="list mb6" id="emp-list"></div>
+    <h2 class="sectitle" id="team-online-anchor">Work together online</h2>
+    <div class="panel mb4 team-off" id="team-offline"></div>
+    <div class="team-on">
     <div class="panel mb6">
-      <div class="fwmed" id="team-ws-name">Workspace</div>
+      <div class="fwmed" id="team-ws-name">Team (online)</div>
       <div class="desc statusline" id="team-status" role="status"></div>
       <div class="row mb3">
-        <label class="flabel nomargin" for="team-ws-select">Choose workspace</label>
-        <select id="team-ws-select" aria-label="Choose workspace" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'>
-          <option value="">Available after backend login</option>
+        <label class="flabel nomargin" for="team-ws-select">Choose team</label>
+        <select id="team-ws-select" aria-label="Choose online team" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'>
+          <option value="">No team yet</option>
         </select>
       </div>
       <div class="row">
-        <input id="team-new-ws" required autocapitalize="words" aria-label="New workspace name" placeholder="New workspace, e.g. Pixel2Tech" class="grow200">
-        <button type="button" class="ghost" data-act="createWorkspace" data-ev="click" data-args='["$this"]'>Create workspace</button>
+        <input id="team-new-ws" required autocapitalize="words" aria-label="New online team name" placeholder="New team, e.g. Studio North" class="grow200">
+        <button type="button" class="ghost" data-act="createWorkspace" data-ev="click" data-args='["$this"]'>Create team</button>
         <button type="button" class="ghost" data-act="loadTeam" data-ev="click" data-args='["$this"]'>Reload</button>
       </div>
     </div>
-    <h2 class="sectitle">Invite by email (backend login)</h2>
+    <h2 class="sectitle">Invite by email</h2>
     <div class="row mb4">
       <input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Team member email" placeholder="Their email" class="grow2-200">
       <select id="team-role" aria-label="Role" class="wauto">
@@ -512,60 +521,61 @@
       <button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]'>Send invite</button>
     </div>
     <p class="sub mb4" id="team-invite-out" role="status"></p>
-    <details class="accept-invite" id="team-accept-details"><summary>Got an invite? Join a team</summary>
-    <div class="row mb4">
-      <input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required aria-label="Workspace number" placeholder="Workspace number" class="w170">
-      <input id="team-accept-token" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Paste invite token" class="grow2-200">
-      <button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join team</button>
-    </div></details>
     <h2 class="sectitle">Members</h2>
     <div class="list" id="team-list"></div>
     <div class="row mb4 mt3">
-      <button type="button" class="ghost" id="ws-rename-btn">Rename workspace</button>
+      <button type="button" class="ghost" id="ws-rename-btn">Rename team</button>
       <button type="button" class="ghost" id="ws-leave-btn">Leave team</button>
-      <button type="button" class="ghost danger" id="ws-delete-btn">Delete workspace</button>
+      <button type="button" class="ghost danger" id="ws-delete-btn">Delete team</button>
     </div>
     <h2 class="sectitle">Team activity</h2>
     <p class="sub mb3">Connections, invites and role changes. Admins only.</p>
     <div class="list" id="team-audit"></div>
+    </div>
+    <details class="accept-invite" id="team-accept-details"><summary>Got an invite? Join a team</summary>
+    <div class="row mb4">
+      <input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required aria-label="Team number" placeholder="Team number" class="w170">
+      <input id="team-accept-token" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Invite token" placeholder="Paste invite token" class="grow2-200">
+      <button type="button" class="ghost" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join team</button>
+    </div></details>
   </section>
 
   <section id="s-library" class="section">
-    <h2 class="pagetitle">Library</h2><p class="sub">Hashtags, prompts and links you reuse. Click to copy.</p>
-    <div class="libtabs" role="tablist" aria-label="Library sections">
+    <h2 class="pagetitle">Library</h2><p class="sub">Links, hashtags, captions and prompts, ready to use again.</p>
+    <div class="libtabs" role="group" aria-label="Library sections">
       <button type="button" class="chipbtn" data-libtab="bio" aria-pressed="true">Link in bio</button>
-      <button type="button" class="chipbtn" data-libtab="sets" aria-pressed="false">Hashtags &amp; prompts</button>
+      <button type="button" class="chipbtn" data-libtab="sets" aria-pressed="false">Hashtags</button>
+      <button type="button" class="chipbtn" data-libtab="captions" aria-pressed="false">Captions &amp; hooks</button>
+      <button type="button" class="chipbtn" data-libtab="prompts" aria-pressed="false">AI prompts</button>
       <button type="button" class="chipbtn" data-libtab="media" aria-pressed="false">Media links</button>
-      <button type="button" class="chipbtn" data-libtab="csv" aria-pressed="false">CSV</button>
+      <button type="button" class="chipbtn" data-libtab="csv" aria-pressed="false">Import &amp; export</button>
     </div>
-    <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search library" placeholder="Search hashtags, prompts, or links" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
-    <div class="libgroup" data-libgroup="bio">
+    <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search the whole library" placeholder="Search the whole library" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
+    <div class="chips lib-folders" id="lib-folders" role="group" aria-label="Folders" hidden></div>
+    <div class="empty" id="lib-none" role="status" hidden></div>
+    <div class="libgroup lib-bio" data-libgroup="bio">
+    <div class="lib-main">
     <h2 class="sectitle">Link in bio</h2>
-    <p class="sub mb3">Keep every bio link here. Copy where you need it.</p>
-    <div class="row row-end">
+    <p class="sub mb3 lib-tool">The links people see on your bio page, from top to bottom.</p>
+    <div class="row row-end lib-tool">
       <div class="grow160"><label class="flabel" for="bio-name">Link name</label>
-      <input id="bio-name" required autocapitalize="words" aria-label="Link name" placeholder="Name, e.g. Portfolio"></div>
-      <div class="grow2-200"><label class="flabel" for="bio-url">Link URL</label>
-      <input id="bio-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Link URL" placeholder="https://..."></div>
-      <button type="button" class="ghost" data-act="addBio" data-ev="click">Add</button>
-      <button type="button" class="ghost" data-act="copyBio" data-ev="click">Copy full list</button>
+      <input id="bio-name" autocapitalize="words" autocomplete="off" placeholder="Such as Portfolio"></div>
+      <div class="grow2-200"><label class="flabel" for="bio-url">Address, email or phone</label>
+      <input id="bio-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="bio-check" placeholder="https://" data-act="checkBioInput" data-ev="input" data-args='["$value"]'></div>
+      <button type="button" class="btn" data-act="addBio" data-ev="click">Add</button>
+    </div>
+    <p class="hintline lib-tool" id="bio-check" role="status" hidden></p>
+    <div class="lib-acts lib-tool">
+      <button type="button" class="ghost" data-act="pickBioSite" data-ev="click">Choose from Sites &amp; Funnels</button>
+      <button type="button" class="ghost" id="copy-bio-btn" data-act="copyBio" data-ev="click">Copy full list</button>
     </div>
     <div class="list" id="bio-list"></div>
     </div>
-    <div class="libgroup" data-libgroup="sets">
-    <h2 class="sectitle">Create your own set</h2>
-    <p class="sub mb3">Save hashtag sets and prompts. Included in backups.</p>
-    <div class="row mb4">
-      <select id="custom-kind" aria-label="What to create" class="wauto"><option value="hashtag">Hashtag set</option><option value="prompt">Prompt</option></select>
-      <input id="custom-name" autocomplete="off" aria-label="Set name" placeholder="Name" class="flex1">
-      <input id="custom-content" autocomplete="off" aria-label="Set text" placeholder="#reels #videoeditor or prompt text" class="flex2">
-      <button type="button" class="ghost" data-act="addCustomItem" data-ev="click">Add</button>
+    <div class="lib-page lib-tool" id="bio-page"></div>
     </div>
-    <h2 class="sectitle">Hashtag sets</h2>
-    <div class="list" id="tags"></div>
-    <h2 class="sectitle">AI prompts</h2>
-    <div class="list" id="prompts"></div>
-    </div>
+    <div class="libgroup" data-libgroup="sets"><div class="list" id="tags"></div></div>
+    <div class="libgroup" data-libgroup="captions"><div class="list" id="lib-captions"></div></div>
+    <div class="libgroup" data-libgroup="prompts"><div class="list" id="prompts"></div></div>
     <div class="libgroup" data-libgroup="media">
     <h2 class="sectitle">Media links</h2>
     <p class="sub mb3">Save media links, attach them while writing a post.</p>
@@ -577,86 +587,72 @@
     <div class="list" id="media-list"></div>
     </div>
     <div class="libgroup" data-libgroup="csv">
-    <h2 class="sectitle">CSV import &amp; export</h2>
-    <p class="sub mb3">Export or import spreadsheets. Bad lines are skipped and counted.</p>
-    <div class="row mb4">
-      <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["posts"]'>Posts CSV export</button>
-      <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["outreach"]'>Brands CSV export</button>
-      <label class="ghost importlabel filelabel">Posts CSV import<input type="file" accept=".csv" class="sr-file" aria-label="Import posts from a CSV file" data-act="importCSV" data-ev="change" data-args='["$this","posts"]'></label>
-      <label class="ghost importlabel filelabel">Brands CSV import<input type="file" accept=".csv" class="sr-file" aria-label="Import brands from a CSV file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>
-    </div>
+    <h2 class="sectitle">Import and export</h2>
+    <p class="sub mb3">Move posts and brands to and from a spreadsheet (CSV file). You see every line before anything is added.</p>
+    <div id="csv-tools"></div>
     </div>
   </section>
   <section id="s-settings" class="section">
     <h2 class="pagetitle">Settings</h2>
-    <p class="sub">Appearance, time zone, notifications, queue times, backup, login and plan.</p>
-    <div class="seg set-jump" role="group" aria-label="Jump to a settings section"><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["appearance-anchor"]'>Appearance</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["notifications-anchor"]'>Notifications</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["queue-times-anchor"]'>Queue times</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["backup-anchor"]'>Backup</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["backend-anchor"]'>Login</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["billing-anchor"]'>Plan</button><button type="button" class="chipbtn" data-act="jumpTo" data-ev="click" data-args='["help-legal-anchor"]'>Help</button></div>
-    <h2 class="sectitle" id="appearance-anchor">Appearance and time zone</h2>
-    <div class="row row-end set-row mb4">
-      <div class="grow160"><span class="flabel" id="theme-label">Theme</span><div class="seg" role="group" aria-labelledby="theme-label"><button type="button" class="chipbtn" data-theme-choice="light" aria-pressed="true" data-act="setTheme" data-ev="click" data-args='["light"]'>Light</button><button type="button" class="chipbtn" data-theme-choice="dark" aria-pressed="false" data-act="setTheme" data-ev="click" data-args='["dark"]'>Dark</button></div></div>
-      <div class="grow200"><label class="flabel" for="set-tz">Default time zone</label><select id="set-tz" aria-label="Default time zone for new posts"></select><p class="hintline">Used when you schedule a new post. You can still change it per post.</p></div>
+    <p class="sub">Changes save by themselves in this browser.</p>
+    <div data-set="appearance"><h2 class="sectitle" id="appearance-anchor">Appearance</h2>
+      <div class="st-row"><span class="flabel" id="theme-label">Theme</span><div class="seg" role="group" aria-labelledby="theme-label"><button type="button" class="chipbtn" data-theme-choice="light" aria-pressed="true" data-act="setTheme" data-ev="click" data-args='["light"]'>Light</button><button type="button" class="chipbtn" data-theme-choice="dark" aria-pressed="false" data-act="setTheme" data-ev="click" data-args='["dark"]'>Dark</button><button type="button" class="chipbtn" data-theme-choice="system" aria-pressed="false" data-act="setTheme" data-ev="click" data-args='["system"]'>Match device</button></div></div>
     </div>
-    <h2 class="sectitle" id="notifications-anchor">Notifications</h2>
-    <p class="sub mb3">Alerts for follow-ups and expiring tokens. Allow notifications first.</p>
-    <div class="row mb4"><button type="button" class="ghost" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Turn on notifications</button>
-    <span class="meta-text" id="notify-state" role="status"></span></div>
-    <h2 class="sectitle" id="queue-times-anchor">Queue times</h2>
-      <p class="sub">Your daily posting times. The composer picks the next free slot.</p>
-      <div class="row slotrow"><input type="time" class="slot-time" aria-label="Queue time 1" value="09:00"><input type="time" class="slot-time" aria-label="Queue time 2" value="13:00"><input type="time" class="slot-time" aria-label="Queue time 3" value="19:00"><input type="time" class="slot-time" aria-label="Queue time 4"><input type="time" class="slot-time" aria-label="Queue time 5">
-      <input id="slot-times" type="hidden" aria-label="Queue times, comma-separated">
-      <button type="button" class="btn" id="slot-save">Save times</button></div>
-      <h2 class="sectitle" id="backup-anchor">Data backup</h2>
-    <p class="sub mb4">Local data lives in this browser. Export a backup weekly. <span id="backup-note" role="status"></span></p>
-    <div class="row">
-      <button type="button" class="ghost" data-act="exportData" data-ev="click">Export</button>
-      <label class="ghost importlabel filelabel2">Import<input type="file" accept=".json" class="sr-file0" aria-label="Import a backup JSON file" data-act="importData" data-ev="change" data-args='["$this"]'></label>
-      <button type="button" class="ghost danger" id="reset-data-btn">Clear all data</button>
-      <button type="button" class="ghost danger" id="delete-account-btn">Delete backend account</button>
+    <div data-set="time"><h2 class="sectitle" id="time-anchor">Time and dates</h2>
+      <div class="st-row"><label class="flabel" for="set-tz">Time zone for new posts</label><select id="set-tz"></select></div>
     </div>
-    <h2 class="sectitle" id="backend-anchor">Backend login</h2>
-    <p class="sub mb4">Log in for team work and confirmed connections. Signed out stays local.</p>
-    <div class="row row-end3">
-      <div class="grow2-220"><label class="flabel" for="be-url">Backend address</label>
-      <input id="be-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Backend address" placeholder="Backend address, e.g. https://omnisocial.onrender.com"></div>
-      <div class="grow160"><label class="flabel" for="be-email">Email</label>
-      <input id="be-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required aria-label="Email" placeholder="Email"></div>
-      <div class="grow160"><label class="flabel" for="be-pass">Password</label>
-      <input id="be-pass" type="password" autocomplete="current-password" required aria-label="Password" placeholder="Password"></div>
+    <div data-set="notifications"><h2 class="sectitle" id="notifications-anchor">Notifications</h2>
+      <div class="st-row" id="notify-row"><span class="flabel">Alerts on this device</span><div class="row"><span class="meta-text" id="notify-state" role="status"></span><button type="button" class="ghost" id="notify-on" data-act="enableNotifications" data-ev="click" data-args='["$this"]'>Turn on alerts</button></div></div>
     </div>
-    <div class="row">
-      <button type="button" class="btn" id="be-signin-btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Log in</button>
-      <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
+    <div data-set="queue"><h2 class="sectitle" id="queue-times-anchor">Queue times</h2>
+      <input id="slot-times" type="hidden"><button type="button" id="slot-save" hidden>Save times</button>
     </div>
-    <details class="more-fields"><summary>More account actions</summary><div class="row">
-      <button type="button" class="ghost" data-act="backendPush" data-ev="click" data-args='["$this"]'>Push data to server</button>
-      <button type="button" class="ghost" data-act="backendPull" data-ev="click" data-args='["$this"]'>Pull data from server</button>
-      <button type="button" class="ghost" data-act="backendLogout" data-ev="click">Backend logout</button>
-      <button type="button" class="ghost" data-act="changePassword" data-ev="click" data-args='["$this"]'>Change password</button>
-      <button type="button" class="ghost" data-act="forgotPassword" data-ev="click" data-args='["$this"]'>Forgot password</button>
-      <button type="button" class="ghost" data-act="resetWithToken" data-ev="click" data-args='["$this"]'>Reset password with token</button>
-      <button type="button" class="ghost" data-act="verifyEmailFlow" data-ev="click" data-args='["$this"]'>Verify email</button>
-    </div></details>
-    <p class="sub mt3" id="be-status" role="status"></p>
-    <div id="sync-banner" class="sync-banner" hidden>
-      <p id="sync-banner-text" role="status"></p>
+    <div data-set="backup"><h2 class="sectitle" id="backup-anchor">Backup</h2>
+      <p class="sub">Your work lives in this browser. Export a file once a week and keep it somewhere safe. <span id="backup-note" role="status"></span></p>
       <div class="row">
-        <button type="button" class="btn" data-act="backendPull" data-ev="click" data-args='["$this"]'>Pull data from server</button>
-        <button type="button" class="ghost danger" id="sync-clear-btn" data-act="clearLocalForNewUser" data-ev="click">Clear old local data</button>
-        <button type="button" class="ghost" id="sync-mine-btn" data-act="claimLocalData" data-ev="click">This data is mine</button>
+        <button type="button" class="btn" data-act="exportData" data-ev="click">Export</button>
+        <label class="ghost importlabel filelabel2">Import<input type="file" accept=".json" class="sr-file0" aria-label="Import a backup JSON file" data-act="importData" data-ev="change" data-args='["$this"]'></label>
       </div>
     </div>
-
-    <h2 class="sectitle" id="billing-anchor">Plan and billing</h2>
-    <p class="sub mb3">You are on the <b>Free</b> plan. Paid checkout opens with the live backend.</p>
-    <div class="plans-app">
-      <article class="plan-app current"><h3>Free</h3><div class="plan-app-price">$0<span>/month</span></div><ul><li>3 accounts · 30 posts a month</li><li>Queue, calendar, basic analytics</li><li>No team seats</li></ul><button type="button" class="ghost" disabled>Current plan</button></article>
-      <article class="plan-app pop"><span class="plan-app-tag">Most popular</span><h3>Starter</h3><div class="plan-app-price">$15<span>/month</span></div><p class="meta-text">$12/month billed yearly</p><ul><li>10 accounts · 300 posts a month</li><li>Inbox, live analytics, AI assistant</li><li>2 team seats</li></ul><a class="btn" href="website/index.html#pricing">Choose Starter</a></article>
-      <article class="plan-app"><h3>Pro</h3><div class="plan-app-price">$39<span>/month</span></div><p class="meta-text">$32/month billed yearly</p><ul><li>25 accounts · unlimited posts</li><li>Competitors, listening, MCP</li><li>Unlimited team seats</li></ul><a class="btn" href="website/index.html#pricing">Choose Pro</a></article>
-      <article class="plan-app"><h3>Enterprise</h3><div class="plan-app-price contact">Contact us</div><ul><li>Custom accounts and seats</li><li>Dedicated support and SLA</li><li>Security review</li></ul><a class="ghost" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Enterprise">Contact sales</a></article>
+    <div data-set="data"><button type="button" class="ghost danger" id="reset-data-btn">Clear all data</button></div>
+    <div data-set="login"><h2 class="sectitle" id="backend-anchor">Server login</h2>
+      <div class="team-off" id="be-form">
+        <div class="field"><label class="flabel" for="be-url">Server address</label><input id="be-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="https://your-server.com"></div>
+        <div class="field"><label class="flabel" for="be-email">Email</label><input id="be-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></div>
+        <div class="field"><label class="flabel" for="be-pass">Password</label><input id="be-pass" type="password" autocomplete="current-password" required></div>
+        <div class="row">
+          <button type="button" class="btn" id="be-signin-btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Log in</button>
+          <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
+          <button type="button" class="plain" data-act="forgotPassword" data-ev="click" data-args='["$this"]'>Forgot password</button>
+          <button type="button" class="plain" data-act="resetWithToken" data-ev="click" data-args='["$this"]'>I have a reset token</button>
+        </div>
+      </div>
+      <div class="team-on" id="be-account">
+        <div class="row">
+          <button type="button" class="btn" data-act="backendPull" data-ev="click" data-args='["$this"]'>Get data from server</button>
+          <button type="button" class="ghost" data-act="backendPush" data-ev="click" data-args='["$this"]'>Send data to server</button>
+          <button type="button" class="ghost" data-act="backendLogout" data-ev="click">Log out</button>
+        </div>
+        <details class="more-fields"><summary>More account actions</summary><div class="row">
+          <button type="button" class="ghost" data-act="changePassword" data-ev="click" data-args='["$this"]'>Change password</button>
+          <button type="button" class="ghost" data-act="verifyEmailFlow" data-ev="click" data-args='["$this"]'>Verify email</button>
+          <button type="button" class="ghost danger" id="delete-account-btn">Delete server account</button>
+        </div></details>
+      </div>
+      <p class="sub" id="be-status" role="status"></p>
+      <div id="sync-banner" class="sync-banner" hidden>
+        <p id="sync-banner-text" role="status"></p>
+        <div class="row">
+          <button type="button" class="btn" data-act="backendPull" data-ev="click" data-args='["$this"]'>Get data from server</button>
+          <button type="button" class="ghost danger" id="sync-clear-btn" data-act="clearLocalForNewUser" data-ev="click">Clear old local data</button>
+          <button type="button" class="ghost" id="sync-mine-btn" data-act="claimLocalData" data-ev="click">This data is mine</button>
+        </div>
+      </div>
     </div>
-    <p class="sub mt3"><b>WhatsApp add-on: $19/month</b> per number, on Starter, Pro and Enterprise.</p>
-    <h2 class="sectitle" id="help-legal-anchor">Help and legal</h2>
-    <div class="row mb4"><a class="ghost" href="help.html">Open help</a><a class="ghost" href="privacy.html">Privacy policy</a><a class="ghost" href="terms.html">Terms of service</a></div>
+    <div data-set="plan"><h2 class="sectitle" id="billing-anchor">Plan</h2></div>
+    <div data-set="help"><h2 class="sectitle" id="help-legal-anchor">Help and version</h2>
+      <div class="row"><a class="ghost" href="help.html">Open help</a><a class="ghost" href="privacy.html">Privacy policy</a><a class="ghost" href="terms.html">Terms of service</a></div>
+    </div>
   </section>
 </main>
 <nav id="bottomnav" aria-label="Daily work">
@@ -735,17 +731,19 @@
   <button type="button" class="btn" id="shortcuts-close">Close</button>
 </dialog>
 
-<script src="vendor/gsap.min.js?v=109" defer></script>
-<script src="app.js?v=109" defer></script>
-<script src="whatsapp-inbox.js?v=109" defer></script>
-<script src="contacts-crm.js?v=109" defer></script>
-<script src="campaigns-ai.js?v=109" defer></script>
-  <script src="funnel-flow.js?v=109" defer></script>
-  <script src="sites-funnels.js?v=109" defer></script>
-  <script src="meta-inbox.js?v=109" defer></script>
-  <script src="yt-comments.js?v=109" defer></script>
-  <script src="listening.js?v=109" defer></script>
-<script src="walkthrough-2026-12-21.js?v=109" defer></script>
-<script src="update-check.js?v=109" defer></script>
+<script src="vendor/gsap.min.js?v=110" defer></script>
+<script src="post-parts.js?v=110" defer></script>
+<script src="app.js?v=110" defer></script>
+<script src="whatsapp-inbox.js?v=110" defer></script>
+<script src="contacts-crm.js?v=110" defer></script>
+<script src="campaigns-ai.js?v=110" defer></script><script src="reply-ai.js?v=110" defer></script><script src="comment-dm.js?v=110" defer></script><script src="comment-dm-inbox.js?v=110" defer></script><script src="omni-media.js?v=110" defer></script><script src="funnel-templates.js?v=110" defer></script><script src="motion.js?v=110" defer></script><script src="settings-tabs.js?v=110" defer></script>
+  <script src="funnel-flow.js?v=110" defer></script>
+  <script src="sites-funnels.js?v=110" defer></script>
+  <script src="meta-inbox.js?v=110" defer></script>
+  <script src="yt-comments.js?v=110" defer></script>
+  <script src="listening.js?v=110" defer></script>
+<script src="assistant-answers.js?v=110" defer></script>
+<script src="walkthrough-2026-12-21.js?v=110" defer></script>
+<script src="update-check.js?v=110" defer></script>
 </body>
 </html>

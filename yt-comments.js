@@ -131,6 +131,8 @@
       fact.className = "meta-text";
       fact.append(time, " · " + row.reply_count.toLocaleString("en-US") + (row.reply_count === 1 ? " reply" : " replies"));
       li.append(author, fact, text);
+      if (typeof window.keepCommentButton === "function" && row.text) li.append(window.keepCommentButton({ platform: "YouTube",
+        sender: row.author || "", message: row.text, post: "YouTube video " + data.video_id, at: row.published_at }));
       body.append(li);
     }
     list.replaceChildren(body);

@@ -342,8 +342,43 @@ function markExpired(db, row) {
 // Provider ka refresh endpoint env se ata hai (BULKPUBLISH_REFRESH_URL waghera),
 // code mein koi provider URL hardcode nahi. Endpoint na ho ya fail ho to
 // sirf yehi account reconnect_needed hota hai.
+/* Accounts connected by logging in on the platform have their own refresh address and app keys in the vault.
+   Loaded on use, because the vault itself needs this file. */
+async function refreshVaultConnection(db, row, { key, fetchImpl, env, actor }) {
+  const { refreshOAuthConnection } = require('./channels/oauth-vault');
+  const { getAdaptersMap } = require('./channels/registry');
+  let out;
+  try {
+    out = await refreshOAuthConnection(db, row.workspace_id, row.id, {
+      encryptionKey: key, fetchImpl, env, actorUserId: actor, adapters: getAdaptersMap(),
+    });
+  } catch (err) { out = { ok: false, code: err && err.code }; }
+  if (out.ok) return { ok: true, refreshed: true, status: 'connected' };
+  const now = db.prepare('SELECT status, token_expires_at FROM social_connections WHERE id = ?').get(row.id);
+  const exp = now && parseExpiry(now.token_expires_at);
+  if (now && now.status === 'connected' && now.token_expires_at && (!exp || exp <= new Date())) {
+    db.prepare(`UPDATE social_connections SET status = 'reconnect_needed', last_checked_at = datetime('now'), updated_at = datetime('now')
+      WHERE id = ? AND status = 'connected' AND token_expires_at IS ?`).run(row.id, now.token_expires_at);
+    audit(db, row.workspace_id, actor, 'connection.reconnect_needed', `${row.platform} ${row.handle}`, 'The login expired and could not be renewed');
+    now.status = 'reconnect_needed';
+  } else if (now && now.status === 'connected') {
+    // Try again in an hour, not every minute.
+    db.prepare("UPDATE social_connections SET last_checked_at = datetime('now') WHERE id = ?").run(row.id);
+  }
+  const status = now ? now.status : 'disconnected';
+  return { ok: false, refreshed: false, status, code: out.code,
+    note: status === 'reconnect_needed' ? 'The login expired and could not be renewed. Connect the account again.'
+      : out.code === 'OAUTH_APP_NOT_CONFIGURED' ? 'Not renewed: the app ID and secret for this platform are missing. The account works until its login expires.'
+        : 'Not renewed. The account stays connected until its login expires.' };
+}
+function isVaultProvider(provider) {
+  const { OAUTH_PROVIDERS } = require('./channels/oauth-vault');
+  return Object.hasOwn(OAUTH_PROVIDERS, String(provider || ''));
+}
+
 async function refreshConnection(db, row, { key, fetchImpl = fetch, env = process.env, actorUserId } = {}) {
   const actor = actorUserId ?? row.connected_by ?? null;
+  if (isVaultProvider(row.provider)) return refreshVaultConnection(db, row, { key, fetchImpl, env, actor });
   const startSnap = row.access_token_enc === undefined || row.token_expires_at === undefined || row.refresh_token_enc === undefined
     ? db.prepare('SELECT refresh_token_enc, access_token_enc, token_expires_at FROM social_connections WHERE id = ?').get(row.id)
     : null;
@@ -928,6 +963,20 @@ async function testDirectConnection(platform, rawConfig, { fetchImpl = globalThi
   }
 }
 
+/* A valid bot token is not enough: the bot must be in the channel, or every post to it fails later. */
+async function telegramChannelProblem(cfg, fetchImpl) {
+  const botId = String(cfg.botToken).split(':')[0];
+  let data = null;
+  try {
+    const res = await fetchImpl(`https://api.telegram.org/bot${cfg.botToken}/getChatMember?${new URLSearchParams({ chat_id: String(cfg.chatId), user_id: botId })}`,
+      { redirect: 'error', signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
+    data = JSON.parse(await readTextCapped(res));
+  } catch { return 'Telegram did not answer when asked about the channel. Try again.'; }
+  if (/chat not found/i.test(String(data?.description || ''))) return 'Telegram cannot find this channel. Check the @username or chat ID, and add the bot to the channel.';
+  if (!data?.ok || ['left', 'kicked'].includes(data.result?.status)) return 'The bot is not an admin of this channel. Add it as an admin in Telegram, then try again.';
+  return null;
+}
+
 function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl, wsFactory, transport, allowDirectToken } = {}) {
   const workspaceFor = (req, res, minRole = 'viewer') => {
     // Cycle 6 (206): rasta wala id pehle, body/query usay badal nahi sakte
@@ -1498,9 +1547,10 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
     });
   });
 
-  app.post('/api/connections/direct', requireAuth, (req, res) => {
+  app.post('/api/connections/direct', requireAuth, asyncRoute(async (req, res) => {
     if (!queryKeysOk(req, [])) return badQuery(res);
-    if (unknownBody(req.body, ['platform', 'handle', 'config', 'workspace_id'])) {
+    if (unknownBody(req.body, ['platform', 'handle', 'config', 'workspace_id', 'check'])
+        || (req.body.check !== undefined && typeof req.body.check !== 'boolean')) {
       return res.status(400).json({ error: 'Unknown field' });
     }
     const ctx = workspaceFor(req, res, 'admin');
@@ -1531,6 +1581,24 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
       });
     }
     if (!key) return res.status(500).json({ error: 'Encryption key is not configured on this server.' });
+    let detail = '';
+    if (req.body.check) {
+      // Ask the platform first, so nothing is shown as connected with a key it refuses.
+      const tested = await testDirectConnection(platform, validation.normalized, {
+        fetchImpl: fetchImpl || globalThis.fetch, lookupImpl, wsFactory, transport,
+      });
+      const problem = tested.ok && directSlug === 'telegram'
+        ? await telegramChannelProblem(validation.normalized, fetchImpl || globalThis.fetch) : null;
+      if (!sessionStillActive(req)) return res.status(401).json({ error: 'Your session has ended, log in again' });
+      const roleNow = memberRole(db, ctx.ws.id, req.userId);
+      if (!roleNow || ROLE_RANK[roleNow] < ROLE_RANK.admin) {
+        return res.status(403).json({ error: 'You do not have permission to do this in this workspace' });
+      }
+      if (!tested.ok || problem) {
+        return res.status(422).json({ ok: false, code: problem ? 'channel_not_ready' : tested.code || 'upstream_error', error: problem || tested.error });
+      }
+      detail = tested.detail || '';
+    }
     const encrypted = encryptToken(JSON.stringify(validation.normalized), key);
     let existing = null;
     let connId;
@@ -1567,8 +1635,8 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
       throw txErr;
     }
     const saved = db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(connId);
-    res.status(existing ? 200 : 201).json({ ok: true, connection: publicDirectConnection(saved) });
-  });
+    res.status(existing ? 200 : 201).json({ ok: true, ...(detail ? { checked: true, detail } : {}), connection: publicDirectConnection(saved) });
+  }));
 
   app.patch('/api/connections/direct/:id', requireAuth, (req, res) => {
     if (!queryKeysOk(req, [])) return badQuery(res);

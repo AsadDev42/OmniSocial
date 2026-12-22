@@ -15,6 +15,9 @@
   var get = function (k, d) { try { var v = JSON.parse(ls.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   var put = function (k, v) { try { ls.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 
+  /* The app saves the kinds caption, hook and cta as "template", and "hashtags" as "hashtag" */
+  var customKind = function (v) { v = String(v); return /^hashtag/.test(v) ? "hashtag" : /^(caption|hook|cta)$/.test(v) ? "template" : v; };
+
   /* how each key identifies one of its records */
   var ID = {
     "sm-posts": function (x) { return String(x.id); },
@@ -23,7 +26,7 @@
     "sm-competitors": function (x) { return String(x.id); },
     "sm-assignees": function (x) { return String(x.id); },
     "sm-bio": function (x) { return x.name + "|" + x.url; },
-    "sm-custom": function (x) { return x.kind + "|" + x.name; },
+    "sm-custom": function (x) { return customKind(x.kind) + "|" + x.name; },
     "sm-media": function (x) { return x.name + "|" + x.url; },
     "sm-stats": function (x) { return [x.date, x.platform, x.account].join("|"); },
     "sm-ai-chats": function (x) { return String(x.id); },
@@ -37,33 +40,103 @@
     "sm-media-library": function (x) { return String(x.id); }
   };
 
+  /* The words a person would change to make a sample record their own. A record whose words changed is theirs and stays. */
+  var txt = function (v) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim(); };
+  var WORDS = {
+    "sm-posts": function (x) { return txt(x.text); },
+    "sm-inbox": function (x) { return txt(x.message); },
+    "sm-outreach": function (x) { return txt(x.brand) + "|" + txt(x.website_issue); },
+    "sm-competitors": function (x) { return txt(x.name); },
+    "sm-assignees": function (x) { return txt(x.name) + "|" + txt(x.email); },
+    "sm-contacts": function (x) { return [txt(x.name), txt(x.email), txt(x.phone)].join("|"); },
+    "sm-campaigns": function (x) { return [txt(x.name), txt(x.headline), txt(x.copy)].join("|"); },
+    "sm-wa-saved-replies": function (x) { return txt(x.body); },
+    "sm-ideas": function (x) { return txt(x.title) + "|" + txt(x.notes); },
+    "sm-signatures": function (x) { return txt(x.body); },
+    "sm-custom": function (x) { return txt(x.content); },
+    "sm-sites": function (x) {
+      return txt(x.name) + "|" + (Array.isArray(x.pages) ? x.pages : []).map(function (p) {
+        return txt(p.title) + ":" + (Array.isArray(p.blocks) ? p.blocks : []).map(function (b) { return [txt(b.heading), txt(b.body), txt(b.cta)].join("~"); }).join("^");
+      }).join("|");
+    }
+  };
+  var hash = function (t) { var h = 5381; for (var i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+
+  /* Goes through the sample records that are still here. drop(record, key) is asked only for those the user did not rewrite. */
+  function eachSample(m, visit) {
+    Object.keys(m.ids).forEach(function (k) {
+      var list = get(k, null), mine = {}, sig = (m.sig && m.sig[k]) || {};
+      if (!Array.isArray(list) || !ID[k]) return;
+      m.ids[k].forEach(function (i) { mine[k === "sm-custom" ? String(i).replace(/^[^|]*/, customKind) : i] = 1; });
+      visit(k, list, function (x) {
+        if (!x || typeof x !== "object") return "own";
+        var id = ID[k](x);
+        if (!mine[id]) return "own";
+        return WORDS[k] && sig[id] && sig[id] !== hash(WORDS[k](x)) ? "edited" : "sample";
+      });
+    });
+  }
+
   function clearDemo() {
     var m = get(MANIFEST, null);
     if (!m || !m.ids) return 0;
     var removed = 0;
-    Object.keys(m.ids).forEach(function (k) {
-      var list = get(k, null), mine = {};
-      if (!Array.isArray(list)) return;
-      m.ids[k].forEach(function (i) { mine[i] = 1; });
-      var keep = list.filter(function (x) { return !(x && ID[k] && mine[ID[k](x)]); });
+    eachSample(m, function (k, list, kind) {
+      var keep = list.filter(function (x) { return kind(x) !== "sample"; });
       removed += list.length - keep.length;
       if (keep.length) put(k, keep); else ls.removeItem(k);
     });
+    /* What the app noted about the sample conversations goes too; notes on the user's own conversations stay */
+    var meta = get("sm-wa-thread-meta", null), wa = m.ids["sm-wa-local-threads"] || [];
+    if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+      Object.keys(meta).forEach(function (k) { if (wa.some(function (id) { return k === id || k.slice(-id.length - 1) === ":" + id; })) delete meta[k]; });
+      if (Object.keys(meta).length) put("sm-wa-thread-meta", meta); else ls.removeItem("sm-wa-thread-meta");
+    }
+    var cm = get("sm-competitors-meta", null);
+    if (cm && cm.niche === NICHE) ls.removeItem("sm-competitors-meta");
     ls.removeItem(MANIFEST);
-    ls.removeItem("sm-competitors-meta");
-    ls.removeItem("sm-wa-thread-meta");
     return removed;
+  }
+  var NICHE = "Creative & Video Agency";
+  var NAMES = { "sm-posts": ["post", "posts"], "sm-inbox": ["message or comment", "messages and comments"], "sm-wa-local-threads": ["WhatsApp chat", "WhatsApp chats"],
+    "sm-contacts": ["contact", "contacts"], "sm-outreach": ["brand", "brands"], "sm-stats": ["analytics record", "analytics records"], "sm-sites": ["site", "sites"],
+    "sm-campaigns": ["campaign", "campaigns"], "sm-competitors": ["competitor", "competitors"], "sm-assignees": ["team member", "team members"] };
+  /* What is sample data right now, in words, and how many sample records the user has made their own */
+  function summary() {
+    var m = get(MANIFEST, null), parts = [], other = 0, edited = 0, total = 0;
+    if (m && m.ids) eachSample(m, function (k, list, kind) {
+      var n = 0;
+      list.forEach(function (x) { var t = kind(x); if (t === "sample") n++; else if (t === "edited") edited++; });
+      total += n;
+      if (!n) return;
+      if (NAMES[k]) parts.push(n + " " + NAMES[k][n === 1 ? 0 : 1]); else other += n;
+    });
+    if (other) parts.push(other + (other === 1 ? " saved item" : " saved items"));
+    return { total: total, edited: edited, text: parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts.join("") };
+  }
+  /* No sample data wanted: remember it, and stop the pages from showing a made-up example instead */
+  function turnOff() {
+    try {
+      ls.setItem(OFF, "1");
+      if (ls.getItem("sm-wa-local-threads") === null) ls.setItem("sm-wa-local-threads", "[]");
+    } catch (e) {}
   }
   window.OmniDemoData = {
     active: function () { return !!get(MANIFEST, null); },
-    clear: function () { var n = clearDemo(); try { ls.setItem(OFF, "1"); } catch (e) {} return n; },
+    off: function () { try { return ls.getItem(OFF) === "1"; } catch (e) { return false; } },
+    summary: summary,
+    clear: function () { var n = clearDemo(); turnOff(); return n; },
     restore: function () { try { ls.removeItem(OFF); } catch (e) {} return false; }
   };
+  /* "Clear all data" in Settings also wipes the note that sample data is not wanted. Put it back, or the next start fills the app again. */
+  var clearing = false;
+  document.addEventListener("click", function (e) { if (e.target && e.target.id === "reset-data-btn") clearing = true; }, true);
+  window.addEventListener("pagehide", function () { if (clearing && !get(MANIFEST, null)) turnOff(); });
 
   var q = "";
   try { q = new URLSearchParams(location.search).get("demo") || ""; } catch (e) {}
-  if (q === "0") { try { ls.setItem(OFF, "1"); } catch (e) {} return; }
-  if (q === "reset") { clearDemo(); try { ls.setItem(OFF, "1"); } catch (e) {} return; }
+  if (q === "0") { turnOff(); return; }
+  if (q === "reset") { clearDemo(); turnOff(); return; }
   if (ls.getItem(OFF) === "1" && q !== "1") return;
   if (get(MANIFEST, null)) return;
   var be = get("sm-backend", null);
@@ -85,11 +158,14 @@
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   };
   var ago = function (h) { return new Date(now - h * 3600000).toISOString(); };
-  var ids = {};
+  var ids = {}, sig = {};
   var seed = function (key, list) {
     var have = get(key, []);
     ids[key] = list.map(function (x) { return ID[key](x); });
-    put(key, Array.isArray(have) && have.length ? have.concat(list) : list); /* never overwrite records the user added */
+    if (WORDS[key]) { sig[key] = {}; list.forEach(function (x) { sig[key][ID[key](x)] = hash(WORDS[key](x)); }); }
+    /* never overwrite records the user added, nor a sample the user made their own */
+    var here = {}; if (Array.isArray(have)) have.forEach(function (x) { if (x) here[ID[key](x)] = 1; });
+    put(key, Array.isArray(have) && have.length ? have.concat(list.filter(function (x) { return !here[ID[key](x)]; })) : list);
   };
   var NID = 7770000000000; /* numeric ids: the app keeps ids as numbers */
   var nid = function () { return ++NID; };
@@ -123,10 +199,16 @@
     ["Instagram", "posted", -10, "19:00", "A day in the studio: from raw footage to a published reel.", "mhira"],
     ["LinkedIn Profile", "posted", -13, "09:00", "Three things clients ask for in every first call, and how we answer them.", "musman"]
   ];
+  /* One posted reel answers comments with a private message, so Comment to DM has something to show */
+  var DM_POST = "Behind the scenes: editing a 40 minute interview into a 60 second reel.";
+  var DM_RULE = { on: true, match: "word", words: "GUIDE", message: "Hi {{username}}, here is the guide you asked for.",
+    link: "https://example.com/guide", reply: "Thanks, I'll message you the guide.", siteId: "" };
   seed("sm-posts", P.map(function (p, i) {
-    return { id: nid(), order: i + 1, platform: p[0], account: "", date: isoDay(p[2]), time: p[3], status: p[1], text: p[4], media: "",
+    var post = { id: nid(), order: i + 1, platform: p[0], account: "", date: isoDay(p[2]), time: p[3], status: p[1], text: p[4], media: "",
       comment: "", recycle: 0, workspace_id: null, workspace_name: "", variants: {}, post_type: "post", timezone: "Asia/Karachi",
       assignee: p[5], history: [] };
+    if (p[4] === DM_POST) { post.account = "@pixel_2tech"; post.dm = DM_RULE; }
+    return post;
   }));
 
   /* ---- inbox: direct messages and, per platform, comments on that platform's own posts ---- */
@@ -174,6 +256,11 @@
     "Which app do you use for those transitions?": "Premiere Pro, all built from adjustment layers. Part 2 is coming.",
     "Timestamp 4:30 saved me hours. Thank you.": "Glad it helped, Bilal. Next one covers captions."
   };
+  var DM_COMMENTS = [["studio.noor", "GUIDE please, this is exactly what I need.", 0], ["haris.cuts", "Guide! Saving this for my next interview edit.", -1],
+    ["ayesha.reels", "How many cameras did you use for this one?", -1]].map(function (c, i) {
+    return { id: 7770000900001 + i, platform: "Instagram", account: "@pixel_2tech", sender: c[0], message: c[1], kind: "comment", reply: "", status: "new",
+      received_at: isoDay(c[2]), post: DM_POST };
+  });
   seed("sm-inbox", I.map(function (m) {
     var x = { id: nid(), platform: m[0], account: m[1], sender: m[2], message: m[3], kind: m[4],
       reply: m[5] === "replied" ? (REPLIES[m[3]] || "Thanks for reaching out. I have sent the details to your inbox.") : "",
@@ -181,7 +268,7 @@
     if (m[7]) x.post = m[7];
     if (RX[m[3]]) x.reaction = RX[m[3]];
     return x;
-  }));
+  }).concat(DM_COMMENTS));
 
   /* ---- brand outreach ---- */
   var O = [
@@ -257,9 +344,9 @@
   ]);
 
   /* ---- contacts (CRM) ---- */
-  var C = function (id, name, email, phone, handle, channel, source, stage, deal, tags, owner, daysAgo, timeline) {
+  var C = function (id, name, email, phone, handle, channel, source, stage, deal, tags, owner, daysAgo, timeline, campaign) {
     return { id: id, name: name, email: email, phone: phone, handle: handle, channel: channel, source: source, stage: stage,
-      optedOut: stage === "opted_out", dealValue: deal, utmSource: "", utmCampaign: "", funnelName: "", tags: tags, owner: owner,
+      optedOut: stage === "opted_out", dealValue: deal, utmSource: campaign ? "meta" : "", utmCampaign: campaign || "", funnelName: "", tags: tags, owner: owner,
       createdAt: ago(daysAgo * 24), updatedAt: ago(Math.max(1, daysAgo - 2) * 24 - 5),
       timeline: timeline.map(function (t, i) { return { at: ago(Math.max(1, daysAgo - i * 2) * 24 - 5), source: t[0], text: t[1] }; }) };
   };
@@ -269,13 +356,21 @@
     C("c-kolachi-coffee", "Kolachi Coffee Roasters", "hello@kolachicoffee.pk", "+92 300 8889900", "@kolachicoffee", "Instagram", "Brand outreach", "customer", 2400, ["outreach"], "Hira Malik", 21, [["Outreach", "Replied to first message"], ["Manual", "Retainer signed"]]),
     C("c-zameen-fitness", "Zameen Fitness", "team@zameenfit.pk", "", "@zameenfitness", "Instagram", "Brand outreach", "proposal", 1200, ["outreach", "proposal"], "Owner", 6, [["Outreach", "Asked for a sample reel and pricing"]]),
     C("c-nadia-qureshi", "Nadia Qureshi", "", "+92 333 2223344", "", "WhatsApp Business", "WhatsApp Inbox", "lead", null, ["wedding"], "", 1, [["WhatsApp", "Asked about wedding highlights"]]),
-    C("c-iqra-academy", "Iqra Academy", "admin@iqra.example", "+92 345 1112233", "", "Website / Funnel", "Lead Magnet Funnel", "lead", 900, ["course"], "Usman Tariq", 3, [["Funnel", "Downloaded the content checklist"]]),
-    C("c-noor-fatima", "Noor Fatima", "noor@example.com", "", "", "Website / Funnel", "Lead Magnet Funnel", "opted_out", null, [], "", 12, [["Manual", "Replied STOP"]])
+    C("c-iqra-academy", "Iqra Academy", "admin@iqra.example", "+92 345 1112233", "", "Website / Funnel", "Lead Magnet Funnel", "lead", 900, ["course"], "Usman Tariq", 3, [["Funnel", "Downloaded the content checklist"]], "q1-lead-offer"),
+    C("c-noor-fatima", "Noor Fatima", "noor@example.com", "", "", "Website / Funnel", "Lead Magnet Funnel", "opted_out", null, [], "", 12, [["Manual", "Replied STOP"]], "q1-lead-offer")
   ]);
 
   /* ---- campaigns ---- */
   seed("sm-campaigns", [
-    { id: "cmp-q1-lead-offer", name: "Q1 lead offer", status: "approved", channel: "Meta Ads (IG & FB)", objective: "Lead Generation", funnelId: "site-lead-funnel", funnelName: "Lead magnet funnel", destinationUrl: "", currency: "USD", dailyBudget: 25, audience: "Founders 24-45, English", headline: "Get 12 reels edited every month", copy: "Flat pricing, 48 hour turnaround.", cta: "Book now", spend: 180.5, clicks: 412, leads: 19, createdAt: ago(24 * 18), approvedAt: ago(24 * 17) },
+    { id: "cmp-q1-lead-offer", name: "Q1 lead offer", status: "running", channel: "Meta Ads (IG & FB)", objective: "Lead Generation", goal: "leads", platforms: ["meta"], funnelId: "site-lead-funnel", funnelName: "Lead magnet funnel", destinationUrl: "", utmCampaign: "q1-lead-offer", currency: "USD", budgetType: "daily", budget: 25, dailyBudget: 25, startDate: isoDay(-12), endDate: isoDay(16), audience: "Founders who post on Instagram but have no editor", places: "Lahore, Karachi, Dubai", ages: "24-45", headline: "Get 12 reels edited every month", copy: "Flat pricing, 48 hour turnaround.", cta: "Book now", spend: null, clicks: null, leads: null, checks: { page: true, payment: true }, createdAt: ago(24 * 18), approvedAt: ago(24 * 13), launchedAt: isoDay(-12),
+      ads: [
+        { id: "ad-price", name: "Flat price", copy: "Flat pricing, 48 hour turnaround.", headline: "Get 12 reels edited every month", cta: "Book now", src: "", fileName: "" },
+        { id: "ad-checklist", name: "Free checklist", copy: "Not sure what to post? Take our 30 day checklist. It is free.", headline: "A month of post ideas", cta: "Download", src: "", fileName: "" }],
+      log: [
+        { id: "res-1", date: isoDay(-9), adId: "ad-price", platform: "meta", spend: 46, reach: 5200, clicks: 88, leads: 3, sales: 0 },
+        { id: "res-2", date: isoDay(-9), adId: "ad-checklist", platform: "meta", spend: 41.5, reach: 6100, clicks: 131, leads: 7, sales: 0 },
+        { id: "res-3", date: isoDay(-3), adId: "ad-price", platform: "meta", spend: 49, reach: 5600, clicks: 79, leads: 2, sales: 750 },
+        { id: "res-4", date: isoDay(-3), adId: "ad-checklist", platform: "meta", spend: 44, reach: 6400, clicks: 114, leads: 7, sales: 0 }] },
     { id: "cmp-winter-promo", name: "Winter promo (PKR)", status: "pending_approval", channel: "TikTok Ads", objective: "Website Traffic", funnelId: "", funnelName: "", destinationUrl: "https://pixel2tech.com/winter", currency: "PKR", dailyBudget: 3000, audience: "Lahore and Karachi, 18-34", headline: "Winter content bundle", copy: "", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 5) },
     { id: "cmp-brand-awareness", name: "Studio introduction", status: "draft", channel: "Multi-Channel", objective: "Brand Awareness", funnelId: "", funnelName: "", destinationUrl: "", currency: "AED", dailyBudget: 50, audience: "", headline: "Meet the studio", copy: "Short-form video for agencies.", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 2) }
   ]);
@@ -340,7 +435,7 @@
     return { id: nid(), name: k[0], platform: k[1], handle: k[2], url: k[3], followers: k[4], cadence: k[5], format: k[6],
       topHookNote: k[7], contentPillars: k[8], source: "Manual public note", checkedAt: isoDay(-3) };
   }));
-  put("sm-competitors-meta", { niche: "Creative & Video Agency", dismissed: ["sug-ig-edit", "sug-li-agency", "sug-tt-creator"] });
+  put("sm-competitors-meta", { niche: NICHE, dismissed: ["sug-ig-edit", "sug-li-agency", "sug-tt-creator"] });
 
   /* ---- ideas, signatures, saved media ---- */
   var iso = function (h) { return ago(h); };
@@ -365,40 +460,68 @@
   ]);
 
   try { ls.removeItem(OFF); } catch (e) {}
-  put(MANIFEST, { at: new Date(now).toISOString(), ids: ids });
+  put(MANIFEST, { at: new Date(now).toISOString(), ids: ids, sig: sig });
   try { ls.setItem("sm-demo-toast", "1"); } catch (e) {}
   try { if (q === "1" && history.replaceState) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
 })();
 
-/* Settings > Starter data: remove or bring back the starter workspace */
+/* Say once that this is sample data, and keep a card in Settings that removes or loads it */
 (function () {
   "use strict";
   var D = window.OmniDemoData;
   if (!D) return;
+  function signedIn() { try { var b = JSON.parse(localStorage.getItem("sm-backend")); return !!(b && (b.url || b.email)); } catch (e) { return false; } }
+  function load() { D.restore(); location.search = "?demo=1"; }
+  function remove() {
+    var s = D.summary();
+    var msg = "This workspace shows sample data so you can look around: " + (s.text || "nothing is left of it") + ". Remove it? Anything you added yourself stays"
+      + (s.edited ? ", and so " + (s.edited === 1 ? "does the 1 sample you rewrote." : "do the " + s.edited + " samples you rewrote.") : ".");
+    askConfirm(msg, { okLabel: "Remove sample data" }).then(function (yes) {
+      if (!yes) return;
+      D.clear();
+      try { sessionStorage.setItem("sm-demo-removed", "1"); } catch (e) {}
+      location.reload();
+    });
+  }
   function paint() {
+    var on = D.active();
     var sec = document.getElementById("s-settings");
     if (!sec || document.getElementById("starter-data-card")) return;
-    var on = D.active(), card = document.createElement("div");
+    var card = document.createElement("div");
     card.className = "panel"; card.id = "starter-data-card";
-    var h = document.createElement("h3"); h.textContent = "Starter data";
+    var h = document.createElement("h3"); h.textContent = "Sample data";
     var p = document.createElement("p"); p.className = "hintline";
     p.textContent = on
-      ? "This workspace was filled with sample posts, messages, analytics and contacts so every page has something to show. Remove them when you are ready to use your own. Anything you added yourself stays."
-      : "Sample posts, messages, analytics and contacts are not loaded. Load them to see every page filled in.";
-    var b = document.createElement("button"); b.type = "button"; b.className = on ? "ghost" : "btn"; b.id = "starter-data-btn";
-    b.textContent = on ? "Remove starter data" : "Load starter data";
-    b.addEventListener("click", function () {
-      if (on) { D.clear(); location.reload(); }
-      else { D.restore(); location.search = "?demo=1"; }
-    });
-    card.appendChild(h); card.appendChild(p); card.appendChild(b); sec.appendChild(card);
+      ? "This workspace shows sample data so no page opens empty: " + D.summary().text + ". Remove it when you are ready to use your own. Anything you added yourself stays."
+      : signedIn() ? "Sample data is off while you are connected to a server, so it never mixes with your team's work."
+      : "Sample data is off. Load it to see every page filled in. It is added next to your own work and can be removed again.";
+    card.appendChild(h); card.appendChild(p);
+    if (on || !signedIn()) {
+      var b = document.createElement("button"); b.type = "button"; b.className = on ? "ghost" : "btn"; b.id = "starter-data-btn";
+      b.textContent = on ? "Remove sample data" : "Load sample data";
+      b.addEventListener("click", on ? remove : load);
+      card.appendChild(b);
+    }
+    sec.appendChild(card);
   }
   function toastOnce() {
+    if (typeof window.toast !== "function") return;
     try {
+      if (sessionStorage.getItem("sm-demo-removed") === "1") {
+        sessionStorage.removeItem("sm-demo-removed");
+        window.toast("Sample data removed. The app is yours now.", load);
+        return;
+      }
       if (localStorage.getItem("sm-demo-toast") !== "1") return;
       localStorage.removeItem("sm-demo-toast");
-      if (typeof window.toast === "function") window.toast("Sample workspace loaded. Remove it any time in Settings, Starter data.");
+      window.toast("You are looking at sample data. Remove it in Settings, Privacy and data.");
     } catch (e) {}
   }
+  document.addEventListener("DOMContentLoaded", function () {
+    /* Accounts and Analytics show an example of their own when they are empty. Not for someone who turned samples off. */
+    if (!D.off()) return;
+    try { accDemo = false; if (currentSection === "accounts") renderAccounts(); } catch (e) {}
+    try { anSample = false; if (currentSection === "analytics") renderStats(); } catch (e) {}
+  });
   window.addEventListener("load", function () { paint(); setTimeout(toastOnce, 900); });
 })();

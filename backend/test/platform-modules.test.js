@@ -38,7 +38,7 @@ const WIRED_JS = ['whatsapp-inbox.js', 'contacts-crm.js', 'campaigns-ai.js', 'si
 const WIRED_CSS = ['modules.css'];
 const WIRED_SECTIONS = [
   { id: 'contacts', icon: 'user-check', label: 'Contacts' },
-  { id: 'campaigns', icon: 'megaphone', label: 'Campaigns & AI' },
+  { id: 'campaigns', icon: 'megaphone', label: 'Ads & Campaigns' },
   { id: 'sites', icon: 'globe', label: 'Sites & Funnels' },
 ];
 const PENDING_JS = ALL_MODULE_JS_WITH_WA.filter((f) => !WIRED_JS.includes(f));

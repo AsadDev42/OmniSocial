@@ -1,0 +1,126 @@
+/* Movement. One curve, two lengths, transform and opacity. Lists, tabs and page changes are in motion.js. */
+:root{
+  --m-ease:cubic-bezier(.22,1,.36,1);--m-small:140ms;--m-panel:200ms;
+  --spring:var(--m-ease); /* the older layers use this name for a curve that overshot */
+}
+
+/* The page keeps its width when one page is long enough to scroll and the next one is not */
+html{scrollbar-gutter:stable}
+
+/* Dialogs: in and out. The page behind can be used as soon as the dialog is closed. */
+dialog{
+  position:fixed;opacity:0;transform:translateY(8px) scale(.985);pointer-events:none;
+  transition:opacity var(--m-small) var(--m-ease),transform var(--m-small) var(--m-ease),
+    overlay var(--m-small) allow-discrete,display var(--m-small) allow-discrete;
+}
+dialog[open]{opacity:1;transform:none;pointer-events:auto;animation:none!important;transition-duration:var(--m-panel)}
+dialog::backdrop{
+  opacity:0;pointer-events:none;
+  transition:opacity var(--m-small) var(--m-ease),overlay var(--m-small) allow-discrete,display var(--m-small) allow-discrete;
+}
+dialog[open]::backdrop{opacity:1;pointer-events:auto;animation:none!important;transition-duration:var(--m-panel)}
+@starting-style{
+  dialog[open]{opacity:0;transform:translateY(8px) scale(.985)}
+  dialog[open]::backdrop{opacity:0}
+}
+/* These get part of their layout only while open. They keep it on the way out. */
+dialog.cmd#cmd,dialog#more-sheet{flex-direction:column}
+dialog#more-sheet{overflow:hidden}
+dialog.acc-pop{margin:auto;inset:0}
+@media(max-width:560px){dialog.acc-pop{margin:auto 0 0}}
+/* Sheets on a phone come from the bottom edge */
+@media(max-width:560px){
+  dialog.acc-pop{transform:translateY(40px)}
+  @starting-style{dialog.acc-pop[open]{opacity:0;transform:translateY(40px)}}
+}
+@media(max-width:760px){
+  dialog#more-sheet{transform:translateY(40px)}
+  dialog#more-sheet[open]{transform:none}
+  @starting-style{dialog#more-sheet[open]{opacity:0;transform:translateY(40px)}}
+}
+
+/* Menus and small panels that open from a button */
+:is(.more-menu,.notif-panel,.platform-dd-panel,.profile-pop,.dp-pop,[role="menu"]){
+  animation:none!important;
+  transition:opacity var(--m-small) var(--m-ease),transform var(--m-small) var(--m-ease),display var(--m-small) allow-discrete;
+}
+:is(.more-menu,.notif-panel,.platform-dd-panel,.profile-pop,.dp-pop,[role="menu"])[hidden]{
+  opacity:0;transform:translateY(-4px);pointer-events:none;transition-duration:100ms;
+}
+@starting-style{
+  :is(.more-menu,.notif-panel,.platform-dd-panel,.profile-pop,.dp-pop,[role="menu"]):not([hidden]){opacity:0;transform:translateY(-4px)}
+}
+#platform-dd-btn svg{transition:transform var(--m-small) var(--m-ease)}
+#platform-dd-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+
+/* Details: motion.js marks one while a person opens or closes it. Elsewhere it opens at once. */
+@supports (interpolate-size:allow-keywords) and selector(::details-content){
+  details:not([open])::details-content{block-size:0;opacity:0}
+  details[data-m-details]{interpolate-size:allow-keywords}
+  details[data-m-details]::details-content{
+    transition:block-size var(--m-panel) var(--m-ease),opacity var(--m-panel) var(--m-ease),content-visibility var(--m-panel) allow-discrete;
+  }
+  details[data-m-details="flow"]::details-content{overflow:clip}
+  details[data-m-details="menu"]::details-content{transition-duration:var(--m-small)}
+}
+/* This one is a menu only while open. It keeps its place and look on the way out. */
+#s-whatsapp .wa-thread-more[data-m-details]>.wa-thread-options{
+  position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:220px;padding:12px;display:grid;gap:10px;
+  border-radius:14px;border:1px solid var(--wt-line);background:var(--wt-surf);box-shadow:0 12px 32px rgba(23,20,31,.18);
+}
+
+/* Toast */
+#toast{transition:opacity var(--m-panel) var(--m-ease),transform var(--m-panel) var(--m-ease),visibility var(--m-panel)}
+#toast.show{animation:none!important}
+
+/* A row that was just removed, on its way out */
+.m-ghost{position:absolute!important;margin:0!important;box-sizing:border-box!important;pointer-events:none!important;z-index:0}
+.m-ghost .more-menu{display:none!important}
+
+/* The marker while it glides from the old tab to the new one */
+[data-m-still]{transition:none!important}
+[data-m-glide]{position:relative;isolation:isolate;z-index:1;overflow:visible!important;background-color:transparent!important;border-color:transparent!important;box-shadow:none!important}
+[data-m-glide]::before{
+  content:""!important;position:absolute;inset:-1px;z-index:-1;box-sizing:border-box;transform-origin:0 0;pointer-events:none;
+  border:1px solid var(--m-line,transparent);border-radius:inherit;background:var(--m-bg,transparent);box-shadow:var(--m-shadow,none);
+}
+.tab-ind{transform-origin:0 0}
+
+/* Older layers animated the same things a second time, bounced, or ran on every page change */
+#cmd-list.cmd-in .cmd-item,#cmd-list.cmd-in .cmd-group,
+#accounts.acc-anim .acc-row,#accounts.acc-anim>.conn-group,#acc-dash .ad-kpi,
+.acc-pop-b.fresh .acc-pick,.chat-msg,
+input[type="checkbox"]:checked,input[type="radio"]:checked,
+.iconbtn:hover svg,.notif-btn .dot,.notif-badge{animation:none!important}
+.plat-pill.pop{animation:mSoft var(--m-small) var(--m-ease)}
+nav button .count.bump{animation:mSoft var(--m-panel) var(--m-ease)}
+.acc-pop-b.fresh{animation:mStep var(--m-panel) var(--m-ease)}
+@keyframes mSoft{from{opacity:.35}}
+@keyframes mStep{from{opacity:0;transform:translateX(12px)}}
+@media(hover:hover){
+  .item:hover .sup,.an-card:hover .sup,.item:hover .sup-ava,.notif-item:hover .sup-ava,.profilebtn:hover .sup-ava,
+  .chat-empty:hover .sup-ava,.iconbtn:hover svg,.themebtn:hover svg{transform:none}
+}
+
+.panel,.item,.an-card,.previewbox,.chat-shell,.chat-empty,:is(.item,.an-card,.panel,.chat-empty) .sup,.chat-plat-row .sup-plat{transition-timing-function:var(--m-ease)}
+
+/* A card that is picked up */
+.crm-deal-card.is-dragging{transition:box-shadow var(--m-small) var(--m-ease)}
+.item.dragover,.dragover,.is-dragover{transition:background-color var(--m-small) var(--m-ease),box-shadow var(--m-small) var(--m-ease)}
+
+/* The first loading dots breathe instead of bouncing */
+.wt-loader i{animation-name:mBreathe}
+@keyframes mBreathe{from{opacity:.35}to{opacity:1}}
+
+/* Settings can switch movement off for this app only */
+html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-motion="reduce"] *::after,html[data-motion="reduce"] ::backdrop,html[data-motion="reduce"] details::details-content{
+  animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important;
+}
+@media(prefers-reduced-motion:reduce){
+  ::backdrop,details::details-content{transition:none!important}
+}
+
+/* The WhatsApp heading keeps one height, so its tabs do not jump when the button next to it goes away */
+#s-whatsapp .wa-hub-head{min-block-size:44px}
+/* The Calendar date line stays on one line, so Month and Week do not move the buttons below it */
+@media(min-width:761px){#cal-title{max-inline-size:none}}

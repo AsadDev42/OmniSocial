@@ -18,6 +18,7 @@ const { memberRole } = require('../connect-team');
 const facebookPageAdapter = require('./adapters/facebook-page');
 const nativeInstagram = require('./adapters/instagram-standalone');
 const linkedInstagram = require('./adapters/instagram-fb');
+const { fetchOAuthAccounts, canIdentify } = require('./oauth-identity');
 const FACEBOOK_PAGE_ID = /^[1-9][0-9]{0,39}$/;
 const MESSENGER_SCOPES = new Set(['pages_messaging', 'pages_manage_metadata']);
 const LINKED_IG_INBOX_SCOPES = ['instagram_manage_messages', 'pages_manage_metadata', 'pages_messaging'];
@@ -316,7 +317,7 @@ const OAUTH_PROVIDERS = Object.freeze({
     scopeSeparator: ' ',
     multiAdd: true,
     tokenAuthMethod: 'body',
-    extraAuthParams: { access_type: 'offline', prompt: 'consent' },
+    extraAuthParams: { access_type: 'offline', prompt: 'select_account consent' },
     requiredScopes: [
       'https://www.googleapis.com/auth/youtube.upload',
       'https://www.googleapis.com/auth/youtube.readonly',
@@ -393,7 +394,7 @@ const OAUTH_PROVIDERS = Object.freeze({
     scopeSeparator: ' ',
     multiAdd: true,
     tokenAuthMethod: 'body',
-    extraAuthParams: { access_type: 'offline', prompt: 'consent' },
+    extraAuthParams: { access_type: 'offline', prompt: 'select_account consent' },
     requiredScopes: ['https://www.googleapis.com/auth/business.manage'],
   }),
   tumblr: Object.freeze({
@@ -551,6 +552,17 @@ const DEFAULT_PROVIDER_MIGRATIONS = Object.freeze({
   'instagram-standalone': ['instagram'],
   linkedin: ['linkedin-page'],
   'linkedin-page': ['linkedin'],
+});
+
+// The names the connect catalog asks for. The OMNI_OAUTH_ names above still win.
+const CATALOG_ENV = Object.freeze({
+  instagram: ['META_APP_ID', 'META_APP_SECRET'], facebook: ['META_APP_ID', 'META_APP_SECRET'],
+  threads: ['THREADS_APP_ID', 'THREADS_APP_SECRET'],
+  linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'], 'linkedin-page': ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
+  youtube: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'], gbp: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+  tiktok: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'], x: ['X_CLIENT_ID', 'X_CLIENT_SECRET'],
+  pinterest: ['PINTEREST_APP_ID', 'PINTEREST_APP_SECRET'], reddit: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'],
+  tumblr: ['TUMBLR_CONSUMER_KEY', 'TUMBLR_CONSUMER_SECRET'], twitch: ['TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET'],
 });
 
 const LEGACY_AGGREGATOR_PROVIDERS = new Set(['bulkpublish', 'upload-post', 'postfast', 'manual']);
@@ -859,7 +871,12 @@ function resolveServerEnvCredentials(provider, { env = process.env, adapters } =
       };
     }
   }
-  return null;
+  const [idName, secretName] = CATALOG_ENV[spec.id] || [];
+  const clientId = idName ? String(env[idName] || '').trim() : '';
+  const clientSecret = secretName ? String(env[secretName] || '').trim() : '';
+  return clientId && clientSecret
+    ? { source: 'server_env', provider: spec.id, clientId, clientSecret, redirectUri: '', scopesOverride: '', extraConfig: {}, appId: null }
+    : null;
 }
 
 function resolveOAuthCredentials(db, workspaceId, provider, { encryptionKey, env = process.env, adapters } = {}) {
@@ -1061,6 +1078,7 @@ function startOAuthFlow(db, {
   userId = null,
   provider,
   redirectUri = '',
+  defaultRedirectUri = '',
   scopes = null,
   reconnectConnectionId = null,
   clientConnectTokenId = null,
@@ -1068,6 +1086,7 @@ function startOAuthFlow(db, {
   customerId = null,
   returnUrl = '',
   facebookManagerReturn = false,
+  appReturn = false,
   facebookMessenger = false,
   instagramMessenger = false,
   instagramComments = false,
@@ -1088,12 +1107,12 @@ function startOAuthFlow(db, {
   if (!creds) {
     const primaryEnv = spec.envPrefixes[0] || spec.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
     throw makeError(
-      `OAuth app credentials are not configured for ${spec.label}. Configure workspace BYOK via POST /api/oauth-apps/byok or set OMNI_OAUTH_${primaryEnv}_CLIENT_ID and OMNI_OAUTH_${primaryEnv}_SECRET.`,
+      `${spec.label} is not set up yet. An owner or admin adds the app ID and secret under Connect accounts, or the server sets OMNI_OAUTH_${primaryEnv}_CLIENT_ID and OMNI_OAUTH_${primaryEnv}_CLIENT_SECRET.`,
       { status: 400, code: 'OAUTH_APP_NOT_CONFIGURED' }
     );
   }
 
-  const effectiveRedirect = String(redirectUri || creds.redirectUri || '').trim();
+  const effectiveRedirect = String(redirectUri || creds.redirectUri || defaultRedirectUri || '').trim();
   if (!effectiveRedirect || !isSafeRedirectUri(effectiveRedirect)) {
     throw makeError('A valid HTTPS or localhost redirect_uri is required to start OAuth.', {
       status: 400,
@@ -1157,6 +1176,7 @@ function startOAuthFlow(db, {
   const meta = {
     ...(customerId ? { customerId: String(customerId) } : {}),
     ...(returnUrl && isSafeRedirectUri(returnUrl) ? { returnUrl } : {}),
+    ...(appReturn && userId && !clientConnectTokenId ? { appReturn: true } : {}),
     ...(spec.id === 'facebook' && userId && facebookManagerReturn ? { facebookManagerReturn: true } : {}),
     ...(spec.id === 'instagram' && userId && facebookManagerReturn ? { instagramManagerReturn: true } : {}),
     ...(spec.id === 'instagram-standalone' && userId && !clientConnectTokenId && facebookManagerReturn ? { nativeInstagramManagerReturn: true } : {}),
@@ -1223,6 +1243,13 @@ function startOAuthFlow(db, {
   };
 }
 
+/* Only an address that was checked at the start (same app, signed-in admin) is ever used. */
+function stateReturnUrl(row) {
+  const meta = parseJsonSafe(row && row.meta_json, {});
+  return (meta.appReturn || meta.facebookManagerReturn || meta.instagramManagerReturn || meta.nativeInstagramManagerReturn)
+    && isSafeRedirectUri(meta.returnUrl) ? meta.returnUrl : null;
+}
+
 function consumeOAuthState(db, rawState, { expectedProvider = '', encryptionKey, now } = {}) {
   const state = typeof rawState === 'string' ? rawState.trim() : '';
   if (!state || state.length > 256 || CONTROL_CHARS_RE.test(state)) {
@@ -1233,13 +1260,14 @@ function consumeOAuthState(db, rawState, { expectedProvider = '', encryptionKey,
   if (!row) {
     return { ok: false, status: 400, code: 'STATE_INVALID', error: 'Unknown or invalid OAuth state parameter.' };
   }
+  const appReturnUrl = stateReturnUrl(row);
   if (row.consumed_at) {
-    return { ok: false, status: 409, code: 'STATE_REPLAYED', error: 'OAuth state has already been consumed (replay blocked).' };
+    return { ok: false, status: 409, code: 'STATE_REPLAYED', error: 'OAuth state has already been consumed (replay blocked).', appReturnUrl };
   }
   const nowDt = nowDate(now);
   const expMs = Date.parse(row.expires_at);
   if (!Number.isFinite(expMs) || expMs <= nowDt.getTime()) {
-    return { ok: false, status: 410, code: 'STATE_EXPIRED', error: 'OAuth state has expired (15-minute TTL). Start connection again.' };
+    return { ok: false, status: 410, code: 'STATE_EXPIRED', error: 'OAuth state has expired (15-minute TTL). Start connection again.', appReturnUrl };
   }
   if (expectedProvider) {
     const normExpected = normalizeOAuthProvider(expectedProvider);
@@ -1249,6 +1277,7 @@ function consumeOAuthState(db, rawState, { expectedProvider = '', encryptionKey,
         status: 400,
         code: 'STATE_PROVIDER_MISMATCH',
         error: `OAuth state belongs to ${row.provider}, not ${normExpected}.`,
+        appReturnUrl,
       };
     }
   }
@@ -1472,7 +1501,7 @@ async function normalizeInstagramLoginAccount(db, stateRow, exchanged, fetchImpl
     && existing.external_account_id === professionalId;
   if ((stateRow.meta?.targetProvider && stateRow.meta.targetProvider !== 'instagram-standalone')
       || matches.length > 1 || (stateRow.reconnect_connection_id && !existing)
-      || (existing && ((existing.provider !== 'instagram-standalone' && !explicitSameAccountMigration)
+      || (existing && !isEmptyRow(existing) && ((existing.provider !== 'instagram-standalone' && !explicitSameAccountMigration)
         || ![professionalId, appScopedId].includes(existing.external_account_id)
         || matches.some(row => row.id !== existing.id)))) {
     throw makeError('This Instagram authorization does not match the connection you selected. Keep the other login mode separate and reconnect the correct account.', {
@@ -1625,6 +1654,22 @@ function previewFacebookPageSelection(db, rawSelectionToken, options) {
   };
 }
 
+/* The same chooser for channels, blogs, Pages and places. Tokens stay on the server. */
+function previewAccountSelection(db, rawToken, { actorId, provider, ...options }) {
+  const pending = readPendingPageSelection(db, rawToken, { ...options, expectedProvider: provider, preview: true });
+  if (!pending || pending.userId !== actorId) {
+    throw makeError('Finish choosing accounts with the same login that started it.', { status: 403, code: 'SELECTION_ACTOR_MISMATCH' });
+  }
+  const spec = getProviderSpec(pending.provider);
+  return {
+    ok: true, provider: pending.provider, selection_expires_at: pending.expiresAt,
+    pages: (Array.isArray(pending.session.pages) ? pending.session.pages : []).map((p) => ({
+      external_account_id: String(p.external_account_id || p.id || ''), handle: String(p.handle || p.name || ''),
+      name: String(p.name || p.handle || ''), platform: spec.platform,
+    })),
+  };
+}
+
 // Facebook Login returns a user token. Only /me/accounts supplies Page tokens.
 async function discoverExactFacebookPages(db, spec, stateRow, exchanged, fetchImpl) {
   const adapter = typeof spec.adapter?.fetchPages === 'function' ? spec.adapter : facebookPageAdapter;
@@ -1692,12 +1737,16 @@ function assertLinkedInstagramActor(db, stateRow, now) {
   });
 }
 
+/* What Disconnect leaves behind: a name without a token or an identity. The next approval may use it again. */
+const isEmptyRow = (row) => !row.access_token_enc && !row.external_account_id && ['disconnected', 'pending'].includes(row.status);
+
 function linkedInstagramConnection(db, workspaceId, professionalId, handle) {
   const rows = db.prepare("SELECT * FROM social_connections WHERE workspace_id=? AND platform='Instagram'")
     .all(workspaceId);
   const matching = rows.filter(row => row.external_account_id === professionalId
     || normalizeHandle(row.handle) === normalizeHandle(handle));
   const existing = matching[0] || null;
+  if (matching.length === 1 && isEmptyRow(existing)) return existing;
   if (matching.length > 1 || (existing && (normalizeOAuthProvider(existing.provider) !== 'instagram'
     || existing.external_account_id !== professionalId))) {
     throw makeError('This account already has a different connection method or identity. Use its existing connection.', {
@@ -1830,7 +1879,30 @@ async function saveLinkedInstagramSelection(db, rawToken, selected, opts) {
   }
 }
 
-async function completeOAuthCallback(db, {
+async function completeOAuthCallback(db, options = {}) {
+  const back = { url: null };
+  try {
+    const result = await runOAuthCallback(db, options, back);
+    return back.url ? { ...result, app_return_url: back.url } : result;
+  } catch (err) {
+    if (back.url && err && typeof err === 'object') err.appReturnUrl = back.url;
+    throw err;
+  }
+}
+
+/* Words the platforms use when the person pressed Cancel. Anything else is a problem with the app's setup. */
+const DENIED_RE = /denied|cancel|declin|reject/i;
+
+function assertStillManager(db, stateRow) {
+  if (!stateRow.user_id || stateRow.client_connect_token_id) return;
+  if (!['owner', 'admin'].includes(memberRole(db, stateRow.workspace_id, stateRow.user_id))) {
+    throw makeError('You no longer have permission to connect accounts in this workspace.', {
+      status: 403, code: 'CONNECTION_FORBIDDEN',
+    });
+  }
+}
+
+async function runOAuthCallback(db, {
   provider,
   code,
   state,
@@ -1841,7 +1913,7 @@ async function completeOAuthCallback(db, {
   env = process.env,
   now,
   adapters,
-} = {}) {
+} = {}, back = {}) {
   const nowDt = nowDate(now);
   const spec = getProviderSpec(provider, { adapters });
   if (!spec) {
@@ -1853,16 +1925,18 @@ async function completeOAuthCallback(db, {
 
   const consumed = consumeOAuthState(db, state, { expectedProvider: spec.id, encryptionKey, now: nowDt });
   if (!consumed.ok) {
+    back.url = consumed.appReturnUrl || null;
     throw makeError(consumed.error, { status: consumed.status, code: consumed.code });
   }
   const { stateRow, codeVerifier } = consumed;
+  back.url = stateReturnUrl(stateRow);
 
   if (error) {
     const safeErr = String(errorDescription || error).slice(0, 200);
     writeAudit(db, stateRow.workspace_id, stateRow.user_id, 'oauth.callback_denied', spec.id, safeErr);
     throw makeError(`OAuth authorization denied by ${spec.label}: ${safeErr}`, {
       status: 400,
-      code: 'OAUTH_ACCESS_DENIED',
+      code: DENIED_RE.test(String(error)) ? 'OAUTH_ACCESS_DENIED' : 'OAUTH_PROVIDER_REFUSED',
     });
   }
 
@@ -1873,7 +1947,7 @@ async function completeOAuthCallback(db, {
 
   const creds = resolveOAuthCredentials(db, stateRow.workspace_id, spec.id, { encryptionKey, env, adapters });
   if (!creds) {
-    throw makeError(`OAuth app credentials are no longer configured for ${spec.id}.`, {
+    throw makeError(`The app ID and secret for ${spec.label} were removed. Add them again and connect once more.`, {
       status: 400,
       code: 'OAUTH_APP_NOT_CONFIGURED',
     });
@@ -1899,6 +1973,32 @@ async function completeOAuthCallback(db, {
     codeVerifier,
     fetchImpl,
   });
+
+  let accounts = [];
+  if (!['facebook', 'instagram', 'instagram-standalone'].includes(spec.id)) {
+    assertStillManager(db, stateRow);
+    if (!exchanged.pages && canIdentify(spec.id)
+        && (spec.multiAdd || stateRow.reconnect_connection_id || !exchanged.account.handle || !exchanged.account.externalAccountId)) {
+      accounts = await fetchOAuthAccounts(spec.id, {
+        accessToken: exchanged.accessToken, clientId: creds.clientId,
+        accountId: exchanged.account.externalAccountId, adapter: spec.adapter, fetchImpl,
+      });
+      assertStillManager(db, stateRow);
+      if (!spec.multiAdd && accounts[0]) {
+        exchanged.account = {
+          externalAccountId: accounts[0].id,
+          handle: exchanged.account.handle || accounts[0].handle,
+          customName: exchanged.account.customName || accounts[0].name || '',
+        };
+      }
+      // An approval nobody can name must not be saved under an invented name: the next one would replace it.
+      if (!accounts.length && !exchanged.account.handle && !exchanged.account.externalAccountId) {
+        throw makeError(`${spec.label} did not say which account was approved, so nothing was saved.`, {
+          status: 502, code: spec.multiAdd ? 'NO_ACCOUNTS_FOUND' : 'ACCOUNT_NOT_IDENTIFIED',
+        });
+      }
+    }
+  }
 
   let facebook = null;
   if (spec.id === 'facebook') {
@@ -2013,6 +2113,16 @@ async function completeOAuthCallback(db, {
         facebook_manager_return_url: facebookManagerReturnUrl,
       };
     }
+    if (accounts.length && existing.external_account_id && existing.provider === spec.id && targetSpec.id === spec.id) {
+      const same = accounts.find((a) => a.id === existing.external_account_id
+        || normalizeHandle(a.handle) === normalizeHandle(existing.handle));
+      if (!same) {
+        throw makeError('A different account was approved. The existing connection was not changed.', {
+          status: 409, code: 'ACCOUNT_MISMATCH',
+        });
+      }
+      exchanged.account.externalAccountId = same.id;
+    }
     const migration = existing.provider !== targetSpec.id
       ? migrateProviderInPlace(db, stateRow.workspace_id, existing.id, targetSpec.id, {
         accessToken: exchanged.accessToken,
@@ -2102,6 +2212,14 @@ async function completeOAuthCallback(db, {
         candidatePages = discovered;
       }
     }
+  }
+
+  if (!candidatePages?.length && spec.multiAdd && accounts.length > 1) {
+    candidatePages = accounts.map((a) => ({ external_account_id: a.id, handle: a.handle, name: a.name || a.handle }));
+  }
+  // One channel, blog or place: there is nothing to choose, so save it straight away.
+  if (!candidatePages?.length && accounts.length === 1) {
+    exchanged.account = { externalAccountId: accounts[0].id, handle: accounts[0].handle, customName: accounts[0].name || '' };
   }
 
   if (spec.multiAdd && Array.isArray(candidatePages) && candidatePages.length > 0) {
@@ -2277,10 +2395,18 @@ function saveProviderPages(db, workspaceId, provider, pages, opts = {}) {
 
     const findExisting = (item) => existingRows.find((r) => {
       if (r.platform !== item.platform) return false;
+      const sameName = normalizeHandle(r.handle) === item.handleNorm;
+      if (sameName && isEmptyRow(r)) return true;
       if (exactProvider) return normalizeOAuthProvider(r.provider) === spec.id && r.external_account_id === item.extId;
-      if (item.extId && r.external_account_id && r.external_account_id === item.extId) return true;
-      return normalizeHandle(r.handle) === item.handleNorm;
+      if (item.extId && r.external_account_id) return r.external_account_id === item.extId;
+      return sameName;
     });
+    // Two people can have the same name on LinkedIn. Keep both rows instead of replacing the first one.
+    for (const item of deduped) {
+      if (findExisting(item) || !existingRows.some((r) => r.platform === item.platform && normalizeHandle(r.handle) === item.handleNorm)) continue;
+      item.handle = `${item.handle.slice(0, 108)} (${item.extId.slice(-6)})`;
+      item.handleNorm = normalizeHandle(item.handle);
+    }
 
     // Check plan channel limit strictly against NEW net slots (re-selecting existing pages consumes 0 slots!)
     if (maxChannels !== null) {
@@ -3301,6 +3427,9 @@ function reconcilePostReleaseId(db, {
     `post:${post.id}`,
     `release_id=${cleanReleaseId}`
   );
+  require('../comment-dm').recordPostRelease(db, post.id, {
+    platform: post.platform, account: post.account, providerPostId: cleanReleaseId, userId, now: nowDate(now),
+  });
 
   const updated = db.prepare('SELECT id, platform, account, status, release_id, platform_meta, updated_at FROM posts WHERE id = ?').get(post.id);
   return {
@@ -3492,6 +3621,7 @@ module.exports = {
   consumePendingPageSelection,
   previewFacebookPageSelection,
   previewLinkedInstagramSelection,
+  previewAccountSelection,
   saveLinkedInstagramSelection,
   saveProviderPages,
   createClientConnectLink,

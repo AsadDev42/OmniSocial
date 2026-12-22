@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v109",
- "notes": "v109: Sites & Funnels opens on a map of sources, steps and stages, and people from Messages, Comments, WhatsApp and Outreach can join a funnel. WhatsApp tools now save and work. Messages and Comments stay separate with their own counts. Signed-in connections show the real reason when something is not set up. Phone, tablet and desktop layout fixes.",
+ "cache": "omnisocial-v110",
+ "notes": "v110: Comment to DM on new and posted posts, photos and videos on posts, Reply with AI, fuller Sites & Funnels, Settings that open one tab at a time, new Analytics charts and a steady side bar.",
  "released": "2026-12-23",
- "version": "109"
+ "version": "110"
 }

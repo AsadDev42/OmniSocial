@@ -698,6 +698,8 @@
           date.dateTime = entry.created_at;
           li.append(date);
         }
+        if (typeof window.keepCommentButton === "function" && plain(entry.text, 4000)) li.append(window.keepCommentButton({ platform: "Instagram",
+          account: plain(accountsById.get(connection)?.label, 80), sender: plain(entry.author_label, 120), message: plain(entry.text, 4000), post: row.label, at: entry.created_at }));
         return li;
       }));
       moreComments.hidden = !commentCursor;

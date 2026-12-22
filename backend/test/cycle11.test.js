@@ -196,7 +196,7 @@ test('Cycle11 298/303/304/305/309/310/311/312/319/320/321: tool, website aur SW 
   assert.ok(appJs.includes('charCount(text)>LIMITS[plat]'), 'bulk emoji ginati sahi hai');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /id="ask-link" target="_blank" rel="noopener noreferrer"/);
-  assert.ok(appJs.includes('href:setupUrl,okLabel:"Verify connection"'));
+  assert.ok(appJs.includes('location.assign(url)') && appJs.includes('applyConnectHash()'), 'the approval opens in the same tab and its result is read on the way back');
   assert.ok(!appJs.includes('window.open("about:blank"'), 'setup must not rely on an automatic popup');
   assert.ok(appJs.includes('completeList'), 'adhoori team list local post nahi urati');
   assert.ok(appJs.includes('dialog[open]'), 'modal khula ho to shortcut peeche nahi chalta');

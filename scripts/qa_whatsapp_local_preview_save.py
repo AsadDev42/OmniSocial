@@ -29,9 +29,7 @@ with sync_playwright() as pw:
         page.set_default_timeout(5000)
         loc = page.locator
         sample = page.get_by_role("button", name="Sample inquiry", exact=False)
-        page.goto("http://127.0.0.1/#whatsapp")
-        loc("#entry-manual").click()
-        loc("#wa-inbox-local-btn").click()
+        page.goto("http://127.0.0.1/?demo=0#whatsapp")  # Without a sign-in the page opens the chats on this device.
         sample.click()
 
         reply = loc("#wa-reply-text")
@@ -41,8 +39,8 @@ with sync_playwright() as pw:
         meter = loc("#wa-meter-wrap")
         failure = loc("#wa-draft-save-error")
         reply.fill("Earlier saved draft")
-        loc("#wa-reply-draft-btn").click()
-        expect(meter).to_have_text("0 local previews · Nothing sent")
+        expect(loc("#wa-reply-state")).to_contain_text("Unsent text is saved")  # Drafts save by themselves.
+        expect(meter).to_have_text("0 replies saved on this device")
         expect(loc("#wa-bot-badge")).to_have_text("No live automation")
         raw = "localStorage.getItem('sm-wa-local-threads')"
         before = page.evaluate(raw)
@@ -58,12 +56,12 @@ with sync_playwright() as pw:
         word = "Edited preview line 1\nEdited preview line 2"
         reply.fill(word)
         preview.click()
-        expect(failure).to_have_text("Preview not saved. Try Save preview again or copy your text before leaving.", timeout=1000)
-        expect(loc("#toast")).to_contain_text("Preview not saved. Nothing was sent.")
+        expect(failure).to_have_text("Reply not saved. Try Save reply again or copy your text before leaving.", timeout=1000)
+        expect(loc("#toast")).to_contain_text("Reply not saved. Nothing was sent.")
         expect(reply).to_have_value(word)
         expect(picker).to_have_value(template)
         expect(timeline).not_to_contain_text("Edited preview line 1")
-        expect(meter).to_have_text("0 local previews · Nothing sent")
+        expect(meter).to_have_text("0 replies saved on this device")
         expect(loc("#wa-bot-badge")).to_have_text("No live automation")
         assert page.evaluate(raw) == before
 
@@ -71,7 +69,7 @@ with sync_playwright() as pw:
         preview.click()
         expect(failure).to_be_hidden()
         expect(reply).to_have_value("")
-        expect(meter).to_have_text("1 local preview · Nothing sent")
+        expect(meter).to_have_text("1 reply saved on this device")
         expect(timeline).to_contain_text("Edited preview line 1")
         after = json.loads(page.evaluate(raw))[0]
         assert "draft" not in after
@@ -81,11 +79,10 @@ with sync_playwright() as pw:
             word, "template_preview" if template else "local_preview", template
         )
         page.reload()
-        loc("#wa-inbox-local-btn").click()
         sample.click()
-        expect(meter).to_have_text("1 local preview · Nothing sent")
+        expect(meter).to_have_text("1 reply saved on this device")
         expect(timeline).to_contain_text("Edited preview line 2")
-        expect(loc("#wa-bot-badge")).to_have_text("Test takeover on")
+        expect(loc("#wa-bot-badge")).to_have_text("Takeover on")
         expect(reply).to_have_value("")
         # The setup panel can attempt a harmless readiness GET; the fixture blocks it.
         assert all(call == ("GET", "http://localhost:4000/ready") for call in blocked), blocked

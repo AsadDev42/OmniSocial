@@ -2029,6 +2029,44 @@ const MIGRATIONS = [
   REQUIRED_APPROVAL_MIGRATION,
   `CREATE TABLE public_bio (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     page_id TEXT NOT NULL UNIQUE, version TEXT NOT NULL, content TEXT NOT NULL, clicks TEXT NOT NULL);`,
+  // Comment to DM on a post. comment_dm is JSON text, NULL = never set.
+  // post_releases keeps the ID the social network gave the published post.
+  `
+  ALTER TABLE posts ADD COLUMN comment_dm TEXT;
+  ALTER TABLE automations ADD COLUMN post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL;
+  ALTER TABLE automations ADD COLUMN whole_word INTEGER NOT NULL DEFAULT 0 CHECK (whole_word IN (0, 1));
+  ALTER TABLE automations ADD COLUMN blocked_reason TEXT NOT NULL DEFAULT '';
+  ALTER TABLE automations ADD COLUMN target_post_link TEXT NOT NULL DEFAULT '';
+  CREATE TABLE IF NOT EXISTS post_releases (
+    post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+    workspace_id INTEGER REFERENCES workspaces(id) ON DELETE SET NULL,
+    connection_id INTEGER REFERENCES social_connections(id) ON DELETE SET NULL,
+    platform TEXT NOT NULL,
+    external_account_id TEXT NOT NULL DEFAULT '',
+    handle TEXT NOT NULL DEFAULT '',
+    provider_post_id TEXT NOT NULL DEFAULT '',
+    published_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_automations_post ON automations(post_id) WHERE post_id IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_automation_runs_person ON automation_runs(workspace_id, external_post_id, sender_id_hash);
+  CREATE TRIGGER IF NOT EXISTS automations_post_deleted BEFORE DELETE ON posts
+    WHEN EXISTS (SELECT 1 FROM automations WHERE post_id = OLD.id)
+    BEGIN
+      UPDATE automations SET enabled = 0, blocked_reason = 'The post was deleted in OmniSocial.',
+        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE post_id = OLD.id;
+    END;
+  CREATE TRIGGER IF NOT EXISTS team_required_comment_dm_guard BEFORE UPDATE OF comment_dm ON posts
+    WHEN NEW.status = 'ready' AND NEW.comment_dm IS NOT OLD.comment_dm
+      AND EXISTS (SELECT 1 FROM workspaces WHERE id IN (OLD.workspace_id, NEW.workspace_id) AND requires_two_reviewers = 1)
+    BEGIN SELECT RAISE(ABORT, 'omni_team_review_locked'); END;
+  CREATE TRIGGER IF NOT EXISTS team_required_comment_dm_receipt AFTER UPDATE OF comment_dm ON posts
+    WHEN NEW.status IN ('draft', 'review') AND NEW.comment_dm IS NOT OLD.comment_dm
+      AND EXISTS (SELECT 1 FROM workspaces WHERE id = NEW.workspace_id AND requires_two_reviewers = 1)
+    BEGIN
+      DELETE FROM team_review_opinions WHERE post_id = NEW.id AND formal = 1;
+      UPDATE posts SET required_review_version = NULL WHERE id = NEW.id AND required_review_version IS NOT NULL;
+    END;
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));
@@ -2056,6 +2094,16 @@ const PHASE1_POST_COLUMNS = Object.freeze([
   ['repeat_every_days', 'INTEGER'],
   ['thread_delay_minutes', 'INTEGER NOT NULL DEFAULT 0'],
 ]);
+// An automation that belongs to a post (Comment to DM in Write a post).
+const POST_RULE_COLUMNS = Object.freeze([
+  ['post_id', 'INTEGER REFERENCES posts(id) ON DELETE SET NULL'],
+  ['whole_word', 'INTEGER NOT NULL DEFAULT 0 CHECK (whole_word IN (0, 1))'],
+  ['blocked_reason', "TEXT NOT NULL DEFAULT ''"],
+  ['target_post_link', "TEXT NOT NULL DEFAULT ''"],
+]);
+const COMMENT_DM_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN comment_dm'));
+const COMMENT_DM_REST_SQL = MIGRATIONS[COMMENT_DM_MIGRATION_INDEX]
+  .slice(MIGRATIONS[COMMENT_DM_MIGRATION_INDEX].indexOf('CREATE TABLE'));
 
 function addMissingColumns(db, tableName, columns) {
   const existingCols = new Set(db.prepare(`PRAGMA table_info(${tableName})`).all().map((col) => col.name));
@@ -2093,6 +2141,10 @@ function migrate(db) {
         db.exec(PHASE1_TABLES_SQL);
         addMissingColumns(db, 'social_connections', PHASE1_CONNECTION_COLUMNS);
         addMissingColumns(db, 'posts', PHASE1_POST_COLUMNS);
+      } else if (i === COMMENT_DM_MIGRATION_INDEX) {
+        addMissingColumns(db, 'posts', [['comment_dm', 'TEXT']]);
+        addMissingColumns(db, 'automations', POST_RULE_COLUMNS);
+        db.exec(COMMENT_DM_REST_SQL);
       } else {
         db.exec(MIGRATIONS[i]);
       }
@@ -2216,6 +2268,7 @@ function ensureNormShadowColumns(db, { backfill = true } = {}) {
 module.exports = {
   openDb,
   MIGRATIONS,
+  POST_RULE_COLUMNS,
   normalizeHandle,
   normalizeSearchText,
   buildSearchNorm,

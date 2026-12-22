@@ -2,13 +2,17 @@
 
 const { createHash } = require('node:crypto');
 
+// Comment to DM starts after the post is live. It is never part of what is sent,
+// so editing it must not make a finished delivery look unverified.
+const NOT_SENT = 'comment_dm';
+
 // Hash a canonical SQLite post row, not a client version, mutable queue
 // detail, or an inference from wall-clock ordering. Including all persisted
 // fields makes newly added fields fail closed for older receipts.
 function deliveryRevisionDigest(post) {
   return createHash('sha256')
     .update('omnisocial-post-revision-v1\0')
-    .update(JSON.stringify(Object.keys(post).sort().map(key => [key, post[key]])))
+    .update(JSON.stringify(Object.keys(post).filter(key => key !== NOT_SENT).sort().map(key => [key, post[key]])))
     .digest('hex');
 }
 
@@ -17,7 +21,7 @@ function deliveryRevisionDigest(post) {
 // Compare every other persisted field, including future columns by default.
 const NON_DELIVERY_KEYS = new Set([
   'created_at', 'updated_at', 'sort_order', 'assignee_member_id', 'approved_by',
-  'result_reach', 'result_saves', 'result_clicks',
+  'result_reach', 'result_saves', 'result_clicks', NOT_SENT,
 ]);
 
 function sameDeliveryRevision(submitted, current) {

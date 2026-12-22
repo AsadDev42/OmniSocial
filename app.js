@@ -446,6 +446,9 @@ const TAGSETS=[
  ["Pixel2Tech","#pixel2tech #digitalagency #webdesign #seo #socialmediamarketing"],
  ["AI video","#aivideo #higgsfield #veo3 #midjourney #aicreator #genai"],
  ["Freelance","#freelancer #remotework #videoeditorforhire #contentcreator"]];
+/* The accounts, names and hashtags above belong to the first workspace. Another client starts without them. */
+if(typeof window!=="undefined"&&window.OmniWorkspaces?.extra){PLATFORMS.length=0;PLATFORM_DEFS.forEach(d=>{d.who="";d.handle="";if(/Pixel2Tech|Candy/.test(d.hint||""))d.hint="";});
+  TAGSETS.splice(TAGSETS.findIndex(t=>t[0]==="Pixel2Tech"),1);}
 const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post plus a design post"],["Wednesday","Before/after reel"],
  ["Thursday","Client result or testimonial"],["Friday","AI video experiment"],["Saturday","Behind the scenes"],["Sunday","Weekly recap and next-week teaser"]];
 const PROMPTS=[
@@ -454,7 +457,18 @@ const PROMPTS=[
  ["LinkedIn post","Write a LinkedIn post about my experience: simple English, short lines, a question at the end."],
  ["Outreach DM","Write a short English DM for this brand: start with Hello, name one real problem, soft close, no double dashes."]];
 const _debTimers={};function debouncedRender(fn){clearTimeout(_debTimers[fn]);_debTimers[fn]=setTimeout(()=>window[fn]&&window[fn](),180);}
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("Could not save. Browser storage is full. Export a backup from Settings and clear old data.");return false}}};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast(window.OmniStorage?.state==="blocked"?"Not saved. This browser blocks storage for OmniSocial.":"Could not save. Browser storage is full. Export a backup from Settings and clear old data.");return false}}};
+/* Everything chosen in Settings lives in one object. Read often, so it is parsed again only when it changed. */
+let appPrefsRaw=null,appPrefsVal={};
+const appPrefs=()=>{let raw="";try{raw=localStorage.getItem("sm-prefs")||""}catch(e){}
+  if(raw!==appPrefsRaw){appPrefsRaw=raw;let v=null;try{v=JSON.parse(raw||"{}")}catch(e){}appPrefsVal=v&&typeof v==="object"&&!Array.isArray(v)?v:{};}
+  return appPrefsVal;};
+/* A saved "HH:MM" shown as a 24-hour or 12-hour clock (Settings, Time and dates). */
+const clockText=t=>{if(!validTime(t)||appPrefs().time?.clock!=="12")return t||"";const h=+t.slice(0,2);return (h%12||12)+t.slice(2)+(h<12?" AM":" PM");};
+/* First day of the week: 1 Monday unless Settings says Sunday (0) or Saturday (6). */
+const weekStartDay=()=>{const d=appPrefs().time?.week;return d===0||d===6?d:1;};
+const weekOrder=mondayFirst=>{const n=(weekStartDay()+6)%7;return [...mondayFirst.slice(n),...mondayFirst.slice(0,n)];};
+const weekShift=day=>(day+6)%7-(day-weekStartDay()+7)%7;
 const localDate=(d=new Date())=>String(d.getFullYear()).padStart(4,"0")+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); /* Cycle 28 (726) */
 const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||""))return false;const d=new Date(v+"T00:00:00Z");return !isNaN(d)&&d.toISOString().slice(0,10)===v}; /* Cycle 28 (726): saal 0999 bhi asal tareekh hai, backend jaisa hisaab */
 const validTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v||"");
@@ -476,8 +490,10 @@ const normPlatform=v=>resolvePlatform(v)||"Instagram";
 let uidLast=0;
 const uid=()=>{const now=Date.now()*1000;uidLast=now>uidLast?now:uidLast+1;return uidLast;};
 const STATUS_LABEL={draft:"Draft",review:"In review",ready:"Ready",posted:"Posted"};
-const OUT_LABEL={sent:"DM sent",followup:"Follow-up 1",followup2:"Follow-up 2",replied:"Reply received",closed:"Closed"};
-const OUT_ORDER=["sent","followup","followup2","replied","closed"];
+const OUT_LABEL={todo:"DM to send",sent:"DM sent",followup:"Follow-up 1",followup2:"Follow-up 2",replied:"Reply received",closed:"Closed"};
+const OUT_ORDER=["sent","followup","followup2","replied","closed"]; /* "todo" comes before these and stays on this device, the server does not know it */
+const OUT_STEPS={sent:"First DM",followup:"Follow-up 1",followup2:"Follow-up 2"};
+const OUT_OUTCOMES={interested:"Interested",not_now:"Not now",no:"Not interested"};
 const plural=(n,one,many)=>Number(n)+" "+(Number(n)===1?one:many); /* 1 new reply, 3 new replies: string count bhi sahi plural leta hai */
 // Cycle 10 (291): emoji/aksar harf aik character gina jata hai,
 // UTF-16 ke do hisay nahi. Platform limit ke qareeb yehi sach hai.
@@ -542,11 +558,31 @@ const normHandle40=v=>{const s=String(v||"").trim();const m=/^(?:https?:\/\/)?(?
 /* Cycle 26 (682): search mein Ä ki dono shaklain aik hain */
 const normSearch=v=>String(v??"").normalize("NFC").toLowerCase();
 const daysSince=ds=>validDate(ds)?Math.round((Date.parse(karachiDate()+"T00:00:00Z")-Date.parse(ds+"T00:00:00Z"))/86400000):0; /* Cycle 21 (562) */ /* Cycle 16 (435): DST wala 23 ghantay ka din bhi aik din hai */
-const isDue=o=>{
-  const sent=(o.statusDates&&o.statusDates.sent)||o.date;
-  const fu=(o.statusDates&&o.statusDates.followup)||o.statusDate||o.date;
-  return (o.status==="sent"&&daysSince(sent)>=3)||(o.status==="followup"&&daysSince(fu)>=4);
-};
+/* The day a brand needs a message again: day 3, then day 7, or the day they asked for. "" when nothing is planned. */
+function outreachDueDate(o){
+  if(!o||outStopped(o.brand))return"";
+  const d=o.statusDates||{};
+  if(o.status==="sent")return addDaysISO(d.sent||o.date,3);
+  if(o.status==="followup")return addDaysISO(d.followup||o.statusDate||o.date,4);
+  return o.status==="replied"&&o.outcome==="not_now"&&!o.contact_id&&validDate(o.revisit)?o.revisit:"";
+}
+const isDue=o=>{const day=outreachDueDate(o);return!!day&&day<=karachiDate();};
+const outDueLabel=o=>!isDue(o)?"":o.status==="sent"?"Follow-up 1 due":o.status==="followup"?"Follow-up 2 due":"Contact again now";
+/* Brands that must not be contacted. Contacts and funnels read the same list. */
+let outStops=null;
+const outStopKey=b=>normSearch(normBrand(b)||String(b||"").trim());
+function outStopRows(){return _arr(store.get("sm-outreach-opt-outs",[])).map(x=>typeof x==="string"?{brand:x}:x).filter(x=>x&&typeof x==="object"&&String(x.brand||"").trim());}
+function outStopsChanged(){outStops=null;}
+function outStopped(brand){if(!outStops)outStops=new Set(outStopRows().map(x=>outStopKey(x.brand)));return outStops.size>0&&outStops.has(outStopKey(brand));}
+function setOutreachStop(brand,on,fromContacts){
+  const key=outStopKey(brand),rows=outStopRows(),had=rows.some(x=>outStopKey(x.brand)===key);
+  if(had!==!!on){
+    const next=rows.filter(x=>outStopKey(x.brand)!==key);if(on)next.push({brand:String(brand),date:karachiDate(),...(typeof fromContacts==="string"?{contact:fromContacts}:{})});
+    if(!store.set("sm-outreach-opt-outs",next.slice(-2000)))return false;
+    outStopsChanged();}
+  if(!fromContacts)window.OmniContacts?.outreachOptOut?.(brand,!!on);
+  return true;
+}
 /* Cycle 8 (243): saveAll beech mein ruk gaya ho (marker mojood) to tmp
    wala poora naya data wapis lagta hai, aadha naya aadha purana nahi. */
 try{if(localStorage.getItem("sm-save-marker")==="1"){
@@ -629,14 +665,32 @@ const _arr=v=>Array.isArray(v)?v:[];
    true/"0x10"/"1e3" chup chaap number nahi ban-tay. */
 const _num=v=>{if(typeof v==="number"&&Number.isFinite(v))return v;if(typeof v!=="string")return NaN;const t=v.trim().replace(/,/g,"").replace(/\s+/g,"");const m=/^(-?\d+(?:\.\d+)?)([kKmMbB])?$/.exec(t);if(!m)return NaN;return Number(m[1])*(m[2]?{k:1000,m:1000000,b:1000000000}[m[2].toLowerCase()]:1);}; /* Cycle 39 (946): 1,000 aur 12.5k bhi asal number hain */
 function dedupeIds(list){const seen=new Set();list.forEach(x=>{let id=numId(x.id);if(!id||seen.has(id))id=uid();x.id=id;seen.add(id);});return list;}
-function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,assignee:_str(x.assignee,40).replace(/[^A-Za-z0-9_-]/g,""),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?sliceChars(_clean(val),LIMITS[k]):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
+/* The address of a post that is already live on Instagram or Facebook. A profile or any other page is not a post. */
+const livePostLink=v=>{const u=safeUrl(v);if(!u||u.length>500)return"";try{const x=new URL(u),h=x.hostname.replace(/^(?:www|m|web|mbasic)\./,"");
+  if(h==="instagram.com"){const m=/^\/(?:[\w.]+\/)?(p|reel|tv)s?\/([\w-]+)/.exec(x.pathname);return m?"https://www.instagram.com/"+m[1]+"/"+m[2]+"/":"";}
+  if(h==="fb.watch")return x.pathname.length>1?x.href:"";
+  return h==="facebook.com"&&/\/(?:posts|videos|reel|watch|photo|photos|photo\.php|permalink\.php|story\.php|share|groups)(?:\/|$)/.test(x.pathname)&&(x.pathname.split("/").filter(Boolean).length>1||x.search)?x.href:"";}catch(e){return"";}};
+/* The address of the published post, on any platform. */
+const liveUrl=x=>{const u=typeof x.live_url==="string"&&x.live_url.length<=500?safeUrl(x.live_url):"";return u.length<=500?u:"";};
+/* The server stores the Comment to DM rule as text in comment_dm. Only a rule that is switched on is sent. */
+/* An older server does not know the field and would refuse the whole request, so ask first (the answer is kept for ten minutes). */
+let dmServer={url:"",at:0,ok:false};
+async function dmOnServer(){
+  if(dmServer.url===backend.url&&Date.now()-dmServer.at<600000)return dmServer.ok;
+  try{const h=await beFetch("/health",{quietRead:true});dmServer={url:backend.url,at:Date.now(),ok:h.post_comment_dm_schema===1};}catch(e){return false;}
+  return dmServer.ok;}
+const dmForServer=p=>p.dm&&p.dm.on!==false&&OmniPostParts.DM_PLATFORMS.includes(p.platform)?JSON.stringify(p.dm):"";
+/* What this browser knows about a post and the server copy does not say. */
+const keepLocalParts=(x,old)=>{const mine=old&&old.dm,dm=x.comment_dm===undefined?mine:OmniPostParts.cleanDm(x.comment_dm)||(mine&&(mine.on===false||!OmniPostParts.DM_PLATFORMS.includes(old.platform))?mine:undefined);
+  return{...(dm?{dm}:mine?{dm:undefined}:{}),...(old&&old.live_url?{live_url:old.live_url}:{})};};
+function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({...OmniPostParts.clean(x),...(liveUrl(x)?{live_url:liveUrl(x)}:{}),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,assignee:_str(x.assignee,40).replace(/[^A-Za-z0-9_-]/g,""),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?sliceChars(_clean(val),LIMITS[k]):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
   /* Cycle 13 (369): wahi server_id do posts par ho to doosri ka
      server link toot jata hai, warna share/edit ghalat post par jata tha */
   const seenServer=new Set();rows.forEach(x=>{if(x.server_id){if(seenServer.has(x.server_id))x.server_id=null;else seenServer.add(x.server_id);}});
   /* Cycle 27 (692): mustaqbil ki date/time wali posted post import
      par draft rehti hai, warna sync server par girta tha aur
      post waqt se pehle posted dikhti thi. */
-  rows.forEach(x=>{if(x.status==="posted"&&x.date&&(x.date>todayInTz(x.timezone)||postDueMs(x)>Date.now()))x.status="draft";});
+  rows.forEach(x=>{if(x.status==="posted"&&x.date&&(x.date>todayInTz(x.timezone)||(x.time&&postDueMs(x)>Date.now())))x.status="draft";});
   /* Cycle 31 (773): ready baghair date ya limit se lambi ready/posted
      import par draft rehti hai, warna poora sync server par girta tha.
      Asal shakl variant ho to wahi gini jati hai. */
@@ -668,15 +722,35 @@ function normBrand(v){
   if(!/\s/.test(b)){const h=b.toLowerCase();return charCount(h)<=60?"@"+h:"";} /* Cycle 21 (559) */
   const nm=b.replace(/\s+/g," ");return charCount(nm)<=120?nm:"";
 }
+const outEmail=v=>{const t=_str(v,200).trim();return/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(t)?t:"";};
+const outPhone=v=>{const t=_str(v,40).trim(),n=t.replace(/\D/g,"").length;return/^[+\d(][\d\s().\/-]*$/.test(t)&&n>=5&&n<=15?t:"";};
+/* Contact fields, the reply decision and the message texts of a brand. Only filled ones are kept, so old rows stay as they were. */
+function outExtras(x){
+  const out={},put=(k,v)=>{if(v)out[k]=v;},link=v=>{const u=typeof v==="string"&&v.trim()?safeUrl(v):"";return u.length<=500?u:"";};
+  put("person",_str(x.person,120).trim());put("email",outEmail(x.email));put("phone",outPhone(x.phone));
+  put("profile_url",link(x.profile_url));put("website",link(x.website));
+  put("outcome",Object.hasOwn(OUT_OUTCOMES,String(x.outcome||""))?String(x.outcome):"");
+  put("revisit",normDate39(x.revisit));put("contact_id",_str(x.contact_id,80).trim());
+  const m={};if(x.messages&&typeof x.messages==="object"&&!Array.isArray(x.messages))Object.keys(OUT_STEPS).forEach(k=>{const t=_str(x.messages[k],2000);if(t.trim())m[k]=t;});
+  if(Object.keys(m).length)out.messages=m;
+  return out;
+}
+/* Server rows know nothing about the fields above or about brands still to be written to, so both are kept from this device. */
+function keepOutreachExtras(rows){
+  const key=o=>normSearch(o.brand),mine=new Map(outreach.map(o=>[key(o),o])),seen=new Set(rows.map(key));
+  return dedupeIds([...rows.map(r=>{const old=mine.get(key(r));return old?{...outExtras(old),...r,id:old.id}:r;}),
+    ...outreach.filter(o=>o.status==="todo"&&!seen.has(key(o)))]);
+}
 function sanitizeOutreach(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object").map(x=>{
-  const status=normEnum38(x.status,OUT_ORDER,"sent"); /* Cycle 38 (931) */
+  const todo=String(x.status||"").trim().toLowerCase()==="todo",status=todo?"todo":normEnum38(x.status,OUT_ORDER,"sent"); /* Cycle 38 (931) */
   // Cycle 18 (489): mustaqbil ki outreach tareekh sync gira deti thi
   const date=normDate39(x.date)&&normDate39(x.date)<=karachiDate()?normDate39(x.date):karachiDate(); /* Cycle 21 (562) + Cycle 39 (937) */
   let rawDates=(x.statusDates&&typeof x.statusDates==="object"&&!Array.isArray(x.statusDates))?x.statusDates:(x.status_dates&&typeof x.status_dates==="object"?x.status_dates:{});
   if(typeof x.status_dates==="string"){try{const parsed=JSON.parse(x.status_dates);if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))rawDates=parsed;}catch(e){}}
   const statusDates={};Object.entries(rawDates||{}).forEach(([rk,rv])=>{const k=String(rk).trim().toLowerCase().replace(/[\s_-]+/g,"");const dv=normDate39(rv);if(OUT_ORDER.includes(k)&&!statusDates[k]&&dv&&dv<=karachiDate())statusDates[k]=dv;}); /* Cycle 38 (931) + Cycle 39 (937/939) */ /* Cycle 18 (489) */
-  if(!statusDates.sent)statusDates.sent=date;
-  if(!statusDates[status]){const sd39=normDate39(x.statusDate||x.status_date);statusDates[status]=sd39&&sd39<=karachiDate()?sd39:date;} /* Cycle 18 (489) + Cycle 39 (937) */
+  if(todo)Object.keys(statusDates).forEach(k=>delete statusDates[k]);
+  else if(!statusDates.sent)statusDates.sent=date;
+  if(!todo&&!statusDates[status]){const sd39=normDate39(x.statusDate||x.status_date);statusDates[status]=sd39&&sd39<=karachiDate()?sd39:date;} /* Cycle 18 (489) + Cycle 39 (937) */
   /* Cycle 26 (673): follow-up DM se pehle nahi hota, ulti
      tareekh DM wali tareekh par aa jati hai */
   ["followup","followup2","replied","closed"].forEach(k=>{if(statusDates[k]&&statusDates[k]<statusDates.sent)statusDates[k]=statusDates.sent;});
@@ -693,7 +767,7 @@ function sanitizeOutreach(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycl
     :(linkLikeAccount(fromRaw)||badHandleShape(fromRaw))
       ?(normBrand(fromRaw)&&!badHandleShape(normBrand(fromRaw))&&!invisibleHandle(normBrand(fromRaw))?normBrand(fromRaw):"")
       :fromRaw;
-  return{id:numId(x.id),brand:normBrand(x.brand),from:fromClean,date:statusDates.sent, /* Cycle 19 (521) */status:status,statusDate:statusDates[status],statusDates:statusDates,note:_str(x.note,1000),website_issue:_str(x.website_issue,1000),reply:_str(x.reply,1000),next_action:_str(x.next_action,500)};
+  return{id:numId(x.id),brand:normBrand(x.brand),from:fromClean,date:todo?date:statusDates.sent, /* Cycle 19 (521) */status:status,statusDate:todo?date:statusDates[status],statusDates:statusDates,note:_str(x.note,1000),website_issue:_str(x.website_issue,1000),reply:_str(x.reply,1000),next_action:_str(x.next_action,500),...outExtras(x)};
 }).filter(x=>x.brand&&!(x.brand.startsWith("@")&&badHandleShape(x.brand)))); /* Cycle 26 (687) */
   /* Cycle 13 (369): duplicate brand import mein reh jaye to poora
      sync ruk jata tha, pehla record rehta hai */
@@ -718,20 +792,43 @@ function sanitizeStats(v){
     byKey.set(row.platform+"|"+row.date+"|"+row.account.trim().replace(/^@+/,"") /* Cycle 32 (808) */.normalize("NFC").toLowerCase(),row); /* Cycle 25 (663) */}); /* Cycle 14 (380) */
   return [...byKey.values()].slice(0,5000); /* Cycle 34 (842) */}
 const INBOX_LABEL={new:"Unread",read:"Seen",replied:"Replied",closed:"Done"};
-function sanitizeInbox(v){return dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.message,5000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform)||"",account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */,sender: /* Cycle 19 (520) + Cycle 26 (687) + Cycle 27 (706): link ya sirf @ wala sender naam nahi hai */(linkLikeAccount(_str(x.sender,120))||/^@+$/.test(_str(x.sender,120).trim())||invisibleHandle(_str(x.sender,120))||(_str(x.sender,120).trim().startsWith("@")&&badHandleShape(_str(x.sender,120))))?"":_str(x.sender,120).trim() /* Cycle 32 (808) */ /* Cycle 31 (773) */,message:_str(x.message,5000),reply:_str(x.reply,5000),status:normEnum38(x.status,Object.keys(INBOX_LABEL),"new") /* Cycle 38 (931) */ /* Cycle 25 (654) */,kind:x.kind==="comment"?"comment":"dm",post:_str(x.post,120).trim(),reaction:_str(x.reaction,20).trim(),received_at:normDate39(x.received_at)&&normDate39(x.received_at)<=karachiDate()?normDate39(x.received_at):karachiDate() /* Cycle 39 (937) */ /* Cycle 21 (562) */ /* Cycle 18 (489/494) */})).slice(0,5000)); /* Cycle 34 (842) */}
-function sanitizeBio(v){const seenBio=new Set();return _arr(v).slice(0,50000) /* Cycle 34 (842) */ /* Cycle 16 (433) */.filter(x=>x&&typeof x==="object"&&safeBioUrl(x.url)&&safeBioUrl(x.url).length<=500&&hasVisible(_str(x.name,120))) /* Cycle 39 (943) */ /* Cycle 22 (573) + Cycle 30 (753) */ /* Cycle 17 (454): khali naam wala link sync nahi girata */.map((x,i)=>({name:_str(x.name,120).trim() /* Cycle 32 (808) */,url:safeBioUrl(x.url),sort:Number.isFinite(_num(x.sort))?Math.min(100000,Math.max(0,Math.round(_num(x.sort)))):i /* Cycle 23 (613) */})).sort((a,b)=>a.sort-b.sort)
+/* Inbox fields kept only when filled: the linked post, a reply still being written (editing holds the text set aside
+   while a saved reply is changed), earlier replies, and the day the owner marked a Comment to DM message as sent. */
+function inboxExtras(x){
+  const day=v=>{const d=normDate39(v);return d&&d<=karachiDate()?d:"";};
+  const out={},postId=numId(x.post_id),draft=_str(x.draft,5000),dm=day(x.dm_sent),at=day(x.reply_at);
+  if(postId)out.post_id=postId;
+  if(hasVisible(draft))out.draft=draft;
+  if(typeof x.editing==="string"&&x.reply)out.editing=_str(x.editing,5000);
+  if(dm)out.dm_sent=dm;
+  if(at&&x.reply)out.reply_at=at;
+  const earlier=_arr(x.earlier).filter(r=>r&&hasVisible(_str(r.text,5000))).slice(-20).map(r=>({text:_str(r.text,5000),at:day(r.at)}));
+  if(earlier.length)out.earlier=earlier;
+  return out;
+}
+/* The server stores fewer fields than this browser. After a pull, a message we already have keeps the rest. */
+function keepInboxExtras(rows){
+  const key=x=>[x.platform,x.account,x.sender,x.message].join("\n").normalize("NFC").toLowerCase(),mine=new Map();
+  inbox.forEach(x=>{const k=key(x);if(!mine.has(k))mine.set(k,x);});
+  rows.forEach(x=>{const old=mine.get(key(x));if(!old)return;mine.delete(key(x));
+    ["kind","post","post_id","draft","earlier","dm_sent","reaction"].forEach(f=>{if(old[f])x[f]=old[f];});
+    if(old.reply===x.reply)["reply_at","editing"].forEach(f=>{if(old[f]!==undefined)x[f]=old[f];});});
+  return rows;
+}
+function sanitizeInbox(v){return dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.message,5000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform)||"",account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */,sender: /* Cycle 19 (520) + Cycle 26 (687) + Cycle 27 (706): link ya sirf @ wala sender naam nahi hai */(linkLikeAccount(_str(x.sender,120))||/^@+$/.test(_str(x.sender,120).trim())||invisibleHandle(_str(x.sender,120))||(_str(x.sender,120).trim().startsWith("@")&&badHandleShape(_str(x.sender,120))))?"":_str(x.sender,120).trim() /* Cycle 32 (808) */ /* Cycle 31 (773) */,message:_str(x.message,5000),reply:_str(x.reply,5000),status:normEnum38(x.status,Object.keys(INBOX_LABEL),"new") /* Cycle 38 (931) */ /* Cycle 25 (654) */,kind:x.kind==="comment"||(!x.kind&&x.message_type==="comment")?"comment":"dm",post:_str(x.post,120).trim(),reaction:_str(x.reaction,20).trim(),...inboxExtras(x),received_at:normDate39(x.received_at)&&normDate39(x.received_at)<=karachiDate()?normDate39(x.received_at):karachiDate() /* Cycle 39 (937) */ /* Cycle 21 (562) */ /* Cycle 18 (489/494) */})).slice(0,5000)); /* Cycle 34 (842) */}
+function sanitizeBio(v){const seenBio=new Set();return _arr(v).slice(0,50000) /* Cycle 34 (842) */ /* Cycle 16 (433) */.filter(x=>x&&typeof x==="object"&&safeBioUrl(x.url)&&safeBioUrl(x.url).length<=500&&hasVisible(_str(x.name,120))) /* Cycle 39 (943) */ /* Cycle 22 (573) + Cycle 30 (753) */ /* Cycle 17 (454): khali naam wala link sync nahi girata */.map((x,i)=>({name:_str(x.name,120).trim() /* Cycle 32 (808) */,url:safeBioUrl(x.url),sort:Number.isFinite(_num(x.sort))?Math.min(100000,Math.max(0,Math.round(_num(x.sort)))):i /* Cycle 23 (613) */,hidden:x.hidden===true})).sort((a,b)=>a.sort-b.sort)
   /* Cycle 27 (704): duplicate link import par pehla rehta hai,
      warna poora sync duplicate par girta tha. Path case asal hai,
      sirf host chhota hota hai. Sort dobara 0 se lagta hai. */
   .filter(b=>{let k=b.url;try{const u=new URL(b.url);k=u.protocol+"//"+u.host+u.pathname.replace(/\/$/,"")+u.search+u.hash;}catch(e){}
     if(seenBio.has(k))return false;seenBio.add(k);return true;})
-  .slice(0,5000) /* Cycle 34 (842) */.map((b,i)=>({name:b.name,url:b.url,sort:i}));} /* Cycle 13 (354): sort had se bahar ho to sync nahi girta */
+  .slice(0,5000) /* Cycle 34 (842) */.map((b,i)=>({name:b.name,url:b.url,sort:i,...(b.hidden?{hidden:true}:{})}));} /* Cycle 13 (354): sort had se bahar ho to sync nahi girta */
 function sanitizeNotes(v){const out=Object.create(null); /* Cycle 24 (642): __proto__ wali key bhi asal note rehti hai */if(v&&typeof v==="object"&&!Array.isArray(v))Object.keys(v).slice(0,5000).forEach(k=>{/* Cycle 34 (842): pehli 50 valid keys, kharab key asal ko nahi kaat-ti */if(Object.keys(out).length<50&&charCount(k)<=500)out[k]=_str(v[k],500);});return out;}
 const connKey=(platform,handle)=>platform+"|"+String(handle||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 25 (663) */ /* Cycle 19 (520): @Pixel aur pixel aik account */
 const basePlatform=name=>String(name||"").split(" — ")[0];
 function defaultAccountFor(platform){
   const rows=PLATFORMS.filter(x=>basePlatform(x.name)===platform);
-  if(platform==="Instagram")return "@pixel_2tech";
+  if(platform==="Instagram"&&!(typeof window!=="undefined"&&window.OmniWorkspaces?.extra))return "@pixel_2tech";
   if(rows.length&&!isPlaceholderHandle(rows[0].user))return rows[0].user;
   const def=PLATFORM_DEFS.find(x=>x.name===platform);return def?def.who:"";
 }
@@ -772,7 +869,9 @@ notes=sanitizeNotes(notes);connected=sanitizeConnected(connected);
    kind template/note bhi) yahan kat-ti nahi thi to pull ke baad
    agla push server ka data chhota karke ura deta tha */
 function sanitizeCustom(v){const seen=new Set();return _arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.name,120))&&hasVisible(_str(x.content,5000))) /* Cycle 30 (753) */ /* Cycle 16 (433): pull par kat kar push mein server data nahi urta */
-  .map(x=>({kind:normEnum38(x.kind,["hashtag","prompt","template","note","media"],"hashtag") /* Cycle 38 (931) + Cycle 39 (953): media kind hashtag nahi banta */,name:_str(x.name,120).trim() /* Cycle 32 (808) */,content:_str(x.content,5000)}))
+  .map(x=>{const as=normEnum38(x.kind,["caption","hook","cta"],""),kind=as?"template":normEnum38(x.kind,["hashtag","prompt","template","note","media"],"hashtag") /* Cycle 38 (931) + Cycle 39 (953): media kind hashtag nahi banta */,
+    use=as||(["caption","hook","cta"].includes(x.use)?x.use:""),folder=_str(x.folder,40).trim();
+    return{kind,name:_str(x.name,120).trim() /* Cycle 32 (808) */,content:_str(x.content,5000),...(kind==="template"&&use?{use}:{}),...(folder?{folder}:{})};})
   .filter(x=>{const k=x.kind+"\n"+normSearch(x.name);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,5000); /* Cycle 34 (842) */} /* Cycle 27 (705) */
 function sanitizeMedia(v){const seen=new Set();return _arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&safeUrl(x.url)&&safeUrl(x.url).length<=500&&hasVisible(_str(x.name,113))) /* Cycle 31 (775): na-dikhne wala naam sync nahi girata */ /* Cycle 16 (433) + Cycle 23 (612): lamba media link sync nahi girata */
   .map(x=>({name:_str(x.name,113).trim() /* Cycle 32 (808) */,url:safeUrl(x.url)}))
@@ -784,12 +883,13 @@ let mediaLinks=sanitizeMedia(store.get("sm-media",[]));
    number dikhta tha. Copy hamesha khali result se shuru hoti hai. */
 const clonePost=p=>Object.assign({},p,{
   result_reach:0,result_saves:0,result_clicks:0,
-  history:Array.isArray(p.history)?JSON.parse(JSON.stringify(p.history)):[],
+  history:Array.isArray(p.history)?JSON.parse(JSON.stringify(p.history)):[],live_url:"",
   variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{}});
 const addHistory=(p,what)=>{if(!Array.isArray(p.history))p.history=[];p.history.push({at:karachiDate(),what:what});p.history=p.history.slice(-30);}; /* Cycle 23 (614) */
 const nextOrder=()=>Math.min(100000000,posts.reduce((m,x)=>Math.max(m,+x.order||0),-1)+1); /* Cycle 36 (881): order had se aagay ja kar sync nahi girata */
-function snapshotAll(){return JSON.parse(JSON.stringify({posts:posts,outreach:outreach,stats:stats,bio:bio,notes:notes,connected:connected,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox}));}
-function restoreAll(snap){posts=snap.posts;outreach=snap.outreach;stats=snap.stats;bio=snap.bio;notes=snap.notes;connected=snap.connected;if(snap.customItems)customItems=snap.customItems;if(snap.mediaLinks)mediaLinks=snap.mediaLinks;if(snap.inbox)inbox=snap.inbox;}
+function snapshotAll(){return JSON.parse(JSON.stringify({posts:posts,outreach:outreach,stats:stats,bio:bio,notes:notes,connected:connected,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,members:members}));}
+function restoreAll(snap){posts=snap.posts;outreach=snap.outreach;stats=snap.stats;bio=snap.bio;notes=snap.notes;connected=snap.connected;if(snap.customItems)customItems=snap.customItems;if(snap.mediaLinks)mediaLinks=snap.mediaLinks;if(snap.inbox)inbox=snap.inbox;
+  if(snap.members&&JSON.stringify(snap.members)!==JSON.stringify(members)){members=snap.members;saveMembers();renderEmployees();}}
 function saveAll(){
   // Cycle 6 (213): pehle temp keys, phir asal. Beech mein fail ho to
   // purana data aadha naya aadha purana nahi banta.
@@ -811,7 +911,7 @@ function saveAll(){
   pairs.forEach(([k])=>{try{localStorage.removeItem(k+"-tmp")}catch(e){}});
   return true;}
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
-  if(key){const el=document.querySelector('[data-fkey="'+key+'"]');if(el)el.focus({preventScroll:true});}}
+  if(key){const all=[...document.querySelectorAll('[data-fkey="'+key+'"]')],el=all.find(x=>x.getClientRects().length)||all[0];if(el)el.focus({preventScroll:true});}}
 function resetEditUI(){editId=null;preEditDraft=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
   const b=document.getElementById("add-post-btn");if(b)b.textContent="Add to queue";}
 function copyText(txt,msg){
@@ -885,12 +985,22 @@ const askConfirm=(msg,opts)=>askDialog(msg,false,undefined,undefined,opts);
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
 function dueCount(){return outreach.filter(isDue).length;}
 function setCount(id,txt){const el=document.getElementById(id);if(!el)return;
-  const prev=el.textContent;el.textContent=txt;
-  el.classList.toggle("alert",/\b(new|due|ready|overdue|unread)\b/i.test(txt)); /* attention counts show a dot, the rest only on hover */
+  /* The side bar shows only the number; the full words stay in the tooltip. Writing the long words first and
+     cutting them a moment later made every badge jump on each click. Counters on the pages keep their words. */
+  if(id==="nav-whatsapp"&&!backend.token)txt=waUnreadText();
+  const full=txt;if(el.closest("nav"))txt=(/^(\d+)/.exec(full)||[,full])[1];
+  if(full!==txt)el.title=full;else el.removeAttribute("title");
+  const prev=el.textContent;if(prev!==txt)el.textContent=txt;
+  el.classList.toggle("alert",/\b(new|due|ready|overdue|unread)\b/i.test(full)); /* attention counts show a dot, the rest only on hover */
   /* A count that really changed gives one small bump, so a queued post or a new reply is felt */
   if(prev&&txt&&prev!==txt&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
     el.classList.remove("bump");void el.offsetWidth;el.classList.add("bump");
     setTimeout(()=>el.classList.remove("bump"),700);}}
+/* The WhatsApp number counts chats with something unread, the same as the Unread filter on its page. */
+function waUnreadText(){const n=waChats().filter(t=>t.unread).length;return n?n+" unread":"";}
+/* Chats saved on this device. The sample chat a new browser shows is not a message to the user. */
+function waChats(){try{if(localStorage.getItem("sm-wa-local-threads")===null&&!backend.token)return [];}catch(e){return [];}
+  return window.OmniWhatsAppInbox?.threads?.()||[];}
 function renderNavCounts(){
   const freshInbox=inbox.filter(x=>x.status==="new").length;
   const ready=posts.filter(p=>p.status==="ready").length;
@@ -901,6 +1011,7 @@ function renderNavCounts(){
   const freshCm=inbox.filter(x=>x.status==="new"&&x.kind==="comment").length,freshDm=freshInbox-freshCm;
   setCount("nav-inbox-count",freshDm?freshDm+" new":"");
   setCount("nav-comments-count",freshCm?freshCm+" new":"");
+  if(!backend.token)setCount("nav-whatsapp","");
   paintNotifBadge();
   setCount("nav-connect",connectedAccountCount()+"/"+Math.max(PLATFORMS.length,connectedAccountCount())); /* Badge sirf ginati: "0/22 accounts" sidebar mein clip hota tha, label pehle hi Connect accounts hai */
   /* Cycle 23 (614): anay wali post asal due waqt par hai, device tareekh par nahi */
@@ -916,7 +1027,7 @@ function renderNavCounts(){
 }
 
 /* Contacts and Campaigns rows: built here so index.html stays under its byte budget. Icons come from the shared sprite. */
-[["whatsapp","contacts","Contacts","user-check"],["competitors","campaigns","Campaigns & AI","megaphone"],["campaigns","sites","Sites & Funnels","globe"]].forEach(([after,id,label,icon])=>{
+[["whatsapp","contacts","Contacts","user-check"],["competitors","campaigns","Ads & Campaigns","megaphone"],["campaigns","sites","Sites & Funnels","globe"]].forEach(([after,id,label,icon])=>{
   const ref=document.querySelector('#nav button[data-s="'+after+'"]');if(!ref||document.getElementById("nav-"+id))return;
   ref.insertAdjacentHTML("afterend",'<button type="button" data-s="'+id+'" title="'+label.replace("&","&amp;")+'"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#'+icon+'"/></svg>'+label.replace("&","&amp;")+'<span class="count" id="nav-'+id+'"></span></button>');
 });
@@ -924,6 +1035,8 @@ let currentSection="dashboard"; /* name of the open section; yt-comments.js, com
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(!b.dataset.s)return; /* Inbox/Settings jump entries: document handler opens the real section */
+  if(e.isTrusted&&(e.ctrlKey||e.metaKey))return openInNewTab(b.dataset.s);
+  keepScroll();
   document.querySelectorAll("nav button").forEach(x=>{x.classList.remove("active");x.removeAttribute("aria-current")});
   b.classList.add("active");b.setAttribute("aria-current","page");currentSection=b.dataset.s;
   /* Connect lives under Accounts in the menu: highlight that row, the hidden one only routes */
@@ -938,7 +1051,7 @@ document.getElementById("nav").addEventListener("click",e=>{
   swapSection();
   // Cycle 6 (124): sirf khula section render hota hai
   ({dashboard:renderDash,assistant:renderAssistant,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
-    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),comments:()=>{paintCommentsSignIn();renderInbox();},campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[b.dataset.s]||(()=>{}))();
+    accounts:renderAccounts,analytics:renderStats,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),comments:()=>{paintCommentsSignIn();renderInbox();},campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),inbox:renderInbox,settings:()=>{renderBackupNote();paintSlotTimes();paintSettingsExtras();},library:renderLibrary}[b.dataset.s]||(()=>{}))();
   if(b.dataset.s==="whatsapp"){
     if(cleanWaUrl(store.get("sm-whatsapp-url","")))checkWhatsApp();
     else paintWaStatus("Status not checked. Save a companion URL or choose Check again to test "+WA_DEFAULT_URL+".",null,"unchecked");
@@ -948,10 +1061,83 @@ document.getElementById("nav").addEventListener("click",e=>{
   if(b.dataset.s==="team")loadTeam();
   if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();}
   if(b.dataset.s==="composer")renderComposerWorkspace();
-  syncBottom(b.dataset.s);history.replaceState(null,"","#"+b.dataset.s);window.scrollTo({top:0});
+  syncBottom(b.dataset.s);enterPage(b,e.isTrusted);
+  offerNextStep();
   requestAnimationFrame(()=>{animateSection(document.getElementById("s-"+b.dataset.s));if(b.dataset.s==="library"&&window.moveLibInd)moveLibInd(false);});
 });
-function openSection(name){const b=[...document.querySelectorAll("nav button[data-s]")].find(x=>x.dataset.s===name);if(b)b.click();} /* Cycle 12 (339): ghalat hash selector gira nahi sakta */
+var settingsWant=""; /* the tab named in an address such as #settings/backup */
+function openSection(name){let sub="";[name,sub=""]=String(name||"").split("/");const b=[...document.querySelectorAll("nav button[data-s]")].find(x=>x.dataset.s===name);if(!b)return;if(name==="settings")settingsWant=sub;b.click();} /* Cycle 12 (339): ghalat hash selector gira nahi sakta */
+/* Every page opened gets its own browser history entry {page, i: place in the list, y: scroll}. Back and Forward then move
+   between pages, and return to the spot the user left. */
+let pageIndex=0,pageReady=false,pageY=null,pageTyped=false;
+const pageState=()=>{const s=history.state;return s&&typeof s==="object"&&typeof s.page==="string"?s:null;};
+/* Settings has an address per tab, such as #settings/backup: keep the tab when only the entry changes */
+const settingsTab=()=>(/^#settings\/([\w-]+)$/.exec(location.hash)||["",""])[1];
+const setPageState=(st,push)=>{const tab=!push&&st.page==="settings"?settingsTab():"";try{history[push?"pushState":"replaceState"](st,"","#"+st.page+(tab?"/"+tab:""));}catch(e){}};
+function keepScroll(){const s=pageState();if(pageReady&&s&&s.page===currentSection)setPageState({...s,y:Math.round(scrollY)});}
+const pageLabel=name=>{const b=document.querySelector('#nav button[data-s="'+name+'"]');
+  return b?([...b.childNodes].find(n=>n.nodeType===3&&n.data.trim())||{data:b.title}).data.trim():"Today";};
+function enterPage(b,pressed){
+  const name=b.dataset.s,was=pageState(),back=pageY;pageY=null;
+  let y=0;
+  if(back!==null)y=back;
+  else if(!pageReady){y=was&&was.page===name?+was.y||0:0;pageIndex=was?+was.i||0:0;setPageState({page:name,i:pageIndex,y});}
+  else if(pageTyped)setPageState({page:name,i:++pageIndex,y:0}); /* the browser has already made the entry */
+  else if(was&&was.page===name)setPageState({page:name,i:pageIndex,y:0});
+  else setPageState({page:name,i:++pageIndex,y:0},true);
+  document.title=pageLabel(name)+" | OmniSocial";
+  /* A page opened by a shortcut or a link may sit outside a short side bar. A pressed row never moves it. */
+  const bar=pressed?null:b.closest("aside");
+  if(bar&&bar.scrollHeight>bar.clientHeight){const r=b.getBoundingClientRect(),box=bar.getBoundingClientRect();
+    if(r.height&&(r.top<box.top||r.bottom>box.bottom))bar.scrollTop+=r.top-box.top-bar.clientHeight/2;}
+  const go=()=>window.scrollTo({top:y,behavior:"instant"});go();
+  if(y)requestAnimationFrame(()=>{if(currentSection===name)go();});
+  if(!pageReady)return;
+  /* The control that was pressed may be gone now: keep the keyboard on the new page instead of at the top of the document */
+  const a=document.activeElement;
+  if(!a||a===document.body||a.id==="more-open"||!a.getClientRects().length||(back!==null&&a.closest("nav"))){
+    const h=document.querySelector("#s-"+name+" :is(h1,.pagetitle,h2)");
+    if(h&&h.getClientRects().length){h.tabIndex=-1;h.focus({preventScroll:true});}}
+}
+let scrollTimer;
+addEventListener("scroll",()=>{clearTimeout(scrollTimer);scrollTimer=setTimeout(keepScroll,150);},{passive:true});
+/* Back closes what lies on top first: a dialog, or an open conversation on a phone. */
+function closeTopLayer(){
+  const dlg=[...document.querySelectorAll("dialog[open]")].pop();
+  if(dlg){if(dlg.dispatchEvent(new Event("cancel",{cancelable:true}))&&dlg.open)dlg.close();return true;}
+  const list=[...document.querySelectorAll(".section.active :is(.chat-back,.wa-back-to-list)")].find(x=>x.getClientRects().length);
+  if(list){list.click();return true;}
+  return false;
+}
+window.addEventListener("popstate",e=>{
+  const st=e.state;if(!st||typeof st.page!=="string")return; /* a typed address: hashchange opens it */
+  const step=pageIndex-(+st.i||0);
+  if(step&&closeTopLayer()){history.go(step);return;}
+  pageIndex=+st.i||0;
+  if(st.page===currentSection){window.scrollTo({top:+st.y||0,behavior:"instant"});return;}
+  pageY=+st.y||0;openSection(st.page==="settings"&&settingsTab()?"settings/"+settingsTab():st.page);pageY=null;
+});
+const PAGE_NAMES={today:"dashboard",home:"dashboard",write:"composer",post:"composer",messages:"inbox",ai:"assistant",ads:"campaigns",funnels:"sites"};
+/* Opens the page an address asks for. Anything unknown says so and leaves the user on a real page. */
+function openAddress(hash){
+  let raw=hash.slice(1);try{raw=decodeURIComponent(raw);}catch(e){}
+  let name=raw.split(/[?&/]/)[0].trim().toLowerCase();name=PAGE_NAMES[name]||name;
+  if(document.querySelector('#nav button[data-s="'+CSS.escape(name)+'"]')&&document.getElementById("s-"+name)
+    &&(name!==currentSection||!pageReady||(name==="settings"&&settingsTab())))return openSection(name==="settings"&&settingsTab()?"settings/"+settingsTab():name);
+  setPageState({page:currentSection,i:pageTyped?++pageIndex:pageIndex,y:Math.round(scrollY)});
+  document.title=pageLabel(currentSection)+" | OmniSocial";
+  if(raw&&name!==currentSection&&!document.getElementById(raw)) /* an id is a jump inside the open page */
+    toast("There is no page called “"+sliceChars(raw,40)+"”. You are on "+pageLabel(currentSection)+".");
+}
+function openInNewTab(name){window.open(location.pathname+"#"+name,"_blank","noopener");}
+document.querySelectorAll("#nav,#bottomnav").forEach(bar=>{
+  /* Middle click on a page name opens it in a new tab, like a link */
+  const page=e=>e.button===1&&e.target.closest("button[data-s]");
+  bar.addEventListener("mousedown",e=>{if(page(e))e.preventDefault();});
+  bar.addEventListener("auxclick",e=>{const b=page(e);if(b){e.preventDefault();openInNewTab(b.dataset.s);}});
+});
+document.querySelector("a.skip")?.addEventListener("click",e=>{e.preventDefault();
+  const m=document.getElementById("main");m.tabIndex=-1;m.focus();m.scrollIntoView({block:"start",behavior:"instant"});});
 function applyInviteHash(){
   const h=location.hash||"";
   if(!h.startsWith("#team?"))return false;
@@ -969,45 +1155,53 @@ function applyInviteHash(){
       beStatus("The invite link set the backend address to "+be+". Before logging in, check this is the right server. Only enter your password on a server you trust.");}
     else if(beEl&&beEl.value.replace(/\/+$/,"")!==be.replace(/\/+$/,""))
       beStatus("The invite link contains the backend address "+be+". Before logging in, check this is the right server, then update the address in Settings and log in.");}
-  history.replaceState(null,"","#team");
+  setPageState({page:"team",i:pageIndex,y:0});
   toast(backend.token?"Invite filled in. Tap Join team."
-    :"Invite filled in. First log in to the backend with your email in Settings, then tap Join team here.");
+    :"Invite filled in. Log in to the server first, then tap Join team.");
   return true;
 }
-window.addEventListener("hashchange",()=>{if(!applyInviteHash())openSection(location.hash.slice(1));});
+window.addEventListener("hashchange",()=>{
+  if(pageState())return; /* one of our own entries: Back and Forward are done in popstate */
+  for(let n=0;n<5&&document.querySelector("dialog[open]");n++)closeTopLayer();
+  pageTyped=true;if(!applyInviteHash()&&!applyConnectHash())openAddress(location.hash);pageTyped=false;});
 
 /* One three-dot menu for the secondary actions of a row. items: [label, action, args JSON, danger?] */
 function kebabMenu(label,items){
   return `<button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" title="More actions" data-act="toggleMore" data-ev="click" data-args='["$this",0]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
     <div class="more-menu" role="menu" hidden>${items.map(i=>`<button type="button" role="menuitem"${i[3]?' class="danger"':""} data-act="${i[1]}" data-ev="click" data-args='${i[2]}'>${esc(i[0])}</button>`).join("")}</div>`;
 }
-function postHTML(p,selectable){
+function postHTML(p,selectable,inQueue){
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy mein hai. */
   const effText=effectiveVariant(p); /* Cycle 32 (810): card wahi dikhata hai jo publish hogi */
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (full caption in Edit or Copy)":effText;
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
-  return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" title="Drag to reorder" aria-hidden="true">⠿</span><div class="main">
-    <div class="meta">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date set")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+  return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select ${esc(p.platform)} post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" role="button" tabindex="0" title="Drag to move" aria-label="Move ${esc(p.platform)} post. Use the up and down arrow keys" data-fkey="post-drag-${numId(p.id)}">⠿</span><div class="main">
+    <div class="meta">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date set")}${p.time?" "+esc(clockText(p.time)):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
+    ${OmniPostParts.media(p)}${OmniPostParts.badges(p)}
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
     ${p.assignee&&memberName(p.assignee)?`<div class="desc mt2">Assigned to ${esc(memberName(p.assignee))}</div>`:""}
     ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(h.what)).join("<br>")}</details>`:""}
+    ${safeUrl(p.live_url)?`<div class="meta mt2">Live post: <a href="${esc(safeUrl(p.live_url))}" target="_blank" rel="noopener noreferrer">${esc(sliceChars(safeUrl(p.live_url).replace(/^https?:\/\/(www\.)?/,""),60))}</a></div>`:""}
     ${safeUrl(p.media)?`<div class="meta mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
   </div><div class="acts">
+    ${inQueue&&needsHandPost(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post now</button>`:""}
     <button type="button" class="ghost" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>Edit</button>
     <button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for this post" title="More actions" data-fkey="post-more-${numId(p.id)}" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
     <div class="more-menu" role="menu" hidden>
+      ${p.status!=="posted"?`<button type="button" role="menuitem" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post now by hand</button>`:""}
       <button type="button" role="menuitem" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>Copy caption</button>
-      <button type="button" role="menuitem" data-fkey="post-more-${numId(p.id)}" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>Change status</button>
+      ${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" data-post-part="${esc(m[1])}" data-post-ref="${numId(p.id)}">${esc(m[0])}</button>`).join("")}
+      <button type="button" role="menuitem" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>Change status</button>
       <button type="button" role="menuitem" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
-      <button type="button" role="menuitem" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Recycle</button>
-      <button type="button" role="menuitem" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>Add results (reach/saves/clicks)</button>
-      <button type="button" role="menuitem" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client (share link)</button>
-      <button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up in queue</button>
-      <button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down in queue</button>
+      <button type="button" role="menuitem" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Repeat in ${+p.recycle||14} days</button>
+      <button type="button" role="menuitem" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>${p.result_reach||p.result_saves||p.result_clicks?"Edit results":"Add results"}</button>
+      <button type="button" role="menuitem" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>
+      <button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up</button>
+      <button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down</button>
       <button type="button" role="menuitem" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>
     </div>
   </div></div>`;
@@ -1028,36 +1222,147 @@ function saveVisibleOrder(newVisible){
   const merged=full.map(p=>visibleIds.has(p.id)?newVisible[vi++]:p);
   return saveOrder(merged);
 }
-function manualSortGate(){ /* Cycle 30 (757): date sort mein move
-   manual order chup chaap badalta tha, screen par kuch nahi hota tha */
+/* The next posts for Today: everything not posted yet, earliest first. Same tie rule as the Queue. */
+function upNext(){
+  const at=new Map(),live=manualOrder().filter(p=>p.status!=="posted");
+  live.forEach(p=>at.set(p,postDueMs(p)));
+  return live.sort((a,b)=>(at.get(a)-at.get(b))||0);
+}
+const UP_NEXT_SHOWN=4;
+let queueListIds=[]; /* every post that matches the Queue filters, in the order on screen */
+const postPageOpen=id=>!!document.getElementById("s-"+id)?.classList.contains("active");
+/* The list a move works on: Up next on Today, otherwise the Queue as filtered and sorted now. */
+function moveContext(id){
+  if(postPageOpen("dashboard")){const list=upNext();return {today:true,byTime:true,list,shown:Math.min(UP_NEXT_SHOWN,list.length)};}
+  const byId=new Map(posts.map(p=>[p.id,p])),list=queueListIds.map(x=>byId.get(x)).filter(Boolean);
+  const sort=(document.getElementById("q-sort")||{}).value||"date";
+  return list.some(p=>p.id===id)?{byTime:sort==="date",list,shown:list.length}:{byTime:false,list:manualOrder(),shown:posts.length};
+}
+/* Moving by hand shows only in By date (it changes times) and My order. From any other sort, the order on screen becomes My order. */
+function manualSortGate(){ /* Cycle 30 (757) */
   const sortEl=document.getElementById("q-sort");
-  if(sortEl&&sortEl.value!=="manual"){sortEl.value="manual";renderPosts();
-    toast("Switched to the My order sort first. Now move it up or down.");return false;}
-  return true;}
-function movePost(id,dir){
-  if(!manualSortGate())return;
-  const visible=manualOrder().filter(p=>lastVisiblePostIds.has(p.id));
-  const list=visible.some(p=>p.id===id)?visible:manualOrder();
-  const i=list.findIndex(p=>p.id===id);const j=i+dir;
-  if(i<0||j<0||j>=list.length)return toast(dir<0?"Already at the top":"Already at the bottom");
-  const t=list[i];list[i]=list[j];list[j]=t;
-  const saved=list===visible?saveVisibleOrder(list):saveOrder(list);
-  const sortEl=document.getElementById("q-sort");if(sortEl)sortEl.value="manual";
-  preserveFocus(()=>{renderPosts();renderDash();});
-  if(saved)toast("Order updated");
+  if(!sortEl||sortEl.value==="manual"||sortEl.value==="date")return false;
+  sortEl.value="manual";return true;}
+function wallAt(ms,tz){
+  const q=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tz||"Asia/Karachi",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));
+  return {date:q.year+"-"+q.month+"-"+q.day,time:q.hour+":"+q.minute};}
+function whenText(p){
+  if(!p.date)return "no date";
+  const t=todayInTz(p.timezone),d=p.date===t?"Today":p.date===addDaysISO(t,1)?"Tomorrow":
+    new Date(p.date+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"});
+  return d+(p.time?" "+clockText(p.time):"");}
+/* A time for one post between two others and never in the past: its own time of day first, then the best time and the queue times. */
+function freeTimeBetween(p,low,high,day){
+  const tz=p.timezone||"Asia/Karachi",now=Date.now(),from=Math.max(low,now);
+  const msOf=s=>postDueMs({date:s.date,time:s.time,timezone:tz});
+  const ok=s=>{const ms=msOf(s);return ms>from&&ms<high&&(!day||s.date===day)?s:null;};
+  const first=day||wallAt(from,tz).date;
+  const days=Array.from({length:day?1:3},(_,d)=>addDaysISO(first,d));
+  for(const time of [p.time,BEST[p.platform]].filter(validTime))for(const date of days){const hit=ok({date,time});if(hit)return hit;}
+  for(const date of days)for(const time of slotsFor(date)){const hit=ok({date,time});if(hit)return hit;}
+  const base=day?Math.max(from,msOf({date:day,time:"00:00"})):from,top=day?Math.min(high,msOf({date:day,time:"23:59"})+60000):high;
+  return ok(wallAt(Math.ceil((base+36e5)/9e5)*9e5,tz))
+    ||(isFinite(top)&&top-base>12e4?ok(wallAt(Math.ceil((base+top)/2/6e4)*6e4,tz)):null)
+    ||(day?null:wallAt(low>now?low:isFinite(high)?high:now+36e5,tz));}
+/* New times for a drop in a list that runs by date. Posts that are passed trade time slots with the moved one, so the card stays where it was dropped.
+   Posted posts and team posts are never changed, and no post gets a time in the past. day: the date heading above the drop, when there is one. */
+function planTimeMove(list,p,to,day){
+  const isPosted=x=>x.status==="posted",now=Date.now();
+  if(isPosted(p))return {stop:"A posted post keeps its date. To arrange posted posts, sort by My order"};
+  if(p.workspace_id)return {stop:"Change a team post date in Edit so it goes through the approval flow"};
+  to=list.filter(x=>x!==p).slice(0,to).filter(x=>!isPosted(x)).length;
+  const live=list.filter(x=>!isPosted(x)),rest=live.filter(x=>x!==p),from=live.indexOf(p);
+  const due=new Map(live.map(x=>[x,postDueMs(x)])),late=new Set(live.filter(x=>due.get(x)<=now)),changes=new Map();
+  const at=x=>due.get(x),give=(x,s)=>{changes.set(x,{date:s.date,time:s.time});due.set(x,postDueMs({date:s.date,time:s.time,timezone:x.timezone}));};
+  const dated=rest.filter(x=>isFinite(at(x))).length;
+  day=validDate(day||"")?day:"";
+  const inOrder=()=>[...rest.slice(0,to),p,...rest.slice(to)];
+  const done=()=>({changes,final:[...inOrder(),...list.filter(isPosted)],from,to});
+  const alone=()=>{ /* only this post changes */
+    const low=to?at(rest[to-1]):-Infinity,high=to<rest.length?at(rest[to]):Infinity;
+    const slot=high>now?(freeTimeBetween(p,low,high,day)||freeTimeBetween(p,low,high,"")):null;
+    if(!slot)return {stop:"Nothing changed. A post cannot get a time in the past"};
+    give(p,slot);return done();};
+  if(!isFinite(at(p))){
+    if(to>=dated&&!day)return to===from?null:done();
+    to=Math.max(to,rest.filter(x=>late.has(x)).length);
+    return alone();}
+  const wanted=to;to=Math.min(to,dated);
+  const newDay=day&&(to===from?p:to>from?rest[to-1]:rest[to]).date!==day;
+  if(to===from&&!newDay)return wanted>to?{stop:"Posts without a date stay last. To take the date off this post, open Edit"}:null;
+  const passed=rest.slice(Math.min(from,to),Math.max(from,to));
+  if(newDay||passed.some(x=>x.workspace_id)||(late.has(p)&&passed.some(x=>!late.has(x))))return alone();
+  const win=to>from?[...passed,p]:[p,...passed],soon=win.filter(x=>!late.has(x)),takers=soon.length?soon:win;
+  const slots=takers.map(x=>({ms:at(x),date:x.date,time:x.time,tz:x.timezone})).sort((x,y)=>x.ms-y.ms);
+  takers.forEach((x,i)=>{const s=slots[i];if(s.ms!==at(x))give(x,s.tz===x.timezone?s:wallAt(s.ms,x.timezone));});
+  if(soon.length){ /* overdue posts that now come after a planned one get the next free time behind it */
+    let behind=false;const order=inOrder();
+    win.forEach(x=>{if(!late.has(x)){behind=true;return;}if(!behind)return;
+      const i=order.indexOf(x),next=order.slice(i+1).find(y=>at(y)>now);
+      give(x,freeTimeBetween(x,at(order[i-1]),next?at(next):Infinity,""));});}
+  return done();}
+/* One sentence that says exactly what a move changed. */
+function moveMessage(p,plan){
+  const others=[...plan.changes.keys()].filter(x=>x!==p),own=plan.changes.has(p),n=others.length;
+  if(!own&&!n)return "Order saved. Dates and times did not change";
+  if(!n)return p.platform+" is now "+whenText(p)+". No other post changed";
+  if(!own)return p.platform+" keeps "+whenText(p)+". "+(n===1?"The overdue "+others[0].platform+" post is now "+whenText(others[0]):n+" overdue posts got new times after it");
+  if(n===1)return "Times swapped. "+p.platform+" is now "+whenText(p)+", "+others[0].platform+" is now "+whenText(others[0]);
+  return p.platform+" is now "+whenText(p)+". The "+n+" posts it passed each moved "+(plan.to<plan.from?"later":"earlier");}
+/* Arrow keys: several steps in a row are one change with one Undo. */
+let lastKeyMove=null;
+const orderState=()=>JSON.stringify(posts.map(x=>[x.id,x.date,x.time,x.order,x.status]));
+/* Moves a post to place `to` (counted without the post itself) in the list on screen. opts: {day, byKey} */
+function reorderPost(id,to,opts){
+  opts=opts||{};
+  const ctx=moveContext(id),list=ctx.list,from=list.findIndex(x=>x.id===id),p=list[from];
+  if(!p)return false;
+  const sortEl=document.getElementById("q-sort");
+  let snap=new Map(posts.map(x=>[x.id,{date:x.date,time:x.time,order:x.order,history:[...(x.history||[])]}])),oldSort=sortEl?sortEl.value:"";
+  if(opts.byKey&&lastKeyMove&&lastKeyMove.id===id&&lastKeyMove.state===orderState()){snap=lastKeyMove.snap;oldSort=lastKeyMove.sort;}
+  const putBack=()=>{posts.forEach(x=>{const o=snap.get(x.id);if(o)Object.assign(x,o,{history:[...o.history]});});if(sortEl)sortEl.value=oldSort;};
+  let msg,saved;
+  if(ctx.byTime){
+    const plan=planTimeMove(list,p,to,opts.day);
+    if(!plan)return false;
+    if(plan.stop){toast(plan.stop);return false;}
+    plan.changes.forEach((slot,x)=>{const was=(x.date||"no date")+(x.time?" "+x.time:"");Object.assign(x,slot);
+      addHistory(x,"Moved from "+was+" to "+slot.date+(slot.time?" "+slot.time:""));});
+    msg=moveMessage(p,plan);
+    /* Equal times and posts without a date keep their place through the saved order */
+    const byTime=manualOrder().filter(x=>plan.final.includes(x)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||0).filter(x=>x.status!=="posted");
+    saved=byTime.every((x,i)=>x===plan.final[i])?store.set("sm-posts",posts):saveVisibleOrder(plan.final);
+  }else{
+    if(to===from)return false;
+    const next=list.filter(x=>x!==p);next.splice(to,0,p);
+    msg=(manualSortGate()?"The Queue is now in My order. ":"Order saved. ")+"Dates and times did not change";
+    saved=saveVisibleOrder(next);
+  }
+  if(!saved){putBack();refreshPostViews();return false;}
+  refreshPostViews();
+  lastKeyMove=opts.byKey?{id,state:orderState(),snap,sort:oldSort}:null;
+  const undo=()=>{putBack();lastKeyMove=null;if(store.set("sm-posts",posts))refreshPostViews();};
+  if(opts.byKey){
+    const now=moveContext(id),at=now.list.findIndex(x=>x.id===id)+1;
+    sayMove(msg+". Place "+at+" of "+now.shown);
+    const t=document.getElementById("toast");t.setAttribute("aria-live","off");toast(msg,undo);setTimeout(()=>t.setAttribute("aria-live","polite"),400);
+  }else toast(msg,undo);
+  return true;
 }
-function reorderPost(dragId,targetId){
-  if(dragId===targetId)return;
-  if(!manualSortGate())return; /* Cycle 30 (757) */
-  const visible=manualOrder().filter(p=>lastVisiblePostIds.has(p.id));
-  const list=(visible.some(p=>p.id===dragId)&&visible.some(p=>p.id===targetId))?visible:manualOrder(); /* Cycle 19 (519) */
-  const from=list.findIndex(p=>p.id===dragId),to=list.findIndex(p=>p.id===targetId);
-  if(from<0||to<0)return;
-  const moved=list.splice(from,1)[0];list.splice(to,0,moved);
-  const saved=list===visible?saveVisibleOrder(list):saveOrder(list);
-  const sortEl=document.getElementById("q-sort");if(sortEl)sortEl.value="manual";
-  renderPosts();renderDash();if(saved)toast("Order saved");
+function sayMove(msg){
+  let el=document.getElementById("post-move-live");
+  if(!el){el=document.createElement("div");el.id="post-move-live";el.className="sr-only";el.setAttribute("aria-live","assertive");document.body.appendChild(el);}
+  el.textContent="";setTimeout(()=>{el.textContent=msg;},30);}
+function movePost(id,dir,byKey){
+  const ctx=moveContext(id),i=ctx.list.findIndex(p=>p.id===id),j=i+dir;
+  if(i<0)return;
+  if(j<0||j>=ctx.shown){const m=dir<0?"Already at the top":ctx.today&&ctx.list.length>ctx.shown?"Already at the bottom of Up next. Open Queue to move it further":"Already at the bottom";
+    return toast(m);}
+  reorderPost(id,j,{byKey:!!byKey});
 }
+/* Repaints every open view of the posts, so the side bar, Today, Queue, Calendar and Analytics always agree. The page keeps its place. */
+let quietStats=false; /* the Today numbers count up when the page opens, not after every small change */
+function refreshPostViews(){const y=window.scrollY;quietStats=true;try{preserveFocus(()=>{renderPosts();renderDash();});}finally{quietStats=false;}if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);}
 /* Live line on Today: time to the next scheduled post, refreshed while the page is open */
 function renderLiveNext(){
   const el=document.getElementById("dash-live");if(!el)return;
@@ -1072,7 +1377,13 @@ function renderLiveNext(){
   el.innerHTML='<span class="live-dot" aria-hidden="true"></span><span>'
     +(next?"Next post in "+fmt(next.t-now)+" · "+esc(next.p.platform):"")
     +(late?(next?" · ":"")+late+" overdue":"")+"</span>";}
-setInterval(()=>{if(!document.hidden&&document.getElementById("s-dashboard")?.classList.contains("active"))renderLiveNext();},30000);
+/* A post can become overdue, or a new day can start, while the page is open: then every view is painted again */
+let clockSeen="";
+setInterval(()=>{if(document.hidden)return;if(postPageOpen("dashboard"))renderLiveNext();
+  const soon=addDaysISO(karachiDate(),1),seen=karachiDate()+"|"+posts.filter(p=>p.date&&p.date<=soon&&isOverduePost(p)).length;
+  if(seen===clockSeen)return;
+  if(clockSeen){if(dragPostId!==null||dragCalId!==null||document.querySelector("dialog[open],.more-menu:not([hidden])"))return;refreshPostViews();}
+  clockSeen=seen;},30000);
 function renderDash(){
   const now=new Date();
   renderLiveNext();
@@ -1098,9 +1409,9 @@ function renderDash(){
     <div><span class="sup sup-letter" aria-hidden="true">D</span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
     <div><span class="sup sup-letter sup-letter-pink" aria-hidden="true">R</span><div class="n">${counts.review}</div><div class="l">In review</div></div>
     <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}">${ringChip(connDone,PLATFORMS.length,"Accounts connected")}<div class="n">${connDone}</div><div class="l">${backend.token?"Accounts connected":"Accounts marked as connected"}</div></div>`;
-  const next=posts.filter(p=>p.status!=="posted").sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)).slice(0,4); /* Cycle 18 (491) + Cycle 19 (518) */
-  document.getElementById("dash-next").innerHTML=next.length?next.map(postHTML).join(""):
-    '<div class="empty"><b>No posts yet.</b> Write the first one and give it a date.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
+  const next=upNext().slice(0,UP_NEXT_SHOWN); /* Cycle 18 (491) + Cycle 19 (518) */
+  document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,true)).join(""):
+    '<div class="empty">'+(posts.length?'<b>Nothing is waiting.</b> Every post is marked Posted. Write the next one and give it a date.':'<b>No posts yet.</b> Write the first one and give it a date.')+'<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
   document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups due. See them all in Outreach.</div>':""):
@@ -1109,25 +1420,27 @@ function renderDash(){
   const recent=[...outreach].sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
   document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
     '<div class="empty"><b>No brands logged yet.</b> Add each brand you DM.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
-  renderOnboard();renderNavCounts();countUp(document.getElementById("dash-stats"));
+  renderOnboard();renderNavCounts();renderBulkBar();
+  if(postPageOpen("dashboard")&&!quietStats)countUp(document.getElementById("dash-stats"));
+  if(postPageOpen("calendar"))renderCal();else if(postPageOpen("analytics"))renderAnalytics();
 }
-/* KPI number count-up (Framer/GSAP pattern, WAAPI par): sirf transform/opacity
-   wali duniya, number rAF se, reduced motion par seedha final number. */
+/* The big numbers on Today count from the last value they showed to the new one. A number that did not change
+   stays still, and a second render during the count carries on instead of starting again. */
+const countSeen=new Map();
 function countUp(root){
-  if(!root||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  root.querySelectorAll(".n").forEach(el=>{
-    if(el.querySelector(".n-of"))return; /* "0/22" wala bug wapas nahi: denominator wala number chhoona nahi */
-    const target=parseInt(String(el.childNodes[0]?.textContent||"").replace(/[^0-9-]/g,""),10);
-    if(!isFinite(target)||target<=0||target>999999)return; /* 0 seedha 0 rehta hai */
-    if(window.gsap){const o={v:0};
-      gsap.to(o,{v:target,duration:.55,ease:"power3.out",overwrite:"auto",
-        onUpdate:()=>{if(el.isConnected)el.textContent=String(Math.round(o.v));},
-        onComplete:()=>{el.textContent=String(target);}});
-    }else{const t0=performance.now(),dur=520;
-      const tick=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
-        el.textContent=String(Math.round(target*e));
-        if(k<1&&el.isConnected)requestAnimationFrame(tick);else el.textContent=String(target);};
-      requestAnimationFrame(tick);}
+  if(!root)return;
+  const still=MOTION_RM()||document.hidden||!window.gsap;
+  root.querySelectorAll(".n").forEach((el,i)=>{
+    const node=el.childNodes[0];
+    if(el.querySelector(".n-of")||!node||node.nodeType!==3)return; /* "0/22" keeps its second number */
+    const target=parseInt(node.nodeValue.replace(/[^0-9-]/g,""),10);
+    if(!isFinite(target)||target<0||target>999999)return;
+    const key=root.id+"|"+i,was=countSeen.get(key),o=was||{v:0};
+    if(was)window.gsap?.killTweensOf(o);else countSeen.set(key,o);
+    const write=()=>{node.nodeValue=String(Math.round(o.v));};
+    if(still||o.v===target){o.v=target;write();return;}
+    write();
+    gsap.to(o,{v:target,duration:.45,ease:"power3.out",onUpdate:write,onComplete:()=>{o.v=target;write();}});
   });
 }
 function latestStats(){
@@ -1195,24 +1508,29 @@ function renderQueueChips(){
 function setQueueFilter(v){document.getElementById("q-filter").value=v;renderPosts();}
 let lastVisiblePostIds=new Set();
 function pruneSelection(){
-  [...selectedPosts].forEach(id=>{if(!lastVisiblePostIds.has(id))selectedPosts.delete(id);});
-  renderPosts();
+  const shown=new Set(shownPostIds());
+  [...selectedPosts].forEach(id=>{if(!shown.has(id))selectedPosts.delete(id);});
+  refreshPostViews();
 }
+/* The same bar for the Queue and for Up next on Today */
 function renderBulkBar(){
-  const bar=document.getElementById("bulkbar");if(!bar)return;
-  const alive=[...selectedPosts].filter(id=>posts.some(p=>p.id===id));
-  const n=alive.length;
-  const hiddenSel=alive.filter(id=>!lastVisiblePostIds.has(id)).length;
-  bar.classList.toggle("show",n>0);
-  bar.innerHTML=n?`<span class="n">${plural(n,"post selected","posts selected")}${hiddenSel?", including "+hiddenSel+" hidden by this filter; the action will still apply to them":""}</span>
-    ${hiddenSel?'<button type="button" class="ghost small" data-act="pruneSelection" data-ev="click">Remove hidden from selection</button>':""}
-    <button type="button" class="ghost small" data-act="bulkStatus" data-ev="click" data-args='["ready"]'>Mark ready</button>
-    <button type="button" class="ghost small" data-act="bulkStatus" data-ev="click" data-args='["posted"]'>Mark posted</button>
-    <button type="button" class="ghost small" data-act="bulkStatus" data-ev="click" data-args='["draft"]'>Mark draft</button>
-    <button type="button" class="ghost small" data-act="bulkCopy" data-ev="click">Copy</button>
+  const alive=[...selectedPosts].filter(id=>posts.some(p=>p.id===id)),n=alive.length;
+  let today=document.getElementById("dash-bulkbar");const list=document.getElementById("dash-next");
+  if(!today&&list){today=document.createElement("div");today.id="dash-bulkbar";today.className="bulkbar";today.setAttribute("role","region");today.setAttribute("aria-label","Actions for selected posts");list.before(today);}
+  [[document.getElementById("bulkbar"),lastVisiblePostIds],[today,new Set([...(list?list.querySelectorAll(".item[data-post-id]"):[])].map(x=>+x.dataset.postId))]].forEach(([bar,shown])=>{
+    if(!bar)return;
+    const hidden=alive.filter(id=>!shown.has(id)).length,all=n>0&&[...shown].every(id=>selectedPosts.has(id));
+    const act=(name,label,arg)=>`<button type="button" class="ghost small" data-act="${name}" data-ev="click"${arg?` data-args='["${arg}"]'`:""}>${label}</button>`;
+    bar.classList.toggle("show",n>0);
+    bar.innerHTML=n?`<span class="n">${plural(n,"post selected","posts selected")}${hidden?", "+hidden+" of them not shown here; the action will still apply to them":""}</span>
+    ${hidden?act("pruneSelection","Remove hidden from selection"):""}${all?"":act("selectAllShown","Select all shown")}
+    ${act("bulkStatus","Mark ready","ready")}${act("bulkStatus","Mark in review","review")}${act("bulkStatus","Mark posted","posted")}${act("bulkStatus","Mark draft","draft")}
+    ${act("bulkCopy","Copy")}
     <button type="button" class="ghost small danger" data-act="bulkDelete" data-ev="click">Delete</button>
-    <button type="button" class="plain" data-act="clearSelect" data-ev="click">Clear selection</button>`:"";
+    <button type="button" class="plain" data-act="clearSelect" data-ev="click">Clear selection</button>`:"";});
 }
+const shownPostIds=()=>postPageOpen("dashboard")?[...document.querySelectorAll("#dash-next .item[data-post-id]")].map(x=>+x.dataset.postId):[...lastVisiblePostIds];
+function selectAllShown(){shownPostIds().forEach(id=>selectedPosts.add(id));refreshPostViews();}
 let queueShowLimit=200,queueShowSig=""; /* Cycle 33 (829) */
 function showMorePosts(){queueShowLimit+=200;renderPosts();}
 function renderPosts(){
@@ -1221,6 +1539,7 @@ function renderPosts(){
   const f=document.getElementById("q-filter").value||"";
   const pf=(document.getElementById("q-platform")||{}).value||"";
   const sort=(document.getElementById("q-sort")||{}).value||"date";
+  if(sort!==store.get("sm-queue-sort","date"))store.set("sm-queue-sort",sort);
   const byDateTime=(a,b)=>(postDueMs(a)-postDueMs(b))||0; /* Cycle 19 (518): barabar par manual tartib rehti hai */
   let list=manualOrder();
   if(sort==="date")list.sort(byDateTime);
@@ -1263,73 +1582,121 @@ function renderPosts(){
     /* Cycle 23 (615): aik hi din wali posts timezone ki wajah se
        beech mein kat kar do dafa header nahi banati. Pehle guzri
        hui, phir har din aik group mein, group ke andar asal waqt. */
-    const groupKey=p=>isOverduePost(p)?"past":(p.date||"none");
-    const groupRank=p=>groupKey(p)==="past"?"0000-00-00":groupKey(p)==="none"?"9999-99-99":groupKey(p);
+    /* Posted posts come last, newest day first: the top of the list is always what comes next */
+    const groupKey=p=>p.status==="posted"?"posted "+(p.date||""):isOverduePost(p)?"past":(p.date||"none");
+    const groupRank=p=>p.status==="posted"?"9999-99-99 "+(p.date||"0000-00-00").replace(/\d/g,d=>9-d):groupKey(p)==="past"?"0000-00-00":groupKey(p)==="none"?"9999-99-99":groupKey(p);
     list=[...list].sort((a,b)=>groupRank(a).localeCompare(groupRank(b))||byDateTime(a,b));
     /* Cycle 34 (843): shownList group tartib ke baad banta hai,
        warna din beech mein kat kar header do dafa ata tha */
     shownList=list.slice(0,queueShowLimit);
     moreHtml=list.length>shownList.length?'<div class="empty">Showing first '+shownList.length+' of '+list.length+' posts.<div class="emptyact"><button type="button" class="ghost" data-act="showMorePosts" data-ev="click">Show 200 more</button></div></div>':"";
-    let html="",lastKey=null;
+    let html="",lastKey=null;const inGroup={};list.forEach(p=>{const k=groupKey(p);inGroup[k]=(inGroup[k]||0)+1;});
     shownList.forEach(p=>{
-      const key=groupKey(p); /* Cycle 19 (518) */
-      if(key!==lastKey){lastKey=key;const n=list.filter(x=>(isOverduePost(x)?"past":(x.date||"none"))===key).length;
-        html+=`<div class="daygroup">${esc(dayLabel(key==="past"?"2000-01-01":p.date,p.timezone,key!=="past"))}<span>${plural(n,"post","posts")}${p.date&&key!=="past"?" — "+esc(p.date):""}</span></div>`;}
-      html+=postHTML(p,true);
+      const key=groupKey(p),posted=p.status==="posted"; /* Cycle 19 (518) */
+      if(key!==lastKey){lastKey=key;const n=inGroup[key];
+        html+=`<div class="daygroup" data-day="${key==="past"||posted?"":esc(p.date||"")}">${posted?"Posted: ":""}${esc(dayLabel(key==="past"?"2000-01-01":p.date,p.timezone,key!=="past"))}<span>${plural(n,"post","posts")}</span></div>`;}
+      html+=postHTML(p,true,true);
     });
     document.getElementById("posts").innerHTML=html+moreHtml;
   }else{
-    document.getElementById("posts").innerHTML=shownList.map(p=>postHTML(p,true)).join("")+moreHtml; /* Cycle 33 (829) */
+    document.getElementById("posts").innerHTML=shownList.map(p=>postHTML(p,true,true)).join("")+moreHtml; /* Cycle 33 (829) */
   }
   lastVisiblePostIds=new Set(shownList.map(p=>p.id)); /* Cycle 33 (829) */
-  setCount("q-count",list.length+" / "+plural(posts.length,"post","posts")+" shown"+(recycleOnly?" — recurring series. To stop one, edit the post and turn off recycle, or stop all here: ":""));if(recycleOnly){const qc=document.getElementById("q-count");const btn=document.createElement("button");btn.type="button";btn.className="plain";btn.textContent="Stop all series";btn.onclick=stopAllRecycle;qc.appendChild(btn);}
-  renderQueueChips();renderBulkBar();wireQueueDrag();
+  queueListIds=list.map(p=>p.id);
+  const qc=document.getElementById("q-count"),filtered=!!(q||f||pf||wf||af||recycleOnly);
+  qc.textContent=(filtered?list.length+" of ":"")+plural(posts.length,"post","posts")+(recycleOnly?". Recurring series: to stop one, edit the post and turn off repeat, or stop all here":"");
+  const qcButton=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="plain";b.textContent=label;b.onclick=fn;qc.append(" ",b);};
+  if(recycleOnly&&list.length)qcButton("Stop all series",stopAllRecycle);
+  if(filtered&&posts.length)qcButton("Clear filters",()=>{clearQueueFilters();document.getElementById("q-search").focus({preventScroll:true});});
+  renderQueueChips();renderBulkBar();
 }
 let dragPostId=null,recycleOnly=false;
 function toggleRecycleOnly(){recycleOnly=!recycleOnly;const b=document.getElementById("q-recycle-btn");if(b)b.setAttribute("aria-pressed",String(recycleOnly));renderPosts();}
-async function stopAllRecycle(){const n=posts.filter(p=>p.recycle).length;if(!n)return toast("No recurring posts");if(!(await askConfirm("Stop "+n+" recurring post series? The posts will stay; only recycling will stop.")))return;const snap=JSON.parse(JSON.stringify(posts));posts.forEach(p=>{if(p.recycle){p.recycle=0;addHistory(p,"Recycle series stopped");}});if(!store.set("sm-posts",posts)){posts=snap;return;}renderPosts();renderDash();toast("All recycle series stopped");}
-/* Queue reorder: press the handle, the card lifts and follows the pointer, the others slide aside, and the page scrolls near the edges. Works with mouse, pen and touch. */
-function wireQueueDrag(){
-  const box=document.getElementById("posts");if(!box)return;
-  box.querySelectorAll(".item[data-post-id] .draghandle").forEach(handle=>{
-    handle.removeAttribute("draggable");
-    handle.addEventListener("pointerdown",e=>{
-      if(e.button!==undefined&&e.button!==0)return;
-      const card=handle.closest(".item"),rows=[...box.querySelectorAll(".item[data-post-id]")];
-      if(!card||rows.length<2)return;e.preventDefault();
-      try{handle.setPointerCapture(e.pointerId);}catch(err){}
-      const dragId=+card.dataset.postId,startY=e.clientY,startScroll=window.scrollY,reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const home=rows.map(r=>{const q=r.getBoundingClientRect();return{r,top:q.top+window.scrollY,h:q.height};});
-      const me=home.findIndex(x=>x.r===card),gap=rows.length>1?Math.max(0,home[1].top-home[0].top-home[0].h):0;
-      let pointerY=startY,target=me,raf=0;
-      box.classList.add("is-reordering");card.classList.add("dragging");
-      rows.forEach(r=>{if(r!==card)r.classList.add("drag-shift");});
-      const place=()=>{
-        const dy=pointerY-startY+(window.scrollY-startScroll);
-        card.style.transform="translateY("+dy+"px)";
-        const mid=home[me].top+home[me].h/2+dy;
-        let t=me;home.forEach((x,i)=>{if(i<me&&mid<x.top+x.h/2)t=Math.min(t,i);if(i>me&&mid>x.top+x.h/2)t=Math.max(t===me?me:t,i);});
-        target=t;
-        const shift=home[me].h+gap;
-        home.forEach((x,i)=>{if(i===me)return;let m=0;if(me<target&&i>me&&i<=target)m=-shift;if(me>target&&i<me&&i>=target)m=shift;x.r.style.transform=m?"translateY("+m+"px)":"";});
-      };
-      const edge=()=>{const y=pointerY,H=window.innerHeight,z=90;let v=0;if(y<z)v=-Math.ceil((z-y)/6);else if(y>H-z)v=Math.ceil((y-(H-z))/6);
-        if(v&&!reduce){window.scrollBy(0,v);place();}raf=requestAnimationFrame(edge);};
-      const move=ev=>{pointerY=ev.clientY;place();};
-      const end=ev=>{
-        handle.removeEventListener("pointermove",move);handle.removeEventListener("pointerup",end);handle.removeEventListener("pointercancel",end);
-        cancelAnimationFrame(raf);
-        try{handle.releasePointerCapture(ev.pointerId);}catch(err){}
-        const drop=ev.type==="pointerup"&&target!==me?home[target].r.dataset.postId:null;
-        box.classList.remove("is-reordering");
-        rows.forEach(r=>{r.classList.remove("drag-shift","dragging");r.style.transform="";});
-        if(drop!==null)reorderPost(dragId,+drop);
-      };
-      handle.addEventListener("pointermove",move);handle.addEventListener("pointerup",end);handle.addEventListener("pointercancel",end);
-      raf=requestAnimationFrame(edge);place();
-    });
+async function stopAllRecycle(){const n=posts.filter(p=>p.recycle).length;if(!n)return toast("No recurring posts");if(!(await askConfirm("Stop "+n+" recurring post series? The posts will stay; only recycling will stop.")))return;const was=new Map(posts.map(p=>[p.id,p.recycle]));posts.forEach(p=>{if(p.recycle){p.recycle=0;addHistory(p,"Recycle series stopped");}});const back=()=>posts.forEach(p=>{if(was.get(p.id))p.recycle=was.get(p.id);});if(!store.set("sm-posts",posts)){back();return;}refreshPostViews();toast("All recurring series stopped",()=>{back();if(store.set("sm-posts",posts))refreshPostViews();});}
+/* The chosen Queue sort is remembered, so an order made by hand is still there after a reload */
+const QUEUE_SORTS=["date","manual","new","platform","status"];
+{const el=document.getElementById("q-sort"),v=store.get("sm-queue-sort","date");if(el&&QUEUE_SORTS.includes(v))el.value=v;}
+const calmMotion=()=>!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+/* Scrolls the page while something is dragged near its top or bottom edge. Returns a function that stops it. */
+function edgeScroll(pointerY,moved){
+  let raf=0;const zone=90;
+  const step=()=>{const y=pointerY(),bottom=window.innerHeight-(window.innerWidth<=760?70:0),top=60;let v=0;
+    if(y<top+zone)v=-Math.min(12,Math.ceil((top+zone-y)/9));else if(y>bottom-zone)v=Math.min(12,Math.ceil((y-(bottom-zone))/9));
+    if(v){const was=window.scrollY;window.scrollBy({top:v,behavior:"instant"});if(window.scrollY!==was)moved();}
+    raf=requestAnimationFrame(step);};
+  raf=requestAnimationFrame(step);return ()=>cancelAnimationFrame(raf);}
+/* Dragging a post by its handle, on Today and in Queue, with mouse, pen or finger. The card is lifted and follows the pointer,
+   the other cards make room at once, and an empty place shows where it will land. */
+function wirePostDrag(){
+  document.addEventListener("pointerdown",e=>{
+    const handle=e.target.closest&&e.target.closest(".draghandle"),box=handle&&handle.closest("#posts,#dash-next");
+    if(!box||e.button>0||dragPostId!==null)return;
+    const card=handle.closest(".item[data-post-id]"),kids=[...box.children].filter(el=>el.matches(".item[data-post-id],.daygroup")),me=kids.indexOf(card);
+    if(me<0)return;
+    e.preventDefault();closeMoreMenus();
+    try{handle.setPointerCapture(e.pointerId);}catch(err){}
+    const id=+card.dataset.postId,startY=e.clientY,startScroll=window.scrollY;
+    let y=startY,lifted=false,at=me,stopEdge=null,home=[],step=0,slot=null;
+    const lift=()=>{
+      lifted=true;dragPostId=id;box.classList.add("is-reordering");
+      const base=box.getBoundingClientRect().top+window.scrollY;
+      home=kids.map(el=>{const q=el.getBoundingClientRect(),top=q.top+window.scrollY-base;return {el,top,h:q.height,bottom:top+q.height,head:el.matches(".daygroup")};});
+      const mine=home[me],next=home[me+1],prev=home[me-1];
+      step=next?next.top-mine.top:prev?mine.bottom-prev.bottom:mine.h;
+      slot=document.createElement("div");slot.className="drop-slot";slot.setAttribute("aria-hidden","true");slot.style.height=mine.h+"px";slot.style.transform="translateY("+mine.top+"px)";
+      box.appendChild(slot);void slot.offsetHeight;slot.classList.add("on");
+      home.forEach((x,i)=>{if(i!==me)x.el.classList.add("drag-shift");});
+      card.classList.add("dragging");
+      if(e.pointerType==="touch"&&navigator.vibrate)try{navigator.vibrate(8);}catch(err){}
+      stopEdge=edgeScroll(()=>y,place);};
+    /* Where the card would sit when it is put before row k */
+    const landing=k=>k===me||k===me+1?home[me].top:k>me?home[k-1].bottom-home[me].h:home[k].top;
+    const place=()=>{
+      const dy=y-startY+window.scrollY-startScroll,top=home[me].top+dy,first=home[0].head?1:0,off=k=>Math.abs(landing(k)-top);
+      card.style.transform="translateY("+dy+"px)";
+      let best=at;for(let k=first;k<=home.length;k++)if(off(k)<off(best)-4)best=k;
+      if(best===me+1)best=me;
+      if(best===at)return;
+      at=best;slot.style.transform="translateY("+landing(at)+"px)";
+      home.forEach((x,i)=>{if(i!==me)x.el.style.transform=i>me&&i<at?"translateY("+-step+"px)":i<me&&i>=at?"translateY("+step+"px)":"";});};
+    const move=ev=>{y=ev.clientY;if(!lifted&&Math.abs(y-startY)<4)return;if(!lifted)lift();place();};
+    const finish=(drop)=>{
+      ["pointermove","pointerup","pointercancel","lostpointercapture"].forEach(n=>handle.removeEventListener(n,on));
+      document.removeEventListener("keydown",onEsc,true);
+      if(!lifted){if(drop)toast("Drag this handle up or down to move the post. On a keyboard, use the arrow keys");return;}
+      stopEdge();const from=cardTops(box);
+      slot.remove();box.classList.remove("is-reordering");card.classList.remove("dragging");
+      home.forEach(x=>{x.el.classList.remove("drag-shift");x.el.style.transform="";});dragPostId=null;
+      if(drop&&at!==me){const heads=home.slice(0,at).filter(x=>x.head);
+        reorderPost(id,home.filter((x,i)=>!x.head&&i!==me&&i<at).length,{day:heads.length?heads[heads.length-1].el.dataset.day||"":""});}
+      settleCards(box,from,id);};
+    const on=ev=>ev.type==="pointermove"?move(ev):finish(ev.type==="pointerup");
+    const onEsc=ev=>{if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();finish(false);}};
+    ["pointermove","pointerup","pointercancel","lostpointercapture"].forEach(n=>handle.addEventListener(n,on));
+    document.addEventListener("keydown",onEsc,true);
+  });
+  document.addEventListener("keydown",e=>{
+    const handle=e.target.closest&&e.target.closest(".draghandle");
+    if(!handle||!handle.closest("#posts,#dash-next"))return;
+    if(e.key!=="ArrowUp"&&e.key!=="ArrowDown"){if(e.key==="Enter"||e.key===" "){e.preventDefault();toast("Use the up and down arrow keys to move this post");}return;}
+    e.preventDefault();
+    const box=handle.closest("#posts,#dash-next"),from=cardTops(box);
+    movePost(+handle.closest(".item").dataset.postId,e.key==="ArrowUp"?-1:1,true);
+    settleCards(box,from,+(document.activeElement?.closest?.(".item[data-post-id]")?.dataset.postId||0));
+    if(document.activeElement&&document.activeElement.classList.contains("draghandle"))document.activeElement.closest(".item").scrollIntoView({block:"nearest",behavior:"instant"});
   });
 }
+const cardTops=box=>new Map([...box.querySelectorAll(".item[data-post-id]")].map(r=>[r.dataset.postId,r.getBoundingClientRect().top+window.scrollY]));
+/* Cards glide from where they were to their new place. The card that was moved is set down last, on top of the others. */
+function settleCards(box,from,moved){
+  const calm=calmMotion(),ease="cubic-bezier(0.22,1,0.36,1)";
+  box.querySelectorAll(".item[data-post-id]").forEach(r=>{const was=from.get(r.dataset.postId),mine=+r.dataset.postId===moved;if(was===undefined)return;
+    if(mine){r.classList.add("landed");setTimeout(()=>r.classList.remove("landed"),900);}
+    if(calm)return;
+    const d=was-(r.getBoundingClientRect().top+window.scrollY),far=Math.abs(d)>1&&Math.abs(d)<4000;
+    if(mine)r.animate([{transform:"translateY("+(far?d:0)+"px) scale(1.015)",boxShadow:"0 18px 40px rgb(40 20 90/.22)"},{transform:"none",boxShadow:"0 0 0 rgb(40 20 90/0)"}],{duration:260,easing:ease});
+    else if(far)r.animate([{transform:"translateY("+d+"px)"},{transform:"none"}],{duration:200,easing:ease});});}
+wirePostDrag();
 function fieldError(msg,el){const e=document.getElementById("p-error");e.textContent=msg||"";
   document.getElementById("p-text").removeAttribute("aria-invalid");
   document.getElementById("p-media").removeAttribute("aria-invalid");
@@ -1356,6 +1723,8 @@ function resetComposerSettings(){
     tzEl.value=["Asia/Karachi","Asia/Dubai","Europe/London","America/New_York","America/Los_Angeles","UTC"].includes(pref)?pref:"Asia/Karachi";}
   paintTzHint();
   if(window.__clearCrossSelection)window.__clearCrossSelection();
+  OmniPostParts.write(null);
+  window.OmniSettings?.fillNewPost();
 }
 /* Composer draft poori state hai: caption, platform, account, date,
    time, status, media link, comment, variants, qism, timezone,
@@ -1364,7 +1733,7 @@ function resetComposerSettings(){
 function collectComposerDraft(){
   const v=id=>{const el=document.getElementById(id);return el?el.value:"";};
   const media=v("p-media");
-  return {text:v("p-text"),platform:v("p-platform"),account:v("p-account"),
+  return {...OmniPostParts.read(),text:v("p-text"),platform:v("p-platform"),account:v("p-account"),
     date:v("p-date"),time:v("p-time"),status:v("p-status"),
     media:/^data:/.test(media)?"":media,
     mediaDropped:/^data:/.test(media), /* Cycle 24 (641): phone wali photo draft mein nahi rehti, ye sach saath rehta hai */
@@ -1375,23 +1744,24 @@ function collectComposerDraft(){
     cross:window.__crossSelection?window.__crossSelection():[]};
 }
 function draftHasContent(d){
-  return !!(d&&((d.text||"").trim()||d.date||d.time||d.media||(d.comment||"").trim()
+  const def=(typeof window!=="undefined"&&window.OmniSettings?.postDefaults())||{}; /* what Settings filled in is not the user's own draft */
+  return !!(d&&((d.text||"").trim()||d.date||d.time||d.media||((d.comment||"").trim()&&(d.comment||"").trim()!==def.comment)
     ||(d.variantX||"").trim()||(d.variantLi||"").trim()||d.workspace
     ||(Array.isArray(d.cross)&&d.cross.length)
-    ||d.mediaDropped
-    ||(d.status&&d.status!=="draft")||(d.type&&d.type!=="post")
+    ||d.mediaDropped||OmniPostParts.filled(d)
+    ||(d.status&&d.status!=="draft")||(d.type&&d.type!=="post"&&d.type!==def.type)
     ||(d.recycle&&d.recycle!=="0")));
 }
 function clearComposerDraftStorage(){
   try{localStorage.removeItem("sm-composer-draft-v2");localStorage.removeItem("sm-composer-draft");}catch(e){}
 }
 function saveComposerDraft(){
-  if(editId)return; // edit asal draft ko nahi khati
-  const d=collectComposerDraft();
+  /* While a post is edited, the draft from before stays the draft and the edit is kept beside it. */
+  const d=editId?{...(preEditDraft||{}),editing:{id:editId,draft:{...collectComposerDraft(),assignee:(document.getElementById("p-assignee")||{}).value||""}}}:collectComposerDraft();
   try{
-    if(draftHasContent(d)){
+    if(d.editing||draftHasContent(d)){
       localStorage.setItem("sm-composer-draft-v2",JSON.stringify(d));
-      localStorage.setItem("sm-composer-draft",d.text);
+      localStorage.setItem("sm-composer-draft",d.text||"");
     }else clearComposerDraftStorage();
   }catch(e){}
   paintDraftState();renderNavCounts();
@@ -1417,6 +1787,7 @@ function applyComposerDraft(d){
   set("p-recycle",d.recycle||"0");
   if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[]);
   else window.__pendingCross=Array.isArray(d.cross)?d.cross:[];
+  OmniPostParts.write(OmniPostParts.clean(d));
   paintTzHint();renderPlatformChips();updateCount();renderPreview();paintDraftState();
 }
 function restoreStashOrClear(stash){
@@ -1428,10 +1799,11 @@ function restoreStashOrClear(stash){
   return false;
 }
 function cancelEdit(){
-  const stash=preEditDraft;resetEditUI();
+  const stash=preEditDraft,id=editId;resetEditUI();
   const restored=restoreStashOrClear(stash);
   fieldError("");
   toast(restored?"Edit cancelled. Your previous draft is back.":"Edit cancelled");
+  leaveEditor(id);
 }
 function renderAccountSelect(keep){
   const sel=document.getElementById("p-account");if(!sel)return;
@@ -1441,7 +1813,7 @@ function renderAccountSelect(keep){
   // Cycle 10 (285): edit wali post ka account list mein na ho to wo
   // khamoshi se default par nahi badalta, option ban kar rehta hai
   if(keep&&!accounts.includes(keep))accounts.push(keep);
-  sel.innerHTML=accounts.map(h=>`<option value="${esc(h)}">${esc(h)}${isConnectedAccount(plat,h)?" — connected":""}</option>`).join("");
+  sel.innerHTML=accounts.map(h=>`<option value="${esc(h)}">${esc(h)}${isConnectedAccount(plat,h)?" (connected)":""}</option>`).join("");
   let remembered="";try{remembered=localStorage.getItem("sm-account-"+plat)||""}catch(e){}
   const samePlatform=sel.dataset.platform===plat;
   sel.dataset.platform=plat;
@@ -1449,11 +1821,9 @@ function renderAccountSelect(keep){
   const hint=document.getElementById("account-hint");
   const chosen=sel.value;
   const live=isConnectedAccount(plat,chosen);
-  if(hint)hint.textContent=!live
-    ? plat+" is not connected yet. The post waits in your queue until you connect it."
-    : (accounts.length>1
-      ? plat+" has "+accounts.length+" accounts. The post will go to the selected account."
-      : "The post will go to this account.");
+  if(hint)hint.textContent=autoPosts(plat,chosen)
+    ? "Once it is Ready, the post goes out on its own at its date and time."
+    : (live?"":plat+" is not connected. ")+"You post this one yourself from Queue. OmniSocial does not send it.";
   if(hint&&!live&&chosen){
     const go=document.createElement("button");go.type="button";go.className="plain small hint-connect";go.textContent="Connect "+plat;
     go.addEventListener("click",()=>connectPlatform(plat,chosen,go));hint.append(" ",go);
@@ -1475,7 +1845,7 @@ function renderComposerWorkspace(){
     ? "Log in to the backend in Settings first for team posts. Without login, this post stays personal."
     : workspaces.length
       ? "Choose a team and the post enters the approval flow: editors send it for review, admins/owners mark it ready."
-      : "You are logged in to the backend, but no workspace has loaded yet. Open the Team section to load it.";
+      : "You are logged in to the backend, but no online team has loaded yet. Open My team to load it.";
 }
 let addPostBusy=false,postIdem={key:"",fingerprint:""};
 async function addPost(){
@@ -1524,6 +1894,7 @@ async function addPostInner(){
   if(charCount(preserveText(commentEl.value))>5000)return fieldError("First comment is over 5,000 characters and will not save on the server. Shorten it.",commentEl);
   const commentLim=Math.min(5000,LIMITS[plat]||5000);
   if(["ready","posted"].includes(document.getElementById("p-status").value)&&charCount(preserveText(commentEl.value))>commentLim /* Cycle 32 (796) */)return fieldError("First comment is over "+commentLim.toLocaleString("en")+" characters and will be cut off on "+plat+". Shorten it or keep it as a draft.",commentEl); /* Cycle 29 (738) */
+  const partError=OmniPostParts.check([plat,...(window.__crossSelection?window.__crossSelection():[])]);if(partError)return fieldError(partError);
   const statusVal=document.getElementById("p-status").value,dateVal=document.getElementById("p-date").value;
   const timeVal=document.getElementById("p-time").value;
   if(statusVal==="ready"&&!dateVal)return fieldError("Ready posts need a date, otherwise there is nothing to schedule.",document.getElementById("p-date"));
@@ -1538,6 +1909,7 @@ async function addPostInner(){
     &&!(await askConfirm("This time has already passed. Marking it Ready will make the post due immediately. Mark it Ready anyway?")))return;
   if(dateVal&&!validDate(dateVal))return fieldError("That date is not valid.",document.getElementById("p-date"));
   if(timeVal&&!validTime(timeVal))return fieldError("That time is not valid. Use hour 00-23 and minutes 00-59.",document.getElementById("p-time"));
+  if(window.OmniMedia&&!(await window.OmniMedia.okToSave({status:statusVal,team:document.getElementById("p-workspace").value})))return;
   fieldError("");
   // Cycle 35 (872): 5,000 par nayi post nahi banti, reload par
   // kat jati thi; purani edit hoti rehti hai
@@ -1569,7 +1941,7 @@ async function addPostInner(){
     if(oldLiPage)variants["LinkedIn Page"]=oldLiPage;else delete variants["LinkedIn Page"];
   }else if(vl){variants["LinkedIn Profile"]=vl;variants["LinkedIn Page"]=vl;}
   else{delete variants["LinkedIn Profile"];delete variants["LinkedIn Page"];} /* Cycle 21 (560) */
-  const data={platform:plat,account:accountVal,date:dateVal,time:timeVal,status:statusVal,
+  const data={dm:undefined,files:undefined,...OmniPostParts.clean(OmniPostParts.read()),platform:plat,account:accountVal,date:dateVal,time:timeVal,status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,assignee:(document.getElementById("p-assignee")||{}).value||"",
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
     history:editingPost&&Array.isArray(editingPost.history)?editingPost.history.slice():[]};
@@ -1589,6 +1961,8 @@ async function addPostInner(){
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
         media:data.media,date:data.date,time:data.time,status:data.status,recycle:data.recycle,post_type:data.post_type,timezone:data.timezone,history:JSON.stringify(data.history),variants:JSON.stringify(data.variants), /* Cycle 15 (399) */
         workspace_id:wsId,sort_order:editingPost?Math.min(100000000,Math.max(0,Math.round(+editingPost.order||0))):nextOrder()}; /* Cycle 36 (881) */
+      const hasDm=!!(dmForServer(data)||(editingPost&&editingPost.dm)),dmSent=hasDm&&await dmOnServer();
+      if(dmSent)payload.comment_dm=dmForServer(data);
       // Slow internet par timeout ke baad dobara dabao to server wahi
       // post wapis karega, duplicate nahi banegi. Caption badal jaye to
       // nayi key banti hai.
@@ -1618,6 +1992,7 @@ async function addPostInner(){
       renderPosts();renderDash();
       toast((wsId?"Team post saved ("+STATUS_LABEL[data.status]+")":"Post is now personal")
         +(teamRestored?". Your previous draft has been restored":""));
+      if(editingPost)leaveEditor(editingPost.id);
     }catch(e){fieldError("Team post could not be saved: "+e.message);}
     btn.disabled=false;
     return;
@@ -1642,13 +2017,41 @@ async function addPostInner(){
   const restoredDraft=restoreStashOrClear(stash);
   renderPosts();renderDash();
   toast(msg+(restoredDraft?". Your previous draft has been restored":""));
+  window.dispatchEvent(new CustomEvent("omni-post-saved",{detail:{status:data.status,date:data.date,time:data.time,edited:!!prevEdit}}));
+  if(prevEdit)leaveEditor(prevEdit);
+}
+/* After "Update post" or "Cancel edit" the user is back on the page where Edit was pressed, at the same post. */
+let editFrom="";
+function leaveEditor(id){
+  const to=editFrom;editFrom="";
+  if(!to||!document.getElementById("s-composer").classList.contains("active"))return;
+  openSection(to);
+  setTimeout(()=>{const card=document.querySelector("#s-"+to+' [data-post-id="'+numId(id)+'"]');if(!card)return;
+    card.scrollIntoView({block:"center"});const b=card.querySelector('[data-act="editPost"]');if(b)b.focus({preventScroll:true});},60);
+}
+/* After a reload: opens the edit that was not saved yet. If its post is gone, the text becomes the draft. */
+function resumeEdit(saved){
+  if(!saved||!saved.draft||editId)return;
+  const p=posts.find(x=>x.id===saved.id);
+  if(p){fillEditor(p);const who=document.getElementById("p-assignee");
+    applyComposerDraft(saved.draft);if(who&&members.some(m=>m.id===saved.draft.assignee))who.value=saved.draft.assignee;}
+  else if(!draftHasContent(collectComposerDraft()))applyComposerDraft(saved.draft);
+  saveComposerDraft();
 }
 async function editPost(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   const curText=document.getElementById("p-text").value;
   if(editId&&editId!==id&&curText.trim()&&!(await askConfirm("You are editing another post. Discard that edit and open this one?")))return;
+  const cameFrom=(document.querySelector("section.section.active")||{id:""}).id.replace(/^s-/,"");
+  if(cameFrom!=="composer")editFrom=cameFrom;else if(!editId)editFrom="";
+  fillEditor(p);
+  try{const d=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");if(d&&d.editing){delete d.editing;localStorage.setItem("sm-composer-draft-v2",JSON.stringify(d));}}catch(e){}
+  document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
+  document.getElementById("p-text").focus();
+}
+function fillEditor(p){
   if(!editId)preEditDraft=collectComposerDraft();
-  editId=id;document.getElementById("cancel-edit").hidden=false;
+  editId=p.id;document.getElementById("cancel-edit").hidden=false;
   document.getElementById("add-post-btn").textContent="Update post";
   document.getElementById("p-platform").value=normPlatform(p.platform);
   renderAccountSelect(p.account||"");
@@ -1671,58 +2074,92 @@ async function editPost(id){
   document.getElementById("p-variant-x").value=(p.variants&&p.variants["X (Twitter)"])||"";
   document.getElementById("p-variant-li").value=(p.variants&&(p.variants["LinkedIn Profile"]||p.variants["LinkedIn Page"]))||""; /* Cycle 21 (560) */
   if(window.__clearCrossSelection)window.__clearCrossSelection();
+  OmniPostParts.write(OmniPostParts.clean(p));
   renderPlatformChips();paintTzHint();
-  document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
-  document.getElementById("p-text").focus();
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   if(posts.length>=5000)return toast("The queue is at the 5,000-post limit. Delete some old posts first"); /* Cycle 35 (872) */
-  posts.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder(),status:"draft",server_id:null,workspace_id:null,workspace_name:""}));
-  if(!store.set("sm-posts",posts)){posts.pop();return;}
-  renderPosts();renderDash();toast("Copy created as a draft");}
+  addPostCopy(clonePost(p),"Copy created as a draft");}
 function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment?"\n\nFirst comment: "+p.comment:""),"Caption copied");}
+/* One small form in its own dialog. onOk(dialog) may return an error text to show, or false to stay open. Focus goes back to the post's menu button. */
+function postDialog({title,body,okLabel,id,onOk,wire}){
+  closeMoreMenus();
+  const dlg=document.createElement("dialog"),name="post-dialog-title";dlg.className="ask post-dialog";dlg.setAttribute("aria-labelledby",name);
+  dlg.innerHTML=`<form class="ask-pad" novalidate><h2 class="sheet-title" id="${name}">${esc(title)}</h2>${body}<p class="field-error" role="alert"></p>
+    <div class="ask-actions"><button type="button" class="ghost" data-close>${okLabel?"Cancel":"Close"}</button>${okLabel?`<button type="submit" class="btn">${esc(okLabel)}</button>`:""}</div></form>`;
+  document.body.appendChild(dlg);
+  const err=dlg.querySelector(".field-error");
+  dlg.addEventListener("close",()=>{dlg.remove();
+    const back=[...document.querySelectorAll('[data-fkey="post-more-'+id+'"]')].find(x=>x.getClientRects().length);if(back)back.focus({preventScroll:true});});
+  dlg.addEventListener("click",e=>{if(e.target===dlg||e.target.closest("[data-close]"))dlg.close();});
+  dlg.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();err.textContent="";
+    const ok=dlg.querySelector('[type="submit"]');if(!ok||ok.disabled)return;ok.disabled=true;
+    try{const r=await onOk(dlg);if(typeof r==="string")err.textContent=r;else if(r!==false)dlg.close();}
+    finally{ok.disabled=false;}});
+  if(wire)wire(dlg);
+  dlg.showModal();
+  return dlg;
+}
+const postLine=p=>`<p class="sub post-dialog-post">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""} · ${esc(whenText(p))}</span></p>`;
+/* A link the user typed: "" when empty, null when it is not a web address */
+function liveLink(v){v=String(v||"").trim();if(!v)return "";
+  const u=safeUrl(/^[a-z][a-z0-9+.-]*:/i.test(v)?v:"https://"+v);
+  return u&&/^https?:/i.test(u)&&/\.[a-z]{2,}/i.test(u)&&u.length<=500?u:null;}
 async function editPostResult(id){
-  const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
-  const askNum=async(label,cur)=>{
-    const v=await askPrompt(label+" (leave blank to keep the current value)",cur?String(cur):"");
-    if(v===null)return null;
-    if(v.trim()==="")return cur||0;
-    if(!/^\d+$/.test(v.trim()))return -1;
-    return +v.trim();
-  };
-  const reach=await askNum("Enter reach",p.result_reach);if(reach===null)return;
-  const saves=await askNum("Enter saves",p.result_saves);if(saves===null)return;
-  const clicks=await askNum("Enter clicks",p.result_clicks);if(clicks===null)return;
-  if(reach<0||saves<0||clicks<0)return toast("Enter a whole number, 0 or more");
-  if(reach>1000000000000||saves>1000000000000||clicks>1000000000000)
-    return toast("That number is too large. Please check it");
+  const first=posts.find(x=>x.id===id);if(!first)return toast("This post could not be found");
+  const field=(key,label)=>`<div><label class="flabel" for="res-${key}">${label}</label><input id="res-${key}" name="${key}" inputmode="numeric" autocomplete="off" value="${Number(first["result_"+key])||""}" placeholder="0"></div>`;
+  postDialog({id,title:"Add results",okLabel:"Save results",
+    body:postLine(first)+`<div class="post-dialog-grid">${field("reach","Reach")}${field("saves","Saves")}${field("clicks","Clicks")}</div>
+      <label class="flabel" for="res-link">Link to the live post (optional)</label><input id="res-link" name="link" type="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(first.live_url||"")}">`,
+    onOk:async dlg=>{
+      const p=posts.find(x=>x.id===id);if(!p)return "This post was deleted meanwhile";
+      const nums={};
+      for(const key of ["reach","saves","clicks"]){
+        const el=dlg.querySelector("#res-"+key),v=el.value.trim().replace(/,/g,"");
+        if(v&&!/^\d+$/.test(v)){el.focus();return "Enter a whole number, 0 or more";}
+        if(+v>1000000000000){el.focus();return "That number is too large. Please check it";}
+        nums[key]=+v||0;}
+      const link=liveLink(dlg.querySelector("#res-link").value);
+      if(link===null){dlg.querySelector("#res-link").focus();return "This link does not look right. Copy it from the platform and paste it here";}
+      return savePostResult(p,nums,link)}});
+}
+async function savePostResult(p,{reach,saves,clicks},link){
+  const what="Result entered: reach "+reach+", saves "+saves+", clicks "+clicks,team=p.workspace_id&&p.server_id;
   // Cycle 9 (270): team post ka result sirf yahan save hota tha, server
   // par jata hi nahi tha aur pull par ur jata tha
-  if(p.workspace_id&&p.server_id){
-    if(!backend.token)return toast("Log in to the backend to enter results for a team post");
-    const teamHist=[...(Array.isArray(p.history)?p.history:[]),
-      {at:karachiDate(),what:"Result entered: reach "+reach+", saves "+saves+", clicks "+clicks}].slice(-30);
+  if(team){
+    if(!backend.token)return "Log in to the backend to enter results for a team post";
+    const teamHist=[...(Array.isArray(p.history)?p.history:[]),{at:karachiDate(),what}].slice(-30);
     try{await beFetch("/api/posts/"+p.server_id,{method:"PUT",
       body:JSON.stringify({result_reach:reach,result_saves:saves,result_clicks:clicks,
         history:JSON.stringify(teamHist)})}); /* Cycle 20 (540): history bhi server jati hai */
       p.history=teamHist;}
-    catch(e){return toast("Result could not be saved on the server: "+e.message);}
+    catch(e){return "Result could not be saved on the server: "+e.message;}
   }
-  const before={r:p.result_reach,s:p.result_saves,c:p.result_clicks};
-  p.result_reach=reach;p.result_saves=saves;p.result_clicks=clicks;
-  if(!(p.workspace_id&&p.server_id))addHistory(p,"Result entered: reach "+reach+", saves "+saves+", clicks "+clicks);
+  const before={result_reach:p.result_reach,result_saves:p.result_saves,result_clicks:p.result_clicks,live_url:p.live_url||"",history:[...(p.history||[])]};
+  Object.assign(p,{result_reach:reach,result_saves:saves,result_clicks:clicks,live_url:link});
+  if(!team)addHistory(p,what);
   if(!store.set("sm-posts",posts)){
     /* Cycle 20 (540): team post server par badal chuki hai, local
        purana number wapis lagana jhoot hai. Personal par wapis lagta hai. */
-    if(!(p.workspace_id&&p.server_id)){p.result_reach=before.r;p.result_saves=before.s;p.result_clicks=before.c;}
-    renderPosts();renderDash();return;}
-  renderPosts();renderDash();toast("Result saved");
+    if(!team)Object.assign(p,before);
+    refreshPostViews();return "The result could not be saved in this browser";}
+  refreshPostViews();
+  toast("Result saved",team?null:()=>{const cur=posts.find(x=>x.id===p.id);if(cur)Object.assign(cur,before);
+    if(store.set("sm-posts",posts))refreshPostViews();});
 }
 async function sharePostLink(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   const serverId=p.server_id||(p.workspace_id?p.id:null);
   if(!backend.token||!serverId)
-    return toast("To create a share link, first log in to the backend in Settings and send your data to the server");
+    return postDialog({id,title:"Share with client",
+      body:postLine(p)+`<p class="sub">A review link is made by your OmniSocial server, so the client can comment and approve. ${backend.token?"This post is not on the server yet. Send your data from Settings, then share it.":"Sign in first, then send your data to the server."}</p>
+        <p class="sub">You can also send the post as plain text now.</p>
+        <div class="row"><button type="button" class="btn" data-share-text>Copy text for the client</button><button type="button" class="ghost" data-share-settings>${backend.token?"Open Settings":"Sign in"}</button></div>`,
+      wire:dlg=>{
+        dlg.querySelector("[data-share-text]").addEventListener("click",()=>{dlg.close();
+          copyText("For your review: "+p.platform+(p.date?", "+whenText(p):"")+"\n\n"+effectiveVariant(p)+(p.comment?"\n\nFirst comment: "+p.comment:"")+(safeUrl(p.media)?"\n\nMedia: "+safeUrl(p.media):""),"Text copied. Paste it in a message to the client");});
+        dlg.querySelector("[data-share-settings]").addEventListener("click",()=>{dlg.close();openSettings(true);});}});
   try{
     const d=await beFetch("/api/posts/"+serverId+"/share",{method:"POST",body:"{}"});
     const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)
@@ -1731,11 +2168,53 @@ async function sharePostLink(id){
     loadShareLinks();
   }catch(e){toast("Share link could not be created: "+e.message);}
 }
+/* Where to post by hand. The caption never goes into the address. */
+const POST_AT={"Instagram":"https://www.instagram.com/","Facebook Page":"https://www.facebook.com/","Facebook Group":"https://www.facebook.com/groups/feed/","LinkedIn Profile":"https://www.linkedin.com/feed/","LinkedIn Page":"https://www.linkedin.com/feed/",
+  "YouTube":"https://studio.youtube.com/","TikTok":"https://www.tiktok.com/upload","TikTok Business":"https://www.tiktok.com/upload","X (Twitter)":"https://x.com/compose/post","Threads":"https://www.threads.net/","Pinterest":"https://www.pinterest.com/pin-creation-tool/",
+  "Snapchat":"https://web.snapchat.com/","WhatsApp Business":"https://web.whatsapp.com/","Telegram Channel":"https://web.telegram.org/","Discord":"https://discord.com/app","Reddit":"https://www.reddit.com/submit","Google Business Profile":"https://business.google.com/",
+  "Bluesky":"https://bsky.app/","Mastodon":"https://mastodon.social/","Tumblr":"https://www.tumblr.com/new/text","Medium":"https://medium.com/new-story","Dev.to":"https://dev.to/new","Hashnode":"https://hashnode.com/","WordPress":"https://wordpress.com/post",
+  "Slack":"https://app.slack.com/","Instagram Standalone":"https://www.instagram.com/","Twitch":"https://dashboard.twitch.tv/","Kick":"https://kick.com/","Dribbble":"https://dribbble.com/uploads/new","VK":"https://vk.com/feed","MeWe":"https://mewe.com/","Whop":"https://whop.com/","Farcaster":"https://farcaster.xyz/"};
+/* True when the server will send this post by itself */
+function autoPosts(platform,account){return !!backend.token&&connections.some(c=>c.status==="connected"&&c.publishing_queue&&!c.publishing_queue.paused&&basePlatform(c.platform)===platform&&(!account||sameAccount(c.handle,account)));}
+const goesOutByItself=p=>autoPosts(p.platform,p.account);
+const needsHandPost=p=>p.status==="ready"&&isOverduePost(p)&&!goesOutByItself(p);
+/* Posting by hand in one place: caption, media, platform, then the link of the live post. */
+function postNow(id){
+  const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
+  const media=String(p.media||""),files=Array.isArray(p.files)?p.files:[],saver=window.OmniMedia&&typeof window.OmniMedia.download==="function";
+  const at=POST_AT[p.platform]||safeUrl(profileUrl({name:p.platform,user:p.account||"",url:""})),ahead=p.date&&postDueMs(p)>Date.now();
+  const mediaStep=[files.length?(saver?`<button type="button" class="ghost" data-now-files>Download ${plural(files.length,"file","files")}</button>`:`<button type="button" class="ghost" data-now-edit>Open the post to get its ${plural(files.length,"file","files")}</button>`):"",
+    /^data:image\//.test(media)?`<a class="ghost" href="${esc(media)}" download="post-${numId(p.id)}">Download photo</a>`:safeUrl(media)?`<a class="ghost" href="${esc(safeUrl(media))}" target="_blank" rel="noopener noreferrer">Open media</a>`:""].join("");
+  postDialog({id,title:"Post now",okLabel:"Mark as posted",
+    body:postLine(p)+`<p class="sub">${goesOutByItself(p)?"This account is connected, so OmniSocial sends this post by itself. Posting it by hand too can show it twice.":"You post this one yourself. OmniSocial does not send it."}</p>
+      <ol class="now-steps">
+        <li><label class="flabel" for="now-caption">Copy the caption</label><textarea id="now-caption" readonly rows="4">${esc(effectiveVariant(p))}</textarea>
+          <div class="row"><button type="button" class="ghost" data-now-copy>Copy caption</button>${p.comment?'<button type="button" class="ghost" data-now-comment>Copy first comment</button>':""}</div></li>
+        ${mediaStep?`<li><span class="flabel">Get the media</span><div class="row">${mediaStep}</div>${files.map((f,i)=>f.alt?`<p class="sub">Alt text for photo ${i+1}: ${esc(f.alt)}</p>`:"").join("")}</li>`:""}
+        <li><span class="flabel">Post it</span><div class="row">${at?`<a class="ghost" href="${esc(at)}" target="_blank" rel="noopener noreferrer">Open ${esc(p.platform)}</a>`:`<span class="sub">Open ${esc(p.platform)} and paste the caption.</span>`}</div></li>
+        <li><label class="flabel" for="now-link">Paste the link of the live post (optional)</label><input id="now-link" type="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(p.live_url||"")}">
+          ${ahead?`<p class="hintline">This post was planned for ${esc(whenText(p))}. Marking it as posted changes its date to now.</p>`:""}</li>
+      </ol>`,
+    wire:dlg=>{const on=(sel,fn)=>dlg.querySelector(sel)?.addEventListener("click",fn);
+      on("[data-now-copy]",()=>copyInDialog(dlg,effectiveVariant(p),"[data-now-copy]"));
+      on("[data-now-comment]",()=>copyInDialog(dlg,p.comment,"[data-now-comment]"));
+      on("[data-now-edit]",()=>{dlg.close();editPost(id);});
+      on("[data-now-files]",async e=>{try{await window.OmniMedia.download(p);}catch(err){dlg.querySelector(".field-error").textContent="The files could not be downloaded. Open the post in Write and try there";}});},
+    onOk:async dlg=>{const link=liveLink(dlg.querySelector("#now-link").value);
+      if(link===null){dlg.querySelector("#now-link").focus();return "This link does not look right. Copy it from the platform and paste it here";}
+      setTimeout(()=>setPostStatus(id,"posted",{now:true,link}),0);return true;}});
+}
+/* Copy inside an open dialog: the page's toast sits behind it, so the button itself says it worked. */
+async function copyInDialog(dlg,txt,sel){
+  const b=dlg.querySelector(sel),was=b.dataset.label||(b.dataset.label=b.textContent);let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true;}
+  catch(e){const ta=document.createElement("textarea");ta.value=txt;ta.className="sr-only";dlg.appendChild(ta);ta.select();try{ok=document.execCommand("copy");}catch(x){}ta.remove();b.focus();}
+  b.textContent=ok?"Copied":"Select the text above and copy it";setTimeout(()=>{b.textContent=was;},2500);}
 let shareNewsCount=0;
 async function loadShareLinks(){
   const el=document.getElementById("share-links-list");if(!el)return;
   if(!backend.token){
-    el.innerHTML='<div class="empty"><b>Backend login required.</b> Share links are created by the backend. Log in in Settings, then your links and client replies will appear here.</div>';
+    el.innerHTML='<div class="empty"><b>Backend login required.</b> Share links are created by the backend. Log in, then your links and client replies will appear here.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in to backend</button></div></div>';
     return;
   }
   try{
@@ -1891,17 +2370,28 @@ function hookHelp(){
 /* One change at a time per post: a second tap while the server is answering used to run the action twice. */
 const postActionBusy=new Set();
 async function oncePerPost(id,work){if(postActionBusy.has(id))return;postActionBusy.add(id);try{return await work();}finally{postActionBusy.delete(id);}}
-async function cycleStatus(id){return oncePerPost(id,()=>cycleStatusNow(id));}
-async function cycleStatusNow(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
-  const next=p.status==="draft"?"review":p.status==="review"?"ready":p.status==="ready"?"posted":"draft";
-  if(p.status==="posted"&&!(await askConfirm("This post is marked as posted. Move it back to draft? Its repeat copy schedule will stay the same.")))return;
-  if(next==="ready"&&!p.date)return toast("Add a date before marking Ready. Open Edit and set a date");
-  if(["ready","posted"].includes(next)&&charCount(effectiveVariant(p))>(LIMITS[p.platform]||70000))return toast("Caption exceeds the "+p.platform+" limit. Shorten it in Edit or write a variant, then mark "+STATUS_LABEL[next]+""); /* Cycle 29 (740) */
-  if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return toast("First comment exceeds the "+p.platform+" limit. Shorten it in Edit, then mark "+STATUS_LABEL[next]+""); /* Cycle 28 (722) */
+const STATUS_HELP={draft:"Still being written",review:"Waiting for a check",ready:"Finished, and you post it by hand on its date",posted:"It is live on the platform"};
+/* Change status: the user picks one of the four */
+function cycleStatus(id){
+  const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
+  postDialog({id,title:"Change status",
+    body:postLine(p)+`<div class="status-picks" role="group" aria-label="Status">${Object.keys(STATUS_LABEL).map(s=>`<button type="button" data-status="${s}" aria-pressed="${p.status===s}"><span class="badge ${s}">${STATUS_LABEL[s]}</span><span>${s==="ready"&&goesOutByItself(p)?"Goes out on its own at its date and time":STATUS_HELP[s]}${p.status===s?". This is the status now":""}</span></button>`).join("")}</div>`,
+    wire:dlg=>dlg.querySelectorAll("[data-status]").forEach(b=>b.addEventListener("click",()=>{dlg.close();if(b.dataset.status!==p.status)setPostStatus(id,b.dataset.status);}))})
+    .querySelector('[aria-pressed="true"]')?.focus();
+}
+async function setPostStatus(id,next,opts){return oncePerPost(id,()=>cycleStatusNow(id,next,opts||{}));}
+/* opts: {now: true when it was just posted by hand, link: address of the live post} */
+async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
+  const label=STATUS_LABEL[next],team=p.workspace_id&&p.server_id;
+  const fixInEdit=async why=>{if(await askConfirm(why+" Open the post to fix it?",{okLabel:"Open the post"}))editPost(id);return false;};
+  if(next==="ready"&&!p.date)return fixInEdit("Add a date before marking this post Ready.");
+  if(["ready","posted"].includes(next)&&charCount(effectiveVariant(p))>(LIMITS[p.platform]||70000))return fixInEdit("The caption is over the "+p.platform+" limit, so it cannot be "+label+"."); /* Cycle 29 (740) */
+  if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return fixInEdit("The first comment is over the "+p.platform+" limit, so this post cannot be "+label+"."); /* Cycle 28 (722) */
   if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("This post time has passed. Marking it Ready will make it due immediately. Mark Ready anyway?")))return; /* Cycle 25 (660) */
-  if(next==="posted"&&p.date&&p.date>todayInTz(p.timezone))return toast("This post is scheduled for the future and cannot be marked posted yet"); /* Cycle 15 (399) */
-  if(next==="posted"&&p.date&&p.time&&postDueMs(p)>Date.now())return toast("This post time has not arrived yet, so it cannot be marked posted"); /* Cycle 27 (692) */
-  if(p.workspace_id&&p.server_id){
+  const ahead=next==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now())); /* Cycle 15 (399) + Cycle 27 (692) */
+  if(ahead&&team)return toast("This post is scheduled for the future and cannot be marked posted yet");
+  if(ahead&&!opts.now&&!(await askConfirm("This post is planned for "+whenText(p)+". If it is already live, its date changes to now. Mark it as posted?",{okLabel:"Mark as posted"})))return;
+  if(team){
     if(!backend.token)return toast("Log in to the backend to change a team post status");
     try{
       /* Cycle 22 (576): posted honay par date server ko bhi jati hai */
@@ -1910,16 +2400,22 @@ async function cycleStatusNow(id){const p=posts.find(x=>x.id===id);if(!p)return 
     const prevStatus=p.status;
     p.status=next;addHistory(p,"Status "+STATUS_LABEL[prevStatus]+" to "+STATUS_LABEL[next]);
     if(next==="posted"&&!p.date)p.date=todayInTz(p.timezone); /* Cycle 20 (534) */
+    if(opts.link)p.live_url=opts.link;
     if(!store.set("sm-posts",posts))return;
-    preserveFocus(()=>{renderPosts();renderDash();});loadPublishQueue();
-    return toast("Team post: "+STATUS_LABEL[next]+(next==="ready"?" — approved":""),async()=>{
+    refreshPostViews();loadPublishQueue();
+    toast("Team post: "+STATUS_LABEL[next]+(next==="ready"?" — approved":""),async()=>{
       try{await beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify({status:prevStatus})});
-        p.status=prevStatus;store.set("sm-posts",posts);renderPosts();renderDash();loadPublishQueue();}
+        p.status=prevStatus;store.set("sm-posts",posts);refreshPostViews();loadPublishQueue();}
       catch(e){toast("Undo failed: "+e.message);}});
+    return true;
   }
   const before=JSON.parse(JSON.stringify(p)),prevStatus=p.status;let recycleCopyId=null;
+  const putBack=cur=>{Object.keys(cur).forEach(k=>{if(!(k in before))delete cur[k];});Object.assign(cur,JSON.parse(JSON.stringify(before)));};
   p.status=next;addHistory(p,"Status "+STATUS_LABEL[prevStatus]+" to "+STATUS_LABEL[next]);let note="";
+  if(next!=="posted")delete p.live_url;
   if(next==="posted"){
+    if(opts.link)p.live_url=opts.link;
+    if(ahead)Object.assign(p,wallAt(Date.now(),p.timezone));
     if(!p.date)p.date=todayInTz(p.timezone); /* Cycle 20 (534) */
     if(p.recycle){const target=addDaysISO(todayInTz(p.timezone),+p.recycle); /* Cycle 33 (832) */
       if(!target)note=". The repeat copy date is out of range, so no copy was created";
@@ -1930,17 +2426,18 @@ async function cycleStatusNow(id){const p=posts.find(x=>x.id===id);if(!p)return 
         recycleCopyId=copy.id;posts.push(copy);
         note=". Repeat copy added as a draft for "+target+"";}}
   }
-  if(!store.set("sm-posts",posts)){Object.assign(p,before);
+  if(!store.set("sm-posts",posts)){putBack(p);
     if(recycleCopyId)posts=posts.filter(x=>x.id!==recycleCopyId);return;}
-  preserveFocus(()=>{renderPosts();renderDash();});
+  refreshPostViews();
   if(backend.token)loadPublishQueue();
   // Cycle 12 (337): Undo sirf yehi tabdeeli wapis karta hai. Pehle
   // posts ki list purani lambai par kat jati thi, beech mein bani
   // nayi posts Undo dabane par ur jati theen.
   toast("Status: "+STATUS_LABEL[next]+note,()=>{
-    const cur=posts.find(x=>x.id===id);if(cur)Object.assign(cur,before);
+    const cur=posts.find(x=>x.id===id);if(cur)putBack(cur);
     if(recycleCopyId)posts=posts.filter(x=>x.id!==recycleCopyId);
-    if(store.set("sm-posts",posts)){renderPosts();renderDash();}});
+    if(store.set("sm-posts",posts))refreshPostViews();});
+  return true;
 }
 function recyclePost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   if(posts.length>=5000)return toast("The queue is at the 5,000-post limit. Delete some old posts first"); /* Cycle 35 (872) */
@@ -1950,10 +2447,14 @@ function recyclePost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Th
   if(!target)return toast("The copy date is out of range, so no copy was created");
   if(posts.some(x=>x.id!==p.id&&x.status==="draft"&&x.platform===p.platform&&x.text===p.text&&x.date===target&&sameAccount(x.account,p.account) /* Cycle 30 (756) */))
     return toast("This copy already exists as a draft for "+target+", so it was not created again");
-  posts.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder(),status:"draft",date:target,server_id:null,workspace_id:null,workspace_name:""}));
+  addPostCopy(Object.assign(clonePost(p),{date:target}),"Repeat copy added as a draft for "+target);}
+/* Adds a finished copy as a personal draft, with Undo */
+function addPostCopy(copy,msg){
+  Object.assign(copy,{id:uid(),order:nextOrder(),status:"draft",server_id:null,workspace_id:null,workspace_name:""});
+  posts.push(copy);
   if(!store.set("sm-posts",posts)){posts.pop();return;}
-  renderPosts();renderDash();
-  toast("Repeat copy added as a draft for "+target+"");}
+  refreshPostViews();
+  toast(msg,()=>{posts=posts.filter(x=>x.id!==copy.id);if(store.set("sm-posts",posts))refreshPostViews();});}
 function bestTime(){const plat=document.getElementById("p-platform").value;
   document.getElementById("p-time").value=BEST[plat]||"19:00";
   if(!document.getElementById("p-date").value){
@@ -1972,6 +2473,7 @@ function bestTime(){const plat=document.getElementById("p-platform").value;
 function updateBulkCount(){
   const el=document.getElementById("bulk-text"),out=document.getElementById("bulk-count");
   if(!el||!out)return;
+  try{if(el.value)localStorage.setItem("sm-bulk-text",JSON.stringify(sliceChars(el.value,200000)));else localStorage.removeItem("sm-bulk-text");}catch(e){}
   const n=el.value.split("\n").filter(x=>hasVisible(x)).length; /* Cycle 32 (814) */
   out.textContent=n?plural(n,"line","lines")+", one post per line":"";
 }
@@ -2109,10 +2611,13 @@ async function delPostNow(id){
     if(!(removed.workspace_id&&removed.server_id))posts.splice(i,0,removed);
     renderPosts();renderDash();return;}
   if(editId===id){const stash=preEditDraft;resetEditUI();restoreStashOrClear(stash);}
-  preserveFocus(()=>{renderPosts();renderDash();});
+  selectedPosts.delete(id);
+  const cards=[...document.querySelectorAll(".section.active .item[data-post-id]")],place=cards.findIndex(x=>+x.dataset.postId===id);
+  refreshPostViews();
+  if(place>=0){const left=document.querySelectorAll(".section.active .item[data-post-id] [data-fkey^='post-more-']"),near=left[Math.min(place,left.length-1)];if(near)near.focus({preventScroll:true});}
   if(removed.workspace_id&&removed.server_id){toast("Team post deleted");return;}
   toast("Post deleted",()=>{posts.splice(Math.min(i,posts.length),0,removed);
-    if(store.set("sm-posts",posts)){renderPosts();renderDash();}});}
+    if(store.set("sm-posts",posts))refreshPostViews();});}
 
 let calOffset=0,calView="month",calWeekOffset=0;
 function setCalView(v){calView=v;
@@ -2142,15 +2647,15 @@ async function calDay(ds){
   // Issue 60: pehle se lagi time khud nahi badalti; khali ho tab best time
   if(!document.getElementById("p-time").value)bestTime();
   document.getElementById("p-date").value=ds;renderPreview();saveComposerDraft();
-  toast(ds+" — write a post");}
+  toast("Write a post for "+dayLabel(ds,(document.getElementById("p-tz")||{}).value));}
 function openCalPost(id){editPost(id);}
 function openQueueDay(ds){ /* Cycle 30 (758): usi din ki posts filter ho kar atin hain */
   const q=document.getElementById("q-search");if(q)q.value=ds;
-  ["q-filter","q-platform","q-workspace"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
+  ["q-filter","q-platform","q-workspace","q-assignee"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
   if(recycleOnly)toggleRecycleOnly();
   openSection("queue");renderPosts();}
 let calBestTimes=false;
-const canDragCalendarPost=p=>!!p&&!p.workspace_id&&!p.server_id&&p.status!=="posted";
+const canDragCalendarPost=p=>!!p&&!p.workspace_id&&p.status!=="posted";
 function ensureCalendarControls(){
   const wsSel=document.getElementById("cal-workspace");
   const calEl=document.getElementById("cal");
@@ -2265,30 +2770,32 @@ function exportCalendarICS(){
   setTimeout(()=>URL.revokeObjectURL(url),1500);
   toast("Exported "+plural(dated.length,"post","posts")+" to omnisocial-calendar.ics.");
 }
+/* Cycle 29 (743): kharab queue slot record screen nahi girata */
+const cleanSlots29=v=>{const out=Array.isArray(v)?[...new Set(v.map(t=>normTime(t)).filter(Boolean))].sort().slice(0,24):[]; /* Cycle 38 (935) */
+  return out.length?out:["09:00","13:00","19:00"];};
+/* Queue times for one date. A weekday can have its own list (Settings, Queue times); an empty list means no posts that day. */
+function slotsFor(ds){const q=appPrefs().queue,own=q&&q.byDay&&q.days?q.days[new Date(ds+"T12:00:00Z").getUTCDay()]:null;
+  return Array.isArray(own)?[...new Set(own.filter(validTime))].sort().slice(0,24):cleanSlots29(store.get("sm-queue-slots",null));}
 function scheduleCalDraftNextSlot(id){
   const p=posts.find(x=>x.id===id);
   if(!canDragCalendarPost(p)||p.date)return;
-  const slots=cleanSlots29(store.get("sm-queue-slots",null));
-  if(!slots.length)return toast("Add queue times in Settings first");
-  const slotTz=p.timezone||store.get("sm-tz","Asia/Karachi");
-  const today=todayInTz(slotTz);
-  const nowParts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:slotTz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
-  const nowHM=nowParts.hour+":"+nowParts.minute;
+  const today=todayInTz(p.timezone||store.get("sm-tz","Asia/Karachi"));
   let date="",time="";
   for(let dayOff=0;dayOff<=14&&!date;dayOff++){
     const candDate=addDaysISO(today,dayOff);
-    for(const s of slots){
-      if(dayOff===0&&s<=nowHM)continue;
+    for(const s of slotsFor(candDate)){
+      if(postDueMs({date:candDate,time:s,timezone:p.timezone})<=Date.now())continue;
       const taken=posts.some(x=>x.id!==p.id&&x.date===candDate&&x.time===s&&x.platform===p.platform&&(x.account||"")===(p.account||""));
       if(!taken){date=candDate;time=s;break;}
     }
   }
   if(!date)return toast("No open queue slot found in the next 14 days.");
-  const oldDate=p.date||"",oldTime=p.time||"";
-  p.date=date;p.time=time;
-  if(!store.set("sm-posts",posts)){p.date=oldDate;p.time=oldTime;renderCal();return;}
-  renderCal();renderPosts();renderDash();
-  toast("Scheduled for "+date+" at "+time+".");
+  const before={date:p.date||"",time:p.time||"",history:[...(p.history||[])]};
+  Object.assign(p,{date,time});addHistory(p,"Moved from no date to "+date+" "+time);
+  if(!store.set("sm-posts",posts)){Object.assign(p,before);renderCal();return;}
+  refreshPostViews();
+  toast(p.platform+" is now "+whenText(p)+". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished",
+    ()=>{const cur=posts.find(x=>x.id===id);if(cur)Object.assign(cur,before);if(store.set("sm-posts",posts))refreshPostViews();});
 }
 function renderCalMeta(visibleDates){
   const sumEl=document.getElementById("cal-summary");
@@ -2297,24 +2804,25 @@ function renderCalMeta(visibleDates){
     const inView=posts.filter(p=>p.date&&dateSet.has(p.date)&&calVisible(p));
     const counts={ready:0,review:0,draft:0,posted:0};
     inView.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
-    const undatedCount=posts.filter(p=>!p.date&&calVisible(p)).length;
+    const undatedCount=posts.filter(p=>!p.date&&calVisible(p)).length,ahead=inView.filter(p=>p.status!=="posted"&&postDueMs(p)>=Date.now()).length;
     const hasFilter=Boolean((document.getElementById("cal-workspace")||{}).value||(document.getElementById("cal-platform")||{}).value||(document.getElementById("cal-status")||{}).value);
     const parts=[
-      `<strong>${plural(inView.length,"scheduled post","scheduled posts")}</strong>`,
+      `<strong>${plural(inView.length,"post","posts")} ${calView==="week"?"in this week":"in this month"}</strong>`,
       counts.ready?`<span class="cal-sum-pill cal-state-ready">${counts.ready} Ready</span>`:"",
       counts.review?`<span class="cal-sum-pill cal-state-review">${counts.review} In review</span>`:"",
       counts.draft?`<span class="cal-sum-pill cal-state-draft">${counts.draft} Draft</span>`:"",
       counts.posted?`<span class="cal-sum-pill cal-state-posted">${counts.posted} Posted</span>`:"",
-      undatedCount?`<span class="meta-text">· ${plural(undatedCount,"undated draft","undated drafts")}</span>`:""
+      ahead?`<span class="meta-text">· ${ahead} still to come</span>`:"",
+      undatedCount?`<span class="meta-text">· ${undatedCount} without a date</span>`:""
     ].filter(Boolean).join(" ");
-    sumEl.innerHTML=`<span class="cal-sum-items">${parts}</span>${hasFilter?'<button type="button" class="plain cal-sum-clear" data-act="clearCalFilters" data-ev="click">Clear filters</button>':""}`;
+    sumEl.innerHTML=`<span class="cal-sum-items">${parts}</span>${hasFilter?'<button type="button" class="plain cal-sum-clear" data-act="clearCalFilters" data-ev="click">Clear filters</button>':""}${inView.length?"":'<span class="cal-sum-empty">'+(posts.some(p=>p.date&&dateSet.has(p.date))?"No post here matches the filters.":"Nothing is planned here. Select a day to write a post for it.")+"</span>"}`;
   }
   const tray=document.getElementById("cal-unscheduled");
   if(tray){
-    const undated=posts.filter(p=>!p.date&&calVisible(p)).slice(0,18);
+    const noDate=posts.filter(p=>!p.date&&calVisible(p)),undated=noDate.slice(0,18);
     if(!undated.length){tray.hidden=true;tray.innerHTML="";return;}
     tray.hidden=false;
-    tray.innerHTML=`<div class="cal-unsched-head"><div><strong>Undated drafts (${undated.length})</strong> <span class="meta-text">Drag onto any calendar date or click Next slot</span></div></div>
+    tray.innerHTML=`<div class="cal-unsched-head"><div><strong>Without a date (${noDate.length})</strong> <span class="meta-text">Drag one onto a day, or press Next slot for the next free queue time${noDate.length>undated.length?". The first "+undated.length+" are shown, the rest are in Queue":""}</span></div></div>
       <div class="cal-unsched-list">${undated.map(p=>{
         const caption=effectiveVariant(p),short=sliceChars(caption,56);
         const canMove=canDragCalendarPost(p);
@@ -2338,7 +2846,7 @@ function calCell(ds,d,extra){
   const today=ds===karachiDate(); /* Cycle 23 (614) */
   const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"no posts";
   const bestHint=calBestHintFor(ds);
-  const _wd=new Date(ds+"T12:00:00Z").getUTCDay();return `<div class="day ${today?"today":""}${(_wd===0||_wd===6)?" weekend":""}${ds<karachiDate()?" past":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}<span class="dow">${esc(new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"short",timeZone:"UTC"}))}</span>${today?'<span class="today-dot" title="Today"></span>':""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span><span class="cal-n" aria-hidden="true">${dayPosts.length}</span>`:'<span class="addhint">+ Add post</span>'}</button>${bestHint?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(bestHint.platform)}","${escArg(bestHint.time)}"]'>${esc(bestHint.label)}</button>`:""}${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip cal-state-${esc(p.status||"draft")}" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>${platIcon(p.platform,"cal-ico")}<b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
+  const _wd=new Date(ds+"T12:00:00Z").getUTCDay();return `<div class="day ${today?"today":""}${(_wd===0||_wd===6)?" weekend":""}${ds<karachiDate()?" past":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}<span class="dow">${esc(new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"short",timeZone:"UTC"}))}</span>${today?'<span class="today-dot" title="Today"></span>':""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span><span class="cal-n" aria-hidden="true">${dayPosts.length}</span>`:'<span class="addhint">+ Add post</span>'}</button>${bestHint?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(bestHint.platform)}","${escArg(bestHint.time)}"]'>${esc(bestHint.label)}</button>`:""}${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip cal-state-${esc(p.status||"draft")}" draggable="${canDragCalendarPost(p)}" data-fkey="cal-post-${numId(p.id)}" data-post-id="${numId(p.id)}" title="${canDragCalendarPost(p)?"Press to open. Drag to change the date, or press Shift and an arrow key":"Press to open"}" aria-label="${esc(p.platform)} post, ${esc(STATUS_LABEL[p.status]||p.status)}${p.time?", "+esc(clockText(p.time)):""}: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>${platIcon(p.platform,"cal-ico")}<b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(clockText(p.time)):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
 }
 function renderCal(){
   ensureCalendarControls();
@@ -2356,13 +2864,13 @@ function renderCal(){
     const kParts=karachiDate().split("-").map(Number);
     const monday=new Date(kParts[0],kParts[1]-1,kParts[2]);
     monday.setDate(monday.getDate()-((monday.getDay()+6)%7)+calWeekOffset*7);
+    monday.setDate(monday.getDate()+weekShift(weekday));
     const days=[...Array(7)].map((_,i)=>{const d=new Date(monday);d.setDate(d.getDate()+i);return d;});
     document.getElementById("cal-title").textContent=
       days[0].toLocaleDateString("en",{day:"numeric",month:"long"})+" to "+
-      days[6].toLocaleDateString("en",{day:"numeric",month:"long",year:"numeric"})+
-      " — select an empty day to create a post for that date";
+      days[6].toLocaleDateString("en",{day:"numeric",month:"long",year:"numeric"});
     const visibleDates=days.map(d=>localDate(d));
-    cal.innerHTML=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("")+
+    cal.innerHTML=weekOrder(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]).map(d=>`<div class="head">${d}</div>`).join("")+
       days.map(d=>calCell(localDate(d),d.getDate())).join("");
     renderCalMeta(visibleDates);
     wireCalDrag();return;
@@ -2372,8 +2880,8 @@ function renderCal(){
   const y=now.getFullYear(),m=now.getMonth();
   document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"});
   const first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(); /* Cycle 14 (388): mahina bhi Monday se, haftay jaisa */
-  let html=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("");
-  for(let i=0;i<first;i++)html+='<div class="day blank"></div>';
+  let html=weekOrder(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]).map(d=>`<div class="head">${d}</div>`).join("");
+  for(let i=first-weekShift(new Date(y,m,1).getDay());i>0;i--)html+='<div class="day blank"></div>';
   const visibleDates=[];
   for(let d=1;d<=days;d++){
     const ds=String(y).padStart(4,"0")+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"); /* Cycle 28 (726) */
@@ -2385,37 +2893,84 @@ function renderCal(){
   wireCalDrag();
 }
 let dragCalId=null;
+/* Moves a post to another day of the calendar. The status never changes on its own. */
+async function moveCalPost(id,ds){
+  const p=posts.find(x=>x.id===id);if(!p||p.date===ds)return false;
+  // Cycle 10 (283): team/posted post calendar drag se chup chaap
+  // nahi badalti, approval aur server dono peeche reh jatay thay
+  if(p.workspace_id){toast("Change a team post date in Edit so it goes through the approval flow");return false;}
+  if(p.status==="posted"){toast("A posted post keeps its date");return false;}
+  let time=p.time,note="";
+  if(postDueMs(Object.assign({},p,{date:ds}))<=Date.now()){ /* Cycle 28 (730) + Cycle 24 (649): a time that has passed today is never used silently */
+    const free=ds===todayInTz(p.timezone)?freeTimeBetween(p,Date.now(),Infinity,ds):null;
+    if(free){time=free.time;note=". "+(p.time||"09:00")+" has already passed today";}
+    else if(!(await askConfirm(p.status==="ready"?"This time has passed. Moving a Ready post here will make it due immediately. Change the date anyway?":"This time has passed. Move the post here anyway?",{okLabel:"Move here"})))return false;
+  }
+  const before={date:p.date,time:p.time,history:[...(p.history||[])]},was=(p.date||"no date")+(p.time?" "+clockText(p.time):"");
+  Object.assign(p,{date:ds,time});addHistory(p,"Moved from "+was+" to "+ds+(time?" "+time:""));
+  if(!store.set("sm-posts",posts)){Object.assign(p,before);renderCal();return false;}
+  refreshPostViews();
+  toast(p.platform+" is now "+whenText(p)+note+(before.date||p.status==="ready"?"":". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished"),
+    ()=>{const cur=posts.find(x=>x.id===id);if(cur)Object.assign(cur,before);if(store.set("sm-posts",posts))refreshPostViews();});
+  return true;
+}
+/* Turns the calendar to the month or week that holds a date */
+function showCalDate(ds){
+  const t=karachiDate();
+  if(calView==="week"){const mon=x=>{const d=new Date(x+"T12:00:00Z");return d.getTime()-((d.getUTCDay()+6)%7)*864e5;};
+    calWeekOffset=Math.max(-520,Math.min(520,Math.round((mon(ds)-mon(t))/6048e5)));}
+  else calOffset=Math.max(-120,Math.min(120,(+ds.slice(0,4)-+t.slice(0,4))*12+(+ds.slice(5,7)-+t.slice(5,7))));}
+/* Calendar posts: press one to open it, drag it to another day. The mouse drags at once; a finger holds for a moment first, so the page can still scroll. */
 function wireCalDrag(){
-  document.querySelectorAll('#cal .chip[draggable], #cal-unscheduled .cal-draft-chip[draggable="true"]').forEach(chip=>{
-    chip.addEventListener("dragstart",e=>{dragCalId=+chip.dataset.postId;chip.classList.add("dragging");e.stopPropagation();
-      try{e.dataTransfer.setData("text/plain",String(dragCalId));e.dataTransfer.effectAllowed="move";}catch(err){}});
-    chip.addEventListener("dragend",()=>{chip.classList.remove("dragging");
-      document.querySelectorAll("#cal .dragover").forEach(x=>x.classList.remove("dragover"));});
-    chip.addEventListener("click",e=>e.stopPropagation());
+  const sec=document.getElementById("s-calendar"),chips='#cal .chip[data-post-id], #cal-unscheduled .cal-draft-chip[data-post-id]';
+  const ready='#cal .chip[draggable="true"], #cal-unscheduled .cal-draft-chip[draggable="true"]';
+  if(!sec||sec.dataset.dragWired)return;sec.dataset.dragWired="1";
+  let held=null;
+  sec.addEventListener("dragstart",e=>{if(e.target.closest&&e.target.closest(chips))e.preventDefault();});
+  sec.addEventListener("touchmove",e=>{if(dragCalId!==null&&e.cancelable)e.preventDefault();},{passive:false});
+  sec.addEventListener("contextmenu",e=>{if(held&&held.touch)e.preventDefault();});
+  sec.addEventListener("pointerdown",e=>{
+    const chip=e.target.closest&&e.target.closest(chips);
+    if(!chip||e.button>0||held||(chip.classList.contains("cal-draft-chip")&&e.target.closest("button")))return;
+    const touch=e.pointerType==="touch",id=+chip.dataset.postId,x0=e.clientX,y0=e.clientY;let x=x0,y=y0,ghost=null,day=null,stopEdge=null,timer=0;
+    held={touch};
+    const aim=()=>{const el=document.elementFromPoint(x,y),d=el&&el.closest("#cal .day[data-date]");
+      if(d!==day){if(day)day.classList.remove("dragover");day=d;if(day)day.classList.add("dragover");}
+      ghost.style.setProperty("transform","translate("+(x+10)+"px,"+(y+10)+"px)");};
+    const lift=()=>{
+      if(!chip.matches(ready)){const p=posts.find(q=>q.id===id);end(null);
+        return toast(p&&p.workspace_id?"Change a team post date in Edit so it goes through the approval flow":"A posted post keeps its date");}
+      dragCalId=id;chip.classList.add("dragging");document.body.classList.add("cal-dragging");
+      try{chip.setPointerCapture(e.pointerId);}catch(err){}
+      ghost=document.createElement("div");ghost.className="cal-ghost";ghost.setAttribute("aria-hidden","true");
+      ghost.textContent=(chip.querySelector(".cal-draft-cap,.cal-plat")||chip).textContent;document.body.appendChild(ghost);
+      if(touch&&navigator.vibrate)navigator.vibrate(12);
+      stopEdge=edgeScroll(()=>y,aim);aim();};
+    const end=drop=>{
+      clearTimeout(timer);["pointermove","pointerup","pointercancel"].forEach(n=>document.removeEventListener(n,on,true));document.removeEventListener("keydown",onEsc,true);
+      const was=dragCalId!==null,ds=day&&day.dataset.date;held=null;dragCalId=null;
+      if(!was)return;
+      stopEdge();ghost.remove();chip.classList.remove("dragging");document.body.classList.remove("cal-dragging");if(day)day.classList.remove("dragover");
+      const noClick=ev=>{ev.preventDefault();ev.stopPropagation();};document.addEventListener("click",noClick,{capture:true,once:true});setTimeout(()=>document.removeEventListener("click",noClick,true),60);
+      if(drop&&touch&&Math.hypot(x-x0,y-y0)<=10)return openCalPost(id); /* held but not moved: that is a press */
+      if(drop&&ds)moveCalPost(id,ds);};
+    const on=ev=>{
+      if(ev.pointerId!==e.pointerId)return;
+      if(ev.type!=="pointermove")return end(ev.type==="pointerup");
+      x=ev.clientX;y=ev.clientY;const far=Math.hypot(x-x0,y-y0);
+      if(dragCalId!==null)return aim();
+      if(touch){if(far>10)end(false);}else if(far>5)lift();};
+    const onEsc=ev=>{if(ev.key==="Escape"&&dragCalId!==null){ev.preventDefault();ev.stopPropagation();end(false);}};
+    ["pointermove","pointerup","pointercancel"].forEach(n=>document.addEventListener(n,on,true));document.addEventListener("keydown",onEsc,true);
+    if(touch)timer=setTimeout(lift,320);
   });
-  document.querySelectorAll("#cal .day[data-date]").forEach(day=>{
-    day.addEventListener("dragover",e=>{if(dragCalId===null)return;e.preventDefault();day.classList.add("dragover");});
-    day.addEventListener("dragleave",()=>day.classList.remove("dragover"));
-    day.addEventListener("drop",async e=>{e.preventDefault();day.classList.remove("dragover"); /* Cycle 28 (730) */
-      const id=dragCalId;dragCalId=null;if(id===null)return;
-      const p=posts.find(x=>x.id===id);if(!p)return;
-      if(p.date===day.dataset.date)return;
-      // Cycle 10 (283): team/posted post calendar drag se chup chaap
-      // nahi badalti, approval aur server dono peeche reh jatay thay
-      if(p.workspace_id)return toast("Change a team post date in Edit so it goes through the approval flow");
-      if(p.status==="posted")return toast("A posted post date cannot be changed by dragging");
-      if(p.status==="ready"&&postDueMs(Object.assign({},p,{date:day.dataset.date}))<=Date.now()
-        &&!(await askConfirm("This time has passed. Moving a Ready post here will make it due immediately. Change the date anyway?")))return; /* Cycle 28 (730) */
-      const old=p.date,oldStatus=p.status;p.date=day.dataset.date;
-      /* Cycle 15 (410): limit se lambi draft drag par ready nahi hoti */
-      if(p.status==="draft"&&day.dataset.date>=todayInTz(p.timezone) /* Cycle 22 (590) */
-        &&postDueMs(p)>Date.now() /* Cycle 24 (649): aaj ka guzra waqt ready nahi banta */
-        &&charCount(effectiveVariant(p))<=(LIMITS[p.platform]||70000)
-        &&charCount(p.comment||"")<=Math.min(5000,LIMITS[p.platform]||5000))p.status="ready"; /* Cycle 19 (501) + Cycle 28 (722) */
-      if(!store.set("sm-posts",posts)){p.date=old;p.status=oldStatus;renderCal();return;}
-      renderCal();renderPosts();renderDash();
-      toast("Post "+day.dataset.date+" moved",()=>{p.date=old;p.status=oldStatus;
-        if(store.set("sm-posts",posts)){renderCal();renderPosts();renderDash();}});});
+  sec.addEventListener("keydown",async e=>{
+    const chip=e.target.closest&&e.target.closest("#cal .chip[data-post-id]"),step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
+    if(!chip||!step||!e.shiftKey)return;
+    e.preventDefault();const id=+chip.dataset.postId,p=posts.find(q=>q.id===id);if(!p)return;
+    const ds=addDaysISO(p.date,step);if(!ds||!(await moveCalPost(id,ds)))return;
+    if(!document.querySelector('#cal .day[data-date="'+ds+'"]')){showCalDate(ds);renderCal();}
+    const el=document.querySelector('#cal .chip[data-post-id="'+id+'"]')||document.querySelector('#cal .day[data-date="'+ds+'"] .daybtn');if(el)el.focus();
   });
 }
 function saveNote(i,el){const prev=el.dataset.prev??notes[i]??"";
@@ -2465,7 +3020,7 @@ function fillOutreachFrom(){
   const el=document.getElementById("o-from");if(!el)return;
   const cur=el.value;
   const users=[...new Set(PLATFORMS.map(x=>x.user).filter(u=>u&&!isPlaceholderHandle(u)))];
-  el.innerHTML=(users.length?users:["@pixel_2tech"]).map(u=>`<option>${esc(u)}</option>`).join("");
+  el.innerHTML=(users.length?users:window.OmniWorkspaces?.extra?[]:["@pixel_2tech"]).map(u=>`<option>${esc(u)}</option>`).join("")||'<option value="">No account added yet</option>';
   if(users.includes(cur))el.value=cur;
 }
 function refreshAccountDropdowns(){
@@ -2484,12 +3039,17 @@ const accReal=r=>{const st=typeof connStatus==="function"?connStatus({platform:r
 /* Demo view: until a real account is connected, 10 platforms show as connected so the page can be judged. Nothing is saved. */
 let accDemo=null;
 const accDemoSet=()=>{const seen=new Set(),ids=new Set();PLATFORMS.forEach((p,i)=>{const b=basePlatform(p.name);if(ids.size<10&&!seen.has(b)){seen.add(b);ids.add(i);}});return ids;};
-const accDemoOn=()=>accDemo!==false&&!PLATFORMS.some((p,i)=>accReal(accRow(p,i))==="connected");
+const accDemoOn=()=>(accDemo===null?!!window.OmniDemoData?.active():accDemo)&&!PLATFORMS.some((p,i)=>accReal(accRow(p,i))==="connected");
 const accState=r=>{const st=accReal(r);return st==="disconnected"&&accDemoOn()&&accDemoSet().has(r.i)?"connected":st;};
 function toggleAccDemo(){accDemo=accDemoOn()?false:true;renderAccounts();}
 /* A row that is only connected in the demo says so everywhere, so this page never disagrees with Connect, Compose or Today. */
 const accIsDemo=r=>r.st==="connected"&&accReal(r)!=="connected";
-const ST_UI={demo:["demo","Demo"],connected:["ok","Connected"],reconnect_needed:["warn","Needs reconnecting"],disconnected:["off","Not connected"]};
+/* "Marked as used" is the user's own note. Only the server can say Connected, after it checked with the platform. */
+const accLive=()=>!!(backend&&backend.token);
+const accMarked=r=>isConnectedAccount(r.plat,r.p.user)&&!connFor(r.plat,r.p.user)&&(!accLive()||connHow(r.plat).kind==="manual");
+const accountWord=(platform,handle)=>isConnectedAccount(platform,handle)?(connFor(platform,handle)?"connected":"marked as used"):"";
+const accSt=r=>accMarked(r)?"marked":accIsDemo({...r,st:accState(r)})?"demo":accReal(r);
+const ST_UI={marked:["mark","Marked as used"],demo:["demo","Demo"],connected:["ok","Connected"],reconnect_needed:["warn","Needs reconnecting"],disconnected:["off","Not connected"]};
 let accRendered=false;
 function playAccAnim(){const el=document.getElementById("accounts");if(!el)return;el.classList.remove("acc-anim");void el.offsetWidth;el.classList.add("acc-anim");setTimeout(()=>el.classList.remove("acc-anim"),1000);}
 function renderAccounts(){
@@ -2509,29 +3069,33 @@ function renderAccounts(){
     sec.querySelectorAll(":scope > .row.mb4").forEach(r=>{if(!r.children.length)r.remove();});
   }
   const groups={video:["Instagram","YouTube","TikTok","Snapchat"],text:["LinkedIn Profile","LinkedIn Page","X (Twitter)","Threads","Reddit","Bluesky","Mastodon","Tumblr","Pinterest","Facebook Page","Facebook Group","Google Business Profile"],chat:["WhatsApp Business","Telegram Channel","Discord"]};
-  const all=PLATFORMS.map(accRow);all.forEach(r=>{r.st=accState(r);});
+  const all=PLATFORMS.map(accRow);all.forEach(r=>{r.st=accSt(r);});
+  const fsel=document.getElementById("acc-conn");
+  if(fsel&&!fsel.querySelector('[value="handle"]')){fsel.innerHTML='<option value="">All statuses</option><option value="connected">Connected</option><option value="marked">Marked as used</option><option value="disconnected">Not connected</option><option value="handle">Needs a handle</option>';fsel.value=connF;}
   const rows=all.filter(({p,i,plat,st})=>(!q||searchFold(p.name) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(p.user) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(notes[i]||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)
     &&(!grp||(groups[grp]||[]).includes(plat))
-    &&(!connF||(connF==="connected")===(st==="connected")));
+    &&(!connF||(connF==="handle"?isPlaceholderHandle(p.user):connF==="connected"?st==="connected"||st==="demo":connF==="marked"?st==="marked":st==="disconnected"||st==="reconnect_needed")));
   setCount("acc-count",rows.length===PLATFORMS.length?PLATFORMS.length+" listed":rows.length+" of "+PLATFORMS.length+" shown");
-  const nConn=all.filter(r=>accReal(r)==="connected").length,nDemo=all.filter(accIsDemo).length,nRe=all.filter(r=>r.st==="reconnect_needed").length;
+  const nConn=all.filter(r=>r.st==="connected").length,nDemo=all.filter(r=>r.st==="demo").length,nMark=all.filter(r=>r.st==="marked").length,nRe=all.filter(r=>r.st==="reconnect_needed").length;
   const nHandle=all.filter(r=>r.ph).length;
   const nPlat=new Set(all.map(r=>r.plat)).size;
   let bar=document.getElementById("acc-demo");
   if(!bar){bar=document.createElement("div");bar.id="acc-demo";bar.className="ad-sample";document.getElementById("acc-dash").before(bar);}
   bar.hidden=!accDemoOn();
-  bar.innerHTML=accDemoOn()?'<span><b>Demo view.</b> 10 platforms are shown as connected so you can see the page. Nothing is saved, and it ends when you connect a real account.</span><button type="button" class="ghost small" data-act="toggleAccDemo" data-ev="click">Exit demo</button>':"";
-  accTiles("acc-dash",[["Accounts",PLATFORMS.length,"across "+nPlat+(nPlat===1?" platform":" platforms")],["Connected",nConn,nDemo?"plus "+nDemo+" shown as a demo":"of "+PLATFORMS.length+" accounts"],[nRe?"Need reconnecting":"Not connected",nRe||PLATFORMS.length-nConn,nRe?"approve them again":(PLATFORMS.length-nConn?"press Connect on a row":"all connected")],["Need a handle",nHandle,nHandle?"open one and choose Edit details":"all have a handle"]]);
+  bar.innerHTML=accDemoOn()?'<span><b>Demo view.</b> 10 platforms have a Demo label so you can see the page. They are not connected, nothing is saved, and it ends when you mark or connect an account.</span><button type="button" class="ghost small" data-act="toggleAccDemo" data-ev="click">Exit demo</button>':"";
+  accTiles("acc-dash",[["Accounts",PLATFORMS.length,"across "+nPlat+(nPlat===1?" platform":" platforms")],
+    ["Marked as used",nMark,nMark?"your own note, not a connection":"open an account to mark it"],
+    accLive()?[nRe?"Need reconnecting":"Connected",nRe||nConn,nRe?"approve them again":"confirmed by the server"]:["Connected",0,"needs a server login"],
+    ["Need a handle",nHandle,nHandle?"open one and add the real handle":"all have a handle"]]);
   if(!PLATFORMS.length){document.getElementById("accounts").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Use Connect account to add the first one, then log its numbers in Analytics.</div>';
     renderNavCounts();return;}
-  const order=["connected","reconnect_needed","disconnected"],title={connected:"Connected",reconnect_needed:"Needs reconnecting",disconnected:"Not connected yet"};
-  if(accDemoOn())title.connected="Shown as connected (demo)";
+  const order=["connected","reconnect_needed","marked","demo","disconnected"],title={connected:"Connected",reconnect_needed:"Needs reconnecting",marked:"Marked as used",demo:"Demo, not connected",disconnected:"Not connected"};
   const rowHtml=r=>{const {p,i,plat,ph,st}=r;
-    const [cls,txt]=ST_UI[accIsDemo(r)?"demo":st]||ST_UI.disconnected;
-    const act=st==="connected"?`<button type="button" class="ghost small" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>Manage</button>`
-      :`<button type="button" class="ghost small go" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>${st==="reconnect_needed"?"Reconnect":"Connect"}</button>`;
-    return `<div class="acc-row">
+    const [cls,txt]=ST_UI[st]||ST_UI.disconnected;
+    const act=st==="connected"||st==="marked"?`<button type="button" class="ghost small" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>Manage</button>`
+      :`<button type="button" class="ghost small go" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>${ph?"Add handle":st==="reconnect_needed"?"Reconnect":accLive()?"Connect":"Set up"}</button>`;
+    return `<div class="acc-row" id="acc-row-${i}">
    <button type="button" class="acc-id" data-act="openAccountPop" data-ev="click" data-args='[${i}]' aria-label="Open ${esc(p.name)}">${platChip(plat)}<span class="acc-t"><b>${esc(p.name)}</b><span class="${ph?"ph":""}">${ph?"Add the real handle":esc(p.user)}</span></span></button>
    <div class="acc-st">${stDot(cls,txt)}</div>
    <div class="acc-note"><input aria-label="${esc(p.name)} note" placeholder="Add a note" value="${esc(notes[i]||"")}" class="note-input"
@@ -2539,11 +3103,11 @@ function renderAccounts(){
    <div class="acts">${act}</div></div>`;};
   let html="";
   order.forEach(k=>{const g=rows.filter(r=>r.st===k);
-    if(!g.length&&!(k==="connected"&&!connF&&!q&&!grp))return;
-    html+=`<div class="conn-group${g.length?"":" nogrp"}">${title[k]}<span>${g.length}</span>${g.length?"":'<em>None yet. Press Connect on a row below, or use Connect account.</em>'}</div>`;
+    if(!g.length)return;
+    html+=`<div class="conn-group">${title[k]}<span>${g.length}</span></div>`;
     html+=g.map(rowHtml).join("");});
   document.getElementById("accounts").innerHTML=rows.length?html:
-   '<div class="empty"><b>No account matches that search.</b> Check the spelling, or clear the search to see every account.</div>';
+   '<div class="empty"><b>No account matches.</b> Check the spelling, or see every account again. <button type="button" class="ghost small" data-act="clearAccFilters" data-ev="click">Show all accounts</button></div>';
   renderNavCounts();if(!accRendered){accRendered=true;playAccAnim();}
 }
 /* How each platform really connects. Mirrors backend/src/connect-catalog.js (auth, publish, dm, analytics, note). */
@@ -2565,16 +3129,23 @@ const CONNECT_HOW={
  "Reddit":["oauth",1,1,1,"Check each subreddit's rules before posting."],
  "Google Business Profile":["oauth_google",1,0,1,"Needs a verified business location."],
  "Bluesky":["app_password",1,1,1,"Use an app password, never your main password."],
- "Mastodon":["oauth_instance",1,1,1,"You log in on your own server, so the limits depend on it."],
+ "Mastodon":["api_key",1,1,1,"You use a token from your own server, so the limits depend on it."],
  "Tumblr":["oauth",0,0,0,"Connects for identity. Publishing is not supported yet."],
  "WordPress":["app_password",1,0,0,"Analytics are limited to the post count."],
  "Medium":["manual",0,0,0,"Medium closed integration tokens to new apps. Plan here and publish by hand or by import."],
  "Dev.to":["api_key",1,0,1,""],
  "Hashnode":["api_key",1,0,1,"Needs Hashnode Pro on your publication."],
- "Twitch":["oauth",0,0,1,"Clips and analytics only. Live streams are not posts."]};
+ "Twitch":["oauth",0,0,1,"Clips and analytics only. Live streams are not posts."],
+ "Farcaster":["manual",0,0,0,"Farcaster needs a signing service that OmniSocial does not offer yet. Plan here and publish by hand."],
+ "Moltbook":["manual",0,0,0,"Moltbook has no approval screen for apps yet. Plan here and publish by hand."]};
 const CONNECT_KEY_HELP={
  "Telegram Channel":["Bot token and channel ID","Message @BotFather, create a bot and copy its token. Add the bot as an admin of your channel, then note the channel ID."],
- "Discord":["Bot token and a channel","In the Discord Developer Portal open your app, then Bot, and copy the token. Invite the bot to your server and pick the channel."],
+ "Discord":["A webhook address for one channel","In Discord open the channel's settings, Integrations, Webhooks. Create a webhook and copy its URL."],
+ "Slack":["A webhook address for one channel","In Slack create an app at api.slack.com/apps, turn on Incoming Webhooks, add one to your channel and copy its URL."],
+ "Mastodon":["Your server's address and an access token","On your Mastodon server open Preferences, Development, New application. Allow read and write, then copy the access token."],
+ "Lemmy":["Your server's address and a login token","Log in to your Lemmy server and copy the token (JWT) of that login. Use a separate account for posting."],
+ "Listmonk":["Address, user and password of your Listmonk","In Listmonk open Settings, Users, and create an API user with access to campaigns and lists."],
+ "Nostr":["Your private key (nsec)","Use a key made for this account. Whoever has it can post as you, so only enter it on a server you trust."],
  "Bluesky":["Handle and an app password","In Bluesky open Settings, Privacy and security, App passwords, and create one for OmniSocial."],
  "WordPress":["Site address, user and an application password","In WordPress open Users, Profile, Application Passwords, and create one for OmniSocial."],
  "Dev.to":["A Dev.to API key","On Dev.to open Settings, Extensions, and generate a DEV Community API key."],
@@ -2590,9 +3161,9 @@ function connHow(name){
   const badge={login:"Log in",token:"Key or token",qr:"QR or API",manual:"Manual"}[kind];
   const help=CONNECT_KEY_HELP[name];
   const need=kind==="login"?["An account you can log in to on "+name+"."]:kind==="manual"?["Nothing to connect. OmniSocial plans and reminds you."]:[help?help[0]:"The key or token from "+name+"."];
-  const steps=kind==="login"?["Press Connect. OmniSocial's backend opens "+name+"'s own approval screen.","Log in there and approve access. Your password never enters OmniSocial.","Come back and press Verify connection. It shows Connected only after "+name+" confirms it."]
-    :kind==="manual"?["Write and schedule the post in OmniSocial as usual.","When it is due, use Copy post and paste it into "+name+".","Mark the account as connected here so it appears in your lists."]
-    :[help?help[1]:"Create the key or token in "+name+"'s developer or account settings.","Press Connect and follow the setup screen it opens. The key is checked with "+name+" and stored encrypted by the backend.","Press Verify connection. It shows Connected only after "+name+" confirms it."];
+  const steps=kind==="login"?["Press Connect. If the workspace has no app for "+name+" yet, OmniSocial shows what to set up first.","Log in on "+name+" and approve access. Your password never enters OmniSocial.","You come back here on your own. It shows Connected only after "+name+" confirms it."]
+    :kind==="manual"?["Write and schedule the post in OmniSocial as usual.","When it is due, use Copy post and paste it into "+name+".","Mark the account here so it appears in your lists. The mark stays on this device."]
+    :[help?help[1]:"Create the key or token in "+name+"'s developer or account settings.","Press Connect and enter it. Your server checks it with "+name+" and stores it encrypted.","It shows Connected only after "+name+" accepts it."];
   return {kind,label,badge,need,steps,can:[["Publish",pub],["Messages",dm],["Analytics",an]],note,def};
 }
 /* ---- Account and connect pop-ups ---- */
@@ -2601,11 +3172,16 @@ function accPopEl(){
   let d=document.getElementById("acc-pop");
   if(!d){d=document.createElement("dialog");d.id="acc-pop";d.className="acc-pop";d.setAttribute("aria-labelledby","acc-pop-title");document.body.appendChild(d);
     d.addEventListener("click",e=>{if(e.target===d){d.close();return;}
-      if(e.target.closest("[data-edit-account],[data-delete-account]"))d.close();
+      if(e.target.closest("[data-delete-account]"))d.close();
       const pb=e.target.closest("[data-pick-platform]");if(pb){accPopState={mode:"add",i:-1,platform:pb.dataset.pickPlatform,q:""};paintAccPop();return;}
       if(e.target.closest("[data-pop-back]")){accPopState={mode:"pick",i:-1,platform:"",q:""};paintAccPop();}});
     d.addEventListener("input",e=>{if(e.target.id==="pop-q"){accPopState.q=e.target.value;const pos=e.target.selectionStart;paintAccPop();const n=document.getElementById("pop-q");if(n){n.focus();n.setSelectionRange(pos,pos);}}});
-    d.addEventListener("close",()=>{accPopState.mode="";delete d.dataset.step;});}
+    d.addEventListener("submit",e=>{if(e.target.id!=="acc-edit-form")return;e.preventDefault();
+      const v=k=>document.getElementById("acc-edit-"+k).value,err=window.__saveAccount(accPopState.i,v("name"),v("user"),v("note"));
+      if(err){document.getElementById("acc-edit-error").textContent=err;return;}
+      showAccPop({mode:"account",i:accPopState.i,platform:"",q:""});toast("Account saved");});
+    d.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="pop-handle"){e.preventDefault();d.querySelector('[data-act="popAddConnect"]')?.click();}});
+    d.addEventListener("close",()=>{if(!d.open)accPopState.mode="";delete d.dataset.step;});}
   return d;
 }
 function howCard(name){
@@ -2615,59 +3191,109 @@ function howCard(name){
    <ol class="acc-how-s">${h.steps.map(t=>"<li>"+esc(t)+"</li>").join("")}</ol>
    <div class="acc-can">${h.can.map(([l,v])=>`<span class="${v?"yes":"no"}"><i aria-hidden="true"></i>${l}</span>`).join("")}</div>${h.note?`<p class="acc-how-note">${esc(h.note)}</p>`:""}</section>`;
 }
+/* Without a server login: what works today for this platform, and what a login adds. */
+function nowCard(name){
+  const h=connHow(name),adds=h.can.filter(([,v])=>v).map(([l])=>({Publish:"Publish from here at the set time",Messages:"Read and answer messages here",Analytics:"Fill in the numbers by itself"}[l]));
+  const li=t=>"<li>"+esc(t)+"</li>";
+  return `<section class="acc-how now"><div class="acc-how-h"><b>What you can do now</b></div><ul class="acc-now">${["Save the handle and a note.","Mark the account as used, so you can tell it apart from the ones you only plan for.","Plan posts for it. When one is due, copy it and publish it in "+name+"."].map(li).join("")}</ul>
+   ${adds.length?`<div class="acc-how-h"><b>What a server login adds</b></div><ul class="acc-now add">${adds.map(li).join("")}</ul>${h.note?`<p class="acc-how-note">${esc(h.note)}</p>`:""}`:`<p class="acc-how-note">${esc(h.note||name+" has no connection for apps, so a login does not change this.")}</p>`}</section>`;
+}
+const accHome=(p,plat)=>profileUrl(p)||safeUrl((PLATFORMS.find(x=>basePlatform(x.name)===plat&&/^https:/.test(x.url||""))||{}).url)||({Instagram:"https://www.instagram.com/","Facebook Page":"https://www.facebook.com/","Facebook Group":"https://www.facebook.com/groups/","LinkedIn Profile":"https://www.linkedin.com/","LinkedIn Page":"https://www.linkedin.com/",YouTube:"https://www.youtube.com/",TikTok:"https://www.tiktok.com/","X (Twitter)":"https://x.com/",Threads:"https://www.threads.net/",Pinterest:"https://www.pinterest.com/",Snapchat:"https://www.snapchat.com/","WhatsApp Business":"https://business.whatsapp.com/","Telegram Channel":"https://telegram.org/",Discord:"https://discord.com/",Reddit:"https://www.reddit.com/","Google Business Profile":"https://business.google.com/",Bluesky:"https://bsky.app/",Mastodon:"https://mastodon.social/",Tumblr:"https://www.tumblr.com/"}[plat]||"");
+/* The mark is saved in this browser only and can be taken back. */
+function setMarked(name,handle,on){
+  const key=connKey(name,handle),prev=connected[key];connected[key]=!!on;
+  if(!store.set("sm-connected",connected)){connected[key]=prev;return false;}
+  renderConnect();renderAccountSelect();
+  toast(on?handle+" is marked as used":handle+" is no longer marked as used",()=>{connected[key]=!!prev;store.set("sm-connected",connected);renderConnect();renderAccountSelect();});return true;
+}
+function popMark(i,on){const p=PLATFORMS[+i];if(!p)return;if(setMarked(basePlatform(p.name),p.user,on))showAccPop({mode:"account",i:+i,platform:"",q:""});}
+function popLogin(){closeAccPop();openSection("settings");document.querySelector('#s-settings .set-jump [data-args*="backend-anchor"]')?.click();
+  setTimeout(()=>{document.getElementById("backend-anchor")?.scrollIntoView({block:"start"});document.getElementById("be-url")?.focus({preventScroll:true});},60);}
+function clearAccFilters(){["acc-search","acc-group","acc-conn"].forEach(id=>{const e=document.getElementById(id);if(e)e.value="";});renderAccounts();}
+/* Shows one account in the list: by its place, or by "name|handle". */
+function openAccountRow(ref){
+  openSection("accounts");clearAccFilters();
+  const i=typeof ref==="number"?ref:PLATFORMS.findIndex(p=>p.name+"|"+p.user===String(ref)),el=document.getElementById("acc-row-"+i);if(!el)return;
+  el.scrollIntoView({block:"center",behavior:"instant"});el.classList.add("as-flash");setTimeout(()=>el.classList.remove("as-flash"),1600);
+}
 function paintAccPop(){
   const d=accPopEl(),st=accPopState;let h="";
   const stepKey=st.mode+"|"+st.platform+"|"+st.i,fresh=d.dataset.step!==stepKey;d.dataset.step=stepKey;
   const head=(inner,back)=>`<header class="acc-pop-h">${back?'<button type="button" class="ghost small" data-pop-back aria-label="Back">Back</button>':""}${inner}<button type="button" class="acc-pop-x" data-act="closeAccPop" data-ev="click" aria-label="Close">&times;</button></header>`;
   if(st.mode==="account"){
     const p=PLATFORMS[st.i];if(!p){d.close();return;}
-    const r=accRow(p,st.i),demoRow=accIsDemo({...r,st:accState(r)});r.st=accReal(r);const c=connFor(r.plat,p.user),info=PLATFORM_DEFS.find(x=>x.name===r.plat)||{};
-    const [cls,txt]=ST_UI[r.st]||ST_UI.disconnected,url=profileUrl(p);
-    const facts=[info.hint,c&&c.connected_at?"Connected "+String(c.connected_at).slice(0,10):"",c&&c.token_expires_at?"Token expires "+String(c.token_expires_at).slice(0,10):"",demoRow?"Shown as connected in the demo. It is not a real connection yet.":r.st==="connected"&&!backend.token?"Marked connected in this browser only. Log in to the backend so it can confirm with the platform.":""].filter(Boolean);
+    const r=accRow(p,st.i);r.st=accSt(r);const demoRow=r.st==="demo",live=accLive(),manual=connHow(r.plat).kind==="manual";if(demoRow)r.st="disconnected";
+    const c=connFor(r.plat,p.user),info=PLATFORM_DEFS.find(x=>x.name===r.plat)||{};
+    const [cls,txt]=ST_UI[r.st]||ST_UI.disconnected,url=profileUrl(p),home=accHome(p,r.plat);
+    const facts=[info.hint,notes[st.i]?"Note: "+notes[st.i]:"",c&&c.connected_at?"Connected "+String(c.connected_at).slice(0,10):"",c&&c.token_expires_at?"Token expires "+String(c.token_expires_at).slice(0,10):"",demoRow?"The Demo label is only an example. This account is not connected.":r.st==="marked"?"Your own note in this browser. Nothing is connected to "+r.plat+".":""].filter(Boolean);
+    const go=(act,args,label,k)=>`<button type="button" class="${k||"ghost"}" data-act="${act}" data-ev="click" data-args='[${args}]'>${label}</button>`;
+    const acts=r.st==="connected"?go("popDisconnect",st.i,"Disconnect","ghost danger")
+      :r.ph?`<button type="button" class="btn" data-edit-account="${st.i}">Add the real handle</button>`
+      :r.st==="marked"?go("popMark",st.i+",false","Remove the mark")
+      :live&&!manual?go("popConnect",st.i,r.st==="reconnect_needed"?"Reconnect":"Connect","btn")+(r.st==="reconnect_needed"?go("popDisconnect",st.i,"Disconnect","ghost danger"):"")
+      :go("popMark",st.i+",true","Mark as used","btn");
     h=head(`<span class="acc-pop-id">${platChip(r.plat)}<span><b id="acc-pop-title">${esc(p.name)}</b><small class="${r.ph?"ph":""}">${r.ph?"Add the real handle":esc(p.user)}</small></span></span>`)+
       `<div class="acc-pop-b"><div class="acc-pop-st">${stDot(cls,txt)}</div>${facts.length?'<ul class="acc-pop-f">'+facts.map(f=>"<li>"+esc(f)+"</li>").join("")+"</ul>":""}
-      ${r.st==="connected"?"":howCard(r.plat)}<div class="acc-pop-a">${r.st==="connected"?`<button type="button" class="ghost danger" data-act="popDisconnect" data-ev="click" data-args='[${st.i}]'>Disconnect</button>`:`<button type="button" class="btn" data-act="popConnect" data-ev="click" data-args='[${st.i}]'>${r.st==="reconnect_needed"?"Reconnect":connHow(r.plat).kind==="manual"?"Mark as connected":"Connect"}</button>${r.st==="reconnect_needed"?`<button type="button" class="ghost danger" data-act="popDisconnect" data-ev="click" data-args='[${st.i}]'>Disconnect</button>`:""}`}
-      <button type="button" class="ghost" data-edit-account="${st.i}">Edit details</button>${url?`<a class="ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open profile</a>`:""}</div></div>
-      <footer class="acc-pop-f2"><button type="button" class="plain danger" data-delete-account="${st.i}">Delete this account</button><span>Removes it from OmniSocial only. Your real account is not touched.</span></footer>`;
+      <div class="acc-pop-a">${acts}${r.ph?"":`<button type="button" class="ghost" data-edit-account="${st.i}">Edit</button>`}${home?`<a class="ghost" href="${esc(home)}" target="_blank" rel="noopener noreferrer">${url?"Open profile":"Open "+esc(r.plat)}</a>`:""}${!live&&!manual?go("popLogin","","Log in to connect"):""}</div>
+      ${r.st==="connected"?"":live&&!manual?howCard(r.plat):nowCard(r.plat)+(manual?"":`<details class="acc-more"><summary>How connecting works after login</summary>${howCard(r.plat)}</details>`)}</div>
+      <footer class="acc-pop-f2"><button type="button" class="plain danger" data-delete-account="${st.i}">Remove this account</button><span>Removes it from OmniSocial only. Your real account is not touched.</span></footer>`;
+  }else if(st.mode==="edit"){
+    const p=PLATFORMS[st.i];if(!p){d.close();return;}
+    const plat=basePlatform(p.name),label=p.name.startsWith(plat+" — ")?p.name.slice(plat.length+3):p.name===plat?"":p.name,ph=isPlaceholderHandle(p.user);
+    h=head(`<span class="acc-pop-id">${platChip(plat)}<span><b id="acc-pop-title">${ph?"Add the real handle":"Edit account"}</b><small>${esc(plat)}</small></span></span>`)+
+      `<form class="acc-pop-b" id="acc-edit-form" novalidate>
+      <div class="field"><label class="flabel" for="acc-edit-user">Handle</label><input id="acc-edit-user" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@brand" value="${ph?"":esc(p.user)}"></div>
+      <div class="field"><label class="flabel" for="acc-edit-name">Name in your lists</label><input id="acc-edit-name" maxlength="80" autocomplete="off" placeholder="e.g. Main brand" value="${esc(label)}"></div>
+      <div class="field"><label class="flabel" for="acc-edit-note">Note</label><input id="acc-edit-note" maxlength="500" autocomplete="off" placeholder="Anything to remember about it" value="${esc(notes[st.i]||"")}"></div>
+      <p class="field-error" id="acc-edit-error" role="alert"></p>
+      <div class="acc-pop-a"><button type="submit" class="btn">Save</button><button type="button" class="ghost" data-act="openAccountPop" data-ev="click" data-args='[${st.i}]'>Cancel</button></div></form>`;
   }else if(st.mode==="pick"){
     const q=searchFold(st.q||"");
     const list=PLATFORM_DEFS.filter(x=>!q||searchFold(x.name).includes(q));
-    h=head('<b id="acc-pop-title">Connect an account</b>')+`<div class="acc-pop-b"><p class="sub">Choose the platform first. You approve access on the platform's own screen; your password never enters OmniSocial.</p>
+    h=head('<b id="acc-pop-title">Connect an account</b>')+`<div class="acc-pop-b"><p class="sub">${accLive()?"Choose the platform first. You approve access on the platform's own screen; your password never enters OmniSocial.":"Choose the platform to add your handle. You can plan for it right away. Publishing from here, messages and live numbers need a server login."}</p>
       <input id="pop-q" type="search" autocomplete="off" aria-label="Search platforms" placeholder="Search platforms" value="${esc(st.q||"")}">
       <div class="acc-pop-grid">${list.map(x=>{const n=PLATFORMS.filter(p=>basePlatform(p.name)===x.name).length;const hw=connHow(x.name);return `<button type="button" class="acc-pick" data-pick-platform="${esc(x.name)}">${platChip(x.name)}<span><b>${esc(x.name)}</b><small>${n?plural(n,"account","accounts"):"none yet"}</small></span><em class="acc-badge ${hw.kind}">${hw.badge}</em></button>`;}).join("")||'<div class="empty">No platform matches that name.</div>'}</div></div>`;
   }else if(st.mode==="add"){
     const pl=st.platform,mine=PLATFORMS.map((p,i)=>({p,i,r:accRow(p,i)})).filter(x=>x.r.plat===pl);
-    h=head(`<span class="acc-pop-id">${platChip(pl)}<span><b id="acc-pop-title">Connect ${esc(pl)}</b><small>Pick an account below or add a new handle</small></span></span>`,true)+
-      `<div class="acc-pop-b">${howCard(pl)}${mine.length?'<div class="acc-pop-list">'+mine.map(({p,i,r})=>{r.st=accReal(r);const [cls,txt]=ST_UI[r.st]||ST_UI.disconnected;return `<div class="acc-pop-row"><span class="acc-t"><b>${esc(p.name)}</b><span>${r.ph?"Add the real handle":esc(p.user)}</span></span>${stDot(cls,txt)}${r.st==="connected"?`<button type="button" class="ghost small" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>Manage</button>`:`<button type="button" class="ghost small go" data-act="popConnect" data-ev="click" data-args='[${i}]'>${r.st==="reconnect_needed"?"Reconnect":"Connect"}</button>`}</div>`;}).join("")+"</div>":""}
+    h=head(`<span class="acc-pop-id">${platChip(pl)}<span><b id="acc-pop-title">${accLive()&&connHow(pl).kind!=="manual"?"Connect":"Add"} ${esc(pl)}</b><small>Pick an account below or add a new handle</small></span></span>`,true)+
+      `<div class="acc-pop-b">${accLive()&&connHow(pl).kind!=="manual"?howCard(pl):""}${mine.length?'<div class="acc-pop-list">'+mine.map(({p,i,r})=>{r.st=accSt(r);if(r.st==="demo")r.st="disconnected";const [cls,txt]=ST_UI[r.st]||ST_UI.disconnected;return `<div class="acc-pop-row"><span class="acc-t"><b>${esc(p.name)}</b><span>${r.ph?"Add the real handle":esc(p.user)}</span></span>${stDot(cls,txt)}<button type="button" class="ghost small${r.st==="connected"||r.st==="marked"?"":" go"}" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>${r.st==="connected"||r.st==="marked"?"Manage":r.ph?"Add handle":"Open"}</button></div>`;}).join("")+"</div>":""}
       <label class="flabel" for="pop-handle">${mine.length?"Or add a new handle":"Account handle"}</label>
-      <div class="acc-pop-new"><input id="pop-handle" autocomplete="off" spellcheck="false" placeholder="@brand" aria-label="New account handle"><button type="button" class="btn" data-act="popAddConnect" data-ev="click" data-args='["${escArg(pl)}"]'>Add and connect</button></div></div>`;
+      <div class="acc-pop-new"><input id="pop-handle" autocomplete="off" spellcheck="false" placeholder="@brand" aria-label="New account handle"><button type="button" class="btn" data-act="popAddConnect" data-ev="click" data-args='["${escArg(pl)}"]'>${accLive()&&connHow(pl).kind!=="manual"?"Add and connect":"Add account"}</button></div><p class="field-error" id="pop-error" role="alert"></p>
+      ${accLive()&&connHow(pl).kind!=="manual"?"":nowCard(pl)}</div>`;
   }
   d.innerHTML=h;
   if(fresh){const b=d.querySelector(".acc-pop-b");if(b)b.classList.add("fresh");}
 }
 function showAccPop(state){accPopState=state;const d=accPopEl();paintAccPop();if(!d.open)d.showModal();
-  const f=d.querySelector("#pop-q,#pop-handle,.acc-pop-a .btn,.acc-pop-a button");if(f)f.focus({preventScroll:true});}
+  const f=d.querySelector("#pop-q,#pop-handle,#acc-edit-user,.acc-pop-a .btn,.acc-pop-a button");if(f)f.focus({preventScroll:true});}
 function openAccountPop(i){showAccPop({mode:"account",i:+i,platform:"",q:""});}
 function openConnectPop(){showAccPop({mode:"pick",i:-1,platform:"",q:""});}
 function closeAccPop(){const d=document.getElementById("acc-pop");if(d&&d.open)d.close();}
-function popConnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();return connectPlatform(basePlatform(p.name),p.user,null);}
+function popConnect(i){const p=PLATFORMS[+i];if(!p)return;
+  if(isPlaceholderHandle(p.user))return showAccPop({mode:"edit",i:+i,platform:"",q:""});
+  if(!accLive()||connHow(basePlatform(p.name)).kind==="manual")return popMark(i,true);
+  closeAccPop();return connectPlatform(basePlatform(p.name),p.user,null);}
 function popDisconnect(i){const p=PLATFORMS[+i];if(!p)return;closeAccPop();return disconnectPlatform(basePlatform(p.name),p.user,null);}
 async function popAddConnect(platform){
   const inp=document.getElementById("pop-handle"),handle=(inp&&inp.value||"").trim();
-  if(!handle)return toast("Enter the account handle first");
-  document.getElementById("acc-add-platform").value=platform;document.getElementById("acc-add-handles").value=handle;
+  const say=t=>{const e=document.getElementById("pop-error");if(e)e.textContent=t;inp?.focus();};
+  if(!handle)return say("Enter the account handle first.");
+  const sel=document.getElementById("acc-add-platform");sel.value=platform;sel.dispatchEvent(new Event("change",{bubbles:true}));document.getElementById("acc-add-handles").value=handle;
   document.getElementById("acc-add-submit").click();
   const p=PLATFORMS.find(x=>basePlatform(x.name)===platform&&normHandle(x.user)===normHandle(handle));
-  if(!p)return; /* the add step already explained why (invalid or already listed) */
+  if(!p)return say(document.getElementById("toast").textContent); /* the add step says why, but its message is behind this pop-up */
+  if(!accLive()||connHow(platform).kind==="manual")return openAccountPop(PLATFORMS.indexOf(p)); /* the next steps are on its own card */
   closeAccPop();return connectPlatform(platform,p.user,null);
 }
 let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[];
 let loadSeq={connections:0,team:0,queue:0,merge:0}; /* Cycle 12 (338): purana jawab naye ko nahi dabata */
 // Cycle 11 (321): record mein code nahi, saaf Roman Urdu likha ata hai
-const AUDIT_LABEL={"workspace.created":"Workspace created","workspace.renamed":"Workspace renamed","team.left":"Member left the team", /* Cycle 33 (823) */"team.invited":"Invite sent","team.joined":"Team joined","team.role_changed":"Role changed","team.removed":"Member removed","connection.started":"Connection started","connection.connected":"Account connected","connection.disconnected":"Account disconnected","connection.expired":"Token expired","connection.reconnect_needed":"Reconnect needed","connection.refreshed":"Token refreshed","connection.refresh_failed":"Token refresh failed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.shared":"Share link created","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client commented"};
+const AUDIT_LABEL={"workspace.created":"Online team created","workspace.renamed":"Online team renamed","team.left":"Member left the team", /* Cycle 33 (823) */"team.invited":"Invite sent","team.joined":"Team joined","team.role_changed":"Role changed","team.removed":"Member removed","connection.started":"Connection started","connection.connected":"Account connected","connection.disconnected":"Account disconnected","connection.expired":"Token expired","connection.reconnect_needed":"Reconnect needed","connection.refreshed":"Token refreshed","connection.refresh_failed":"Token refresh failed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.shared":"Share link created","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client commented"};
 /* Cycle 13 (358): '@handle' aur 'handle' aik hi account hai */
 const normHandle=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 25 (663) */ /* Cycle 21 (558) */
 const connFor=(platform,handle)=>connections.find(c=>c.platform===platform&&normHandle(c.handle)===normHandle(handle));
+/* The one way from Accounts to the Connect page. */
+document.querySelector("#s-accounts > .sub")?.insertAdjacentHTML("afterend",'<div class="row mb4"><button type="button" class="ghost small" id="acc-to-connect" data-act="openSection" data-ev="click" data-args=\'["connect"]\'>Connections and setup</button></div>');
 function connectRows(){
   const rows=PLATFORMS.map(p=>({platform:basePlatform(p.name),handle:p.user,label:p.name}));
   connections.forEach(c=>{
@@ -2676,71 +3302,101 @@ function connectRows(){
   });
   return rows;
 }
-function connStatus(row){
-  const c=connFor(row.platform,row.handle);
-  if(c)return c.status;
-  if(backend.token)return "disconnected";
-  return isConnectedAccount(row.platform,row.handle)?"connected":"disconnected";
+/* Every account is in exactly one of these four states. A mark is only a note on this device, never a connection. */
+const CONN_LABEL={connected:"Connected",reconnect_needed:"Needs reconnecting",marked:"Only marked on this device",disconnected:"Not connected"};
+const connManual=name=>connHow(name).kind==="manual";
+function connState(row){
+  const c=backend.token?connFor(row.platform,row.handle):null;
+  if(c&&(c.status==="connected"||c.status==="reconnect_needed"))return c.status;
+  return isConnectedAccount(row.platform,row.handle)&&(!backend.token||connManual(row.platform))?"marked":"disconnected";
+}
+function connStatus(row){const st=connState(row);return st==="marked"?"connected":st;}
+/* What the server offers for each platform and what is still missing there. */
+let connOptions=null,connNotice=null,connPop=null;
+const connOpts=()=>backend.token&&connOptions&&String(connOptions.ws)===String(workspaceId)?connOptions:null;
+const connOpt=name=>{const o=connOpts();return o?o.platforms[name]||null:null;};
+async function loadConnOptions(){
+  if(!backend.token)return null;
+  if(!workspaceId)await loadWorkspaces();
+  const ws=workspaceId;
+  const d=await beFetch("/api/connections/options"+(ws?"?workspace_id="+ws:""),{quietRead:true});
+  if(ws!==workspaceId||!d.platforms)return null;
+  return connOptions={ws:d.workspace_id,platforms:d.platforms,can:d.can_connect===true,role:String(d.role||"")};
+}
+/* One line per row that says what the button needs, before it is pressed. */
+function connNext(row,st){
+  const c=connFor(row.platform,row.handle),o=connOpts(),opt=connOpt(row.platform),name=row.platform;
+  if(st==="connected")return {sub:[c&&c.publishing_queue?"Posts go out on their own":"You publish its posts by hand",c&&c.expiry_state==="expiring_soon"&&!c.refresh_supported?"login ends "+String(c.token_expires_at).slice(0,10):""].filter(Boolean).join(" · ")};
+  if(st==="reconnect_needed")return {btn:o&&!o.can?"Ask an admin":"Reconnect",sub:"The login ended. Approve it again."};
+  if(connManual(name)||(opt&&opt.kind==="manual"))return st==="marked"?{sub:"You publish here by hand"}:{btn:"Mark",sub:"No app may post here. You publish by hand."};
+  if(!backend.token)return {btn:"Connect",sub:st==="marked"?"Log in to your server to connect it for real":"Needs your server login"};
+  if(o&&!o.can)return {btn:"Ask an admin",sub:"An owner or admin connects accounts"};
+  if(!opt)return {btn:"Connect",sub:""};
+  if(opt.kind==="whatsapp")return {btn:"Set up",sub:"Set up on the WhatsApp page"};
+  if(opt.kind==="direct")return {btn:"Connect",sub:"Needs: "+connHow(name).need[0]};
+  return opt.configured?{btn:"Connect",sub:"Ready. You approve it on "+name+"."}:{btn:"Set up",sub:"Needs an app from "+opt.setup.consoleName+" first"};
 }
 function renderConnect(){
   document.getElementById("conn-login").hidden=!!backend.token;
   const allRows=connectRows();
-  const done=allRows.filter(r=>connStatus(r)==="connected").length;
-  const need=allRows.filter(r=>connStatus(r)==="reconnect_needed").length;
+  const done=allRows.filter(r=>connState(r)==="connected").length;
+  const need=allRows.filter(r=>connState(r)==="reconnect_needed").length;
+  const marked=allRows.filter(r=>connState(r)==="marked").length;
   document.getElementById("connect-summary").textContent=
     (backend.token?"Backend confirmed. ":"")+
-    done+" / "+allRows.length+" connected."+(need?" "+need+" to reconnect.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some tokens expire soon.":"")
+    done+" / "+allRows.length+" connected."+(need?" "+need+" to reconnect.":"")+(marked?" "+marked+" only marked on this device.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some tokens expire soon.":"")
     +(window._lastPublish?" Last published: "+window._lastPublish+".":"");
-  const label={connected:backend.token?"Connected":"Marked connected",reconnect_needed:"Reconnect",pending:"Connection incomplete",disconnected:"Not connected"};
   const q=searchFold((document.getElementById("conn-search")?.value||"").trim()); /* Cycle 26 (682) */
   const f=document.getElementById("conn-filter")?.value||"";
-  const rank={connected:0,reconnect_needed:1,pending:2,disconnected:3};
+  const rank={connected:0,reconnect_needed:1,marked:2,disconnected:3};
   const rows=allRows
-    .filter(r=>{const c=connFor(r.platform,r.handle);const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};
-      return (!q||searchFold([r.platform,r.handle,r.label,connStatus(r),label[connStatus(r)]||"",c?c.provider:"",info.hint||"",info.mcp||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 18 (492) */
-      &&(!f||connStatus(r)===f||(f==="disconnected"&&connStatus(r)==="pending"));})
-    .slice().sort((a,b)=>rank[connStatus(a)]-rank[connStatus(b)]||a.platform.localeCompare(b.platform)||a.handle.localeCompare(b.handle));
+    .filter(r=>{const c=connFor(r.platform,r.handle);const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};const st=connState(r);
+      return (!q||searchFold([r.platform,r.handle,r.label,CONN_LABEL[st],c?c.provider:"",info.hint||"",info.mcp||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 18 (492) */
+      &&(!f||st===f||(f==="disconnected"&&st==="marked"));})
+    .slice().sort((a,b)=>rank[connState(a)]-rank[connState(b)]||a.platform.localeCompare(b.platform)||a.handle.localeCompare(b.handle));
   const cc=document.getElementById("conn-count");if(cc)cc.textContent=rows.length===allRows.length?allRows.length+" listed":rows.length+" of "+allRows.length+" shown";
-  const groupLabel={connected:"Connected",reconnect_needed:"Needs reconnecting",pending:"Connection incomplete",disconnected:"Not connected yet"};
+  const groupLabel={connected:"Connected",reconnect_needed:"Needs reconnecting",marked:"Only marked on this device",disconnected:"Not connected yet"};
   const sec=document.getElementById("s-connect");
   if(sec&&!document.getElementById("conn-dash")){const d=document.createElement("div");d.id="conn-dash";d.className="conn-dash";const p=sec.querySelector(".panel.mb6");p.before(d);p.classList.add("conn-links");}
+  if(sec&&!document.getElementById("conn-result")){const n=document.createElement("div");n.id="conn-result";n.setAttribute("role","status");document.getElementById("conn-dash").before(n);}
+  paintConnNotice();
   {const tot=allRows.length,rec=need,off=tot-done-need,pct=tot?Math.round(done/tot*100):0;
    const dd=document.getElementById("conn-dash");
-   if(dd)dd.innerHTML='<div class="ad-kpis">'+[["Connected",done,"of "+tot+" accounts"],["Need reconnecting",rec,rec?"approve them again":"nothing to renew"],["Not connected yet",off,off?"pick one and press Connect":"all done"]].map(([l,v,t])=>`<div class="ad-kpi"><span class="ad-kl">${l}</span><b class="ad-kv">${v}</b><span class="ad-delta flat">${t}</span></div>`).join("")+`<div class="ad-kpi conn-prog"><span class="ad-kl">Progress</span><b class="ad-kv">${pct}%</b><i class="conn-bar" aria-hidden="true"><i data-dyn="width:${pct}%"></i></i></div></div>`;}
-  const counts={};rows.forEach(r=>{const k=connStatus(r);counts[k]=(counts[k]||0)+1;});
+   if(dd)dd.innerHTML='<div class="ad-kpis">'+[["Connected",done,"of "+tot+" accounts"],["Need reconnecting",rec,rec?"approve them again":"nothing to renew"],["Not connected yet",off,marked?marked+" only marked on this device":off?"pick one and press its button":"all done"]].map(([l,v,t])=>`<div class="ad-kpi"><span class="ad-kl">${l}</span><b class="ad-kv">${v}</b><span class="ad-delta flat">${t}</span></div>`).join("")+`<div class="ad-kpi conn-prog"><span class="ad-kl">Progress</span><b class="ad-kv">${pct}%</b><i class="conn-bar" aria-hidden="true"><i data-dyn="width:${pct}%"></i></i></div></div>`;}
+  const counts={};rows.forEach(r=>{const k=connState(r);counts[k]=(counts[k]||0)+1;});
+  const mayRemove=!backend.token||!connOpts()||connOpts().can;
   let lastGroup=null;
   document.getElementById("connect-list").innerHTML=rows.length?rows.map(r=>{
-    const st=connStatus(r),c=connFor(r.platform,r.handle);
-    const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};
-    const acts=st==="connected"
-      ? `<button type="button" class="ghost small danger" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
-      : st==="reconnect_needed"||st==="pending"
-        ? `<button type="button" class="btn small" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Reconnect</button><button type="button" class="ghost small danger" data-act="disconnectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Disconnect</button>`
-        : `<button type="button" class="ghost small go" data-act="connectPlatform" data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'>Connect</button>`;
-    const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]||esc(st)}<span>${counts[st]||0}</span></div>`:"";lastGroup=st;
-    const stHtml=stDot(st==="connected"?"ok":st==="disconnected"?"off":"warn",label[st]||esc(st))+(c&&c.pending_reconnect?'<small>previous connection still active</small>':"")+(c&&c.expiry_state==="expiring_soon"?'<small>token expires soon</small>':"");
-    const sub=[info.hint||"",c&&c.connected_at?"connected "+String(c.connected_at).slice(0,10):"",c&&c.token_expires_at?"expires "+String(c.token_expires_at).slice(0,10):""].filter(Boolean).map(esc).join(" · ");
+    const st=connState(r),c=connFor(r.platform,r.handle),next=connNext(r,st);
+    const args=`data-ev="click" data-args='["${escArg(r.platform)}","${escArg(r.handle)}","$this"]'`,who=esc(r.platform+" "+r.handle);
+    const acts=(next.btn?`<button type="button" class="${st==="reconnect_needed"?"btn small":"ghost small go"}" data-act="connectPlatform" ${args} aria-label="${esc(next.btn)}: ${who}">${esc(next.btn)}</button>`:"")
+      +(st==="disconnected"||(st!=="marked"&&!mayRemove)?"":`<button type="button" class="ghost small danger" data-act="disconnectPlatform" ${args} aria-label="${st==="marked"?"Remove mark":"Disconnect"}: ${who}">${st==="marked"?"Remove mark":"Disconnect"}</button>`);
+    const head=st!==lastGroup?`<div class="conn-group">${groupLabel[st]}<span>${counts[st]||0}</span></div>`:"";lastGroup=st;
+    const sub=[next.sub,c&&c.connected_at?"since "+localDate(new Date(String(c.connected_at).replace(" ","T").replace(/Z?$/,"Z"))):""].filter(Boolean).map(esc).join(" · ");
     return head+`<div class="acc-row conn-row">
-   <div class="acc-id">${platChip(r.platform)}<div class="acc-t"><b>${esc(r.label)}</b><span>${esc(r.handle)}</span></div></div>
-   <div class="acc-st">${stHtml}</div><div class="acc-note acc-sub">${sub}</div>
+   <div class="acc-id">${platChip(r.platform)}<div class="acc-t"><b>${esc(r.label)}</b><span>${isPlaceholderHandle(r.handle)?"Handle not added yet":esc(r.handle)}</span></div></div>
+   <div class="acc-st">${stDot(st==="connected"?"ok":st==="reconnect_needed"?"warn":"off",CONN_LABEL[st])}</div><div class="acc-note acc-sub">${sub}</div>
    <div class="acts">${acts}</div></div>`;}).join("")
     :'<div class="empty"><b>No accounts found.</b> Check the name or set the filter to All platforms.</div>';
   renderNavCounts();renderBestTimes();renderAccounts(); /* the Accounts list shows the same connection state */
 }
 async function loadConnections(){
   const seq=++loadSeq.connections;
-  if(!backend.token){connections=[];renderConnect();renderAccountSelect();return;}
+  if(!backend.token){connections=[];connOptions=null;renderConnect();renderAccountSelect();return;}
   document.getElementById("connect-list").innerHTML=skeletonRows();
   try{
     if(!workspaceId)await loadWorkspaces();
     if(seq!==loadSeq.connections)return;
     const askedWs=workspaceId;
-    const d=await beFetch("/api/connections"+(askedWs?"?workspace_id="+askedWs:""));
+    const [d]=await Promise.all([beFetch("/api/connections"+(askedWs?"?workspace_id="+askedWs:"")),loadConnOptions().catch(()=>null)]);
     /* Cycle 13 (356): jawab anay tak workspace badal gaya ho to
        purana jawab naye workspace par nahi lagta */
     if(seq!==loadSeq.connections||workspaceId!==askedWs)return;
-    connections=d.connections||[];myRole=d.role||myRole;workspaceId=d.workspace_id||workspaceId;
-    const prevConn=Object.assign({},connected);
+    /* A removed or unfinished connection is the same as none. */
+    connections=(d.connections||[]).filter(c=>c.status==="connected"||c.status==="reconnect_needed");myRole=d.role||myRole;workspaceId=d.workspace_id||workspaceId;
+    /* The server knows this workspace's connections. Marks from another workspace must not stay; marks for by-hand platforms do. */
+    const prevConn=connected;
+    connected=Object.fromEntries(Object.entries(connected).filter(([k,v])=>v&&connManual(k.split("|")[0])));
     connections.forEach(c=>{connected[connKey(c.platform,c.handle)]=c.status==="connected";});
     if(!store.set("sm-connected",connected))connected=prevConn;
   }catch(e){if(seq!==loadSeq.connections)return;renderConnect();
@@ -2748,57 +3404,285 @@ async function loadConnections(){
     return;}
   renderConnect();renderAccountSelect();
 }
-async function addAccountConnect(btn){
-  const platInput=await askPrompt("Enter a platform name, e.g. Instagram or TikTok","");
-  if(platInput===null)return;
-  const plat=resolvePlatform(platInput);
-  if(!plat)return toast("Platform not recognised. Enter the name as it appears in the list");
-  const handleInput=await askPrompt(plat+" — enter another account handle","");
-  if(handleInput===null)return;
-  const handle=handleInput.trim();
-  if(!handle)return toast("Enter a handle");
-  await connectPlatform(plat,handle,btn);
+function addAccountConnect(){openConnectPop();}
+
+/* ---- The result of a connection, shown on the Connect page until it is closed ---- */
+function paintConnNotice(){
+  const el=document.getElementById("conn-result");if(!el)return;
+  const n=connNotice;
+  el.className=n?"ad-sample mb4":"";
+  el.innerHTML=n?`<span><b>${esc(n.title)}</b> ${esc(n.text||"")}</span><span class="acc-pop-a">${n.btn?`<button type="button" class="btn small" data-act="connNoticeGo" data-ev="click">${esc(n.btn)}</button>`:""}<button type="button" class="ghost small" data-act="connNoticeClose" data-ev="click">Close</button></span>`:"";
 }
+function setConnNotice(n){connNotice=n;paintConnNotice();}
+function connNoticeClose(){setConnNotice(null);document.getElementById("conn-search")?.focus({preventScroll:true});}
+function connNoticeGo(){const go=connNotice&&connNotice.go;setConnNotice(null);if(go)go();}
+const connHandleOk=h=>{const s=String(h||"").trim();return !!normHandle(s)&&charCount(s)<=120&&!/^(https?:|www\.)/i.test(s)&&!badHandleShape(s)&&!invisibleHandle(s);};
+const connSaveAccounts=()=>store.set("sm-accounts-list",PLATFORMS.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"})));
+/* Puts the approved name on a listed account, so posts planned for it match the connection. */
+function connUseName(i,handle){
+  const p=PLATFORMS[i];if(!p||!connHandleOk(handle))return false;
+  const plat=basePlatform(p.name);
+  if(PLATFORMS.some((x,j)=>j!==i&&basePlatform(x.name)===plat&&normHandle(x.user)===normHandle(handle)))return false;
+  const old={user:p.user,url:p.url};
+  p.user=handle;p.url=profileUrl({name:p.name,user:handle,url:""})||"";
+  if(!connSaveAccounts()){Object.assign(p,old);return false;}
+  renderConnect();refreshAccountDropdowns();return true;
+}
+const connPlaceholder=name=>PLATFORMS.findIndex(p=>basePlatform(p.name)===name&&isPlaceholderHandle(p.user));
+/* A typed handle has to be in the list, or the mark would be saved but never shown. */
+function connListAccount(name,handle){
+  if(PLATFORMS.some(p=>basePlatform(p.name)===name&&normHandle(p.user)===normHandle(handle)))return true;
+  const i=connPlaceholder(name);if(i>=0)return connUseName(i,handle);
+  if(PLATFORMS.length>=100){toast("The list is full at 100 accounts. Delete one first");return false;}
+  const def=PLATFORM_DEFS.find(d=>d.name===name),acc={name:name+" — "+handle.replace(/^@+/,""),user:handle,url:"",color:def?def.color:"#888"};
+  acc.url=profileUrl(acc)||"";PLATFORMS.push(acc);
+  if(connSaveAccounts()){refreshAccountDropdowns();return true;}
+  PLATFORMS.pop();return false;
+}
+const connHowPosts=(c,many)=>c&&c.publishing_queue?"Scheduled posts for "+(many?"them":"it")+" go out on their own.":"You still publish "+(many?"their":"its")+" posts by hand from the queue.";
+
+/* ---- Coming back from the platform's own approval screen ---- */
+const CONN_ERRORS={
+  OAUTH_ACCESS_DENIED:n=>["Not connected.","Access was not approved on "+n+", so nothing was saved."],
+  OAUTH_PROVIDER_REFUSED:n=>["Not connected.",n+" refused the request. Usually the permissions or the review of the app are not finished there."],
+  STATE_EXPIRED:()=>["Not connected.","The approval took longer than 15 minutes. Start again."],
+  STATE_REPLAYED:()=>["This approval was already used.","The list below shows what is saved."],
+  TOKEN_EXCHANGE_FAILED:n=>["Not connected.",n+" did not accept the app ID, the secret or the return address. Check them in the setup."],
+  TOKEN_EXCHANGE_NETWORK_ERROR:n=>["Not connected.","Your server could not reach "+n+". Try again in a minute."],
+  OAUTH_APP_NOT_CONFIGURED:n=>["Not connected.","The app ID and secret for "+n+" are missing."],
+  ACCOUNT_MISMATCH:n=>["Not reconnected.","You approved a different "+n+" account. Switch to the right account on "+n+", then try again."],
+  NO_ACCOUNTS_FOUND:n=>["Not connected.","This login has no "+n+" account it can manage. Log in to "+n+" with the right account, then try again."],
+  ACCOUNT_NOT_IDENTIFIED:n=>["Not connected.",n+" did not say which account was approved. Try again."],
+  CONNECTION_FORBIDDEN:()=>["Not connected.","You are no longer an owner or admin of this workspace."],
+  INSTAGRAM_LINKED_ACCOUNT_REQUIRED:()=>["Not connected.","No Business or Creator Instagram account linked to a Facebook Page was found. Link it in Instagram, then try again."],
+  INSTAGRAM_LINKED_PERMISSIONS_REQUIRED:()=>["Not connected.","Some permissions were switched off on the approval screen. Leave them on and try again."],
+  IG_LOGIN_GRANT_REQUIRED:()=>["Not connected.","Some permissions were switched off on the approval screen. Leave them on and try again."]};
+const CONN_NAMES={facebook:"Facebook Page",instagram:"Instagram","instagram-standalone":"Instagram Standalone",x:"X (Twitter)",youtube:"YouTube",gbp:"Google Business Profile",linkedin:"LinkedIn Profile","linkedin-page":"LinkedIn Page",tiktok:"TikTok","tiktok-business":"TikTok Business",mewe:"MeWe",vk:"VK"};
+const connNameOf=id=>CONN_NAMES[id]||(PLATFORM_DEFS.find(x=>x.name.toLowerCase()===id)||{}).name||"";
+function applyConnectHash(){
+  const h=location.hash||"";
+  if(!h.startsWith("#connect?"))return false;
+  const q=new URLSearchParams(h.slice(9)),get=k=>q.get(k)||"";
+  history.replaceState(null,"","#connect");
+  openSection("connect");
+  void connReturned({provider:get("connected")||get("provider"),ok:!!get("connected"),id:get("connection"),token:get("selection_token"),error:get("connect_error")});
+  return true;
+}
+async function connReturned(r){
+  let asked=store.get("sm-connect-return",{});try{localStorage.removeItem("sm-connect-return")}catch(e){}
+  if(!asked||typeof asked!=="object"||(r.provider&&asked.provider!==r.provider))asked={};
+  const name=connNameOf(r.provider)||connNameOf(String(asked.provider||""))||"the platform",handle=String(asked.handle||"");
+  const again=()=>connectPlatform(name,handle,null),known=PLATFORM_DEFS.some(x=>x.name===name);
+  if(!backend.token){setConnNotice({title:"Log in to see the result.",text:"Your server login ended while you were away.",btn:"Log in",go:()=>openSection("settings")});return;}
+  if(!r.ok){
+    const [title,text]=(Object.hasOwn(CONN_ERRORS,r.error)?CONN_ERRORS[r.error]:n=>["Not connected.",(known?n:"The platform")+" did not finish the connection, so nothing was saved."])(name);
+    setConnNotice({title,text,...(known&&r.error!=="STATE_REPLAYED"?{btn:"Try again",go:again}:{})});
+    await loadConnections();return;
+  }
+  setConnNotice({title:"Checking the connection.",text:"Reading the saved accounts from your server."});
+  await loadConnections();
+  if(r.token){setConnNotice({title:"One step left.",text:"Choose which "+name+" accounts to connect.",...(known?{btn:"Try again",go:again}:{})});
+    connPop={name,handle,step:"pick",provider:r.provider,token:r.token,one:!!asked.id};showConnPop();return connLoadPages();}
+  connSaved(connections.filter(c=>String(c.id)===r.id&&c.status==="connected"),name,handle,again);
+}
+/* Says what is really saved, and offers the real name when the list has another one. */
+function connSaved(saved,name,handle,again){
+  if(!saved.length){setConnNotice({title:"No new connection was found.",text:"The list below shows what is saved on your server.",btn:"Try again",go:again});return;}
+  const c=saved[0],listed=PLATFORMS.some(p=>basePlatform(p.name)===c.platform&&normHandle(p.user)===normHandle(c.handle));
+  if(!listed&&(!handle||isPlaceholderHandle(handle))){const i=connPlaceholder(c.platform);if(i>=0)connUseName(i,c.handle);}
+  const i=handle?PLATFORMS.findIndex(p=>basePlatform(p.name)===c.platform&&normHandle(p.user)===normHandle(handle)):-1;
+  const other=saved.length===1&&!listed&&i>=0&&normHandle(handle)!==normHandle(c.handle)&&!connFor(c.platform,handle)&&connHandleOk(c.handle);
+  setConnNotice({title:saved.map(x=>x.handle).join(", ")+(saved.length===1?" is":" are")+" connected to "+c.platform+".",
+    text:connHowPosts(c,saved.length>1)+(other?" Your list calls this account "+handle+".":""),
+    ...(other?{btn:"Rename it to "+c.handle,go:()=>{if(connUseName(i,c.handle))toast("Account renamed to "+c.handle);}}:{})});
+}
+
+/* ---- The connect window: says what is needed, then does it ---- */
+function connPopEl(){
+  let d=document.getElementById("conn-pop");
+  if(!d){d=document.createElement("dialog");d.id="conn-pop";d.className="acc-pop";d.setAttribute("aria-labelledby","conn-pop-title");document.body.appendChild(d);
+    /* A click beside the window closes it, unless something was typed. */
+    d.addEventListener("click",e=>{if(e.target===d&&![...d.querySelectorAll("input:not([readonly])")].some(x=>x.type!=="checkbox"&&x.value!==x.defaultValue))d.close();});
+    d.addEventListener("submit",e=>{e.preventDefault();void connSubmit();});
+    d.addEventListener("close",()=>{if(!d.open){d.innerHTML="";connPop=null;}});} /* "close" comes late: the window may be open again */
+  return d;
+}
+function closeConnPop(){const d=document.getElementById("conn-pop");if(d&&d.open)d.close();}
+function showConnPop(){const d=connPopEl();paintConnPop();if(!d.open)d.showModal();connFocus();}
+function connFocus(){const f=document.querySelector("#conn-pop .acc-pop-b input:not([readonly]):not([type=checkbox]),#conn-pop .acc-pop-a .btn,#conn-pop .acc-pop-x");if(f)f.focus({preventScroll:true});}
+const connField=(id,label,attrs,value,help)=>`<div><label class="flabel" for="${id}">${esc(label)}</label><input id="${id}" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(value||"")}" ${attrs}>${help?`<p class="sub">${esc(help)}</p>`:""}</div>`;
+const connSteps=list=>`<ol class="acc-how-s">${list.map(t=>"<li><span>"+esc(t)+"</span></li>").join("")}</ol>`;
+function connKeyFields(fields){
+  const one=f=>{const id="cf-"+f.key,label=f.label;
+    if(f.type==="checkbox")return `<label class="checkline"><input type="checkbox" id="${esc(id)}" ${f.default?"checked":""}> ${esc(label)}</label>`;
+    if(f.type==="select")return `<div><label class="flabel" for="${esc(id)}">${esc(label)}</label><select id="${esc(id)}">${(f.options||[]).map(o=>`<option${o===f.default?" selected":""}>${esc(o)}</option>`).join("")}</select></div>`;
+    return connField(esc(id),label,`type="${f.type==="password"?"password":f.type==="url"?"url":"text"}" ${f.type==="number"?'inputmode="numeric"':""} placeholder="${esc(f.placeholder||"")}" ${f.required?"required aria-required=\"true\"":""}`,"");};
+  const more=fields.filter(f=>!f.required);
+  return fields.filter(f=>f.required).map(one).join("")+(more.length?`<details><summary>More options</summary><div class="acc-pop-b">${more.map(one).join("")}</div></details>`:"");
+}
+function connBody(st){
+  const name=st.name,n=esc(name),how=connHow(name),opt=connOpt(name),handle=isPlaceholderHandle(st.handle)?"":st.handle;
+  const btn=(txt,extra)=>`<button type="submit" class="btn" id="conn-pop-ok">${esc(txt)}</button>${extra||""}`;
+  const side=(txt,act)=>`<button type="button" class="ghost" data-act="${act}" data-ev="click">${esc(txt)}</button>`;
+  const handleIn=connField("cf-handle","Account handle",'type="text" placeholder="@brand" maxlength="160"'+(st.conn?" readonly":""),handle);
+  if(st.step==="wait")return ["Connect "+n,'<p class="sub" role="status">Asking your server what is needed.</p>',""];
+  if(st.step==="error")return ["Connect "+n,'<p>Your server did not answer. Check that it is running and up to date, then try again.</p>',btn("Try again")];
+  if(st.step==="login")return ["Connect "+n,`<p>Accounts are connected by your OmniSocial server, so log in to it first. After that, press Connect again.</p>
+    <p class="sub">Without a server you can only mark the account on this device. A mark is a note for you: nothing is checked and no post is sent.</p>${handleIn}`,
+    `<button type="button" class="btn" data-act="connGoLogin" data-ev="click">Log in</button><button type="submit" class="ghost" id="conn-pop-ok">Only mark it here</button>`];
+  if(st.step==="mark")return ["Mark "+n,`<p>${esc(how.note||name+" does not let apps publish for you.")}</p>${connSteps(["Plan and schedule the post in OmniSocial as usual.","When it is due, copy it and publish it in "+name+" yourself.","Mark the account here so it shows up in your lists. The mark stays on this device."])}${handleIn}`,btn("Mark on this device")];
+  if(st.step==="whatsapp")return ["Connect "+n,"<p>WhatsApp has its own page, with a QR code or the official Meta API.</p>",'<button type="button" class="btn" data-act="connGoWhatsApp" data-ev="click">Open WhatsApp</button>'];
+  if(st.step==="ask")return ["Connect "+n,`<p>Only an owner or admin of this workspace can connect accounts. You are ${esc(({editor:"an editor",viewer:"a viewer"})[connOpts()?.role]||"a member")}.</p><p class="sub">Send them a short message with what to do.</p>`,side("Copy the message","connCopyAsk")];
+  if(st.step==="key")return [(st.conn?"Reconnect ":"Connect ")+n,`${CONNECT_KEY_HELP[name]?`<p>${esc(CONNECT_KEY_HELP[name][1])}</p>`:""}${handleIn}${connKeyFields(opt.fields||[])}
+    <p class="sub">Your server asks ${n} if this works and saves it encrypted. It is never shown again. Scheduled posts then go out on their own.</p>`,btn("Check and connect")];
+  if(st.step==="setup"){const s=opt.setup;return ["Set up "+n,`<p>Before anyone can log in with ${n}, the owner of this workspace needs an app at ${esc(s.consoleName)}. This is done once.</p>
+    ${s.account?`<p class="sub">You also need: ${esc(s.account)}</p>`:""}
+    ${opt.needs_public_https?`<p role="note"><b>Your server is not on a public https address yet.</b> ${esc(s.consoleName)} may refuse the return address below. If it does, put the server on a public https address and open this window again.</p>`:""}
+    <p><a class="ghost" href="${esc(safeUrl(s.consoleUrl)||"")}" target="_blank" rel="noopener noreferrer">Open ${esc(s.consoleName)}</a></p>
+    ${connSteps(s.steps)}
+    <div><label class="flabel" for="cf-return">Return address</label><div class="acc-pop-new"><input id="cf-return" readonly value="${esc(opt.redirect_uri)}">${side("Copy","connCopyReturn")}</div></div>
+    <p class="sub">${esc(s.review)}</p>
+    ${connField("cf-id",s.idLabel,'type="text" required aria-required="true"',"")}${connField("cf-secret",s.secretLabel,'type="password" required aria-required="true"',"")}
+    <p class="sub">The secret is saved encrypted on your server and never shown again.</p>`,btn("Save and continue",side("Copy these steps","connCopySteps")+(opt.source==="workspace"?side("Remove the saved app","connRemoveApp"):""))];}
+  if(st.step==="go"){const s=opt.setup,have=connections.filter(c=>c.platform===name&&c.status==="connected").map(c=>c.handle);
+    return [(st.conn?"Reconnect ":"Connect ")+n,`${connSteps(["You go to "+name+" and log in there. Your password never enters OmniSocial.",st.conn?"Approve access for "+st.handle+", the same account as before.":"Approve access for the account you want to add.","You come back to this page and see the result."])}
+    ${s.account?`<p class="sub">You need: ${esc(s.account)}</p>`:""}
+    ${have.length&&!st.conn?`<p>Already connected: ${esc(have.join(", "))}. To add another account, first switch to it on ${n}.</p>`:""}
+    <p class="sub">${esc(s.review)}</p><p class="sub">This login is used for numbers and replies where ${n} allows them. You still publish posts for it by hand from the queue.</p>`,
+    btn("Continue to "+name,side(opt.source==="workspace"?"Change app ID or secret":"Use another app","connEditApp"))];}
+  if(st.step==="pick")return ["Choose "+n+" accounts",st.pages?`<p class="sub">Your login can manage these. ${st.one?"Choose the one to reconnect.":"Choose one or more."}</p><div class="acc-pop-list">${st.pages.map((p,i)=>`<label class="acc-pop-row"><span class="acc-t"><b>${esc(p.name||p.handle)}</b><span>${esc([p.handle!==p.name?p.handle:"",p.page_name?"Page: "+p.page_name:""].filter(Boolean).join(" · "))}</span></span><input type="${st.one?"radio":"checkbox"}" name="cf-page" value="${i}"${st.pages.length===1?" checked":""}></label>`).join("")}</div>`
+    :`<p class="sub" role="status">${st.failed?"":"Loading the accounts."}</p>`,st.pages?btn("Connect"):st.failed?btn("Start again"):""];
+  return ["Connect "+n,"",""];
+}
+function paintConnPop(){
+  const st=connPop;if(!st)return;
+  const d=connPopEl(),[title,body,acts]=connBody(st),handle=isPlaceholderHandle(st.handle)?"":st.handle;
+  d.innerHTML=`<form novalidate><header class="acc-pop-h"><span class="acc-pop-id">${platChip(st.name)}<span><b id="conn-pop-title">${title}</b>${handle?`<small>${esc(handle)}</small>`:""}</span></span><button type="button" class="acc-pop-x" data-act="closeConnPop" data-ev="click" aria-label="Close">&times;</button></header>
+    <div class="acc-pop-b">${body}<p class="field-error" id="conn-pop-err" role="alert" hidden></p><div class="acc-pop-a">${acts}</div></div></form>`;
+  connErr(st.err);
+}
+function connErr(msg){const el=document.getElementById("conn-pop-err");if(!el)return;el.textContent=msg||"";el.hidden=!msg;if(connPop)connPop.err=msg||"";}
+function connStep(st,step){if(connPop!==st)return;st.step=step;st.err="";paintConnPop();connFocus();}
+const connFirstStep=name=>{const o=connOpts(),opt=connOpt(name);
+  return !o||!opt?"error":opt.kind==="manual"?"mark":!o.can?"ask":opt.kind==="whatsapp"?"whatsapp":opt.kind==="direct"?"key":opt.configured?"go":"setup";};
 async function connectPlatform(name,presetHandle,btn){
-  /* The platform screen opens from a link inside the confirm dialog, so a pop-up blocker can never stop it. */
-  const handleInput=await askPrompt(name+" — enter the account handle, e.g. @pixel_2tech",isPlaceholderHandle(presetHandle)?"":(presetHandle||""));
-  if(handleInput===null)return;
-  const handle=normHandle40(handleInput.trim()); /* Cycle 40 (957) */
-  if(!handle){return toast("Enter a handle. The account cannot be identified without one");}
-  if(charCount(handle)>120) /* Cycle 18 (490) */{return toast("Keep the handle within 120 characters");} /* Cycle 12 (341) */
-  if(/:\/\//.test(handle)||/\.(com|net|org|io|social)\//i.test(handle)||badHandleShape(handle)||/^@+$/.test(handle)||invisibleHandle(handle)){return toast("Enter only the username, not a full profile link or a handle with unusual characters. E.g. @pixel_2tech");} /* Cycle 15 (422) + Cycle 37 (901) */
-  const info=PLATFORM_DEFS.find(p=>p.name===name)||{};
-  const MANUAL_ONLY=new Set(["Facebook Group","Snapchat","Medium"]);
-  const provider=MANUAL_ONLY.has(name)||/manual/i.test(info.mcp||"")?"manual":"native"; /* Own system only: no third-party connect service. */
-  if(provider==="manual")return toast(name+" is manual only — copy the post from the queue and publish it directly in "+name+".");
-  if(btn)btn.disabled=true;
+  if(!PLATFORM_DEFS.some(x=>x.name===name))return;
+  const handle=String(presetHandle||""),c=backend.token?connFor(name,handle):null;
+  const st=connPop={name,handle,conn:c&&c.status==="reconnect_needed"?c:null,step:connManual(name)?"mark":backend.token?"wait":"login",err:""};
+  showConnPop();
+  if(st.step==="wait"){await loadConnOptions().catch(()=>null);connStep(st,connFirstStep(name));}
+}
+/* Reads and checks the handle field with the same rules as everywhere else in the app. */
+function connHandle(){
+  const handle=normHandle40((document.getElementById("cf-handle")?.value||"").trim()); /* Cycle 40 (957) */
+  const bad=!handle?"Enter a handle. The account cannot be identified without one."
+    :charCount(handle)>120 /* Cycle 18 (490) */?"Keep the handle within 120 characters."
+    :!connHandleOk(handle)||linkLikeAccount(handle)?"Enter only the username, not a full link or unusual characters. E.g. @pixel_2tech":"";
+  if(bad){connErr(bad);document.getElementById("cf-handle")?.focus();return "";}
+  return handle;
+}
+async function connSubmit(){
+  const st=connPop,ok=document.getElementById("conn-pop-ok");if(!st||st.busy)return;
+  connErr("");
+  const run={login:connMark,mark:connMark,key:connSaveKey,setup:connSaveApp,go:connGo,pick:connSavePages,
+    error:async()=>{connStep(st,"wait");await loadConnOptions().catch(()=>null);connStep(st,connFirstStep(st.name));}}[st.step];
+  if(!run)return;
+  st.busy=true;if(ok){ok.disabled=true;ok.setAttribute("aria-busy","true");}
+  try{await run(st);}
+  catch(e){if(connPop===st)connErr(connSay(e,st.name));if(backend.token)syncIdle();}
+  finally{st.busy=false;const b=document.getElementById("conn-pop-ok");if(b){b.disabled=false;b.removeAttribute("aria-busy");}}
+}
+function connSay(e,name){
+  const code=e&&e.code,msg=String(e&&e.message||"");
+  if(e&&e.status===403)return "You need to be an owner or admin of this workspace to do this.";
+  if(code==="auth_error")return name+" did not accept this. Check that it is complete, still valid and belongs to this account.";
+  if(code==="ssrf_blocked")return "Your server cannot use this address. Enter the public web address of the site.";
+  if(code==="invalid_response")return "The address answered, but not like "+name+". Check the address and the key.";
+  if(code==="upstream_error")return /HTTP 40[04]/.test(msg)?name+" does not know this. Check every field and try again.":name+" could not be reached or had a problem. Nothing was saved. Try again in a minute.";
+  if(Object.hasOwn(CONN_ERRORS,code||""))return CONN_ERRORS[code](name).join(" ");
+  if(/SELECTION|STATE_EXPIRED/.test(code||"")||(e&&e.status===410))return "This choice is no longer valid. Close this window and press Connect again.";
+  return msg||"That did not work. Try again.";
+}
+function connMark(st){
+  const handle=connHandle();if(!handle)return;
+  if(!connListAccount(st.name,handle)){connErr("This could not be saved in this browser. Nothing changed.");return;}
+  const key=connKey(st.name,handle),prev=connected[key];connected[key]=true;
+  if(!store.set("sm-connected",connected)){connected[key]=prev;renderConnect();connErr("This could not be saved in this browser. Nothing changed.");return;}
+  closeConnPop();renderConnect();renderAccountSelect();toast(handle+" is marked on this device only");
+}
+async function connSaveKey(st){
+  const handle=connHandle();if(!handle)return;
+  const opt=connOpt(st.name),config={};
+  for(const f of opt.fields||[]){
+    const el=document.getElementById("cf-"+f.key);if(!el)continue;
+    if(f.type==="checkbox"){config[f.key]=el.checked;continue;}
+    const v=el.value.trim();
+    if(!v&&f.required){connErr("Fill in "+f.label+".");el.focus();return;}
+    if(v)config[f.key]=v;
+  }
+  await beFetch("/api/connections/direct",{method:"POST",body:JSON.stringify({platform:st.name,handle,config,check:true,workspace_id:workspaceId||undefined})});
+  const wasBlank=!st.handle||isPlaceholderHandle(st.handle);
+  if(connPop===st)closeConnPop();
+  await loadConnections();
+  connSaved(connections.filter(c=>c.platform===st.name&&normHandle(c.handle)===normHandle(handle)&&c.status==="connected"),st.name,wasBlank?"":st.handle,()=>connectPlatform(st.name,handle,null));
+  toast(handle+" is connected to "+st.name);
+}
+async function connSaveApp(st){
+  const id=document.getElementById("cf-id"),secret=document.getElementById("cf-secret"),opt=connOpt(st.name);
+  if(!id.value.trim()){connErr("Enter the "+opt.setup.idLabel+".");id.focus();return;}
+  if(!secret.value.trim()){connErr("Enter the "+opt.setup.secretLabel+".");secret.focus();return;}
+  await beFetch("/api/oauth-apps/byok",{method:"POST",body:JSON.stringify({workspace_id:workspaceId||undefined,provider:opt.provider,client_id:id.value.trim(),client_secret:secret.value.trim(),redirect_uri:opt.custom_redirect?opt.redirect_uri:""})});
+  secret.value="";
+  await loadConnOptions();renderConnect();
+  connStep(st,connFirstStep(st.name));
+}
+async function connGo(st){
+  const opt=connOpt(st.name);
+  const d=await beFetch("/api/oauth/connect/"+opt.provider+"/start",{method:"POST",body:JSON.stringify({workspace_id:workspaceId||undefined,return_url:location.origin+location.pathname+"#connect",...(st.conn&&st.conn.provider===opt.provider?{reconnect_connection_id:st.conn.id}:{})})});
+  const url=safeUrl(d.authorization_url);
+  if(!url)throw new Error("Your server did not send a valid address for "+st.name+".");
+  /* What was asked, and the login, are handed to the page that opens on the way back. It takes both out of localStorage again. */
+  if(!store.set("sm-connect-return",{provider:opt.provider,handle:isPlaceholderHandle(st.handle)?"":st.handle,id:st.conn?st.conn.id:null})||!store.set("sm-backend",backend))
+    throw new Error("This browser is out of storage space, so the result could not be shown afterwards. Free some space and try again.");
+  location.assign(url);
+}
+async function connLoadPages(){
+  const st=connPop;if(!st)return;
   try{
-    if(!backend.token){
-      /* Cycle 24 (643): manual platform par Facebook Groups nahi
-         khulta. Wahan khud connect karo, yahan sirf nishaan lagta hai. */
-      if(await askConfirm(name+" "+handle+" connected in its own app or site? Selecting OK only marks it here. The backend check with the platform happens after backend login.")){
-        const key=connKey(name,handle),prev=connected[key];connected[key]=true;
-        if(!store.set("sm-connected",connected)){connected[key]=prev;renderConnect();return;}
-        renderConnect();renderAccountSelect();toast(handle+" marked in this browser only. Log in to the backend so it can confirm the account with the platform");
-      }
-      return;
-    }
-    if(!workspaceId)await loadWorkspaces();
-    const start=await beFetch("/api/connections/start",{method:"POST",body:JSON.stringify({platform:name,handle:handle,provider:provider,workspace_id:workspaceId||undefined})});
-    const setupUrl=/^https:\/\//.test(start.connect_url||"")?start.connect_url:"";
-    if(!(await askConfirm("Open the platform screen and approve access for "+name+" "+handle+", then select Verify connection here. OmniSocial's backend will mark it Connected only after checking with the platform.",{href:setupUrl,okLabel:"Verify connection"}))){
-      toast("Connection not finished, so the previous status stands. Start Connect again when ready");
-      await loadConnections();return;
-    }
-    await beFetch("/api/connections/complete",{method:"POST",body:JSON.stringify({connection_id:start.connection_id,state:start.state}) /* Cycle 23 (606): handle provider pehchan nahi hai */});
-    await loadConnections();toast(handle+" connected. OmniSocial's backend confirmed it with the platform");
-  }catch(e){
-    toast("Connection could not be confirmed: "+e.message);
-    await loadConnections();
-  }finally{if(btn)btn.disabled=false;}
+    const d=await beFetch("/api/oauth/connect/"+st.provider+"/pages/preview",{method:"POST",body:JSON.stringify({workspace_id:workspaceId||undefined,selection_token:st.token})});
+    if(connPop!==st)return;
+    st.pages=Array.isArray(d.pages)?d.pages:[];connStep(st,"pick");
+  }catch(e){if(connPop!==st)return;st.failed=true;connStep(st,"pick");connErr(connSay(e,st.name));syncIdle();}
+}
+async function connSavePages(st){
+  if(st.failed){connPop=null;return connectPlatform(st.name,st.handle,null);}
+  const ids=[...document.querySelectorAll('#conn-pop input[name="cf-page"]:checked')].map(x=>st.pages[+x.value].external_account_id);
+  if(!ids.length){connErr("Choose at least one account.");return;}
+  const d=await beFetch("/api/oauth/connect/"+st.provider+"/pages",{method:"POST",body:JSON.stringify({workspace_id:workspaceId||undefined,selection_token:st.token,selected_ids:ids})});
+  const got=new Set((d.connections||[]).map(c=>String(c.id)));
+  if(connPop===st)closeConnPop();
+  await loadConnections();
+  connSaved(connections.filter(c=>got.has(String(c.id))&&c.status==="connected"),st.name,st.handle,()=>connectPlatform(st.name,st.handle,null));
+}
+function connGoLogin(){closeConnPop();openSection("settings");document.getElementById("be-url")?.scrollIntoView({block:"center"});}
+function connGoWhatsApp(){closeConnPop();openSection("whatsapp");}
+function connEditApp(){if(connPop)connStep(connPop,"setup");}
+function connCopyReturn(){const o=connPop&&connOpt(connPop.name);if(o)copyText(o.redirect_uri,"Return address copied");}
+function connCopySteps(){
+  const o=connPop&&connOpt(connPop.name);if(!o)return;
+  copyText(["Set up "+connPop.name+" for OmniSocial","1. Open "+o.setup.consoleName+": "+o.setup.consoleUrl,...o.setup.steps.map((t,i)=>(i+2)+". "+t),"Return address: "+o.redirect_uri,"Note: "+o.setup.review,"Then open Accounts, Connections and setup, "+connPop.name+", and enter the "+o.setup.idLabel+" and the "+o.setup.secretLabel+"."].join("\n"),"Steps copied");
+}
+function connCopyAsk(){if(connPop)copyText("Please connect "+connPop.name+(connPop.handle&&!isPlaceholderHandle(connPop.handle)?" "+connPop.handle:"")+" in OmniSocial. Open Accounts, then Connections and setup, and press the button next to it.","Message copied");}
+async function connRemoveApp(){
+  const st=connPop,o=st&&connOpt(st.name);if(!o)return;
+  if(!(await askConfirm("Remove the saved app ID and secret for "+st.name+"? Connected accounts keep working until their login ends. After that they need the app again.")))return;
+  try{await beFetch("/api/oauth-apps/byok/"+o.provider+(workspaceId?"?workspace_id="+workspaceId:""),{method:"DELETE"});
+    await loadConnOptions();renderConnect();toast("Saved app removed");connStep(st,connFirstStep(st.name));}
+  catch(e){if(connPop===st)connErr(connSay(e,st.name));syncIdle();}
 }
 async function disconnectPlatform(name,handle,btn,skipConfirm){
-  if(!skipConfirm&&!(await askConfirm("Disconnect "+name+" "+handle+"? Only this account will be disconnected. Others will keep working. The token will be deleted immediately.")))return;
+  if(connState({platform:name,handle})==="marked")return setMarked(name,handle,false); /* only a note on this device, with Undo */
+  if(!skipConfirm&&!(await askConfirm("Disconnect "+name+" "+handle+"? Its saved login is deleted from your server now. Other accounts keep working. To take back the permission on "+name+" too, remove OmniSocial in its own settings.")))return;
   if(btn)btn.disabled=true;
   try{
     const c=connFor(name,handle);
@@ -2807,7 +3691,7 @@ async function disconnectPlatform(name,handle,btn,skipConfirm){
        kehna jhoot tha, server par account connected rehta tha */
     if(backend.token&&!c){
       await loadConnections();
-      if(!connFor(name,handle))return toast("This connection was not found on the server. Load the Connect section and try again");
+      if(!connFor(name,handle))return toast("This account has no connection on the server");
       return disconnectPlatform(name,handle,btn,true); /* Cycle 14 (386): confirm dobara nahi */
     }
     if(backend.token&&c){
@@ -2816,16 +3700,15 @@ async function disconnectPlatform(name,handle,btn,skipConfirm){
     const key=connKey(name,handle),prevD=connected[key];connected[key]=false;
     if(!store.set("sm-connected",connected)){connected[key]=prevD;renderConnect();return;}
     await loadConnections();toast(handle+" disconnected");
-  }catch(e){toast("Could not disconnect: "+e.message);}
+  }catch(e){toast("Could not disconnect. "+connSay(e,name));if(backend.token)syncIdle();}
   finally{if(btn)btn.disabled=false;}
 }
 /* Cycle 14 (385): owner ko neeche karna bhi UI se hota hai */
-function renderTeam(){renderEmployees();
+function renderTeam(){renderEmployees();paintOnline();
   const el=document.getElementById("team-list");if(!el)return;
   const st=document.getElementById("team-status");
   if(!backend.token){
-    st.textContent="Backend login required. Add the backend address and log in in Settings, then your team will appear here.";
-    el.innerHTML='<div class="empty"><b>Team work needs the backend.</b> Log in under Settings, then invite members here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"library\"]\'>Log in to backend</button></div></div>';
+    st.textContent="";el.innerHTML="";
     const au=document.getElementById("team-audit");if(au)au.innerHTML="";
     return;
   }
@@ -2938,6 +3821,7 @@ async function mergeTeamPosts(){
         history:parseJson(x.history,[]),variants:parseJson(x.variants,{}),
         result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0};
       const existing=posts.find(p=>p.server_id===x.id);
+      Object.assign(local,keepLocalParts(x,existing));
       if(existing){
         const before=JSON.stringify(existing);
         Object.assign(existing,local);
@@ -2948,11 +3832,13 @@ async function mergeTeamPosts(){
     if(changed&&store.set("sm-posts",posts)){renderPosts();renderDash();}
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
+/* The post in this browser behind a publishing record that waits for copy-paste */
+const handPost=q=>{const p=posts.find(x=>x.server_id&&x.server_id===serverId(q.post_id)&&x.status!=="posted");return p?numId(p.id):0;};
 async function loadPublishQueue(){
   const seq=++loadSeq.queue;
   const el=document.getElementById("publish-queue");if(!el)return;
   if(!backend.token){
-    el.innerHTML='<div class="empty"><b>Log in to see publishing status.</b> Until an account connection is confirmed, posts go out by copy-paste and there is no scheduler record to show.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"library\"]\'>Log in to backend</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Log in to see publishing status.</b> Until an account connection is confirmed, posts go out by copy-paste and there is no scheduler record to show.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in to backend</button></div></div>';
     return;
   }
   try{
@@ -2967,7 +3853,7 @@ async function loadPublishQueue(){
       <span class="badge ${q.state==="published"?"posted":q.state==="failed"?"due":"ready"}">${label[q.state]||esc(q.state)}</span></div>
       <div class="text">${esc(sliceChars(String(q.text||""),120))}</div>
       ${q.detail?`<div class="desc">${esc(q.detail)}</div>`:""}</div>
-      ${q.state==="failed"?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Requeue</button></div>`:""}</div>`).join("")
+      ${q.state==="failed"?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Requeue</button></div>`:q.state==="copy_paste"&&handPost(q)?`<div class="acts"><button type="button" class="ghost" data-act="postNow" data-ev="click" data-args='[${handPost(q)}]'>Post now</button></div>`:""}</div>`).join("")
       :'<div class="empty"><b>Nothing has reached the scheduler yet.</b> When a Ready post comes due on a confirmed account, its result will be recorded here.</div>';
   }catch(e){
     if(seq!==loadSeq.queue)return;
@@ -2993,7 +3879,7 @@ async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
     const d=await beFetch("/api/workspaces/"+askedWs+"/members");
     if(seq!==loadSeq.team||workspaceId!==askedWs)return;
     teamMembers=d.members||[];myRole=d.role||myRole;
-    document.getElementById("team-ws-name").textContent=d.workspace.name+" (workspace "+d.workspace.id+")";
+    document.getElementById("team-ws-name").textContent=d.workspace.name+" (team workspace "+d.workspace.id+")";
     auditLog=[];
     if(myRole==="admin"||myRole==="owner"){
       try{const a=await beFetch("/api/workspaces/"+askedWs+"/audit");
@@ -3009,11 +3895,11 @@ async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
 async function createWorkspace(btn){return withBusy(btn,()=>createWorkspaceInner());}
 async function createWorkspaceInner(){
   const name=document.getElementById("team-new-ws").value.trim();
-  if(!name)return toast("Enter a workspace name");
+  if(!name)return toast("Enter a team name");
   if(!backend.token)return toast("Log in to the backend in Settings first");
   try{const d=await beFetch("/api/workspaces",{method:"POST",body:JSON.stringify({name:name})});
     workspaceId=d.workspace.id;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}document.getElementById("team-new-ws").value="";
-    await loadTeam();await loadConnections();toast("Workspace created: "+name);
+    await loadTeam();await loadConnections();toast("Online team created: "+name);
   }catch(e){toast("Could not create: "+e.message);}
 }
 function inviteLinkFor(wsId,token){
@@ -3075,10 +3961,10 @@ async function inviteMemberInner(){
 async function acceptInvite(btn){return withBusy(btn,()=>acceptInviteInner());}
 async function acceptInviteInner(){
   const wsId=document.getElementById("team-accept-ws").value.trim();
-  if(!/^\d+$/.test(wsId))return toast("Enter the workspace number using numbers only");
+  if(!/^\d+$/.test(wsId))return toast("Enter the team number using numbers only");
   const token=document.getElementById("team-accept-token").value.trim();
-  if(!wsId||!token)return toast("Enter both the workspace number and token");
-  if(!backend.token)return toast("Log in to the backend in Settings first, using your own email");
+  if(!wsId||!token)return toast("Enter both the team number and token");
+  if(!backend.token){openSettings(true);return toast("Log in with your own email first, then go back to My team. The invite stays filled in");}
   try{const d=await beFetch("/api/workspaces/"+wsId+"/accept",{method:"POST",body:JSON.stringify({token:token})});
     workspaceId=+wsId;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}
     document.getElementById("team-accept-token").value="";
@@ -3091,7 +3977,7 @@ async function changeRole(memberId,role,el){
   if(role!=="owner"&&teamMembers.some(m=>m.id===memberId&&m.role==="owner")
      &&!(await askConfirm("Change this owner to "+role+"? If they are the last owner, the server will block this."))){
     await loadTeam();return;}
-  if(role==="owner"&&!(await askConfirm("Make this person an owner? They will become a workspace owner and you will remain an owner too."))){
+  if(role==="owner"&&!(await askConfirm("Make this person an owner? They will become a team owner and you will remain an owner too."))){
     await loadTeam();return;}
   if(el)el.disabled=true;
   try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"PUT",body:JSON.stringify({role:role})});
@@ -3109,154 +3995,569 @@ async function removeMember(memberId,email,btn,isInvite){
   finally{if(btn)btn.disabled=false;}
 }
 
-function addOutreach(){
-  const brandEl=document.getElementById("o-brand");
-  const brand=normBrand(brandEl.value);
-  if(!brand)return toast(/\/|:\/\//.test(brandEl.value)?"Enter a brand name or @handle, not a full link":"Enter a brand name"); /* Cycle 34 (841) */
-  if(charCount(brand)>120||charCount(preserveText(document.getElementById("o-issue").value))>1000 /* Cycle 32 (799) */) /* Cycle 18 (490) */
-    return toast("Keep the brand within 120 characters and the website issue within 1,000"); /* Cycle 14 (384) */
-  if(brand.startsWith("@")&&badHandleShape(brand))return toast("Enter only an @handle or name for the brand. Handles with unusual characters are not accepted"); /* Cycle 37 (901) */
-  if(hasBadChars(brandEl.value)||hasBadChars(document.getElementById("o-issue").value)) /* Cycle 36 (878) */
-    return toast("The brand or website issue contains hidden control characters. Paste plain text");
-  // Cycle 7 (225): duplicate brand add nahi hota. Pehle confirm par
-  // add ho jata tha, phir backend sync poora ruk jata tha.
-  if(outreach.some(x=>normSearch(normBrand(x.brand))===normSearch(brand))) /* Cycle 27 (705) */
-    return toast(brand+" is already in the list and was not added again");
-  const dateEl=document.getElementById("o-date");
-  const today=(dateEl&&dateEl.value)||karachiDate();
-  if(!validDate(today)||today>karachiDate())return toast("Enter a DM date of today or earlier"); /* Cycle 21 (562) */
+/* A panel at the side of the page (full width on a phone). The page behind it cannot be reached until it closes,
+   and the short message bar and the date picker still work on top of it. */
+let sidePanel=null;
+function openSidePanel(title,html,opts={}){
+  const again=!!sidePanel;
+  if(!again){
+    const wrap=document.createElement("div");wrap.id="side-panel";wrap.className="side-wrap";
+    wrap.innerHTML='<div class="side-back" data-side-close></div><section class="side-panel" role="dialog" aria-modal="true" aria-labelledby="side-title" tabindex="-1">'
+      +'<header class="side-head"><h2 id="side-title"></h2><button type="button" class="ghost small" data-side-close>Close</button></header><div class="side-body" id="side-body"></div></section>';
+    const from=document.activeElement;
+    document.body.appendChild(wrap);
+    const held=[...document.body.children].filter(el=>el!==wrap&&!el.inert&&!["SCRIPT","DIALOG"].includes(el.tagName)&&!["toast","dp-pop"].includes(el.id));
+    held.forEach(el=>{el.inert=true;});document.body.classList.add("side-open");
+    wrap.addEventListener("click",e=>{if(e.target.closest("[data-side-close]"))closeSidePanel();});
+    wrap.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();e.stopPropagation();closeSidePanel();}});
+    wrap.addEventListener("input",()=>{if(sidePanel)sidePanel.touched=true;});
+    sidePanel={wrap,held,from,hash:location.hash,fkey:from&&from.dataset?from.dataset.fkey||"":""};
+  }
+  sidePanel.key=opts.key||"";sidePanel.isDirty=opts.isDirty||null;sidePanel.touched=false;
+  document.getElementById("side-title").textContent=title;
+  const body=document.getElementById("side-body");body.innerHTML=html;
+  if(!opts.keepScroll)body.scrollTop=0;
+  if(!again)sidePanel.wrap.querySelector(".side-panel").focus({preventScroll:true});
+  return body;
+}
+async function closeSidePanel(force){
+  const s=sidePanel;if(!s)return true;
+  if(!force&&s.isDirty&&s.isDirty()&&!(await askConfirm("Close without saving your changes?",{okLabel:"Close without saving"})))return false;
+  if(sidePanel!==s)return true;
+  sidePanel=null;s.held.forEach(el=>{el.inert=false;});document.body.classList.remove("side-open");s.wrap.remove();
+  const back=(s.fkey&&document.querySelector('[data-fkey="'+s.fkey+'"]'))||(s.from&&s.from.isConnected?s.from:null);
+  if(back)back.focus({preventScroll:true});
+  return true;
+}
+window.addEventListener("hashchange",()=>{if(sidePanel&&sidePanel.hash!==location.hash)closeSidePanel(true);});
+
+/* ---- Brand outreach. The person sends every message by hand. This page keeps the text, the dates and the reminders. ---- */
+const OUT_TEMPLATES={
+  sent:"Hello {name},\n\nI was looking at {brand} and noticed one thing: {issue}.\n\nI can send you a short example of how to fix it. Would that be useful?",
+  followup:"Hello {name},\n\nA quick follow-up on my message about {brand}. What I noticed: {issue}.\n\nShall I send the example here?",
+  followup2:"Hello {name},\n\nThis is my last message about {brand}. If now is not the right time, that is fine.\n\nIf you want the example later, just reply here."};
+const OUT_GAP="[what you noticed]";
+const outDay=ds=>validDate(ds)?new Date(ds+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):"";
+function outTemplates(){const saved=store.get("sm-outreach-templates",null)||{};
+  return Object.fromEntries(Object.keys(OUT_TEMPLATES).map(k=>[k,_str(saved[k],2000).trim()?_str(saved[k],2000):OUT_TEMPLATES[k]]));}
+function outFill(text,o){
+  const issue=String(o.website_issue||"").trim().replace(/[.!?\s]+$/,"");
+  return String(text).replace(/([ \t]*)\{name\}/gi,(m,sp)=>o.person?sp+o.person:"").replace(/\{brand\}/gi,o.brand).replace(/\{issue\}/gi,issue||OUT_GAP);
+}
+/* The message still to be written for a brand, or "" when it is their turn. */
+const outStep=o=>({todo:"sent",sent:"followup",followup:"followup2"})[o.status]||"";
+const outMessage=(o,step)=>(o.messages&&o.messages[step])||outFill(outTemplates()[step],o);
+function outProfile(o){
+  if(o.profile_url)return safeUrl(o.profile_url);
+  return /^@[A-Za-z0-9._]{1,60}$/.test(o.brand)?"https://www.instagram.com/"+encodeURIComponent(o.brand.slice(1))+"/":"";
+}
+/* wa.me needs the country code, so nothing is guessed when it is missing. */
+function outWhatsApp(phone,text){const p=String(phone||"").trim();if(!/^(\+|00)/.test(p))return"";
+  const d=p.replace(/\D/g,"").replace(/^00/,"");if(d.length<8||d.length>15)return"";
+  return "https://wa.me/"+d+(text?"?text="+encodeURIComponent(text):"");}
+const outById=id=>outreach.find(x=>x.id===id);
+function outRestore(o,before){Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,before);}
+/* One place for every change to a row: it saves, repaints both pages, and gives an Undo. */
+function outChange(id,fn,msg){
+  const o=outById(id);if(!o){toast("This brand no longer exists");return null;}
+  const before=JSON.parse(JSON.stringify(o));fn(o);
+  if(!store.set("sm-outreach",outreach)){outRestore(o,before);return null;}
+  const paint=()=>{preserveFocus(()=>{renderOutreach();renderDash();});if(sidePanel&&sidePanel.key==="brand:"+id)openOutreach(id,"",true);};
+  paint();
+  if(msg)toast(typeof msg==="function"?msg(o):msg,()=>{const now=outById(id);if(!now)return;outRestore(now,before);if(store.set("sm-outreach",outreach))paint();});
+  return o;
+}
+
+function paintOutreachTools(){
+  const sec=document.getElementById("s-outreach");if(!sec||document.getElementById("o-tools"))return;
+  const row=document.getElementById("o-brand").closest(".row"),dateBox=document.getElementById("o-date").closest(".row > div");
+  sec.querySelector(".sub").insertAdjacentHTML("afterend",`<div class="row out-tools" id="o-tools">
+    <button type="button" class="ghost small" data-fkey="out-templates" data-act="openOutreachTemplates" data-ev="click">Message templates</button>
+    <label class="ghost small importlabel filelabel">Import CSV<input type="file" accept=".csv" class="sr-file" aria-label="Import brands from a CSV file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>
+    <button type="button" class="ghost small" data-act="exportCSV" data-ev="click" data-args='["outreach"]'>Export CSV</button></div>`);
+  dateBox.insertAdjacentHTML("beforebegin",`<div><label class="flabel" for="o-mode">First DM</label>
+    <select id="o-mode" class="wauto" data-act="paintOutreachMode" data-ev="change"><option value="todo">Not sent yet</option><option value="sent">Already sent</option></select></div>`);
+  row.insertAdjacentHTML("afterend",`<details class="out-more" id="o-more"><summary>Contact details (optional)</summary><div class="out-grid">
+    <div><label class="flabel" for="o-person">Person</label><input id="o-person" autocomplete="off" maxlength="120" placeholder="Who you are writing to"></div>
+    <div><label class="flabel" for="o-profile">Profile link</label><input id="o-profile" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="https://instagram.com/brand"></div>
+    <div><label class="flabel" for="o-email">Email</label><input id="o-email" type="email" autocomplete="off" maxlength="200" placeholder="name@brand.com"></div>
+    <div><label class="flabel" for="o-phone">Phone or WhatsApp</label><input id="o-phone" type="tel" autocomplete="off" maxlength="40" placeholder="+92 300 1234567"></div>
+    <div><label class="flabel" for="o-website">Website</label><input id="o-website" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="https://brand.com"></div></div></details>`);
+  ["o-person","o-profile","o-email","o-phone","o-website"].forEach(k=>onEnter(k,addOutreach));
+  document.getElementById("outreach-list").insertAdjacentHTML("afterend",'<details id="outreach-opt-outs" hidden></details>');
+  paintOutreachMode();
+}
+function paintOutreachMode(){
+  const sent=document.getElementById("o-mode")?.value==="sent",box=document.getElementById("o-date").closest(".row > div");
+  if(box)box.hidden=!sent;
+}
+/* Reads the contact fields of a form. Wrong ones are named, never dropped quietly. */
+function readOutreachContact(p){
+  const val=k=>(document.getElementById(p+k)?.value||"").trim(),out={},bad=(k,msg)=>{const el=document.getElementById(p+k);
+    const more=el&&el.closest("details");if(more)more.open=true;if(el)el.focus();toast(msg);return null;};
+  if(charCount(val("person"))>120||hasBadChars(val("person")))return bad("person","Keep the person's name within 120 plain characters");
+  out.person=val("person");
+  for(const [k,key,name] of [["profile","profile_url","profile link"],["website","website","website"]]){
+    const raw=val(k),url=raw?safeUrl(raw):"";
+    if(raw&&(!url||url.length>500))return bad(k,"The "+name+" is not a web address. Example: https://brand.com");
+    out[key]=url;}
+  if(val("email")&&!outEmail(val("email")))return bad("email","The email address is not complete. Example: name@brand.com");
+  if(val("phone")&&!outPhone(val("phone")))return bad("phone","The phone number has letters or is too short. Example: +92 300 1234567");
+  out.email=outEmail(val("email"));out.phone=outPhone(val("phone"));
+  return out;
+}
+/* A brand name or @handle for saving, or "" after saying what is wrong with it. */
+function readOutreachBrand(raw,ownId){
+  const brand=normBrand(raw);
+  if(!brand){toast(/\/|:\/\//.test(raw)?"This link is not a profile. Enter the brand name or @username, and put the link in Profile link":"Enter a brand name or @username");return"";} /* Cycle 34 (841) */
+  if(hasBadChars(raw)){toast("The brand contains hidden control characters. Paste plain text");return"";}
+  if(charCount(brand)>120){toast("Keep the brand within 120 characters");return"";}
+  if(brand.startsWith("@")&&badHandleShape(brand)){toast("Enter only an @handle or name for the brand. Handles with unusual characters are not accepted");return"";}
+  const twin=outreach.find(x=>x.id!==ownId&&normSearch(normBrand(x.brand))===normSearch(brand)); /* Cycle 27 (705) */
+  if(twin){if(!ownId)focusOutreachRecord(twin.id,twin.brand);toast(brand+" is already in the list"+(ownId?". Nothing was saved":", shown below"));return"";}
+  return brand;
+}
+async function addOutreach(){
+  paintOutreachTools();
+  const brandEl=document.getElementById("o-brand"),issueEl=document.getElementById("o-issue");
+  const raw=brandEl.value,brand=readOutreachBrand(raw);
+  if(!brand){brandEl.focus();return;}
+  if(charCount(preserveText(issueEl.value))>1000||hasBadChars(issueEl.value)) /* Cycle 36 (878) */
+    return toast("Keep the website issue within 1,000 plain characters");
+  const extra=readOutreachContact("o-");if(!extra)return;
+  if(!extra.profile_url&&/\//.test(raw))extra.profile_url=safeUrl(raw);
+  const dateEl=document.getElementById("o-date"),sent=document.getElementById("o-mode").value==="sent";
+  const day=sent?((dateEl&&dateEl.value)||karachiDate()):karachiDate();
+  if(!validDate(day)||day>karachiDate())return toast("Enter a DM date of today or earlier"); /* Cycle 21 (562) */
   if(outreach.length>=5000)return toast("Brands are at the 5,000 limit. Delete some old ones first"); /* Cycle 34 (853) */
-  outreach.push({id:uid(),brand:brand,from:document.getElementById("o-from").value,
-    date:today,status:"sent",statusDate:today,statusDates:{sent:today},
-    website_issue:preserveText(document.getElementById("o-issue").value),note:"",reply:"",next_action:""}); /* Cycle 32 (799) */
+  if(outStopped(brand)){
+    if(!(await askConfirm(brand+" is on your do not contact list. Take it off that list and add it?",{okLabel:"Add it"})))return;
+    if(!setOutreachStop(brand,false))return;}
+  const o={id:uid(),brand:brand,from:document.getElementById("o-from").value,
+    date:day,status:sent?"sent":"todo",statusDate:day,statusDates:sent?{sent:day}:{},
+    website_issue:preserveText(issueEl.value),note:"",reply:"",next_action:"",...outExtras(extra)}; /* Cycle 32 (799) */
+  outreach.push(o);
   if(!store.set("sm-outreach",outreach)){outreach.pop();return;}
-  brandEl.value="";document.getElementById("o-issue").value="";
+  ["o-brand","o-issue","o-person","o-profile","o-email","o-phone","o-website"].forEach(k=>{document.getElementById(k).value="";});
   if(dateEl)dateEl.value=karachiDate();
   renderOutreach();renderDash();brandEl.focus();
-  toast(brand+" added. DM sent");
+  if(sent)toast(brand+" added. Follow-up 1 is due on "+outDay(outreachDueDate(o)));
+  else{toast(brand+" added. Write the first DM now");openOutreach(o.id,"msg");}
 }
+const outBadge=o=>({replied:"posted",closed:"closed",todo:"draft"})[o.status]||"ready";
+/* The Today page shows this row, so its look stays as it is. */
 function outreachHTML(o){
   const days=daysSince(o.date);
-  const due=isDue(o)?(o.status==="sent"?"Follow-up 1 due":"Follow-up 2 due"):"";
-  const badgeCls=o.status==="replied"?"posted":o.status==="closed"?"closed":"ready";
+  const due=outDueLabel(o);
+  const badgeCls=outBadge(o);
   return `<div class="item">${avaChip(o.brand)}<div class="main">
-    <div class="meta"><span>${o.from?esc(o.from)+" sent":"account not set"}</span><span>DM: ${esc(o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
+    <div class="meta"><span>${o.from?esc(o.from)+(o.status==="todo"?"":" sent"):"account not set"}</span><span>${o.status==="todo"?"Added":"DM"}: ${esc(o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
     <span class="badge ${badgeCls}">${OUT_LABEL[o.status]||esc(o.status)}</span>
-    <span>${esc(OUT_LABEL[o.status]||o.status)}: ${esc(o.statusDate||o.date)}</span>
+    ${o.status==="todo"?"":`<span>${esc(OUT_LABEL[o.status]||o.status)}: ${esc(o.statusDate||o.date)}</span>`}
     ${due?`<span class="badge due">${due}</span>`:""}</div>
     <div class="text">${esc(o.brand)}</div>
     ${o.website_issue?`<div class="desc mt2">Website issue: ${esc(o.website_issue)}</div>`:""}
     ${o.note?`<div class="desc mt2">Note: ${esc(o.note)}</div>`:""}
     ${o.reply?`<div class="desc mt2">Reply: ${esc(o.reply)}</div>`:""}
     ${o.next_action?`<div class="desc mt2">Next action: ${esc(o.next_action)}</div>`:""}</div>
-  <div class="acts">
-    <select aria-label="${esc(o.brand)} status" data-fkey="out-status-${numId(o.id)}" data-act="setOutreachStatus" data-ev="change" data-args='[${numId(o.id)},"$value"]' class="wauto">
-      ${OUT_ORDER.map(k=>`<option value="${k}"${o.status===k?" selected":""}>${OUT_LABEL[k]}</option>`).join("")}
-    </select>
-    ${kebabMenu(o.brand+": more actions",[["Change DM date","editOutreachDate","["+numId(o.id)+"]"],["Add note","editOutreachNote","["+numId(o.id)+"]"],["Delete","delOutreach","["+numId(o.id)+"]",true]])}</div></div>`;
+  <div class="acts">${outStatusSelect(o)}
+    ${kebabMenu(o.brand+": more actions",[["Open brand","openOutreach","["+numId(o.id)+"]"],["Change DM date","editOutreachDate","["+numId(o.id)+"]"],["Add note","editOutreachNote","["+numId(o.id)+"]"],["Delete","delOutreach","["+numId(o.id)+"]",true]])}</div></div>`;
 }
+function outStatusSelect(o){
+  return `<select aria-label="${esc(o.brand)} status" data-fkey="out-status-${numId(o.id)}" data-act="setOutreachStatus" data-ev="change" data-args='[${numId(o.id)},"$value"]' class="wauto">
+      ${(o.status==="todo"?["todo",...OUT_ORDER]:OUT_ORDER).map(k=>`<option value="${k}"${o.status===k?" selected":""}>${OUT_LABEL[k]}</option>`).join("")}
+    </select>`;}
+/* What to press next for this brand: [label, action, strong?] */
+function outNextButton(o){
+  if(outStopped(o.brand))return null;
+  if(o.status==="todo")return["Write first DM","openOutreach",'"msg"',true];
+  if(o.status==="sent"||o.status==="followup")return isDue(o)?["Write "+OUT_STEPS[outStep(o)].toLowerCase(),"openOutreach",'"msg"',true]:["They replied","openOutreach",'"reply"'];
+  if(o.status==="followup2")return["They replied","openOutreach",'"reply"'];
+  if(outContact(o))return["Open contact","openOutreachContact",""];
+  if(o.status==="replied"){
+    if(!o.outcome)return["Choose next step","openOutreach",'"reply"',true];
+    if(o.outcome==="interested")return["Move to Contacts","moveOutreachToContacts","",true];
+    if(isDue(o))return["Write again","restartOutreach","",true];}
+  return null;
+}
+function outreachRowHTML(o){
+  const id=numId(o.id),due=outDueLabel(o),dueOn=outreachDueDate(o),stopped=outStopped(o.brand),next=outNextButton(o),link=outProfile(o);
+  const badgeCls=outBadge(o);
+  const when=o.status==="todo"?"Added "+outDay(o.date):"First DM "+outDay(o.date)+(o.status==="sent"?"":", "+OUT_LABEL[o.status].toLowerCase()+" "+outDay(o.statusDate));
+  const line=(name,v)=>v?`<div class="desc mt2">${name}: ${esc(v)}</div>`:"";
+  return `<div class="item out-row" data-out-id="${id}">${avaChip(o.brand)}<div class="main">
+    <button type="button" class="out-name" data-fkey="out-name-${id}" data-act="openOutreach" data-ev="click" data-args='[${id}]'>${esc(o.brand)}</button>
+    <div class="meta"><span class="badge ${badgeCls}">${OUT_LABEL[o.status]||esc(o.status)}</span>
+    ${o.outcome?`<span class="badge">${OUT_OUTCOMES[o.outcome]}</span>`:""}${stopped?'<span class="badge blocked">Do not contact</span>':""}${due?`<span class="badge due">${due}</span>`:""}</div>
+    <div class="desc mt2">${esc(when)}${!due&&dueOn?", next reminder "+esc(outDay(dueOn)):""}${o.from?". From "+esc(o.from):""}${o.person?". Person: "+esc(o.person):""}</div>
+    ${line("Website issue",o.website_issue)}${line("Reply",o.reply)}${line("Next action",o.next_action)}${line("Note",o.note)}</div>
+  <div class="acts">${next?`<button type="button" class="${next[3]?"btn":"ghost"} small" data-fkey="out-next-${id}" data-act="${next[1]}" data-ev="click" data-args='[${id}${next[2]?","+next[2]:""}]'>${esc(next[0])}</button>`:""}
+    ${link?`<a class="ghost small" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(o.brand)} profile">Profile</a>`:""}
+    ${outStatusSelect(o)}
+    ${kebabMenu(o.brand+": more actions",[["Edit details","openOutreach","["+id+',"details"]'],...(o.status==="todo"?[]:[["Change DM date","editOutreachDate","["+id+"]"]]),
+      ...(outContact(o)||stopped||o.status==="todo"?[]:[["Move to Contacts","moveOutreachToContacts","["+id+"]"]]),
+      [stopped?"Allow contact again":"Do not contact",stopped?"allowOutreach":"stopOutreach","["+id+"]"],["Delete","delOutreach","["+id+"]",true]])}</div></div>`;
+}
+const OUT_FILTERS=[["","All brands",()=>true],["due","Follow-up due only",o=>isDue(o)],["todo","DM to send",o=>o.status==="todo"],["sent","DM sent",o=>o.status==="sent"],
+  ["followup","Follow-up 1",o=>o.status==="followup"],["followup2","Follow-up 2",o=>o.status==="followup2"],["replied","Replied",o=>o.status==="replied"],
+  ["interested","Interested",o=>o.outcome==="interested"],["not_now","Not now",o=>o.outcome==="not_now"],["contacts","In Contacts",o=>!!outContact(o)],
+  ["closed","Closed",o=>o.status==="closed"],["stopped","Do not contact",o=>outStopped(o.brand)]];
+function clearOutreachFilters(){document.getElementById("o-search").value="";document.getElementById("o-filter").value="";renderOutreach();document.getElementById("o-search").focus();}
 function renderOutreach(){
+  outStopsChanged();paintOutreachTools();
   const el=document.getElementById("outreach-list");
   const q=searchFold(((document.getElementById("o-search")||{}).value||"").trim()).replace(/^@+/,""); /* Cycle 21 (558) + Cycle 26 (682) */
-  const f=(document.getElementById("o-filter")||{}).value||"";
-  const sort=(document.getElementById("o-sort")||{}).value||"due";
-  let list=[...outreach].filter(o=>(!q||searchFold(o.brand) /* Cycle 32 (811) */.replace(/^@+/,"").includes(q)||searchFold(String(o.from||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold([o.website_issue,o.note,o.reply,o.next_action,OUT_LABEL[o.status]||"",o.date||"",o.statusDate||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 16 (442) + Cycle 18 (492) */&&(!f||(f==="due"?isDue(o):o.status===f)));
+  const fEl=document.getElementById("o-filter"),f=fEl.value||"",sort=(document.getElementById("o-sort")||{}).value||"due";
+  fEl.innerHTML=OUT_FILTERS.map(([v,name,ok])=>`<option value="${v}">${name}${v?" ("+outreach.filter(ok).length+")":""}</option>`).join("");
+  fEl.value=OUT_FILTERS.some(x=>x[0]===f)?f:"";
+  const match=(OUT_FILTERS.find(x=>x[0]===fEl.value)||OUT_FILTERS[0])[2];
+  const text=o=>searchFold([o.website_issue,o.note,o.reply,o.next_action,OUT_LABEL[o.status]||"",OUT_OUTCOMES[o.outcome]||"",o.date||"",o.statusDate||"",o.person,o.email,o.phone,o.website,o.profile_url].filter(Boolean).join(" "));
+  /* Cycle 16 (442): search covers every text field */
+  const list=outreach.filter(o=>match(o)&&(!q||searchFold(o.brand).replace(/^@+/,"").includes(q)||searchFold(String(o.from||"")).includes(q)||text(o).includes(q)));
+  const rank=o=>isDue(o)?0:o.status==="todo"?1:2;
   if(sort==="new")list.sort((a,b)=>b.id-a.id);
   else if(sort==="old")list.sort((a,b)=>a.id-b.id);
-  else if(sort==="brand")list.sort((a,b)=>a.brand.localeCompare(b.brand)||a.id-b.id); /* Cycle 18 (491) */
-  else list.sort((a,b)=>(isDue(b)-isDue(a))||(a.date<b.date?-1:a.date>b.date?1:b.id-a.id));
+  else if(sort==="brand")list.sort((a,b)=>a.brand.replace(/^@/,"").localeCompare(b.brand.replace(/^@/,""))||a.id-b.id); /* Cycle 18 (491) */
+  else{const ranks=new Map(list.map(o=>[o,rank(o)]));list.sort((a,b)=>(ranks.get(a)-ranks.get(b))||(a.date<b.date?-1:a.date>b.date?1:b.id-a.id));}
   const shownOut=list.slice(0,200); /* Cycle 34 (853): 5,000 card mobile par nahi bantay */
-  setCount("o-count",shownOut.length+" / "+plural(outreach.length,"brand","brands")+" shown"+(list.length>shownOut.length?", use search or filters to find the rest":""));
-  el.innerHTML=list.length?shownOut.map(outreachHTML).join(""):
-    outreach.length?'<div class="empty"><b>No brand matches this search or filter.</b> Clear the search, or set the filter to All statuses.</div>':
-    '<div class="empty"><b>No brands logged yet.</b> Add the first brand above, with the date you sent the DM.</div>';
+  document.getElementById("o-count").textContent=!outreach.length?"":(shownOut.length<outreach.length?shownOut.length+" of ":"")+plural(outreach.length,"brand","brands")
+    +(list.length>shownOut.length?". Search or filter to see the rest":"");
+  el.innerHTML=list.length?shownOut.map(outreachRowHTML).join(""):
+    outreach.length?'<div class="empty"><b>No brand matches this search or filter.</b><div class="emptyact"><button type="button" class="ghost" data-act="clearOutreachFilters" data-ev="click">Show all brands</button></div></div>':
+    '<div class="empty"><b>No brands yet.</b> Add a brand you want to write to. You get the message text, a reminder on day 3 and day 7, and a place for the reply.<div class="emptyact"><button type="button" class="btn" data-act="focusOutreachForm" data-ev="click">Add a brand</button></div></div>';
+  paintOutreachStops();
   renderInbox();
 }
-async function editOutreachNote(id){const o=outreach.find(x=>x.id===id);if(!o)return;
-  const issue=await askPrompt("Main website issue for "+o.brand,o.website_issue||"");if(issue===null)return;
-  const note=await askPrompt("Note (to remember)",o.note||"");if(note===null)return;
-  const reply=await askPrompt("Reply received, if any",o.reply||"");if(reply===null)return;
-  const next=await askPrompt("Next action",o.next_action||"");if(next===null)return;
-  /* Cycle 15 (416): lambi baat chup chaap kat-ti nahi, saaf mana hai */
-  if(charCount(preserveText(issue))>1000||charCount(preserveText(note))>1000||charCount(preserveText(reply))>1000||charCount(preserveText(next))>500) /* Cycle 32 (799) */ /* Cycle 18 (490) */
+function focusOutreachForm(){const el=document.getElementById("o-brand");el.scrollIntoView({block:"center"});el.focus();}
+function paintOutreachStops(){
+  const box=document.getElementById("outreach-opt-outs"),rows=outStopRows();if(!box)return;
+  box.hidden=!rows.length;if(!rows.length){box.innerHTML="";return;}
+  box.innerHTML=`<summary>Do not contact (${rows.length})</summary><p class="sub">These brands get no reminders and no message text. The list stays when you delete a brand.</p>`
+    +rows.map(x=>`<div class="opt-out-row"><span>${esc(x.brand)}${x.date?", since "+esc(outDay(x.date)):""}</span><button type="button" class="ghost small" aria-label="Allow contact with ${esc(x.brand)} again" data-act="allowOutreachBrand" data-ev="click" data-args='["${escArg(x.brand)}"]'>Allow again</button></div>`).join("");
+}
+/* Shows one brand in the list and opens it. False when it is gone, so the caller can keep its place. */
+function focusOutreachRecord(id,brand){
+  const o=outById(numId(id))||outreach.find(x=>brand&&normSearch(x.brand)===normSearch(brand));
+  if(!o){toast("This brand is no longer in the list");return false;}
+  const show=()=>{document.getElementById("o-search").value="";document.getElementById("o-filter").value="";renderOutreach();
+    let row=document.querySelector('#outreach-list [data-out-id="'+numId(o.id)+'"]');
+    if(!row){document.getElementById("o-search").value=o.brand;renderOutreach();row=document.querySelector('#outreach-list [data-out-id="'+numId(o.id)+'"]');}
+    if(row){row.scrollIntoView({block:"center"});row.querySelector(".out-name").focus({preventScroll:true});}};
+  openSection("outreach");show();
+  return true;
+}
+
+/* ---- One brand: contact links, the message to send now, the reply, and its details ---- */
+function outDetailsOpen(){const d=document.getElementById("out-details");return!!d&&d.open;}
+function openOutreach(id,focus,keep){
+  const o=outById(id);if(!o)return toast("This brand no longer exists");
+  const wasOpen=keep&&outDetailsOpen(),stopped=outStopped(o.brand),step=outStep(o),contact=outContact(o);
+  const link=outProfile(o),wa=outWhatsApp(o.phone),n=numId(o.id);
+  const typed=keep?[...document.querySelectorAll("#side-body :is(input,textarea)[id]")].filter(el=>el.type!=="checkbox"&&!["out-when","out-issue-now","out-msg"].includes(el.id)&&el.value!==el.defaultValue).map(el=>[el.id,el.value,el.defaultValue]):[];
+  const a=(href,label,ext)=>`<a class="ghost small" href="${esc(href)}"${ext?' target="_blank" rel="noopener noreferrer"':""}>${label}</a>`;
+  const links=[link&&a(link,"Open profile",1),!stopped&&wa&&a(wa,"WhatsApp",1),!stopped&&o.email&&a("mailto:"+encodeURIComponent(o.email).replace(/%40/g,"@"),"Email"),!stopped&&o.phone&&a("tel:"+o.phone.replace(/[^\d+]/g,""),"Call"),o.website&&a(safeUrl(o.website),"Website",1)].filter(Boolean).join("");
+  const due=outDueLabel(o),dueOn=outreachDueDate(o);
+  const body=openSidePanel(o.brand,`
+    <div class="meta out-top"><span class="badge ${outBadge(o)}">${OUT_LABEL[o.status]}</span>${o.outcome?`<span class="badge">${OUT_OUTCOMES[o.outcome]}</span>`:""}${due?`<span class="badge due">${due}</span>`:""}${contact?'<span class="badge">In Contacts</span>':""}</div>
+    ${links?`<div class="out-links">${links}</div>`:""}
+    ${o.phone&&!wa&&!stopped?'<p class="hintline">Add the country code to the phone number (for example +92) to get a WhatsApp link.</p>':""}
+    ${stopped?`<div class="out-box"><p><b>Do not contact.</b> There are no reminders and no message text for this brand.</p><button type="button" class="ghost" data-act="allowOutreach" data-ev="click" data-args='[${n}]'>Allow contact again</button></div>`:""}
+    ${!stopped&&step?outMessageHTML(o,step,dueOn,due):""}
+    ${o.status!=="todo"?outReplyHTML(o,contact):""}
+    ${outHistoryHTML(o)}
+    <details class="out-box" id="out-details"${focus==="details"||wasOpen?" open":""}><summary>Brand details</summary>${outDetailsHTML(o)}</details>
+    <div class="row out-foot">${stopped?"":`<button type="button" class="ghost small" data-act="stopOutreach" data-ev="click" data-args='[${n}]'>Do not contact</button>`}
+      <button type="button" class="ghost small danger" data-act="delOutreach" data-ev="click" data-args='[${n}]'>Delete brand</button></div>`,
+    {key:"brand:"+id,keepScroll:keep,isDirty:()=>outDirty(id)});
+  const msg=document.getElementById("out-msg");
+  if(msg){msg.addEventListener("change",()=>saveOutreachDraft(id));msg.addEventListener("input",()=>paintOutreachMsg());paintOutreachMsg();}
+  body.querySelectorAll('[name="out-outcome"]').forEach(r=>r.addEventListener("change",paintOutreachOutcome));paintOutreachOutcome();
+  typed.forEach(([k,v,was])=>{const el=document.getElementById(k);if(el&&el.defaultValue===was){el.value=v;sidePanel.touched=true;}});
+  const target=focus==="msg"?(document.getElementById("out-issue-now")||msg):focus==="reply"?document.getElementById("out-reply"):focus==="details"?document.getElementById("out-brand"):null;
+  const fold=document.getElementById(focus==="reply"?"out-reply-box":focus==="msg"?"out-early":"");if(fold)fold.open=true;
+  if(target){target.focus({preventScroll:true});target.closest(".out-box")?.scrollIntoView({block:focus==="msg"?"nearest":"start"});}
+  else if(keep)sidePanel.wrap.querySelector(".side-panel").focus({preventScroll:true});
+}
+function outMessageHTML(o,step,dueOn,due){
+  const n=numId(o.id),wa=!!outWhatsApp(o.phone),link=outProfile(o),early=step!=="sent"&&!due&&dueOn;
+  const [head,foot]=early?[`<details class="out-box" id="out-early"><summary>${OUT_STEPS[step]}, due on ${esc(outDay(dueOn))}</summary>`,"</details>"]
+    :[`<section class="out-box" aria-labelledby="out-step-title"><h3 id="out-step-title">${OUT_STEPS[step]}</h3>`,"</section>"];
+  return `${head}
+    <p class="hintline">${early?"You can also send it earlier. ":""}Copy the text, send it yourself, then press I sent it.</p>
+    ${o.website_issue?"":`<label class="flabel" for="out-issue-now">What did you notice about this brand?</label><div class="out-inline"><input id="out-issue-now" autocomplete="off" maxlength="1000" placeholder="E.g. menu page loads slowly"><button type="button" class="ghost" data-act="saveOutreachIssue" data-ev="click" data-args='[${n}]'>Use it</button></div>`}
+    <label class="flabel" for="out-msg">Message</label>
+    <textarea id="out-msg" rows="9" maxlength="2000" data-step="${step}">${esc(outMessage(o,step))}</textarea>
+    <p class="hintline" id="out-msg-state" role="status"></p>
+    <div class="out-links">${link?`<button type="button" class="btn" data-act="copyOutreachMsg" data-ev="click" data-args='[${n},"profile"]'>Copy and open profile</button>`
+      :`<button type="button" class="btn" data-act="copyOutreachMsg" data-ev="click" data-args='[${n}]'>Copy message</button>`}
+      ${link?`<button type="button" class="ghost" data-act="copyOutreachMsg" data-ev="click" data-args='[${n}]'>Copy only</button>`:""}
+      ${wa?`<button type="button" class="ghost" data-act="copyOutreachMsg" data-ev="click" data-args='[${n},"whatsapp"]'>Open in WhatsApp</button>`:""}
+      ${o.email?`<button type="button" class="ghost" data-act="copyOutreachMsg" data-ev="click" data-args='[${n},"email"]'>Open in email</button>`:""}</div>
+    <div class="out-done"><div><label class="flabel" for="out-when">Sent on</label><input id="out-when" type="date" aria-label="Sent on" max="${karachiDate()}" value="${karachiDate()}"></div>
+      <button type="button" class="ghost" id="out-sent-btn" data-act="markOutreachSent" data-ev="click" data-args='[${n}]'>I sent it</button></div>
+    <div class="out-links"><button type="button" class="plain" data-act="resetOutreachMsg" data-ev="click" data-args='[${n}]'>Use the template text again</button><button type="button" class="plain" data-act="openOutreachTemplates" data-ev="click" data-args='[${n}]'>Edit templates</button></div>
+  ${foot}`;
+}
+function outReplyHTML(o,contact){
+  const n=numId(o.id),done=o.status==="replied"||o.status==="closed",pick=o.outcome||"",dates=o.statusDates||{};
+  const radio=(v,t)=>`<label class="out-pick"><input type="radio" name="out-outcome" value="${v}"${pick===v?" checked":""}><span>${t}</span></label>`;
+  const inner=`<label class="flabel" for="out-reply">What did they say?</label><textarea id="out-reply" rows="4" maxlength="1000" placeholder="Paste or type their reply">${esc(o.reply||"")}</textarea>
+    <label class="flabel" for="out-reply-when">Reply date</label><input id="out-reply-when" type="date" aria-label="Reply date" max="${karachiDate()}" value="${esc(dates.replied||karachiDate())}">
+    <fieldset class="out-picks"><legend class="flabel">What next?</legend>${radio("interested","Interested")}${radio("not_now","Not now")}${radio("no","Not interested")}</fieldset>
+    <div id="out-later" hidden><label class="flabel" for="out-revisit">Contact again on</label><input id="out-revisit" type="date" aria-label="Contact again on" min="${addDaysISO(karachiDate(),1)}" value="${esc(o.revisit||addDaysISO(karachiDate(),30))}"></div>
+    <label class="out-pick" id="out-never" hidden><input type="checkbox" id="out-stop"${outStopped(o.brand)?" checked":""}><span>They asked me not to write again</span></label>
+    <label class="flabel" for="out-next">Next action (optional)</label><input id="out-next" autocomplete="off" maxlength="500" placeholder="E.g. send the example on Monday" value="${esc(o.next_action||"")}">
+    <button type="button" class="btn" data-act="saveOutreachReply" data-ev="click" data-args='[${n}]'>Save reply</button>`;
+  const after=contact?`<div class="out-links"><button type="button" class="ghost" data-act="openOutreachContact" data-ev="click" data-args='[${n}]'>Open contact</button></div>`
+    :o.status==="replied"?`<div class="out-links"><button type="button" class="${pick==="interested"?"btn":"ghost"}" data-act="moveOutreachToContacts" data-ev="click" data-args='[${n}]'>Move to Contacts</button></div>`:"";
+  const again=done&&!outStopped(o.brand)&&(o.status==="closed"||o.outcome==="not_now")?`<div class="out-links"><button type="button" class="${isDue(o)?"btn":"ghost"}" data-act="restartOutreach" data-ev="click" data-args='[${n}]'>Write to them again</button></div>`:"";
+  return `${after}${again}<details class="out-box" id="out-reply-box"${done&&!pick?" open":""}><summary>${done?"Reply and next step":"They replied"}</summary>${inner}</details>`;
+}
+function outHistoryHTML(o){
+  const d=o.statusDates||{},m=o.messages||{},rows=Object.keys(OUT_STEPS).filter(k=>d[k]).map(k=>[d[k],OUT_STEPS[k],m[k]||""]);
+  if(d.replied)rows.push([d.replied,"Reply",o.reply||""]);
+  if(d.closed)rows.push([d.closed,"Closed",""]);
+  if(!rows.length)return"";
+  return `<section class="out-box"><h3>So far</h3><ol class="out-history">${rows.map(([day,name,text])=>`<li><b>${name}</b> <span class="hintline">${esc(outDay(day))}</span>${text?`<p>${esc(text)}</p>`:""}</li>`).join("")}</ol></section>`;
+}
+function outDetailsHTML(o){
+  const n=numId(o.id),f=(k,label,v,attrs="")=>`<div><label class="flabel" for="out-${k}">${label}</label><input id="out-${k}" autocomplete="off" value="${esc(v||"")}" ${attrs}></div>`;
+  const users=[...new Set([o.from,...[...document.getElementById("o-from").options].map(x=>x.value||x.textContent)].filter(Boolean))];
+  return `<div class="out-grid">${f("brand","Brand",o.brand,'maxlength="200" autocapitalize="off" spellcheck="false"')}${f("person","Person",o.person,'maxlength="120"')}
+    ${f("profile","Profile link",o.profile_url,'type="url" inputmode="url" maxlength="500" placeholder="'+esc(outProfile(o)||"https://instagram.com/brand")+'"')}${f("email","Email",o.email,'type="email" maxlength="200"')}
+    ${f("phone","Phone or WhatsApp",o.phone,'type="tel" maxlength="40" placeholder="+92 300 1234567"')}${f("website","Website",o.website,'type="url" inputmode="url" maxlength="500"')}
+    <div><label class="flabel" for="out-from">Sent from</label><select id="out-from"><option value="">Not set</option>${users.map(u=>`<option${u===o.from?" selected":""}>${esc(u)}</option>`).join("")}</select></div>
+    ${o.status==="todo"?"":f("date","First DM date",o.date,'type="date" aria-label="First DM date" max="'+karachiDate()+'"')}</div>
+    <label class="flabel" for="out-issue">Main website issue</label><input id="out-issue" autocomplete="off" maxlength="1000" value="${esc(o.website_issue||"")}">
+    <label class="flabel" for="out-note">Note</label><textarea id="out-note" rows="3" maxlength="1000">${esc(o.note||"")}</textarea>
+    <button type="button" class="btn" data-act="saveOutreachDetails" data-ev="click" data-args='[${n}]'>Save details</button>`;
+}
+const outVal=k=>document.getElementById("out-"+k)?.value??"";
+/* True when something typed in the panel is not saved yet. The message text saves itself. */
+function outDirty(id){
+  const o=outById(id);if(!o||!sidePanel||!sidePanel.touched||!document.getElementById("out-brand"))return false;
+  const same=(k,v)=>!document.getElementById("out-"+k)||outVal(k).trim()===String(v||"").trim();
+  return!(same("brand",o.brand)&&same("person",o.person)&&same("profile",o.profile_url)&&same("email",o.email)&&same("phone",o.phone)&&same("website",o.website)
+    &&same("issue",o.website_issue)&&same("note",o.note)&&same("reply",o.reply)&&same("next",o.next_action)&&same("issue-now",""));
+}
+function paintOutreachMsg(){
+  const el=document.getElementById("out-msg"),st=document.getElementById("out-msg-state");if(!el||!st)return;
+  const gap=el.value.includes(OUT_GAP);
+  st.textContent=gap?"Fill in what you noticed before you copy this message.":charCount(el.value)>1000?"Instagram takes up to 1,000 characters in one DM. This one has "+charCount(el.value)+".":charCount(el.value)+" characters";
+  st.classList.toggle("out-warn",gap||charCount(el.value)>1000);
+}
+function paintOutreachOutcome(){
+  const v=document.querySelector('[name="out-outcome"]:checked')?.value||"",later=document.getElementById("out-later"),never=document.getElementById("out-never");
+  if(later)later.hidden=v!=="not_now";if(never)never.hidden=v!=="no";
+}
+/* Keeps a changed message with the brand. Text that still equals the template is not stored, so later template changes reach it. */
+function saveOutreachDraft(id){
+  const o=outById(id),el=document.getElementById("out-msg");if(!o||!el)return true;
+  const step=el.dataset.step,text=_str(el.value,2000),plain=outFill(outTemplates()[step],o),next=text.trim()&&text!==plain?text:"";
+  if(((o.messages||{})[step]||"")===next)return true;
+  const before=JSON.parse(JSON.stringify(o));
+  o.messages={...(o.messages||{}),[step]:next};if(!next)delete o.messages[step];if(!Object.keys(o.messages).length)delete o.messages;
+  if(!store.set("sm-outreach",outreach)){outRestore(o,before);return false;}
+  return true;
+}
+function saveOutreachIssue(id){
+  const v=preserveText(outVal("issue-now")).trim();if(!v||hasBadChars(v)){document.getElementById("out-issue-now")?.focus();return toast("Write what you noticed in a few plain words");}
+  const o=outById(id);if(!o)return;const step=outStep(o),el=document.getElementById("out-msg"),typed=el?el.value:"";
+  const custom=typed&&typed!==outFill(outTemplates()[step],o);
+  if(outChange(id,x=>{x.website_issue=v;if(custom)x.messages={...(x.messages||{}),[step]:typed.split(OUT_GAP).join(v.replace(/[.!?\s]+$/,""))};}))document.getElementById("out-msg")?.focus();
+}
+function resetOutreachMsg(id){const o=outById(id),el=document.getElementById("out-msg");if(!o||!el)return;
+  el.value=outFill(outTemplates()[el.dataset.step],o);saveOutreachDraft(id);paintOutreachMsg();el.focus();}
+async function copyOutreachMsg(id,where){
+  const o=outById(id),el=document.getElementById("out-msg");if(!o||!el)return;
+  const text=el.value.trim();
+  if(!text)return toast("Write the message first");
+  if(text.includes(OUT_GAP)){const now=document.getElementById("out-issue-now");
+    if(now)now.focus();else{el.focus();el.setSelectionRange(el.value.indexOf(OUT_GAP),el.value.indexOf(OUT_GAP)+OUT_GAP.length);}
+    return toast("Fill in what you noticed first");}
+  saveOutreachDraft(id);
+  const go=href=>{const a=document.createElement("a");a.href=href;if(!href.startsWith("mailto:")){a.target="_blank";a.rel="noopener noreferrer";}document.body.appendChild(a);a.click();a.remove();};
+  const btn=document.getElementById("out-sent-btn");if(btn)btn.className="btn";
+  if(where==="whatsapp")return go(outWhatsApp(o.phone,text));
+  if(where==="email")return go("mailto:"+encodeURIComponent(o.email).replace(/%40/g,"@")+"?subject="+encodeURIComponent("About "+o.brand)+"&body="+encodeURIComponent(text));
+  let ok=false;
+  try{await navigator.clipboard.writeText(text);ok=true;}catch(e){}
+  if(!ok){el.select();try{ok=document.execCommand("copy");}catch(e){}}
+  if(!ok)return toast("Copy did not work. The text is selected, press Ctrl C");
+  toast(where==="profile"?"Message copied. Paste it in their inbox":"Message copied");
+  if(where==="profile")go(outProfile(o));
+}
+function markOutreachSent(id){
+  const o=outById(id),el=document.getElementById("out-msg");if(!o||!el)return;
+  const step=el.dataset.step,day=outVal("when"),text=_str(el.value,2000).trim(),d=o.statusDates||{},prev=step==="followup2"?d.followup||d.sent:d.sent||"";
+  if(!validDate(day)||day>karachiDate())return toast("Enter a date of today or earlier");
+  if(step!=="sent"&&prev&&day<prev)return toast(OUT_STEPS[step]+" cannot be before "+outDay(prev));
+  if(text.includes(OUT_GAP))return toast("The message still says "+OUT_GAP+". Fill it in first");
+  outChange(id,x=>{
+    x.messages={...(x.messages||{}),[step]:text};
+    x.status=step;x.statusDate=day;
+    if(step==="sent"){x.date=day;x.statusDates={sent:day};}else x.statusDates={...(x.statusDates||{sent:x.date}),[step]:day};
+  },x=>{const due=outreachDueDate(x);return OUT_STEPS[step]+" marked as sent on "+outDay(day)+(due?". Next reminder "+outDay(due):". No more follow-ups are planned");});
+}
+/* Text over the limit is refused with a message, never cut */
+function outTextFits(issue,note,reply,next){
+  if(charCount(preserveText(issue))>1000||charCount(preserveText(note))>1000||charCount(preserveText(reply))>1000||charCount(preserveText(next))>500)
     return toast("Keep the website issue, note and reply within 1,000 characters and the next action within 500. Nothing was saved.");
-  if([issue,note,reply,next].some(hasBadChars)) /* Cycle 36 (878) */
-    return toast("This contains hidden control characters. Paste plain text. Nothing was saved.");
-  const before=JSON.parse(JSON.stringify(o));
-  o.website_issue=preserveText(issue);o.note=preserveText(note); /* Cycle 32 (799) */
-  o.reply=preserveText(reply);o.next_action=preserveText(next);
-  if(!store.set("sm-outreach",outreach)){Object.assign(o,before);return;}
-  renderOutreach();renderDash();toast("Note saved");}
-async function cycleOutreach(id){const o=outreach.find(x=>x.id===id);if(!o)return toast("This brand no longer exists");
-  const before=JSON.parse(JSON.stringify(o));
-  const today=karachiDate(); /* Cycle 21 (562) */
-  let next;
-  if(o.status==="closed"){
-    if(!(await askConfirm(o.brand+" is closed. Send a new DM and start a new attempt? Dates will reset to the new attempt; old dates will not be kept.")))return; /* Cycle 17 (470) */
-    next="sent";
-  }else next=OUT_ORDER[OUT_ORDER.indexOf(o.status)+1];
-  o.status=next;o.statusDate=today;
-  if(!o.statusDates||typeof o.statusDates!=="object")o.statusDates={sent:o.date};
-  /* Cycle 30 (754): band brand dobara shuru ho to purani
-     follow-up/jawab tareekhein saaf hoti hain, warna sync girta tha */
-  if(next==="sent"){o.date=today;o.statusDates={sent:today};}
-  else o.statusDates[next]=today;
-  if(!store.set("sm-outreach",outreach)){Object.assign(o,before);return;}
-  preserveFocus(()=>{renderOutreach();renderDash();});
-  toast(o.brand+": "+OUT_LABEL[next]+" ("+today+")");
+  return true;
 }
-async function setOutreachStatus(id,status){
-  const o=outreach.find(x=>x.id===id);if(!o)return toast("This brand no longer exists");
-  if(!OUT_ORDER.includes(status)||o.status===status){renderOutreach();return;}
-  const before=JSON.parse(JSON.stringify(o));
-  const today=karachiDate(); /* Cycle 21 (562) */
-  const wasClosed=o.status==="closed";
-  if(o.status==="closed"&&status==="sent"
-    &&!(await askConfirm(o.brand+" was closed. Send a new DM and start a new attempt? Dates will reset to the new attempt."))){
-    renderOutreach();return;}
-  if(!o.statusDates||typeof o.statusDates!=="object")o.statusDates={sent:o.date};
-  /* Cycle 21 (561): peeche status theek karna nayi DM nahi hai;
-     asal DM tareekh waisi rehti hai, sirf band brand dobara
-     shuru karne par nayi tareekh lagti hai */
-  if(status==="sent"&&!wasClosed){
-    o.date=o.statusDates.sent||o.date;o.statusDates.sent=o.date;o.statusDate=o.date;
-  }else if(status==="sent"){
-    o.date=today;o.statusDates={sent:today};o.statusDate=today; /* Cycle 30 (754) */
-  }else{
-    const back=OUT_ORDER.indexOf(status)<OUT_ORDER.indexOf(before.status);
-    const when=back&&validDate(o.statusDates[status])?o.statusDates[status]:today;
-    o.statusDates[status]=when;o.statusDate=when;
-  }
-  o.status=status;
-  if(!store.set("sm-outreach",outreach)){Object.assign(o,before);renderOutreach();return;}
-  preserveFocus(()=>{renderOutreach();renderDash();});
-  toast(o.brand+": "+OUT_LABEL[status]+" ("+o.statusDate+")"); /* Cycle 30 (754): peeche wala status apni asal tareekh kehta hai */
+async function saveOutreachReply(id){
+  const o=outById(id);if(!o)return toast("This brand no longer exists");
+  const reply=preserveText(outVal("reply")),next=preserveText(outVal("next")),day=outVal("reply-when"),pick=document.querySelector('[name="out-outcome"]:checked')?.value||"",again=outVal("revisit");
+  if(!outTextFits("","",reply,next))return;
+  if(hasBadChars(reply)||hasBadChars(next))return toast("This contains hidden control characters. Paste plain text. Nothing was saved.");
+  const d=o.statusDates||{},last=d.followup2||d.followup||d.sent||o.date;
+  if(!validDate(day)||day>karachiDate())return toast("Enter a reply date of today or earlier");
+  if(day<last)return toast("The reply cannot be before your last message on "+outDay(last));
+  if(!pick)return toast("Choose what happens next: Interested, Not now or Not interested");
+  if(pick==="not_now"&&(!validDate(again)||again<=karachiDate()))return toast("Choose a later date to contact them again");
+  const stop=pick==="no"&&!!document.getElementById("out-stop")?.checked;
+  if(stop!==outStopped(o.brand)&&(stop||pick==="no")&&!setOutreachStop(o.brand,stop))return;
+  if(!outChange(id,x=>{
+    x.reply=reply;x.next_action=next;x.outcome=pick;if(pick==="not_now")x.revisit=again;else delete x.revisit;
+    x.statusDates={...(x.statusDates||{sent:x.date}),replied:day};delete x.statusDates.closed;
+    x.status=pick==="no"?"closed":"replied";if(pick==="no")x.statusDates.closed=day;x.statusDate=day;
+  },pick==="interested"?"Reply saved. Move "+o.brand+" to Contacts to work on the deal":pick==="not_now"?"Reply saved. Reminder on "+outDay(again):"Reply saved and brand closed"))return;
+  if(contactSync(o))window.OmniContacts?.render?.();
 }
+/* Later replies and dates also reach the linked contact. */
+function contactSync(o){return outContact(o)&&window.OmniContacts?.saveFromOutreach?!!window.OmniContacts.saveFromOutreach(o,{quiet:true}):false;}
+async function saveOutreachDetails(id){
+  const o=outById(id);if(!o)return toast("This brand no longer exists");
+  const brand=readOutreachBrand(outVal("brand"),o.id);if(!brand)return document.getElementById("out-brand")?.focus();
+  const extra=readOutreachContact("out-");if(!extra)return;
+  const issue=preserveText(outVal("issue")),note=preserveText(outVal("note")),day=document.getElementById("out-date")?outVal("date"):"";
+  if(!outTextFits(issue,note,"",""))return;
+  if(hasBadChars(issue)||hasBadChars(note))return toast("This contains hidden control characters. Paste plain text. Nothing was saved.");
+  const bad=day&&day!==o.date?outDateError(o,day):"";if(bad)return toast(bad);
+  const wasStopped=outStopped(o.brand),old=o.brand;
+  if(wasStopped&&normSearch(old)!==normSearch(brand)&&!setOutreachStop(brand,true))return;
+  if(!outChange(id,x=>{
+    x.brand=brand;x.website_issue=issue;x.note=note;x.from=outVal("from");
+    ["person","profile_url","website","email","phone"].forEach(k=>{if(extra[k])x[k]=extra[k];else delete x[k];});
+    if(day&&day!==x.date)applyOutreachDate(x,day);
+  },"Details saved"))return;
+  contactSync(outById(id));
+}
+function outDateError(o,ds){
+  if(!validDate(ds))return"Enter a valid date, e.g. 2026-12-09";
+  if(ds>karachiDate())return"The DM date cannot be in the future"; /* Cycle 21 (562) */
+  /* Cycle 21 (561): DM tareekh follow-up/jawab se aagay nahi jati */
+  const later=o.statusDates?Object.entries(o.statusDates).filter(([k,v])=>k!=="sent"&&validDate(v)).map(([,v])=>v):[];
+  return later.some(v=>ds>v)?"The DM date must be before the follow-up or reply date":"";
+}
+function applyOutreachDate(o,ds){o.date=ds;o.statusDates={...(o.statusDates||{}),sent:ds};if(o.status==="sent")o.statusDate=ds;}
+function editOutreachNote(id){openOutreach(id,"details");document.getElementById("out-note")?.focus();}
 async function editOutreachDate(id){
-  const o=outreach.find(x=>x.id===id);if(!o)return;
+  const o=outById(id);if(!o)return;
+  if(o.status==="todo")return openOutreach(id,"msg");
   const val=await askPrompt("When was the DM sent to "+o.brand+"? Use this format: 2026-12-09",o.date);
   if(val===null)return;
-  const ds=val.trim();
-  if(!validDate(ds))return toast("Enter a valid date, e.g. 2026-12-09");
-  if(ds>karachiDate())return toast("The DM date cannot be in the future"); /* Cycle 21 (562) */
-  /* Cycle 21 (561): DM tareekh follow-up/jawab se aagay nahi jati */
-  const laterDates=o.statusDates?Object.entries(o.statusDates).filter(([k,v])=>k!=="sent"&&validDate(v)).map(([,v])=>v):[];
-  if(laterDates.some(v=>ds>v))return toast("The DM date must be before the follow-up or reply date");
-  const before=JSON.parse(JSON.stringify(o));
-  o.date=ds;
-  if(!o.statusDates||typeof o.statusDates!=="object")o.statusDates={};
-  o.statusDates.sent=ds;
-  if(o.status==="sent")o.statusDate=ds;
-  if(!store.set("sm-outreach",outreach)){Object.assign(o,before);return;}
-  renderOutreach();renderDash();
-  toast("DM date for "+o.brand+" set to "+ds+". Follow-ups will be calculated from this date.");
+  const ds=val.trim(),bad=outDateError(o,ds);if(bad)return toast(bad);
+  outChange(id,x=>applyOutreachDate(x,ds),"DM date for "+o.brand+" set to "+ds+". Follow-ups will be calculated from this date.");
+}
+async function setOutreachStatus(id,status){
+  const o=outById(id);if(!o)return toast("This brand no longer exists");
+  if(!OUT_ORDER.includes(status)||o.status===status){renderOutreach();return;}
+  if(o.status==="closed"&&status==="sent"
+    &&!(await askConfirm(o.brand+" was closed. Did you send a new DM today? Dates will start again from today.",{okLabel:"Yes, start again"}))){
+    renderOutreach();return;}
+  const was=o.status,today=karachiDate(); /* Cycle 21 (562) */
+  outChange(id,o=>{
+    if(!o.statusDates||typeof o.statusDates!=="object")o.statusDates={sent:o.date};
+    if(was==="todo"){o.date=today;o.statusDates={sent:today};}
+    /* Cycle 21 (561): moving back is a correction, the first DM date stays. Only a closed brand starts a new attempt. */
+    if(status==="sent"&&was==="closed"){o.date=today;o.statusDates={sent:today};o.statusDate=today;} /* Cycle 30 (754) */
+    else if(status==="sent"){o.date=o.statusDates.sent||o.date;o.statusDates.sent=o.date;o.statusDate=o.date;}
+    else{
+      const back=OUT_ORDER.indexOf(status)<OUT_ORDER.indexOf(was);
+      const when=back&&validDate(o.statusDates[status])?o.statusDates[status]:today;
+      o.statusDates[status]=when;o.statusDate=when;}
+    if(status!=="replied"&&status!=="closed"){delete o.outcome;delete o.revisit;}
+    o.status=status;
+  },x=>x.brand+": "+OUT_LABEL[status]+" ("+x.statusDate+")");
+  if(status==="replied"&&outById(id)?.status==="replied")openOutreach(id,"reply");
+}
+/* Cycle 17 (470): a new attempt starts with fresh dates */
+async function restartOutreach(id){
+  const o=outById(id);if(!o)return toast("This brand no longer exists");
+  const old="Earlier attempt, first DM "+outDay(o.date)+(o.reply?". Reply: "+o.reply.replace(/[.\s]+$/,""):"")+".",note=[o.note,old].filter(Boolean).join("\n"),today=karachiDate();
+  outChange(id,x=>{
+    if(charCount(note)<=1000){x.note=note;x.reply="";}
+    x.next_action="";x.status="todo";x.date=today;x.statusDate=today;delete x.outcome;delete x.revisit;delete x.messages;
+    x.statusDates={};}, o.brand+" is ready for a new first DM"+(o.reply&&charCount(note)<=1000?". The earlier reply is in the note":""));
+  openOutreach(id,"msg");
+}
+async function stopOutreach(id){
+  const o=outById(id);if(!o)return;
+  if(!setOutreachStop(o.brand,true))return;
+  outChange(id,()=>{});
+  toast(o.brand+" will not be contacted. Reminders are off",()=>allowOutreachBrand(o.brand,true));
+}
+async function allowOutreach(id){const o=outById(id);if(o)await allowOutreachBrand(o.brand);}
+async function allowOutreachBrand(brand,sure){
+  if(!sure&&!(await askConfirm("Did "+brand+" agree to be contacted again? Reminders and message text will come back.",{okLabel:"Allow contact"})))return;
+  if(!setOutreachStop(brand,false))return;
+  const o=outreach.find(x=>normSearch(x.brand)===normSearch(brand));
+  if(o)outChange(o.id,()=>{});else renderOutreach();
+  toast(brand+" can be contacted again");
 }
 function delOutreach(id){const i=outreach.findIndex(x=>x.id===id);if(i<0)return;
   const removed=outreach[i];outreach.splice(i,1);
   if(!store.set("sm-outreach",outreach)){outreach.splice(i,0,removed);return;}
+  if(sidePanel&&sidePanel.key==="brand:"+id)closeSidePanel(true);
   preserveFocus(()=>{renderOutreach();renderDash();});
-  toast("Brand deleted",()=>{outreach.splice(Math.min(i,outreach.length),0,removed);
+  toast(removed.brand+" deleted",()=>{outreach.splice(Math.min(i,outreach.length),0,removed);
     if(store.set("sm-outreach",outreach)){renderOutreach();renderDash();}});}
+
+/* ---- Outreach and Contacts keep a link to each other ---- */
+function outContact(o){
+  const crm=window.OmniContacts;if(!o.contact_id||!crm||typeof crm.get!=="function")return null;
+  return crm.get(o.contact_id);
+}
+/* Two contacts became one: brands linked to the old entry now point to the kept one. Returns the changed rows for Undo. */
+function relinkOutreachContact(from,to,only){
+  const rows=outreach.filter(o=>o.contact_id===from&&(!only||only.includes(o.id)));if(!rows.length)return[];
+  rows.forEach(o=>{o.contact_id=to;});
+  if(!store.set("sm-outreach",outreach)){rows.forEach(o=>{o.contact_id=from;});return[];}
+  return rows.map(o=>o.id);
+}
+function openOutreachContact(id){
+  const o=outById(id),c=o&&outContact(o);if(!c)return toast("This contact is no longer in Contacts");
+  closeSidePanel(true).then(()=>window.OmniContacts.openContact(c.id));
+}
+function moveOutreachToContacts(id){
+  const o=outById(id),crm=window.OmniContacts;if(!o)return toast("This brand no longer exists");
+  if(!crm||typeof crm.saveFromOutreach!=="function")return toast("Contacts did not load. Refresh the page and try again");
+  const res=crm.saveFromOutreach(o);if(!res)return;
+  if(!outChange(id,x=>{x.contact_id=String(res.contact.id);}))return;
+  toast(res.created?o.brand+" added to Contacts with its messages, reply and note":o.brand+" was already in Contacts. The outreach history was added to it",()=>{
+    res.undo();outChange(id,x=>{delete x.contact_id;});});
+}
+
+/* ---- Message templates ---- */
+function openOutreachTemplates(id){
+  const now=outTemplates();
+  openSidePanel("Message templates",`<p class="sub">These texts fill the message box of each brand. {name}, {brand} and {issue} are replaced for you. A message you already changed for one brand stays as it is.</p>
+    ${Object.keys(OUT_STEPS).map(k=>`<div class="out-box"><label class="flabel" for="out-tpl-${k}">${OUT_STEPS[k]}</label><textarea id="out-tpl-${k}" rows="7" maxlength="2000">${esc(now[k])}</textarea>
+      <div class="out-links"><button type="button" class="plain" data-act="resetOutreachTemplate" data-ev="click" data-args='["${k}"]'>Put back the original text</button></div></div>`).join("")}
+    <div class="out-links"><button type="button" class="btn" data-act="saveOutreachTemplates" data-ev="click" data-args='[${numId(id)}]'>Save templates</button>${numId(id)?`<button type="button" class="ghost" data-act="openOutreach" data-ev="click" data-args='[${numId(id)},"msg"]'>Back to brand</button>`:""}</div>`,
+    {key:"templates",isDirty:()=>!!sidePanel?.touched&&Object.keys(OUT_STEPS).some(k=>outVal("tpl-"+k)!==now[k])});
+}
+function resetOutreachTemplate(k){const el=document.getElementById("out-tpl-"+k);if(!el)return;el.value=OUT_TEMPLATES[k];if(sidePanel)sidePanel.touched=true;el.focus();}
+function saveOutreachTemplates(id){
+  const next={};
+  for(const k of Object.keys(OUT_STEPS)){const v=outVal("tpl-"+k);
+    if(!hasVisible(v)||hasBadChars(v)){document.getElementById("out-tpl-"+k)?.focus();return toast(OUT_STEPS[k]+" needs some plain text");}
+    if(v!==OUT_TEMPLATES[k])next[k]=_str(v,2000);}
+  if(!store.set("sm-outreach-templates",next))return;
+  if(outById(id))openOutreach(id,"msg");else closeSidePanel(true);
+  toast("Templates saved");
+}
 
 // ---- Unified inbox (140): comments/DM aik jagah ----
 function renderInboxAccountSelect(keep){
@@ -3270,12 +4571,62 @@ function renderInboxAccountSelect(keep){
   sel.value=cur&&accounts.includes(cur)?cur:(accounts.includes(defaultAccountFor(plat))?defaultAccountFor(plat):"");
 }
 window.__renderInboxAccount=renderInboxAccountSelect;
-function addInbox(){
+/* One way in for a message or comment, typed by hand or taken from a connected source. */
+function logInboxRow(r){
+  if(inbox.length>=5000)return {ok:false,error:"Inbox is at the 5,000-message limit. Delete some older messages first."}; /* Cycle 34 (853) */
+  const row=sanitizeInbox([{...r,id:uid()}])[0];
+  if(!row)return {ok:false,error:"There is no text to save."};
+  inbox.unshift(row);
+  if(!store.set("sm-inbox",inbox)){inbox.shift();return {ok:false,error:""};}
+  return {ok:true,row};
+}
+/* A button for a comment read from a connected source: adds it to the list here, and after that opens it. */
+function keepCommentButton({at,...r}){
+  const day=Number.isFinite(Date.parse(at))?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Karachi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(at)):karachiDate();
+  r.received_at=day>karachiDate()?karachiDate():day;
+  const b=document.createElement("button"),like=sanitizeInbox([{...r,kind:"comment",id:uid()}])[0];
+  if(!like)return "";
+  const find=()=>inbox.find(x=>["kind","platform","sender","message","post"].every(k=>x[k]===like[k]));
+  const paint=()=>{b.textContent=find()?"Open in the list":"Add to the list";};
+  b.type="button";b.className="ghost small keep-comment";paint();
+  b.addEventListener("click",()=>{
+    const known=find();
+    if(known){resetInboxFilters("comment");inboxPlat.comment="";openInboxChat(known.id,"comment");
+      document.getElementById("inbox-workspace-comment")?.scrollIntoView({block:"nearest"});return;}
+    const saved=logInboxRow({...r,kind:"comment"});
+    if(!saved.ok){if(saved.error)toast(saved.error);return;}
+    renderInbox();renderNavCounts();paint();toast("Added to your comments");
+  });
+  return b;
+}
+/* The posts a comment can belong to: published first, newest first. */
+const postTitle=p=>sliceChars(String(effectiveVariant(p)||"").trim().split("\n")[0],120).trim();
+function inboxPostOptions(platform,current){
+  const rows=posts.filter(p=>p.platform===platform)
+    .sort((a,b)=>(b.status==="posted")-(a.status==="posted")||String(b.date||"").localeCompare(String(a.date||""))).slice(0,100);
+  const cur=posts.find(p=>p.id===current);if(cur&&!rows.includes(cur))rows.unshift(cur);
+  return rows.map(p=>`<option value="${numId(p.id)}"${p.id===current?" selected":""}>${esc(charCount(postTitle(p))>40?sliceChars(postTitle(p),38).trim()+"…":postTitle(p))}${p.date?" ("+esc(inboxWhen(p.date))+")":""}</option>`).join("");
+}
+function paintInboxLogForm(){
+  const kind=document.getElementById("in-kind"),sel=document.getElementById("in-post"),when=document.getElementById("in-when");
+  if(!kind||!sel||!when)return;
+  const comment=kind.value==="comment",keep=sel.value;
+  document.getElementById("in-post-wrap").hidden=!comment;
+  sel.innerHTML='<option value="">Not sure yet</option>'+inboxPostOptions(document.getElementById("in-platform").value,0)+'<option value="other">Another post</option>';
+  if([...sel.options].some(o=>o.value===keep))sel.value=keep;
+  document.getElementById("in-post-other").hidden=sel.value!=="other";
+  when.max=karachiDate();if(!when.value||when.value>when.max)when.value=when.max;
+  const sum=document.querySelector("#in-add>summary"),lbl=document.querySelector('label[for="in-message"]');
+  if(sum)sum.textContent=comment?"Log a comment":"Log a message";
+  if(lbl)lbl.textContent=comment?"Comment":"Message";
+}
+function addInbox(another){
   const msgEl=document.getElementById("in-message");
   const message=msgEl.value; /* Cycle 32 (799) */
-  if(!hasVisible(message))return toast("Enter the message they sent"); /* Cycle 30 (753) */
+  const kind=(document.getElementById("in-kind")||{}).value==="comment"?"comment":"dm",noun=kind==="comment"?"comment":"message";
+  if(!hasVisible(message)){msgEl.focus();return toast(kind==="comment"?"Enter the comment they wrote":"Enter the message they sent");} /* Cycle 30 (753) */
   if(charCount(message)>5000||charCount(document.getElementById("in-sender").value.trim())>120) /* Cycle 18 (490) */
-    return toast("Keep the message within 5,000 characters and the sender name within 120"); /* Cycle 14 (384) */
+    return toast("Keep the "+noun+" within 5,000 characters and the sender name within 120"); /* Cycle 14 (384) */
   if(hasBadChars(message)||hasBadChars(document.getElementById("in-sender").value)) /* Cycle 36 (878) */
     return toast("The message or name contains hidden control characters. Paste plain text.");
   const inAccount=(document.getElementById("in-account")||{}).value||"";
@@ -3288,16 +4639,22 @@ function addInbox(){
     return toast("Enter only a name or @handle for the sender, not a full link or just @");
   if(inAccount.trim()&&(linkLikeAccount(inAccount)||badHandleShape(inAccount)||/^@+$/.test(inAccount.trim())||invisibleHandle(inAccount)))
     return toast("Enter only a username for the account, not a link or just @");
-  if(inbox.length>=5000)return toast("Inbox is at the 5,000-message limit. Delete some older messages first."); /* Cycle 34 (853) */
-  inbox.unshift({id:uid(),platform:document.getElementById("in-platform").value,
-    account:inAccount,sender:document.getElementById("in-sender").value.trim(),
-    message:message,kind:(document.getElementById("in-kind")||{}).value==="comment"?"comment":"dm",reply:"",status:"new",received_at:karachiDate()}); /* Cycle 21 (562) */
-  if(!store.set("sm-inbox",inbox)){inbox.shift();return;}
-  const added=inbox[0];
+  const day=(document.getElementById("in-when")||{}).value||karachiDate();
+  if(!validDate(day)||day>karachiDate())return toast("Choose the day it arrived. It cannot be in the future."); /* Cycle 21 (562) */
+  const pick=(document.getElementById("in-post")||{}).value||"",picked=kind==="comment"?posts.find(p=>String(p.id)===pick):null;
+  const post=picked?postTitle(picked):kind==="comment"&&pick==="other"?document.getElementById("in-post-other").value.trim():"";
+  if(charCount(post)>120||hasBadChars(post))return toast("Keep the name of the post within 120 plain characters");
+  const saved=logInboxRow({platform:document.getElementById("in-platform").value,account:inAccount,sender:senderVal,message:message,kind,
+    post,post_id:picked?picked.id:0,received_at:day});
+  if(!saved.ok){if(saved.error)toast(saved.error);return;}
+  const added=saved.row;
   msgEl.value="";document.getElementById("in-sender").value="";
-  const addDet=document.getElementById("in-add");if(addDet)addDet.open=false;
-  const addBtn=document.getElementById("in-log-toggle");if(addBtn)addBtn.setAttribute("aria-expanded","false");
-  if(!inboxIsMobile())inboxOpen[added.kind==="comment"?"comment":"dm"]=added.id;
+  if(another===true)document.getElementById("in-sender").focus();
+  else{const addDet=document.getElementById("in-add");if(addDet)addDet.open=false;}
+  /* A new entry must not be hidden by a search or filter that is still on. */
+  if(inboxPlat[kind]&&inboxPlat[kind]!==added.platform)inboxPlat[kind]="";
+  resetInboxFilters(kind);
+  if(!inboxIsMobile())inboxOpen[kind]=added.id;
   renderInbox();renderNavCounts();toast(added.kind==="comment"?"Added to Comments":"Added to Messages");
 }
 /* Where each platform lets you send the reply. Public inbox pages only, no account data. */
@@ -3314,7 +4671,19 @@ const INBOX_PANES={
   dm:{section:"s-inbox",workspace:"inbox-workspace-dm",detail:"inbox-detail-dm",sources:"inbox-sources",rail:"inbox-rail",list:"inbox-list",count:"in-count",search:"in-search",filter:"in-filter",noun:["message","messages"]},
   comment:{section:"s-comments",workspace:"inbox-workspace-comment",detail:"inbox-detail-comment",sources:"comments-sources",rail:"cm-rail",list:"cm-list",count:"cm-count",search:"cm-search",filter:"cm-filter",noun:["comment","comments"]}
 };
-const inboxPlat={dm:"",comment:""};
+const inboxPlat={dm:"",comment:""},inboxLastView={};
+/* Platform names as people say them, for buttons that open the site. */
+const siteName=p=>({"Facebook Page":"Facebook","Facebook Group":"Facebook","LinkedIn Profile":"LinkedIn","LinkedIn Page":"LinkedIn","X (Twitter)":"X","WhatsApp Business":"WhatsApp","Telegram Channel":"Telegram"})[p]||p;
+/* Comment to DM lives in comment-dm-inbox.js: it knows which comments asked for a message. */
+const commentDm=kind=>kind==="comment"&&window.OmniCommentDmInbox||null;
+function resetInboxFilters(kind){
+  ["search","filter"].forEach(k=>{const el=document.getElementById(INBOX_PANES[kind][k]);if(el)el.value="";});
+  commentDm(kind)?.setFilter(false);
+}
+function clearInboxFilters(kind){
+  kind=kind==="comment"?"comment":"dm";inboxPlat[kind]="";resetInboxFilters(kind);renderInbox();
+  document.getElementById(INBOX_PANES[kind].search)?.focus({preventScroll:true});
+}
 function inboxIsMobile(){return window.innerWidth<960||document.documentElement.classList.contains("phone-shell");}
 function inboxRailPlatforms(kind){
   const seen=new Set(inbox.map(x=>x.platform));
@@ -3354,9 +4723,13 @@ const PLATFORM_REACTIONS={"Instagram":_LK,"Facebook Page":_FB,"Facebook Group":_
   "Reddit":[["up","Upvote"],["down","Downvote"]],"Pinterest":[["love","Love"],["idea","Good idea"],["wow","Wow"],["thanks","Thanks"],["haha","Haha"]]};
 const REACTION_EMOJI={like:"👍",dislike:"👎",heart:"❤️",love:"😍",care:"🥰",haha:"😂",wow:"😮",sad:"😢",angry:"😡",celebrate:"🎉",support:"🤝",insightful:"💡",funny:"😄",fav:"⭐",up:"⬆️",down:"⬇️",idea:"💡",thanks:"🙏",fire:"🔥"};
 const QUICK_REPLIES={
-  dm:["Thanks! Sending details now.","Let's schedule a quick call.","Got it — will update you today."],
-  comment:["Thank you so much! 🙌","Sent you the details in DM!","Appreciate the love! ❤️"]
+  dm:["Thanks, I will send the details now.","Which day works for a quick call?","Got it. I will update you today."],
+  comment:["Thank you so much.","Please send us a message and we will share the details.","Glad you like it."]
 };
+/* The team's own saved replies are written once, in WhatsApp, and work here too. */
+const savedReplyList=()=>_arr(store.get("sm-wa-saved-replies",[])).filter(r=>r&&typeof r.title==="string"&&typeof r.body==="string"&&r.title.trim()&&r.body.trim());
+const quickReplies=kind=>[...(QUICK_REPLIES[kind]||QUICK_REPLIES.dm).map(t=>({label:t,text:t})),
+  ...savedReplyList().filter(r=>kind!=="comment"||r.body.length<=200).slice(0,12).map(r=>({label:r.title.trim(),text:r.body.trim(),saved:true}))];
 const reactionsForItem=(x,kind)=>kind==="comment"?(PLATFORM_REACTIONS[x.platform]||_LK):DM_REACTIONS;
 const reactionLabel=(platform,key,kind)=>{
   if(!key)return "";
@@ -3371,17 +4744,17 @@ const MONTHS_SHORT=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct",
 function inboxWhen(d){const t=karachiDate();if(!d)return "";if(d===t)return "Today";if(d===addDaysISO(t,-1))return "Yesterday";
   return MONTHS_SHORT[+d.slice(5,7)-1]+" "+(+d.slice(8,10))+(d.slice(0,4)!==t.slice(0,4)?", "+d.slice(0,4):"");}
 const inboxBadge=x=>`<span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":x.status==="new"?"ready":"draft"}">${INBOX_LABEL[x.status]||esc(x.status)}</span>`;
-function inboxRowHTML(x,kind,isActive){
+function inboxRowHTML(x,kind,isActive,dm){
   const reEmoji=reactionEmoji(x.reaction),reLbl=reactionLabel(x.platform,x.reaction,kind);
   const statusPill=x.status==="replied"||x.status==="closed"?inboxBadge(x):"";
   return `<button type="button" class="inbox-item${x.status==="new"?" unread":""}${isActive?" active":""}" data-id="${numId(x.id)}" data-act="openInboxChat" data-ev="click" data-args='[${numId(x.id)},"${kind}"]'${isActive?' aria-current="true"':""} aria-label="Open conversation with ${esc(x.sender||x.platform)}">
     <span class="inbox-item-ava">${avaChip(x.sender||x.platform)}<span class="inbox-item-plat-badge" aria-hidden="true">${platChip(x.platform)}</span></span>
     <span class="inbox-item-main">
       <span class="inbox-item-top"><span class="inbox-item-sender"><b>${esc(x.sender||"Unknown sender")}</b>${x.status==="new"?'<span class="inbox-unread-dot" aria-label="Unread"></span>':""}</span><span class="inbox-item-when">${esc(inboxWhen(x.received_at))}</span></span>
-      ${x.post?`<span class="inbox-item-post">${esc(x.post)}</span>`:""}
+      ${inboxPostName(x)?`<span class="inbox-item-post">${esc(inboxPostName(x))}</span>`:""}
       <span class="inbox-item-text">${esc(x.message)}</span>
-      ${x.reply?`<span class="inbox-item-reply"><b>You:</b> ${esc(x.reply)}</span>`:""}
-      <span class="inbox-item-meta"><span class="inbox-item-acct">${esc(x.account||x.platform)}</span>${statusPill}${reEmoji||reLbl?`<span class="inbox-item-react" title="${esc(reLbl||"Reacted")}">${esc(reEmoji||reLbl)}</span>`:""}</span>
+      ${x.draft&&x.draft!==x.reply?`<span class="inbox-item-reply inbox-item-draft"><b>Draft:</b> ${esc(x.draft)}</span>`:x.reply?`<span class="inbox-item-reply"><b>You:</b> ${esc(x.reply)}</span>`:""}
+      <span class="inbox-item-meta">${dm?dm.tag(x):""}<span class="inbox-item-acct">${esc(x.account||x.platform)}</span>${statusPill}${reEmoji||reLbl?`<span class="inbox-item-react" title="${esc(reLbl||"Reacted")}">${esc(reEmoji||reLbl)}</span>`:""}</span>
     </span></button>`;
 }
 /* A person in Messages or Comments becomes a contact through the CRM, never through a second list. */
@@ -3402,15 +4775,18 @@ function openInboxContact(id){
   renderInboxPane(kind);
   toast(x.sender+" saved to Contacts as a lead");
 }
-function inboxChatHTML(x,kind){
-  const id=numId(x.id),reacts=reactionsForItem(x,kind);
+const inboxMine=(r,past,acts)=>`<div class="bubble-group out"><div class="bubble out${past?" past":""}"><p>${esc(r.text)}</p><span class="bubble-meta">You · saved${r.at?" "+esc(inboxWhen(r.at)):""}</span></div>${acts||""}</div>`;
+function inboxChatHTML(x,kind,dm){
+  const id=numId(x.id),comment=kind==="comment",editing=x.editing!==undefined&&!!x.reply,site=siteName(x.platform),link=inboxLink(x.platform,kind),known=inboxContact(x);
+  const reacts=reactionsForItem(x,kind);
   const accts=["",...accountsForPlatform(x.platform)];if(x.account&&!accts.includes(x.account))accts.push(x.account);
   const history=inbox.filter(y=>y.id!==x.id&&(kind==="comment")===(y.kind==="comment")&&y.sender&&y.sender===x.sender&&y.platform===x.platform)
     .sort((a,b)=>String(a.received_at||"").localeCompare(String(b.received_at||"")));
   const activeEmoji=reactionEmoji(x.reaction);
-  const quickList=QUICK_REPLIES[kind]||QUICK_REPLIES.dm;
-  const sendIco='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  return `<div class="chat" data-chat-kind="${kind}">
+  const quickList=quickReplies(kind);
+  const ico=d=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="'+d+'"/></svg>';
+  const copyIco=ico("M9 9h11v11H9zM5 15H4V4h11v1"),aiIco=ico("M10 4l1.8 4.7L16.5 10.5l-4.7 1.8L10 17l-1.8-4.7L3.5 10.5l4.7-1.8zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z");
+  return `<div class="chat" data-chat-kind="${kind}" data-chat-id="${id}">
     <div class="chat-head">
       <div class="chat-head-left">
         <button type="button" class="plain chat-back" data-act="closeInboxChat" data-ev="click" data-args='["${kind}"]' aria-label="Back to list"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span></button>
@@ -3424,46 +4800,56 @@ function inboxChatHTML(x,kind){
       </div>
       <div class="chat-head-acts">
         <button type="button" class="${x.status==="closed"?"ghost":"btn"} small chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark done"}</button>
-        ${x.status!=="new"?`<button type="button" class="ghost small chat-act-sub" data-act="setInboxStatus" data-ev="click" data-args='[${id},"new"]' title="Mark as unread">Unread</button>`:""}
-        ${String(x.sender||"").trim()?`<button type="button" class="ghost small chat-act-contact" data-act="openInboxContact" data-ev="click" data-args='[${id}]'>${inboxContact(x)?"View contact":"Save contact"}</button>`:""}
+        ${x.status!=="new"?`<button type="button" class="ghost small chat-act-sub" data-act="setInboxStatus" data-ev="click" data-args='[${id},"new"]' title="Mark as unread">Mark unread</button>`:""}
+        ${String(x.sender||"").trim()?`<button type="button" class="ghost small chat-act-contact${known?" saved":""}" data-act="openInboxContact" data-ev="click" data-args='[${id}]'${known?` title="Open in Contacts" aria-label="Contact saved. Open ${esc(x.sender)} in Contacts"`:""}>${known?ico("M5 12.5l4.5 4.5L19 7.5")+"Contact saved":"Save contact"}</button>`:""}
         <button type="button" class="plain small danger chat-act-del" data-act="delInbox" data-ev="click" data-args='[${id}]' title="Delete">Delete</button>
       </div>
     </div>
-    ${x.post?`<div class="chat-context"><span class="chat-context-k">${kind==="comment"?"Post":"Context"}</span><b class="chat-context-v">${esc(x.post)}</b></div>`:""}
+    ${comment?`<div class="chat-context"><span class="chat-context-k">Post</span>${inboxPicking===x.id
+      ?`<select id="chat-post-pick" aria-label="Which post is this comment on?" data-act="setInboxPost" data-ev="change" data-args='[${id},"$value"]'><option value="">Not sure yet</option>${inboxPostOptions(x.platform,x.post_id||0)}<option value="other"${x.post&&!x.post_id?" selected":""}>${x.post&&!x.post_id?esc(sliceChars(x.post,60)):"Another post"}</option></select>`
+      :`<b class="chat-context-v">${esc(inboxPostName(x)||"Not linked to a post yet")}</b>`}<button type="button" class="plain small chat-context-edit" data-act="pickInboxPost" data-ev="click" data-args='[${id}]'>${inboxPicking===x.id?"Close":inboxPostName(x)?"Change":"Choose the post"}</button></div>`
+      :x.post?`<div class="chat-context"><span class="chat-context-k">Context</span><b class="chat-context-v">${esc(x.post)}</b></div>`:""}
     <div class="chat-body">
       ${history.map(h=>`<div class="bubble in past"><p>${esc(h.message)}</p><span class="bubble-meta">${esc(h.sender||"Them")} · ${esc(inboxWhen(h.received_at))}</span></div>`
-        +(h.reply?`<div class="bubble out past"><p>${esc(h.reply)}</p><span class="bubble-meta">You · earlier</span></div>`:"")).join("")}
+        +[..._arr(h.earlier),...(h.reply?[{text:h.reply,at:h.reply_at}]:[])].map(r=>inboxMine(r,true)).join("")).join("")}
       <div class="bubble-group in">
         <div class="bubble in"><p>${esc(x.message)}</p><span class="bubble-meta">${esc(x.sender||"Unknown sender")} · ${esc(inboxWhen(x.received_at))}${activeEmoji?` <span class="bubble-react-pill" aria-label="Reacted">${esc(activeEmoji)}</span>`:""}</span></div>
-        ${reacts.length?`<div class="chat-react" role="group" aria-label="React to this ${kind==="comment"?"comment":"message"}">${reacts.map(r=>`<button type="button" class="chat-react-btn" aria-pressed="${x.reaction===r[0]}" data-act="setInboxReaction" data-ev="click" data-args='[${id},"${r[0]}"]' title="${esc(r[1])}"><span aria-hidden="true">${REACTION_EMOJI[r[0]]||""}</span>${kind==="comment"?`<span>${esc(r[1])}</span>`:""}</button>`).join("")}</div>`:""}
+        ${reacts.length?`<div class="chat-react" role="group" aria-label="React to this ${kind==="comment"?"comment":"message"}">${reacts.map(r=>`<button type="button" class="chat-react-btn" aria-pressed="${x.reaction===r[0]}" data-act="setInboxReaction" data-ev="click" data-args='[${id},"${r[0]}"]' title="${esc(r[1])}" aria-label="${esc(r[1])}"><span aria-hidden="true">${REACTION_EMOJI[r[0]]||""}</span>${kind==="comment"?`<span>${esc(r[1])}</span>`:""}</button>`).join("")}</div>`:""}
       </div>
-      ${x.reply?`<div class="bubble-group out"><div class="bubble out"><p>${esc(x.reply)}</p><span class="bubble-meta">You · saved</span></div>
-        <div class="bubble-acts">
+      ${dm?dm.card(x):""}
+      ${_arr(x.earlier).map(r=>inboxMine(r,true)).join("")}
+      ${x.reply?inboxMine({text:x.reply,at:x.reply_at},false,`<div class="bubble-acts">
           <button type="button" class="plain small" data-act="copyInboxReply" data-ev="click" data-args='[${id}]'>Copy</button>
+          ${link?`<a class="plain small" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open ${esc(site)}</a>`:""}
           <button type="button" class="plain small" data-act="editInboxReply" data-ev="click" data-args='[${id},"${kind}"]'>Edit</button>
           <button type="button" class="plain small danger" data-act="clearInboxReply" data-ev="click" data-args='[${id}]'>Remove</button>
-        </div></div>`:""}
+        </div>`):""}
     </div>
     <div class="chat-compose-wrap">
+      ${editing?`<div class="chat-editing"><span>Changing your saved reply</span><button type="button" class="plain small" data-act="cancelInboxEdit" data-ev="click" data-args='[${id}]'>Cancel</button></div>`:""}
       <div class="chat-quick-replies" role="group" aria-label="Quick replies">
-        ${quickList.map(txt=>`<button type="button" class="chat-qr-chip" data-act="insertInboxQuickReply" data-ev="click" data-args='${esc(JSON.stringify([kind,txt]))}'>${esc(txt)}</button>`).join("")}
+        ${quickList.map(q=>`<button type="button" class="chat-qr-chip${q.saved?" own":""}" data-act="insertInboxQuickReply" data-ev="click" data-args='${esc(JSON.stringify([kind,q.text]))}'${q.saved?` title="${esc(q.text)}"`:""}>${esc(q.label)}</button>`).join("")}
       </div>
       <div class="chat-compose">
-        <textarea id="chat-reply-${kind}" rows="2" autocomplete="off" aria-label="Write your reply" placeholder="${kind==="comment"?"Write a public reply…":"Write a reply…"}" data-chat-id="${id}" data-chat-kind="${kind}"></textarea>
-        <button type="button" class="btn chat-send-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",false]' aria-label="Save and copy reply">${sendIco}<span>Send</span></button>
+        <textarea id="chat-reply-${kind}" rows="2" autocomplete="off" aria-label="Write your reply" aria-describedby="chat-state-${kind}" placeholder="${comment?"Write a public reply…":"Write a reply…"}" data-chat-id="${id}" data-chat-kind="${kind}">
+${esc(x.draft||"")}</textarea>
+        <button type="button" class="btn chat-send-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",false]' title="Save the reply here and copy it">${copyIco}<span>Save and copy</span></button>
       </div>
+      <p class="meta-text chat-state" id="chat-state-${kind}" role="status"></p>
       <div class="chat-compose-foot">
-        <span class="hintline">Saves &amp; copies for ${esc(x.platform)}${x.account?" ("+esc(x.account)+")":""} · Enter to send</span>
-        ${kind==="comment"?`<button type="button" class="plain small chat-dm-handoff" data-act="copyCommentForDM" data-ev="click" data-args='[${id}]'>Copy for DM</button>`:""}
+        <button type="button" class="ghost small chat-ai-btn" id="chat-ai-${kind}" data-act="writeInboxReplyAi" data-ev="click" data-args='[${id},"${kind}"]'>${aiIco}<span>Reply with AI</span></button>
+        ${link?`<button type="button" class="ghost small chat-open-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",true]' aria-label="Save, copy and open ${esc(site)}">Save and open<span class="chat-open-site"> ${esc(site)}</span></button>`:""}
+        ${comment?`<button type="button" class="plain small chat-dm-handoff" data-act="copyCommentForDM" data-ev="click" data-args='[${id}]'>Copy for DM</button>`:""}
+        <span class="hintline">Paste it on ${esc(site)}${x.account?" ("+esc(x.account)+")":""} to ${comment?"post":"send"} it. Enter saves.</span>
       </div>
     </div>
   </div>`;
 }
-function inboxEmptyDetailHTML(kind){
+function inboxEmptyDetailHTML(kind,any){
   return `<div class="chat-empty-state">
-    <div class="chat-empty-ico" aria-hidden="true">${kind==="comment"?"💬":"✉️"}</div>
-    <h3>${kind==="comment"?"Select a comment":"Select a conversation"}</h3>
-    <p class="sub">Pick any thread on the left to read history, react, and write a reply.</p>
+    <div class="chat-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${kind==="comment"?"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z":"M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3.5 6.5L12 13l8.5-6.5"}"/></svg></div>
+    <h3>${any?"Nothing to show for this search or filter":kind==="comment"?"Comments open here":"Conversations open here"}</h3>
+    <p class="sub">${any?"Clear the search and filters to see the rest.":"Read what they wrote, answer it, and save the person as a contact."}</p>
   </div>`;
 }
 function renderInboxPane(kind){
@@ -3473,14 +4859,21 @@ function renderInboxPane(kind){
   const f=(document.getElementById(cfg.filter)||{}).value||"",plat=inboxPlat[kind];
   const q=searchFold(((document.getElementById(cfg.search)||{}).value||"").trim()); /* Cycle 26 (682) */
   const mine=inbox.filter(x=>(kind==="comment")===(x.kind==="comment"));
-  const list=mine.filter(x=>(!f||x.status===f)&&(!plat||x.platform===plat)
+  const dm=commentDm(kind)?.scan()||null;
+  /* The open conversation stays in the list: opening an unread one must not make it jump away. Choosing another filter lets it go. */
+  const view=f+"|"+(dm?dm.key:""),fits=x=>(!f||x.status===f)&&(!dm||dm.keep(x));
+  if(inboxLastView[kind]!==undefined&&inboxLastView[kind]!==view&&mine.some(x=>x.id===inboxOpen[kind]&&!fits(x)))inboxOpen[kind]=null;
+  inboxLastView[kind]=view;
+  const openId=inboxOpen[kind];
+  const list=mine.filter(x=>(x.id===openId||fits(x))&&(!plat||x.platform===plat)
     &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,x.post||"",INBOX_LABEL[x.status]||"",x.received_at||""]
       .join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)); /* Cycle 18 (492) */
   const fresh=mine.filter(x=>x.status==="new").length;
   list.sort((a,b)=>String(b.received_at||"").localeCompare(String(a.received_at||""))); /* newest first; ties keep their order */
   const shownIn=list.slice(0,200); /* Cycle 34 (853) */
-  setCount(cfg.count,shownIn.length+" / "+plural(mine.length,cfg.noun[0],cfg.noun[1])
-    +(fresh?", "+fresh+" new":"")+(list.length>shownIn.length?", refine search":""));
+  const narrowed=!!(f||plat||q||(dm&&dm.on));
+  setCount(cfg.count,mine.length?(narrowed||list.length>shownIn.length?"Showing "+shownIn.length+" of ":"All ")+plural(mine.length,cfg.noun[0],cfg.noun[1])
+    +(fresh?", "+fresh+" unread":"")+(list.length>shownIn.length?". Search to narrow it down.":""):"");
   let explicit=inboxOpen[kind]!=null?mine.find(y=>y.id===inboxOpen[kind]):null;
   if(!explicit)inboxOpen[kind]=null;
   const mobile=inboxIsMobile();
@@ -3490,18 +4883,27 @@ function renderInboxPane(kind){
   if(ws)ws.dataset.threadOpen=String(threadOpen);
   if(sec)sec.dataset.threadOpen=String(threadOpen);
   const noun=cfg.noun[1];
-  el.innerHTML=list.length?shownIn.map(x=>inboxRowHTML(x,kind,x.id===activeId)).join("")
-    :mine.length?`<div class="empty"><b>${plat&&!q&&!f?"No "+noun+" from "+esc(plat)+" yet.":"Nothing matches this search or filter."}</b> ${plat&&!q&&!f?"Pick another platform"+(kind==="dm"?", or tap + Log message above.":"."):"Clear search, pick All platforms, or set All statuses."}</div>`
-    :`<div class="empty"><b>No ${noun} yet.</b> ${kind==="dm"?"Tap + Log message above to add a DM.":"Comments on your posts show up here by platform."}</div>`;
+  el.innerHTML=list.length?shownIn.map(x=>inboxRowHTML(x,kind,x.id===activeId,dm)).join("")
+    :mine.length?`<div class="empty"><b>${dm&&dm.on&&!q&&!f&&!plat?dm.empty:plat&&!q&&!f?"No "+noun+" from "+esc(plat)+" yet.":"Nothing matches this search or filter."}</b><div class="inbox-empty-acts"><button type="button" class="ghost small" data-act="clearInboxFilters" data-ev="click" data-args='["${kind}"]'>Show all ${noun}</button></div></div>`
+    :`<div class="empty"><b>No ${noun} yet.</b> ${kind==="dm"?"Log the first one by hand, or connect Facebook or Instagram to read them here.":"Log the first one by hand, or load them from Instagram or YouTube."}<div class="inbox-empty-acts"><button type="button" class="btn small" data-act="toggleInboxLog" data-ev="click" data-args='["${kind}",true]'>Log a ${cfg.noun[0]}</button><button type="button" class="ghost small" data-act="jumpInboxSources" data-ev="click" data-args='["${kind}"]'>${kind==="dm"?"Connected sources":"Load comments"}</button></div></div>`;
+  if(dm)dm.paint();
   if(detail){
-    detail.innerHTML=activeItem?inboxChatHTML(activeItem,kind):inboxEmptyDetailHTML(kind);
-    const body=detail.querySelector(".chat-body");if(body)body.scrollTop=kind==="comment"?0:body.scrollHeight; /* a comment opens at what the person wrote */
+    /* The pane is drawn again after every change; the person keeps typing where they were. */
+    const was=document.activeElement,typing=was&&was.id==="chat-reply-"+kind&&was.dataset.chatId===String(activeId)?[was.selectionStart,was.selectionEnd]:null;
+    const old=detail.querySelector(".chat"),sameChat=old&&old.dataset.chatId===String(activeId)&&detail.dataset.seen==="true",top=sameChat?detail.querySelector(".chat-body").scrollTop:null;
+    detail.innerHTML=activeItem?inboxChatHTML(activeItem,kind,dm):inboxEmptyDetailHTML(kind,mine.length>0);
+    const box=typing&&document.getElementById("chat-reply-"+kind);if(box){box.focus({preventScroll:true});box.setSelectionRange(typing[0],typing[1]);}
+    const body=detail.querySelector(".chat-body");
+    /* A comment opens at what the person wrote, under any older ones. A message opens at the end. */
+    if(body)body.scrollTop=top!=null?top:kind==="comment"?body.querySelector(".bubble-group.in").getBoundingClientRect().top-body.getBoundingClientRect().top-12:body.scrollHeight;
+    detail.dataset.seen=String(!!body&&body.clientHeight>0); /* a pane drawn while hidden has no scroll place to keep */
   }
 }
 function openInboxChat(id,kind){
   kind=kind==="comment"?"comment":"dm";
   const x=inbox.find(y=>y.id===id);if(!x)return;
-  inboxOpen[kind]=id;
+  flushInboxDraft();
+  inboxOpen[kind]=id;inboxPicking=null;
   if(x.status==="new"){x.status="read";if(!store.set("sm-inbox",inbox)){x.status="new";}else renderNavCounts();}
   renderInbox();
   if(inboxIsMobile()){
@@ -3512,27 +4914,118 @@ function openInboxChat(id,kind){
   }
 }
 function closeInboxChat(kind){
-  kind=kind==="comment"?"comment":"dm";const id=inboxOpen[kind];inboxOpen[kind]=null;renderInbox();
+  flushInboxDraft();
+  kind=kind==="comment"?"comment":"dm";const id=inboxOpen[kind];inboxOpen[kind]=null;inboxPicking=null;renderInbox();
   const b=id!=null?document.querySelector('#'+INBOX_PANES[kind].list+' [data-id="'+numId(id)+'"]'):null;if(b)b.focus();
 }
-function toggleInboxLog(){
-  const d=document.getElementById("in-add"),btn=document.getElementById("in-log-toggle");
-  if(!d)return;
-  d.open=!d.open;
-  if(btn)btn.setAttribute("aria-expanded",String(d.open));
-  if(d.open){const s=document.getElementById("in-sender");if(s)s.focus();}
+/* One form for both pages: it moves to the page that asks for it, so typed text is never lost. */
+function toggleInboxLog(kind,open){
+  kind=kind==="comment"?"comment":"dm";
+  const d=document.getElementById("in-add"),host=document.getElementById(INBOX_PANES[kind].section),type=document.getElementById("in-kind");
+  if(!d||!host)return;
+  if(d.parentElement!==host){const head=host.querySelector(".pagehead");if(head)head.after(d);d.open=false;}
+  d.open=open===true||!d.open;
+  if(!d.open)return;
+  if(type&&type.value!==kind)type.value=kind;
+  const plat=document.getElementById("in-platform"),want=inboxPlat[kind];
+  if(want&&plat&&plat.value!==want&&[...plat.options].some(o=>o.value===want)){plat.value=want;plat.dispatchEvent(new Event("change"));}
+  paintInboxLogForm();
+  d.scrollIntoView({block:"nearest"});
+  document.getElementById("in-sender")?.focus({preventScroll:true});
 }
 function jumpInboxSources(kind){
   const cfg=INBOX_PANES[kind==="comment"?"comment":"dm"];
   const dock=document.getElementById(cfg.sources);if(!dock)return;
-  const first=dock.querySelector("details");if(first&&!first.open)first.open=true;
-  dock.scrollIntoView({behavior:"smooth",block:"start"});
+  const first=dock.querySelector("details:not([hidden])");if(first&&!first.open)first.open=true;
+  dock.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+  first?.querySelector("summary")?.focus({preventScroll:true});
 }
+/* Which post a comment is on. Older comments have only the words of the post, so both stay. */
+let inboxPicking=null;
+const inboxPostName=x=>{const p=x.post?null:posts.find(y=>y.id===x.post_id);return x.post||(p?postTitle(p):"");};
+function pickInboxPost(id){
+  inboxPicking=inboxPicking===id?null:id;renderInbox();
+  (document.getElementById("chat-post-pick")||document.querySelector("#inbox-detail-comment .chat-context-edit"))?.focus({preventScroll:true});
+}
+async function setInboxPost(id,value){
+  const x=inbox.find(y=>y.id===id);if(!x)return;
+  const p=posts.find(y=>String(y.id)===String(value));let title=p?postTitle(p):"";
+  if(value==="other"){
+    const typed=await askPrompt("Write the first words of the post this comment is on",x.post&&!x.post_id?x.post:"");
+    if(typed===null){renderInbox();return;}
+    title=typed.trim();
+    if(charCount(title)>120||hasBadChars(title)){renderInbox();return toast("Keep the name of the post within 120 plain characters");}
+  }
+  const before={post:x.post,post_id:x.post_id};
+  x.post=title;if(p)x.post_id=p.id;else delete x.post_id;
+  if(!store.set("sm-inbox",inbox)){Object.assign(x,before);renderInbox();return;}
+  inboxPicking=null;inboxOpen.comment=x.id;renderInbox();
+  document.querySelector("#inbox-detail-comment .chat-context-edit")?.focus({preventScroll:true});
+  toast(title?"Comment linked to the post":"Link to the post removed");
+}
+/* Puts text in the reply box where the cursor is. Words already typed stay. */
 function insertInboxQuickReply(kind,text){
   const ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!ta)return;
-  ta.value=String(text||"");
+  const add=String(text||""),full=ta.value;
+  if(!full.trim())ta.value=add;
+  else{
+    const from=ta.selectionStart,to=ta.selectionEnd,left=full.slice(0,from),right=full.slice(to);
+    const put=(left&&!/\s$/.test(left)?" ":"")+add+(right&&!/^\s/.test(right)?" ":"");
+    ta.setRangeText(put,from,to,"end");
+  }
+  ta.dispatchEvent(new Event("input",{bubbles:true}));
   ta.focus();
-  ta.setSelectionRange(ta.value.length,ta.value.length);
+  if(ta.value===add)ta.setSelectionRange(add.length,add.length);
+}
+/* A reply being written is kept on its own message, so switching or reloading never loses it. */
+let inboxDraftTimer=null;
+function flushInboxDraft(){
+  if(!inboxDraftTimer)return;
+  clearTimeout(inboxDraftTimer);inboxDraftTimer=null;store.set("sm-inbox",inbox);
+}
+document.addEventListener("input",e=>{
+  const t=e.target;if(!t.matches||!t.matches(".chat-compose textarea[data-chat-id]"))return;
+  const x=inbox.find(y=>y.id===+t.dataset.chatId);if(!x)return;
+  if(t.value)x.draft=t.value;else delete x.draft;
+  clearTimeout(inboxDraftTimer);inboxDraftTimer=setTimeout(flushInboxDraft,400);
+});
+window.addEventListener("pagehide",flushInboxDraft);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flushInboxDraft();});
+/* Reply with AI: fills the reply box only. Rules and safety stops are in reply-ai.js. */
+function setInboxState(kind,text,undo){
+  const el=document.getElementById("chat-state-"+kind);if(!el)return;
+  el.textContent=text;if(!undo)return;
+  const b=document.createElement("button");b.type="button";b.className="plain small";b.textContent="Undo";
+  b.addEventListener("click",()=>{undo();setInboxState(kind,"Your text is back.");});el.append(" ",b);
+}
+function setInboxDraftText(kind,text){
+  const ta=document.getElementById("chat-reply-"+kind);if(!ta)return;
+  ta.value=text;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.focus({preventScroll:true});ta.setSelectionRange(text.length,text.length);
+}
+function inboxTalk(x,kind){
+  const says=y=>[{direction:"inbound",body:y.message},..._arr(y.earlier).map(r=>({direction:"outbound",body:r.text})),...(y.reply?[{direction:"outbound",body:y.reply}]:[])];
+  if(kind==="comment"||x.editing!==undefined)return [{direction:"inbound",body:x.message}]; /* a public answer is about this one comment */
+  return [...inbox.filter(y=>y.id!==x.id&&y.kind!=="comment"&&y.sender&&y.sender===x.sender&&y.platform===x.platform&&String(y.received_at||"")<=String(x.received_at||""))
+    .sort((a,b)=>String(a.received_at||"").localeCompare(String(b.received_at||""))).flatMap(says),...says(x)];
+}
+async function writeInboxReplyAi(id,kind){
+  kind=kind==="comment"?"comment":"dm";
+  const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+kind),btn=document.getElementById("chat-ai-"+kind);
+  if(!x||!ta||!btn||btn.disabled)return;
+  if(!window.OmniReplyAI)return setInboxState(kind,"Reply with AI isn't ready yet. Try again in a moment.");
+  const before=ta.value,paint=on=>{const b=document.getElementById("chat-ai-"+kind);if(!b)return;b.disabled=on;b.toggleAttribute("aria-busy",on);b.querySelector("span").textContent=on?"Writing…":"Reply with AI";};
+  const here=()=>{const box=document.getElementById("chat-reply-"+kind);return box&&+box.dataset.chatId===id?box:null;};
+  paint(true);
+  try{
+    const out=await window.OmniReplyAI.suggest({messages:inboxTalk(x,kind),name:x.sender||"",savedReplies:savedReplyList(),channel:x.platform,
+      isPublic:kind==="comment",own:commentDm(kind)?.publicReply(x)||null});
+    const box=here();if(!box)return; /* another conversation is open now */
+    if(box.value!==before)return setInboxState(kind,"You kept typing, so the suggestion was not added.");
+    if(!out.text)return setInboxState(kind,out.note);
+    setInboxDraftText(kind,out.text);
+    setInboxState(kind,out.note,before.trim()&&before!==out.text?()=>setInboxDraftText(kind,before):null);
+  }catch(e){if(here())setInboxState(kind,"The suggestion could not be written. Your text is unchanged. Try again.");}
+  finally{paint(false);}
 }
 function copyInboxReply(id){
   const x=inbox.find(y=>y.id===id);if(!x||!x.reply)return;
@@ -3540,7 +5033,7 @@ function copyInboxReply(id){
 }
 function copyCommentForDM(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
-  const starter="Hi "+(x.sender||"there")+", thanks for your comment"+(x.post?' on "'+x.post+'"':"")+" — ";
+  const starter="Hi "+(x.sender||"there")+", thanks for your comment"+(x.post?' on "'+x.post+'"':"")+". ";
   copyText(starter,"DM opener copied. Paste it in "+x.platform+" DMs.");
 }
 function setInboxStatus(id,el){
@@ -3557,7 +5050,7 @@ function setInboxReaction(id,key){
   const before=x.reaction||"";x.reaction=before===key?"":key;
   if(!store.set("sm-inbox",inbox)){x.reaction=before;return;}
   inboxOpen[kind]=x.id;
-  renderInbox();toast(x.reaction?"Reacted "+(reactionEmoji(key)||lbl)+" ("+lbl+"). Apply on "+x.platform+".":"Reaction removed");
+  renderInbox();toast(x.reaction?lbl+" noted here. Tap it on "+siteName(x.platform)+" too.":"Reaction removed");
 }
 function setInboxAccount(id,el){
   const x=inbox.find(y=>y.id===id);if(!x)return;
@@ -3574,22 +5067,46 @@ function markAllSeen(kind){
   rows.forEach(x=>{x.status="read";});
   if(!store.set("sm-inbox",inbox)){rows.forEach(x=>{x.status="new";});return;}
   renderInbox();renderNavCounts();
-  toast(plural(rows.length,"message","messages")+" marked Seen",()=>{rows.forEach(x=>{if(x.status==="read")x.status="new";});
+  toast(plural(rows.length,...INBOX_PANES[kind].noun)+" marked seen",()=>{rows.forEach(x=>{if(x.status==="read")x.status="new";});
     if(store.set("sm-inbox",inbox)){renderInbox();renderNavCounts();}});
 }
 function editInboxReply(id,kind){
-  const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!x||!ta)return;
-  ta.value=x.reply||"";ta.focus();
+  const x=inbox.find(y=>y.id===id);if(!x||!x.reply)return;
+  kind=kind==="comment"?"comment":"dm";
+  if(x.editing===undefined){x.editing=x.draft||"";x.draft=x.reply;store.set("sm-inbox",inbox);}
+  inboxOpen[kind]=x.id;renderInbox();
+  const ta=document.getElementById("chat-reply-"+kind);if(ta){ta.focus({preventScroll:true});ta.setSelectionRange(ta.value.length,ta.value.length);}
+}
+function cancelInboxEdit(id){
+  const x=inbox.find(y=>y.id===id);if(!x||x.editing===undefined)return;
+  if(x.editing)x.draft=x.editing;else delete x.draft;
+  delete x.editing;store.set("sm-inbox",inbox);renderInbox();
+  document.getElementById("chat-reply-"+(x.kind==="comment"?"comment":"dm"))?.focus({preventScroll:true});
 }
 function clearInboxReply(id){
   const x=inbox.find(y=>y.id===id);if(!x||!x.reply)return;
-  const before={reply:x.reply,status:x.status};x.reply="";if(x.status==="replied")x.status="read";
-  if(!store.set("sm-inbox",inbox)){x.reply=before.reply;x.status=before.status;return;}
-  renderInbox();renderNavCounts();toast("Reply removed");
+  const before=JSON.parse(JSON.stringify(x)),put=was=>{Object.keys(x).forEach(k=>{if(!(k in was))delete x[k];});Object.assign(x,JSON.parse(JSON.stringify(was)));};
+  if(x.editing!==undefined){if(x.editing)x.draft=x.editing;else delete x.draft;delete x.editing;}
+  const last=_arr(x.earlier).pop();
+  x.reply=last?last.text:"";if(last&&last.at)x.reply_at=last.at;else delete x.reply_at;
+  if(!x.reply&&x.status==="replied")x.status="read";
+  if(!store.set("sm-inbox",inbox)){put(before);return;}
+  renderInbox();renderNavCounts();
+  toast("Reply removed",()=>{if(!inbox.includes(x))return;put(before);if(store.set("sm-inbox",inbox)){renderInbox();renderNavCounts();}});
 }
+/* Up and Down move through the list, Enter opens. */
+document.addEventListener("keydown",e=>{
+  const row=e.target.closest?.("#inbox-list .inbox-item,#cm-list .inbox-item");
+  if(!row||!["ArrowDown","ArrowUp","Home","End"].includes(e.key)||e.ctrlKey||e.metaKey||e.altKey)return;
+  const rows=[...row.parentElement.querySelectorAll(".inbox-item")],i=rows.indexOf(row);
+  const next=rows[e.key==="Home"?0:e.key==="End"?rows.length-1:i+(e.key==="ArrowDown"?1:-1)];
+  e.preventDefault();if(next)next.focus();
+});
 document.addEventListener("keydown",e=>{
   const t=e.target;
   if(e.key==="Escape"&&!document.querySelector("dialog[open]")){
+    const box=t&&t.matches&&t.matches(".chat-compose textarea[data-chat-id]")?inbox.find(y=>y.id===+t.dataset.chatId):null;
+    if(box&&box.editing!==undefined){e.preventDefault();cancelInboxEdit(box.id);return;}
     const activeSec=document.querySelector(".section.active");
     if(activeSec&&(activeSec.id==="s-inbox"||activeSec.id==="s-comments")){
       const kind=activeSec.id==="s-comments"?"comment":"dm";
@@ -3610,17 +5127,31 @@ window.addEventListener("resize",()=>{
 function saveInboxReply(id,kind,openAfter){
   const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!x||!ta)return;
   const reply=ta.value;
-  if(!hasVisible(reply))return toast("Write your reply first");
+  if(!hasVisible(reply)){ta.focus();return toast("Write your reply first");}
   if(charCount(preserveText(reply))>5000)return toast("Keep the reply within 5,000 characters. Nothing was saved."); /* Cycle 18 (490) */
   if(hasBadChars(reply))return toast("The reply contains hidden control characters. Paste plain text. Nothing was saved."); /* Cycle 36 (878) */
-  const before={reply:x.reply,status:x.status};
-  x.reply=preserveText(reply);x.status="replied";
-  if(!store.set("sm-inbox",inbox)){x.reply=before.reply;x.status=before.status;return;}
-  inboxOpen[kind==="comment"?"comment":"dm"]=x.id;
+  const before=JSON.parse(JSON.stringify(x));
+  /* A second reply is added under the first one. Only Edit changes a reply that is already saved. */
+  if(x.editing!==undefined){if(x.editing)x.draft=x.editing;else delete x.draft;delete x.editing;}
+  else{if(x.reply)x.earlier=[..._arr(x.earlier),{text:x.reply,at:x.reply_at||""}].slice(-20);delete x.draft;}
+  x.reply=preserveText(reply);x.reply_at=karachiDate();x.status="replied";
+  clearTimeout(inboxDraftTimer);inboxDraftTimer=null;
+  if(!store.set("sm-inbox",inbox)){Object.keys(x).forEach(k=>delete x[k]);Object.assign(x,before);return;}
+  kind=kind==="comment"?"comment":"dm";inboxOpen[kind]=x.id;
   renderInbox();renderNavCounts();
-  copyText(x.reply,"Reply saved and copied. Paste it on "+x.platform+".");
-  const link=openAfter?inboxLink(x.platform,kind):"";
-  if(link)window.open(link,"_blank","noopener,noreferrer");
+  const body=document.querySelector("#"+INBOX_PANES[kind].detail+" .chat-body");if(body)body.scrollTop=body.scrollHeight;
+  const link=openAfter?inboxLink(x.platform,kind):"",site=siteName(x.platform);
+  if(link)copyAndOpen(x.reply,link,"Reply saved and copied. Paste it on "+site+".");
+  else copyText(x.reply,"Reply saved and copied. Paste it on "+site+".");
+}
+/* Copies before the new tab takes the focus: the async clipboard refuses a page that is in the background. */
+function copyAndOpen(text,url,msg){
+  const ta=document.createElement("textarea"),back=document.activeElement;
+  ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();
+  let done=false;try{done=document.execCommand("copy");}catch(e){}
+  ta.remove();if(back&&back.focus)back.focus({preventScroll:true});
+  toast(done?msg:"The text could not be copied. Select it and copy it yourself.");
+  if(safeUrl(url))window.open(safeUrl(url),"_blank","noopener,noreferrer");
 }
 function renderInbox(){renderInboxPane("dm");renderInboxPane("comment");}
 function cycleInbox(id){
@@ -3666,9 +5197,11 @@ function delInbox(id){
   if(!store.set("sm-inbox",inbox)){inbox.splice(i,0,removed);return;}
   if(inboxOpen.dm===id)inboxOpen.dm=null;
   if(inboxOpen.comment===id)inboxOpen.comment=null;
-  preserveFocus(()=>{renderInbox();renderNavCounts();});
-  toast("Message deleted",()=>{inbox.splice(Math.min(i,inbox.length),0,removed);
-    if(store.set("sm-inbox",inbox)){renderInbox();renderNavCounts();}});
+  const kind=removed.kind==="comment"?"comment":"dm",was=inboxOpen[kind];
+  renderInbox();renderNavCounts();
+  (document.querySelector("#"+INBOX_PANES[kind].list+" .inbox-item.active")||document.querySelector("#"+INBOX_PANES[kind].list+" .inbox-item"))?.focus({preventScroll:true});
+  toast(kind==="comment"?"Comment deleted":"Message deleted",()=>{inbox.splice(Math.min(i,inbox.length),0,removed);
+    if(store.set("sm-inbox",inbox)){if(was==null)inboxOpen[kind]=removed.id;renderInbox();renderNavCounts();}});
 }
 
 // ---- Analytics: har platform ka card, tafseel, muqabla ----
@@ -3676,11 +5209,10 @@ function delInbox(id){
 // connect honay ke baad backend /api/analytics/refresh se ayega.
 let analyticsRange=30, analyticsPlatform="";
 const fmtNum=n=>Number(n||0).toLocaleString("en");
-function setAnalyticsRange(days){analyticsRange=days;
+function setAnalyticsRange(days){analyticsRange=days;anGrow=true;
   document.querySelectorAll(".an-range [data-range]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.range===days)));
   renderStats();}
-function selectAnalyticsPlatform(name){analyticsPlatform=analyticsPlatform===name?"":name;renderStats();
-  const d=document.getElementById("an-detail");if(d&&analyticsPlatform)d.scrollIntoView({behavior:"smooth",block:"nearest"});}
+function selectAnalyticsPlatform(name){analyticsPlatform=analyticsPlatform===name?"":name;renderStats();}
 function statsInRange(){
   if(!analyticsRange)return stats.slice();
   const today=karachiDate(); /* Cycle 21 (562) */
@@ -3711,212 +5243,516 @@ function sparkline(series,color){
   return `<svg class="spark" width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Followers chart, from ${fmtNum(vals[0])} to ${fmtNum(vals[vals.length-1])}"><polygon points="0,${h} ${pts} ${w},${h}" fill="${c}" opacity="0.14"/><polyline class="spark-line" points="${pts}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="${c}"/></svg>`;
 }
 
-/* ===== Analytics dashboard: trend, period comparison, insights, accounts, posting rhythm ===== */
-let actSummary="",analyticsMetric="",anSample=null;
+/* ===== Analytics dashboard: what changed, trend, posting activity, best posts, best time, client report ===== */
+let actSummary="",analyticsMetric="",anSample=null,anToday="",anGrow=true,anPlot=null;
+let anBestBy="result_reach",anResultId=0,anRestAll=false,anByHand=false,anTopAll=false,anHeatBy="posts",anCmpSort="followers";
 const AN_METRICS=[["followers","Followers"],["reach","Reach"],["engagement","Engagement"],["posts","Posts"]];
+const AN_MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const AN_DOW=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const AN_PARTS=[["Morning",5,11],["Midday",11,15],["Afternoon",15,19],["Evening",19,24],["Night",0,5]];
+const AN_STATES=[["posted","Posted"],["planned","Planned"],["late","Late, not marked posted"],["draft","Draft"]];
+const AN_RESULTS=[["result_reach","Reach"],["result_saves","Saves"],["result_clicks","Clicks"]];
 const anNorm=a=>String(a||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase();
-const anShort=n=>{n=Number(n)||0;const a=Math.abs(n);return a>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,"")+"M":a>=1e4?Math.round(n/1e3)+"K":a>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,"")+"K":String(Math.round(n));};
+const anDow=d=>(new Date(d+"T00:00:00Z").getUTCDay()+6)%7;
+const anGap=(a,b)=>Math.round((Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/864e5);
+const anDay=(d,year)=>+d.slice(8)+" "+AN_MON[+d.slice(5,7)-1]+(year||d.slice(0,4)!==(anToday||karachiDate()).slice(0,4)?" "+d.slice(0,4):"");
+const anSpan=(a,b)=>a===b?anDay(a):(a.slice(0,7)===b.slice(0,7)?String(+a.slice(8)):anDay(a))+" to "+anDay(b);
+const anShort=n=>{n=Number(n)||0;let i=0,x=Math.abs(n);const u=["","K","M","B","T"];
+  while(i<4&&(x>=1000||Math.round(x)>=1000)){x/=1000;i++;}
+  return (n<0?"-":"")+(i&&x<100?String(Math.round(x*10)/10):String(Math.round(x)))+u[i];};
+const anBig=n=>Math.abs(n)>=1e7?anShort(n):fmtNum(n);
 const anArrow=up=>'<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="'+(up?"M6 2.5 10 8.5H2z":"M6 9.5 2 3.5h8z")+'" fill="currentColor"/></svg>';
+const anTipAttr=(t,r,f)=>`data-tip="${esc(JSON.stringify({t,r,f:f||""}))}"`; /* r: [value, label, platform, state] */
+const anChip=(p,cls)=>`<i class="an-tile ${cls||"posted"}" aria-hidden="true">${platIcon(p)||esc(String(p||"?").slice(0,1))}</i>`;
+const anCap=(p,n)=>{const t=String(effectiveVariant(p)||p.text||"").replace(/\s+/g," ").trim();return t.length>n?sliceChars(t,n-1).trim()+"…":t;};
 function anSampleStats(){
   const t=karachiDate(),rows=[];
   [["Instagram","@yourbrand",[2100,2180,2290,2350,2480],[5200,6100,5800,7400,7900],[310,360,340,450,480]],
    ["LinkedIn Profile","",[860,880,905,930,960],[1400,1500,1900,1700,2100],[88,95,130,110,150]],
    ["YouTube","",[1240,1260,1310,1390,1450],[3100,2900,3800,4200,4600],[190,170,240,300,330]]].forEach(([pl,ac,f,r,e])=>f.forEach((v,i)=>
-    rows.push({id:"sample"+pl+i,platform:pl,account:ac,date:addDaysISO(t,-(4-i)*7+1),followers:v,reach:r[i],engagement:e[i],posts_count:3})));
+    rows.push({id:"sample"+pl+i,platform:pl,account:ac,date:addDaysISO(t,-(4-i)*7+1>0?0:-(4-i)*7),followers:v,reach:r[i],engagement:e[i],posts_count:3})));
   return rows;
 }
 const anUseSample=()=>stats.length===0&&anSample!==false;
 function toggleAnalyticsSample(){anSample=!anUseSample();analyticsPlatform="";renderStats();}
-function anGroups(){
+function anAllGroups(real){
   const m=new Map();
-  (anUseSample()?anSampleStats():stats).forEach(x=>{const k=x.platform+"|"+anNorm(x.account);let g=m.get(k);
+  (!real&&anUseSample()?anSampleStats():stats).forEach(x=>{const k=x.platform+"|"+anNorm(x.account);let g=m.get(k);
     if(!g){g={key:k,raw:x.platform+"|"+(x.account||""),platform:x.platform,account:x.account||"",rows:[]};m.set(k,g);}g.rows.push(x);});
   const all=[...m.values()];all.forEach(g=>g.rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0));
-  const named=new Set(all.filter(g=>g.account).map(g=>g.platform));
-  return all.filter(g=>g.account||!named.has(g.platform)); /* a platform-wide row steps aside once named accounts exist */
+  return all;
 }
-const anAsOf=(g,d)=>{let r=null;for(const x of g.rows){if(x.date<=d)r=x;else break;}return r;};
-function anTotalAt(groups,field,d){let s=0,seen=false;groups.forEach(g=>{const r=anAsOf(g,d);if(r){s+=Number(r[field])||0;seen=true;}});return seen?s:null;}
+function anGroups(real){
+  const all=anAllGroups(real),named=new Set(all.filter(g=>anNorm(g.account)).map(g=>g.platform));
+  return all.filter(g=>anNorm(g.account)||!named.has(g.platform)); /* a platform-wide row steps aside once named accounts exist */
+}
+/* Reach and engagement are saved as 0 when the field was left empty, so 0 means "not entered" and is never read as a drop */
+const AN_HAS={followers:()=>true,reach:r=>+r.reach>0,engagement:r=>+r.reach>0||+r.engagement>0};
+const anAsOf=(g,d,field)=>{const has=AN_HAS[field||"followers"];let r=null;for(const x of g.rows){if(x.date>d)break;if(has(x))r=x;}return r;};
+function anTotalAt(groups,field,d){let s=0,seen=false;groups.forEach(g=>{const r=anAsOf(g,d,field);if(r){s+=Number(r[field])||0;seen=true;}});return seen?s:null;}
+/* The record to compare with: the last one before the period, or the first one inside it for an account that started later */
+function anWas(g,field,before,now){
+  const old=before?anAsOf(g,before,field):null;if(old)return old;
+  const first=g.rows.find(AN_HAS[field]);return first&&first!==now?first:null;
+}
+/* Change of the same accounts on both sides, so adding an account is never shown as growth */
+function anChange(groups,field,today,before){
+  let cur=null,base=0,now=0,cmp=0,logged=0,late=0;
+  groups.forEach(g=>{const r=anAsOf(g,today,field);if(!r)return;cur=(cur||0)+(+r[field]||0);
+    if(!before||r.date>before)logged++;
+    const w=anWas(g,field,before,r);if(!w)return;
+    cmp++;base+=+w[field]||0;now+=+r[field]||0;if(before&&w.date>before)late++;});
+  return {cur,diff:cmp&&logged?now-base:null,pct:cmp&&logged&&base>0?Math.round(Math.abs(now-base)/base*1000)/10:null,cmp,logged,late};
+}
+function anRate(groups,today,before){
+  let e=0,r=0,e0=0,r0=0,e1=0,r1=0,logged=0;
+  groups.forEach(g=>{const n=anAsOf(g,today,"reach");if(!n)return;e+=+n.engagement||0;r+=+n.reach;if(!before||n.date>before)logged++;
+    const w=anWas(g,"reach",before,n);if(!w)return;e0+=+w.engagement||0;r0+=+w.reach;e1+=+n.engagement||0;r1+=+n.reach;});
+  const pc=(a,b)=>Math.round(a/b*1000)/10;
+  return {cur:r?pc(e,r):null,diff:r0&&r1&&logged?Math.round((e1/r1-e0/r0)*1000)/10:null,logged};
+}
+/* Points are real record dates. The line enters the plot from the record before the period; that first point carries no dot. */
 function anSeries(groups,field,from,to){
-  const dates=new Set();groups.forEach(g=>g.rows.forEach(r=>{if(r.date>=(from||"0000-00-00")&&r.date<=to)dates.add(r.date);}));
-  const ds=[...dates].sort();if(!ds.length)return [];
+  const has=AN_HAS[field],dates=new Set();groups.forEach(g=>g.rows.forEach(r=>{if(r.date<=to&&has(r))dates.add(r.date);}));
+  const all=[...dates].sort(),ds=from?all.filter(d=>d>=from):all;if(!ds.length)return [];
   let pts=ds.map(d=>({d,v:anTotalAt(groups,field,d)||0}));
-  if(from&&ds[0]>from){const b=anTotalAt(groups,field,from);if(b!==null)pts.unshift({d:from,v:b});}
-  if(pts.length>60){const step=Math.ceil(pts.length/60);pts=pts.filter((_,i)=>i%step===0||i===pts.length-1);}
+  if(pts.length>60){const step=Math.ceil(pts.length/60);pts=pts.filter((_,i)=>(pts.length-1-i)%step===0);}
+  const old=from?all.filter(d=>d<from).pop():"";
+  if(old&&ds[0]>from){const v=anTotalAt(groups,field,old)||0;pts.unshift({d:from,v:v+(pts[0].v-v)*anGap(old,from)/anGap(old,pts[0].d),edge:true});}
   return pts;
+}
+function anScope(groups){
+  if(!analyticsPlatform)return null;
+  const at=analyticsPlatform.indexOf("|"),platform=at<0?analyticsPlatform:analyticsPlatform.slice(0,at),name=at<0?"*":analyticsPlatform.slice(at+1),all=name==="*";
+  return {platform,account:all?"":name,label:platform+(all||!name?"":" "+name),groups:groups.filter(g=>g.platform===platform&&(all||anNorm(g.account)===anNorm(name)))};
+}
+/* A post without an account belongs to the platform's only account, or to its default one */
+function anPostIn(p,scope,groups){
+  if(!scope)return true;if(p.platform!==scope.platform)return false;if(!anNorm(scope.account))return true;
+  if(anNorm(p.account))return anNorm(p.account)===anNorm(scope.account);
+  return groups.filter(g=>g.platform===scope.platform).length<2||anNorm(defaultAccountFor(scope.platform))===anNorm(scope.account);
+}
+const anState=p=>p.status==="posted"?"posted":p.status==="draft"?"draft":p.date<anToday||(p.date===anToday&&isOverduePost(p))?"late":"planned";
+/* Comments saved in the app that asked for the message of a post with Comment to DM */
+function anDmAsks(scope,groups,from,to){
+  const parts=window.OmniPostParts,rules=posts.filter(p=>p.dm&&anPostIn(p,scope,groups));if(!rules.length||!parts)return null;
+  const of=(x,p)=>{if(x.post_id)return String(x.post_id)===String(p.id)||String(x.post_id)===String(p.server_id);
+    const cut=searchFold(String(x.post||"").replace(/(\.{3}|…)\s*$/,"")).trim();return cut?searchFold(p.text).startsWith(cut):p.dm.match!=="any";};
+  return inbox.filter(x=>x.kind==="comment"&&x.received_at).filter(x=>{const d=String(x.received_at).slice(0,10);
+    return (!from||d>=from)&&d<=to&&rules.some(p=>p.platform===x.platform&&of(x,p)&&parts.matches(p.dm,x.message));}).length;
+}
+function anContext(real){
+  const today=anToday=karachiDate(),days=analyticsRange||0,start=days?addDaysISO(today,-(days-1)):"",before=days?addDaysISO(today,-days):"",prevFrom=days?addDaysISO(today,-(2*days-1)):"";
+  const all=anGroups(real),scope=anScope(all),groups=scope?scope.groups:all,mine=posts.filter(p=>anPostIn(p,scope,all));
+  const done=mine.filter(p=>p.status==="posted"&&p.date&&(!start||p.date>=start)&&p.date<=today);
+  const prevDone=days?mine.filter(p=>p.status==="posted"&&p.date&&p.date>=prevFrom&&p.date<=before).length:0;
+  const first=[...mine.filter(p=>p.date&&p.date<=today).map(p=>p.date),...groups.map(g=>g.rows[0].date)].sort()[0]||today;
+  return {today,days,start,before,all,scope,groups,mine,done,prevDone,first,sample:!real&&anUseSample(),
+    period:(start?anDay(start):anDay(first))+" to "+anDay(today,true),
+    fol:anChange(groups,"followers",today,before),reach:anChange(groups,"reach",today,before),eng:anChange(groups,"engagement",today,before),rate:anRate(groups,today,before),
+    dm:anDmAsks(scope,all,start,today),dmPrev:days?anDmAsks(scope,all,prevFrom,before):null};
+}
+/* What changed, in one sentence. Demo numbers never enter it. */
+function anSentence(c){
+  const n=c.done.length,you=[];
+  if(n||c.prevDone)you.push("published "+plural(n,"post","posts")+(c.days?" ("+c.prevDone+" in the "+c.days+" days before)":""));
+  if(!c.sample&&c.fol.diff!==null)you.push(c.fol.diff?(c.fol.diff>0?"gained ":"lost ")+fmtNum(Math.abs(c.fol.diff))+(Math.abs(c.fol.diff)===1?" follower":" followers"):"kept the same number of followers");
+  const r=c.reach,reach=!c.sample&&r.diff!==null&&r.pct!==null?(r.diff?"weekly reach went "+(r.diff>0?"up":"down")+" by "+r.pct+"%":"weekly reach stayed the same"):"";
+  const when=c.days?"In the last "+c.days+" days":"Since "+anDay(c.first);
+  let s=you.length?when+" you "+you.join(reach?", ":" and ")+(reach?(you.length>1?",":"")+" and your "+reach:""):reach?when+" your "+reach:!c.sample&&c.fol.logged?when+" you logged your first account numbers":c.days?"Nothing was published or logged in the last "+c.days+" days":"Nothing is published or logged yet";
+  return (c.scope?c.scope.label+": "+s.charAt(0).toLowerCase()+s.slice(1):s)+".";
+}
+function anDelta(diff,pct,word,unit){
+  if(!diff)return '<span class="an-delta"><span>No change</span> '+esc(word)+"</span>";
+  return '<span class="an-delta '+(diff>0?"up":"down")+'"><b>'+anArrow(diff>0)+(diff>0?"+":"-")+(unit?Math.abs(diff)+" "+unit:anBig(Math.abs(diff)))+(pct?" ("+pct+"%)":"")+"</b> "+esc(word)+"</span>";
 }
 function anMini(vals){
   if(vals.length<2)return "";
-  const w=96,h=28,max=Math.max(...vals),min=Math.min(...vals),span=(max-min)||1;
-  const pts=vals.map((v,i)=>Math.round(i/(vals.length-1)*w)+","+(h-3-Math.round((v-min)/span*(h-6)))).join(" ");
-  return '<svg class="ad-mini" viewBox="0 0 '+w+" "+h+'" width="'+w+'" height="'+h+'" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  const w=96,h=32,max=Math.max(...vals),min=Math.min(...vals),span=max-min,Y=v=>span?Math.round((h-6-(v-min)/span*(h-12))*10)/10:h/2;
+  const pts=vals.map((v,i)=>[Math.round((4+i/(vals.length-1)*(w-10))*10)/10,Y(v)]),last=pts[pts.length-1];
+  return `<svg class="an-mini" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts.map(p=>p.join(",")).join(" ")}"/><circle cx="${last[0]}" cy="${last[1]}" r="4"/></svg>`;
 }
-function anDelta(cur,prev,label,unit){
-  if(cur===null||prev===null||prev===undefined)return '<span class="ad-delta flat">No earlier record to compare</span>';
-  const diff=cur-prev;if(diff===0)return '<span class="ad-delta flat">No change '+label+"</span>";
-  const pct=unit==="pp"?"":(prev>0?" · "+(Math.round(Math.abs(diff)/prev*1000)/10)+"%":"");
-  const txt=unit==="pp"?(Math.round(Math.abs(diff)*10)/10)+" pts":fmtNum(Math.abs(diff));
-  return '<span class="ad-delta '+(diff>0?"up":"down")+'">'+anArrow(diff>0)+"<span>"+(diff>0?"+":"-")+txt+pct+" "+label+"</span></span>";
+const anNice=v=>{const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p;};
+function anTicks(lo,hi){
+  const pad=hi>lo?(hi-lo)*.08:Math.max(1,hi*.05),step=Math.max(1,anNice((hi-lo+2*pad)/4)),y0=Math.max(0,Math.floor((lo-pad)/step)*step),out=[];
+  for(let v=y0;out.length<8;v+=step){out.push(v);if(v>=hi)break;}
+  const max=out[out.length-1],unit=max>=1e12?[1e12,"T"]:max>=1e9?[1e9,"B"]:max>=1e6?[1e6,"M"]:max>=1e5?[1e3,"K"]:null,dec=unit?Math.max(0,Math.min(3,-Math.floor(Math.log10(step/unit[0])+1e-9))):0;
+  return {ticks:out,label:v=>unit&&v?(v/unit[0]).toFixed(dec)+unit[1]:fmtNum(v)};
 }
-function anLine(pts,metric){
-  const bw=(document.getElementById("an-dash")||{}).clientWidth||0;
-  const W=window.innerWidth<=900&&bw?Math.max(280,bw-40):640,H=window.innerWidth<=560?200:220,L=40,R=12,T=14,B=26;
-  if(!pts.length)return "";
-  const vs=pts.map(p=>p.v),lo=Math.min(...vs),hi=Math.max(...vs),pad=(hi-lo)*.2||Math.max(1,hi*.1);
-  const niceStep=v=>{const p=Math.pow(10,Math.floor(Math.log10(v||1))),f=v/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p;};
-  const stp=niceStep(((hi+pad)-Math.max(0,lo-pad))/3||1),y0=Math.max(0,Math.floor(Math.max(0,lo-pad)/stp)*stp),y1=Math.max(y0+stp*3,Math.ceil((hi+pad)/stp)*stp);
-  const t0=Date.parse(pts[0].d),t1=Date.parse(pts[pts.length-1].d),dt=(t1-t0)||1;
-  const X=p=>pts.length===1?(L+(W-L-R)/2):Math.round(L+(Date.parse(p.d)-t0)/dt*(W-L-R));
-  const Y=v=>Math.round(T+(1-(v-y0)/((y1-y0)||1))*(H-T-B));
-  let grid="";for(let i=0;i<=3;i++){const v=y0+(y1-y0)*i/3,y=Y(v);grid+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" class="ad-grid"/><text x="'+(L-8)+'" y="'+(y+4)+'" class="ad-ax" text-anchor="end">'+anShort(v)+"</text>";}
-  const xs=[0,Math.floor((pts.length-1)/2),pts.length-1].filter((v,i,a)=>a.indexOf(v)===i);
-  const xl=xs.map(i=>'<text x="'+X(pts[i])+'" y="'+(H-6)+'" class="ad-ax" text-anchor="'+(i===0&&pts.length>1?"start":i===pts.length-1&&pts.length>1?"end":"middle")+'">'+esc(pts[i].d.slice(5))+"</text>").join("");
-  const line=pts.map((p,i)=>(i?"L":"M")+X(p)+","+Y(p.v)).join(" ");
-  const area=pts.length>1?line+" L"+X(pts[pts.length-1])+","+(H-B)+" L"+X(pts[0])+","+(H-B)+"Z":"";
-  const dots=pts.map((p,i)=>'<circle cx="'+X(p)+'" cy="'+Y(p.v)+'" r="'+(i===pts.length-1?4.5:pts.length<=24?3:2)+'" class="ad-dot'+(i===pts.length-1?" last":"")+'"><title>'+esc(p.d)+": "+fmtNum(p.v)+"</title></circle>").join("");
-  return '<svg class="ad-line" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="'+esc(metric)+" from "+fmtNum(vs[0])+" on "+esc(pts[0].d)+" to "+fmtNum(vs[vs.length-1])+" on "+esc(pts[pts.length-1].d)+'">'+grid+(area?'<path d="'+area+'" class="ad-area"/>':"")+(pts.length>1?'<path d="'+line+'" class="ad-path"/>':"")+dots+xl+"</svg>";
+function anLineSVG(P,W,H,still){
+  const pts=P.pts,vs=pts.map(p=>p.v),lo=Math.min(...vs),hi=Math.max(...vs),{ticks,label}=anTicks(lo,hi),y0=ticks[0],y1=ticks[ticks.length-1];
+  const L=Math.max(...ticks.map(t=>label(t).length))*6.6+14,R=14,T=12,B=30,t0=P.from,span=Math.max(0,anGap(P.from,P.to));
+  const X=d=>span?Math.round((L+anGap(t0,d)/span*(W-L-R))*10)/10:Math.round(L+(W-L-R)/2),Y=v=>Math.round((T+(1-(v-y0)/(y1-y0))*(H-T-B))*10)/10;
+  const grid=ticks.map(v=>`<line class="an-gl${v===y0?" base":""}" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="an-ax" x="${L-8}" y="${Y(v)+4}" text-anchor="end">${label(v)}</text>`).join("");
+  const n=span?Math.min(span,Math.max(2,Math.min(6,Math.floor((W-L-R)/96)))):0;
+  let xs="";for(let i=0;i<=n;i++){const d=addDaysISO(t0,Math.round(span*i/(n||1)));xs+=`<text class="an-ax" x="${X(d)}" y="${H-8}" text-anchor="${!n?"middle":i===0?"start":i===n?"end":"middle"}">${esc(anDay(d))}</text>`;}
+  const path=pts.map((p,i)=>(i?"L":"M")+X(p.d)+","+Y(p.v)).join(""),end=pts[pts.length-1],real=pts.filter(p=>!p.edge),few=real.length<=16;
+  const area=pts.length>1?`<path class="an-area" d="${path}L${X(end.d)},${H-B}L${X(pts[0].d)},${H-B}Z"/><path class="an-line" d="${path}"/>`:"";
+  const marks=real.map((p,i)=>{const x=X(p.d),y=Y(p.v),a=i?(X(real[i-1].d)+x)/2:L,b=i<real.length-1?(X(real[i+1].d)+x)/2:W-R,last=i===real.length-1;
+    const dot=`<circle class="an-dot${last?" last":few?"":" quiet"}" cx="${x}" cy="${y}" r="${last?5:4}" data-at/>`;
+    if(still)return dot;
+    const was=real[i-1],rows=[[fmtNum(p.v),P.label]];if(was)rows.push([(p.v>=was.v?"+":"-")+fmtNum(Math.abs(p.v-was.v)),"since "+anDay(was.d)]);
+    const parts=P.groups.length>1?P.groups.map(g=>[g,anAsOf(g,p.d,P.field)]).filter(r=>r[1]).sort((m,o)=>o[1][P.field]-m[1][P.field]):[];
+    parts.slice(0,5).forEach(([g,r])=>rows.push([fmtNum(r[P.field]),g.account||g.platform,g.platform]));
+    return `<g class="an-pt" tabindex="${last?0:-1}" role="img" aria-label="${esc(anDay(p.d,true)+": "+fmtNum(p.v)+" "+P.label.toLowerCase())}" ${anTipAttr(AN_DOW[anDow(p.d)]+", "+anDay(p.d),rows,parts.length>5?"and "+plural(parts.length-5,"more account","more accounts"):"")}><rect x="${a}" y="${T}" width="${Math.max(1,b-a)}" height="${H-T-B}"/><line class="an-cross" x1="${x}" x2="${x}" y1="${T}" y2="${H-B}"/>${dot}</g>`;}).join("");
+  return `<svg class="an-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="${still?"img":"group"}" aria-label="${esc(P.label+", "+(real.length>1?"from "+fmtNum(real[0].v)+" on "+anDay(real[0].d)+" to ":"")+fmtNum(end.v)+" on "+anDay(end.d))}">${grid}${xs}${area}${still?marks:`<g data-rove="1">${marks}</g>`}</svg>`;
 }
-function setAnalyticsMetric(m){analyticsMetric=m;renderStats();}
+/* Drawn after the panel is in the page, at its real width, so the text is never stretched */
+function anPaintLine(){
+  const el=document.getElementById("an-plot");if(!el||!anPlot)return;
+  const w=el.clientWidth;if(!w&&el.childElementCount)return;
+  el.innerHTML=anLineSVG(anPlot,Math.max(260,w||640),w&&w<520?220:320);
+}
+const anListTable=(sum,head,rows)=>rows.length?`<details class="ad-data an-list"><summary>${sum}</summary><div class="an-listwrap"><table><thead><tr>${head.map((h,i)=>`<th${i?' class="num"':""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>"<tr>"+r.map((v,i)=>i?`<td class="num">${v}</td>`:`<th scope="row">${v}</th>`).join("")+"</tr>").join("")}</tbody></table></div></details>`:"";
+/* Columns: posts per day, week, month or year, whichever fits the length of the period */
+function anBuckets(list,from,to){
+  const n=anGap(from,to)+1,unit=n<=16?"day":n<=190?"week":n<=1100?"month":"year",out=[];
+  let d=unit==="day"?from:unit==="week"?addDaysISO(from,-anDow(from)):unit==="month"?from.slice(0,8)+"01":from.slice(0,5)+"01-01";
+  while(d&&d<=to&&out.length<60){const next=unit==="day"?addDaysISO(d,1):unit==="week"?addDaysISO(d,7):unit==="month"?addDaysISO(d.slice(0,8)+"28",4).slice(0,8)+"01":(+d.slice(0,4)+1)+"-01-01";
+    const last=addDaysISO(next,-1);out.push({from:d<from?from:d,to:last>to?to:last,start:d,posts:[],
+      label:unit==="year"?d.slice(0,4):unit==="month"?AN_MON[+d.slice(5,7)-1]+(d.slice(5,7)==="01"||!out.length?" "+d.slice(2,4):""):String(+(d<from?from:d).slice(8)),sub:unit==="day"?AN_DOW[anDow(d)].slice(0,3):unit==="week"?AN_MON[+(d<from?from:d).slice(5,7)-1]:""});d=next;}
+  let i=0;list.filter(p=>p.date>=from&&p.date<=to).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{while(i<out.length-1&&p.date>out[i].to)i++;out[i].posts.push(p);});
+  return {unit,list:out};
+}
+const anCount=ps=>{const n={posted:0,planned:0,late:0,draft:0};ps.forEach(p=>n[anState(p)]++);return n;};
+const anSay=n=>AN_STATES.filter(s=>n[s[0]]).map(s=>n[s[0]]+" "+s[1].toLowerCase()).join(", ");
+const anStateTile=st=>`<i class="an-tile ${st}" aria-hidden="true"></i>`;
+const anLegend=n=>`<ul class="an-legend">${AN_STATES.filter(s=>n[s[0]]||s[0]==="posted"||s[0]==="planned").map(s=>`<li>${anStateTile(s[0])}<b>${fmtNum(n[s[0]])}</b> ${s[1]}</li>`).join("")}</ul>`;
+function anColumns(list,from,to,width){
+  const {unit,list:bs}=anBuckets(list,from,to),{ticks,label}=anTicks(0,Math.max(1,...bs.map(b=>b.posts.length))),top=ticks[ticks.length-1];
+  const every=Math.ceil(bs.length/Math.max(3,Math.floor((width||640)/(unit==="month"?46:30)))),caps=bs.length<=20;
+  const cols=bs.map((b,i)=>{const n=anCount(b.posts),t=b.posts.length,now=b.from<=anToday&&b.to>=anToday,title=unit==="day"?AN_DOW[anDow(b.from)]+", "+anDay(b.from):unit==="month"?AN_MON[+b.start.slice(5,7)-1]+" "+b.start.slice(0,4):unit==="year"?b.start.slice(0,4):anSpan(b.from,b.to);
+    const rows=AN_STATES.filter(s=>n[s[0]]).map(s=>[n[s[0]],s[1],"",s[0]]);
+    return `<button type="button" class="an-col${now?" now":""}" tabindex="${now||(i===bs.length-1&&!bs.some(x=>x.from<=anToday&&x.to>=anToday))?0:-1}" data-an="${unit==="day"?"day":"cal"}" data-v="${b.from}" data-n="${t}" aria-label="${esc(title+(now?", now":"")+": "+(anSay(n)||"no posts"))}" ${anTipAttr(title,rows.length?rows:[["0","posts"]],unit==="day"?(t?"Press to open this day in the queue":""):"Press to open this month in the calendar")}><span class="an-col-p">${t?`<span class="an-col-s" data-dyn="height:${t/top*100}%">${caps?`<b>${t}</b>`:""}${["draft","planned","late","posted"].filter(s=>n[s]).map(s=>`<i class="${s}" data-dyn="flex-grow:${n[s]}"></i>`).join("")}</span>`:""}</span><span class="an-col-l">${i%every===0||now?`<b>${b.label}</b>${b.sub&&(unit==="day"||i===0||now||b.start.slice(5,7)!==bs[i-1].start.slice(5,7)||every>1)?b.sub:""}`:""}</span></button>`;}).join("");
+  return `<div class="an-cols"><div class="an-cols-y" aria-hidden="true">${ticks.slice().reverse().map(t=>`<span>${label(t)}</span>`).join("")}</div><div class="an-cols-p" data-dyn="--n:${ticks.length-1}" role="group" aria-label="Posts per ${unit}" data-rove="1">${cols}</div></div>`+
+    anListTable("View these numbers as a list",[unit.charAt(0).toUpperCase()+unit.slice(1),...AN_STATES.map(s=>s[1].split(",")[0])],bs.filter(b=>b.posts.length).map(b=>{const n=anCount(b.posts);return [unit==="day"?anDay(b.from):anSpan(b.from,b.to),...AN_STATES.map(s=>n[s[0]])];}));
+}
+/* One tile per post, one column per day, grouped in weeks. Weeks sit side by side on a wide panel and stack on a narrow one. */
+function anTimeline(list,from,to){
+  const byDay=new Map();list.forEach(p=>{if(!byDay.has(p.date))byDay.set(p.date,[]);byDay.get(p.date).push(p);});
+  const max=Math.max(3,Math.min(5,...[Math.max(...[...byDay.values()].map(v=>v.length),0)])),weeks=[];
+  for(let w=addDaysISO(from,-anDow(from));w&&w<=to;w=addDaysISO(w,7)){let total=0;
+    const days=AN_DOW.map((name,i)=>{const d=addDaysISO(w,i);if(d<from||d>to)return `<span class="an-day out" aria-hidden="true"><span class="an-stack"></span><span class="an-dn">${+d.slice(8)}</span></span>`;
+      const ps=(byDay.get(d)||[]).sort((a,b)=>(a.time||"")<(b.time||"")?-1:1),now=d===anToday,past=d<anToday,cut=ps.length>max?max-1:ps.length;total+=ps.length;
+      const rows=ps.slice(0,6).map(p=>[clockText(p.time)||"No time",AN_STATES.find(s=>s[0]===anState(p))[1].split(",")[0]+": "+anCap(p,44),p.platform,anState(p)]);
+      const foot=ps.length?(ps.length>6?"and "+(ps.length-6)+" more. ":"")+"Press to open this day in the queue":past?"No posts":"Press to write a post for this day";
+      return `<button type="button" class="an-day${now?" now":past?" past":""}" tabindex="${now?0:-1}"${now?' aria-current="date"':""} data-an="day" data-v="${d}" data-n="${ps.length}" aria-label="${esc(name+" "+anDay(d)+(now?", today":"")+": "+(ps.length?anSay(anCount(ps))+". "+ps.slice(0,4).map(p=>p.platform+(p.time?" at "+p.time:"")).join(", "):"no posts"))}" ${anTipAttr(name+", "+anDay(d)+(now?", today":""),rows,foot)}><span class="an-stack">${ps.slice(0,cut).map(p=>anChip(p.platform,anState(p))).join("")}${cut<ps.length?`<b class="an-plus">+${ps.length-cut}</b>`:""}</span><span class="an-dn">${+d.slice(8)}</span></button>`;}).join("");
+    const a=w<from?from:w,b=addDaysISO(w,6)>to?to:addDaysISO(w,6);
+    weeks.push(`<div class="an-wk"><div class="an-wk-d">${days}</div><div class="an-wk-l"><b>${anSpan(a,b)}</b><span>${total?plural(total,"post","posts"):"No posts"}</span></div></div>`);}
+  return `<div class="an-weeks" data-dyn="--an-rows:${max}" role="group" aria-label="Posts by day" data-rove="7"><div class="an-wk-h" aria-hidden="true">${AN_DOW.map(n=>`<span>${n.slice(0,3)}</span>`).join("")}</div>${weeks.join("")}</div>`+
+    anListTable("View these numbers as a list",["Day",...AN_STATES.map(s=>s[1].split(",")[0])],[...byDay.keys()].sort().map(d=>{const n=anCount(byDay.get(d));return [anDay(d),...AN_STATES.map(s=>n[s[0]])];}));
+}
+function anActivity(c,width){
+  const first=c.mine.filter(p=>p.date).map(p=>p.date).sort()[0]||c.today,from=c.start||(first<c.today?first:c.today),ahead=addDaysISO(c.today,6),to=addDaysISO(ahead,6-anDow(ahead));
+  const inView=c.mine.filter(p=>p.date&&p.date>=from&&p.date<=to),most=Math.max(0,...Object.values(inView.reduce((m,p)=>{m[p.date]=(m[p.date]||0)+1;return m;},{})));
+  const later=c.mine.filter(p=>p.date>to&&p.status!=="posted").length,noDate=c.mine.filter(p=>!p.date&&p.status!=="posted").length;
+  const span=c.days||Math.max(7,anGap(first,c.today)+1),perWeek=Math.round(c.done.length/(span/7)*10)/10,tiles=anGap(from,to)<56&&most<=8;
+  /* the platform list always shows every platform, so a second press can move the filter */
+  const by={};posts.filter(p=>p.date&&p.date>=from&&p.date<=to&&p.status!=="draft").forEach(p=>{(by[p.platform]=by[p.platform]||{posted:0,planned:0,late:0})[anState(p)]++;});
+  const plats=Object.entries(by).map(([n,x])=>({n,x,t:x.posted+x.planned+x.late})).sort((a,b)=>b.t-a.t),sum=plats.reduce((s,p)=>s+p.t,0),maxP=plats.length?plats[0].t:1,on=c.scope?c.scope.platform:"";
+  const bars=plats.length?`<div class="an-plats"><h4>By platform <span>${plural(sum,"post","posts")}, drafts not counted. Press one to see only that platform.</span></h4><div class="an-plat-g">${plats.map(({n,x,t})=>{const pc=Math.round(t/sum*100);
+    return `<button type="button" class="an-plat" aria-pressed="${on===n}" data-an="scope" data-v="${esc(n)}|*" data-fkey="an-plat-${esc(n)}" aria-label="${esc(n+": "+plural(t,"post","posts")+", "+pc+"% of all. "+anSay({...x,draft:0}))}" ${anTipAttr(n,AN_STATES.slice(0,3).filter(s=>x[s[0]]).map(s=>[x[s[0]],s[1],"",s[0]]),pc+"% of the posts in this view")}>${anChip(n,"pl")}<span class="an-plat-n">${esc(n)}</span><span class="an-bar" data-dyn="width:${t/maxP*100}%">${["posted","late","planned"].filter(s=>x[s]).map(s=>`<i class="${s}" data-dyn="flex-grow:${x[s]}"></i>`).join("")}</span><span class="an-plat-v"><b>${fmtNum(t)}</b> ${pc}%</span></button>`;}).join("")}</div></div>`:"";
+  const notes=[later?plural(later,"post is","posts are")+" planned after "+anDay(to)+".":"",noDate?plural(noDate,"post has","posts have")+" no date yet.":""].filter(Boolean).join(" ");
+  return `<section class="panel an-act"><div class="an-h"><div><h3 class="ad-ct">Posting activity</h3><p class="ad-cs">${anSpan(from,to)}. ${c.done.length?perWeek+" posted a week on average.":"Nothing marked posted in this period."}</p></div>${anLegend(anCount(inView))}</div>${
+    inView.length?(tiles?anTimeline(inView,from,to):anColumns(inView,from,to,width)):`<p class="ad-none">No dated posts here${c.scope?" for "+esc(c.scope.label):""} yet. Give a post a date and it shows on its day.<span class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["composer"]'>Write a post</button></span></p>`}${notes?`<p class="an-note">${notes} <button type="button" class="plain" data-an="${later?"cal":"queue"}" data-v="${later?addDaysISO(to,1):""}">${later?"Open the calendar":"Open the queue"}</button></p>`:""}${bars}</section>`;
+}
+/* Best posts. Numbers of a connected account come from the server; typing them in is the second way and stays folded until asked for. */
+function anBestPosts(c){
+  const has=p=>p.result_reach||p.result_saves||p.result_clicks,name=AN_RESULTS.find(r=>r[0]===anBestBy)[1];
+  const ranked=c.done.filter(p=>p[anBestBy]>0).sort((a,b)=>b[anBestBy]-a[anBestBy]),top=ranked.slice(0,anTopAll?50:5),max=top.length?top[0][anBestBy]:1;
+  const rest=c.done.filter(p=>!has(p)).sort((a,b)=>a.date<b.date?1:-1),show=anRestAll?rest.slice(0,50):rest.slice(0,5),withR=c.done.length-rest.length;
+  const form=p=>`<form class="an-res" data-an-form="${numId(p.id)}">${AN_RESULTS.map(([k,l])=>`<label>${l}<input type="text" inputmode="numeric" autocomplete="off" name="${k}" value="${p[k]||""}" placeholder="0"></label>`).join("")}<span class="an-res-a"><button type="submit" class="btn small">Save</button><button type="button" class="ghost small" data-an="result" data-v="0">Cancel</button></span><p class="an-err" role="alert" hidden></p></form>`;
+  const who=p=>`<span class="an-post-t"><span>${esc(anCap(p,90))}</span><small>${esc(p.platform)}, ${anDay(p.date)}</small></span>`;
+  const row=(p,need)=>{const open=anResultId===p.id;return `<li class="an-post${open?" open":""}">${anChip(p.platform,"pl")}${who(p)}${need?"":`<span class="an-post-b" tabindex="0" role="img" aria-label="${esc(AN_RESULTS.map(([k,l])=>l+" "+fmtNum(p[k])).join(", "))}" ${anTipAttr(anCap(p,60),AN_RESULTS.map(([k,l])=>[p[k]?fmtNum(p[k]):"0",l]),p.platform+", "+anDay(p.date)+(p.time?" at "+p.time:""))}><span class="an-bar"><i class="posted" data-dyn="width:${p[anBestBy]/max*100}%"></i></span><b>${anBig(p[anBestBy])}</b></span>`}${open?"":`<button type="button" class="plain" data-an="result" data-v="${numId(p.id)}" data-fkey="an-res-${numId(p.id)}" aria-label="${need?"Add":"Edit"} results of ${esc(p.platform)} post from ${anDay(p.date)}">${need?"Add":"Edit"}</button>`}${open?form(p):""}</li>`;};
+  const byHand=anByHand||rest.some(p=>p.id===anResultId),online=!!(typeof backend!=="undefined"&&backend.token);
+  const hand=rest.length?`<button type="button" class="an-fold" aria-expanded="${byHand}" aria-controls="an-rest" data-an="byhand" data-fkey="an-byhand"><span>${withR?plural(rest.length,"posted post has","posted posts have")+" no results":"Type results in yourself"}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div id="an-rest"${byHand?"":" hidden"}><ul class="an-posts">${show.map(p=>row(p,true)).join("")}</ul>${rest.length>5?`<button type="button" class="plain" data-an="restall" data-fkey="an-restall">${anRestAll?"Show fewer":rest.length>50?"Show the newest 50":"Show all "+rest.length}</button>`:""}</div>`:"";
+  const none=!c.done.length?`<p class="ad-none">No post is marked Posted ${c.days?"in this period":"yet"}. ${c.scope?"Try all accounts or a longer period.":"Mark a post as Posted in the queue and rank it here."}<span class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["queue"]'>Open the queue</button></span></p>`
+    :withR?`<p class="an-note">No post has ${name.toLowerCase()} yet. Pick another number.</p>`
+    :`<div class="an-auto"><b>No results yet</b><p>${online?"Reach, saves and clicks come in by themselves for posts of a connected account.":"Connect an account and OmniSocial reads reach, saves and clicks of its posts for you."}</p><button type="button" class="btn small" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect an account</button></div>`;
+  return `<section class="panel an-best"><div class="an-h"><div><h3 class="ad-ct">What worked best</h3><p class="ad-cs">${withR?"Posted posts with results, by "+name.toLowerCase():"Your posts, ranked by reach, saves or clicks"}</p></div>${withR?`<div class="an-seg" role="group" aria-label="Rank posts by">${AN_RESULTS.map(([k,l])=>`<button type="button" aria-pressed="${k===anBestBy}" data-an="best" data-v="${k}" data-fkey="an-best-${k}">${l}</button>`).join("")}</div>`:""}</div>${
+    top.length?`<ol class="an-posts">${top.map(p=>row(p)).join("")}</ol>${ranked.length>5?`<button type="button" class="plain" data-an="topall" data-fkey="an-topall">${anTopAll?"Show the best 5":"Show "+(ranked.length>50?"the best 50":"all "+ranked.length)}</button>`:""}`:none}${hand}</section>`;
+}
+/* Best time: every post is measured against the usual reach of its own platform, so a big account does not win for its hour */
+function anBestTime(c){
+  const key=p=>p.platform+"|"+anNorm(p.account),part=p=>{const h=parseInt(String(p.time).slice(0,2),10);return AN_PARTS.findIndex(x=>h>=x[1]&&h<x[2]);};
+  const list=c.mine.filter(p=>p.status==="posted"&&p.date&&p.time&&p.result_reach>0&&part(p)>=0),sum=new Map();
+  list.forEach(p=>{const s=sum.get(key(p))||[0,0];s[0]+=p.result_reach;s[1]++;sum.set(key(p),s);});
+  const use=list.filter(p=>sum.get(key(p))[1]>1),need=6,lift=p=>p.result_reach/(sum.get(key(p))[0]/sum.get(key(p))[1]);
+  const pick=of=>{const m=new Map();use.forEach(p=>{const k=of(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p);});
+    const r=[...m].filter(x=>x[1].length>1).map(([k,ps])=>({k,n:ps.length,x:ps.reduce((s,p)=>s+lift(p),0)/ps.length})).sort((a,b)=>b.x-a.x);return r.length>1&&r[0].x>=1.05?r[0]:null;};
+  return {use,need,part,lift,enough:use.length>=need,time:use.length>=need?pick(part):null,day:use.length>=need?pick(p=>anDow(p.date)):null,cells:list};
+}
+function anRhythm(c){
+  const bt=anBestTime(c),byRes=anHeatBy==="results"&&bt.cells.length>0,cells=AN_DOW.map(()=>AN_PARTS.map(()=>[]));
+  (byRes?bt.cells:c.mine.filter(p=>p.status!=="draft"&&p.date&&p.time&&(!c.start||p.date>=c.start))).forEach(p=>{const i=bt.part(p);if(i>=0)cells[anDow(p.date)][i].push(p);});
+  const val=ps=>ps.length?(byRes?Math.round(ps.reduce((s,p)=>s+p.result_reach,0)/ps.length):ps.length):0,flat=cells.flat(),max=Math.max(byRes?1:3,...flat.map(val)),any=flat.some(x=>x.length);
+  const grid=any?`<div class="an-heat" role="group" aria-label="${byRes?"Average reach":"Posts"} by weekday and time of day" data-rove="5"><span></span>${AN_PARTS.map(p=>`<span class="an-hc" aria-hidden="true"><b>${p[0]}</b><small>${String(p[1]).padStart(2,"0")} to ${p[2]===24?"24":String(p[2]).padStart(2,"0")}</small></span>`).join("")}${AN_DOW.map((n,r)=>`<span class="an-hr" aria-hidden="true">${n.slice(0,3)}</span>`+cells[r].map((ps,i)=>{const v=val(ps),t=n+" "+AN_PARTS[i][0].toLowerCase();
+    return `<span class="an-hm lv${v?Math.min(4,Math.ceil(v/max*4)):0}" tabindex="${r||i?-1:0}" role="img" aria-label="${esc(t+": "+(byRes&&ps.length?"average reach "+fmtNum(v)+" from ":"")+plural(ps.length,"post","posts"))}" ${anTipAttr(t,byRes&&ps.length?[[fmtNum(v),"average reach"],[ps.length,ps.length===1?"post":"posts"]]:[[ps.length,ps.length===1?"post":"posts"]],byRes?"":Object.entries(ps.reduce((m,p)=>{m[p.platform]=(m[p.platform]||0)+1;return m;},{})).map(([k,x])=>k+" "+x).join(", "))}>${v?(byRes?anShort(v):v):""}</span>`;}).join("")).join("")}</div>`
+    :'<p class="ad-none">Posts with a date and a time show their rhythm here.</p>';
+  const more=bt.need-bt.use.length,up=x=>Math.round((x.x-1)*100)+"% above your usual reach";
+  const best=bt.time||bt.day?`<b>${esc([bt.day?AN_DOW[bt.day.k]:"",bt.time?AN_PARTS[bt.time.k][0].toLowerCase():""].filter(Boolean).join(" and ").replace(/^./,x=>x.toUpperCase()))}</b><span>${[bt.day?AN_DOW[bt.day.k]+" posts get "+up(bt.day):"",bt.time?AN_PARTS[bt.time.k][0].toLowerCase()+" posts get "+up(bt.time):""].filter(Boolean).join(", ").replace(/^./,x=>x.toUpperCase())}. Based on ${bt.use.length} posts with results.</span>`
+    :bt.enough?`<b>No time stands out yet</b><span>Your ${bt.use.length} posts with results reach about the same at every time. Try one new time slot and compare.</span>`
+    :`<b>Not enough data yet</b><span>Add the reach of ${plural(more,"more posted post","more posted posts")}, at least two on the same platform, and your best time shows here.</span><span class="an-meter" role="img" aria-label="${bt.use.length} of ${bt.need} posts ready"><i data-dyn="width:${bt.use.length/bt.need*100}%"></i></span><small>${bt.use.length} of ${bt.need} posts ready</small>`;
+  return `<section class="panel an-rhythm"><div class="an-h"><div><h3 class="ad-ct">When you post</h3><p class="ad-cs">${byRes?"Average reach of posted posts, all time":"Posted, planned and late posts"+(c.days?" in this view":"")}</p></div>${bt.cells.length?`<div class="an-seg" role="group" aria-label="Colour the grid by"><button type="button" aria-pressed="${!byRes}" data-an="heat" data-v="posts" data-fkey="an-heat-p">Posts</button><button type="button" aria-pressed="${byRes}" data-an="heat" data-v="results" data-fkey="an-heat-r">Reach</button></div>`:""}</div>${grid}<div class="an-time"><h4>Best time to post</h4>${best}</div></section>`;
+}
+function anCompare(){
+  const el=document.getElementById("an-compare");if(!el)return;
+  const today=karachiDate(),before=analyticsRange?addDaysISO(today,-analyticsRange):"",shown=new Set(anGroups(true).map(g=>g.key));
+  const rows=anAllGroups(true).map(g=>{const f=anAsOf(g,today),r=anAsOf(g,today,"reach"),ch=anChange([g],"followers",today,before);
+    return {g,end:f,followers:+f.followers||0,change:ch.diff,pct:ch.pct,reach:r?+r.reach:null,engagement:r?+r.engagement||0:null,rate:r?Math.round((+r.engagement||0)/r.reach*1000)/10:null,posts_count:+f.posts_count||0,date:f.date,old:!!before&&f.date<=before};});
+  if(!rows.length){el.innerHTML='<div class="empty"><b>Comparison starts with your first record.</b></div>';return;}
+  const cols=[["followers","Followers"],["change",analyticsRange?"Change, "+analyticsRange+" days":"Change since first"],["reach","Weekly reach"],["engagement","Engagement"],["rate","Engagement rate"],["posts_count","Posts a week"],["date","Last logged"]];
+  const val=(r,k)=>r[k]===null?-Infinity:r[k];rows.sort((a,b)=>val(a,anCmpSort)<val(b,anCmpSort)?1:val(a,anCmpSort)>val(b,anCmpSort)?-1:b.followers-a.followers);
+  const max=Math.max(1,...rows.map(r=>r.followers)),none='<span class="an-nil">Not logged</span>';
+  el.innerHTML=`<label class="an-cmp-sort">Sort by <select data-an-sort aria-label="Sort accounts by">${cols.map(([k,l])=>`<option value="${k}"${k===anCmpSort?" selected":""}>${l}</option>`).join("")}</select></label><table class="an-table an-cmp"><thead><tr><th scope="col">Account</th>${cols.map(([k,l])=>`<th scope="col" class="num" aria-sort="${k===anCmpSort?"descending":"none"}"><button type="button" data-an="sort" data-v="${k}" data-fkey="an-sort-${k}">${l}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r=>{
+    const cells={followers:`<span class="an-cmp-f"><b>${anBig(r.followers)}</b><span class="an-bar"><i class="posted" data-dyn="width:${r.followers/max*100}%"></i></span></span>`,change:r.change===null?'<span class="an-nil">No new record</span>':r.change?`<span class="an-delta ${r.change>0?"up":"down"}"><b>${anArrow(r.change>0)}${r.change>0?"+":"-"}${anBig(Math.abs(r.change))}${r.pct?" ("+r.pct+"%)":""}</b></span>`:"0",
+      reach:r.reach===null?none:anBig(r.reach),engagement:r.engagement===null?none:anBig(r.engagement),rate:r.rate===null?none:r.rate+"%",posts_count:fmtNum(r.posts_count),date:anDay(r.date)+(r.old?' <span class="an-nil">before this period</span>':"")};
+    const on=analyticsPlatform===r.g.raw;
+    return `<tr class="${on?"sel":""}"><th scope="row"><button type="button" class="an-cmp-a" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(r.g.raw)}"]'>${anChip(r.g.platform,"pl")}<span>${esc(r.g.account||r.g.platform)}<small>${esc(r.g.account?r.g.platform:"Whole platform")}${shown.has(r.g.key)?"":", not added to the totals"}</small></span></button></th>${cols.map(([k,l])=>`<td class="num" data-l="${l}">${cells[k]}</td>`).join("")}</tr>`;}).join("")}</tbody></table>`;
+}
+function setAnalyticsMetric(m){analyticsMetric=m;anGrow=true;renderStats();}
 function clearAnalyticsPlatform(){analyticsPlatform="";renderStats();}
+function setAnalyticsScope(v){analyticsPlatform=v===analyticsPlatform?"":v;renderStats();}
+/* The filter: every account with numbers, and every platform with posts */
+function anPaintScope(all){
+  const sel=document.getElementById("an-scope");if(!sel)return;
+  const plats=[...new Set([...all.map(g=>g.platform),...posts.filter(p=>p.date).map(p=>p.platform)])].sort((a,b)=>a.localeCompare(b)),opts=[["","All accounts"]];
+  plats.forEach(p=>{const gs=all.filter(g=>g.platform===p&&anNorm(g.account));opts.push([p+"|*",p+(gs.length>1?", all accounts":"")]);
+    if(gs.length>1||(gs.length&&analyticsPlatform===gs[0].raw))gs.forEach(g=>opts.push([g.raw,p+" "+g.account]));});
+  if(analyticsPlatform&&!opts.some(o=>o[0]===analyticsPlatform)){const s=anScope(all);if(s.groups.length||posts.some(p=>p.platform===s.platform))opts.push([analyticsPlatform,s.label]);else analyticsPlatform="";}
+  sel.innerHTML=opts.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("");sel.value=analyticsPlatform;
+}
+function anBuild(sec){
+  const range=sec.querySelector(".an-range"),box=document.createElement("div");box.id="an-dash";box.className="ad an-ad";range.after(box);
+  /* the older stacked blocks stay in the page for the tests that pin them, but are not shown */
+  ["an-insight","an-totals","an-cards","an-detail"].forEach(id=>{const e=document.getElementById(id);if(e)e.hidden=true;});
+  const b30=range.querySelector('[data-range="30"]');
+  if(b30&&!range.querySelector('[data-range="90"]')){const b=b30.cloneNode(true);b.dataset.range="90";b.setAttribute("aria-pressed","false");b.setAttribute("data-args","[90]");b.textContent="90 days";b30.after(b);}
+  const spacer=range.querySelector(".spacer");
+  spacer.insertAdjacentHTML("beforebegin",'<select id="an-scope" aria-label="Account or platform"></select>');
+  range.insertAdjacentHTML("beforeend",'<button type="button" class="btn small" id="an-log-open" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="printAnalytics" data-ev="click">Client report</button><details class="ad-menu"><summary class="ghost small">Export</summary><div class="ad-menu-list"></div></details>');
+  const menu=range.querySelector(".ad-menu"),list=menu.querySelector(".ad-menu-list"),csv=range.querySelector('[data-act="exportAnalyticsCSV"]');
+  csv.classList.remove("small");csv.textContent="Numbers as CSV";list.append(csv);
+  list.insertAdjacentHTML("beforeend",'<button type="button" class="ghost" data-act="exportAnalyticsReport" data-ev="click">Report as text (Markdown)</button>');
+  menu.addEventListener("click",e=>{if(e.target.closest("button"))menu.open=false;});
+  menu.addEventListener("keydown",e=>{if(e.key==="Escape"&&menu.open){menu.open=false;menu.querySelector("summary").focus();}});
+  document.addEventListener("click",e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;});
+  sec.querySelector("#an-compare").previousElementSibling.textContent="Compare accounts";
+  anBuildLog(sec,range);
+  sec.addEventListener("change",e=>{if(e.target.id==="an-scope"){analyticsPlatform=e.target.value;renderStats();}
+    if(e.target.matches("[data-an-sort]")){anCmpSort=e.target.value;anCompare();el("[data-an-sort]")?.focus();}});
+  const el=q=>sec.querySelector(q),redraw=fn=>()=>{fn();renderStats();};
+  sec.addEventListener("submit",e=>{const f=e.target.closest("[data-an-form]");if(f){e.preventDefault();anSaveResult(f);}});
+  sec.addEventListener("click",e=>{
+    const b=e.target.closest("[data-an]");if(!b)return;const v=b.dataset.v||"";
+    const run={scope:()=>setAnalyticsScope(v),day:()=>{if(+b.dataset.n)openQueueDay(v);else if(v>=karachiDate())calDay(v);},cal:()=>anOpenCalendar(v),queue:()=>openSection("queue"),
+      best:redraw(()=>{anBestBy=v;}),heat:redraw(()=>{anHeatBy=v;}),restall:redraw(()=>{anRestAll=!anRestAll;}),topall:redraw(()=>{anTopAll=!anTopAll;}),
+      byhand:()=>{const open=anByHand||anResultId&&!!el("#an-rest:not([hidden])");anByHand=!open;if(open)anResultId=0;renderStats();el('[data-fkey="an-byhand"]')?.focus();},
+      result:()=>{const was=anResultId;anResultId=+v;renderStats();if(anResultId)el(".an-res input")?.focus();else el(`[data-fkey="an-res-${was}"]`)?.focus();},
+      sort:()=>{anCmpSort=v;anCompare();el(`[data-fkey="an-sort-${v}"]`)?.focus();},
+      logpick:()=>{const at=v.indexOf("|");anLogPick(v.slice(0,at),v.slice(at+1));document.getElementById("a-followers").focus();},
+      logclose:()=>{document.getElementById("an-log").open=false;document.getElementById("an-log-open").focus();},logcancel:()=>{anLogStop();anLogSync(true);document.getElementById("a-followers").focus();}}[b.dataset.an];
+    if(run)run();});
+  anTips(sec);
+  if(window.ResizeObserver){let w=0;new ResizeObserver(()=>{if(box.clientWidth&&box.clientWidth!==w){w=box.clientWidth;requestAnimationFrame(anPaintLine);}}).observe(box);}
+  return box;
+}
+function anOpenCalendar(d){const t=localDate();setCalView("month");calOffset=(+d.slice(0,4)-+t.slice(0,4))*12+(+d.slice(5,7)-+t.slice(5,7));openSection("calendar");}
+/* One tooltip for every chart: mouse, keyboard focus and touch. On touch the first tap shows it, the second tap opens the day. */
+let anTipFor=null;
+function anTipHide(){const t=document.getElementById("an-tip");if(t)t.hidden=true;if(anTipFor)anTipFor.classList.remove("on");anTipFor=null;}
+function anTipShow(m){
+  if(anTipFor===m)return;anTipHide();let d;try{d=JSON.parse(m.dataset.tip);}catch(e){return;}
+  let t=document.getElementById("an-tip");
+  if(!t){t=document.createElement("div");t.id="an-tip";t.className="an-tip";t.setAttribute("aria-hidden","true");document.body.append(t);}
+  t.innerHTML=`<b class="an-tip-t">${esc(d.t)}</b>${(d.r||[]).map(([v,l,p,s])=>`<span class="an-tip-r">${p?anChip(p,s||"pl"):s?anStateTile(s):""}<b>${esc(v)}</b><span>${esc(l)}</span></span>`).join("")}${d.f?`<small>${esc(d.f)}</small>`:""}`;
+  t.hidden=false;m.classList.add("on");anTipFor=m;
+  const r=(m.querySelector("[data-at]")||m.querySelector(".an-col-s")||m).getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight,top=r.top-h-10;
+  t.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+"px";t.style.top=(top>=8?top:Math.min(innerHeight-h-8,r.bottom+10))+"px";
+}
+function anTips(sec){
+  let touch=false;
+  sec.addEventListener("pointerdown",e=>{touch=e.pointerType==="touch";},true);
+  sec.addEventListener("pointerover",e=>{if(e.pointerType==="touch")return;const m=e.target.closest("[data-tip]");if(m)anTipShow(m);else anTipHide();});
+  sec.addEventListener("pointerleave",e=>{if(e.pointerType!=="touch")anTipHide();});
+  sec.addEventListener("focusin",e=>{const m=e.target.closest("[data-tip]");if(m&&m.matches(":focus-visible"))anTipShow(m);else if(!touch)anTipHide();});
+  sec.addEventListener("focusout",()=>{if(!touch)anTipHide();});
+  sec.addEventListener("click",e=>{if(!touch)return;const m=e.target.closest("[data-tip]");if(!m)return anTipHide();
+    const opens=["day","cal"].includes(m.dataset.an);if(opens&&anTipFor===m)return anTipHide();
+    anTipShow(m);if(opens)e.stopPropagation();},true);
+  document.addEventListener("pointerdown",e=>{if(anTipFor&&!sec.contains(e.target))anTipHide();});
+  /* scrolling hides the tooltip; a mark that still has the keyboard focus gets it back when the scroll ends */
+  let back=0,off=null;
+  addEventListener("scroll",()=>{anTipHide();clearTimeout(back);const m=document.activeElement;if(!m||m===off||!sec.contains(m)||!m.matches("[data-tip]:focus-visible"))return;
+    back=setTimeout(()=>{const r=m.getBoundingClientRect();if(m===document.activeElement&&r.bottom>0&&r.top<innerHeight)anTipShow(m);},90);},{passive:true,capture:true});
+  sec.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&anTipFor){off=anTipFor;return anTipHide();}off=null;
+    const row=e.target.closest("[data-rove]"),m=e.target.closest("[data-tip]");if(!row||!m||!row.contains(m))return;
+    const all=[...row.querySelectorAll("[data-tip]")],step=+row.dataset.rove,i=all.indexOf(m),to={ArrowRight:i+1,ArrowLeft:i-1,ArrowDown:i+step,ArrowUp:i-step,Home:0,End:all.length-1}[e.key];
+    if(to===undefined)return;e.preventDefault();const n=all[Math.max(0,Math.min(all.length-1,to))];if(n===m)return;m.tabIndex=-1;n.tabIndex=0;n.focus({focusVisible:true});});
+}
+function anNotes(c){
+  const out=[],lateList=c.mine.filter(p=>(p.status==="ready"||p.status==="review")&&p.date&&anState(p)==="late").sort((a,b)=>a.date<b.date?-1:1);
+  if(lateList.length)out.push(["warn",plural(lateList.length,"post is","posts are")+" past "+(lateList.length===1?"its":"their")+" time and not marked Posted.","day",lateList[0].date,"Open "+anDay(lateList[0].date)]);
+  if(!c.sample){const old=c.groups.filter(g=>anGap(g.rows[g.rows.length-1].date,c.today)>7);
+    if(old.length)out.push(["warn",(old.length===1?(old[0].account||old[0].platform)+" was":old.length+" accounts were")+" last logged more than a week ago.","log",old[0].raw,"Log numbers"]);
+    const lead=c.days?c.groups.map(g=>({g,x:anChange([g],"followers",c.today,c.before).diff})).filter(r=>r.x>0).sort((a,b)=>b.x-a.x)[0]:null;
+    if(lead&&c.groups.length>1)out.push(["up",lead.g.platform+(lead.g.account?" "+lead.g.account:"")+" grew most, +"+fmtNum(lead.x)+" followers."]);}
+  const daysPosted=[...new Set(c.mine.filter(p=>p.status==="posted"&&p.date&&p.date<=c.today).map(p=>p.date))].sort(),last=daysPosted[daysPosted.length-1],set=new Set(daysPosted);
+  const next=c.mine.filter(p=>(p.status==="ready"||p.status==="review")&&p.date&&anState(p)==="planned").sort((a,b)=>(a.date+(a.time||""))<(b.date+(b.time||""))?-1:1)[0];
+  let streak=0,d=set.has(c.today)?c.today:addDaysISO(c.today,-1);while(d&&set.has(d)){streak++;d=addDaysISO(d,-1);}
+  const gap=last?anGap(last,c.today):0;
+  if(gap>=4)out.push(["warn","Nothing marked Posted for "+gap+" days."+(next?"":" Nothing is planned either.")]);
+  else if(streak>=2)out.push(["up","You have posted "+streak+" days in a row."]);
+  if(next)out.push(["info","Next up: "+next.platform+", "+(next.date===c.today?"today":anDay(next.date))+(next.time?" at "+next.time:"")+".","day",next.date,"Open"]);
+  return out.slice(0,4);
+}
 function renderAnalyticsDash(){
   const sec=document.getElementById("s-analytics");if(!sec)return;
-  let box=document.getElementById("an-dash");
-  if(!box){
-    box=document.createElement("div");box.id="an-dash";box.className="ad";
-    const range=sec.querySelector(".an-range");range.after(box);
-    /* the older stacked blocks stay in the page for the Compare table and the tests that pin them, but are not shown */
-    ["an-insight","an-totals","an-cards","an-detail"].forEach(id=>{const e=document.getElementById(id);if(e)e.hidden=true;});
-    const b30=range.querySelector('[data-range="30"]');
-    if(b30&&!range.querySelector('[data-range="90"]')){const b=b30.cloneNode(true);b.dataset.range="90";b.setAttribute("aria-pressed","false");b.setAttribute("data-args","[90]");b.textContent="90 days";b30.after(b);}
-    const exp=document.createElement("details");exp.className="ad-menu";
-    exp.innerHTML='<summary class="ghost small">Export</summary><div class="ad-menu-list"></div>';
-    range.append(exp);
-    exp.addEventListener("click",e=>{if(e.target.closest("button"))exp.open=false;});
-    document.addEventListener("click",e=>{if(exp.open&&!exp.contains(e.target))exp.open=false;});
-    const cmpH=sec.querySelector("#an-compare").previousElementSibling;if(cmpH)cmpH.textContent="Compare accounts";
-    /* Log numbers becomes a panel that opens when there is nothing logged yet */
-    const logH=[...sec.querySelectorAll("h2.sectitle")].find(h=>h.textContent.trim()==="Log numbers");
-    if(logH&&!sec.querySelector(".ad-log")){
-      const d=document.createElement("details");d.className="ad-log panel";d.id="an-log";
-      const sum=document.createElement("summary");sum.innerHTML='<span class="ad-log-t">Log numbers</span><span class="ad-log-s">Add followers, reach and engagement for an account</span>';
-      d.append(sum);let n=logH.nextElementSibling;logH.before(d);logH.remove();
-      while(n){const nx=n.nextElementSibling;d.append(n);if(n.id==="stats")break;n=nx;}
-    }
-  }
-  const menuList=sec.querySelector(".ad-menu-list");
-  if(menuList)sec.querySelectorAll('.an-range>[data-act="exportAnalyticsCSV"],.an-range>[data-act="exportAnalyticsReport"],.an-range>[data-act="printAnalytics"]').forEach(b=>{b.classList.remove("small");menuList.append(b);});
-  const today=karachiDate(),days=analyticsRange||0,start=days?addDaysISO(today,-(days-1)):"";
-  const groupsAll=anGroups(),sel=groupsAll.find(g=>g.raw===analyticsPlatform||g.key===analyticsPlatform);
-  const groups=sel?[sel]:groupsAll;
-  const hasStats=groupsAll.length>0;
-  const realStats=statsInRange().length>0||stats.length>0;
-  const inWin=p=>p.date&&(!start||p.date>=start);
-  const done=posts.filter(p=>p.status==="posted"&&inWin(p)&&p.date<=today);
-  const prevDone=days?posts.filter(p=>p.status==="posted"&&p.date&&p.date>=addDaysISO(today,-(2*days-1))&&p.date<addDaysISO(today,-(days-1))):[];
-  const sched=posts.filter(p=>(p.status==="ready"||p.status==="review")&&p.date&&p.date>=(start||"0000-01-01"));
-  const drafts=posts.filter(p=>p.status==="draft").length;
-  actSummary=(done.length||sched.length)?done.length+" posted and "+sched.length+" scheduled"+(days?" in the last "+days+" days":"")+".":"";
-  const cmp0=document.getElementById("an-compare");
-  const logd=document.getElementById("an-log");if(logd&&!logd.dataset.seen){logd.dataset.seen="1";logd.open=stats.length===0&&!anUseSample();}
-  const real0=stats.length>0;
-  if(cmp0){cmp0.hidden=!real0;if(cmp0.previousElementSibling)cmp0.previousElementSibling.hidden=!real0;}
-  if(!hasStats&&!posts.length){
+  const box=document.getElementById("an-dash")||anBuild(sec),width=box.clientWidth,c=anContext();anTipHide();
+  anPaintScope(c.all);if(!analyticsPlatform&&c.scope)return renderAnalyticsDash();
+  const {days,groups,scope,done}=c,hasStats=groups.length>0,anyStats=c.all.length>0;
+  actSummary=c.mine.some(p=>p.date)?anSentence({...c,sample:true}):"";
+  const cmp=document.getElementById("an-compare"),real=stats.length>0;if(cmp){cmp.hidden=!real;cmp.previousElementSibling.hidden=!real;}
+  const act=document.activeElement,fkey=act&&box.contains(act)?act.dataset.fkey:"";
+  if(!anyStats&&!posts.length){
     box.innerHTML='<div class="empty ad-empty"><b>Nothing to analyse yet.</b> Write a post to see your posting rhythm, or log follower numbers to see growth.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'["composer"]\'>Write a post</button><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div></div>';
     return;
   }
-  /* ---- KPIs ---- */
-  const prevDay=days?addDaysISO(today,-days):"";
-  const kpi=(label,field)=>{
-    const cur=hasStats?anTotalAt(groups,field,today):null;
-    const sr=hasStats?anSeries(groups,field,start,today):[];
-    let prev=days&&hasStats?anTotalAt(groups,field,prevDay):null,since="";
-    /* with no record before the range, compare with the first record inside it */
-    if(prev===null&&sr.length>1){prev=sr[0].v;since="since "+sr[0].d.slice(5);}
-    return {label,cur,prev,since,spark:sr.map(p=>p.v)};};
-  const kf=kpi("Followers","followers"),kr=kpi("Reach","reach"),ke=kpi("Engagement","engagement");
-  const rateNow=kr.cur>0&&ke.cur!==null?Math.round(ke.cur/kr.cur*1000)/10:null;
-  const ratePrev=kr.prev>0&&ke.prev!==null?Math.round(ke.prev/kr.prev*1000)/10:null;
-  const word=days?"vs previous "+days+" days":"since the first record";
-  const card=(label,val,delta,spark)=>`<div class="ad-kpi"><span class="ad-kl">${label}</span><b class="ad-kv">${val}</b>${delta}${spark}</div>`;
-  const dash='<span class="ad-delta flat">Log numbers to see this</span>';
-  const sampleBar=anUseSample()?'<div class="ad-sample"><span><b>Demo numbers.</b> These are not yours and nothing is saved. Log your own numbers and they replace this preview.</span><button type="button" class="btn small" data-act="openLog" data-ev="click">Log my numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Exit preview</button></div>':"";
-  const startCard='<div class="ad-kpi ad-start"><b>Add your first numbers to see growth</b><span class="ad-delta flat">Followers, reach and engagement are not fetched from the platforms. Log them once a week and OmniSocial draws the trend, the ranking and the change versus last period. It takes about 20 seconds.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Preview with sample numbers</button></span></div>';
-  const kpis=!hasStats?'<div class="ad-kpis ad-kpis-start">'+card("Posts published",fmtNum(done.length),days?anDelta(done.length,prevDone.length,word):'<span class="ad-delta flat">Since the first post</span>',"")+startCard+"</div>":'<div class="ad-kpis">'+
-    card("Followers",kf.cur===null?"—":fmtNum(kf.cur),kf.cur===null?dash:anDelta(kf.cur,kf.prev,kf.since||word),anMini(kf.spark))+
-    card("Reach",kr.cur===null?"—":fmtNum(kr.cur),kr.cur===null?dash:anDelta(kr.cur,kr.prev,kr.since||word),anMini(kr.spark))+
-    card("Engagement rate",rateNow===null?"—":rateNow+"%",rateNow===null?dash:anDelta(rateNow,ratePrev,ke.since||word,"pp"),"")+
-    card("Posts published",fmtNum(done.length),days?anDelta(done.length,prevDone.length,word):'<span class="ad-delta flat">Since the first post</span>',"")+"</div>";
+  /* ---- Numbers at a glance; each one opens its chart ---- */
+  const metric=analyticsMetric||(hasStats?"followers":"posts"),ago=x=>days&&!(x&&x.late&&x.late===x.cmp)?"vs "+days+" days ago":"since the first record",flat=t=>`<span class="an-delta">${t}</span>`;
+  const card=(m,label,val,delta,spark,tip)=>`<button type="button" class="an-kpi" aria-pressed="${metric===m}" data-act="setAnalyticsMetric" data-ev="click" data-args='["${m}"]' data-fkey="an-kpi-${esc(label)}" ${tip}><span class="an-kl">${label}</span><b class="an-kv">${val}</b>${spark||""}${delta}</button>`;
+  const num=(label,field,x)=>{const s=anSeries(groups,field,c.start,c.today).map(p=>p.v),vals=s.length?s:[];
+    return card(field,label,x.cur===null?"Not logged":anBig(x.cur),x.cur===null?flat("Log it to see it here"):x.diff===null?flat(x.logged?"First record, nothing to compare yet":"No new record in this period"):anDelta(x.diff,x.pct,ago(x)),anMini(vals),
+      anTipAttr(label,x.cur===null?[]:[[fmtNum(x.cur),"latest record of "+plural(groups.length,"account","accounts")],...(vals.length>1?[[fmtNum(Math.max(...vals)),"highest"],[fmtNum(Math.round(Math.min(...vals))),"lowest"]]:[])],(field==="followers"?"":"Numbers of the last 7 days before each record. ")+(x.late&&days?plural(x.late,"account is","accounts are")+" compared with a first record inside this period.":"")));};
+  const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">Followers, reach and engagement are not fetched from the platforms. Log them once a week and this page draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Preview with sample numbers</button></span></div>';
+  const diffPosts=done.length-c.prevDone,postKpi=card("posts","Posts published",fmtNum(done.length),days?anDelta(diffPosts,null,"vs the "+days+" days before"):flat("Since "+anDay(c.first)),"",anTipAttr("Posts published",[[fmtNum(done.length),"marked Posted"],...(days?[[fmtNum(c.prevDone),"in the "+days+" days before"]]:[])],"Counted from the OmniSocial queue."));
+  const dmKpi=c.dm===null?"":`<div class="an-kpi" tabindex="0" role="group" ${anTipAttr("Comment to DM requests",[[fmtNum(c.dm),"comments asked for the message"]],"Counted from the comments saved in OmniSocial on posts with Comment to DM.")}><span class="an-kl">Comment to DM requests</span><b class="an-kv">${fmtNum(c.dm)}</b>${days?anDelta(c.dm-c.dmPrev,null,"vs the "+days+" days before"):flat("All saved comments")}</div>`;
+  const rate=c.rate,kpis=`<div class="an-kpis2${dmKpi&&anyStats?" five":""}">`+(anyStats?num("Followers","followers",c.fol)+num("Weekly reach","reach",c.reach)+
+    card("engagement","Engagement rate",rate.cur===null?"Not logged":rate.cur+"%",rate.cur===null?flat("Needs reach and engagement"):rate.diff===null?flat(rate.logged?"First record, nothing to compare yet":"No new record in this period"):anDelta(rate.diff,null,ago(c.reach),"points"),"",anTipAttr("Engagement rate",rate.cur===null?[]:[[rate.cur+"%","of the people reached"]],"Likes and comments divided by reach, from the latest records."))+postKpi+dmKpi:postKpi+dmKpi+start)+"</div>";
   /* ---- Main chart ---- */
-  const metric=analyticsMetric||(hasStats?"followers":"posts");
-  const tabs='<div class="ad-tabs" role="group" aria-label="Chart metric">'+AN_METRICS.map(([k,l])=>`<button type="button" class="chipbtn" aria-pressed="${k===metric}" data-act="setAnalyticsMetric" data-ev="click" data-args='["${k}"]'>${l}</button>`).join("")+"</div>";
-  let chart="",tableRows="",label=(AN_METRICS.find(m=>m[0]===metric)||AN_METRICS[0])[1];
-  const buckets=[];
-  {const weekly=!days;const first=weekly?(posts.filter(p=>p.date).map(p=>p.date).sort()[0]||today):start;const endD=addDaysISO(today,6);
-    const dayN=d=>Math.round((Date.parse(d+"T00:00:00Z")-Date.parse(today+"T00:00:00Z"))/864e5);
-    if(!weekly){for(let d=start;d<=endD&&buckets.length<100;d=addDaysISO(d,1))buckets.push({from:d,to:d,label:d.slice(5),done:0,sched:0});}
-    else{const dow=(new Date(first+"T00:00:00Z").getUTCDay()+6)%7;
-      const lastWeek=addDaysISO(endD,-((new Date(endD+"T00:00:00Z").getUTCDay()+6)%7));
-      const n=Math.max(1,Math.min(26,Math.round(dayN(lastWeek)/7-dayN(addDaysISO(first,-dow))/7)+1));let d=addDaysISO(lastWeek,-(n-1)*7);
-      for(let i=0;i<n;i++){buckets.push({from:d,to:addDaysISO(d,6),label:d.slice(5),done:0,sched:0});d=addDaysISO(d,7);}}
-    const put=(p,k)=>{const b=buckets.find(x=>p.date>=x.from&&p.date<=x.to);if(b)b[k]++;};
-    done.forEach(p=>put(p,"done"));sched.forEach(p=>put(p,"sched"));}
-  const maxB=Math.max(1,...buckets.map(b=>b.done+b.sched));
-  const barsHTML=(h)=>`<div class="an-bars${h>150?" tall":""}" role="img" aria-label="${days?"Posts per day":"Posts per week"}: ${buckets.filter(b=>b.done+b.sched).map(b=>b.label+" "+b.done+" posted, "+b.sched+" scheduled").join("; ")||"no posts"}">${buckets.map((b,bi)=>`<div class="abar${b.from<=today&&b.to>=today?" now":""}" title="${esc(b.label)}: ${b.done} posted, ${b.sched} scheduled"><span class="astk"><i class="s" data-dyn="height:${Math.round(b.sched/maxB*100)}%"></i><i class="d" data-dyn="height:${Math.round(b.done/maxB*100)}%"></i></span>${buckets.length<=14||bi%7===0?`<span class="ak">${esc(b.label)}</span>`:'<span class="ak"></span>'}</div>`).join("")}</div><p class="legend"><span class="lg d"></span>Posted <span class="lg s"></span>Scheduled</p>`;
-  let headVal="",headDelta="";
+  const label=(AN_METRICS.find(m=>m[0]===metric)||AN_METRICS[0])[1],x={followers:c.fol,reach:c.reach,engagement:c.eng}[metric];let chart="",list="";anPlot=null;
   if(metric==="posts"){
-    chart=posts.some(p=>p.date)?barsHTML(190):'<p class="ad-none">No dated posts yet. Give a post a date and it shows here.</p>';
-    headVal=fmtNum(done.length);headDelta=days?anDelta(done.length,prevDone.length,word):"";
+    const from=c.start||c.mine.filter(p=>p.date&&p.date<=c.today).map(p=>p.date).sort()[0]||c.today,dated=c.mine.filter(p=>p.status==="posted"&&p.date);
+    chart=done.length?anColumns(dated,from,c.today,width):`<p class="ad-none">No post is marked Posted ${days?"in the last "+days+" days":"yet"}.<span class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["queue"]'>Open the queue</button></span></p>`;
   }else{
-    const f=metric;const pts=hasStats?anSeries(groups,f,start,today):[];
-    if(!pts.length)chart='<p class="ad-none">'+(hasStats?"No record in this range. Pick a longer range or log new numbers.":"Log numbers for one account to draw its "+label.toLowerCase()+" trend.")+'<span class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></span></p>';
-    else{chart=anLine(pts,label)+(pts.length<2?'<p class="sub">Add another record to draw a trend line.</p>':"");
-      tableRows=pts.map(p=>"<tr><td>"+esc(p.d)+'</td><td class="num">'+fmtNum(p.v)+"</td></tr>").join("");}
-    const k=metric==="followers"?kf:metric==="reach"?kr:ke;headVal=k.cur===null?"—":fmtNum(k.cur);headDelta=k.cur===null?"":anDelta(k.cur,k.prev,k.since||word);
+    const pts=hasStats?anSeries(groups,metric,c.start,c.today):[],own=pts.filter(p=>!p.edge);
+    if(!pts.length)chart='<p class="ad-none">'+(hasStats?"No "+label.toLowerCase()+" logged in this period. Pick a longer period or log new numbers.":"Log numbers for one account to draw its "+label.toLowerCase()+" trend.")+'<span class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></span></p>';
+    else{anPlot={pts,label,field:metric,groups,from:days?c.start:own[0].d,to:days||own.length<2?c.today:own[own.length-1].d};if(!days&&own.length<2)anPlot.to=anPlot.from;
+      const fresh=days?groups.filter(g=>{const f=g.rows.find(AN_HAS[metric]);return f&&f.date>c.before&&own.some(p=>p.d<f.date);}):groups.filter(g=>{const f=g.rows.find(AN_HAS[metric]);return f&&f.date>own[0].d;});
+      chart='<div class="an-plot" id="an-plot"></div>'+(own.length<2&&pts.length<2?'<p class="an-note">One record so far. Log the same account again in a week and a line appears.</p>':"")+
+        (fresh.length?`<p class="an-note">The line steps up where ${esc(fresh.length<3?fresh.map(g=>(g.account||g.platform)+" was added on "+anDay(g.rows.find(AN_HAS[metric]).date)).join(" and "):plural(fresh.length,"account was","accounts were")+" added")}. The change above does not count that as growth.</p>`:"");
+      list=anListTable("View these numbers as a list",["Date",label],own.slice().reverse().map(p=>[anDay(p.d,true),fmtNum(p.v)]));}
   }
-  const scope=sel?`<span class="ad-scope">${platChip(sel.platform)}${esc(sel.platform)}${sel.account?" — "+esc(sel.account):""}<button type="button" class="plain" aria-label="Show all accounts" data-act="clearAnalyticsPlatform" data-ev="click">&times;</button></span>`:"All accounts";
-  const main=`<section class="panel ad-chart"><div class="ad-chart-h"><div><div class="ad-ct">${label}</div><div class="ad-cs">${scope} · ${days?"last "+days+" days":"all time"}</div></div><div class="ad-cv"><b>${headVal}</b>${headDelta}</div></div>${tabs}<div class="ad-plot">${chart}</div>${tableRows?`<details class="ad-data"><summary>View chart numbers as a list</summary><table class="an-table"><thead><tr><th>Date</th><th class="num">${label}</th></tr></thead><tbody>${tableRows}</tbody></table></details>`:""}</section>`;
-  /* ---- Accounts ranked ---- */
-  const ranked=groupsAll.map(g=>{const end=anAsOf(g,today)||g.rows[g.rows.length-1];const st=days?anAsOf(g,prevDay):null;return {g,end,growth:st?end.followers-st.followers:null};}).sort((a,b)=>b.end.followers-a.end.followers);
-  const maxF=Math.max(1,...ranked.map(r=>r.end.followers));
-  const accs=`<section class="panel ad-accs"><div class="ad-ct">Accounts</div><div class="ad-cs">${hasStats?"Followers, latest record":"No account numbers yet"}</div>${hasStats?ranked.slice(0,8).map(({g,end,growth})=>`<button type="button" class="ad-acc${sel&&sel.key===g.key?" on":""}" aria-pressed="${!!(sel&&sel.key===g.key)}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(g.raw)}"]'><span class="ad-an">${platChip(g.platform)}<span>${esc(g.platform)}${g.account?'<small>'+esc(g.account)+"</small>":""}</span></span><b>${fmtNum(end.followers)}</b>${growth===null?"":`<span class="ad-delta ${growth>0?"up":growth<0?"down":"flat"}">${growth>0?"+":growth<0?"-":""}${fmtNum(Math.abs(growth))}</span>`}<i class="ad-share"><i data-dyn="width:${Math.round(end.followers/maxF*100)}%"></i></i></button>`).join("")+(ranked.length>8?`<p class="sub">Top 8 of ${ranked.length}. All accounts are in the table below.</p>`:""):'<p class="sub">Log followers for an account to see it ranked here.</p><div class="emptyact"><button type="button" class="btn" data-act="openLog" data-ev="click">Log numbers</button></div>'}</section>`;
-  /* ---- Insights ---- */
-  const ins=[];
-  const lead=ranked.filter(r=>r.growth!==null&&r.growth>0).sort((a,b)=>b.growth-a.growth)[0];
-  if(lead)ins.push(["up",esc(lead.g.platform)+(lead.g.account?" — "+esc(lead.g.account):"")+" grew most: +"+fmtNum(lead.growth)+" followers in "+days+" days."]);
-  const names=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],byDow=[0,0,0,0,0,0,0];
-  done.forEach(p=>{byDow[(new Date(p.date+"T00:00:00Z").getUTCDay()+6)%7]++;});
-  const bd=Math.max(...byDow);if(bd>0&&done.length>=3)ins.push(["info",names[byDow.indexOf(bd)]+" is your most active posting day ("+bd+(bd===1?" post":" posts")+")."]);
-  const postedDays=[...new Set(posts.filter(p=>p.status==="posted"&&p.date&&p.date<=today).map(p=>p.date))].sort();
-  const lastPosted=postedDays[postedDays.length-1];
-  const gap=lastPosted?Math.round((Date.parse(today+"T00:00:00Z")-Date.parse(lastPosted+"T00:00:00Z"))/864e5):null;
-  const nextUp=posts.filter(p=>(p.status==="ready"||p.status==="review")&&p.date&&p.date>=today).sort((a,b)=>(a.date+(a.time||""))<(b.date+(b.time||""))?-1:1)[0];
-  let streak=0;{const set=new Set(postedDays);let d=set.has(today)?today:addDaysISO(today,-1);while(d&&set.has(d)&&streak<3650){streak++;d=addDaysISO(d,-1);}}
-  if(gap!==null&&gap>=4)ins.push(["warn","No post marked Posted for "+gap+" days."+(nextUp?" Next up: "+esc(nextUp.platform)+" on "+esc(nextUp.date)+".":" Nothing is scheduled.")]);
-  else if(streak>=2)ins.push(["up","You have posted "+streak+" days in a row."]);
-  else if(nextUp)ins.push(["info","Next up: "+esc(nextUp.platform)+" on "+esc(nextUp.date)+(nextUp.time?" at "+esc(nextUp.time):"")+"."]);
-  const er=ranked.filter(r=>r.end.reach>0).map(r=>({r,v:r.end.engagement/r.end.reach})).sort((a,b)=>b.v-a.v);
-  if(er.length>=2&&ins.length<3)ins.push(["info","Best engagement rate: "+esc(er[0].r.g.platform)+" at "+Math.round(er[0].v*1000)/10+"% of reach."]);
-  const insights=ins.length?'<div class="ad-ins" role="list">'+ins.slice(0,3).map(([t,x])=>`<div class="ad-in ${t}" role="listitem"><i aria-hidden="true"></i><span>${x}</span></div>`).join("")+"</div>":"";
-  /* ---- Posting rhythm: weekday x time of day ---- */
-  const parts=[["Morning",5,11],["Midday",11,15],["Afternoon",15,19],["Evening",19,24],["Night",0,5]];
-  const grid=names.map(()=>parts.map(()=>0));let timed=0;
-  posts.filter(p=>(p.status==="posted"||p.status==="ready"||p.status==="review")&&p.date&&p.time&&(!start||p.date>=start)).forEach(p=>{
-    const h=parseInt(String(p.time).slice(0,2),10);if(!(h>=0&&h<24))return;
-    const c=parts.findIndex(x=>h>=x[1]&&h<x[2]);if(c<0)return;grid[(new Date(p.date+"T00:00:00Z").getUTCDay()+6)%7][c]++;timed++;});
-  const maxH=Math.max(1,...grid.flat());
-  const heat=timed?`<div class="ad-heat" role="table" aria-label="Posts by weekday and time of day"><span></span>${parts.map(p=>`<span class="ad-hc" role="columnheader">${p[0]}</span>`).join("")}${names.map((n,r)=>`<span class="ad-hr" role="rowheader">${n.slice(0,3)}</span>${grid[r].map((v,c)=>`<span class="ad-hm lv${v?Math.min(4,Math.ceil(v/maxH*4)):0}" role="cell" title="${n} ${parts[c][0].toLowerCase()}: ${v} ${v===1?"post":"posts"}">${v||""}</span>`).join("")}`).join("")}</div>`:'<p class="ad-none">Posts with a date and time show their rhythm here.</p>';
-  const rhythm=`<section class="panel ad-rhythm"><div class="ad-ct">When you post</div><div class="ad-cs">Weekday by time of day, posted and scheduled</div>${heat}</section>`;
-  /* ---- Posting activity ---- */
-  const byPlat={};done.concat(sched).forEach(p=>{byPlat[p.platform]=(byPlat[p.platform]||0)+1;});
-  const plat=Object.entries(byPlat).sort((a,b)=>b[1]-a[1]).slice(0,6),maxP=plat.length?plat[0][1]:1;
-  const spanDays=days||Math.max(7,Math.round((Date.parse(today+"T00:00:00Z")-Date.parse((posts.filter(p=>p.date).map(p=>p.date).sort()[0]||today)+"T00:00:00Z"))/864e5)+1);
-  const perWeek=Math.round(done.length/(spanDays/7)*10)/10;
-  const act=`<section class="panel ad-act"><div class="ad-ct">Posting activity</div><div class="ad-cs">${fmtNum(done.length)} posted · ${fmtNum(sched.length)} scheduled or in review · ${fmtNum(drafts)} drafts · ${done.length?perWeek:0} per week</div>${barsHTML(120)}${plat.length?'<div class="ad-bp">'+plat.map(([n,c])=>`<div class="rowbar"><span class="rn">${platChip(n)}${esc(n)}</span><span class="rt"><i data-dyn="width:${Math.round(c/maxP*100)}%"></i></span><b>${fmtNum(c)}</b></div>`).join("")+"</div>":""}</section>`;
-  box.innerHTML=sampleBar+insights+kpis+'<div class="ad-main">'+main+accs+'</div><div class="ad-two">'+act+rhythm+"</div>";
-  const cmp=document.getElementById("an-compare"),cmpH=cmp&&cmp.previousElementSibling;
-  if(cmp){cmp.hidden=!realStats;if(cmpH)cmpH.hidden=!realStats;}
+  const head=metric==="posts"?[fmtNum(done.length),days?anDelta(diffPosts,null,"vs the "+days+" days before"):""]:!x||x.cur===null?["",""]:[anBig(x.cur),x.diff===null?"":anDelta(x.diff,x.pct,ago(x))];
+  const main=`<section class="panel ad-chart"><div class="an-h"><div><h3 class="ad-ct">${label}</h3><p class="ad-cs">${esc(scope?scope.label:"All accounts")}, ${days?"last "+days+" days":"all time"}</p></div><div class="ad-cv"><b>${head[0]}</b>${head[1]}</div></div><div class="an-seg" role="group" aria-label="Chart shows">${AN_METRICS.map(([k,l])=>`<button type="button" aria-pressed="${k===metric}" data-act="setAnalyticsMetric" data-ev="click" data-args='["${k}"]' data-fkey="an-m-${k}">${l}</button>`).join("")}</div><div class="ad-plot">${chart}</div>${list}</section>`;
+  /* ---- Accounts ---- */
+  const ranked=c.all.map(g=>{const end=anAsOf(g,c.today);return {g,end,ch:anChange([g],"followers",c.today,c.before)};}).sort((a,b)=>b.end.followers-a.end.followers),maxF=Math.max(1,...ranked.map(r=>r.end.followers));
+  const accs=`<section class="panel an-accs"><h3 class="ad-ct">Accounts</h3><p class="ad-cs">${anyStats?"Followers, and the change "+(days?"in "+days+" days":"since the first record"):"No account numbers yet"}</p>${anyStats?ranked.slice(0,6).map(({g,end,ch})=>{const on=!!scope&&groups.length===1&&groups[0]===g,rr=anAsOf(g,c.today,"reach");return `<button type="button" class="an-acc" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(g.raw)}"]' data-fkey="an-acc-${esc(g.key)}" ${anTipAttr((g.account?g.account+", ":"")+g.platform,[[fmtNum(end.followers),"followers"],...(rr?[[fmtNum(rr.reach),"weekly reach"],[Math.round(rr.engagement/rr.reach*1000)/10+"%","engagement rate"]]:[])],"Last logged "+anDay(end.date)+". Press to see only this account.")}>${anChip(g.platform,"pl")}<span class="an-acc-n">${esc(g.account||g.platform)}${g.account?`<small>${esc(g.platform)}</small>`:""}</span><span class="an-acc-v"><b>${anBig(end.followers)}</b>${ch.diff?`<small class="an-delta ${ch.diff>0?"up":"down"}">${ch.diff>0?"+":"-"}${anBig(Math.abs(ch.diff))}</small>`:`<small class="an-delta">${ch.diff===0?"No change":"No new record"}</small>`}</span><span class="an-bar"><i class="posted" data-dyn="width:${end.followers/maxF*100}%"></i></span></button>`;}).join("")+(ranked.length>6?`<p class="an-note">6 largest of ${ranked.length}. All of them are under Compare accounts.</p>`:""):'<p class="an-note">Log followers for an account to see it here.</p><div class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div>'}</section>`;
+  const sample=c.sample?'<div class="ad-sample"><span><b>Demo numbers.</b> The follower, reach and engagement numbers are not yours and nothing is saved. Log your own and they replace this preview.</span><button type="button" class="btn small" data-act="openLog" data-ev="click">Log my numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Exit preview</button></div>':"";
+  const icon={up:anArrow(true),warn:"!",info:""},notes=anNotes(c),clear=scope?`<button type="button" class="ghost small" data-act="clearAnalyticsPlatform" data-ev="click">Show all accounts</button>`:"";
+  const sum=`<section class="panel an-sum"><div class="an-sum-h"><p class="an-sum-t" role="status">${esc(anSentence(c))}</p>${clear}</div>${notes.length?`<ul class="an-notes">${notes.map(([t,s,a,v,l])=>`<li class="${t}"><i aria-hidden="true">${icon[t]}</i><span>${esc(s)}</span>${a?`<button type="button" class="plain" data-an="${a==="log"?"logpick":a}" data-v="${esc(v)}" data-n="1">${esc(l)}</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
+  box.classList.toggle("an-grow",anGrow);anGrow=false;
+  box.innerHTML=sample+sum+kpis+'<div class="an-main">'+main+accs+"</div>"+anActivity(c,width)+'<div class="an-two">'+anBestPosts(c)+anRhythm(c)+"</div>";
+  anPaintLine();
+  if(fkey)[...box.querySelectorAll("[data-fkey]")].find(e=>e.dataset.fkey===fkey)?.focus({preventScroll:true});
 }
-function openLog(){const d=document.getElementById("an-log");if(d){d.open=true;d.scrollIntoView({behavior:"smooth",block:"start"});const f=document.getElementById("a-followers");if(f)setTimeout(()=>f.focus({preventScroll:true}),250);}}
+/* Results of one post. A team post is saved on the server first, the same way the queue does it. */
+async function anSaveResult(form){
+  const p=posts.find(x=>x.id===+form.dataset.anForm),err=form.querySelector(".an-err");if(!p)return toast("This post could not be found");
+  const fail=(m,el)=>{err.textContent=m;err.hidden=false;if(el){el.setAttribute("aria-invalid","true");el.focus();}};
+  form.querySelectorAll("[aria-invalid]").forEach(i=>i.removeAttribute("aria-invalid"));err.hidden=true;
+  const next={};for(const [k,l] of AN_RESULTS){const i=form.elements[k],n=i.value.trim()===""?0:_num(i.value);
+    if(!Number.isInteger(n)||n<0||n>1e12)return fail(l+": enter a whole number, for example 1200 or 1.2k.",i);next[k]=n;}
+  const old=Object.fromEntries(AN_RESULTS.map(([k])=>[k,p[k]||0]));
+  if(!AN_RESULTS.some(([k])=>next[k]||old[k]))return fail("Enter at least one number.",form.elements.result_reach);
+  const what="Result entered: reach "+next.result_reach+", saves "+next.result_saves+", clicks "+next.result_clicks,team=!!(p.workspace_id&&p.server_id);
+  if(team){
+    if(!backend.token)return fail("This is a team post. Log in under Settings to save its results.");
+    const hist=[...(Array.isArray(p.history)?p.history:[]),{at:karachiDate(),what}].slice(-30);
+    try{await beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify({...next,history:JSON.stringify(hist)})});p.history=hist;}
+    catch(e){return fail("The server did not save it: "+e.message);}
+  }
+  Object.assign(p,next);if(!team)addHistory(p,what);
+  if(!store.set("sm-posts",posts)){if(!team){Object.assign(p,old);p.history.pop();}return;}
+  const left=anContext().done.filter(x=>x.id!==p.id&&!AN_RESULTS.some(([k])=>x[k])).sort((a,b)=>a.date<b.date?1:-1)[0],adding=!AN_RESULTS.some(([k])=>old[k]);
+  anResultId=adding&&left?left.id:0;renderPosts();renderDash();renderStats();
+  const f=document.querySelector("#s-analytics .an-res input")||document.querySelector(`#s-analytics [data-fkey="an-res-${p.id}"]`);if(f)f.focus({preventScroll:!!anResultId});
+  toast("Results saved",team?undefined:()=>{Object.assign(p,old);if(store.set("sm-posts",posts)){anResultId=0;renderPosts();renderDash();renderStats();}});
+}
+/* ---- Log numbers: pick the account, type, save, and the next account is ready ---- */
+const AN_FIELDS=[["a-followers","followers","Followers"],["a-reach","reach","Reach"],["a-engagement","engagement","Engagement"],["a-posts","posts_count","Posts"]];
+const anVal=id=>(document.getElementById(id)||{}).value||"";
+/* data-pre holds what the form filled in by itself; a field that differs was typed by the user */
+const anLogDirty=()=>AN_FIELDS.some(([id])=>anVal(id)!==(document.getElementById(id).dataset.pre||""));
+function anLogFill(row,all){AN_FIELDS.forEach(([id,k])=>{const i=document.getElementById(id),v=row&&(row[k]||k==="followers")?String(row[k]):"";
+  if(all||i.value===(i.dataset.pre||""))i.value=v;i.dataset.pre=v;i.removeAttribute("aria-invalid");});}
+const anSame=(x,plat,acc)=>x.platform===plat&&anNorm(x.account)===anNorm(acc);
+function anBuildLog(sec,range){
+  const h=[...sec.querySelectorAll("h2.sectitle")].find(x=>x.textContent.trim()==="Log numbers"),grid=sec.querySelector(".loggrid"),tools=sec.querySelector("#a-search").closest(".toolbar"),list=sec.querySelector("#stats");
+  const log=document.createElement("details");log.id="an-log";log.className="ad-log panel an-log";
+  log.innerHTML='<summary><span class="ad-log-t" id="an-log-t">Log numbers</span><span class="ad-log-s" id="an-log-s">Pick an account, type the numbers from the platform, save. The next account opens by itself.</span></summary><div class="an-log-accs" id="an-log-accs" role="group" aria-label="Account"></div>';
+  h.nextElementSibling.remove();h.replaceWith(Object.assign(document.createElement("h2"),{className:"sectitle",id:"an-rec-h",textContent:"Saved records"}));
+  log.append(grid);range.after(log);
+  AN_FIELDS.forEach(([id])=>{const i=document.getElementById(id);i.insertAdjacentHTML("afterend",`<small class="an-hint" id="${id}-hint" aria-live="polite"></small>`);i.setAttribute("aria-describedby",id+"-hint");
+    i.addEventListener("input",()=>{i.removeAttribute("aria-invalid");anLogHints();});});
+  ["a-posts","a-reach","a-engagement"].forEach(id=>{document.getElementById(id).placeholder="Optional";});
+  const save=grid.querySelector('[data-act="addStat"]'),acts=document.createElement("div");acts.className="an-log-a";save.before(acts);acts.append(save);save.id="a-save";
+  acts.insertAdjacentHTML("beforeend",'<button type="button" class="ghost" id="a-cancel" data-an="logcancel" hidden>Cancel edit</button><button type="button" class="ghost" data-an="logclose">Close</button>');
+  const live=range.querySelector('[data-act="refreshLiveAnalytics"]');
+  log.insertAdjacentHTML("beforeend",'<div class="an-log-f"><p id="an-log-note" role="status"></p></div>');if(live)log.lastElementChild.append(live);
+  const rec=document.createElement("details");rec.className="an-recs";rec.id="an-recs";rec.innerHTML='<summary><span id="an-recs-s">Show saved records</span></summary>';
+  document.getElementById("an-rec-h").after(rec);rec.append(tools,list);
+  const date=document.getElementById("a-date");date.max=karachiDate();if(!date.value)date.value=karachiDate();
+  ["a-platform","a-account","a-date"].forEach(id=>document.getElementById(id).addEventListener("change",()=>anLogSync(false)));
+  log.addEventListener("toggle",()=>{document.getElementById("an-log-open").setAttribute("aria-expanded",String(log.open));if(!log.open&&editingStatKey&&!anLogDirty())anLogStop();});
+}
+/* accounts with numbers first, then the ones set up under Accounts */
+function anLogAccounts(){
+  const out=anGroups(true).map(g=>({platform:g.platform,account:g.account})),seen=new Set(out.map(a=>a.platform+"|"+anNorm(a.account)));
+  if(!out.length)PLATFORMS.forEach(p=>{const pl=basePlatform(p.name),k=pl+"|"+anNorm(p.user);if(!isPlaceholderHandle(p.user)&&resolvePlatform(pl)&&!seen.has(k)){seen.add(k);out.push({platform:pl,account:p.user});}});
+  return out.slice(0,24);
+}
+const anLogPrev=(plat,acc,date)=>{let r=null;stats.forEach(x=>{if(anSame(x,plat,acc)&&x.date<date&&(!r||x.date>r.date))r=x;});return r;};
+const anLogAt=(plat,acc,date)=>stats.find(x=>x.date===date&&anSame(x,plat,acc))||null;
+function anLogPick(plat,acc,keep){
+  const p=document.getElementById("a-platform"),a=document.getElementById("a-account");if(!keep)anLogStop();document.getElementById("an-log").open=true;
+  p.value=plat;renderAnalyticsAccountSelect(false);
+  if(acc&&![...a.options].some(o=>o.value===acc)){const same=[...a.options].find(o=>o.value&&anNorm(o.value)===anNorm(acc));if(same)acc=same.value;else a.add(new Option(acc,acc));}
+  a.value=acc||"";p.dispatchEvent(new CustomEvent("omni-sync"));anPlatIcon();if(!keep)anLogSync(true);
+}
+/* the small platform icon next to the select follows a change event only, so repaint it here */
+function anPlatIcon(){const i=document.getElementById("a-platform-ico");if(i)i.innerHTML=platIcon(anVal("a-platform"))||"";}
+function anLogStop(){editingStatKey=null;anLogFill(null,true);anLogPaint();}
+function anLogSync(force){
+  if(!editingStatKey)anLogFill(anLogAt(anVal("a-platform"),anVal("a-account"),anVal("a-date")),force);
+  anLogPaint();
+}
+function anLogHints(){
+  const plat=anVal("a-platform"),acc=anVal("a-account"),date=anVal("a-date")||karachiDate(),prev=anLogPrev(plat,acc,date);
+  AN_FIELDS.forEach(([id,k])=>{const h=document.getElementById(id+"-hint"),i=document.getElementById(id);if(!h||i.getAttribute("aria-invalid")==="true")return;h.className="an-hint";
+    const was=prev&&(+prev[k]>0||k==="followers")?+prev[k]:null,n=i.value.trim()===""?NaN:_num(i.value),ok=Number.isInteger(n)&&n>=0;
+    if(was===null){h.textContent=k==="followers"?"First record for this account":k==="reach"?"Shown on the platform as reach or impressions":"";return;}
+    const d=n-was;h.textContent=ok?(d?(d>0?"+":"-")+fmtNum(Math.abs(d))+" since ":"Same as ")+anDay(prev.date)+(was>=20&&(n>was*5||n*5<was)?". Very different, check it":""):"Last: "+fmtNum(was)+", "+anDay(prev.date);
+    h.classList.toggle("warn",ok&&was>=20&&(n>was*5||n*5<was));});
+}
+function anLogPaint(msg){
+  const box=document.getElementById("an-log-accs");if(!box)return;
+  const today=karachiDate(),date=anVal("a-date")||today,plat=anVal("a-platform"),acc=anVal("a-account"),edit=!!editingStatKey,at=anLogAt(plat,acc,date),list=anLogAccounts();
+  box.innerHTML=list.map(a=>{const r=anLogAt(a.platform,a.account,date),last=anLogPrev(a.platform,a.account,date),on=anSame(a,plat,acc);
+    return `<button type="button" class="an-log-c${r?" done":""}" aria-pressed="${on}" data-an="logpick" data-v="${esc(a.platform+"|"+a.account)}">${anChip(a.platform,"pl")}<span>${esc(a.account||a.platform)}<small>${r?"Logged for "+(date===today?"today":anDay(date)):last?"Last logged "+anDay(last.date):"Not logged yet"}</small></span></button>`;}).join("");
+  document.getElementById("an-log-t").textContent=edit?"Edit the record of "+anDay(editingStatKey.split("\n")[1])+", "+(editingStatKey.split("\n")[2]||editingStatKey.split("\n")[0]):"Log numbers";
+  document.getElementById("a-save").textContent=edit?"Save changes":"Save";document.getElementById("a-cancel").hidden=!edit;
+  const left=list.filter(a=>!anLogAt(a.platform,a.account,date)).length;
+  document.getElementById("an-log-note").textContent=(msg?msg+" ":"")+(edit?"":at?"Already logged for "+(date===today?"today":anDay(date))+". Saving replaces those numbers.":msg&&!left?"Every account is logged for "+(date===today?"today":anDay(date))+".":"");
+  anLogHints();
+}
+function anLogError(id,msg){const i=document.getElementById(id),h=document.getElementById(id+"-hint");i.setAttribute("aria-invalid","true");if(h){h.className="an-hint err";h.textContent=msg;}else toast(msg);i.focus();}
+function openLog(){const d=document.getElementById("an-log");if(!d)return;d.open=true;
+  if(!editingStatKey&&!anLogDirty()){const day=document.getElementById("a-date");day.max=day.value=karachiDate();const list=anLogAccounts(),date=anVal("a-date"),next=list.find(a=>!anLogAt(a.platform,a.account,date))||list[0];if(next)anLogPick(next.platform,next.account);else anLogSync(true);}
+  d.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"nearest"});
+  const f=document.getElementById("a-followers");if(f)setTimeout(()=>f.focus({preventScroll:true}),60);}
 
 const analyticsMetrics=[["followers","Followers"],["reach","Reach"],["engagement","Engagement"],["posts_count","Posts"]];
 function analyticsRollup(latest){
@@ -4060,22 +5896,7 @@ function renderAnalytics(){
     detEl.innerHTML=`<div class="empty an-detail"><b>No record yet for ${esc(chosen.def.name)}.</b> Add the first numbers and the card and chart will appear here.
       <div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args='["${escArg(chosen.def.name)}"]'>Add first record</button></div></div>`;
   }else detEl.innerHTML="";
-  // Muqabla table: followers ke hisaab se
-  /* Only platforms with numbers get a row; the "no record" rows for every other platform made the table 37 rows long */
-  const sorted=data.filter(x=>x.latest).sort((a,b)=>b.latest.followers-a.latest.followers);
-  cmpEl.innerHTML=data.some(x=>x.latest)?`<table class="an-table"><thead><tr>
-    <th>Platform</th><th class="num">Followers</th><th class="num">Growth</th><th class="num">Reach</th>
-    <th class="num">Engagement</th><th class="num">Engagement %</th><th class="num">Posts</th><th>Latest record</th></tr></thead>
-    <tbody>${sorted.map(({def,account,key,latest,growth,stale})=>latest?`<tr class="${analyticsPlatform===key?"sel":""}">
-      <td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${platChip(def.name)}${esc(def.name)}${account?" — "+esc(account):""}</button></td>
-      <td class="num">${fmtNum(latest.followers)}</td>
-      <td class="num">${growth?(growth.diff>0?`<span class="an-up">+${fmtNum(growth.diff)}</span>`:growth.diff<0?`<span class="an-down">-${fmtNum(Math.abs(growth.diff))}</span>`:"0"):"—"}</td>
-      <td class="num">${fmtNum(latest.reach)}</td><td class="num">${fmtNum(latest.engagement)}</td>
-      <td class="num">${latest.reach>0?Math.round(latest.engagement/latest.reach*1000)/10+"%":"—"}</td>
-      <td class="num">${fmtNum(latest.posts_count)}</td><td>${esc(latest.date)}${stale?" (older record)":""}</td></tr>`:
-      `<tr><td><button type="button" class="plain" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(key)}"]'>${platChip(def.name)}${esc(def.name)}${account?" — "+esc(account):""}</button></td>
-      <td class="num muted-cell" colspan="7">no record</td></tr>`).join("")}</tbody></table>`:
-    '<div class="empty"><b>Comparison starts with your first record.</b></div>';
+  anCompare();
 }
 function renderAnalyticsAccountSelect(keep){
   const sel=document.getElementById("a-account");if(!sel||sel.tagName!=="SELECT")return;
@@ -4090,12 +5911,7 @@ function renderAnalyticsAccountSelect(keep){
   sel.value=cur&&accounts.includes(cur)?cur:(accounts.includes(defaultAccountFor(plat))?defaultAccountFor(plat):"");
 }
 window.__renderAnalyticsAccount=renderAnalyticsAccountSelect;
-function focusStatForm(platform){
-  const sel=document.getElementById("a-platform");if(sel&&platform)sel.value=platform;
-  renderAnalyticsAccountSelect(false);
-  const f=document.getElementById("a-followers");
-  if(f){f.scrollIntoView({behavior:"smooth",block:"center"});f.focus({preventScroll:true});}
-}
+function focusStatForm(platform){anLogPick(platform,defaultAccountFor(platform));document.getElementById("a-followers").focus();}
 function exportAnalyticsCSV(){
   const rows=statsInRange().slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.platform.localeCompare(b.platform)); /* Cycle 18 (491) */
   if(!rows.length)return toast("Add a record first to export");
@@ -4111,18 +5927,22 @@ function exportAnalyticsCSV(){
 }
 async function refreshLiveAnalytics(btn){return withBusy(btn,()=>refreshLiveAnalyticsInner());}
 async function refreshLiveAnalyticsInner(){
-  if(typeof backend==="undefined"||!backend.token)
-    return toast("Log in to the backend under Settings first. Account-supplied numbers need a confirmed connection; until then, records are the ones you type in");
+  if(typeof backend==="undefined"||!backend.token){
+    if(await askConfirm("Reading numbers from an account needs a sign in and a connected account. Until then, type the numbers in here.",{okLabel:"Open sign in"}))openSettings(true);
+    return;}
   try{
     const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
     if(!data.ok){toast(data.message||"No connected account supplied numbers yet. Manual records are unchanged");return;}
-    toast("Numbers received for "+(data.saved||[]).join(", ")+". Pull server data under Settings to see them here.");
+    toast("Numbers received for "+(data.saved||[]).join(", ")+". In Settings, Server login, choose Get data from server to see them here.");
   }catch(e){toast(e.message);}
 }
 
 function renderStats(){
   const el=document.getElementById("stats");
   renderAnalytics();
+  const recs=document.getElementById("an-recs");
+  if(recs){recs.hidden=recs.previousElementSibling.hidden=!stats.length;document.getElementById("an-recs-s").textContent="Show "+plural(stats.length,"saved record","saved records")+" to edit or delete";}
+  if(!document.getElementById("an-log")?.contains(document.activeElement))anLogPaint();
   if(!stats.length){el.innerHTML='<div class="empty"><b>No records yet.</b> Use Log numbers above.</div>';setCount("a-count","");renderNavCounts();return;}
   const q=searchFold(((document.getElementById("a-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   const f=(document.getElementById("a-filter")||{}).value||"";
@@ -4152,9 +5972,9 @@ function renderStats(){
     const growth=diff===null?"":diff>0?`, <span class="ok">${diff.toLocaleString("en")} more</span> than last record`:diff<0?`, <span data-dyn="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} less</span> than last record`:", same as last record";
     return `<div class="item"><div class="main">
     <div class="meta"><span>${esc(s.date)}</span><span class="plat-name">${platChip(s.platform)}${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(["bulkpublish","upload-post","postfast"].includes(s.source)?"imported":s.source)}</span>`:""}</div>
-    <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, reach ${Number(s.reach).toLocaleString("en")}, engagement ${Number(s.engagement||0).toLocaleString("en")}, posts ${Number(s.posts_count||0).toLocaleString("en")}${growth}</div>
+    <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, ${s.reach?"reach "+fmtNum(s.reach)+", engagement "+fmtNum(s.engagement):s.engagement?"engagement "+fmtNum(s.engagement):"reach not logged"}${s.posts_count?", posts "+fmtNum(s.posts_count):""}${growth}</div>
     <div class="bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
-  </div><div class="acts"><button type="button" class="plain" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit</button><button type="button" class="plain danger" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]'>Delete</button></div></div>`;}).join(""):
+  </div><div class="acts"><button type="button" class="plain" data-fkey="stat-edit-${idx}" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit</button><button type="button" class="plain danger" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]'>Delete</button></div></div>`;}).join(""):
     '<div class="empty"><b>No record matches.</b> Change the search or platform filter to see the rest.</div>';
   renderNavCounts();
 }
@@ -4165,92 +5985,128 @@ function delStat(idx){const removed=stats[idx];if(!removed)return;
   toast("Record deleted",()=>{stats.splice(Math.min(idx,stats.length),0,removed);
     if(store.set("sm-stats",stats)){renderStats();renderDash();}});}
 function editStat(idx){const s=stats[idx];if(!s)return;
+  anLogStop();anLogPick(s.platform,s.account||"",true);
+  const d=document.getElementById("a-date");d.value=s.date;
   editingStatKey=s.platform+"\n"+s.date+"\n"+(s.account||"");
-  document.getElementById("a-platform").value=s.platform;
-  document.getElementById("a-date").value=s.date;
-  renderAnalyticsAccountSelect(false);
-  const accSel=document.getElementById("a-account");
-  if(s.account&&![...accSel.options].some(o=>o.value===s.account)){
-    const opt=document.createElement("option");opt.value=s.account;opt.textContent=s.account;accSel.appendChild(opt);}
-  accSel.value=s.account||"";
-  document.getElementById("a-followers").value=s.followers;
-  document.getElementById("a-reach").value=s.reach||"";
-  document.getElementById("a-engagement").value=s.engagement||"";
-  document.getElementById("a-posts").value=s.posts_count||"";
-  document.getElementById("a-followers").focus();
-  toast("Record loaded into the form. Update the numbers and click Save.");}
+  anLogFill(s,true);
+  anLogPaint();
+  document.getElementById("an-log").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"nearest"});
+  document.getElementById("a-followers").focus({preventScroll:true});}
 let editingStatKey=null; /* Cycle 13 (359) */
 async function addStat(){
-  const fEl=document.getElementById("a-followers"),rEl=document.getElementById("a-reach"),
-        eEl=document.getElementById("a-engagement"),pEl=document.getElementById("a-posts");
-  const fRaw=fEl.value.trim(),rRaw=rEl.value.trim(),eRaw=eEl.value.trim(),pcRaw=pEl.value.trim(); /* Cycle 39 (946) */
+  AN_FIELDS.forEach(([id])=>document.getElementById(id).removeAttribute("aria-invalid"));anLogHints();
+  const fRaw=anVal("a-followers").trim(),rRaw=anVal("a-reach").trim(),eRaw=anVal("a-engagement").trim(),pcRaw=anVal("a-posts").trim(); /* Cycle 39 (946) */
   /* Cycle 39 (946): 1,000 aur 12.5k bhi asal number hain */
   const num39=v=>{const n=_num(v);return Number.isFinite(n)&&n>=0&&Number.isInteger(n)?String(n):null;};
   const f=num39(fRaw),r=rRaw===""?"":num39(rRaw),e=eRaw===""?"":num39(eRaw),pc=pcRaw===""?"":num39(pcRaw);
-  if(f===null)return toast("Enter followers as a whole number, e.g. 1200, 1,200 or 12.5k");
-  for(const [v,label] of [[r,"Reach"],[e,"Engagement"],[pc,"Posts"]])
-    if(v===null)return toast(label+": enter a whole number, e.g. 1200, 1,200 or 12.5k");
-  const plat=document.getElementById("a-platform").value;
-  const today=document.getElementById("a-date").value||karachiDate(); /* Cycle 21 (562) */
+  if(f===null)return anLogError("a-followers",fRaw?"Enter a whole number, for example 1200 or 12.5k":"Enter the number of followers");
+  for(const [v,id] of [[r,"a-reach"],[e,"a-engagement"],[pc,"a-posts"]])
+    if(v===null)return anLogError(id,"Enter a whole number, for example 1200 or 12.5k");
+  const plat=anVal("a-platform"),today=anVal("a-date")||karachiDate(); /* Cycle 21 (562) */
   if(!validDate(today))return toast("Enter a valid date");
   // Cycle 9 (265): mustaqbil ka record latest ban jata tha, be-had bara
   // number sync par girta tha
-  if(today>karachiDate())return toast("Date is in the future. Enter today or an earlier date.");
-  if(+f>1000000000000||+(r||0)>1000000000000||+(e||0)>1000000000000||+(pc||0)>1000000000)
-    return toast("That number is too large. Please check it.");
-  const account=document.getElementById("a-account").value.trim();
+  if(today>karachiDate())return toast("That date is in the future. Enter today or an earlier date.");
+  for(const [v,id,cap] of [[f,"a-followers",1e12],[r,"a-reach",1e12],[e,"a-engagement",1e12],[pc,"a-posts",1e9]])
+    if(+(v||0)>cap)return anLogError(id,"This number is too large. Check it.");
+  const account=anVal("a-account").trim();
   if(charCount(account)>120) /* Cycle 18 (490) */return toast("Keep the account within 120 characters"); /* Cycle 14 (380/384) */
   if(hasBadChars(account)||linkLikeAccount(account)||badHandleShape(account)
       ||/^@+$/.test(account)||invisibleHandle(account)) /* Cycle 36 (878) + Cycle 37 (905) */
     return toast("Enter only a username for the account, not a link, just @, or hidden characters");
-  const snapshot=JSON.parse(JSON.stringify(stats));
+  const snapshot=JSON.parse(JSON.stringify(stats)),editing=editingStatKey;
   /* Cycle 13 (359): edit mein platform/date/account badal do to
      purana record bhi reh jata tha aur naya bhi ban jata tha.
      Edit wala purana record pehle hat-ta hai, phir naya lagta hai. */
-  if(editingStatKey){
-    const [ep,ed,ea]=editingStatKey.split("\n");
+  if(editing){
+    const [ep,ed,ea]=editing.split("\n");
     const oldIdx=stats.findIndex(x=>x.platform===ep&&x.date===ed&&(x.account||"")===ea);
     if(oldIdx>=0&&(ep!==plat||ed!==today||ea!==account))stats.splice(oldIdx,1);
   }
-  const existing=stats.findIndex(x=>x.platform===plat&&x.date===today&&String(x.account||"").trim().replace(/^@+/,"") /* Cycle 34 (839) */.normalize("NFC").toLowerCase()===account.trim().replace(/^@+/,"").normalize("NFC").toLowerCase()); /* Cycle 14 (380) */
+  const existing=stats.findIndex(x=>x.date===today&&anSame(x,plat,account)); /* Cycle 14 (380) */
   /* Cycle 37 (906): had asal naye record par hai. Wahi record
      update ho to had nahi lagti, doosray account ka naya record
      5,000 se aagay nahi jata, purana editing key bhi nahi bachata */
   if(existing<0&&stats.length>=5000){stats=snapshot;return toast("Records are at the 5,000 limit. Delete some older records first.");}
   if(existing>=0){
-    if(!(await askConfirm("A record for "+plat+" on "+today+" already exists ("+Number(stats[existing].followers).toLocaleString("en")+" followers). Replace it with these new numbers?"))){stats=snapshot;return;}
-    const old=stats[existing];
-    stats[existing]={date:today,platform:plat,account:account,followers:+f,
-      reach:r===""?old.reach:+r,engagement:e===""?(old.engagement||0):+e,
-      posts_count:pc===""?(old.posts_count||0):+pc,source:"manual"};
+    /* the form shows the numbers already saved, so an emptied field is meant */
+    stats[existing]={...stats[existing],date:today,platform:plat,account:account,followers:+f,reach:+(r||0),engagement:+(e||0),posts_count:+(pc||0),source:"manual"};
   }else stats.push({date:today,platform:plat,account:account,followers:+f,reach:+(r||0),engagement:+(e||0),posts_count:+(pc||0),source:"manual"});
   if(!store.set("sm-stats",stats)){stats=snapshot;return;}
-  editingStatKey=null;
-  fEl.value="";rEl.value="";eEl.value="";pEl.value="";
-  analyticsPlatform=plat+"|"+account;renderStats();renderDash();
-  toast(existing>=0?"Record updated":"Record saved");
+  anLogStop();anGrow=true;renderStats();renderDash();
+  toast(existing>=0||editing?"Record updated":"Record saved",()=>{const now=stats;stats=snapshot;
+    if(store.set("sm-stats",stats)){renderStats();renderDash();anLogSync(false);}else stats=now;});
+  const who=(account||plat)+" saved.";
+  if(editing){document.getElementById("an-log").open=false;anLogPaint(who);
+    const row=stats.findIndex(x=>x.date===today&&anSame(x,plat,account)),b=document.querySelector(`#stats [data-fkey="stat-edit-${row}"]`);if(b)b.focus();return;}
+  const list=anLogAccounts(),at=list.findIndex(a=>anSame(a,plat,account)),next=[...list.slice(at+1),...list.slice(0,at+1)].find(a=>!anLogAt(a.platform,a.account,today));
+  if(next)anLogPick(next.platform,next.account);else anLogSync(true);
+  anLogPaint(who);const first=document.getElementById("a-followers");first.focus({preventScroll:true});if(!next)first.select();
 }
-function renderBio(){const el=document.getElementById("bio-list");
-  el.innerHTML=(bio.length?bio.slice(0,200).map((b,i)=> /* Cycle 34 (853) */`<div class="item"><div class="main">
-    <div class="title">${esc(b.name)}</div><div class="desc">${safeBioUrl(b.url)?`<a href="${esc(safeBioUrl(b.url))}"${/^https?:/.test(safeBioUrl(b.url))?' target="_blank" rel="noopener noreferrer"':""}>${esc(b.url)}</a>`:esc(b.url)}</div></div>
-    <div class="acts"><button type="button" class="ghost" data-act="editBio" data-ev="click" data-args='[${i}]'>Edit</button>
-    ${kebabMenu("More actions for "+b.name,[["Copy link","copyBioLink","["+i+"]"],["Move up","moveBio","["+i+",-1]"],["Move down","moveBio","["+i+",1]"],["Delete","delBio","["+i+"]",true]])}</div></div>`).join(""):
-    '<div class="empty"><b>No bio links yet.</b> Add the link people ask for most, such as your portfolio, then the rest.</div>')+(bio.length>200?'<div class="empty">Showing the first 200 links of '+bio.length+' total.</div>':"");} /* Cycle 34 (853) */
+/* ---------- Library: link in bio ----------
+   Links are in sm-bio ({name,url,sort,hidden?}). The title, text and colours of the bio page are in sm-prefs.bioPage. */
+let libTab="bio",libFolder="",libType="",bioOnline={key:"",state:"idle",page:null,error:""};
+const libHits={};
+const libQuery=()=>searchFold((document.getElementById("lib-search")?.value||"").trim());
+const bioKey=u=>{try{const x=new URL(safeBioUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeBioUrl(u);}};
+const bioHost=u=>u.startsWith("mailto:")?u.slice(7):u.startsWith("tel:")?u.slice(4):(()=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return u}})();
+const bioVisible=()=>bio.filter(b=>!b.hidden&&safeBioUrl(b.url));
+/* Checks a typed address and says in plain words what is wrong. skip = the row being edited. */
+function bioUrlCheck(raw,skip=-1){
+  const t=_clean(String(raw||"")).trim();
+  if(!t)return{ok:false,empty:true,msg:""};
+  const url=safeBioUrl(t);let host="";try{host=new URL(url).hostname}catch(e){}
+  const web=/^https?:/.test(url),whole=!web||/\.[^.\d][^.]*$/.test(host)||host==="localhost"||/^[\d.]+$/.test(host)||host.startsWith("[");
+  if(!url||!whole)return{ok:false,msg:
+    /^(javascript|data|file|vbscript|blob):/i.test(t)?"This kind of address cannot be used on a page. Use a web address, an email or a phone number."
+    :/^[\d\s()+.-]{6,}$/.test(t)?"For a phone number, start with + and the country code, like +92 300 1234567."
+    :/\s/.test(t)?"There is a space in this address. Remove it and check it again."
+    :/^h?tt?ps?\s*[:;]?\/+/i.test(t)&&!/^https?:\/\//i.test(t)?"The start is mistyped. A web address starts with https://"
+    :t.includes("@")?"This email address is not complete. Example: name@example.com"
+    :!/\./.test(t.replace(/^https?:\/\//i,""))?"The ending is missing, such as .com or .pk"
+    :"This is not a complete web address. Example: https://your-site.com"};
+  if(url.length>500)return{ok:false,msg:"This address is too long. The limit is 500 characters."};
+  const twin=bio.find((b,j)=>j!==skip&&bioKey(b.url)===bioKey(url));
+  if(twin)return{ok:false,msg:"This address is already in your list, as \""+twin.name+"\"."};
+  if(/\.(con|cmo|ocm|vom|cpm|comm)$/i.test(host))return{ok:true,url,warn:true,msg:"Check the ending of "+host+". It looks like a typing mistake for .com"};
+  if(/^http:/.test(url))return{ok:true,url,warn:true,msg:"This address starts with http, so some browsers show a warning. Use https if the site has it."};
+  return{ok:true,url,msg:url.startsWith("mailto:")?"Opens a new email to "+bioHost(url):url.startsWith("tel:")?"Calls "+bioHost(url):/^https?:/i.test(t)?"The address looks right. After adding it, press Open to test it.":"Will be saved as "+url};
+}
+function paintLibNote(id,text,tone){const el=document.getElementById(id);if(!el)return;
+  el.textContent=text||"";el.classList.toggle("over",tone==="bad");el.classList.toggle("warn",tone==="warn");el.hidden=!text;}
+function checkBioInput(value){const c=bioUrlCheck(value);paintLibNote("bio-check",c.msg,c.ok?(c.warn?"warn":""):"bad");}
+function renderBio(){
+  const el=document.getElementById("bio-list");if(!el)return;
+  const q=libQuery(),rows=bio.map((b,i)=>({b,i})).filter(({b})=>!q||searchFold(b.name+" "+b.url).includes(q));
+  libHits.bio=rows.length;
+  el.innerHTML=(rows.length?rows.slice(0,200).map(({b,i})=>{ /* Cycle 34 (853) */
+    const url=safeBioUrl(b.url),web=/^https?:/.test(url),target=web?' target="_blank" rel="noopener noreferrer"':"";
+    return `<div class="item lib-link${b.hidden?" is-off":""}" data-bio="${i}">${!q&&bio.length>1?`<button type="button" class="draghandle lib-drag" aria-label="Move ${esc(b.name)}. Drag it, or press the up and down arrow keys." title="Drag to change the order">⠿</button>`:""}
+    <div class="main"><div class="title" dir="auto">${esc(b.name)}${b.hidden?' <span class="mod-badge">Hidden</span>':""}</div>
+    <div class="desc">${url?`<a href="${esc(url)}"${target}>${esc(b.url)}</a>`:esc(b.url)}</div></div>
+    <div class="acts">${url?`<a class="ghost" href="${esc(url)}"${target} aria-label="Open ${esc(b.name)}">Open</a>`:""}
+    <button type="button" class="ghost" data-act="editBio" data-ev="click" data-args='[${i}]' aria-label="Edit ${esc(b.name)}">Edit</button>
+    ${kebabMenu("More actions for "+b.name,[["Copy link","copyBioLink","["+i+"]"],["Use in a post","bioToPost","["+i+"]"],[b.hidden?"Show on my page":"Hide from my page","toggleBio","["+i+"]"]]
+      .concat(i>0?[["Move up","moveBio","["+i+",-1]"]]:[],i<bio.length-1?[["Move down","moveBio","["+i+",1]"]]:[],[["Delete","delBio","["+i+"]",true]]))}</div></div>`;}).join(""):
+    q?"":'<div class="empty"><b>No links yet.</b> Add the link people ask for most, such as your portfolio or your booking page, then the rest.</div>')
+    +(rows.length>200?'<div class="empty">Showing the first 200 of '+rows.length+' links. Use the search to find the others.</div>':"");
+  renderBioPage();
+}
+function bioFocus(i,sel){const row=document.querySelector('#bio-list .item[data-bio="'+i+'"]');if(!row)return;
+  (row.querySelector(sel||".icon-more")||row.querySelector("button"))?.focus({preventScroll:true});row.scrollIntoView({block:"nearest"});}
+function saveBio(before){if(store.set("sm-bio",bio)){renderBio();renderLibrary();return true;}bio=before;renderBio();return false;}
 function addBio(){
   const nameEl=document.getElementById("bio-name"),urlEl=document.getElementById("bio-url");
-  const name=nameEl.value.trim(),url=urlEl.value.trim();
-  if(!name||!url)return toast("Enter both a name and a link");
-  if(hasBadChars(name))return toast("The name contains hidden control characters. Enter plain text."); /* Cycle 36 (878) */
-  if(charCount(name)>120) /* Cycle 18 (490) + Cycle 24 (645): had har jagah 120 hai */return toast("Keep the name within 120 characters");
-  if(url.length>500)return toast("Keep the link within 500 characters"); /* Cycle 14 (384) */
-  const clean=safeBioUrl(url); /* Cycle 39 (943) */
-  if(!clean||clean.length>500)return toast("Enter a valid link, email or phone number within 500 characters"); /* Cycle 28 (725) */
-  const norm=u=>{try{const x=new URL(safeBioUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeBioUrl(u);}}; /* Cycle 26 (685) */
-  if(bio.some(b=>norm(b.url)===norm(clean)))return toast("This link is already in the list and was not added again");
-  if(bio.length>=5000)return toast("Links are at the 5,000 limit. Delete some older links first."); /* Cycle 34 (853) */
-  bio.push({name:name,url:clean,sort:bio.reduce((m,b)=>Math.max(m,+b.sort||0),-1)+1}); /* Cycle 27 (704) */
-  if(!store.set("sm-bio",bio)){bio.pop();return;}
-  nameEl.value="";urlEl.value="";renderBio();renderLibrary();nameEl.focus();
+  const name=_clean(nameEl.value).trim(),c=bioUrlCheck(urlEl.value);
+  const stop=(el,msg)=>{paintLibNote("bio-check",msg,"bad");el.focus();};
+  if(!hasVisible(name))return stop(nameEl,"Give the link a name first, such as Portfolio.");
+  if(charCount(name)>120) /* Cycle 18 (490) + Cycle 24 (645) */return stop(nameEl,"Keep the name within 120 characters.");
+  if(!c.ok)return stop(urlEl,c.msg||"Enter the address the link should open.");
+  if(bio.length>=5000)return stop(nameEl,"You have 5,000 links, which is the limit. Delete some old ones first."); /* Cycle 34 (853) */
+  const before=bio.slice();
+  bio.push({name:name,url:c.url,sort:bio.reduce((m,b)=>Math.max(m,+b.sort||0),-1)+1}); /* Cycle 27 (704) */
+  if(!saveBio(before))return;
+  nameEl.value="";urlEl.value="";paintLibNote("bio-check",c.warn?c.msg:"",c.warn?"warn":"");nameEl.focus();
   toast("Link added");
 }
 /* Funnel share links: the same bio list and the same draft the rest of the app uses. */
@@ -4271,49 +6127,252 @@ function addLinkToPost(url){
   el.focus();if(!had)el.setSelectionRange(0,0);
   toast(had?"Link added to the end of your draft":"Link added. Write your caption above it");
 }
-async function editBio(i){
+function bioToPost(i){const b=bio[i];if(b)addLinkToPost(safeBioUrl(b.url));}
+/* One window for the Library: edit a link, choose a site, choose a posted post. */
+function libWindow(title,body,opts={}){
+  let d=document.getElementById("lib-dialog");
+  if(!d){d=document.createElement("dialog");d.className="ask lib-dialog";d.id="lib-dialog";d.setAttribute("aria-labelledby","lib-dialog-title");
+    document.body.appendChild(d);
+    d.addEventListener("submit",e=>{e.preventDefault();d._save&&d._save();});
+    d.addEventListener("click",e=>{if(e.target===d&&!d._save)d.close();});}
+  d._save=opts.save||null;
+  d.innerHTML=`<form class="ask-pad" novalidate><h2 class="lib-window-title" id="lib-dialog-title">${esc(title)}</h2>${body}
+    <div class="ask-actions"><button type="button" class="ghost" data-act="closeDialog" data-ev="click" data-args='["lib-dialog"]'>${opts.save?"Cancel":"Close"}</button>${opts.save?`<button type="submit" class="btn">${esc(opts.ok||"Save")}</button>`:""}</div></form>`;
+  if(!d.open)d.showModal();
+  const first=d.querySelector(opts.focus||"input,textarea,select,button");if(first){first.focus();if(first.select)first.select();}
+  return d;
+}
+function editBio(i){
   const b=bio[i];if(!b)return;
-  const name=await askPrompt("Link name",b.name);if(name===null)return;
-  const url=await askPrompt("Link address",b.url);if(url===null)return;
-  if(!name.trim()||!url.trim())return toast("Enter both a name and a link");
-  if(hasBadChars(name))return toast("The name contains hidden control characters. Enter plain text."); /* Cycle 36 (878) */
-  if(charCount(name.trim())>120||charCount(url.trim())>500) /* Cycle 18 (490) + Cycle 24 (645) */return toast("Keep the name within 120 characters and the link within 500");
-  const clean=safeBioUrl(url.trim()); /* Cycle 39 (943) */
-  if(!clean||clean.length>500)return toast("Enter a valid link, email or phone number within 500 characters"); /* Cycle 28 (725) */
-  const norm=u=>{try{const x=new URL(safeBioUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeBioUrl(u);}}; /* Cycle 26 (685) */
-  if(bio.some((x,j)=>j!==i&&norm(x.url)===norm(clean)))return toast("This link is already in the list");
-  const before={name:b.name,url:b.url};
-  b.name=name.trim();b.url=clean;
-  if(!store.set("sm-bio",bio)){Object.assign(b,before);return;}
-  renderBio();renderLibrary();toast("Link updated");
+  const d=libWindow("Edit link",`<label class="flabel" for="bio-edit-name">Name</label><input id="bio-edit-name" autocomplete="off" dir="auto" maxlength="200">
+    <label class="flabel" for="bio-edit-url">Address</label><input id="bio-edit-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="hintline" id="bio-edit-check" role="status" hidden></p>
+    <label class="lib-check"><input type="checkbox" id="bio-edit-show"> Show this link on my bio page</label>`,{save});
+  const v=id=>d.querySelector("#"+id);
+  v("bio-edit-name").value=b.name;v("bio-edit-url").value=b.url;v("bio-edit-show").checked=!b.hidden;v("bio-edit-name").select();
+  const check=()=>{const same=v("bio-edit-url").value.trim()===b.url,c=same?{ok:true,url:b.url,msg:""}:bioUrlCheck(v("bio-edit-url").value,i);
+    paintLibNote("bio-edit-check",c.msg||(c.ok?"":"Enter the address the link should open."),c.ok?(c.warn?"warn":""):"bad");return c;};
+  v("bio-edit-url").addEventListener("input",check);
+  function save(){
+    const name=_clean(v("bio-edit-name").value).trim(),c=check();
+    if(!hasVisible(name)||charCount(name)>120){paintLibNote("bio-edit-check",hasVisible(name)?"Keep the name within 120 characters.":"Give the link a name.","bad");return v("bio-edit-name").focus();}
+    if(!c.ok)return v("bio-edit-url").focus();
+    const before=bio.slice(),next={name,url:c.url,sort:b.sort};if(!v("bio-edit-show").checked)next.hidden=true;
+    bio[i]=next;d.close();
+    if(saveBio(before)){bioFocus(i,'[data-act="editBio"]');toast("Link updated");}
+  }
+}
+function toggleBio(i){
+  const b=bio[i];if(!b)return;
+  const before=bio.slice(),next={...b};if(b.hidden)delete next.hidden;else next.hidden=true;bio[i]=next;
+  if(!saveBio(before))return;
+  bioFocus(i);toast(next.hidden?"Hidden from your bio page. It stays in this list.":"Shown on your bio page");
+}
+function moveBioTo(from,to){
+  if(from===to||!bio[from]||to<0||to>=bio.length)return false;
+  const before=bio.slice(),rows=bio.slice();
+  rows.splice(to,0,rows.splice(from,1)[0]);bio=rows.map((b,k)=>({...b,sort:k}));
+  return saveBio(before);
 }
 function moveBio(i,dir){
   const j=i+dir;if(j<0||j>=bio.length)return toast(dir<0?"Already at the top":"Already at the bottom");
-  const before=JSON.parse(JSON.stringify(bio));
-  const t=bio[i];bio[i]=bio[j];bio[j]=t;
-  bio.forEach((b,k)=>b.sort=k);
-  if(!store.set("sm-bio",bio)){bio=before;renderBio();return;}
-  preserveFocus(()=>{renderBio();renderLibrary();});
-  toast("Order updated");
+  if(moveBioTo(i,j)){bioFocus(j);toast("Moved to place "+(j+1)+" of "+bio.length);}
 }
-function delBio(i){const removed=bio[i];if(!removed)return;bio.splice(i,1);
-  if(!store.set("sm-bio",bio)){bio.splice(i,0,removed);return;}
-  renderBio();renderLibrary();
-  toast("Link deleted",()=>{bio.splice(Math.min(i,bio.length),0,removed);
-    if(store.set("sm-bio",bio)){renderBio();renderLibrary();}});}
+/* Same feel as the Queue: the lifted row follows the pointer and the others make room. */
+function wireBioDrag(){
+  const box=document.getElementById("bio-list");if(!box)return;
+  box.addEventListener("keydown",e=>{
+    const h=e.target.closest(".lib-drag");if(!h||(e.key!=="ArrowUp"&&e.key!=="ArrowDown"))return;
+    e.preventDefault();const i=+h.closest("[data-bio]").dataset.bio,j=i+(e.key==="ArrowUp"?-1:1);
+    if(moveBioTo(i,j)){bioFocus(j,".lib-drag");toast("Moved to place "+(j+1)+" of "+bio.length);}
+  });
+  box.addEventListener("pointerdown",e=>{
+    const handle=e.target.closest(".lib-drag");if(!handle||e.button)return;
+    const card=handle.closest("[data-bio]"),rows=[...box.querySelectorAll("[data-bio]")];if(rows.length<2)return;
+    e.preventDefault();handle.focus({preventScroll:true});
+    try{handle.setPointerCapture(e.pointerId);}catch(err){}
+    const startY=e.clientY,startScroll=window.scrollY,still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const home=rows.map(r=>{const q=r.getBoundingClientRect();return{r,top:q.top+window.scrollY,h:q.height};});
+    const me=rows.indexOf(card),gap=Math.max(0,home[1].top-home[0].top-home[0].h);
+    let y=startY,target=me,raf=0;
+    box.classList.add("is-reordering");card.classList.add("dragging");rows.forEach(r=>{if(r!==card)r.classList.add("drag-shift");});
+    const place=()=>{
+      const dy=y-startY+(window.scrollY-startScroll),mid=home[me].top+home[me].h/2+dy;
+      card.style.transform="translateY("+dy+"px)";
+      target=me;home.forEach((x,i)=>{if(i<me&&mid<x.top+x.h/2)target=Math.min(target,i);if(i>me&&mid>x.top+x.h/2)target=Math.max(target,i);});
+      const shift=home[me].h+gap;
+      home.forEach((x,i)=>{if(i===me)return;const m=i>me&&i<=target?-shift:i<me&&i>=target?shift:0;x.r.style.transform=m?"translateY("+m+"px)":"";});
+    };
+    const edge=()=>{const H=window.innerHeight,z=90,v=y<z?-Math.ceil((z-y)/6):y>H-z?Math.ceil((y-(H-z))/6):0;
+      if(v&&!still){window.scrollBy(0,v);place();}raf=requestAnimationFrame(edge);};
+    const move=ev=>{y=ev.clientY;place();};
+    const end=ev=>{
+      handle.removeEventListener("pointermove",move);handle.removeEventListener("pointerup",end);handle.removeEventListener("pointercancel",end);
+      cancelAnimationFrame(raf);box.classList.remove("is-reordering");
+      rows.forEach(r=>{r.classList.remove("drag-shift","dragging");r.style.transform="";});
+      if(ev.type==="pointerup"&&target!==me&&moveBioTo(+card.dataset.bio,+home[target].r.dataset.bio)){bioFocus(target,".lib-drag");toast("Moved to place "+(target+1)+" of "+bio.length);}
+    };
+    handle.addEventListener("pointermove",move);handle.addEventListener("pointerup",end);handle.addEventListener("pointercancel",end);
+    raf=requestAnimationFrame(edge);
+  });
+}
+function delBio(i){const removed=bio[i];if(!removed)return;
+  const before=bio.slice();bio.splice(i,1);
+  if(!saveBio(before))return;
+  if(bio.length)bioFocus(Math.min(i,bio.length-1));else document.getElementById("bio-name")?.focus();
+  toast("Link deleted",()=>{const now=bio.slice();bio.splice(Math.min(i,bio.length),0,removed);if(saveBio(now))bioFocus(Math.min(i,bio.length-1));});}
 function copyBioLink(i){const b=bio[i];if(!b)return;
   const u=safeBioUrl(b.url);if(!u)return toast("This link is not valid, so it was not copied"); /* Cycle 39 (943) */
   copyText(u,"Link copied");}
 function copyBio(){
-  const rows=bio.map(b=>({name:b.name,url:safeBioUrl(b.url)})).filter(b=>b.url); /* Cycle 39 (943) */
-  if(!rows.length)return toast("Add a valid link first");
-  copyText(rows.map(b=>b.name+": "+b.url).join("\n"),
-    "Full list copied"+(rows.length<bio.length?". "+plural(bio.length-rows.length,"invalid link","invalid links")+" skipped":""));
+  const rows=bioVisible().map(b=>({name:b.name,url:safeBioUrl(b.url)})),hidden=bio.filter(b=>b.hidden).length;
+  if(!rows.length)return toast(hidden?"All your links are hidden. Show at least one first":"Add a link first");
+  copyText(rows.map(b=>b.name+": "+b.url).join("\n"),plural(rows.length,"link","links")+" copied"+(hidden?". "+plural(hidden,"hidden link was","hidden links were")+" left out":""));
 }
+/* Pages made in Sites & Funnels. Only the web address the person saved there is used, none is made up. */
+function bioSites(){
+  const all=store.get("sm-sites",[]);
+  return (Array.isArray(all)?all:[]).filter(p=>p&&typeof p==="object"&&p.id).map(p=>({id:String(p.id),name:_str(p.name,120).trim()||"Page without a name",
+    kind:{website:"Website",funnel:"Funnel",bio:"Bio page"}[p.kind]||"Page",url:safeUrl(p.domain)}));
+}
+function pickBioSite(){
+  const rows=bioSites();
+  libWindow("Choose from Sites & Funnels",rows.length?`<p class="sub">Only pages with a saved web address can be linked.</p><ul class="lib-pick">${rows.map((p,i)=>{
+      const have=p.url&&bio.some(b=>{const k=bioKey(b.url),mine=bioKey(p.url);return k===mine||k.startsWith(mine+"?")||k.startsWith(mine+"/?");});
+      return `<li><div><b dir="auto">${esc(p.name)}</b><span>${esc(p.kind)}. ${p.url?esc(p.url):"No web address yet. Publish it and save its address first."}</span></div>${have?'<span class="mod-badge ok">In your list</span>'
+        :p.url?`<button type="button" class="ghost" data-act="addBioSite" data-ev="click" data-args='[${i}]' aria-label="Add ${esc(p.name)}">Add</button>`
+        :`<button type="button" class="ghost" data-act="openBioSite" data-ev="click" data-args='[${i}]' aria-label="Open ${esc(p.name)} in Sites and Funnels">Open it</button>`}</li>`;}).join("")}</ul>`
+    :'<p class="sub">You have no pages in Sites &amp; Funnels yet. Make one there, save its web address, then choose it here.</p><div class="row mb4"><button type="button" class="btn" data-act="closeAndOpen" data-ev="click" data-args=\'["lib-dialog","sites"]\'>Go to Sites &amp; Funnels</button></div>');
+}
+function addBioSite(i){const p=bioSites()[i];if(p&&addBioLink(p.name,p.url))closeDialog("lib-dialog");}
+function openBioSite(i){const p=bioSites()[i];closeDialog("lib-dialog");if(!p||!window.OmniSites?.openProject?.(p.id,"edit"))openSection("sites");}
+
+/* The bio page itself. The preview, the downloaded file and the page look the same because they share this markup and these styles. */
+const BIO_PAGE_CSS=`*{box-sizing:border-box}
+.page{--bg:#ffffff;--card:#f7f6fb;--text:#18181b;--soft:#55555e;--line:#dcd8ec;--accent:#6634d9;display:flex;flex-direction:column;align-items:center;gap:18px;padding:44px 20px 40px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-align:center;overflow-wrap:anywhere}
+.page.dark{--bg:#141415;--card:#1f1f22;--text:#ededed;--soft:#a1a1a6;--line:#3a3a40;--accent:#a78bfa}
+.mark{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--bg);font-size:28px;font-weight:600}
+h1{margin:0;font-size:22px;line-height:1.3;font-weight:650}
+.about{margin:-8px 0 0;max-width:36ch;color:var(--soft);white-space:pre-line}
+ul{list-style:none;margin:6px 0 0;padding:0;width:100%;max-width:520px;display:grid;gap:12px}
+a{display:block;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font-weight:600;text-decoration:none}
+a:hover{border-color:var(--accent)}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+small{display:block;margin-top:2px;font-size:13px;font-weight:400;color:var(--soft)}`;
+function bioPage(){const p=store.get("sm-prefs",null)?.bioPage;
+  return{title:_str(p?.title,80).trim(),about:_str(p?.about,200),theme:p?.theme==="dark"?"dark":"light"};}
+const bioTitle=()=>bioPage().title||_str(store.get("sm-profile-name",""),80).trim()||"My links";
+function saveBioPage(field,value){
+  if(!["title","about","theme"].includes(field))return;
+  const old=store.get("sm-prefs",null),base=old&&typeof old==="object"&&!Array.isArray(old)?old:{};
+  if(store.set("sm-prefs",{...base,bioPage:{...bioPage(),[field]:value}}))renderBioPage();
+}
+function bioPageBody(){
+  const p=bioPage(),title=bioTitle();
+  return `<main class="page${p.theme==="dark"?" dark":""}"><div class="mark" aria-hidden="true">${esc(sliceChars(title.replace(/^[@#\s]+/,"")||title,1).toUpperCase())}</div>
+<h1 dir="auto">${esc(title)}</h1>${p.about.trim()?`\n<p class="about" dir="auto">${esc(p.about.trim())}</p>`:""}
+<ul>${bioVisible().map(b=>{const u=safeBioUrl(b.url);return `\n<li><a href="${esc(u)}"${/^https?:/.test(u)?' target="_blank" rel="noopener"':""}><span dir="auto">${esc(b.name)}</span><small>${esc(bioHost(u))}</small></a></li>`;}).join("")}
+</ul></main>`;
+}
+function downloadBioPage(){
+  const n=bioVisible().length;
+  if(!n){document.getElementById("bio-name")?.focus();return toast(bio.length?"All your links are hidden. Show at least one first":"Add a link first, then download the page");}
+  const about=bioPage().about.trim();
+  downloadText("link-in-bio.html",`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(bioTitle())}</title>${about?`\n<meta name="description" content="${esc(about.replace(/\s+/g," "))}">`:""}
+<style>
+html,body{margin:0;height:100%}
+body>.page{min-height:100%}
+${BIO_PAGE_CSS}
+</style>
+</head>
+<body>
+${bioPageBody()}
+</body>
+</html>
+`,"text/html;charset=utf-8",true);
+  toast("Page saved to your downloads as link-in-bio.html, with "+plural(n,"link","links"));
+}
+function renderBioPage(){
+  const box=document.getElementById("bio-page");if(!box)return;
+  if(!box.firstElementChild)box.innerHTML=`<h3 class="lib-sub">Your bio page</h3>
+    <p class="hintline">One page with the links from your list. What you see below is what visitors get.</p>
+    <label class="flabel" for="bio-page-title">Page title</label><input id="bio-page-title" autocomplete="off" dir="auto" maxlength="80" data-act="saveBioPage" data-ev="input" data-args='["title","$value"]'>
+    <label class="flabel" for="bio-page-about">A short line about you (optional)</label><textarea id="bio-page-about" rows="2" dir="auto" maxlength="200" placeholder="What you do and who it is for" data-act="saveBioPage" data-ev="input" data-args='["about","$value"]'></textarea>
+    <div class="seg" role="group" aria-label="Page colours">${["light","dark"].map(t=>`<button type="button" class="chipbtn" data-bio-theme="${t}" data-act="saveBioPage" data-ev="click" data-args='["theme","${t}"]'>${t==="light"?"Light":"Dark"} page</button>`).join("")}</div>
+    <div class="lib-phone" id="bio-preview" role="region" aria-label="Preview of your bio page" tabindex="0"></div>
+    <button type="button" class="btn" data-act="downloadBioPage" data-ev="click">Download the page</button>
+    <p class="hintline">You get one file, link-in-bio.html. Upload it to any web hosting, then put its address in your Instagram or TikTok profile.</p>
+    <div class="lib-online" id="bio-online"></div>`;
+  const p=bioPage(),t=document.getElementById("bio-page-title"),a=document.getElementById("bio-page-about");
+  t.placeholder=bioTitle();if(document.activeElement!==t)t.value=p.title;if(document.activeElement!==a)a.value=p.about;
+  box.querySelectorAll("[data-bio-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.bioTheme===p.theme)));
+  const host=document.getElementById("bio-preview"),root=host.shadowRoot||host.attachShadow({mode:"open"});
+  if("adoptedStyleSheets" in root&&!root.adoptedStyleSheets.length){const s=new CSSStyleSheet();s.replaceSync(BIO_PAGE_CSS+"\n:host>.page{min-height:100%}");root.adoptedStyleSheets=[s];}
+  root.innerHTML=bioVisible().length?bioPageBody():'<div class="page'+(p.theme==="dark"?" dark":"")+'"><p class="about">'+(bio.length?"All your links are hidden. Use the menu on a link to show it here.":"Your links show here as soon as you add one.")+"</p></div>";
+  renderBioOnline();
+}
+/* Online page: needs a login to the person's own OmniSocial server, which serves it at /bio/<id>. */
+const bioOnlineKey=()=>backend.token&&backend.url?backend.url+"|"+backend.token:"";
+const bioOnlineLinks=()=>bioVisible().map(b=>({name:sliceChars(b.name,100),url:safeBioUrl(b.url)})).filter(b=>b.url.startsWith("https://")).slice(0,20);
+const bioOnlineUrl=()=>bioOnline.page?backend.url.trim().replace(/\/$/,"")+"/bio/"+bioOnline.page.id:"";
+function renderBioOnline(){
+  const el=document.getElementById("bio-online");if(!el)return;
+  const key=bioOnlineKey();
+  if(bioOnline.key!==key)bioOnline={key,state:"idle",page:null,error:""};
+  if(!key){el.innerHTML='<h4>Put it online from here</h4><p class="hintline">This needs a login to your own OmniSocial server. Without one, use the downloaded file.</p><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Go to login</button>';return;}
+  if(bioOnline.state==="idle"&&document.getElementById("s-library").classList.contains("active"))loadBioOnline();
+  const {state,page,error}=bioOnline,links=bioOnlineLinks(),left=bioVisible().length-links.length;
+  const changed=page&&(page.title!==bioTitle()||page.theme!==bioPage().theme||JSON.stringify(page.links.map(l=>[l.name,l.url]))!==JSON.stringify(links.map(l=>[l.name,l.url])));
+  const url=bioOnlineUrl(),local=/^http:\/\/(localhost|127\.0\.0\.1)/.test(url),clicks=page?(page.clicks||[]).reduce((a,b)=>a+(+b||0),0):0;
+  const btn=(act,label,cls="ghost")=>`<button type="button" class="${cls}" data-act="${act}" data-ev="click"${state==="busy"?" disabled":""}>${label}</button>`;
+  el.innerHTML="<h4>Put it online from here</h4>"+(state==="idle"||state==="loading"?'<p class="hintline" role="status">Asking your server…</p>'
+    :state==="failed"?`<p class="hintline over" role="alert">${esc(error)}</p><div class="lib-acts">${btn("loadBioOnline","Try again")}</div>`
+    :(page?`<p class="lib-online-url"><a href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${esc(url)}</a></p>
+        <p class="hintline" role="status">${changed?"Your latest changes are not online yet.":"Online and up to date."} ${plural(clicks,"click","clicks")} so far.${local?" This address opens only on this computer.":""}</p>`
+        :'<p class="hintline">Your page is not online yet. Anyone with the address will be able to open it.</p>')
+      +(error?`<p class="hintline over" role="alert">${esc(error)}</p>`:"")
+      +(left>0?`<p class="hintline">${plural(left,"link stays","links stay")} off the online page. It takes up to 20 links that start with https.</p>`:"")
+      +(bioPage().about.trim()?'<p class="hintline">The short line about you is only in the downloaded page.</p>':"")
+      +`<div class="lib-acts">${page?(changed?btn("publishBioPage","Update the online page","btn"):"")+btn("copyBioOnline","Copy address")+btn("unpublishBioPage","Take it offline"):btn("publishBioPage","Put it online","btn")}</div>`);
+}
+async function bioOnlineCall(method,body){
+  const key=bioOnline.key;bioOnline.state=method==="GET"?"loading":"busy";bioOnline.error="";renderBioOnline();
+  try{
+    const d=await beFetch("/api/public-bio",method==="GET"?{quietRead:true}:{method,body:JSON.stringify(body)});
+    if(key!==bioOnline.key)return false;
+    if(method!=="GET")syncIdle();
+    bioOnline={key,state:"ready",page:d&&d.page&&typeof d.page.id==="string"&&Array.isArray(d.page.links)?d.page:null,error:""};renderBioOnline();return true;
+  }catch(e){
+    if(key!==bioOnline.key)return renderBioOnline(),false;
+    const msg=e.status===404?"This server cannot show bio pages yet. Update it, or use the downloaded file."
+      :e.status===409?"The online page was changed somewhere else. The newest version is loaded now, so try again.":e.message||"The server did not answer. Try again.";
+    if(e.status===409){bioOnline.state="idle";await bioOnlineCall("GET");bioOnline.error=msg;}
+    else{bioOnline.state=method==="GET"?"failed":"ready";bioOnline.error=msg;}
+    renderBioOnline();return false;
+  }
+}
+function loadBioOnline(){return bioOnlineCall("GET");}
+async function publishBioPage(){
+  const links=bioOnlineLinks();
+  if(!links.length)return toast("Add at least one link that starts with https first");
+  const first=!bioOnline.page;
+  if(await bioOnlineCall("PUT",{version:bioOnline.page?bioOnline.page.version:null,title:sliceChars(bioTitle(),80),theme:bioPage().theme,links}))
+    toast(first?"Your bio page is online. Copy its address into your profile":"The online page is updated");
+}
+async function unpublishBioPage(){
+  if(!bioOnline.page||!(await askConfirm("Take your bio page offline? Its address stops working and its click count is lost. Your links stay here.",{okLabel:"Take it offline"})))return;
+  if(await bioOnlineCall("DELETE",{version:bioOnline.page.version}))toast("Your bio page is offline");
+}
+function copyBioOnline(){const u=bioOnlineUrl();if(u)copyText(u,"Address copied");}
 /* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
-const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz",
-  "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads",
-  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs"];
+const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz","sm-profile-name","sm-signatures","sm-queue-sort","sm-bulk-text",
+  "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-media-files","sm-wa-local-threads",
+  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates"];
 const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
 const restoreObserved=new Map();
 function recordBackupBaseline(key,raw){
@@ -4331,13 +6390,15 @@ function readPersonalBackupSnapshot(){
   return extra;
 }
 function exportData(){
-  const a=document.createElement("a");
   let theme="";try{theme=localStorage.getItem("sm-theme")||""}catch(e){}
   /* Cycle 15 (412): apnay add kiye accounts, naam ki tabdeeli,
      queue waqt aur timezone bhi backup mein jatay hain */
   const extra=readPersonalBackupSnapshot();
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),employees:members,posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,extra:extra,settings:{theme:theme,backendUrl:backend.url||"",backendEmail:backend.email||""}},null,2)],{type:"application/json"}));
-  a.download="omnisocial-backup-"+karachiDate()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}renderBackupNote();toast("Backup downloaded"); /* Cycle 24 (646): backup tareekh Karachi par hai */
+  const data={version:1,exportedAt:new Date().toISOString(),workspace:window.OmniWorkspaces?.current(),employees:members,posts:posts,notes:notes,stats:stats,outreach:outreach,connected:connected,bio:bio,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,extra:extra,settings:{theme:theme,backendUrl:backend.url||"",backendEmail:backend.email||""}};
+  const save=(blob,ext)=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+    a.download="omnisocial-backup-"+(window.OmniWorkspaces?.backupName()||"")+karachiDate()+"."+ext;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);try{localStorage.setItem("sm-last-backup",karachiDate())}catch(e){}renderBackupNote();toast("Backup downloaded");}; /* Cycle 24 (646): backup tareekh Karachi par hai */
+  if(window.OmniMedia)window.OmniMedia.backup(data,save); /* asks "with files or without" when posts use photos or videos */
+  else save(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"json");
 }
 function renderBackupNote(){const el=document.getElementById("backup-note");if(!el)return;
   let last="";try{last=localStorage.getItem("sm-last-backup")||""}catch(e){}
@@ -4360,7 +6421,9 @@ function validateBackupPreferences(extra){
       const text=strip(val,big?120000:8000);
       return urlKeys.has(hint)&&badUrl.test(text)?"":text;}
     if(Array.isArray(val)){const out=[];
-      for(let i=0;i<val.length&&i<(depth===0?2000:200);i++){const item=clean(val[i],depth+1,"");if(item!==undefined)out.push(item);}
+      const cap=depth===0?2000:hint==="messages"?1000:200; /* a long chat keeps its newest messages */
+      if(hint==="messages")val=val.slice(-cap);
+      for(let i=0;i<val.length&&i<cap;i++){const item=clean(val[i],depth+1,"");if(item!==undefined)out.push(item);}
       return out;}
     if(isObj(val)){const out={};let n=0;
       for(const [k,v] of Object.entries(val)){if(badKeys.has(k)||n>=(depth===0?500:64))continue;
@@ -4383,8 +6446,8 @@ function validateBackupPreferences(extra){
         next.ab=ab;}
       return next;});
     return proj;}).filter(Boolean);
-  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50};
-  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-prefs":8};
+  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":30,"sm-signatures":30,"sm-outreach-opt-outs":2000};
+  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-prefs":32,"sm-notif-state":500,"sm-outreach-templates":8};
   const out={};
   for(const [k,value] of Object.entries(isObj(extra)?extra:{})){
     if(Object.hasOwn(listCaps,k)){
@@ -4393,16 +6456,18 @@ function validateBackupPreferences(extra){
     }else if(Object.hasOwn(mapCaps,k)){
       if(!isObj(value)||Object.keys(value).length>mapCaps[k])continue;
       out[k]=clean(value,0,"")||{};
-    }
+    }else if(k==="sm-bulk-text"&&typeof value==="string"&&value)out[k]=sliceChars(value,200000);
   }
   return out;
 }
 function importData(input){
   const file=input.files[0];input.value="";
   if(!file)return;
-  if(file.size>10485760)return toast("File is too large. Provide a backup file under 10 MB.");
+  const packed=!!window.OmniMedia&&window.OmniMedia.isPack(file); /* a ZIP backup carries the photos and videos too */
+  if(!packed&&file.size>10485760)return toast("File is too large. Provide a backup file under 10 MB.");
   if(file.size===0)return toast("File is empty. Provide a backup file.");
-  file.text().then(async t=>{
+  let pack=null;
+  (packed?window.OmniMedia.openPack(file).then(p=>{pack=p;return p.text;}):file.text()).then(async t=>{
     let d;try{d=JSON.parse(t)}catch(e){return toast("This backup file is not valid; the JSON could not be read")}
     if(!d||typeof d!=="object"||Array.isArray(d))return toast("This backup file is not valid");
     if(d.version!==undefined&&d.version!==1)return toast("This backup is from a newer version. Update the tool first; import stopped.");
@@ -4434,7 +6499,10 @@ function importData(input){
       +(rawCount(d.inbox)-newInbox.length) /* Cycle 15 (412) */
       +(d.notes&&typeof d.notes==="object"&&!Array.isArray(d.notes)?Math.max(0,noteCount(d.notes)-noteCount(newNotes)):0)
       +(d.connected&&typeof d.connected==="object"&&!Array.isArray(d.connected)?Math.max(0,noteCount(d.connected)-Object.keys(newConnected).length):0); /* Cycle 31 (778) */
-    if(!(await askConfirm(counts+"."+(dropped?" "+plural(dropped,"record","records")+" will be skipped as invalid or duplicate.":"")+" Only the sections in the backup will change; other data stays as is. Exporting from Settings first is recommended. Import now?")))return;
+    const here=window.OmniWorkspaces?.several()?window.OmniWorkspaces.current().name:"",from=d.workspace&&typeof d.workspace==="object"?String(d.workspace.name||"").slice(0,60):"";
+    const where=!here?"":from&&from!==here?"This file is from the workspace \""+from+"\", but \""+here+"\" is open. Its data will be replaced by the file.\n":"Goes into the workspace \""+here+"\" only.\n";
+    if(!(await askConfirm(where+counts+"."+(pack&&pack.note?" "+pack.note:"")+(dropped?" "+plural(dropped,"record","records")+" will be skipped as invalid or duplicate.":"")+" Only the sections in the backup will change; other data stays as is. Exporting from Settings first is recommended. Import now?")))return;
+    const fileNote=pack?await pack.restore():"",oldFiles=window.OmniMedia?window.OmniMedia.filesIn(posts):[];
     const snapshot=snapshotAll();
     // Cycle 10 (292): jo hisa backup mein hai hi nahi, wo yahan ka
     // data nahi urata. Sirf aya hua hisa badalta hai.
@@ -4455,7 +6523,7 @@ function importData(input){
     if(d.settings&&typeof d.settings==="object"){
       if(d.settings.theme==="light"||d.settings.theme==="dark"){
         document.documentElement.dataset.theme=d.settings.theme;
-        try{localStorage.setItem("sm-theme",d.settings.theme)}catch(e){}paintTheme();}
+        try{saveOmniTheme(d.settings.theme)}catch(e){}paintTheme();}
       /* A backup file never changes where you sign in. Legacy URL/email are ignored, so a file from someone else
          cannot point your login at another server or swap your account email. */
       beSave();}
@@ -4473,7 +6541,9 @@ function importData(input){
         /* Cycle 29 (751): override asal mein {name,user} hota hai,
            purani jaanch string maang kar sab rok deti thi. */
         "sm-account-overrides":v=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length<=100&&Object.entries(v).every(([k,val])=>/^\d+$/.test(k)&&val&&typeof val==="object"&&typeof val.name==="string"&&typeof val.user==="string"&&hasVisible(val.name)&&!invisibleHandle(val.user)&&charCount(val.name)<=120&&charCount(val.user)<=120&&!!val.user.trim() /* Cycle 31 (775) */&&!hasBadChars(val.name)&&!hasBadChars(val.user)),
+        "sm-queue-sort":v=>QUEUE_SORTS.includes(v),
         "sm-queue-slots":v=>Array.isArray(v)&&v.length<=24&&v.every(t=>normTime(t)), /* Cycle 38 (935) */
+        "sm-profile-name":v=>typeof v==="string"&&charCount(v)<=60&&!hasBadChars(v),
         "sm-tz":v=>typeof v==="string"&&normTz38(v)&&["asia/karachi","asia_karachi","karachi_pakistan","asia/dubai","asia_dubai","dubai_uae" /* Cycle 40 (963) */,"europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(v.trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_"))}; /* Cycle 38 (920) */
       Object.keys(okExtra).forEach(k=>{if(k in d.extra&&okExtra[k](d.extra[k])){
         const extraVal=k==="sm-queue-slots"?[...new Set(d.extra[k].map(t=>normTime(t)))].sort() /* Cycle 38 (935) */
@@ -4482,11 +6552,15 @@ function importData(input){
     }
     const modulePrefs=validateBackupPreferences(d.extra);
     Object.entries(modulePrefs).forEach(([k,v])=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}});
+    if(modulePrefs["sm-competitors"])reloadCompetitors();
+    if(modulePrefs["sm-ai-chats"])reloadAiChats();
+    window.OmniSettings?.apply();
     if(Object.keys(modulePrefs).length){window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniSites?.load?.();window.OmniWhatsAppInbox?.refresh?.();
       window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();window.OmniSites?.render?.();}
     resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
     clearComposerDraftStorage();paintDraftState();
-    renderAll();toast("Data imported: "+counts+(extraApplied?". Refresh the page to apply accounts and queue times":"")); /* Cycle 15 (412) */
+    renderAll();toast("Data imported: "+counts+(extraApplied?". Refresh the page to apply accounts and queue times":"")+fileNote); /* Cycle 15 (412) */
+    if(window.OmniMedia)window.OmniMedia.afterImport(oldFiles);
   }).catch(()=>toast("Import failed. Check the file and try again."));
 }
 function updateCount(){
@@ -4584,12 +6658,13 @@ function renderPreview(){
   const chosenAccount=plat===document.getElementById("p-platform").value
     ? (document.getElementById("p-account").value||info.who) : info.who;
   const initials=chosenAccount.replace(/^@+/,"") /* Cycle 21 (558) */.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(x=>firstGrapheme(x).toUpperCase()) /* Cycle 32 (813) */.join("")||"OS";
+  const files=window.OmniMedia&&window.OmniMedia.has()?"<div data-om-preview></div>":"",picFirst=["Instagram","TikTok","YouTube","Pinterest","Snapchat"].includes(plat);
   document.getElementById("pv-body").innerHTML=`<div class="pv-card">
     <div class="pv-profile"><span class="pv-avatar" data-dyn="background:${esc(info.color)};color:${avatarTextColor(info.color)}" aria-hidden="true">${esc(initials)}</span>
       <span><span class="pv-name">${esc(chosenAccount)}</span><br><span class="pv-handle">${esc(plat)}${isConnectedAccount(plat,chosenAccount)?" — connected":""}</span></span>
       <span class="pv-platform plat-name">${platChip(plat)}${esc(plat)}</span></div>
-    <div>${text?pvTags(visible)+(cut?`<span class="pv-cut" title="This part is over the limit">${pvTags(cut)}${textCount>lim+280?"…":""}</span>`:""):'<span class="placeholder">Write a caption and the preview will build here.</span>'}</div>
-    ${pvSpecific(plat,text)}
+    ${picFirst?files:""}<div class="pv-text">${text?pvTags(visible)+(cut?`<span class="pv-cut" title="This part is over the limit">${pvTags(cut)}${textCount>lim+280?"…":""}</span>`:""):'<span class="placeholder">Write a caption and the preview will build here.</span>'}</div>
+    ${picFirst?"":files}${pvSpecific(plat,text)}
     ${media?(/^data:image\//i.test(media)
       ?`<div class="pv-media-box mt3"><img src="${esc(media)}" alt="Post photo preview" class="pv-img"></div>` /* Cycle 15 (405): base64 ka poora text preview mein nahi chapta */
       :/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(media)&&safeUrl(media).startsWith("https://")
@@ -4600,8 +6675,9 @@ function renderPreview(){
   const mediaEl=document.getElementById("pv-media");mediaEl.hidden=true;mediaEl.textContent="";
   document.getElementById("pv-count").innerHTML=textCount.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
     (textCount>lim?' <span class="pv-over">'+(textCount-lim).toLocaleString("en")+' over; the cut-off part is shown in red</span>':"");
-  document.getElementById("pv-when").textContent=date?("Schedule: "+date+(time?" "+time:"")):"No date set yet";
+  document.getElementById("pv-when").textContent=date?("Schedule: "+date+(time?" "+clockText(time):"")):"No date set yet";
   document.getElementById("pv-comment").textContent=comment?"First comment is in the preview":"";
+  if(window.OmniMedia)window.OmniMedia.onPreview();
 }
 function fillPlatformSelect(id,all){const el=document.getElementById(id);if(!el)return;const cur=el.value;
   el.innerHTML=(all?'<option value="">All platforms</option>':"")+PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
@@ -4629,66 +6705,222 @@ document.getElementById("p-account").addEventListener("change",e=>{
   renderPreview();});
 document.getElementById("p-text").addEventListener("input",updateCount);
 document.getElementById("p-platform").addEventListener("change",updateCount);
-function addCustomItem(){
-  const kind=document.getElementById("custom-kind").value;
-  const name=document.getElementById("custom-name").value.trim();
-  const content=preserveText(document.getElementById("custom-content").value); /* Cycle 32 (799) */
-  if(!name||!content)return toast("Enter both a name and text");
-  if(hasBadChars(name)||hasBadChars(content))return toast("The name or text contains hidden control characters. Paste plain text."); /* Cycle 36 (878) */
-  if(charCount(name)>120||charCount(content)>5000) /* Cycle 18 (490) */return toast("Keep the name within 120 characters and the text within 5,000"); /* Cycle 14 (384) */
-  if(customItems.some(x=>x.kind===kind&&normSearch(x.name)===normSearch(name))) /* Cycle 27 (705) */
-    return toast("A set with this name already exists. Choose another name.");
-  if(customItems.length>=5000)return toast("Sets are at the 5,000 limit. Delete some older sets first."); /* Cycle 34 (853) */
-  customItems.push({kind:kind,name:name,content:content});
-  if(!store.set("sm-custom",customItems)){customItems.pop();return;}
-  document.getElementById("custom-name").value="";document.getElementById("custom-content").value="";
-  renderCustomItems();renderLibrary();toast("Custom set saved");}
-async function editCustomItem(i){
-  const x=customItems[i];if(!x)return;
-  const name=await askPrompt("Set name",x.name);if(name===null)return;
-  const content=await askPrompt("Set text",x.content);if(content===null)return;
-  if(!name.trim()||!hasVisible(content))return toast("Enter both a name and text"); /* Cycle 32 (799) */
-  if(hasBadChars(name)||hasBadChars(content))return toast("The name or text contains hidden control characters. Paste plain text."); /* Cycle 36 (878) */
-  if(charCount(name.trim())>120||charCount(preserveText(content))>5000) /* Cycle 18 (490) */return toast("Keep the name within 120 characters and the text within 5,000");
-  if(customItems.some((y,j)=>j!==i&&y.kind===x.kind&&normSearch(y.name)===normSearch(name.trim()))) /* Cycle 27 (705) */
-    return toast("A set with this name already exists. Choose another name.");
-  const before={name:x.name,content:x.content};
-  x.name=name.trim();x.content=preserveText(content); /* Cycle 32 (799) */
-  if(!store.set("sm-custom",customItems)){Object.assign(x,before);return;}
-  renderCustomItems();renderLibrary();toast("Set updated");
+/* ---------- Library: hashtags, captions, hooks, calls to action, prompts ----------
+   All in sm-custom: {kind,name,content,use?,folder?}. use tells the kinds of template apart: caption, hook or cta. */
+const LIB_TYPES={
+  hashtag:{kind:"hashtag",tab:"sets",label:"Hashtag set",many:"hashtag sets",hint:"#reels #videoediting #yourcity"},
+  caption:{kind:"template",tab:"captions",label:"Caption",many:"captions",hint:"Paste a caption you want to use again. Put the parts you change each time in [brackets]."},
+  hook:{kind:"template",tab:"captions",label:"Hook",many:"hooks",hint:"The first line that makes people stop. Example: 6 minutes of footage, 90 seconds of story."},
+  cta:{kind:"template",tab:"captions",label:"Call to action",many:"calls to action",hint:"The last line that asks for something. Example: Send us a message to book your date."},
+  prompt:{kind:"prompt",tab:"prompts",label:"AI prompt",many:"AI prompts",hint:"The instruction you give to an AI tool, such as: Write 3 caption options for this reel."},
+  note:{kind:"note",tab:"prompts",label:"Note",many:"notes",hint:""},
+  media:{kind:"media",tab:"prompts",label:"Media note",many:"media notes",hint:""}};
+const libTypeOf=x=>x.kind==="template"?(["hook","cta"].includes(x.use)?x.use:"caption"):x.kind;
+const LIB_EXAMPLES={hashtag:TAGSETS,prompt:PROMPTS,template:TEMPLATES};
+/* A row is one of the person's own items (its number) or a built-in example ("hashtag:2"). */
+function libItem(ref){
+  if(typeof ref==="number")return customItems[ref];
+  const [kind,n]=String(ref).split(":"),x=(LIB_EXAMPLES[kind]||[])[+n];
+  return x&&{kind,name:x[0],content:x[1],...(kind==="template"?{use:/hook/i.test(x[0])?"hook":"caption"}:{})};
 }
-async function editBuiltinItem(kind,idx){
-  const src=kind==="hashtag"?TAGSETS:PROMPTS;
-  const item=src[idx];if(!item)return;
-  let mine=customItems.findIndex(x=>x.kind===kind&&x.name===(item[0]+" (mera)"));
-  if(mine<0){
-    if(customItems.length>=5000)return toast("Sets are at the 5,000 limit. Delete some older sets first."); /* Cycle 34 (853) */
-    customItems.push({kind:kind,name:item[0]+" (mera)",content:item[1]});
-    if(!store.set("sm-custom",customItems)){customItems.pop();return;}
-    mine=customItems.length-1;
-    toast("This built-in set is now your own copy. Edit it now; the original stays unchanged.");
+/* Hashtags one post may have, from the platforms' own rules. Instagram went from 30 to 5 in December 2025. */
+const TAG_LIMITS={Instagram:5,Threads:1,YouTube:60};
+const tagsIn=t=>[...new Map((String(t||"").match(/#[\p{L}\p{N}\p{M}_\u200C\u200D]+/gu)||[]).map(x=>[normSearch(x),x])).values()];
+/* Any typed list becomes clean hashtags: # added, repeats removed, commas and new lines accepted. */
+function parseTags(text){
+  const seen=new Map(),broken=[];let repeated=0;
+  for(const word of String(text||"").split(/[\s,،;؛]+/))for(const part of word.split("#")){
+    const w=part.replace(/[.!?:]+$/,"");if(!hasVisible(w))continue;
+    if(seen.has(normSearch(w))){repeated++;continue;}
+    seen.set(normSearch(w),"#"+w);
+    if(/[^\p{L}\p{N}\p{M}_\u200C\u200D]/u.test(w))broken.push("#"+w);
   }
-  renderCustomItems();renderLibrary();
-  await editCustomItem(mine);
+  return{tags:[...seen.values()],repeated,broken};
 }
+const tagCountText=n=>plural(n,"hashtag","hashtags")+(n>TAG_LIMITS.YouTube?". Instagram allows 5, and above 60 YouTube ignores them all":n>TAG_LIMITS.Instagram?". Instagram allows 5 in one post":"");
+
+/* Adds text to the open draft. What is already written always stays. */
+function insertInDraft(text,where,msg){
+  openSection("composer");
+  const el=document.getElementById("p-text"),before=el.value,had=before.trim();
+  const end=before.replace(/\s+$/,""),lastLine=end.split("\n").pop().trim();
+  const joinTags=/^#/.test(text)&&/^(#\S+\s*)+$/.test(lastLine);
+  const at=!had||where==="start"?0:end.length+(joinTags?1:2);
+  el.value=!had?text:where==="start"?text+"\n\n"+before.replace(/^\s+/,""):end+(joinTags?" ":"\n\n")+text;
+  el.dispatchEvent(new Event("input",{bubbles:true}));renderPreview();
+  const after=el.value,gap=/\[[^\]\n]{2,}\]/.exec(text);
+  el.focus();if(gap)el.setSelectionRange(at+gap.index,at+gap.index+gap[0].length);else el.setSelectionRange(at+text.length,at+text.length);
+  toast(msg+(gap?". Replace the parts in brackets":""),()=>{
+    if(el.value!==after)return setTimeout(()=>toast("You changed the text since, so nothing was taken out"));
+    el.value=before;el.dispatchEvent(new Event("input",{bubbles:true}));renderPreview();});
+}
+function useLibItem(ref){
+  const x=libItem(ref);if(!x)return;
+  const el=document.getElementById("p-text"),had=el.value.trim();
+  if(x.kind!=="hashtag"||!tagsIn(x.content).length){
+    if(had&&el.value.includes(x.content.trim())){openSection("composer");el.focus();return toast("This text is already in your draft");}
+    const first=libTypeOf(x)==="hook";
+    return insertInDraft(x.content.trim(),first?"start":"end",!had?"Added to a new draft":first?"Added as the first line of your draft":"Added to the end of your draft");
+  }
+  const comment=document.getElementById("p-comment").value,have=new Set(tagsIn(el.value+" "+comment).map(normSearch));
+  const all=tagsIn(x.content),add=all.filter(t=>!have.has(normSearch(t)));
+  if(!add.length){openSection("composer");el.focus();return toast("These hashtags are already in your draft");}
+  const total=have.size+add.length,over=[...new Set([document.getElementById("p-platform").value,...(window.__crossSelection?window.__crossSelection():[])])].filter(p=>TAG_LIMITS[p]&&total>TAG_LIMITS[p])[0];
+  insertInDraft(add.join(" "),"end",plural(add.length,"hashtag","hashtags")+" added"+(all.length>add.length?", "+(all.length-add.length)+" already there":"")
+    +(over?". This post now has "+total+", and "+over+" allows "+TAG_LIMITS[over]:""));
+}
+function copyLibItem(ref){const x=libItem(ref);if(x)copyText(x.content,LIB_TYPES[libTypeOf(x)].label+" copied");}
+
+/* The form for a new item and for changes. libEditing is the row number, or -1 for a new one. */
+let libEditing=-1,libFormStart="";
+/* One name per folder, in the spelling that was saved first. */
+const libFolders=()=>[...new Map(customItems.filter(x=>x.folder).reverse().map(x=>[normSearch(x.folder),x.folder])).values()].sort((a,b)=>a.localeCompare(b));
+document.body.insertAdjacentHTML("beforeend",`<dialog class="ask lib-dialog" id="lib-item-dialog" aria-labelledby="lib-item-title"><form class="ask-pad" id="lib-item-form" novalidate>
+  <h2 class="lib-window-title" id="lib-item-title">New item</h2>
+  <label class="flabel" for="custom-kind">What is it?</label><select id="custom-kind">${["hashtag","caption","hook","cta","prompt"].map(t=>`<option value="${t}">${LIB_TYPES[t].label}</option>`).join("")}</select>
+  <label class="flabel" for="custom-name">Name</label><input id="custom-name" autocomplete="off" dir="auto" maxlength="200" placeholder="A name you will recognise later">
+  <label class="flabel" for="custom-content">Text</label><textarea id="custom-content" rows="6" dir="auto" autocapitalize="off"></textarea>
+  <p class="hintline" id="lib-item-info" role="status"></p>
+  <label class="flabel" for="custom-folder">Folder (optional)</label><input id="custom-folder" list="lib-folder-list" autocomplete="off" dir="auto" maxlength="60" placeholder="Such as a client or a topic"><datalist id="lib-folder-list"></datalist>
+  <p class="hintline over" id="lib-item-error" role="alert" hidden></p>
+  <div class="ask-actions"><button type="button" class="ghost" data-act="closeLibForm" data-ev="click">Cancel</button><button type="submit" class="btn">Save</button></div></form></dialog>`);
+const libFormNow=()=>["kind","name","content","folder"].map(k=>document.getElementById("custom-"+k).value).join("\n\n");
+function paintLibForm(){
+  const type=document.getElementById("custom-kind").value,text=document.getElementById("custom-content"),info=document.getElementById("lib-item-info");
+  text.placeholder=LIB_TYPES[type]?.hint||"";paintLibNote("lib-item-error","");
+  if(type!=="hashtag"){info.textContent=text.value.trim()?charCount(text.value).toLocaleString("en")+" characters":"";info.classList.remove("warn");return;}
+  const p=parseTags(text.value),n=p.tags.length;
+  info.textContent=!n?"Separate them with spaces, commas or new lines. The # is added for you.":tagCountText(n)+"."
+    +(p.repeated?" "+plural(p.repeated,"repeated one","repeated ones")+" will be removed.":"")
+    +(p.broken.length?" "+p.broken.slice(0,2).join(" ")+" stops working at the mark inside it, so use letters and numbers only.":"");
+  info.classList.toggle("warn",n>TAG_LIMITS.Instagram||p.broken.length>0);
+}
+function openLibForm(title,x,type){
+  const d=document.getElementById("lib-item-dialog"),kind=document.getElementById("custom-kind");
+  kind.querySelector("[data-extra]")?.remove();
+  if(![...kind.options].some(o=>o.value===type)){const o=new Option(LIB_TYPES[type].label,type);o.dataset.extra="1";kind.add(o);}
+  document.getElementById("lib-item-title").textContent=title;
+  kind.value=type;document.getElementById("custom-name").value=x.name||"";document.getElementById("custom-content").value=x.content||"";document.getElementById("custom-folder").value=x.folder||"";
+  document.getElementById("lib-folder-list").innerHTML=libFolders().map(f=>`<option value="${esc(f)}"></option>`).join("");
+  paintLibForm();libFormStart=libFormNow();
+  if(!d.open)d.showModal();
+  document.getElementById("custom-name").focus();
+}
+function newLibItem(type,preset){libEditing=-1;
+  const f=libFolders().find(x=>normSearch(x)===libFolder)||"";
+  if(type==="caption"&&["hook","cta"].includes(libType)&&!preset)type=libType;
+  openLibForm("New "+LIB_TYPES[type].label.replace(/^[A-Z](?=[a-z])/,c=>c.toLowerCase()),{folder:f,...preset},type);}
+function editCustomItem(i){const x=customItems[i];if(!x)return;libEditing=i;openLibForm("Edit "+x.name,x,libTypeOf(x));}
+/* A built-in example stays as it is. Changing it makes the person's own version. */
+function editBuiltinItem(kind,idx){const x=libItem(kind+":"+idx);if(x)newLibItem(libTypeOf(x),{name:x.name,content:x.content});}
+async function closeLibForm(){
+  if(libFormNow()!==libFormStart&&!(await askConfirm("Close without saving? What you typed here will be lost.",{okLabel:"Close without saving"})))return;
+  document.getElementById("lib-item-dialog").close();
+}
+document.getElementById("lib-item-dialog").addEventListener("cancel",e=>{e.preventDefault();closeLibForm();});
+document.getElementById("lib-item-form").addEventListener("input",paintLibForm);
+document.getElementById("lib-item-form").addEventListener("submit",e=>{e.preventDefault();addCustomItem();});
+function addCustomItem(){
+  const v=id=>_clean(document.getElementById("custom-"+id).value),type=v("kind"),kind=LIB_TYPES[type].kind;
+  const name=v("name").trim(),typed=sliceChars(v("folder").trim(),40).trim(),folder=libFolders().find(f=>normSearch(f)===normSearch(typed)&&f.toLowerCase()===typed.toLowerCase())||typed,content=kind==="hashtag"?parseTags(v("content")).tags.join(" "):v("content");
+  const stop=(id,msg)=>{paintLibNote("lib-item-error",msg,"bad");document.getElementById("custom-"+id).focus();};
+  if(!hasVisible(name))return stop("name","Give it a name, so you can find it later.");
+  if(charCount(name)>120)return stop("name","Keep the name within 120 characters.");
+  if(!hasVisible(content))return stop("content",kind==="hashtag"?"Add at least one hashtag.":"Write or paste the text first.");
+  if(charCount(content)>5000)return stop("content","Keep the text within 5,000 characters. It has "+charCount(content).toLocaleString("en")+" now."); /* Cycle 14 (384) */
+  if(customItems.some((x,j)=>j!==libEditing&&x.kind===kind&&normSearch(x.name)===normSearch(name)))return stop("name","You already have one with this name. Choose another name."); /* Cycle 27 (705) */
+  if(libEditing<0&&customItems.length>=5000)return stop("name","You have 5,000 saved items, which is the limit. Delete some old ones first."); /* Cycle 34 (853) */
+  const before=customItems.slice(),isNew=libEditing<0,at=isNew?customItems.length:libEditing;
+  customItems[at]={kind,name,content,...(kind==="template"?{use:type}:{}),...(folder?{folder}:{})};
+  if(!store.set("sm-custom",customItems)){customItems=before;return;}
+  document.getElementById("lib-item-dialog").close();
+  if(libFolder&&libFolder!==normSearch(folder))libFolder="";if(libType&&libType!==type)libType="";
+  libTab=LIB_TYPES[type].tab;renderLibrary();libFocus(at);
+  toast(LIB_TYPES[type].label+(isNew?" saved":" updated"));
+}
+function libFocus(i){const c=document.querySelector('#s-library [data-lib="'+i+'"]');if(!c)return;
+  c.querySelector("button")?.focus({preventScroll:true});c.scrollIntoView({block:"nearest"});}
 function delCustomItem(i){const removed=customItems[i];if(!removed)return;
-  customItems.splice(i,1);
-  if(!store.set("sm-custom",customItems)){customItems.splice(i,0,removed);return;}
-  renderCustomItems();renderLibrary();
-  toast("Set deleted",()=>{customItems.splice(Math.min(i,customItems.length),0,removed);
-    if(store.set("sm-custom",customItems)){renderCustomItems();renderLibrary();}});}
+  const before=customItems.slice();customItems.splice(i,1);
+  if(!store.set("sm-custom",customItems)){customItems=before;return;}
+  if(libFolder&&!libFolders().some(f=>normSearch(f)===libFolder))libFolder="";
+  renderLibrary();document.querySelector('[data-libgroup="'+LIB_TYPES[libTypeOf(removed)].tab+'"] .lib-new')?.focus({preventScroll:true});
+  toast(LIB_TYPES[libTypeOf(removed)].label+" deleted",()=>{const now=customItems.slice();customItems.splice(Math.min(i,customItems.length),0,removed);
+    if(store.set("sm-custom",customItems)){renderLibrary();libFocus(i);}else customItems=now;});}
+
+/* The head of each list: its title, what it is for, and the button that adds to it. */
+[["tags","Hashtag sets",'<button type="button" class="btn lib-new" data-act="newLibItem" data-ev="click" data-args=\'["hashtag"]\'>New hashtag set</button>',
+   '<p class="sub mb3 lib-tool">One post can have 5 hashtags on Instagram (it was 30 until December 2025), 1 topic on Threads and 60 on YouTube. Elsewhere they only count as text.</p>'],
+ ["lib-captions","Captions, hooks and calls to action",'<button type="button" class="ghost" data-act="pickPostedPost" data-ev="click">Save from a post</button><button type="button" class="btn lib-new" data-act="newLibItem" data-ev="click" data-args=\'["caption"]\'>New</button>',
+   '<p class="sub mb3 lib-tool">Texts you use again. A hook is the first line, a call to action is the last.</p><div class="chips lib-tool lib-types" id="lib-types" role="group" aria-label="What to show"></div>'],
+ ["prompts","AI prompts",'<button type="button" class="btn lib-new" data-act="newLibItem" data-ev="click" data-args=\'["prompt"]\'>New prompt</button>',
+   '<p class="sub mb3 lib-tool">Instructions you copy into an AI tool.</p>']]
+  .forEach(([id,title,buttons,more])=>document.getElementById(id).insertAdjacentHTML("beforebegin",`<div class="lib-head"><h2 class="sectitle">${title}</h2><div class="lib-acts lib-tool">${buttons}</div></div>${more}`));
+function libCard(x,ref){
+  const own=typeof ref==="number",arg=JSON.stringify([ref]),type=libTypeOf(x),label=x.kind==="hashtag"||x.kind==="prompt"?"":LIB_TYPES[type].label,n=x.kind==="hashtag"?tagsIn(x.content).length:-1;
+  const btn=(act,text,cls)=>`<button type="button" class="${cls}" data-act="${act}" data-ev="click" data-args='${arg}' aria-label="${esc(text+": "+x.name)}">${text}</button>`;
+  const use=btn("useLibItem","Use in a post","ghost"),copy=btn("copyLibItem","Copy","ghost"),prompt=x.kind==="prompt";
+  return `<div class="item lib-card" data-lib="${ref}"><div class="lib-card-head"><div class="title" dir="auto">${esc(x.name)}</div>
+    <div class="acts">${kebabMenu("More actions for "+x.name,own?[["Edit","editCustomItem",arg],[prompt?"Use in a post":"Copy",prompt?"useLibItem":"copyLibItem",arg],["Delete","delCustomItem",arg,true]]
+      :[["Change it and save as mine","editBuiltinItem",JSON.stringify([x.kind,+String(ref).split(":")[1]])],[prompt?"Use in a post":"Copy",prompt?"useLibItem":"copyLibItem",arg]])}</div></div>
+    ${label||x.folder?`<div class="lib-badges">${label?`<span class="mod-badge">${label}</span>`:""}${x.folder?`<span class="mod-badge accent" dir="auto">${esc(x.folder)}</span>`:""}</div>`:""}
+    <div class="lib-text" dir="auto">${esc(charCount(x.content)>700?sliceChars(x.content,700)+"…":x.content)}</div>
+    <div class="lib-card-foot">${n>=0?`<span class="lib-count${n>TAG_LIMITS.Instagram?" warn":""}">${n?tagCountText(n):"No hashtags in this text. Edit it to change what it is."}</span>`:""}
+    <div class="lib-acts">${prompt?copy:use}${own?btn("editCustomItem","Edit","ghost"):prompt?"":copy}</div></div></div>`;
+}
+function renderLibList(id,types,empty){
+  const box=document.getElementById(id);if(!box)return 0;
+  const q=libQuery(),hit=x=>types.includes(libTypeOf(x))&&(q?searchFold([x.name,x.content,x.folder,LIB_TYPES[libTypeOf(x)].label].join(" ")).includes(q)
+    :(!libFolder||normSearch(x.folder||"")===libFolder)&&(!libType||x.kind!=="template"||libTypeOf(x)===libType));
+  const own=customItems.map((x,i)=>[x,i]).filter(([x])=>hit(x));
+  const ready=(LIB_EXAMPLES[LIB_TYPES[types[0]].kind]||[]).map((_,n)=>{const ref=LIB_TYPES[types[0]].kind+":"+n;return[libItem(ref),ref];}).filter(([x])=>hit(x));
+  box.innerHTML=(own.length?own.slice(0,200).map(([x,i])=>libCard(x,i)).join(""):q?"":`<div class="empty">${libFolder?"<b>Nothing of this kind in this folder.</b> Choose All folders to see the rest.":empty}</div>`)
+    +(own.length>200?`<div class="empty">Showing the first 200 of ${own.length}. Use the search to find the others.</div>`:"") /* Cycle 34 (853) */
+    +(ready.length?`<h3 class="lib-sub">Examples to start from</h3>`+ready.map(([x,ref])=>libCard(x,ref)).join(""):"");
+  return own.length+ready.length;
+}
 function renderCustomItems(){
-  const tagBox=document.getElementById("tags"),promptBox=document.getElementById("prompts");
-  if(!tagBox||!promptBox)return;
-  const baseTags=TAGSETS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Hashtags copied"]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["hashtag",${i}]'>Edit</button></div>`).join("");
-  const basePrompts=PROMPTS.map(([n,t],i)=>`<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Prompt copied"]' data-t="${esc(t)}"><span class="title">${esc(n)}</span><span class="desc dblock">${esc(t)}</span></button><button type="button" class="plain" data-act="editBuiltinItem" data-ev="click" data-args='["prompt",${i}]'>Edit</button></div>`).join("");
-  const mine=kind=>customItems.map((x,i)=>({x:x,i:i})).filter(({x})=>x.kind===kind).slice(0,200).map(({x,i})=> /* Cycle 34 (853) */
-    `<div class="item clickrow flexrow"><button type="button" class="plain grow-left" data-act="copyText" data-ev="click" data-args='["$datasetT","Copied"]' data-t="${esc(x.content)}"><span class="title">${esc(x.name)} (yours)</span><span class="desc dblock">${esc(x.content)}</span></button><button type="button" class="plain" data-act="editCustomItem" data-ev="click" data-args='[${i}]'>Edit</button><button type="button" class="plain" data-act="delCustomItem" data-ev="click" data-args='[${i}]'>Delete</button></div>`).join("");
-  tagBox.innerHTML=mine("hashtag")+baseTags;
-  promptBox.innerHTML=mine("prompt")+mine("template")+mine("note")+mine("media")+basePrompts; /* Cycle 13 (365) + Cycle 39 (953) */
+  libHits.sets=renderLibList("tags",["hashtag"],"<b>No hashtag sets of your own yet.</b> Save the hashtags you use most, then add them to any post in one press.");
+  libHits.captions=renderLibList("lib-captions",["caption","hook","cta"],libType?"<b>No "+LIB_TYPES[libType].many+" yet.</b> Press New to save the first one.":"<b>No saved captions yet.</b> Save a caption, a hook or a call to action, or take one from a post that worked.");
+  libHits.prompts=renderLibList("prompts",["prompt","note","media"],"<b>No prompts of your own yet.</b> Save the instructions you give to AI tools, so you do not have to type them again.");
   const sug=document.getElementById("tag-suggest");
-  if(sug)sug.innerHTML=[...customItems.filter(x=>x.kind==="hashtag").slice(0,200) /* Cycle 34 (853) */.map(x=>[x.name+" (mera)",x.content]),...TAGSETS]
+  if(sug)sug.innerHTML=[...customItems.filter(x=>x.kind==="hashtag").slice(0,200) /* Cycle 34 (853) */.map(x=>[x.name,x.content]),...TAGSETS]
     .map(([n,t])=>`<button type="button" class="chipbtn" data-act="addTagSet" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">${esc(n)}</button>`).join("");
+  renderTemplates();
+}
+/* The template list inside Write a post: the person's own first, then the examples. */
+function renderTemplates(){
+  const box=document.getElementById("templates");if(!box)return;
+  box.innerHTML=[...customItems.filter(x=>x.kind==="template").slice(0,100).map(x=>[x.name,x.content]),...TEMPLATES].map(([n,t])=>
+   `<button type="button" class="item clickrow" data-act="useTemplate" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">
+  <div class="main"><div class="title" dir="auto">${esc(n)}</div><div class="desc" dir="auto">${esc(t)}</div></div></button>`).join("");
+}
+
+/* Save a post that worked, or the open draft, as a caption to use again. */
+let libPosts=[];
+function pickPostedPost(){
+  const draft=document.getElementById("p-text").value;
+  libPosts=posts.filter(p=>p.status==="posted").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,60)
+    .map(p=>({text:effectiveVariant(p),meta:p.platform+(p.date?", "+p.date:"")}));
+  if(draft.trim())libPosts.unshift({text:draft,meta:"The draft you are writing now"});
+  libWindow("Save a post as a caption",libPosts.length?`<p class="sub">Choose a post that worked. You can change the text before you save it.</p><ul class="lib-pick">${libPosts.map((p,i)=>
+      `<li><div><b dir="auto">${esc(sliceChars(p.text.trim(),160))}</b><span>${esc(p.meta)}</span></div><button type="button" class="ghost" data-act="savePostedPost" data-ev="click" data-args='[${i}]' aria-label="Choose post ${i+1}">Choose</button></li>`).join("")}</ul>`
+    :'<p class="sub">You have no posted posts yet. When a post is out, mark it as posted in the Queue. It then shows up here.</p><div class="row mb4"><button type="button" class="btn" data-act="closeAndOpen" data-ev="click" data-args=\'["lib-dialog","queue"]\'>Open the Queue</button></div>');
+}
+function savePostedPost(i){
+  const p=libPosts[i];if(!p)return;closeDialog("lib-dialog");
+  const text=p.text.trim();
+  const first=text.split("\n")[0].replace(/#\S+/g,"").trim()||"Saved caption",name=charCount(first)>50?sliceChars(first,50).replace(/\s+\S*$/,""):first;
+  newLibItem("caption",{name,content:text});
+}
+async function renameLibFolder(){
+  const old=libFolders().find(f=>normSearch(f)===libFolder);if(!old)return;
+  const name=await askPrompt("New name for the folder "+old+". Leave it empty to remove the folder; the items in it stay.",old);if(name===null)return;
+  const next=sliceChars(_clean(name).trim(),40).trim(),before=customItems.slice();
+  customItems=customItems.map(x=>{if(normSearch(x.folder||"")!==normSearch(old))return x;const {folder,...rest}=x;return next?{...rest,folder:next}:rest;});
+  if(!store.set("sm-custom",customItems)){customItems=before;return;}
+  libFolder=normSearch(next);renderLibrary();
+  toast(next?"Folder renamed":"Folder removed. Its items are still here",()=>{customItems=before;if(store.set("sm-custom",customItems)){libFolder=normSearch(old);renderLibrary();}});
 }
 function addMediaLink(){
   const name=document.getElementById("media-name").value.trim();
@@ -4703,14 +6935,16 @@ function addMediaLink(){
   mediaLinks.push({name:name,url:url});
   if(!store.set("sm-media",mediaLinks)){mediaLinks.pop();return;}
   document.getElementById("media-name").value="";document.getElementById("media-url").value="";
-  renderMediaLinks();toast("Media link saved");}
+  renderLibrary();toast("Media link saved");}
 function delMediaLink(i){const removed=mediaLinks[i];if(!removed)return;
   mediaLinks.splice(i,1);
   if(!store.set("sm-media",mediaLinks)){mediaLinks.splice(i,0,removed);return;}
-  renderMediaLinks();toast("Media link deleted");}
-function renderMediaLinks(q=""){
+  renderLibrary();toast("Media link deleted",()=>{mediaLinks.splice(Math.min(i,mediaLinks.length),0,removed);
+    if(store.set("sm-media",mediaLinks))renderLibrary();});}
+function renderMediaLinks(q=libQuery()){
   const el=document.getElementById("media-list");if(!el)return;
   q=searchFold(String(q||"").trim());
+  const fileHits=window.OmniMedia?window.OmniMedia.renderLibrary(q):0;
   const normMedia2=u=>{try{const x=new URL(safeUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeUrl(u);}}; /* Cycle 37 (909) */
   const fromPosts=[...new Map(posts.map(p=>safeUrl(p.media)).filter(Boolean).map(u=>[normMedia2(u),u])).values()]
     .filter(u=>!mediaLinks.some(x=>normMedia2(x.url)===normMedia2(u))).map(u=>({name:"Used in a post",url:u,post:true}));
@@ -4729,44 +6963,64 @@ function renderMediaLinks(q=""){
     ${kebabMenu("More actions for "+x.name,[["Copy link","copyText","[\""+escArg(x.url)+"\",\"Media link copied\"]"]].concat(x.post?[]:[["Delete","delMediaLink","["+x.i+"]",true]]))}</div></div>`).join("")
     :(q?'<div class="empty"><b>No media links match that search.</b></div>':'<div class="empty"><b>No media links saved yet.</b> Add a photo or video link above and attach it from the composer.</div>'))
     +(matches.length>200?'<div class="empty">Showing the first 200 media links of '+matches.length+' matching total.</div>':"");
-  return rows.length;
+  return matches.length+fileHits;
 }
 async function useMediaInComposer(url){
   const el=document.getElementById("p-media");
   if(el.value.trim()&&el.value.trim()!==url
-    &&!(await askConfirm("The composer already has media attached. Replace it with this link?")))return;
+    &&!(await askConfirm("This post already has a link. Replace it with this one?")))return;
   el.value=url;
   openSection("composer");renderPreview();saveComposerDraft();
   toast("Media link added to the composer");
 }
-const csvCell=v=>{let t=String(v??"");if(/^'?\s*[=+\-@|]/.test(t)||/^'?[\t\r]/.test(t))t="'"+t; /* Cycle 36 (893): | se shuru value bhi spreadsheet formula nahi banti */ /* Cycle 32 (815) */ /* Cycle 17 (457) */
+const csvCell=v=>{let t=String(v??"");if(/^'?\s*[=+\-@|＝＋－＠]/.test(t)||/^'?[\t\r]/.test(t))t="'"+t; /* Cycle 36 (893): | se shuru value bhi spreadsheet formula nahi banti */ /* Cycle 32 (815) */ /* Cycle 17 (457) */
   return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
-function downloadText(name,text,type){
+/* Takes off the ' that csvCell put before a cell that looks like a formula. */
+const csvUnguard=v=>(/^'\s*[=+\-@|＝＋－＠]/.test(v)||/^''\s*[=+\-@|＝＋－＠]/.test(v) /* Cycle 36 (893) */
+  ||/^'\s+'[=+\-@|]/.test(v)||/^'[\t\r]/.test(v))?v.slice(1):v; /* Cycle 26 (683) + Cycle 34 (854) */
+function downloadText(name,text,type,plain){
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob(["\uFEFF"+text],{type:type||"text/csv;charset=utf-8"})); /* Cycle 35 (867) */
+  a.href=URL.createObjectURL(new Blob([(plain?"":"\uFEFF")+text],{type:type||"text/csv;charset=utf-8"})); /* Cycle 35 (867) */
   a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+const downloadCSV=(name,rows)=>downloadText(name,rows.map(r=>r.map(csvCell).join(",")).join("\n")+"\n"); /* Cycle 24 (646) */
+const CSV_HEAD={posts:["date","time","platform","account","status","text","comment","media","recycle","post_type","timezone","variants","result_reach","result_saves","result_clicks","comment_to_dm"],
+  outreach:["brand","from_account","date","status","website_issue","note","reply","next_action","status_date","status_dates",
+    "person","email","phone","profile_link","website_link","outcome","contact_again_on","first_dm","follow_up_1","follow_up_2"]};
 function exportCSV(kind){
   if(kind==="posts"){
+    if(!posts.length)return toast("There are no posts to export yet");
     /* Cycle 15 (411): qism, timezone, variant aur result bhi CSV
        mein jatay hain, wapis import par post adhoori nahi banti.
        Phone wali photo CSV mein nahi jati (base64 se file phoolti hai). */
-    const rows=[["date","time","platform","account","status","text","comment","media","recycle","post_type","timezone","variants","result_reach","result_saves","result_clicks"],
-      ...posts.map(p=>[p.date,p.time,p.platform,p.account,p.status,p.text,p.comment,/^data:/.test(p.media||"")?"":p.media,p.recycle,p.post_type||"post",p.timezone||"Asia/Karachi",JSON.stringify(p.variants||{}),p.result_reach||0,p.result_saves||0,p.result_clicks||0])];
-    downloadText("omnisocial-posts-"+karachiDate()+".csv",rows.map(r=>r.map(csvCell).join(",")).join("\n")+"\n"); /* Cycle 24 (646) */
+    downloadCSV("omnisocial-posts-"+karachiDate()+".csv",[CSV_HEAD.posts,
+      ...posts.map(p=>[p.date,p.time,p.platform,p.account,p.status,p.text,p.comment,/^data:/.test(p.media||"")?"":p.media,p.recycle,p.post_type||"post",p.timezone||"Asia/Karachi",JSON.stringify(p.variants||{}),p.result_reach||0,p.result_saves||0,p.result_clicks||0,p.dm?JSON.stringify(p.dm):""])]);
     /* Cycle 30 (768): jo CSV mein nahi gaya, wo saaf kaha jata hai */
     const teamN=posts.filter(p=>p.workspace_id).length;
-    const photoN=posts.filter(p=>/^data:/.test(p.media||"")).length;
+    const photoN=posts.filter(p=>/^data:/.test(p.media||"")||(Array.isArray(p.files)&&p.files.length)).length;
     toast(plural(posts.length,"post","posts")+" exported to CSV"
       +(teamN?". "+plural(teamN,"team post","team posts")+" will become personal on re-import":"")
-      +(photoN?". "+plural(photoN,"photo from phone","photos from phone")+" not included in the CSV; included in backup export":""));
+      +(photoN?". Uploaded photos and videos of "+plural(photoN,"post","posts")+" are not in the CSV, only in a backup":""));
   }else{
+    if(!outreach.length)return toast("There are no brands to export yet");
     /* Cycle 29 (744): status ki tareekhein bhi jatay hain */
-    const rows=[["brand","from_account","date","status","website_issue","note","reply","next_action","status_date","status_dates"],
-      ...outreach.map(o=>[o.brand,o.from,o.date,o.status,o.website_issue||"",o.note||"",o.reply||"",o.next_action||"",o.statusDate||"",JSON.stringify(o.statusDates||{})])];
-    downloadText("omnisocial-brands-"+karachiDate()+".csv",rows.map(r=>r.map(csvCell).join(",")).join("\n")+"\n"); /* Cycle 24 (646) */
+    downloadCSV("omnisocial-brands-"+karachiDate()+".csv",[CSV_HEAD.outreach,
+      ...outreach.map(o=>[o.brand,o.from,o.date,o.status,o.website_issue||"",o.note||"",o.reply||"",o.next_action||"",o.statusDate||"",JSON.stringify(o.statusDates||{}),
+        o.person||"",o.email||"",o.phone||"",o.profile_url||"",o.website||"",o.outcome||"",o.revisit||"",o.messages?.sent||"",o.messages?.followup||"",o.messages?.followup2||""])]);
     toast(plural(outreach.length,"brand","brands")+" exported to CSV");
   }
+}
+/* A small file that imports without errors: it shows commas, quotes, a second line and Urdu. */
+function exampleCSV(kind){
+  const next=addDaysISO(karachiDate(),1),today=karachiDate();
+  downloadCSV("example-"+(kind==="posts"?"posts":"brands")+".csv",kind==="posts"?[["date","time","platform","account","status","text","comment","media","post_type"],
+    [next,"18:30","Instagram","","draft","Three cuts, one story. Which one is \"the\" opening shot?","#reels #videoediting","","reel"],
+    [next,"10:00","LinkedIn Profile","","draft","First line of the post.\nSecond line, after a line break.","","https://example.com/cover.jpg","post"],
+    ["","","Facebook Page","","draft","آج کی نئی ویڈیو دیکھیں، اور اپنی رائے بتائیں۔","","","post"]]
+   :[["brand","from_account","date","status","website_issue","note","reply","next_action"],
+    ["Green Leaf Cafe","",today,"sent","Slow home page, no menu","Asked for a \"quick look\"","","Follow up on Friday"],
+    ["نور بیکری","",today,"sent","","","","Send two sample reels"]]);
+  toast("Example file saved to your downloads");
 }
 function parseCSV(text){
   text=String(text||"").replace(/^\uFEFF/,""); // Cycle 9 (263): Excel BOM se pehla header kharab hota tha
@@ -4778,15 +7032,15 @@ function parseCSV(text){
   const firstLine=text.split("\n").find(x=>x.trim())||"";
   const countDelim=d=>{let n=0,q=false;for(let i=0;i<firstLine.length;i++){const c=firstLine[i];if(c==='"'){if(q&&firstLine[i+1]==='"')i++;else q=!q;}else if(!q&&c===d)n++;}return n;};
   const delim=[",",";","\t","|"].sort((a,b)=>countDelim(b)-countDelim(a))[0]; /* Cycle 40 (970): pipe wali CSV bhi asal hai */
-  const rows=[];let row=[],cell="",quoted=false,afterQuote=false;
-  for(let i=0;i<text.length;i++){const c=text[i];
+  const rows=[];let row=[],cell="",quoted=false,afterQuote=false,line=1;row.line=1; /* the line of the file where the row starts */
+  for(let i=0;i<text.length;i++){const c=text[i];if(c==="\n")line++;
     if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;afterQuote=true;}}else cell+=c;}
     /* Cycle 37 (911): cell se pehle walay space ke baad quote bhi
        quoted cell hai, caption comma par nahi toot-ta */
     else if(c==='"'&&cell.trim()===""){cell="";quoted=true;}
     else if(afterQuote&&(c===" "||c==="\t")){/* band quote ke baad walay space caption nahi hain */}
     else if(c===delim){row.push(cell);cell="";afterQuote=false;}
-    else if(c==="\n"){row.push(cell);rows.push(row);row=[];cell="";afterQuote=false;}
+    else if(c==="\n"){row.push(cell);rows.push(row);row=[];row.line=line;cell="";afterQuote=false;}
     /* Cycle 38 (930): "abc"x ya "abc" "def" kharab CSV hai,
        chup chaap abc x nahi banta, poora import rukta hai */
     else if(afterQuote)return null;
@@ -4795,180 +7049,302 @@ function parseCSV(text){
   if(cell||row.length){row.push(cell);rows.push(row);}
   return rows.filter(r=>r.some(c=>String(c).trim()));
 }
-function importCSV(input,kind){
-  const file=input.files[0];input.value="";if(!file)return;
-  if(file.size>10485760)return toast("File is too large. Provide a file under 10 MB.");
-  file.text().then(t=>{
-    const rows=parseCSV(t);
-    if(!rows)return toast("The CSV quoting is invalid. Fix the file and import again; nothing was imported."); /* Cycle 38 (930) */ /* Cycle 37 (911) */
-    if(rows.length<2)return toast("No rows found after the CSV header");
-    const headAliases38={caption:"text",post_text:"text",content:"text",message:"text",platform_name:"platform",channel:"platform",network:"platform",account_handle:"account",account_name:"account",handle:"account",username:"account",first_comment:"comment",media_link:"media",media_url:"media",image_url:"media",video_url:"media",image:"media",photo_url:"media",posttype:"post_type",type:"post_type",time_zone:"timezone",tz:"timezone",from:"from_account",sender_account:"from_account",website:"website_issue",issue:"website_issue",next:"next_action",reach:"result_reach",saves:"result_saves",clicks:"result_clicks",scheduled_date:"date",schedule_date:"date",publish_date:"date",post_date:"date",scheduled_time:"time",publish_time:"time",brand_name:"brand",company:"brand",dm_date:"date",sent_date:"date",caption_text:"text",post_caption:"text",social_platform:"platform",social_network:"platform",account_username:"account",profile_handle:"account",brand_handle:"brand",scheduled_at:"date",publish_at:"date"}; /* Cycle 40 (970) */ /* Cycle 39 (952): doosray tools walay header bhi chaltay hain */
-    const head=rows[0].map(h=>{const k=String(h).trim().toLowerCase().replace(/[\s-]+/g,"_");return headAliases38[k]||k;}); /* Cycle 38 (928): Post Type / First comment walay header bhi chaltay hain */
-    /* Cycle 25 (664): duplicate header par pehla column chup chaap
-       jeet jata tha, doosra data ghayab ho jata tha */
-    const dupHead=head.filter((h,i)=>h&&head.indexOf(h)!==i);
-    if(dupHead.length)return toast("Duplicate CSV header: "+dupHead[0]+". Use each header once, then import again.");
-    /* Cycle 26 (683): export par formula rok ke liye laga
-       apostrophe wapis import par caption ka hisa nahi banta */
-    /* Cycle 34 (854): " '=x" aur "'=x" export par do apostrophe
-       walay bantay hain, wapis import par sirf guard wala utarta hai */
-    const unGuard=v=>(/^'\s*[=+\-@|]/.test(v)||/^''\s*[=+\-@|]/.test(v) /* Cycle 36 (893) */
-      ||/^'\s+'[=+\-@|]/.test(v)||/^'[\t\r]/.test(v))?v.slice(1):v;
-    const get=(r,name)=>{const i=head.indexOf(name);
-      return unGuard(i>=0?String(r[i]||"").trim():"");};
-    /* Cycle 29 (745): caption/comment/note ke kinare walay spaces
-       asal hain, trim nahi hotay; formula wala ' utar jata hai. */
-    const getRaw=(r,name)=>{const i=head.indexOf(name);
-      return unGuard(i>=0?String(r[i]||""):"");};
-    let added=0,skipped=0;
-    if(kind==="posts"){
-      const snap=JSON.parse(JSON.stringify(posts));
-      const seenCsv=new Set(posts.map(x=>x.platform+"\n"+x.text+"\n"+(x.date||"")+"\n"+String(x.account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase())); /* Cycle 30 (756) */
-      rows.slice(1).forEach(r=>{
-        if(r.length>head.length){skipped++;return;} /* Cycle 25 (664): extra column wala data chup chaap nahi urta */
-        const text=getRaw(r,"text"),plat=resolvePlatform(get(r,"platform")); /* Cycle 29 (745) */
-        /* Cycle 31 (777): na-dikhne wala caption/comment/account aur
-           5,000 se zyada post import nahi hotay, sync nahi girta */
-        if(posts.length>=5000){skipped++;return;}
-        if(!text.trim()||!hasVisible(text)||!plat){skipped++;return;}
-        if(getRaw(r,"comment").trim()&&!hasVisible(getRaw(r,"comment"))){skipped++;return;}
-        if(invisibleHandle(get(r,"account"))){skipped++;return;}
-        // Cycle 14 (389): duplicate, mustaqbil ki posted, kharab
-        // date/media chup chaap theek nahi hotay, line skip hoti hai
-        const csvDate39=get(r,"date")?(normDate39(get(r,"date"))||normDate39(get(r,"date").split(/[ T]/)[0])):""; /* Cycle 39 (937) + Cycle 40 (970): scheduled_at */
-        const csvKey=plat+"\n"+text+"\n"+csvDate39+"\n"+String(get(r,"account")||defaultAccountFor(plat)).trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 30 (756) */
-        if(seenCsv.has(csvKey)){skipped++;return;}
-        if(get(r,"date")&&!csvDate39){skipped++;return;} /* Cycle 39 (937) */
-        if(get(r,"media")&&(!safeUrl(get(r,"media"))||safeUrl(get(r,"media")).length>500)){skipped++;return;} /* Cycle 22 (573) + Cycle 28 (725) */
-        /* Cycle 15 (411): ghalat status/time/recycle/qism/timezone
-           chup chaap theek nahi hotay, line skip hoti hai */
-        const csvStatus38=get(r,"status")?normEnum38(get(r,"status"),Object.keys(STATUS_LABEL),""):"draft";if(get(r,"status")&&!csvStatus38){skipped++;return;} /* Cycle 38 (928) */ /* Cycle 25 (654) */
-        const csvTime38=get(r,"time")?normTime(get(r,"time")):(get(r,"date")&&get(r,"date").split(/[ T]/)[1]?normTime(get(r,"date").split(/[ T]/)[1]):"");if(get(r,"time")&&!csvTime38){skipped++;return;} /* Cycle 38 (922) + Cycle 40 (970) */
-        /* Cycle 23 (623): recycle saaf number ho, account grapheme par */
-        const csvRecycle38=normRecycle39(get(r,"recycle"));if(get(r,"recycle")&&!/^(0|7|14|30)(\s*days?)?$|^every\s+(7|14|30)\s+days?$|^(none|off|never|no|weekly|fortnightly|monthly|every week|1 week|2 weeks|every month|1 month)$/i /* Cycle 40 (965) */.test(get(r,"recycle").trim())){skipped++;return;} /* Cycle 38 (928) + Cycle 39 (945) */
-        if(charCount(normHandle40(get(r,"account")))>120||linkLikeAccount(normHandle40(get(r,"account")))||badHandleShape(normHandle40(get(r,"account")))||/^@+$/.test(normHandle40(get(r,"account")))){skipped++;return;} /* Cycle 40 (957) */ /* Cycle 20 (535) + Cycle 26 (672) + Cycle 28 (724) */
-        const csvType38=get(r,"post_type")?normEnum38(get(r,"post_type"),["post","reel","story","carousel","video","text"],""):"post";if(get(r,"post_type")&&!csvType38){skipped++;return;} /* Cycle 38 (928) */
-        const csvTz38=get(r,"timezone")?normTz38(get(r,"timezone")):"Asia/Karachi";
-        if(get(r,"timezone")&&!["asia/karachi","asia/dubai","europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(get(r,"timezone").trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_"))){skipped++;return;} /* Cycle 38 (920/928) */
-        let csvVariants={};
-        if(get(r,"variants")){try{csvVariants=JSON.parse(get(r,"variants"));}catch(e){skipped++;return;}
-          if(csvVariants&&typeof csvVariants==="object"&&!Array.isArray(csvVariants)){
-            const nv38={};let dup38=false;
-            for(const [rk,rv] of Object.entries(csvVariants)){const ck=resolvePlatform(rk);if(!ck||Object.hasOwn(nv38,ck)){dup38=true;break;}nv38[ck]=rv;}
-            csvVariants=dup38?null:nv38; /* Cycle 38 (921) */}
-          if(!csvVariants||typeof csvVariants!=="object"||Array.isArray(csvVariants)
-            ||Object.entries(csvVariants).some(([k,v])=>!Object.hasOwn(LIMITS,k)||typeof v!=="string"||hasBadChars(v)||charCount(v)>LIMITS[k]||(v.trim()&&!hasVisible(v)))){skipped++;return;} /* Cycle 31 (777) */ /* Cycle 25 (654) + Cycle 28 (724) */} /* Cycle 20 (535): anjaan platform variant nahi */
-        const csvNum=n=>{const v=_num(get(r,n));return get(r,n)&&Number.isFinite(v)&&v>=0&&Number.isInteger(v)&&v<=1000000000000?v:(get(r,n)?-1:0);}; /* Cycle 39 (946): 1,000 / 12.5k */
-        if(csvNum("result_reach")<0||csvNum("result_saves")<0||csvNum("result_clicks")<0){skipped++;return;}
-        if(csvStatus38==="posted"&&csvDate39&&(csvDate39>todayInTz(csvTz38)
-          ||(csvTime38&&postDueMs({date:csvDate39,time:csvTime38,timezone:csvTz38})>Date.now()))){skipped++;return;} /* Cycle 38 (928) + Cycle 39 (937) */
-        // Cycle 9 (263): purani had (63206/2200) par text chup chaap kat
-        // jata tha, platform limit se lambi post bhi ready ban jati thi
-        /* Cycle 23 (623): draft/review lambi ho sakti hai; ready/
-           posted par asal shakl (variant ho to wahi) limit mein ho */
-        const csvStatus=csvStatus38; /* Cycle 38 (928) */
-        const csvVariant=csvVariants[plat]||(plat==="LinkedIn Page"?csvVariants["LinkedIn Profile"]:"");
-        const csvEffective=(typeof csvVariant==="string"&&csvVariant.trim())?csvVariant:text;
-        if(charCount(text)>70000||charCount(getRaw(r,"comment"))>5000||hasBadChars(text)||hasBadChars(getRaw(r,"comment")) /* Cycle 28 (724) + Cycle 29 (745) */
-          ||(["ready","posted"].includes(csvStatus)&&(charCount(csvEffective)>(LIMITS[plat]||70000)||charCount(getRaw(r,"comment"))>Math.min(5000,LIMITS[plat]||5000)))){skipped++;return;}
-        const p={id:uid(),order:nextOrder(),platform:plat,account:normHandle40(get(r,"account"))||defaultAccountFor(plat), /* Cycle 40 (957) */
-          date:csvDate39,time:csvTime38, /* Cycle 39 (937) */
-          status:csvStatus38,text:text, /* Cycle 38 (922/928) */
-          comment:getRaw(r,"comment"),media:safeUrl(get(r,"media")), /* Cycle 29 (745) */
-          recycle:csvRecycle38,post_type:csvType38,
-          timezone:csvTz38, /* Cycle 38 (920/928) */
-          result_reach:csvNum("result_reach"),result_saves:csvNum("result_saves"),result_clicks:csvNum("result_clicks"),
-          workspace_id:null,workspace_name:"",server_id:null,history:[{at:karachiDate(),what:"Imported from CSV"}],variants:csvVariants}; /* Cycle 15 (411) */
-        if(p.status==="ready"&&!p.date)p.status="draft";
-        seenCsv.add(csvKey); /* Cycle 24 (650): skip hui line baad wali sahi line ko duplicate nahi banati */
-        posts.push(p);added++;});
-      if(!store.set("sm-posts",posts)){posts=snap;return;}
-      renderPosts();renderDash();
-    }else{
-      const snap=JSON.parse(JSON.stringify(outreach));
-      rows.slice(1).forEach(r=>{
-        if(r.length>head.length){skipped++;return;} /* Cycle 25 (664): extra column wala data chup chaap nahi urta */
-        if(outreach.length>=5000){skipped++;return;} /* Cycle 31 (777) */
-        const brand=normBrand(get(r,"brand"));
-        if(!brand||outreach.some(o=>normSearch(o.brand)===normSearch(brand))){skipped++;return;} /* Cycle 27 (705) */
-        const csvOutDate39=get(r,"date")?normDate39(get(r,"date")):"";if(get(r,"date")&&(!csvOutDate39||csvOutDate39>karachiDate())){skipped++;return;} /* Cycle 14 (389) + Cycle 39 (937) */
-        const csvOutStatus38=get(r,"status")?normEnum38(get(r,"status"),OUT_ORDER,""):"sent";if(get(r,"status")&&!csvOutStatus38){skipped++;return;} /* Cycle 38 (928) */ /* Cycle 15 (411) */
-        if(charCount(brand)>120||(brand.startsWith("@")&&badHandleShape(brand))||charCount(get(r,"from_account"))>60||linkLikeAccount(get(r,"from_account"))||badHandleShape(get(r,"from_account"))||/^@+$/.test(get(r,"from_account"))||invisibleHandle(get(r,"from_account"))||hasBadChars(getRaw(r,"website_issue")) /* Cycle 31 (777) */||hasBadChars(getRaw(r,"note"))||hasBadChars(getRaw(r,"reply"))||hasBadChars(getRaw(r,"next_action"))||charCount(getRaw(r,"website_issue"))>1000 /* Cycle 28 (724) + Cycle 29 (745) */
-          ||charCount(getRaw(r,"note"))>1000||charCount(getRaw(r,"reply"))>1000
-          ||charCount(getRaw(r,"next_action"))>500){skipped++;return;} /* Cycle 22 (579) */
-        const date=csvOutDate39||karachiDate(); /* Cycle 22 (579) + Cycle 39 (937) */
-        const status=csvOutStatus38; /* Cycle 38 (928) */
-        /* Cycle 29 (744): status tareekhein wapis atay hain, ghalat
-           tartib/mustaqbil wali line skip hoti hai. */
-        let csvDates={sent:date};
-        if(get(r,"status_dates")){try{csvDates=JSON.parse(get(r,"status_dates"));}catch(e){skipped++;return;}
-          if(csvDates&&typeof csvDates==="object"&&!Array.isArray(csvDates)){
-            const nd38={};let dupD38=false;
-            for(const [rk,rv] of Object.entries(csvDates)){const ck=String(rk).trim().toLowerCase().replace(/[\s_-]+/g,"");if(Object.hasOwn(nd38,ck)){dupD38=true;break;}nd38[ck]=normDate39(rv)||rv;} /* Cycle 39 (937/939) */
-            csvDates=dupD38?null:nd38; /* Cycle 38 (928) */}
-          if(!csvDates||typeof csvDates!=="object"||Array.isArray(csvDates)
-            ||Object.entries(csvDates).some(([k,v])=>!OUT_ORDER.includes(k)||!validDate(v)||v>karachiDate())
-            ||(csvDates.sent&&csvDates.sent!==date)){skipped++;return;}
-          let prev="";for(const k of OUT_ORDER){if(csvDates[k]){if(csvDates[k]<prev){skipped++;return;}prev=csvDates[k];}}
-          if(!csvDates.sent)csvDates.sent=date;}
-        if(get(r,"status_date")){const csvSd39=normDate39(get(r,"status_date"));if(!csvSd39||csvSd39>karachiDate()
-          ||csvSd39<date||(csvDates[status]&&csvDates[status]!==csvSd39)){skipped++;return;}
-          csvDates[status]=csvSd39;} /* Cycle 39 (937) */
-        if(!csvDates[status])csvDates[status]=date;
-        outreach.push({id:uid(),brand:brand,from:get(r,"from_account")||"" /* Cycle 31 (776) */,date:date,
-          status:status,statusDate:csvDates[status],statusDates:csvDates,
-          website_issue:getRaw(r,"website_issue"),note:getRaw(r,"note"),
-          reply:getRaw(r,"reply"),next_action:getRaw(r,"next_action")});
-        added++;});
-      if(!store.set("sm-outreach",outreach)){outreach=snap;return;}
-      renderOutreach();renderDash();
-    }
-    toast(added+" added"+(skipped?", "+skipped+" invalid or duplicate rows skipped":""));
-  }).catch(()=>toast("CSV could not be read. Check the file."));
-}
-async function enableNotifications(btn){
-  const state=document.getElementById("notify-state");
-  if(!("Notification" in window)){if(state)state.textContent="This browser does not support notifications.";return;}
-  const perm=await Notification.requestPermission();
-  if(state)state.textContent=perm==="granted"?"Notifications are on. You will be alerted here when a follow-up is due.":"Permission was not granted, so notifications will stay off.";
-  if(perm==="granted")checkNotifications(true);
-}
-function checkNotifications(force){
-  if(!("Notification" in window)||Notification.permission!=="granted")return;
-  const due=dueCount();
-  const expiring=connections.filter(c=>c.expiry_state==="expiring_soon"||c.status==="reconnect_needed").length;
-  let last="";try{last=localStorage.getItem("sm-notify-day")||""}catch(e){}
-  if(!force&&last===karachiDate())return; /* Cycle 24 (646) */
-  if(due||expiring){
-    new Notification("OmniSocial",{body:(due?due+" follow-ups due. ":"")+(expiring?expiring+" accounts need to be reconnected.":"")});
-    try{localStorage.setItem("sm-notify-day",karachiDate())}catch(e){} /* Cycle 24 (646) */
+/* CSV import in two steps: read the file and show what will happen, then add only what the person confirms.
+   csvPlan = {kind,file,head,unused,lines:[{line,cells,label,item?,why?,note?}]}, csvDone = {kind,ids,skipped}. */
+let csvPlan=null,csvDone=null,csvError="";
+const CSV_ALIASES={caption:"text",post_text:"text",content:"text",message:"text",platform_name:"platform",channel:"platform",network:"platform",account_handle:"account",account_name:"account",handle:"account",username:"account",first_comment:"comment",media_link:"media",media_url:"media",image_url:"media",video_url:"media",image:"media",photo_url:"media",posttype:"post_type",type:"post_type",time_zone:"timezone",tz:"timezone",from:"from_account",sender_account:"from_account",website:"website_issue",issue:"website_issue",next:"next_action",reach:"result_reach",saves:"result_saves",clicks:"result_clicks",scheduled_date:"date",schedule_date:"date",publish_date:"date",post_date:"date",scheduled_time:"time",publish_time:"time",brand_name:"brand",company:"brand",dm_date:"date",sent_date:"date",caption_text:"text",post_caption:"text",social_platform:"platform",social_network:"platform",account_username:"account",profile_handle:"account",brand_handle:"brand",scheduled_at:"date",publish_at:"date"}; /* Cycle 40 (970) */ /* Cycle 39 (952): doosray tools walay header bhi chaltay hain */
+const csvShort=v=>'"'+(charCount(v)>40?sliceChars(v,40)+"…":v)+'"';
+/* One post line. Returns {item,note} when it can be added, or {why} in plain words. */
+function readPostLine(get,getRaw,seen,line){
+  const notes=[],plain=n=>{const v=getRaw(n);if(!hasBadChars(v))return v;notes.push("Hidden marks were removed from the "+(n==="text"?"text":"first comment"));return _clean(v);};
+  const text=plain("text"),comment=plain("comment"),plat=resolvePlatform(get("platform")); /* Cycle 29 (745) */
+  if(!hasVisible(text))return{why:"The text is empty."};
+  if(!get("platform"))return{why:"The platform is missing. Write one, such as Instagram."};
+  if(!plat)return{why:csvShort(get("platform"))+" is not a platform in OmniSocial. Example: Instagram."};
+  if(comment.trim()&&!hasVisible(comment))return{why:"The first comment has no readable text."};
+  const rawDate=get("date"),date=rawDate?(normDate39(rawDate)||normDate39(rawDate.split(/[ T]/)[0])):""; /* Cycle 39 (937) + Cycle 40 (970): scheduled_at */
+  if(rawDate&&!date)return{why:csvShort(rawDate)+" is not a date. Write it like 2026-12-25."};
+  const rawTime=get("time")||(rawDate.split(/[ T]/)[1]||""),time=rawTime?normTime(rawTime):""; /* Cycle 38 (922) + Cycle 40 (970) */
+  if(get("time")&&!time)return{why:csvShort(get("time"))+" is not a time. Write it like 18:30."};
+  const handle=normHandle40(get("account")); /* Cycle 40 (957) */
+  if(get("account")&&(invisibleHandle(get("account"))||charCount(handle)>120||linkLikeAccount(handle)||badHandleShape(handle)||/^@+$/.test(handle)))return{why:"The account "+csvShort(get("account"))+" cannot be used. Write a name, such as @yourname."}; /* Cycle 20 (535) + Cycle 26 (672) + Cycle 28 (724) */
+  const account=handle||defaultAccountFor(plat);
+  const key=[plat,text,date,time,account.replace(/^@+/,"").normalize("NFC").toLowerCase()].join("\n"); /* Cycle 30 (756) */
+  if(seen.has(key))return{why:seen.get(key)?"This is the same post as line "+seen.get(key)+".":"You already have this post."};
+  const media=safeUrl(get("media"));
+  if(get("media")&&(!media||media.length>500))return{why:"The photo or video link is not a complete web address."}; /* Cycle 22 (573) + Cycle 28 (725) */
+  const status=get("status")?normEnum38(get("status"),Object.keys(STATUS_LABEL),""):"draft"; /* Cycle 38 (928) */
+  if(!status)return{why:csvShort(get("status"))+" is not a status. Use draft, review, ready or posted."};
+  if(get("recycle")&&!/^(0|7|14|30)(\s*days?)?$|^every\s+(7|14|30)\s+days?$|^(none|off|never|no|weekly|fortnightly|monthly|every week|1 week|2 weeks|every month|1 month)$/i.test(get("recycle")))return{why:"Repeat can be 0, 7, 14 or 30 days."}; /* Cycle 40 (965) */
+  const type=get("post_type")?normEnum38(get("post_type"),["post","reel","story","carousel","video","text"],""):"post";
+  if(!type)return{why:csvShort(get("post_type"))+" is not a post type. Use post, reel, story, carousel, video or text."}; /* Cycle 38 (928) */
+  const zone=get("timezone")?normTz38(get("timezone")):"Asia/Karachi";
+  if(get("timezone")&&!["asia/karachi","asia/dubai","europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"].includes(get("timezone").toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_")))return{why:csvShort(get("timezone"))+" is not a time zone OmniSocial has. Use Asia/Karachi, Asia/Dubai, Europe/London, America/New_York, America/Los_Angeles or UTC."}; /* Cycle 38 (920/928) */
+  let variants={};
+  if(get("variants")){
+    let raw=null;try{raw=JSON.parse(get("variants"));}catch(e){}
+    if(raw&&typeof raw==="object"&&!Array.isArray(raw)){
+      for(const [k,v] of Object.entries(raw)){const name=resolvePlatform(k); /* Cycle 38 (921) */
+        if(!name||Object.hasOwn(variants,name)||!Object.hasOwn(LIMITS,name)||typeof v!=="string"||hasBadChars(v)||charCount(v)>LIMITS[name]||(v.trim()&&!hasVisible(v))){variants=null;break;} /* Cycle 31 (777) */
+        variants[name]=v;}
+    }else variants=null;
+    if(!variants)return{why:"The variants cell is damaged. Leave it empty, or copy it again from an exported file."};
   }
+  let dm=null;if(get("comment_to_dm")){dm=OmniPostParts.cleanDm(get("comment_to_dm"));if(!dm)return{why:"The comment_to_dm cell is damaged. Leave it empty, or copy it again from an exported file."};}
+  const num=n=>{const v=get(n)?_num(get(n)):0;return Number.isInteger(v)&&v>=0&&v<=1000000000000?v:-1;}; /* Cycle 39 (946): 1,000 / 12.5k */
+  const results={result_reach:num("result_reach"),result_saves:num("result_saves"),result_clicks:num("result_clicks")};
+  if(Object.values(results).some(v=>v<0))return{why:"Reach, saves and clicks must be whole numbers."};
+  if(status==="posted"&&date&&(date>todayInTz(zone)||(time&&postDueMs({date,time,timezone:zone})>Date.now())))return{why:"It is marked as posted, but the date is in the future. Use ready, or correct the date."}; /* Cycle 38 (928) */
+  /* Cycle 23 (623): draft/review lambi ho sakti hai; ready/posted par asal shakl limit mein ho */
+  const own=variants[plat]||(plat==="LinkedIn Page"?variants["LinkedIn Profile"]:"")||"",shown=own.trim()?own:text,limit=LIMITS[plat]||70000;
+  if(charCount(text)>70000||charCount(comment)>5000)return{why:charCount(comment)>5000?"The first comment is longer than 5,000 characters.":"The text is longer than 70,000 characters."};
+  if(["ready","posted"].includes(status)&&charCount(shown)>limit)return{why:"The text has "+charCount(shown).toLocaleString("en")+" characters and "+plat+" allows "+limit.toLocaleString("en")+". Shorten it, or set the status to draft."};
+  if(["ready","posted"].includes(status)&&charCount(comment)>Math.min(5000,limit))return{why:"The first comment is too long for "+plat+"."};
+  if(status==="ready"&&!date)notes.push("No date, so it comes in as a draft");
+  if(!handle)notes.push("No account given, so "+account+" is used");
+  seen.set(key,line); /* Cycle 24 (650) */
+  return{note:notes.join(". "),item:{platform:plat,account,date,time,status:status==="ready"&&!date?"draft":status,text,comment,media,recycle:normRecycle39(get("recycle")),post_type:type,timezone:zone,...results,
+    workspace_id:null,workspace_name:"",server_id:null,history:[{at:karachiDate(),what:"Imported from CSV"}],variants,...(dm?{dm}:{})}}; /* Cycle 15 (411) */
 }
+/* Brand files from other tools use many column names. A website column with real links is a link, otherwise it is the noticed issue. */
+function outreachCsvHead(rows,head){
+  const known={profile:"profile_link",profile_url:"profile_link",instagram:"profile_link",instagram_url:"profile_link",instagram_link:"profile_link",website_url:"website_link",web:"website_link",site:"website_link",url:"website_link",
+    contact:"person",contact_name:"person",contact_person:"person",person_name:"person",mail:"email",email_address:"email",mobile:"phone",phone_number:"phone",whatsapp:"phone",whatsapp_number:"phone",contact_again:"contact_again_on"};
+  const raw=rows[0].map(h=>String(h).trim().toLowerCase().replace(/[\s-]+/g,"_"));
+  raw.forEach((k,i)=>{if(Object.hasOwn(known,k)&&!head.includes(known[k]))head[i]=known[k];
+    else if(k==="website"&&!head.includes("website_link")&&rows.slice(1,60).some(r=>/^\S+\.\S+$/.test(String(r[i]||"").trim())&&safeUrl(r[i])))head[i]="website_link";});
+  if(!head.includes("brand"))for(const k of ["handle","username","account","name"]){const i=raw.indexOf(k);if(i>=0){head[i]="brand";break;}}
+}
+/* One brand line, same idea. */
+function readBrandLine(get,getRaw,seen,line){
+  const notes=[],plain=n=>{const v=getRaw(n);if(!hasBadChars(v))return v;notes.push("Hidden marks were removed");return _clean(v);};
+  const brand=normBrand(get("brand")),from=get("from_account"),today=karachiDate();
+  if(!brand)return{why:"The brand name is empty."};
+  if(charCount(brand)>120||(brand.startsWith("@")&&badHandleShape(brand)))return{why:"The brand name "+csvShort(brand)+" cannot be used. Write a name of up to 120 characters."};
+  if(seen.has(normSearch(brand)))return{why:seen.get(normSearch(brand))?"This is the same brand as line "+seen.get(normSearch(brand))+".":"You already have this brand."}; /* Cycle 27 (705) */
+  const date=get("date")?normDate39(get("date")):today;
+  if(!date)return{why:csvShort(get("date"))+" is not a date. Write it like 2026-12-25."};
+  if(date>today)return{why:"The date is in the future. Use the day you wrote to the brand."}; /* Cycle 14 (389) */
+  const todo=/^(todo|to send|dm to send|not sent|new)$/i.test(get("status"))||(!get("status")&&!get("date")); /* no first message yet */
+  const status=todo?"todo":get("status")?normEnum38(get("status"),OUT_ORDER,""):"sent"; /* Cycle 38 (928) */
+  if(!status)return{why:csvShort(get("status"))+" is not a status. Use todo, sent, followup, followup2, replied or closed."};
+  if(from&&(charCount(from)>60||linkLikeAccount(from)||badHandleShape(from)||/^@+$/.test(from)||invisibleHandle(from)))return{why:"The account "+csvShort(from)+" cannot be used. Write a name, such as @yourname."};
+  const more={website_issue:plain("website_issue"),note:plain("note"),reply:plain("reply"),next_action:plain("next_action")};
+  const long=Object.entries({website_issue:1000,note:1000,reply:1000,next_action:500}).find(([k,n])=>charCount(more[k])>n); /* Cycle 22 (579) */
+  if(long)return{why:"The cell "+long[0]+" is longer than "+long[1].toLocaleString("en")+" characters."};
+  /* Cycle 29 (744): status tareekhein wapis atay hain */
+  let dates=todo?{}:{sent:date};
+  if(!todo&&get("status_dates")){
+    let raw=null;dates={};try{raw=JSON.parse(get("status_dates"));}catch(e){}
+    if(raw&&typeof raw==="object"&&!Array.isArray(raw)){
+      for(const [k,v] of Object.entries(raw)){const key=String(k).trim().toLowerCase().replace(/[\s_-]+/g,""),d=normDate39(v); /* Cycle 39 (937/939) */
+        if(!OUT_ORDER.includes(key)||Object.hasOwn(dates,key)||!d||d>today){dates=null;break;}dates[key]=d;}
+    }else dates=null;
+    if(!dates||(dates.sent&&dates.sent!==date))return{why:"The status_dates cell does not fit the other cells. Leave it empty, or copy it again from an exported file."};
+    dates.sent=date;let prev="";
+    for(const k of OUT_ORDER)if(dates[k]){if(dates[k]<prev)return{why:"The dates of the steps are not in order."};prev=dates[k];}
+  }
+  if(!todo&&get("status_date")){const d=normDate39(get("status_date"));
+    if(!d||d>today||d<date||(dates[status]&&dates[status]!==d))return{why:"The status_date "+csvShort(get("status_date"))+" does not fit the first date."};
+    dates[status]=d;}
+  if(!todo&&!dates[status])dates[status]=date;
+  Object.assign(more,outExtras({person:get("person"),email:get("email"),phone:get("phone"),profile_url:get("profile_link")||(/\//.test(get("brand"))?get("brand"):""),website:get("website_link"),
+    outcome:get("outcome").toLowerCase().replace(/[\s-]+/g,"_").replace(/^not_interested$/,"no"),revisit:get("contact_again_on"),messages:{sent:getRaw("first_dm"),followup:getRaw("follow_up_1"),followup2:getRaw("follow_up_2")}}));
+  seen.set(normSearch(brand),line);
+  return{note:[...new Set(notes)].join(". "),item:{brand,from:from||"" /* Cycle 31 (776) */,date,status,statusDate:todo?date:dates[status],statusDates:dates,...more}};
+}
+/* Reads the whole file. Returns {error} or a plan. Nothing is saved here. */
+function planCSV(text,kind,file){
+  const rows=parseCSV(text),isPosts=kind==="posts";
+  if(!rows)return{error:"The quotes in this file do not close properly, so it cannot be read safely. Open it in Excel or Google Sheets, save it as CSV again, then try again."}; /* Cycle 37 (911) + Cycle 38 (930) */
+  if(rows.length<2)return{error:"There are no lines under the column names. Download the example to see how the file should look."};
+  const head=rows[0].map(h=>{const k=String(h).trim().toLowerCase().replace(/[\s-]+/g,"_");return CSV_ALIASES[k]||k;}); /* Cycle 38 (928) */
+  if(!isPosts)outreachCsvHead(rows,head);
+  const twice=head.find((h,i)=>h&&head.indexOf(h)!==i); /* Cycle 25 (664) */
+  if(twice)return{error:"The column "+csvShort(twice)+" is there twice. Keep one of them and try again."};
+  const need=isPosts?["text","platform"]:["brand"],missing=need.filter(n=>!head.includes(n));
+  if(missing.length)return{error:(isPosts?head.includes("brand"):head.includes("text")&&head.includes("platform"))?"This looks like a file with "+(isPosts?"brands. Use Import brands":"posts. Use Import posts")+" for it."
+    :"The column "+missing.join(" and ")+" is missing. This file has: "+head.filter(Boolean).slice(0,8).join(", ")+". Download the example to see the names."};
+  const seen=new Map();
+  if(isPosts)posts.forEach(x=>seen.set([x.platform,x.text,x.date||"",x.time||"",String(x.account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase()].join("\n"),0));
+  else outreach.forEach(o=>seen.set(normSearch(o.brand),0));
+  let room=5000-(isPosts?posts:outreach).length; /* Cycle 31 (777) */
+  const lines=rows.slice(1).map(r=>{
+    const raw=n=>{const i=head.indexOf(n);return csvUnguard(i>=0?String(r[i]||""):"");},get=n=>{const i=head.indexOf(n);return csvUnguard(i>=0?String(r[i]||"").trim():"");}; /* Cycle 29 (745) */
+    const label=isPosts?raw("text"):get("brand");
+    const got=r.length>head.length?{why:"This line has more cells than there are column names. A text with a comma needs quotes around it."} /* Cycle 25 (664) */
+      :room<=0?{why:"You have 5,000 "+(isPosts?"posts":"brands")+", which is the limit."}:(isPosts?readPostLine:readBrandLine)(get,raw,seen,r.line);
+    if(got.item)room--;
+    return{line:r.line,cells:r,label:sliceChars(label.trim().replace(/\s+/g," "),140),...got};
+  });
+  return{kind,file,head:rows[0],lines,unused:rows[0].filter((h,i)=>String(h).trim()&&head[i]!=="problem"&&!CSV_HEAD[kind].includes(head[i]))};
+}
+async function readCsvFile(file){
+  const buf=new Uint8Array(await file.arrayBuffer());
+  if(buf[0]===0x50&&buf[1]===0x4B)return{error:"This is an Excel file, not a CSV. In Excel choose Save as, pick CSV UTF-8, then choose the new file here."};
+  if((buf[0]===0xFF&&buf[1]===0xFE)||(buf[0]===0xFE&&buf[1]===0xFF))return{text:new TextDecoder(buf[0]===0xFF?"utf-16le":"utf-16be").decode(buf)};
+  try{return{text:new TextDecoder("utf-8",{fatal:true}).decode(buf)};}
+  catch(e){return{error:"Some letters in this file would come in damaged. In Excel choose Save as and pick CSV UTF-8, then try again. Nothing was added."};}
+}
+async function importCSV(input,kind){
+  const file=input.files[0];input.value="";if(!file)return;
+  csvPlan=null;csvDone=null;csvError="";
+  if(file.size>10485760)csvError="This file is larger than 10 MB. Split it into smaller files.";
+  else{
+    let got;try{got=await readCsvFile(file);}catch(e){got={error:"The file could not be opened. Choose it again."};}
+    const plan=got.error?got:planCSV(got.text,kind,file.name);
+    if(plan.error)csvError=plan.error;else csvPlan=plan;
+  }
+  renderCsvTools();const box=document.getElementById("csv-review");box.focus({preventScroll:true});box.scrollIntoView({block:"start",behavior:"instant"});
+}
+function confirmCSV(){
+  const plan=csvPlan;if(!plan)return;
+  const isPosts=plan.kind==="posts",good=plan.lines.filter(l=>l.item),before=isPosts?posts.slice():outreach.slice(),ids=[];
+  good.forEach(l=>{const id=uid();ids.push(id);
+    if(isPosts)posts.push({id,order:nextOrder(),...l.item});else outreach.push({id,...l.item});});
+  if(!store.set(isPosts?"sm-posts":"sm-outreach",isPosts?posts:outreach)){if(isPosts)posts=before;else outreach=before;return;}
+  const done={kind:plan.kind,ids,left:plan.lines.length-good.length,undone:false};csvPlan=null;csvDone=done;
+  afterCsvChange(isPosts);document.getElementById("csv-review").focus({preventScroll:true});
+  toast(plural(ids.length,isPosts?"post":"brand",isPosts?"posts":"brands")+" added",()=>undoCSV(done));
+}
+function undoCSV(which){
+  const done=which?.ids?which:csvDone;if(!done||done.undone)return;
+  const isPosts=done.kind==="posts",gone=new Set(done.ids),before=isPosts?posts:outreach,rest=before.filter(x=>!gone.has(x.id));
+  const put=list=>{if(isPosts)posts=list;else outreach=list;return store.set(isPosts?"sm-posts":"sm-outreach",list);};
+  if(!put(rest)){if(isPosts)posts=before;else outreach=before;return;}
+  done.undone=true;done.count=before.length-rest.length;csvDone=done;afterCsvChange(isPosts);
+  document.getElementById("csv-review")?.focus({preventScroll:true});
+  toast("Import undone",()=>{const now=isPosts?posts:outreach,back=before.filter(x=>gone.has(x.id)&&!now.some(y=>y.id===x.id));
+    if(put([...now,...back])){done.undone=false;csvDone=done;}else if(isPosts)posts=now;else outreach=now;
+    afterCsvChange(isPosts);});
+}
+function afterCsvChange(isPosts){if(isPosts)renderPosts();else renderOutreach();renderDash();renderNavCounts();renderCsvTools();}
+function cancelCSV(){csvPlan=null;csvDone=null;csvError="";renderCsvTools();document.querySelector("#csv-tools button")?.focus({preventScroll:true});}
+/* The lines that could not be added, with the reason in one more column. Correct them in Excel and import the file again. */
+function downloadCsvProblems(){
+  const p=csvPlan;if(!p)return;
+  const cols=p.head.map((h,i)=>i).filter(i=>String(p.head[i]).trim().toLowerCase()!=="problem"),last=p.head.length-1;
+  downloadCSV("lines-to-fix.csv",[[...cols.map(i=>p.head[i]),"problem"],...p.lines.filter(l=>l.why).map(l=>[...cols.map(i=>csvUnguard(String((i===last?l.cells.slice(i).join(","):l.cells[i])??""))),l.why])]);
+  toast("Saved to your downloads as lines-to-fix.csv");
+}
+function renderCsvTools(){
+  const box=document.getElementById("csv-tools");if(!box)return;
+  const card=(kind,title,text)=>`<div class="lib-csv-card"><h3 class="lib-sub">${title}</h3><p class="hintline">${text}</p><div class="lib-acts">
+    <label class="btn importlabel lib-file">Import ${title.toLowerCase()}<input type="file" accept=".csv,text/csv" class="sr-file" aria-label="Import ${title.toLowerCase()} from a CSV file" data-act="importCSV" data-ev="change" data-args='["$this","${kind}"]'></label>
+    <button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["${kind}"]'>Export ${title.toLowerCase()}</button>
+    <button type="button" class="ghost" data-act="exampleCSV" data-ev="click" data-args='["${kind}"]' aria-label="Download an example file for ${title.toLowerCase()}">Example file</button></div></div>`;
+  let review="";
+  if(csvError)review=`<div class="lib-review"><h3 class="lib-sub">Nothing was added</h3><p class="lib-problem" role="alert">${esc(csvError)}</p><div class="lib-acts"><button type="button" class="ghost" data-act="cancelCSV" data-ev="click">Close</button></div></div>`;
+  else if(csvPlan){
+    const good=csvPlan.lines.filter(l=>l.item),bad=csvPlan.lines.filter(l=>l.why),one=csvPlan.kind==="posts"?"post":"brand",many=one+"s";
+    const row=l=>`<li><span class="lib-line">Line ${l.line}</span><div><b dir="auto">${l.label?esc(l.label):"No text"}</b>${l.item&&csvPlan.kind==="posts"?`<span>${esc([l.item.platform,l.item.date?l.item.date+(l.item.time?" at "+l.item.time:""):"No date",STATUS_LABEL[l.item.status]].join(", "))}</span>`:""}${l.why?`<span class="lib-problem">${esc(l.why)}</span>`:l.note?`<span>${esc(l.note)}.</span>`:""}</div></li>`;
+    review=`<div class="lib-review"><h3 class="lib-sub">Check before you import</h3><p class="hintline" dir="auto">${esc(csvPlan.file)}: ${plural(good.length,one,many)} will be added${bad.length?", "+plural(bad.length,"line has a problem and stays out","lines have a problem and stay out"):". No problems found"}.${csvPlan.unused.length?" Columns that are not used: "+esc(csvPlan.unused.slice(0,8).join(", "))+".":""}</p>
+      <div class="lib-acts">${good.length?`<button type="button" class="btn" data-act="confirmCSV" data-ev="click">Add ${plural(good.length,one,many)}</button>`:""}${bad.length?'<button type="button" class="ghost" data-act="downloadCsvProblems" data-ev="click">Download the lines to fix</button>':""}<button type="button" class="ghost" data-act="cancelCSV" data-ev="click">Cancel</button></div>
+      ${bad.length?`<h4>Needs a correction (${bad.length})</h4><ul class="lib-lines">${bad.slice(0,100).map(row).join("")}</ul>${bad.length>100?`<p class="hintline">Showing the first 100. The download has all of them.</p>`:""}`:""}
+      ${good.length?`<h4>Will be added (${good.length})</h4><ul class="lib-lines">${good.slice(0,50).map(row).join("")}</ul>${good.length>50?`<p class="hintline">Showing the first 50 of ${good.length}.</p>`:""}`:""}</div>`;
+  }else if(csvDone){
+    const isPosts=csvDone.kind==="posts",one=isPosts?"post":"brand",many=one+"s";
+    review=`<div class="lib-review"><h3 class="lib-sub">${csvDone.undone?"Import undone":plural(csvDone.ids.length,one,many)+" added"}</h3><p class="hintline" role="status">${csvDone.undone?plural(csvDone.count,"imported "+one+" was","imported "+many+" were")+" taken out again. Everything else is as before."
+      :(csvDone.left?plural(csvDone.left,"line was","lines were")+" left out. ":"")+"Not what you wanted? You can still undo the whole import."}</p><div class="lib-acts">${csvDone.undone?"":`<button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["${isPosts?"queue":"outreach"}"]'>${isPosts?"Open the Queue":"See the brands"}</button><button type="button" class="ghost" data-act="undoCSV" data-ev="click">Undo this import</button>`}<button type="button" class="ghost" data-act="cancelCSV" data-ev="click">Close</button></div></div>`;
+  }
+  box.innerHTML=`<div class="lib-csv">${card("posts","Posts","Plan many posts in a spreadsheet, or keep a copy of all your posts.")}${card("outreach","Brands","The brands you write to, with status and notes.")}</div>
+    <div id="csv-review" tabindex="-1" aria-label="Import result">${review}</div>
+    <details class="lib-cols"><summary>Which columns can the file have?</summary><dl>
+      <dt>Posts</dt><dd>text and platform are needed. You can add date (2026-12-25), time (18:30), account, status (draft, review, ready or posted), comment, media (a web address), post_type, recycle and timezone.</dd>
+      <dt>Brands</dt><dd>brand is needed. You can add from_account, date, status (todo, sent, followup, followup2, replied or closed), person, email, phone, profile_link, website_link, website_issue, note, reply and next_action. A line without a date and status is added with a DM to send.</dd>
+      <dt>In Excel</dt><dd>Choose Save as and pick CSV UTF-8, so Urdu and other letters stay correct.</dd></dl></details>`;
+}
+renderCsvTools();
+/* Reminders on this device. They need an open tab: nothing here runs on a server. */
+const REMIND_LINE="They arrive only while OmniSocial is open in this browser.";
+function remindersOn(){return "Notification" in window&&Notification.permission==="granted"&&store.get("sm-prefs",null)?.reminders!==false;}
+/* sm-prefs.quiet = {on:true,from:"22:00",to:"08:00"}, in the time of this device */
+function inQuietHours(){
+  const q=store.get("sm-prefs",null)?.quiet;if(!q||!q.on||!validTime(q.from)||!validTime(q.to)||q.from===q.to)return false;
+  const d=new Date(),t=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  return q.from<q.to?t>=q.from&&t<q.to:t>=q.from||t<q.to;
+}
+function paintNotifyState(){
+  const el=document.getElementById("notify-state");if(!el)return;
+  el.textContent=!("Notification" in window)?"This browser does not support reminders. The bell still lists everything."
+    :Notification.permission==="denied"?"Reminders are blocked. Allow notifications for this site in your browser settings."
+    :remindersOn()?"Reminders are on. "+REMIND_LINE:"Reminders are off. "+REMIND_LINE;
+}
+/* Only ever called from a click: Settings, or the row at the top of the bell. */
+async function enableNotifications(){
+  if(!("Notification" in window)){paintNotifyState();return toast("This browser does not support reminders");}
+  const perm=await Notification.requestPermission();
+  if(perm==="granted"){
+    const prefs=store.get("sm-prefs",null)||{};
+    if(prefs.reminders===false&&!store.set("sm-prefs",{...prefs,reminders:true}))return;
+    patchNotifState({on:null});await checkNotifications(); /* what is already waiting is in the bell, it does not all arrive at once */
+    showReminder("Reminders are on",REMIND_LINE,"on");
+  }
+  paintNotifyState();renderNotif();window.OmniSettings?.refresh();
+  toast(perm==="granted"?"Reminders are on":perm==="denied"?"Reminders are blocked. Allow notifications for this site in your browser settings.":"Reminders stay off");
+}
+function showReminder(title,body,id){
+  const opt={body,tag:"omni-"+id,icon:"icon-192.png",data:{alert:id}};
+  try{const n=new Notification(title,opt);n.onclick=()=>{window.focus();n.close();openNotifById(id);};}
+  catch(e){navigator.serviceWorker?.ready.then(r=>r.showNotification(title,opt)).catch(()=>{});} /* Android allows them only through the service worker */
+}
+/* One reminder per item, once. The list of items already told is shared by every tab, and one tab checks at a time. */
+async function checkNotifications(){
+  if(!remindersOn())return;
+  const run=()=>{
+    const st=notifState(),now=Date.now(),first=!st.on,here=!document.hidden&&document.hasFocus();
+    const {needs,alerts}=notifItems();
+    const due=[...needs,...alerts].filter(n=>n.remind&&n.remind.at<=now&&!n.read&&!(st[n.id]&&st[n.id].told));
+    /* A message that arrives while you are looking at the page shows in the bell only */
+    const seen=due.filter(n=>first||here&&(n.kind==="messages"||n.kind==="comments"));
+    const tell=first||inQuietHours()?[]:due.filter(n=>!seen.includes(n)).slice(0,4);
+    if(!first&&!seen.length&&!tell.length)return;
+    const patch={on:{}};[...seen,...tell].forEach(n=>{patch[n.id]={told:1};});
+    if(patchNotifState(patch,true))tell.forEach(n=>showReminder(n.remind.title,n.remind.body,n.id));
+  };
+  try{if(navigator.locks)await navigator.locks.request("sm-reminders",run);else run();}catch(e){}
+}
+/* One search over every tab. While it is on, each tab with a match shows its results and the forms step aside. */
 function renderLibrary(){
-  const q=searchFold(((document.getElementById("lib-search")||{}).value||"").trim()); /* Cycle 26 (682) */
-  if(q)document.querySelectorAll(".libgroup").forEach(g=>g.style.display="");
-  const links=renderMediaLinks(q)||0;
-  let shown=links;
-  document.querySelectorAll("#tags .clickrow, #prompts .clickrow").forEach(el=>{
-    const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
-    el.style.display=hit?"":"none";if(hit)shown++;
-  });
-  document.querySelectorAll("#bio-list .item").forEach(el=>{ /* Cycle 15 (420) */
-    const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
-    el.style.display=hit?"":"none";if(hit)shown++;
-  });
-  setCount("lib-count",q?plural(shown,"item found","items found"):"");
+  const sec=document.getElementById("s-library"),q=libQuery(); /* Cycle 26 (682) */
+  renderBio();renderCustomItems();
+  const files=renderMediaLinks(q);
+  libHits.media=typeof files==="number"?files:document.querySelectorAll("#media-list .item").length;
+  sec.classList.toggle("is-searching",!!q);
+  sec.querySelectorAll(".libgroup").forEach(g=>{const id=g.dataset.libgroup;g.style.display=(q?id!=="csv"&&libHits[id]>0:id===libTab)?"":"none";});
+  sec.querySelectorAll("[data-libtab]").forEach(b=>b.setAttribute("aria-pressed",String(!q&&b.dataset.libtab===libTab)));
+  const found=Object.values(libHits).reduce((a,b)=>a+(+b||0),0),none=document.getElementById("lib-none");
+  document.getElementById("lib-count").textContent=q?plural(found,"item found","items found"):"";
+  none.hidden=!q||found>0;
+  none.innerHTML=none.hidden?"":`<b>Nothing found for "${esc(document.getElementById("lib-search").value.trim())}".</b> The search looks at names, texts, addresses and folders in every tab. Try a shorter word.<div class="lib-acts"><button type="button" class="ghost" data-act="clearLibSearch" data-ev="click">Clear the search</button></div>`;
+  renderLibFilters(q);
 }
+function clearLibSearch(){const s=document.getElementById("lib-search");s.value="";renderLibrary();s.focus();}
+function showLibTab(tab){
+  libTab=tab;const s=document.getElementById("lib-search");if(s)s.value="";
+  renderLibrary();
+  document.querySelector('[data-libtab="'+tab+'"]')?.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+function renderLibFilters(q){
+  const box=document.getElementById("lib-folders"),types=document.getElementById("lib-types"),folders=libFolders();
+  const show=!q&&folders.length>0&&["sets","captions","prompts"].includes(libTab);
+  const chip=(act,val,label,on)=>`<button type="button" class="chipbtn" data-fkey="${act}-${esc(val)}" data-act="${act}" data-ev="click" data-args='["${escArg(val)}"]' aria-pressed="${on}">${esc(label)}</button>`;
+  preserveFocus(()=>{
+    box.hidden=!show;
+    box.innerHTML=show?chip("setLibFolder","","All folders",!libFolder)+folders.map(f=>chip("setLibFolder",normSearch(f),f,libFolder===normSearch(f))).join("")
+      +(libFolder?'<button type="button" class="plain" data-act="renameLibFolder" data-ev="click">Rename or remove this folder</button>':""):"";
+    types.innerHTML=[["","All"],["caption","Captions"],["hook","Hooks"],["cta","Calls to action"]].map(([v,l])=>chip("setLibType",v,l,libType===v)).join("");
+  });
+}
+function setLibFolder(f){libFolder=f;renderLibrary();}
+function setLibType(t){libType=t;renderLibrary();}
 async function useTemplate(el){
   const t=document.getElementById("p-text");
   if(t.value.trim()&&t.value.trim()!==el.dataset.t.trim()&&
      !(await askConfirm("A caption is already written. Applying this template will replace it. Continue?")))return;
   t.value=el.dataset.t;t.dispatchEvent(new Event("input"));updateCount();renderPreview();t.focus();
-  toast("Template loaded. Replace the bracketed parts with your own detail");
+  toast(/\[[^\]\n]{2,}\]/.test(el.dataset.t)?"Template loaded. Replace the bracketed parts with your own detail":"Caption loaded");
 }
-document.getElementById("templates").innerHTML=TEMPLATES.map(([n,t])=>
- `<button type="button" class="item clickrow" data-act="useTemplate" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">
-  <div class="main"><div class="title">${esc(n)}</div><div class="desc">${esc(t)}</div></div></button>`).join("");
 renderCustomItems();renderMediaLinks();
 document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
  `<div class="item"><div class="main week-row">
@@ -4993,17 +7369,19 @@ function paintDraftState(){
   .forEach(id=>document.getElementById(id).addEventListener("change",saveComposerDraft));
 paintDraftState();
 document.getElementById("bulk-text").addEventListener("input",updateBulkCount);
+{const kept=store.get("sm-bulk-text","");if(typeof kept==="string"&&kept)document.getElementById("bulk-text").value=kept;}
 updateBulkCount();
 function onEnter(id,fn){const el=document.getElementById(id);if(!el)return;
   /* Scan fix: Enter dabaye rakhne par key repeat se wahi kaam
      baar baar nahi chalta (double invite/workspace nahi banta) */
-  el.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.repeat){e.preventDefault();fn();}});}
+  el.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.repeat&&!(e.shiftKey&&el.tagName==="TEXTAREA")){e.preventDefault();fn();}});}
 onEnter("o-brand",addOutreach);
 onEnter("a-followers",addStat);onEnter("a-reach",addStat);
 onEnter("a-engagement",addStat);onEnter("a-posts",addStat);
 (function fillAnalyticsPlatforms(){const opts=PLATFORM_DEFS.map(d=>`<option>${esc(d.name)}</option>`).join("");const a=document.getElementById("a-platform");if(a)a.innerHTML=opts;const f=document.getElementById("a-filter");if(f)f.innerHTML='<option value="">All platforms</option>'+opts;})();
 document.getElementById("a-platform").addEventListener("change",()=>renderAnalyticsAccountSelect(false));
-document.getElementById("in-platform").addEventListener("change",()=>renderInboxAccountSelect(false));
+document.getElementById("in-platform").addEventListener("change",()=>{renderInboxAccountSelect(false);paintInboxLogForm();});
+document.getElementById("in-kind").addEventListener("change",paintInboxLogForm);
 renderAnalyticsAccountSelect(false);renderInboxAccountSelect(false);
 onEnter("bio-name",addBio);onEnter("bio-url",addBio);
 onEnter("be-url",()=>backendAuth("login"));
@@ -5018,7 +7396,6 @@ onEnter("team-new-ws",()=>createWorkspace());
 onEnter("team-email",()=>inviteMember());
 onEnter("team-accept-ws",()=>acceptInvite());
 onEnter("team-accept-token",()=>acceptInvite());
-onEnter("custom-name",addCustomItem);onEnter("custom-content",addCustomItem);
 onEnter("media-name",addMediaLink);onEnter("media-url",addMediaLink);
 onEnter("slot-times",()=>document.getElementById("slot-save").click());
 const themeBtn=document.getElementById("theme-toggle");
@@ -5037,7 +7414,9 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
   const man=document.getElementById("manifest-link");
   if(man)man.href="manifest-light.webmanifest";}
 themeBtn.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="light"?"dark":"light";
-  document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
+  document.documentElement.dataset.theme=next;try{saveOmniTheme(next)}catch(e){}
+  const pr=appPrefs();if(pr.look?.theme==="system"){const look={...pr.look};delete look.theme;store.set("sm-prefs",{...pr,look});}
+  paintTheme();});
 paintTheme();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js").then(reg=>{
@@ -5047,6 +7426,81 @@ if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
           toast("A new version is available. Refresh the page",()=>location.reload());});});
   }).catch(()=>{});
 }
+/* One line under the top bar for what the user must know about the app itself: nothing is saved, storage is full, no network.
+   theme.js watches every save and sends "omni-storage"; many modules drop a failed save without a word. */
+const BIG_KEYS={"sm-media-library":["Saved media","library"],"sm-media":["Media links","library"],"sm-posts":["Posts","queue"],"sm-sites":["Sites","sites"],
+  "sm-inbox":["Messages","inbox"],"sm-wa-local-threads":["WhatsApp chats","whatsapp"],"sm-contacts":["Contacts","contacts"],"sm-stats":["Analytics records","analytics"],
+  "sm-competitors":["Competitors","competitors"],"sm-outreach":["Brand outreach","outreach"],"sm-ai-chats":["AI chats","assistant"]};
+let offlineSeen=false;
+function paintAppNotice(){
+  let box=document.getElementById("app-notice");
+  const why=(window.OmniStorage||{}).state,off=!navigator.onLine&&!offlineSeen;
+  const kind=why||(off?"offline":"");
+  if(!kind){if(box)box.remove();return;}
+  if(box&&box.dataset.kind===kind)return;
+  if(!box){box=document.createElement("div");box.id="app-notice";document.querySelector(".topbar").after(box);}
+  box.dataset.kind=kind;box.setAttribute("role",kind==="offline"?"status":"alert");
+  const btn=(go,label,cls)=>'<button type="button" class="'+cls+' small" data-notice="'+go+'">'+esc(label)+"</button>";
+  if(kind==="blocked")box.innerHTML="<p><b>Nothing you do here is being saved.</b> This browser blocks storage for OmniSocial, so your work is lost when this tab closes or reloads. Allow cookies and site data for this site, or open it in a normal window.</p><div>"
+    +btn("backup","Download a backup","btn")+btn("retry","Try again","ghost")+"</div>";
+  else if(kind==="full"){
+    const top=Object.keys(BIG_KEYS).map(k=>{let n=0;try{n=(localStorage.getItem(k)||"").length;}catch(e){}return [n,k];}).sort((a,b)=>b[0]-a[0])[0];
+    const [label,page]=BIG_KEYS[top[1]];
+    box.innerHTML="<p><b>Your last change was not saved.</b> The storage of this browser is full. Download a backup, then delete something you no longer need."
+      +(top[0]>200000?" "+esc(label)+" take the most space ("+(top[0]/1048576).toFixed(1)+" MB).":"")+"</p><div>"
+      +btn("backup","Download a backup","btn")+btn("open:"+page,"Open "+pageLabel(page),"ghost")+"</div>";
+  }else box.innerHTML="<p><b>You are offline.</b> Keep working: posts, notes and replies are saved on this device. Sending and connected accounts wait for the internet.</p><div>"+btn("close","OK","ghost")+"</div>";
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-notice]");if(!b)return;
+  const go=b.dataset.notice;
+  if(go==="backup")exportData();
+  else if(go==="retry")location.reload();
+  else if(go==="close"){offlineSeen=true;paintAppNotice();}
+  else if(go.startsWith("open:"))openSection(go.slice(5));
+});
+/* An empty list always offers the next step. A page that brings its own button keeps it; a list emptied by a search or filter is left alone. */
+const EMPTY_STEPS={outreach:["outreach-list","Add a brand","#o-brand"],inbox:["inbox-list","Log a message","#in-log-toggle"],
+  comments:["cm-list","Sign in to load comments","#comments-signin","Connect an account","connect"],competitors:["comp-mixed","Add a competitor","#comp-name"],
+  contacts:["crm-list","Add a contact","#crm-add-toggle"],team:["emp-list","Add a team member","#emp-add-btn"],library:["bio-list","Add a link","#bio-name"]};
+function offerNextStep(){
+  const step=EMPTY_STEPS[currentSection],box=step&&document.querySelector("#"+step[0]+" .empty");
+  if(!box||box.querySelector("button,a")||/\b(match|filter|search|showing)/i.test(box.textContent))return;
+  const to=document.querySelector(step[2]),other=!(to&&to.getClientRects().length)&&step[3];
+  if(!to&&!other)return;
+  const row=document.createElement("div"),b=document.createElement("button");
+  row.className="emptyact";b.type="button";b.className="ghost";b.textContent=other||step[1];
+  b.addEventListener("click",()=>{
+    if(other)return openSection(step[4]);
+    if(to.matches("button"))return to.click();
+    to.scrollIntoView({block:"center",behavior:"instant"});to.focus({preventScroll:true});});
+  row.append(b);box.append(row);
+}
+let stepTick=0;
+new MutationObserver(()=>{if(EMPTY_STEPS[currentSection]&&!stepTick)stepTick=requestAnimationFrame(()=>{stepTick=0;offerNextStep();});})
+  .observe(document.getElementById("main"),{childList:true,subtree:true});
+/* Phone keyboard open: the tab bar makes room, and the field being typed in stays in sight */
+(()=>{
+  const vv=window.visualViewport,root=document.documentElement;if(!vv)return;
+  let full=vv.height,width=vv.width;
+  const field=()=>{const a=document.activeElement;return a&&a.matches("textarea,select,[contenteditable=true],input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file]):not([type=range])")?a:null;};
+  const check=()=>{
+    if(Math.abs(vv.width-width)>1){width=vv.width;full=vv.height;}
+    full=Math.max(full,vv.height);
+    const f=field(),open=!!f&&vv.scale<1.05&&innerWidth<900&&full-vv.height>150;
+    root.classList.toggle("kb-open",open);
+    if(!open)return;
+    const r=f.getBoundingClientRect(),low=vv.offsetTop+vv.height;
+    if(r.bottom>low-12||r.top<vv.offsetTop)f.scrollIntoView({block:r.height>vv.height*.6?"start":"center",behavior:"instant"});};
+  vv.addEventListener("resize",check);
+  document.addEventListener("focusout",()=>setTimeout(check,60));
+  document.addEventListener("focusin",()=>setTimeout(check,60));
+})();
+window.addEventListener("omni-storage",paintAppNotice);
+window.addEventListener("offline",()=>{offlineSeen=false;paintAppNotice();});
+window.addEventListener("online",()=>{paintAppNotice();toast("Back online");});
+/* With unsaved work in this tab only, ask before it is thrown away */
+window.addEventListener("beforeunload",e=>{if((window.OmniStorage||{}).lost?.()){e.preventDefault();e.returnValue="";}});
 
 // ---- Backend mode (optional): URL + login ho to API se sync, warna localStorage ----
 let backend=store.get("sm-backend",{url:"",token:"",email:""});
@@ -5056,7 +7510,8 @@ backend={url:typeof backend.url==="string"?backend.url:"",token:"",
 /* Security (reel DfuHwbZyZPw audit): auth token sessionStorage mein, tab band = token khatam.
    Purana localStorage token ek dafa session mein le kar local se saaf kar do. */
 try{const _lt=store.get("sm-backend",{}).token;const _st=sessionStorage.getItem("sm-backend-token");
-backend.token=_st||(typeof _lt==="string"?_lt:"");
+/* A copy in localStorage is always the newest one: Chrome can hand back an old sessionStorage after a trip to another site. */
+backend.token=(typeof _lt==="string"&&_lt)||_st||"";
 if(backend.token)sessionStorage.setItem("sm-backend-token",backend.token);
 store.set("sm-backend",{url:backend.url,email:backend.email});}catch(e){}
 // Issue 48: kaam chaltay hue button band, do click se do request nahi
@@ -5103,12 +7558,19 @@ function paintSyncBanner(hide){
     if(mineBtn)mineBtn.hidden=true;
   }
 }
+/* Photos, site pictures and WhatsApp files live outside localStorage, in one store for the whole browser.
+   Each clean-up keeps what another workspace still uses. */
+async function clearSavedFiles(){
+  for(const go of [()=>window.OmniMedia?.clearAll(),()=>window.OmniSites?.purgeImages?.(),()=>window.OmniWhatsAppInbox?.purgeFiles?.()])
+    try{await go();}catch(e){}
+}
 async function clearLocalForNewUser(){
   const total=localDataTotal();
   if(!(await askConfirm("Clear the old local data in this browser ("+total+" items: posts, brands, analytics, links, inbox)? You will stay logged in to the backend. Exporting first is recommended. The page will reload after clearing.")))return;
   const keep=new Set(["sm-backend","sm-backend-host","sm-theme","sm-tz"]);
-  Object.keys(localStorage).filter(k=>/^(sm|wt)-/.test(k)&&!keep.has(k))
+  (window.OmniWorkspaces?.ownKeys()||Object.keys(localStorage)).filter(k=>/^(sm|wt)-/.test(k)&&!keep.has(k))
     .forEach(k=>localStorage.removeItem(k));
+  await clearSavedFiles();
   setLocalOwner();
   toast("Old local data cleared. Reloading the page");
   setTimeout(()=>location.reload(),700);
@@ -5131,7 +7593,9 @@ function syncDone(what){
   const t=new Date().toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"});
   setSync("on",what+" at "+t);
 }
-function beSave(){try{backend.token?sessionStorage.setItem("sm-backend-token",backend.token):sessionStorage.removeItem("sm-backend-token");}catch(e){}store.set("sm-backend",{url:backend.url,email:backend.email});}
+/* The page shows what fits: signed out or signed in to a server. */
+function paintOnline(){document.documentElement.classList.toggle("is-online",!!backend.token);window.OmniSettings?.refresh();}
+function beSave(){try{backend.token?sessionStorage.setItem("sm-backend-token",backend.token):sessionStorage.removeItem("sm-backend-token");}catch(e){}store.set("sm-backend",{url:backend.url,email:backend.email});paintOnline();}
 function setBackendUrlFromInput(){
   /* Cycle 39 (949): omnisocial.onrender.com, localhost:3000 aur
      aakhir mein /api wala address bhi asal backend address hai */
@@ -5188,8 +7652,8 @@ function localizeServerError(rawMessage,code,status){
     "Password kam az kam 8 harf ka ho":"Password must be at least 8 characters.",
     "Purana aur naya password lazmi hai":"Current and new password are required.",
     "Purana password ghalat hai":"Current password is incorrect.",
-    "Is workspace mein ye karne ki ijazat nahi hai":"You do not have permission to perform this action in this workspace.",
-    "Workspace nahi mila ya access nahi":"Workspace not found or access denied.",
+    "Is workspace mein ye karne ki ijazat nahi hai":"You do not have permission to do this in this online team.",
+    "Workspace nahi mila ya access nahi":"Online team not found, or you have no access to it.",
     "Workspace nahi mila":"Workspace not found.",
     "Post nahi mili":"Post not found.",
     "Connection nahi mila":"Account connection not found.",
@@ -5212,9 +7676,9 @@ function localizeServerError(rawMessage,code,status){
     [/^Ye post \d+ din purani/i,"This post is more than 7 days overdue. Update its schedule before retrying."],
     [/^Copy-paste wali post/i,"This post requires manual publishing. Copy the caption or connect the account first."],
     [/^Ready post ke liye tareekh lazmi/i,"Set a valid date and time before marking a post Ready."],
-    [/^Akhri owner/i,"Assign another owner before leaving or deleting this workspace."],
+    [/^Akhri owner/i,"Assign another owner before leaving or deleting this online team."],
     [/^Editor .* ready nahi/i,"Editors can submit posts for review; an admin or owner must mark them Ready."],
-    [/^Viewer .* sirf dekh/i,"Viewers have read-only access to this workspace."],
+    [/^Viewer .* sirf dekh/i,"Viewers have read-only access to this online team."],
     [/^Duplicate account/i,"This social account already exists."]
   ];
   for(const [re,en] of patterns){if(re.test(msg))return en;}
@@ -5273,13 +7737,16 @@ async function backendAuthInner(mode){
   setBackendUrlFromInput();
   backend.email=document.getElementById("be-email").value.trim().toLowerCase(); /* Cycle 21 (568) */
   const pass=document.getElementById("be-pass").value;
-  if(!backend.url||!backend.email||!pass)return toast("Enter the address, email, and password");
+  if(!backend.url||!backend.email||!pass){["be-url","be-email","be-pass"].map(id=>document.getElementById(id)).find(i=>!i.value.trim())?.focus();return toast("Enter the address, email, and password");}
+  /* The server keeps queue, links and team posts per sign-in, so the same one in two workspaces would mix two clients */
+  const taken=window.OmniWorkspaces?.signedInElsewhere(backend.url,backend.email);
+  if(taken){const text="This sign-in already keeps the data of \""+taken+"\". Use another email for this workspace, or open \""+taken+"\" from the workspace name at the top.";beStatus(text);return toast(text);}
   if(!(await confirmBackendHost("Your email and password")))return; /* Cycle 21 (557) */
   try{
     const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass})});
     backend.token=data.token;const beSaved=store.set("sm-backend",backend);document.getElementById("be-pass").value="";syncDone("Backend login completed");
     if(!beSaved)toast("Logged in, but it could not be saved in this browser. You will need to log in again after refreshing");
-    beStatus("Logged in: "+backend.email+" ("+backend.url+"). The data in this browser may be out of date. Use 'Pull data from server' below to fetch the server copy.");
+    beStatus("Logged in: "+backend.email+" ("+backend.url+"). The data in this browser may be out of date. Use Get data from server below to bring in the server copy.");
     {const scope=backend.url+"|"+backend.email,owner=localOwnerScope();
      if(localDataTotal()===0||owner===scope)setLocalOwner();}
     paintSyncBanner();
@@ -5321,7 +7788,7 @@ async function forgotPassword(btn){
     try{
       const d=await beFetch("/api/auth/forgot-password",{method:"POST",
         body:JSON.stringify({email:backend.email})});
-      beStatus(d.message+" The token will arrive by email/webhook. Then use 'Set password with reset token'.");
+      beStatus(d.message+" The token will arrive by email/webhook. Then choose I have a reset token.");
       toast("If the account exists, a reset token has been sent");
     }catch(e){beStatus("Failed: "+e.message);toast(e.message);}
   });
@@ -5382,14 +7849,16 @@ async function backendPushInner(){
   try{
     const personalPosts=posts.filter(p=>!p.workspace_id);
     const teamCount=posts.length-personalPosts.length;
+    const hasDm=personalPosts.some(dmForServer),dmOk=hasDm&&await dmOnServer();
     const chunks={
       posts:personalPosts.map(p=>{const row=Object.assign({},p,{sort_order:Math.min(100000000,Math.max(0,Math.round(+p.order||0))), /* Cycle 36 (881) */
         /* Cycle 15 (405): phone wali photo server par nahi jati, us
            ki wajah se poora posts sync nahi girta. Photo yahin rehti hai. */
         media:/^data:/.test(p.media||"")?"":(p.media||""),
         history:JSON.stringify(p.history||[]),variants:JSON.stringify(p.variants||{})});
-        delete row.id;delete row.order;delete row.workspace_name;return row;}),
-      outreach:outreach.map(o=>({brand:o.brand,from_account:o.from||"",date:o.date||"",status:o.status,
+        delete row.id;delete row.order;delete row.workspace_name;
+        delete row.dm;delete row.files;delete row.live_url;delete row.assignee; /* the team list is only in this browser, the server refuses the field */if(dmOk&&dmForServer(p))row.comment_dm=dmForServer(p);return row;}),
+      outreach:outreach.filter(o=>o.status!=="todo").map(o=>({brand:o.brand,from_account:o.from||"",date:o.date||"",status:o.status,
         status_date:o.statusDate||o.date||"",status_dates:o.statusDates||{},
         note:o.note||"",website_issue:o.website_issue||"",reply:o.reply||"",next_action:o.next_action||""})),
       stats:stats,
@@ -5399,7 +7868,8 @@ async function backendPushInner(){
       library:[...customItems.map((x,i)=>({kind:x.kind,name:x.name,content:x.content,sort:i})),
         ...mediaLinks.map((x,i)=>({kind:"media",name:x.name,content:x.url,sort:customItems.length+i}))], /* Cycle 17 (456) + Cycle 23 (621): sort had ke andar rehta hai */
       inbox:inbox.map(x=>({platform:x.platform,account:x.account||"",sender:x.sender||"",
-        message:x.message,reply:x.reply||"",status:x.status,received_at:x.received_at||""})),
+        message:x.message,reply:x.reply||"",status:x.status,received_at:x.received_at||"",
+        ...(x.kind==="comment"&&x.platform&&hasVisible(x.account)&&hasVisible(x.sender)?{message_type:"comment"}:{})})),
       /* Cycle 17 (473): '@handle'/'handle' duplicate account sync nahi girata */
       accounts:(()=>{const seenAcc=new Map();
         PLATFORMS.forEach((p,i)=>{const base=basePlatform(p.name);
@@ -5454,6 +7924,7 @@ async function backendPushInner(){
     syncDone("Saved to server");
     beStatus("Saved to server: "+plural(counts.posts||0,"personal post","personal posts")+", "+plural(counts.outreach||0,"outreach brand","outreach brands")+", "+plural(counts.bio||0,"bio link","bio links")+", "+plural(counts.library||0,"saved set","saved sets")
       +(skipped?". "+skipped+" unchanged sections were not resent":"")
+      +(hasDm&&!dmOk?". Comment to DM stays in this browser until your server is updated":"")
       +(teamCount?". "+plural(teamCount,"team post","team posts")+" were not synced; they are already in the server approval flow":"")
       +(personalPosts.some(p=>/^data:/.test(p.media||""))?". Photos added from your phone were not sent to the server; they stay in this browser":"")
       +". Theme is not synced to the server; it is included in backups."); /* Cycle 15 (405) */
@@ -5484,8 +7955,13 @@ async function backendPullInner(){
       hasStats=Array.isArray(d.stats),hasBio=Array.isArray(d.bio);
     // Cycle 9 (250): server sync personal hi hai, phir bhi team wali
     // yahan aye to duplicate nahi banti, server_id bhi saath rehta hai
+    const sameRow=x=>[x.platform,x.date||"",x.text].join("\n"),mineById=new Map(),mineByText=new Map();
+    posts.filter(p=>!p.workspace_id).forEach(p=>{if(p.server_id)mineById.set(p.server_id,p);else mineByText.set(sameRow(p),p);});
     const newPersonal=sanitizePosts(_arr(d.posts).filter(x=>x&&!x.workspace_id)
-      .map(x=>Object.assign({},x,{server_id:x.id})));
+      .map(x=>Object.assign({},x,keepLocalParts(x,mineById.get(x.id)||mineByText.get(sameRow(x))),{server_id:x.id})));
+    /* The server does not know who a post was given to: keep that from the same post here. */
+    const samePost=p=>[p.platform,p.date,p.time,p.text].join("\n"),given=new Map(posts.filter(p=>p.assignee&&!p.workspace_id).map(p=>[samePost(p),p.assignee]));
+    newPersonal.forEach(p=>{if(given.has(samePost(p)))p.assignee=given.get(samePost(p));});
     const newOutreach=sanitizeOutreach(_arr(d.outreach).map(o=>Object.assign({},o,{from:o.from_account||o.from||""})));
     const newStats=sanitizeStats(d.stats);
     const newBio=sanitizeBio(d.bio);
@@ -5503,7 +7979,7 @@ async function backendPullInner(){
     if(hasBio&&!newBio.length&&bio.length)emptyWarn.push("bio links are empty on the server, so local links will be removed");
     if(hasStats&&!newStats.length&&stats.length)emptyWarn.push("analytics are empty on the server, so local records will be removed");
     if(Array.isArray(d.library)&&!d.library.length&&(customItems.length||mediaLinks.length))emptyWarn.push("saved sets/media links are empty on the server, so local ones will be removed");
-    const newInbox=sanitizeInbox(d.inbox);
+    const newInbox=keepInboxExtras(sanitizeInbox(d.inbox));
     if(Array.isArray(d.inbox)&&!newInbox.length&&inbox.length)emptyWarn.push("the inbox is empty on the server, so local messages will be removed");
     if(!(await askConfirm(counts+"\nServer data will replace the personal data in this browser."
       +(teamPosts.length?" Team posts will be kept.":"")
@@ -5526,9 +8002,9 @@ async function backendPullInner(){
     }
     const snapshot=snapshotAll();
     if(hasPosts)posts=[...newPersonal,...teamPosts];
-    if(hasOutreach)outreach=newOutreach;
+    if(hasOutreach)outreach=keepOutreachExtras(newOutreach);
     if(hasStats)stats=newStats;
-    if(hasBio)bio=newBio;
+    if(hasBio){const off=new Set(bio.filter(b=>b.hidden).map(b=>bioKey(b.url)));bio=newBio.map(b=>off.has(bioKey(b.url))?{...b,hidden:true}:b);} /* the server has no "hidden" */
     notes=newNotes;connected=sanitizeConnected(newConnected); /* Cycle 29 (746) */
     if(Array.isArray(d.inbox))inbox=newInbox;
     if(Array.isArray(d.library)){
@@ -5536,7 +8012,8 @@ async function backendPullInner(){
       const isMedia=x=>(x.kind==="media"||(x.kind==="note"&&String(x.name||"").startsWith("Media: ")))&&safeUrl(x.content); /* Cycle 17 (456): purana note wala tareeqa bhi parha jata hai */
       mediaLinks=sanitizeMedia(libRows.filter(isMedia)
         .map(x=>({name:x.kind==="media"?String(x.name):String(x.name).slice(7),url:x.content}))); /* Cycle 17 (456) */
-      customItems=sanitizeCustom(libRows.filter(x=>!isMedia(x)));
+      const mine=new Map(customItems.map(x=>[x.kind+"\n"+normSearch(x.name),x])); /* the server has no folder or caption type */
+      customItems=sanitizeCustom(libRows.filter(x=>!isMedia(x)).map(x=>{const old=mine.get(normEnum38(x.kind,["hashtag","prompt","template","note","media"],"hashtag")+"\n"+normSearch(String(x.name||"").trim()));return{...x,use:old?.use,folder:old?.folder};}));
     }
     if(!saveAll()){restoreAll(snapshot);saveAll();renderAll();
       beStatus("Server data arrived but could not be saved in this browser. Your previous data was restored");
@@ -5567,7 +8044,7 @@ async function backendPullInner(){
   const u=document.getElementById("be-url"),e=document.getElementById("be-email");
   if(u&&backend.url)u.value=backend.url;
   if(e&&backend.email)e.value=backend.email;
-  if(backend.token){beStatus("Backend login saved: "+(backend.email||"")+" ("+backend.url+"). The data in this browser may be out of date. Use 'Pull data from server' below to fetch the server copy.");
+  if(backend.token){beStatus("Backend login saved: "+(backend.email||"")+" ("+backend.url+"). The data in this browser may be out of date. Use Get data from server below to bring in the server copy.");
     paintSyncBanner();loadConnections();loadTeam();}
   syncIdle();
   let healthBusy=false;
@@ -5732,14 +8209,22 @@ window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId
   if(title&&sub&&!inboxEl.querySelector(".pagehead")){
     const head=document.createElement("div"),inner=document.createElement("div"),acts=document.createElement("div");
     head.className="pagehead inbox-pagehead";acts.className="inbox-head-actions";
-    acts.innerHTML='<button type="button" class="btn small inbox-log-btn" id="in-log-toggle" aria-expanded="false" aria-controls="in-add" data-act="toggleInboxLog" data-ev="click">+ Log message</button>'
+    acts.innerHTML='<button type="button" class="btn small inbox-log-btn" id="in-log-toggle" aria-expanded="false" aria-controls="in-add" data-act="toggleInboxLog" data-ev="click" data-args=\'["dm"]\'>+ Log message</button>'
       +'<button type="button" class="ghost small" id="in-sources-jump" data-act="jumpInboxSources" data-ev="click" data-args=\'["dm"]\'>Connected sources</button>';
     title.before(head);head.append(inner,acts);inner.append(title,sub);
   }
   const addDet=document.getElementById("in-add");
   if(addDet){
     addDet.classList.add("inbox-log-drawer");
-    addDet.addEventListener("toggle",()=>{const b=document.getElementById("in-log-toggle");if(b)b.setAttribute("aria-expanded",String(addDet.open));});
+    addDet.addEventListener("toggle",()=>["in-log-toggle","cm-log-toggle"].forEach(id=>{const b=document.getElementById(id);
+      if(b)b.setAttribute("aria-expanded",String(addDet.open&&!!b.closest(".section")?.contains(addDet)));}));
+    const add=addDet.querySelector('[data-act="addInbox"]');
+    if(add&&!document.getElementById("in-post")){
+      add.insertAdjacentHTML("beforebegin",'<div class="grow160" id="in-post-wrap" hidden><label class="flabel" for="in-post">Post</label><select id="in-post"></select><input id="in-post-other" autocomplete="off" maxlength="120" aria-label="First words of the post" placeholder="First words of the post" hidden></div>'
+        +'<div class="grow160"><label class="flabel" for="in-when">Received on</label><input id="in-when" type="date"></div>');
+      add.insertAdjacentHTML("afterend",'<button type="button" class="ghost" data-act="addInbox" data-ev="click" data-args="[true]">Add and log another</button>');
+      document.getElementById("in-post").addEventListener("change",()=>{paintInboxLogForm();const o=document.getElementById("in-post-other");if(!o.hidden)o.focus();});
+    }
   }
   const dmBar=inboxEl?.querySelector(".toolbar"),dmList=document.getElementById("inbox-list");
   if(inboxEl&&dmBar&&dmList&&!document.getElementById("inbox-workspace-dm")){
@@ -5755,7 +8240,7 @@ window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId
   }
   const section=document.createElement("section");
   section.id="s-comments";section.className="section";
-  section.innerHTML='<div class="pagehead inbox-pagehead"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">Comments from every platform, with the post they belong to. Write the reply here, then post it there.</p></div><div class="inbox-head-actions"><button type="button" class="btn small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button><button type="button" class="ghost small" id="cm-sources-jump" data-act="jumpInboxSources" data-ev="click" data-args=\'["comment"]\'>Sources &amp; listening</button></div></div><div class="inbox-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="inbox-workspace" id="inbox-workspace-comment" data-thread-open="false"><div class="inbox-list-pane"><div class="toolbar inbox-list-toolbar"><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search comment, person, or post" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><select id="cm-filter" aria-label="Filter comments by status" data-act="renderInbox" data-ev="change"><option value="">All statuses</option><option value="new">Unread</option><option value="read">Seen</option><option value="replied">Replied</option><option value="closed">Done</option></select><button type="button" class="ghost small" data-act="markAllSeen" data-ev="click" data-args=\'["comment"]\'>Mark all seen</button><span class="resultcount" id="cm-count" role="status"></span></div><div class="list" id="cm-list"></div></div><div class="inbox-detail-pane" id="inbox-detail-comment" aria-live="polite"></div></div><div class="inbox-sources-dock" id="comments-sources"></div>';
+  section.innerHTML='<div class="pagehead inbox-pagehead"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">Comments from every platform, with the post they belong to. Write the reply here, then post it there.</p></div><div class="inbox-head-actions"><button type="button" class="btn small inbox-log-btn" id="cm-log-toggle" aria-expanded="false" aria-controls="in-add" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>+ Log comment</button><button type="button" class="ghost small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button><button type="button" class="ghost small" id="cm-sources-jump" data-act="jumpInboxSources" data-ev="click" data-args=\'["comment"]\'>Sources &amp; listening</button></div></div><div class="inbox-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="inbox-workspace" id="inbox-workspace-comment" data-thread-open="false"><div class="inbox-list-pane"><div class="toolbar inbox-list-toolbar"><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search comment, person, or post" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><select id="cm-filter" aria-label="Filter comments by status" data-act="renderInbox" data-ev="change"><option value="">All statuses</option><option value="new">Unread</option><option value="read">Seen</option><option value="replied">Replied</option><option value="closed">Done</option></select><button type="button" class="ghost small" data-act="markAllSeen" data-ev="click" data-args=\'["comment"]\'>Mark all seen</button><span class="resultcount" id="cm-count" role="status"></span></div><div class="list" id="cm-list"></div></div><div class="inbox-detail-pane" id="inbox-detail-comment" aria-live="polite"></div></div><div class="inbox-sources-dock" id="comments-sources"></div>';
   inboxEl.after(section);
 })();
 function paintCommentsSignIn(){const b=document.getElementById("comments-signin");if(b)b.hidden=!!backend.token;}
@@ -5766,10 +8251,14 @@ function renderAll(){
   const name=active?active.id.replace("s-",""):"dashboard";
   ({dashboard:renderDash,queue:renderPosts,calendar:renderCal,outreach:renderOutreach,
     accounts:renderAccounts,connect:renderConnect,team:renderTeam,analytics:renderStats,inbox:renderInbox,competitors:renderCompetitors,whatsapp:renderWhatsapp,contacts:()=>window.OmniContacts?.render(),comments:()=>{paintCommentsSignIn();renderInbox();},campaigns:()=>window.OmniCampaigns?.render(),sites:()=>window.OmniSites?.render(),
-    library:()=>{renderBio();renderLibrary();renderMediaLinks();renderCustomItems();}}[name]||(()=>{}))();
+    library:renderLibrary}[name]||(()=>{}))();
 }
 renderAll();
-if(location.hash&&!applyInviteHash())openSection(location.hash.slice(1));
+try{history.scrollRestoration="manual";}catch(e){}
+if(!location.hash||!(applyInviteHash()||applyConnectHash()))openAddress(location.hash);
+pageReady=true;paintAppNotice();
+/* After a reload, pages built by other files only have their full height once everything has loaded */
+{const from=pageState();if(from&&from.y)window.addEventListener("load",()=>{if(currentSection===from.page)window.scrollTo({top:from.y,behavior:"instant"});},{once:true});}
 setInterval(()=>{if(document.hidden||!document.getElementById("s-dashboard").classList.contains("active"))return;
   // Cycle 9 (272): minute wala refresh focus aur khuli history band kar deta tha
   const dash=document.getElementById("s-dashboard");
@@ -5809,10 +8298,11 @@ document.addEventListener("keydown",e=>{
 
 // ---- Pro UX layer: saaf, kam click, roz ka kaam sab se qareeb ----
 function toggleSelect(id,on){on?selectedPosts.add(id):selectedPosts.delete(id);
-  const item=document.querySelector('#posts .item[data-post-id="'+id+'"]');
-  if(item)item.classList.toggle("selected",on);renderBulkBar();}
-function clearSelect(){selectedPosts.clear();renderPosts();}
-function clearQueueFilters(){document.getElementById("q-search").value="";recycleOnly=false;const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");const qw=document.getElementById("q-workspace");if(qw)qw.value="";
+  document.querySelectorAll('#posts .item[data-post-id="'+id+'"],#dash-next .item[data-post-id="'+id+'"]').forEach(item=>{
+    item.classList.toggle("selected",on);const box=item.querySelector(".pick");if(box)box.checked=on;});
+  renderBulkBar();}
+function clearSelect(){selectedPosts.clear();refreshPostViews();}
+function clearQueueFilters(){document.getElementById("q-search").value="";recycleOnly=false;const rb=document.getElementById("q-recycle-btn");if(rb)rb.setAttribute("aria-pressed","false");["q-workspace","q-assignee"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
   document.getElementById("q-filter").value="";document.getElementById("q-platform").value="";renderPosts();}
 function bulkStatus(status){
   const ids=[...selectedPosts].filter(id=>posts.some(p=>p.id===id));
@@ -5820,7 +8310,7 @@ function bulkStatus(status){
   const snap=JSON.parse(JSON.stringify(posts));
   let done=0,skipped=0,pastReady=0; /* Cycle 25 (660) */
   const skipWhy={date:0,limit:0,future:0,comment:0}; /* Cycle 17 (472) + Cycle 28 (722) */
-  let teamSkipped=0;
+  let teamSkipped=0,same=0;
   const recycleCopies=[];let recycleFull=0; /* Cycle 37 (910) */
   ids.forEach(id=>{const p=posts.find(x=>x.id===id);
     if(p.workspace_id){teamSkipped++;return;}
@@ -5832,6 +8322,8 @@ function bulkStatus(status){
     if((status==="ready"||status==="posted")&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000)){skipped++;skipWhy.comment++;return;} /* Cycle 28 (722) */
     if(status==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now()))){skipped++;skipWhy.future++;return;} /* Cycle 13 (352) + 15 (399) + Cycle 27 (692) */
     const wasPosted=p.status==="posted";
+    if(p.status===status){same++;return;}
+    if(status!=="posted")delete p.live_url;
     if(status==="ready"&&postDueMs(p)<=Date.now())pastReady++; /* Cycle 25 (660) */
     p.status=status;done++;
     if(status==="posted"&&!p.date)p.date=todayInTz(p.timezone); /* Cycle 21 (564) */
@@ -5846,15 +8338,20 @@ function bulkStatus(status){
         recycleCopies.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder()+recycleCopies.length,
           status:"draft",date:target,server_id:null,workspace_id:null,workspace_name:""}));
     }});
-  if(!done)return toast(teamSkipped?"Team post status cannot be changed in bulk. Use the approval flow":"These posts have no date. Add a date before marking them ready");
+  const why=[skipWhy.date?skipWhy.date+" with no date":"",skipWhy.limit?skipWhy.limit+" over the character limit":"",skipWhy.future?skipWhy.future+" scheduled in the future":"",skipWhy.comment?skipWhy.comment+" with a first comment that is too long":""].filter(Boolean).join(", "); /* Cycle 17 (472) */
+  if(!done)return toast(skipped?"No status was changed. Skipped: "+why:teamSkipped?"Team post status cannot be changed in bulk. Use the approval flow":"These posts are "+STATUS_LABEL[status]+" already");
   posts.push(...recycleCopies);
   if(!store.set("sm-posts",posts)){posts=snap;return;}
-  selectedPosts.clear();renderPosts();renderDash();
+  const changed=new Set(ids),copies=new Set(recycleCopies.map(x=>x.id));
+  selectedPosts.clear();refreshPostViews();
   toast(plural(done,"post","posts")+" marked as "+STATUS_LABEL[status]
-    +(skipped?". "+plural(skipped,"post","posts")+" skipped ("+[skipWhy.date?skipWhy.date+" with no date":"",skipWhy.limit?skipWhy.limit+" over the character limit":"",skipWhy.future?skipWhy.future+" scheduled in the future":"",skipWhy.comment?skipWhy.comment+" with a first comment that is too long":""].filter(Boolean).join(", ")+")":"") /* Cycle 17 (472) */
-    +(pastReady?". "+plural(pastReady,"post","posts")+" were already past their scheduled time and are due now":"") /* Cycle 25 (660) */
+    +(skipped?". "+plural(skipped,"post","posts")+" skipped ("+why+")":"")
+    +(pastReady?". "+(pastReady===1?"1 post was already past its scheduled time and is due now":pastReady+" posts were already past their scheduled time and are due now"):"") /* Cycle 25 (660) */
     +(recycleFull?". The queue is at the 5,000 limit, so "+plural(recycleFull,"recycled copy","recycled copies")+" could not be created":"") /* Cycle 37 (910) */
-    +(teamSkipped?". "+plural(teamSkipped,"team post","team posts")+" unchanged; their status changes through approval":""));}
+    +(teamSkipped?". "+plural(teamSkipped,"team post","team posts")+" unchanged; their status changes through approval":""),()=>{
+    const old=new Map(snap.filter(x=>changed.has(x.id)).map(x=>[x.id,x]));
+    posts=posts.filter(x=>!copies.has(x.id)).map(x=>old.get(x.id)||x);
+    if(store.set("sm-posts",posts))refreshPostViews();});}
 function bulkCopy(){
   const sel=posts.filter(p=>selectedPosts.has(p.id));
   if(!sel.length)return;
@@ -5877,28 +8374,33 @@ async function bulkDelete(){
   const removedPosts=posts.filter(p=>personalIds.has(p.id));
   posts=posts.filter(p=>!personalIds.has(p.id));
   if(!store.set("sm-posts",posts)){posts=snap;return;}
-  selectedPosts.clear();renderPosts();renderDash();
+  selectedPosts.clear();refreshPostViews();
   // Cycle 12 (337): Undo sirf uri hui posts wapis lata hai, beech
   // mein bani nayi posts nahi urtin
   toast(plural(personalIds.size,"post deleted","posts deleted")
     +(teamIds.size?". "+plural(teamIds.size,"team post","team posts")+" not deleted; they are on the server":""),()=>{
     const have=new Set(posts.map(x=>x.id));
     posts.push(...removedPosts.filter(x=>!have.has(x.id)));
-    if(store.set("sm-posts",posts)){renderPosts();renderDash();}});}
+    if(store.set("sm-posts",posts))refreshPostViews();});}
 function closeMoreMenus(focusBtn){
   document.querySelectorAll(".more-menu").forEach(m=>m.hidden=true);
   document.querySelectorAll('[aria-haspopup="menu"]').forEach(b=>b.setAttribute("aria-expanded","false"));
-  if(focusBtn)focusBtn.focus();
+  if(focusBtn)focusBtn.focus({preventScroll:true});
 }
 function toggleMore(btn,id){
   const menu=btn.parentElement.querySelector(".more-menu");
   const open=!menu.hidden;
   closeMoreMenus();
   menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));
-  if(!open){const first=menu.querySelector("button");if(first)first.focus();}
+  if(!open){menu.classList.remove("opens-up");
+    const low=window.innerHeight-(window.innerWidth<=760?76:8),box=menu.getBoundingClientRect(),top=btn.getBoundingClientRect().top;
+    if(box.bottom>low&&top-box.height>64)menu.classList.add("opens-up"); /* near the bottom of the window it opens upwards */
+    const first=menu.querySelector("button");if(first)first.focus({preventScroll:menu.classList.contains("opens-up")});}
 }
 document.addEventListener("click",e=>{
-  if(!e.target.closest(".acts"))closeMoreMenus();
+  const item=e.target.closest(".more-menu [role=menuitem]");
+  if(item)closeMoreMenus(item.closest(".more-menu").parentElement.querySelector('[aria-haspopup="menu"]')); /* the choice is made: the menu closes and focus returns to its button */
+  else if(!e.target.closest(".acts"))closeMoreMenus();
 });
 document.addEventListener("keydown",e=>{
   const menu=document.querySelector(".more-menu:not([hidden])");
@@ -5997,14 +8499,16 @@ function addTagSet(el){
   const cLim=Math.min(5000,LIMITS[document.getElementById("p-platform").value]||5000); /* Cycle 23 (618) */
   if(charCount(joined)>cLim)return toast("The first comment would exceed "+cLim.toLocaleString("en")+" characters. Shorten it first"); /* Cycle 15 (416) */
   c.value=joined;
-  c.dispatchEvent(new Event("input"));renderPreview();toast("Hashtags added");
+  c.dispatchEvent(new Event("input"));renderPreview();
+  const total=tagsIn(document.getElementById("p-text").value+" "+joined).length,over=selectedPlatforms().find(p=>TAG_LIMITS[p]&&total>TAG_LIMITS[p]);
+  toast("Hashtags added"+(over?". This post now has "+total+", and "+over+" allows "+TAG_LIMITS[over]:""));
 }
 renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 // workspace sirf draft mein rehta hai, agli post par chup chaap nahi lagta
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
 /* Same names, order and unread counts as the sidebar. Messages, Comments and WhatsApp are three separate places. */
-const MORE_SECTIONS=[["inbox","Messages"],["comments","Comments"],["whatsapp","WhatsApp"],["calendar","Calendar"],["outreach","Brand outreach"],["contacts","Contacts"],["sites","Sites & Funnels"],
+const MORE_SECTIONS=[["inbox","Messages"],["comments","Comments"],["whatsapp","WhatsApp"],["calendar","Calendar"],["outreach","Brand outreach"],["contacts","Contacts"],["campaigns","Ads & Campaigns"],["sites","Sites & Funnels"],
   ["accounts","Accounts"],["connect","Connect accounts"],["analytics","Analytics"],["competitors","Competitors"],["team","My team"],["library","Library"],["settings","Settings"]];
 /* Runs while the page is still loading too, so it only reads the page, never a constant declared further down. */
 function paintMoreCounts(){
@@ -6019,11 +8523,11 @@ function paintMoreCounts(){
   mo.setAttribute("aria-label",total?"More sections, "+plural(total,"item","items")+" waiting":"More sections");
 }
 function syncBottom(name){
-  document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
-    b.classList.toggle("active",b.dataset.s===name));
-  document.getElementById("more-open")?.classList.toggle("active",[...document.querySelectorAll("#more-list [data-more]")].some(b=>b.dataset.more===name));
-  document.querySelectorAll("#more-list [data-more]").forEach(b=>{
-    if(b.dataset.more===name)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
+  const mark=(b,on)=>{if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");};
+  document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>{const on=b.dataset.s===name;b.classList.toggle("active",on);mark(b,on);});
+  let inMore=false;
+  document.querySelectorAll("#more-list [data-more]").forEach(b=>{const on=b.dataset.more===name;inMore=inMore||on;mark(b,on);});
+  const mo=document.getElementById("more-open");if(mo){mo.classList.toggle("active",inMore);mark(mo,inMore);}
   const ready=posts.filter(p=>p.status==="ready").length;
   const bn=document.getElementById("bn-queue");if(bn)bn.textContent=ready?ready+" ready":"";
   const bd=document.getElementById("bn-due");const due=dueCount();
@@ -6035,13 +8539,28 @@ document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
 const moreSheet=document.getElementById("more-sheet");
 /* The sidebar count each row repeats. */
 const MORE_COUNT_IDS={inbox:"nav-inbox-count",comments:"nav-comments-count",whatsapp:"nav-whatsapp",outreach:"nav-outreach"};
-document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l,id=MORE_COUNT_IDS[s]])=>
-  `<button type="button" class="cmd-item" data-more="${s}" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l.replace("&","&amp;")}${id?`<span class="more-count" data-more-count="${id}" hidden></span>`:""}</button>`).join("")+
-  `<button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button>
-   <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button>`;
-document.getElementById("more-open").addEventListener("click",()=>{paintMoreCounts();moreSheet.showModal();const l=document.getElementById("more-list");if(l)l.scrollTop=0;moreSheet.scrollTop=0;});
+const MORE_GROUPS=[["Talk to people",["inbox","comments","whatsapp","contacts","outreach"]],["Plan",["calendar","library"]],
+  ["Grow",["sites","campaigns","analytics","competitors"]],["Set up",["accounts","connect","team","settings"]]];
+const moreIcon=s=>document.querySelector('#nav button[data-s="'+s+'"] .navicon')?.outerHTML||"";
+const moreRow=([s,l,id=MORE_COUNT_IDS[s]])=>
+  `<button type="button" class="cmd-item" data-more="${s}" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${moreIcon(s)}<span>${l.replace("&","&amp;")}</span>${id?`<span class="more-count" data-more-count="${id}" hidden></span>`:""}</button>`;
+const moreGroup=(title,rows)=>rows?`<div class="more-group" role="group" aria-label="${title}"><p>${title}</p><div class="more-rows">${rows}</div></div>`:"";
+/* Every page of the side bar that has no tab of its own is listed, also one that is added later */
+(()=>{
+  const pages=[...MORE_SECTIONS],known=new Set(pages.map(x=>x[0]));
+  document.querySelectorAll("#nav button[data-s]").forEach(b=>{
+    if(!known.has(b.dataset.s)&&!document.querySelector('#bottomnav button[data-s="'+b.dataset.s+'"]'))pages.push([b.dataset.s,pageLabel(b.dataset.s)]);});
+  const grouped=new Set(MORE_GROUPS.flatMap(g=>g[1]));
+  document.getElementById("more-list").innerHTML=MORE_GROUPS.map(([title,ids])=>moreGroup(title,ids.map(id=>pages.find(x=>x[0]===id)).filter(Boolean).map(moreRow).join(""))).join("")
+    +moreGroup("Other pages",pages.filter(x=>!grouped.has(x[0])).map(moreRow).join(""))
+    +moreGroup("Tools",`<button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>${document.querySelector('#nav button[data-s="outreach"] .navicon')?.outerHTML||""}<span>Search</span></button>
+   <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span>Switch theme</span></button>`);
+})();
+document.getElementById("more-open").addEventListener("click",()=>{paintMoreCounts();
+  document.querySelectorAll("#more-list [data-more]").forEach(b=>{b.hidden=!document.getElementById("s-"+b.dataset.more);});
+  moreSheet.showModal();const l=document.getElementById("more-list");if(l)l.scrollTop=0;moreSheet.scrollTop=0;});
 moreSheet.addEventListener("click",e=>{if(e.target===moreSheet)moreSheet.close();});
-syncBottom((location.hash||"#dashboard").slice(1)||"dashboard");
+syncBottom((location.hash||"#dashboard").slice(1).split("/")[0]||"dashboard");
 
 // Command palette Ctrl+K
 const cmdDlg=document.getElementById("cmd"),cmdInput=document.getElementById("cmd-input"),cmdList=document.getElementById("cmd-list");
@@ -6053,112 +8572,428 @@ function cmdData(){
   document.querySelectorAll("#nav button[data-s]:not([hidden])").forEach(b=>{
     const ic=b.querySelector("svg"),label=(b.getAttribute("title")||b.textContent).trim();
     if(label)items.push({label,group:"Go to",icon:ic?ic.outerHTML:"",run:()=>b.click()});});
-  items.push({label:"Apply suggested time",group:"Actions",icon:CMD_BOLT,run:()=>{openSection("composer");bestTime();}});
-  items.push({label:"Export backup",group:"Actions",icon:CMD_BOLT,run:()=>exportData()});
-  items.push({label:"Switch theme",group:"Actions",icon:CMD_BOLT,run:()=>themeBtn.click()});
+  (window.OmniSettings?.tabs||[]).forEach(t=>items.push({label:t.label,sub:t.desc,group:"Settings",icon:CMD_BOLT,run:()=>openSection("settings/"+t.id)}));
+  const act=(label,words,run)=>items.push({label,words,group:"Actions",icon:CMD_BOLT,run}),go=g=>()=>window.OmniAnswers?.open(g);
+  act("Write a new post","create compose caption draft",()=>{openSection("composer");document.getElementById("p-text").focus();});
+  act("Apply suggested time","best time schedule",()=>{openSection("composer");bestTime();});
+  act("Ask the AI assistant","chat question help",()=>{openSection("assistant");document.getElementById("chat-input")?.focus();});
+  act("Add or connect an account","handle login link",()=>{openSection("accounts");openConnectPop();});
+  act("Add a follower record","analytics log reach stats",()=>{openSection("analytics");focusStatForm("");});
+  act("Add a competitor","rival",()=>{openSection("competitors");focusCompetitorForm();});
+  act("Export backup","download save data",()=>exportData());
+  act("Switch theme","dark light mode",()=>themeBtn.click());
+  act("Keyboard shortcuts","keys help",()=>shortcutsDlg.showModal());
+  items.push(...(window.OmniWorkspaces?.commands()||[]));
   posts.slice().sort((a,b)=>b.id-a.id).forEach(p=>items.push({
-    label:p.platform+" — "+sliceChars(p.text,60) /* Cycle 21 (559) */,sub:STATUS_LABEL[p.status]+(p.date?", "+p.date:""),
+    label:p.platform+": "+sliceChars(p.text,60) /* Cycle 21 (559) */,sub:STATUS_LABEL[p.status]+(p.date?", "+p.date:""),
     group:"Posts",icon:platChip(p.platform),run:()=>editPost(p.id)}));
-  PLATFORMS.forEach((p,i)=>items.push({label:p.name,sub:isPlaceholderHandle(p.user)?"":p.user,group:"Accounts",icon:platChip(basePlatform(p.name)),
-    run:()=>{openSection("accounts");document.getElementById("acc-search").value=p.name;renderAccounts();}}));
-  outreach.forEach(o=>items.push({label:o.brand,sub:OUT_LABEL[o.status]+(isDue(o)?", follow-up due":""),
-    group:"Brands",icon:avaChip(o.brand),run:()=>{openSection("outreach");document.getElementById("o-search").value=o.brand;renderOutreach();}}));
+  const list=key=>{const v=store.get(key,[]);return Array.isArray(v)?v.filter(x=>x&&typeof x==="object"):[];};
+  const text=(t,n)=>sliceChars(String(t||"").replace(/\s+/g," ").trim(),n);
+  list("sm-contacts").forEach(c=>items.push({label:String(c.name||c.handle||c.phone||"Contact"),sub:[(String(c.stage||"")[0]||"").toUpperCase()+String(c.stage||"").slice(1).replace("_"," "),c.phone||c.email||c.handle].filter(Boolean).join(", "),
+    words:[c.email,c.phone,String(c.phone||"").replace(/\D/g,""),c.handle,c.channel,Array.isArray(c.tags)?c.tags.join(" "):c.tags,c.owner].join(" "),group:"Contacts",icon:avaChip(c.name||"?"),run:go({to:"contact",id:c.id})}));
+  inbox.slice().sort((a,b)=>String(b.received_at||"").localeCompare(String(a.received_at||""))).forEach(x=>{const k=x.kind==="comment";items.push({label:(x.sender||x.platform)+": "+text(x.message,60),sub:x.platform+", "+(INBOX_LABEL[x.status]||""),words:text(x.message,400)+" "+(x.post||""),
+    group:k?"Comments":"Messages",icon:avaChip(x.sender||x.platform),run:go({to:"chat",id:x.id,kind:k?"comment":"dm"})});});
+  (window.OmniWhatsAppInbox?.threads?.()||[]).forEach(t=>items.push({label:t.name+": "+text(t.inbound?.[t.inbound.length-1]||"No message yet",60),sub:[t.phone,t.unread?"unread":""].filter(Boolean).join(", "),words:String(t.phone||"").replace(/\D/g,"")+" "+(t.inbound||[]).slice(-20).join(" "),
+    group:"WhatsApp",icon:platChip("WhatsApp Business"),run:go({to:"wa",id:t.id})}));
+  outreach.forEach(o=>items.push({label:o.brand,sub:OUT_LABEL[o.status]+(isDue(o)?", follow-up due":""),words:(o.note||"")+" "+(o.from||""),
+    group:"Brands",icon:avaChip(o.brand),run:go({to:"brand",id:o.brand})}));
+  (window.OmniSites?.listProjects?.()||[]).forEach(p=>items.push({label:p.name,sub:p.kind==="funnel"?"Funnel":"Website",words:"site page",group:"Sites & Funnels",icon:CMD_BOLT,run:go({to:"site",id:p.id})}));
+  list("sm-campaigns").forEach(c=>items.push({label:String(c.name||"Campaign"),sub:[c.platform,c.status].filter(Boolean).join(", "),words:"ad ads",group:"Campaigns",icon:CMD_BOLT,run:go({to:"page",s:"campaigns"})}));
+  competitors.forEach(c=>items.push({label:c.name,sub:[c.handle,c.platform].filter(Boolean).join(", "),words:c.note,group:"Competitors",icon:avaChip(c.name),run:go({to:"competitor",id:c.id})}));
+  PLATFORMS.forEach((p,i)=>items.push({label:p.name,sub:isPlaceholderHandle(p.user)?"Needs a handle":p.user,words:notes[i]||"",group:"Accounts",icon:platChip(basePlatform(p.name)),
+    run:()=>{openAccountRow(i);openAccountPop(i);}}));
+  const lib=(label,sub,words,tab,find)=>items.push({label,sub,words,group:"Library",icon:CMD_BOLT,run:go({to:"lib",tab,id:find})});
+  bio.forEach(b=>lib(b.name,"Link in bio",b.url,"bio",b.name));mediaLinks.forEach(m=>lib(m.name,"Media link",m.url,"media",m.name));
+  customItems.forEach(c=>lib(c.name,c.kind==="prompt"?"Prompt":"Hashtag set",text(c.content||c.text,300),"sets",c.name));
+  TAGSETS.forEach(t=>lib(t[0],"Hashtag set",t[1],"sets",t[0]));PROMPTS.forEach(t=>lib(t[0],"Prompt",t[1],"sets",t[0]));
+  /* Settings come from the page itself, so a new setting is found without a second list. */
+  const secs=[...document.querySelectorAll("#s-settings h2,#s-settings h3")].filter(h=>!h.classList.contains("pagetitle")&&!h.closest("article")&&h.textContent.trim());
+  secs.forEach(h=>{let near="";for(let n=h.nextElementSibling,k=0;n&&!/^H[23]$/.test(n.tagName)&&k<6;n=n.nextElementSibling,k++)near+=" "+n.textContent.slice(0,240);
+    items.push({label:h.textContent.trim(),sub:"Settings",words:near,group:"Settings",icon:CMD_BOLT,run:()=>openSettingAt(h)});});
+  (window.OmniAnswers?.helpTopics?.()||[]).forEach(t=>items.push({label:t.title,sub:"How to",words:t.words,group:"Help",icon:CMD_BOLT,run:()=>{openSection("assistant");sendChat("How do I "+t.title[0].toLowerCase()+t.title.slice(1)+"?");}}));
   /* Cycle 36 (890): folded text aik dafa banta hai, har keystroke
      par 5,000 label dobara fold nahi hotay */
-  items.forEach(x=>{x.folded=searchFold(x.label+" "+(x.sub||"")+" "+x.group);});
+  items.forEach(x=>{x.name=searchFold(x.label);x.folded=searchFold(x.label+" "+(x.sub||"")+" "+x.group+" "+(x.words||""));});
   return items;
 }
+function openSettingAt(h){
+  openSection("settings");
+  /* The settings page shows one group at a time: press the button of the group this title belongs to. */
+  const all=[...document.querySelectorAll("#s-settings h2[id]")].filter(x=>x===h||(x.compareDocumentPosition(h)&4)),anchor=h.id||(all.length?all[all.length-1].id:"");
+  if(anchor)document.querySelector('#s-settings .set-jump [data-args*="'+CSS.escape(anchor)+'"]')?.click();
+  setTimeout(()=>{h.scrollIntoView({block:"start",behavior:"instant"});h.classList.add("as-flash");setTimeout(()=>h.classList.remove("as-flash"),1600);},80);
+}
+/* True when two words differ by one small slip: a wrong, missing, extra or swapped letter (two slips in a long word). */
+function typoNear(a,b){
+  if(a===b)return true;const n=a.length,m=b.length,max=Math.min(n,m)>=8?2:1;
+  if(Math.min(n,m)<4||Math.abs(n-m)>max)return false;
+  let p2=[],p1=Array.from({length:m+1},(_,j)=>j);
+  for(let i=1;i<=n;i++){const cur=[i];let low=i;
+    for(let j=1;j<=m;j++){const same=a[i-1]===b[j-1]?0:1;let v=Math.min(p1[j]+1,cur[j-1]+1,p1[j-1]+same);
+      if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,p2[j-2]+1);cur[j]=v;if(v<low)low=v;}
+    if(low>max)return false;p2=p1;p1=cur;}
+  return p1[m]<=max;
+}
+/* How well one entry fits: every word must be found, a match at the start of the name counts most. */
+function cmdScore(x,ws,loose){
+  let s=0;const phrase=ws.join(" ");
+  if(x.name===phrase)s+=60;else if(x.name.startsWith(phrase))s+=30;
+  for(const w of ws){
+    const at=(" "+x.name).indexOf(" "+w);
+    if(at>=0)s+=at===0?14:10;else if(x.name.includes(w)&&w.length>2)s+=6;
+    else if((" "+x.folded).includes(" "+w))s+=4;else if(w.length>2&&x.folded.includes(w))s+=2;
+    else if(loose&&w.length>3){x.parts=x.parts||[...new Set(x.folded.split(/[^\p{L}\p{N}]+/u))];if(x.parts.some(y=>typoNear(w,y)||(y.length>w.length&&w.length>4&&[0,1].some(n=>typoNear(w,y.slice(0,w.length+n))))))s+=1;else return 0;}
+    else return 0;
+  }
+  return s+({"Go to":3,Actions:2,Contacts:1,Accounts:1}[x.group]||0);
+}
+const CMD_ALL={Posts:q=>{openSection("queue");setQueueFilter("");document.getElementById("q-search").value=q;renderPosts();},Contacts:q=>{openSection("contacts");const e=document.getElementById("crm-search");if(e){e.value=q;window.OmniContacts?.render?.();}},
+  Brands:q=>{openSection("outreach");document.getElementById("o-search").value=q;renderOutreach();},Library:q=>window.OmniAnswers?.open({to:"lib",tab:"sets",id:q})};
+/* Best groups first, up to five of each, then a way to see the rest and to ask the assistant. */
+function cmdFind(raw){
+  const ws=searchFold(raw).split(/\s+/).filter(Boolean),pick=loose=>cmdCache.map(x=>({x,s:cmdScore(x,ws,loose)})).filter(r=>r.s>0);
+  let hits=pick(false),close=false;if(!hits.length){hits=pick(true);close=hits.length>0;}
+  const groups=new Map();hits.sort((a,b)=>b.s-a.s).forEach(r=>{if(!groups.has(r.x.group))groups.set(r.x.group,[]);groups.get(r.x.group).push(r.x);});
+  const out=[];
+  for(const [g,xs] of groups){const n=groups.size===1?20:5;out.push(...xs.slice(0,n));
+    if(xs.length>n&&CMD_ALL[g])out.push({label:"See all "+xs.length+" in "+g,group:g,icon:CMD_BOLT,run:()=>CMD_ALL[g](raw)});}
+  out.push({label:'Ask the assistant: "'+sliceChars(raw,60)+'"',group:hits.length?"More":"Try this",icon:CMD_BOLT,run:()=>{openSection("assistant");sendChat(raw);}});
+  if(!hits.length)out.push({label:"Write a post about it",group:"Try this",icon:CMD_BOLT,run:()=>{openSection("assistant");sendChat("Write a caption for "+raw);}});
+  return {items:out.slice(0,60),none:!hits.length,close};
+}
 function renderCmd(){
-  const q=searchFold(cmdInput.value.trim()); /* Cycle 26 (682) */
+  const raw=cmdInput.value.trim();
   if(!cmdCache)cmdCache=cmdData();
-  /* With nothing typed, show only where to go and what to do. Posts, accounts and brands appear once you type. */
-  cmdItems=cmdCache.filter(x=>q?(x.folded||"").includes(q):(x.group==="Go to"||x.group==="Actions")).slice(0,30); /* Cycle 36 (890) */
+  /* With nothing typed, show only where to go and what to do. */
+  const found=raw?cmdFind(raw):{items:cmdCache.filter(x=>x.group==="Go to"||x.group==="Actions")};cmdItems=found.items;
   cmdActive=Math.min(cmdActive,Math.max(0,cmdItems.length-1));
   let last="";
-  cmdList.innerHTML=cmdItems.length?cmdItems.map((x,i)=>{
+  cmdList.innerHTML=(found.none?`<div class="cmd-empty" role="presentation"><b>Nothing found for "${esc(sliceChars(raw,60))}"</b>Try a name, a word from a post, or a setting.</div>`:found.close?'<div class="cmd-empty small" role="presentation">No exact match. Closest results:</div>':"")+cmdItems.map((x,i)=>{
     const head=x.group!==last?`<div class="cmd-group" role="presentation">${esc(x.group)}</div>`:"";last=x.group;
     return head+`<button type="button" id="cmd-opt-${i}" class="cmd-item${i===cmdActive?" active":""}" role="option" aria-selected="${i===cmdActive}" data-i="${i}">
       <span class="cmd-ic" aria-hidden="true">${x.icon||""}</span>
       <span class="cmd-tx">${esc(x.label)}${x.sub?`<span class="sub2">${esc(x.sub)}</span>`:""}</span>
-      <kbd class="cmd-enter" aria-hidden="true">Enter</kbd></button>`;}).join("")
-    :'<div class="cmd-empty">No results. Try a word from a post, a brand name, or a section.</div>';
+      <kbd class="cmd-enter" aria-hidden="true">Enter</kbd></button>`;}).join("");
   cmdList.querySelectorAll(".cmd-item").forEach(b=>b.addEventListener("click",()=>runCmd(+b.dataset.i)));
   if(cmdItems.length)cmdInput.setAttribute("aria-activedescendant","cmd-opt-"+cmdActive);
   else cmdInput.removeAttribute("aria-activedescendant");
   const act=document.getElementById("cmd-opt-"+cmdActive);if(act&&cmdDlg.open)act.scrollIntoView({block:"nearest"});
 }
 function runCmd(i){const x=cmdItems[i];if(!x)return;cmdDlg.close();x.run();}
-function openCmd(){cmdInput.placeholder="Search or jump to";
+function openCmd(){cmdInput.placeholder=innerWidth<=760?"Search everything":"Search posts, people, brands, settings";
+  if(!cmdDlg.querySelector(".cmd-x")){cmdInput.insertAdjacentHTML("afterend",'<button type="button" class="cmd-x" aria-label="Close search">&times;</button>');cmdDlg.querySelector(".cmd-x").addEventListener("click",()=>cmdDlg.close());}
   if(!cmdDlg.querySelector(".cmd-foot"))cmdDlg.insertAdjacentHTML("beforeend",'<div class="cmd-foot" aria-hidden="true"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>');
   cmdList.classList.remove("cmd-in");void cmdList.offsetWidth;cmdList.classList.add("cmd-in");setTimeout(()=>cmdList.classList.remove("cmd-in"),700);
   cmdInput.value="";cmdActive=0;cmdCache=null;renderCmd();cmdDlg.showModal();cmdInput.focus();}
 document.getElementById("cmd-open").addEventListener("click",openCmd);
 document.querySelectorAll('button[data-s="accounts"]').forEach(b=>b.addEventListener("click",()=>requestAnimationFrame(playAccAnim)));
 ["acc-group","acc-conn"].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener("change",()=>requestAnimationFrame(playAccAnim));});
-/* Notifications panel (reel Df8Nh5iBFPO pattern): Needs you pehle,
-   severity label, unread dot, tabs. Data asal inbox/follow-up/ready se. */
-let notifTab="all";
-/* The bell counts exactly what its panel lists. */
+/* Notifications: one list of what waits for the user. Each thing is in it once, the most urgent first. */
+let notifTab="all",notifOpenRow="",notifShown={};
+/* sm-notif-state: one small record per notice, {read,hide,told} and a snooze time. An id carries the state of its
+   item, so a notice that was dismissed comes back when the fact behind it changes. */
+function notifState(){const s=store.get("sm-notif-state",null);return s&&typeof s==="object"&&!Array.isArray(s)?s:{};}
+function patchNotifState(changes,quiet){
+  let s=notifState();const now=Date.now();
+  Object.entries(changes).forEach(([id,c])=>{if(c===null)delete s[id];else s[id]=c.at?c:{...s[id],...c,at:now};}); /* a whole old record, from Undo, is put back as it was */
+  const ids=Object.keys(s);
+  if(ids.length>200){
+    const live=new Set(["on","ask"]);const all=notifItems();
+    [...all.needs,...all.alerts,...all.away].forEach(n=>{live.add(n.id);live.add(n.key);});
+    s=Object.fromEntries(ids.map(id=>[id,s[id]]).filter(([id,v])=>live.has(id)||now-(v.at||0)<60*864e5)
+      .sort((a,b)=>live.has(b[0])-live.has(a[0])||(b[1].at||0)-(a[1].at||0)).slice(0,480));}
+  if(!quiet)return store.set("sm-notif-state",s);
+  try{localStorage.setItem("sm-notif-state",JSON.stringify(s));return true;}catch(e){return false;}
+}
+/* The bell counts what is unread in its panel. */
 function paintNotifBadge(){
   const nb=document.getElementById("notif-badge");if(!nb)return;
-  const {needs,alerts}=notifItems(),n=needs.length+alerts.length;
+  const {needs,alerts}=notifItems(),n=[...needs,...alerts].filter(x=>!x.read).length;
   nb.hidden=!n;nb.textContent=n>9?"9+":String(n);
-  document.getElementById("notif-btn")?.setAttribute("aria-label","Notifications, "+plural(n,"item","items"));
-}
-/* Each kind can be switched off in Settings, Notifications. */
-function notifItems(){
-  const needs=[],alerts=[],mute=store.get("sm-prefs",null)?.mute||{};
-  connections.filter(c=>c.expiry_state==="expiring_soon"||c.status==="reconnect_needed").forEach(c=>alerts.push({kind:"tokens",icon:c.platform,
-    title:"Renew "+c.platform,sub:(c.handle||"")+(c.status==="reconnect_needed"?" needs your approval again":" stops working soon"),sev:"High",cls:"due",go:"connect"}));
-  outreach.filter(isDue).forEach(o=>needs.push({kind:"followups",icon:o.brand,title:"Follow up "+o.brand,
-    sub:"DM sent "+o.date+" — day 3 / day 7 follow-up due",sev:"Waiting",cls:"due",go:"outreach"}));
-  posts.filter(p=>p.status==="ready").forEach(p=>needs.push({kind:"posts",icon:p.platform,title:"Ready to publish: "+p.platform,
-    sub:sliceChars(effectiveVariant(p),70),sev:"Ready",cls:"ready",go:"queue"}));
-  inbox.filter(x=>x.status==="new").forEach(x=>alerts.push({kind:x.kind==="comment"?"comments":"messages",icon:x.sender||x.platform,
-    title:"New reply from "+(x.sender||x.platform),sub:sliceChars(x.message,70),sev:"New",cls:"review",go:x.kind==="comment"?"comments":"inbox"}));
-  (window.OmniWhatsAppInbox?.threads?.()||[]).filter(t=>t.unread).forEach(t=>alerts.push({kind:"messages",icon:t.name,title:"WhatsApp from "+t.name,
-    sub:sliceChars(t.inbound[t.inbound.length-1]||"New message",70),sev:"New",cls:"review",go:"whatsapp",tab:"chats"}));
-  const waTools=store.get("sm-wa-tools",{});
-  (Array.isArray(waTools?.scheduled)?waTools.scheduled:[]).filter(f=>f&&Date.parse(f.at||"")<=Date.now()).forEach(f=>needs.push({kind:"followups",icon:f.name||"WhatsApp",
-    title:"Follow up "+(f.name||"on WhatsApp"),sub:sliceChars(f.msg||"",70),sev:"Waiting",cls:"due",go:"whatsapp",tab:"tools"}));
-  posts.filter(p=>isOverduePost(p)).forEach(p=>alerts.push({kind:"posts",icon:p.platform,title:"Overdue: "+p.platform+" post",
-    sub:(p.date||"")+" "+(p.time||"")+" — "+sliceChars(effectiveVariant(p),50),sev:"High",cls:"due",go:"queue"}));
-  const on=n=>!mute[n.kind];
-  return {needs:needs.filter(on),alerts:alerts.filter(on)};
-}
-function renderNotif(){
-  const {needs,alerts}=notifItems();
-  const total=needs.length+alerts.length;
-  const nn=document.getElementById("notif-new");if(nn)nn.textContent=total?plural(total,"new","new"):"";
-  const group=(label,items)=>items.length?'<div class="notif-group">'+label+'<span>'+items.length+'</span></div>'+
-    items.slice(0,40).map(n=>'<button type="button" class="notif-item" data-notif-go="'+n.go+'"'+(n.tab?' data-notif-tab-to="'+n.tab+'"':"")+'>'+avaChip(n.icon)+
-      '<span class="notif-main"><b>'+esc(n.title)+'</b><span>'+esc(n.sub)+'</span>'+
-      '<span class="badge '+n.cls+'">'+esc(n.sev)+'</span></span><i class="notif-dot" aria-hidden="true"></i></button>').join(""):"";
-  const el=document.getElementById("notif-list");if(!el)return;
-  el.innerHTML=total?((notifTab!=="alerts"?group("Needs you",needs):"")+(notifTab!=="needs"?group("Alerts",alerts):""))
-    :'<div class="empty"><b>All clear.</b> No follow-up due, no new reply, nothing overdue.</div>';
-  el.querySelectorAll("[data-notif-go]").forEach(b=>b.addEventListener("click",()=>{
-    document.getElementById("notif-panel").hidden=true;
-    if(b.dataset.notifGo==="inbox")goInbox();else openSection(b.dataset.notifGo);
-    if(b.dataset.notifTabTo)window.OmniWhatsAppHub?.show(b.dataset.notifTabTo);}));
-}
-document.getElementById("notif-btn")?.addEventListener("click",e=>{
-  const panel=document.getElementById("notif-panel");if(!panel)return;
-  panel.hidden=!panel.hidden;if(!panel.hidden)renderNotif();e.stopPropagation();});
-document.addEventListener("click",e=>{
+  document.getElementById("notif-btn")?.setAttribute("aria-label",n?"Notifications, "+n+" unread":"Notifications");
   const panel=document.getElementById("notif-panel");
-  if(panel&&!panel.hidden&&!e.target.closest(".notif-panel")&&!e.target.closest("#notif-btn"))panel.hidden=true;});
-document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){const panel=document.getElementById("notif-panel");if(panel)panel.hidden=true;}});
-document.querySelectorAll("[data-notif-tab]").forEach(b=>b.addEventListener("click",()=>{
-  notifTab=b.dataset.notifTab;
-  document.querySelectorAll("[data-notif-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
-  renderNotif();}));
-document.getElementById("notif-allread")?.addEventListener("click",()=>{
-  document.getElementById("notif-panel").hidden=true;goInbox();});
+  if(panel&&!panel.hidden){clearTimeout(paintNotifBadge.list);paintNotifBadge.list=setTimeout(()=>{if(!panel.hidden)renderNotif();},60);}
+  if(remindersOn()&&document.hasFocus()){clearTimeout(paintNotifBadge.told);paintNotifBadge.told=setTimeout(checkNotifications,1500);}
+}
+/* A follow-up date saved on a contact: followUpAt (a day or a full time) with an optional followUpNote. */
+function contactFollowUp(c){
+  const key=Object.keys(c||{}).find(k=>/^(next_?)?follow_?up(_?(at|on|date))?$/i.test(k)&&c[k]);if(!key||c.optedOut||c.followUpDone)return null;
+  const v=c[key],raw=String(typeof v==="object"?v.at||v.date||v.on||"":v),ms=Date.parse(raw);
+  if(v.done||!Number.isFinite(ms))return null;
+  const day=validDate(raw)?raw:localDate(new Date(ms));
+  return {day,ms:validDate(raw)?new Date(raw+"T09:00:00").getTime():ms,note:String(c.followUpNote||typeof v==="object"&&v.note||"")};
+}
+/* Each kind can be switched off in Settings, Notifications (sm-prefs.mute). */
+function notifItems(){
+  const needs=[],alerts=[],prefs=store.get("sm-prefs",null)||{},mute=prefs.mute||{},st=notifState(),now=Date.now(),today=karachiDate(),tz=store.get("sm-tz","Asia/Karachi");
+  /* Dates and time zones are slow to work out, and many rows share them */
+  const once=fn=>{const m=new Map();return (k,x)=>{if(!m.has(k))m.set(k,fn(x===undefined?k:x));return m.get(k);};},dayName=once(inboxWhen),dayIn=once(todayInTz),dueOf=once(postDueMs);
+  const nine=new Date().setHours(9,0,0,0); /* day based reminders wait for the morning */
+  const cut=(t,n)=>{t=String(t||"").slice(0,600).replace(/\s+/g," ").trim();return t.length>n?sliceChars(t,n).trimEnd()+"…":t;};
+  const add=(list,n)=>{n.key=n.key||n.id;if(n.read===undefined)n.read=!!st[n.id]?.read;
+    if(n.remind)n.remind.at=Math.max(n.remind.at,st[n.key]?.snooze||0);list.push(n);};
+  connections.filter(c=>c.expiry_state==="expiring_soon"||c.status==="reconnect_needed").forEach(c=>{
+    const now2=c.status==="reconnect_needed",title="Reconnect "+c.platform;
+    add(needs,{id:"conn-"+c.platform+"-"+(c.handle||"")+"-"+(now2?"lost":"soon"),kind:"tokens",plat:c.platform,rank:0,t:0,title,sub:c.handle||"",when:now2?"Posts cannot go out until you approve it again":"The connection ends soon",
+      tag:now2?"Not connected":"Ends soon",cls:now2?"bad":"due",go:"account",ref:c.platform+"|"+(c.handle||""),remind:{at:nine,title,body:(c.handle?c.handle+". ":"")+(now2?"It needs your approval again.":"The connection ends soon.")}});});
+  /* A post is listed when it is due today, late, waiting for review, or ready with no date. Later posts stay in the calendar. */
+  posts.forEach(p=>{
+    if(p.status==="posted")return;
+    const days=p.date&&validDate(p.date)?daysBetween(p.date,today):null;
+    const due=days===null?Infinity:Math.abs(days)<=1?dueOf(p.date+"|"+p.time+"|"+p.timezone,p):Date.parse(p.date+"T"+(validTime(p.time)?p.time:"09:00")+":00Z");
+    const late=due<now,isToday=!late&&days!==null&&Math.abs(days)<=1&&p.date===dayIn(p.timezone);
+    const state=late?"late":isToday?"today":p.status==="review"?"review":p.status==="ready"&&days===null?"ready":"";if(!state)return;
+    const plat=basePlatform(p.platform),text=cut(effectiveVariant(p),90),justNow=late&&now-due<36e5,zone=p.timezone&&p.timezone!==tz?" "+p.timezone.split("/").pop().replace(/_/g," ")+" time":"";
+    const title=plat.replace(/ Profile$| \(.*$/,"")+" post "+({late:justNow?"is due now":"is overdue",today:"is due today",review:"is waiting for review",ready:"is ready, with no date"})[state];
+    add(needs,{id:"post-"+p.id+"-"+state+"-"+(p.date||"")+(p.time||""),key:"post-"+p.id,kind:"posts",plat,rank:{late:1,today:2,review:4,ready:5}[state],t:due===Infinity?p.id:due,title,sub:text,
+      when:(days===null?"":dayName(p.date)+(validTime(p.time)?" at "+clockText(p.time)+zone:""))+(p.status==="draft"?" · still a draft":p.status==="review"&&state!=="review"?" · still in review":""),
+      tag:{late:justNow?"Due now":"Overdue",today:"Due today",review:"In review",ready:"Ready"}[state],cls:{late:"bad",today:"due",review:"info",ready:"ok"}[state],
+      go:"queue",ref:p.id,remind:late?{at:due,title,body:text}:null});});
+  outreach.filter(isDue).forEach(o=>{
+    if(o.status!=="sent"&&o.status!=="followup"){ /* the owner chose a day to write again */
+      const title="Contact "+o.brand+" again",sub="You planned this for "+dayName(o.revisit);
+      return add(needs,{id:"out-"+o.id+"-again-"+o.revisit,kind:"followups",icon:o.brand,rank:3,t:Date.parse(o.revisit)||0,title,sub,when:o.next_action?"Next: "+cut(o.next_action,60):"Planned day",
+        tag:"Follow-up",cls:"due",go:"outreach",ref:o.id,remind:{at:nine,title,body:sub+"."}});}
+    const second=o.status==="followup",since=o.statusDates&&o.statusDates[second?"followup":"sent"]||second&&o.statusDate||o.date,title="Follow up with "+o.brand;
+    const sub=(second?"The first follow-up went out ":"The DM went out ")+plural(daysSince(since),"day ago","days ago");
+    add(needs,{id:"out-"+o.id+"-"+o.status+"-"+since,kind:"followups",icon:o.brand,rank:3,t:Date.parse(since),title,sub,when:o.next_action?"Next: "+cut(o.next_action,60):second?"Second follow-up":"First follow-up",
+      tag:"Follow-up",cls:"due",go:"outreach",ref:o.id,remind:{at:nine,title,body:sub+"."}});});
+  const wa=store.get("sm-wa-tools",null);
+  (Array.isArray(wa?.scheduled)?wa.scheduled:[]).forEach(f=>{const at=Date.parse(f&&f.at||"");if(!(at<=now))return;
+    const title="WhatsApp follow-up for "+(f.name||"a chat"),sub=cut(f.msg,90);
+    add(needs,{id:"was-"+f.id+"-"+f.at,kind:"followups",icon:f.name||"WhatsApp",rank:3,t:at,title,sub,when:"Planned for "+dayName(localDate(new Date(at)))+", you send it yourself",
+      tag:"Follow-up",cls:"due",go:"whatsapp",ref:f.chat,draft:String(f.msg||""),remind:{at,title,body:sub}});});
+  const crm=store.get("sm-contacts",[]),dev=localDate();
+  (Array.isArray(crm)?crm:[]).forEach(c=>{const f=contactFollowUp(c);if(!f||f.day>dev)return;
+    const title="Follow up with "+c.name,sub=cut(f.note,90)||(c.funnelName?"In the funnel "+c.funnelName:"From your contacts");
+    add(needs,{id:"crm-"+c.id+"-"+f.ms,kind:"followups",icon:c.name,rank:3,t:f.ms,title,sub,when:dayName(f.day)+(c.funnelName&&f.note?" · "+c.funnelName:""),
+      tag:f.day<dev?"Overdue":"Due today",cls:f.day<dev?"bad":"due",go:"contacts",ref:c.id,remind:{at:f.ms,title,body:sub}});});
+  if(typeof shareNewsCount!=="undefined"&&shareNewsCount)add(needs,{id:"share-"+today+"-"+shareNewsCount,kind:"posts",icon:"Client",rank:3,t:now,title:plural(shareNewsCount,"new client reply","new client replies"),
+    sub:"On the posts you shared for approval",when:"",tag:"Reply",cls:"info",go:"share"});
+  /* Same rule as the note in Settings: a week old, or never. A browser that holds only starter data needs no backup. */
+  let last="";try{last=localStorage.getItem("sm-last-backup")||"";}catch(e){}
+  const starter=store.get("sm-demo",null)?.ids||{},own=(list,k)=>{const m=new Set(starter[k]||[]);return list.some(x=>!m.has(String(x.id)));};
+  if(last?daysSince(last)>=7:own(posts,"sm-posts")||own(inbox,"sm-inbox")||own(outreach,"sm-outreach")){
+    const sub=last?"The last one was "+plural(daysSince(last),"day ago","days ago"):"Nothing has been backed up yet";
+    add(needs,{id:"backup-"+(last||"never")+"-"+today.slice(0,7),kind:"backup",icon:"Backup",rank:6,t:0,title:"Back up your data",sub,when:"Settings, Data backup",tag:"Backup",cls:"info",go:"backup",remind:{at:nine,title:"Back up your data",body:sub+"."}});}
+  /* Messages and comments stay here until they are answered or marked done. New in the inbox is unread here. */
+  inbox.forEach(x=>{if(x.reply||x.status!=="new"&&x.status!=="read")return;
+    const cm=x.kind==="comment",who=x.sender||x.platform,title=who+(cm?" commented":" sent a message");
+    add(alerts,{id:"msg-"+x.id,kind:cm?"comments":"messages",icon:who,t:x.id,day:x.received_at||"",title,sub:cut(x.message,90),read:x.status!=="new",
+      when:[dayName(x.received_at),x.platform,cm&&x.post?"on "+cut(x.post,40):""].filter(Boolean).join(" · "),go:cm?"comments":"inbox",ref:x.id,msg:x.id,
+      remind:x.status==="new"?{at:0,title,body:cut(x.message,90)}:null});});
+  /* WhatsApp: one row for each chat with something unread, from OmniWhatsAppInbox */
+  waChats().filter(t=>t.unread).forEach(t=>{const sub=cut(t.inbound[t.inbound.length-1]||"New message",90),title=t.name+" sent "+(t.unread>1?t.unread+" WhatsApp messages":"a WhatsApp message");
+    add(alerts,{id:"wa-"+t.id+"-"+t.inbound.length,key:"wa-"+t.id,kind:"messages",icon:t.name,t:now,day:"9",title,sub,when:"WhatsApp",read:false,go:"whatsapp",ref:t.id,chat:t.id,remind:{at:0,title,body:sub}});});
+  needs.sort((a,b)=>a.rank-b.rank||a.t-b.t);
+  alerts.sort((a,b)=>a.read-b.read||b.day.localeCompare(a.day)||b.t-a.t);
+  const snoozed=n=>(st[n.key]?.snooze||0)>now,shown=n=>!mute[n.kind]&&!(st[n.id]&&st[n.id].hide),on=n=>shown(n)&&!snoozed(n);
+  return {needs:needs.filter(on),alerts:alerts.filter(on),away:[...needs,...alerts].filter(n=>shown(n)&&snoozed(n))};
+}
+function daysBetween(a,b){return Math.round((Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/864e5);}
+function notifFind(id){const {needs,alerts,away}=notifItems();return [...needs,...alerts,...away].find(n=>n.id===id);}
+
+/* Read and unread. A message keeps one state for the bell and its own page, so Seen there is read here. */
+function markNotifs(items,read,msg){
+  const st=notifState(),flags={},back={},chats={},chatsBack={},msgs=[];
+  items.forEach(n=>{
+    if(n.msg){const x=inbox.find(y=>y.id===n.msg);if(x&&x.status===(read?"new":"read"))msgs.push(x);}
+    else if(n.chat){const t=waChats().find(y=>y.id===n.chat);if(t){chats[t.id]=0;chatsBack[t.id]=t.unread;}}
+    else{flags[n.id]={read:read?1:0};back[n.id]=st[n.id]||null;}});
+  const setMsgs=(rows,to)=>{if(!rows.length)return true;const from=rows.map(x=>x.status);rows.forEach(x=>{x.status=to;});
+    if(store.set("sm-inbox",inbox))return true;rows.forEach((x,i)=>{x.status=from[i];});return false;};
+  if(Object.keys(flags).length&&!patchNotifState(flags))return false;
+  if(!setMsgs(msgs,read?"read":"new")||!setChatUnread(chats))return false;
+  notifChanged(msgs.length>0);
+  if(msg)toast(msg,()=>{
+    if(Object.keys(back).length)patchNotifState(back);
+    setMsgs(msgs.filter(x=>inbox.includes(x)&&x.status===(read?"read":"new")),read?"new":"read");setChatUnread(chatsBack);notifChanged(msgs.length>0);});
+  return true;
+}
+function setChatUnread(map){
+  if(!Object.keys(map).length)return true;
+  const rows=store.get("sm-wa-local-threads",null);if(!Array.isArray(rows))return true;
+  rows.forEach(r=>{if(r&&Object.hasOwn(map,r.id))r.unreadCount=map[r.id];});
+  if(!store.set("sm-wa-local-threads",rows))return false;
+  recordBackupBaselineKey("sm-wa-local-threads",JSON.stringify(rows));window.OmniWhatsAppInbox?.refresh?.();return true;
+}
+function notifChanged(inboxToo){renderNavCounts();renderNotif();
+  if(inboxToo&&document.querySelector("#s-inbox.active,#s-comments.active"))refreshSection();}
+function hideNotif(n){const was=notifState()[n.id]||null;
+  if(!patchNotifState({[n.id]:{hide:1}}))return;notifChanged();
+  toast("Dismissed from the bell",()=>{patchNotifState({[n.id]:was});notifChanged();});}
+function snoozeNotif(n){const st=notifState(),d=new Date();d.setDate(d.getDate()+1);d.setHours(8,0,0,0);
+  const back={[n.key]:st[n.key]||null,[n.id]:st[n.id]||null};
+  if(!patchNotifState({[n.id]:{told:0},[n.key]:{told:0,snooze:d.getTime()}}))return;notifChanged();
+  toast("Back tomorrow at 8:00",()=>{patchNotifState(back);notifChanged();});}
+
+/* Opening a notice goes to the item itself and shows where it is. */
+function showFound(el){
+  if(!el)return false;
+  if(!el.matches("a,button,input,select,textarea"))el.tabIndex=-1;
+  el.scrollIntoView({block:"center",behavior:"instant"});el.focus({preventScroll:true});
+  el.classList.add("nt-found");setTimeout(()=>el.classList.remove("nt-found"),2400);return true;
+}
+function openNotif(n){
+  closeNotif();
+  if(!n.read&&!n.msg&&!n.chat)patchNotifState({[n.id]:{read:1}});
+  const gone=()=>toast("This item is not here anymore");
+  const go={
+    queue(){const find=()=>document.querySelector('#posts [data-post-id="'+numId(n.ref)+'"]');
+      openSection("queue");if(find())return showFound(find());
+      const who=document.getElementById("q-assignee");if(who)who.value="";clearQueueFilters();
+      if(!find()){queueShowLimit=posts.length;renderPosts();}
+      showFound(find())||gone();},
+    share(){openSection("queue");showFound(document.getElementById("share-links-list"));},
+    outreach(){const find=()=>document.querySelector('#outreach-list [data-fkey="out-status-'+numId(n.ref)+'"]')?.closest(".item");
+      openSection("outreach");if(find())return showFound(find());
+      document.getElementById("o-search").value="";document.getElementById("o-filter").value="";document.getElementById("o-sort").value="due";renderOutreach();
+      showFound(find())||gone();},
+    contacts(){openSection("contacts");window.OmniContacts?.openContact(n.ref);},
+    account(){const [plat,handle]=n.ref.split("|"),i=PLATFORMS.findIndex(p=>basePlatform(p.name)===plat&&normHandle(p.user)===normHandle(handle));
+      openSection(i<0?"connect":"accounts");if(i>=0)openAccountPop(i);},
+    backup(){openSection("settings");showFound(document.getElementById("backup-anchor"));},
+    whatsapp(){openSection("whatsapp");window.OmniWhatsAppHub?.show("chats");let tries=0;
+      const open=()=>{if(window.OmniWhatsAppInbox?.openThread?.(n.ref,n.draft||""))return;
+        if(++tries<15)return void setTimeout(open,150);if(n.draft!==undefined)window.OmniWhatsAppHub?.show("tools");gone();};open();},
+    inbox(){const kind=n.go==="comments"?"comment":"dm",cfg=INBOX_PANES[kind];openSection(n.go);
+      if(!inbox.some(x=>x.id===n.ref))return gone();
+      if(!document.querySelector("#"+cfg.list+' [data-id="'+numId(n.ref)+'"]')){inboxPlat[kind]="";document.getElementById(cfg.search).value="";document.getElementById(cfg.filter).value="";}
+      openInboxChat(n.ref,kind);}
+  };
+  (go[n.go]||go.inbox)();renderNavCounts();
+}
+function openNotifById(id){const n=notifFind(id);if(n)openNotif(n);else openNotifPanel();}
+navigator.serviceWorker?.addEventListener("message",e=>{if(e.data&&typeof e.data.alert==="string")openNotifById(e.data.alert);});
+
+function renderNotif(){
+  const list=document.getElementById("notif-list"),panel=document.getElementById("notif-panel");if(!list||panel.hidden)return;
+  const {needs,alerts,away}=notifItems(),all=[...needs,...alerts],fresh=all.filter(n=>!n.read).length;
+  const nn=document.getElementById("notif-new");nn.textContent=fresh?fresh+" unread":"";nn.hidden=!fresh;
+  document.getElementById("notif-allread").hidden=!fresh;
+  const dots='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>';
+  const row=n=>{const open=notifOpenRow===n.id;
+    return `<div class="nt-row${n.read?"":" unread"}" role="listitem" data-nid="${esc(n.id)}"><button type="button" class="notif-item" data-nt="open">${n.plat?`<span class="nt-plat">${platChip(n.plat)}</span>`:avaChip(n.icon)}<span class="notif-main"><b>${esc(n.title)}${n.read?"":'<span class="sr-only">, unread</span>'}</b><span>${esc(n.sub)}</span><small class="nt-meta">${n.tag?`<em class="${n.cls}">${esc(n.tag)}</em>`:""}${n.when?`<span>${esc(n.when)}</span>`:""}</small></span>${n.read?"":'<i class="notif-dot" aria-hidden="true"></i>'}</button><button type="button" class="nt-more" data-nt="more" aria-expanded="${open}" aria-label="Options for ${esc(n.title)}" title="Options">${dots}</button>${open?`<div class="nt-acts" role="group" aria-label="Options"><button type="button" class="ghost small" data-nt="read">${n.read?"Mark as unread":"Mark as read"}</button><button type="button" class="ghost small" data-nt="snooze">Snooze until tomorrow</button><button type="button" class="ghost small" data-nt="hide">Dismiss</button></div>`:""}</div>`;};
+  const group=(key,label,items)=>{if(!items.length)return "";const max=notifShown[key]||40;
+    return `<div class="notif-group" id="nt-g-${key}">${label}<span>${items.length}</span></div><div role="list" aria-labelledby="nt-g-${key}">${items.slice(0,max).map(row).join("")}</div>`
+      +(items.length>max?`<button type="button" class="ghost small nt-all" data-nt="all" data-key="${key}">Show ${Math.min(40,items.length-max)} more</button>`:"");};
+  const html=(notifTab!=="alerts"?group("needs","Needs you",needs):"")+(notifTab!=="needs"?group("alerts","Messages and comments",alerts):"");
+  const empty=notifTab==="alerts"?["No message is waiting for a reply.","New messages, comments and WhatsApp chats show up here.","inbox","Open Messages"]
+    :notifTab==="needs"?["Nothing is due.","Posts and follow-ups show up here on the day they are due.","composer","Write a post"]
+    :["You are all caught up.","Posts that are due, new messages and follow-ups show up here.","composer","Write a post"];
+  /* Keep the place in the list and the focus when it is drawn again */
+  const act=document.activeElement,rowEl=act&&list.contains(act)?act.closest("[data-nid]"):null,at=rowEl?[...list.querySelectorAll("[data-nid]")].indexOf(rowEl):-1,nt=act&&act.dataset?act.dataset.nt:"",top=list.scrollTop;
+  list.innerHTML=html||`<div class="empty"><b>${empty[0]}</b> ${empty[1]}<div class="emptyact"><button type="button" class="ghost small" data-nt="go" data-go="${empty[2]}">${empty[3]}</button></div></div>`;
+  list.scrollTop=top;
+  if(rowEl){const rows=[...list.querySelectorAll("[data-nid]")],same=rows.find(r=>r.dataset.nid===rowEl.dataset.nid);
+    ((same&&same.querySelector('[data-nt="'+nt+'"]'))||(same||rows[Math.min(at,rows.length-1)])?.querySelector(".notif-item")||panel).focus({preventScroll:!!same});}
+  else if(act&&act.closest&&act.closest("#notif-panel")&&act.hidden)panel.focus();
+  const ask="Notification" in window&&Notification.permission==="default"&&needs.length&&!notifState().ask;
+  document.getElementById("notif-foot").innerHTML=
+    (ask?`<div class="nt-ask"><p><b>Get a reminder when something is due?</b> ${REMIND_LINE}</p><div><button type="button" class="btn small" data-nt="ask">Turn on reminders</button><button type="button" class="plain small" data-nt="noask">Not now</button></div></div>`:"")
+    +(away.length?`<div class="nt-line"><span>${plural(away.length,"item","items")} snoozed</span><button type="button" class="plain small" data-nt="wake">Show now</button></div>`:"")
+    +`<div class="nt-line"><span>${remindersOn()?"Reminders are on while OmniSocial is open":""}</span><button type="button" class="plain small" data-nt="go" data-go="inbox">Open Messages</button><button type="button" class="plain small" data-nt="prefs">Settings</button></div>`;
+}
+function openNotifPanel(){const panel=document.getElementById("notif-panel");if(!panel)return;
+  panel.hidden=false;notifOpenRow="";notifShown={};renderNotif();document.getElementById("notif-list").scrollTop=0;
+  document.getElementById("notif-btn")?.setAttribute("aria-expanded","true");
+  (panel.querySelector(".notif-item")||panel).focus({preventScroll:true});}
+function closeNotif(back){const panel=document.getElementById("notif-panel");if(!panel||panel.hidden)return;
+  panel.hidden=true;const b=document.getElementById("notif-btn");if(b){b.setAttribute("aria-expanded","false");if(back)b.focus();}}
+(function(){
+  const panel=document.getElementById("notif-panel"),btn=document.getElementById("notif-btn");if(!panel||!btn)return;
+  btn.setAttribute("aria-haspopup","dialog");btn.setAttribute("aria-expanded","false");btn.setAttribute("aria-controls","notif-panel");
+  panel.tabIndex=-1;panel.insertAdjacentHTML("beforeend",'<div id="notif-foot"></div>');
+  const allBtn=document.getElementById("notif-allread");allBtn.textContent="Mark all read";
+  const tabs=panel.querySelector(".notif-tabs");tabs.setAttribute("role","group");
+  const alertsTab=tabs.querySelector('[data-notif-tab="alerts"]');if(alertsTab)alertsTab.textContent="Messages";
+  btn.addEventListener("click",e=>{e.stopPropagation();if(panel.hidden)openNotifPanel();else closeNotif();});
+  document.addEventListener("click",e=>{if(!panel.hidden&&e.target.isConnected&&!e.target.closest("#notif-panel,#notif-btn,#toast"))closeNotif();});
+  panel.addEventListener("focusout",e=>{const to=e.relatedTarget;if(to&&!panel.hidden&&!to.closest("#notif-panel,#notif-btn,#toast"))closeNotif();});
+  tabs.addEventListener("click",e=>{const b=e.target.closest("[data-notif-tab]");if(!b)return;notifTab=b.dataset.notifTab;
+    tabs.querySelectorAll("[data-notif-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.getElementById("notif-list").scrollTop=0;renderNotif();});
+  allBtn.addEventListener("click",()=>{const {needs,alerts}=notifItems(),items=[...needs,...alerts].filter(n=>!n.read);
+    if(items.length&&markNotifs(items,true,plural(items.length,"item","items")+" marked as read"))(panel.querySelector(".notif-item")||panel).focus({preventScroll:true});});
+  const act=(what,el)=>{
+    const row=el.closest("[data-nid]"),n=row&&notifFind(row.dataset.nid);
+    if(row&&!n)return renderNotif();
+    if(what==="open")return openNotif(n);
+    if(what==="more"){notifOpenRow=notifOpenRow===n.id?"":n.id;renderNotif();
+      const acts=panel.querySelector(".nt-acts");if(acts)acts.scrollIntoView({block:"nearest"});return;}
+    if(row)notifOpenRow="";
+    if(what==="read")return markNotifs([n],!n.read,n.chat?"Marked as read":"");
+    if(what==="snooze")return snoozeNotif(n);
+    if(what==="hide")return hideNotif(n);
+    if(what==="all"){notifShown[el.dataset.key]=(notifShown[el.dataset.key]||40)+40;return renderNotif();}
+    if(what==="wake"){const st=notifState();patchNotifState(Object.fromEntries(Object.entries(st).filter(([,v])=>v.snooze).map(([id,v])=>[id,{snooze:0}])));notifChanged();return (panel.querySelector(".notif-item")||panel).focus();}
+    if(what==="ask")return enableNotifications();
+    if(what==="noask"){patchNotifState({ask:{hide:1}});return renderNotif();}
+    if(what==="prefs"){closeNotif();openSection("settings");return showFound(document.getElementById("notifications-anchor"));}
+    if(what==="go"){closeNotif();openSection(el.dataset.go);}
+  };
+  panel.addEventListener("click",e=>{const b=e.target.closest("[data-nt]");if(b)act(b.dataset.nt,b);});
+  document.addEventListener("keydown",e=>{
+    if(panel.hidden)return;
+    if(e.key==="Escape"&&!document.querySelector("dialog[open]")){e.preventDefault();e.stopPropagation();
+      const row=notifOpenRow&&panel.contains(document.activeElement);if(row){const id=notifOpenRow;notifOpenRow="";renderNotif();
+        [...panel.querySelectorAll("[data-nid]")].find(r=>r.dataset.nid===id)?.querySelector(".nt-more").focus();return;}
+      return closeNotif(true);}
+    if(!panel.contains(document.activeElement)||e.altKey||e.ctrlKey||e.metaKey)return;
+    const items=[...panel.querySelectorAll(".notif-item")],here=document.activeElement.closest("[data-nid]"),i=here?items.indexOf(here.querySelector(".notif-item")):-1;
+    const to={ArrowDown:Math.min(i+1,items.length-1),ArrowUp:Math.max(i-1,0),Home:0,End:items.length-1}[e.key];
+    if(to!==undefined&&items[to]){e.preventDefault();items[to].focus();}
+    else if(e.key==="Delete"&&here){e.preventDefault();act("hide",here.firstElementChild);}
+  },true);
+})();
+
+/* The same data open in two tabs: a change made in the other one is taken over here at once, so no tab shows
+   old data or saves it over newer data. Rows keep their object, so work in progress on one stays connected. */
+function mergeRows(cur,next){const old=new Map(cur.filter(x=>x&&x.id!==undefined).map(x=>[x.id,x]));
+  const rows=next.map(n=>{const o=old.get(n.id);if(!o)return n;Object.keys(o).forEach(k=>{if(!(k in n))delete o[k];});return Object.assign(o,n);});
+  cur.length=0;rows.forEach(r=>cur.push(r));}
+function mergeMap(cur,next){Object.keys(cur).forEach(k=>delete cur[k]);Object.assign(cur,next);}
+const TAB_DATA={
+  "sm-posts":v=>mergeRows(posts,sanitizePosts(v)),"sm-inbox":v=>mergeRows(inbox,sanitizeInbox(v)),"sm-outreach":v=>mergeRows(outreach,sanitizeOutreach(v)),
+  "sm-stats":v=>mergeRows(stats,sanitizeStats(v)),"sm-bio":v=>mergeRows(bio,sanitizeBio(v)),"sm-custom":v=>mergeRows(customItems,sanitizeCustom(v)),"sm-media":v=>mergeRows(mediaLinks,sanitizeMedia(v)),
+  "sm-notes":v=>mergeMap(notes,sanitizeNotes(v)),"sm-connected":v=>mergeMap(connected,sanitizeConnected(v)),
+  "sm-assignees":v=>{members=sanitizeMembers(v);renderEmployees();},
+  "sm-competitors":v=>{competitors=(Array.isArray(v)?v:[]).filter(x=>x&&String(x.name||"").trim());},
+  "sm-accounts-list":v=>{const rows=(Array.isArray(v)?v:[]).filter(a=>a&&typeof a.name==="string"&&typeof a.user==="string"&&resolvePlatform(basePlatform(a.name)));
+    if(rows.length){PLATFORMS.splice(0,PLATFORMS.length,...rows.slice(0,100).map(a=>({name:a.name,user:a.user,url:safeUrl(a.url)||"",color:/^#[0-9a-f]{6}$/i.test(a.color||"")?a.color:"#888"})));refreshAccountDropdowns();}},
+  "sm-contacts":()=>{window.OmniContacts?.load?.();},
+  "sm-wa-local-threads":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-thread-meta":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-saved-replies":()=>{window.OmniWhatsAppInbox?.refresh?.();},
+  "sm-sites":()=>{if(currentSection!=="sites")window.OmniSites?.load?.();},"sm-campaigns":()=>{if(currentSection!=="campaigns")window.OmniCampaigns?.load?.();}
+};
+let tabTimer=0,lastTyped=0;
+document.addEventListener("input",()=>{lastTyped=Date.now();},true);
+/* Draws the open page again and gives back what was typed. Sites and Campaigns guard their own open forms. */
+function refreshSection(){
+  clearTimeout(tabTimer);
+  if(Date.now()-lastTyped<2000||document.querySelector("dialog[open]")){tabTimer=setTimeout(refreshSection,2000);return;}
+  if(currentSection==="sites"||currentSection==="campaigns")return renderNavCounts();
+  const sec=document.querySelector(".section.active"),act=document.activeElement,held=act&&sec&&sec.contains(act)&&act.id?act:null,caret=held&&typeof held.selectionStart==="number"?held.selectionStart:null;
+  const typed=sec?[...sec.querySelectorAll("textarea[id],input[id]:not([type=file],[type=checkbox],[type=radio])")].filter(f=>f.value!==f.defaultValue).map(f=>[f,f.value]):[];
+  /* A reply in progress keeps its chat open, a newer message must not take its place */
+  if(!inboxIsMobile())typed.forEach(([f])=>{if(f.dataset.chatId&&Object.hasOwn(inboxOpen,f.dataset.chatKind))inboxOpen[f.dataset.chatKind]=Number(f.dataset.chatId);});
+  renderAll();
+  typed.forEach(([f,v])=>{const n=document.getElementById(f.id);if(n&&n!==f&&!n.value&&(n.dataset.chatId||"")===(f.dataset.chatId||""))n.value=v;});
+  if(held&&!held.isConnected){const n=document.getElementById(held.id);if(n){n.focus({preventScroll:true});if(caret!==null)try{n.setSelectionRange(caret,caret);}catch(e){}}}
+}
+window.addEventListener("storage",e=>{
+  if(e.storageArea!==localStorage||e.key!==null&&(!e.key.startsWith("sm-")||e.key.endsWith("-tmp")))return;
+  const keys=e.key===null?Object.keys(TAB_DATA):[e.key];
+  if(keys.some(k=>TAB_DATA[k])){
+    keys.forEach(k=>{try{TAB_DATA[k](store.get(k,null));}catch(err){}});
+    /* These pages write their own number in the side bar when they open */
+    [["sm-contacts","nav-contacts"],["sm-sites","nav-sites"],["sm-campaigns","nav-campaigns"]].forEach(([k,id])=>{if(!keys.includes(k))return;
+      const el=document.getElementById(id),v=store.get(k,[]);if(el)el.textContent=Array.isArray(v)&&v.length?String(v.length):"";});
+    renderNavCounts();clearTimeout(tabTimer);tabTimer=setTimeout(refreshSection,120);
+  }else if(e.key==="sm-prefs"||e.key==="sm-notif-state"){paintNotifBadge();paintNotifyState();}
+  else if(e.key==="sm-theme"&&/^(light|dark)$/.test(e.newValue||"")&&document.documentElement.dataset.theme!==e.newValue){document.documentElement.dataset.theme=e.newValue;paintTheme();}
+});
 (function(){
   const btn=document.getElementById("profile-btn"),pop=document.getElementById("profile-pop");if(!btn||!pop)return;
-  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Backend login</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
+  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Server login</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
   const initials=n=>(n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"Me").toUpperCase();
   function paint(){const name=store.get("sm-profile-name","")||"";
     document.getElementById("pp-name").textContent=name||"Add your name";
@@ -6174,30 +9009,12 @@ document.getElementById("notif-allread")?.addEventListener("click",()=>{
     if(k==="rename"){const v=await askPrompt("Your name, shown on your profile.",store.get("sm-profile-name","")||"");
       if(v===null||v===undefined)return;const t=String(v).trim().slice(0,60);store.set("sm-profile-name",t);paint();toast(t?"Name saved":"Name cleared");return;}
     if(k==="shortcuts"){shortcutsDlg.showModal();return;}
-    if(k==="backend"){openSection("settings");setTimeout(()=>document.getElementById("backend-anchor")?.scrollIntoView({block:"start"}),60);return;}
+    if(k==="backend"){openSection("settings/login");return;}
     openSection(k);});
   document.addEventListener("sm-profile-change",paint);
   paint();})();
-/* AI assistant (local preview): jawab asal queue/inbox/follow-up data se,
-   live AI ka dawa nahi — backend AI key lagne par wahi jagah live hogi. */
-function aiAnswer(q){
-  const ready=posts.filter(p=>p.status==="ready"),due=outreach.filter(isDue),
-        fresh=inbox.filter(x=>x.status==="new"),draft=posts.filter(p=>p.status==="draft");
-  const t=String(q||"").toLowerCase();
-  if(t.includes("caption")||t.includes("idea"))
-    return "Caption angles from your ready posts: "+(ready.length?ready.slice(0,3).map(p=>p.platform+" — "+sliceChars(effectiveVariant(p),60)).join(" · "):"no ready post yet. Write one in Write a post and I will build angles from it.")+" Open Write a post to draft with the character counter and preview.";
-  if(t.includes("plan"))
-    return "Today: "+plural(ready.length,"ready post","ready posts")+" to publish, "+plural(due.length,"follow-up","follow-ups")+" due, "+plural(fresh.length,"new reply","new replies")+" in the inbox, "+plural(draft.length,"draft","drafts")+" waiting. Start with follow-ups, then publish the ready post at its suggested time.";
-  if(t.includes("follow"))
-    return due.length?plural(due.length,"follow-up","follow-ups")+" due: "+due.slice(0,5).map(o=>o.brand+" (DM "+o.date+")").join(", ")+". Follow up on day 3, then day 7, then close the thread.":"No follow-up is due right now. New brand DMs get a follow-up on day 3 and day 7.";
-  if(t.includes("queue")||t.includes("post"))
-    return "Queue: "+plural(ready.length,"ready post","ready posts")+", "+plural(draft.length,"draft","drafts")+", "+plural(posts.filter(p=>p.status==="review").length,"post in review","posts in review")+". "+(ready.length?"Next ready: "+ready[0].platform+" — "+sliceChars(effectiveVariant(ready[0]),70):"Nothing is marked Ready yet.");
-  if(t.includes("inbox")||t.includes("repl"))
-    return fresh.length?plural(fresh.length,"new reply","new replies")+" waiting. First: "+(fresh[0].sender||fresh[0].platform)+" — "+sliceChars(fresh[0].message,80):"Inbox is clear. No new reply is waiting.";
-  if(t.includes("connect")||t.includes("account"))
-    return "Accounts: "+PLATFORMS.length+" preset handles are listed under My accounts. Connected accounts are confirmed only in Connect accounts after the backend confirms with the platform.";
-  return "Due today: "+plural(ready.length,"ready post","ready posts")+", "+plural(due.length,"brand follow-up","brand follow-ups")+" (day 3 / day 7), and "+plural(fresh.length,"new inbox reply","new inbox replies")+". "+(due.length?"First follow-up: "+due[0].brand+".":"No follow-up is due right now.");
-}
+/* The answers live in assistant-answers.js: exact numbers from this browser's data, help, and caption drafts. */
+function aiAnswer(q){return window.OmniAnswers?window.OmniAnswers.plain(q):"The answers did not load. Refresh the page and ask again.";}
 function askAI(q){
   const out=document.getElementById("ai-answer");if(!out)return;
   out.textContent=aiAnswer(q);
@@ -6206,67 +9023,140 @@ document.getElementById("ai-ask")?.addEventListener("click",()=>askAI(document.g
 document.getElementById("ai-input")?.addEventListener("keydown",e=>{if(e.key==="Enter")askAI(e.target.value);});
 document.querySelectorAll("[data-ai-q]").forEach(b=>b.addEventListener("click",()=>{
   const inp=document.getElementById("ai-input");if(inp)inp.value=b.dataset.aiQ;askAI(b.dataset.aiQ);}));
-/* AI Assistant proper chat screen (2026-12-19, Asad: GHL/ChatGPT jaisa
-   alag feature). History is device par localStorage mein, jawab asal
-   queue/follow-up/inbox data se local preview — live AI backend key par. */
-let aiChats=(()=>{try{const v=JSON.parse(localStorage.getItem("sm-ai-chats")||"[]");
-  return Array.isArray(v)?v.filter(c=>c&&Array.isArray(c.msgs)):[];}catch(e){return[];}})();
+/* AI assistant page: chats are kept in this browser and are part of the backup. */
+const CHAT_MAX=30,CHAT_MSGS=200;
+function loadAiChats(){const v=store.get("sm-ai-chats",[]);return Array.isArray(v)?v.filter(c=>c&&typeof c==="object"&&Array.isArray(c.msgs)).map(c=>({...c,id:numId(c.id)||uid(),msgs:c.msgs.filter(m=>m&&typeof m==="object"&&!m.wait)})):[];}
+let aiChats=loadAiChats();
 let aiChatId=aiChats.length?aiChats[0].id:null;
-function saveAiChats(){try{localStorage.setItem("sm-ai-chats",JSON.stringify(aiChats.slice(0,30)));}catch(e){}}
+function saveAiChats(){return store.set("sm-ai-chats",aiChats.slice(0,CHAT_MAX).map(c=>({...c,msgs:c.msgs.filter(m=>!m.wait).slice(-CHAT_MSGS)})));}
+function reloadAiChats(){aiChats=loadAiChats();aiChatId=aiChats.length?aiChats[0].id:null;renderAssistant();}
 function currentChat(){return aiChats.find(c=>c.id===aiChatId)||null;}
+function chatMsgHTML(m,i){
+  if(m.role==="user")return `<div class="chat-msg user"><span class="sup sup-ava" aria-hidden="true">You</span><div class="chat-bubble">${esc(m.text)}</div></div>`;
+  const rows=Array.isArray(m.rows)?m.rows:[],links=Array.isArray(m.links)?m.links:[],asks=Array.isArray(m.asks)?m.asks:[],c=m.cap&&typeof m.cap==="object"?m.cap:null;
+  const row=(r,k)=>{const tx=`<b>${esc(r.t)}</b>${r.s?`<span>${esc(r.s)}</span>`:""}`;
+    return r.go?`<button type="button" class="as-row" data-as-row="${i}:${k}">${tx}</button>`:`<div class="as-row">${tx}</div>`;};
+  const by=m.by||(c&&c.by),about=c?[c.platform,c.lang==="ur"?"Roman Urdu":"English"].filter(Boolean).join(" · "):"";
+  return `<div class="chat-msg ai${m.wait?" wait":""}"><span class="sup sup-ava" aria-hidden="true">AI</span><div class="chat-bubble">
+    <p class="as-text">${esc(m.text)}</p>
+    ${rows.length?`<div class="as-rows">${rows.map(row).join("")}</div>`:""}
+    ${c?`<div class="as-cap"><label class="flabel" for="as-cap-${i}">Caption draft${about?" · "+esc(about):""}</label><textarea id="as-cap-${i}" data-as-cap="${i}" rows="6" spellcheck="true">${esc(c.text)}</textarea>
+      ${c.note?`<p class="as-by">${esc(c.note)}</p>`:""}
+      <div class="as-acts"><button type="button" class="btn" data-as-use="${i}">Use in a post</button><button type="button" class="ghost" data-as-again="${i}">Another version</button><button type="button" class="ghost" data-as-copy="${i}">Copy</button></div></div>`:""}
+    ${links.length?`<div class="as-acts">${links.map((l,k)=>`<button type="button" class="${k?"ghost":"btn"}" data-as-link="${i}:${k}">${esc(l.l)}</button>`).join("")}</div>`:""}
+    ${asks.length?`<div class="as-asks">${asks.map((a,k)=>`<button type="button" class="chipbtn" data-as-ask="${i}:${k}">${esc(a)}</button>`).join("")}</div>`:""}
+    ${by?`<p class="as-by">Written by ${esc(by)} on this computer. Check it before you use it.</p>`:c?'<p class="as-by">Built from writing patterns, not by an AI model.</p>':""}
+  </div></div>`;
+}
 function renderAssistant(){
   try{void aiChats;}catch(e){return;} /* hash se seedha khule to init ke baad render hoga */
   const hist=document.getElementById("chat-history"),box=document.getElementById("chat-messages");
   if(!hist||!box)return;
   hist.innerHTML=aiChats.length?aiChats.map(c=>
     `<div class="chat-hist-item${c.id===aiChatId?" active":""}" role="listitem">
-       <button type="button" class="chat-hist-open" data-chat-open="${numId(c.id)}">${esc(c.title||"New chat")}</button>
-       <button type="button" class="chat-hist-del" data-chat-del="${numId(c.id)}" aria-label="Delete chat ${esc(c.title||"")}">×</button>
+       <button type="button" class="chat-hist-open" data-chat-open="${numId(c.id)}"${c.id===aiChatId?' aria-current="true"':""}>${esc(c.title||"New chat")}</button>
+       <button type="button" class="chat-hist-del chat-hist-name" data-chat-name="${numId(c.id)}" title="Rename" aria-label="Rename chat ${esc(c.title||"")}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg></button>
+       <button type="button" class="chat-hist-del" data-chat-del="${numId(c.id)}" title="Delete" aria-label="Delete chat ${esc(c.title||"")}">×</button>
      </div>`).join("")
     :'<div class="chat-hist-empty">No chats yet. Ask your first question.</div>';
-  hist.querySelectorAll("[data-chat-open]").forEach(b=>b.addEventListener("click",()=>{
-    aiChatId=+b.dataset.chatOpen;renderAssistant();}));
-  hist.querySelectorAll("[data-chat-del]").forEach(b=>b.addEventListener("click",()=>{
-    aiChats=aiChats.filter(c=>c.id!==+b.dataset.chatDel);
-    if(aiChatId===+b.dataset.chatDel)aiChatId=aiChats.length?aiChats[0].id:null;
-    saveAiChats();renderAssistant();}));
-  const chat=currentChat();
-  box.innerHTML=chat&&chat.msgs.length?chat.msgs.map(m=>
-    `<div class="chat-msg ${m.role==="user"?"user":"ai"}">
-       <span class="sup sup-ava" aria-hidden="true">${m.role==="user"?"You":"AI"}</span>
-       <div class="chat-bubble">${esc(m.text)}</div>
-     </div>`).join("")
+  const chat=currentChat(),busy=!!(chat&&chat.msgs.length);
+  box.innerHTML=busy?chat.msgs.map(chatMsgHTML).join("")
     :`<div class="chat-empty"><span class="sup sup-ava" aria-hidden="true">AI</span>
        <b>How can I help with today's work?</b>
-       <span>Ready posts, follow-ups or caption ideas.</span>
+       <span>Ask about your posts, followers and messages, get a caption, or ask how something works.</span>
        <span class="chat-plat-row" aria-hidden="true">${["Instagram","Facebook","LinkedIn","YouTube","TikTok"].map(n=>platChip(n)).join("")}</span></div>`;
+  document.querySelector("#s-assistant .chat-main")?.classList.toggle("has-chat",busy);
+  const model=window.OmniAnswers?.modelName?.()||"",note=document.querySelector("#s-assistant .chat-note");
+  if(note)note.textContent="Answers come from your work on this device. "+(model?"Captions are written by "+model+" on this computer.":"Captions are built from writing patterns, not by an AI model.");
+  box.querySelectorAll("textarea").forEach(growField);
   box.scrollTop=box.scrollHeight;
 }
-function sendChat(q){
-  const text=String(q||"").trim();if(!text)return;
+function growField(t){t.style.setProperty("height","auto");t.style.setProperty("height",Math.min(t.scrollHeight+2,t.id==="chat-input"?160:420)+"px");}
+/* On a phone the page scrolls, not the message list, so the new answer is brought into view. */
+function showLastMsg(){const box=document.getElementById("chat-messages"),last=box&&box.lastElementChild;
+  if(last&&box.scrollHeight<=box.clientHeight+2){const q=last.previousElementSibling||last;q.scrollIntoView({block:"start",behavior:"instant"});}}
+function lastCaption(chat){for(let i=chat.msgs.length-1;i>=0;i--)if(chat.msgs[i].cap)return chat.msgs[i].cap;return null;}
+async function addAnswer(chat,reply,ask){
+  const live=window.OmniAnswers?.modelName?.();
+  if(!live||!(reply.cap||reply.miss)){chat.msgs.push({role:"ai",...reply});return;}
+  const wait={role:"ai",text:"Writing with "+live+" on this computer. This can take a while.",wait:true};
+  chat.msgs.push(wait);renderAssistant();showLastMsg();
+  const r=reply.cap?await window.OmniAnswers.modelCaption(reply.cap):await window.OmniAnswers.modelAnswer(ask);
+  const at=chat.msgs.indexOf(wait),done=!r?{...reply,text:reply.cap?live+" did not answer, so this draft is built from writing patterns.":reply.text}
+    :reply.cap?{...reply,cap:{...reply.cap,text:r.text,note:"",by:r.by}}:{text:r.text,by:r.by};
+  if(at>=0)chat.msgs[at]={role:"ai",...done};
+}
+async function sendChat(q){
+  const text=String(q||"").trim().slice(0,4000);if(!text)return;
   let chat=currentChat();
   if(!chat){chat={id:Date.now(),title:sliceChars(text,42),msgs:[]};aiChats.unshift(chat);aiChatId=chat.id;}
-  if(!chat.msgs.length)chat.title=sliceChars(text,42);
+  if(!chat.msgs.length&&!chat.named)chat.title=sliceChars(text,42);
+  const last=lastCaption(chat);
   chat.msgs.push({role:"user",text});
-  chat.msgs.push({role:"ai",text:aiAnswer(text)});
-  aiChats=[chat,...aiChats.filter(c=>c.id!==chat.id)];
-  saveAiChats();renderAssistant();
-  const inp=document.getElementById("chat-input");if(inp){inp.value="";inp.focus();}
+  aiChats=[chat,...aiChats.filter(c=>c.id!==chat.id)].slice(0,CHAT_MAX);
+  const inp=document.getElementById("chat-input");if(inp){inp.value="";growField(inp);}
+  await addAnswer(chat,window.OmniAnswers?window.OmniAnswers.answer(text,{last}):{text:aiAnswer(text)},text);
+  saveAiChats();renderAssistant();showLastMsg();
+  if(inp&&!matchMedia("(pointer: coarse)").matches)inp.focus({preventScroll:true});
 }
-document.getElementById("chat-send")?.addEventListener("click",()=>
-  sendChat(document.getElementById("chat-input")?.value));
-document.getElementById("chat-input")?.addEventListener("keydown",e=>{
-  if(e.key==="Enter")sendChat(e.target.value);});
-document.getElementById("chat-new")?.addEventListener("click",()=>{
-  aiChatId=null;renderAssistant();document.getElementById("chat-input")?.focus();});
-document.querySelectorAll("[data-chat-q]").forEach(b=>b.addEventListener("click",()=>sendChat(b.dataset.chatQ)));
+/* Puts a draft into Write a post. A draft or an edit that is already open there is only replaced after a yes. */
+async function useInPost(d,msg){
+  if(editId){if(!(await askConfirm("You are editing a post. Stop editing it and start a new one with this text?",{okLabel:"Start new"})))return false;await cancelEdit();}
+  if(draftHasContent(collectComposerDraft())&&!(await askConfirm("Write a post already has a draft. Replace it with this one?",{okLabel:"Replace"}))){openSection("composer");return false;}
+  applyComposerDraft({text:d.text,platform:LIMITS[d.platform]?d.platform:document.getElementById("p-platform").value,type:d.type||"post"});
+  if(window.__renderCross)window.__renderCross();
+  openSection("composer");saveComposerDraft();
+  const t=document.getElementById("p-text");t.focus({preventScroll:true});t.setSelectionRange(0,0);
+  toast(msg||"Added to Write a post. Check it, then add it to the queue");return true;
+}
+(function chatWire(){
+  const old=document.getElementById("chat-input"),box=document.getElementById("chat-messages"),hist=document.getElementById("chat-history");if(!old||!box||!hist)return;
+  let inp=old;
+  if(old.tagName!=="TEXTAREA"){inp=document.createElement("textarea");inp.id="chat-input";inp.rows=1;inp.maxLength=4000;
+    inp.placeholder=innerWidth<=760?"Ask, or get a caption":"Ask about your work, or ask for a caption";inp.setAttribute("aria-label","Message the AI assistant");inp.setAttribute("enterkeyhint","send");old.replaceWith(inp);}
+  inp.addEventListener("input",()=>growField(inp));
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendChat(inp.value);}});
+  document.getElementById("chat-send")?.addEventListener("click",()=>{if(inp.value.trim())sendChat(inp.value);else inp.focus();});
+  document.getElementById("chat-new")?.addEventListener("click",()=>{aiChatId=null;renderAssistant();inp.focus();});
+  const sug=document.getElementById("chat-suggest");
+  if(sug)sug.insertAdjacentHTML("beforeend",["Who is waiting for a reply?","How many followers do I have?"].map(q=>`<button type="button" class="chipbtn" data-chat-q="${esc(q)}">${esc(q)}</button>`).join(""));
+  sug?.addEventListener("click",e=>{const b=e.target.closest("[data-chat-q]");if(b)sendChat(b.dataset.chatQ);});
+  hist.addEventListener("click",async e=>{
+    const open=e.target.closest("[data-chat-open]"),del=e.target.closest("[data-chat-del]"),name=e.target.closest("[data-chat-name]");
+    if(open){aiChatId=+open.dataset.chatOpen;renderAssistant();return;}
+    if(name){const c=aiChats.find(x=>x.id===+name.dataset.chatName);if(!c)return;
+      const v=await askPrompt("Name of this chat.",c.title||"");if(v===null||v===undefined||!String(v).trim())return;
+      c.title=sliceChars(String(v).trim(),60);c.named=true;if(saveAiChats())toast("Chat renamed");renderAssistant();return;}
+    if(del){const id=+del.dataset.chatDel,at=aiChats.findIndex(x=>x.id===id);if(at<0)return;
+      const gone=aiChats[at],was=aiChatId;aiChats.splice(at,1);if(aiChatId===id)aiChatId=aiChats.length?aiChats[0].id:null;
+      saveAiChats();renderAssistant();
+      toast("Chat deleted",()=>{if(!aiChats.some(x=>x.id===id))aiChats.splice(Math.min(at,aiChats.length),0,gone);aiChatId=was;saveAiChats();renderAssistant();});}
+  });
+  const at=(el,k)=>{const [i,j]=el.dataset[k].split(":").map(Number),m=currentChat()?.msgs[i];return {m,i,j};};
+  box.addEventListener("click",async e=>{
+    const b=e.target.closest("button");if(!b)return;const chat=currentChat();if(!chat)return;
+    if(b.dataset.asRow){const x=at(b,"asRow");window.OmniAnswers?.open(x.m?.rows?.[x.j]?.go);}
+    else if(b.dataset.asLink){const x=at(b,"asLink");window.OmniAnswers?.open(x.m?.links?.[x.j]?.go);}
+    else if(b.dataset.asAsk){const x=at(b,"asAsk");sendChat(x.m?.asks?.[x.j]);}
+    else if(b.dataset.asCopy){copyText(at(b,"asCopy").m.cap.text,"Caption copied");}
+    else if(b.dataset.asUse){const c=at(b,"asUse").m.cap;useInPost({text:c.text,platform:c.platform});}
+    else if(b.dataset.asAgain){const c=at(b,"asAgain").m.cap,spec={...c,n:(c.n|0)+1};["text","note","by"].forEach(k=>delete spec[k]);
+      await addAnswer(chat,window.OmniAnswers.captionReply(spec,"Another version of the same caption."),"");saveAiChats();renderAssistant();showLastMsg();}
+  });
+  let t=0;
+  box.addEventListener("input",e=>{const a=e.target.closest("[data-as-cap]");if(!a)return;const m=currentChat()?.msgs[+a.dataset.asCap];
+    if(m&&m.cap){m.cap.text=a.value.slice(0,8000);growField(a);clearTimeout(t);t=setTimeout(saveAiChats,400);}});
+})();
 renderAssistant();
+document.addEventListener("DOMContentLoaded",()=>renderAssistant()); /* once more when the answers file is there, for the line under the box */
 
 cmdInput.addEventListener("input",()=>{cmdActive=0;renderCmd();});
 cmdInput.addEventListener("keydown",e=>{
   if(e.key==="ArrowDown"){e.preventDefault();cmdActive=Math.min(cmdActive+1,cmdItems.length-1);renderCmd();}
   else if(e.key==="ArrowUp"){e.preventDefault();cmdActive=Math.max(cmdActive-1,0);renderCmd();}
-  else if(e.key==="Enter"){e.preventDefault();runCmd(cmdActive);}
+  else if(e.key==="Enter"&&!e.isComposing){e.preventDefault();runCmd(cmdActive);}
+  else if(e.key==="Escape"){e.preventDefault();cmdDlg.close();} /* a search field would only clear its text */
+  else if((e.key==="Home"||e.key==="End")&&e.ctrlKey){e.preventDefault();cmdActive=e.key==="Home"?0:cmdItems.length-1;renderCmd();}
 });
 cmdDlg.addEventListener("click",e=>{if(e.target===cmdDlg)cmdDlg.close();});
 document.addEventListener("keydown",e=>{
@@ -6294,7 +9184,7 @@ async function openShareView(){
     const p=d.post||{};
     document.getElementById("share-body").innerHTML=
       `<div class="pv-card"><div class="meta"><span>${esc(p.platform||"")}${p.account?" — "+esc(p.account):""}</span>`
-      +`<span>${esc(p.date||"")}${p.time?" "+esc(p.time):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span></div>` /* Cycle 15 (409) */
+      +`<span>${esc(p.date||"")}${p.time?" "+esc(clockText(p.time)):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span></div>` /* Cycle 15 (409) */
       +`<div class="text">${esc(p.text||"")}</div>`
       +(p.comment?`<div class="desc mt2">First comment: ${esc(p.comment)}</div>`:"")
       +(safeUrl(p.media)?`<div class="desc mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:"")
@@ -6335,8 +9225,11 @@ async function sendShareDecision(decision){
   }catch(e){toast(e.message);}
   finally{shareSending=false;shareBtns.forEach(b=>b.disabled=false);}
 }
-renderOnboard();checkNotifications(false);openShareView();
-setInterval(()=>{if(!document.hidden)checkNotifications(false);},3600000); /* Cycle 15 (421): page khula rahe to due ki khabar bhi ati hai, din mein aik dafa */
+renderOnboard();paintNotifyState();checkNotifications();openShareView();
+/* Every minute, also when the tab is in the background: that is when a reminder is useful. */
+let clockDay=karachiDate();
+setInterval(()=>{renderNavCounts();checkNotifications();
+  if(clockDay!==karachiDate()){clockDay=karachiDate();refreshSection();}},60000); /* Cycle 15 (421): page khula rahe to due ki khabar bhi ati hai */
 
 /* Cycle 8 (82): inline onclick khatam. Saaray handler data-act se
    aik hi jagah chaltay hain, CSP mein unsafe-inline nahi hai.
@@ -6348,8 +9241,8 @@ function closeAndOpen(id,section){closeDialog(id);openSection(section);}
 function goInbox(){openSection("inbox");}
 function goSettings(){openSection("settings");}
 /* Opens Settings; with true it also focuses the first backend sign-in field. Used by the WhatsApp inbox sign-in prompt. */
-function openSettings(focusSignIn=false){openSection("settings");
-  if(focusSignIn===true)requestAnimationFrame(()=>{const input=document.getElementById("be-url");
+function openSettings(focusSignIn=false){openSection(focusSignIn===true?"settings/login":"settings");
+  if(focusSignIn===true)requestAnimationFrame(()=>{const input=["be-url","be-email","be-pass"].map(id=>document.getElementById(id)).find((x,i)=>x&&(i===2||!x.value));
     if(input&&input.getClientRects().length){input.scrollIntoView({block:"center",behavior:"instant"});input.focus({preventScroll:true});}});}
 function closeAndInbox(id){closeDialog(id);goInbox();}
 function closeAndCmd(id){closeDialog(id);openCmd();}
@@ -6358,18 +9251,66 @@ function toggleAllTimes(){showAllTimes=!showAllTimes;renderBestTimes();}
 function toggleAllPlatforms(){showAllPlatforms=!showAllPlatforms;renderPlatformChips();}
 function rememberPrev(el){el.dataset.prev=el.value;}
 
-// Competitors + WhatsApp (idea match, 2026-12-19): top 5 first, mixed below; WhatsApp premium separate.
-let competitors=(()=>{const v=store.get("sm-competitors",[]);return Array.isArray(v)?v.filter(x=>x&&typeof x==="object"&&String(x.name||"").trim()).slice(0,100).map(x=>({id:numId(x.id)||uid(),name:String(x.name).slice(0,120),handle:String(x.handle||"").slice(0,120),platform:String(x.platform||"").slice(0,60)})):[];})();
-function saveCompetitors(){store.set("sm-competitors",competitors);renderNavCounts();}
+/* Competitors: who to watch, their numbers by date, what works for them. All of it is typed in by the user; nothing is read from the platforms. */
+const COMP_FORMATS=["Reel or short","Carousel","Photo","Video","Text"];
+function cleanCompetitor(x){
+  const num=v=>{const n=v===""||v===null||v===undefined?NaN:Math.round(Number(v));return Number.isFinite(n)&&n>=0&&n<1e11?n:null;},str=(v,n)=>String(v??"").slice(0,n);
+  const c={...x,id:numId(x.id)||uid(),name:str(x.name,120),handle:str(x.handle,120),platform:str(x.platform,60),url:safeUrl(x.url)||"",note:str(x.note??x.topHookNote,1000)};
+  c.log=(Array.isArray(x.log)?x.log:[]).filter(r=>r&&validDate(r.date)&&num(r.followers)!==null).map(r=>({date:r.date,followers:num(r.followers),posts:num(r.posts)})).sort((a,b)=>a.date<b.date?-1:1).slice(-200);
+  const seen=str(x.checkedAt,10);if(!c.log.length&&num(x.followers)&&validDate(seen))c.log=[{date:seen,followers:num(x.followers),posts:null}]; /* older records hold one number on the competitor itself */
+  c.ideas=(Array.isArray(x.ideas)?x.ideas:[]).filter(r=>r&&String(r.text||"").trim()).map(r=>({id:numId(r.id)||uid(),text:str(r.text,300),why:str(r.why,300),format:COMP_FORMATS.includes(r.format)?r.format:COMP_FORMATS[0],url:safeUrl(r.url)||"",date:validDate(r.date)?r.date:""})).slice(-60);
+  return c;
+}
+function loadCompetitors(){const v=store.get("sm-competitors",[]);return Array.isArray(v)?v.filter(x=>x&&typeof x==="object"&&String(x.name||"").trim()).slice(0,200).map(cleanCompetitor):[];}
+let competitors=loadCompetitors();
+function saveCompetitors(){const ok=store.set("sm-competitors",competitors);renderNavCounts();return ok;}
+function reloadCompetitors(){competitors=loadCompetitors();renderCompetitors();}
+const compById=id=>competitors.find(c=>numId(c.id)===numId(id));
+/* A sample record is one the sample data added. Once the user changes it, it gets an id of its own and is theirs. */
+function compIsSample(c){const m=store.get("sm-demo",null);return Array.isArray(m?.ids?.["sm-competitors"])&&m.ids["sm-competitors"].map(String).includes(String(c.id));}
+const compUrl=c=>c.url||profileUrl({name:c.platform,user:c.handle,url:""});
+const compDay=d=>new Date(d+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
+/* The user's own largest account on the same platform, from Analytics. Sample numbers are never compared. */
+function ownFollowers(platform){
+  if(stats.length===0)return null;const side=p=>/^(LinkedIn|Facebook)/.exec(p)?.[0]||p;
+  return anGroups().filter(g=>side(g.platform)===side(platform)).map(g=>({name:g.account||g.platform,n:Number(g.rows[g.rows.length-1].followers)||0})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n)[0]||null;
+}
+function compVersus(c,last){
+  if(!last)return "";
+  const own=ownFollowers(c.platform);
+  if(!own)return `<p class="comp-vs">Add your own ${esc(c.platform||"account")} followers in Analytics to compare. <button type="button" class="plain" data-act="compLogOwn" data-ev="click" data-args='["${escArg(c.platform)}"]'>Add them</button></p>`;
+  const diff=last.followers-own.n;
+  return `<p class="comp-vs">You: <b>${fmtNum(own.n)}</b> on ${esc(own.name)}. ${diff===0?"The same as you.":"They have "+fmtNum(Math.abs(diff))+(diff>0?" more.":" fewer.")}</p>`;
+}
+function compCard(c){
+  const id=numId(c.id),log=c.log,last=log[log.length-1],first=log[0],url=compUrl(c),grew=last&&log.length>1?last.followers-first.followers:0,posted=log.filter(r=>r.posts!==null).slice(-1)[0];
+  return `<article class="comp-card" id="comp-${id}" tabindex="-1"><header class="comp-card-head">${brandMark(c.name)}<div class="comp-card-main"><b>${esc(c.name)}</b><span class="comp-card-plat">${c.platform?platIcon(c.platform):""}<span>${esc(c.handle||c.platform||"No handle")}</span></span></div>${compIsSample(c)?'<span class="badge draft">Sample</span>':""}</header>
+   ${last?`<div class="comp-nums"><div><b>${fmtNum(last.followers)}</b><span>followers on ${esc(compDay(last.date))}</span></div>${log.length>1?`<div class="comp-trend">${anMini(log.map(r=>r.followers))}<span>${grew===0?"No change":(grew>0?"+":"-")+fmtNum(Math.abs(grew))} since ${esc(compDay(first.date))}</span></div>`:""}</div>
+     ${posted?`<p class="comp-vs">${plural(posted.posts,"post","posts")} in the week before ${esc(compDay(posted.date))}.</p>`:""}${compVersus(c,last)}`:'<p class="comp-vs">No numbers yet. Log their followers today and again next week to see the trend.</p>'}
+   ${c.note?`<p class="comp-note"><span>What works</span>${esc(c.note)}</p>`:""}
+   <footer class="comp-card-foot"><div class="acts comp-acts">
+     <button type="button" class="ghost small" data-act="openCompForm" data-ev="click" data-args='["log",${id}]'>Log numbers</button>
+     ${url?`<a class="ghost small" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the profile of ${esc(c.name)}">Open profile</a>`:`<button type="button" class="ghost small" data-act="openCompForm" data-ev="click" data-args='["edit",${id}]' aria-label="Add a profile link for ${esc(c.name)}">Add link</button>`}
+     ${kebabMenu("More for "+c.name,[["Edit","openCompForm",`["edit",${id}]`],["Save a post that worked","openCompForm",`["idea",${id}]`],["Plan a similar post","planLike",`[${id},0]`],["Remove","delCompetitor",`[${id}]`,1]])}</div></footer></article>`;
+}
 function renderCompetitors(){
   try{competitors;}catch(e){return;} /* opening the page straight at #competitors runs this before the list is loaded */
   const top=document.getElementById("comp-top"),mixed=document.getElementById("comp-mixed");if(!top||!mixed)return;
-  const card=(c,i)=>`<article class="comp-card"><header class="comp-card-head">${brandMark(c.name)}<div class="comp-card-main"><b>${esc(c.name)}</b><span class="sub">${esc(c.handle||"No handle")}</span></div><span class="comp-rank">Top ${i+1}</span></header><footer class="comp-card-foot"><span class="comp-card-plat">${c.platform?platIcon(c.platform)+" "+esc(c.platform):""}</span><button type="button" class="plain danger" data-act="delCompetitor" data-ev="click" data-args='[${numId(c.id)}]'>Remove</button></footer></article>`;
-  const add=`<button type="button" class="comp-card comp-add" data-act="focusCompetitorForm" data-ev="click"><span class="comp-add-plus" aria-hidden="true">+</span><b>Add another competitor</b><span class="sub">${competitors.length>=5?"Only your top 5 are listed here":(5-competitors.length)+" of 5 spots left"}</span></button>`;
-  top.innerHTML=competitors.slice(0,5).map(card).join("")+add;
-  mixed.innerHTML=competitors.length?competitorPostsHTML():'<div class="empty"><b>Nothing to mix yet.</b> Add a competitor above.</div>';
+  /* The user's own come first, newest on top, so a new one is always in view; samples follow. */
+  const mine=competitors.filter(c=>!compIsSample(c)).reverse(),sample=competitors.filter(compIsSample);
+  const h=top.previousElementSibling,h2=mixed.previousElementSibling,sub=document.querySelector("#s-competitors>.sub");
+  if(h&&/^H[23]$/.test(h.tagName))h.textContent="Your competitors"+(competitors.length?" ("+competitors.length+")":"");
+  if(h2&&/^H[23]$/.test(h2.tagName))h2.textContent="Posts that work for them";
+  if(sub)sub.textContent="Who you watch, how they grow and what works for them. You log the numbers yourself.";
+  top.innerHTML=competitors.length?[...mine,...sample].map(compCard).join("")+`<button type="button" class="comp-card comp-add" data-act="focusCompetitorForm" data-ev="click"><span class="comp-add-plus" aria-hidden="true">+</span><b>Add another competitor</b></button>`
+    :'<div class="empty"><b>No competitors yet.</b> Add a name, handle and platform above. Then log their followers now and then to see who grows faster.</div>';
+  mixed.innerHTML=competitorPostsHTML();
 }
-/* Sample carousel and video cards for each saved competitor. They show the layout only; real posts replace them once an account is connected. */
+/* Brings one card into view and marks it for a moment. */
+function showCompetitor(id){const el=document.getElementById("comp-"+numId(id));if(!el)return;
+  el.scrollIntoView({block:"center",behavior:"instant"});el.classList.add("as-flash");setTimeout(()=>el.classList.remove("as-flash"),1600);}
+function compLogOwn(platform){openSection("analytics");focusStatForm(platform);}
+/* Sample cards show the layout while only sample competitors are listed. They go away with the first competitor or post of the user's own. */
 var compFormat="all";
 const COMP_SAMPLE_CAROUSEL=["5 hooks that doubled saves","Before and after: one reel, three edits","The weekly content checklist","Mistakes we stopped making","Behind the scenes of a client shoot"];
 const COMP_SAMPLE_VIDEO=["30-second editing walkthrough","How we plan a month of posts","One idea, five formats","Client result in 20 seconds","Quick tips for better hooks"];
@@ -6380,28 +9321,90 @@ function brandIdx(name){let h=0;for(const ch of String(name||"?"))h=(h*33+ch.cha
 function brandMark(name,cls){const i=brandIdx(name);return `<span class="brand-mark bc${i}${cls?" "+cls:""}" aria-hidden="true"><svg viewBox="0 0 40 40" focusable="false">${BRAND_GLYPH[i]}</svg></span>`;}
 function setCompFormat(k){compFormat=["carousel","video"].includes(k)?k:"all";renderCompetitors();}
 renderCompetitors();
+function compKind(f){return f==="Carousel"?"carousel":/^(Reel|Video)/.test(f)?"video":"other";}
 function competitorPostsHTML(){
-  const cards=[];
-  competitors.slice(0,5).forEach((c,i)=>{
-    const who=esc(c.name)+(c.platform?" · "+esc(c.platform):""),slides=4+(i%4)+2,vw=COMP_VIDEO_WORD[c.platform]||"Video";
-    const body=(title)=>`<div class="comp-post-body"><b>${esc(title)}</b><span class="comp-post-by">${brandMark(c.name,"sm")}<span class="sub">${who}</span></span><span class="comp-post-foot"><span class="badge draft">Sample</span><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["composer"]'>Plan a similar post</button></span></div>`;
-    cards.push({kind:"carousel",html:`<article class="comp-post"><div class="comp-thumb bc${brandIdx(c.name)} carousel" aria-hidden="true"><span class="comp-stack"></span>${brandMark(c.name,"lg")}<span class="comp-fmt">Carousel · ${slides} slides</span></div>${body(COMP_SAMPLE_CAROUSEL[i%5])}</article>`});
-    cards.push({kind:"video",html:`<article class="comp-post"><div class="comp-thumb bc${brandIdx(c.name)} video" aria-hidden="true">${brandMark(c.name,"lg")}<span class="comp-play"></span><span class="comp-fmt">${vw} · 0:${String(18+i*7).padStart(2,"0")}</span></div>${body(COMP_SAMPLE_VIDEO[i%5])}</article>`});
-  });
+  const cards=[],real=competitors.flatMap(c=>c.ideas.map(x=>({c,x}))).sort((a,b)=>b.x.id-a.x.id),samples=!real.length&&competitors.length&&competitors.every(compIsSample);
+  if(!real.length&&!samples)return `<div class="empty"><b>No posts saved yet.</b> ${competitors.length?"When a post does well for a competitor, save what it was about. Then plan your own version of it.":"Add a competitor above first."}${competitors.length?` <button type="button" class="ghost small" data-act="openCompForm" data-ev="click" data-args='["idea",${numId(competitors[competitors.length-1].id)}]'>Save a post</button>`:""}</div>`;
+  const by=c=>`<span class="comp-post-by">${brandMark(c.name,"sm")}<span class="sub">${esc(c.name)}${c.platform?" · "+esc(c.platform):""}</span></span>`;
+  const thumb=(c,kind,label)=>`<div class="comp-thumb bc${brandIdx(c.name)} ${kind}" aria-hidden="true">${kind==="carousel"?'<span class="comp-stack"></span>':""}${brandMark(c.name,"lg")}${kind==="video"?'<span class="comp-play"></span>':""}<span class="comp-fmt">${esc(label)}</span></div>`;
+  real.forEach(({c,x})=>{const kind=compKind(x.format);
+    cards.push({kind,html:`<article class="comp-post">${thumb(c,kind,x.format)}<div class="comp-post-body"><b>${esc(x.text)}</b>${x.why?`<span class="sub comp-why">${esc(x.why)}</span>`:""}${by(c)}<span class="comp-post-foot"><button type="button" class="ghost small" data-act="planLike" data-ev="click" data-args='[${numId(c.id)},${numId(x.id)}]'>Plan a similar post</button>${x.url?`<a class="plain" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Open post</a>`:""}<button type="button" class="plain danger" data-act="delCompIdea" data-ev="click" data-args='[${numId(c.id)},${numId(x.id)}]' aria-label="Remove the saved post: ${esc(sliceChars(x.text,60))}">Remove</button></span></div></article>`});});
+  if(samples)competitors.slice(0,5).forEach((c,i)=>{const vw=COMP_VIDEO_WORD[c.platform]||"Video";
+    [["carousel",COMP_SAMPLE_CAROUSEL[i%5],"Carousel · "+(6+i%4)+" slides"],["video",COMP_SAMPLE_VIDEO[i%5],vw+" · 0:"+String(18+i*7).padStart(2,"0")]].forEach(([kind,title,label])=>
+      cards.push({kind,html:`<article class="comp-post">${thumb(c,kind,label)}<div class="comp-post-body"><b>${esc(title)}</b>${by(c)}<span class="comp-post-foot"><span class="badge draft">Sample</span><button type="button" class="ghost small" data-act="planTopic" data-ev="click" data-args='["${escArg(title)}","${escArg(c.platform)}","${kind}"]'>Plan a similar post</button></span></div></article>`}));});
   const shown=cards.filter(x=>compFormat==="all"||x.kind===compFormat);
   const chip=(k,l)=>`<button type="button" class="chipbtn" aria-pressed="${compFormat===k}" data-act="setCompFormat" data-ev="click" data-args='["${k}"]'>${l}</button>`;
-  return `<div class="comp-mixed-bar"><div class="comp-mixed-filter" role="group" aria-label="Format">${chip("all","All")}${chip("carousel","Carousels")}${chip("video","Videos")}</div><span class="sub">Sample cards show the layout. Real posts replace them once an account is connected.</span></div><div class="comp-posts">${shown.map(x=>x.html).join("")}</div>`;
+  return `<div class="comp-mixed-bar"><div class="comp-mixed-filter" role="group" aria-label="Format">${chip("all","All")}${chip("carousel","Carousels")}${chip("video","Videos")}</div><span class="sub">${samples?"Sample cards, made up to show the layout. Your own saved posts replace them.":"Posts you saved. Plan your own version, do not copy theirs."}</span></div>${shown.length?`<div class="comp-posts">${shown.map(x=>x.html).join("")}</div>`:'<div class="empty"><b>Nothing in this format.</b> Choose All to see every saved post.</div>'}`;
 }
 function addCompetitor(){
   const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
-  const name=g("comp-name");if(!name)return toast("Write the competitor name first");
-  if(competitors.some(c=>c.name.toLowerCase()===name.toLowerCase()&&c.handle.toLowerCase()===g("comp-handle").toLowerCase()))return toast("That competitor is already in your list");
-  competitors.push({id:uid(),name:name.slice(0,120),handle:g("comp-handle").slice(0,120),platform:g("comp-platform").slice(0,60)});
+  const name=g("comp-name");if(!name){document.getElementById("comp-name")?.focus();return toast("Write the competitor name first");}
+  if(competitors.length>=200)return toast("The list is full at 200. Remove one you no longer watch first");
+  const same=competitors.find(c=>c.name.toLowerCase()===name.toLowerCase()&&normHandle(c.handle)===normHandle(g("comp-handle"))&&c.platform===g("comp-platform"));
+  if(same){showCompetitor(same.id);return toast("That competitor is already in your list");}
+  const c=cleanCompetitor({id:uid(),name,handle:g("comp-handle"),platform:g("comp-platform")});competitors.push(c);
+  if(!saveCompetitors()){competitors.pop();return;}
   ["comp-name","comp-handle"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
-  saveCompetitors();renderCompetitors();toast("Competitor added: "+name);
+  renderCompetitors();showCompetitor(c.id);toast("Competitor added: "+name+". Log their followers to start the trend");
 }
 function focusCompetitorForm(){const el=document.getElementById("comp-name");if(el){el.scrollIntoView({block:"center",behavior:"smooth"});el.focus({preventScroll:true});}}
-function delCompetitor(id){competitors=competitors.filter(c=>numId(c.id)!==numId(id));saveCompetitors();renderCompetitors();}
+function delCompetitor(id){const at=competitors.findIndex(c=>numId(c.id)===numId(id));if(at<0)return;
+  const [gone]=competitors.splice(at,1);if(!saveCompetitors()){competitors.splice(at,0,gone);return;}
+  renderCompetitors();toast("Removed "+gone.name,()=>{if(!compById(gone.id))competitors.splice(Math.min(at,competitors.length),0,gone);saveCompetitors();renderCompetitors();showCompetitor(gone.id);});}
+function delCompIdea(cid,id){const c=compById(cid);if(!c)return;const at=c.ideas.findIndex(x=>x.id===numId(id));if(at<0)return;
+  const [gone]=c.ideas.splice(at,1);saveCompetitors();renderCompetitors();toast("Saved post removed",()=>{c.ideas.splice(at,0,gone);saveCompetitors();renderCompetitors();});}
+/* "Plan a similar post": an own draft on the same subject, ready to edit in Write a post. */
+function planTopic(topic,platform,kind){
+  const cap=window.OmniAnswers?.writeCaption({topic:sliceChars(topic,90),platform,lang:"en",n:0});
+  return useInPost({text:cap?cap.text:topic,platform,type:kind==="carousel"?"carousel":kind==="video"?"reel":"post"},"A draft on the same subject is in Write a post. Make it your own");
+}
+function planLike(cid,id){const c=compById(cid);if(!c)return;
+  const x=c.ideas.find(r=>r.id===numId(id))||c.ideas[c.ideas.length-1];
+  if(!x){openCompForm("idea",cid);return toast("Write what their post was about first, then plan yours");}
+  return planTopic(x.text,c.platform,compKind(x.format));}
+/* One dialog for the three forms: details, numbers by date, and a post that worked. A dialog covers the small message at the bottom, so it shows its own. */
+function openCompForm(mode,id,said){
+  const c=compById(id);if(!c)return;
+  let d=document.getElementById("comp-dialog");
+  if(!d){d=document.createElement("dialog");d.id="comp-dialog";d.className="ask comp-dialog";d.setAttribute("aria-labelledby","comp-dialog-title");document.body.appendChild(d);
+    d.addEventListener("click",e=>{if(e.target===d||e.target.closest("[data-comp-close]"))return d.close();
+      const x=e.target.closest("[data-comp-unlog]");if(!x)return;const k=compById(d.dataset.id),at=k?k.log.findIndex(r=>r.date===x.dataset.compUnlog):-1;if(at<0)return;
+      const [gone]=k.log.splice(at,1);saveCompetitors();renderCompetitors();openCompForm("log",k.id,"Record removed.");
+      const back=document.createElement("button");back.type="button";back.className="plain";back.textContent="Undo";
+      back.addEventListener("click",()=>{k.log.push(gone);k.log.sort((a,b)=>a.date<b.date?-1:1);saveCompetitors();renderCompetitors();openCompForm("log",k.id,"Record is back.");});
+      document.getElementById("cf-said").append(" ",back);});
+    d.addEventListener("submit",saveCompForm);}
+  d.dataset.mode=mode;d.dataset.id=numId(c.id);
+  const field=(l,k,inner)=>`<div class="field"><label class="flabel" for="cf-${k}">${l}</label>${inner}</div>`,opts=(list,v)=>list.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("");
+  const body=mode==="edit"?field("Name","name",`<input id="cf-name" maxlength="120" required value="${esc(c.name)}">`)+field("Handle","handle",`<input id="cf-handle" maxlength="120" autocapitalize="off" spellcheck="false" placeholder="@brand" value="${esc(c.handle)}">`)
+      +field("Platform","platform",`<select id="cf-platform">${opts(PLATFORM_DEFS.map(x=>x.name),c.platform)}</select>`)
+      +field("Profile link (optional)","url",`<input id="cf-url" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://..." value="${esc(c.url)}">`)
+      +field("What works for them","note",`<textarea id="cf-note" rows="4" maxlength="1000" placeholder="Hooks, formats and times that get them saves">${esc(c.note)}</textarea>`)
+    :mode==="log"?`<p class="sub">Read the numbers on their profile and write them here. One record per date.</p><div class="comp-form-row">`+field("Date","date",`<input id="cf-date" type="date" required aria-label="Date" max="${karachiDate()}" value="${karachiDate()}">`)
+      +field("Followers","followers",`<input id="cf-followers" type="number" inputmode="numeric" min="0" step="1" required>`)+field("Posts in the last 7 days","posts",`<input id="cf-posts" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="Optional">`)+`</div>`
+      +(c.log.length?`<ul class="comp-log" aria-label="Saved records">${c.log.slice().reverse().slice(0,12).map(r=>`<li><span>${esc(r.date)}</span><b>${fmtNum(r.followers)}</b><span>${r.posts===null?"":plural(r.posts,"post","posts")}</span><button type="button" class="plain danger" data-comp-unlog="${esc(r.date)}" aria-label="Remove the record of ${esc(r.date)}">Remove</button></li>`).join("")}</ul>`:"")
+    :field("What was the post about?","text",`<input id="cf-text" maxlength="300" required placeholder="e.g. Three lighting mistakes in product videos">`)+field("Format","format",`<select id="cf-format">${opts(COMP_FORMATS,"")}</select>`)
+      +field("Why it worked (optional)","why",`<input id="cf-why" maxlength="300" placeholder="e.g. The result is in the first second">`)+field("Link to the post (optional)","link",`<input id="cf-link" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://...">`);
+  d.innerHTML=`<form class="ask-pad" novalidate><h2 class="sectitle nomargin" id="comp-dialog-title">${esc({edit:"Edit "+c.name,log:"Numbers for "+c.name,idea:"A post that worked for "+c.name}[mode])}</h2>${body}
+    <p class="field-error" id="cf-error" role="alert"></p><p class="comp-said" id="cf-said" role="status">${esc(said||"")}</p><div class="row"><button type="submit" class="btn">${mode==="edit"?"Save":mode==="log"?"Save numbers":"Save post"}</button><button type="button" class="ghost" data-comp-close>${mode==="log"?"Done":"Cancel"}</button></div></form>`;
+  if(!d.open)d.showModal();d.querySelector(mode==="log"?"#cf-followers":"input").focus();
+}
+function saveCompForm(e){
+  e.preventDefault();const d=document.getElementById("comp-dialog"),c=compById(d.dataset.id),mode=d.dataset.mode,v=k=>(document.getElementById("cf-"+k)?.value||"").trim();if(!c)return d.close();
+  const bad=(k,t)=>{document.getElementById("cf-error").textContent=t;document.getElementById("cf-"+k).focus();},before=JSON.stringify(c);
+  if(mode==="edit"){if(!v("name"))return bad("name","Write a name.");if(v("url")&&!safeUrl(v("url")))return bad("url","This link does not look right. Start it with https://");
+    Object.assign(c,{name:v("name"),handle:v("handle"),platform:v("platform"),url:safeUrl(v("url"))||"",note:v("note")});}
+  else if(mode==="log"){const n=Number(v("followers"));if(!validDate(v("date")))return bad("date","Choose the date you read the number.");
+    if(v("date")>karachiDate())return bad("date","The date cannot be in the future.");if(v("followers")===""||!Number.isInteger(n)||n<0||n>=1e11)return bad("followers","Write the follower count as a whole number.");
+    const p=v("posts");if(p!==""&&(!Number.isInteger(+p)||+p<0||+p>999))return bad("posts","Write the number of posts, or leave it empty.");
+    c.log=[...c.log.filter(r=>r.date!==v("date")),{date:v("date"),followers:n,posts:p===""?null:+p}].sort((a,b)=>a.date<b.date?-1:1).slice(-200);c.followers=c.log[c.log.length-1].followers;c.checkedAt=c.log[c.log.length-1].date;}
+  else{if(!v("text"))return bad("text","Write what the post was about.");if(v("link")&&!safeUrl(v("link")))return bad("link","This link does not look right. Start it with https://");
+    c.ideas.push({id:uid(),text:v("text"),why:v("why"),format:v("format"),url:safeUrl(v("link"))||"",date:karachiDate()});}
+  if(compIsSample(c))c.id=uid();
+  if(!saveCompetitors()){Object.assign(c,JSON.parse(before));return;}
+  renderCompetitors();if(mode==="log")return openCompForm("log",c.id,"Numbers saved.");
+  d.close();showCompetitor(c.id);toast(mode==="edit"?"Competitor saved":"Post saved. It is listed below the competitors");
+}
 /* Team members on this device: add, edit, remove, assign posts */
 /* Clean a list of team members from storage or a backup file: valid shape, unique ids, bounded text */
 function sanitizeMembers(list){const seen=new Set(),out=[];
@@ -6434,11 +9437,11 @@ function renderEmployees(){const box=document.getElementById("emp-list");if(!box
   document.getElementById("emp-count").textContent=members.length?plural(members.length,"member","members"):"No members yet";
   box.innerHTML=members.length?members.map(m=>`<div class="item" data-emp="${esc(m.id)}"><div class="main"><div class="meta"><span class="sup sup-ava" aria-hidden="true">${esc((m.name.split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase())}</span><b>${esc(m.name)}</b><span class="badge">${esc(m.role||"editor")}</span></div>
     <div class="desc">${[m.job,m.email,m.phone].filter(Boolean).map(esc).join(" · ")||"No contact details"}</div>
-    <div class="desc">${plural(used(m.id),"post","posts")} assigned</div></div>
+    ${window.OmniSettings?.memberWork(m)||`<div class="desc">${plural(used(m.id),"post","posts")} assigned</div>`}</div>
     <div class="acts">${waLink(m.phone)}<button type="button" class="ghost small" data-act="openEmployee" data-ev="click" data-args='["${esc(m.id)}"]'>Edit</button>
     <button type="button" class="ghost small danger" data-act="removeEmployee" data-ev="click" data-args='["${esc(m.id)}"]'>Remove</button></div></div>`).join("")
-    :'<div class="empty">Nobody here yet. Add a team member, then pick them in Write a post under More options.</div>';
-  paintAssigneeSelect();}
+    :'<div class="empty">Nobody here yet. Add a team member, then give them posts from here or in Write a post under More options.</div>';
+  window.OmniSettings?.paintFree();paintAssigneeSelect();}
 let empEditId="";renderEmployees();
 function openEmployee(id){const dlg=document.getElementById("emp-dialog");if(!dlg)return;
   const m=members.find(x=>x.id===id)||null;empEditId=m?m.id:"";
@@ -6449,8 +9452,10 @@ function openEmployee(id){const dlg=document.getElementById("emp-dialog");if(!dl
   if(!dlg.open)dlg.showModal();document.getElementById("emp-name").focus();}
 function removeEmployee(id){const m=members.find(x=>x.id===id);if(!m)return;
   askConfirm("Remove "+m.name+"? Their posts stay, but become unassigned.").then(yes=>{if(!yes)return;
-    members=members.filter(x=>x.id!==id);posts.forEach(p=>{if(p.assignee===id)p.assignee="";});
-    saveMembers();store.set("sm-posts",posts);renderEmployees();if(typeof renderPosts==="function")renderPosts();toast(m.name+" removed");});}
+    const at=members.indexOf(m),theirs=new Set(posts.filter(p=>p.assignee===id).map(p=>p.id));
+    const save=()=>{saveMembers();store.set("sm-posts",posts);renderEmployees();if(typeof renderPosts==="function")renderPosts();};
+    members=members.filter(x=>x.id!==id);posts.forEach(p=>{if(p.assignee===id)p.assignee="";});save();
+    toast(m.name+" removed",()=>{if(members.some(x=>x.id===id))return;members.splice(at,0,m);posts.forEach(p=>{if(theirs.has(p.id)&&!p.assignee)p.assignee=id;});save();});});}
 document.body.insertAdjacentHTML("beforeend",`<dialog class="ask employee-dialog" id="emp-dialog" aria-labelledby="emp-form-title"> <form id="emp-form" class="ask-pad employee-form" novalidate> <h2 class="sectitle nomargin" id="emp-form-title">Add team member</h2> <p class="sub" id="emp-form-hint">Saved in this browser only. No invitation is sent.</p> <div class="field"><label class="flabel" for="emp-name">Name</label><input id="emp-name" required autocomplete="off" maxlength="60"></div> <div class="field"><label class="flabel" for="emp-job">Job title (optional)</label><input id="emp-job" autocomplete="off" maxlength="60"></div> <div class="field"><label class="flabel" for="emp-email">Email (optional)</label><input id="emp-email" type="email" autocomplete="off" spellcheck="false" maxlength="120"></div> <div class="field"><label class="flabel" for="emp-phone">WhatsApp number (optional)</label><input id="emp-phone" type="tel" inputmode="tel" autocomplete="off" maxlength="24"></div> <div class="field"><label class="flabel" for="emp-role">Role (for reference)</label><select id="emp-role"><option value="editor">Editor</option><option value="admin">Admin</option><option value="viewer">Viewer</option></select></div> <p class="field-error" id="emp-error" role="alert"></p> <div class="ask-actions"><button type="button" class="ghost" id="emp-cancel">Cancel</button><button type="submit" class="btn" id="emp-save">Save member</button></div> </form></dialog>`);
 (function(){const dlg=document.getElementById("emp-dialog"),form=document.getElementById("emp-form");if(!dlg||!form)return;
   document.getElementById("emp-cancel").addEventListener("click",()=>dlg.close());
@@ -6478,28 +9483,71 @@ async function discardDraft(){
   if(window.__clearCrossSelection)window.__clearCrossSelection();
   renderPlatformChips();updateCount();renderPreview();toast("Draft discarded");
 }
+/* The report uses real records only, never the demo numbers, and the same totals as the page */
+function anReportRows(c){
+  return c.groups.map(g=>{const f=anAsOf(g,c.today),r=anAsOf(g,c.today,"reach"),ch=anChange([g],"followers",c.today,c.before);
+    return {g,f,reach:r?+r.reach:null,eng:r?+r.engagement||0:null,rate:r?Math.round((+r.engagement||0)/r.reach*1000)/10:null,ch:ch.diff};}).sort((a,b)=>b.f.followers-a.f.followers);
+}
+const anSigned=n=>n===null?"No new record":(n>0?"+":n<0?"-":"")+fmtNum(Math.abs(n));
+const anTopPosts=c=>c.done.filter(p=>p.result_reach||p.result_saves||p.result_clicks).sort((a,b)=>(b.result_reach||0)-(a.result_reach||0)||(b.result_saves||0)-(a.result_saves||0)).slice(0,5);
+const anByPlatform=c=>Object.entries(c.done.reduce((m,p)=>{m[p.platform]=(m[p.platform]||0)+1;return m;},{})).sort((a,b)=>b[1]-a[1]);
 function analyticsReportMD(){
-  const rows=statsInRange();renderAnalyticsDash();if(!rows.length&&!actSummary)return "";
-  const groups=new Map();
-  rows.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(r=>{const k=r.platform+"\u0000"+(r.account||"");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
-  const sum=(a,f)=>a.reduce((t,x)=>t+(Number(x[f])||0),0);
-  const lines=["# OmniSocial analytics report","",
-    "Range: "+(analyticsRange?"last "+analyticsRange+" days":"all records")+". Generated "+karachiDate()+". "+plural(rows.length,"record","records")+".","",
-    ...(actSummary?["## Posting","",actSummary+" Counted from the OmniSocial queue.",""]:[]),
-    ...(rows.length?["## Account numbers","","| Platform | Account | Records | Followers now | Change | Reach | Engagement | Posts |","| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"]:[])];
-  groups.forEach((a,k)=>{const [plat,acc]=k.split("\u0000");const ch=a[a.length-1].followers-a[0].followers;
-    lines.push("| "+[plat,acc||"-",a.length,fmtNum(a[a.length-1].followers),(ch>0?"+":"")+fmtNum(ch),fmtNum(sum(a,"reach")),fmtNum(sum(a,"engagement")),fmtNum(sum(a,"posts_count"))].join(" | ")+" |");});
-  lines.push("","Numbers are the records you logged in OmniSocial or refreshed from a connected backend.");
+  const c=anContext(true);if(!c.groups.length&&!c.done.length)return "";
+  const cell=s=>String(s).replace(/\|/g,"\\|"),none="not logged",brand=anBrand(),lines=["# "+(brand?brand+", social media report":"OmniSocial analytics report"),"",
+    "Period: "+c.period+". Accounts: "+(c.scope?c.scope.label:"all")+". Made on "+anDay(c.today,true)+".","",anSentence(c),""];
+  if(c.done.length)lines.push("## Posts published","",...anByPlatform(c).map(([p,n])=>"- "+p+": "+n),"");
+  if(c.groups.length)lines.push("## Accounts","","| Platform | Account | Followers | Change | Weekly reach | Engagement | Engagement rate | Last logged |","| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |",
+    ...anReportRows(c).map(r=>"| "+[r.g.platform,r.g.account||"-",fmtNum(r.f.followers),anSigned(r.ch),r.reach===null?none:fmtNum(r.reach),r.eng===null?none:fmtNum(r.eng),r.rate===null?none:r.rate+"%",r.f.date].map(cell).join(" | ")+" |"),"");
+  const top=anTopPosts(c);
+  if(top.length)lines.push("## Best posts","","| Post | Platform | Date | Reach | Saves | Clicks |","| --- | --- | --- | ---: | ---: | ---: |",...top.map(p=>"| "+[anCap(p,80),p.platform,p.date,fmtNum(p.result_reach),fmtNum(p.result_saves),fmtNum(p.result_clicks)].map(cell).join(" | ")+" |"),"");
+  lines.push("Followers, reach and engagement are the latest records logged for each account. Posts are the ones marked Posted in OmniSocial.");
   return lines.join("\n")+"\n";
 }
 function exportAnalyticsReport(){
-  const md=analyticsReportMD();if(!md)return toast("Post or log a record first to build a report");
+  const md=analyticsReportMD();if(!md)return toast("Mark a post as Posted or log numbers first to build a report");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));
   a.download="omnisocial-analytics-report.md";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Report saved as Markdown");
 }
+/* The active brand gives the name; a typed name is remembered in sm-prefs */
+function anBrand(){const all=store.get("sm-brands",[]),on=(Array.isArray(all)?all:[]).find(b=>b&&b.active),prefs=store.get("sm-prefs",{})||{};return String((on&&on.name)||prefs.reportBrand||"").trim();}
+function anPaper(brand,note){
+  const c=anContext(true),kpi=(l,v,s)=>`<div><span>${l}</span><b>${v}</b><small>${s}</small></div>`,ago=c.days?c.days+" days ago":"the first record";
+  const d=(x,unit)=>x.cur===null?"":x.diff===null?"Nothing to compare yet":x.diff?(x.diff>0?"+":"-")+(unit?Math.abs(x.diff)+" "+unit:fmtNum(Math.abs(x.diff)))+(x.pct?" ("+x.pct+"%)":"")+" vs "+ago:"No change vs "+ago;
+  const pts=c.groups.length?anSeries(c.groups,"followers",c.start,c.today):[],own=pts.filter(p=>!p.edge),top=anTopPosts(c),by=anByPlatform(c),max=by.length?by[0][1]:1;
+  const table=(head,rows)=>`<table><thead><tr>${head.map((h,i)=>`<th scope="col"${i?' class="num"':""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>"<tr>"+r.map((v,i)=>i?`<td class="num">${v}</td>`:`<th scope="row">${v}</th>`).join("")+"</tr>").join("")}</tbody></table>`;
+  return `<header><h1>${esc(brand||"Social media report")}</h1><p>${brand?"Social media report, ":""}${c.period}${c.scope?", "+esc(c.scope.label):""}</p></header>
+    <p class="an-paper-s">${esc(anSentence(c))}</p>${note?`<p class="an-paper-n">${esc(note)}</p>`:""}
+    <div class="an-paper-k">${kpi("Posts published",fmtNum(c.done.length),c.days?c.prevDone+" in the "+c.days+" days before":"All time")}${c.groups.length?kpi("Followers",fmtNum(c.fol.cur),d(c.fol))+(c.reach.cur===null?"":kpi("Weekly reach",fmtNum(c.reach.cur),d(c.reach))+kpi("Engagement rate",c.rate.cur+"%",d(c.rate,"points"))):""}${c.dm===null?"":kpi("Comment to DM requests",fmtNum(c.dm),"From saved comments")}</div>
+    ${own.length>1?`<section><h2>Followers</h2>${anLineSVG({pts,label:"Followers",field:"followers",groups:c.groups,from:c.days?c.start:own[0].d,to:c.days?c.today:own[own.length-1].d},680,200,true)}</section>`:""}
+    ${by.length?`<section><h2>Posts by platform</h2><ul class="an-paper-b">${by.map(([p,n])=>`<li><span>${esc(p)}</span><span class="an-bar" data-dyn="width:${n/max*100}%"><i class="posted"></i></span><b>${n}</b></li>`).join("")}</ul></section>`:""}
+    ${top.length?`<section><h2>Best posts</h2>${table(["Post","Date","Reach","Saves","Clicks"],top.map(p=>[esc(anCap(p,80))+`<small>${esc(p.platform)}</small>`,anDay(p.date),fmtNum(p.result_reach),fmtNum(p.result_saves),fmtNum(p.result_clicks)]))}</section>`:""}
+    ${c.groups.length?`<section><h2>Accounts</h2>${table(["Account","Followers","Change","Weekly reach","Engagement rate"],anReportRows(c).map(r=>[esc(r.g.account||r.g.platform)+(r.g.account?`<small>${esc(r.g.platform)}</small>`:""),fmtNum(r.f.followers),anSigned(r.ch),r.reach===null?"Not logged":fmtNum(r.reach),r.rate===null?"Not logged":r.rate+"%"]))}</section>`:""}
+    <footer>Account numbers are the latest ones logged for each account. Posts are the ones marked Posted.</footer>`;
+}
 function printAnalytics(){
-  renderAnalyticsDash();if(!statsInRange().length&&!actSummary)return toast("Post or log a record first to print a report");
-  toast("In the print window choose Save as PDF");setTimeout(()=>window.print(),350);
+  if(!anGroups(true).length&&!posts.some(p=>p.status==="posted"))return toast("Mark a post as Posted or log numbers first to make a report");
+  let d=document.getElementById("an-report");
+  if(!d){
+    d=document.createElement("dialog");d.id="an-report";d.className="cmd an-rep";d.setAttribute("aria-labelledby","an-rep-t");
+    d.innerHTML=`<div class="an-rep-h"><h2 class="sheet-title" id="an-rep-t">Client report</h2><button type="button" class="ghost small" data-rep="close">Close</button></div>
+      <form class="an-rep-f"><label>Brand name<input id="an-rep-brand" type="text" maxlength="80" autocomplete="off" placeholder="Shown at the top"></label><label>Period<select id="an-rep-days"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="0">All time</option></select></label><label>Accounts<select id="an-rep-scope"></select></label><label class="wide">Note for the client, optional<textarea id="an-rep-note" rows="2" maxlength="600"></textarea></label><div class="an-rep-a"><button type="submit" class="btn">Print or save as PDF</button><span>In the print window, choose Save as PDF to get a file.</span></div></form>
+      <div class="an-rep-p" tabindex="0" role="region" aria-label="Report preview"><article class="an-paper"></article></div>`;
+    document.body.append(d);
+    const el=id=>document.getElementById(id),paint=()=>{d.querySelector(".an-paper").innerHTML=anPaper(el("an-rep-brand").value.trim(),el("an-rep-note").value.trim());};d.paint=paint;
+    d.addEventListener("input",e=>{if(e.target.matches("input,textarea"))paint();});
+    d.addEventListener("change",e=>{if(e.target.id==="an-rep-days")setAnalyticsRange(+e.target.value);else if(e.target.id==="an-rep-scope"){analyticsPlatform=e.target.value;renderStats();}else return;paint();});
+    d.addEventListener("click",e=>{if(e.target===d||e.target.closest('[data-rep="close"]'))d.close();});
+    d.querySelector("form").addEventListener("submit",e=>{e.preventDefault();const name=el("an-rep-brand").value.trim();
+      if(name!==anBrand())store.set("sm-prefs",{...(store.get("sm-prefs",{})||{}),reportBrand:name});
+      /* a copy outside the dialog prints over as many pages as it needs */
+      const copy=document.createElement("div");copy.id="an-print";copy.append(d.querySelector(".an-paper").cloneNode(true));document.body.append(copy);
+      const title=document.title,done=()=>{copy.remove();document.title=title;document.documentElement.classList.remove("an-printing");removeEventListener("afterprint",done);};
+      document.title=(name?name+" ":"")+"social media report "+karachiDate();document.documentElement.classList.add("an-printing");addEventListener("afterprint",done);window.print();});
+  }
+  const scope=document.getElementById("an-rep-scope"),src=document.getElementById("an-scope");scope.innerHTML=src.innerHTML;scope.value=analyticsPlatform;
+  document.getElementById("an-rep-days").value=String(analyticsRange);
+  const b=document.getElementById("an-rep-brand");if(!b.value)b.value=anBrand();
+  d.paint();d.showModal();b.focus();
 }
 function openCompetitorAI(){const d=document.getElementById("comp-ai-dialog");if(!d)return;
   const niche=document.getElementById("comp-ai-niche"),plat=(document.getElementById("comp-platform")||{}).value||"Instagram";
@@ -6529,8 +9577,6 @@ function parseCompetitorLines(text,defPlat){
     c.addEventListener("input",window.__paintCommentCount);window.__paintCommentCount();}
   const more=document.querySelector("#s-composer .more-actions-menu");
   if(more&&!more.querySelector('[data-act="discardDraft"]'))more.insertAdjacentHTML("beforeend",'<button type="button" class="ghost" data-act="discardDraft" data-ev="click">Discard draft</button>');
-  const csv=document.querySelector('[data-act="exportAnalyticsCSV"]');
-  if(csv&&!document.querySelector('[data-act="exportAnalyticsReport"]'))csv.insertAdjacentHTML("afterend",' <button type="button" class="ghost small" data-act="exportAnalyticsReport" data-ev="click">Report (Markdown)</button> <button type="button" class="ghost small" data-act="printAnalytics" data-ev="click">Print or save PDF</button>');
   const add=document.querySelector('#s-competitors [data-act="addCompetitor"]');
   if(add&&!document.querySelector('[data-act="openCompetitorAI"]'))add.insertAdjacentHTML("afterend",' <button type="button" class="ghost" data-act="openCompetitorAI" data-ev="click">Find with AI</button>');
   document.body.insertAdjacentHTML("beforeend",`<dialog class="ask comp-ai-dialog" id="comp-ai-dialog" aria-labelledby="comp-ai-title"><div class="ask-pad">
@@ -6542,17 +9588,16 @@ function parseCompetitorLines(text,defPlat){
     <p class="field-error" id="comp-ai-error" role="alert"></p>
     <div class="row"><button type="button" class="btn" id="comp-ai-add">Add to my list</button><button type="button" class="ghost" id="comp-ai-close">Close</button></div></div></dialog>`);
   const dlg=document.getElementById("comp-ai-dialog");
-  if(new URLSearchParams(location.search).get("entry")==="signin")setTimeout(()=>{openSection("settings");
-    document.getElementById("backend-anchor")?.scrollIntoView({block:"start"});document.getElementById("be-email")?.focus({preventScroll:true});},200);
+  if(new URLSearchParams(location.search).get("entry")==="signin")setTimeout(()=>openSettings(true),200);
   document.getElementById("comp-ai-close").addEventListener("click",()=>dlg.close());
   document.getElementById("comp-ai-copy").addEventListener("click",()=>copyText(document.getElementById("comp-ai-prompt").value,"Request copied. Paste it into your AI assistant."));
   document.getElementById("comp-ai-add").addEventListener("click",()=>{const err=document.getElementById("comp-ai-error");
     const found=parseCompetitorLines(document.getElementById("comp-ai-paste").value,(document.getElementById("comp-platform")||{}).value||"Instagram");
     if(!found.length){err.textContent="No accounts found. Use one per line: Name | @handle | Platform.";return;}
     let added=0,skipped=0;
-    found.slice(0,20).forEach(x=>{if(competitors.length>=100||competitors.some(k=>k.name.toLowerCase()===x.name.toLowerCase()&&k.handle.toLowerCase()===x.handle.toLowerCase())){skipped++;return;}
-      competitors.push({id:uid(),name:x.name,handle:x.handle,platform:x.platform});added++;});
-    saveCompetitors();renderCompetitors();dlg.close();document.getElementById("comp-ai-paste").value="";
+    found.slice(0,20).forEach(x=>{if(competitors.length>=200||competitors.some(k=>k.name.toLowerCase()===x.name.toLowerCase()&&k.handle.toLowerCase()===x.handle.toLowerCase())){skipped++;return;}
+      competitors.push(cleanCompetitor({id:uid(),name:x.name,handle:x.handle,platform:x.platform}));added++;});
+    saveCompetitors();renderCompetitors();dlg.close();document.getElementById("comp-ai-paste").value="";if(added)showCompetitor(competitors[competitors.length-1].id);
     toast(added?(plural(added,"competitor","competitors")+" added"+(skipped?", "+skipped+" already on the list":"")):"All of those are already on your list");});
 })();
 /* Date picker: replaces the browser's grey date popup with one that matches the app (Monday first, quick picks, keyboard) */
@@ -6572,13 +9617,13 @@ function parseCompetitorLines(text,defPlat){
     input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));close(true);}
   function paint(){
     const t=todayObj(),sel=parse(input.value),first=new Date(view.y,view.m,1);
-    const lead=(first.getDay()+6)%7,cells=[];
+    const lead=(first.getDay()-weekStartDay()+7)%7,cells=[];
     for(let i=0;i<42;i++){const o=addDays({y:view.y,m:view.m,d:1},i-lead);cells.push(o);}
     const same=(a,b)=>a&&b&&a.y===b.y&&a.m===b.m&&a.d===b.d;
     pop.innerHTML=`<div class="dp-head"><button type="button" class="dp-nav" data-dp="prev" aria-label="Previous month"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
       <b class="dp-title" aria-live="polite">${MONTHS[view.m]} ${view.y}</b>
       <button type="button" class="dp-nav" data-dp="next" aria-label="Next month"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
-      <div class="dp-grid" role="grid" aria-label="${MONTHS[view.m]} ${view.y}">${DOW.map(d=>`<span class="dp-dow" role="columnheader">${d}</span>`).join("")}${cells.map(o=>{
+      <div class="dp-grid" role="grid" aria-label="${MONTHS[view.m]} ${view.y}">${weekOrder(DOW).map(d=>`<span class="dp-dow" role="columnheader">${d}</span>`).join("")}${cells.map(o=>{
         const out=o.m!==view.m,cls=["dp-day",out?"out":"",same(o,t)?"today":"",same(o,sel)?"sel":"",same(o,focus)?"focus":""].filter(Boolean).join(" ");
         return `<button type="button" role="gridcell" class="${cls}" tabindex="${same(o,focus)?0:-1}" data-d="${iso(o.y,o.m,o.d)}" aria-label="${fmtLong(o.y,o.m,o.d)}" aria-selected="${same(o,sel)}"${inRange(o)?"":" disabled"}>${o.d}</button>`;}).join("")}</div>
       <div class="dp-foot"><button type="button" class="dp-quick" data-dp="today">Today</button><button type="button" class="dp-quick" data-dp="tomorrow">Tomorrow</button><button type="button" class="dp-quick" data-dp="week">In a week</button>${input.required?"":'<button type="button" class="dp-quick dp-clear" data-dp="clear">Clear</button>'}</div>`;
@@ -6601,12 +9646,13 @@ function parseCompetitorLines(text,defPlat){
         if(e.key==="Escape"){e.preventDefault();close(true);return;}
         if(e.key==="ArrowLeft")n=addDays(f,-1);else if(e.key==="ArrowRight")n=addDays(f,1);else if(e.key==="ArrowUp")n=addDays(f,-7);else if(e.key==="ArrowDown")n=addDays(f,7);
         else if(e.key==="PageUp")n=new Date(f.y,f.m-1,f.d);else if(e.key==="PageDown")n=new Date(f.y,f.m+1,f.d);
-        else if(e.key==="Home")n=addDays(f,-((new Date(f.y,f.m,f.d).getDay()+6)%7));else if(e.key==="End")n=addDays(f,6-((new Date(f.y,f.m,f.d).getDay()+6)%7));
+        else if(e.key==="Home")n=addDays(f,-((new Date(f.y,f.m,f.d).getDay()-weekStartDay()+7)%7));else if(e.key==="End")n=addDays(f,6-((new Date(f.y,f.m,f.d).getDay()-weekStartDay()+7)%7));
         if(n){e.preventDefault();if(n instanceof Date)n={y:n.getFullYear(),m:n.getMonth(),d:n.getDate()};focus=n;view={y:n.y,m:n.m,d:1};paint();const b=pop.querySelector(".dp-day.focus");if(b)b.focus();}});
       document.addEventListener("click",e=>{if(pop&&!pop.hidden&&!e.target.closest(".dp-wrap"))close(false);});
       addEventListener("resize",()=>{if(pop&&!pop.hidden&&input)place();});
       addEventListener("scroll",()=>{if(pop&&!pop.hidden&&input&&innerWidth>560)place();},true);}
     if(input===el&&!pop.hidden){close(true);return;}
+    const host=el.closest("dialog")||document.body;if(pop.parentNode!==host)host.appendChild(pop); /* a dialog covers everything outside it */
     input=el;const cur=parse(el.value)||todayObj();focus={y:cur.y,m:cur.m,d:cur.d};view={y:cur.y,m:cur.m,d:1};
     paint();pop.hidden=false;place();const b=pop.querySelector(".dp-day.focus");if(b)b.focus({preventScroll:true});}
   function enhance(el){if(el.dataset.dp)return;el.dataset.dp="1";
@@ -6617,19 +9663,23 @@ function parseCompetitorLines(text,defPlat){
   new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.matches&&n.matches('input[type="date"]'))enhance(n);n.querySelectorAll&&n.querySelectorAll('input[type="date"]').forEach(enhance);}))).observe(document.body,{childList:true,subtree:true});
 })();
 /* Settings: jump bar, theme choice (reuses the topbar toggle so there is one code path), default time zone */
-function jumpTo(id){const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});}
-function syncThemeSeg(){const t=document.documentElement.dataset.theme;
+function jumpTo(id){const el=document.getElementById(id);const tab=el?.closest("[data-set]")?.dataset.set;if(tab)return openSection("settings/"+tab);if(el)el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});}
+function syncThemeSeg(){const t=appPrefs().look?.theme==="system"?"system":document.documentElement.dataset.theme;
   document.querySelectorAll("[data-theme-choice]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.themeChoice===t)));}
-function setTheme(t){if(document.documentElement.dataset.theme!==t){const b=document.getElementById("theme-toggle");if(b)b.click();}syncThemeSeg();}
+function setTheme(t){const want=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;
+  if(document.documentElement.dataset.theme!==want)document.getElementById("theme-toggle")?.click();
+  else try{saveOmniTheme(want)}catch(e){}
+  const pr=appPrefs(),look={...pr.look};if(t==="system")look.theme="system";else delete look.theme;
+  store.set("sm-prefs",{...pr,look});syncThemeSeg();window.OmniSettings?.saved();}
 new MutationObserver(syncThemeSeg).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 function paintSettingsExtras(){syncThemeSeg();
   const sel=document.getElementById("set-tz"),src=document.getElementById("p-tz");if(!sel||!src)return;
   if(!sel.options.length)sel.innerHTML=src.innerHTML;
   sel.value=store.get("sm-tz","Asia/Karachi");}
 document.getElementById("set-tz")?.addEventListener("change",e=>{
-  const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
+  const src=document.getElementById("p-tz");const ok=store.set("sm-tz",e.target.value);window.OmniSettings?.saved(ok);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={openInboxContact,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,setCompFormat,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,setCompFormat,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -6820,15 +9870,36 @@ async function applyTryIt(){
           if(seenAcc.has(k))return false;seenAcc.add(k);return true;});
       if(cleanList.length)PLATFORMS.splice(0,PLATFORMS.length,...cleanList); /* khali/kharab list asal accounts nahi urati */
     }}catch(e){}
-  /* Cycle 29 (743): kharab queue slot record screen nahi girata */
-  const cleanSlots29=v=>{const out=Array.isArray(v)?[...new Set(v.map(t=>normTime(t)).filter(Boolean))].sort().slice(0,24):[]; /* Cycle 38 (935) */
-    return out.length?out:["09:00","13:00","19:00"];};
   const persistAccounts=()=>store.set("sm-accounts-list",
     PLATFORMS.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"})));
+  /* Saves the name, handle and note of one account. Returns what is wrong, or nothing when it is saved. */
+  window.__saveAccount=(i,nameIn,userIn,noteIn)=>{
+    const p=PLATFORMS[i];if(!p)return "This account is no longer in the list.";
+    const platName=basePlatform(p.name),name=String(nameIn||"").trim(),user=String(userIn||"").trim(),note=String(noteIn||"").trim();
+    if(!user)return "Enter the handle, for example @brand.";
+    if(name&&!hasVisible(name))return "Enter a name with visible text.";
+    if(charCount(name)>80||charCount(user)>120)return "Keep the name within 80 characters and the handle within 120.";
+    if(hasBadChars(name)||hasBadChars(note)||!validHandle29(user))return "Enter only the username as the handle, not a full link or just @.";
+    if(charCount(note)>500)return "Keep the note within 500 characters.";
+    if(PLATFORMS.some((x,j)=>j!==i&&basePlatform(x.name)===platName&&normHandle(x.user)===normHandle(user))
+      ||connections.some(c=>c.platform===platName&&normHandle(c.handle)===normHandle(user)&&normHandle(c.handle)!==normHandle(p.user)))return "This account is already in the list.";
+    const prev={name:p.name,user:p.user,url:p.url},oldKey=connKey(platName,p.user),newKey=connKey(platName,user),was=!!connected[oldKey],oldNote=notes[i];
+    /* The platform stays in front of the name, because connecting and publishing read it from there. */
+    p.name=!name||name===platName?platName:name.startsWith(platName+" — ")?name:platName+" — "+name;p.user=user;
+    if(normHandle(prev.user)!==normHandle(user)||!prev.url)p.url=profileUrl({name:p.name,user,url:""})||"";
+    if(was&&oldKey!==newKey){delete connected[oldKey];connected[newKey]=true;}
+    if(note)notes[i]=note;else delete notes[i];
+    if(!persistAccounts()||!store.set("sm-connected",connected)||!store.set("sm-notes",notes)){
+      Object.assign(p,prev);if(was&&oldKey!==newKey){delete connected[newKey];connected[oldKey]=true;}if(oldNote)notes[i]=oldNote;else delete notes[i];
+      persistAccounts();store.set("sm-connected",connected);store.set("sm-notes",notes);renderAccounts();
+      return "This could not be saved. The previous details are back.";}
+    overrides[i]={name:p.name,user:p.user};store.set("sm-account-overrides",overrides);
+    renderAccounts();renderConnect();refreshAccountDropdowns();return "";
+  };
   document.addEventListener("click",async e=>{
     const db=e.target.closest("[data-delete-account]");
     if(db){const i=+db.dataset.deleteAccount,p=PLATFORMS[i];if(!p)return;
-      if(!(await askConfirm("Delete "+p.name+" ("+p.user+")? This handle will remain on old posts and outreach; it will only be removed from the accounts list.")))return;
+      if(connFor(basePlatform(p.name),p.user)?.status==="connected"&&!(await askConfirm(p.name+" is still connected on the server. Removing it here only takes it off this list. Remove it?",{okLabel:"Remove"})))return;
       const oldNotes=notes,oldConnected=Object.assign({},connected);
       const removed=PLATFORMS.splice(i,1)[0];
       const newNotes={};Object.entries(notes).forEach(([k,v])=>{const idx=/^\d+$/.test(k)?+k:NaN; /* Cycle 35 (869): ghair-number note key delete par nahi urti */
@@ -6840,40 +9911,14 @@ async function applyTryIt(){
         persistAccounts();store.set("sm-notes",notes);store.set("sm-connected",connected);
         renderAccounts();renderConnect();refreshAccountDropdowns();
         return toast("Account deletion could not be saved. Nothing changed");}
-      renderAccounts();renderConnect();refreshAccountDropdowns();renderNavCounts();
-      toast("Account deleted");return;}
+      const paint=()=>{renderAccounts();renderConnect();refreshAccountDropdowns();renderNavCounts();};paint();
+      const key=connKey(basePlatform(removed.name),removed.user);
+      toast(removed.name+" removed",()=>{const at=Math.min(i,PLATFORMS.length),back={};PLATFORMS.splice(at,0,removed);
+        Object.entries(notes).forEach(([k,v])=>{back[/^\d+$/.test(k)&&+k>=at?+k+1:k]=v;});if(oldNotes[i])back[at]=oldNotes[i];notes=back;
+        if(key in oldConnected)connected[key]=oldConnected[key];
+        persistAccounts();store.set("sm-notes",notes);store.set("sm-connected",connected);paint();openAccountRow(at);});return;}
     const eb=e.target.closest("[data-edit-account]");
-    if(eb){const i=+eb.dataset.editAccount,p=PLATFORMS[i];if(!p)return;
-      const name=await askPrompt("Account name",p.name);if(name===null)return;
-      const userRaw39=await askPrompt("Handle / username",p.user);if(userRaw39===null)return;
-      const user=userRaw39.trim();
-      if(!name.trim()||!user.trim()||!hasVisible(name))return toast("Enter both a name and a handle with visible text"); /* Cycle 31 (775) */
-      if(charCount(name.trim())>80||charCount(user.trim())>120) /* Cycle 18 (490) */return toast("Keep the name within 80 characters and the handle within 120");
-      if(hasBadChars(name)||!validHandle29(user))return toast("Enter only the username as the handle, not a full link or just @"); /* Cycle 29 (742) */
-      /* Cycle 16 (440): edit se duplicate account nahi banta */
-      if(PLATFORMS.some((x,j)=>j!==i&&basePlatform(x.name)===basePlatform(p.name)&&normHandle(x.user)===normHandle(user))
-        ||connections.some(c=>c.platform===basePlatform(p.name)&&normHandle(c.handle)===normHandle(user)
-          &&normHandle(c.handle)!==normHandle(p.user)))
-        return toast("This account is already in the list");
-      /* Cycle 15 (407): naam badalne se platform nahi tootta, warna
-         sync aur connect dono is account ko pehchante hi nahi thay */
-      const platName=basePlatform(p.name);
-      const prevAcc={name:p.name,user:p.user,url:p.url};
-      const oldConnKey=connKey(platName,p.user),wasConnected=!!connected[oldConnKey];
-      p.name=name.trim().startsWith(platName)?name.trim():platName+" — "+name.trim();
-      p.user=user.trim();
-      p.url=profileUrl({name:p.name,user:p.user,url:""})||"";
-      /* Cycle 21 (571): connected nishaan naye handle par jata hai,
-         puranay handle par atka nahi rehta */
-      if(wasConnected){delete connected[oldConnKey];connected[connKey(platName,p.user)]=true;}
-      if(!persistAccounts()||!store.set("sm-connected",connected)){
-        Object.assign(p,prevAcc);
-        if(wasConnected){delete connected[connKey(platName,user.trim())];connected[oldConnKey]=true;}
-        persistAccounts();store.set("sm-connected",connected);
-        renderAccounts();renderConnect();refreshAccountDropdowns();
-        return toast("Account could not be saved. The previous name was restored");}
-      overrides[i]={name:p.name,user:p.user};store.set("sm-account-overrides",overrides);
-      renderAccounts();renderConnect();refreshAccountDropdowns();toast("Account updated");return;}
+    if(eb){showAccPop({mode:"edit",i:+eb.dataset.editAccount,platform:"",q:""});return;}
     if(e.target.id==="add-account-btn"){
       const box=document.getElementById("acc-add");
       if(box){box.open=true;box.scrollIntoView({block:"nearest"});document.getElementById("acc-add-handles").focus();}
@@ -6900,16 +9945,23 @@ async function applyTryIt(){
       if(added.length){const savedCustom=Array.isArray(customAccounts)?customAccounts:[];
         added.forEach(a=>savedCustom.push(a));store.set("sm-custom-accounts",savedCustom);
         document.getElementById("acc-add-handles").value="";
-        renderAccounts();renderConnect();refreshAccountDropdowns();}
-      toast(added.length?plural(added.length,"account","accounts")+" added to "+resolved+(skipped.length?". Skipped "+skipped.length+": "+skipped.slice(0,3).join(", ")+(skipped.length>3?"...":"")+" (not a valid handle, or already listed)":"")+". Connect them from the Connect tab."
+        renderAccounts();renderConnect();refreshAccountDropdowns();
+        if(!document.getElementById("acc-pop")?.open){closeAccAdd();openAccountRow(PLATFORMS.length-1);}}
+      toast(added.length?plural(added.length,"account","accounts")+" added to "+resolved+(skipped.length?". Skipped "+skipped.length+": "+skipped.slice(0,3).join(", ")+(skipped.length>3?"...":"")+" (not a valid handle, or already listed)":"")+". Open one to mark it as used or connect it"
         :"Nothing added. Each handle was invalid or already listed.");
       return;}
     if(e.target.id==="nav-settings"){goSettings();return;}
     if(e.target.id==="nav-inbox"){goInbox();return;}
     if(e.target.id==="reset-data-btn"){
-      if(!(await askConfirm("All local data will be cleared: posts, outreach, analytics, everything. Have you exported a backup first?")))return;
-      if(!(await askConfirm("Are you sure? This cannot be undone.")))return;
-      Object.keys(localStorage).filter(k=>/^(sm|wt)-/.test(k)).forEach(k=>localStorage.removeItem(k)); /* wt- are v108 names */
+      const many=!!window.OmniWorkspaces?.several(),wsName=many?window.OmniWorkspaces.current().name:"";
+      const typed=await askPrompt((many?"This removes everything in the workspace \""+wsName+"\": posts, messages, contacts, analytics, files and settings. Your other workspaces stay as they are.":"This removes everything OmniSocial saved in this browser: posts, messages, contacts, analytics, files and settings.")+" It cannot be undone, so export a backup first. Type DELETE to go on.");
+      if(typed===null)return;
+      if(typed.trim().toUpperCase()!=="DELETE")return toast("Nothing was cleared. Type DELETE to confirm.");
+      (window.OmniWorkspaces?.ownKeys()||Object.keys(localStorage)).filter(k=>/^(sm|wt)-/.test(k)).forEach(k=>localStorage.removeItem(k)); /* wt- are v108 names */
+      try{localStorage.setItem("sm-demo-off","1")}catch(err){} /* or the sample workspace would fill the empty app again */
+      await clearSavedFiles();
+      /* the file storage is one for the whole browser, so it goes only when no other workspace can need it */
+      if(!many)try{for(const db of await indexedDB.databases())if(/omni/i.test(db.name||""))indexedDB.deleteDatabase(db.name);}catch(err){}
       toast("Data cleared. Reloading the page");setTimeout(()=>location.reload(),700);return;}
 
     if(["ws-rename-btn","ws-leave-btn","ws-delete-btn","delete-account-btn"].includes(e.target.id)){
@@ -6921,10 +9973,10 @@ async function applyTryIt(){
           await beFetch("/api/auth/me",{method:"DELETE",body:JSON.stringify({password:pass})});
           backendLogout();toast("Account deleted");return;
         }
-        if(!workspaceId)return toast("Select a workspace first");
+        if(!workspaceId)return toast("Choose an online team first");
         if(e.target.id==="ws-rename-btn"){
           const curWs=workspaces.find(w=>w.id===workspaceId);
-          const name=await askPrompt("New workspace name",curWs?curWs.name:"");if(name===null||!name.trim())return; /* Cycle 15 (423) */
+          const name=await askPrompt("New team name",curWs?curWs.name:"");if(name===null||!name.trim())return; /* Cycle 15 (423) */
           await beFetch("/api/workspaces/"+workspaceId,{method:"PUT",body:JSON.stringify({name:name.trim()})});
           toast("Name updated");
         }else if(e.target.id==="ws-leave-btn"){
@@ -6932,9 +9984,9 @@ async function applyTryIt(){
           await beFetch("/api/workspaces/"+workspaceId+"/leave",{method:"POST",body:"{}"});
           toast("You left the team");
         }else{
-          if(!(await askConfirm("The workspace will be deleted, team members will lose access, and connected accounts in this workspace will be disconnected. Posts will become personal, ready posts will become drafts, and share links will stop working. Are you sure?")))return; /* Cycle 15 (400/423) */
+          if(!(await askConfirm("The online team will be deleted, its members will lose access, and the accounts connected to it will be disconnected. Posts will become personal, ready posts will become drafts, and share links will stop working. Are you sure?")))return; /* Cycle 15 (400/423) */
           await beFetch("/api/workspaces/"+workspaceId,{method:"DELETE"});
-          toast("Workspace deleted");
+          toast("Online team deleted");
         }
         workspaceId=null;await loadTeam();
       }catch(err){toast(err.message);}
@@ -6954,8 +10006,6 @@ async function applyTryIt(){
       toast("Queue times saved"+(badParts.length?". These times were invalid and were not saved: "+badParts.slice(0,5).join(", "):"")
         +(parts.filter(x=>normTime(x)).length>24?". Only the first 24 times were saved":""));return;}
     if(e.target.id==="queue-slot-btn"){
-      const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
-      if(!slots.length)return toast("Add queue times in Settings first");
       const slotTz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
       const slotPlat=document.getElementById("p-platform").value;
       const slotAccount=(document.getElementById("p-account")||{}).value||"";
@@ -6972,33 +10022,21 @@ async function applyTryIt(){
         const taken=new Set(posts.filter(p=>p.date===ds&&p.time&&p.status!=="posted"
           &&p.platform===slotPlat&&normH(p.account)===normH(slotAccount)
           &&(p.timezone||"Asia/Karachi")===slotTz).map(p=>p.time));
-        time=slots.find(t=>!taken.has(t)&&(dayOff>0||t>(nowTime.hour+":"+nowTime.minute)))||"";
+        time=slotsFor(ds).find(t=>!taken.has(t)&&(dayOff>0||t>(nowTime.hour+":"+nowTime.minute)))||"";
         if(time)date=ds;
       }
-      if(!time)return toast("Every queue time that day already has a post. Add another time under Settings, or set the date and time yourself");
+      if(!time)return toast([0,1,2,3,4,5,6].some(n=>slotsFor(addDaysISO(today,n)).length)?"Every queue time that day already has a post, and so do the next two weeks. Add another time in Settings, Queue times, or set the date and time yourself":"Your queue has no times. Add one in Settings, Queue times, or set the date and time yourself");
       document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
       if(document.getElementById("p-status").value==="draft")document.getElementById("p-status").value="ready";
-      renderPreview();saveComposerDraft();toast("Queue time set: "+date+" "+time);return;}
+      renderPreview();saveComposerDraft();toast("Queue time set: "+date+" "+clockText(time));return;}
   });
   function renderSlotHint(){
     const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
     const inp=document.getElementById("slot-times");if(inp&&!inp.value)inp.value=slots.join(", ");
-    const hint=document.getElementById("slot-hint");if(hint)hint.textContent="Queue times: "+slots.join(", ")+" (change in Settings)";
+    const hint=document.getElementById("slot-hint");if(hint)hint.innerHTML="Queue times: "+(appPrefs().queue?.byDay?"different for each weekday":esc(slots.map(clockText).join(", ")))
+      +'. <button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["settings/queue"]\'>Change</button>';
   }
-  // 3) Media upload: sirf link tha, phone se photo chunna hi nahi tha
-  const fileEl=document.getElementById("p-media-file");
-  if(fileEl)fileEl.addEventListener("change",()=>{
-    const f=fileEl.files&&fileEl.files[0];fileEl.value="";if(!f)return; /* Cycle 16 (438): wahi file dobara chun sakte ho */
-    if(!/^(image|video)\//.test(f.type||"")||/svg/i.test(f.type||""))return toast("Add only a photo or video file. SVG files are not supported"); /* Cycle 36 (889) */
-    if(f.size>1500000)return toast("File is larger than 1.5 MB and cannot be saved in the browser. Add a Drive link below instead");
-    const r=new FileReader();
-    r.onload=()=>{document.getElementById("p-media").value=r.result;renderPreview();saveComposerDraft();toast("Photo added: "+f.name);};
-    /* Cycle 36 (889): file parhi na jaye to khamoshi nahi, saaf wajah */
-    r.onerror=()=>toast("Could not read the file. Try another photo or video");
-    r.onabort=()=>toast("File upload was interrupted. Try again");
-    r.readAsDataURL(f);
-  });
-  // media data URL ko safeUrl rokta tha, is liye addPost check se pehle nahi, preview mein dikhao
+  window.__renderSlotHint=renderSlotHint;
   const tz=document.getElementById("p-tz");
   if(tz){let draftTz="";try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
       if(dv2&&dv2.tz)draftTz=dv2.tz;}catch(e){}
@@ -7008,7 +10046,8 @@ async function applyTryIt(){
   const platSel=document.getElementById("p-platform");
   if(platSel)platSel.addEventListener("change",renderCross);
   renderCross();renderSlotHint();renderAccounts();
-  if(window.__pendingDraft){applyComposerDraft(window.__pendingDraft);window.__pendingDraft=null;}
+  if(window.__pendingDraft){const edit=window.__pendingDraft.editing;applyComposerDraft(window.__pendingDraft);window.__pendingDraft=null;
+    if(edit)document.addEventListener("DOMContentLoaded",()=>resumeEdit(edit));} /* after the photo and Comment to DM parts are loaded */
   const oDate=document.getElementById("o-date");
   if(oDate&&!oDate.value)oDate.value=karachiDate(); /* Cycle 21 (562) */
   applyTryIt();
@@ -7024,7 +10063,7 @@ function paintPlatSelect(selId,icoId){
 }
 function paintSlotTimes(){
   const raw=store.get("sm-queue-slots",null);
-  const slots=Array.isArray(raw)?raw.filter(t=>/^\d{2}:\d{2}$/.test(t)).slice(0,5):["09:00","13:00","19:00"];
+  const slots=cleanSlots29(raw);
   const inputs=[...document.querySelectorAll(".slot-time")];
   inputs.forEach((el,i)=>{el.value=slots[i]||"";});
   const hidden=document.getElementById("slot-times");
@@ -7038,14 +10077,10 @@ function paintSlotTimes(){
       el.addEventListener("change",()=>paintPlatSelect(a,b));}});
   const wa=document.getElementById("wa-title-ico");
   if(wa)wa.innerHTML=platChip("WhatsApp Business");
-  document.querySelectorAll("[data-libtab]").forEach(btn=>{
-    btn.addEventListener("click",()=>{
-      document.querySelectorAll("[data-libtab]").forEach(x=>x.setAttribute("aria-pressed",String(x===btn)));
-      document.querySelectorAll(".libgroup").forEach(g=>{
-        g.style.display=g.dataset.libgroup===btn.dataset.libtab?"":"none";});
-    });});
-  const firstTab=document.querySelector('[data-libtab="bio"]');
-  if(firstTab)firstTab.click();
+  document.querySelectorAll("[data-libtab]").forEach(btn=>btn.addEventListener("click",()=>showLibTab(btn.dataset.libtab)));
+  wireBioDrag();renderLibrary();
+  /* "Edit bio links in Library" on the Sites page lands on the right tab, whichever one was open before. */
+  document.addEventListener("click",e=>{if(e.target.closest?.("#site-open-bio-lib"))libTab="bio";},true);
   paintSlotTimes();
   document.addEventListener("click",e=>{
     if(e.target&&e.target.id==="slot-save"){
@@ -7054,58 +10089,49 @@ function paintSlotTimes(){
       if(hidden&&vals.length)hidden.value=vals.join(", ");
     }
   },true);
-  const fileEl=document.getElementById("p-media-file");
-  if(fileEl)fileEl.addEventListener("change",()=>{
-    const name=document.getElementById("p-media-name");
-    const f=fileEl.files&&fileEl.files[0];
-    if(name&&f)name.textContent=f.name;
-  });
 })();
 
-/* ============================================================
-   Motion module (2026-12-19): asal GSAP library (vendor/gsap.min.js)
-   — pattern copy nahi. Section stagger entrance, chart bar stagger,
-   tab indicator slide. Count-up upar countUp() mein GSAP par hai.
-   Sirf transform/opacity, reduced-motion par kuch nahi chalta,
-   GSAP load na ho to content seedha solid (halka kabhi nahi).
-   ============================================================ */
-const MOTION_RM=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
-if(window.gsap&&!MOTION_RM())document.body.classList.add("gsap-on");
+/* Motion module. The page fade, lists, menus and tabs live in motion.js and motion.css.
+   Settings can switch movement off with data-motion="reduce" on the html element. */
+function MOTION_RM(){return document.documentElement.dataset.motion==="reduce"||matchMedia("(prefers-reduced-motion: reduce)").matches;}
+if(window.gsap)document.body.classList.add("gsap-on");
+let todayBarsGrown=false;
 function animateSection(sec){
-  if(!sec||!window.gsap||MOTION_RM())return;
-  const mobile=innerWidth<=760;
-  const cards=[...sec.querySelectorAll(".item,.an-card,#dash-stats>div,.strip>div,.an-kpis>div")]
-    .filter(el=>el.offsetParent!==null).slice(0,mobile?8:14);
-  if(cards.length)gsap.fromTo(cards,
-    {opacity:0,y:mobile?5:9},
-    {opacity:1,y:0,duration:.24,ease:"power3.out",stagger:mobile?.018:.025,
-     delay:0,overwrite:"auto",clearProps:"transform,opacity"});
+  if(!sec)return;
+  window.OmniMotion?.page(sec);
+  /* The small chart on Today grows once, the first time it is seen */
+  if(todayBarsGrown||sec.id!=="s-dashboard"||!window.gsap||MOTION_RM())return;
   const bars=[...sec.querySelectorAll(".chart .col i")].slice(0,24);
-  if(bars.length)gsap.fromTo(bars,{scaleY:.12},
-    {scaleY:1,duration:.42,ease:"power3.out",stagger:.028,delay:.06,
-     overwrite:"auto",clearProps:"transform"});
+  if(!bars.length)return;
+  todayBarsGrown=true;
+  gsap.fromTo(bars,{scaleY:.12},{scaleY:1,duration:.4,ease:"power3.out",stagger:.02,overwrite:"auto",clearProps:"transform"});
 }
-/* Tab indicator slide: libtabs + notif-tabs, GSAP spring (back.out halka) */
+/* The marker behind the chosen tab (Library, Notifications). It takes its new size at once and then glides
+   from the old place with a transform, so nothing around it is laid out again. */
 function initTabIndicator(containerSel,btnSel){
-  const box=document.querySelector(containerSel);if(!box||!window.gsap)return;
+  const box=document.querySelector(containerSel);if(!box)return;
   const ind=document.createElement("span");ind.className="tab-ind";ind.setAttribute("aria-hidden","true");
   box.prepend(ind);
+  let at=null,glide=null;
   const move=(animate)=>{
     const active=box.querySelector(btnSel+'[aria-pressed="true"]');
-    if(!active||box.offsetParent===null&&!box.closest(".notif-panel"))return;
-    const x=active.offsetLeft,w=active.offsetWidth,h=active.offsetHeight,y=active.offsetTop;
-    if(!w)return;
-    if(animate&&!MOTION_RM())gsap.to(ind,{x,y,width:w,height:h,opacity:1,duration:.26,ease:"back.out(1.4)",overwrite:"auto"});
-    else gsap.set(ind,{x,y,width:w,height:h,opacity:1});
+    if(!active||!active.offsetWidth)return;
+    const to={x:active.offsetLeft,y:active.offsetTop,w:active.offsetWidth,h:active.offsetHeight},from=at;
+    if(from&&["x","y","w","h"].every(k=>from[k]===to[k]))return;
+    at=to;glide?.cancel();glide=null;
+    for(const [k,v] of [["left",to.x],["top",to.y],["width",to.w],["height",to.h]])ind.style.setProperty(k,v+"px");
+    ind.style.setProperty("opacity","1");
+    if(animate&&from&&!MOTION_RM()&&!document.hidden)glide=ind.animate(
+      [{transform:`translate(${from.x-to.x}px,${from.y-to.y}px) scale(${from.w/to.w},${from.h/to.h})`},{transform:"none"}],
+      {duration:200,easing:"cubic-bezier(.22,1,.36,1)"});
   };
   box.addEventListener("click",e=>{if(e.target.closest(btnSel))requestAnimationFrame(()=>move(true));});
+  if(window.ResizeObserver)new ResizeObserver(()=>move(false)).observe(box);
   addEventListener("resize",()=>move(false));
   requestAnimationFrame(()=>move(false));
   return move;
 }
 window.moveLibInd=initTabIndicator(".libtabs","[data-libtab]");
 window.moveNotifInd=initTabIndicator(".notif-tabs","[data-notif-tab]");
-/* Notif panel khulay to indicator sahi jagah par (hidden mein width 0 hoti hai) */
-document.getElementById("notif-btn")?.addEventListener("click",()=>setTimeout(()=>moveNotifInd&&moveNotifInd(false),30));
 /* Pehli load par jo section khula hai us ka entrance */
 requestAnimationFrame(()=>animateSection(document.querySelector(".section.active")));

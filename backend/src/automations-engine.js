@@ -13,6 +13,7 @@
 const crypto = require('node:crypto');
 const { createJobStore } = require('./job-store');
 const { decryptToken, loadKey } = require('./crypto-box');
+const { cleanPostLink, findPostIdByLink } = require('./meta-post-link');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const { normalizePlatformName } = require('./channels/registry');
 const { parseExpiry } = require('./connect-team');
@@ -63,6 +64,12 @@ const MAX_TEMPLATES = 10;
 const MAX_TEMPLATE_LENGTH = 2000;
 const MAX_REGEX_LENGTH = 200;
 const AUTOMATION_JOB_TYPE = 'automation_dispatch';
+// Meta accepts a private reply for 7 days after the comment.
+const MAX_COMMENT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const COMMENT_TOO_OLD = 'This comment is older than 7 days, so Meta does not allow a message. No reply was sent.';
+const PAUSED_BY_HAND = 'Paused by hand.';
+const NOT_TURNED_ON = 'Not turned on yet.';
+const POST_NOT_KNOWN = 'Meta\'s ID of this post is not known yet, so the rule cannot be turned on.';
 const META_GRAPH_API_BASE = 'https://graph.facebook.com/v21.0';
 
 const BAD_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/;
@@ -583,6 +590,10 @@ function hydrateAutomation(row) {
     pacing_seconds: Math.max(MIN_PACING_SECONDS, Number(row.pacing_seconds || MIN_PACING_SECONDS)),
     opt_out_keywords: mergeOptOutKeywords(safeJsonParse(row.opt_out_keywords_json, [])),
     enabled: Boolean(row.enabled),
+    post_id: row.post_id ?? null,
+    target_post_link: row.target_post_link || '',
+    whole_word: Boolean(row.whole_word),
+    blocked_reason: row.enabled ? '' : (row.blocked_reason || PAUSED_BY_HAND),
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -616,7 +627,7 @@ function hydrateAutomationRun(row) {
   };
 }
 
-function createAutomation(db, input = {}) {
+function createAutomation(db, input = {}, { blockedReason = '', postId = null } = {}) {
   const workspaceId = Number(input.workspaceId ?? input.workspace_id);
   if (!Number.isInteger(workspaceId) || workspaceId < 1) {
     throw new Error('workspace_id must be a positive integer.');
@@ -709,7 +720,10 @@ function createAutomation(db, input = {}) {
     channelKey = platform + ':' + conn.external_account_id;
   }
 
-  const count = db.prepare('SELECT COUNT(*) AS n FROM automations WHERE workspace_id = ?').get(workspaceId).n;
+  const targetPostLink = cleanPostLink(platform, input.target_post_link);
+  if (enabled && targetPostLink && !targetPostId) throw new Error(POST_NOT_KNOWN);
+
+  const count = db.prepare('SELECT COUNT(*) AS n FROM automations WHERE workspace_id = ? AND post_id IS NULL').get(workspaceId).n;
   if (count >= MAX_AUTOMATIONS_PER_WORKSPACE) {
     throw new Error(`Maximum of ${MAX_AUTOMATIONS_PER_WORKSPACE} automations reached for this workspace.`);
   }
@@ -721,8 +735,9 @@ function createAutomation(db, input = {}) {
        id, workspace_id, user_id, name, platform, connection_id, channel_key, target_post_id,
        match_type, keywords_json, regex_pattern, case_sensitive,
        public_reply_templates_json, dm_templates_json, send_public_reply, send_dm,
-       pacing_seconds, opt_out_keywords_json, enabled, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       pacing_seconds, opt_out_keywords_json, enabled, whole_word, blocked_reason,
+       target_post_link, post_id, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     workspaceId,
@@ -743,6 +758,10 @@ function createAutomation(db, input = {}) {
     pacingSeconds,
     JSON.stringify(optOutKeywords),
     enabled ? 1 : 0,
+    input.whole_word === true ? 1 : 0,
+    enabled ? '' : blockedReason || NOT_TURNED_ON,
+    targetPostLink,
+    postId,
     nowIso,
     nowIso
   );
@@ -776,10 +795,21 @@ function listAutomations(db, workspaceId, filters = {}) {
   return rows.map(hydrateAutomation);
 }
 
-function updateAutomation(db, id, patch = {}) {
+function updateAutomation(db, id, patch = {}, { blockedReason = '' } = {}) {
   const existingRow = db.prepare('SELECT * FROM automations WHERE id = ?').get(id);
   if (!existingRow) return null;
   const existing = hydrateAutomation(existingRow);
+  // The same short names POST accepts.
+  patch = { ...patch };
+  for (const [short, field] of [['dm_message', 'dm_templates'], ['public_reply', 'public_reply_templates']]) {
+    if (!Object.hasOwn(patch, short) || Object.hasOwn(patch, field)) continue;
+    patch[field] = patch[short];
+    const send = short === 'dm_message' ? 'send_dm' : 'send_public_reply';
+    if (!Object.hasOwn(patch, send)) patch[send] = cleanTemplatesList(patch[short], field).length > 0;
+  }
+  if (Object.hasOwn(patch, 'platform') && normalizeAutomationPlatform(patch.platform) !== existing.platform) {
+    throw new Error('The platform of a rule cannot be changed. Make a new rule.');
+  }
 
   const updates = [];
   const params = [];
@@ -793,12 +823,22 @@ function updateAutomation(db, id, patch = {}) {
     params.push(n);
   }
 
+  let nextTarget = existing.target_post_id;
+  let nextLink = existing.target_post_link;
   if (Object.hasOwn(patch, 'target_post_id') || Object.hasOwn(patch, 'targetPostId')) {
-    const tp = String(patch.target_post_id ?? patch.targetPostId ?? '').trim().slice(0, 160);
-    if (BAD_CHARS_RE.test(tp)) throw new Error('target_post_id contains invalid control characters.');
+    nextTarget = String(patch.target_post_id ?? patch.targetPostId ?? '').trim().slice(0, 160);
+    if (BAD_CHARS_RE.test(nextTarget)) throw new Error('target_post_id contains invalid control characters.');
     updates.push('target_post_id = ?');
-    params.push(tp);
+    params.push(nextTarget);
+    // Another post by ID: the old link no longer belongs to it.
+    if (nextLink && nextTarget && nextTarget !== existing.target_post_id && !Object.hasOwn(patch, 'target_post_link')) patch.target_post_link = '';
   }
+  if (Object.hasOwn(patch, 'target_post_link')) {
+    nextLink = cleanPostLink(existing.platform, patch.target_post_link);
+    updates.push('target_post_link = ?');
+    params.push(nextLink);
+  }
+  if (existing.post_id && !nextTarget && !nextLink) throw new Error('This rule belongs to one post, so target_post_id cannot be blank.');
 
   const hasChannelKey = Object.hasOwn(patch, 'channel_key') || Object.hasOwn(patch, 'channelKey');
   const nextChannelKey = hasChannelKey ? String(patch.channel_key ?? patch.channelKey ?? '').trim().slice(0, 200) : existing.channel_key;
@@ -907,6 +947,12 @@ function updateAutomation(db, id, patch = {}) {
     params.push(JSON.stringify(mergeOptOutKeywords(patch.opt_out_keywords ?? patch.optOutKeywords)));
   }
 
+  if (Object.hasOwn(patch, 'whole_word')) {
+    if (typeof patch.whole_word !== 'boolean') throw new Error('whole_word must be a boolean.');
+    updates.push('whole_word = ?');
+    params.push(patch.whole_word ? 1 : 0);
+  }
+
   if (Object.hasOwn(patch, 'enabled')) {
     if (typeof patch.enabled !== 'boolean') throw new Error('enabled must be a boolean.');
     updates.push('enabled = ?');
@@ -914,7 +960,12 @@ function updateAutomation(db, id, patch = {}) {
   }
 
   const willEnable = patch.enabled ?? existing.enabled;
+  if (blockedReason || willEnable !== existing.enabled) {
+    updates.push('blocked_reason = ?');
+    params.push(willEnable ? '' : blockedReason || PAUSED_BY_HAND);
+  }
   if (willEnable) {
+    if (nextLink && !nextTarget) throw new Error(POST_NOT_KNOWN);
     const conn = boundMetaAutomationConnection(db, { ...existing, connection_id: nextConnectionId, send_dm: nextSendDm });
     if (!conn) throw new Error(INELIGIBLE_META_AUTOMATION);
     updates.push('channel_key = ?');
@@ -989,6 +1040,35 @@ function channelMatchesRule(rule, event) {
   return candidates.includes(rk);
 }
 
+// These scripts put no space between words, so the word edges come from Intl.Segmenter.
+const UNSPACED_SCRIPT_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+// "guide" matches "GUIDE please!", not "guidelines". The same promise as matches() in post-parts.js.
+function containsWholeWord(text, word, caseSensitive = false) {
+  // Emoji selectors and keycaps are not part of a word.
+  const clean = (v) => String(v || '').normalize('NFC').replace(/[\uFE00-\uFE0F\u20E3]+/g, ' ');
+  const haystack = clean(text);
+  const needle = clean(word).trim();
+  if (!needle) return false;
+  const edge = '[^\\p{L}\\p{N}\\p{M}]';
+  const literal = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (new RegExp(`(?:^|${edge})${literal}(?:$|${edge})`, caseSensitive ? 'u' : 'iu').test(haystack)) return true;
+  if (!UNSPACED_SCRIPT_RE.test(needle)) return false;
+  const edges = new Set([haystack.length]);
+  for (const part of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(haystack)) edges.add(part.index);
+  for (const found of haystack.matchAll(new RegExp(literal, caseSensitive ? 'gu' : 'giu'))) {
+    if (edges.has(found.index) && edges.has(found.index + found[0].length)) return true;
+  }
+  return false;
+}
+
+// A Facebook post ID may come with or without "PAGEID_" in front.
+function sameExternalPost(target, event) {
+  const bare = (id) => (event.accountId && id.startsWith(`${event.accountId}_`) ? id.slice(event.accountId.length + 1) : id);
+  return eventPostIds(event).some((id) => bare(id) === bare(target));
+}
+const eventPostIds = (event) => [...new Set([event.postId, ...(event.postIds || [])].map((id) => String(id || '')).filter(Boolean))];
+
 function matchAutomationRule(rule, event) {
   if (!rule || !rule.enabled) return { matched: false, detail: 'rule_disabled' };
   if (rule.platform && event.platform && rule.platform !== event.platform) {
@@ -997,7 +1077,7 @@ function matchAutomationRule(rule, event) {
   if (!channelMatchesRule(rule, event)) {
     return { matched: false, detail: 'channel_mismatch' };
   }
-  if (rule.target_post_id && rule.target_post_id !== String(event.postId || '')) {
+  if (rule.target_post_id ? !sameExternalPost(rule.target_post_id, event) : rule.post_id || rule.target_post_link) {
     return { matched: false, detail: 'target_post_mismatch' };
   }
 
@@ -1020,6 +1100,12 @@ function matchAutomationRule(rule, event) {
       }
     }
     return { matched: false, detail: 'keyword_exact_no_match' };
+  }
+
+  if (rule.match_type === 'keyword_contains' && rule.whole_word) {
+    const kw = keywords.find((word) => containsWholeWord(rawText, word, rule.case_sensitive));
+    return kw ? { matched: true, detail: `whole_word:${kw}`, matchedKeyword: kw }
+      : { matched: false, detail: 'whole_word_no_match' };
   }
 
   if (rule.match_type === 'keyword_contains') {
@@ -1053,6 +1139,19 @@ function matchAutomationRule(rule, event) {
 }
 
 // ---- Meta IG/FB Webhook Payload Parser ----
+
+// Meta sends seconds, milliseconds or ISO text. null = the time is not known.
+function commentTimeMs(...values) {
+  for (const value of values) {
+    if (value === undefined || value === null || value === '') continue;
+    const n = Number(value);
+    const ms = Number.isFinite(n) ? (n < 1e11 ? n * 1000 : n)
+      : Date.parse(String(value).replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+    if (Number.isFinite(ms) && ms > 0) return ms;
+  }
+  return null;
+}
+const idList = (...values) => values.filter((v) => v !== undefined && v !== null && v !== '').map((v) => String(v).trim());
 
 function parseMetaCommentWebhookPayload(payload) {
   if (!payload || typeof payload !== 'object' || !Array.isArray(payload.entry)) {
@@ -1091,11 +1190,13 @@ function parseMetaCommentWebhookPayload(payload) {
             accountId,
             channelKey: accountId ? `${platform}:${accountId}` : platform,
             postId,
+            postIds: idList(val.media && val.media.original_media_id),
             commentId: commentId || makeId('cmt'),
             senderId,
             senderHandle,
             text,
             timestamp: entry.time || Date.now(),
+            commentedAtMs: commentTimeMs(val.timestamp, val.created_time, entry.time),
           });
         } else if (field === 'feed' && String(val.item || '').toLowerCase() === 'comment') {
           const verb = String(val.verb || 'add').toLowerCase();
@@ -1113,11 +1214,13 @@ function parseMetaCommentWebhookPayload(payload) {
             accountId,
             channelKey: accountId ? `${platform}:${accountId}` : platform,
             postId,
+            postIds: idList(val.photo_id, val.video_id),
             commentId: commentId || makeId('cmt'),
             senderId,
             senderHandle,
             text,
             timestamp: val.created_time || entry.time || Date.now(),
+            commentedAtMs: commentTimeMs(val.created_time, entry.time),
           });
         }
       }
@@ -1214,6 +1317,21 @@ function resolveEventWorkspaces(db, event, explicitWorkspaceId = null) {
   return [...wsIds];
 }
 
+// A DM that is waiting, sent, unconfirmed or still being retried. The rule's own runs also
+// count, because an ad made from a post carries another post ID.
+function findEarlierDm(db, workspaceId, rule, event, senderIdHash) {
+  const ids = eventPostIds(event);
+  if (!ids.length || !senderIdHash) return null;
+  return db.prepare(
+    `SELECT r.id FROM automation_runs r LEFT JOIN workflow_jobs j ON j.id = r.job_id
+     WHERE r.workspace_id = ? AND r.platform = ? AND r.sender_id_hash = ?
+       AND (r.external_post_id IN (${ids.map(() => '?').join(',')}) OR (? <> '' AND r.automation_id = ?))
+       AND ((r.status IN ('queued', 'sent', 'verify_hold') AND r.dm_status IN ('queued', 'sent'))
+         OR (r.status = 'failed' AND r.dm_status = 'failed' AND j.state IN ('pending', 'leased')))
+     LIMIT 1`
+  ).get(workspaceId, event.platform, senderIdHash, ...ids, rule.target_post_id, rule.id) || null;
+}
+
 function handleMetaCommentWebhook(db, payload, {
   workspaceId = null,
   jobStore = null,
@@ -1239,7 +1357,9 @@ function handleMetaCommentWebhook(db, payload, {
 
       // Load workspace custom opt-out keywords (merged with immutable HARD_OPT_OUT_KEYWORDS)
       const activeRules = db.prepare(
-        `SELECT * FROM automations WHERE workspace_id = ? AND enabled = 1 AND platform = ? ORDER BY created_at ASC, id ASC`
+        // A rule for this one post goes before a rule for every post.
+        `SELECT * FROM automations WHERE workspace_id = ? AND enabled = 1 AND platform = ?
+         ORDER BY target_post_id = '', created_at ASC, id ASC`
       ).all(wsId, event.platform).map(hydrateAutomation);
 
       const customOptOutWords = [];
@@ -1364,7 +1484,37 @@ function handleMetaCommentWebhook(db, payload, {
           continue;
         }
 
-        // GUARDRAIL 3: Enforce >= 5-second per-channel pacing via JobStore + channel_rate_locks
+        // GUARDRAIL 3: nothing for old comments, and one DM per person per post
+        const commentedAtMs = event.commentedAtMs ?? nowMs;
+        const tooOld = nowMs - commentedAtMs > MAX_COMMENT_AGE_MS;
+        const earlierDm = !tooOld && rule.send_dm ? findEarlierDm(db, wsId, rule, event, senderIdHash) : null;
+        if (tooOld || earlierDm) {
+          const runId = makeId('arun');
+          const status = tooOld ? 'skipped_no_match' : 'skipped_duplicate';
+          db.prepare(
+            `INSERT INTO automation_runs (
+               id, workspace_id, automation_id, platform, channel_key, external_post_id, external_comment_id,
+               sender_id_hash, sender_handle_redacted, comment_excerpt_redacted, matched_rule_detail,
+               status, public_reply_status, dm_status, error_redacted, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'skipped', 'skipped', ?, ?, ?)`
+          ).run(
+            runId, wsId, rule.id, event.platform, event.channelKey, event.postId, event.commentId,
+            senderIdHash, handleRedacted, excerptRedacted, match.detail, status,
+            tooOld ? COMMENT_TOO_OLD : 'This person already got a message for this post.',
+            nowIso, nowIso
+          );
+          results.push({
+            workspace_id: wsId,
+            automation_id: rule.id,
+            comment_id: event.commentId,
+            status: tooOld ? 'skipped_too_old' : 'skipped_duplicate',
+            run_id: runId,
+            ...(earlierDm ? { existing_run_id: earlierDm.id } : {}),
+          });
+          continue;
+        }
+
+        // GUARDRAIL 4: Enforce >= 5-second per-channel pacing via JobStore + channel_rate_locks
         const pacingSeconds = Math.max(MIN_PACING_SECONDS, rule.pacing_seconds || MIN_PACING_SECONDS);
         const pacingMs = pacingSeconds * 1000;
         const effectiveChannelKey = event.channelKey || rule.channel_key || `${event.platform}:ws:${wsId}`;
@@ -1395,6 +1545,7 @@ function handleMetaCommentWebhook(db, payload, {
             sender_id: event.senderId,
             sender_handle: event.senderHandle,
             matched_keyword: match.matchedKeyword || '',
+            commented_at: new Date(Math.min(commentedAtMs, nowMs)).toISOString(),
             pacing_seconds: pacingSeconds,
           },
         });
@@ -1470,6 +1621,32 @@ function renderAutomationTemplate(template, vars = {}) {
     .trim();
 }
 
+function readMetaToken(conn, encryptionKey) {
+  try {
+    const raw = decryptToken(conn.access_token_enc, Buffer.isBuffer(encryptionKey) ? encryptionKey : loadKey(encryptionKey));
+    if (!raw) return '';
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed.accessToken || parsed.access_token || raw;
+    } catch {
+      return raw;
+    }
+  } catch {
+    return '';
+  }
+}
+
+// { id } of the post behind a public link, or { reason }. Reading posts needs no message permission.
+async function findTargetPost(db, { workspace_id, platform, connection_id }, link, { encryptionKey, fetchImpl, now } = {}) {
+  const metaPlatform = normalizeAutomationPlatform(platform);
+  const conn = metaPlatform && boundMetaAutomationConnection(db,
+    { workspace_id, platform: metaPlatform, connection_id: exactConnectionId(connection_id), send_dm: false }, now);
+  if (!conn) return { reason: `Choose a connected ${metaPlatform || 'Meta'} account, then turn the rule on.` };
+  const token = encryptionKey ? readMetaToken(conn, encryptionKey) : '';
+  if (!token) return { reason: `Reconnect this ${metaPlatform} account in Connections, then turn the rule on.` };
+  return findPostIdByLink({ platform: metaPlatform, accountId: conn.external_account_id, link: cleanPostLink(metaPlatform, link), token, fetchImpl });
+}
+
 async function defaultMetaDispatcher({
   db,
   rule,
@@ -1487,22 +1664,8 @@ async function defaultMetaDispatcher({
     return { ok: false, error: 'Server encryptionKey is required to decrypt Meta credentials.' };
   }
 
-  let token = '';
-  try {
-    const keyBuf = Buffer.isBuffer(encryptionKey) ? encryptionKey : loadKey(encryptionKey);
-    const raw = decryptToken(conn.access_token_enc, keyBuf);
-    if (!raw) {
-      return { ok: false, error: 'Failed to decrypt Meta channel token.' };
-    }
-    try {
-      const parsed = JSON.parse(raw);
-      token = parsed.accessToken || parsed.access_token || raw;
-    } catch {
-      token = raw;
-    }
-  } catch {
-    return { ok: false, error: 'Failed to decrypt Meta channel token.' };
-  }
+  const token = readMetaToken(conn, encryptionKey);
+  if (!token) return { ok: false, error: 'Failed to decrypt Meta channel token.' };
 
   const secrets = [token];
   const accountId = conn.external_account_id;
@@ -1565,6 +1728,7 @@ async function defaultMetaDispatcher({
   } catch (err) {
     return {
       ok: false,
+      provider_reply_id: providerReplyId,
       uncertain: err && (err.name === 'AbortError' || err.name === 'TimeoutError'),
       error: redactAutomationText(err && err.message ? err.message : 'Meta Graph API call failed', secrets),
     };
@@ -1629,7 +1793,9 @@ async function processAutomationJobs(db, {
     if (!runRow || !rule || !rule.enabled) {
       if (runRow) {
         db.prepare(
-          `UPDATE automation_runs SET status = 'skipped_no_match', error_redacted = 'Rule disabled or deleted', updated_at = ? WHERE id = ?`
+          `UPDATE automation_runs SET status = 'skipped_no_match', error_redacted = 'Rule disabled or deleted',
+             public_reply_status = CASE WHEN public_reply_status = 'queued' THEN 'skipped' ELSE public_reply_status END,
+             dm_status = CASE WHEN dm_status = 'queued' THEN 'skipped' ELSE dm_status END, updated_at = ? WHERE id = ?`
         ).run(nowIso, runRow.id);
       }
       store.complete(job.id, workerId, { state: 'skipped', reason: 'rule_or_run_missing' }, nowIso);
@@ -1671,6 +1837,19 @@ async function processAutomationJobs(db, {
       continue;
     }
 
+    // A paused worker or a long queue must not send after Meta's limit.
+    const commentedAt = Date.parse(payload.commented_at || runRow.created_at);
+    if (Number.isFinite(commentedAt) && nowMs - commentedAt > MAX_COMMENT_AGE_MS) {
+      db.prepare(
+        `UPDATE automation_runs SET status = 'skipped_no_match', error_redacted = ?, updated_at = ?,
+           public_reply_status = CASE WHEN public_reply_status = 'queued' THEN 'skipped' ELSE public_reply_status END,
+           dm_status = CASE WHEN dm_status = 'queued' THEN 'skipped' ELSE dm_status END WHERE id = ?`
+      ).run(COMMENT_TOO_OLD, nowIso, runRow.id);
+      store.complete(job.id, workerId, { state: 'skipped', reason: 'comment_too_old' }, nowIso);
+      processed.push({ job_id: job.id, run_id: runRow.id, status: 'skipped', error: COMMENT_TOO_OLD });
+      continue;
+    }
+
     // HARD 5-SECOND PER-CHANNEL PACING LOCK (per-job unique owner blocks even same-worker catch-up bursts!)
     const pacingSeconds = Math.max(MIN_PACING_SECONDS, Number(payload.pacing_seconds || rule.pacing_seconds || MIN_PACING_SECONDS));
     const pacingMs = pacingSeconds * 1000;
@@ -1700,7 +1879,9 @@ async function processAutomationJobs(db, {
       username: payload.sender_handle || '',
       keyword: payload.matched_keyword || '',
     };
-    const publicReplyText = rule.send_public_reply
+    // A retry after a failed DM must not post the public reply a second time.
+    const replyDone = runRow.public_reply_status === 'sent';
+    const publicReplyText = rule.send_public_reply && !replyDone
       ? renderAutomationTemplate(pickVariant(rule.public_reply_templates, '', randomFn), templateVars)
       : '';
     const dmText = rule.send_dm
@@ -1730,10 +1911,10 @@ async function processAutomationJobs(db, {
     }
 
     if (outcome && outcome.ok) {
-      const replyStatus = rule.send_public_reply ? 'sent' : 'none';
+      const replyStatus = rule.send_public_reply || replyDone ? 'sent' : 'none';
       const dmStatus = rule.send_dm ? 'sent' : 'none';
       const finalStatus = rule.send_dm ? 'sent' : 'replied_only';
-      const providerReplyId = String(outcome.provider_reply_id || '').slice(0, 160);
+      const providerReplyId = String(outcome.provider_reply_id || runRow.provider_reply_id || '').slice(0, 160);
       const providerDmId = String(outcome.provider_dm_id || '').slice(0, 160);
 
       db.prepare(
@@ -1763,6 +1944,10 @@ async function processAutomationJobs(db, {
       });
     } else {
       const redactedErr = redactAutomationText((outcome && outcome.error) || 'Automation dispatch failed');
+      if (outcome && outcome.provider_reply_id) {
+        db.prepare("UPDATE automation_runs SET public_reply_status = 'sent', provider_reply_id = ? WHERE id = ?")
+          .run(String(outcome.provider_reply_id).slice(0, 160), runRow.id);
+      }
       if (needsDeliveryVerification(redactedErr) || (outcome && outcome.uncertain)) {
         const reason = redactedErr.startsWith(VERIFY_DELIVERY_PREFIX)
           ? redactedErr
@@ -1827,11 +2012,19 @@ module.exports = {
   getAutomation,
   listAutomations,
   listMetaAutomationConnections,
+  boundMetaAutomationConnection,
+  normalizeAutomationPlatform,
+  INELIGIBLE_META_AUTOMATION,
+  PAUSED_BY_HAND,
+  NOT_TURNED_ON,
+  findTargetPost,
+  containsWholeWord,
   updateAutomation,
   deleteAutomation,
   listAutomationRuns,
   listWorkspaceAutomationRuns,
   matchAutomationRule,
+  MAX_COMMENT_AGE_MS,
   parseMetaCommentWebhookPayload,
   handleMetaCommentWebhook,
   processAutomationJobs,
