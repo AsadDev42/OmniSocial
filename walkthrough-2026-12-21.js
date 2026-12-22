@@ -1,7 +1,6 @@
-/* Walkthrough fixes 2026-12-21 + GSD v106 hardening:
-   - Single delegated pointerdown listener (fixes per-card listener leak)
-   - Persistent localStorage for Inbox/Comments replies+reactions, WhatsApp tools, Settings profile/notifs/agent
-   - Re-attaches desktop platform rail toggle after inbox re-renders
+/* Walkthrough fixes 2026-12-21 + GSD v106/v107 hardening:
+   - Unified DM & Comments UX now lives natively inside app.js (Master-Detail desktop + full-screen mobile drill-down)
+   - Persistent localStorage for WhatsApp tools, Team workspaces, Settings profile/notifs/agent
    - Fast non-blocking loader splash with click-to-dismiss
    - Demo/local actions remain honest; live send needs backend + connected accounts. */
 (function(){
@@ -13,16 +12,6 @@ const store={
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 };
 
-/* Single delegated outside-click listener to close open react pills (zero memory leak). */
-let delegatedInstalled=false;
-function ensureDelegatedListeners(){
-  if(delegatedInstalled)return;
-  delegatedInstalled=true;
-  document.addEventListener("pointerdown",e=>{
-    $$(".wt-cardwrap.react-open").forEach(c=>{if(!c.contains(e.target))c.classList.remove("react-open");});
-  });
-}
-
 /* Campaigns remove (Asad 2026-12-21: no ads section). Agent/MCP lives in Settings below. */
 function removeCampaigns(){
   $$("#nav button").forEach(b=>{if(/campaign/i.test(b.textContent))b.remove();});
@@ -30,164 +19,10 @@ function removeCampaigns(){
   if(location.hash==="#campaigns")history.replaceState(null,"","#dashboard");
 }
 
-/* Messages + Comments cards: ONE card, hover/long-press reactions, inline footer actions,
-   Read more expands conversation in place, replies & reactions persist in sm-inbox. */
-function quickActions(){
-  ensureDelegatedListeners();
-  const lists=[$("#inbox-list"),$("#cm-list")].filter(Boolean);
-  let inboxData=[];try{inboxData=JSON.parse(localStorage.getItem("sm-inbox"))||[];}catch(e){}
-  lists.forEach(list=>{
-    $$(".inbox-item",list).forEach(row=>{
-      if(row.closest(".wt-cardwrap"))return;
-      const card=document.createElement("div");
-      card.className="wt-cardwrap"+(row.classList.contains("unread")?" unread":"");
-      row.before(card);card.appendChild(row);
-      const id=row.dataset.id;
-      const item=inboxData.find(x=>String(x.id)===String(id))||{};
-      const name=(row.querySelector(".inbox-item-top b")||{}).textContent||item.sender||"";
-      const others=inboxData.filter(x=>String(x.id)!==String(id)&&x.sender&&x.sender===item.sender);
-      const thread=document.createElement("div");thread.className="wt-conv";thread.hidden=true;
-      const bubbles=[];
-      const whoIn=esc(name||"Them");
-      others.slice().reverse().forEach(x=>{
-        bubbles.push(`<div class="wt-bub in"><span class="wt-who">${whoIn}</span>${esc(x.message||"")}</div>`);
-        if(x.reply)bubbles.push(`<div class="wt-bub out"><span class="wt-who">You</span>${esc(x.reply)}</div>`);
-      });
-      if(item.message)bubbles.push(`<div class="wt-bub in"><span class="wt-who">${whoIn}</span>${esc(item.message)}</div>`);
-      if(item.reply)bubbles.push(`<div class="wt-bub out"><span class="wt-who">You</span>${esc(item.reply)}</div>`);
-      if(Array.isArray(item.wtReplies)){
-        item.wtReplies.forEach(r=>{
-          if(r&&r.text)bubbles.push(`<div class="wt-bub out"><span class="wt-who">You</span>${esc(r.text)}</div>`);
-        });
-      }
-      thread.innerHTML=bubbles.join("")||`<div class="wt-bub in"><span class="wt-who">${whoIn}</span>${esc((row.querySelector(".inbox-item-text")||{}).textContent||"")}</div>`;
-      const when=row.querySelector(".inbox-item-when"),main=row.querySelector(".inbox-item-main");
-      if(when&&main&&when.textContent.trim()){when.classList.add("wt-when-moved");main.appendChild(when);}
-      else if(when)when.remove();
-
-      const pill=document.createElement("div");pill.className="wt-react-pop";
-      pill.setAttribute("role","group");pill.setAttribute("aria-label","React to this message");
-      pill.innerHTML=["❤️","👍","😂","😮","🔥"].map(e=>`<button type="button" data-emoji="${e}" aria-label="React ${e}">${e}</button>`).join("");
-      card.appendChild(pill);
-      let pressTimer=null,longPressed=false;
-      const closePill=()=>card.classList.remove("react-open");
-      card.addEventListener("pointerdown",e=>{
-        if(e.pointerType==="mouse")return;
-        if(e.target.closest("button,input,textarea,select,a"))return;
-        longPressed=false;
-        pressTimer=setTimeout(()=>{
-          longPressed=true;
-          $$(".wt-cardwrap.react-open").forEach(c=>{if(c!==card)c.classList.remove("react-open");});
-          card.classList.add("react-open");
-          if(navigator.vibrate)navigator.vibrate(12);
-        },450);
-      });
-      ["pointerup","pointercancel","pointerleave"].forEach(ev=>
-        card.addEventListener(ev,()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}}));
-      card.addEventListener("contextmenu",e=>{if(longPressed)e.preventDefault();});
-
-      const bar=document.createElement("div");bar.className="wt-actions";
-      const readLabel=item.status==="read"||item.status==="replied"?"Read ✓":"Mark as read";
-      bar.innerHTML=`<button type="button" class="wt-readmore" data-wt="more" aria-expanded="false">Read more</button>
-        <span class="wt-actions-right"><button type="button" class="wt-btn" data-wt="read">${readLabel}</button>
-        <button type="button" class="wt-btn primary" data-wt="reply">Reply</button></span>`;
-      const reply=document.createElement("div");reply.className="wt-reply";
-      reply.innerHTML=`<input type="text" placeholder="Write a reply…" aria-label="Reply to ${esc(name)}"><button type="button" class="wt-btn primary" data-wt="send">Send</button>`;
-      const status=document.createElement("div");status.className="wt-status";status.setAttribute("role","status");
-      if(item.reaction)status.textContent="Reacted "+item.reaction;
-      card.append(thread,bar,reply,status);
-
-      const updateStoredItem=mutator=>{
-        try{
-          const d=JSON.parse(localStorage.getItem("sm-inbox"))||[];
-          const it=d.find(x=>String(x.id)===String(id));
-          if(it){mutator(it);localStorage.setItem("sm-inbox",JSON.stringify(d));}
-        }catch(err){}
-      };
-      const sendReply=()=>{
-        const i=reply.querySelector("input");
-        const val=(i&&i.value||"").trim();
-        if(!val)return;
-        const bub=document.createElement("div");bub.className="wt-bub out";bub.innerHTML='<span class="wt-who">You</span>'+esc(val);
-        thread.appendChild(bub);thread.hidden=false;card.classList.add("expanded");
-        const moreBtn=$("[data-wt='more']",bar);
-        if(moreBtn){moreBtn.textContent="Read less";moreBtn.setAttribute("aria-expanded","true");}
-        updateStoredItem(it=>{
-          it.reply=val;
-          if(!Array.isArray(it.wtReplies))it.wtReplies=[];
-          it.wtReplies.push({text:val,at:new Date().toISOString()});
-          if(it.status==="new"||it.status==="read")it.status="replied";
-        });
-        status.textContent="Reply saved on this device [DEMO — live send needs connected account].";
-        i.value="";
-      };
-      const replyInput=reply.querySelector("input");
-      if(replyInput){
-        replyInput.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendReply();}});
-      }
-      card.addEventListener("click",e=>{
-        if(longPressed&&!e.target.closest("[data-emoji]")){longPressed=false;e.preventDefault();e.stopPropagation();return;}
-        const em=e.target.closest("[data-emoji]");
-        if(em){
-          e.stopPropagation();closePill();
-          const chosen=em.dataset.emoji;
-          updateStoredItem(it=>{it.reaction=chosen;});
-          status.textContent="Reacted "+chosen;
-          return;
-        }
-        const b=e.target.closest("[data-wt]");if(!b)return;e.stopPropagation();
-        if(b.dataset.wt==="more"){
-          const open=thread.hidden;thread.hidden=!open;card.classList.toggle("expanded",open);
-          b.textContent=open?"Read less":"Read more";b.setAttribute("aria-expanded",String(open));
-        }
-        if(b.dataset.wt==="reply"){reply.classList.toggle("open");const i=reply.querySelector("input");if(i)i.focus();}
-        if(b.dataset.wt==="read"){
-          card.classList.remove("unread");row.classList.remove("unread");b.textContent="Read ✓";
-          $$(".badge",row).forEach(x=>{if(/unread/i.test(x.textContent))x.textContent="Seen";});
-          updateStoredItem(it=>{if(it.status==="new")it.status="read";});
-        }
-        if(b.dataset.wt==="send")sendReply();
-      });
-    });
-  });
-  $$(".chat-account").forEach(sel=>{
-    const t=document.createElement("span");t.textContent=sel.value||"";
-    t.className="wt-acct";sel.replaceWith(t);
-  });
-}
-
 function navCounts(){
   $$("#nav .count").forEach(c=>{
     const t=c.textContent.trim();const m=t.match(/^(\d+)/);
     if(m&&t!==m[1]){c.title=t;c.textContent=m[1];}
-  });
-}
-
-/* Desktop platforms rail collapsible (re-attaches if inbox re-renders innerHTML).
-   Mobile uses the horizontal scrollable pill strip so toggle is CSS-hidden on mobile. */
-function railCollapse(){
-  [["inbox-rail","#s-inbox"],["cm-rail","#s-comments"]].forEach(([id])=>{
-    const rail=document.getElementById(id);
-    if(!rail||rail.querySelector(".wt-rail-toggle"))return;
-    const host=rail.closest(".inbox-pane")||rail.closest("section")||rail.parentElement;
-    if(!host)return;
-    const key="wt-rail-collapsed-"+id;
-    const saved=store.get(key,null);
-    const btn=document.createElement("button");btn.type="button";btn.className="wt-rail-toggle";
-    const paint=()=>{
-      const c=host.classList.contains("wt-rail-collapsed");
-      btn.textContent=c?"›":"‹ Platforms";
-      btn.setAttribute("aria-expanded",String(!c));
-      btn.setAttribute("aria-label",c?"Show platform names":"Collapse platforms to icons");
-    };
-    btn.onclick=()=>{
-      host.classList.toggle("wt-rail-collapsed");
-      store.set(key,host.classList.contains("wt-rail-collapsed"));
-      paint();
-    };
-    rail.prepend(btn);
-    if(saved===true)host.classList.add("wt-rail-collapsed");
-    paint();
   });
 }
 
@@ -445,12 +280,12 @@ function splash(){
 }
 
 function init(){
-  splash();removeCampaigns();navCounts();railCollapse();quickActions();
+  splash();removeCampaigns();navCounts();
   sitesExtra();contactsExtra();whatsappExtra();teamExtra();settingsExtra();chatCollapse();
   let t;
   new MutationObserver(()=>{
     clearTimeout(t);
-    t=setTimeout(()=>{removeCampaigns();navCounts();railCollapse();quickActions();},250);
+    t=setTimeout(()=>{removeCampaigns();navCounts();},250);
   }).observe(document.body,{childList:true,subtree:true});
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();

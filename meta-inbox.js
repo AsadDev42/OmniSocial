@@ -22,7 +22,8 @@
   };
   const commentSetup = create("a", "Connect a comment source", "plain");
   commentSetup.href = "#connect";
-  commentsPage?.querySelector(".pagehead")?.after(commentSetup);
+  if (commentsSources) commentsSources.prepend(commentSetup);
+  else commentsPage?.querySelector(".pagehead")?.after(commentSetup);
   const panel = create("details", "", "panel meta-inbox-reader");
   const summary = create("summary", "Facebook and Instagram messages");
   const messagesHelp = "Read messages from eligible Facebook Pages and professional Instagram accounts. Reply is available only on enabled Facebook Page connections.";
@@ -166,7 +167,13 @@
       attributes: true, attributeFilter: ["class", "data-inbox-view"]
     });
     reconcileSources();
-  } else anchor.after(panel);
+  } else {
+    const dmDock = screen.querySelector("#inbox-sources");
+    if (dmDock) {
+      inboxSources = dmDock;
+      dmDock.prepend(panel);
+    } else anchor.after(panel);
+  }
 
   const context = () => {
     const auth = hooks.getBackend();
@@ -339,7 +346,7 @@
         summary.textContent = "Instagram comments";
         help.textContent = "Read-only. Check connections and choose an eligible Instagram account to see comments on its own posts.";
         commentsSources.prepend(panel);
-      } else if (inboxSources) {
+      } else if (lane === "messages" && inboxSources) {
         summary.textContent = "Facebook and Instagram messages";
         help.textContent = messagesHelp;
         inboxSources.prepend(panel);

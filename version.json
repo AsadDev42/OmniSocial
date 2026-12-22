@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v106",
- "notes": "GSD v106 audit-fix: mobile zero-overlap/zero-cutoff overhaul (Inbox/Comments full-width + horizontal platform pills, Dashboard KPI grid, Composer sticky overlap fix, 768px header fix, Dark Mode contrast tokens, >=44px touch targets), persistent Walkthrough controls + leak fix, /api/complete multi-tenant SQLite & fail-closed webhook hardening, native-engine SSRF guard, CI brand manifest fix, Capacitor bundler fix, dynamic forced-update cache busting, Calendar filters/best-times/ICS/undated drafts, Analytics rollup parity, backup baseline sync, and honest website automation status.",
- "released": "2026-12-22",
- "version": "106"
+ "cache": "omnisocial-v107",
+ "notes": "GSD v107 DM & Comments UX revamp: industry-standard Master-Detail split workspace on Desktop + full-screen mobile thread drill-down with sticky thumb-zone Send composer above bottom nav; Messages and Comments kept separate in sidebar; compact headers & secondary connected-sources docks so conversations start high above the fold; unified reactions (DM quick emoji + Comment platform-native), quick-reply chips, Comment Post context banner + Copy for DM; fixed vanishing Meta Inbox panel on return from Comments; retired competing .wt-cardwrap overlay; fixed desktop sidebar unread pill squashing.",
+ "released": "2026-12-23",
+ "version": "107"
 }
