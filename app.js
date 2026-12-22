@@ -5450,7 +5450,7 @@ renderPlatformChips();renderAccountSelect();renderComposerWorkspace();
 
 // Bottom nav + Aur sheet (mobile par roz ka kaam angoothay ke paas)
 const MORE_SECTIONS=[["calendar","Calendar"],["outreach","Outreach"],["inbox","Inbox"],["accounts","Accounts"],["connect","Connect a platform"],
-  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["contacts","Contacts"],["campaigns","Campaigns & AI"],["sites","Sites & Funnels"],["comments","Comments"],["team","My team"],["library","Library"],["settings","Settings"]];
+  ["analytics","Analytics"],["competitors","Competitors"],["whatsapp","WhatsApp"],["contacts","Contacts"],["sites","Sites & Funnels"],["comments","Comments"],["team","My team"],["library","Library"],["settings","Settings"]];
 function syncBottom(name){
   document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
     b.classList.toggle("active",b.dataset.s===name));
@@ -5467,7 +5467,7 @@ document.getElementById("more-list").innerHTML=MORE_SECTIONS.map(([s,l])=>
   `<button type="button" class="cmd-item" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${l}</button>`).join("")+
   `<button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>Search or run an action</button>
    <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'>Switch theme</button>`;
-document.getElementById("more-open").addEventListener("click",()=>moreSheet.showModal());
+document.getElementById("more-open").addEventListener("click",()=>{moreSheet.showModal();const l=document.getElementById("more-list");if(l)l.scrollTop=0;moreSheet.scrollTop=0;});
 moreSheet.addEventListener("click",e=>{if(e.target===moreSheet)moreSheet.close();});
 syncBottom((location.hash||"#dashboard").slice(1)||"dashboard");
 
