@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "105";
+  var APP_VERSION = "106";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -43,7 +43,7 @@
     btn.addEventListener("click", function () {
       btn.disabled = true;
       btn.textContent = "Updating...";
-      forceUpdate();
+      forceUpdate(serverVersion);
     });
     /* Keyboard cannot escape the gate either. */
     gate.addEventListener("keydown", function (e) {
@@ -52,17 +52,12 @@
     });
   }
 
-  function forceUpdate() {
-    /* v101 fix (Asad, 2026-12-21: "update par click karta hun, update
-       nahi ho raha"): the old flow only cleared Cache Storage and
-       called reg.update(), then reloaded. GitHub Pages serves files
-       with an HTTP cache lifetime, and every asset URL was
-       unversioned, so the reload (and the service worker update
-       check) quietly got the OLD update-check.js back from HTTP
-       cache and the gate came straight back. Now: unregister every
-       service worker, delete our caches, re-fetch the shell files
-       with cache:"reload" to bust + refresh the HTTP cache, and
-       only then reload on a cache-busting URL. */
+  function forceUpdate(targetVersion) {
+    /* Clear Cache Storage + unregister service workers + re-fetch versioned
+       shell assets using the latest target version (never a stale hardcoded
+       revision) with cache:"reload" so HTTP caches refresh before reload. */
+    var v = (targetVersion && /^\d+$/.test(String(targetVersion))) ? String(targetVersion) : APP_VERSION;
+    var q = "?v=" + v;
     var finished = false;
     var done = function () {
       if (finished) return;
@@ -96,14 +91,28 @@
     }
     Promise.all(jobs)
       .then(function () {
+        var stamp = Date.now();
         return Promise.all([
-          bust("index.html?omni-bust=" + Date.now()),
-          bust("update-check.js?v=101"),
-          bust("update-check.css?v=101"),
-          bust("sw.js?omni-bust=" + Date.now()),
-          bust("app.js?v=101"),
-          bust("app.css?v=101"),
-          bust("version.json?check=" + Date.now())
+          bust("index.html?omni-bust=" + stamp),
+          bust("sw.js?omni-bust=" + stamp),
+          bust("version.json?check=" + stamp),
+          bust("update-check.js" + q),
+          bust("update-check.css" + q),
+          bust("app.js" + q),
+          bust("app.css" + q),
+          bust("design-tokens.css" + q),
+          bust("preview.css" + q),
+          bust("modules.css" + q),
+          bust("theme.js" + q),
+          bust("demo-data.js" + q),
+          bust("walkthrough-2026-12-21.css" + q),
+          bust("walkthrough-2026-12-21.js" + q),
+          bust("whatsapp-inbox.js" + q),
+          bust("contacts-crm.js" + q),
+          bust("sites-funnels.js" + q),
+          bust("meta-inbox.js" + q),
+          bust("yt-comments.js" + q),
+          bust("listening.js" + q)
         ]);
       })
       .then(done, done);
@@ -127,8 +136,9 @@
 
   /* Demo/proof hook: ?omni-update-demo=1 shows the gate on demand. */
   if (/[?&]omni-update-demo=1/.test(location.search)) {
-    if (document.body) showGate("101");
-    else document.addEventListener("DOMContentLoaded", function () { showGate("101"); });
+    var demoTarget = String((Number(APP_VERSION) || 105) + 1);
+    if (document.body) showGate(demoTarget);
+    else document.addEventListener("DOMContentLoaded", function () { showGate(demoTarget); });
     return;
   }
 

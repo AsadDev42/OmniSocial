@@ -5997,20 +5997,61 @@ function createApp(db, options = {}) {
     now: options.now,
   }));
 
-  // Completion layer wiring (2026-12-19): panel + email/approval/team routes.
-  // Auth reuses requireAuth; role = highest active workspace role (owner fallback
-  // for a solo account). Provider deps stay honest not_connected until connected.
-  app.use('/api/complete', requireAuth, (req, res, next) => {
-    try {
-      const u = db.prepare('SELECT id, email, name FROM users WHERE id = ?').get(req.userId);
-      const roles = db.prepare("SELECT role FROM workspace_members WHERE user_id = ? AND status = 'active'").all(req.userId).map((r) => r.role);
-      const rank = { owner: 4, admin: 3, editor: 2, viewer: 1 };
-      const role = roles.sort((a, b) => (rank[b] || 0) - (rank[a] || 0))[0] || 'owner';
-      const teamSize = db.prepare("SELECT COUNT(*) c FROM workspace_members WHERE status = 'active' AND workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active')").get(req.userId).c;
-      req.user = { id: req.userId, email: u && u.email, name: u && u.name, role, plan: (options.completeDeps && options.completeDeps.plan) || process.env.OMNI_PLAN || 'free', teamSize };
-    } catch { req.user = { id: req.userId, role: 'viewer' }; }
-    next();
-  }, require('./complete-routes').completeRouter({ mailer: options.mailer, ...(options.completeDeps || {}) }));
+  // Completion layer wiring (2026-12-19, hardened 2026-12-22):
+  // - SQLite-backed completeStore via `db` (never shared unlocked JSON file)
+  // - Strict workspace/user tenant scoping (never shared global "default" bucket)
+  // - Public fail-closed endpoints (Meta WhatsApp webhook + client share-decide)
+  //   bypass requireAuth with rate limiting + HMAC/token verification.
+  const completeLayerRouter = require('./complete-routes').completeRouter({
+    db,
+    mailer: options.mailer,
+    fetchFn: options.fetchImpl,
+    ...(options.completeDeps || {}),
+  });
+  const isPublicCompletePath = (req) => (
+    (req.path === '/whatsapp/webhook' && (req.method === 'GET' || req.method === 'POST'))
+    || (req.method === 'POST' && /^\/approvals\/[^/]+\/share-decide$/.test(req.path))
+  );
+  const completePublicLimit = rateLimit('complete-public', 60, 60 * 1000);
+  app.use('/api/complete', (req, res, next) => {
+    if (isPublicCompletePath(req)) return completePublicLimit(req, res, next);
+    return requireAuth(req, res, () => {
+      try {
+        const u = db.prepare('SELECT id, email, name FROM users WHERE id = ?').get(req.userId);
+        const memberships = db.prepare(
+          "SELECT workspace_id, role FROM workspace_members WHERE user_id = ? AND status = 'active' ORDER BY workspace_id ASC"
+        ).all(req.userId);
+        const requestedWs = req.headers['x-workspace-id'] ?? req.query.workspace_id ?? (req.body && req.body.workspaceId);
+        let active = null;
+        if (requestedWs != null && String(requestedWs).trim() !== '') {
+          active = memberships.find((m) => String(m.workspace_id) === String(requestedWs)) || null;
+          if (!active) {
+            return res.status(403).json({ ok: false, code: 'forbidden', message: 'Not an active member of the requested workspace.' });
+          }
+        } else if (memberships.length) {
+          const rank = { owner: 4, admin: 3, editor: 2, viewer: 1 };
+          active = memberships.slice().sort((a, b) => (rank[b.role] || 0) - (rank[a.role] || 0) || a.workspace_id - b.workspace_id)[0];
+        }
+        const workspaceId = active ? String(active.workspace_id) : `user:${req.userId}`;
+        const role = active ? active.role : 'owner';
+        const teamSize = active
+          ? db.prepare("SELECT COUNT(*) c FROM workspace_members WHERE workspace_id = ? AND status = 'active'").get(active.workspace_id).c
+          : 0;
+        req.user = {
+          id: req.userId,
+          workspaceId,
+          email: u && u.email,
+          name: u && u.name,
+          role,
+          plan: (options.completeDeps && options.completeDeps.plan) || process.env.OMNI_PLAN || 'free',
+          teamSize,
+        };
+      } catch {
+        req.user = { id: req.userId, workspaceId: `user:${req.userId}`, role: 'viewer' };
+      }
+      return next();
+    });
+  }, completeLayerRouter);
 
   // Cycle 36 (885): maloom rasta ghalat method se aye to 404 ki
   // jagah 405 aur Allow header milta hai, client ko sahi rasta pata chalta hai

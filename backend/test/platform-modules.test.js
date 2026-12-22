@@ -97,7 +97,7 @@ test('Platform static assets exist on disk, parse cleanly, and are wired in sw.j
   for (const jsFile of WIRED_JS) {
     assert.match(
       html,
-      new RegExp(`<script\\s+src="${jsFile.replace('.', '\\.')}"\\s+defer></script>`),
+      new RegExp(`<script\\s+src="${jsFile.replace('.', '\\.')}(?:\\?v=\\d+)?"\\s+defer></script>`),
       `index.html loads deferred script ${jsFile}`
     );
   }
@@ -109,7 +109,7 @@ test('Platform static assets exist on disk, parse cleanly, and are wired in sw.j
     assert.doesNotMatch(html, new RegExp(`<link[^>]+href="${cssFile.replace('.', '\\.')}"`), `${cssFile} is linked: move it from PENDING to WIRED`);
   }
 
-  assert.match(html, /<link\s+rel="stylesheet"\s+href="modules\.css">/, 'index.html links modules.css');
+  assert.match(html, /<link\s+rel="stylesheet"\s+href="modules\.css(?:\?v=\d+)?">/, 'index.html links modules.css');
   assert.doesNotMatch(
     html,
     /<link\s+rel="stylesheet"\s+href="site-preview\.css">/,

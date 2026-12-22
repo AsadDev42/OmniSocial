@@ -1,397 +1,522 @@
-/* Walkthrough fixes 2026-12-21 (Asad live review) — BoardUI pastel, no heading lines */
-:root{--wt-violet:#6938dc;--wt-vbg:#efe9ff;--wt-lime:#ecfccb;--wt-pink:#ffe4ef;--wt-cyan:#e0f7ff;--wt-coral:#ffe9e2;--wt-ink:#17141f;--wt-mut:#6b6778;--wt-line:#e8e4f2}
+/* Walkthrough fixes 2026-12-21 + GSD v106 Mobile/Dark/A11y QA Overhaul
+   Zero feature removal. Clean light + dark theme tokens, zero overlaps,
+   zero text cutoffs, >=44px mobile touch targets, desktop layout preserved. */
+:root{
+  --wt-violet:#6938dc;
+  --wt-vbg:#efe9ff;
+  --wt-lime:#ecfccb;
+  --wt-pink:#ffe4ef;
+  --wt-cyan:#e0f7ff;
+  --wt-coral:#ffe9e2;
+  --wt-ink:#17141f;
+  --wt-mut:#5b566b;
+  --wt-line:#e8e4f2;
+  --wt-surf:#ffffff;
+  --wt-surf-alt:#faf9ff;
+  --wt-wa-bg:#f6f2ea;
+  --wt-wa-active:#e9fbe7;
+  --wt-wa-me:#d9fdd3;
+}
+[data-theme="dark"]{
+  --wt-violet:#8b5cf6;
+  --wt-vbg:rgba(139,92,246,.22);
+  --wt-ink:#f4f2fa;
+  --wt-mut:#b6b0c8;
+  --wt-line:rgba(255,255,255,.12);
+  --wt-surf:#1b1a22;
+  --wt-surf-alt:#23212c;
+  --wt-wa-bg:#161b18;
+  --wt-wa-active:rgba(34,197,94,.18);
+  --wt-wa-me:#164e31;
+}
+
 #s-dashboard .ai-assistant .fwmed{font-weight:800;font-size:18px;letter-spacing:-.01em}
-/* sidebar counts never cut */
-aside{overflow-x:hidden}
-#nav button{min-width:0;max-width:100%}
-#nav button .count{flex:0 0 auto;white-space:nowrap;margin-left:auto}
-/* Followers card redesign: clean platform cards */
+
+/* Sidebar counts never cut */
+aside{position:relative;z-index:2;overflow-x:visible}
+#nav{padding-right:16px;box-sizing:border-box}
+#nav button{min-width:0;width:100%;max-width:100%;box-sizing:border-box;padding-right:8px;gap:8px}
+#nav button .count{flex:0 0 auto;white-space:nowrap;margin-left:auto;max-width:none;overflow:visible;min-width:24px;text-align:center;font-size:11px;padding:2px 8px}
+
+/* Queue active chip counter contrast fix (was 1.54 dark-on-violet) */
+#q-chips .chipbtn[aria-pressed="true"] .n,
+.chips .chipbtn[aria-pressed="true"] .n{
+  color:#ffffff!important;
+  background:#4c1d95!important;
+}
+.libtabs .chipbtn[aria-pressed="true"]{
+  background-color:var(--role-brand,#6d28d9);
+  color:#ffffff;
+}
+
+/* Today KPI cards: clean 2-col grid inside each card so .sup NEVER overlaps .n */
+#dash-stats>div{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:auto auto;
+  align-items:start;
+  column-gap:8px;
+  row-gap:6px;
+  min-width:0;
+  overflow:hidden;
+}
+#dash-stats>div>.n{
+  grid-column:1;
+  grid-row:1;
+  padding-right:0!important;
+  min-width:0;
+}
+#dash-stats>div>.sup{
+  position:static!important;
+  top:auto!important;
+  right:auto!important;
+  grid-column:2;
+  grid-row:1;
+  justify-self:end;
+  align-self:start;
+  max-width:100%;
+  flex:none;
+}
+#dash-stats>div>.l{
+  grid-column:1/-1;
+  grid-row:2;
+  margin-top:0!important;
+  overflow-wrap:anywhere;
+}
+
+/* Date picker button beside input instead of overlapping inside it (+ 44x44 touch target) */
+.dp-wrap{
+  display:flex!important;
+  align-items:stretch;
+  gap:6px;
+  width:100%;
+}
+.dp-wrap>input[type="date"]{
+  flex:1 1 auto;
+  min-width:0;
+  padding-inline-end:12px!important;
+}
+.dp-wrap>.dp-open{
+  position:static!important;
+  inset-inline-end:auto!important;
+  top:auto!important;
+  transform:none!important;
+  flex:none;
+  width:44px!important;
+  min-width:44px!important;
+  height:auto!important;
+  min-height:44px!important;
+  border:1px solid var(--color-border)!important;
+  border-radius:var(--control-r,12px)!important;
+  background:var(--color-surface)!important;
+}
+
+/* Followers card redesign: clean platform cards (light + dark) */
 #dash-chart .chart{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:stretch;border-bottom:0;padding:4px 0;background:transparent;border:0;box-shadow:none!important}
-#dash-chart .chart .col{background:#fff;border:1px solid var(--wt-line);border-radius:18px;padding:16px 12px 14px;align-items:flex-start;gap:6px;min-height:132px}
-#dash-chart .chart .col:nth-child(2n){background:#fbfff2}#dash-chart .chart .col:nth-child(3n){background:#fff7fa}
-#dash-chart .chart .v{font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--wt-ink)}
-#dash-chart .chart .col i{width:100%;max-width:none;height:8px!important;border-radius:99px;margin-top:auto}
-#dash-chart .chart .k{text-align:left;font-weight:650;color:var(--wt-ink);line-height:1.45}
+#dash-chart .chart .col{background:var(--wt-surf);border:1px solid var(--wt-line);border-radius:18px;padding:16px 12px 14px;align-items:flex-start;gap:6px;min-height:132px;color:var(--wt-ink)}
+#dash-chart .chart .col:nth-child(2n){background:#fbfff2}
+#dash-chart .chart .col:nth-child(3n){background:#fff7fa}
+[data-theme="dark"] #dash-chart .chart .col,
+[data-theme="dark"] #dash-chart .chart .col:nth-child(2n),
+[data-theme="dark"] #dash-chart .chart .col:nth-child(3n){background:var(--wt-surf);border-color:var(--wt-line)}
+#dash-chart .chart .v{order:1;font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--wt-ink)}
+#dash-chart .chart .k{order:2;text-align:left;font-weight:650;color:var(--wt-ink);line-height:1.45}
+#dash-chart .chart .col i{order:3;width:100%;max-width:none;height:10px!important;min-height:10px;border-radius:99px;margin-top:auto}
+
 /* AI chat collapsible + resize no cut */
 .chat-shell{grid-template-columns:260px minmax(0,1fr);max-width:100%}
 .chat-shell.wt-collapsed{grid-template-columns:56px minmax(0,1fr)}
 .chat-shell.wt-collapsed .chat-history,.chat-shell.wt-collapsed .chat-history-label,.chat-shell.wt-collapsed .chat-new{display:none}
 .chat-main,.chat-side{min-width:0;overflow-wrap:anywhere}
 .wt-collapse{width:100%;margin-bottom:10px}
-@media(max-width:820px){.chat-shell,.chat-shell.wt-collapsed{grid-template-columns:minmax(0,1fr)}.chat-side{flex-wrap:wrap}}
-/* generic walkthrough */
+.chat-hist-item{min-width:0}
+.chat-hist-open{min-width:0}
+
+/* Generic walkthrough components — full light + dark theme tokens */
 .wt-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
 .wt-demo{background:var(--wt-vbg);color:var(--wt-violet);font-weight:750;border-radius:99px;padding:4px 11px;font-size:12px}
-.wt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:16px 0}
-.wt-card{background:#fff;border:1px solid var(--wt-line);border-radius:20px;padding:18px;min-width:0}
-.wt-card h3{margin:0 0 6px;font-size:17px}.wt-card p{color:var(--wt-mut);line-height:1.55;margin:6px 0}
+[data-theme="dark"] .wt-demo{color:#ddd6fe}
+.wt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:16px 0}
+.wt-card{background:var(--wt-surf);color:var(--wt-ink);border:1px solid var(--wt-line);border-radius:20px;padding:18px;min-width:0;box-sizing:border-box}
+.wt-card h3{margin:0 0 6px;font-size:17px;color:var(--wt-ink)}
+.wt-card p{color:var(--wt-mut);line-height:1.55;margin:6px 0}
 .wt-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
-.wt-btn{width:auto;flex:0 0 auto;border:1px solid var(--wt-line);background:#fff;border-radius:99px;padding:8px 14px;font-weight:700;cursor:pointer}
-.wt-btn.primary{background:var(--wt-violet);color:#fff;border-color:var(--wt-violet)}
-.wt-btn:hover{filter:brightness(.98)} .wt-btn[aria-pressed="true"]{background:var(--wt-vbg);color:var(--wt-violet)}
+.wt-btn{width:auto;flex:0 0 auto;min-height:44px;border:1px solid var(--wt-line);background:var(--wt-surf);color:var(--wt-ink);border-radius:99px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}
+.wt-btn.primary{background:var(--wt-violet);color:#ffffff;border-color:var(--wt-violet)}
+.wt-btn:hover{filter:brightness(.96)}
+[data-theme="dark"] .wt-btn:hover{background:var(--wt-surf-alt);filter:none}
+[data-theme="dark"] .wt-btn.primary:hover{background:#7c3aed}
+.wt-btn[aria-pressed="true"]{background:var(--wt-vbg);color:var(--wt-violet)}
+[data-theme="dark"] .wt-btn[aria-pressed="true"]{color:#ddd6fe}
 .wt-list{display:grid;gap:12px;margin-top:16px}
-.wt-item{background:#fff;border:1px solid var(--wt-line);border-radius:20px;padding:16px;min-width:0}
+.wt-item{background:var(--wt-surf);color:var(--wt-ink);border:1px solid var(--wt-line);border-radius:20px;padding:16px;min-width:0}
 .wt-item.unread{border-left:6px solid var(--wt-violet)}
-.wt-name{font-weight:800;font-size:16px}.wt-meta{color:var(--wt-mut);font-size:13px;margin-top:2px}
-.wt-text{margin:10px 0;line-height:1.55;overflow-wrap:anywhere}
-.wt-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--wt-line);padding-top:12px}
-.wt-reply{display:none;margin-top:12px;gap:8px}.wt-reply.open{display:flex;flex-wrap:wrap}
-.wt-reply input,.wt-reply textarea{flex:1 1 220px;border:1px solid var(--wt-line);border-radius:14px;padding:11px 13px;font:inherit;min-width:0}
-.wt-react{display:none;gap:6px;margin-top:10px}.wt-react.open{display:flex}
-.wt-react button{font-size:20px;border:1px solid var(--wt-line);background:#fff;border-radius:99px;width:42px;height:42px;cursor:pointer}
-.wt-thread{background:#faf9ff;border-radius:14px;padding:12px;margin-top:12px;line-height:1.6}
+.wt-name{font-weight:800;font-size:16px;color:var(--wt-ink)}
+.wt-meta{color:var(--wt-mut);font-size:13px;margin-top:2px}
+.wt-text{margin:10px 0;line-height:1.55;overflow-wrap:anywhere;color:var(--wt-ink)}
+.wt-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--wt-line);padding-top:12px;align-items:center}
+.wt-reply{display:none;margin-top:12px;gap:8px}
+.wt-reply.open{display:flex;flex-wrap:wrap}
+.wt-reply input,.wt-reply textarea{flex:1 1 200px;border:1px solid var(--wt-line);background:var(--wt-surf);color:var(--wt-ink);border-radius:14px;padding:11px 13px;font:inherit;min-width:0;min-height:44px}
+.wt-react{display:none;gap:6px;margin-top:10px}
+.wt-react.open{display:flex}
+.wt-react button{font-size:20px;border:1px solid var(--wt-line);background:var(--wt-surf);color:var(--wt-ink);border-radius:99px;width:44px;height:44px;cursor:pointer}
+.wt-thread{background:var(--wt-surf-alt);color:var(--wt-ink);border-radius:14px;padding:12px;margin-top:12px;line-height:1.6}
 .wt-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
-.wt-editor{width:100%;min-height:180px;border:1px solid var(--wt-line);border-radius:16px;padding:14px;font-family:ui-monospace,monospace;box-sizing:border-box}
-.wt-preview{border:1px solid var(--wt-line);border-radius:20px;padding:28px;background:linear-gradient(180deg,#fff,#faf8ff);text-align:center}
-.wt-preview h3{font-size:30px;margin:8px 0}.wt-field{display:grid;gap:6px;margin:10px 0}.wt-field input,.wt-field select,.wt-field textarea{border:1px solid var(--wt-line);border-radius:12px;padding:10px 12px;font:inherit;min-width:0}
-.wt-check{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--wt-line)}
-.wt-status{font-weight:700;color:var(--wt-violet);min-height:20px;margin-top:10px}
+.wt-editor{width:100%;min-height:180px;border:1px solid var(--wt-line);background:var(--wt-surf);color:var(--wt-ink);border-radius:16px;padding:14px;font-family:ui-monospace,monospace;box-sizing:border-box}
+.wt-preview{border:1px solid var(--wt-line);border-radius:20px;padding:28px;background:var(--wt-surf-alt);color:var(--wt-ink);text-align:center}
+.wt-preview h3{font-size:30px;margin:8px 0;color:var(--wt-ink)}
+.wt-field{display:grid;gap:6px;margin:10px 0;color:var(--wt-ink);font-weight:600;font-size:13px}
+.wt-field input,.wt-field select,.wt-field textarea{border:1px solid var(--wt-line);background:var(--wt-surf);color:var(--wt-ink);border-radius:12px;padding:10px 12px;font:inherit;min-width:0;min-height:44px;box-sizing:border-box;width:100%}
+.wt-check{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--wt-line);color:var(--wt-ink)}
+.wt-status{font-weight:700;color:var(--wt-violet);min-height:20px;margin-top:10px;font-size:13px}
+[data-theme="dark"] .wt-status{color:#c4b5fd}
+
 /* WhatsApp clean */
-.wt-wa{display:grid;grid-template-columns:320px minmax(0,1fr);gap:0;border:1px solid var(--wt-line);border-radius:22px;overflow:hidden;background:#fff;margin:16px 0}
+.wt-wa{display:grid;grid-template-columns:320px minmax(0,1fr);gap:0;border:1px solid var(--wt-line);border-radius:22px;overflow:hidden;background:var(--wt-surf);margin:16px 0}
 .wt-wa-list{border-right:1px solid var(--wt-line);padding:12px;display:grid;gap:4px;align-content:start}
-.wt-wa-chat{padding:12px;border-radius:14px;border:0;background:transparent;text-align:left;cursor:pointer;width:100%}
-.wt-wa-chat.active,.wt-wa-chat:hover{background:#e9fbe7}
-.wt-wa-main{padding:18px;background:#f6f2ea;min-width:0}
-.wt-bubble{background:#fff;border-radius:14px;padding:11px 13px;max-width:78%;margin:8px 0;line-height:1.5;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-.wt-bubble.me{background:#d9fdd3;margin-left:auto}
-.wt-wa-send{display:flex;gap:8px;margin-top:14px}.wt-wa-send input{flex:1;border:0;border-radius:99px;padding:13px 16px;font:inherit;min-width:0}
-@media(max-width:820px){.wt-wa{grid-template-columns:minmax(0,1fr)}.wt-wa-list{border-right:0;border-bottom:1px solid var(--wt-line)}}
-/* settings */
+.wt-wa-chat{padding:12px;border-radius:14px;border:0;background:transparent;color:var(--wt-ink);text-align:left;cursor:pointer;width:100%;min-height:44px}
+.wt-wa-chat.active,.wt-wa-chat:hover{background:var(--wt-wa-active)}
+.wt-wa-main{padding:18px;background:var(--wt-wa-bg);min-width:0}
+.wt-bubble{background:var(--wt-surf);color:var(--wt-ink);border-radius:14px;padding:11px 13px;max-width:78%;margin:8px 0;line-height:1.5;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.wt-bubble.me{background:var(--wt-wa-me);margin-left:auto}
+.wt-wa-send{display:flex;gap:8px;margin-top:14px}
+.wt-wa-send input{flex:1;border:1px solid var(--wt-line);background:var(--wt-surf);color:var(--wt-ink);border-radius:99px;padding:11px 16px;font:inherit;min-width:0;min-height:44px}
+
+/* Settings extra */
 .wt-setnav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px;position:sticky;top:8px;z-index:5;background:inherit;padding:6px 0}
 .wt-setsec{scroll-margin-top:90px;margin-top:26px}
-.wt-toggle{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid var(--wt-line)}
-.wt-toggle input{width:20px;height:20px;accent-color:var(--wt-violet)}
-#dash-chart .chart .v{order:1}#dash-chart .chart .k{order:2}#dash-chart .chart .col i{order:3;height:10px!important;min-height:10px}
+.wt-toggle{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid var(--wt-line);color:var(--wt-ink);min-height:44px}
+.wt-toggle input{width:22px;height:22px;accent-color:var(--wt-violet);flex:none;cursor:pointer}
 .wt-setnav .wt-btn,.wt-tabs .wt-btn{width:auto!important;flex:0 0 auto}
-/* PWA / mobile splash animation, then platform */
-#wt-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#f6f3ff;transition:opacity .45s ease,visibility .45s}
+#wt-settings .wt-setnav button{width:auto!important;height:auto;min-height:44px}
+
+/* Loader splash: non-blocking fast fade, clean in light + dark */
+#wt-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#f7f7f5!important;border:0!important;outline:0!important;box-shadow:none!important;transition:opacity .35s ease,visibility .35s;animation:wtLoaderHide .35s ease .85s forwards}
+[data-theme="dark"] #wt-splash{background:#121118!important}
+#wt-splash *{border:0!important;outline:0!important;box-shadow:none!important}
 #wt-splash.done{opacity:0;visibility:hidden;pointer-events:none}
-.wt-splash-in{text-align:center;animation:wtSplashIn .7s cubic-bezier(.2,.9,.25,1.2) both}
-.wt-splash-in img{width:84px;height:84px;animation:wtLogo 1.2s ease-in-out infinite alternate}
-.wt-splash-in h1{margin:14px 0 4px;font-size:34px;letter-spacing:-.03em;color:#17141f}
-.wt-splash-in p{margin:0;color:#6b6778}
-.wt-splash-bars{display:flex;gap:6px;justify-content:center;margin-top:22px}
-.wt-splash-bars i{width:34px;height:8px;border-radius:99px;background:#6938dc;animation:wtBar .8s ease-in-out infinite alternate}
-.wt-splash-bars i:nth-child(2){background:#84cc16;animation-delay:.15s}.wt-splash-bars i:nth-child(3){background:#ec4899;animation-delay:.3s}.wt-splash-bars i:nth-child(4){background:#06b6d4;animation-delay:.45s}
-@keyframes wtSplashIn{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
-@keyframes wtLogo{from{transform:scale(1) rotate(-2deg)}to{transform:scale(1.07) rotate(2deg)}}
-@keyframes wtBar{from{transform:scaleX(.45);opacity:.55}to{transform:scaleX(1);opacity:1}}
-@media(prefers-reduced-motion:reduce){.wt-splash-in,.wt-splash-in img,.wt-splash-bars i{animation:none}}
-/* Responsive: mobile install mobile hisab, web web hisab */
-@media(max-width:640px){
- .wt-grid{grid-template-columns:minmax(0,1fr)} .wt-card,.wt-item{padding:14px;border-radius:16px}
- .wt-head{gap:8px}.wt-actions .wt-btn{flex:1 1 auto}.wt-wa-main{padding:12px}
- .wt-setnav{overflow-x:auto;flex-wrap:nowrap;padding-bottom:8px}.wt-setnav .wt-btn{white-space:nowrap}
- .wt-tabs{overflow-x:auto;flex-wrap:nowrap}.wt-tabs .wt-btn{white-space:nowrap}
- #dash-chart .chart{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
-}
-@media(min-width:641px) and (max-width:1024px){.wt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#wt-settings .wt-setnav button{width:auto!important;height:auto;min-height:40px}
-.wt-splash-in img{width:min(240px,70vw);height:auto}
-#nav button .count{max-width:64px;overflow:visible}
-.wt-quickwrap{margin:-4px 0 12px 52px}
-@media(max-width:640px){.wt-quickwrap{margin-left:0}}
-.inbox-item{max-width:100%;box-sizing:border-box}
-.inbox-item-main,.inbox-item-text{min-width:0;overflow-wrap:anywhere}
-@media(max-width:640px){.wt-actions .wt-btn{padding:8px 10px}}
-/* Inbox cards v93: one card, footer actions, Read more expands in place */
-.wt-cardwrap{background:#fff;border:1px solid var(--wt-line);border-radius:18px;margin:0 0 12px;overflow:hidden;transition:box-shadow .2s}
-.wt-cardwrap.unread{border-left:5px solid #f97316}
-.wt-cardwrap.expanded{box-shadow:0 10px 30px rgba(105,56,220,.12);border-color:#d9cffb}
-.wt-cardwrap .inbox-item{border:0!important;border-radius:0!important;margin:0!important;box-shadow:none!important;width:100%}
-.wt-cardwrap .wt-actions{border-top:1px solid var(--wt-line);padding:10px 14px;align-items:center;margin:0}
-.wt-emojis{display:inline-flex;gap:2px}
-.wt-emojis button{font-size:18px;border:0;background:transparent;border-radius:99px;width:36px;height:36px;cursor:pointer}
-.wt-emojis button:hover{background:var(--wt-vbg);transform:scale(1.15)}
-.wt-readmore{margin-left:auto;border:0;background:transparent;color:var(--wt-violet);font-weight:750;cursor:pointer;padding:8px 4px;font:inherit}
-.wt-conv{padding:12px 14px 4px;display:grid;gap:8px;background:#faf9ff;border-top:1px solid var(--wt-line)}
-.wt-conv[hidden]{display:none}
-.wt-bub{max-width:82%;padding:10px 13px;border-radius:16px;line-height:1.5;overflow-wrap:anywhere}
-.wt-bub.in{background:#fff;border:1px solid var(--wt-line);border-bottom-left-radius:4px}
-.wt-bub.out{background:var(--wt-violet);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
-.wt-cardwrap .wt-reply{padding:0 14px}.wt-cardwrap .wt-reply.open{padding:10px 14px 0}
-.wt-cardwrap .wt-status{padding:0 14px}.wt-cardwrap .wt-status:not(:empty){padding-bottom:10px}
-@media(max-width:640px){.wt-cardwrap .wt-actions{gap:6px;padding:10px}.wt-emojis button{width:32px;height:32px;font-size:16px}.wt-readmore{margin-left:0}}
-.wt-cardwrap{max-width:100%;box-sizing:border-box}
-.wt-cardwrap .inbox-item-main{min-width:0;flex:1}
-.wt-cardwrap .inbox-item-text,.wt-cardwrap .inbox-item-post,.wt-cardwrap .inbox-item-reply{white-space:normal;overflow-wrap:anywhere}
-@media(max-width:640px){.wt-cardwrap .wt-actions .wt-btn{flex:0 0 auto}}
-/* Loader only, no static logo screen */
 .wt-loader{display:flex;gap:7px}
 .wt-loader i{width:14px;height:14px;border-radius:99px;background:#6938dc;animation:wtDot .7s ease-in-out infinite alternate}
-.wt-loader i:nth-child(2){background:#84cc16;animation-delay:.15s}.wt-loader i:nth-child(3){background:#ec4899;animation-delay:.3s}.wt-loader i:nth-child(4){background:#06b6d4;animation-delay:.45s}
+.wt-loader i:nth-child(2){background:#84cc16;animation-delay:.15s}
+.wt-loader i:nth-child(3){background:#ec4899;animation-delay:.3s}
+.wt-loader i:nth-child(4){background:#06b6d4;animation-delay:.45s}
 @keyframes wtDot{from{transform:translateY(0);opacity:.5}to{transform:translateY(-12px);opacity:1}}
-@media(prefers-reduced-motion:reduce){.wt-loader i{animation:none}}
-/* Responsive as per screen: mobile = mobile, never desktop squeezed */
-@media(max-width:820px){
- html,body{max-width:100vw;overflow-x:hidden}
- body{display:block!important}
- .app-sidebar,aside.app-sidebar{display:none!important}
- .app-header{position:sticky;top:0;z-index:30}
- main{width:100%!important;max-width:100%!important;padding:16px 14px 110px!important;box-sizing:border-box}
- .inbox-layout,.inbox-grid,#s-inbox .grid,#s-comments .grid{grid-template-columns:minmax(0,1fr)!important}
- #inbox-rail,#cm-rail{display:flex!important;flex-direction:row!important;overflow-x:auto;gap:8px;padding-bottom:6px}
- #inbox-rail>* ,#cm-rail>*{flex:0 0 auto}
- .wt-grid,.dash,.composer,.an-grid{grid-template-columns:minmax(0,1fr)!important}
- .toolbar{flex-wrap:wrap}.toolbar>*{min-width:0}
- img,video,table{max-width:100%}
-}
-
-/* v95: NO splash screen. Loader only, 3.5s, in HTML from first paint.
-   Native Android splash (icon+bg) matches loader bg #f6f3ff. */
-#wt-splash{animation:wtLoaderHide .45s ease 3.5s forwards}
 @keyframes wtLoaderHide{to{opacity:0;visibility:hidden;pointer-events:none}}
-@media(prefers-reduced-motion:reduce){#wt-splash{animation-duration:.1s;animation-delay:.4s}}
-/* v95 mobile root fix: aside has NO .app-sidebar class, old rule never matched.
-   Sidebar = top bar only on mobile, nav hidden, bottom nav navigates. */
-@media(max-width:820px){
- html,body{overflow-x:clip!important;max-width:100vw}
- body{display:block!important}
- body>aside{position:sticky;top:0;z-index:40;width:100%!important;height:auto!important;
-  display:flex;align-items:center;gap:10px;padding:10px 14px;box-sizing:border-box;overflow:hidden}
- body>aside nav,body>aside .sidefoot,body>aside #create-post{display:none!important}
- body>aside .logo{padding:0;flex:0 1 auto;min-width:0}
- main{width:100%!important;max-width:100vw!important;margin:0!important;box-sizing:border-box;overflow-x:clip}
- .topbar{flex-wrap:wrap;max-width:100%;box-sizing:border-box}
- .topbar>*{min-width:0}
- #cmd-open{flex:1 1 140px;min-width:0}
- .notif-panel{right:0!important;width:min(380px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px);box-sizing:border-box}
- #s-inbox.active,#s-comments.active{display:block!important}
- .inbox-pane{display:block!important}
- #inbox-list,#cm-list{grid-template-columns:minmax(0,1fr)!important;max-width:100%}
- .wt-cardwrap,.inbox-item{max-width:100%!important;box-sizing:border-box;overflow:hidden}
- .inbox-item-top{flex-wrap:wrap}
- .wt-actions{flex-wrap:wrap;max-width:100%}
- .wt-actions .wt-btn{flex:0 1 auto}
- #nav button .count{margin-left:6px}
- img,video,table,pre{max-width:100%}
+@media(prefers-reduced-motion:reduce){.wt-loader i{animation:none}#wt-splash{animation-duration:.1s;animation-delay:.15s}}
+
+/* Inbox & Comments cards: unified card, full readable text (no 2-line cutoff),
+   react pill visibility:hidden when closed so it never overlaps cards */
+.inbox-item{max-width:100%;box-sizing:border-box}
+.inbox-item-main,.inbox-item-text{min-width:0;overflow-wrap:anywhere}
+.wt-cardwrap{position:relative;background:var(--wt-surf);color:var(--wt-ink);border:1px solid var(--wt-line);border-radius:18px;margin:14px 0 12px;max-width:100%;box-sizing:border-box;overflow:visible;transition:box-shadow .2s}
+.wt-cardwrap.unread{border-left:5px solid #f97316}
+.wt-cardwrap.expanded{box-shadow:0 10px 30px rgba(105,56,220,.14);border-color:var(--wt-violet)}
+.wt-cardwrap .inbox-item{border:0!important;border-radius:18px 18px 0 0!important;margin:0!important;box-shadow:none!important;width:100%;background:transparent;color:var(--wt-ink)}
+.wt-cardwrap .inbox-item:hover{background:var(--wt-surf-alt)}
+.wt-cardwrap .inbox-item-top{padding-right:0;flex-wrap:wrap;gap:6px}
+.wt-cardwrap .inbox-item-main{min-width:0;flex:1}
+.wt-cardwrap .inbox-item-text{display:block!important;-webkit-line-clamp:unset!important;-webkit-box-orient:initial!important;overflow:visible!important;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.wt-cardwrap .inbox-item-post,.wt-cardwrap .inbox-item-reply{white-space:normal;overflow-wrap:anywhere}
+.wt-when-moved{display:block;text-align:right;color:var(--wt-mut);font-size:12px;font-weight:600;margin-top:2px}
+.wt-cardwrap .wt-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--wt-line);padding:10px 14px;margin:0}
+.wt-readmore{margin-left:0;border:0;background:transparent;color:var(--wt-violet);font-weight:750;cursor:pointer;padding:8px 6px;min-height:44px;font:inherit}
+[data-theme="dark"] .wt-readmore{color:#c4b5fd}
+.wt-actions-right{margin-left:auto;display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.wt-conv{padding:12px 14px 10px;display:grid;gap:8px;justify-items:start;background:var(--wt-surf-alt);border-top:1px solid var(--wt-line)}
+.wt-conv[hidden]{display:none}
+.wt-bub{max-width:82%;padding:10px 13px;border-radius:16px;line-height:1.5;overflow-wrap:anywhere}
+.wt-bub.in{background:var(--wt-surf);color:var(--wt-ink);border:1px solid var(--wt-line);border-bottom-left-radius:4px;justify-self:start}
+.wt-bub.out{background:var(--wt-violet);color:#ffffff;margin-left:auto;border-bottom-right-radius:4px;justify-self:end}
+.wt-who{display:block;font-size:11px;font-weight:800;letter-spacing:.02em;opacity:.8;margin-bottom:3px}
+.wt-bub.out .wt-who{text-align:right}
+.wt-cardwrap .wt-reply{padding:0 14px}
+.wt-cardwrap .wt-reply.open{padding:10px 14px 4px}
+.wt-cardwrap .wt-status{padding:0 14px}
+.wt-cardwrap .wt-status:not(:empty){padding-bottom:10px}
+
+/* React pill: hidden via visibility:hidden until triggered, floats cleanly ABOVE card */
+.wt-react-pop{
+  position:absolute;
+  left:auto;
+  right:14px;
+  top:0;
+  transform:translateY(calc(-100% - 4px)) scale(.92);
+  z-index:12;
+  display:flex;
+  gap:4px;
+  background:var(--wt-surf);
+  color:var(--wt-ink);
+  border:1px solid var(--wt-line);
+  border-radius:999px;
+  padding:4px 8px;
+  box-shadow:0 12px 32px rgba(23,20,31,.22);
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity .16s,transform .16s,visibility .16s;
+}
+.wt-react-pop button{font-size:20px;border:0;background:transparent;color:var(--wt-ink);border-radius:99px;width:44px;height:44px;min-width:44px;min-height:44px;cursor:pointer;line-height:1;display:grid;place-items:center}
+.wt-react-pop button:hover{background:var(--wt-vbg);transform:scale(1.15)}
+.wt-cardwrap.react-open .wt-react-pop,
+.wt-cardwrap:focus-within .wt-react-pop{
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+  transform:translateY(calc(-100% - 4px)) scale(1);
+}
+@media(hover:hover) and (pointer:fine){
+  .wt-cardwrap:hover .wt-react-pop{
+    opacity:1;
+    visibility:visible;
+    pointer-events:auto;
+    transform:translateY(calc(-100% - 4px)) scale(1);
+  }
 }
 
-/* DM react + mark-as-read placement (Asad 2026-12-21) */
-.wt-cardwrap{position:relative;overflow:visible;margin-top:22px}
-.wt-cardwrap .inbox-item{border-radius:18px 18px 0 0!important}
-.wt-cardwrap .inbox-item-top{padding-right:122px}
-.wt-when-moved{display:block;text-align:right;color:var(--wt-muted,#6d687c);font-size:12px;font-weight:600}
-.wt-markread-top{position:absolute;top:10px;right:12px;z-index:3;border:1px solid #d9cffb;background:#f1edfd;color:#4c1d95;font:inherit;font-size:13px;font-weight:700;border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}
-.wt-markread-top:hover{background:#e4dbfc}
-.wt-react-pop{position:absolute;left:50%;top:0;transform:translate(-50%,-88%) scale(.9);z-index:5;display:flex;gap:2px;background:#fff;border:1px solid var(--wt-line);border-radius:999px;padding:6px 8px;box-shadow:0 12px 32px rgba(23,20,31,.18);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s}
-.wt-react-pop button{font-size:22px;border:0;background:transparent;border-radius:99px;width:42px;height:42px;cursor:pointer;line-height:1}
-.wt-react-pop button:hover{background:var(--wt-vbg);transform:scale(1.2)}
-.wt-cardwrap.react-open .wt-react-pop,.wt-cardwrap:focus-within .wt-react-pop{opacity:1;pointer-events:auto;transform:translate(-50%,-88%) scale(1)}
-@media(hover:hover) and (pointer:fine){.wt-cardwrap:hover .wt-react-pop{opacity:1;pointer-events:auto;transform:translate(-50%,-88%) scale(1)}}
-@media(max-width:640px){.wt-react-pop button{width:44px;height:44px;font-size:23px}.wt-markread-top{font-size:12px;padding:6px 10px}.wt-cardwrap .inbox-item-top{padding-right:112px}}
+/* Desktop collapsible platforms rail (>= 900px, non-phone-shell) */
+.wt-rail-toggle{width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden;border:1px solid var(--wt-line);background:var(--wt-surf);color:var(--wt-violet);border-radius:99px;padding:7px 12px;min-height:44px;font:inherit;font-size:13px;font-weight:750;cursor:pointer;margin:0 0 8px;align-self:start}
+[data-theme="dark"] .wt-rail-toggle{color:#ddd6fe}
+.wt-rail-collapsed .wt-rail-toggle{padding:6px 2px}
+@media(min-width:900px){
+  html:not(.phone-shell) #s-inbox.active.wt-rail-collapsed{grid-template-columns:68px minmax(0,1fr)}
+  html:not(.phone-shell) .inbox-pane.wt-rail-collapsed{grid-template-columns:68px minmax(0,1fr)}
+  html:not(.phone-shell) .wt-rail-collapsed .inbox-rail{align-items:center}
+  html:not(.phone-shell) .wt-rail-collapsed .inbox-chip{justify-content:center;padding:6px 4px;position:relative;min-height:44px}
+  html:not(.phone-shell) .wt-rail-collapsed .inbox-chip-name{display:none}
+  html:not(.phone-shell) .wt-rail-collapsed .inbox-chip-n{position:absolute;top:-6px;right:-6px;margin:0;min-width:18px;padding:0 5px;font-size:11px;z-index:2}
+}
 
-/* Loader first, logo screen: no outline/stroke/shadow box (Asad 2026-12-21) */
-#wt-splash{background:#f7f7f5!important;border:0!important;outline:0!important;box-shadow:none!important}
-#wt-splash *{border:0!important;outline:0!important;box-shadow:none!important}
-.wt-splash-in img{background:transparent!important}
+/* Competitors grid never overflows tablet/mobile viewport */
+#s-competitors,.comp-posts,.comp-post,.comp-thumb,.comp-post-body{min-width:0;max-width:100%;box-sizing:border-box}
+.comp-posts{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))!important}
+.comp-post-by .sub{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 
-/* Phone-shell: desktop-site viewport (980px) par bhi mobile layout.
-   theme.js portrait touch phone par html.phone-shell lagata hai aur zoom
-   effective width ~400px kar deta hai; ye rules sidebar hata kar top bar
-   + bottom nav + ek column force karte hain. */
+/* Tablet & Mobile header: prevent #cmd-open from colliding into #notif-btn at 768px-1024px */
+@media(max-width:1024px){
+  .topbar{display:flex!important;align-items:center;gap:8px;flex-wrap:nowrap;max-width:100%;box-sizing:border-box}
+  .topbar-left{display:none!important}
+  .topbar #cmd-open{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;min-height:44px!important}
+  .topbar-right{flex:0 0 auto!important;display:flex!important;align-items:center;gap:6px;height:auto!important}
+  .topbar-right .iconbtn,.topbar-right .themebtn,.topbar-right .profilebtn{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
+}
+
+/* ===== MOBILE BREAKPOINT (<= 899px): clean 1-column mobile layout, zero overlap, zero cutoff ===== */
+@media(max-width:899px){
+  html,body{overflow-x:clip!important;max-width:100vw}
+  body{display:block!important}
+  body>aside{position:sticky;top:0;z-index:40;width:100%!important;height:auto!important;display:flex;align-items:center;gap:10px;padding:10px 14px;box-sizing:border-box;overflow:hidden;border-right:0}
+  body>aside nav,body>aside .sidefoot,body>aside #create-post{display:none!important}
+  body>aside .logo{padding:0;flex:0 1 auto;min-width:0}
+  main{width:100%!important;max-width:100vw!important;margin:0!important;padding:16px 14px calc(112px + env(safe-area-inset-bottom))!important;box-sizing:border-box;overflow-x:clip}
+  .notif-panel{right:0!important;width:min(380px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px);box-sizing:border-box}
+
+  /* Single-column grids */
+  .wt-grid,.dash,#s-composer .composer,.composer,.an-grid,.mod-split,.ad-main,.ad-two,.wt-wa,
+  #s-assistant .chat-shell,.chat-shell,.chat-shell.wt-collapsed{grid-template-columns:minmax(0,1fr)!important;max-width:100%}
+  .wt-wa-list{border-right:0;border-bottom:1px solid var(--wt-line)}
+  #s-composer .composer>*,#s-composer .side,#s-composer .previewbox,#s-assistant .chat-shell>*,.mod-split>*{min-width:0;max-width:100%;box-sizing:border-box}
+  #s-composer .field input,#s-composer .field select,#s-composer .field textarea{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+
+  /* Composer action bar: NEVER float sticky over textarea#p-text */
+  #s-composer .composer-actions,.composer-actions{position:static!important;bottom:auto!important;margin-top:12px!important;flex-wrap:wrap;max-width:100%}
+
+  /* Messages & Comments on mobile: full-width stack + horizontal scrollable platform pill bar
+     (fixes 700px empty void below toolbar, squeezed cards, and truncated platform names!) */
+  #s-inbox.active,#s-comments.active,.inbox-pane,.inbox-pane.wt-rail-collapsed,#s-inbox.active.wt-rail-collapsed{
+    display:block!important;
+    grid-template-columns:none!important;
+  }
+  .inbox-rail,#inbox-rail,#cm-rail{
+    display:flex!important;
+    flex-direction:row!important;
+    flex-wrap:nowrap!important;
+    overflow-x:auto!important;
+    overflow-y:visible!important;
+    width:100%!important;
+    max-width:100%!important;
+    position:static!important;
+    gap:8px!important;
+    padding:4px 2px 10px!important;
+    margin:0 0 10px!important;
+    scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+  }
+  .inbox-rail::-webkit-scrollbar,#inbox-rail::-webkit-scrollbar,#cm-rail::-webkit-scrollbar{display:none}
+  .inbox-rail .wt-rail-toggle{display:none!important}
+  .inbox-rail .inbox-chip{
+    flex:0 0 auto!important;
+    width:auto!important;
+    min-height:44px!important;
+    padding:6px 12px 6px 8px!important;
+    border-radius:999px!important;
+    background:var(--wt-surf)!important;
+    color:var(--wt-ink)!important;
+    border:1px solid var(--wt-line)!important;
+    justify-content:flex-start!important;
+    gap:8px!important;
+  }
+  .inbox-rail .inbox-chip.on{
+    border-color:var(--wt-violet)!important;
+    background:var(--wt-vbg)!important;
+  }
+  .inbox-rail .inbox-chip-name{display:inline!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;font-size:13px!important}
+  .inbox-rail .inbox-chip-n{position:static!important;top:auto!important;right:auto!important;margin-left:2px!important}
+  #inbox-list,#cm-list{display:grid!important;grid-template-columns:minmax(0,1fr)!important;max-width:100%;width:100%}
+
+  /* AI chat mobile: readable history items + >=44px delete button */
+  .chat-side{position:static!important;max-height:none!important;flex-wrap:wrap;width:100%;box-sizing:border-box}
+  .chat-new{flex:1 1 140px}
+  .chat-history{flex:1 1 100%;order:3;padding-bottom:6px;gap:8px}
+  .chat-hist-item{max-width:min(280px,82vw)!important}
+  .chat-hist-open{max-width:none!important;overflow:visible!important;text-overflow:clip!important;white-space:nowrap}
+  .chat-hist-del{min-width:44px!important;width:44px!important;min-height:44px!important}
+
+  /* Toolbars, tabs, chips, tables, KPIs */
+  .toolbar,.inbox-pane .toolbar{flex-wrap:wrap;row-gap:8px;max-width:100%}
+  .toolbar>*{min-width:0}
+  .toolbar input[type="search"]{flex:1 1 100%;min-width:0}
+  .toolbar select{flex:1 1 130px;min-width:0;min-height:44px}
+  .set-jump{display:flex!important;flex-wrap:wrap;max-width:100%;border-radius:20px;gap:4px}
+  .set-jump .chipbtn,.seg .chipbtn,.notif-tabs .chipbtn,.an-range .chipbtn{min-height:44px!important;flex:0 0 auto;white-space:nowrap}
+  .an-range,.notif-tabs{display:flex;overflow-x:auto;max-width:100%;scrollbar-width:none;gap:6px}
+  .ai-chips,.chat-suggest{flex-wrap:wrap!important;overflow:visible}
+  .an-kpis,.ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .an-kpis>*,.ad-kpis>*{min-width:0;overflow:hidden;box-sizing:border-box}
+  .an-kpis small,.ad-kpis small{display:block;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+  .ad-acc{width:100%;margin:0;box-sizing:border-box}
+  .an-table-wrap,.an-tablewrap{overflow-x:auto;max-width:100%}
+  .cal-controls,.calendar-controls{flex-wrap:wrap;gap:8px}
+  a[href^="http"]{overflow-wrap:anywhere}
+  img,video,table,pre{max-width:100%}
+
+  /* >=44px mobile touch targets across every screen */
+  button.small,.ghost.small,button.ghost,a.ghost,.item .acts .ghost,.item .acts .btn,
+  .wa-triage-btn,.mod-seg button,.mod-tabs button,
+  #crm-view-list,#crm-view-pipeline,#wa-template-select,
+  #s-accounts .ghost,#s-connect .ghost,#s-analytics .ghost,
+  #s-contacts .plain,#s-competitors .plain,#s-sites .plain,
+  details>summary{
+    min-height:44px!important;
+  }
+  details>summary{padding-block:10px;box-sizing:border-box}
+  #s-sites .plain,#s-competitors .plain,#s-contacts .plain{min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:8px 10px}
+  #more-sheet{max-height:calc(100dvh - 24px)}
+  #more-sheet .cmd-item{min-height:52px;font-size:16px}
+  #dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+  #dash-stats>div{padding:14px}
+  #dash-stats>div:last-child{grid-column:1/-1}
+  #dash-stats .n{font-size:30px}
+}
+
+@media(max-width:640px){
+  .wt-card,.wt-item{padding:14px;border-radius:16px}
+  .wt-head{gap:8px}
+  .wt-wa-main{padding:12px}
+  .wt-setnav,.wt-tabs{overflow-x:auto;flex-wrap:nowrap;padding-bottom:8px}
+  .wt-setnav .wt-btn,.wt-tabs .wt-btn{white-space:nowrap}
+  #dash-chart .chart{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+  .wt-cardwrap .wt-actions{gap:6px;padding:10px}
+  .wt-cardwrap .wt-actions .wt-btn{flex:0 0 auto;padding:8px 12px}
+  /* Prevent 320px/360px handle & analytics row label clipping */
+  #s-connect .acc-id span,#s-accounts .acc-id span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+  #s-analytics .an-bar-row,#s-analytics .rowbar{grid-template-columns:minmax(0,1fr)!important}
+  #s-analytics .rn{max-width:none!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+  /* Calendar day buttons fit 320px cleanly without clipping */
+  #s-calendar .cal:not(.week){gap:3px}
+  #s-calendar .cal:not(.week) .daybtn{min-width:0;padding:2px 0}
+}
+
+/* More sections sheet scroll */
+#more-sheet[open]{display:flex;flex-direction:column;overflow:hidden}
+#more-sheet .sheet-head{flex:none}
+#more-sheet #more-list{flex:1 1 auto;min-height:0;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;max-height:none}
+html.phone-shell #more-sheet,dialog#more-sheet{width:min(560px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box}
+
+/* ===== PHONE-SHELL (Android Chrome Desktop-Site portrait 980px mode) ===== */
 html.phone-shell body{display:flex;flex-direction:column}
 html.phone-shell aside{width:auto;height:auto;position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 16px;border-right:0;border-bottom:1px solid var(--wt-line);overflow:visible}
 html.phone-shell aside nav,html.phone-shell .sidefoot,html.phone-shell .navgroup{display:none}
 html.phone-shell .logo{padding:0;margin:0;flex-shrink:0}
 html.phone-shell #create-post{margin-left:auto;width:auto;flex:0 0 auto}
-html.phone-shell main{width:100%;max-width:none;padding:20px 16px calc(104px + env(safe-area-inset-bottom))}
+html.phone-shell main{width:100%;max-width:none;padding:20px 16px calc(104px + env(safe-area-inset-bottom));overflow-x:clip;box-sizing:border-box}
+html.phone-shell .section{overflow-x:clip;max-width:100%}
 html.phone-shell #bottomnav{display:flex;flex-direction:row;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--color-surface-deep,#fff);border-top:1px solid var(--wt-line);padding:7px 8px calc(8px + env(safe-area-inset-bottom))}
-html.phone-shell #bottomnav button{flex:1;justify-content:center;text-align:center;min-height:52px}
-html.phone-shell .dash,html.phone-shell .composer,html.phone-shell .chat-shell,html.phone-shell .chat-shell.wt-collapsed,html.phone-shell .wt-wa{grid-template-columns:minmax(0,1fr)}
-html.phone-shell .wt-grid{grid-template-columns:minmax(0,1fr)}
-html.phone-shell .item{flex-direction:column;gap:8px}
-html.phone-shell h1,html.phone-shell .pagetitle{font-size:24px}
-html.phone-shell #cmd-open .cmd-keys{display:none}
-html.phone-shell .topbar{flex-wrap:wrap}
-html.phone-shell .topbar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;max-width:100%}
-html.phone-shell #cmd-open{flex:1 1 auto;min-width:0;width:auto;margin:0}
-html.phone-shell .topbar-left{display:none}
-html.phone-shell .topbar-right{flex:0 0 auto;display:flex;align-items:center;gap:6px}
-html.phone-shell #bottomnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;padding:4px 2px;min-width:0}
+html.phone-shell #bottomnav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;padding:4px 2px;min-width:0;min-height:52px;text-align:center}
 html.phone-shell #bottomnav .bn{display:none}
-
-/* ===== v101 inbox card fixes (Asad 2026-12-21, Meta pattern) ===== */
-/* React pill card ke top edge ke saath chipka, bohat upar nahi */
-.wt-cardwrap{margin-top:14px}
-.wt-react-pop{left:auto;right:14px;top:0;transform:translateY(-50%) scale(.92)}
-.wt-cardwrap.react-open .wt-react-pop,.wt-cardwrap:focus-within .wt-react-pop{transform:translateY(-50%) scale(1)}
-@media(hover:hover) and (pointer:fine){.wt-cardwrap:hover .wt-react-pop{transform:translateY(-50%) scale(1)}}
-/* Mark as read ab absolute nahi: footer mein inline, kisi badge/text ke upar nahi */
-.wt-cardwrap .inbox-item-top{padding-right:0}
-.wt-cardwrap .wt-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.wt-readmore{margin-left:0;padding:8px 2px}
-.wt-actions-right{margin-left:auto;display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-/* Chat: kis ki taraf se hai saaf — un ka left safed naam ke saath, mera right violet "You" */
-.wt-conv{justify-items:start}
-.wt-bub{max-width:80%}
-.wt-bub.in{justify-self:start}
-.wt-bub.out{justify-self:end;margin-left:auto}
-.wt-who{display:block;font-size:11px;font-weight:800;letter-spacing:.02em;opacity:.75;margin-bottom:3px}
-.wt-bub.out .wt-who{text-align:right}
-/* Sidebar count ("5 new") right se cut nahi hoga */
-aside{overflow-x:visible}
-#nav{padding-right:10px;box-sizing:border-box}
-#nav button{box-sizing:border-box;max-width:100%;padding-right:8px;gap:8px}
-#nav button .count{margin-left:auto;flex:0 0 auto;white-space:nowrap;max-width:none;overflow:visible;font-size:11px;padding:2px 8px}
-/* Platforms rail collapsible */
-.wt-rail-toggle{border:1px solid var(--wt-line);background:#fff;border-radius:99px;padding:7px 12px;font:inherit;font-size:13px;font-weight:750;color:var(--wt-violet);cursor:pointer;margin:0 0 8px;align-self:start}
-@media(min-width:900px){
- #s-inbox.active.wt-rail-collapsed{grid-template-columns:68px minmax(0,1fr)}
- .inbox-pane.wt-rail-collapsed{grid-template-columns:68px minmax(0,1fr)}
- .wt-rail-collapsed .inbox-rail{align-items:center}
- .wt-rail-collapsed .inbox-chip{justify-content:center;padding:6px 4px;position:relative}
- .wt-rail-collapsed .inbox-chip-name{display:none}
- .wt-rail-collapsed .inbox-chip-n{position:absolute;top:-4px;right:-4px;margin:0;min-width:18px;padding:0 5px;font-size:11px}
-}
-/* Mobile: mobile layout — rail icons ki patli column, cards ko poori jagah */
-@media(max-width:899px){
- .inbox-pane,#s-inbox.active{display:grid!important;grid-template-columns:56px minmax(0,1fr);column-gap:10px;align-items:start}
- #s-inbox.active>*{grid-column:1/-1}
- #s-inbox.active>.inbox-rail,#s-inbox.active>.wt-rail-toggle{grid-column:1}
- #s-inbox.active>.toolbar,#s-inbox.active>#inbox-list{grid-column:2;min-width:0}
- .inbox-rail{flex-direction:column;overflow:visible;gap:4px;padding:0;margin:0;position:sticky;top:70px}
- .inbox-chip{width:100%;justify-content:center;padding:6px 2px;border-radius:12px;position:relative;box-sizing:border-box}
- .inbox-chip-name{display:none}
- .inbox-chip-n{position:absolute;top:-4px;right:-2px;margin:0;min-width:18px;padding:0 5px;font-size:11px}
- .wt-rail-toggle{padding:6px 8px;font-size:12px}
- /* toggle se expand: naam bhi dikhen, rail chaura */
- .inbox-pane:not(.wt-rail-collapsed),#s-inbox.active:not(.wt-rail-collapsed){grid-template-columns:132px minmax(0,1fr)}
- .inbox-pane:not(.wt-rail-collapsed) .inbox-chip,#s-inbox.active:not(.wt-rail-collapsed) .inbox-chip{justify-content:flex-start;padding:6px 8px}
- .inbox-pane:not(.wt-rail-collapsed) .inbox-chip-name,#s-inbox.active:not(.wt-rail-collapsed) .inbox-chip-name{display:block;font-size:12px}
- .inbox-pane:not(.wt-rail-collapsed) .inbox-chip-n,#s-inbox.active:not(.wt-rail-collapsed) .inbox-chip-n{position:static;margin-left:auto}
- .toolbar{flex-wrap:wrap}.toolbar>*{min-width:0}
-}
-html.phone-shell .inbox-pane,html.phone-shell #s-inbox.active{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:10px;align-items:start}
-html.phone-shell .inbox-pane:not(.wt-rail-collapsed),html.phone-shell #s-inbox.active:not(.wt-rail-collapsed){grid-template-columns:132px minmax(0,1fr)}
-html.phone-shell .inbox-rail{flex-direction:column;overflow:visible;gap:4px}
-html.phone-shell .inbox-chip{width:100%;justify-content:center;position:relative;box-sizing:border-box}
-html.phone-shell .wt-rail-collapsed .inbox-chip-name{display:none}
-html.phone-shell .wt-rail-collapsed .inbox-chip-n{position:absolute;top:-4px;right:-2px;margin:0}
-
-.wt-rail-toggle{width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden}
-.wt-rail-collapsed .wt-rail-toggle{padding:6px 2px}
-
-@media(max-width:899px){.inbox-rail{overflow:visible!important;height:auto;align-content:start}
- .inbox-chip{min-height:44px;background:#fff;border:1px solid var(--wt-line)}}
-html.phone-shell .inbox-rail{overflow:visible;height:auto;align-content:start}
-html.phone-shell .inbox-chip{min-height:44px;background:#fff;border:1px solid var(--wt-line)}
-#nav .count{min-width:24px;text-align:center}
-@media(max-width:899px){.inbox-rail{display:flex!important;flex-direction:column!important;width:56px;max-width:56px}
- .inbox-pane:not(.wt-rail-collapsed) .inbox-rail,#s-inbox.active:not(.wt-rail-collapsed) .inbox-rail{width:132px;max-width:132px}}
-html.phone-shell .inbox-rail{display:flex!important;flex-direction:column!important;width:56px;max-width:56px}
-html.phone-shell .inbox-pane:not(.wt-rail-collapsed) .inbox-rail,html.phone-shell #s-inbox.active:not(.wt-rail-collapsed) .inbox-rail{width:132px;max-width:132px}
-aside{position:relative;z-index:2}
-#nav{padding-right:16px}
-#nav button{width:100%}
-@media(max-width:899px){#inbox-rail,#cm-rail{flex-direction:column!important;overflow:visible!important}}
-html.phone-shell #inbox-rail,html.phone-shell #cm-rail{flex-direction:column!important;overflow:visible!important}
-
-/* ===== v102 mobile overlap fix (Asad screenshots 2026-12-21) =====
-   Phone desktop-site viewport (980px) par app.css ke min-width:900/901px
-   desktop rules lag jate thay: #s-composer .composer 2-column (ID
-   specificity phone-shell rule se jeet jata tha) aur chat history rail.
-   Nateeja: Write post mein caption/preview side fields (Post type, Date,
-   Time) par overlap, text cut; AI chat mein history chat par.
-   Phone-shell aur asal mobile dono par ek column, sab full width. */
-@media(max-width:899px){
- #s-composer .composer{grid-template-columns:minmax(0,1fr)!important}
- #s-assistant .chat-shell,.chat-shell{grid-template-columns:minmax(0,1fr)!important}
-}
-html.phone-shell #s-composer .composer,
-html.phone-shell #s-assistant .chat-shell,
-html.phone-shell .chat-shell{grid-template-columns:minmax(0,1fr)!important;max-width:100%}
-html.phone-shell #s-composer .composer>*,
-html.phone-shell #s-assistant .chat-shell>*{min-width:0;max-width:100%}
-html.phone-shell #s-composer .side,
-html.phone-shell #s-composer .composer-main,
-html.phone-shell #s-composer .previewbox{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
-html.phone-shell #s-composer .field,
-html.phone-shell #s-composer .field input,
-html.phone-shell #s-composer .field select,
-html.phone-shell #s-composer .field textarea,
-html.phone-shell #s-composer textarea#p-text,
-html.phone-shell #s-composer .platform-dd,
-html.phone-shell #s-composer .platform-dd-panel{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
-html.phone-shell #s-composer .hintline,
-html.phone-shell #s-composer .pv-body,
-html.phone-shell #s-composer .pv-foot{overflow-wrap:anywhere;word-break:break-word}
-html.phone-shell #s-composer .composer-actions{flex-wrap:wrap;max-width:100%}
+html.phone-shell .topbar{display:flex!important;align-items:center;gap:8px;flex-wrap:nowrap;max-width:100%}
+html.phone-shell .topbar-left{display:none!important}
+html.phone-shell #cmd-open{flex:1 1 0!important;min-width:0!important;width:auto!important;max-width:none!important;margin:0!important}
+html.phone-shell #cmd-open .cmd-keys{display:none}
+html.phone-shell .topbar-right{flex:0 0 auto;display:flex;align-items:center;gap:6px}
+html.phone-shell h1,html.phone-shell .pagetitle{font-size:24px}
+html.phone-shell .dash,html.phone-shell #s-composer .composer,html.phone-shell .composer,
+html.phone-shell #s-assistant .chat-shell,html.phone-shell .chat-shell,html.phone-shell .chat-shell.wt-collapsed,
+html.phone-shell .wt-wa,html.phone-shell .wt-grid,html.phone-shell .mod-split,
+html.phone-shell .an-grid,html.phone-shell .ad-main,html.phone-shell .ad-two{grid-template-columns:minmax(0,1fr)!important;max-width:100%}
+html.phone-shell #s-composer .composer>*,html.phone-shell #s-assistant .chat-shell>*,
+html.phone-shell .mod-split>*,html.phone-shell .ad-main>*,html.phone-shell .ad-two>*{min-width:0;max-width:100%;box-sizing:border-box}
+html.phone-shell #s-composer .side,html.phone-shell #s-composer .composer-main,html.phone-shell #s-composer .previewbox{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+html.phone-shell #s-composer .field,html.phone-shell #s-composer .field input,html.phone-shell #s-composer .field select,
+html.phone-shell #s-composer .field textarea,html.phone-shell #s-composer textarea#p-text,
+html.phone-shell #s-composer .platform-dd,html.phone-shell #s-composer .platform-dd-panel{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+html.phone-shell #s-composer .hintline,html.phone-shell #s-composer .pv-body,html.phone-shell #s-composer .pv-foot{overflow-wrap:anywhere;word-break:break-word}
+html.phone-shell #s-composer .composer-actions,html.phone-shell .composer-actions{position:static!important;bottom:auto!important;margin-top:12px!important;flex-wrap:wrap;max-width:100%}
 html.phone-shell #s-composer .composer-actions .btn{flex:1 1 100%}
 html.phone-shell #s-composer .more-actions{position:relative}
-html.phone-shell #s-composer .more-actions-menu{position:absolute;right:0;left:auto;max-width:calc(100vw - 32px);z-index:20}
+html.phone-shell #s-composer .more-actions-menu,html.phone-shell .more-actions-menu{left:0!important;right:auto!important;width:min(320px,calc(100vw - 32px));max-width:calc(100vw - 32px);z-index:20;box-sizing:border-box}
 html.phone-shell #s-composer .pv-head{flex-wrap:wrap}
 html.phone-shell #s-composer .pv-head select{max-width:100%;min-width:0}
 html.phone-shell .chat-side{position:static!important;max-height:none!important;flex-direction:row!important;flex-wrap:wrap;align-items:center;width:100%;box-sizing:border-box}
-html.phone-shell .chat-history{flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;flex:1 1 100%;min-width:0}
+html.phone-shell .chat-history{flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;flex:1 1 100%;order:3;min-width:0}
 html.phone-shell .chat-main{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
-html.phone-shell main,html.phone-shell .section{overflow-x:clip;max-width:100%}
-@media(max-width:899px){
- .chat-side{position:static!important;max-height:none!important}
- #s-composer .composer>*,#s-composer .side,#s-composer .previewbox{min-width:0;max-width:100%;box-sizing:border-box}
- #s-composer .field input,#s-composer .field select,#s-composer .field textarea{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
-}
-/* v102 More sections sheet scroll (Asad: upar neeche scroll nahi ho raha) */
-#more-sheet[open]{display:flex;flex-direction:column;overflow:hidden}
-#more-sheet .sheet-head{flex:none}
-#more-sheet #more-list{flex:1 1 auto;min-height:0;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;max-height:none}
-html.phone-shell #more-sheet,dialog#more-sheet{width:min(560px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box}
-@media(max-width:899px){#more-sheet{max-height:calc(100dvh - 24px)}}
-/* v102 audit baqi screens: phone-shell par desktop grid rules na jeetein */
+html.phone-shell .item{flex-direction:column;gap:8px}
 html.phone-shell .acc-row{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"id st" "note note" "acts acts"}
 html.phone-shell .acc-row .acc-id{grid-area:id;min-width:0}
 html.phone-shell .acc-row .acc-st{grid-area:st;justify-items:end;min-width:0}
 html.phone-shell .acc-row .acc-note{grid-area:note;min-width:0}
 html.phone-shell .acc-row .acts{grid-area:acts;justify-content:flex-start;flex-wrap:wrap}
-html.phone-shell .mod-split{grid-template-columns:minmax(0,1fr)!important}
-html.phone-shell .mod-split>*{min-width:0;max-width:100%}
-html.phone-shell .an-grid{grid-template-columns:minmax(0,1fr)!important}
 html.phone-shell #s-analytics svg{max-width:100%;height:auto}
 html.phone-shell #s-analytics small{overflow-wrap:anywhere}
-html.phone-shell .more-actions-menu{left:0!important;right:auto!important;width:min(320px,calc(100vw - 32px));box-sizing:border-box}
-/* More sheet: zoom ke hisab se asal screen ke andar, list scroll ho */
 html.phone-shell #more-sheet{
- width:calc((100vw - 24px)/var(--phone-zoom,1));
- max-width:calc((100vw - 24px)/var(--phone-zoom,1));
- max-height:calc((100dvh - 24px)/var(--phone-zoom,1));
- margin:auto;
+  width:calc((100vw - 24px)/var(--phone-zoom,1));
+  max-width:calc((100vw - 24px)/var(--phone-zoom,1));
+  max-height:calc((100dvh - 24px)/var(--phone-zoom,1));
+  margin:auto;
 }
-/* v102 Analytics KPI mobile: 4 squeezed cards -> 2x2, number cut nahi */
-html.phone-shell .an-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-html.phone-shell .an-kpis>*{min-width:0;overflow:hidden;box-sizing:border-box}
-html.phone-shell .an-kpis small{display:block;max-width:100%;overflow-wrap:anywhere;white-space:normal}
-@media(max-width:899px){.an-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.an-kpis>*{min-width:0;overflow:hidden}}
-html.phone-shell .ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-html.phone-shell .ad-kpis>*{min-width:0;overflow:hidden;box-sizing:border-box}
-html.phone-shell .ad-kpis small{display:block;max-width:100%;overflow-wrap:anywhere;white-space:normal}
-@media(max-width:899px){.ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ad-kpis>*{min-width:0;overflow:hidden}}
+html.phone-shell .an-kpis,html.phone-shell .ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html.phone-shell .an-kpis>*,html.phone-shell .ad-kpis>*{min-width:0;overflow:hidden;box-sizing:border-box}
+html.phone-shell .an-kpis small,html.phone-shell .ad-kpis small{display:block;max-width:100%;overflow-wrap:anywhere;white-space:normal}
 html.phone-shell .ad-acc{width:100%;margin:0;box-sizing:border-box}
 html.phone-shell .ad-an,html.phone-shell .ad-an>span:last-child{min-width:0;overflow:hidden}
 html.phone-shell .ad-an small{max-width:100%}
-@media(max-width:899px){.ad-acc{width:100%;margin:0;box-sizing:border-box}}
-html.phone-shell .ad-main,html.phone-shell .ad-two{grid-template-columns:minmax(0,1fr)!important}
-html.phone-shell .ad-main>*,html.phone-shell .ad-two>*{min-width:0;max-width:100%}
-/* v103 Today KPI cards phone overlap fix (Asad screenshot: 6 par 55% chip).
-   Phone-shell zoom par effective width ~400px hai lekin media query 980px
-   dekhti hai, is liye 3-column rule lag kar card ~114px ka reh jata tha aur
-   right-top ring chip bare number par chadh jata tha. Phone par mobile wala
-   2-column layout force karo; akhri card full width, chip number se door. */
 html.phone-shell #dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
 html.phone-shell #dash-stats>div{min-width:0;overflow:hidden;padding:14px}
 html.phone-shell #dash-stats>div:last-child{grid-column:1/-1}
-html.phone-shell #dash-stats .n{font-size:30px;padding-right:76px}
-html.phone-shell #dash-stats>div>.sup{top:12px;right:12px;max-width:calc(100% - 24px)}
-html.phone-shell #dash-stats .l{overflow-wrap:anywhere}
-@media(max-width:760px){
- #dash-stats>div{min-width:0;overflow:hidden}
- #dash-stats .n{padding-right:76px}
- #dash-stats>div>.sup{max-width:calc(100% - 20px)}
+html.phone-shell #dash-stats .n{font-size:30px}
+
+/* Phone-shell Messages & Comments: full-width stack + horizontal scrollable platform pill bar */
+html.phone-shell #s-inbox.active,html.phone-shell #s-comments.active,
+html.phone-shell .inbox-pane,html.phone-shell .inbox-pane.wt-rail-collapsed,
+html.phone-shell #s-inbox.active.wt-rail-collapsed{display:block!important;grid-template-columns:none!important}
+html.phone-shell .inbox-rail,html.phone-shell #inbox-rail,html.phone-shell #cm-rail{
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  overflow-x:auto!important;overflow-y:visible!important;width:100%!important;max-width:100%!important;
+  position:static!important;gap:8px!important;padding:4px 2px 10px!important;margin:0 0 10px!important;scrollbar-width:none;
 }
-/* v104 WhatsApp mobile fix (Asad screenshot 21:18: two-column overlap).
-   Phone desktop-site 980px par app.css ka max-width:700px rule nahi lagta,
-   is liye Conversations list + thread side-by-side squeeze ho rahe thay.
-   Phone-shell par mobile wala single-column + thread-view force karo:
-   list pehle full width, conversation khule to sirf thread + Back. */
+html.phone-shell .inbox-rail::-webkit-scrollbar,html.phone-shell #inbox-rail::-webkit-scrollbar,html.phone-shell #cm-rail::-webkit-scrollbar{display:none}
+html.phone-shell .inbox-rail .wt-rail-toggle{display:none!important}
+html.phone-shell .inbox-rail .inbox-chip{
+  flex:0 0 auto!important;width:auto!important;min-height:44px!important;padding:6px 12px 6px 8px!important;
+  border-radius:999px!important;background:var(--wt-surf)!important;color:var(--wt-ink)!important;
+  border:1px solid var(--wt-line)!important;justify-content:flex-start!important;gap:8px!important;
+}
+html.phone-shell .inbox-rail .inbox-chip.on{border-color:var(--wt-violet)!important;background:var(--wt-vbg)!important}
+html.phone-shell .inbox-rail .inbox-chip-name{display:inline!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;font-size:13px!important}
+html.phone-shell .inbox-rail .inbox-chip-n{position:static!important;top:auto!important;right:auto!important;margin-left:2px!important}
+html.phone-shell #inbox-list,html.phone-shell #cm-list{display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%;max-width:100%}
+
+/* Phone-shell WhatsApp single column */
 html.phone-shell .wa-inbox-grid{grid-template-columns:minmax(0,1fr)!important}
 html.phone-shell .wa-inbox-grid>section{min-width:0;max-width:100%;box-sizing:border-box;padding:var(--space-3) 0}
 html.phone-shell .wa-inbox-grid>section+section{padding:var(--space-4) 0 0;border-inline-start:0;border-top:1px solid var(--color-border)}
@@ -403,37 +528,9 @@ html.phone-shell .wa-inbox-list button,html.phone-shell .wa-inbox-thread li{min-
 html.phone-shell .wa-thread-bar,html.phone-shell .wa-reply-row,html.phone-shell .wa-triage-bar .row{flex-wrap:wrap;max-width:100%}
 html.phone-shell #wa-inbox-search,html.phone-shell .wa-reply-box textarea,html.phone-shell .wa-reply-box select{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
 
-/* v105 mobile design QA (Asad 2026-12-22): har screen/popup screenshot check.
-   Settings jump tabs ek dusre par chadh rahe thay (flex shrink), AI history
-   aur suggestion chips cut ho rahe thay, inbox toolbar squeeze tha, touch
-   targets 34px thay. Sirf mobile/phone-shell, desktop design untouched. */
-@media(max-width:820px){
- .set-jump{display:flex!important;flex-wrap:wrap;max-width:100%;border-radius:20px}
- .set-jump .chipbtn{flex:0 0 auto;white-space:nowrap;min-height:44px}
- .seg .chipbtn,.notif-tabs .chipbtn,.an-range .chipbtn{min-height:44px;flex:0 0 auto;white-space:nowrap}
- .an-range,.notif-tabs{display:flex;overflow-x:auto;max-width:100%;scrollbar-width:none}
- .ai-chips,.chat-suggest{flex-wrap:wrap!important;overflow:visible}
- .chat-side{flex-wrap:wrap}
- .chat-new{flex:1 1 140px}
- .chat-history{flex:1 1 100%;order:3;padding-bottom:4px}
- .chat-hist-item{max-width:170px}
- .inbox-pane .toolbar,.toolbar{flex-wrap:wrap;row-gap:8px}
- .toolbar input[type="search"]{flex:1 1 100%;min-width:0}
- .toolbar select{flex:1 1 130px;min-width:0;min-height:44px}
- .toolbar .ghost.small{min-height:44px}
- .inbox-chip{position:relative;min-height:48px}
- .inbox-chip-n{top:2px!important;right:2px!important}
- #more-sheet .cmd-item{min-height:52px;font-size:16px}
- .cal-controls,.calendar-controls{flex-wrap:wrap;gap:8px}
- button.small,.ghost.small{min-height:44px}
- .item .acts .ghost,.item .acts .btn{min-height:44px}
- a[href^="http"]{overflow-wrap:anywhere}
- .an-table-wrap{overflow-x:auto;max-width:100%}
-}
-html.phone-shell .set-jump{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+/* Phone-shell settings tabs + chips + toolbars */
+html.phone-shell .set-jump{display:flex;flex-wrap:wrap;max-width:100%;border-radius:20px;gap:4px}
 html.phone-shell .set-jump .chipbtn{flex:0 0 auto;white-space:nowrap;min-height:44px}
 html.phone-shell .ai-chips,html.phone-shell .chat-suggest{flex-wrap:wrap;overflow:visible}
-html.phone-shell .chat-side{flex-wrap:wrap}
-html.phone-shell .chat-history{flex:1 1 100%;order:3}
 html.phone-shell .toolbar{flex-wrap:wrap;row-gap:8px}
 html.phone-shell .toolbar input[type="search"]{flex:1 1 100%;min-width:0}

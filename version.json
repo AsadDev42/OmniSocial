@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v105",
- "notes": "Mobile design QA v105: Campaigns section fix, settings tabs overlap, chips/history cut, inbox toolbar, touch targets 44px, More sheet scroll reset.",
+ "cache": "omnisocial-v106",
+ "notes": "GSD v106 audit-fix: mobile zero-overlap/zero-cutoff overhaul (Inbox/Comments full-width + horizontal platform pills, Dashboard KPI grid, Composer sticky overlap fix, 768px header fix, Dark Mode contrast tokens, >=44px touch targets), persistent Walkthrough controls + leak fix, /api/complete multi-tenant SQLite & fail-closed webhook hardening, native-engine SSRF guard, CI brand manifest fix, Capacitor bundler fix, dynamic forced-update cache busting, Calendar filters/best-times/ICS/undated drafts, Analytics rollup parity, backup baseline sync, and honest website automation status.",
  "released": "2026-12-22",
- "version": "105"
+ "version": "106"
 }

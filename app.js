@@ -1165,6 +1165,19 @@ function renderChart(elId){
     +'</tbody></table></details>';
 }
 const STATUS_ORDER={ready:0,review:1,draft:2,posted:3};
+function queueDateLabel(date,rows){
+  if(!date)return "No date set";
+  const zones=[...new Set((rows||[]).map(r=>r&&r.timezone||"Asia/Karachi"))];
+  const labels=new Set(zones.map(tz=>{
+    const t=todayInTz(tz),tomorrow=addDaysISO(t,1);
+    return date===t?"Today":date===tomorrow?"Tomorrow":"";
+  }));
+  if(labels.size===1){
+    const only=[...labels][0];
+    if(only)return only;
+  }
+  return new Date(date+"T12:00:00Z").toLocaleDateString("en",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
+}
 function dayLabel(ds,tz,keepDate){
   if(!ds)return "No date set";
   /* Cycle 22 (591): Aaj/Kal post ke timezone se hai, device se nahi */
@@ -1788,35 +1801,71 @@ async function revokeShareLink(id,btn){
     }catch(e){toast("Could not revoke: "+e.message);}
   });
 }
+const YOUTUBE_TITLE_LIMIT=100;
+const MASTODON_PLATFORM="Mastodon";
+function youtubeTitleApplies(plat,kind){return plat==="YouTube"&&(kind==="video"||kind==="reel");}
+function youtubeTitleIssue(title){
+  const t=preserveText(title||"");
+  if(!t)return "";
+  if(charCount(t)>YOUTUBE_TITLE_LIMIT)return "Keep the title under "+YOUTUBE_TITLE_LIMIT+" characters.";
+  return "";
+}
+function readComposerVariants(){
+  return {"X (Twitter)":preserveText((document.getElementById("p-variant-x")||{}).value||""),
+    "LinkedIn Profile":preserveText((document.getElementById("p-variant-li")||{}).value||""),
+    "LinkedIn Page":preserveText((document.getElementById("p-variant-li")||{}).value||"")};
+}
+function captionChoice(platform,text,variants){return {text:(variants&&variants[platform])||text};}
+function captionExcerpt(_platform,text,limit){return sliceChars(text,limit);}
+function firstCommentLimit(k){return Math.min(5000,LIMITS[k]||2200);}
+function manualYoutubeFields(caption,title){
+  return title?"YouTube title:\n"+title+"\n\nDescription:\n"+caption:caption;
+}
 function copyAllPlatforms(){
   const t=document.getElementById("p-text").value;if(!hasVisible(t))return toast("Write a caption first"); /* Cycle 32 (798) */
   const box=document.getElementById("copy-options");
-  const copyVariants={"X (Twitter)":preserveText(document.getElementById("p-variant-x").value),
-    "LinkedIn Profile":preserveText(document.getElementById("p-variant-li").value),
-    "LinkedIn Page":preserveText(document.getElementById("p-variant-li").value)};
+  const copyVariants=readComposerVariants();
   box.innerHTML=Object.keys(LIMITS).map(k=>{
     const cut=charCount(copyVariants[k]||t)>LIMITS[k]; /* Cycle 32 (798) */ /* Cycle 21 (566) */
-    const cmCut=charCount(preserveText(document.getElementById("p-comment").value))>Math.min(5000,LIMITS[k]); /* Cycle 32 (798) */ /* Cycle 28 (723) */
+    const cmCut=charCount(preserveText(document.getElementById("p-comment").value))>firstCommentLimit(k); /* Cycle 32 (798) */ /* Cycle 28 (723) */
     return `<label class="copy-pick-row"><input type="checkbox" class="copy-pick" value="${esc(k)}" checked> ${esc(k)} <span class="meta-text">${LIMITS[k]} chars${cut?", caption will be trimmed":""}${cmCut?", first comment will be trimmed":""}</span></label>`;}).join("");
   box.querySelectorAll(".copy-pick").forEach(c=>c.addEventListener("change",paintCopyPreview));
   paintCopyPreview();
   document.getElementById("copy-dialog").showModal();
 }
-function copySelectedText(){
-  const t=document.getElementById("p-text").value; /* Cycle 32 (798) */
-  const cm=preserveText(document.getElementById("p-comment").value);
-  const variants={"X (Twitter)":preserveText(document.getElementById("p-variant-x").value),
-    "LinkedIn Profile":preserveText(document.getElementById("p-variant-li").value),
-    "LinkedIn Page":preserveText(document.getElementById("p-variant-li").value)}; /* Cycle 21 (560) */
-  const picks=[...document.querySelectorAll(".copy-pick:checked")].map(c=>c.value);
-  return picks.map(k=>`--- ${k} (${LIMITS[k]} chars) ---\n${sliceChars(variants[k]||t,LIMITS[k]) /* Cycle 32 (798) */}${cm?"\n\nFirst comment: "+sliceChars(cm,Math.min(5000,LIMITS[k])):""}`).join("\n\n"); /* Cycle 28 (723) */
+function copySelection(){
+  const dlg=(typeof copyDialog!=="undefined"&&copyDialog&&typeof copyDialog.querySelectorAll==="function")?copyDialog:document.getElementById("copy-dialog");
+  const t=document.getElementById("p-text").value,cm=preserveText(document.getElementById("p-comment").value);
+  const variants=readComposerVariants();
+  const picks=[...(dlg||document).querySelectorAll(".copy-pick:checked")].map(c=>c.value);
+  const primary=document.getElementById("p-platform").value;
+  const titleEl=document.getElementById("p-youtube-title");
+  const title=picks.includes("YouTube")&&primary==="YouTube"&&titleEl?titleEl.value:"";
+  const titleIssue=title&&((document.getElementById("p-workspace")||{}).value
+      ||!youtubeTitleApplies(primary,(document.getElementById("p-type")||{}).value)
+    ?"A separate title needs a Personal YouTube video or Short."
+    :youtubeTitleIssue(title));
+  const issue=titleIssue?"YouTube: "+titleIssue+" Uncheck YouTube to copy the other platforms.":!picks.length?"Select at least one platform.":"";
+  const text=picks.filter(k=>k!=="YouTube"||!titleIssue).map(k=>{
+    const selected=captionChoice(k,t,variants).text;
+    if(k===MASTODON_PLATFORM)
+      return "--- Mastodon (check your server) ---\n"+selected+(cm?"\n\nReply (paste in Mastodon): "+cm:"");
+    const caption=captionExcerpt(k,selected,LIMITS[k]);
+    return "--- "+k+" ("+LIMITS[k]+" chars) ---\n"+manualYoutubeFields(caption,k==="YouTube"?title:"")
+      +(cm?"\n\nFirst comment: "+sliceChars(cm,firstCommentLimit(k)):"");
+  }).join("\n\n");
+  return {issue,text};
 }
-function paintCopyPreview(){document.getElementById("copy-preview").value=copySelectedText();}
+function paintCopyPreview(){
+  const res=copySelection();
+  document.getElementById("copy-preview").value=res.issue?(res.issue+(res.text?"\n\n"+res.text:"")):res.text;
+}
 function doCopySelected(){
-  const out=copySelectedText();
-  if(!out)return toast("Select at least one platform");
+  const res=copySelection();
+  if(res.issue)return toast(res.issue);
+  if(!res.text)return toast("Select at least one platform");
   document.getElementById("copy-dialog").close();
-  copyText(out,"Copied for the selected platforms");
+  copyText(res.text,"Copied for the selected platforms");
 }
 function hookHelp(){
   // Issue 146: tool ke andar pehli line ki madad, koi jhoota AI dawa nahi,
@@ -2092,17 +2141,199 @@ function openQueueDay(ds){ /* Cycle 30 (758): usi din ki posts filter ho kar ati
   ["q-filter","q-platform","q-workspace"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
   if(recycleOnly)toggleRecycleOnly();
   openSection("queue");renderPosts();}
+let calBestTimes=false;
+const canDragCalendarPost=p=>!!p&&!p.workspace_id&&!p.server_id&&p.status!=="posted";
+function ensureCalendarControls(){
+  const wsSel=document.getElementById("cal-workspace");
+  const calEl=document.getElementById("cal");
+  if(!wsSel||!calEl)return;
+  if(!document.getElementById("cal-platform")){
+    const pf=document.createElement("select");
+    pf.id="cal-platform";pf.setAttribute("aria-label","Filter calendar by platform");
+    pf.innerHTML='<option value="">All platforms</option>'+PLATFORM_DEFS.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+    pf.addEventListener("change",()=>renderCal());
+    wsSel.after(pf);
+    const sf=document.createElement("select");
+    sf.id="cal-status";sf.setAttribute("aria-label","Filter calendar by status");
+    sf.innerHTML='<option value="">All statuses</option><option value="ready">Ready</option><option value="review">In review</option><option value="draft">Draft</option><option value="posted">Posted</option>';
+    sf.addEventListener("change",()=>renderCal());
+    pf.after(sf);
+    const bt=document.createElement("button");
+    bt.type="button";bt.id="cal-best-toggle";bt.className="ghost small cal-best-toggle";
+    bt.setAttribute("aria-pressed",String(calBestTimes));
+    bt.dataset.act="toggleCalBestTimes";bt.dataset.ev="click";
+    bt.textContent="Best times";
+    sf.after(bt);
+    const ex=document.createElement("button");
+    ex.type="button";ex.id="cal-export-ics";ex.className="ghost small";
+    ex.dataset.act="exportCalendarICS";ex.dataset.ev="click";
+    ex.textContent="Export .ics";
+    bt.after(ex);
+  }
+  if(!document.getElementById("cal-summary")){
+    const sum=document.createElement("div");
+    sum.id="cal-summary";sum.className="cal-summary";sum.setAttribute("role","status");
+    calEl.before(sum);
+  }
+  if(!document.getElementById("cal-unscheduled")){
+    const tray=document.createElement("div");
+    tray.id="cal-unscheduled";tray.className="cal-unscheduled";tray.hidden=true;
+    calEl.after(tray);
+  }
+}
+function toggleCalBestTimes(){
+  calBestTimes=!calBestTimes;
+  const btn=document.getElementById("cal-best-toggle");
+  if(btn)btn.setAttribute("aria-pressed",String(calBestTimes));
+  renderCal();
+}
+function clearCalFilters(){
+  const pf=document.getElementById("cal-platform");if(pf)pf.value="";
+  const sf=document.getElementById("cal-status");if(sf)sf.value="";
+  const wf=document.getElementById("cal-workspace");if(wf)wf.value="";
+  renderCal();
+}
+function calBestHintFor(ds){
+  if(!calBestTimes||ds<karachiDate())return null;
+  const chosen=(document.getElementById("cal-platform")||{}).value||"Instagram";
+  const def=PLATFORM_DEFS.find(p=>p.name===chosen)||PLATFORM_DEFS[0];
+  if(!def||!def.best||def.name==="WhatsApp Business")return null;
+  const dow=new Date(ds+"T12:00:00Z").getUTCDay();
+  if(def.name.startsWith("LinkedIn ")&&![2,3,4].includes(dow))return null;
+  const shortName=def.name.replace(" Profile","").replace(" Page","").replace(" (Twitter)","");
+  const compactTime=String(def.bestLabel||def.best).replace(/^Tue–Thu,\s*/i,"");
+  return {platform:def.name,time:def.best,label:shortName+" · "+compactTime};
+}
+async function calBestDay(ds,platform,time){
+  await calDay(ds);
+  if(platform&&PLATFORM_DEFS.some(p=>p.name===platform)){
+    const sel=document.getElementById("p-platform");
+    if(sel&&sel.value!==platform){sel.value=platform;if(typeof renderAccountSelect==="function")renderAccountSelect();updateCount();}
+  }
+  const timeEl=document.getElementById("p-time");
+  if(timeEl&&time)timeEl.value=time;
+  renderPreview();saveComposerDraft();
+}
+function icsEscape(v){
+  return String(v||"").replace(/\\/g,"\\\\").replace(/\r\n|\r|\n/g,"\\n").replace(/;/g,"\\;").replace(/,/g,"\\,");
+}
+function icsUtcStamp(ms){
+  return new Date(ms).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
+}
+function exportCalendarICS(){
+  const dated=posts.filter(p=>validDate(p.date)&&calVisible(p))
+    .sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id));
+  if(!dated.length)return toast("No dated posts match the current Calendar filters.");
+  const stamp=icsUtcStamp(Date.now());
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//OmniSocial//Content Calendar//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+  for(const p of dated){
+    const startMs=postDueMs(p);
+    const caption=effectiveVariant(p);
+    const status=STATUS_LABEL[p.status]||p.status||"Draft";
+    const summary="["+p.platform+" · "+status+"] "+sliceChars(caption.replace(/\s+/g," ").trim(),72);
+    const descParts=[caption];
+    if(p.account)descParts.push("Account: "+p.account);
+    if(p.comment)descParts.push("First comment: "+p.comment);
+    descParts.push("Status: "+status);
+    lines.push("BEGIN:VEVENT");
+    lines.push("UID:omnisocial-post-"+numId(p.id)+"@omnisocial.local");
+    lines.push("DTSTAMP:"+stamp);
+    if(Number.isFinite(startMs)){
+      lines.push("DTSTART:"+icsUtcStamp(startMs));
+      lines.push("DTEND:"+icsUtcStamp(startMs+30*60*1000));
+    }else{
+      const ymd=p.date.replace(/-/g,"");
+      lines.push("DTSTART;VALUE=DATE:"+ymd);
+    }
+    lines.push("SUMMARY:"+icsEscape(summary));
+    lines.push("DESCRIPTION:"+icsEscape(descParts.join("\n")));
+    lines.push("STATUS:"+(p.status==="posted"||p.status==="ready"?"CONFIRMED":"TENTATIVE"));
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  const blob=new Blob([lines.join("\r\n")+"\r\n"],{type:"text/calendar;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="omnisocial-calendar.ics";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  toast("Exported "+plural(dated.length,"post","posts")+" to omnisocial-calendar.ics.");
+}
+function scheduleCalDraftNextSlot(id){
+  const p=posts.find(x=>x.id===id);
+  if(!canDragCalendarPost(p)||p.date)return;
+  const slots=cleanSlots29(store.get("sm-queue-slots",null));
+  if(!slots.length)return toast("Add queue times in Settings first");
+  const slotTz=p.timezone||store.get("sm-tz","Asia/Karachi");
+  const today=todayInTz(slotTz);
+  const nowParts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:slotTz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  const nowHM=nowParts.hour+":"+nowParts.minute;
+  let date="",time="";
+  for(let dayOff=0;dayOff<=14&&!date;dayOff++){
+    const candDate=addDaysISO(today,dayOff);
+    for(const s of slots){
+      if(dayOff===0&&s<=nowHM)continue;
+      const taken=posts.some(x=>x.id!==p.id&&x.date===candDate&&x.time===s&&x.platform===p.platform&&(x.account||"")===(p.account||""));
+      if(!taken){date=candDate;time=s;break;}
+    }
+  }
+  if(!date)return toast("No open queue slot found in the next 14 days.");
+  const oldDate=p.date||"",oldTime=p.time||"";
+  p.date=date;p.time=time;
+  if(!store.set("sm-posts",posts)){p.date=oldDate;p.time=oldTime;renderCal();return;}
+  renderCal();renderPosts();renderDash();
+  toast("Scheduled for "+date+" at "+time+".");
+}
+function renderCalMeta(visibleDates){
+  const sumEl=document.getElementById("cal-summary");
+  if(sumEl){
+    const dateSet=new Set(visibleDates||[]);
+    const inView=posts.filter(p=>p.date&&dateSet.has(p.date)&&calVisible(p));
+    const counts={ready:0,review:0,draft:0,posted:0};
+    inView.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
+    const undatedCount=posts.filter(p=>!p.date&&calVisible(p)).length;
+    const hasFilter=Boolean((document.getElementById("cal-workspace")||{}).value||(document.getElementById("cal-platform")||{}).value||(document.getElementById("cal-status")||{}).value);
+    const parts=[
+      `<strong>${plural(inView.length,"scheduled post","scheduled posts")}</strong>`,
+      counts.ready?`<span class="cal-sum-pill cal-state-ready">${counts.ready} Ready</span>`:"",
+      counts.review?`<span class="cal-sum-pill cal-state-review">${counts.review} In review</span>`:"",
+      counts.draft?`<span class="cal-sum-pill cal-state-draft">${counts.draft} Draft</span>`:"",
+      counts.posted?`<span class="cal-sum-pill cal-state-posted">${counts.posted} Posted</span>`:"",
+      undatedCount?`<span class="meta-text">· ${plural(undatedCount,"undated draft","undated drafts")}</span>`:""
+    ].filter(Boolean).join(" ");
+    sumEl.innerHTML=`<span class="cal-sum-items">${parts}</span>${hasFilter?'<button type="button" class="plain cal-sum-clear" data-act="clearCalFilters" data-ev="click">Clear filters</button>':""}`;
+  }
+  const tray=document.getElementById("cal-unscheduled");
+  if(tray){
+    const undated=posts.filter(p=>!p.date&&calVisible(p)).slice(0,18);
+    if(!undated.length){tray.hidden=true;tray.innerHTML="";return;}
+    tray.hidden=false;
+    tray.innerHTML=`<div class="cal-unsched-head"><div><strong>Undated drafts (${undated.length})</strong> <span class="meta-text">Drag onto any calendar date or click Next slot</span></div></div>
+      <div class="cal-unsched-list">${undated.map(p=>{
+        const caption=effectiveVariant(p),short=sliceChars(caption,56);
+        const canMove=canDragCalendarPost(p);
+        const st=STATUS_LABEL[p.status]||"Draft";
+        return `<div class="cal-draft-chip cal-state-${esc(p.status||"draft")}" draggable="${canMove}" data-post-id="${numId(p.id)}">
+          <div class="cal-draft-main"><div class="cal-draft-cap">${esc(short)}${charCount(caption)>56?"…":""}</div><div class="cal-draft-meta">${esc(p.platform)} · ${esc(st)}</div></div>
+          <div class="cal-draft-acts">${canMove?`<button type="button" class="ghost small" data-act="scheduleCalDraftNextSlot" data-ev="click" data-args='[${numId(p.id)}]'>Next slot</button>`:""}<button type="button" class="plain" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>Edit</button></div>
+        </div>`;
+      }).join("")}</div>`;
+  }
+}
 function calVisible(p){
   const wf=(document.getElementById("cal-workspace")||{}).value||"";
-  return !wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf);
+  const pf=(document.getElementById("cal-platform")||{}).value||"";
+  const sf=(document.getElementById("cal-status")||{}).value||"";
+  return (!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
+    &&(!pf||p.platform===pf)&&(!sf||p.status===sf);
 }
 function calCell(ds,d,extra){
   const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
   const today=ds===karachiDate(); /* Cycle 23 (614) */
   const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"no posts";
-  const _wd=new Date(ds+"T12:00:00").getDay();return `<div class="day ${today?"today":""}${(_wd===0||_wd===6)?" weekend":""}${ds<karachiDate()?" past":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}<span class="dow">${esc(new Date(ds+"T12:00:00").toLocaleDateString("en",{weekday:"short"}))}</span>${today?'<span class="today-dot" title="Today"></span>':""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span><span class="cal-n" aria-hidden="true">${dayPosts.length}</span>`:'<span class="addhint">+ Add post</span>'}</button>${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>${platIcon(p.platform,"cal-ico")}<b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
+  const bestHint=calBestHintFor(ds);
+  const _wd=new Date(ds+"T12:00:00Z").getUTCDay();return `<div class="day ${today?"today":""}${(_wd===0||_wd===6)?" weekend":""}${ds<karachiDate()?" past":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}<span class="dow">${esc(new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"short",timeZone:"UTC"}))}</span>${today?'<span class="today-dot" title="Today"></span>':""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span><span class="cal-n" aria-hidden="true">${dayPosts.length}</span>`:'<span class="addhint">+ Add post</span>'}</button>${bestHint?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(bestHint.platform)}","${escArg(bestHint.time)}"]'>${esc(bestHint.label)}</button>`:""}${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip cal-state-${esc(p.status||"draft")}" draggable="true" data-post-id="${numId(p.id)}" title="Open post, or drag to change the date" aria-label="${esc(p.platform)} post: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>${platIcon(p.platform,"cal-ico")}<b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(p.time):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
 }
 function renderCal(){
+  ensureCalendarControls();
   const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
   // Cycle 7 (147): calendar bhi brand/team wise filter hota hai
   const wsSel=document.getElementById("cal-workspace");
@@ -2111,7 +2342,9 @@ function renderCal(){
     wsSel.innerHTML='<option value="">All posts</option><option value="personal">My posts only</option>'+[...seen].map(([v,l])=>`<option value="${esc(v)}">Team: ${esc(l)}</option>`).join("");
     wsSel.value=[...wsSel.options].some(o=>o.value===cur)?cur:"";}
   if(calView==="week"){
-    /* Cycle 24 (639): hafta Karachi aaj se khulta hai, device ghari se nahi */
+    /* Cycle 14 + Cycle 24 (639): hafta Karachi aaj se + UTC weekday se khulta hai */
+    const anchor=karachiDate();
+    const weekday=new Date(anchor+"T12:00:00Z").getUTCDay();
     const kParts=karachiDate().split("-").map(Number);
     const monday=new Date(kParts[0],kParts[1]-1,kParts[2]);
     monday.setDate(monday.getDate()-((monday.getDay()+6)%7)+calWeekOffset*7);
@@ -2120,8 +2353,10 @@ function renderCal(){
       days[0].toLocaleDateString("en",{day:"numeric",month:"long"})+" to "+
       days[6].toLocaleDateString("en",{day:"numeric",month:"long",year:"numeric"})+
       " — select an empty day to create a post for that date";
+    const visibleDates=days.map(d=>localDate(d));
     cal.innerHTML=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("")+
       days.map(d=>calCell(localDate(d),d.getDate())).join("");
+    renderCalMeta(visibleDates);
     wireCalDrag();return;
   }
   const kParts=karachiDate().split("-").map(Number); /* Cycle 24 (639) */
@@ -2131,16 +2366,19 @@ function renderCal(){
   const first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(); /* Cycle 14 (388): mahina bhi Monday se, haftay jaisa */
   let html=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<div class="head">${d}</div>`).join("");
   for(let i=0;i<first;i++)html+='<div class="day blank"></div>';
+  const visibleDates=[];
   for(let d=1;d<=days;d++){
     const ds=String(y).padStart(4,"0")+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"); /* Cycle 28 (726) */
+    visibleDates.push(ds);
     html+=calCell(ds,d);
   }
   cal.innerHTML=html;
+  renderCalMeta(visibleDates);
   wireCalDrag();
 }
 let dragCalId=null;
 function wireCalDrag(){
-  document.querySelectorAll("#cal .chip[draggable]").forEach(chip=>{
+  document.querySelectorAll('#cal .chip[draggable], #cal-unscheduled .cal-draft-chip[draggable="true"]').forEach(chip=>{
     chip.addEventListener("dragstart",e=>{dragCalId=+chip.dataset.postId;chip.classList.add("dragging");e.stopPropagation();
       try{e.dataTransfer.setData("text/plain",String(dragCalId));e.dataTransfer.effectAllowed="move";}catch(err){}});
     chip.addEventListener("dragend",()=>{chip.classList.remove("dragging");
@@ -2519,7 +2757,9 @@ async function connectPlatform(name,presetHandle,btn){
   if(charCount(handle)>120) /* Cycle 18 (490) */{return toast("Keep the handle within 120 characters");} /* Cycle 12 (341) */
   if(/:\/\//.test(handle)||/\.(com|net|org|io|social)\//i.test(handle)||badHandleShape(handle)||/^@+$/.test(handle)||invisibleHandle(handle)){return toast("Enter only the username, not a full profile link or a handle with unusual characters. E.g. @pixel_2tech");} /* Cycle 15 (422) + Cycle 37 (901) */
   const info=PLATFORM_DEFS.find(p=>p.name===name)||{};
-  const provider="native"; /* Own system only: no third-party connect service. */
+  const MANUAL_ONLY=new Set(["Facebook Group","Snapchat","Medium"]);
+  const provider=MANUAL_ONLY.has(name)||/manual/i.test(info.mcp||"")?"manual":"native"; /* Own system only: no third-party connect service. */
+  if(provider==="manual")return toast(name+" is manual only — copy the post from the queue and publish it directly in "+name+".");
   if(btn)btn.disabled=true;
   try{
     if(!backend.token){
@@ -3536,6 +3776,54 @@ function renderAnalyticsDash(){
 }
 function openLog(){const d=document.getElementById("an-log");if(d){d.open=true;d.scrollIntoView({behavior:"smooth",block:"start"});const f=document.getElementById("a-followers");if(f)setTimeout(()=>f.focus({preventScroll:true}),250);}}
 
+const analyticsMetrics=[["followers","Followers"],["reach","Reach"],["engagement","Engagement"],["posts_count","Posts"]];
+function analyticsRollup(latest){
+  const hasNamedHandle=row=>Boolean(String(row.account||"").trim().replace(/^@+/,""));
+  const named=new Set(latest.filter(hasNamedHandle).map(row=>row.platform));
+  const excluded=latest.filter(row=>!hasNamedHandle(row)&&named.has(row.platform));
+  const contributed=latest.filter(row=>hasNamedHandle(row)||!named.has(row.platform));
+  const metrics=analyticsMetrics.map(([key,label])=>{
+    const reported=contributed.filter(row=>row[key]!=null);
+    return {label,value:reported.length?reported.reduce((sum,row)=>sum+row[key],0):null,
+      reported:reported.length,subjects:contributed.length};
+  });
+  return {contributed,excludedTotals:excluded.map(row=>row.platform),metrics};
+}
+function analyticsPeriod(bounds){
+  return bounds&&bounds.from?bounds.from+" to "+bounds.to:"Through "+((bounds&&bounds.to)||karachiDate());
+}
+function analyticsPriorPeriod(observations,current,today,bounds){
+  const days=analyticsRange,win=days?{from:addDaysISO(today,1-2*days),to:addDaysISO(today,-days)}:null;
+  if(!win||!win.from||!win.to||!current||(bounds&&bounds.from&&current.date<bounds.from)||(bounds&&bounds.to&&current.date>bounds.to))return "";
+  const currentSource=current.source||"manual";
+  let prior=null;
+  for(let i=observations.length-1;i>=0;i--){
+    const row=observations[i];
+    if(row.date>=win.from&&row.date<=win.to&&(row.source||"manual")===currentSource){prior=row;break;}
+  }
+  const windowLabel=analyticsPeriod(win);
+  if(!prior)return '<p class="sub an-sub">No matching prior-period record from '+esc(currentSource)+' ('+esc(windowLabel)+').</p>';
+  const metricValues=analyticsMetrics.map(([key,label])=>{
+    const a=current[key],b=prior[key];
+    let delta="Change unavailable";
+    if(a!=null&&b!=null){
+      const sign=a>b?"+":a<b?"−":"";
+      delta=sign+fmtNum(Math.abs(a-b))+" change";
+    }
+    return '<li><strong>'+esc(label)+'</strong>: '+fmtNum(a)+' vs '+fmtNum(b)+' · '+delta+'</li>';
+  }).join("");
+  return '<div class="an-prior-period"><h4>Compare with the previous '+days+' days</h4>'+
+    '<p class="sub an-sub">'+esc(current.date)+' vs '+esc(prior.date)+' · '+esc(currentSource)+
+    '. Latest matching observations, not period totals.</p><ul>'+metricValues+'</ul></div>';
+}
+function analyticsSources(rows){
+  const counts=new Map();
+  for(const row of rows){
+    const label=row.source||"manual";
+    counts.set(label,(counts.get(label)||0)+1);
+  }
+  return [...counts].map(([source,count])=>fmtNum(count)+" "+source+(count===1?"":"s")).join(" · ");
+}
 function renderAnalytics(){
   const rows=statsInRange();
   const cardsEl=document.getElementById("an-cards"),totEl=document.getElementById("an-totals"),
@@ -3569,10 +3857,11 @@ function renderAnalytics(){
         growth:stale?null:growthOf([...prevBefore,...series])});
     });
   });
-  /* Cycle 30 (760): platform-kul aur named accounts dono hon to
-     kul ginati do dafa nahi hoti */
-  const namedPlats=new Set(data.filter(x=>x.latest&&!x.stale&&x.account).map(x=>x.def.name));
-  const withData=data.filter(x=>x.latest&&!x.stale&&(x.account||!namedPlats.has(x.def.name)));
+  /* Cycle 30 (760) + Model QA M4: bare "@" normalized cleanly via analyticsRollup so totals never double-count */
+  const currentItems=data.filter(x=>x.latest&&!x.stale);
+  const rollup=analyticsRollup(currentItems.map(x=>x.latest));
+  const includedLatest=new Set(rollup.contributed);
+  const withData=currentItems.filter(x=>includedLatest.has(x.latest));
   const staleCount=data.filter(x=>x.stale).length;
   const tot=k=>withData.reduce((n,x)=>n+(+x.latest[k]||0),0);
   totEl.innerHTML=`
@@ -3865,6 +4154,16 @@ function copyBio(){
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-wa-local-threads",
   "sm-wa-saved-replies","sm-wa-thread-meta"];
+const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
+const restoreObserved=new Map();
+function recordBackupBaseline(key,raw){
+  if(BACKUP_STORAGE_KEYS.includes(key))restoreObserved.set(key,raw);
+}
+if(typeof window!=="undefined")window.recordBackupBaseline=recordBackupBaseline;
+function recordBackupBaselineKey(key,raw){
+  if(BACKUP_STORAGE_KEYS.includes(key))restoreObserved.set(key,raw);
+}
+if(typeof window!=="undefined")window.recordBackupBaselineKey=recordBackupBaselineKey;
 function readPersonalBackupSnapshot(){
   const extra={};
   BACKUP_EXTRA_KEYS.filter(k=>{try{return localStorage.getItem(k)!==null;}catch(e){return false;}}).forEach(k=>{
@@ -4249,19 +4548,28 @@ function delMediaLink(i){const removed=mediaLinks[i];if(!removed)return;
   mediaLinks.splice(i,1);
   if(!store.set("sm-media",mediaLinks)){mediaLinks.splice(i,0,removed);return;}
   renderMediaLinks();toast("Media link deleted");}
-function renderMediaLinks(){
+function renderMediaLinks(q=""){
   const el=document.getElementById("media-list");if(!el)return;
+  q=searchFold(String(q||"").trim());
   const normMedia2=u=>{try{const x=new URL(safeUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeUrl(u);}}; /* Cycle 37 (909) */
   const fromPosts=[...new Map(posts.map(p=>safeUrl(p.media)).filter(Boolean).map(u=>[normMedia2(u),u])).values()]
     .filter(u=>!mediaLinks.some(x=>normMedia2(x.url)===normMedia2(u))).map(u=>({name:"Used in a post",url:u,post:true}));
-  const rows=[...mediaLinks.map((x,i)=>({...x,i:i})),...fromPosts];
+  const all=[...mediaLinks.map((x,i)=>({...x,i:i})),...fromPosts];
+  const matches=[];
+  for(const x of all){
+    const name=searchFold(x.name||""),url=searchFold(x.url||"");
+    if(q&&!name.includes(q)&&!url.includes(q))continue;
+    matches.push(x);
+  }
+  const rows=matches.slice(0,200);
   /* Cycle 34 (853): pehle 200 media link, kul ginati neeche hai */
-  el.innerHTML=(rows.length?rows.slice(0,200).map(x=>`<div class="item"><div class="main"><div class="title">${esc(x.name)}</div>
+  el.innerHTML=(rows.length?rows.map(x=>`<div class="item"><div class="main"><div class="title">${esc(x.name)}</div>
     <div class="desc"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></div></div>
     <div class="acts"><button type="button" class="ghost" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in composer</button>
     ${kebabMenu("More actions for "+x.name,[["Copy link","copyText","[\""+escArg(x.url)+"\",\"Media link copied\"]"]].concat(x.post?[]:[["Delete","delMediaLink","["+x.i+"]",true]]))}</div></div>`).join("")
-    :'<div class="empty"><b>No media links saved yet.</b> Add a photo or video link above and attach it from the composer.</div>')
-    +(rows.length>200?'<div class="empty">Showing the first 200 media links of '+rows.length+' total.</div>':"");
+    :(q?'<div class="empty"><b>No media links match that search.</b></div>':'<div class="empty"><b>No media links saved yet.</b> Add a photo or video link above and attach it from the composer.</div>'))
+    +(matches.length>200?'<div class="empty">Showing the first 200 media links of '+matches.length+' matching total.</div>':"");
+  return rows.length;
 }
 async function useMediaInComposer(url){
   const el=document.getElementById("p-media");
@@ -4479,12 +4787,13 @@ function checkNotifications(force){
 function renderLibrary(){
   const q=searchFold(((document.getElementById("lib-search")||{}).value||"").trim()); /* Cycle 26 (682) */
   if(q)document.querySelectorAll(".libgroup").forEach(g=>g.style.display="");
-  let shown=0;
+  const links=renderMediaLinks(q)||0;
+  let shown=links;
   document.querySelectorAll("#tags .clickrow, #prompts .clickrow").forEach(el=>{
     const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
     el.style.display=hit?"":"none";if(hit)shown++;
   });
-  document.querySelectorAll("#bio-list .item, #media-list .item").forEach(el=>{ /* Cycle 15 (420) */
+  document.querySelectorAll("#bio-list .item").forEach(el=>{ /* Cycle 15 (420) */
     const hit=!q||searchFold(el.textContent) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */;
     el.style.display=hit?"":"none";if(hit)shown++;
   });
@@ -6039,7 +6348,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");store.set("sm-tz",e.target.value);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={setCompFormat,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
+const ACTIONS={toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,setCompFormat,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleOutreach,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

@@ -1,5 +1,21 @@
 # Product and technical QA
 
+## Dec 22 — GSD v106 Full Audit-Fix Remediation (`omnisocial-v106`)
+
+- **Gate verdict:** **PASS (Local Disk + Empirical Chromium + CI Gate 7/7)** — zero features removed; every empirically detected mobile overlap, mobile text cutoff, dark-mode contrast bug, CI identity break, mobile bundler crash, stale forced-update bug, and Critical/High `/api/complete` + `native-engine` security bug remediated and verified on disk.
+- **Empirical Headless Chromium Audit (`320×568`, `360×800`, `390×844` Light & Dark, `phone-shell` `980×1700`, `768×1024`, `1440×900` Light & Dark across all 18 sections + `#more-sheet` + `#notif-panel`):**
+  - Overlaps: `176 → 0` (`320px`), `176 → 0` (`360px`), `150 → 0` (`390px`), `190 → 0` (`phone-shell`), `167 → 0` (`768px`), `137 → 0` (`1440px`).
+  - Mobile text cutoffs: `24 → 0` (`320px`), `10 → 0` (`360px`), `3 → 0` (`390px`), `25 → 0` (`phone-shell`), `4 → 0` (`768px`).
+  - Dark-mode contrast failures: `175 → 0` (`390-dark` & `1440-dark`).
+  - Console/CSP errors: **`0`**. Screenshots visually inspected across Inbox, Comments, Calendar, Composer, Dashboard, WhatsApp, and Team.
+- **Disk gates:**
+  - `node scripts/workflow-gate.mjs --ci`: **`7/7` PASS** (`41` JS/MJS syntax OK, `15` HTML strict CSP clean, `index.html = 67,755 / 70,000` LF bytes, `51` SW precache assets, `3` valid Draw.io XMLs synced to `sw.js v106`, `13` frozen brand assets + `2` manifests pass `qa_approved_identity.py`, `37` public channel catalog parity, `310/310` OpenSpec strict).
+  - `node mobile/bundle.mjs`: **PASS** (`49` shell assets staged cleanly).
+  - `npm run smoke:carousel-release --prefix backend`: **PASS**.
+  - `whatsapp-tool`: **0 TypeScript errors**, **`247/247` Vitest** across `18/18` files.
+  - `backend`: new `backend/test/gsd-security-hardening.test.js` (`5/5` PASS) plus `gis-qa-integrity`, `model-qa`, `frontend-regression`, `manual-copy-contract`, `cycle6`, `cycle14`, `cycle15`, `cycle22`, `cycle37`, `complete`, `chunk-b`, `native-engine`, `whatsapp-email`, `wiring`, `mailer-store` all passing (`19` pre-existing legacy `64a4794` rewrite-drift tests for intentionally unwired modules / removed Campaigns remain honestly open as documented in `FEATURE-GAP.md`).
+- **Boundaries:** Live hosted backend deployment, real Meta/SMTP/OAuth provider credentials, and physical iOS/Android hardware remain separate staging/production gates.
+
 ## Dec 17 — Windows Meta Inbox CI recovery
 
 [Reproduction and verification](QA-WINDOWS-META-INBOX-CI.md) documents the reply-journal cleanup and SQLite startup-lock fixes against `bdbc796`. Focused local Windows checks pass 21/21 and the workflow gate passes 6/6. GitHub Node 24 and real provider verification remain separate.

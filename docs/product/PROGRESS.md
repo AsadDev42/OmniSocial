@@ -1,5 +1,11 @@
 # OmniSocial progress
 
+## Dec 22 — GSD v106 mobile zero-overlap/cutoff overhaul, backend security hardening & pending feature fixes
+
+- Fixed every empirically measured mobile overlap (`176 → 0`), mobile text cutoff (`24 → 0` at 320px, `25 → 0` in `phone-shell`), dark-mode contrast failure (`175 → 0`), and `768px` header/competitor overflow across all 18 screens without removing any feature.
+- Hardened `/api/complete` with SQLite backing (`db`), strict per-tenant isolation, fail-closed public Meta WhatsApp webhook, rate-limited public client share-decide, server-side approval verification on `/publish-now`, email-relay prevention, `asyncRoute` wrapping, and SSRF protection in `native-engine.js`.
+- Fixed `manifest.webmanifest` brand identity freeze (`7/7` CI gate pass), `mobile/bundle.mjs` Capacitor packager (`49` assets staged), dynamic version busting in `update-check.js`, `technical-architecture.drawio` sync (`v106`), stale website Meta-ads copy, and restored Calendar enhancements (`Export .ics`, filters, Best times, undated drafts), Analytics rollup parity, cross-module `recordBackupBaseline`, full-inventory Library media search, and manual copy formatting. See [CHANGES.md](../../CHANGES.md) and [QA.md](QA.md).
+
 ## Dec 19 — Canonical workspace actions
 
 - One caption-template list in Library, no unrelated Inbox/Outreach footer links, and one backup export in Settings. Workspace Search opens the posting-time disclosure. [Verification](QA-CANONICAL-WORKSPACE-ACTIONS.md). No provider behavior changed.

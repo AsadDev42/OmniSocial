@@ -24,8 +24,11 @@ const DEFAULT_RULES = {
 const OPT_OUT = /^\s*(stop|unsubscribe|band karo|mat bhejo)\s*$/i;
 
 function verifyWebhook(query = {}, env = process.env) {
-  const mode = query["hub.mode"], token = query["hub.verify_token"], challenge = query["hub.challenge"];
-  if (mode === "subscribe" && env.WHATSAPP_VERIFY_TOKEN && token === env.WHATSAPP_VERIFY_TOKEN)
+  const mode = query["hub.mode"], token = String(query["hub.verify_token"] ?? ""), challenge = query["hub.challenge"];
+  const expected = String(env.WHATSAPP_VERIFY_TOKEN || "");
+  if (mode !== "subscribe" || !expected || !token) return { ok: false, code: "verify_failed" };
+  const a = Buffer.from(token), b = Buffer.from(expected);
+  if (a.length === b.length && crypto.timingSafeEqual(a, b))
     return { ok: true, challenge: String(challenge ?? "") };
   return { ok: false, code: "verify_failed" };
 }
@@ -91,13 +94,25 @@ function followupDue(conversation, rules = DEFAULT_RULES, now = new Date()) {
 
 // QR session client — apni whatsapp-tool service. Env na ho to honest null-ish.
 function createQrClient(env = process.env, fetchFn = globalThis.fetch) {
-  const base = (env.WHATSAPP_QR_SERVICE_URL || "").replace(/\/$/, "");
-  if (!base || typeof fetchFn !== "function") return null;
+  const rawBase = String(env.WHATSAPP_QR_SERVICE_URL || "").trim().replace(/\/$/, "");
+  if (!rawBase || typeof fetchFn !== "function") return null;
+  let parsed;
+  try { parsed = new URL(rawBase); } catch { return null; }
+  if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) return null;
+  const base = rawBase;
+  const timeoutMs = Number(env.WHATSAPP_QR_TIMEOUT_MS) || 15000;
   const call = async (path, body) => {
-    const r = await fetchFn(base + path, { method: body ? "POST" : "GET",
+    const init = {
+      method: body ? "POST" : "GET",
+      redirect: "error",
       headers: { "content-type": "application/json",
         ...(env.WHATSAPP_QR_SERVICE_TOKEN ? { authorization: `Bearer ${env.WHATSAPP_QR_SERVICE_TOKEN}` } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}) });
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    };
+    if (timeoutMs > 0 && typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
+      try { init.signal = AbortSignal.timeout(timeoutMs); } catch {}
+    }
+    const r = await fetchFn(base + path, init);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: false, code: "qr_service_error", status: r.status, message: data.message || `QR service HTTP ${r.status}` };
     return { ok: true, ...data };

@@ -166,7 +166,7 @@ test('Cycle6 tool smoke: naye ids aur shared preview.css mojood hain', () => {
     'q-workspace', 'p-variant-x', 'hook-panel', 'acc-group', 'notify-state']) {
     assert.ok(tool.includes(`id="${id}"`), id);
   }
-  assert.ok(tool.includes('href="preview.css"'));
+  assert.match(tool, /href="preview\.css(?:\?v=\d+)?"/);
   assert.ok(web.includes('href="../preview.css"'));
   assert.ok(fs.existsSync(path.join(root, 'help.html')));
   assert.ok(fs.existsSync(path.join(root, 'privacy-og.png')));

@@ -1098,7 +1098,9 @@ function registerPublicApiV1(app, db, {
     }
   });
 
-  app.post('/api/v1/rss-feeds/:id/poll', requireApiV1Auth, requireScope('rss.write'), async (req, res) => {
+  const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+  app.post('/api/v1/rss-feeds/:id/poll', requireApiV1Auth, requireScope('rss.write'), asyncRoute(async (req, res) => {
     const row = db.prepare('SELECT id, workspace_id FROM rss_feeds WHERE id = ?').get(req.params.id);
     if (!row || row.workspace_id !== req.apiAuth.workspaceId) return res.status(404).json({ error: 'RSS feed not found.' });
     const gateCtx = gateApiWrite(req, res, { actionType: 'api.rss.poll', requiredScope: 'rss.write', intent: { feed_id: row.id } });
@@ -1106,7 +1108,7 @@ function registerPublicApiV1(app, db, {
     const out = await pollFeedById(db, row.id, { fetchImpl, lookupImpl });
     finishApiOutcome(gateCtx, 'api.rss.poll', { feed_id: row.id, imported: out.imported }, out.ok);
     res.json(out);
-  });
+  }));
 
   // #22-24 Webhooks
   app.get('/api/v1/webhooks', requireApiV1Auth, requireScope('webhook.read'), (req, res) => {
@@ -1141,7 +1143,7 @@ function registerPublicApiV1(app, db, {
     }
   });
 
-  app.post('/api/v1/webhooks/:id/test', requireApiV1Auth, requireScope('webhook.write'), async (req, res) => {
+  app.post('/api/v1/webhooks/:id/test', requireApiV1Auth, requireScope('webhook.write'), asyncRoute(async (req, res) => {
     const row = db.prepare('SELECT id, workspace_id FROM webhooks WHERE id = ?').get(req.params.id);
     if (!row || row.workspace_id !== req.apiAuth.workspaceId) return res.status(404).json({ error: 'Webhook not found.' });
     const gateCtx = gateApiWrite(req, res, { actionType: 'api.webhook.test', requiredScope: 'webhook.write', intent: { webhook_id: row.id } });
@@ -1149,7 +1151,7 @@ function registerPublicApiV1(app, db, {
     const delivery = await testWebhook(db, row.id, { encryptionKey, fetchImpl, lookupImpl });
     finishApiOutcome(gateCtx, 'api.webhook.test', { webhook_id: row.id, success: delivery.success }, delivery.success);
     res.json({ ok: true, delivery });
-  });
+  }));
 
   // #25-27 Shortlinks
   app.get('/api/v1/short-links', requireApiV1Auth, requireScope('shortlink.read'), (req, res) => {
@@ -1158,7 +1160,7 @@ function registerPublicApiV1(app, db, {
     res.json({ ok: true, workspace_id: wsId, ...data });
   });
 
-  app.post('/api/v1/short-links', requireApiV1Auth, requireScope('shortlink.write'), async (req, res) => {
+  app.post('/api/v1/short-links', requireApiV1Auth, requireScope('shortlink.write'), asyncRoute(async (req, res) => {
     const b = req.body && typeof req.body === 'object' ? req.body : {};
     const gateCtx = gateApiWrite(req, res, { actionType: 'api.shortlink.create', requiredScope: 'shortlink.write', intent: { target_url: b.target_url } });
     if (!gateCtx) return;
@@ -1181,7 +1183,7 @@ function registerPublicApiV1(app, db, {
       finishApiOutcome(gateCtx, 'api.shortlink.create', { error: err.message }, false);
       res.status(err.status || 400).json({ error: err.message });
     }
-  });
+  }));
 
   app.get('/api/v1/short-links/:id/stats', requireApiV1Auth, requireScope('shortlink.read'), (req, res) => {
     const row = db.prepare('SELECT id, workspace_id FROM short_links WHERE id = ?').get(req.params.id);

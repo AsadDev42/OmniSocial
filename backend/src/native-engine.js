@@ -37,6 +37,9 @@
 // accounts given to createNativeDeps().
 "use strict";
 
+const dns = require("node:dns");
+const { validatePublicHttpsUrl, verifyPublicDnsHost } = require("./direct-publishers");
+
 const PLATFORMS = [
   "Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page",
   "YouTube", "TikTok", "X", "Threads", "Pinterest", "Snapchat", "WhatsApp Business",
@@ -103,6 +106,7 @@ function createNativeDeps(opts = {}) {
   const baseAccounts = opts.accounts || {};
   const env = opts.env || process.env;
   const fetchFn = opts.fetchFn || globalThis.fetch;
+  const lookupImpl = opts.lookupImpl || (opts.fetchFn ? null : dns.promises.lookup);
   const timeoutMs = opts.timeoutMs ?? 20000;
   const graphVersion = opts.graphVersion || env.META_GRAPH_VERSION || "v21.0";
   const GRAPH = `https://graph.facebook.com/${graphVersion}`;
@@ -145,10 +149,16 @@ function createNativeDeps(opts = {}) {
     message: MANUAL[platform] });
   const noApi = (platform, message) => ({ ok: false, platform, code: "no_api", message });
 
-  // ---- HTTP ----
+  // ---- HTTP (SSRF-guarded + redirect:error) ----
   async function http(url, { method = "GET", headers = {}, body, form, rawBody } = {}, account) {
     if (typeof fetchFn !== "function") throw new ApiError(0, "No fetch implementation available");
-    const init = { method, headers: { ...headers } };
+    const v = validatePublicHttpsUrl(url, { label: "Upstream API URL" });
+    if (!v.ok) throw new ApiError(400, v.error);
+    if (lookupImpl) {
+      const dnsCheck = await verifyPublicDnsHost(v.url, lookupImpl);
+      if (!dnsCheck.ok) throw new ApiError(400, dnsCheck.error);
+    }
+    const init = { method, headers: { ...headers }, redirect: "error" };
     if (form) {
       init.body = new URLSearchParams(form).toString();
       init.headers["content-type"] = "application/x-www-form-urlencoded";

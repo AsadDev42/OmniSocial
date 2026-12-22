@@ -72,11 +72,19 @@ async function ownAi(task, input, env = process.env, fetchFn = globalThis.fetch)
   // 1) Free local model via Ollama if configured — no paid key needed.
   if (env.OLLAMA_URL && fetchFn) {
     try {
-      const r = await fetchFn(env.OLLAMA_URL.replace(/\/$/, "") + "/api/generate", {
-        method:"POST", headers:{ "content-type":"application/json" },
-        body: JSON.stringify({ model: env.OLLAMA_MODEL || "llama3.1", stream:false,
-          prompt:`Task: ${task}\nInput: ${JSON.stringify(input)}\nReply with the result only.` }) });
-      if (r.ok) { const d = await r.json(); return { ok:true, engine:"ollama-local", text:d.response || "" }; }
+      const parsed = new URL(String(env.OLLAMA_URL).trim());
+      if (["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password) {
+        const init = {
+          method:"POST", redirect:"error", headers:{ "content-type":"application/json" },
+          body: JSON.stringify({ model: env.OLLAMA_MODEL || "llama3.1", stream:false,
+            prompt:`Task: ${task}\nInput: ${JSON.stringify(input)}\nReply with the result only.` }),
+        };
+        if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
+          try { init.signal = AbortSignal.timeout(Number(env.OLLAMA_TIMEOUT_MS) || 15000); } catch {}
+        }
+        const r = await fetchFn(parsed.origin + parsed.pathname.replace(/\/$/, "") + "/api/generate", init);
+        if (r.ok) { const d = await r.json(); return { ok:true, engine:"ollama-local", text:d.response || "" }; }
+      }
     } catch { /* fall through to local rules */ }
   }
   // 2) Hosted key only if owner adds one. 3) Always-available local rules.
@@ -292,6 +300,17 @@ function completeRouter(deps = {}) {
   }
   let express; try { express = require("express"); } catch { return null; }
   const r = express.Router();
+  const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+  const tenantScope = req => {
+    if (req.user?.workspaceId != null && String(req.user.workspaceId).trim() !== "") return String(req.user.workspaceId);
+    if (req.user?.id != null && String(req.user.id).trim() !== "") return "user:" + String(req.user.id);
+    return null;
+  };
+  const sameTenant = (record, req) => {
+    if (!record || !record.workspaceId) return true;
+    const scope = tenantScope(req);
+    return !!scope && String(record.workspaceId) === String(scope);
+  };
   const need = (fn, what) => typeof fn === "function" ? null
     : { ok:false, code:"not_connected", message:`${what} is not connected yet. Connect the account/provider first — no fake data is shown.` };
   const guard = perm => (req, res, next) =>
@@ -353,12 +372,12 @@ function completeRouter(deps = {}) {
     res.json({ ok:true, userId, role });
   });
 
-  r.get("/analytics/live-all", guard("analytics:read"), async (req, res) => {
+  r.get("/analytics/live-all", guard("analytics:read"), asyncRoute(async (req, res) => {
     const miss = need(deps.fetchAnalytics, "Live analytics"); if (miss) return res.json({ ...miss, platforms:PLATFORMS });
     const data = await deps.fetchAnalytics(req.user);
     res.json({ ok:true, source:"live", platforms:PLATFORMS.map(p => ({ platform:p, ...(data[p] || { connected:false }) })) });
-  });
-  r.get("/inbox/all", guard("inbox:read"), async (req, res) => {
+  }));
+  r.get("/inbox/all", guard("inbox:read"), asyncRoute(async (req, res) => {
     const miss = need(deps.fetchInbox, "Unified DM inbox"); if (miss) return res.json({ ...miss, dmPlatforms:DM_PLATFORMS, platforms:PLATFORMS });
     const threads = await deps.fetchInbox(req.user, req.query.platform || null);
     // WhatsApp incoming webhook store se bhi inbox mein (Meta API / QR dono)
@@ -367,7 +386,7 @@ function completeRouter(deps = {}) {
     res.json({ ok:true, threads:all, platforms:PLATFORMS, dmPlatforms:DM_PLATFORMS,
       coverage: typeof deps.coverage === "function" ? deps.coverage(req.user) : null,
       note:"Every platform's status is in coverage: native / manual_route / no_api, so no platform is silently missed." });
-  });
+  }));
   r.get("/coverage", guard("inbox:read"), (req, res) => {
     const rows = typeof deps.coverage === "function" ? deps.coverage(req.user) : null;
     res.json({ ok:true, platforms:PLATFORMS, coverage:rows,
@@ -394,20 +413,40 @@ function completeRouter(deps = {}) {
       labels: calendarLabels(posts, { timezone: req.body?.timezone || req.user?.timezone || "Asia/Karachi",
         locale: req.body?.locale || "en-GB" }) });
   });
-  r.post("/inbox/reply", guard("inbox:reply"), async (req, res) => {
+  r.post("/inbox/reply", guard("inbox:reply"), asyncRoute(async (req, res) => {
     const miss = need(deps.sendDm, "DM reply"); if (miss) return res.json(miss);
     const { platform, threadId, text } = req.body || {};
     if (!DM_PLATFORMS.includes(platform) || !threadId || !text)
       return res.status(400).json({ ok:false, code:"bad_request", message:"platform (DM-capable), threadId, text required" });
     res.json({ ok:true, result: await deps.sendDm(req.user, platform, threadId, text) });
-  });
-  r.post("/publish-now", guard("posts:write"), async (req, res) => {
+  }));
+  r.post("/publish-now", guard("posts:write"), asyncRoute(async (req, res) => {
     const miss = need(deps.publishNow, "Publishing"); if (miss) return res.json(miss);
-    const state = approvalState(req.body?.post || {});
+    const post = req.body?.post || {};
+    // Server-side persisted approval verification: never let client bypass a stored pending/rejected approval.
+    const scope = tenantScope(req);
+    let storedApproval = null;
+    if (deps.store) {
+      if (req.body?.approvalId) {
+        const byId = deps.store.getApproval(req.body.approvalId);
+        if (!byId || !sameTenant(byId, req)) return res.status(404).json({ ok:false, code:"not_found", message:"Approval record not found." });
+        storedApproval = byId;
+      } else if (post.id != null && typeof deps.store.listApprovals === "function") {
+        const list = deps.store.listApprovals(scope ? { workspaceId: scope } : {});
+        const matching = list.filter(a => String(a.postId ?? "") === String(post.id));
+        if (matching.length) storedApproval = matching[matching.length - 1];
+      }
+    }
+    if (storedApproval) {
+      const ApprovalMod = require("./approval-workflow");
+      const persistedState = ApprovalMod.state(storedApproval);
+      if (!persistedState.publishable) return res.status(409).json({ ok:false, code:"approval_gate", state:persistedState });
+    }
+    const state = approvalState(post);
     if (!state.publishable) return res.status(409).json({ ok:false, code:"approval_gate", state });
-    res.json({ ok:true, result: await deps.publishNow(req.user, req.body.post) });
-  });
-  r.post("/ai/:task", async (req, res) => res.json(await ownAi(req.params.task, req.body || {})));
+    res.json({ ok:true, result: await deps.publishNow(req.user, post) });
+  }));
+  r.post("/ai/:task", asyncRoute(async (req, res) => res.json(await ownAi(req.params.task, req.body || {}, deps.env || process.env, deps.fetchFn))));
   r.get("/connect/catalog", (_req, res) => {
     const { connectStatus } = require("./connect-catalog");
     const rows = connectStatus();
@@ -419,7 +458,7 @@ function completeRouter(deps = {}) {
       pasteTokenPlatforms:rows.filter(x=>x.connectMode==="paste_token").map(x=>x.platform),
       platforms:rows });
   });
-  r.get("/comments/all", guard("inbox:read"), async (req, res) => {
+  r.get("/comments/all", guard("inbox:read"), asyncRoute(async (req, res) => {
     const miss = need(deps.fetchComments, "Unified comments");
     if (miss) return res.json({ ...miss, platforms:PLATFORMS,
       message:"Comments from every platform will appear in one place: YouTube, Instagram, Facebook, TikTok and X. Connect an account or the backend to load live data." });
@@ -427,43 +466,47 @@ function completeRouter(deps = {}) {
     res.json({ ok:true, comments, platforms:PLATFORMS,
       coverage: typeof deps.coverage === "function" ? deps.coverage(req.user) : null,
       note:"Comments from every platform are in one place; where there is no API, coverage says no_api or manual." });
-  });
-  r.post("/comments/reply", guard("inbox:reply"), async (req, res) => {
+  }));
+  r.post("/comments/reply", guard("inbox:reply"), asyncRoute(async (req, res) => {
     const miss = need(deps.replyComment, "Comment reply"); if (miss) return res.json(miss);
     const { platform, commentId, text } = req.body || {};
     if (!PLATFORMS.includes(platform) || !commentId || !text)
       return res.status(400).json({ ok:false, code:"bad_request", message:"platform, commentId, text required" });
     res.json({ ok:true, result: await deps.replyComment(req.user, platform, commentId, text) });
-  });
-  r.post("/competitors/on-connect", guard("analytics:read"), async (req, res) => {
+  }));
+  r.post("/competitors/on-connect", guard("analytics:read"), asyncRoute(async (req, res) => {
     const miss = need(deps.fetchCompetitors, "Competitor analysis");
     if (miss) return res.json({ ...miss, layout: competitorLayout([], []),
       flow:["connect account","AI auto-discover competitors","top 5 account cards","mixed content from all competitors","reach comparison + profile audit"] });
     const data = await deps.fetchCompetitors(req.user, req.body || {});
     res.json({ ok:true, ...competitorLayout(data.competitors || [], data.content || []) });
-  });
+  }));
   // ---- WhatsApp premium: Meta API + QR scan + automation (apna system) ----
   const WA = require("./whatsapp-automation");
-  const waKey = (req, kind) => `wa:${req.user?.workspaceId || "default"}:${kind}`;
-  function waState(req) {
-    const stored = deps.store?.getWhatsApp ? deps.store.getWhatsApp(waKey(req, "state")) : null;
+  const waScope = (req, fallbackScope = null) => tenantScope(req) || fallbackScope || "unscoped";
+  const waKey = (req, kind, fallbackScope = null) => `wa:${waScope(req, fallbackScope)}:${kind}`;
+  function waState(req, fallbackScope = null) {
+    const stored = deps.store?.getWhatsApp ? deps.store.getWhatsApp(waKey(req, "state", fallbackScope)) : null;
     return { agent:{ ...WA.DEFAULT_AGENT, ...(stored?.agent || {}) },
       rules:{ ...WA.DEFAULT_RULES, ...(stored?.rules || {}) },
       connection: stored?.connection || null, usage: stored?.usage || {}, optedOut: stored?.optedOut || {} };
   }
-  function waSave(req, patch) {
+  function waSave(req, patch, fallbackScope = null) {
     if (!deps.store?.setWhatsApp) return null;
-    return deps.store.setWhatsApp(waKey(req, "state"), { workspaceId:req.user?.workspaceId || null, ...waState(req), ...patch });
+    const sc = waScope(req, fallbackScope);
+    return deps.store.setWhatsApp(waKey(req, "state", fallbackScope), { workspaceId: sc, ...waState(req, fallbackScope), ...patch });
   }
   function whatsappThreads(req) {
     if (!deps.store?.listWhatsApp) return [];
-    const prefix = `wa:${req.user?.workspaceId || "default"}:conv:`;
+    const sc = tenantScope(req);
+    if (!sc) return [];
+    const prefix = `wa:${sc}:conv:`;
     return Object.values(deps.store.listWhatsApp(prefix)).map(c => ({ platform:"WhatsApp Business",
       ok:true, id:c.from, from:c.name || c.from, text:c.lastText || "", at:c.lastIncomingAt || null,
       humanTakeover:!!c.humanTakeover, optedOut:!!c.optedOut }));
   }
-  async function waSend(req, to, text) {
-    const st = waState(req);
+  async function waSend(req, to, text, fallbackScope = null) {
+    const st = waState(req, fallbackScope);
     if (st.connection?.method === "qr_scan" && st.connection.sessionId) {
       const qr = WA.createQrClient(deps.env || process.env, deps.fetchFn);
       if (!qr) return WA.QR_NOT_CONNECTED;
@@ -473,14 +516,14 @@ function completeRouter(deps = {}) {
     return deps.sendWhatsApp(req.user, to, text);
   }
   r.get("/whatsapp/plan", (_req, res) => res.json({ ok:true, plan:WHATSAPP_PLAN }));
-  r.get("/whatsapp/status", guard("whatsapp:*"), (req, res) => {
+  r.get("/whatsapp/status", requireLogin, guard("whatsapp:*"), (req, res) => {
     const env = deps.env || process.env, st = waState(req);
     res.json({ ok:true, premium:true, separatePricing:true, connection:st.connection, agent:st.agent, rules:st.rules,
       metaApi:{ configured: !!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID), webhookVerify: !!env.WHATSAPP_VERIFY_TOKEN },
       qr:{ configured: !!env.WHATSAPP_QR_SERVICE_URL },
       pending: (!env.WHATSAPP_TOKEN && !env.WHATSAPP_QR_SERVICE_URL) ? "backend_live" : null });
   });
-  r.post("/whatsapp/connect", guard("whatsapp:*"), async (req, res) => {
+  r.post("/whatsapp/connect", requireLogin, guard("whatsapp:*"), asyncRoute(async (req, res) => {
     const method = req.body?.method, env = deps.env || process.env;
     if (!WHATSAPP_PLAN.connect.includes(method))
       return res.status(400).json({ ok:false, code:"bad_request", message:"method: qr_scan | meta_api" });
@@ -492,66 +535,82 @@ function completeRouter(deps = {}) {
     }
     const qr = WA.createQrClient(env, deps.fetchFn);
     if (!qr) return res.json(WA.QR_NOT_CONNECTED);
-    const out = await qr.start(req.user?.workspaceId || null);
+    const out = await qr.start(tenantScope(req));
     if (out.ok) waSave(req, { connection:{ method, status:out.status || "awaiting_scan", sessionId:out.sessionId || null, at:new Date().toISOString() } });
     res.json({ ...out, method, premium:true,
       message: out.ok ? "Scan the QR code with your phone (WhatsApp > Linked devices). Automation goes live after the scan." : out.message });
-  });
-  r.get("/whatsapp/qr/status", guard("whatsapp:*"), async (req, res) => {
+  }));
+  r.get("/whatsapp/qr/status", requireLogin, guard("whatsapp:*"), asyncRoute(async (req, res) => {
     const st = waState(req), qr = WA.createQrClient(deps.env || process.env, deps.fetchFn);
     if (!qr || !st.connection?.sessionId) return res.json(WA.QR_NOT_CONNECTED);
     const out = await qr.status(st.connection.sessionId);
     if (out.ok && out.status) waSave(req, { connection:{ ...st.connection, status:out.status, number:out.number || st.connection.number || null } });
     res.json(out);
-  });
-  r.post("/whatsapp/disconnect", guard("whatsapp:*"), async (req, res) => {
+  }));
+  r.post("/whatsapp/disconnect", requireLogin, guard("whatsapp:*"), asyncRoute(async (req, res) => {
     const st = waState(req), qr = WA.createQrClient(deps.env || process.env, deps.fetchFn);
     if (qr && st.connection?.sessionId) await qr.logout(st.connection.sessionId).catch(() => {});
     waSave(req, { connection:null });
     res.json({ ok:true, status:"disconnected" });
-  });
-  r.post("/whatsapp/agent", guard("whatsapp:*"), (req, res) => {
+  }));
+  r.post("/whatsapp/agent", requireLogin, guard("whatsapp:*"), (req, res) => {
     const st = waState(req);
     const agent = { ...st.agent, ...(req.body?.agent || {}) };
     const rules = { ...st.rules, ...(req.body?.rules || {}) };
     waSave(req, { agent, rules });
     res.json({ ok:true, agent, rules, persisted: !!deps.store });
   });
-  r.get("/whatsapp/inbox", guard("whatsapp:*"), (req, res) => res.json({ ok:true, threads:whatsappThreads(req) }));
-  r.post("/whatsapp/takeover", guard("whatsapp:*"), (req, res) => {
+  r.get("/whatsapp/inbox", requireLogin, guard("whatsapp:*"), (req, res) => res.json({ ok:true, threads:whatsappThreads(req) }));
+  r.post("/whatsapp/takeover", requireLogin, guard("whatsapp:*"), (req, res) => {
     const { from, takeover } = req.body || {};
     if (!from) return res.status(400).json({ ok:false, code:"bad_request", message:"from required" });
     const key = waKey(req, "conv:" + from);
     const conv = deps.store?.getWhatsApp ? (deps.store.getWhatsApp(key) || { from }) : { from };
     conv.humanTakeover = takeover !== false;
-    if (deps.store?.setWhatsApp) deps.store.setWhatsApp(key, { workspaceId:req.user?.workspaceId || null, ...conv });
+    if (deps.store?.setWhatsApp) deps.store.setWhatsApp(key, { workspaceId: tenantScope(req), ...conv });
     res.json({ ok:true, from, humanTakeover:conv.humanTakeover, note:conv.humanTakeover ? "Agent paused, a live human will handle the chat." : "Agent is back on." });
   });
-  r.post("/whatsapp/reply", guard("whatsapp:*"), async (req, res) => {
+  r.post("/whatsapp/reply", requireLogin, guard("whatsapp:*"), asyncRoute(async (req, res) => {
     const { to, text, fineTune } = req.body || {};
     if (!to || !text) return res.status(400).json({ ok:false, code:"bad_request", message:"to + text required" });
     let finalText = String(text);
     if (fineTune) { const ft = await ownAi("fine_tune", { text:finalText, tone:waState(req).agent.tone }, deps.env || process.env, deps.fetchFn); if (ft.ok) finalText = ft.text; }
     res.json({ ok:true, text:finalText, result: await waSend(req, to, finalText) });
-  });
-  // Meta webhook: GET verify, POST incoming -> store + automation reply.
-  // NOTE: app.js ko raw body chahiye signature ke liye (req.rawBody); na ho to
-  // signature check honest skip-note ke saath sirf tab jab secret set na ho.
+  }));
+  // Meta webhook: GET verify, POST incoming -> fail-closed HMAC verify + store + automation reply.
   r.get("/whatsapp/webhook", (req, res) => {
     const out = WA.verifyWebhook(req.query, deps.env || process.env);
     return out.ok ? res.status(200).send(out.challenge) : res.status(403).json({ ok:false, code:out.code });
   });
-  r.post("/whatsapp/webhook", async (req, res) => {
+  r.post("/whatsapp/webhook", asyncRoute(async (req, res) => {
     const env = deps.env || process.env;
+    if (!(env.WHATSAPP_APP_SECRET || env.META_APP_SECRET)) {
+      return res.status(503).json({ ok:false, code:"webhook_secret_not_configured",
+        message:"WHATSAPP_APP_SECRET (or META_APP_SECRET) must be configured before accepting Meta webhooks." });
+    }
     const sig = WA.verifySignature(req.rawBody ?? JSON.stringify(req.body || {}),
       req.headers?.["x-hub-signature-256"], env);
-    if ((env.WHATSAPP_APP_SECRET || env.META_APP_SECRET) && !sig.ok)
-      return res.status(403).json({ ok:false, code:"bad_signature" });
+    if (!sig.ok) return res.status(403).json({ ok:false, code:"bad_signature" });
     const { messages, statuses } = WA.parseWebhook(req.body || {});
-    const st = waState(req), today = new Date().toISOString().slice(0,10);
+    const today = new Date().toISOString().slice(0,10);
     const results = [];
+    const touchedScopes = new Map();
     for (const m of messages) {
-      const key = waKey(req, "conv:" + m.from);
+      // Resolve tenant by phoneNumberId when webhook arrives unauthenticated from Meta.
+      let scope = tenantScope(req);
+      if (!scope && m.phoneNumberId && deps.store?.listWhatsApp) {
+        const allStates = deps.store.listWhatsApp("wa:");
+        for (const [k, v] of Object.entries(allStates)) {
+          if (k.endsWith(":state") && v?.connection?.phoneNumberId === m.phoneNumberId && v.workspaceId) {
+            scope = String(v.workspaceId);
+            break;
+          }
+        }
+      }
+      if (!scope) scope = m.phoneNumberId ? `phone:${m.phoneNumberId}` : "webhook";
+      const st = touchedScopes.get(scope) || waState(req, scope);
+      touchedScopes.set(scope, st);
+      const key = waKey(req, "conv:" + m.from, scope);
       const conv = deps.store?.getWhatsApp ? (deps.store.getWhatsApp(key) || null) : null;
       const isFirst = !conv;
       const decision = WA.automationReply(m, { agent:st.agent, rules:st.rules,
@@ -559,25 +618,26 @@ function completeRouter(deps = {}) {
         optedOut: conv?.optedOut, humanTakeover: conv?.humanTakeover });
       let sent = null;
       if (decision.reply && decision.action !== "none") {
-        sent = await waSend(req, m.from, decision.reply).catch(e => ({ ok:false, message:String(e.message || e) }));
+        sent = await waSend(req, m.from, decision.reply, scope).catch(e => ({ ok:false, message:String(e.message || e) }));
         if (sent?.ok !== false) { st.usage[today] = (st.usage[today] || 0) + 1; }
       }
-      if (deps.store?.setWhatsApp) deps.store.setWhatsApp(key, { workspaceId:req.user?.workspaceId || null,
+      if (deps.store?.setWhatsApp) deps.store.setWhatsApp(key, { workspaceId: scope,
         from:m.from, name:m.name, lastText:m.text, lastIncomingAt:m.at || new Date().toISOString(),
         humanTakeover: !!conv?.humanTakeover, optedOut: decision.action === "opt_out" ? true : /^\s*start\s*$/i.test(m.text) ? false : !!conv?.optedOut,
         messages:[...((conv?.messages || []).slice(-49)), m] });
       results.push({ from:m.from, decision:decision.action, via:decision.via || decision.reason || null, sent: sent?.ok ?? null });
     }
-    if (deps.store) waSave(req, { usage:st.usage });
-    res.json({ ok:true, received:messages.length, statuses:statuses.length, results,
-      signature: sig.ok ? "verified" : sig.code });
-  });
-  r.post("/reports/schedule", guard("reports:*"), (req, res) => {
+    if (deps.store) {
+      for (const [sc, st] of touchedScopes.entries()) waSave(req, { usage:st.usage }, sc);
+    }
+    res.json({ ok:true, received:messages.length, statuses:statuses.length, results, signature: "verified" });
+  }));
+  r.post("/reports/schedule", requireLogin, guard("reports:*"), (req, res) => {
     const s = { id:"rep_" + Date.now(), enabled:true, cadence:req.body?.cadence || "weekly",
-      email:req.body?.email, format:req.body?.format || "pdf", whiteLabel:!!req.body?.whiteLabel };
+      email:req.body?.email || req.user?.email, format:req.body?.format || "pdf", whiteLabel:!!req.body?.whiteLabel };
     if (!s.email) return res.status(400).json({ ok:false, code:"bad_request", message:"email required" });
     s.nextRunAt = nextRun(s);
-    if (deps.store) deps.store.setReportSchedule({ ...s, workspaceId: req.user?.workspaceId || null, userId: req.user?.id || null });
+    if (deps.store) deps.store.setReportSchedule({ ...s, workspaceId: tenantScope(req), userId: req.user?.id || null });
     res.json({ ok:true, schedule:s, persisted: !!deps.store, note:"Sending runs from the scheduler and your own mailer." });
   });
   // ---- Automated email feature: catalog, preview, test, preferences ----
@@ -589,35 +649,52 @@ function completeRouter(deps = {}) {
     const r2 = Email.render(req.body?.template, req.body?.data || {});
     res.status(r2.ok ? 200 : 400).json(r2);
   });
-  r.post("/email/test", requireLogin, async (req, res) => {
+  r.post("/email/test", requireLogin, asyncRoute(async (req, res) => {
     // Company email se sirf user ki signup/sign-in email par (Asad) —
     // arbitrary to kabhi nahi, bina login test email bhi nahi.
     const to = req.user.email;
     res.json(await Email.sendEmail(deps.mailer, { to, template:req.body?.template || "welcome",
       data:{ name:req.user?.name, ...(req.body?.data || {}) }, prefs:req.body?.prefs }));
-  });
-  r.get("/email/preferences", (req, res) => res.json({ ok:true,
+  }));
+  r.get("/email/preferences", requireLogin, (req, res) => res.json({ ok:true,
     preferences:{ ...Email.defaultPreferences(), ...((deps.store && req.user?.id && deps.store.getPrefs(req.user.id)) || {}), ...(req.user?.emailPrefs || {}) }, lockedOn:Email.LOCKED_ON }));
-  r.post("/email/preferences", (req, res) => {
+  r.post("/email/preferences", requireLogin, (req, res) => {
     const prefs = { ...Email.defaultPreferences(), ...(req.body?.preferences || {}) };
     for (const c of Email.LOCKED_ON) prefs[c] = true; // security + billing always on
     if (deps.store && req.user?.id) deps.store.setPrefs(req.user.id, prefs);
     res.json({ ok:true, preferences:prefs, persisted: !!(deps.store && req.user?.id) });
   });
-  r.post("/reports/dispatch-due", guard("reports:*"), async (req, res) => {
-    res.json(await Email.dispatchDueReportEmails(req.body?.schedules || (deps.store ? deps.store.listReportSchedules({ enabled:true }) : []),
+  r.post("/reports/dispatch-due", requireLogin, guard("reports:*"), asyncRoute(async (req, res) => {
+    // Never accept arbitrary client-supplied schedule recipients (prevents open email relay).
+    const scope = tenantScope(req);
+    const schedules = deps.store
+      ? deps.store.listReportSchedules({ workspaceId: scope, enabled: true })
+      : [];
+    res.json(await Email.dispatchDueReportEmails(schedules,
       { mailer:deps.mailer, buildReport:deps.buildReport, nextRun }));
-  });
+  }));
   // ---- Approval workflow complete: ordered/parallel, quorum, delegate, share ----
   const Approval = require("./approval-workflow");
   const approvals = deps.approvals || { // DB/file store adapter (memory khatam)
     get: id => deps.store ? deps.store.getApproval(id) : null,
     set: (id, a) => { if (deps.store) deps.store.setApproval(a); return a; } };
-  r.post("/approvals", guard("approvals:request"), async (req, res) => {
+  function isAllowedWorkspaceEmail(req, candidate) {
+    const target = String(candidate || "").trim().toLowerCase();
+    if (!target) return false;
+    if (req.user?.email && String(req.user.email).trim().toLowerCase() === target) return true;
+    const info = deps.store && req.user?.workspaceId ? deps.store.teamInfo(req.user.workspaceId) : null;
+    if (info && Array.isArray(info.members)) {
+      return info.members.some(m => m.email && String(m.email).trim().toLowerCase() === target && (!m.status || m.status === "active"));
+    }
+    return false;
+  }
+  r.post("/approvals", requireLogin, guard("approvals:request"), asyncRoute(async (req, res) => {
     const a = Approval.createApproval(req.body?.post || {}, req.body || {});
+    a.workspaceId = tenantScope(req);
+    a.createdBy = req.user?.id || null;
     approvals.set(a.id, a);
     const st = Approval.state(a);
-    if (st.nextApprover && deps.mailer && req.body?.approverEmail)
+    if (st.nextApprover && deps.mailer && req.body?.approverEmail && isAllowedWorkspaceEmail(req, req.body.approverEmail))
       Email.sendEmail(deps.mailer, { to:req.body.approverEmail, template:"approval_requested",
         data:{ title:a.title, from:req.user?.name } }).catch(() => {});
     // Raw share token SIRF is jawab mein ek dafa; store mein hash hai,
@@ -625,29 +702,29 @@ function completeRouter(deps = {}) {
     res.json({ ok:true, approval:{ ...Approval.publicApproval(a), shareToken:a.shareToken },
       state:st, shareNote:"The share token is shown only now; the server stores only its hash.",
       emailEvent: st.status === "pending" ? "approval_requested" : null });
-  });
+  }));
   r.get("/approvals/:id", requireLogin, (req, res) => {
     const a = approvals.get(req.params.id);
-    if (!a) return res.status(404).json({ ok:false, code:"not_found" });
+    if (!a || !sameTenant(a, req)) return res.status(404).json({ ok:false, code:"not_found" });
     res.json({ ok:true, approval:Approval.publicApproval(a), state:Approval.state(a), reminderDue:Approval.reminderDue(a) });
   });
-  r.post("/approvals/:id/decide", guard("approvals:decide"), (req, res) => {
+  r.post("/approvals/:id/decide", requireLogin, guard("approvals:decide"), (req, res) => {
     const a = approvals.get(req.params.id);
-    if (!a) return res.status(404).json({ ok:false, code:"not_found" });
+    if (!a || !sameTenant(a, req)) return res.status(404).json({ ok:false, code:"not_found" });
     const out = Approval.decide(a, { userId:req.user?.id, role:req.user?.role, ...(req.body || {}) });
     if (out.ok) approvals.set(a.id, a);
     res.status(out.ok ? 200 : 409).json(out);
   });
   r.post("/approvals/:id/delegate", requireLogin, (req, res) => {
     const a = approvals.get(req.params.id);
-    if (!a) return res.status(404).json({ ok:false, code:"not_found" });
+    if (!a || !sameTenant(a, req)) return res.status(404).json({ ok:false, code:"not_found" });
     const out = Approval.delegate(a, { fromUserId:req.user?.id, toUserId:req.body?.toUserId });
     if (out.ok) approvals.set(a.id, a);
     res.json(out);
   });
   r.post("/approvals/:id/comment", requireLogin, (req, res) => {
     const a = approvals.get(req.params.id);
-    if (!a) return res.status(404).json({ ok:false, code:"not_found" });
+    if (!a || !sameTenant(a, req)) return res.status(404).json({ ok:false, code:"not_found" });
     const out = Approval.addComment(a, { by:req.user?.id || req.user?.role, text:req.body?.text });
     if (out.ok) approvals.set(a.id, a);
     res.json(out);
