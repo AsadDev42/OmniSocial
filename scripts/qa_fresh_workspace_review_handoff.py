@@ -163,7 +163,7 @@ def run(browser, base, db, width, baseline, required=False):
         expect(owner.locator("#connect-list")).to_contain_text("No connections yet")
         nav(owner, "team")
         owner.locator("#team-new-ws").fill(studio)
-        act(owner.get_by_role("button", name="Create workspace", exact=True))
+        act(owner.get_by_role("button", name="Create team", exact=True))
         expect(owner.locator("#online-invite-scope")).to_contain_text(studio)
         with sqlite3.connect(db) as con:
             ws = con.execute("SELECT id FROM workspaces WHERE name=?", (studio,)).fetchone()[0]

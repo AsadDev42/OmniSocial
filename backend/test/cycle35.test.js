@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
@@ -183,8 +184,17 @@ test('Cycle35 866/867: sync duplicate jaanch, CSV BOM', async () => {
   const buf = Buffer.from(await csvRes.arrayBuffer());
   assert.deepStrictEqual([...buf.subarray(0, 3)], [0xef, 0xbb, 0xbf],
     'backend CSV BOM se shuru hoti hai');
-  const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.ok(appJs.includes('"\\uFEFF"+text'), 'tool CSV bhi BOM ke saath jati hai');
+  const app = loadApp();
+  let file = '';
+  app.ctx.Blob = class { constructor(parts) { file = parts.join(''); } };
+  app.ctx.URL = Object.assign(class extends URL {}, { createObjectURL: () => 'blob:x', revokeObjectURL() {} });
+  for (const kind of ['posts', 'outreach']) {
+    app.call('exampleCSV', kind);
+    assert.strictEqual(file.charCodeAt(0), 0xfeff, 'tool CSV bhi BOM ke saath jati hai');
+    const plan = app.call('planCSV', file, kind, 'example.csv');
+    assert.deepStrictEqual((plan.lines || []).filter((l) => l.why), [], 'the example file imports without a problem');
+    assert.ok(plan.lines.length >= 2);
+  }
 });
 
 test('Cycle35 870/871: CORS preflight mana, email key type', async () => {

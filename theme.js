@@ -6,6 +6,11 @@ try {
   if (localStorage.getItem("sm-theme-version") === "2" && localStorage.getItem("sm-theme") === "dark")
     document.documentElement.dataset.theme = "dark";
 } catch {}
+/* Side bar folded to icons: the choice of the person, or a tablet without one (sidebar.js does the rest) */
+try {
+  var side = localStorage.getItem("sm-sidebar");
+  if (side ? side === "compact" : matchMedia("(max-width:1000px)").matches) document.documentElement.dataset.sidebar = "compact";
+} catch {}
 /* Watch every save. When one fails, app.js shows a notice (event "omni-storage"), whichever file tried to save.
    state: "" = fine, "blocked" = this browser allows no storage, "full" = the last change did not fit. */
 (function () {

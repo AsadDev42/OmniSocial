@@ -21,7 +21,7 @@
      one workspace: a new key is separate until someone decides otherwise, which is the safe way to be wrong.
      The server sign-in is separate too: the server keeps queue, links and team posts per sign-in, not per workspace,
      so one sign-in in two workspaces would mix two clients. */
-  const SHARED = new Set(["sm-theme", "sm-theme-version", "sm-profile-name", "sm-shortcuts-off", "sm-chat-collapsed", "wt-chat-collapsed"]);
+  const SHARED = new Set(["sm-theme", "sm-theme-version", "sm-profile-name", "sm-shortcuts-off", "sm-sidebar", "sm-chat-collapsed", "wt-chat-collapsed"]);
   const SHARED_TAB = new Set(["sm-try-caption"]); // handed over by the website before the app opens
 
   /* ---------- the real storage ---------- */
@@ -211,7 +211,10 @@
   function firstData(o) {
     const out = {}, from = o.from && find(o.from) ? o.from : "", raw = (id, k) => rget(L, keyOf(id, k));
     const demo = from ? (json(raw(from, "sm-demo"), {}) || {}).ids || {} : {}, notDemo = (k, name) => { const ids = new Set((demo[k] || []).map(String)); return x => !ids.has(String(name(x))); };
-    const prefs = raw(cur, "sm-prefs"); if (prefs !== null) out["sm-prefs"] = prefs; // your role and what the bell shows: the person is the same
+    /* Only what belongs to the person comes along. The rest of sm-prefs (link, first comment, bio page, funnel plans, report name) is about one client. */
+    const all = json(raw(cur, "sm-prefs"), {}) || {}, prefs = Object.fromEntries(["role", "photo", "look", "time", "mute", "reminders", "quiet"].filter(k => all[k] !== undefined).map(k => [k, all[k]]));
+    const days = from && (json(raw(from, "sm-prefs"), {}) || {}).queue; if (days) prefs.queue = days; // queue times for each weekday
+    if (Object.keys(prefs).length) out["sm-prefs"] = JSON.stringify(prefs);
     if (ZONES.includes(o.zone)) out["sm-tz"] = JSON.stringify(o.zone);
     if (o.accounts && o.accounts.length) out["sm-accounts-list"] = JSON.stringify(o.accounts);
     if (!from) return out;
@@ -384,7 +387,7 @@
     const box = $("#ws-switch"), x = active(); if (!box) return;
     if (!box.firstChild) box.innerHTML = '<button type="button" id="ws-open" class="ws-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="ws-menu"></button>';
     const b = $("#ws-open"); b.title = x.name; b.setAttribute("aria-label", "Workspace: " + x.name + ". Switch workspace");
-    b.innerHTML = tile(x) + `<span class="ws-open-text"><span class="ws-name">${h(x.name)}</span><small>${h(x.handle || "Workspace")}</small></span>` + IC.pick;
+    b.innerHTML = tile(x) + `<span class="ws-open-text"><span class="ws-name">${h(x.name)}</span>${x.handle ? `<small>${h(x.handle)}</small>` : ""}</span>` + IC.pick;
   }
   function menuRows(q) {
     const all = open(), found = all.filter(x => !q || (x.name + " " + x.handle).normalize("NFKC").toLowerCase().includes(q));
@@ -488,7 +491,11 @@
       <p class="ws-err" role="alert"></p><div class="ws-acts"><button type="submit" class="btn danger" disabled>Delete workspace</button><button type="button" class="ghost" data-ws-act="close">Cancel</button></div></form>`);
     $("#ws-d-name").focus();
   }
-  const offerUndo = copy => say(copy.item.name + " is deleted.", () => { const err = bringBack(copy); sayAfterUndo(err || copy.item.name + " is back."); paintAll(); if ($("#ws-manage")?.open) openManage(); });
+  const offerUndo = copy => {
+    say(copy.item.name + " is deleted.", () => { const err = bringBack(copy); sayAfterUndo(err || copy.item.name + " is back."); paintAll(); if ($("#ws-manage")?.open) openManage(); });
+    /* Its photos and videos go once the undo time is over, unless another workspace uses them */
+    window.OmniMedia?.release?.(copy.keys.flatMap(([, v]) => [...String(v).matchAll(/"id":"(m[a-z0-9]{12,30})"/g)].map(x => x[1])));
+  };
   function doDelete(id) {
     const other = open().find(x => x.id !== id), r = remove(id);
     if (r.error) { $("#ws-delete .ws-err").textContent = r.error; return; }
@@ -514,7 +521,7 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     a.download = "omnisocial-backup-" + slug(x.name) + "-" + karachiDate() + ".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     try { rset(L, keyOf(id, "sm-last-backup"), karachiDate()); } catch { /* only the reminder */ }
-    say("Backup of " + x.name + " downloaded");
+    say("Backup of " + x.name + " downloaded" + (/"files":\s*\[\s*\{|\bim[0-9a-f]{16}\b/.test(JSON.stringify(data)) ? ". Photos and files are not in it. To take them along, open the workspace and export it there" : ""));
   }
 
   /* ---------- copy or move ---------- */
@@ -565,7 +572,7 @@
   /* ---------- the name of the workspace where it matters ---------- */
   const TITLE = document.title;
   function paintNames() {
-    const several = open().length > 1 || cur !== MAIN, x = active(), c = $("#s-composer"); document.title = several ? x.name + " | " + TITLE : TITLE;
+    const several = open().length > 1 || cur !== MAIN, x = active(), c = $("#s-composer"); if (typeof paintTitle === "function") paintTitle(); else document.title = several ? x.name + " | " + TITLE : TITLE;
     if (!c) return;
     let line = $("#ws-writing", c), chip = $("#ws-chip", c);
     if (!several) { line?.remove(); chip?.remove(); return; }

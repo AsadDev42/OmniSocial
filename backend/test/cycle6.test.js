@@ -162,9 +162,14 @@ test('Cycle6 tool smoke: naye ids aur shared preview.css mojood hain', () => {
   const root = path.join(__dirname, '..', '..');
   const tool = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const web = fs.readFileSync(path.join(root, 'website', 'index.html'), 'utf8');
-  for (const id of ['copy-dialog', 'custom-name', 'media-list', 'a-date', 'a-account', 'o-issue',
+  for (const id of ['copy-dialog', 'media-list', 'a-date', 'a-account', 'o-issue',
     'q-workspace', 'p-variant-x', 'hook-panel', 'acc-group', 'notify-state']) {
     assert.ok(tool.includes(`id="${id}"`), id);
+  }
+  // app.js builds the form for a saved item, so its fields are not in index.html.
+  const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  for (const id of ['custom-kind', 'custom-name', 'custom-content', 'custom-folder']) {
+    assert.ok(appJs.includes(`id="${id}"`), id);
   }
   assert.match(tool, /href="preview\.css(?:\?v=\d+)?"/);
   assert.ok(web.includes('href="../preview.css"'));

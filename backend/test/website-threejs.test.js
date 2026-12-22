@@ -40,19 +40,27 @@ test('Every public page links to the app sign-in entry', () => {
   }
 });
 
-test('Homepage shows real product screenshots in its tour', () => {
-  const site = fs.readFileSync(path.join(ROOT, 'website/index.html'), 'utf8');
-  assert.match(site, /id="tour-calendar"/);
-  assert.match(site, /src="screens\/calendar\.webp"/);
+// The screenshot tour left the homepage on 2026-12-19 (docs/product/FEATURE-GAP.md). Its proof is the demo above; the screenshots are on the inner pages.
+test('Public pages show real product screenshots, and every picture they name exists', () => {
+  const shown = new Set();
+  for (const name of fs.readdirSync(path.join(ROOT, 'website')).filter(x => x.endsWith('.html'))) {
+    const html = fs.readFileSync(path.join(ROOT, 'website', name), 'utf8');
+    for (const [, file] of html.matchAll(/(?:src|srcset)="(screens\/[^" ]+)/g)) {
+      assert.ok(fs.existsSync(path.join(ROOT, 'website', file)), `${name}: ${file}`);
+      shown.add(file);
+    }
+  }
+  for (const file of ['screens/composer.webp', 'screens/queue.webp', 'screens/outreach.webp', 'screens/reports.webp']) assert.ok(shown.has(file), file);
 });
 
-test('Homepage explains this-device versus connected-workspace behaviour and ends with a call-to-action band', () => {
+test('Homepage explains what stays on this device and what needs a backend, and ends with a call to action', () => {
   const site = fs.readFileSync(path.join(ROOT, 'website/index.html'), 'utf8');
-  assert.match(site, /id="try-meter"/);
-  assert.match(site, /<details class="home-practice" id="home-practice" hidden>/);
-  assert.match(site, /<h3>On this device<\/h3>/);
-  assert.match(site, /<h3>With a connected workspace<\/h3>/);
-  assert.match(site, /class="home-cta-band"/);
+  assert.match(site, /id="try-count" aria-live="polite"/);
+  const answer = question => (site.split(`<h3>${question}</h3></summary>`)[1] || '').split('</details>')[0];
+  assert.match(answer('Where does my data go?'), /stays in your browser[\s\S]*only if you export a backup or connect a backend/);
+  assert.match(answer('Does it publish directly?'), /^<p>Not yet\.[\s\S]*needs the deployed OmniSocial backend with a connected account/);
+  const end = site.slice(site.lastIndexOf('<div class="end">'), site.indexOf('</main>'));
+  assert.match(end, /<h2>[^<]+<\/h2>[\s\S]*<a class="btn big" href="\.\.\/index\.html">Open the tool<\/a>/);
 });
 
 test('The app has the sign-in button that the public pages point to', () => {

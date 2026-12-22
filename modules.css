@@ -838,7 +838,7 @@
   display:grid;
   grid-template-columns:repeat(5,minmax(220px,1fr));
   gap:var(--space-3);
-  align-items:start;
+  align-items:stretch;
   overflow-x:auto;
   padding-bottom:var(--space-2);
   max-width:100%;
@@ -2468,6 +2468,7 @@
 .chat-ai-btn svg{color:var(--color-accent)}
 .chat-ai-btn[aria-busy]{opacity:.7}
 #in-add #in-post-other{margin-top:var(--space-2)}
+#in-add textarea{vertical-align:top}
 
 .dm-over{margin:0 0 var(--space-1);border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);font-size:var(--text-sm)}
 .dm-over>summary{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-4);cursor:pointer;color:var(--color-text);list-style:none}
@@ -3666,6 +3667,8 @@ details.out-box>.flabel+*{margin-block-start:0}
 .crm-grip:hover{color:var(--color-text)}
 .crm-grip:focus-visible{outline:none;box-shadow:var(--focus-ring)}
 .crm-kanban.is-moving{user-select:none;scroll-snap-type:none}
+/* The search takes most of the free room, so its hint can be read in full. */
+#crm-toolbar #crm-search{flex-grow:3}
 .crm-ghost{position:fixed;inset:0 auto auto 0;z-index:60;box-sizing:border-box;padding:var(--space-3);border:1px solid var(--color-accent);border-radius:var(--radius-control);background:var(--color-surface);color:var(--color-text);font-size:var(--text-sm);font-weight:var(--weight-semibold);box-shadow:var(--shadow-float);pointer-events:none;overflow-wrap:anywhere}
 .crm-columns li{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,200px);align-items:center;gap:var(--space-3)}
 .crm-columns label{display:grid;min-inline-size:0;font-size:var(--text-sm)}

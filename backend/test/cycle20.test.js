@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { karachiToday, parsePublishResponse, publishGuard, duePosts, runOnce } = require('../src/scheduler');
@@ -258,13 +259,50 @@ test('Cycle20 532/539 MCP: expired status sach, editor posted rok', async () => 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('Cycle20 533: the suggested time is Pakistan time, kept as the same moment in the time zone of the post', () => {
+  const app = loadApp({ now: Date.parse('2026-12-23T10:00:00Z') }); // 15:00 in Karachi
+  const slot = (platform, tz, date) => app.call('bestSlot', platform, tz, date);
+  assert.strictEqual(app.run('BEST.Instagram'), '19:30');
+  assert.deepStrictEqual(slot('Instagram', 'Asia/Karachi', ''), { date: '2026-12-23', time: '19:30' });
+  assert.deepStrictEqual(slot('Instagram', 'America/New_York', ''), { date: '2026-12-23', time: '09:30' });
+  assert.deepStrictEqual(slot('Instagram', 'Europe/London', '2026-12-28'), { date: '2026-12-28', time: '14:30' });
+  // The moment can fall on the day before in the other zone; the chosen date of the post stays.
+  assert.deepStrictEqual(slot('LinkedIn Profile', 'America/Los_Angeles', '2026-12-28'), { date: '2026-12-28', time: '21:00' });
+  for (const platform of app.run('Object.keys(BEST)')) for (const tz of ['Asia/Dubai', 'Europe/London', 'America/New_York', 'America/Los_Angeles', 'UTC']) {
+    const s = slot(platform, tz, '');
+    const inKarachi = app.run(`wallAt(postDueMs(${JSON.stringify({ ...s, timezone: tz })}),"Asia/Karachi").time`);
+    assert.strictEqual(inKarachi, app.run(`BEST[${JSON.stringify(platform)}]`), platform + ' ' + tz);
+    assert.ok(app.run(`postDueMs(${JSON.stringify({ ...s, timezone: tz })})>Date.now()`), 'the next one from now');
+  }
+  // The button in Compose, and the lines of Bulk add.
+  app.el('p-platform').value = 'Instagram';
+  app.el('p-tz').value = 'America/New_York';
+  app.run('bestTime()');
+  assert.deepStrictEqual([app.el('p-date').value, app.el('p-time').value], ['2026-12-23', '09:30']);
+  app.run('posts=[]');
+  app.el('bulk-text').value = '2026-12-28 | Instagram | First\n2026-12-28 21:15 | Instagram | Second';
+  app.run('bulkAdd()');
+  assert.deepStrictEqual(app.run('posts.map(p=>[p.date,p.time,p.timezone,p.status])'),
+    [['2026-12-28', '09:30', 'America/New_York', 'ready'], ['2026-12-28', '21:15', 'America/New_York', 'ready']]);
+});
+
+test('Cycle20 536 and Cycle39 948: Add UTM keeps the rest of the link and drops an old campaign', async () => {
+  const app = loadApp();
+  const tag = async (text, answers) => {
+    app.answer(...answers);
+    app.el('p-text').value = text;
+    await app.run('addUtm()');
+    return app.el('p-text').value;
+  };
+  assert.strictEqual(await tag('See https://a.example/x?b=1&utm_campaign=old#part.', ['Insta gram', '', '']),
+    'See https://a.example/x?b=1&utm_source=insta-gram&utm_medium=social#part.');
+  assert.strictEqual(await tag('(www.a.example/x)', ['ig', 'bio', 'Reel Launch']),
+    '(https://www.a.example/x?utm_source=ig&utm_medium=bio&utm_campaign=reel-launch)');
+  assert.strictEqual(await tag('See https://a.example', ['ig', null]), 'See https://a.example', 'Cancel changes nothing');
+});
+
 test('Cycle20 tool fixes: timezone, CSV, UTM, copy, result, delete, bulk', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  // Regression 533: keep the exact Pakistan-time instant through the draft's time zone.
-  assert.match(app, /postDueMs\(\{date:sourceDate,time:sourceTime,timezone:"Asia\/Karachi"\}\)/);
-  assert.match(app, /postDueMs\(local\)!==instant/);
-  const media = fs.readFileSync(path.join(root, 'composer-media.js'), 'utf8');
-  assert.ok(media.includes('parsed.searchParams.delete("utm_campaign")'), 'the canonical link builder removes an empty campaign parameter');
   for (const n of [525, 534, 535, 540, 541, 547]) {
     assert.ok(app.includes(`Cycle 20 (${n})`), 'app.js Cycle 20 (' + n + ')');
   }

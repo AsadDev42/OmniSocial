@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const crypto = require('node:crypto');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
@@ -59,7 +60,9 @@ test('Cycle36 876/877/878/879/888/889/890: website aur tool ki jaanch', () => {
     'handle slice wala purana rasta gaya');
   assert.ok(themeJs.includes('dataset.theme = "light"') && themeJs.includes('sm-theme-version'),
     'White is the default until the user explicitly opts into dark mode');
-  assert.ok(appJs.includes('r.onerror='), 'media file error saaf dikhta hai');
+  const mediaJs = read('omni-media.js');
+  assert.match(mediaJs, /could not be opened\. The file may be damaged\./, 'a damaged photo is named with the reason');
+  assert.match(mediaJs, /catch \(e\) \{ problems\.push\(e\.plain[^\n]*could not be read\. Try again\./, 'any other failure of a file is shown too');
   assert.ok(appJs.includes('x.folded=searchFold'), 'command palette fold cache hai');
   assert.ok(appJs.includes('Math.min(100000000,posts.reduce'),
     'tool nextOrder had ke andar hai');
@@ -257,8 +260,7 @@ test('Cycle36 893: CSV mein | wali value formula nahi banti', async () => {
     { headers: { Authorization: `Bearer ${owner.token}` } });
   const text = await res.text();
   assert.ok(text.includes("'@calc36"), '@ wali value apostrophe ke saath jati hai');
-  const appJs = read('app.js');
-  assert.ok(appJs.includes('[=+\\-@|]'), 'tool CSV bhi pipe rokta hai');
+  assert.strictEqual(loadApp().call('csvCell', '|calc'), "'|calc", 'tool CSV bhi pipe rokta hai');
 });
 
 test('Cycle36 894/895: server band, cache v40, docs ginati', () => {

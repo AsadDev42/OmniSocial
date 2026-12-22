@@ -1964,21 +1964,18 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
   const STARTERS = defaultAiConfig().faqs;
   const isStarter = f => !f.approved && STARTERS.some(s => s.id === f.id && s.answer === f.answer && s.keywords === f.keywords);
   const ownAnswers = () => (aiConfig.faqs || []).filter(f => f && f.answer && !isStarter(f));
+  const answersOn = () => appPrefs().ai?.faqs !== false; // the switch in Settings, AI replies
 
   function wrapReplies() {
     const engine = window.OmniReplyAI, plain = engine?.suggest;
     if (!plain || plain.withAnswers) return;
     const suggest = async args => {
-      const { messages, keywordRule } = args || {}, list = (Array.isArray(messages) ? messages : []).filter(m => m && String(m.body || "").trim());
+      const { messages } = args || {}, list = (Array.isArray(messages) ? messages : []).filter(m => m && String(m.body || "").trim());
       let i = list.length;
       while (i > 0 && list[i - 1].direction === "inbound") i--;
       const text = list.slice(i).map(m => String(m.body)).join(" ").replace(/\s+/g, " ").slice(0, 2000);
-      const own = String(keywordRule?.reply || "").trim() && !keywordRule.paused && splitList(keywordRule.keyword).some(k => matchesSafetyWord(text, k));
-      const hit = text && !own ? matchAnswer(text, ownAnswers()) : null;
-      if (!hit) return plain(args);
-      const word = text.match(new RegExp(hit.hits[0].split(/\s+/).map(escRe).join("\\s+") + "[a-z]*", "i"))?.[0] || hit.hits[0];
-      const out = await plain({ ...args, keywordRule: { keyword: word, reply: hit.faq.answer } });
-      return { ...out, note: String(out.note || "").replace("your keyword reply", `your saved answer for “${hit.hits[0]}”`) };
+      const hit = text && answersOn() ? matchAnswer(text, ownAnswers()) : null;
+      return plain(hit ? { ...args, answer: { word: hit.hits[0], text: hit.faq.answer } } : args);
     };
     suggest.withAnswers = true;
     engine.suggest = suggest;
@@ -2095,6 +2092,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     const gate = checkSafetyGate(text), own = matchAnswer(text, ownAnswers()), example = own ? null : matchAnswer(text, (aiConfig.faqs || []).filter(isStarter));
     const say = gate?.outcome === "blocked_optout" ? `They ask to stop (“${gate.keyword}”), so no reply is written.`
       : gate ? `This needs a person (“${gate.keyword}”), so only a short holding reply is written.`
+      : own && !answersOn() ? `Your answer for “${own.hits.join(", ")}” fits, but answers are switched off in Settings, AI replies.`
       : own ? `Uses your answer for “${own.hits.join(", ")}”.`
       : example ? `Only an example matches (“${example.hits.join(", ")}”), and examples are not used.` : "None of your answers match, so a short question is written.";
     const next = !gate && !own ? example ? button("ghost small", "ans-use", example.faq.id, "Use the example answer") : button("ghost small", "ans-from-test", "", "Write an answer for this") : "";
@@ -2884,7 +2882,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
   window.OmniOverviewGrowth = { refresh: refreshOverviewGrowth };
   window.OmniCampaigns = { load, render, selectTab, checkSafetyGate, evaluateDmSandbox, requestProviderDraft,
     usesLocalModel: () => aiConfig?.llm?.provider === "ollama",
-    getConfig, saveConfig, testModel, mountAgentSetup,
+    getConfig, saveConfig, testModel, mountAgentSetup, isExampleAnswer: isStarter,
     openCampaign: (id, view) => { goTo("campaigns"); return openCampaign(id, view); }, newCampaign,
     forFunnel: id => forFunnel(id).map(({ id: key, name, status }) => ({ id: key, name, status })),
     resultsOf: id => { const c = get(id); return c && { ...tally(resultRows(c)), tag: c.utmCampaign }; } };

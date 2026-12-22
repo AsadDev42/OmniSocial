@@ -108,9 +108,9 @@
       btn("link", id, "Yes, link it", "btn small") + btn("pick", id, "Choose another post", "ghost small"));
     if (i.state === "done") return wrap("DM sent " + inboxWhen(x.dm_sent), "Marked by you", "",
       nextBtn + btn("undo", id, "Not sent yet", "ghost small") + (i.rule ? btn("copy", id, "Copy DM", "plain small") : ""));
-    if (i.state === "covered") return wrap((name || "This person") + " already got this DM", "Marked " + inboxWhen(i.other.dm_sent), `<p class="dm-card-note">Each person gets one DM per post, even when they comment again.</p>`,
+    if (i.state === "covered") return wrap((name || "This person") + " already got this DM", "Marked " + inboxWhen(i.other.dm_sent), `<p class="dm-card-note">They commented again on the same post, so there is nothing more to send.</p>`,
       nextBtn + btn("goto", i.other.id, "Open that comment", "ghost small"));
-    if (i.state === "again") return wrap((name || "This person") + " asked again", "", `<p class="dm-card-note">Each person gets one DM per post. Their newest comment has it ready.</p>`,
+    if (i.state === "again") return wrap((name || "This person") + " asked again", "", `<p class="dm-card-note">The DM is ready on their newest comment, so you send it once.</p>`,
       btn("goto", i.other.id, "Open that comment", "ghost small"));
     if (i.state === "closed") return wrap("The private reply window has closed", plural(i.age, "day", "days") + " old", `<p class="dm-card-note">${esc(site)} allows a private reply for ${DAYS} days after a comment. Ask them here to message you first, then send it.</p>`,
       btn("ask", id, "Write that public reply", "ghost small") + btn("copy", id, "Copy DM", "ghost small") + btn("sent", id, "I sent it in time", "plain small"));
@@ -148,7 +148,7 @@
     return `<details class="dm-over"${overviewOpen ? " open" : ""}><summary><b>Comment to DM</b> <span>${plural(on, "post", "posts")} on, ${all.waiting} waiting</span></summary>
       <ul>${rows.map(p => `<li>${platChip(p.post.platform)}<div class="dm-over-main"><b>${esc(postTitle(p.post) || "Untitled post")}</b>
         <span class="dm-over-sub">${p.rule.on ? (p.rule.match === "any" ? "Any comment" : "Word: " + esc(p.rule.words)) : "Turned off"}</span></div>
-        <div class="dm-over-counts">${count(p.asked, "asked")}${count(p.done, "done")}${count(p.waiting, "waiting")}${p.aside ? count(p.aside, "set aside") : ""}${p.late ? count(p.late, "too late") : ""}</div>
+        <div class="dm-over-counts">${count(p.asked, "asked")}${count(p.done, "sent")}${count(p.waiting, "waiting")}${p.aside ? count(p.aside, "set aside") : ""}${p.late ? count(p.late, "too late") : ""}</div>
         <div class="dm-over-acts"><button type="button" class="ghost small" data-dm-act="post" data-dm-id="${numId(p.post.id)}" aria-label="Show comments on ${esc(postTitle(p.post))}">Show comments</button><button type="button" class="ghost small" data-post-part="comment-dm" data-post-ref="${numId(p.post.id)}" aria-label="Edit the rule of ${esc(postTitle(p.post))}">Edit rule</button></div></li>`).join("")}</ul></details>`;
   }
   function paintOverview(all) {
@@ -184,6 +184,7 @@
     const b = e.target instanceof Element && e.target.closest("[data-dm-act]"); if (!b) return;
     const act = b.dataset.dmAct, id = Number(b.dataset.dmId) || 0;
     if (act === "write") return openSection("composer");
+    if (act === "waiting") { openSection("comments"); clearInboxFilters("comment"); filter.waiting = true; filter.post = id; renderInbox(); return document.getElementById("cm-dm-filter")?.focus({ preventScroll: true }); }
     if (act === "queue") return openSection("queue");
     if (act === "filter" || act === "post") {
       const on = act === "filter" ? !filter.waiting : filter.waiting;
@@ -215,7 +216,13 @@
   /* A rule may have been changed in a dialog that was opened from here. */
   document.addEventListener("close", () => { if (document.querySelector("#s-comments.active")) setTimeout(renderInbox, 0); }, true);
 
+  /* The Queue asks for every post it draws, so the comments are read once for each time it draws. */
+  let drawn = null;
+  const now = () => { if (!drawn) { drawn = build(); queueMicrotask(() => { drawn = null; }); } return drawn; };
   window.OmniCommentDmInbox = {
+    waiting: id => now().posts.find(p => p.post.id === id)?.waiting || 0,
+    asked: (ids, from, to) => now().posts.filter(p => ids.has(p.post.id)).reduce((n, p) => n
+      + [...p.people.values()].filter(list => list.some(i => (!from || i.row.received_at >= from) && i.row.received_at <= to)).length, 0),
     setFilter(on) { filter.waiting = !!on; filter.post = 0; },
     publicReply(x) { const i = build().byRow.get(x.id); return i && i.rule && i.rule.reply && i.word ? { text: publicText(i), from: "the public reply of this post's Comment to DM" } : null; },
     /* Read once for each time the page is drawn. */
@@ -232,4 +239,5 @@
     }
   };
   if (document.querySelector("#s-comments.active")) renderInbox();
+  else if (document.querySelector("#s-queue.active")) renderPosts();
 })();

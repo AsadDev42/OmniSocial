@@ -61,8 +61,12 @@
     return { text: list.slice(i).map(m => clean(m.body)).join(" ").slice(0, 2000), answered: list.length > 0 && i === list.length };
   }
 
-  function fromPublicRules(text, { name, savedReplies, own }) {
+  const answerFrom = a => "your saved answer for “" + clean(a.word) + "”";
+  const tooLong = a => clean(a?.text).length > PUBLIC_MAX;
+
+  function fromPublicRules(text, { name, savedReplies, own, answer }) {
     if (clean(own?.text)) return { text: String(own.text).trim(), from: own.from || "your own reply" };
+    if (clean(answer?.text) && !tooLong(answer)) return { text: String(answer.text).trim(), from: answerFrom(answer) };
     const saved = (Array.isArray(savedReplies) ? savedReplies : [])
       .filter(r => r && clean(r.body) && clean(r.body).length <= PUBLIC_MAX && !STATUS_REPLY.test(r.title || ""))
       .find(r => clean(r.title).split(/[^\p{L}\p{N}]+/u).some(w => w.length > 3 && says(text, escRe(w))));
@@ -73,11 +77,12 @@
     return { text: greet(name, says(text, PRAISE) ? "Thank you, glad you like it." : "Thank you for your comment."), from: "" };
   }
 
-  function fromRules(text, { name, savedReplies, keywordRule }) {
+  function fromRules(text, { name, savedReplies, keywordRule, answer }) {
     const saved = (Array.isArray(savedReplies) ? savedReplies : []).filter(r => r && clean(r.body) && !STATUS_REPLY.test(r.title || ""));
     const keywords = clean(keywordRule?.keyword).split(",").map(clean).filter(Boolean);
     if (clean(keywordRule?.reply) && !keywordRule.paused && keywords.some(k => says(text, escRe(k))))
       return { text: greet(name, String(keywordRule.reply).trim()), from: "your keyword reply" };
+    if (clean(answer?.text)) return { text: greet(name, String(answer.text).trim()), from: answerFrom(answer) };
     const byTitle = saved.find(r => clean(r.title).split(/[^\p{L}\p{N}]+/u).some(w => w.length > 3 && says(text, escRe(w))));
     if (byTitle) return { text: greet(name, byTitle.body.trim()), from: "your saved reply “" + clean(byTitle.title) + "”" };
     const intent = INTENTS.find(i => says(text, i.words));
@@ -86,8 +91,9 @@
     return { text: greet(name, intent ? intent.reply : "Thanks for your message. Could you tell me a little more about what you need, and by when? Then I can give you an exact answer."), from: "" };
   }
 
-  /* isPublic: a short answer under a comment. own: { text, from }, the owner's own words for exactly this case. */
-  async function suggest({ messages, name = "", savedReplies = [], keywordRule = null, channel = "WhatsApp", isPublic = false, own = null } = {}) {
+  /* isPublic: a short answer under a comment. own: { text, from }, the owner's own words for exactly this case.
+     answer: { word, text }, the Reply answer from Ads & Campaigns that fits this message (campaigns-ai.js adds it). */
+  async function suggest({ messages, name = "", savedReplies = [], keywordRule = null, channel = "WhatsApp", isPublic = false, own = null, answer = null } = {}) {
     const { text, answered } = waiting(messages);
     if (answered) return { text: greet(name, "Just checking in. Do you have any questions I can help with?"), source: "rules",
       note: "You answered last, so this is a short follow-up. Check it before you save." };
@@ -100,14 +106,15 @@
     if (gate?.outcome === "escalated") return { text: greet(name, isPublic ? "Thanks for telling us. Please send us a message so we can look into it." : "Thanks for telling us. I'm looking into this now and will get back to you shortly."), source: "handoff",
       note: "This message needs a person: “" + gate.keyword + "”. Read it carefully before you answer." };
 
-    const rules = isPublic ? fromPublicRules(text, { name, savedReplies, own }) : fromRules(text, { name, savedReplies, keywordRule });
+    const rules = isPublic ? fromPublicRules(text, { name, savedReplies, own, answer }) : fromRules(text, { name, savedReplies, keywordRule, answer });
+    const skipped = isPublic && !rules.from && tooLong(answer) ? " Your answer for “" + clean(answer.word) + "” is over " + PUBLIC_MAX + " characters, too long for a public comment." : "";
     if (engine?.requestProviderDraft && engine.usesLocalModel?.()) {
       const draft = await engine.requestProviderDraft({ incoming: text, channel, baseReply: rules.text, reviewed: true,
         ...(isPublic ? { contextNote: "This is a public comment under a post. Answer in one short sentence of at most 25 words. Move prices and private details to a direct message." } : {}) });
       if (draft.ok && clean(draft.reply)) return { text: isPublic ? shorten(draft.reply) : draft.reply, source: "ai", note: "Written by " + draft.providerLabel + ". Check it before you save." };
       return { ...rules, source: "rules", note: draft.reason + " Check it before you save." };
     }
-    return { text: rules.text, source: "rules", note: (rules.from ? "Written from " + rules.from + "." : "Suggested reply.") + " No AI model is connected yet, so check it before you save." };
+    return { text: rules.text, source: "rules", note: (rules.from ? "Written from " + rules.from + "." : "Suggested reply.") + skipped + " No AI model is connected yet, so check it before you save." };
   }
 
   window.OmniReplyAI = { suggest };

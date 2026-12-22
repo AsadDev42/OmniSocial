@@ -71,10 +71,13 @@ test('Scan 2: http://[::1] backend address 127.0.0.1 banta hai (CSP IPv6 literal
 test('Scan 3: add/invite walay khaanon mein Enter bhi wahi kaam karta hai', () => {
   const appJs = read('app.js');
   for (const id of ['o-issue', 'in-sender', 'in-message', 'team-new-ws',
-    'team-email', 'team-accept-ws', 'team-accept-token', 'custom-name',
+    'team-email', 'team-accept-ws', 'team-accept-token',
     'media-name', 'media-url', 'slot-times']) {
     assert.ok(appJs.includes(`onEnter("${id}"`), `${id} par Enter chalta hai`);
   }
+  // The name of a saved item is a field of a real form, so Enter presses its Save button.
+  assert.match(appJs, /<form [^>]*id="lib-item-form"[\s\S]*?<input id="custom-name"[\s\S]*?<button type="submit" class="btn">Save<\/button><\/div><\/form>/, 'custom-name par Enter chalta hai');
+  assert.match(appJs, /getElementById\("lib-item-form"\)\.addEventListener\("submit",e=>\{e\.preventDefault\(\);addCustomItem\(\);\}\)/);
   assert.ok(appJs.includes('e.key==="Enter"&&!e.repeat'),
     'Enter dabaye rakhne par double submit nahi hota');
 });

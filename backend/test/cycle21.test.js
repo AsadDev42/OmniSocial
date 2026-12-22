@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { karachiToday, parsePublishResponse, publishGuard } = require('../src/scheduler');
@@ -200,11 +201,21 @@ test('Cycle21 551/555/558 MCP: alias, team tartib, @@handle milan', async () => 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('Cycle21 563: the connected count in the side bar is never above the total', () => {
+  const app = loadApp({ storage: { 'sm-accounts-list': [{ name: 'Instagram', user: '@one' }] } });
+  app.run('connected={"Instagram::@one":true,"Instagram::@two":true,"Instagram::@three":true};renderNavCounts();');
+  // The badge has the number, its tooltip has "connected/total".
+  const [on, total] = app.el('nav-connect').title.split('/').map(Number);
+  assert.strictEqual(on, 3);
+  assert.ok(total >= on, `${on}/${total}`);
+});
+
 test('Cycle21 tool fixes: host tasdeeq, LinkedIn Page, Karachi tareekh, baqi', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [551, 557, 558, 559, 560, 561, 562, 563, 564, 567, 568, 569, 570, 571]) {
+  for (const n of [551, 557, 558, 559, 560, 561, 562, 564, 567, 568, 569, 570]) {
     assert.ok(app.includes(`Cycle 21 (${n})`), 'app.js Cycle 21 (' + n + ')');
   }
+  // 571, the connected mark after a rename, is checked in cycle16.test.js together with the duplicate check.
   assert.ok(app.includes('confirmBackendHost("Your reset token and new password")'), 'reset token se pehle host tasdeeq');
   assert.ok(app.includes('confirmBackendHost("Your verification token")'), 'verify token se pehle host tasdeeq');
   assert.ok(app.includes('(plat==="LinkedIn Profile"||plat==="LinkedIn Page")?document.getElementById("p-variant-li").value') && app.includes('variants["LinkedIn Profile"]=vl;variants["LinkedIn Page"]=vl;') && app.includes('p.platform==="LinkedIn Page"?p.variants["LinkedIn Profile"]'), 'LinkedIn Page variant bhi lagti hai');

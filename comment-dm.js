@@ -335,8 +335,9 @@
     if (r) {
       if (isPosted(post) && r.on && session(post.workspace_id)) refreshBadges(post.workspace_id);
       const live = isPosted(post) && r.on && isOn(serverRule(post));
-      const text = "Comment to DM: " + (r.on ? shortWords(r) : "off");
+      const text = "Comment to DM: " + (r.on ? shortWords(r) : "off"), waiting = r.on && window.OmniCommentDmInbox?.waiting(post.id);
       html = `<button type="button" class="cdm-badge${r.on ? "" : " is-off"}" data-post-part="${ACTION}" data-post-ref="${ref}" aria-label="${esc(text)}. Edit">${esc(text)}</button>`
+        + (waiting ? `<button type="button" class="cdm-badge is-add cdm-waiting" data-dm-act="waiting" data-dm-id="${ref}">${waiting} waiting for a DM</button>` : "")
         + (live ? `<span class="cdm-on">On for ${esc(labelOf(serverRule(post)) || post.account)}</span>` : "");
     } else if (isPosted(post)) html = `<button type="button" class="cdm-badge is-add" data-post-part="${ACTION}" data-post-ref="${ref}">Add Comment to DM</button>`;
     return html || link ? `<div class="cdm-badges">${html}${link}</div>` : "";
@@ -390,7 +391,7 @@
     if (dialog) return;
     const seenNow = b => b && b.isConnected && b.checkVisibility(), page = document.querySelector(".section.active") || document;
     const twin = from && from.id ? $(from.id) : null;
-    const next = [from, twin, ...page.querySelectorAll(`[data-post-part="${ACTION}"][data-post-ref="${id}"]`), page.querySelector(`[data-fkey="post-more-${id}"]`)].find(seenNow);
+    const next = [from, twin, ...page.querySelectorAll(`[data-post-part="${ACTION}"][data-post-ref="${id}"]`), page.querySelector(`[data-fkey="post-more-${id}"]`), $("chat-title-comment")].find(seenNow);
     next?.focus({ preventScroll: true });
   };
   /* The Comments page lists who should get the message, so it follows every change. A reply being typed there is kept. */

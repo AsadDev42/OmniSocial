@@ -546,7 +546,8 @@ function teamExtra(){
     editing=b.id;paint();$(`[data-brand="${b.id}"] input`,wrap)?.focus();
   };
   window.addEventListener("omni-workspaces-changed",()=>{if(!wrap.contains(document.activeElement)||!editing)paint();});
-  $('#nav button[data-s="team"]')?.addEventListener("click",()=>{if(!editing)paint();});
+  // an import, or an account with a new handle, changed the saved groups
+  $('#nav button[data-s="team"]')?.addEventListener("click",()=>{if(!editing){brands=readBrands();paint();}});
   wrap.addEventListener("click",e=>{
     if(e.target.closest("#wt-group-new"))return void newGroup();
     const btn=e.target.closest("[data-brand-act]");if(!btn)return;

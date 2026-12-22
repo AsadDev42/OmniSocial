@@ -85,7 +85,7 @@ with sync_playwright() as p:
         expect(pg.locator("#p-status")).to_have_value("draft")
         pg.goto(base + "#team")
         expect(pg.get_by_role("button", name="Sign in to the server", exact=True)).to_be_visible()
-        expect(pg.get_by_role("button", name="Create workspace", exact=True)).to_have_count(0)
+        expect(pg.get_by_role("button", name="Create team", exact=True)).to_have_count(0)
         expect(pg.get_by_role("button", name="Create invitation link", exact=True)).to_have_count(0)
         pg.get_by_role("button", name="Add local assignee", exact=True).click()
         expect(pg.locator("#emp-name")).to_be_visible()

@@ -64,12 +64,25 @@ test('Cycle8 82/123: CSP sakht, inline handler/style nahi, CSS/JS alag files', (
   // Keep the structural workspace additions within a strict HTML budget (LF-normalized).
   const idxLf = idx.replace(/\r\n/g, '\n');
   assert.ok(Buffer.byteLength(idxLf) < 70000, 'app HTML exceeds 70 KB: ' + Buffer.byteLength(idxLf));
-  assert.ok(idx.includes('href="workspace.css"') && idx.includes('src="workspace.js" defer'));
   assert.ok(!/\bon(click|change|input|focus)="/.test(appJs));
   assert.ok(appJs.includes('data-act') && appJs.includes('const ACTIONS='));
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  for (const f of ['./app.css', './app.js', './workspace.css', './workspace.js', './theme.js', './website/website.css', './website/website.js']) {
+  for (const f of ['./app.css', './app.js', './theme.js', './website/website.css', './website/website.js']) {
     assert.ok(sw.includes(f), 'sw shell ' + f);
+  }
+  // Every style and script the app loads exists, works offline and is fetched again by an update.
+  const version = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).version;
+  const update = fs.readFileSync(path.join(root, 'update-check.js'), 'utf8');
+  assert.ok(update.includes(`APP_VERSION = "${version}"`), 'update-check.js has the version of version.json');
+  assert.ok(sw.includes(`omnisocial-v${version}`), 'sw.js has the version of version.json');
+  const loaded = [...idx.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+\.(?:js|css))(\?v=(\d+))?"/g)];
+  assert.ok(loaded.length > 30, 'the app files were found in index.html');
+  for (const [, file, , v] of loaded) {
+    assert.ok(!/^(?:https?:)?\/\//.test(file), file + ' comes from this site');
+    assert.ok(fs.existsSync(path.join(root, file)), file + ' exists');
+    assert.strictEqual(v, String(version), file + ' carries the version');
+    assert.ok(sw.includes(`"./${file}`), file + ' is in the sw.js shell');
+    assert.ok(update.includes(`bust("${file}" + q)`), file + ' is refreshed by update-check.js');
   }
 });
 

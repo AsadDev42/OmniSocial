@@ -141,8 +141,8 @@ test('Cycle39 946/947/948/949/950: tool number, hashtag, UTM, backend, slots', (
     'Cycle 39 (949)', 'Cycle 39 (950)']) {
     assert.ok(appJs.includes(marker), marker + ' tool mein hai');
   }
-  assert.ok(appJs.includes('function openComposerUtm()') && read('composer-media.js').includes('id="utm-builder-form"'),
-    'the caption link shortcut leads to the single shared builder');
+  // What the button does with a link is checked in cycle20.test.js.
+  assert.strictEqual((read('index.html').match(/data-act="addUtm"/g) || []).length, 1, 'Compose has one place to add UTM to a link');
   assert.ok(appJs.includes('12.5k'), 'insani number ki misaal hai');
   assert.ok(read('index.html').includes('id="a-followers" type="text"'),
     'followers mein comma/k likha ja sakta hai');

@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
@@ -158,12 +159,18 @@ test('Cycle25 663: NFC wali dono shaklain aik account hain', async () => {
 test('Cycle25 654/657/660/664/670: tool sanitize, ready confirm, CSV, chart', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   for (const marker of ['Cycle 25 (654)', 'Cycle 25 (657)', 'Cycle 25 (660)',
-    'Cycle 25 (664)', 'Cycle 25 (670)']) {
+    'Cycle 25 (670)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
   assert.ok(app.includes('Object.hasOwn(PLATFORM_ALIASES,k)'), 'constructor platform nahi');
   assert.ok(app.includes('normEnum38(x.status,Object.keys(STATUS_LABEL),"draft")'), 'constructor status nahi, Cycle 38 canonical hai');
-  assert.ok(app.includes('duplicate header'), 'CSV duplicate header saaf mana hai');
+  const sandbox = loadApp();
+  for (const head of ['text,platform,text', 'caption,platform,text']) {
+    const plan = sandbox.call('planCSV', head + '\nOne,Instagram,Two', 'posts', 'a.csv');
+    assert.match(plan.error || '', /is there twice/, head + ': two columns for one thing stop the import');
+  }
+  const wide = sandbox.call('planCSV', 'text,platform\nOne, two,Instagram', 'posts', 'a.csv');
+  assert.match(wide.lines[0].why, /more cells/, 'a line with too many cells is not read shifted');
   assert.ok(app.includes('seriesByKey'), 'chart series map se banti hai');
   assert.match(app, /Marking it Ready will make (?:it|the post) due immediately/, 'a past time asks for confirmation before Ready');
 });

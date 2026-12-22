@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
@@ -170,7 +171,11 @@ test('Cycle38 928/929/930/931/934/935: tool CSV, backup, bulk aur slots', () => 
     'Cycle 38 (931)', 'Cycle 38 (934)', 'Cycle 38 (935)']) {
     assert.ok(appJs.includes(marker), marker + ' tool mein hai');
   }
-  assert.ok(appJs.includes('headAliases38'), 'human CSV header chaltay hain');
+  const app = loadApp({ now: Date.parse('2026-12-23T10:00:00Z') });
+  const human = app.call('planCSV', 'Post Text;Channel;Scheduled Date;Account Handle\nHello;ig;28/12/2026 9:00 PM;@brand', 'posts', 'a.csv');
+  assert.deepStrictEqual([human.error, human.lines && human.lines[0].why], [undefined, undefined]);
+  assert.deepStrictEqual((({ text, platform, date, account }) => ({ text, platform, date, account }))(human.lines[0].item),
+    { text: 'Hello', platform: 'Instagram', date: '2026-12-28', account: '@brand' }, 'human CSV header chaltay hain');
   assert.ok(appJs.includes('countDelim'), 'semicolon/tab CSV pehchana jata hai');
   assert.ok(appJs.includes('else if(afterQuote)return null;'),
     'band quote ke baad junk poora import rokta hai');

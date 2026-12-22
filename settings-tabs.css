@@ -35,6 +35,9 @@
 .st-row>.hintline{grid-column:2;margin:0}
 .st-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-width:0}
 .st-ctl>:is(input:not([type="time"],.sr-file0),select,textarea){width:100%;max-width:440px}
+/* The file field covers its whole button, so a press or a dropped file anywhere on it works */
+#s-settings .filelabel2{position:relative}
+#s-settings .filelabel2>.sr-file0{inset:0;width:100%;height:100%;padding:0;border:0;cursor:pointer}
 .st-row>select{max-width:440px}
 .st-ctl input[type="time"]{width:auto}
 .st-ctl .field-error{width:100%;min-height:0;margin:0}

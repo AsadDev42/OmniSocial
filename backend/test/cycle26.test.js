@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
@@ -178,10 +179,20 @@ test('Cycle26 680/681: MCP annotations, recycle/variants', async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('Cycle26 685: the same address is not added to the bio links twice', () => {
+  const app = loadApp();
+  app.run('bio=[{name:"Portfolio",url:"https://example.com/work/",sort:0}];');
+  assert.match(app.call('bioUrlCheck', 'https://EXAMPLE.com/work').msg, /already in your list, as "Portfolio"/);
+  assert.strictEqual(app.call('bioUrlCheck', 'https://example.com/work', 0).ok, true, 'the row being edited is not its own duplicate');
+  assert.strictEqual(app.call('bioUrlCheck', 'https://example.com/work?page=2').ok, true);
+  assert.strictEqual(app.call('addBioLink', 'Again', 'https://example.com/work'), false, 'the same rule for a link that comes from Sites');
+  assert.strictEqual(app.run('bio.length'), 1);
+});
+
 test('Cycle26 677/682/683/684/685/688/690: tool/website nishaan', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   for (const marker of ['Cycle 26 (672)', 'Cycle 26 (673)', 'Cycle 26 (682)',
-    'Cycle 26 (683)', 'Cycle 26 (684)', 'Cycle 26 (685)', 'Cycle 26 (687)']) {
+    'Cycle 26 (683)', 'Cycle 26 (684)', 'Cycle 26 (687)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
   assert.ok(app.includes('normSearch'), 'search NFC par hai');

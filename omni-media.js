@@ -596,14 +596,24 @@
     }
     return out;
   }
+  /* Pictures of sites and files in WhatsApp chats have their own stores and go into the same ZIP. */
+  const OTHER = { site: ["site pictures", /^im[0-9a-f]{16}$/, () => window.OmniSites?.fileStore], wa: ["WhatsApp files", /^waf-[a-z0-9]{1,40}$/i, () => window.OmniWhatsAppInbox?.fileStore] };
+  const SAFE_TYPE = /^(?:image\/(?:png|jpeg|gif|webp)|video\/[\w.+-]+|audio\/[\w.+-]+|application\/pdf|text\/plain)$/;
+  async function otherFiles(all) {
+    const out = [];
+    for (const [store, [folder, , box]] of Object.entries(OTHER)) try { for (const rec of await box()?.all() || []) if (rec.blob && all.includes(rec.id)) out.push({ store, folder, rec }); } catch { /* nothing was stored */ }
+    return out;
+  }
+  const fileCount = (a, b) => [a.length ? nouns(a) : "", b.length ? plus(b.length, "site or chat file", "site or chat files") : ""].filter(Boolean).join(" and ");
   /* data = the backup object, save(blob, extension) = app.js writes the file and notes the date. */
   async function backup(data, save) {
     const text = () => new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), plain = () => save(text(), "json");
-    let recs = []; try { const all = JSON.stringify(data); recs = (await allRecs()).filter(r => all.includes(r.id)); } catch { /* no file storage */ }
-    if (!recs.length) return plain();
-    const total = recs.reduce((a, r) => a + (+r.size || 0), 0), tooBig = total > 3.9e9;
+    const all = JSON.stringify(data), more = await otherFiles(all);
+    let recs = []; try { recs = (await allRecs()).filter(r => all.includes(r.id)); } catch { /* no file storage */ }
+    if (!recs.length && !more.length) return plain();
+    const total = recs.reduce((a, r) => a + (+r.size || 0), 0) + more.reduce((a, f) => a + f.rec.blob.size, 0), tooBig = total > 3.9e9;
     let d = $("om-backup"); if (d) d.remove();
-    d = dialog("om-backup", `${head("om-backup-t", "Export a backup")}<p class="sub">Your posts and library use ${esc(nouns(recs))} (${size(total)}). ${tooBig ? "That is too much for one file. Download the large videos one by one from Library, Media." : "With them, the backup is a ZIP file that also works on another device. Without them, posts come back but their pictures do not."}</p>
+    d = dialog("om-backup", `${head("om-backup-t", "Export a backup")}<p class="sub">This workspace uses ${esc(fileCount(recs, more))} (${size(total)}). ${tooBig ? "That is too much for one file. Download the large videos one by one from Library, Media." : "With them, the backup is a ZIP file that also works on another device. Without them, your posts, sites and chats come back but their pictures and files do not."}</p>
       <div class="om-dlg-foot"><button type="button" class="ghost" data-om-close>Cancel</button><button type="button" class="ghost" data-v="plain">Without files</button>${tooBig ? "" : `<button type="button" class="btn" data-v="files">With files, ${size(total)}</button>`}</div>`);
     d.setAttribute("aria-labelledby", "om-backup-t"); d.showModal();
     d.addEventListener("click", async e => {
@@ -615,6 +625,8 @@
         for (const r of recs) { const blob = await blobOf(r); if (!blob) continue;
           const path = "photos and videos/" + String(entries.length + 1).padStart(3, "0") + " " + r.name.replace(/[\\/:*?"<>|\u0000-\u001F]/g, "-").slice(-80);
           files.push({ ...describe(r), duration: +r.duration || 0, path }); entries.push({ path, blob }); }
+        const folders = {};
+        data.otherFiles = more.map(({ store, folder, rec: { blob, ...rec } }) => { const path = folder + "/" + String(folders[store] = (folders[store] || 0) + 1).padStart(3, "0") + " " + String(rec.name || "picture").replace(/[\\/:*?"<>|\u0000-\u001F]/g, "-").slice(-80); entries.push({ path, blob }); return { store, path, rec, type: blob.type }; });
         data.mediaFiles = files; save(await zip([{ path: "backup.json", blob: text() }, ...entries]), "zip"); d.close();
       } catch (err) { console.error(err); d.close(); toast("The backup could not be made. Try again, or export without files."); }
     });
@@ -623,10 +635,11 @@
   async function openPack(file) {
     const zipped = await unzip(file), key = [...zipped.keys()].find(k => /(^|\/)backup\.json$/.test(k)), entry = key && zipped.get(key);
     if (!entry || entry.size > 10485760) return { text: "{}", note: "", restore: async () => "" };
-    const text = await (await entry.read()).text(), base = key.slice(0, -11); let list = [];
-    try { const d = JSON.parse(text); list = (Array.isArray(d.mediaFiles) ? d.mediaFiles : []).slice(0, 5000).map(f => ({ ...clean([f])[0], from: zipped.get(base + String(f && f.path)) })).filter(f => f.id && f.from && f.from.size); } catch { /* importData says the file is not valid */ }
-    const total = list.reduce((a, f) => a + f.from.size, 0);
-    return { text, note: list.length ? nouns(list) + " (" + size(total) + ") will be saved in this browser too." : "",
+    const text = await (await entry.read()).text(), base = key.slice(0, -11); let list = [], more = [];
+    try { const d = JSON.parse(text); list = (Array.isArray(d.mediaFiles) ? d.mediaFiles : []).slice(0, 5000).map(f => ({ ...clean([f])[0], from: zipped.get(base + String(f && f.path)) })).filter(f => f.id && f.from && f.from.size);
+      more = (Array.isArray(d.otherFiles) ? d.otherFiles : []).slice(0, 5000).map(f => ({ kind: OTHER[Object.hasOwn(OTHER, f?.store) ? f.store : ""], rec: f?.rec, type: String(f?.type || ""), from: zipped.get(base + String(f?.path)) })).filter(f => f.kind && f.rec && f.kind[1].test(f.rec.id) && f.from?.size); } catch { /* importData says the file is not valid */ }
+    const total = [...list, ...more].reduce((a, f) => a + f.from.size, 0);
+    return { text, note: list.length || more.length ? fileCount(list, more) + " (" + size(total) + ") will be saved in this browser too." : "",
       async restore() {
         let bad = 0, full = false, had = new Set((await allRecs().catch(() => [])).map(r => r.id));
         for (const f of list) {
@@ -636,6 +649,13 @@
             await run("readwrite", s => { s.put({ id: f.id, name: f.name, kind: mime.startsWith("video") ? "video" : "image", mime, size: blob.size, width: f.w, height: f.h, duration: 0, blob: new Blob([blob], { type: mime }), storage: "idb", createdAt: Date.now(), bornAt: Date.now() }); });
           } catch { bad++; }
         }
+        for (const f of more) try { // only plain values, and never a type the browser would run
+          const box = f.kind[2](), rec = Object.fromEntries(Object.entries(f.rec).slice(0, 20).filter(([, v]) => ["string", "number"].includes(typeof v)).map(([k, v]) => [k, typeof v === "string" ? v.slice(0, 200) : v]));
+          if ((await box.all()).some(r => r.id === rec.id)) continue;
+          const raw = await f.from.read(), free = await freeSpace(); if (free < raw.size * 1.05 + 2e6) { full = true; throw new Error("full"); }
+          const type = SAFE_TYPE.test(f.type) ? f.type : "application/octet-stream";
+          await box.put({ ...rec, type, blob: new Blob([raw], { type }), gone: 0 });
+        } catch { bad++; }
         forgetMissing();
         return bad ? ". " + plus(bad, "file", "files") + " could not be saved" + (full ? ", there is not enough space in this browser" : "") : "";
       } };

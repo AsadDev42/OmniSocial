@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
@@ -128,7 +129,21 @@ test('Cycle34 842-845/853/854: tool sanitize, queue, bulk, comment, list cap, CS
   assert.ok(appJs.includes('const shownOut=list.slice(0,200)'), 'outreach list cap hai');
   assert.ok(appJs.includes('const shownIn=list.slice(0,200); /* Cycle 34 (853)'),
     'Inbox renders no more than 200 results');
-  assert.ok(appJs.includes('const unGuard='), 'CSV guard apostrophe wapis utarta hai');
+});
+
+test('Cycle34 854: every cell comes back from an exported CSV exactly as it was', () => {
+  const app = loadApp();
+  const result = app.run(`(()=>{
+    const marks=["'","=","+","-","@","|"," ","\\t","\\n","a",'"',",",";","＝"],wrong=[];let count=0;
+    const walk=(value,left)=>{
+      const rows=parseCSV("x,y\\nz,"+csvCell(value)+"\\nend,end\\n");
+      count++;if(!rows||csvUnguard(rows[1][1])!==value)wrong.push(value);
+      if(left)for(const m of marks)walk(value+m,left-1);
+    };
+    walk("",3);return {count,wrong:wrong.slice(0,10)};
+  })()`);
+  assert.ok(result.count > 2900);
+  assert.deepStrictEqual(result.wrong, []);
 });
 
 test('Cycle34 846-848: MCP jawab kata, refresh mustaqbil check, env single-quote', async () => {

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { pathToFileURL } = require('node:url');
 
 const { openDb } = require('../src/db');
@@ -24,14 +25,19 @@ test('Sites & Funnels preserves array and legacy object version snapshots and ch
   assert.match(sites, /window\.recordBackupBaseline\?\.\(KEY, json\)/, 'Sites save() must update restoreObserved baseline');
 });
 
-test('OmniTasks selectors in workspace.js align with real headings and elements', () => {
+test('Compose groups its extra fields, and the module selectors align with real headings', () => {
   const ws = readRoot('workspace.js');
   const html = readRoot('index.html');
   const comp = readRoot('competitors.js');
   const camp = readRoot('campaigns-ai.js');
 
   assert.match(ws, /\["Schedule", "\.side \.composer-settings-title"/, 'Schedule jump must target .side .composer-settings-title');
-  assert.match(html, /<div class="side">[\s\S]*?<details[^>]*id="composer-schedule">\s*<summary class="composer-settings-title"[^>]*>Schedule and team\b/);
+  // workspace.js is not loaded by the app (docs/product/FEATURE-GAP.md). Its Schedule jump needs a new target before it is loaded again.
+  assert.ok(!html.includes('src="workspace.js'), 'the jump list with the old Schedule heading is not on the page');
+  const composer = html.slice(html.indexOf('id="s-composer"'));
+  const group = (composer.split('<summary>More options: team, repeat, versions</summary>')[1] || '').split('</details>')[0];
+  for (const id of ['p-workspace', 'p-status', 'p-assignee', 'p-recycle', 'p-variant-x', 'p-variant-li']) assert.ok(group.includes(`id="${id}"`), `${id} is in the group`);
+  for (const id of ['p-date', 'p-time', 'p-tz']) assert.ok(composer.includes(`id="${id}"`) && !group.includes(`id="${id}"`), `${id} is visible without opening the group`);
   assert.match(ws, /\["Notes", "\.mod-card-head:has\(\+ #comp-list\) (?::is\(h2,h3\)|h2)"/, 'Competitors Notes jump must target h2');
   assert.match(comp, /<h2>Tracked competitors and notes<\/h2>/);
   assert.match(ws, /\["Preview", "\.mod-card-head:has\(\+ #camp-ad-preview\) (?::is\(h2,h3\)|h2)"/, 'Campaigns Preview jump must target h2');
@@ -54,6 +60,31 @@ test('Header notifications use isOverdueReadyPost and precise deep-links without
   assert.match(camp, /window\.OmniCampaigns = \{ load, render, selectTab,/);
 });
 
+test('A change from another tab is taken over at once, so saving here never brings old posts back', () => {
+  const post = (id, text) => ({ id, order: id, platform: 'Instagram', account: '@brand', text, status: 'draft', date: '', time: '' });
+  const app = loadApp({ storage: { 'sm-posts': [post(1, 'one'), post(2, 'two')] } });
+  app.run('var held=posts.find(p=>p.id===1);');
+  app.storage.setItem('sm-posts', JSON.stringify([post(1, 'one, changed there'), post(3, 'new there')]));
+  app.fire('storage', { storageArea: app.storage, key: 'sm-posts' });
+  assert.deepEqual(app.run('posts.map(p=>[p.id,p.text])'), [[1, 'one, changed there'], [3, 'new there']]);
+  assert.equal(app.run('held===posts[0]'), true, 'work in progress stays connected to its post');
+  app.run('setPostStatus(3,"review")');
+  assert.deepEqual(JSON.parse(app.storage.getItem('sm-posts')).map(p => [p.id, p.text, p.status]), [[1, 'one, changed there', 'draft'], [3, 'new there', 'review']]);
+});
+
+test('A Ready post of an account that is not connected is never treated as sent on its own', () => {
+  const app = loadApp({ now: Date.parse('2026-12-23T10:00:00Z') });
+  app.run('backend.url="http://localhost:8080";backend.token="t";connections=[];posts=[];');
+  app.el('p-platform').value = 'Instagram';
+  app.el('p-tz').value = 'Asia/Karachi';
+  app.el('bulk-text').value = '2026-12-23 23:00 | Instagram | Tonight';
+  app.run('bulkAdd()');
+  assert.equal(app.run('posts[0].status'), 'ready');
+  assert.equal(app.run('goesOutByItself(posts[0])'), false);
+  app.run('posts[0].time="09:00"');
+  assert.equal(app.run('needsHandPost(posts[0])'), true, 'when its time has come it waits for the person');
+});
+
 test('App workflow hardening: backup baseline, error localization, cross-account pull, bulkAdd, accounts health, refresh token, n shortcut', () => {
   const app = readRoot('app.js');
   const wa = readRoot('whatsapp-inbox.js');
@@ -63,9 +94,9 @@ test('App workflow hardening: backup baseline, error localization, cross-account
   assert.match(app, /window\.OmniContacts\?\.render\?\.\(\);/);
   assert.match(app, /function localizeServerError\(/);
   assert.match(app, /localizeServerError\(data\.error,data\.code,res\.status\)/);
-  assert.match(app, /if\(!personalQueueWriteAllowed\(\)\)return;/);
-  assert.match(app, /canUseReadyAccount\(plat,bulkAccount,null\)/);
-  assert.match(app, /data-refresh-connection-id=/);
+  // A login is renewed by the server before it ends. When that fails, the account asks to be connected again.
+  assert.match(readRoot('backend/src/scheduler.js'), /require\('\.\/connect-team'\)\.refreshDueConnections\(db, tokenOpts\)/);
+  assert.match(app, /r\.st==="reconnect_needed"\?"Reconnect":"Connect"/);
   assert.match(app, /if\(k==="n"\)\{e\.preventDefault\(\);openSection\("composer"\);document\.getElementById\("p-text"\)\.focus\(\);\}/);
   assert.ok(!app.includes('function cycleOutreach'), 'dead cycleOutreach function should be removed');
 

@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { duePosts, karachiToday } = require('../src/scheduler');
@@ -183,6 +184,22 @@ test('Cycle16 429/430/447: MCP link handle, expiry, offset', async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('Cycle16 440 and Cycle21 571: renaming an account refuses a duplicate and keeps its connected mark', () => {
+  const app = loadApp({ storage: {
+    'sm-accounts-list': [{ name: 'Instagram', user: '@one' }, { name: 'Instagram', user: '@two' }, { name: 'TikTok', user: '@one' }],
+    'sm-connected': { 'Instagram::@one': true },
+  } });
+  const connected = () => app.run('PLATFORMS.map(p=>!!connected[connKey(basePlatform(p.name),p.user)])');
+  assert.deepStrictEqual(app.run('PLATFORMS.map(p=>p.user)'), ['@one', '@two', '@one']);
+  app.run('connected={[connKey("Instagram","@one")]:true}');
+  assert.match(app.call('__saveAccount', 0, '', '@TWO', ''), /already in the list/);
+  assert.strictEqual(app.run('PLATFORMS[0].user'), '@one');
+  assert.strictEqual(app.call('__saveAccount', 0, '', '@new', ''), '');
+  assert.strictEqual(app.run('PLATFORMS[0].user'), '@new');
+  assert.deepStrictEqual(connected(), [true, false, false]);
+  assert.strictEqual(app.run('Object.keys(connected).length'), 1);
+});
+
 test('Cycle16 tool fixes: variant limit, password prompt, CSV quote, slots, caps', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(app.includes('Cycle 16 (431)'), 'variant wali limit');
@@ -192,9 +209,11 @@ test('Cycle16 tool fixes: variant limit, password prompt, CSV quote, slots, caps
   assert.ok(app.includes('Cycle 16 (435)'), 'DST din ginati');
   assert.ok(app.includes('Cycle 16 (436)'), 'CSV beech wala quote');
   assert.ok(app.includes('Cycle 16 (437)'), 'slot waqt jaanch');
-  assert.ok(app.includes('Cycle 16 (438)'), 'media file type');
+  // Photos and videos are added by omni-media.js: the same file can be picked again, and only pictures and videos are taken.
+  const media = fs.readFileSync(path.join(root, 'omni-media.js'), 'utf8');
+  assert.match(media, /const files = \[\.\.\.fileInput\.files\]; fileInput\.value = ""; addFiles\(files\);/, 'the same file can be chosen again');
+  assert.match(media, /let mime = await sniff\(file\);\s*if \(!mime[^\n]*no\("cannot be used\. Add a JPG/, 'the content of the file decides its type, another kind is refused with a reason');
   assert.ok(app.includes('Cycle 16 (439)'), 'note had');
-  assert.ok(app.includes('Cycle 16 (440)'), 'account duplicate edit');
   assert.ok(app.includes('Cycle 16 (441)') && app.includes('Cycle 16 (442)'), 'search wider');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache name is versioned and not older than v41');

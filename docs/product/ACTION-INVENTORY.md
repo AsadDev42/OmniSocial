@@ -308,7 +308,7 @@ Every single entry in `const ACTIONS` (`app.js:7179`, **164 entries**), every st
 | Thread assignment, Takeover/Resume, Resolve (`#wa-assign-select`, `#wa-takeover-btn`, `#wa-resolve-btn`) | `whatsapp-inbox.js:97-102` | WhatsApp (`#wa-inbox`) | None | **Clean** |
 | Save WhatsApp thread to Contacts (`#wa-log-contact-btn`) | `whatsapp-inbox.js:103` | Contacts (`#s-contacts`) | Link-only `Open in Contacts` | **Duplicate** (`V-09`: 4th manual `Save to Contacts` clone) |
 | Internal team whisper notes (`#wa-whisper-input`, `#wa-whisper-add-btn`, `[data-whisper-del]`) | `whatsapp-inbox.js:107-116`, `1274` | WhatsApp (`#wa-inbox`) | None | **Clean** |
-| Reply / Template composer (`#wa-reply-form`, `#wa-template-select`, `#wa-reply-text`, `#wa-reply-draft-btn`, `#wa-reply-send-btn`) | `whatsapp-inbox.js:118-129` | WhatsApp (`#wa-inbox`) | None | **Clean** |
+| Reply / Template composer (`#wa-reply-form`, `#wa-template-select`, `#wa-reply-text`, Reply with AI `#wa-reply-ai-btn`, `#wa-reply-send-btn`) | `whatsapp-inbox.js:118-129` | WhatsApp (`#wa-inbox`) | None | **Clean** |
 | Saved Replies library (`#wa-sr-restore-btn`, `#wa-sr-toggle-btn`, `#wa-sr-save-btn`, `#wa-sr-cancel-btn`, `[data-sr-insert]`, `[data-sr-delete]`) | `whatsapp-inbox.js:130-159`, `1335`, `1352` | WhatsApp (`#wa-inbox`) | None | **Clean** |
 
 ### 3.9 Contacts CRM (`#s-contacts`)

@@ -8,7 +8,7 @@
   details.className = "yt-comments";
   details.innerHTML = `
     <summary>Public YouTube video comments</summary>
-    <p class="hintline">Load public top-level comments for a video allowed by your server. Reply counts may be shown, but replies aren't loaded. Results aren't saved to the Manual inbox and nothing can be sent here.</p>
+    <p class="hintline">Load public top-level comments for a video allowed by your server. Reply counts may be shown, but replies aren't loaded. Press Add to the list to keep one. Nothing can be sent from here.</p>
     <p id="yt-comments-access" class="hintline" hidden><span></span> <a href="#settings">Open Settings</a></p>
     <form id="yt-comments-form" hidden>
       <div><label for="yt-comments-video" class="flabel">YouTube video link or ID</label><input id="yt-comments-video" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="500" required></div>
@@ -120,6 +120,7 @@
   function utc(value) { return new Date(value).toISOString().replace("T", " ").slice(0, 19) + " UTC"; }
   function render(data, current) {
     const body = document.createDocumentFragment();
+    const own = posts.find(p => p.platform === "YouTube" && p.live_url && videoFrom(p.live_url) === data.video_id);
     for (const row of data.comments) {
       const li = document.createElement("li"), author = document.createElement("strong"), text = document.createElement("p");
       const fact = document.createElement("p"), time = document.createElement("time");
@@ -132,7 +133,7 @@
       fact.append(time, " · " + row.reply_count.toLocaleString("en-US") + (row.reply_count === 1 ? " reply" : " replies"));
       li.append(author, fact, text);
       if (typeof window.keepCommentButton === "function" && row.text) li.append(window.keepCommentButton({ platform: "YouTube",
-        sender: row.author || "", message: row.text, post: "YouTube video " + data.video_id, at: row.published_at }));
+        sender: row.author || "", message: row.text, post: own ? postTitle(own) : "YouTube video " + data.video_id, post_id: own?.id, at: row.published_at }));
       body.append(li);
     }
     list.replaceChildren(body);

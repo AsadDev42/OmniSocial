@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
@@ -168,9 +169,29 @@ test('Cycle29 744/745/751: CSV aur backup round-trip', () => {
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.ok(appJs.includes('"status_date","status_dates"'),
     'outreach CSV mein status tareekhein jatay hain');
-  assert.ok(appJs.includes('const getRaw='), 'caption spaces bachtay hain');
-  assert.ok(appJs.includes('text:getRaw') || appJs.includes('const text=getRaw'),
-    'post text trim nahi hota');
+  // Everything a CSV can hold comes back from an export exactly as it was.
+  const app = loadApp({ now: Date.parse('2026-12-23T10:00:00Z') });
+  const file = (kind) => {
+    let out = '';
+    app.ctx.Blob = class { constructor(parts) { out = parts.join(''); } };
+    app.ctx.URL = Object.assign(class extends URL {}, { createObjectURL: () => 'blob:x', revokeObjectURL() {} });
+    app.call('exportCSV', kind);
+    return out;
+  };
+  const post = { platform: 'Instagram', account: '@brand', date: '2026-12-28', time: '18:30', status: 'ready', text: '  "Two" spaces, a comma\n=1+1\n آج  ', comment: "'=x", media: 'https://example.com/a.jpg',
+    recycle: 14, post_type: 'reel', timezone: 'Europe/London', variants: { 'X (Twitter)': 'Short, "one"' }, result_reach: 5, result_saves: 2, result_clicks: 1 };
+  app.run(`posts=[${JSON.stringify({ id: 1, order: 1, history: [], ...post })}]`);
+  const postsCsv = file('posts');
+  app.run('posts=[]');
+  const item = app.call('planCSV', postsCsv, 'posts', 'a.csv').lines[0].item;
+  for (const key of Object.keys(post)) assert.deepStrictEqual(item[key], post[key], 'post ' + key);
+  const brand = { brand: '@green', from: '@brand', date: '2026-12-01', status: 'followup', statusDate: '2026-12-04', statusDates: { sent: '2026-12-01', followup: '2026-12-04' },
+    website_issue: '- slow page', note: 'Asked for a "quick look"', reply: '', next_action: 'Call, then write', person: 'Sana', email: 'sana@example.com' };
+  app.run(`outreach=[${JSON.stringify({ id: 1, ...brand })}]`);
+  const brandsCsv = file('outreach');
+  app.run('outreach=[]');
+  const back = app.call('planCSV', brandsCsv, 'outreach', 'b.csv').lines[0];
+  for (const key of Object.keys(brand)) assert.deepStrictEqual(back.item && back.item[key], brand[key], 'brand ' + key + ' ' + (back.why || ''));
   assert.ok(appJs.includes('Cycle 29 (751)'), 'override asal shakl mein ata hai');
 });
 
