@@ -2,6 +2,29 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 23 — GSD v108 Unslop WhatsApp 4-Tab Single-Page Hub & Global P0 Design Fixes
+
+### Complete WhatsApp workspace redesign (zero feature removal, zero overlap, zero AI slop)
+**Why and where**
+The prior `#s-whatsapp` page stacked five disconnected sections vertically (~2,188px desktop / ~3,209px mobile) with three duplicate headings, four overlapping `<details>`/input geometries, raw unformatted contact rows, full-width flat messages instead of left/right bubbles, buried `Internal note` and `Saved replies` accordions, and zero chats visible above `#bottomnav` on mobile.
+- **4-Tab Single-Page Hub (`walkthrough-2026-12-21.js`, `walkthrough-2026-12-21.css`)**: Organized every WhatsApp feature onto one calm, manageable screen with four tabs (`Chats`, `Automation`, `Tools & Profile`, `Setup`), reparenting live DOM nodes without removing any ID, listener, or backend hook:
+  - **Chats**: Master-Detail split workspace on Desktop (`h = 765px`, all 6 conversations visible beside the active thread) and native list → full-screen thread drill-down on Mobile & `html.phone-shell` (4 chats visible above `#bottomnav`; open thread hides outer chrome so the sticky composer sits cleanly above `#bottomnav`).
+  - **Automation**: Balanced 2×2 card grid combining Automation rule preview/drafts, Agent preferences (`#wa-agent`, `#wa-limit`, `#wa-welcome`, `#wa-away`), Quick automations toggles, and Custom logic & CRM rules (with persisted list + remove).
+  - **Tools & Profile**: Schedule message & labels (with persisted scheduled list + remove) and Business profile editor with live preview card.
+  - **Setup**: Meta Cloud API / Phone connection guidance, Companion service URL reachability checker (`#wa-companion`), setup steps, and Manual inbox link.
+- **WhatsApp Chat Ergonomics (`whatsapp-inbox.js`)**: Upgraded conversation rows with circular initials avatars, timestamps, 1-line last-message previews, and semantic status chips (`unread`, `Assigned`, `Takeover`, `24h closed`, `Resolved`); upgraded message timeline to true left/right bubbles (`.wa-msg-in` / `.wa-msg-out`) + centered amber internal whisper notes + auto-scroll; added visible header controls (`Take over`, `Resolve`, `Assign & more`) and an inline sticky composer tab strip (`Reply` · `Internal note` · `Saved replies`) with Enter-to-send and auto-return to Reply when inserting a snippet.
+
+### Global P0 Design Audit Fixes (`design-tokens.css`, `walkthrough-2026-12-21.css`, `walkthrough-2026-12-21.js`)
+- **Flush Mobile `#bottomnav` Safe-Area Dock**: Eliminated scrolled text bleeding underneath the floating bottom navigation bar across all 18 mobile screens (`bnGap = 0`).
+- **100% WCAG AA Contrast Pass Across All 18 Screens (Light & Dark)**: Aligned `:root[data-theme=light]` `--color-accent` to OmniSocial Violet (`#6d28d9`), introduced `--wt-violet-solid: #7c3aed` (`5.7:1`) in Dark Mode, fixed Analytics `.ad-hm.lv4` & Competitors `.comp-add-plus` dark contrast (`1.85:1 → 5.7:1`), darkened light `.ghost.danger` to `#b91c1c` (`6.0:1`), and Composer `.pv-avatar` to `#c1255b` (`5.5:1`).
+- **My Team Subtitle Fix**: Inserted `#wt-team` after `.sub` instead of `.pagetitle` so the page subtitle is no longer orphaned below the workspace cards.
+- **Release Lockstep (`v108`)**: Bumped `version.json`, `update-check.js`, `sw.js`, `index.html` (`?v=108`), `docs/product/diagrams/technical-architecture.drawio`, and `FORCED-UPDATE.md`.
+
+### Verification
+- Ralph Loop (2 empirical Headless Chromium iterations) across Desktop `1440×900` Light/Dark, Mobile `390×844` Light/Dark, `360×800`, and `html.phone-shell` (`980×1700`) × all 4 WhatsApp tabs + open thread + interactive Saved Reply insert / Send reply / Internal note / Schedule message / Custom rule flows: **`0` overlaps, `0` horizontal overflow, `0` clips, `0` `<44px` mobile targets, `0px` bottom-nav gap, `100%` composer-above-nav (`dockOk=true`)**.
+- Full 18-screen Light/Dark overall design audit re-run: **`0` contrast failures across all 18 screens on Desktop and Mobile**.
+- New `backend/test/whatsapp-unslop-v108.test.js` + `inbox-comments-ux-v107.test.js` + `workflow-gate.mjs --ci` (`7/7`) + `mobile/bundle.mjs` + carousel smoke + WhatsApp & security backend suites all passing.
+
 ## Dec 23 — GSD v107 Messages (DM) & Comments UX revamp (Master-Detail Desktop + Native Mobile Drill-Down)
 
 ### Industry-standard DM & Comments ergonomics (zero brand drift, zero feature removal, separate sidebar tabs preserved)

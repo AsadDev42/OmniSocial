@@ -56,10 +56,11 @@ function contactsExtra(){
   const sub=$(".sub",sec);if(sub)sub.after(d);else sec.prepend(d);
 }
 
-/* WhatsApp tools: schedule, labels/save, profile, automation, custom logic/database —
-   genuinely persists in localStorage (wt-wa-tools-v1 + sm-contacts). */
+/* WhatsApp Single-Page 4-Tab Workspace Hub (v108 Unslop):
+   Organizes Chats, Automation, Tools & Profile, and Setup on one calm screen
+   without removing or breaking any existing DOM IDs or backend hooks. */
 function whatsappExtra(){
-  const sec=$("#s-whatsapp");if(!sec||$("#wt-wa-extra"))return;
+  const sec=$("#s-whatsapp");if(!sec||$("#wa-hub-tabs"))return;
   const WA_KEY="wt-wa-tools-v1";
   const saved=store.get(WA_KEY,{
     profile:{name:"Pixel2Tech",about:"Video editing & design studio",hours:"Mon–Sat, 10 AM – 8 PM PKT"},
@@ -68,53 +69,189 @@ function whatsappExtra(){
     rules:[],
   });
   const autoItems=["Welcome message","Away message","Keyword reply: price","Broadcast to labelled, opted-in contacts"];
-  const d=document.createElement("div");d.id="wt-wa-extra";
-  d.innerHTML=`<h2 class="sectitle">WhatsApp tools</h2><div class="wt-grid">
-    <div class="wt-card"><h3>Schedule &amp; labels</h3>
-      <label class="wt-field">Message<input id="wt-wa-msg" placeholder="Type a message"></label>
+
+  // 1. Compact Header + 4-Tab Bar
+  const oldTitle=$(".pagetitle",sec),oldSub=$(".pagetitle + .sub",sec);
+  const head=document.createElement("div");head.id="wa-hub-head";head.className="wa-hub-head";
+  const headLeft=document.createElement("div");headLeft.className="wa-hub-head-left";
+  if(oldTitle)headLeft.appendChild(oldTitle);
+  const modePill=document.createElement("span");modePill.id="wa-hub-mode-pill";modePill.className="wa-hub-mode-pill";
+  modePill.textContent="Local workspace";
+  headLeft.appendChild(modePill);
+  const headActs=document.createElement("div");headActs.className="wa-hub-head-acts";
+  const ctaRow=$("#wa-inbox-cta-row",sec);
+  if(ctaRow)headActs.appendChild(ctaRow);
+  const inboxTools=$(".wa-inbox-tools",sec);
+  if(inboxTools)headActs.appendChild(inboxTools);
+  head.append(headLeft,headActs);
+  if(oldSub)oldSub.remove();
+
+  const tabBar=document.createElement("div");tabBar.id="wa-hub-tabs";tabBar.className="wa-hub-tabs";
+  tabBar.setAttribute("role","tablist");tabBar.setAttribute("aria-label","WhatsApp workspace sections");
+  const TABS=[
+    ["chats","Chats"],
+    ["automation","Automation"],
+    ["tools","Tools & Profile"],
+    ["setup","Setup"]
+  ];
+  tabBar.innerHTML=TABS.map(([id,lbl],i)=>`<button type="button" class="wa-hub-tab" role="tab" id="wa-tab-${id}" data-wa-tab="${id}" aria-controls="wa-panel-${id}" aria-selected="${i===0?"true":"false"}">${esc(lbl)}</button>`).join("");
+
+  // 2. Build 4 dedicated panels
+  const pChats=document.createElement("div");pChats.id="wa-panel-chats";pChats.className="wa-hub-panel";pChats.setAttribute("role","tabpanel");pChats.setAttribute("aria-labelledby","wa-tab-chats");
+  const pAuto=document.createElement("div");pAuto.id="wa-panel-automation";pAuto.className="wa-hub-panel";pAuto.setAttribute("role","tabpanel");pAuto.setAttribute("aria-labelledby","wa-tab-automation");pAuto.hidden=true;
+  const pTools=document.createElement("div");pTools.id="wa-panel-tools";pTools.className="wa-hub-panel";pTools.setAttribute("role","tabpanel");pTools.setAttribute("aria-labelledby","wa-tab-tools");pTools.hidden=true;
+  const pSetup=document.createElement("div");pSetup.id="wa-panel-setup";pSetup.className="wa-hub-panel";pSetup.setAttribute("role","tabpanel");pSetup.setAttribute("aria-labelledby","wa-tab-setup");pSetup.hidden=true;
+
+  // 3. Dock existing live DOM blocks into their clean tab panels (zero cloning, zero broken listeners!)
+  const waInbox=$("#wa-inbox",sec);
+  const rulePreview=$("#wa-rule-preview",sec);
+  const connMethods=$(".wa-connection-methods",sec);
+  const companion=$("#wa-companion",sec);
+  const allDetails=$$(":scope > details.wa-companion",sec);
+  const agentPrefs=allDetails.find(d=>d!==companion);
+  const related=$(".wa-related",sec);
+
+  // Move triage bar directly into .wa-list-pane top so search + filter pills live cleanly above the chat list
+  const triageBar=$("#wa-triage-bar",sec),listPane=$(".wa-list-pane",sec);
+  if(triageBar&&listPane)listPane.prepend(triageBar);
+  if(waInbox)pChats.appendChild(waInbox);
+
+  // Automation tab grid
+  const autoGrid=document.createElement("div");autoGrid.className="wa-hub-grid";
+  if(rulePreview){
+    rulePreview.hidden=false;rulePreview.open=true;rulePreview.classList.add("wa-hub-card");
+    autoGrid.appendChild(rulePreview);
+  }
+  if(agentPrefs){
+    agentPrefs.open=true;agentPrefs.classList.add("wa-hub-card");
+    autoGrid.appendChild(agentPrefs);
+  }
+  const autoExtra=document.createElement("div");autoExtra.id="wt-wa-auto-extra";autoExtra.className="wa-hub-subgrid";
+  autoExtra.innerHTML=`
+    <div class="wt-card"><h3>Quick automations</h3>
+      ${autoItems.map((a,idx)=>`<div class="wt-toggle"><span>${esc(a)}</span><input type="checkbox" data-wa-auto="${idx}" ${saved.automation&&saved.automation[a]?"checked":""} aria-label="${esc(a)}"></div>`).join("")}
+      <div class="wt-status" role="status"></div></div>
+    <div class="wt-card"><h3>Custom logic &amp; CRM rules</h3>
+      <label class="wt-field">Rule (if message contains → reply)<input id="wt-wa-rule" placeholder="price → send rate list"></label>
+      <label class="wt-field">Save to contact field<select id="wt-wa-field"><option>Contact stage</option><option>Budget</option><option>City</option><option>Custom field…</option></select></label>
+      <div class="wt-row"><button type="button" class="wt-btn primary" data-wa="logic">Save rule</button></div>
+      <div class="wt-status" role="status"></div>
+      <ul class="wa-saved-list" id="wt-wa-rules-list"></ul></div>`;
+  autoGrid.appendChild(autoExtra);
+  pAuto.appendChild(autoGrid);
+
+  // Tools & Profile tab grid
+  const toolsGrid=document.createElement("div");toolsGrid.id="wt-wa-extra";toolsGrid.className="wa-hub-grid";
+  toolsGrid.innerHTML=`
+    <div class="wt-card"><h3>Schedule message &amp; labels</h3>
+      <label class="wt-field">Message<input id="wt-wa-msg" placeholder="Type a follow-up message"></label>
       <label class="wt-field">Send at<input id="wt-wa-when" placeholder="Tomorrow 10:00 AM"></label>
       <label class="wt-field">Label<select id="wt-wa-label"><option>New lead</option><option>Hot lead</option><option>Customer</option><option>Follow-up</option></select></label>
       <div class="wt-row"><button type="button" class="wt-btn primary" data-wa="sched">Schedule message</button>
-      <button type="button" class="wt-btn" data-wa="save">Save contact</button></div><div class="wt-status" role="status">${saved.scheduled.length?esc(saved.scheduled.length+" scheduled message(s) saved on this device."):""}</div></div>
-    <div class="wt-card"><h3>Business profile</h3>
+      <button type="button" class="wt-btn" data-wa="save">Save to Contacts</button></div>
+      <div class="wt-status" role="status"></div>
+      <ul class="wa-saved-list" id="wt-wa-sched-list"></ul></div>
+    <div class="wt-card"><h3>WhatsApp Business profile</h3>
+      <div class="wa-profile-preview" id="wt-wa-profile-preview"></div>
       <label class="wt-field">Display name<input id="wt-wa-pname" value="${esc(saved.profile?.name||"Pixel2Tech")}"></label>
       <label class="wt-field">About<input id="wt-wa-pabout" value="${esc(saved.profile?.about||"Video editing & design studio")}"></label>
-      <label class="wt-field">Hours<input id="wt-wa-phours" value="${esc(saved.profile?.hours||"Mon–Sat, 10 AM – 8 PM PKT")}"></label>
-      <button type="button" class="wt-btn primary" data-wa="profile">Save profile</button><div class="wt-status" role="status"></div></div>
-    <div class="wt-card"><h3>Automation</h3>
-      ${autoItems.map((a,idx)=>`<div class="wt-toggle"><span>${esc(a)}</span><input type="checkbox" data-wa-auto="${idx}" ${saved.automation&&saved.automation[a]?"checked":""} aria-label="${esc(a)}"></div>`).join("")}
-      <div class="wt-status" role="status"></div></div>
-    <div class="wt-card"><h3>Custom logic &amp; database</h3>
-      <label class="wt-field">Rule (if message contains → reply)<input id="wt-wa-rule" placeholder="price → send rate list"></label>
-      <label class="wt-field">Save to field<select id="wt-wa-field"><option>Contact stage</option><option>Budget</option><option>City</option><option>Custom field…</option></select></label>
-      <button type="button" class="wt-btn primary" data-wa="logic">Save rule</button><div class="wt-status" role="status">${saved.rules.length?esc(saved.rules.length+" rule(s) saved on this device."):""}</div></div></div>`;
-  sec.appendChild(d);
-  d.addEventListener("change",e=>{
+      <label class="wt-field">Business hours<input id="wt-wa-phours" value="${esc(saved.profile?.hours||"Mon–Sat, 10 AM – 8 PM PKT")}"></label>
+      <div class="wt-row"><button type="button" class="wt-btn primary" data-wa="profile">Save profile</button></div>
+      <div class="wt-status" role="status"></div></div>`;
+  pTools.appendChild(toolsGrid);
+
+  // Setup tab stack
+  const setupStack=document.createElement("div");setupStack.className="wa-setup-stack";
+  if(connMethods){connMethods.classList.add("wa-hub-card");setupStack.appendChild(connMethods);}
+  if(companion){companion.open=true;companion.classList.add("wa-hub-card");setupStack.appendChild(companion);}
+  if(related)setupStack.appendChild(related);
+  pSetup.appendChild(setupStack);
+
+  sec.prepend(head,tabBar,pChats,pAuto,pTools,pSetup);
+  sec.dataset.waActiveTab="chats";
+
+  const paintLists=()=>{
+    const sList=$("#wt-wa-sched-list",pTools);
+    if(sList){
+      sList.innerHTML=(saved.scheduled||[]).map((it,idx)=>`<li><span><b>${esc(it.msg)}</b><small>${esc(it.when)} · ${esc(it.label)}</small></span><button type="button" class="plain small danger" data-wa-del-sched="${idx}" aria-label="Remove scheduled message">Remove</button></li>`).join("");
+    }
+    const rList=$("#wt-wa-rules-list",pAuto);
+    if(rList){
+      rList.innerHTML=(saved.rules||[]).map((it,idx)=>`<li><span><b>${esc(it.rule)}</b><small>Saves to: ${esc(it.field)}</small></span><button type="button" class="plain small danger" data-wa-del-rule="${idx}" aria-label="Remove rule">Remove</button></li>`).join("");
+    }
+    const prev=$("#wt-wa-profile-preview",pTools);
+    if(prev){
+      const p=saved.profile||{name:"Pixel2Tech",about:"Video editing & design studio",hours:"Mon–Sat, 10 AM – 8 PM PKT"};
+      prev.innerHTML=`<span class="wa-row-ava">${esc((p.name||"P2").slice(0,2).toUpperCase())}</span><div><b>${esc(p.name||"Pixel2Tech")}</b><small>${esc(p.about||"")} · ${esc(p.hours||"")}</small></div>`;
+    }
+  };
+  paintLists();
+
+  const setTab=tab=>{
+    const valid=TABS.some(t=>t[0]===tab)?tab:"chats";
+    sec.dataset.waActiveTab=valid;
+    $$("[data-wa-tab]",tabBar).forEach(b=>b.setAttribute("aria-selected",String(b.dataset.waTab===valid)));
+    pChats.hidden=valid!=="chats";
+    pAuto.hidden=valid!=="automation";
+    pTools.hidden=valid!=="tools";
+    pSetup.hidden=valid!=="setup";
+    if(valid==="automation"&&rulePreview){rulePreview.hidden=false;rulePreview.open=true;}
+    if(valid==="setup"&&companion){companion.open=true;}
+  };
+  tabBar.addEventListener("click",e=>{
+    const b=e.target.closest("[data-wa-tab]");
+    if(b)setTab(b.dataset.waTab);
+  });
+
+  // Wire setup jump from inbox error setup button
+  $("#wa-inbox-setup-btn",sec)?.addEventListener("click",()=>setTab("setup"));
+
+  // Sync live mode pill with #wa-inbox-status
+  const statusEl=$("#wa-inbox-status",sec);
+  const syncModePill=()=>{
+    if(!statusEl)return;
+    const t=(statusEl.textContent||"").trim();
+    modePill.textContent=/workspace|connected/i.test(t)&&!/connect whatsapp|sign in|saved on this device/i.test(t)?"Connected workspace":"Saved on this device";
+  };
+  syncModePill();
+  if(statusEl)new MutationObserver(syncModePill).observe(statusEl,{childList:true,characterData:true,subtree:true});
+
+  // Event handlers for Automation & Tools cards
+  const onChange=e=>{
     const cb=e.target.closest("[data-wa-auto]");if(!cb)return;
-    const label=autoItems[Number(cb.dataset.waAuto)];
-    if(!label)return;
-    saved.automation=saved.automation||{};
-    saved.automation[label]=cb.checked;
+    const label=autoItems[Number(cb.dataset.waAuto)];if(!label)return;
+    saved.automation=saved.automation||{};saved.automation[label]=cb.checked;
     store.set(WA_KEY,saved);
     const st=$(".wt-status",cb.closest(".wt-card"));
     if(st)st.textContent=`${label}: ${cb.checked?"on":"off"} (saved on this device).`;
-  });
-  d.onclick=e=>{
+  };
+  pAuto.addEventListener("change",onChange);
+
+  const onClick=e=>{
+    const delS=e.target.closest("[data-wa-del-sched]");
+    if(delS){
+      saved.scheduled.splice(Number(delS.dataset.waDelSched),1);
+      store.set(WA_KEY,saved);paintLists();return;
+    }
+    const delR=e.target.closest("[data-wa-del-rule]");
+    if(delR){
+      saved.rules.splice(Number(delR.dataset.waDelRule),1);
+      store.set(WA_KEY,saved);paintLists();return;
+    }
     const b=e.target.closest("[data-wa]");if(!b)return;
     const st=$(".wt-status",b.closest(".wt-card"));
     if(b.dataset.wa==="sched"){
-      const msg=($("#wt-wa-msg",d)?.value||"").trim();
-      const when=($("#wt-wa-when",d)?.value||"").trim()||"Next available slot";
-      const label=$("#wt-wa-label",d)?.value||"New lead";
+      const msg=($("#wt-wa-msg",pTools)?.value||"").trim();
+      const when=($("#wt-wa-when",pTools)?.value||"").trim()||"Next available slot";
+      const label=$("#wt-wa-label",pTools)?.value||"New lead";
       if(!msg){st.textContent="Write a message first before scheduling.";return;}
       saved.scheduled.push({id:"was_"+Date.now(),msg,when,label,createdAt:new Date().toISOString()});
-      store.set(WA_KEY,saved);
-      $("#wt-wa-msg",d).value="";
-      st.textContent=`Scheduled (${saved.scheduled.length} saved on this device — live send needs WhatsApp connected + backend).`;
+      store.set(WA_KEY,saved);$("#wt-wa-msg",pTools).value="";paintLists();
+      st.textContent=`Scheduled (${saved.scheduled.length} saved on this device — live send needs WhatsApp connected).`;
     }else if(b.dataset.wa==="save"){
-      const label=$("#wt-wa-label",d)?.value||"New lead";
-      const note=($("#wt-wa-msg",d)?.value||"").trim();
-      const name=(($("#s-whatsapp .wa-thread-head h3")?.textContent||"").trim())||note.slice(0,40)||"WhatsApp lead";
+      const label=$("#wt-wa-label",pTools)?.value||"New lead";
+      const note=($("#wt-wa-msg",pTools)?.value||"").trim();
+      const name=(($("#wa-inbox-thread-title",sec)?.textContent||"").trim())||note.slice(0,40)||"WhatsApp lead";
       try{
         const contacts=store.get("sm-contacts",[]);
         if(Array.isArray(contacts)){
@@ -125,23 +262,23 @@ function whatsappExtra(){
       st.textContent=`Saved "${name}" (${label}) to Contacts on this device.`;
     }else if(b.dataset.wa==="profile"){
       saved.profile={
-        name:($("#wt-wa-pname",d)?.value||"").trim()||"Pixel2Tech",
-        about:($("#wt-wa-pabout",d)?.value||"").trim(),
-        hours:($("#wt-wa-phours",d)?.value||"").trim(),
+        name:($("#wt-wa-pname",pTools)?.value||"").trim()||"Pixel2Tech",
+        about:($("#wt-wa-pabout",pTools)?.value||"").trim(),
+        hours:($("#wt-wa-phours",pTools)?.value||"").trim(),
       };
-      store.set(WA_KEY,saved);
-      st.textContent="Business profile saved on this device; live update needs WhatsApp connection.";
+      store.set(WA_KEY,saved);paintLists();
+      st.textContent="Business profile saved on this device; live sync needs WhatsApp connection.";
     }else if(b.dataset.wa==="logic"){
-      const rule=($("#wt-wa-rule",d)?.value||"").trim();
-      const field=$("#wt-wa-field",d)?.value||"Contact stage";
+      const rule=($("#wt-wa-rule",pAuto)?.value||"").trim();
+      const field=$("#wt-wa-field",pAuto)?.value||"Contact stage";
       if(!rule){st.textContent="Enter a rule first (e.g. price → send rate list).";return;}
       saved.rules.push({id:"war_"+Date.now(),rule,field,createdAt:new Date().toISOString()});
-      store.set(WA_KEY,saved);
-      $("#wt-wa-rule",d).value="";
-      st.textContent=`Rule saved (${saved.rules.length} total on this device). Runs live when WhatsApp + backend are connected.`;
+      store.set(WA_KEY,saved);$("#wt-wa-rule",pAuto).value="";paintLists();
+      st.textContent=`Rule saved (${saved.rules.length} total on this device). Runs live when WhatsApp is connected.`;
     }
   };
-  $$("#s-whatsapp button").forEach(b=>{if(/save reply/i.test(b.textContent))b.textContent=b.textContent.replace(/save reply/i,"Send reply");});
+  pAuto.addEventListener("click",onClick);
+  pTools.addEventListener("click",onClick);
 }
 
 /* Team brand workspaces + switch */
@@ -165,7 +302,7 @@ function teamExtra(){
       <div class="wt-status" role="status">${esc(msg||"")}</div>`;
   };
   paint();
-  const title=$(".pagetitle",sec);if(title)title.after(wrap);else sec.prepend(wrap);
+  const sub=$(".pagetitle + .sub",sec)||$(".pagetitle",sec);if(sub)sub.after(wrap);else sec.prepend(wrap);
   wrap.onclick=e=>{
     const sw=e.target.closest("[data-ws]");
     if(sw){active=sw.dataset.ws;store.set("wt-workspace-active",active);

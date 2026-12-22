@@ -1,16 +1,9 @@
-# Active Context — v107 DM & Comments UX Revamp
+# Active Context — v108 WhatsApp Unslop Single-Page Hub & Global P0 Design Fixes
 
-- **Branch / Worktree**: `feat/gsd-v107-inbox-comments-ux` in `C:\Users\ASAD\Documents\Omni Social\gsd-v107-inbox-ux` (based on `origin/main` `98eb7a2` `v106`).
-- **Active Skill Stack (`skill-router`)**: `ui-ux-designer` + `gsd-ui-review` + `roo-flow` + `ralph-loop` (`empirical-validation`).
-- **User Goal**:
-  - Revamp **Messages (`#s-inbox`)** and **Comments (`#s-comments`)** to use familiar, industry-standard UX patterns (Meta Business Suite / WhatsApp Web / Instagram DM / Front) so users have zero friction performing any action.
-  - Fix every positioning, placement, overlap, and above-the-fold layout defect on both Desktop and Mobile (Light, Dark, and `html.phone-shell`).
-  - Preserve 100% of OmniSocial's branding, design system tokens, and existing features.
-- **Baseline Empirical Defects Captured (`v106`)**:
-  1. `firstRowY = 471px` Desktop DM, `572px` Mobile DM, `616px` Mobile Comments (first comment cut in half behind `#bottomnav`!).
-  2. Desktop (`1440×900`) lacked Master-Detail Split View (`split = false`); opening a message hid the entire list and forced Back-button ping-pong.
-  3. Mobile open thread kept page header, Log box, and platform pills above the thread, pushing `.chat-compose` completely OFF-SCREEN below `#bottomnav` (`compAboveNav = false`) and slicing Comments reaction buttons in half behind `#bottomnav`.
-  4. No visible Send button beside `.chat-compose textarea` (relied on hidden `"press Enter"` hint).
-  5. Competing dual-UX (`walkthrough-2026-12-21.js` `.wt-cardwrap` vs `app.js` `.chat`) caused duplicate reaction labels (`You: Like` + `Reacted like`), dangling bottom-right timestamps, bloated 165px rows, and `localStorage` vs in-memory state desync.
-  6. `meta-inbox.js` moved `Facebook and Instagram messages` to `#comments-sources` when visiting Comments and failed to move it back when returning to Messages (`inboxSources` was `undefined`).
-  7. Desktop sidebar `#nav button .count.alert` squashed into flat 8px ovals due to `app.css:3092` `height: 8px; line-height: 0;` clashing with `walkthrough-2026-12-21.css:39`.
+- **Branch / Worktree**: `feat/gsd-v108-whatsapp-unslop` off `origin/main` (`cf899d4` `v107`).
+- **Active Skill Stack (`skill-router`)**: Mandatory Tri-Stack (`GSD` + `Roo Code/RooFlow` + `Ralph Loop`) + `superpowers:writing-plans` + `unslop` / `unslop-ui` / `anti-ui-slop` + `ui-ux-designer`.
+- **Previous Release Shipped**: `v107` (`cf899d4`, pushed to `origin/main`) — Messages & Comments Master-Detail UX revamp with separate sidebar tabs, `7/7` CI gate, `36/36` tests green.
+- **Current Focus (`v108`)**:
+  1. Complete single-page **WhatsApp (`#s-whatsapp`)** UX/UI overhaul: 4-tab Hub (`Chats` · `Automation` · `Tools & Profile` · `Setup`), Master-Detail chat desktop split + mobile full-screen thread drill-down, true left/right bubbles, visible Takeover/Assign/Resolve/Save-to-Contacts bar, inline `Reply / Internal note / Saved replies` composer switcher, zero overlapping `<details>`, zero duplicate headings/subtitles.
+  2. Global P0 fixes from the 18-screen overall design audit: flush mobile `#bottomnav` (zero bottom text bleed), WCAG AA dark/light contrast fixes (`1.85:1 → >5.5:1`, `4.23:1 → 5.7:1`, `4.41:1 → 6.0:1`), `design-tokens.css` violet accent alignment, My Team orphaned subtitle fix.
+- **Plan Doc**: `docs/superpowers/plans/2026-12-23-whatsapp-unslop-v108.md`.

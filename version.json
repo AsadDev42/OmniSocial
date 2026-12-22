@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v107",
- "notes": "GSD v107 DM & Comments UX revamp: industry-standard Master-Detail split workspace on Desktop + full-screen mobile thread drill-down with sticky thumb-zone Send composer above bottom nav; Messages and Comments kept separate in sidebar; compact headers & secondary connected-sources docks so conversations start high above the fold; unified reactions (DM quick emoji + Comment platform-native), quick-reply chips, Comment Post context banner + Copy for DM; fixed vanishing Meta Inbox panel on return from Comments; retired competing .wt-cardwrap overlay; fixed desktop sidebar unread pill squashing.",
+ "cache": "omnisocial-v108",
+ "notes": "GSD v108 Unslop WhatsApp 4-Tab Single-Page Hub & Global P0 Design Fixes: consolidated WhatsApp Chats, Automation, Tools & Profile, and Setup into one calm 4-tab workspace; Master-Detail desktop split + full-screen mobile thread drill-down; true left/right chat bubbles + amber internal whisper notes; inline Reply/Internal note/Saved replies composer tabs; visible Take over/Resolve/Assign controls; fixed mobile #bottomnav flush safe-area dock (0 bottom text bleed across all 18 screens); fixed all Light/Dark WCAG AA contrast fails (0 across all 18 screens); aligned light --color-accent to OmniSocial Violet; fixed My Team orphaned subtitle.",
  "released": "2026-12-23",
- "version": "107"
+ "version": "108"
 }

@@ -53,13 +53,13 @@ describe('v107 DM & Comments UX architecture contracts', () => {
     assert.doesNotMatch(appJs, /style="/, 'no inline style attributes in app.js');
   });
 
-  it('matches forced-update v107 version lockstep across all files', () => {
-    assert.equal(versionJson.version, '107');
-    assert.equal(versionJson.cache, 'omnisocial-v107');
-    assert.match(read('update-check.js'), /APP_VERSION\s*=\s*"107"/);
-    assert.match(read('sw.js'), /CACHE\s*=\s*"omnisocial-v107"/);
-    assert.match(read('docs/product/diagrams/technical-architecture.drawio'), /sw\.js v107/);
-    assert.doesNotMatch(indexHtml, /\?v=106\b/);
-    assert.match(indexHtml, /\?v=107\b/);
+  it('matches forced-update version lockstep across all files', () => {
+    const v = versionJson.version;
+    assert.ok(Number(v) >= 107, 'version is >= 107');
+    assert.equal(versionJson.cache, 'omnisocial-v' + v);
+    assert.match(read('update-check.js'), new RegExp(`APP_VERSION\\s*=\\s*"${v}"`));
+    assert.match(read('sw.js'), new RegExp(`CACHE\\s*=\\s*"omnisocial-v${v}"`));
+    assert.match(read('docs/product/diagrams/technical-architecture.drawio'), new RegExp(`sw\\.js v${v}`));
+    assert.match(indexHtml, new RegExp(`\\?v=${v}\\b`));
   });
 });

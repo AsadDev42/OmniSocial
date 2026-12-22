@@ -132,85 +132,103 @@
           <p id="wa-conversations-page-status" class="meta-text" role="status" hidden></p>
         </section>
         <section class="wa-thread-pane" aria-labelledby="wa-inbox-thread-title">
-          <button type="button" class="plain wa-back-to-list" id="wa-back-to-list">Back to conversations</button>
-          <h3 id="wa-inbox-thread-title" tabindex="-1">Conversation</h3>
-          <div class="wa-thread-bar" id="wa-thread-bar" hidden>
-            <span id="wa-bot-badge"></span>
-            <span class="mod-badge" id="wa-resolved-badge" hidden>Resolved</span>
-            <span class="wa-csw-pill" id="wa-csw-pill" hidden></span>
-            <button type="button" class="ghost small" id="wa-takeover-btn" aria-pressed="false" aria-describedby="wa-takeover-error">Take over</button>
-            <details class="wa-thread-more" id="wa-thread-more">
-              <summary>Conversation actions</summary>
-              <div class="wa-thread-options">
-                <label>Assigned to <select id="wa-assign-select" aria-label="Assign conversation to teammate"></select></label>
-                <button type="button" class="ghost small" id="wa-resolve-btn" aria-pressed="false">Resolve</button>
-                <button type="button" class="plain" id="wa-log-contact-btn">Save to Contacts</button>
+          <div class="wa-thread-header">
+            <div class="wa-thread-head-main">
+              <button type="button" class="plain wa-back-to-list" id="wa-back-to-list" aria-label="Back to conversations"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span></button>
+              <span class="wa-row-ava wa-thread-ava" id="wa-thread-ava" aria-hidden="true">WA</span>
+              <div class="wa-thread-ident">
+                <div class="wa-thread-title-row">
+                  <h3 id="wa-inbox-thread-title" tabindex="-1">Conversation</h3>
+                  <span class="mod-badge" id="wa-resolved-badge" hidden>Resolved</span>
+                  <span class="wa-csw-pill" id="wa-csw-pill" hidden></span>
+                </div>
+                <span id="wa-bot-badge"></span>
               </div>
-            </details>
+            </div>
+            <div class="wa-thread-bar" id="wa-thread-bar" hidden>
+              <button type="button" class="ghost small" id="wa-takeover-btn" aria-pressed="false" aria-describedby="wa-takeover-error">Take over</button>
+              <button type="button" class="ghost small" id="wa-resolve-btn" aria-pressed="false">Resolve</button>
+              <details class="wa-thread-more" id="wa-thread-more">
+                <summary>Assign &amp; more</summary>
+                <div class="wa-thread-options">
+                  <label>Assigned to <select id="wa-assign-select" aria-label="Assign conversation to teammate"></select></label>
+                  <button type="button" class="plain" id="wa-log-contact-btn">Save to Contacts</button>
+                </div>
+              </details>
+            </div>
           </div>
           <p id="wa-takeover-error" class="mod-notice" role="status" hidden></p>
           <p id="wa-inbox-thread-state" role="status">Select a conversation</p>
           <button type="button" class="ghost small" id="wa-history-older" aria-controls="wa-inbox-thread" hidden>Load older messages</button>
           <p id="wa-history-status" class="meta-text" role="status" hidden></p>
           <ol id="wa-inbox-thread" class="wa-inbox-thread"></ol>
-          <form class="wa-reply-box" id="wa-reply-form" hidden>
-            <div class="mod-notice" id="wa-billing-guard" role="status" hidden></div>
-            <div class="wa-reply-row">
-              <select id="wa-template-select" aria-label="Reply mode or template"></select>
-              <span class="meta-text" id="wa-reply-mode-hint">Connect the WhatsApp companion to send live replies</span>
+          <div class="wa-composer-dock" id="wa-composer-dock" data-wa-composer-mode="reply">
+            <div class="wa-composer-tabs" id="wa-composer-tabs" role="tablist" aria-label="Message tools">
+              <button type="button" class="wa-ctab" role="tab" data-wa-cmode="reply" aria-selected="true">Reply</button>
+              <button type="button" class="wa-ctab" role="tab" data-wa-cmode="note" aria-selected="false">Internal note</button>
+              <button type="button" class="wa-ctab" role="tab" data-wa-cmode="saved" aria-selected="false">Saved replies</button>
             </div>
-            <textarea id="wa-reply-text" placeholder="Reply to this customer" aria-label="WhatsApp reply message"></textarea>
-            <p class="mod-notice" id="wa-draft-save-error" role="status" hidden></p>
-            <div class="wa-reply-row">
-              <button type="button" class="ghost small" id="wa-reply-draft-btn" aria-describedby="wa-draft-save-error">Save draft</button>
-              <button type="submit" class="btn" id="wa-reply-send-btn" aria-describedby="wa-billing-guard wa-reply-mode-hint wa-draft-save-error" disabled>Send reply</button>
-            </div>
-          </form>
-          <details class="wa-thread-extra" id="wa-note-tools"><summary>Internal note</summary>
-          <div class="wa-whisper-note mt3" id="wa-whisper-box" hidden>
-            <div class="wa-reply-row">
-              <label class="flabel nomargin" for="wa-whisper-input">Internal team note</label>
-              <span class="meta-text" id="wa-whisper-scope">Internal note · never sent to the customer</span>
-            </div>
-            <textarea id="wa-whisper-input" placeholder="Leave a handoff note" aria-describedby="wa-whisper-scope wa-whisper-status"></textarea>
-            <div class="wa-reply-row">
-              <p class="meta-text nomargin" id="wa-whisper-status" role="status" hidden></p>
-              <button type="button" class="ghost small" id="wa-whisper-add-btn">Add internal note</button>
-            </div>
-          </div>
-          </details>
-          <details class="wa-thread-extra" id="wa-reply-tools"><summary>Saved replies</summary>
-          <div class="wa-saved-replies" id="wa-saved-replies" hidden>
-            <div class="wa-reply-row">
-              <div><strong>Saved replies</strong> <span class="meta-text" id="wa-sr-count"></span></div>
-              <div class="row">
-                <button type="button" class="plain" id="wa-sr-restore-btn" hidden>Restore defaults</button>
-                <button type="button" class="ghost small" id="wa-sr-toggle-btn" aria-expanded="false" aria-controls="wa-sr-add-box">New snippet</button>
+            <form class="wa-reply-box" id="wa-reply-form" hidden>
+              <div class="mod-notice" id="wa-billing-guard" role="status" hidden></div>
+              <div class="wa-reply-row wa-reply-top">
+                <select id="wa-template-select" aria-label="Reply mode or template"></select>
+                <span class="meta-text" id="wa-reply-mode-hint">Connect the WhatsApp companion to send live replies</span>
               </div>
-            </div>
-            <div id="wa-sr-add-box" hidden>
-              <div class="mod-form-grid">
-                <div>
-                  <label class="flabel" for="wa-sr-title">Snippet title</label>
-                  <input id="wa-sr-title" placeholder="Pricing follow-up" autocomplete="off">
-                </div>
-                <div>
-                  <label class="flabel" for="wa-sr-tpl">Meta template name (optional)</label>
-                  <input id="wa-sr-tpl" placeholder="follow_up_check_in" autocomplete="off" spellcheck="false">
+              <div class="wa-reply-input-row">
+                <textarea id="wa-reply-text" rows="2" placeholder="Write a WhatsApp reply…" aria-label="WhatsApp reply message"></textarea>
+                <div class="wa-reply-submit-col">
+                  <button type="submit" class="btn wa-send-btn" id="wa-reply-send-btn" aria-describedby="wa-billing-guard wa-reply-mode-hint wa-draft-save-error" disabled>Send</button>
+                  <button type="button" class="ghost small" id="wa-reply-draft-btn" aria-describedby="wa-draft-save-error">Draft</button>
                 </div>
               </div>
-              <div class="field mt3">
-                <label class="flabel" for="wa-sr-body">Reply text</label>
-                <textarea id="wa-sr-body" placeholder="Write the message you'll reuse"></textarea>
+              <p class="mod-notice" id="wa-draft-save-error" role="status" hidden></p>
+            </form>
+            <details class="wa-thread-extra" id="wa-note-tools"><summary>Internal note</summary>
+            <div class="wa-whisper-note" id="wa-whisper-box" hidden>
+              <div class="wa-reply-row">
+                <label class="flabel nomargin" for="wa-whisper-input">Internal team note</label>
+                <span class="meta-text" id="wa-whisper-scope">Internal note · never sent to the customer</span>
               </div>
-              <div class="row">
-                <button type="button" class="btn" id="wa-sr-save-btn">Save snippet</button>
-                <button type="button" class="plain" id="wa-sr-cancel-btn">Cancel</button>
+              <textarea id="wa-whisper-input" rows="2" placeholder="Leave a handoff note for your team…" aria-describedby="wa-whisper-scope wa-whisper-status"></textarea>
+              <div class="wa-reply-row">
+                <p class="meta-text nomargin" id="wa-whisper-status" role="status" hidden></p>
+                <button type="button" class="btn small" id="wa-whisper-add-btn">Add note</button>
               </div>
             </div>
-            <div id="wa-sr-list" class="list"></div>
+            </details>
+            <details class="wa-thread-extra" id="wa-reply-tools"><summary>Saved replies</summary>
+            <div class="wa-saved-replies" id="wa-saved-replies" hidden>
+              <div class="wa-reply-row">
+                <div><strong>Saved replies</strong> <span class="meta-text" id="wa-sr-count"></span></div>
+                <div class="row">
+                  <button type="button" class="plain" id="wa-sr-restore-btn" hidden>Restore defaults</button>
+                  <button type="button" class="ghost small" id="wa-sr-toggle-btn" aria-expanded="false" aria-controls="wa-sr-add-box">New snippet</button>
+                </div>
+              </div>
+              <div id="wa-sr-add-box" hidden>
+                <div class="mod-form-grid">
+                  <div>
+                    <label class="flabel" for="wa-sr-title">Snippet title</label>
+                    <input id="wa-sr-title" placeholder="Pricing follow-up" autocomplete="off">
+                  </div>
+                  <div>
+                    <label class="flabel" for="wa-sr-tpl">Meta template name (optional)</label>
+                    <input id="wa-sr-tpl" placeholder="follow_up_check_in" autocomplete="off" spellcheck="false">
+                  </div>
+                </div>
+                <div class="field mt3">
+                  <label class="flabel" for="wa-sr-body">Reply text</label>
+                  <textarea id="wa-sr-body" rows="2" placeholder="Write the message you'll reuse"></textarea>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn" id="wa-sr-save-btn">Save snippet</button>
+                  <button type="button" class="plain" id="wa-sr-cancel-btn">Cancel</button>
+                </div>
+              </div>
+              <div id="wa-sr-list" class="list"></div>
+            </div>
+            </details>
           </div>
-          </details>
         </section>
       </div>
     </section>
@@ -1335,8 +1353,52 @@
     }
   }
 
+  const composerDock = $("wa-composer-dock"), composerTabs = $("wa-composer-tabs"), threadAva = $("wa-thread-ava");
+  function initialsFor(labelText) {
+    const parts = String(labelText || "WA").trim().split(/\s+/).filter(Boolean);
+    return (parts.length >= 2 ? parts[0][0] + parts[1][0] : (parts[0] || "WA").slice(0, 2)).toUpperCase();
+  }
+  function setComposerMode(mode) {
+    const m = ["reply", "note", "saved"].includes(mode) ? mode : "reply";
+    if (composerDock) composerDock.dataset.waComposerMode = m;
+    if (composerTabs) {
+      for (const b of composerTabs.querySelectorAll("[data-wa-cmode]")) {
+        b.setAttribute("aria-selected", String(b.dataset.waCmode === m));
+      }
+    }
+    const noteDet = $("wa-note-tools"), replyDet = $("wa-reply-tools");
+    if (noteDet) noteDet.open = m === "note";
+    if (replyDet) replyDet.open = m === "saved";
+    if (m === "note") $("wa-whisper-input")?.focus();
+    else if (m === "reply" && selected) $("wa-reply-text")?.focus();
+  }
+  composerTabs?.addEventListener("click", e => {
+    const b = e.target instanceof Element ? e.target.closest("[data-wa-cmode]") : null;
+    if (b) setComposerMode(b.dataset.waCmode);
+  });
+  function syncWaThreadAttr() {
+    const isOpen = reader.dataset.threadView === "open";
+    if (page) page.dataset.waThreadOpen = String(isOpen);
+  }
+  $("wa-reply-text")?.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      const sendBtnEl = $("wa-reply-send-btn");
+      if (sendBtnEl && !sendBtnEl.disabled) {
+        e.preventDefault();
+        $("wa-reply-form")?.requestSubmit();
+      }
+    }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !document.querySelector("dialog[open]") && page?.classList.contains("active") && reader.dataset.threadView === "open") {
+      delete reader.dataset.threadView;
+      syncWaThreadAttr();
+    }
+  });
   function resetThread(message = "Select a conversation") {
     delete reader.dataset.threadView;
+    syncWaThreadAttr();
+    setComposerMode("reply");
     for (const id of ["wa-thread-more", "wa-note-tools", "wa-reply-tools"]) $(id).open = false;
     threadEpoch++;
     loadedThread = null;
@@ -1345,6 +1407,7 @@
     activeMeta = { assignee: "", humanTakeover: false, resolved: false };
     thread.replaceChildren();
     title.textContent = "Conversation";
+    if (threadAva) threadAva.textContent = "WA";
     threadState.textContent = message;
     whisperInput.value = "";
     setNoteStatus();
@@ -1435,16 +1498,17 @@
       }
 
       const m = entry.data;
-      const item = node("li", null, m.direction === "outbound" ? "wa-msg-out" : "");
+      const item = node("li", null, m.direction === "outbound" ? "wa-msg-out" : "wa-msg-in");
       const sender = m.direction === "outbound" ? "Your team" : "Customer";
       const tplLabel = m.templateName ? "Template: " + m.templateName : "";
       const receiptLabel = receipts[m.status] || m.status;
-      item.append(node("p", [sender, tplLabel, date(m.timestamp), receiptLabel].filter(Boolean).join(" · "), "wa-inbox-message-meta"));
       if (m.kind && m.kind !== "text") item.append(node("p", (kinds[m.kind] || "Attachment") + " · Can't preview here"));
-      if (typeof m.body === "string" && m.body) item.append(node("p", m.body));
+      if (typeof m.body === "string" && m.body) item.append(node("p", m.body, "wa-msg-body"));
+      item.append(node("p", [sender, tplLabel, date(m.timestamp), receiptLabel].filter(Boolean).join(" · "), "wa-inbox-message-meta"));
       parts.append(item);
     }
     thread.append(parts);
+    thread.scrollTop = thread.scrollHeight;
   }
 
   function renderConversationList() {
@@ -1475,24 +1539,36 @@
 
     const parts = document.createDocumentFragment();
     for (const row of visible) {
-      const item = node("li"), button = node("button", null, "ghost");
+      const item = node("li"), button = node("button", null, "ghost wa-conv-row");
       button.type = "button";
       button.dataset.conversation = row.id;
-      button.append(node("strong", name(row)));
-      if (isRowResolved(row)) button.append(node("span", "Resolved", "meta-text"));
-      if (row.assignee) button.append(node("span", "Assigned: " + row.assignee +
-        (row.assigneeState === "inactive" ? " (inactive)" : ""), "meta-text"));
-      if (row.humanTakeover) button.append(localMode
-        ? node("span", "Takeover", "meta-text")
-        : node("span", "Human takeover", "meta-text"));
-      const csw = computeCsw(row);
-      if (csw.state === "closed" && csw.shortLabel) button.append(node("span", csw.shortLabel, "meta-text"));
+      const display = name(row);
       const n = Number(row.unreadCount);
-      if (!isRowResolved(row) && Number.isSafeInteger(n) && n > 0) button.append(node("span", n + " unread", "meta-text"));
-      const noteCount = localMode ? getWhisperNotes(row).length : 0;
-      if (noteCount > 0) button.append(node("span", noteCount + (noteCount === 1 ? " note" : " notes"), "meta-text"));
+      const unread = !isRowResolved(row) && Number.isSafeInteger(n) && n > 0;
+      if (unread) button.classList.add("unread");
+      button.append(node("span", initialsFor(display), "wa-row-ava"));
+      const main = node("span", null, "wa-row-main");
+      const top = node("span", null, "wa-row-top");
+      top.append(node("strong", display));
       const when = date(row.lastMessageAt);
-      if (when) button.append(node("span", when, "meta-text"));
+      if (when) top.append(node("span", when, "wa-row-when"));
+      main.append(top);
+      const lastMsg = Array.isArray(row.messages) && row.messages.length ? row.messages[row.messages.length - 1] : null;
+      if (lastMsg && typeof lastMsg.body === "string" && lastMsg.body.trim()) {
+        main.append(node("span", (lastMsg.direction === "outbound" ? "You: " : "") + lastMsg.body.trim(), "wa-row-preview"));
+      }
+      const chips = node("span", null, "wa-row-chips");
+      if (unread) chips.append(node("span", n + " unread", "wa-chip-pill unread"));
+      if (isRowResolved(row)) chips.append(node("span", "Resolved", "wa-chip-pill ok"));
+      if (row.assignee) chips.append(node("span", "Assigned: " + row.assignee +
+        (row.assigneeState === "inactive" ? " (inactive)" : ""), "wa-chip-pill"));
+      if (row.humanTakeover) chips.append(node("span", localMode ? "Takeover" : "Human takeover", "wa-chip-pill warn"));
+      const csw = computeCsw(row);
+      if (csw.state === "closed" && csw.shortLabel) chips.append(node("span", csw.shortLabel, "wa-chip-pill danger"));
+      const noteCount = localMode ? getWhisperNotes(row).length : 0;
+      if (noteCount > 0) chips.append(node("span", noteCount + (noteCount === 1 ? " note" : " notes"), "wa-chip-pill"));
+      if (chips.childNodes.length) main.append(chips);
+      button.append(main);
       button.addEventListener("click", () => showThread(row, true));
       item.append(button);
       parts.append(item);
@@ -1504,6 +1580,7 @@
 
   $("wa-back-to-list").addEventListener("click", () => {
     delete reader.dataset.threadView;
+    syncWaThreadAttr();
     const previousRow = [...list.querySelectorAll("button[data-conversation]")]
       .find(button => button.dataset.conversation === selected);
     (previousRow || searchInput).focus();
@@ -1527,13 +1604,18 @@
     }
     if (focus && !switched && !reader.dataset.threadView && (localMode || loadedThread)) {
       reader.dataset.threadView = "open";
+      syncWaThreadAttr();
       title.focus({ preventScroll: true });
       title.scrollIntoView({ block: "nearest" });
       return; // Preserve the in-place composer instead of reloading it.
     }
-    if (focus) reader.dataset.threadView = "open";
+    if (focus) {
+      reader.dataset.threadView = "open";
+      syncWaThreadAttr();
+    }
     selected = row.id;
     if (switched) {
+      setComposerMode("reply");
       for (const id of ["wa-thread-more", "wa-note-tools", "wa-reply-tools"]) $(id).open = false;
       tplSel.value = "";
       whisperInput.value = "";
@@ -1543,6 +1625,7 @@
     }
     mark();
     title.textContent = name(row);
+    if (threadAva) threadAva.textContent = initialsFor(name(row));
     if (focus) { title.focus({ preventScroll: true }); title.scrollIntoView({ block: "nearest" }); }
     const resolved = isRowResolved(row);
     if (localMode) {
@@ -2301,6 +2384,7 @@
         tplSel.value = item.templateName;
       }
       paintReplyGuard();
+      setComposerMode("reply");
       replyText.focus();
       notify("Inserted " + item.title);
       return;
