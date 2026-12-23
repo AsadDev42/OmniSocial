@@ -23,7 +23,9 @@ const { registerOAuthProvider } = require('./oauth-provider');
 const { registerPublicApiV1 } = require('./public-api-v1');
 const { createRssFeed, listRssFeeds, updateRssFeed, deleteRssFeed, pollFeedById } = require('./rss-poller');
 const { createWebhook, listWebhooks, updateWebhook, deleteWebhook, testWebhook, listWebhookDeliveries } = require('./webhooks-dispatcher');
-const { createShortLink, listShortLinks, deleteShortLink, getShortLinkStats, recordClickAndResolve } = require('./shortlinks');
+const { createShortLink, listShortLinks, updateShortLink, deleteShortLink, restoreShortLink, getShortLinkStats, recordClickAndResolve } = require('./shortlinks');
+const { isReader, createPressGuard, sendGone } = require('./link-clicks');
+const { findFeed } = require('./feed-finder');
 const { createMediaStorageDriver } = require('./media-storage');
 const { createMediaRouter } = require('./media-routes');
 const { createOAuthChannelsRouter } = require('./channels/oauth-routes');
@@ -1191,6 +1193,7 @@ function createApp(db, options = {}) {
         [/^\/api\/api-keys$/, ['GET', 'POST']],
         [/^\/api\/api-keys\/[^/]+$/, ['DELETE']],
         [/^\/api\/rss-feeds$/, ['GET', 'POST']],
+        [/^\/api\/rss-feeds\/check$/, ['POST']],
         [/^\/api\/rss-feeds\/[^/]+$/, ['PATCH', 'DELETE']],
         [/^\/api\/rss-feeds\/[^/]+\/poll$/, ['POST']],
         [/^\/api\/webhooks$/, ['GET', 'POST']],
@@ -1198,7 +1201,8 @@ function createApp(db, options = {}) {
         [/^\/api\/webhooks\/[^/]+\/test$/, ['POST']],
         [/^\/api\/webhooks\/[^/]+\/deliveries$/, ['GET']],
         [/^\/api\/short-links$/, ['GET', 'POST']],
-        [/^\/api\/short-links\/[^/]+$/, ['DELETE']],
+        [/^\/api\/short-links\/[^/]+$/, ['PATCH', 'DELETE']],
+        [/^\/api\/short-links\/[^/]+\/restore$/, ['POST']],
         [/^\/api\/short-links\/[^/]+\/stats$/, ['GET']],
         [/^\/r\/[^/]+$/, ['GET']],
         [/^\/api\/trust\/agents$/, ['GET', 'POST']],
@@ -5724,6 +5728,7 @@ function createApp(db, options = {}) {
         template: b.template,
         targetStatus: b.target_status || 'draft',
         pollIntervalMinutes: b.poll_interval_minutes !== undefined ? Number(b.poll_interval_minutes) : 60,
+        maxItems: b.max_items !== undefined ? b.max_items : 10,
         enabled: b.enabled !== false,
       });
       res.status(201).json({ ok: true, feed });
@@ -5731,6 +5736,18 @@ function createApp(db, options = {}) {
       res.status(400).json({ error: err.message });
     }
   });
+
+  // Looks at a website and says which feed it has. Nothing is saved.
+  app.post('/api/rss-feeds/check', requireAuth, rateLimit('feed-check', 30, 60000, (req) => `u${req.userId}`), asyncRoute(async (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    try {
+      res.json({ ok: true, feed: await findFeed(req.body.url, { fetchImpl: options.fetchImpl, lookupImpl: options.lookupImpl }) });
+    } catch (err) {
+      if (!err.plain) throw err;
+      res.status(400).json({ error: err.message });
+    }
+  }));
 
   app.patch('/api/rss-feeds/:id', requireAuth, (req, res) => {
     const row = db.prepare('SELECT id, workspace_id FROM rss_feeds WHERE id = ?').get(req.params.id);
@@ -5883,6 +5900,22 @@ function createApp(db, options = {}) {
     res.json({ ok: true, workspace_id: ctx.ws.id, ...data });
   });
 
+  // A link can only be joined to a post the person can see in this workspace.
+  const linkPost = (id, wsId, userId) => {
+    if (id === null || id === undefined) return null;
+    if (Number.isInteger(id) && db.prepare('SELECT 1 FROM posts WHERE id = ? AND (workspace_id = ? OR (workspace_id IS NULL AND user_id = ?))').get(id, wsId, userId)) return id;
+    throw Object.assign(new Error('Post not found.'), { status: 404 });
+  };
+  // Answers with an error itself when the link is not there or the role is too low.
+  const linkFor = (req, res, { minRole = 'editor', deleted = false } = {}) => {
+    const row = db.prepare(`SELECT id, workspace_id FROM short_links WHERE id = ? AND deleted_at IS ${deleted ? 'NOT ' : ''}NULL`).get(req.params.id);
+    const role = row && memberRole(db, row.workspace_id, req.userId);
+    if (!row) res.status(404).json({ error: 'Shortlink not found.' });
+    else if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP[minRole]) res.status(403).json({ error: minRole === 'viewer' ? 'Workspace membership required.' : 'Editor, admin, or owner permission required.' });
+    else return row;
+    return null;
+  };
+
   app.post('/api/short-links', requireAuth, asyncRoute(async (req, res) => {
     const ctx = resolveWorkspaceFor(req, res, 'editor');
     if (!ctx) return;
@@ -5890,9 +5923,11 @@ function createApp(db, options = {}) {
     try {
       const shortLink = await createShortLink(db, {
         workspaceId: ctx.ws.id,
-        postId: Number.isInteger(b.post_id) ? b.post_id : null,
+        postId: linkPost(b.post_id, ctx.ws.id, req.userId),
         targetUrl: b.target_url,
         slug: b.slug || null,
+        name: b.name,
+        contactId: b.contact_id,
         provider: b.provider || 'local',
         providerApiKey: b.provider_api_key || null,
         domain: b.domain || null,
@@ -5906,35 +5941,57 @@ function createApp(db, options = {}) {
     }
   }));
 
-  app.delete('/api/short-links/:id', requireAuth, (req, res) => {
-    const row = db.prepare('SELECT id, workspace_id FROM short_links WHERE id = ?').get(req.params.id);
-    if (!row) return res.status(404).json({ error: 'Shortlink not found.' });
-    const role = memberRole(db, row.workspace_id, req.userId);
-    if (!role || ROLE_RANK_APP[role] < ROLE_RANK_APP.editor) {
-      return res.status(403).json({ error: 'Editor, admin, or owner permission required.' });
+  app.patch('/api/short-links/:id', requireAuth, (req, res) => {
+    const row = linkFor(req, res);
+    if (!row) return;
+    const b = isPlainObject(req.body) ? req.body : {};
+    if (Object.keys(b).some((k) => !['name', 'target_url', 'slug', 'post_id', 'contact_id'].includes(k))) {
+      return res.status(400).json({ error: 'The request contains an unknown field.' });
     }
+    try {
+      if (Object.hasOwn(b, 'post_id')) linkPost(b.post_id, row.workspace_id, req.userId);
+      res.json({ ok: true, short_link: updateShortLink(db, row.id, b, { baseOrigin: baseOriginOf(req) }) });
+    } catch (err) {
+      res.status(err.status || 400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/short-links/:id', requireAuth, (req, res) => {
+    const row = linkFor(req, res);
+    if (!row) return;
     deleteShortLink(db, row.id);
     res.json({ ok: true, deleted: true, id: row.id });
   });
 
+  app.post('/api/short-links/:id/restore', requireAuth, (req, res) => {
+    const row = linkFor(req, res, { deleted: true });
+    if (!row) return;
+    const link = restoreShortLink(db, row.id, { baseOrigin: baseOriginOf(req) });
+    if (!link) return res.status(404).json({ error: 'Shortlink not found.' });
+    res.json({ ok: true, short_link: link });
+  });
+
   app.get('/api/short-links/:id/stats', requireAuth, (req, res) => {
-    const row = db.prepare('SELECT id, workspace_id FROM short_links WHERE id = ?').get(req.params.id);
-    if (!row) return res.status(404).json({ error: 'Shortlink not found.' });
-    const role = memberRole(db, row.workspace_id, req.userId);
-    if (!role) return res.status(403).json({ error: 'Workspace membership required.' });
-    const stats = getShortLinkStats(db, row.id, { baseOrigin: baseOriginOf(req) });
+    const row = linkFor(req, res, { minRole: 'viewer' });
+    if (!row) return;
+    const stats = getShortLinkStats(db, row.id, { baseOrigin: baseOriginOf(req), days: req.query.days, offsetMinutes: req.query.offset });
     res.json({ ok: true, ...stats });
   });
 
+  // The target comes from the database only, never from the request.
+  const isPress = createPressGuard();
   app.get('/r/:slug', (req, res) => {
+    const agent = req.headers['user-agent'] || '';
     const resolved = recordClickAndResolve(db, req.params.slug, {
       referrer: req.headers.referer || req.headers.referrer || '',
-      userAgent: req.headers['user-agent'] || '',
+      userAgent: agent,
       country: req.headers['cf-ipcountry'] || req.headers['x-country-code'] || '',
+      count: (link) => !isReader(req.headers, req.method) && isPress({ ip: req.ip, agent, link }),
     });
-    if (!resolved) return res.status(404).json({ error: 'Shortlink not found.' });
+    if (!resolved) return sendGone(req, res);
     res.set('Cache-Control', 'no-store');
     res.set('Referrer-Policy', 'no-referrer');
+    res.set('X-Robots-Tag', 'noindex');
     return res.redirect(302, resolved.target_url);
   });
 

@@ -784,7 +784,7 @@ function queryTopPosts(db, workspaceId, {
        LEFT JOIN (
          SELECT post_id, COUNT(*) AS link_count, SUM(clicks_count) AS sl_clicks
          FROM short_links
-         WHERE workspace_id = ? AND post_id IS NOT NULL
+         WHERE workspace_id = ? AND post_id IS NOT NULL AND deleted_at IS NULL
          GROUP BY post_id
        ) sl ON sl.post_id = m.post_id
        WHERE ${where.join(' AND ')}
@@ -1703,7 +1703,7 @@ function getPostAnalytics(db, workspaceId, postId, {
     ? db.prepare(
       `SELECT id, slug, target_url, provider, external_short_url, clicks_count, created_at
        FROM short_links
-       WHERE workspace_id = ? AND post_id = ?
+       WHERE workspace_id = ? AND post_id = ? AND deleted_at IS NULL
        ORDER BY clicks_count DESC, created_at DESC`
     ).all(workspaceId, cleanPostId)
     : [];

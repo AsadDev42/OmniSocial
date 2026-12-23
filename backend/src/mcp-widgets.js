@@ -211,7 +211,7 @@ function renderAnalyticsWidget({ db, userId }) {
     links = db.prepare(
       `SELECT slug, target_url, provider, clicks_count
        FROM short_links
-       WHERE workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active')
+       WHERE deleted_at IS NULL AND workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active')
        ORDER BY clicks_count DESC, id DESC LIMIT 10`
     ).all(userId);
   } catch { /* pre-v33 */ }

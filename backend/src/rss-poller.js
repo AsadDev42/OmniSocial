@@ -16,6 +16,7 @@ const MAX_ITEMS_PER_POLL = 10;
 const MAX_FEEDS_PER_WORKSPACE = 50;
 const ALLOWED_MODES = Object.freeze(['template', 'ai_rewrite']);
 const ALLOWED_TARGET_STATUSES = Object.freeze(['draft', 'review']);
+const SAME_MARK = 'omni:='; // the second mark of an article: its title and address
 const DEFAULT_TEMPLATE = '{{title}}\n\n{{summary}}\n\n{{link}}';
 
 function makeId(prefix) {
@@ -216,16 +217,24 @@ function hydrateFeed(row, db = null) {
     target_status: row.target_status || 'draft',
     poll_interval_minutes: Number(row.poll_interval_minutes || 60),
     enabled: Boolean(row.enabled),
+    max_items: Number(row.max_items || MAX_ITEMS_PER_POLL),
     last_polled_at: row.last_polled_at || null,
     last_error: row.last_error || '',
     created_at: row.created_at,
   };
   if (db) {
     try {
-      out.seen_count = db.prepare('SELECT COUNT(*) AS n FROM rss_seen_items WHERE feed_id = ?').get(row.id).n;
+      out.seen_count = db.prepare('SELECT COUNT(*) AS n FROM rss_seen_items WHERE feed_id = ? AND substr(item_guid, 1, 6) != ?').get(row.id, SAME_MARK).n;
     } catch { out.seen_count = 0; }
   }
   return out;
+}
+
+function checkMaxItems(n) {
+  if (!Number.isInteger(n) || n < 1 || n > MAX_ITEMS_PER_POLL) {
+    throw new Error(`max_items must be an integer between 1 and ${MAX_ITEMS_PER_POLL}.`);
+  }
+  return n;
 }
 
 function createRssFeed(db, {
@@ -238,6 +247,7 @@ function createRssFeed(db, {
   template = DEFAULT_TEMPLATE,
   targetStatus = 'draft',
   pollIntervalMinutes = 60,
+  maxItems = MAX_ITEMS_PER_POLL,
   enabled = true,
 }) {
   const cleanName = typeof name === 'string' ? name.trim() : '';
@@ -260,6 +270,7 @@ function createRssFeed(db, {
   const interval = Number.isInteger(pollIntervalMinutes) && pollIntervalMinutes >= 15 && pollIntervalMinutes <= 1440
     ? pollIntervalMinutes
     : 60;
+  const perCheck = checkMaxItems(maxItems);
   const count = db.prepare('SELECT COUNT(*) AS n FROM rss_feeds WHERE workspace_id = ?').get(workspaceId).n;
   if (count >= MAX_FEEDS_PER_WORKSPACE) {
     throw new Error(`Maximum of ${MAX_FEEDS_PER_WORKSPACE} RSS feeds reached for this workspace.`);
@@ -269,11 +280,11 @@ function createRssFeed(db, {
   db.prepare(
     `INSERT INTO rss_feeds (
        id, workspace_id, user_id, name, url, channel_keys_json, mode, template,
-       target_status, poll_interval_minutes, enabled, last_polled_at, last_error, created_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '', ?)`
+       target_status, poll_interval_minutes, enabled, last_polled_at, last_error, created_at, max_items
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '', ?, ?)`
   ).run(
     id, workspaceId, userId, cleanName, urlCheck.url, JSON.stringify(cleanChannels),
-    mode, cleanTpl, targetStatus, interval, enabled ? 1 : 0, nowIso
+    mode, cleanTpl, targetStatus, interval, enabled ? 1 : 0, nowIso, perCheck
   );
   return hydrateFeed(db.prepare('SELECT * FROM rss_feeds WHERE id = ?').get(id), db);
 }
@@ -302,6 +313,8 @@ function updateRssFeed(db, id, patch = {}) {
     if (!urlCheck.ok) throw new Error(urlCheck.error);
     updates.push('url = ?');
     params.push(urlCheck.url);
+    // Another feed starts like a new one: its newest articles, not its whole past.
+    if (urlCheck.url !== existing.url) updates.push("last_polled_at = NULL, last_error = ''");
   }
   if (Object.hasOwn(patch, 'channel_keys')) {
     const cleanChannels = normalizeChannelKeys(patch.channel_keys);
@@ -334,6 +347,10 @@ function updateRssFeed(db, id, patch = {}) {
     }
     updates.push('poll_interval_minutes = ?');
     params.push(patch.poll_interval_minutes);
+  }
+  if (Object.hasOwn(patch, 'max_items')) {
+    updates.push('max_items = ?');
+    params.push(checkMaxItems(patch.max_items));
   }
   if (Object.hasOwn(patch, 'enabled')) {
     if (typeof patch.enabled !== 'boolean') throw new Error('enabled must be a boolean.');
@@ -408,7 +425,8 @@ async function pollFeedById(db, feedId, opts = {}) {
   const feed = hydrateFeed(row, db);
   const nowDate = opts.now instanceof Date ? opts.now : new Date();
   const nowIso = nowDate.toISOString();
-  const maxItems = Number.isInteger(opts.maxItems) ? Math.min(25, Math.max(1, opts.maxItems)) : MAX_ITEMS_PER_POLL;
+  const maxItems = Math.min(feed.max_items, Number.isInteger(opts.maxItems) ? Math.max(1, opts.maxItems) : MAX_ITEMS_PER_POLL);
+  const firstCheck = !row.last_polled_at || !db.prepare('SELECT 1 FROM rss_seen_items WHERE feed_id = ? LIMIT 1').get(feed.id);
 
   let parsed;
   try {
@@ -448,14 +466,23 @@ async function pollFeedById(db, feedId, opts = {}) {
   const postCountRow = db.prepare('SELECT COUNT(*) AS n FROM posts WHERE workspace_id = ?').get(feed.workspace_id);
   let currentWorkspacePosts = Number(postCountRow ? postCountRow.n : 0);
 
-  for (const item of parsed.items.slice(0, maxItems)) {
-    if (checkSeen.get(feed.id, item.guid)) {
+  let noRoom = false;
+  for (const item of parsed.items) {
+    const same = `${SAME_MARK}${crypto.createHash('sha256').update(`${item.title}|${item.link}`).digest('hex').slice(0, 32)}`;
+    if (checkSeen.get(feed.id, item.guid) || (item.link && item.title && checkSeen.get(feed.id, same))) {
       skipped += 1;
       continue;
     }
-    if (currentWorkspacePosts + channels.length > 5000) {
-      skipped += 1;
+    if (imported >= maxItems) {
+      // The first check takes the newest articles and leaves the old ones alone for good.
+      // Later, what does not fit into one check waits for the next.
+      if (!firstCheck) break;
+      markSeen.run(feed.id, item.guid, null, nowIso);
       continue;
+    }
+    if (currentWorkspacePosts + channels.length > 5000) {
+      noRoom = true;
+      break;
     }
     const baseText = renderRssTemplate(feed.template, item, feed.name);
     if (!baseText) {
@@ -501,6 +528,7 @@ async function pollFeedById(db, feedId, opts = {}) {
     }
 
     markSeen.run(feed.id, item.guid, firstPostId, nowIso);
+    markSeen.run(feed.id, same, null, nowIso);
     imported += 1;
 
     enqueueWebhookEvent(db, {
@@ -520,8 +548,9 @@ async function pollFeedById(db, feedId, opts = {}) {
     });
   }
 
+  const problem = noRoom ? 'This workspace has 5,000 posts, which is the limit. Delete some old ones first.' : '';
   db.prepare('UPDATE rss_feeds SET last_polled_at = ?, last_error = ? WHERE id = ?')
-    .run(nowIso, '', feed.id);
+    .run(nowIso, problem, feed.id);
 
   return {
     ok: true,
@@ -531,7 +560,7 @@ async function pollFeedById(db, feedId, opts = {}) {
     imported,
     skipped,
     created_post_ids: createdPostIds,
-    error: '',
+    error: problem,
   };
 }
 
@@ -564,6 +593,7 @@ module.exports = {
   renderRssTemplate,
   validateRssUrl,
   normalizeChannelKeys,
+  fetchFeedXmlSafe,
   createRssFeed,
   listRssFeeds,
   updateRssFeed,

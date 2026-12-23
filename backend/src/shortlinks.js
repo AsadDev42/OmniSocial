@@ -11,6 +11,9 @@ const SHORTLINK_PROVIDERS = Object.freeze(['local', 'dub', 'shortio', 'kutt', 'l
 const RESERVED_SLUGS = new Set(['api', 'admin', 'health', 'oauth', 'mcp', 'share', 'login', 'register', 'r']);
 const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const MAX_LINKS_PER_WORKSPACE = 5000;
+const MAX_ROWS_PER_WORKSPACE = 25000; // with the endings of deleted links, which stay reserved
+const KEEP_DELETED_DAYS = 30;
+const MAX_NAME = 120;
 
 function makeId(prefix) {
   return `${prefix}_${crypto.randomBytes(9).toString('hex')}`;
@@ -59,6 +62,37 @@ function validateSlug(rawSlug) {
     return { ok: false, error: `slug "${s}" is reserved.` };
   }
   return { ok: true, slug: s };
+}
+
+function cleanName(raw) {
+  if (raw === undefined || raw === null) return '';
+  if (typeof raw !== 'string') throw new Error('name must be a string.');
+  return [...raw.replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, MAX_NAME).join('');
+}
+
+// Only the id the browser gave this contact. A name, a number or an email never comes here.
+function cleanContactId(raw) {
+  if (raw === undefined || raw === null || raw === '') return '';
+  if (typeof raw !== 'string' && typeof raw !== 'number') throw new Error('contact_id must be a contact id.');
+  const id = String(raw).trim();
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error('contact_id must be a contact id.');
+  return id;
+}
+
+// A short address that opens another short address of this server could go round in circles.
+function checkTarget(targetUrl, baseOrigin) {
+  const check = validateTargetUrl(targetUrl);
+  if (!check.ok) throw new Error(check.error);
+  const u = new URL(check.url);
+  if (baseOrigin && /^\/r\//.test(u.pathname) && u.host === new URL(baseOrigin).host) {
+    throw new Error('This address is already a short link.');
+  }
+  return check.url;
+}
+
+// Two endings that differ only in capital letters would be mixed up by everyone who types them.
+function findSlug(db, slug) {
+  return db.prepare('SELECT id, workspace_id, slug, deleted_at FROM short_links WHERE slug = ? COLLATE NOCASE LIMIT 1').get(slug);
 }
 
 function hashUserAgent(userAgent, dateStr = new Date().toISOString().slice(0, 10)) {
@@ -155,7 +189,34 @@ function hydrateShortLink(row, baseOrigin = '') {
     external_short_url: row.external_short_url || null,
     clicks_count: Number(row.clicks_count || 0),
     created_at: row.created_at,
+    name: row.name || '',
+    contact_id: row.contact_id || '',
+    last_clicked_at: row.last_clicked_at || null,
   };
+}
+
+// The ending of a deleted link may be used again by the workspace it belonged to, and by nobody else:
+// posts and messages that still carry it must not start to open a stranger's page.
+function freeOwnSlug(db, slug, workspaceId, ownId = '') {
+  const row = findSlug(db, slug);
+  if (!row || row.id === ownId) return;
+  if (row.deleted_at && row.workspace_id === workspaceId) {
+    db.prepare('DELETE FROM short_links WHERE id = ?').run(row.id);
+    return;
+  }
+  const err = new Error(`Shortlink slug "${slug}" is already taken.`);
+  err.status = 409;
+  throw err;
+}
+
+// After 30 days nothing is left of a deleted link but its ending.
+function tidyDeleted(db, workspaceId, now = new Date()) {
+  const old = new Date(now.getTime() - KEEP_DELETED_DAYS * 86400000).toISOString();
+  const rows = db.prepare("SELECT id FROM short_links WHERE workspace_id = ? AND deleted_at < ? AND target_url != ''").all(workspaceId, old);
+  for (const { id } of rows) {
+    db.prepare('DELETE FROM short_link_clicks WHERE short_link_id = ?').run(id);
+    db.prepare("UPDATE short_links SET target_url = '', name = '', contact_id = '', post_id = NULL, external_short_url = NULL, clicks_count = 0 WHERE id = ?").run(id);
+  }
 }
 
 async function createShortLink(db, {
@@ -167,11 +228,14 @@ async function createShortLink(db, {
   providerApiKey = null,
   domain = null,
   baseOrigin = '',
+  name = '',
+  contactId = '',
   fetchImpl,
   lookupImpl,
 }) {
-  const urlCheck = validateTargetUrl(targetUrl);
-  if (!urlCheck.ok) throw new Error(urlCheck.error);
+  const urlCheck = { url: checkTarget(targetUrl, baseOrigin) };
+  const linkName = cleanName(name);
+  const linkContact = cleanContactId(contactId);
   const cleanProvider = typeof provider === 'string' ? provider.trim().toLowerCase() : 'local';
   if (!SHORTLINK_PROVIDERS.includes(cleanProvider)) {
     throw new Error(`provider must be one of: ${SHORTLINK_PROVIDERS.join(', ')}`);
@@ -179,8 +243,9 @@ async function createShortLink(db, {
   const slugCheck = validateSlug(slug);
   if (!slugCheck.ok) throw new Error(slugCheck.error);
 
-  const count = db.prepare('SELECT COUNT(*) AS n FROM short_links WHERE workspace_id = ?').get(workspaceId).n;
-  if (count >= MAX_LINKS_PER_WORKSPACE) {
+  tidyDeleted(db, workspaceId);
+  const count = db.prepare('SELECT COUNT(*) AS n, COUNT(deleted_at) AS gone FROM short_links WHERE workspace_id = ?').get(workspaceId);
+  if (count.n - count.gone >= MAX_LINKS_PER_WORKSPACE || count.n >= MAX_ROWS_PER_WORKSPACE) {
     throw new Error(`Maximum of ${MAX_LINKS_PER_WORKSPACE} short links reached for this workspace.`);
   }
 
@@ -194,10 +259,8 @@ async function createShortLink(db, {
       }
     }
     if (!finalSlug) finalSlug = generateSlug(10);
-  } else if (db.prepare('SELECT 1 FROM short_links WHERE slug = ?').get(finalSlug)) {
-    const err = new Error(`Shortlink slug "${finalSlug}" is already taken.`);
-    err.status = 409;
-    throw err;
+  } else {
+    freeOwnSlug(db, finalSlug, workspaceId);
   }
 
   let externalShortUrl = null;
@@ -220,9 +283,9 @@ async function createShortLink(db, {
   db.prepare(
     `INSERT INTO short_links (
        id, workspace_id, post_id, slug, target_url, provider,
-       external_short_url, clicks_count, created_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`
-  ).run(id, workspaceId, cleanPostId, finalSlug, urlCheck.url, cleanProvider, externalShortUrl, nowIso);
+       external_short_url, clicks_count, created_at, name, contact_id
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`
+  ).run(id, workspaceId, cleanPostId, finalSlug, urlCheck.url, cleanProvider, externalShortUrl, nowIso, linkName, linkContact);
 
   const row = db.prepare('SELECT * FROM short_links WHERE id = ?').get(id);
   return hydrateShortLink(row, baseOrigin);
@@ -231,9 +294,9 @@ async function createShortLink(db, {
 function listShortLinks(db, workspaceId, { baseOrigin = '', limit = 100, offset = 0 } = {}) {
   const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
   const safeOffset = Math.max(0, Number(offset) || 0);
-  const total = db.prepare('SELECT COUNT(*) AS n FROM short_links WHERE workspace_id = ?').get(workspaceId).n;
+  const total = db.prepare('SELECT COUNT(*) AS n FROM short_links WHERE workspace_id = ? AND deleted_at IS NULL').get(workspaceId).n;
   const rows = db.prepare(
-    `SELECT * FROM short_links WHERE workspace_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
+    `SELECT * FROM short_links WHERE workspace_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
   ).all(workspaceId, safeLimit, safeOffset);
   return {
     short_links: rows.map((r) => hydrateShortLink(r, baseOrigin)),
@@ -241,51 +304,93 @@ function listShortLinks(db, workspaceId, { baseOrigin = '', limit = 100, offset 
   };
 }
 
-function deleteShortLink(db, id) {
-  const res = db.prepare('DELETE FROM short_links WHERE id = ?').run(id);
-  return res.changes > 0;
+function updateShortLink(db, id, patch = {}, { baseOrigin = '' } = {}) {
+  const row = db.prepare('SELECT * FROM short_links WHERE id = ? AND deleted_at IS NULL').get(id);
+  if (!row) return null;
+  const set = {};
+  if (Object.hasOwn(patch, 'name')) set.name = cleanName(patch.name);
+  if (Object.hasOwn(patch, 'contact_id')) set.contact_id = cleanContactId(patch.contact_id);
+  if (Object.hasOwn(patch, 'post_id')) set.post_id = Number.isInteger(patch.post_id) && patch.post_id > 0 ? patch.post_id : null;
+  if (Object.hasOwn(patch, 'target_url')) {
+    if (row.provider !== 'local') throw new Error('The target of this link is kept by the other service. Change it there.');
+    set.target_url = checkTarget(patch.target_url, baseOrigin);
+  }
+  if (Object.hasOwn(patch, 'slug') && patch.slug !== row.slug) {
+    const check = validateSlug(patch.slug);
+    if (!check.ok || !check.slug) throw new Error(check.error || 'slug must be 3-48 alphanumeric, hyphen, or underscore characters.');
+    if (row.provider !== 'local') throw new Error('The ending of this link is kept by the other service. Change it there.');
+    freeOwnSlug(db, check.slug, row.workspace_id, row.id);
+    set.slug = check.slug;
+  }
+  const keys = Object.keys(set);
+  if (!keys.length) throw new Error('Provide at least one field to update.');
+  db.prepare(`UPDATE short_links SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map((k) => set[k]), row.id);
+  return hydrateShortLink(db.prepare('SELECT * FROM short_links WHERE id = ?').get(row.id), baseOrigin);
 }
 
-function getShortLinkStats(db, id, { baseOrigin = '', limit = 50 } = {}) {
-  const row = db.prepare('SELECT * FROM short_links WHERE id = ?').get(id);
+function deleteShortLink(db, id, now = new Date()) {
+  return db.prepare('UPDATE short_links SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').run(now.toISOString(), id).changes > 0;
+}
+
+function restoreShortLink(db, id, { baseOrigin = '' } = {}) {
+  const row = db.prepare("SELECT * FROM short_links WHERE id = ? AND deleted_at IS NOT NULL AND target_url != ''").get(id);
+  if (!row) return null;
+  db.prepare('UPDATE short_links SET deleted_at = NULL WHERE id = ?').run(id);
+  return hydrateShortLink(row, baseOrigin);
+}
+
+function getShortLinkStats(db, id, { baseOrigin = '', limit = 50, days = 0, offsetMinutes = 0 } = {}) {
+  const row = db.prepare('SELECT * FROM short_links WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!row) return null;
   const recentClicks = db.prepare(
     `SELECT referrer, user_agent_hash, country, clicked_at
      FROM short_link_clicks WHERE short_link_id = ?
      ORDER BY id DESC LIMIT ?`
   ).all(row.id, Math.min(200, Math.max(1, Number(limit) || 50)));
-  return {
+  const out = {
     short_link: hydrateShortLink(row, baseOrigin),
     clicks_count: Number(row.clicks_count || 0),
     recent_clicks: recentClicks,
   };
+  const span = Math.min(366, Math.max(0, Math.floor(Number(days) || 0)));
+  if (span) {
+    // Days are days of the person who looks, not of the server.
+    const shift = Math.min(840, Math.max(-840, Math.round(Number(offsetMinutes) || 0)));
+    out.days = db.prepare(
+      `SELECT date(clicked_at, ?) AS day, COUNT(*) AS clicks FROM short_link_clicks
+       WHERE short_link_id = ? AND date(clicked_at, ?) > date('now', ?, ?) GROUP BY day ORDER BY day`
+    ).all(`${shift} minutes`, row.id, `${shift} minutes`, `${shift} minutes`, `-${span} days`);
+    const from = new Map();
+    db.prepare("SELECT referrer, COUNT(*) AS n FROM short_link_clicks WHERE short_link_id = ? AND referrer != '' GROUP BY referrer").all(row.id)
+      .forEach((r) => { const host = new URL(r.referrer).hostname.replace(/^www\./, ''); from.set(host, (from.get(host) || 0) + r.n); });
+    out.sources = [...from].map(([site, clicks]) => ({ site, clicks })).sort((a, b) => b.clicks - a.clicks).slice(0, 5);
+  }
+  return out;
 }
 
-function recordClickAndResolve(db, slug, { referrer = '', userAgent = '', country = '', now = new Date() } = {}) {
+function recordClickAndResolve(db, slug, { referrer = '', userAgent = '', country = '', now = new Date(), count = true } = {}) {
   const cleanSlug = typeof slug === 'string' ? slug.trim() : '';
   if (!cleanSlug || !/^[A-Za-z0-9_-]{3,48}$/.test(cleanSlug)) return null;
-  const row = db.prepare('SELECT * FROM short_links WHERE slug = ?').get(cleanSlug);
+  const row = db.prepare('SELECT * FROM short_links WHERE slug = ? AND deleted_at IS NULL').get(cleanSlug);
   if (!row) return null;
   const targetCheck = validateTargetUrl(row.target_url);
   if (!targetCheck.ok) return null;
 
-  const nowDate = now instanceof Date ? now : new Date();
-  const clickedAt = nowDate.toISOString();
-  const uaHash = hashUserAgent(userAgent, clickedAt.slice(0, 10));
-  const cleanRef = sanitizeReferrer(referrer);
-  const cleanCountry = sanitizeCountry(country);
-
-  db.prepare(
-    `INSERT INTO short_link_clicks (short_link_id, referrer, user_agent_hash, country, clicked_at)
-     VALUES (?, ?, ?, ?, ?)`
-  ).run(row.id, cleanRef, uaHash, cleanCountry, clickedAt);
-  db.prepare('UPDATE short_links SET clicks_count = clicks_count + 1 WHERE id = ?').run(row.id);
+  const counted = typeof count === 'function' ? count(row.id) : count;
+  if (counted) {
+    const clickedAt = (now instanceof Date ? now : new Date()).toISOString();
+    db.prepare(
+      `INSERT INTO short_link_clicks (short_link_id, referrer, user_agent_hash, country, clicked_at)
+       VALUES (?, ?, ?, ?, ?)`
+    ).run(row.id, sanitizeReferrer(referrer), hashUserAgent(userAgent, clickedAt.slice(0, 10)), sanitizeCountry(country), clickedAt);
+    db.prepare('UPDATE short_links SET clicks_count = clicks_count + 1, last_clicked_at = ? WHERE id = ?').run(clickedAt, row.id);
+  }
 
   return {
     id: row.id,
     slug: row.slug,
     target_url: targetCheck.url,
-    clicks_count: Number(row.clicks_count || 0) + 1,
+    clicks_count: Number(row.clicks_count || 0) + (counted ? 1 : 0),
   };
 }
 
@@ -296,7 +401,9 @@ module.exports = {
   hashUserAgent,
   createShortLink,
   listShortLinks,
+  updateShortLink,
   deleteShortLink,
+  restoreShortLink,
   getShortLinkStats,
   recordClickAndResolve,
 };

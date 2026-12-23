@@ -1186,7 +1186,7 @@ function registerPublicApiV1(app, db, {
   }));
 
   app.get('/api/v1/short-links/:id/stats', requireApiV1Auth, requireScope('shortlink.read'), (req, res) => {
-    const row = db.prepare('SELECT id, workspace_id FROM short_links WHERE id = ?').get(req.params.id);
+    const row = db.prepare('SELECT id, workspace_id FROM short_links WHERE id = ? AND deleted_at IS NULL').get(req.params.id);
     if (!row || row.workspace_id !== req.apiAuth.workspaceId) return res.status(404).json({ error: 'Shortlink not found.' });
     const stats = getShortLinkStats(db, row.id, { baseOrigin: baseOriginOf(req) });
     res.json({ ok: true, ...stats });

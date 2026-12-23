@@ -38,7 +38,8 @@
     "sm-ideas": function (x) { return String(x.id); },
     "sm-signatures": function (x) { return String(x.id); },
     "sm-media-library": function (x) { return String(x.id); },
-    "sm-comment-posts": function (x) { return String(x.id); }
+    "sm-comment-posts": function (x) { return String(x.id); },
+    "sm-links": function (x) { return String(x.id); }
   };
 
   /* The words a person would change to make a sample record their own. A record whose words changed is theirs and stays. */
@@ -56,6 +57,7 @@
     "sm-signatures": function (x) { return txt(x.body); },
     "sm-custom": function (x) { return txt(x.content); },
     "sm-comment-posts": function (x) { return (Array.isArray(x.own) ? x.own : []).map(function (o) { return txt(o.text); }).join("|"); },
+    "sm-links": function (x) { return txt(x.name) + "|" + txt(x.target); },
     "sm-sites": function (x) {
       return txt(x.name) + "|" + (Array.isArray(x.pages) ? x.pages : []).map(function (p) {
         return txt(p.title) + ":" + (Array.isArray(p.blocks) ? p.blocks : []).map(function (b) { return [txt(b.heading), txt(b.body), txt(b.cta)].join("~"); }).join("^");
@@ -114,7 +116,7 @@
   var NICHE = "Creative & Video Agency";
   var NAMES = { "sm-posts": ["post", "posts"], "sm-inbox": ["message or comment", "messages and comments"], "sm-wa-local-threads": ["WhatsApp chat", "WhatsApp chats"],
     "sm-contacts": ["contact", "contacts"], "sm-outreach": ["brand", "brands"], "sm-stats": ["analytics record", "analytics records"], "sm-sites": ["site", "sites"],
-    "sm-campaigns": ["campaign", "campaigns"], "sm-competitors": ["competitor", "competitors"], "sm-assignees": ["team member", "team members"] };
+    "sm-campaigns": ["campaign", "campaigns"], "sm-competitors": ["competitor", "competitors"], "sm-assignees": ["team member", "team members"], "sm-links": ["short link", "short links"] };
   /* What is sample data right now, in words, and how many sample records the user has made their own */
   function summary() {
     var m = get(MANIFEST, null), parts = [], other = 0, edited = 0, total = 0;
@@ -392,6 +394,16 @@
     { name: "Portfolio: wedding and brand films", url: "https://pixel2tech.com/portfolio", sort: 1 },
     { name: "Monthly content packages", url: "https://pixel2tech.com/pricing", sort: 2 }
   ]);
+  /* short links; clicks per day, the last number is today */
+  seed("sm-links", [
+    ["Booking page", "book-a-call", "https://cal.example.com/pixel2tech?utm_source=instagram", 20, [0, 1, 0, 2, 1, 3, 2, 1, 0, 4, 6, 3, 2, 5, 4, 2, 3, 7, 9, 5, 3, 4, 6, 8, 5, 7, 11, 9, 6, 4]],
+    ["Wedding portfolio", "weddings", "https://pixel2tech.com/portfolio", 34, [2, 1, 3, 0, 1, 2, 2, 4, 1, 0, 2, 3, 5, 2, 1, 1, 3, 2, 4, 2, 1, 0, 2, 3, 2, 5, 3, 1, 2, 1]],
+    ["Content packages", "packages", "https://pixel2tech.com/pricing", 12, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 0, 2, 4, 2, 1, 0, 3, 2, 1, 2]],
+    ["Studio flyer", "flyer", "https://pixel2tech.com/visit", 6, []]
+  ].map(function (l, i) {
+    return { id: "demo-link-" + (i + 1), kind: "counted", name: l[0], slug: l[1], url: "https://go.example.com/r/" + l[1], target: l[2], clicks: l[4].reduce(function (a, b) { return a + b; }, 0),
+      last: l[4].length ? new Date(now - (i * 3 + 1) * 36e5).toISOString() : "", made: new Date(now - l[3] * 864e5).toISOString(), days: l[4] };
+  }));
   seed("sm-media", [
     { name: "Brand kit (logo and colours)", url: "https://drive.example.com/pixel2tech/brand-kit" },
     { name: "Reel templates", url: "https://drive.example.com/pixel2tech/reel-templates" },

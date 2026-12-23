@@ -782,7 +782,8 @@ function cleanResultInfo(v){
   const raw=v.got&&typeof v.got==="object"?v.got:{},got={};
   [...RESULT_KEYS,"views","likes","comments"].forEach(k=>{const n=raw[k]===null||raw[k]===undefined?NaN:_num(raw[k]);if(n>=0)got[k]=Math.min(1000000000000,Math.floor(n));});
   const out={from:_str(v.from,60),at:day(v.at),typed:day(v.typed),checked:day(v.checked),key:_str(v.key,800),why:_str(v.why,300),step:["link","connect","account"].includes(v.step)?v.step:"",note:_str(v.note,200),got};
-  return out.at||out.typed||out.checked?out:null;
+  const links=_num(v.links);if(links>0)out.links=Math.min(1000000000000,Math.floor(links)); /* clicks filled in from the short links of the post, see links.js */
+  return out.at||out.typed||out.checked||out.links?out:null;
 }
 /* The server stores the Comment to DM rule as text in comment_dm. Only a rule that is switched on is sent. */
 /* An older server does not know the field and would refuse the whole request, so ask first (the answer is kept for ten minutes). */
@@ -7067,9 +7068,9 @@ function anPlatformRows(c,scoped){
   const make=(name,ps,gs)=>{
     const now=ps.filter(p=>(!c.start||p.date>=c.start)&&p.date<=c.today),was=c.days?ps.filter(p=>p.date>=c.prevFrom&&p.date<=c.before):[];let reach=pair(now,was,"reach");
     if(reach.now===null&&name){const v=pair(now,was,"views");if(v.now!==null)reach={...v,views:true};}
-    const at=now.map(p=>(p.result_info||{}).at||"").sort().pop(),typed=now.some(p=>(p.result_reach||p.result_saves||p.result_clicks)&&!(p.result_info||{}).at),rec=gs.map(g=>anAsOf(g,c.today)).filter(Boolean).sort((a,b)=>a.date<b.date?1:-1)[0],fol=anChange(gs,"followers",c.today,c.before);
+    const at=now.map(p=>(p.result_info||{}).at||"").sort().pop(),typed=now.some(p=>(p.result_reach||p.result_saves||p.result_clicks&&!linkClicks(p))&&!(p.result_info||{}).at),byLinks=now.some(linkClicks),rec=gs.map(g=>anAsOf(g,c.today)).filter(Boolean).sort((a,b)=>a.date<b.date?1:-1)[0],fol=anChange(gs,"followers",c.today,c.before);
     return {name,ps:now.length+was.length,posts:{now:now.length,diff:c.days?now.length-was.length:null},reach,likes:pair(now,was,"likes"),comments:pair(now,was,"comments"),fol:{now:fol.cur,diff:c.days?fol.diff:null},
-      from:[at?"Posts loaded "+anStamp(at):typed?"Posts typed in":now.length?"No numbers of posts yet":"",rec?(c.sample?"Demo followers":(rec.source==="api"?"Followers loaded ":!rec.source||rec.source==="manual"?"Followers typed in ":"Followers imported ")+anDay(rec.date)):"No followers logged"].filter(Boolean)};};
+      from:[at?"Posts loaded "+anStamp(at):typed?"Posts typed in":now.length&&!byLinks?"No numbers of posts yet":"",byLinks?"Clicks counted by your links":"",rec?(c.sample?"Demo followers":(rec.source==="api"?"Followers loaded ":!rec.source||rec.source==="manual"?"Followers typed in ":"Followers imported ")+anDay(rec.date)):"No followers logged"].filter(Boolean)};};
   const rows=[...new Set([...groups.map(g=>g.platform),...posted.map(p=>p.platform)])].map(n=>make(n,posted.filter(p=>p.platform===n),groups.filter(g=>g.platform===n))).filter(r=>r.ps||r.fol.now!==null);
   rows.sort((a,b)=>b.posts.now-a.posts.now||(b.fol.now||0)-(a.fol.now||0));
   if(!scoped&&rows.length>1)rows.unshift({...make("",posted,groups),from:[]});
@@ -7282,11 +7283,12 @@ function resultWords(p){
   return [...RESULT_KEYS.filter(k=>p["result_"+k]||!read||got[k]!==undefined).map(k=>k+" "+fmtNum(p["result_"+k])),...(got.views===undefined?[]:["views "+fmtNum(got.views)])].join(", ");
 }
 /* "From Instagram, 2 hours ago", "Typed in", or both */
+const linkClicks=p=>{const i=p.result_info||{};return !!p.result_clicks&&p.result_clicks===i.links&&(i.got||{}).clicks===undefined;};
 function resultSource(p){
-  const i=p.result_info||{},got=i.got||{},own=RESULT_KEYS.filter(k=>p["result_"+k]&&p["result_"+k]!==got[k]);
+  const i=p.result_info||{},got=i.got||{},byLinks=linkClicks(p),own=RESULT_KEYS.filter(k=>p["result_"+k]&&p["result_"+k]!==got[k]&&!(k==="clicks"&&byLinks)),tail=byLinks?"Clicks counted by your links":"";
   if(i.at&&(got.views!==undefined||RESULT_KEYS.some(k=>got[k]!==undefined&&got[k]===(p["result_"+k]||0))))
-    return "From "+i.from+", "+agoText(i.at)+(own.length?". "+own.join(" and ").replace(/^./,x=>x.toUpperCase())+" typed in":"");
-  return own.length?"Typed in"+(i.typed?", "+agoText(i.typed):""):"";
+    return "From "+i.from+", "+agoText(i.at)+(own.length?". "+own.join(" and ").replace(/^./,x=>x.toUpperCase())+" typed in":"")+(tail?". "+tail:"");
+  return [own.length?"Typed in"+(i.typed?", "+agoText(i.typed):""):"",tail].filter(Boolean).join(". ");
 }
 /* Says before typing which numbers will not stay */
 function resultLater(p){
@@ -7321,7 +7323,7 @@ function applyResults(rows){
     if(r.live_url&&!p.live_url&&liveUrl(r))p.live_url=liveUrl(r);
     if(r.read_at&&r.read_at!==old.at&&r.read_at>(old.typed||""))RESULT_KEYS.forEach(k=>{if(n[k]!==undefined)p["result_"+k]=n[k];});
     if(r.status==="read")r.read_at===old.at?out.same++:out.read++;else out.stuck++;
-    p.result_info=cleanResultInfo({from:r.from||old.from||p.platform,at:r.read_at||old.at,typed:old.typed,checked:r.checked_at||new Date().toISOString(),key:resultKey(p),why:r.reason,step:r.step,note:r.note,got:r.read_at?n:old.got});
+    p.result_info=cleanResultInfo({from:r.from||old.from||p.platform,at:r.read_at||old.at,typed:old.typed,checked:r.checked_at||new Date().toISOString(),key:resultKey(p),why:r.reason,step:r.step,note:r.note,links:old.links,got:r.read_at?n:old.got});
   });
   if(rows.length)store.set("sm-posts",posts);
   return out;
@@ -8140,7 +8142,7 @@ function copyBioOnline(){const u=bioOnlineUrl();if(u)copyText(u,"Address copied"
 /* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz","sm-profile-name","sm-signatures","sm-queue-sort","sm-bulk-text",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-media-files","sm-wa-local-threads",
-  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-outreach-drafts","sm-ideas","sm-whatsapp","sm-me","sm-comment-posts","sm-saved-replies","sm-team"];
+  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-outreach-drafts","sm-ideas","sm-whatsapp","sm-me","sm-comment-posts","sm-saved-replies","sm-team","sm-links"];
 const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
 const restoreObserved=new Map();
 function recordBackupBaseline(key,raw){
@@ -8214,7 +8216,7 @@ function validateBackupPreferences(extra){
         next.ab=ab;}
       return next;});
     return proj;}).filter(Boolean);
-  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":60,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500,"sm-saved-replies":200,"sm-comment-posts":400};
+  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":60,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500,"sm-saved-replies":200,"sm-comment-posts":400,"sm-links":500};
   const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-notif-state":500,"sm-outreach-templates":8,"sm-outreach-drafts":500,"sm-whatsapp":8,"sm-prefs":48,"sm-me":24,"sm-team":8};
   const out={};
   for(const [k,saved] of Object.entries(isObj(extra)?extra:{})){
@@ -8327,7 +8329,7 @@ function importData(input){
     if(modulePrefs["sm-ai-chats"])reloadAiChats();
     window.OmniSettings?.apply();
     if(modulePrefs["sm-team"])window.OmniTeam?.load();
-    if(Object.keys(modulePrefs).length){window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniSites?.load?.();window.OmniWhatsAppInbox?.refresh?.();
+    if(Object.keys(modulePrefs).length){window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniSites?.load?.();window.OmniLinks?.load();window.OmniWhatsAppInbox?.refresh?.();
       window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();window.OmniSites?.render?.();}
     resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
     clearComposerDraftStorage();paintDraftState();
@@ -9058,7 +9060,7 @@ async function checkNotifications(){
 /* One search over every tab. While it is on, each tab with a match shows its results and the forms step aside. */
 function renderLibrary(){
   const sec=document.getElementById("s-library"),q=libQuery(); /* Cycle 26 (682) */
-  renderBio();renderCustomItems();
+  renderBio();renderCustomItems();window.OmniLinks?.list();
   const files=renderMediaLinks(q);
   libHits.media=typeof files==="number"?files:document.querySelectorAll("#media-list .item").length;
   sec.classList.toggle("is-searching",!!q);
@@ -10869,7 +10871,7 @@ const TAB_DATA={
   "sm-competitors":()=>{competitors=loadCompetitors();},
   "sm-accounts-list":v=>{const rows=(Array.isArray(v)?v:[]).filter(a=>a&&typeof a.name==="string"&&typeof a.user==="string"&&resolvePlatform(basePlatform(a.name)));
     if(rows.length){PLATFORMS.splice(0,PLATFORMS.length,...rows.slice(0,100).map(a=>({name:a.name,user:a.user,url:safeUrl(a.url)||"",color:/^#[0-9a-f]{6}$/i.test(a.color||"")?a.color:"#888"})));refreshAccountDropdowns();}},
-  "sm-contacts":()=>{window.OmniContacts?.load?.();},
+  "sm-contacts":()=>{window.OmniContacts?.load?.();},"sm-links":()=>{window.OmniLinks?.load();},
   "sm-wa-local-threads":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-thread-meta":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-saved-replies":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-saved-replies":()=>{},"sm-comment-posts":()=>{},
   "sm-ai-chats":()=>reloadAiChats(),
   "sm-sites":()=>{if(currentSection!=="sites")window.OmniSites?.load?.();},"sm-campaigns":()=>{if(currentSection!=="campaigns")window.OmniCampaigns?.load?.();}

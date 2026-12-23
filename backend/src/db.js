@@ -142,6 +142,7 @@ function openDb(file, options = {}) {
     db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     migrate(db);
     ensureConnectionColumns(db);
+    addLinkColumns(db);
     if (options && options.enableNormShadowColumns === true) {
       ensureNormShadowColumns(db);
     }
@@ -2168,6 +2169,32 @@ function ensureConnectionColumns(db) {
   if (has('social_connections')) addMissingColumns(db, 'social_connections', [['sync_paused', 'INTEGER NOT NULL DEFAULT 0']]);
   // Which account came in through a client link, for the person who sent the link.
   if (has('client_connect_tokens')) addMissingColumns(db, 'client_connect_tokens', [['connected_as', "TEXT NOT NULL DEFAULT ''"]]);
+}
+
+// Counted links and news feeds. The columns are looked up on every start instead of
+// being a numbered migration, so this step can run twice and in any order.
+const LINK_COLUMNS = [
+  ['name', "TEXT NOT NULL DEFAULT ''"],
+  ['contact_id', "TEXT NOT NULL DEFAULT ''"],
+  ['last_clicked_at', 'TEXT'],
+  ['deleted_at', 'TEXT'],
+];
+const FEED_COLUMNS = [['max_items', 'INTEGER NOT NULL DEFAULT 10']];
+function addLinkColumns(db) {
+  const has = (table, columns) => {
+    const names = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    return columns.every(([name]) => names.includes(name));
+  };
+  if (has('short_links', LINK_COLUMNS) && has('rss_feeds', FEED_COLUMNS)) return;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    addMissingColumns(db, 'short_links', LINK_COLUMNS);
+    addMissingColumns(db, 'rss_feeds', FEED_COLUMNS);
+    db.exec('COMMIT');
+  } catch (e) {
+    rollbackIfActive(db);
+    throw e;
+  }
 }
 
 function migrate(db) {
