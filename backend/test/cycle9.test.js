@@ -70,7 +70,7 @@ test('Cycle9 251/252/260/261/262/263/264/270/271/272/273: tool walay fix mojood 
   assert.ok(appJs.includes('["owner","admin","editor","viewer"]'), 'owner transfer UI');
   assert.ok(appJs.includes('details[open]'), 'dashboard refresh focus nahi torta');
   assert.ok(appJs.includes('shareSending'), 'share do click rok');
-  assert.ok(appJs.includes('more — view in Queue'), 'calendar +N aur');
+  assert.ok(appJs.includes('data-act="openCalDay"') && appJs.includes('} more</button>'), 'calendar +N aur');
 });
 
 test('Cycle9 250: sync pull mein team post duplicate nahi ati', async () => {

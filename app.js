@@ -1150,6 +1150,7 @@ document.getElementById("nav").addEventListener("click",e=>{
   if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();mergeTeamPosts();}
   if(b.dataset.s==="outreach")window.OmniOutreachStops?.sync();
   if(b.dataset.s==="composer")renderComposerWorkspace();
+  if(b.dataset.s==="queue"||b.dataset.s==="calendar")loadPostFaults();
   syncBottom(b.dataset.s);enterPage(b,e.isTrusted);
   offerNextStep();
   requestAnimationFrame(()=>{animateSection(document.getElementById("s-"+b.dataset.s));if(b.dataset.s==="library"&&window.moveLibInd)moveLibInd(false);});
@@ -1261,6 +1262,7 @@ function kebabMenu(label,items){
     <div class="more-menu" role="menu" hidden>${items.map(i=>`<button type="button" role="menuitem"${i[3]?' class="danger"':""} data-act="${i[1]}" data-ev="click" data-args='${i[2]}'>${esc(i[0])}</button>`).join("")}</div>`;
 }
 function postHTML(p,selectable,inQueue){
+  if(inQueue)return queuePostHTML(p,inQueue==="day",inQueue==="posted");
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy mein hai. */
   const effText=effectiveVariant(p); /* Cycle 32 (810): card wahi dikhata hai jo publish hogi */
@@ -1299,6 +1301,224 @@ function postHTML(p,selectable,inQueue){
     </div>
   </div></div>`;
 }
+/* ---- Queue and Calendar: a post shown as a post, with its picture, its platform mark and its time ---- */
+const MEDIA_FIRST={Instagram:"a photo or video",TikTok:"a photo or video",YouTube:"a video",Pinterest:"a photo or video"};
+/* What a post still lacks before the platform takes it, or "" */
+const missingMedia=p=>{const need=MEDIA_FIRST[p.platform],files=p.files||[];return p.status==="posted"||!need||p.media||(files.length&&(p.platform!=="YouTube"||files.some(f=>f.kind==="video")))?"":need;};
+const picLink=v=>{const u=String(v||"").trim();return dataMediaOk(u)&&/^data:image/i.test(u)?u:/\.(jpe?g|png|webp|gif|avif)([?#]|$)/i.test(u)?safeUrl(u):"";};
+const dayShort=ds=>new Date(ds+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"}).replace(",","");
+const whenShort=p=>p.date?whenText(p):"No date yet";
+const placeOf=tz=>tz&&tz!==store.get("sm-tz","Asia/Karachi")?tz.split("/").pop().replace(/_/g," ")+" time":"";
+/* The picture of a post with its platform in the corner. size as in OmniPostParts.tile. press: it opens the viewer, otherwise it is only a picture. */
+function postShot(p,size,press){
+  const files=Array.isArray(p.files)?p.files:[],n=files.length,link=n?"":picLink(p.media);
+  const html=(link?`<span class="v-thumb ${size||""}" aria-hidden="true"><img src="${esc(link)}" alt="" loading="lazy" draggable="false"></span>`:OmniPostParts.tile(p,size))+(n||link?`<span class="post-mark" aria-hidden="true">${platIcon(p.platform)||esc(firstGrapheme(p.platform||"?"))}</span>`:"")+(n>1?`<span class="post-shot-n" aria-hidden="true">${n}</span>`:"");
+  return press&&n?`<button type="button" class="post-shot" data-om-post="${numId(p.id)}" data-om-i="0" aria-label="Open the ${n>1?n+" pictures and videos":files[0].kind==="video"?"video":"picture"} of this post">${html}</button>`:`<span class="post-shot">${html}</span>`;
+}
+/* A linked picture that no longer loads becomes the plain platform tile */
+document.addEventListener("error",e=>{const shot=e.target.tagName==="IMG"&&e.target.closest(".post-shot");if(!shot||e.target.closest(".om-th"))return;const t=e.target.closest(".v-thumb"),mark=shot.querySelector(".post-mark");t.classList.add("no-pic");t.replaceChildren(...(mark?mark.childNodes:[]));mark?.remove();},true);
+const Q_ICON=(()=>{const svg=d=>`<svg class="q-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${d}</svg>`;return {
+  auto:svg('<path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5-7.5-4L21 3Z"/>'),
+  hand:svg('<path d="M8 13.5V6a1.5 1.5 0 0 1 3 0v5.5M11 6V4.5a1.5 1.5 0 0 1 3 0v7M14 6a1.5 1.5 0 0 1 3 0v6M17 8.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-5.2-3L4.2 14a1.5 1.5 0 0 1 2.5-1.6L8 14"/>'),
+  media:svg('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="m4 17 4.5-4 3.5 3 3-2.5 5 4"/>'),
+  repeat:svg('<path d="M4 12V9a3 3 0 0 1 3-3h13m-3-3 3 3-3 3M20 12v3a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/>'),
+  user:svg('<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
+  filter:svg('<path d="M4 7h16M7 12h10M10 17h4"/>'),left:svg('<path d="m15 6-6 6 6 6"/>'),right:svg('<path d="m9 6 6 6-6 6"/>'),plus:svg('<path d="M12 5v14M5 12h14"/>'),
+  share:svg('<path d="M12 15V4m-4 4 4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>')};})();
+/* Posts the server could not send: why, and the one step that solves it. Read when Queue opens. */
+let postFaults=new Map(),faultsAt=0;
+async function loadPostFaults(now){
+  if(!backend.token){if(postFaults.size){postFaults=new Map();refreshPostViews();}return;}
+  if(!now&&Date.now()-faultsAt<5e3)return;faultsAt=Date.now();
+  try{const d=await beFetch("/api/queue",{quietRead:true}),next=new Map(),seen=new Set();
+    (d.queue||[]).forEach(q=>{const id=serverId(q.post_id);if(!id||seen.has(id))return;seen.add(id); /* newest try first */
+      if(q.state==="failed"||q.verification_required)next.set(id,{text:q.detail,unclear:q.verification_required,retry:q.can_retry});});
+    (d.channel_holds||[]).forEach(h=>{const id=serverId(h.post_id);if(id)next.set(id,{hold:h.reason});});
+    (d.delivery_holds||[]).forEach(x=>{const id=serverId(x);if(id)next.set(id,{unclear:true});}); /* a hold is stronger than every other answer */
+    if(JSON.stringify([...next])===JSON.stringify([...postFaults]))return;
+    postFaults=next;if(!document.querySelector("dialog[open],.more-menu:not([hidden])")&&dragPostId===null&&dragCalId===null)refreshPostViews();
+  }catch(e){/* the sending list below the posts shows the error */}
+}
+function postFault(p){
+  const f=p.server_id&&p.status!=="posted"&&postFaults.get(serverId(p.server_id));if(!f||window.OmniDeliveryCheck?.isHeld(p))return null;
+  if(f.hold)return f.hold==="paused"?{title:"Not sent",why:"Sending is paused for this account",act:"openPostAccount",label:"Open the account"}:{title:"Not sent",why:"Its time passed while sending was paused",act:"reschedulePost",label:"Reschedule"};
+  if(f.unclear)return window.OmniDeliveryCheck?null:{title:"Not confirmed",why:"It may be live already. Look at the account first",act:"openSendingStatus",label:"Check sending"};
+  const why=/confirmed not published/i.test(f.text||"")?"You checked the account and the post is not there":sliceChars(String(f.text||"The platform gave no reason").replace(/^[a-z-]+-(?:required|authorized|recovered):\s*/,"").replace(/^(?:BulkPublish|Scheduler) error:\s*/,"").trim(),180);
+  const step=[[/exact account|channels match|unintended/i,"editPost","Choose the account"],[/characters|shorten|too long|caption is/i,"editPost","Shorten the text"],
+    [/reconnect|credential|token|expired|log ?in|permission|not connected|connect (?:it|the)|not found on|no \w+ account/i,"openPostAccount","Connect again"],
+    [/overdue|new schedule|future time/i,"reschedulePost","Reschedule"],[/photo|picture|image|video|media|\bfiles?\b|carousel/i,"editPost","Change the file"]].find(x=>x[0].test(why));
+  return {title:"Not sent",why,act:step?step[1]:f.retry?"retryPost":"editPost",label:step?step[2]:f.retry?"Try again":"Edit"};
+}
+/* Team approval and the delivery check have their own files. They may put one line and one button on a post here. */
+const postNote=p=>(window.OmniTeamApproval?.note(p)||"")+(window.OmniDeliveryCheck?.note(p)||"")+(typeof resultWhy==="function"&&!hasResult(p)&&resultWhy(p)?`<div class="res-why"><span>No numbers yet. ${esc(resultWhy(p).why)}</span>${resultStepBtn(p)}</div>`:"");
+const postButton=p=>(window.OmniTeamApproval?.button(p)||"")+(window.OmniDeliveryCheck?.button(p)||"");
+/* Nobody knows if this post went out, so it is never offered for sending again */
+const isHeldPost=p=>window.OmniDeliveryCheck?!!window.OmniDeliveryCheck.isHeld(p):!!postFaults.get(serverId(p.server_id))?.unclear;
+/* A team post whose approvals no longer count: the server does not send it */
+const waitsForTeam=p=>p.status==="ready"&&p.required_approval_held===true;
+const faultHTML=(p,f)=>f?`<span class="q-why"><b>${f.title}</b> ${esc(f.why)}</span>`:"";
+const needsYou=p=>p.status!=="posted"&&(isOverduePost(p)||!!postFault(p)||isHeldPost(p)||waitsForTeam(p));
+function openPostAccount(id){
+  const p=posts.find(x=>x.id===id);if(!p)return;
+  openSection("accounts");clearAccFilters();
+  if(!p.account||!accountsForPlatform(p.platform).some(h=>sameAccount(h,p.account)))return openConnectPop();
+  document.getElementById("acc-search").value=p.account;renderAccounts();
+}
+async function retryPost(id){
+  const p=posts.find(x=>x.id===id);if(!p||!p.server_id)return;
+  if(isHeldPost(p))return postNow(id); /* opens the check, sends nothing */
+  try{const d=await beFetch("/api/queue/"+serverId(p.server_id)+"/retry",{method:"POST",body:"{}"});toast(d.note||"The post is back in line to go out");}
+  catch(e){toast("Could not try again: "+e.message);}
+  loadPublishQueue();loadPostFaults(true);
+}
+/* In plain words: who sends this post, the app or the user */
+function sendWords(p){
+  if(p.status==="posted")return null;
+  if(!goesOutByItself(p))return {auto:false,text:"You post this by hand"};
+  if(p.status!=="ready")return {auto:true,text:"Goes out by itself once it is Ready"};
+  return isOverduePost(p)?{auto:true,late:true,text:"Should have gone out by itself"}:{auto:true,text:"Goes out by itself"};}
+const sendHTML=p=>{const w=sendWords(p);return w?`<span class="q-send${w.late?" is-late":""}">${w.auto?Q_ICON.auto:Q_ICON.hand}${w.text}</span>`:"";};
+const stateHTML=p=>`<span class="q-state is-${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span>`;
+const postResults=p=>typeof resultWords==="function"?(hasResult(p)?resultWords(p).replace(/^./,c=>c.toUpperCase())+(resultSource(p)?". "+resultSource(p):""):""):p.result_reach||p.result_saves||p.result_clicks?["reach","saves","clicks"].map(k=>k[0].toUpperCase()+k.slice(1)+" "+Number(p["result_"+k]||0).toLocaleString("en")).join(", "):"";
+/* inDay: the day is in the heading above, so the card shows only the time. fixed: the post keeps its place, so there is no handle. */
+function queuePostHTML(p,inDay,fixed){
+  const id=numId(p.id),posted=p.status==="posted",late=isOverduePost(p),send=sendWords(p),need=missingMedia(p),team=p.workspace_id,locked=team||posted,fault=postFault(p),held=!posted&&isHeldPost(p),stuck=held||waitsForTeam(p),note=postNote(p),more=postButton(p);
+  const text=effectiveVariant(p),shown=charCount(text)>300?sliceChars(text,300)+"…":text,type={reel:"Reel",story:"Story",carousel:"Carousel",video:"Video"}[p.post_type],place=placeOf(p.timezone),tag=esc(p.platform+" post"+(text.trim()?": "+sliceChars(text.trim().replace(/\s+/g," "),40):"")); /* tells the rows apart for a screen reader */
+  const badges=OmniPostParts.badges(p),live=badges.includes("cdm-live-link")?"":safeUrl(p.live_url),results=postResults(p);
+  /* the two steps this post needs now; everything else is in the menu */
+  let steps=posted?(results?[]:["results"]):fault?["fix"]:held?[]:stuck?["edit"]:late&&send.late?["sending","time"]:needsHandPost(p)?["post","time"]:!locked&&(late||!p.date)?["time","edit"]:["edit"];
+  if(more)steps=steps.slice(0,1); /* never more than two buttons on a row */
+  const lead=!!fault||steps.includes("post")||/class="btn"/.test(more);
+  const btn={edit:["editPost","Edit"],post:["postNow","Post now"],time:["reschedulePost",p.date?"Reschedule":"Set a date"],results:["editPostResult","Add results"],sending:["openSendingStatus","Check sending"],fix:fault&&[fault.act,fault.label]};
+  const item=(label,act,cls)=>`<button type="button" role="menuitem"${cls?` class="${cls}"`:""} data-act="${act}" data-ev="click" data-args='[${id}]'>${label}</button>`;
+  const step=(dir,label)=>`<button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${id},${dir}]'>${label}</button>`;
+  return `<div class="item q-post${late?" is-late":""}${lead?" is-hand-late":""}${selectedPosts.has(p.id)?" selected":""}${fixed?" no-drag":""}" data-post-id="${id}">
+    <input type="checkbox" class="pick" aria-label="Select ${tag}" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${id},"$checked"]'>
+    <span class="draghandle" role="button" tabindex="0" title="Drag to move" aria-label="Move ${tag}. Use the up and down arrow keys" data-fkey="post-drag-${id}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
+    ${postShot(p,"l",true)}
+    <div class="main">
+      <div class="q-line"><b class="q-when">${esc(inDay?(p.time?clockText(p.time):"No time set"):whenShort(p))}</b><span>${esc(p.platform)}${type?" "+type.toLowerCase():""}</span>${p.account?`<span class="q-acc">${esc(p.account)}</span>`:""}${place?`<span>${esc(place)}</span>`:""}</div>
+      <div class="text" data-act="openQueuePost" data-ev="click" data-args='[${id}]'><span>${esc(shown)}</span></div>
+      <div class="q-foot">${note?`<div class="q-note">${note}</div>`:""}${faultHTML(p,fault)}${late&&!fault&&!stuck?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${fault||stuck?"":sendHTML(p)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}${p.assignee&&memberName(p.assignee)?`<span title="Assigned to ${esc(memberName(p.assignee))}">${Q_ICON.user}<span class="sr-only">Assigned to </span>${esc(memberName(p.assignee))}</span>`:""}${team?`<span>Team: ${esc(p.workspace_name||("workspace "+team))}</span>`:""}${p.recycle?`<span>${Q_ICON.repeat}Repeats every ${esc(p.recycle)} days</span>`:""}${results?`<span>${esc(results)}</span>`:""}${live?`<a href="${esc(live)}" target="_blank" rel="noopener noreferrer">Open the live post</a>`:""}${badges}</div>
+    </div>
+    <div class="acts q-btns">${more}${steps.map(k=>`<button type="button" class="${k==="post"||k==="fix"?"btn":"ghost"} q-${k}" data-act="${btn[k][0]}" data-ev="click" data-args='[${id}]' aria-label="${btn[k][1]}, ${tag}">${btn[k][1]}</button>`).join("")}</div>
+    <div class="acts q-menu"><button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ${tag}" title="More actions" data-fkey="post-more-${id}" data-act="toggleMore" data-ev="click" data-args='["$this",${id}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
+      <div class="more-menu" role="menu" aria-label="More actions" hidden>
+        ${item("Edit","editPost",steps.includes("edit")?"on-phone":"")}${item("View details","postDetails")}
+        ${p.status==="review"&&p.review_decision_version&&!more&&window.OmniTeamApproval?item("Review","reviewPost"):""}${posted?"":(steps.includes("post")||stuck?"":item("Post now by hand","postNow"))+item("Mark as posted","markPosted")+(steps.includes("time")||team||held?"":item(p.date?"Reschedule":"Set a date","reschedulePost"))}
+        ${item("Copy caption","copyPost","sep")}${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" data-post-part="${esc(m[1])}" data-post-ref="${id}">${esc(m[0])}</button>`).join("")}${item("Share with client","sharePostLink")}
+        ${item("Change status","cycleStatus","sep")}${item("Duplicate","dupPost")}${item("Repeat in "+(+p.recycle||14)+" days","recyclePost")}${posted?item(results?"Edit results":"Add results","editPostResult",results?"":"on-phone"):""}
+        ${fixed?"":step(-1,"Move up").replace("<button","<button class=\"sep\"")+step(1,"Move down")}
+        ${item("Delete","delPost","danger")}
+      </div></div>
+  </div>`;
+}
+/* Pressing the caption opens the post: a posted one to read, any other to edit. Marking text with the mouse does nothing. */
+function openQueuePost(id){if(String(window.getSelection()))return;const p=posts.find(x=>x.id===id);if(p)p.status==="posted"?postDetails(id):editPost(id);}
+/* Everything about one post, without leaving the page */
+function postDetails(id){
+  const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
+  const link=picLink(p.media),live=safeUrl(p.live_url),media=!link&&safeUrl(p.media),open=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t||sliceChars(u.replace(/^https?:\/\/(www\.)?/,""),60))}</a>`;
+  const rows=[["First comment",p.comment&&esc(p.comment)],["Assigned to",esc(p.assignee?memberName(p.assignee):"")],["Team",p.workspace_id&&esc(p.workspace_name||("workspace "+p.workspace_id))],["Repeats",p.recycle&&"Every "+esc(p.recycle)+" days"],["Results",esc(postResults(p))],["Live post",live&&open(live)],["Media link",media&&open(media)],["Time zone",esc(placeOf(p.timezone))]].filter(r=>r[1]);
+  const need=missingMedia(p),stuck=p.status!=="posted"&&(isHeldPost(p)||waitsForTeam(p)),hand=needsHandPost(p)&&!stuck,note=postNote(p),more=postButton(p);
+  postDialog({id,title:"Post details",
+    body:`${OmniPostParts.media(p)||(link?`<div class="om-thumbs"><span class="om-box"><img src="${esc(link)}" alt=""></span></div>`:"")}
+      <p class="pd-line">${platChip(p.platform)}<b>${esc(whenShort(p))}</b><span>${esc(p.platform)}${p.account?", "+esc(p.account):""}</span></p>
+      <div class="q-foot">${note?`<div class="q-note">${note}</div>`:""}${faultHTML(p,postFault(p))}${isOverduePost(p)&&!stuck?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${stuck?"":sendHTML(p)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}</div>
+      <p class="pd-text">${esc(effectiveVariant(p))}</p><button type="button" class="plain pd-copy" data-pd="copyPost">Copy caption</button>
+      ${rows.length?`<dl class="pd-list">${rows.map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join("")}</dl>`:""}
+      ${p.history&&p.history.length?`<details class="pd-hist"><summary>History (${p.history.length})</summary><ul>${p.history.slice().reverse().map(h=>`<li><time>${esc(validDate(h.at)?dayShort(h.at):h.at)}</time><span>${esc(h.what)}</span></li>`).join("")}</ul></details>`:""}
+      <div class="pd-acts">${canDragCalendarPost(p)?`<button type="button" class="ghost" data-pd="reschedulePost">${p.date?"Reschedule":"Set a date"}</button>`:p.status==="posted"?'<button type="button" class="ghost" data-pd="editPostResult">Results and link</button>':""}<button type="button" class="${hand||more?"ghost":"btn"}" data-pd="editPost">Edit</button>${more}${hand?'<button type="button" class="btn" data-pd="postNow">Post now</button>':""}</div>`,
+    wire:dlg=>{dlg.querySelector(".ask-actions").append(...dlg.querySelector(".pd-acts").children);
+      dlg.addEventListener("click",e=>{if(e.target.closest("[data-post-part]"))return dlg.close();const b=e.target.closest("[data-pd]");if(!b)return;
+      if(b.dataset.pd==="copyPost")return copyInDialog(dlg,effectiveVariant(p),'[data-pd="copyPost"]');
+      dlg.close();({editPost,reschedulePost,editPostResult,postNow})[b.dataset.pd](id);});}});
+}
+/* The post is already live: keep the link and move it to Posted */
+function markPosted(id){
+  const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
+  const ahead=p.date&&postDueMs(p)>Date.now();
+  postDialog({id,title:"Mark as posted",okLabel:"Mark as posted",
+    body:postLine(p)+`<label class="flabel" for="mark-link">Link of the live post (optional)</label><input id="mark-link" type="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(p.live_url||"")}">
+      <p class="hintline">${ahead?"This post was planned for "+esc(whenText(p))+". Its date changes to now.":p.date?"It stays under "+esc(whenShort(p))+".":"It gets today as its date."}</p>`,
+    onOk:async dlg=>{const f=dlg.querySelector("#mark-link"),link=liveLink(f.value);
+      if(link===null){f.focus();return "This link does not look right. Copy it from the platform and paste it here";}
+      setTimeout(()=>setPostStatus(id,"posted",{now:true,link}),0);return true;}});
+}
+/* The next free queue time for a post. taken: times given to other posts in the same go. */
+function nextQueueSlot(p,taken){
+  const today=todayInTz(p.timezone||store.get("sm-tz","Asia/Karachi"));
+  for(let n=0;n<=60;n++){const date=addDaysISO(today,n);
+    for(const time of slotsFor(date)){
+      const key=[date,time,p.platform,p.account||""].join("|");
+      if(postDueMs({date,time,timezone:p.timezone})<=Date.now()||(taken&&taken.has(key))||posts.some(x=>x.id!==p.id&&x.date===date&&x.time===time&&x.platform===p.platform&&(x.account||"")===(p.account||"")))continue;
+      if(taken)taken.add(key);return {date,time};}}
+  return null;}
+/* New dates and times for several posts at once, with one Undo. changes: Map of post to {date,time} */
+function giveTimes(changes,say){
+  const was=new Map([...changes.keys()].map(p=>[p.id,{date:p.date||"",time:p.time||"",history:[...(p.history||[])]}]));
+  const back=()=>posts.forEach(x=>{const o=was.get(x.id);if(o)Object.assign(x,o);});
+  changes.forEach((s,p)=>{const old=(p.date||"no date")+(p.time?" "+p.time:"");Object.assign(p,{date:s.date,time:s.time});addHistory(p,"Moved from "+old+" to "+s.date+(s.time?" "+s.time:""));});
+  if(!store.set("sm-posts",posts)){back();refreshPostViews();return false;}
+  refreshPostViews();toast(say(),()=>{back();if(store.set("sm-posts",posts))refreshPostViews();});return true;}
+function reschedulePost(id){reschedulePosts([id]);}
+/* One post: a day and a time. Several: one rule for all of them. Posted posts and team posts keep their date. */
+function reschedulePosts(ids){
+  const all=ids.map(id=>posts.find(p=>p.id===id)).filter(Boolean),can=all.filter(canDragCalendarPost).sort((a,b)=>postDueMs(a)-postDueMs(b)||0);
+  if(!can.length)return toast(all.some(isHeldPost)?"Check first if this post went out. Then you can give it a new time":all.some(p=>p.workspace_id)?"Change a team post date in Edit so it goes through the approval flow":"A posted post keeps its date");
+  const passed="This time has passed. Pick a later one",stays=p=>p.status==="ready"?"":". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished";
+  if(all.length===1){
+    const p=can[0],free=nextQueueSlot(p),same=validTime(p.time)?p.time:BEST[p.platform]||"19:00",next={date:addDaysISO(todayInTz(p.timezone),1),time:same};
+    const pick=(s,label)=>s?`<button type="button" class="ghost" data-day="${s.date}" data-time="${s.time}">${label}<small>${esc(dayShort(s.date)+" "+clockText(s.time))}</small></button>`:"";
+    return postDialog({id:p.id,title:p.date?"Reschedule":"Set a date",okLabel:"Save",
+      body:postLine(p)+`<div class="q-picks">${pick(free,"Next free queue time")}${free&&free.date===next.date&&free.time===next.time?"":pick(next,"Tomorrow")}</div>
+        <div class="post-dialog-grid q-two"><div><label class="flabel" for="rs-date">Date</label><input id="rs-date" type="date" value="${esc(p.date||"")}"></div><div><label class="flabel" for="rs-time">Time</label><input id="rs-time" type="time" value="${esc(validTime(p.time)?p.time:same)}"></div></div>`,
+      wire:dlg=>dlg.querySelector(".q-picks").addEventListener("click",e=>{const b=e.target.closest("[data-day]");if(!b)return;
+        dlg.querySelector("#rs-date").value=b.dataset.day;dlg.querySelector("#rs-time").value=b.dataset.time;dlg.querySelectorAll("[data-day]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));dlg.querySelector(".field-error").textContent="";}),
+      onOk:dlg=>{const date=dlg.querySelector("#rs-date").value,time=dlg.querySelector("#rs-time").value,cur=posts.find(x=>x.id===p.id);
+        if(!cur)return "This post was deleted meanwhile";
+        if(!validDate(date)){dlg.querySelector("#rs-date").focus();return "Pick a date";}
+        if(!validTime(time)){dlg.querySelector("#rs-time").focus();return "Pick a time";}
+        if(postDueMs({date,time,timezone:cur.timezone})<=Date.now()){dlg.querySelector("#rs-time").focus();return passed;}
+        if(date===cur.date&&time===cur.time)return true;
+        return giveTimes(new Map([[cur,{date,time}]]),()=>cur.platform+" is now "+whenText(cur)+stays(cur));}});}
+  const skipped=all.length-can.length,tomorrow=addDaysISO(karachiDate(),1);
+  postDialog({id:0,title:"Reschedule "+plural(can.length,"post","posts"),okLabel:"Save",
+    body:`<fieldset class="q-how"><legend class="sr-only">How to move them</legend>
+        <label><input type="radio" name="how" value="next" checked><span><b>Next free queue times</b><small>One after another, in the order they are planned now</small></span></label>
+        <label><input type="radio" name="how" value="shift"><span><b>Move by days</b><small>Each post keeps its time</small></span><input type="number" id="rs-days" min="1" max="365" value="1" aria-label="Days to move"></label>
+        <label><input type="radio" name="how" value="day"><span><b>All on one day</b><small>Each post keeps its time</small></span><input type="date" id="rs-day" value="${tomorrow}" aria-label="Day for all posts"></label></fieldset>
+      ${skipped?`<p class="hintline">${plural(skipped,"post","posts")} cannot move here: posted posts keep their date, team posts change in Edit, and a post that may be live already must be checked first.</p>`:""}`,
+    wire:dlg=>dlg.querySelectorAll("#rs-days,#rs-day").forEach(f=>["focus","input","change"].forEach(n=>f.addEventListener(n,()=>{f.closest("label").querySelector("[name=how]").checked=true;}))),
+    onOk:dlg=>{const how=dlg.querySelector("[name=how]:checked").value,days=+dlg.querySelector("#rs-days").value,day=dlg.querySelector("#rs-day").value,taken=new Set(),changes=new Map();
+      if(how==="shift"&&!(Number.isInteger(days)&&days>=1&&days<=365)){dlg.querySelector("#rs-days").focus();return "Enter 1 to 365 days";}
+      if(how==="day"&&!validDate(day)){dlg.querySelector("#rs-day").focus();return "Pick a day";}
+      let past=0;
+      for(const p of can){const time=validTime(p.time)?p.time:BEST[p.platform]||"19:00";
+        const s=how==="next"?nextQueueSlot(p,taken):{date:how==="day"?day:p.date?addDaysISO(p.date,days):tomorrow,time};
+        if(!s)return "There are not enough free queue times in the next 60 days. Add times in Settings, Queue times";
+        if(postDueMs({...s,timezone:p.timezone})<=Date.now())past++;changes.set(p,s);}
+      if(past)return (past===1?"1 post would":past+" posts would")+" still be in the past. Pick a later day";
+      const first=can.map(p=>changes.get(p)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
+      const ok=giveTimes(changes,()=>plural(can.length,"post","posts")+" moved. The first one is now "+whenShort(first));
+      if(ok&&selectedPosts.size){selectedPosts.clear();refreshPostViews();}
+      return ok;}});
+}
+function bulkReschedule(){reschedulePosts([...selectedPosts]);}
+function rescheduleOverdue(){const late=new Set(posts.filter(p=>isOverduePost(p)&&canDragCalendarPost(p)).map(p=>p.id));reschedulePosts(queueListIds.filter(id=>late.has(id)));}
+function bulkAssign(){
+  const ids=[...selectedPosts].filter(id=>posts.some(p=>p.id===id));if(!ids.length)return;
+  postDialog({id:0,title:"Assign "+plural(ids.length,"post","posts"),okLabel:"Save",
+    body:`<label class="flabel" for="as-who">Who works on it</label><select id="as-who"><option value="">Nobody</option>${members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}</select>`,
+    onOk:dlg=>{const who=dlg.querySelector("#as-who").value,was=new Map(posts.filter(p=>ids.includes(p.id)).map(p=>[p.id,p.assignee||""])),set=get=>posts.forEach(p=>{if(was.has(p.id))p.assignee=get(p.id);});
+      set(()=>who);if(!store.set("sm-posts",posts)){set(id=>was.get(id));return "This could not be saved in this browser";}
+      selectedPosts.clear();refreshPostViews();toast(plural(ids.length,"post","posts")+(who?" assigned to "+memberName(who):" without a person now"),()=>{set(id=>was.get(id));if(store.set("sm-posts",posts))refreshPostViews();});return true;}});
+}
+/* Approve or send back: the window of the team page */
+function reviewPost(id){window.OmniTeamApproval?.open(id);}
+/* What the server says about posts that go out by themselves */
+function openSendingStatus(){const box=document.querySelector("#s-queue .queue-extra");if(!box)return;box.open=true;loadPublishQueue();
+  document.getElementById("publish-queue").scrollIntoView({block:"center",behavior:calmMotion()?"auto":"smooth"});const s=box.querySelector("summary");if(s)s.focus({preventScroll:true});}
 function manualOrder(){
   return [...posts].sort((a,b)=>((a.order||0)-(b.order||0))||((a.date||"9999")<(b.date||"9999")?-1:(a.date||"9999")>(b.date||"9999")?1:0)||(a.id-b.id)); /* Cycle 17 (455) */
 }
@@ -1599,6 +1819,18 @@ function renderQueueChips(){
     `<button type="button" class="chipbtn" aria-pressed="${cur===v}" data-act="setQueueFilter" data-ev="click" data-args='["${escArg(v)}"]'>${l}<span class="n">${n}</span></button>`).join("");
 }
 function setQueueFilter(v){document.getElementById("q-filter").value=v;renderPosts();}
+/* The line under the title: what is late and what comes next. The Filter button says how many filters are on. */
+function paintQueueHead(filters,teams){
+  if(window.OmniDeliveryCheck&&posts.some(p=>p.server_id&&postFaults.get(serverId(p.server_id))?.unclear&&!isHeldPost(p)))loadPostFaults(); /* it was settled meanwhile */
+  const sec=document.getElementById("s-queue"),line=sec.querySelector(":scope>.sub"),bar=document.getElementById("bulkbar"),list=document.getElementById("posts"),btn=sec.querySelector(".qfilter-btn");
+  if(list.nextElementSibling!==bar)list.after(bar); /* the bar for selected posts sits at the bottom edge, so the list does not jump when it opens */
+  sec.classList.toggle("is-empty",!posts.length);
+  btn.innerHTML=Q_ICON.filter+"Filter"+(filters?`<span class="n">${filters}</span>`:"");btn.setAttribute("aria-label",filters?"Filter, "+filters+" on":"Filter");
+  btn.setAttribute("aria-expanded",String(document.body.classList.contains("qfilter-open")));
+  document.getElementById("q-workspace").hidden=!teams;
+  const late=posts.filter(needsYou).length,now=Date.now(),next=posts.filter(p=>p.status!=="posted"&&p.date).map(p=>[postDueMs(p),p]).filter(x=>x[0]>now).sort((a,b)=>a[0]-b[0])[0];
+  line.textContent=!posts.length?"Posts wait here until their time":(late?plural(late,"post needs","posts need")+" you. ":"")+(next?"Next: "+next[1].platform+", "+whenText(next[1]).replace(/^To/,"to"):late?"":"Nothing is planned");
+}
 let lastVisiblePostIds=new Set();
 function pruneSelection(){
   const shown=new Set(shownPostIds());
@@ -1615,6 +1847,10 @@ function renderBulkBar(){
     const hidden=alive.filter(id=>!shown.has(id)).length,all=n>0&&[...shown].every(id=>selectedPosts.has(id));
     const act=(name,label,arg)=>`<button type="button" class="ghost small" data-act="${name}" data-ev="click"${arg?` data-args='["${arg}"]'`:""}>${label}</button>`;
     bar.classList.toggle("show",n>0);
+    if(bar.id==="bulkbar"){bar.innerHTML=n?`<span class="n">${plural(n,"post selected","posts selected")}${hidden?", "+hidden+" not shown here":""}</span>${hidden?act("pruneSelection","Remove hidden from selection"):all?"":act("selectAllShown","Select all shown")}
+      <span class="acts">${act("bulkStatus","Mark ready","ready")}${act("bulkReschedule","Reschedule")}<button type="button" class="ghost small danger" data-act="bulkDelete" data-ev="click">Delete</button>${
+        kebabMenu("More actions for the selected posts",[["Copy captions","bulkCopy","[]"],["Mark in review","bulkStatus",'["review"]'],["Mark draft","bulkStatus",'["draft"]'],["Mark posted","bulkStatus",'["posted"]'],...(members&&members.length?[["Assign to a person","bulkAssign","[]"]]:[])])}</span>
+      <button type="button" class="ghost small icon-more" data-act="clearSelect" data-ev="click" aria-label="Clear selection" title="Clear selection"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`:"";return;}
     bar.innerHTML=n?`<span class="n">${plural(n,"post selected","posts selected")}${hidden?", "+hidden+" of them not shown here; the action will still apply to them":""}</span>
     ${hidden?act("pruneSelection","Remove hidden from selection"):""}${all?"":act("selectAllShown","Select all shown")}
     ${act("bulkStatus","Mark ready","ready")}${act("bulkStatus","Mark in review","review")}${act("bulkStatus","Mark posted","posted")}${act("bulkStatus","Mark draft","draft")}
@@ -1669,26 +1905,26 @@ function renderPosts(){
   let moreHtml=list.length>shownList.length?'<div class="empty">Showing first '+shownList.length+' of '+list.length+' posts.<div class="emptyact"><button type="button" class="ghost" data-act="showMorePosts" data-ev="click">Show 200 more</button></div></div>':"";
   if(!list.length){
     document.getElementById("posts").innerHTML=!posts.length?
-      '<div class="empty"><b>Your queue is empty.</b> Write a caption, pick a platform and date, and it will sit here until it is due.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>':
+      '<div class="empty"><b>No posts yet</b> Posts you write line up here by day until they go out.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'["composer"]\'>Write a post</button></div></div>':
       '<div class="empty"><b>No post matches this search or filter.</b> The queue still holds your posts; widen the filter to see them.<div class="emptyact"><button type="button" class="ghost" data-act="clearQueueFilters" data-ev="click">Clear search and filters</button></div></div>';
   }else if(sort==="date"){
     /* Cycle 23 (615): aik hi din wali posts timezone ki wajah se
        beech mein kat kar do dafa header nahi banati. Pehle guzri
        hui, phir har din aik group mein, group ke andar asal waqt. */
     /* Posted posts come last, newest day first: the top of the list is always what comes next */
-    const groupKey=p=>p.status==="posted"?"posted "+(p.date||""):isOverduePost(p)?"past":(p.date||"none");
-    const groupRank=p=>p.status==="posted"?"9999-99-99 "+(p.date||"0000-00-00").replace(/\d/g,d=>9-d):groupKey(p)==="past"?"0000-00-00":groupKey(p)==="none"?"9999-99-99":groupKey(p);
-    list=[...list].sort((a,b)=>groupRank(a).localeCompare(groupRank(b))||byDateTime(a,b));
+    const groupKey=p=>p.status==="posted"?"posted":needsYou(p)?"past":(p.date||"none");
+    const groupRank=p=>({posted:"9999-99-99 z",past:"0000-00-00",none:"9999-99-99"})[groupKey(p)]||p.date;
+    list=[...list].sort((a,b)=>groupRank(a).localeCompare(groupRank(b))||(a.status==="posted"?byDateTime(b,a):byDateTime(a,b)));
     /* Cycle 34 (843): shownList group tartib ke baad banta hai,
        warna din beech mein kat kar header do dafa ata tha */
     shownList=list.slice(0,queueShowLimit);
     moreHtml=list.length>shownList.length?'<div class="empty">Showing first '+shownList.length+' of '+list.length+' posts.<div class="emptyact"><button type="button" class="ghost" data-act="showMorePosts" data-ev="click">Show 200 more</button></div></div>':"";
-    let html="",lastKey=null;const inGroup={};list.forEach(p=>{const k=groupKey(p);inGroup[k]=(inGroup[k]||0)+1;});
+    let html="",lastKey=null;const inGroup={},movable=list.filter(p=>isOverduePost(p)&&canDragCalendarPost(p)).length;list.forEach(p=>{const k=groupKey(p);inGroup[k]=(inGroup[k]||0)+1;});
     shownList.forEach(p=>{
-      const key=groupKey(p),posted=p.status==="posted"; /* Cycle 19 (518) */
-      if(key!==lastKey){lastKey=key;const n=inGroup[key];
-        html+=`<div class="daygroup" data-day="${key==="past"||posted?"":esc(p.date||"")}">${posted?"Posted: ":""}${esc(dayLabel(key==="past"?"2000-01-01":p.date,p.timezone,key!=="past"))}<span>${plural(n,"post","posts")}</span></div>`;}
-      html+=postHTML(p,true,true);
+      const key=groupKey(p),day=key!=="past"&&key!=="posted"&&key!=="none"; /* Cycle 19 (518) */
+      if(key!==lastKey){lastKey=key;const n=inGroup[key],name=day?(/^To/.test(dayLabel(p.date,p.timezone,true))?dayLabel(p.date,p.timezone,true):dayShort(p.date)):key==="past"?"Needs you":key==="posted"?"Posted":"No date yet";
+        html+=`<div class="daygroup${key==="past"?" is-late":""}" data-day="${day?esc(p.date):""}"><b>${esc(name)}</b>${day&&/^To/.test(name)?`<span>${esc(dayShort(p.date))}</span>`:""}<span class="n">${plural(n,"post","posts")}</span>${key==="past"&&movable>1?`<button type="button" class="plain" data-act="rescheduleOverdue" data-ev="click">Reschedule ${movable===n?"all":movable}</button>`:""}</div>`;}
+      html+=postHTML(p,true,day?"day":key);
     });
     document.getElementById("posts").innerHTML=html+moreHtml;
   }else{
@@ -1697,10 +1933,11 @@ function renderPosts(){
   lastVisiblePostIds=new Set(shownList.map(p=>p.id)); /* Cycle 33 (829) */
   queueListIds=list.map(p=>p.id);
   const qc=document.getElementById("q-count"),filtered=!!(q||f||pf||wf||af||recycleOnly);
-  qc.textContent=(filtered?list.length+" of ":"")+plural(posts.length,"post","posts")+(recycleOnly?". Recurring series: to stop one, edit the post and turn off repeat, or stop all here":"");
+  qc.textContent=filtered?list.length+" of "+plural(posts.length,"post","posts")+(recycleOnly?". To stop one series, edit the post and turn off repeat":""):"";
   const qcButton=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="plain";b.textContent=label;b.onclick=fn;qc.append(" ",b);};
   if(recycleOnly&&list.length)qcButton("Stop all series",stopAllRecycle);
   if(filtered&&posts.length)qcButton("Clear filters",()=>{clearQueueFilters();document.getElementById("q-search").focus({preventScroll:true});});
+  paintQueueHead([pf,wf,af,recycleOnly].filter(Boolean).length,posts.some(p=>p.workspace_id));
   renderQueueChips();renderBulkBar();
 }
 let dragPostId=null,recycleOnly=false;
@@ -2195,7 +2432,7 @@ function postDialog({title,body,okLabel,id,onOk,wire}){
   dlg.showModal();
   return dlg;
 }
-const postLine=p=>`<p class="sub post-dialog-post">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""} · ${esc(whenText(p))}</span></p>`;
+const postLine=p=>`<p class="sub post-dialog-post">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" "+esc(p.account):""}, ${esc(whenText(p))}</span></p>`;
 /* A link the user typed: "" when empty, null when it is not a web address */
 function liveLink(v){v=String(v||"").trim();if(!v)return "";
   const u=safeUrl(/^[a-z][a-z0-9+.-]*:/i.test(v)?v:"https://"+v);
@@ -2280,6 +2517,7 @@ const needsHandPost=p=>p.status==="ready"&&isOverduePost(p)&&!goesOutByItself(p)
 /* Posting by hand in one place: caption, media, platform, then the link of the live post. */
 function postNow(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
+  if(isHeldPost(p))return window.OmniDeliveryCheck?window.OmniDeliveryCheck.open(p.server_id):openSendingStatus(); /* it may be live already */
   const media=String(p.media||""),files=Array.isArray(p.files)?p.files:[],saver=window.OmniMedia&&typeof window.OmniMedia.download==="function";
   const at=POST_AT[p.platform]||safeUrl(profileUrl({name:p.platform,user:p.account||"",url:""})),ahead=p.date&&postDueMs(p)>Date.now();
   const mediaStep=[files.length?(saver?`<button type="button" class="ghost" data-now-files>Download ${plural(files.length,"file","files")}</button>`:`<button type="button" class="ghost" data-now-edit>Open the post to get its ${plural(files.length,"file","files")}</button>`):"",
@@ -2530,7 +2768,7 @@ async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(
   if(!store.set("sm-posts",posts)){putBack(p);
     if(recycleCopyId)posts=posts.filter(x=>x.id!==recycleCopyId);return;}
   refreshPostViews();
-  if(backend.token)loadPublishQueue();
+  if(backend.token){loadPublishQueue();loadPostFaults(true);}
   // Cycle 12 (337): Undo sirf yehi tabdeeli wapis karta hai. Pehle
   // posts ki list purani lambai par kat jati thi, beech mein bani
   // nayi posts Undo dabane par ur jati theen.
@@ -2719,85 +2957,81 @@ async function delPostNow(id){
   toast("Post deleted",()=>{posts.splice(Math.min(i,posts.length),0,removed);
     if(store.set("sm-posts",posts))refreshPostViews();});}
 
-let calOffset=0,calView=appPrefs().look?.cal==="week"?"week":"month",calWeekOffset=0;
-function setCalView(v){calView=v;
-  document.getElementById("cal-view-month").setAttribute("aria-pressed",String(v==="month"));
-  document.getElementById("cal-view-week").setAttribute("aria-pressed",String(v==="week"));
-  document.getElementById("cal-prev").textContent=v==="week"?"Previous week":"Previous month";
-  document.getElementById("cal-next").textContent=v==="week"?"Next week":"Next month";
-  renderCal();}
+/* The calendar: month, week, day and list. Each keeps its own place in time; a new view opens on the days that were on screen. */
+let calOffset=0,calView=appPrefs().look?.cal==="week"?"week":"",calWeekOffset=0,calDayOffset=0,calDates=[];
+const CAL_VIEWS={month:"Month",week:"Week",day:"Day",list:"List"};
+function setCalView(v){
+  if(!CAL_VIEWS[v])return;
+  const today=karachiDate(),keep=calDates.includes(today)?today:calDates[0];
+  calView=v;if(keep)showCalDate(keep);renderCal();}
+/* Saves only this choice. setAppPrefs keeps the choices of a person apart from those of the workspace. */
+const saveCalPrefs=patch=>typeof setAppPrefs==="function"?setAppPrefs(patch):store.set("sm-prefs",{...appPrefs(),...patch});
+/* The view is the same choice as "Calendar opens as" in Settings */
+function pickCalView(v){saveCalPrefs({look:{...(appPrefs().look||{}),cal:v==="month"?"":v}});setCalView(v);}
+function openCalDay(ds){calView="day";showCalDate(ds);renderCal();const t=document.getElementById("cal-title");if(t.getBoundingClientRect().top<0)t.scrollIntoView({block:"center",behavior:"instant"});}
 function calMove(d){
   /* Cycle 37 (907): calendar had mein rehta hai, saal 0000-9999
      se bahar ja kar tareekh kharab shakl mein nahi banti */
-  if(calView==="week")calWeekOffset=d===0?0:Math.max(-520,Math.min(520,calWeekOffset+d));
+  if(calView==="day")calDayOffset=d===0?0:Math.max(-3650,Math.min(3650,calDayOffset+d));
+  else if(calView==="week")calWeekOffset=d===0?0:Math.max(-520,Math.min(520,calWeekOffset+d));
   else calOffset=d===0?0:Math.max(-120,Math.min(120,calOffset+d));
   renderCal();}
-async function calDay(ds){
-  /* Narrow month grid shows only a count per day: a day with posts opens them in the Queue */
+async function calDay(ds,time){
+  /* The small month grid has no room for posts: a day with posts opens in the day view */
   const calEl=document.getElementById("cal");
-  if(calEl&&!calEl.classList.contains("week")&&calEl.clientWidth<=720&&!editId&&posts.some(p=>p.date===ds&&calVisible(p)))return openQueueDay(ds);
+  if(calEl&&calView==="month"&&calEl.clientWidth<=720&&!editId&&posts.some(p=>p.date===ds&&calVisible(p)))return openCalDay(ds);
   if(editId){
-    if(!(await askConfirm("You are editing a post. Cancel that edit and create a new post for "+ds+"? The original post will stay unchanged and your draft will be restored.")))return;
+    if(!(await askConfirm("You are editing a post. Cancel that edit and write a new post for "+dayShort(ds)+"? The original post will stay unchanged and your draft will be restored.")))return;
     cancelEdit();
   }
   /* Cycle 22 (590): guzri date composer ke timezone se hai */
-  if(ds<todayInTz((document.getElementById("p-tz")||{}).value||"Asia/Karachi")&&!(await askConfirm(ds+" has passed. Create a post for this past date? Marking it Ready will make it due immediately.")))return;
+  if(ds<todayInTz((document.getElementById("p-tz")||{}).value||"Asia/Karachi")&&!(await askConfirm(dayShort(ds)+" has passed. Write a post for it anyway? If you mark it Ready, it is due at once.",{okLabel:"Write a post"})))return;
   document.querySelector('[data-s="composer"]').click();
   document.getElementById("p-date").value=ds;
   // Issue 60: pehle se lagi time khud nahi badalti; khali ho tab best time
-  const usual=appPrefs().post?.time;if(!document.getElementById("p-time").value){if(validTime(usual))document.getElementById("p-time").value=usual;else bestTime();}
+  const t=document.getElementById("p-time");const usual=appPrefs().post?.time;if(time)t.value=time;else if(!t.value){if(validTime(usual))t.value=usual;else bestTime();}
   document.getElementById("p-date").value=ds;renderPreview();saveComposerDraft();
-  toast("Write a post for "+dayLabel(ds,(document.getElementById("p-tz")||{}).value));}
-function openCalPost(id){editPost(id);}
+  toast("Write a post for "+whenShort({date:ds,time:t.value}));}
+function openCalPost(id){postDetails(id);}
 function openQueueDay(ds){ /* Cycle 30 (758): usi din ki posts filter ho kar atin hain */
   const q=document.getElementById("q-search");if(q)q.value=ds;
   ["q-filter","q-platform","q-workspace","q-assignee"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
   if(recycleOnly)toggleRecycleOnly();
   openSection("queue");renderPosts();}
 let calBestTimes=false;
-const canDragCalendarPost=p=>!!p&&!p.workspace_id&&p.status!=="posted";
+const canDragCalendarPost=p=>!!p&&!p.workspace_id&&p.status!=="posted"&&!isHeldPost(p);
+/* The bar above the calendar: arrows and the month, the four views, the filters, and ways to give the plan to someone else */
 function ensureCalendarControls(){
-  const wsSel=document.getElementById("cal-workspace");
-  const calEl=document.getElementById("cal");
+  const wsSel=document.getElementById("cal-workspace"),calEl=document.getElementById("cal");
   if(!wsSel||!calEl)return;
-  if(!document.getElementById("cal-platform")){
-    const pf=document.createElement("select");
-    pf.id="cal-platform";pf.setAttribute("aria-label","Filter calendar by platform");
-    pf.innerHTML='<option value="">All platforms</option>'+PLATFORM_DEFS.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
-    pf.addEventListener("change",()=>renderCal());
-    wsSel.after(pf);
-    const sf=document.createElement("select");
-    sf.id="cal-status";sf.setAttribute("aria-label","Filter calendar by status");
-    sf.innerHTML='<option value="">All statuses</option><option value="ready">Ready</option><option value="review">In review</option><option value="draft">Draft</option><option value="posted">Posted</option>';
-    sf.addEventListener("change",()=>renderCal());
-    pf.after(sf);
-    const bt=document.createElement("button");
-    bt.type="button";bt.id="cal-best-toggle";bt.className="ghost small cal-best-toggle";
-    bt.setAttribute("aria-pressed",String(calBestTimes));
-    bt.dataset.act="toggleCalBestTimes";bt.dataset.ev="click";
-    bt.textContent="Best times";
-    sf.after(bt);
-    const ex=document.createElement("button");
-    ex.type="button";ex.id="cal-export-ics";ex.className="ghost small";
-    ex.dataset.act="exportCalendarICS";ex.dataset.ev="click";
-    ex.textContent="Export .ics";
-    bt.after(ex);
-  }
-  if(!document.getElementById("cal-summary")){
-    const sum=document.createElement("div");
-    sum.id="cal-summary";sum.className="cal-summary";sum.setAttribute("role","status");
-    calEl.before(sum);
-  }
-  if(!document.getElementById("cal-unscheduled")){
-    const tray=document.createElement("div");
-    tray.id="cal-unscheduled";tray.className="cal-unscheduled";tray.hidden=true;
-    calEl.after(tray);
-  }
+  if(!calView)calView=CAL_VIEWS[appPrefs().look?.cal]?appPrefs().look.cal:"month";
+  if(document.getElementById("cal-platform"))return;
+  const get=id=>document.getElementById(id),make=(tag,id,cls,html)=>{const x=document.createElement(tag);if(id)x.id=id;if(cls)x.className=cls;if(tag==="button")x.type="button";x.innerHTML=html||"";return x;};
+  const press=(b,act,args)=>{b.dataset.act=act;b.dataset.ev="click";if(args)b.dataset.args=JSON.stringify(args);return b;};
+  const row=wsSel.closest(".row"),views=get("cal-view-month").parentElement,title=get("cal-title"),prev=get("cal-prev"),next=get("cal-next"),now=get("cal-now");
+  row.className="cal-bar";title.className="cal-title";title.setAttribute("aria-live","polite");
+  prev.innerHTML=Q_ICON.left;next.innerHTML=Q_ICON.right;now.textContent="Today";
+  views.classList.add("seg");
+  ["day","list"].forEach(v=>views.append(make("button","cal-view-"+v,"chipbtn",CAL_VIEWS[v])));
+  Object.keys(CAL_VIEWS).forEach(v=>press(get("cal-view-"+v),"pickCalView",[v]));
+  const filter=press(make("button","cal-filter-btn","ghost"),"toggleCalFilters");filter.setAttribute("aria-expanded","false");filter.setAttribute("aria-controls","cal-filters");
+  const share=make("span","","acts cal-share",`<button type="button" class="ghost" id="cal-share" aria-haspopup="menu" aria-expanded="false" aria-label="Share plan" data-act="toggleMore" data-ev="click" data-args='["$this",0]'>${Q_ICON.share}<span>Share plan</span></button>
+    <div class="more-menu" role="menu" hidden>${[["Copy as text","copyCalPlan"],["Print or save as PDF","printCalPlan"],["Download for another calendar","exportCalendarICS"]].map(i=>`<button type="button" role="menuitem" data-act="${i[1]}" data-ev="click"${i[1]==="exportCalendarICS"?' id="cal-export-ics"':""}>${i[0]}</button>`).join("")}</div>`);
+  const sum=make("div","cal-summary","cal-summary");sum.setAttribute("role","status");title.before(sum);
+  row.append(prev,now,next,title,views,filter,share);
+  const pf=make("select","cal-platform","",'<option value="">All platforms</option>'+PLATFORM_DEFS.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join(""));pf.setAttribute("aria-label","Filter calendar by platform");
+  const sf=make("select","cal-status","",'<option value="">All statuses</option><option value="ready">Ready</option><option value="review">In review</option><option value="draft">Draft</option><option value="posted">Posted</option>');sf.setAttribute("aria-label","Filter calendar by status");
+  [pf,sf].forEach(s=>s.addEventListener("change",()=>renderCal()));
+  const best=press(make("button","cal-best-toggle","ghost cal-best-toggle","Show best times"),"toggleCalBestTimes");best.setAttribute("aria-pressed",String(calBestTimes));
+  const panel=make("div","cal-filters","cal-filters");panel.hidden=true;panel.append(pf,sf,wsSel,best);row.after(panel);
+  const tray=make("div","cal-unscheduled","cal-unscheduled");tray.hidden=true;calEl.after(tray);
 }
+function toggleCalFilters(){const box=document.getElementById("cal-filters");box.hidden=!box.hidden;document.getElementById("cal-filter-btn").setAttribute("aria-expanded",String(!box.hidden));}
 function toggleCalBestTimes(){
   calBestTimes=!calBestTimes;
   const btn=document.getElementById("cal-best-toggle");
   if(btn)btn.setAttribute("aria-pressed",String(calBestTimes));
+  if(calBestTimes&&calView==="month"&&document.getElementById("cal").clientWidth<=720)return setCalView("week"); /* the small month has no room for them */
   renderCal();
 }
 function clearCalFilters(){
@@ -2814,11 +3048,11 @@ function calBestHintFor(ds){
   const dow=new Date(ds+"T12:00:00Z").getUTCDay();
   if(def.name.startsWith("LinkedIn ")&&![2,3,4].includes(dow))return null;
   const shortName=def.name.replace(" Profile","").replace(" Page","").replace(" (Twitter)","");
-  const compactTime=String(def.bestLabel||def.best).replace(/^Tue–Thu,\s*/i,"");
-  return {platform:def.name,time:def.best,label:shortName+" · "+compactTime};
+  return {platform:def.name,time:def.best,label:shortName+" "+clockText(def.best)};
 }
 async function calBestDay(ds,platform,time){
-  await calDay(ds);
+  await calDay(ds,time);
+  if(!postPageOpen("composer"))return; /* the question before it was answered with no */
   if(platform&&PLATFORM_DEFS.some(p=>p.name===platform)){
     const sel=document.getElementById("p-platform");
     if(sel&&sel.value!==platform){sel.value=platform;if(typeof renderAccountSelect==="function")renderAccountSelect();updateCount();}
@@ -2836,7 +3070,7 @@ function icsUtcStamp(ms){
 function exportCalendarICS(){
   const dated=posts.filter(p=>validDate(p.date)&&calVisible(p))
     .sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id));
-  if(!dated.length)return toast("No dated posts match the current Calendar filters.");
+  if(!dated.length)return toast("No dated posts match the filters");
   const stamp=icsUtcStamp(Date.now());
   const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//OmniSocial//Content Calendar//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
   for(const p of dated){
@@ -2868,7 +3102,7 @@ function exportCalendarICS(){
   const url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="omnisocial-calendar.ics";document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
-  toast("Exported "+plural(dated.length,"post","posts")+" to omnisocial-calendar.ics.");
+  toast("Exported "+plural(dated.length,"post","posts")+" to omnisocial-calendar.ics");
 }
 /* Cycle 29 (743): kharab queue slot record screen nahi girata */
 const cleanSlots29=v=>{const out=Array.isArray(v)?[...new Set(v.map(t=>normTime(t)).filter(Boolean))].sort().slice(0,24):[]; /* Cycle 38 (935) */
@@ -2879,60 +3113,29 @@ function slotsFor(ds){const q=appPrefs().queue,own=q&&q.byDay&&q.days?q.days[new
 function scheduleCalDraftNextSlot(id){
   const p=posts.find(x=>x.id===id);
   if(!canDragCalendarPost(p)||p.date)return;
-  const today=todayInTz(p.timezone||store.get("sm-tz","Asia/Karachi"));
-  let date="",time="";
-  for(let dayOff=0;dayOff<=14&&!date;dayOff++){
-    const candDate=addDaysISO(today,dayOff);
-    for(const s of slotsFor(candDate)){
-      if(postDueMs({date:candDate,time:s,timezone:p.timezone})<=Date.now())continue;
-      const taken=posts.some(x=>x.id!==p.id&&x.date===candDate&&x.time===s&&x.platform===p.platform&&(x.account||"")===(p.account||""));
-      if(!taken){date=candDate;time=s;break;}
-    }
-  }
-  if(!date)return toast("No open queue slot found in the next 14 days.");
-  const before={date:p.date||"",time:p.time||"",history:[...(p.history||[])]};
-  Object.assign(p,{date,time});addHistory(p,"Moved from no date to "+date+" "+time);
-  if(!store.set("sm-posts",posts)){Object.assign(p,before);renderCal();return;}
-  refreshPostViews();
-  toast(p.platform+" is now "+whenText(p)+". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished",
-    ()=>{const cur=posts.find(x=>x.id===id);if(cur)Object.assign(cur,before);if(store.set("sm-posts",posts))refreshPostViews();});
+  const slot=nextQueueSlot(p);
+  if(!slot)return toast("No free queue time in the next 60 days. Add times in Settings, Queue times");
+  giveTimes(new Map([[p,slot]]),()=>p.platform+" is now "+whenText(p)+(p.status==="ready"?"":". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished"));
 }
 function renderCalMeta(visibleDates){
-  const sumEl=document.getElementById("cal-summary");
-  if(sumEl){
-    const dateSet=new Set(visibleDates||[]);
-    const inView=posts.filter(p=>p.date&&dateSet.has(p.date)&&calVisible(p));
-    const counts={ready:0,review:0,draft:0,posted:0};
-    inView.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
-    const undatedCount=posts.filter(p=>!p.date&&calVisible(p)).length,ahead=inView.filter(p=>p.status!=="posted"&&postDueMs(p)>=Date.now()).length;
-    const hasFilter=Boolean((document.getElementById("cal-workspace")||{}).value||(document.getElementById("cal-platform")||{}).value||(document.getElementById("cal-status")||{}).value);
-    const parts=!posts.length?'<strong>No posts yet.</strong><span class="meta-text">Every post with a date shows up here, and you can drag it to another day.</span>':[
-      `<strong>${plural(inView.length,"post","posts")} ${calView==="week"?"in this week":"in this month"}</strong>`,
-      counts.ready?`<span class="cal-sum-pill cal-state-ready">${counts.ready} Ready</span>`:"",
-      counts.review?`<span class="cal-sum-pill cal-state-review">${counts.review} In review</span>`:"",
-      counts.draft?`<span class="cal-sum-pill cal-state-draft">${counts.draft} Draft</span>`:"",
-      counts.posted?`<span class="cal-sum-pill cal-state-posted">${counts.posted} Posted</span>`:"",
-      ahead?`<span class="meta-text">· ${ahead} still to come</span>`:"",
-      undatedCount?`<span class="meta-text">· ${undatedCount} without a date</span>`:""
-    ].filter(Boolean).join(" ");
-    sumEl.innerHTML=`<span class="cal-sum-items">${parts}</span>${hasFilter?'<button type="button" class="plain cal-sum-clear" data-act="clearCalFilters" data-ev="click">Clear filters</button>':!posts.length?'<button type="button" class="btn small" data-act="openSection" data-ev="click" data-args=\'["composer"]\'>Write a post</button>':""}${inView.length?"":'<span class="cal-sum-empty">'+(posts.some(p=>p.date&&dateSet.has(p.date))?"No post here matches the filters.":"Nothing is planned here. Select a day to write a post for it.")+"</span>"}`;
-  }
-  const tray=document.getElementById("cal-unscheduled");
-  if(tray){
-    const noDate=posts.filter(p=>!p.date&&calVisible(p)),undated=noDate.slice(0,18);
-    if(!undated.length){tray.hidden=true;tray.innerHTML="";return;}
-    tray.hidden=false;
-    tray.innerHTML=`<div class="cal-unsched-head"><div><strong>Without a date (${noDate.length})</strong> <span class="meta-text">Drag one onto a day, or press Next slot for the next free queue time${noDate.length>undated.length?". The first "+undated.length+" are shown, the rest are in Queue":""}</span></div></div>
-      <div class="cal-unsched-list">${undated.map(p=>{
-        const caption=effectiveVariant(p),short=sliceChars(caption,56);
-        const canMove=canDragCalendarPost(p);
-        const st=STATUS_LABEL[p.status]||"Draft";
-        return `<div class="cal-draft-chip cal-state-${esc(p.status||"draft")}" draggable="${canMove}" data-post-id="${numId(p.id)}">
-          <div class="cal-draft-main"><div class="cal-draft-cap">${esc(short)}${charCount(caption)>56?"…":""}</div><div class="cal-draft-meta">${esc(p.platform)} · ${esc(st)}</div></div>
-          <div class="cal-draft-acts">${canMove?`<button type="button" class="ghost small" data-act="scheduleCalDraftNextSlot" data-ev="click" data-args='[${numId(p.id)}]'>Next slot</button>`:""}<button type="button" class="plain" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>Edit</button></div>
-        </div>`;
-      }).join("")}</div>`;
-  }
+  calDates=visibleDates||[];
+  const get=id=>document.getElementById(id),val=id=>(get(id)||{}).value||"",teams=posts.some(p=>p.workspace_id),unit=calView==="list"?"month":calView;
+  Object.keys(CAL_VIEWS).forEach(v=>get("cal-view-"+v).setAttribute("aria-pressed",String(v===calView)));
+  [["cal-prev","Previous "],["cal-next","Next "]].forEach(([id,w])=>{get(id).setAttribute("aria-label",w+unit);get(id).title=w+unit;});
+  const on=[val("cal-platform"),val("cal-status"),val("cal-workspace"),calBestTimes].filter(Boolean).length,fb=get("cal-filter-btn");
+  fb.innerHTML=Q_ICON.filter+"<span>Filter</span>"+(on?`<b class="n">${on}</b>`:"");fb.setAttribute("aria-label",on?"Filter, "+on+" on":"Filter");
+  get("cal-workspace").hidden=!teams;
+  const dateSet=new Set(calDates),here=posts.filter(p=>p.date&&dateSet.has(p.date)),inView=here.filter(calVisible),count=s=>inView.filter(p=>p.status===s).length;
+  const hasFilter=Boolean(val("cal-workspace")||val("cal-platform")||val("cal-status")),noDate=posts.filter(p=>!p.date&&calVisible(p)),undated=noDate.slice(0,18);
+  get("cal-summary").innerHTML=(inView.length?`<strong>${plural(inView.length,"post","posts")}</strong>`+["ready","review","draft","posted"].filter(count).map(s=>`<span class="cal-key cal-state-${s}">${count(s)} ${STATUS_LABEL[s]}</span>`).join("")
+      :`<span>${here.length?"No post here matches the filters":"Nothing is planned here. Press "+(calView==="day"?"an hour":"a day")+" to write a post for it"}</span>`)
+    +(noDate.length?`<span>${noDate.length} without a date</span>`:"")
+    +(hasFilter?'<button type="button" class="plain cal-sum-clear" data-act="clearCalFilters" data-ev="click">Clear filters</button>':"");
+  const tray=get("cal-unscheduled");tray.hidden=!undated.length;
+  tray.innerHTML=undated.length?`<div class="cal-unsched-head"><b>Without a date</b><span>Drag one onto a day${noDate.length>undated.length?". The first "+undated.length+" are shown, the rest are in Queue":""}</span></div>
+      <div class="cal-unsched-list">${undated.map(p=>{const id=numId(p.id),move=canDragCalendarPost(p);
+        return `<div class="cal-draft-chip cal-state-${esc(p.status||"draft")}" draggable="${move}" data-post-id="${id}">${postShot(p,"s")}<div class="cal-draft-main"><div class="cal-draft-cap">${esc(sliceChars(effectiveVariant(p),90))}</div><div class="cal-post-w">${STATUS_LABEL[p.status]||"Draft"}<span>${esc(p.platform)}</span></div></div>
+          <div class="cal-draft-acts">${move?`<button type="button" class="ghost small" data-act="scheduleCalDraftNextSlot" data-ev="click" data-args='[${id}]'>Next free time</button>`:""}<button type="button" class="plain" data-act="openCalPost" data-ev="click" data-args='[${id}]'>Open</button></div></div>`;}).join("")}</div>`:"";
 }
 function calVisible(p){
   const wf=(document.getElementById("cal-workspace")||{}).value||"";
@@ -2941,22 +3144,49 @@ function calVisible(p){
   return (!wf||(wf==="personal"?!p.workspace_id:String(p.workspace_id)===wf))
     &&(!pf||p.platform===pf)&&(!sf||p.status===sf);
 }
-function calCell(ds,d,extra){
-  const dayPosts=posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
-  const today=ds===karachiDate(); /* Cycle 23 (614) */
-  const statusText=dayPosts.length?dayPosts.map(p=>STATUS_LABEL[p.status]||p.status).join(", "):"no posts";
-  const bestHint=calBestHintFor(ds);
-  const _wd=new Date(ds+"T12:00:00Z").getUTCDay();return `<div class="day ${today?"today":""}${(_wd===0||_wd===6)?" weekend":""}${ds<karachiDate()?" past":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${ds}, ${plural(dayPosts.length,"post","posts")}, ${esc(statusText)}. Create a new post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${esc(extra||d)}<span class="dow">${esc(new Date(ds+"T12:00:00Z").toLocaleDateString("en",{weekday:"short",timeZone:"UTC"}))}</span>${today?'<span class="today-dot" title="Today"></span>':""}</span>${dayPosts.length?`<span class="chip chip-count">${plural(dayPosts.length,"post","posts")}</span><span class="cal-n" aria-hidden="true">${dayPosts.length}</span>`:'<span class="addhint">+ Add post</span>'}</button>${bestHint?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(bestHint.platform)}","${escArg(bestHint.time)}"]'>${esc(bestHint.label)}</button>`:""}${dayPosts.slice(0,calView==="week"?5:3).map(p=>`<button type="button" class="chip cal-state-${esc(p.status||"draft")}" draggable="${canDragCalendarPost(p)}" data-fkey="cal-post-${numId(p.id)}" data-post-id="${numId(p.id)}" title="${canDragCalendarPost(p)?"Press to open. Drag to change the date, or press Shift and an arrow key":"Press to open"}" aria-label="${esc(p.platform)} post, ${esc(STATUS_LABEL[p.status]||p.status)}${p.time?", "+esc(clockText(p.time)):""}: ${esc(sliceChars(effectiveVariant(p),60))}" data-act="openCalPost" data-ev="click" data-args='[${numId(p.id)}]'>${platIcon(p.platform,"cal-ico")}<b class="cal-plat">${esc(p.platform)}</b>${p.time?" "+esc(clockText(p.time)):""} ${esc(sliceChars(effectiveVariant(p),28))}${charCount(effectiveVariant(p))>28?"…":""}</button>`).join("")}${dayPosts.length>(calView==="week"?5:3)?`<button type="button" class="chip chip-count" data-act="openQueueDay" data-ev="click" data-args='["${escArg(ds)}"]'>+${dayPosts.length-(calView==="week"?5:3)} more — view in Queue</button>`:""}</div>`;
+const calPosts=ds=>posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(postDueMs(a)-postDueMs(b))||(a.id-b.id)); /* Cycle 18 (491) + Cycle 19 (518) */
+/* One post in the calendar. big: day and list, where there is room to say everything. */
+function calPostHTML(p,big){
+  const id=numId(p.id),move=canDragCalendarPost(p),late=isOverduePost(p),need=missingMedia(p),text=effectiveVariant(p).replace(/\s+/g," "),state=STATUS_LABEL[p.status]||p.status;
+  return `<button type="button" class="cal-post cal-state-${esc(p.status||"draft")}${late?" is-late":""}${big?" is-big":""}" draggable="${move}" data-fkey="post-more-${id}" data-post-id="${id}" title="${move?"Press to open. Drag to move it, or press Shift and an arrow key":"Press to open"}" aria-label="${esc(p.platform)} post, ${esc(state)}${late?", overdue":""}${p.time?", "+esc(clockText(p.time)):""}: ${esc(sliceChars(text,60))}" data-act="openCalPost" data-ev="click" data-args='[${id}]'>${postShot(p,big?"":"s")}<span class="cal-post-b"><span class="cal-post-w">${esc(p.time?clockText(p.time):"No time")}${big?`<span>${esc(p.platform)}</span>${p.account?`<span>${esc(p.account)}</span>`:""}`:""}</span><span class="cal-post-t">${esc(sliceChars(text,big?220:90))}</span>${big?`<span class="q-foot">${faultHTML(p,postFault(p))}${late?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${sendHTML(p)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}</span>`:""}</span></button>`;
+}
+function calCell(ds,d){
+  const list=calPosts(ds),today=ds===karachiDate(),max=calView==="week"?8:3,best=calBestHintFor(ds); /* Cycle 23 (614) */
+  return `<div class="day${today?" today":""}${ds<karachiDate()?" past":""}${list.length?" has-posts":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${esc(dayShort(ds))}, ${plural(list.length,"post","posts")}. Write a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${d}</span><span class="dow">${esc(dayShort(ds).slice(0,3))}</span><span class="cal-add">${Q_ICON.plus}</span></button>${list.length?`<span class="cal-dots" aria-hidden="true">${list.slice(0,4).map(p=>`<i class="cal-state-${esc(p.status||"draft")}"></i>`).join("")}</span>`:""}${best?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(best.platform)}","${escArg(best.time)}"]'>${esc(best.label)}</button>`:""}${list.slice(0,max).map(p=>calPostHTML(p)).join("")}${list.length>max?`<button type="button" class="cal-more" data-act="openCalDay" data-ev="click" data-args='["${escArg(ds)}"]'>${list.length-max} more</button>`:""}</div>`;
+}
+const calWeekStart=ds=>addDaysISO(ds,-((new Date(ds+"T12:00:00Z").getUTCDay()-weekStartDay()+7)%7));
+/* One day by the hour, with the week above it: press an hour to write a post for it, or drop a post on an hour or on another day */
+function calDayHTML(ds){
+  const list=calPosts(ds),slots=slotsFor(ds),hour=t=>+t.slice(0,2),timed=list.filter(p=>validTime(p.time)),loose=list.filter(p=>!validTime(p.time)),now=wallAt(Date.now(),store.get("sm-tz","Asia/Karachi"));
+  const from=Math.min(7,...timed.map(p=>hour(p.time)),...slots.map(hour)),to=Math.max(22,...timed.map(p=>hour(p.time)),...slots.map(hour)),first=calWeekStart(ds);
+  const strip=[...Array(7)].map((_,i)=>{const day=addDaysISO(first,i),n=calPosts(day).length;
+    return `<button type="button" class="cal-strip-day${day===karachiDate()?" today":""}" data-date="${day}" aria-pressed="${day===ds}" aria-label="${esc(dayShort(day))}, ${plural(n,"post","posts")}" data-act="openCalDay" data-ev="click" data-args='["${day}"]'><span>${esc(dayShort(day).slice(0,3))}</span><b>${+day.slice(8)}</b><i>${n||""}</i></button>`;}).join("");
+  const best=calBestHintFor(ds),row=h=>{const hh=String(h).padStart(2,"0"),good=best&&hour(best.time)===h&&best,slot=slots.find(s=>hour(s)===h),free=slot&&!timed.some(p=>p.time===slot)&&postDueMs({date:ds,time:slot,timezone:store.get("sm-tz","Asia/Karachi")})>Date.now(),at=slot||(good?good.time:hh+":00"),isNow=ds===now.date&&hour(now.time)===h;
+    return `<div class="cal-hour${isNow?" is-now":""}${free||good?" is-free":""}"${isNow?` data-dyn="--now:${Math.round(+now.time.slice(3)/0.6)}%"`:""} data-date="${ds}" data-time="${at}"><button type="button" class="cal-hour-btn" aria-label="Write a post for ${esc(whenShort({date:ds,time:at}))}" data-act="${good?"calBestDay":"calDay"}" data-ev="click" data-args='["${ds}","${good?escArg(good.platform)+'","'+escArg(good.time):at}"]'><span>${esc(clockText(hh+":00"))}</span>${good?`<em>Good time for ${esc(good.label)}. Write a post</em>`:free?`<em>Free queue time ${esc(clockText(slot))}. Write a post</em>`:""}<span class="cal-add">${Q_ICON.plus}</span></button>${timed.filter(p=>hour(p.time)===h).map(p=>calPostHTML(p,true)).join("")}</div>`;};
+  return `<div class="cal-strip" role="group" aria-label="Days of this week">${strip}</div><div class="cal-hours">${loose.length?`<div class="cal-hour is-loose" data-date="${ds}"><span class="cal-hour-btn"><span>No time</span></span>${loose.map(p=>calPostHTML(p,true)).join("")}</div>`:""}${[...Array(to-from+1)].map((_,i)=>row(from+i)).join("")}</div>`;
+}
+/* The month as a list: only the days that have posts */
+function calListHTML(dates){
+  const days=dates.map(ds=>[ds,calPosts(ds)]).filter(x=>x[1].length);
+  if(!days.length)return `<div class="empty"><b>${posts.some(p=>dates.includes(p.date))?"No post matches the filters":"Nothing planned this month"}</b> Every planned post is listed here with its picture and time.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>Write a post</button></div></div>`;
+  return days.map(([ds,list])=>{const name=dayLabel(ds,store.get("sm-tz","Asia/Karachi"),true),near=/^To/.test(name);
+    return `<div class="cal-agenda" data-date="${ds}"><h3>${esc(near?name:dayShort(ds))}${near?`<span>${esc(dayShort(ds))}</span>`:""}</h3><div class="cal-agenda-list">${list.map(p=>calPostHTML(p,true)).join("")}</div></div>`;}).join("");
 }
 function renderCal(){
   ensureCalendarControls();
-  const cal=document.getElementById("cal");cal.classList.toggle("week",calView==="week");
+  const cal=document.getElementById("cal");Object.keys(CAL_VIEWS).forEach(v=>cal.classList.toggle(v,calView===v));document.getElementById("cal-best-toggle").hidden=calView==="list";
   // Cycle 7 (147): calendar bhi brand/team wise filter hota hai
   const wsSel=document.getElementById("cal-workspace");
   if(wsSel){const seen=new Map();posts.forEach(p=>{if(p.workspace_id)seen.set(String(p.workspace_id),p.workspace_name||("workspace "+p.workspace_id));});
     const cur=wsSel.value;
     wsSel.innerHTML='<option value="">All posts</option><option value="personal">My posts only</option>'+[...seen].map(([v,l])=>`<option value="${esc(v)}">Team: ${esc(l)}</option>`).join("");
     wsSel.value=[...wsSel.options].some(o=>o.value===cur)?cur:"";}
+  const title=document.getElementById("cal-title"),heads=()=>weekOrder(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]).map(d=>`<div class="head">${d}</div>`).join("");
+  if(calView==="day"){
+    const ds=addDaysISO(karachiDate(),calDayOffset);
+    title.textContent=new Date(ds+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).replace(",","");
+    cal.innerHTML=calDayHTML(ds);renderCalMeta([ds]);wireCalDrag();return;
+  }
   if(calView==="week"){
     /* Cycle 14 + Cycle 24 (639): hafta Karachi aaj se + UTC weekday se khulta hai */
     const anchor=karachiDate();
@@ -2966,94 +3196,111 @@ function renderCal(){
     monday.setDate(monday.getDate()-((monday.getDay()+6)%7)+calWeekOffset*7);
     monday.setDate(monday.getDate()+weekShift(weekday));
     const days=[...Array(7)].map((_,i)=>{const d=new Date(monday);d.setDate(d.getDate()+i);return d;});
-    document.getElementById("cal-title").textContent=
-      days[0].toLocaleDateString("en",{day:"numeric",month:"long"})+" to "+
-      days[6].toLocaleDateString("en",{day:"numeric",month:"long",year:"numeric"});
-    const visibleDates=days.map(d=>localDate(d));
-    cal.innerHTML=weekOrder(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]).map(d=>`<div class="head">${d}</div>`).join("")+
-      days.map(d=>calCell(localDate(d),d.getDate())).join("");
-    renderCalMeta(visibleDates);
+    const part=(d,o)=>d.toLocaleDateString("en-GB",o),far=days[0].getMonth()!==days[6].getMonth();
+    title.textContent=part(days[0],far?{day:"numeric",month:"short"}:{day:"numeric"})+" to "+part(days[6],{day:"numeric",month:far?"short":"long",year:"numeric"});
+    cal.innerHTML=heads()+days.map(d=>calCell(localDate(d),d.getDate())).join("");
+    renderCalMeta(days.map(d=>localDate(d)));
     wireCalDrag();return;
   }
   const kParts=karachiDate().split("-").map(Number); /* Cycle 24 (639) */
   const now=new Date(kParts[0],kParts[1]-1,1);now.setMonth(now.getMonth()+calOffset);
   const y=now.getFullYear(),m=now.getMonth();
-  document.getElementById("cal-title").textContent=now.toLocaleString("en",{month:"long",year:"numeric"});
+  title.textContent=now.toLocaleString("en",{month:"long",year:"numeric"});
   const first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(); /* Cycle 14 (388): mahina bhi Monday se, haftay jaisa */
-  let html=weekOrder(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]).map(d=>`<div class="head">${d}</div>`).join("");
-  for(let i=first-weekShift(new Date(y,m,1).getDay());i>0;i--)html+='<div class="day blank"></div>';
-  const visibleDates=[];
-  for(let d=1;d<=days;d++){
-    const ds=String(y).padStart(4,"0")+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0"); /* Cycle 28 (726) */
-    visibleDates.push(ds);
-    html+=calCell(ds,d);
-  }
-  cal.innerHTML=html;
+  const visibleDates=[...Array(days)].map((_,i)=>String(y).padStart(4,"0")+"-"+String(m+1).padStart(2,"0")+"-"+String(i+1).padStart(2,"0")); /* Cycle 28 (726) */
+  cal.innerHTML=calView==="list"?calListHTML(visibleDates)
+    :heads()+'<div class="day blank"></div>'.repeat(first-weekShift(new Date(y,m,1).getDay()))+visibleDates.map((ds,i)=>calCell(ds,i+1)).join("");
   renderCalMeta(visibleDates);
   wireCalDrag();
 }
 let dragCalId=null;
-/* Moves a post to another day of the calendar. The status never changes on its own. */
-async function moveCalPost(id,ds){
-  const p=posts.find(x=>x.id===id);if(!p||p.date===ds)return false;
+/* Where a post ends up on a day: at the wanted time or its own, and at the next free one when that has already passed today */
+function calPlace(p,ds,time){
+  const today=ds===todayInTz(p.timezone),t=time||p.time||slotsFor(ds).find(s=>postDueMs({date:ds,time:s,timezone:p.timezone})>Date.now()&&!posts.some(x=>x!==p&&x.date===ds&&x.time===s&&x.platform===p.platform))||BEST[p.platform]||"";
+  if(postDueMs({date:ds,time:t,timezone:p.timezone})>Date.now())return {date:ds,time:t};
+  const free=today?freeTimeBetween(p,Date.now(),Infinity,ds):null;
+  return free?{date:ds,time:free.time,passed:t}:{date:ds,time:t,past:true};
+}
+/* Moves a post to another day of the calendar, and to another time when one is given. The status never changes on its own. */
+async function moveCalPost(id,ds,time){
+  const p=posts.find(x=>x.id===id);if(!p||(p.date===ds&&(!time||time===p.time)))return false;
   // Cycle 10 (283): team/posted post calendar drag se chup chaap
   // nahi badalti, approval aur server dono peeche reh jatay thay
   if(p.workspace_id){toast("Change a team post date in Edit so it goes through the approval flow");return false;}
   if(p.status==="posted"){toast("A posted post keeps its date");return false;}
-  let time=p.time,note="";
-  if(postDueMs(Object.assign({},p,{date:ds}))<=Date.now()){ /* Cycle 28 (730) + Cycle 24 (649): a time that has passed today is never used silently */
-    const free=ds===todayInTz(p.timezone)?freeTimeBetween(p,Date.now(),Infinity,ds):null;
-    if(free){time=free.time;note=". "+(p.time||"09:00")+" has already passed today";}
-    else if(!(await askConfirm(p.status==="ready"?"This time has passed. Moving a Ready post here will make it due immediately. Change the date anyway?":"This time has passed. Move the post here anyway?",{okLabel:"Move here"})))return false;
-  }
-  const before={date:p.date,time:p.time,history:[...(p.history||[])]},was=(p.date||"no date")+(p.time?" "+clockText(p.time):"");
-  Object.assign(p,{date:ds,time});addHistory(p,"Moved from "+was+" to "+ds+(time?" "+time:""));
-  if(!store.set("sm-posts",posts)){Object.assign(p,before);renderCal();return false;}
-  refreshPostViews();
-  toast(p.platform+" is now "+whenText(p)+note+(before.date||p.status==="ready"?"":". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished"),
-    ()=>{const cur=posts.find(x=>x.id===id);if(cur)Object.assign(cur,before);if(store.set("sm-posts",posts))refreshPostViews();});
-  return true;
+  const to=calPlace(p,ds,time); /* Cycle 28 (730) + Cycle 24 (649): a time that has passed today is never used silently */
+  if(to.date===p.date&&to.time===p.time)return false;
+  if(to.past&&!(await askConfirm(p.status==="ready"?"This time has passed. Moving a Ready post here will make it due immediately. Change the date anyway?":"This time has passed. Move the post here anyway?",{okLabel:"Move here"})))return false;
+  const undated=!p.date;
+  return giveTimes(new Map([[p,{date:to.date,time:to.time}]]),()=>p.platform+" is now "+whenText(p)+(to.passed?". "+clockText(to.passed)+" has already passed today":"")+(undated&&p.status!=="ready"?". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished":""));
 }
-/* Turns the calendar to the month or week that holds a date */
+/* Turns the calendar to the days that hold a date */
 function showCalDate(ds){
-  const t=karachiDate();
-  if(calView==="week"){const mon=x=>{const d=new Date(x+"T12:00:00Z");return d.getTime()-((d.getUTCDay()+6)%7)*864e5;};
-    calWeekOffset=Math.max(-520,Math.min(520,Math.round((mon(ds)-mon(t))/6048e5)));}
+  const t=karachiDate(),ms=x=>new Date(x+"T12:00:00Z").getTime();
+  if(calView==="day")calDayOffset=Math.max(-3650,Math.min(3650,Math.round((ms(ds)-ms(t))/864e5)));
+  else if(calView==="week")calWeekOffset=Math.max(-520,Math.min(520,Math.round((ms(calWeekStart(ds))-ms(calWeekStart(t)))/6048e5)));
   else calOffset=Math.max(-120,Math.min(120,(+ds.slice(0,4)-+t.slice(0,4))*12+(+ds.slice(5,7)-+t.slice(5,7))));}
-/* Calendar posts: press one to open it, drag it to another day. The mouse drags at once; a finger holds for a moment first, so the page can still scroll. */
+/* The time a post gets where it is held: the hour in the day view, the gap between two posts in the week and the list, otherwise its own time */
+function calDropTime(p,el,y){
+  if(el.dataset.time)return el.dataset.time;
+  if(calView==="month"||el.matches(".cal-strip-day"))return "";
+  const others=[...el.querySelectorAll(".cal-post[data-post-id]")].filter(x=>+x.dataset.postId!==p.id),due=x=>postDueMs(posts.find(q=>q.id===+x.dataset.postId));
+  const at=others.filter(x=>{const r=x.getBoundingClientRect();return y>r.top+r.height/2;}).length,low=at?due(others[at-1]):-Infinity,high=others[at]?due(others[at]):Infinity,own=postDueMs({...p,date:el.dataset.date});
+  if(!others.length||(p.time&&own>low&&own<high))return "";
+  const free=freeTimeBetween(p,low,high,el.dataset.date);return free?free.time:"";
+}
+/* Calendar posts: press one to open it, drag it to another day or hour. The mouse drags at once; a finger holds for a moment first, so the page can still scroll. */
 function wireCalDrag(){
-  const sec=document.getElementById("s-calendar"),chips='#cal .chip[data-post-id], #cal-unscheduled .cal-draft-chip[data-post-id]';
-  const ready='#cal .chip[draggable="true"], #cal-unscheduled .cal-draft-chip[draggable="true"]';
+  const sec=document.getElementById("s-calendar"),chips='#cal .cal-post[data-post-id], #cal-unscheduled .cal-draft-chip[data-post-id]';
+  const ready='#cal .cal-post[draggable="true"], #cal-unscheduled .cal-draft-chip[draggable="true"]';
   if(!sec||sec.dataset.dragWired)return;sec.dataset.dragWired="1";
   let held=null;
+  const ease="cubic-bezier(0.22,1,0.36,1)",spots=()=>new Map([...document.querySelectorAll("#cal .cal-post[data-post-id]")].map(x=>[x.dataset.postId,x.getBoundingClientRect()]));
   sec.addEventListener("dragstart",e=>{if(e.target.closest&&e.target.closest(chips))e.preventDefault();});
   sec.addEventListener("touchmove",e=>{if(dragCalId!==null&&e.cancelable)e.preventDefault();},{passive:false});
   sec.addEventListener("contextmenu",e=>{if(held&&held.touch)e.preventDefault();});
   sec.addEventListener("pointerdown",e=>{
     const chip=e.target.closest&&e.target.closest(chips);
     if(!chip||e.button>0||held||(chip.classList.contains("cal-draft-chip")&&e.target.closest("button")))return;
-    const touch=e.pointerType==="touch",id=+chip.dataset.postId,x0=e.clientX,y0=e.clientY;let x=x0,y=y0,ghost=null,day=null,stopEdge=null,timer=0;
+    const touch=e.pointerType==="touch",id=+chip.dataset.postId,x0=e.clientX,y0=e.clientY,box=chip.getBoundingClientRect(),dx=x0-box.left,dy=y0-box.top;
+    let x=x0,y=y0,ghost=null,tag=null,over=null,drop=null,stopEdge=null,timer=0,flip=0,nav=null;
     held={touch};
-    const aim=()=>{const el=document.elementFromPoint(x,y),d=el&&el.closest("#cal .day[data-date]");
-      if(d!==day){if(day)day.classList.remove("dragover");day=d;if(day)day.classList.add("dragover");}
-      ghost.style.setProperty("transform","translate("+(x+10)+"px,"+(y+10)+"px)");};
+    const aim=()=>{
+      ghost.style.transform="translate("+(x-dx)+"px,"+(y-dy)+"px)";
+      const under=document.elementFromPoint(x,y),el=under&&under.closest("#cal [data-date]"),arrow=!touch&&under&&under.closest("#cal-prev,#cal-next"),p=posts.find(q=>q.id===id);
+      if(el!==over){if(over)over.classList.remove("dragover");over=el;if(over)over.classList.add("dragover");}
+      if(arrow!==nav){clearTimeout(flip);nav=arrow;if(nav)flip=setTimeout(()=>{calMove(nav.id==="cal-prev"?-1:1);nav=null;aim();},650);} /* held on an arrow: the calendar turns the page */
+      drop=el&&p?{date:el.dataset.date,time:calDropTime(p,el,y)}:null;
+      const to=drop&&calPlace(p,drop.date,drop.time);
+      tag.textContent=to?whenShort(to)+(to.past?", already passed":""):"Drop it on a day";};
     const lift=()=>{
       if(!chip.matches(ready)){const p=posts.find(q=>q.id===id);end(null);
         return toast(p&&p.workspace_id?"Change a team post date in Edit so it goes through the approval flow":"A posted post keeps its date");}
-      dragCalId=id;chip.classList.add("dragging");document.body.classList.add("cal-dragging");
-      try{chip.setPointerCapture(e.pointerId);}catch(err){}
-      ghost=document.createElement("div");ghost.className="cal-ghost";ghost.setAttribute("aria-hidden","true");
-      ghost.textContent=(chip.querySelector(".cal-draft-cap,.cal-plat")||chip).textContent;document.body.appendChild(ghost);
-      if(touch&&navigator.vibrate)navigator.vibrate(12);
+      dragCalId=id;
+      ghost=document.createElement("div");ghost.className="cal-ghost";ghost.setAttribute("aria-hidden","true");ghost.style.width=box.width+"px";
+      const copy=chip.cloneNode(true);["id","data-fkey","data-act","data-post-id"].forEach(a=>copy.removeAttribute(a));copy.tabIndex=-1;
+      tag=document.createElement("span");tag.className="cal-ghost-tag";ghost.append(copy,tag);document.body.append(ghost);
+      chip.classList.add("dragging");document.body.classList.add("cal-dragging");
+      if(touch&&navigator.vibrate)try{navigator.vibrate(8);}catch(err){}
       stopEdge=edgeScroll(()=>y,aim);aim();};
-    const end=drop=>{
-      clearTimeout(timer);["pointermove","pointerup","pointercancel"].forEach(n=>document.removeEventListener(n,on,true));document.removeEventListener("keydown",onEsc,true);
-      const was=dragCalId!==null,ds=day&&day.dataset.date;held=null;dragCalId=null;
+    /* The lifted post is set down where it now belongs, or goes back */
+    const settle=el=>{
+      const r=el&&el.getBoundingClientRect();tag.remove();
+      if(!r||!r.width||calmMotion())return ghost.remove();
+      const away=!el.matches(chips);if(!away)el.classList.add("is-landing");
+      const run=ghost.animate([{transform:ghost.style.transform,opacity:1},{transform:"translate("+r.left+"px,"+r.top+"px)",opacity:away?0:1}],{duration:200,easing:ease});
+      run.onfinish=run.oncancel=()=>{ghost.remove();el.classList.remove("is-landing");};};
+    const end=async done=>{
+      clearTimeout(timer);clearTimeout(flip);["pointermove","pointerup","pointercancel"].forEach(n=>document.removeEventListener(n,on,true));document.removeEventListener("keydown",onEsc,true);
+      const was=dragCalId!==null,to=done?drop:null;held=null;dragCalId=null;
       if(!was)return;
-      stopEdge();ghost.remove();chip.classList.remove("dragging");document.body.classList.remove("cal-dragging");if(day)day.classList.remove("dragover");
+      stopEdge();chip.classList.remove("dragging");document.body.classList.remove("cal-dragging");if(over)over.classList.remove("dragover");
       const noClick=ev=>{ev.preventDefault();ev.stopPropagation();};document.addEventListener("click",noClick,{capture:true,once:true});setTimeout(()=>document.removeEventListener("click",noClick,true),60);
-      if(drop&&touch&&Math.hypot(x-x0,y-y0)<=10)return openCalPost(id); /* held but not moved: that is a press */
-      if(drop&&ds)moveCalPost(id,ds);};
+      if(done&&touch&&Math.hypot(x-x0,y-y0)<=10){ghost.remove();return openCalPost(id);} /* held but not moved: that is a press */
+      const from=spots(),ok=to&&await moveCalPost(id,to.date,to.time),now=document.querySelector('#cal .cal-post[data-post-id="'+id+'"]');
+      settle(now||(ok?document.querySelector('#cal .cal-strip-day[data-date="'+to.date+'"]'):chip.isConnected?chip:null));
+      if(ok&&!calmMotion())spots().forEach((r,k)=>{const a=from.get(k);if(!a||+k===id||(Math.abs(a.left-r.left)<1&&Math.abs(a.top-r.top)<1))return;
+        document.querySelector('#cal .cal-post[data-post-id="'+k+'"]').animate([{transform:"translate("+(a.left-r.left)+"px,"+(a.top-r.top)+"px)"},{transform:"none"}],{duration:200,easing:ease});});};
     const on=ev=>{
       if(ev.pointerId!==e.pointerId)return;
       if(ev.type!=="pointermove")return end(ev.type==="pointerup");
@@ -3064,15 +3311,36 @@ function wireCalDrag(){
     ["pointermove","pointerup","pointercancel"].forEach(n=>document.addEventListener(n,on,true));document.addEventListener("keydown",onEsc,true);
     if(touch)timer=setTimeout(lift,320);
   });
+  /* Shift and an arrow key: another day, and in the day view up and down for another hour */
   sec.addEventListener("keydown",async e=>{
-    const chip=e.target.closest&&e.target.closest("#cal .chip[data-post-id]"),step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
+    const chip=e.target.closest&&e.target.closest("#cal .cal-post[data-post-id]"),step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
     if(!chip||!step||!e.shiftKey)return;
     e.preventDefault();const id=+chip.dataset.postId,p=posts.find(q=>q.id===id);if(!p)return;
-    const ds=addDaysISO(p.date,step);if(!ds||!(await moveCalPost(id,ds)))return;
-    if(!document.querySelector('#cal .day[data-date="'+ds+'"]')){showCalDate(ds);renderCal();}
-    const el=document.querySelector('#cal .chip[data-post-id="'+id+'"]')||document.querySelector('#cal .day[data-date="'+ds+'"] .daybtn');if(el)el.focus();
+    const hour=calView==="day"&&Math.abs(step)===7?+(p.time||"09:00").slice(0,2)+step/7:null;if(hour!==null&&(hour<0||hour>23))return;
+    const ds=hour===null?addDaysISO(p.date,step):p.date;if(!ds||!(await moveCalPost(id,ds,hour===null?"":String(hour).padStart(2,"0")+(p.time||"09:00").slice(2))))return;
+    if(!calDates.includes(p.date)){showCalDate(p.date);renderCal();}
+    const el=document.querySelector('#cal .cal-post[data-post-id="'+id+'"]')||document.querySelector('#cal .day[data-date="'+p.date+'"] .daybtn');if(el)el.focus();
   });
 }
+/* The plan on screen, for a client: as text for a message, or on paper with the pictures */
+const calPlan=()=>{const days=calDates.map(ds=>[ds,calPosts(ds)]).filter(x=>x[1].length),brand=anBrand();return {days,name:brand||"Posting plan",when:(brand?"Posting plan, ":"")+document.getElementById("cal-title").textContent};};
+function copyCalPlan(){
+  const plan=calPlan();if(!plan.days.length)return toast("There are no posts here to share");
+  copyText([plan.name+"\n"+plan.when,...plan.days.map(([ds,list])=>dayShort(ds)+"\n"+list.map(p=>[p.time?clockText(p.time):"",p.platform+(p.account?" "+p.account:""),STATUS_LABEL[p.status]].filter(Boolean).join(", ")+"\n"+effectiveVariant(p)).join("\n\n"))].join("\n\n\n"),"Plan copied. Paste it into a message to your client");}
+async function printCalPlan(){
+  const plan=calPlan();if(!plan.days.length)return toast("There are no posts here to share");
+  const copy=document.createElement("div");copy.id="an-print";
+  copy.innerHTML=`<article class="an-paper cal-paper"><header><h1>${esc(plan.name)}</h1><p>${esc(plan.when)}</p></header>${plan.days.map(([ds,list])=>`<section><h2>${esc(dayShort(ds))}</h2>${list.map(p=>`<div class="cal-paper-post">${postShot(p,"l")}<div><p><b>${esc(p.time?clockText(p.time):"No time")}</b> ${esc(p.platform)}${p.account?", "+esc(p.account):""}, ${STATUS_LABEL[p.status]}</p><p>${esc(effectiveVariant(p))}</p></div></div>`).join("")}</section>`).join("")}</article>`;
+  document.body.append(copy);
+  /* the pictures come from this browser's storage: give them a moment */
+  for(let i=0;i<20&&(copy.querySelector(".om-th:not(.on)")||[...copy.querySelectorAll("img")].some(m=>!m.complete));i++)await new Promise(r=>setTimeout(r,60));
+  const title=document.title,done=()=>{copy.remove();document.title=title;document.documentElement.classList.remove("an-printing");removeEventListener("afterprint",done);};
+  document.title=plan.name+" "+plan.when;document.documentElement.classList.add("an-printing");addEventListener("afterprint",done);window.print();}
+/* Weekly plan: what kind of post belongs to which day. Kept with the settings, so it is in the backup. */
+const weekPlan=()=>{const own=appPrefs().weekPlan;return weekOrder(WEEK.map(([d,t],i)=>[d,typeof(own||{})[i]==="string"?own[i]:t,i]));};
+function renderWeekPlan(){document.getElementById("week").innerHTML=weekPlan().map(([d,t,i])=>`<label class="cal-week-row"><span>${esc(d)}</span><input type="text" maxlength="120" value="${esc(t)}" placeholder="No post on this day" data-act="saveWeekPlan" data-ev="change" data-args='[${i},"$value"]'></label>`).join("");}
+function saveWeekPlan(i,v){const was=appPrefs().weekPlan,own={...(was||{})};own[i]=String(v||"").trim();
+  if(saveCalPrefs({weekPlan:own}))toast("Weekly plan saved",()=>{saveCalPrefs({weekPlan:was});renderWeekPlan();});}
 function saveNote(i,el){const prev=el.dataset.prev??notes[i]??"";
   /* Cycle 16 (439): lamba note reload par chup chaap nahi kat-ta */
   if(charCount(el.value)>500) /* Cycle 18 (490) */{el.value=prev;return toast("Keep the note within 500 characters. Nothing was saved");}
@@ -7872,10 +8140,7 @@ async function useTemplate(el){
   toast(/\[[^\]\n]{2,}\]/.test(el.dataset.t)?"Template loaded. Replace the bracketed parts with your own detail":"Caption loaded");
 }
 renderCustomItems();renderMediaLinks();
-document.getElementById("week").innerHTML=WEEK.map(([d,t])=>
- `<div class="item"><div class="main week-row">
-  <span class="week-day">${esc(d)}</span>
-  <span class="desc">${esc(t)}</span></div></div>`).join("");
+renderWeekPlan();
 const draftEl=document.getElementById("p-text");
 try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
   if(dv2&&typeof dv2==="object")window.__pendingDraft=dv2; // backend banne ke baad lagta hai, neeche
@@ -8981,6 +9246,7 @@ function closeMoreMenus(focusBtn){
 function toggleMore(btn,id){
   const menu=btn.parentElement.querySelector(".more-menu");
   const open=!menu.hidden;
+  if(menu.closest("#s-queue,#s-calendar")){closeMoreMenus();menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));return open||placeMenu(btn,menu);}
   closeMoreMenus();
   menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));
   if(!menu.hasAttribute("aria-label"))menu.setAttribute("aria-label",btn.getAttribute("aria-label")||"More actions");
@@ -8993,6 +9259,17 @@ function toggleMore(btn,id){
     if(box.left<8)menu.classList.add("opens-end");
     const first=menu.querySelector("button");if(first)first.focus({preventScroll:menu.classList.contains("opens-up")});}
 }
+/* Queue and Calendar: the menu stays whole inside the window. Under its button, else above it, else beside it. On phones it is a sheet at the bottom. */
+function placeMenu(btn,menu){
+  const s=menu.style,b=btn.getBoundingClientRect(),H=window.innerHeight,h=menu.offsetHeight;
+  s.top=s.right="";
+  if(window.innerWidth>760){
+    const right=document.documentElement.clientWidth-b.right,below=b.bottom+4+h<=H-8,above=b.top-4-h>=8;
+    s.top=(below?b.bottom+4:above?b.top-4-h:Math.max(8,H-8-h))+"px";
+    s.right=(below||above?right:right+b.width+4)+"px";}
+  const first=menu.querySelector("button");if(first)first.focus({preventScroll:true});
+}
+["scroll","resize"].forEach(n=>window.addEventListener(n,()=>{if(window.innerWidth>760&&document.querySelector(":is(#s-queue,#s-calendar) .more-menu:not([hidden])"))closeMoreMenus();},{passive:true}));
 document.addEventListener("click",e=>{
   const item=e.target.closest(".more-menu [role=menuitem]");
   if(item)closeMoreMenus(item.closest(".more-menu").parentElement.querySelector('[aria-haspopup="menu"]')); /* the choice is made: the menu closes and focus returns to its button */
@@ -10707,7 +10984,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");const ok=store.set("sm-tz",e.target.value);window.OmniSettings?.saved(ok);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
+const ACTIONS={openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta

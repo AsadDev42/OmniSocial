@@ -231,18 +231,6 @@ dialog.acc-pop .acc-pick .acc-badge{inset:auto}
 .section:not(#s-dashboard) .row-end>button{flex:none}
 .section:not(#s-dashboard) .resultcount:empty{margin-inline-start:-12px}
 
-/* Queue */
-#s-queue .daygroup{padding:20px 0 0}
-#s-queue .daygroup:first-child{padding-top:0}
-
-/* Calendar: the toolbar fits on one line */
-@media(min-width:1360px){
-  #s-calendar>.row :is(button,select){font-size:13px}
-  #s-calendar>.row>.ghost.small{padding-inline:12px}
-}
-#s-calendar :is(#cal-platform,#cal-status){min-height:44px}
-.cal .day.past .dnum{opacity:.8}
-
 /* Messages, Comments, WhatsApp */
 .section:not(#s-dashboard) .inbox-head-actions :is(.btn,.ghost){min-height:44px;border-radius:12px;font-size:14px}
 .section:not(#s-dashboard) .chat-head-acts .chat-done{background:var(--color-surface);border-color:var(--color-border-strong);color:var(--color-text)}

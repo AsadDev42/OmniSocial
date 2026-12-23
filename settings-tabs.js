@@ -227,7 +227,7 @@
     + row("Animations", seg("Animations", "look.motion", [["full", "Full"], ["less", "Less"], ["off", "Off"]], "full", " data-keep"), "Less stops sliding and drawing. Off also stops small fades.", "", "motion movement reduce calm")
     + `<h3>When it opens</h3>`
     + row("First page", choose("st-home", "home", [...PAGES.filter(x => x[0] === "dashboard").map(x => ["", x[1]]), ...PAGES.filter(x => x[0] !== "dashboard")]), "Used when the address does not name a page", "st-home", "start home default landing")
-    + row("Calendar", seg("Calendar opens as", "look.cal", [["", "Month"], ["week", "Week"]]), "", "", "view")
+    + row("Calendar", seg("Calendar opens as", "look.cal", [["", "Month"], ["week", "Week"], ["day", "Day"], ["list", "List"]]), "", "", "view")
     + row("Analytics", seg("Analytics period", "look.range", [["7", "7 days"], ["30", "30 days"], ["0", "All"]], "30", " data-num"), "", "", "period range"));
   const moving = () => { const l = appPrefs().look || {}; return ["full", "less", "off"].includes(l.motion) ? l.motion : l.calm ? "less" : "full"; }; // calm is how "Less movement" was saved before
   function applyLook() {
@@ -253,7 +253,7 @@
   PAINT.appearance = () => { $('[data-seg="look.motion"]', panels.appearance).dataset.def = moving(); syncThemeSeg(); };
   AFTER.look = () => {
     applyLook(); const look = appPrefs().look || {};
-    if ((look.cal === "week" ? "week" : "month") !== calView) setCalView(look.cal === "week" ? "week" : "month");
+    const cal = ["week", "day", "list"].includes(look.cal) ? look.cal : "month"; if (cal !== calView) setCalView(cal);
     if ((look.range ?? 30) !== analyticsRange) setAnalyticsRange(look.range ?? 30);
   };
 
@@ -990,7 +990,7 @@
   };
   apply(); paintOnline(); renderEmployees();
   if (!editId && !draftHasContent(collectComposerDraft())) fillNewPost();
-  if (calView === "week") setCalView("week");
+  if (calView !== "month") setCalView(calView);
   if ([0, 7].includes(at("look.range"))) setAnalyticsRange(at("look.range"));
   if (active()) enter();
   offerUndo();

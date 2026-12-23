@@ -50,8 +50,7 @@ aside{position:sticky;z-index:2;overflow-x:visible}
 #nav button:not(.active) .count:not(.alert){background:transparent!important;color:var(--wt-mut)!important}
 [data-theme="dark"] #nav button .count.alert{background:#7c3aed!important;color:#ffffff!important}
 
-/* Queue active chip counter contrast fix (was 1.54 dark-on-violet) */
-#q-chips .chipbtn[aria-pressed="true"] .n,
+/* Contrast of the count in a pressed chip */
 .chips .chipbtn[aria-pressed="true"] .n{
   color:#ffffff!important;
   background:#4c1d95!important;
@@ -898,9 +897,6 @@ aside{position:sticky;z-index:2;overflow-x:visible}
   #s-connect .acc-id span,#s-accounts .acc-id span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
   #s-analytics .an-bar-row,#s-analytics .rowbar{grid-template-columns:minmax(0,1fr)!important}
   #s-analytics .rn{max-width:none!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
-  /* Calendar day buttons fit 320px cleanly without clipping */
-  #s-calendar .cal:not(.week){gap:3px}
-  #s-calendar .cal:not(.week) .daybtn{min-width:0;padding:2px 0}
 }
 
 /* More sections sheet scroll */

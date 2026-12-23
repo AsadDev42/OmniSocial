@@ -122,5 +122,4 @@ html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-moti
 
 /* The WhatsApp heading keeps one height, so its tabs do not jump when the button next to it goes away */
 #s-whatsapp .wa-hub-head{min-block-size:44px}
-/* The Calendar date line stays on one line, so Month and Week do not move the buttons below it */
-@media(min-width:761px){#cal-title{max-inline-size:none}}
+
