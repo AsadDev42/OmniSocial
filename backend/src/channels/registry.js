@@ -442,6 +442,7 @@ const RAW_CHANNELS = [
         username: { type: 'string', maxLength: 80, title: 'Override Webhook Username' },
         thread_name: { type: 'string', maxLength: 100, title: 'Forum Thread Name' },
         avatar_url: { type: 'string', format: 'uri', maxLength: 2048, title: 'Override Avatar URL' },
+        suppress_notifications: { type: 'boolean', title: 'Send Silently' },
       },
     },
     metaAliases: {

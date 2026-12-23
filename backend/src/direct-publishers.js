@@ -1834,6 +1834,7 @@ async function publishTelegram({ post, cfg, fetchImpl, timeoutMs, lookupImpl, on
       chat_id: cfg.chatId,
       ...(isVideoMedia ? { video: checkedMedia.url } : { photo: checkedMedia.url }),
       ...(hasVisibleText(text) ? { caption: text } : {}),
+      ...(resolvePostMeta(post).disable_notification === true ? { disable_notification: true } : {}),
     };
   } else {
     if (!hasVisibleText(text)) {
@@ -1859,6 +1860,7 @@ async function publishTelegram({ post, cfg, fetchImpl, timeoutMs, lookupImpl, on
       chat_id: cfg.chatId,
       text,
       ...((post.disableWebPagePreview || cfg.disableWebPagePreview) ? { disable_web_page_preview: true } : {}),
+      ...(resolvePostMeta(post).disable_notification === true ? { disable_notification: true } : {}),
     };
   }
 
@@ -1985,6 +1987,8 @@ async function publishDiscord({ post, cfg, fetchImpl, timeoutMs, lookupImpl, onB
     ...(embeds ? { embeds } : {}),
     ...(cfg.username ? { username: cfg.username } : {}),
     ...(cfg.avatarUrl ? { avatar_url: cfg.avatarUrl } : {}),
+    // 1 << 12 is Discord's SUPPRESS_NOTIFICATIONS message flag.
+    ...(resolvePostMeta(post).suppress_notifications === true ? { flags: 4096 } : {}),
   };
 
   const res = await postJson(fetchImpl, cfg.webhookUrl, {

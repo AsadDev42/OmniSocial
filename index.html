@@ -168,109 +168,106 @@
   </section>
 
   <section id="s-composer" class="section">
-    <h2 class="pagetitle">Write a post</h2>
-    <p class="sub">Write the caption, pick the accounts and time, then add it to the queue.</p>
-    <div class="composer">
-      <div>
-        <span class="flabel" id="platform-label">Post to</span>
-        <div class="platform-dd">
-          <button type="button" id="platform-dd-btn" aria-labelledby="platform-label platform-dd-label" aria-haspopup="dialog" aria-expanded="false" aria-controls="platform-dd-panel">
-            <span id="platform-dd-label">Choose platforms</span><span class="platform-dd-count" id="platform-dd-count"></span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-          </button>
-          <div class="platform-dd-panel" id="platform-dd-panel" role="dialog" aria-labelledby="platform-label" hidden>
-            <input id="platform-search" type="search" placeholder="Search platforms" aria-label="Search platforms" autocomplete="off">
-            <div class="platform-list" id="platform-list" role="listbox" aria-multiselectable="true" aria-label="Accounts to post to"></div>
-            <p class="hintline">Tick every account this post should go to. The first one is the main platform.</p>
+    <div class="cx-head"><div>
+      <h2 class="pagetitle">Write a post</h2>
+      <p class="sub">Write once, check it for every account, then choose when it goes out.</p></div>
+      <button type="button" class="ghost" id="cx-bulk-open" aria-haspopup="dialog">Add many posts</button>
+    </div>
+    <div class="cx">
+      <div class="cx-main">
+        <div class="v-sheet cx-sheet">
+          <div class="cx-to">
+            <span class="flabel" id="platform-label">Post to</span>
+            <div class="platform-dd">
+              <button type="button" id="platform-dd-btn" aria-labelledby="platform-label platform-dd-label" aria-haspopup="dialog" aria-expanded="false" aria-controls="platform-dd-panel">
+                <span class="cx-faces" id="cx-faces" aria-hidden="true"></span><span id="platform-dd-label">Choose accounts</span><span class="sr-only" id="platform-dd-count" hidden></span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div class="platform-dd-panel cx-panel" id="platform-dd-panel" role="dialog" aria-labelledby="platform-label" hidden>
+                <input id="platform-search" type="search" placeholder="Search accounts" aria-label="Search accounts" autocomplete="off">
+                <div class="cx-groups" id="cx-groups"></div>
+                <div class="platform-list" id="platform-list" role="group" aria-label="Accounts to post to"></div>
+                <div class="cx-panel-foot"><button type="button" class="ghost v-quiet" id="cx-clear">Clear</button><button type="button" class="ghost v-quiet" id="cx-all">Select all</button><button type="button" class="ghost v-quiet" id="cx-connect">Connect account</button></div>
+              </div>
+            </div>
+            <label class="cx-switch"><span>Own text for each platform</span><input type="checkbox" role="switch" id="cx-own"></label>
           </div>
+          <p class="field-error" id="cx-to-error" hidden></p>
+          <div id="platform-chips" hidden></div>
+          <div id="account-field" hidden><select id="p-account" aria-label="Main account to post from"></select></div>
+          <div class="cx-tabs" id="cx-tabs" role="tablist" aria-label="Text for" hidden></div>
+          <label class="sr-only" for="p-text">Caption</label>
+          <textarea id="p-text" spellcheck="true" required aria-describedby="cx-warn" placeholder="Write your post. You can drop or paste photos here."></textarea>
+          <textarea id="cx-own-text" spellcheck="true" aria-label="Text for this platform only" hidden></textarea>
+          <div id="hook-panel" class="chips" role="group" aria-label="First-line options"></div>
+          <div id="cx-warn" role="status"></div>
+          <div id="p-media-area">
+            <label class="filepick"><input id="p-media-file" type="file" accept="image/*,video/*" multiple aria-label="Add photos or videos from this device"><span class="filepick-btn">Photo or video</span><span id="p-media-name"></span></label>
+            <label class="flabel" for="p-media">Link to a photo or video</label>
+            <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://... a public link"></div>
+          <button type="button" class="cx-count" id="cx-count" aria-haspopup="dialog" aria-expanded="false"><svg class="ring" id="p-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"></circle><circle class="val" id="p-ring-val" cx="10" cy="10" r="8" stroke-dasharray="50.3" stroke-dashoffset="50.3"></circle></svg><span id="p-count"></span></button>
+          <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap" hidden><i id="p-bar"></i></div>
         </div>
-        <div class="chips selected-chips" id="platform-chips" role="group" aria-label="Selected accounts"></div>
-        <div class="field" id="account-field" hidden><select id="p-account" aria-label="Main account to post from"></select></div>
-        <p class="hintline" id="account-hint"></p>
-        <label class="flabel" for="p-text">Caption</label>
-        <textarea id="p-text" aria-label="Caption" spellcheck="true" required placeholder="First line: the result. Then the steps or proof."></textarea>
-        <div class="charbar" role="progressbar" aria-label="Character limit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar-wrap"><i id="p-bar"></i></div>
-<span class="ringwrap"><svg class="ring" id="p-ring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"></circle><circle class="val" id="p-ring-val" cx="10" cy="10" r="8" stroke-dasharray="50.3" stroke-dashoffset="50.3"></circle></svg><span class="meta-text" id="p-count"></span></span>
-        <div id="p-media-area">
-          <label class="filepick"><input id="p-media-file" type="file" accept="image/*,video/*" multiple aria-label="Add photos or videos from this device"><span class="filepick-btn">Add photo or video</span><span id="p-media-name"></span></label>
-          <label class="flabel" for="p-media">Link to a photo or video</label>
-          <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://... a public link"></div>
-        <div class="field"><label class="flabel" for="p-comment">First comment (hashtags here)</label>
-          <input id="p-comment" autocapitalize="off" spellcheck="false" aria-label="First comment, hashtags" placeholder="#videoeditor #reels"><div class="chips" id="tag-suggest" role="group" aria-label="Hashtag sets"></div></div>
-        <div class="om-when">
-        <div class="field"><label class="flabel" for="p-type">Post type</label>
-          <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Video (long)</option><option value="text">Text only</option></select></div>
-        <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
-        <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
-        <div class="field"><label class="flabel" for="p-tz">Timezone</label>
-          <select id="p-tz"><option value="Asia/Karachi">Pakistan (Asia/Karachi)</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London</option><option value="America/New_York">New York</option><option value="America/Los_Angeles">Los Angeles</option><option value="UTC">UTC</option></select>
-          <p class="hintline" id="tz-hint">Remembered for your next post.</p></div>
-        <div class="field"><button type="button" class="ghost" id="queue-slot-btn">Use next queue slot</button>
-          <p class="hintline" id="slot-hint"></p></div>
-        <p class="hintline" id="best-hint"></p>
+        <div class="v-sheet cx-when" role="group" aria-labelledby="cx-when-t">
+          <div class="cx-when-h"><h3 class="cx-when-t" id="cx-when-t">When</h3>
+            <div class="cx-seg"><button type="button" id="queue-slot-btn" data-when="slot" aria-pressed="true">Next free time</button><button type="button" data-when="date" aria-pressed="false">On a date</button><button type="button" data-when="now" aria-pressed="false">Now</button></div></div>
+          <p class="cx-when-say" id="cx-when-say"></p><p class="hintline" id="slot-hint"></p>
+          <div class="cx-when-f" id="cx-when-f" hidden>
+            <div class="field"><label class="flabel" for="p-date">Date</label><input type="date" id="p-date" aria-label="Post date"></div>
+            <div class="field"><label class="flabel" for="p-time">Time</label><input type="time" id="p-time" step="60" aria-label="Post time"></div>
+            <div class="field"><label class="flabel" for="p-tz">Timezone</label>
+              <select id="p-tz" aria-describedby="tz-hint"><option value="Asia/Karachi">Pakistan (Asia/Karachi)</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London</option><option value="America/New_York">New York</option><option value="America/Los_Angeles">Los Angeles</option><option value="UTC">UTC</option></select></div>
+            <div class="cx-when-b"><button type="button" class="ghost" data-act="bestTime" data-ev="click">Use suggested time</button><p class="hintline" id="best-hint"></p></div>
+            <p class="hintline sr-only" id="tz-hint">Remembered for your next post.</p></div>
         </div>
-        <div class="row composer-actions mt4">
-          <button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button>
-          <details class="more-actions"><summary>More actions</summary><div class="more-actions-menu">
-          <button type="button" class="ghost" data-act="copyAllPlatforms" data-ev="click">Copy for all platforms</button>
-          <button type="button" class="ghost" data-act="bestTime" data-ev="click">Use suggested time</button>
-          <button type="button" class="ghost" data-act="addUtm" data-ev="click">Add UTM to link</button>
-          <button type="button" class="ghost" data-act="hookHelp" data-ev="click">Improve first line</button>
-          </div></details>
-          <span class="meta-text" id="draft-state" role="status"></span>
-          <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel edit</button>
+        <div class="v-sheet cx-rows" id="cx-rows">
+          <details class="cx-row" id="cx-comment"><summary><b>First comment</b><span class="cx-val" id="cx-comment-val"></span></summary><div class="cx-body">
+            <label class="sr-only" for="p-comment">First comment</label>
+            <textarea id="p-comment" rows="2" autocapitalize="off" spellcheck="false" placeholder="A link or your hashtags"></textarea>
+            <p class="v-meta cx-goes" id="cx-comment-on"></p>
+            <div class="chips" id="tag-suggest" role="group" aria-label="Add a hashtag set"></div></div></details>
+          <div id="cx-dm"></div>
+          <div id="cx-opts"></div>
+          <details class="cx-row" id="cx-more"><summary><b>Type, team and repeat</b><span class="cx-val" id="cx-more-val"></span></summary><div class="cx-body cx-grid">
+            <div class="field"><label class="flabel" for="p-type">Post type</label>
+              <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Video (long)</option><option value="text">Text only</option></select></div>
+            <div class="field"><label class="flabel" for="p-recycle">Repeat</label>
+              <select id="p-recycle"><option value="0">No, once only</option><option value="7">Every 7 days</option><option value="14">Every 14 days</option><option value="30">Every 30 days</option></select></div>
+            <div class="field"><label class="flabel" for="p-workspace">Post for</label>
+              <select id="p-workspace" aria-describedby="ws-hint"><option value="">Personal only</option></select>
+              <p class="hintline" id="ws-hint">Team posts go through review. Needs backend login in Settings.</p></div>
+            <div class="field"><label class="flabel" for="p-assignee">Assigned to</label><select id="p-assignee"><option value="">Nobody</option></select><p class="hintline"><button type="button" class="plain" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button> Assignments stay in this browser.</p></div></div></details>
         </div>
         <p class="field-error" id="p-error" role="alert"></p>
-        <div id="hook-panel" class="chips" role="group" aria-label="First-line options"></div>
-        <div id="pv-slot-mobile"></div>
+        <div class="cx-bar"><div class="composer-actions">
+          <div class="cx-state"><span id="cx-says"></span><span id="draft-state" role="status"></span></div>
+          <button type="button" class="ghost" id="cancel-edit" hidden data-act="cancelEdit" data-ev="click">Cancel edit</button>
+          <button type="button" class="ghost" id="cx-draft">Save draft</button>
+          <span class="cx-split"><button type="button" class="btn" id="add-post-btn" data-act="addPost" data-ev="click">Add to queue</button><details class="more-actions"><summary class="btn" aria-label="More ways to save"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="more-actions-menu" id="cx-menu"></div></details></span>
+        </div></div>
       </div>
-      <div class="side">
-        <div id="pv-slot-side">
+      <div class="side cx-side" id="pv-slot-side">
         <div class="previewbox" role="group" aria-label="Post preview">
-          <div class="pv-head"><span class="who" id="pv-who">Preview</span>
-            <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" aria-label="Preview platform" class="sel-auto"></select>
-          </div>
+          <div class="pv-head"><h3 id="pv-who">Preview</h3><span id="pv-when"></span></div>
+          <div class="px-tabs"><div id="px-tabs" role="group" aria-label="Show the preview of"></div>
+            <label class="sr-only" for="pv-select">Preview another platform</label><select id="pv-select" class="sel-auto"></select></div>
           <div class="pv-body" id="pv-body"></div>
-          <div class="pv-media" id="pv-media" hidden></div>
-          <div class="pv-foot"><span id="pv-count"></span><span id="pv-when"></span><span id="pv-comment"></span></div>
+          <div class="pv-foot" hidden><span id="pv-count"></span><span id="pv-comment"></span><div id="pv-media"></div></div>
+          <p class="hintline" id="media-hint"></p>
         </div>
-        </div>
-        <div class="field sr-only" aria-hidden="true"><label class="flabel" for="p-platform">Platform</label>
-          <select id="p-platform" tabindex="-1"><option>Instagram</option><option>LinkedIn</option><option>Facebook</option><option>YouTube</option><option>TikTok</option><option>X (Twitter)</option><option>Threads</option></select></div>
-        <details class="more-fields"><summary>More options: team, repeat, versions</summary>
-        <div class="field"><label class="flabel" for="p-workspace">Post for</label>
-          <select id="p-workspace" aria-label="Personal post or team workspace">
-            <option value="">Personal only</option>
-          </select>
-          <p class="hintline" id="ws-hint">Team posts go through review. Needs backend login in Settings.</p></div>
-        <div class="field"><label class="flabel" for="p-status">Status</label>
-          <select id="p-status"><option value="draft">Draft</option><option value="review">Review (show to client)</option><option value="ready">Ready</option><option value="posted">Posted</option></select></div>
-        <div class="field"><label class="flabel" for="p-assignee">Assigned to</label><select id="p-assignee" aria-label="Assign this post to a team member"><option value="">Nobody</option></select><p class="hintline"><button type="button" class="plain" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button> Assignments stay in this browser.</p></div>
-        <div class="field"><label class="flabel" for="p-recycle">Repeat?</label>
-          <select id="p-recycle"><option value="0">No, once only</option><option value="7">Every 7 days</option><option value="14">Every 14 days</option><option value="30">Every 30 days</option></select></div>
-        <div class="field"><label class="flabel" for="p-variant-x">Short version for X (optional)</label>
-          <input id="p-variant-x" autocomplete="off" aria-label="Short version for X" placeholder="Leave empty to use a trimmed caption"></div>
-        <div class="field"><label class="flabel" for="p-variant-li">LinkedIn version (optional)</label>
-          <input id="p-variant-li" autocomplete="off" aria-label="LinkedIn version" placeholder="Same message, professional tone"></div>
-        </details>
-        <p class="hintline" id="media-hint"></p>
       </div>
-      <div class="composer-extra">
-        <details class="more-fields"><summary>Templates and bulk add</summary>
-        <h2 class="sectitle">Templates</h2>
-        <p class="sub mb3">Pick a template. Replace the [brackets] with your detail.</p>
-        <div class="list" id="templates"></div>
-        <h2 class="sectitle">Bulk add posts</h2>
-        <p class="sub mb3">One post per line: <b>2026-12-20 | Instagram | caption</b>. No date = draft.</p>
+      <div hidden><select id="p-platform" tabindex="-1" aria-label="Platform"><option>Instagram</option></select>
+        <select id="p-status"><option value="draft">Draft</option><option value="review">Review (show to client)</option><option value="ready">Ready</option><option value="posted">Posted</option></select>
+        <textarea id="p-variant-x" aria-label="Text for X"></textarea><textarea id="p-variant-li" aria-label="Text for LinkedIn"></textarea></div>
+      <dialog class="ask cx-dlg" id="cx-bulk" aria-labelledby="cx-bulk-t"><div class="ask-pad">
+        <h2 class="sheet-title" id="cx-bulk-t">Add many posts</h2>
+        <p class="sub">One post per line: <b>2026-12-20 | Instagram | caption</b>. Without a date it becomes a draft.</p>
         <label class="flabel" for="bulk-text">Posts, one per line</label>
-        <textarea id="bulk-text" autocapitalize="off" spellcheck="false" aria-label="Bulk posts, one per line" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | What 5 years of editing taught me&#10;This one has no date" class="bulkarea"></textarea>
-        <div class="row mt3">
-          <button type="button" class="ghost" data-act="bulkAdd" data-ev="click">Add all to queue</button>
-          <span class="meta-text" id="bulk-count" role="status"></span>
-        </div>
+        <textarea id="bulk-text" autocapitalize="off" spellcheck="false" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | What 5 years of editing taught me&#10;This one has no date" class="bulkarea"></textarea>
+        <span class="meta-text" id="bulk-count" role="status"></span>
         <div class="skippedlist" id="bulk-skipped" role="status"></div>
-        </details>
-      </div>
+        <div class="ask-actions"><button type="button" class="ghost" data-cx-close>Close</button><button type="button" class="btn" data-act="bulkAdd" data-ev="click">Add all to queue</button></div></div></dialog>
+      <div id="templates" hidden></div>
     </div>
   </section>
 

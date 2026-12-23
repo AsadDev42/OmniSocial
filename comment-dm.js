@@ -325,15 +325,15 @@
     onChange: () => { if (window.__saveComposerDraft) window.__saveComposerDraft(); }
   });
   function place() {
-    const after = $("p-media-area") || $("p-bar-wrap");
-    if (after && after.nextElementSibling !== composer.root) after.after(composer.root);
+    const home = $("cx-dm");
+    if (home && composer.root.parentElement !== home) home.append(composer.root);
   }
   place();
   window.addEventListener("omni-post-parts-changed", () => queueMicrotask(place));
   window.addEventListener("load", place);
   caption?.addEventListener("input", composer.paint);
   const chips = $("platform-chips");
-  if (chips) new MutationObserver(composer.paint).observe(chips, { childList: true });
+  if (chips) new MutationObserver(composer.paint).observe(chips, { childList: true, characterData: true, subtree: true });
 
   /* ---------- the Queue ---------- */
   const shortWords = r => r.match === "any" ? "any comment" : P.wordList(r.words).slice(0, 2).join(", ") + (P.wordList(r.words).length > 2 ? "..." : "");

@@ -10,8 +10,8 @@
   const size = b => b < 1e6 ? Math.max(1, Math.round(b / 1e3)) + " KB" : (b / 1e6).toFixed(b < 1e7 ? 1 : 0) + " MB";
   const clock = s => { s = Math.round(s); return s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0") : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const word = f => f.kind === "video" ? "video" : "photo";
-  const nouns = list => { const v = list.filter(f => f.kind === "video").length, p = list.length - v;
-    return [p ? plus(p, "photo", "photos") : "", v ? plus(v, "video", "videos") : ""].filter(Boolean).join(" and "); };
+  const nouns = list => { const v = list.filter(f => f.kind === "video").length, d = list.filter(f => f.kind === "file").length, p = list.length - v - d;
+    return [p ? plus(p, "photo", "photos") : "", v ? plus(v, "video", "videos") : "", d ? plus(d, "document", "documents") : ""].filter(Boolean).join(" and "); };
   const newId = () => "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   const clean = v => OmniPostParts.cleanFiles(v);
   const describe = r => clean([{ id: r.id, name: r.name, kind: r.kind, mime: r.mime, size: r.size, w: r.width, h: r.height }])[0];
@@ -109,6 +109,23 @@
       v.onerror = end; v.src = url;
     });
   }
+  /* A document for LinkedIn: kept as it is, without a thumbnail. */
+  const DOC_TYPES = { pdf: "application/pdf", doc: "application/msword", ppt: "application/vnd.ms-powerpoint",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" };
+  async function docType(blob, name) {
+    const b = new Uint8Array(await blob.slice(0, 8).arrayBuffer()), t = String.fromCharCode(...b), ext = (/\.([a-z]+)$/i.exec(name) || ["", ""])[1].toLowerCase();
+    const real = t.startsWith("%PDF") ? "pdf" : t.startsWith("PK\u0003\u0004") && /^(docx|pptx)$/.test(ext) ? ext : b[0] === 0xD0 && b[1] === 0xCF && b[2] === 0x11 && /^(doc|ppt)$/.test(ext) ? ext : "";
+    return DOC_TYPES[real] || "";
+  }
+  async function storeDoc(file) {
+    const name = String(file.name || "Document").replace(/[\u0000-\u001F]/g, "").trim().slice(0, 160), no = why => { throw new Error("“" + name + "” " + why); };
+    const mime = await docType(file, name); if (!mime) no("cannot be used. Add a PDF, Word or PowerPoint file.");
+    if (file.size > 100e6) no("is " + size(file.size) + ". LinkedIn takes documents up to 100 MB.");
+    const free = await freeSpace(); if (free < file.size * 1.05 + 2e6) no("was not added. " + fullText(free));
+    const rec = { id: newId(), name, kind: "file", mime, size: file.size, width: 0, height: 0, duration: 0, blob: new Blob([file], { type: mime }), noThumb: true, storage: "idb", createdAt: Date.now(), bornAt: Date.now() };
+    try { await run("readwrite", s => { s.put(rec); }); } catch { no("was not added. This browser does not allow saving files here, which is usual in a private window."); }
+    return { id: rec.id, name, size: rec.size, mime };
+  }
   /* Checks one file, makes its thumbnail and saves it. Throws an Error with the reason in plain words. */
   async function store1(file, name, id) {
     const label = "“" + name + "”", no = why => { throw Object.assign(new Error(label + " " + why), { plain: true }); };
@@ -174,7 +191,7 @@
     let kept = "", draft = "";
     const saved = [...Object.keys(localStorage).map(k => [k, localStorage.getItem(k) || ""]), ...(window.OmniWorkspaces?.hidden() || [])];
     for (const [k, v] of saved) { if (/composer-draft/.test(k)) draft += v; else kept += v + "\n"; }
-    if (memory) { kept += JSON.stringify(posts.map(p => p.files || 0)); draft += JSON.stringify([cur, preEditDraft]); }
+    if (memory) { kept += JSON.stringify(posts.map(p => [p.files, p.opts])); draft += JSON.stringify([cur, preEditDraft]); }
     for (const fn of keepers) kept += JSON.stringify(await fn() || "");
     kept += JSON.stringify(await run("readonly", s => s.getAll(), "drafts").catch(() => []));
     return id => kept.includes(id) ? "kept" : draft.includes(id) ? "draft" : "";
@@ -208,44 +225,40 @@
   let cur = [], session = 0, busy = 0, problems = [], linkOpen = false;
   const area = $("p-media-area"), fileInput = $("p-media-file"), linkInput = $("p-media");
   const say = text => { const el = $("om-live"); if (el) el.textContent = text; };
-  const targets = () => [$("p-platform").value, ...(window.__crossSelection ? window.__crossSelection() : [])];
+  const targets = () => selectedPlatforms();
 
   function build() {
     area.classList.add("om-area"); area.setAttribute("role", "group"); area.setAttribute("aria-labelledby", "om-title");
     const pick = fileInput.closest("label"), linkLabel = area.querySelector('label[for="p-media"]');
     pick.classList.add("om-add"); $("p-media-name").classList.add("sr-only");
-    const head = document.createElement("div"); head.className = "om-head";
-    head.innerHTML = '<span class="flabel" id="om-title">Photos and videos</span><span class="om-count" id="om-count"></span>';
-    const tiles = document.createElement("ul"); tiles.className = "om-tiles"; tiles.id = "om-tiles"; tiles.hidden = true;
-    const bar = document.createElement("div"); bar.className = "om-bar";
-    bar.append(pick);
-    bar.insertAdjacentHTML("beforeend", '<button type="button" class="ghost" data-om="pick">From library</button><button type="button" class="ghost" data-om="link" aria-expanded="false" aria-controls="om-link">Paste a link</button><span class="om-tip" id="om-tip"></span>');
+    const tools = document.createElement("div"); tools.className = "cx-tools"; tools.id = "cx-tools"; tools.append(pick);
     const link = document.createElement("div"); link.className = "om-link"; link.id = "om-link"; link.hidden = true;
     const row = document.createElement("div"); row.className = "om-linkrow"; row.append(linkInput);
     row.insertAdjacentHTML("beforeend", '<button type="button" class="ghost" data-om="unlink">Remove link</button>');
     link.append(linkLabel, row);
-    area.append(head, tiles, bar, link);
-    area.insertAdjacentHTML("beforeend", '<ul class="om-bad" id="om-bad" role="alert" hidden></ul><div class="om-note" id="om-note"></div><p class="sr-only" id="om-live" role="status"></p>');
+    area.insertAdjacentHTML("afterbegin", '<span class="sr-only" id="om-title">Photos and videos</span><ul class="om-tiles" id="om-tiles" hidden></ul><p class="om-tip" id="om-tip"></p><ul class="om-bad" id="om-bad" role="alert" hidden></ul><div class="om-note" id="om-note"></div><p class="sr-only" id="om-live" role="status"></p>');
+    $("om-note").before(link); area.append(tools);
   }
 
   function paint() {
     const list = $("om-tiles");
     list.hidden = !cur.length && !busy;
     list.innerHTML = cur.map((f, i) => `<li class="om-tile" data-om-id="${esc(f.id)}">
-      <button type="button" class="om-box" data-om="view" data-om-i="${i}" aria-label="Open ${word(f)} ${i + 1} of ${cur.length}: ${esc(f.name)}">${thumbHTML(f)}<span class="om-n" aria-hidden="true">${i + 1}</span></button>
-      <span class="om-name" title="${esc(f.name)}">${esc(f.name)}</span><span class="om-meta">${size(f.size)}${f.w ? ", " + f.w + " x " + f.h : ""}</span>
-      <span class="om-ctl"><button type="button" data-om="left" aria-label="Move ${esc(f.name)} earlier" title="Move earlier"${i ? "" : " disabled"}>${ICON.left}</button><button type="button" data-om="right" aria-label="Move ${esc(f.name)} later" title="Move later"${i < cur.length - 1 ? "" : " disabled"}>${ICON.right}</button><button type="button" data-om="swap" aria-label="Replace ${esc(f.name)}" title="Replace">${ICON.swap}</button><button type="button" data-om="remove" aria-label="Remove ${esc(f.name)}" title="Remove">${ICON.x}</button></span>${f.kind === "image" ? `<input class="om-alt" type="text" maxlength="1000" value="${esc(f.alt || "")}" placeholder="Alt text" aria-label="Alt text for ${esc(f.name)}">` : ""}</li>`).join("")
-      + (busy ? `<li class="om-tile om-wait"><span class="om-box"><span class="om-th on"><span class="om-gone">${ICON.photo}</span></span></span><span class="om-name">Adding ${busy > 1 ? busy + " files" : "file"}</span><span class="om-meta">Reading and saving</span></li>` : "");
-    $("om-count").textContent = cur.length ? cur.length + " of " + MAX_FILES : "";
+      <button type="button" class="om-box" data-om="view" data-om-i="${i}" aria-label="Open ${word(f)} ${i + 1} of ${cur.length}: ${esc(f.name)}" title="${esc(f.name)}">${thumbHTML(f)}${cur.length > 1 ? `<span class="om-n" aria-hidden="true">${i + 1}</span>` : ""}</button>
+      <span class="om-ctl">${cur.length > 1 ? `<button type="button" data-om="left" aria-label="Move ${esc(f.name)} earlier" title="Move earlier"${i ? "" : " disabled"}>${ICON.left}</button><button type="button" data-om="right" aria-label="Move ${esc(f.name)} later" title="Move later"${i < cur.length - 1 ? "" : " disabled"}>${ICON.right}</button>` : ""}<button type="button" data-om="swap" aria-label="Replace ${esc(f.name)}" title="Replace">${ICON.swap}</button></span>
+      <button type="button" class="om-del" data-om="remove" aria-label="Remove ${esc(f.name)}" title="Remove">${ICON.x}</button></li>`).join("")
+      + (busy ? `<li class="om-tile om-wait"><span class="om-box"><span class="om-th on"><span class="om-gone">${ICON.photo}<span>Saving${busy > 1 ? " " + busy : ""}</span></span></span></span></li>` : "")
+      + (cur.length && cur.length < MAX_FILES && !busy ? `<li class="om-tile om-plus"><button type="button" class="om-box" data-om="more" aria-label="Add more photos or videos" title="Add more">${svg('<path d="M12 5v14M5 12h14"/>')}</button></li>` : "");
     const coarse = matchMedia("(pointer:coarse)").matches;
-    $("om-tip").textContent = cur.length > 1 ? (coarse ? "Use the arrows to change the order." : "Drag to change the order.") : cur.length ? "" : coarse ? "Up to 10 files." : "or drop files here, or paste a picture";
+    $("om-tip").textContent = cur.length > 1 ? cur.length + " of " + MAX_FILES + ". " + (coarse ? "Press a picture to change its place." : "Drag to change the order.") : "";
+    $("om-tip").hidden = cur.length < 2;
     const bad = $("om-bad"); bad.hidden = !problems.length;
     bad.innerHTML = problems.map((t, i) => `<li><span>${esc(t)}</span><button type="button" class="plain" data-om="ok" data-om-i="${i}" aria-label="Hide this message">${ICON.x}</button></li>`).join("");
     paintLink(); paintNote(); hydrateSoon();
   }
   function paintLink() {
     const has = !!linkInput.value.trim(), open = has || linkOpen;
-    $("om-link").hidden = !open; area.querySelector('[data-om="link"]').setAttribute("aria-expanded", String(open));
+    $("om-link").hidden = !open; area.querySelectorAll('[data-om="link"]').forEach(b => b.setAttribute("aria-expanded", String(open)));
     area.querySelector('[data-om="unlink"]').textContent = has ? "Remove link" : "Close";
   }
   /* cur changed because of the user: redraw, keep the draft, refresh the preview. */
@@ -301,7 +314,7 @@
   }
 
   /* What the chosen accounts expect. Hints only: a draft is never blocked. */
-  const NEEDS = { Instagram: "a photo or video", TikTok: "a video or photos", YouTube: "a video", Pinterest: "a photo or video" }, FOUR = ["X (Twitter)", "Bluesky"];
+  const NEEDS = { Instagram: "a photo or video", TikTok: "a video or photos", YouTube: "a video", Pinterest: "a photo or video" }, FOUR = ["X (Twitter)", "Bluesky", "Mastodon"];
   const join = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
   const lacking = (platforms, link) => link ? [] : platforms.filter(p => NEEDS[p] && (!cur.length || (p === "YouTube" && !cur.some(f => f.kind === "video"))));
   function paintNote() {
@@ -330,54 +343,50 @@
     return false;
   }
 
-  /* ---------- live preview ---------- */
-  let pv = null, pvKey = "", pvAt = 0, pvUrls = [];
+  /* ---------- live preview ----------
+     The cards are drawn below in "the desk". Each card leaves a place <div data-om-preview="Instagram">, filled here.
+     data-om-mode: strip (swipe), grid (up to 4 together) or one (Reel, Story). data-om-ratio: the shape, empty = the shape of the first file. */
+  let pvKey = ""; const mounts = new Map(), pvUrls = new Map();
+  const fullUrl = f => { if (!pvUrls.has(f.id)) pvUrls.set(f.id, getRec(f.id).then(async rec => { const blob = await blobOf(rec); return blob ? playUrl(rec, blob) : ""; }).catch(() => "")); return pvUrls.get(f.id); };
   function mountPreview() {
-    const slot = document.querySelector("#pv-body [data-om-preview]");
-    const key = cur.map(f => f.id).join();
-    if (key !== pvKey) { pvKey = key; pvAt = 0; pvUrls.forEach(u => URL.revokeObjectURL(u)); pvUrls = []; pv = cur.length ? buildPreview(cur) : null; }
-    if (!slot || !pv) return;
-    slot.replaceWith(pv);
-    const track = pv.querySelector(".om-pv-track"); if (pvAt) track.scrollTo({ left: pvAt * track.clientWidth, behavior: "instant" });
+    const key = cur.map(f => f.id + ":" + (f.alt || "")).join();
+    if (key !== pvKey) { pvKey = key; mounts.clear(); [...pvUrls].forEach(([id, url]) => { if (!cur.some(f => f.id === id)) { pvUrls.delete(id); url.then(u => u && URL.revokeObjectURL(u)); } }); }
+    if (!cur.length) return;
+    document.querySelectorAll("#pv-body [data-om-preview]").forEach(slot => {
+      const { omPreview, omMode, omRatio } = slot.dataset, name = [omPreview, omMode, omRatio].join("|");
+      if (!mounts.has(name)) mounts.set(name, omMode === "grid" && cur.length > 1 ? buildGrid(cur) : buildStrip(omMode === "one" ? cur.slice(0, 1) : cur, +omRatio));
+      const m = mounts.get(name); slot.replaceWith(m.el); m.back();
+    });
   }
-  function buildPreview(list) {
-    const el = document.createElement("div"); el.className = "om-pv";
-    const f0 = list[0], ratio = f0.w && f0.h ? Math.min(1.91, Math.max(.56, f0.w / f0.h)) : 1;
+  function buildGrid(list) {
+    const el = document.createElement("div"), few = list.slice(0, 4); el.className = "om-pv om-pv-grid n" + few.length;
+    el.innerHTML = few.map((f, i) => `<span class="om-pv-cell">${thumbHTML(f)}${i === 3 && list.length > 4 ? `<span class="om-more">+${list.length - 4}</span>` : ""}</span>`).join("");
+    return { el, back() {} };
+  }
+  function buildStrip(list, fixed) {
+    const el = document.createElement("div"); el.className = "om-pv"; let pvAt = 0;
+    const f0 = list[0], ratio = fixed || (f0.w && f0.h ? Math.min(1.91, Math.max(.56, f0.w / f0.h)) : 1);
     el.style.setProperty("--om-ratio", ratio.toFixed(3));
-    el.innerHTML = `<div class="om-pv-track" tabindex="0" role="group" aria-label="Photos and videos in the preview">${list.map(f => `<div class="om-pv-item">${thumbHTML(f)}</div>`).join("")}</div>`
+    el.innerHTML = `<div class="om-pv-track"${list.length > 1 ? ' tabindex="0"' : ""} role="group" aria-label="Photos and videos in the preview">${list.map(f => `<div class="om-pv-item">${thumbHTML(f)}</div>`).join("")}</div>`
       + (list.length > 1 ? `<button type="button" class="om-pv-go prev" aria-label="Previous picture">${ICON.left}</button><button type="button" class="om-pv-go next" aria-label="Next picture">${ICON.right}</button><span class="om-pv-n" aria-hidden="true"></span>` : "");
     const track = el.querySelector(".om-pv-track"), at = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
     const mark = () => { const n = el.querySelector(".om-pv-n"); if (!n) return; n.textContent = pvAt + 1 + "/" + list.length; el.querySelector(".prev").hidden = !pvAt; el.querySelector(".next").hidden = pvAt === list.length - 1; };
-    track.addEventListener("scroll", () => { if (!el.isConnected) return; pvAt = Math.min(list.length - 1, Math.max(0, at())); mark(); }, { passive: true });
+    track.addEventListener("scroll", () => { if (!el.isConnected || !track.clientWidth) return; pvAt = Math.min(list.length - 1, Math.max(0, at())); mark(); }, { passive: true });
     const go = d => track.scrollTo({ left: (pvAt + d) * track.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     el.addEventListener("click", e => { if (e.target.closest(".prev")) go(-1); else if (e.target.closest(".next")) go(1); });
     mark();
-    getMany(list.map(f => f.id)).then(async recs => {
-      for (let i = 0; i < recs.length; i++) { const blob = await blobOf(recs[i]); if (!blob || el !== pv) continue;
-        const url = playUrl(recs[i], blob); pvUrls.push(url);
-        const m = document.createElement(recs[i].kind === "video" ? "video" : "img");
-        if (recs[i].kind === "video") { m.controls = true; m.muted = true; m.playsInline = true; m.preload = "metadata"; const t = thumbs.get(recs[i].id); if (t && t.url) m.poster = t.url; } else m.alt = list[i].alt || "Photo " + (i + 1) + " in this post";
-        m.src = url; m.onerror = () => { m.replaceWith(Object.assign(document.createElement("p"), { className: "hintline", textContent: "This browser cannot play this file." })); };
-        el.querySelectorAll(".om-pv-item")[i].replaceChildren(m); }
-    }).catch(() => {});
-    return el;
+    list.forEach((f, i) => fullUrl(f).then(url => {
+      if (!url) return; const video = f.kind === "video", m = document.createElement(video ? "video" : "img");
+      if (video) { m.controls = true; m.muted = true; m.playsInline = true; m.preload = "metadata"; const t = thumbs.get(f.id); if (t && t.url) m.poster = t.url; } else m.alt = f.alt || "Photo " + (i + 1) + " in this post";
+      m.src = url; m.onerror = () => { m.replaceWith(Object.assign(document.createElement("p"), { className: "hintline", textContent: "This browser cannot play this file." })); };
+      el.querySelectorAll(".om-pv-item")[i].replaceChildren(m); }));
+    return { el, back() { if (pvAt) track.scrollTo({ left: pvAt * track.clientWidth, behavior: "instant" }); } };
   }
 
-  /* ---------- Save as, next to the main button ---------- */
-  function buildSaveAs() {
-    const box = document.createElement("div"); box.className = "om-save";
-    box.innerHTML = `<span class="om-save-l" id="om-save-l">Save as</span><div class="seg" role="group" aria-labelledby="om-save-l">${[["draft", "Draft"], ["review", "For review"], ["ready", "Ready"], ["posted", "Posted"]].map(([v, l]) => `<button type="button" class="chipbtn" data-om="status" data-om-v="${v}">${l}</button>`).join("")}</div><p class="hintline" id="om-save-hint"></p>`;
-    document.querySelector("#s-composer .composer-actions").prepend(box);
+  /* ---------- what was just saved ---------- */
+  function buildSaved() {
     const done = document.createElement("p"); done.className = "om-saved"; done.id = "om-saved"; done.setAttribute("role", "status"); done.hidden = true;
     $("p-error").after(done);
-  }
-  function paintSaveAs() {
-    const st = $("p-status").value, date = $("p-date").value, time = $("p-time").value;
-    document.querySelectorAll('.om-save [data-om="status"]').forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.omV === st)); if (b.dataset.omV === "posted") b.hidden = st !== "posted"; });
-    const when = date + (time ? " at " + time : ""), hint = $("om-save-hint");
-    const text = st === "draft" ? (date ? "Kept as a draft for " + when + ". Choose Ready when it is finished." : "Stays in Queue as a draft until you finish it.")
-      : st === "review" ? "Waits in Queue for approval." : st === "ready" ? (date ? "Ready for " + when + "." : "Ready posts need a date. Pick one, or use the next queue slot.") : "Saved in Queue as already posted.";
-    if (hint.textContent !== text) hint.textContent = text;
   }
 
   /* ---------- the viewer ---------- */
@@ -391,18 +400,26 @@
   function viewer() {
     let d = $("om-view"); if (d) return d;
     d = dialog("om-view", `${head("om-view-t", "")}<p class="om-meta" id="om-view-m"></p><div class="om-stage" id="om-stage"></div>
+      <div class="om-edit" id="om-edit" hidden><div class="field" id="om-alt-box"><label class="flabel" for="om-alt">Alt text</label><textarea id="om-alt" class="om-alt" rows="2" maxlength="1000" placeholder="Say what the picture shows, for people who cannot see it"></textarea></div>
+        <div class="om-cover" id="om-cover"><button type="button" class="ghost" data-om="cover">Use this moment as the cover</button><span class="v-meta" id="om-cover-now" role="status"></span></div>
+        <div class="om-editrow"><button type="button" class="ghost v-quiet" data-om="vleft">${ICON.left} Earlier</button><button type="button" class="ghost v-quiet" data-om="vright">Later ${ICON.right}</button><button type="button" class="ghost v-quiet" data-om="vswap">${ICON.swap} Replace</button><button type="button" class="ghost v-quiet" data-om="vremove">${ICON.x} Remove</button></div></div>
       <div class="om-dlg-foot"><button type="button" class="ghost" data-om="prev">${ICON.left} Previous</button><button type="button" class="ghost" data-om="next">Next ${ICON.right}</button><span class="om-gap"></span>
-      <button type="button" class="ghost" data-om="keep">Save to library</button><button type="button" class="ghost" data-om="share">Share to an app</button><button type="button" class="ghost" data-om="downall">Download all</button><button type="button" class="btn" data-om="down">Download</button></div>`, "om-view");
+      <button type="button" class="ghost" data-om="keep">Save to library</button><button type="button" class="ghost" data-om="share">Share to an app</button><button type="button" class="ghost" data-om="downall">Download all</button><button type="button" class="btn" data-om="down">Download</button><button type="button" class="btn" data-om="done" data-om-close hidden>Done</button></div>`, "om-view");
     d.setAttribute("aria-labelledby", "om-view-t");
-    d.addEventListener("close", () => { $("om-stage").replaceChildren(); if (shown && shown.url) URL.revokeObjectURL(shown.url); shown = null; });
-    d.addEventListener("keydown", e => { if (e.target.tagName === "VIDEO") return; if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
+    d.addEventListener("close", () => { $("om-stage").replaceChildren(); const was = shown; if (shown && shown.url) URL.revokeObjectURL(shown.url); shown = null; if (was && was.edit && cur.length) { paint(); renderPreview(); area.querySelectorAll(".om-tile .om-box")[Math.min(was.i, cur.length - 1)]?.focus(); } });
+    d.addEventListener("input", e => { if (e.target.id !== "om-alt" || !shown || !shown.edit) return; const f = cur.find(x => x.id === shown.list[shown.i].id); if (f) { f.alt = e.target.value; window.__saveComposerDraft(); } });
+    d.addEventListener("keydown", e => { if (/VIDEO|TEXTAREA/.test(e.target.tagName)) return; if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
     return d;
   }
-  const step = n => { if (shown && shown.list[shown.i + n]) show(shown.list, shown.i + n); };
-  async function show(list, i) {
+  const step = n => { if (shown && shown.list[shown.i + n]) show(shown.list, shown.i + n, shown.edit); };
+  /* edit = the files of the open post: alt text, cover, order, replace and remove are here too. */
+  async function show(list, i, edit = false) {
     const d = viewer(), f = list[i]; if (!f) return;
     if (shown && shown.url) URL.revokeObjectURL(shown.url);
-    const mine = shown = { list, i, url: "", blob: null };
+    const mine = shown = { list, i, edit, url: "", blob: null };
+    $("om-edit").hidden = !edit; d.querySelector('[data-om="done"]').hidden = !edit; d.querySelector('[data-om="down"]').className = edit ? "ghost" : "btn";
+    if (edit) { $("om-alt-box").hidden = f.kind === "video"; $("om-cover").hidden = f.kind !== "video"; $("om-alt").value = f.alt || ""; $("om-cover-now").textContent = f.cover ? "Cover at " + clock(f.cover) : "";
+      d.querySelector('[data-om="vleft"]').hidden = d.querySelector('[data-om="vright"]').hidden = list.length < 2; d.querySelector('[data-om="vleft"]').disabled = !i; d.querySelector('[data-om="vright"]').disabled = i === list.length - 1; }
     $("om-view-t").textContent = f.name;
     const stage = $("om-stage"); stage.replaceChildren();
     d.querySelector('[data-om="prev"]').hidden = d.querySelector('[data-om="next"]').hidden = list.length < 2;
@@ -412,16 +429,26 @@
     mine.blob = blob;
     $("om-view-m").textContent = [list.length > 1 ? i + 1 + " of " + list.length : "", f.kind === "video" ? "Video" : "Photo", rec && rec.duration ? clock(rec.duration) : "", f.w ? f.w + " x " + f.h : "", size(f.size)].filter(Boolean).join(", ");
     ["down", "keep", "share"].forEach(a => { d.querySelector(`[data-om="${a}"]`).hidden = !blob; });
-    d.querySelector('[data-om="downall"]').hidden = list.length < 2;
+    d.querySelector('[data-om="downall"]').hidden = edit || list.length < 2;
     d.querySelector('[data-om="keep"]').hidden = !blob || library().some(x => x.id === f.id);
     if (!blob) { stage.innerHTML = '<div class="empty"><b>This file is not on this device.</b> It was added in another browser, or the browser data was cleared. Add it again from Edit, or import a backup that has the files.</div>'; return; }
     let canShare = false; try { canShare = matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [new File([blob], f.name, { type: f.mime })] }); } catch { /* not supported */ }
-    d.querySelector('[data-om="share"]').hidden = !canShare;
+    d.querySelector('[data-om="share"]').hidden = edit || !canShare;
     mine.url = playUrl(rec, blob);
     const m = document.createElement(f.kind === "video" ? "video" : "img");
     if (f.kind === "video") { m.controls = true; m.playsInline = true; } else m.alt = f.alt || f.name;
     m.onerror = () => { stage.innerHTML = '<div class="empty"><b>This browser cannot show this file.</b> Download it and open it on your phone or computer.</div>'; };
     m.src = mine.url; stage.replaceChildren(m);
+    if (edit && f.cover) m.addEventListener("loadedmetadata", () => { m.currentTime = f.cover; }, { once: true });
+  }
+  /* The picture that is on screen becomes the cover: kept as the thumbnail, and its time is saved with the post. */
+  async function setCover() {
+    const v = $("om-stage").querySelector("video"), mine = shown; if (!v || !v.videoWidth) return toast("Play the video to the moment you want first");
+    const f = cur.find(x => x.id === mine.list[mine.i].id); if (!f) return;
+    v.pause(); f.cover = Math.max(.1, Math.round(v.currentTime * 10) / 10); mine.list[mine.i].cover = f.cover;
+    const thumb = await shrink(v, v.videoWidth, v.videoHeight).catch(() => null);
+    if (thumb) { await patch([f.id], { thumb }).catch(() => {}); const rec = await getRec(f.id).catch(() => null); if (rec) remember(rec); mounts.clear(); }
+    $("om-cover-now").textContent = "Cover at " + clock(f.cover) + ". Choose the same moment when you post it in the app."; window.__saveComposerDraft();
   }
   function saveBlob(blob, name, wait = 60000) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), wait);
@@ -429,7 +456,7 @@
   async function download(list) {
     const recs = await getMany(list.map(f => f.id)).catch(() => []); let n = 0;
     for (let i = 0; i < list.length; i++) { const blob = await blobOf(recs[i]); if (!blob) continue; if (n) await new Promise(ok => setTimeout(ok, 500)); saveBlob(blob, list[i].name); n++; }
-    toast(!n ? "These files are not on this device" : n + " of " + plus(list.length, "file", "files") + " downloaded");
+    toast(!n ? "These files are not on this device" : n === list.length ? plus(n, "file", "files") + " downloaded" : n + " of " + plus(list.length, "file", "files") + " downloaded");
   }
 
   /* ---------- Library > Media ---------- */
@@ -624,7 +651,7 @@
         const files = [], entries = [];
         for (const r of recs) { const blob = await blobOf(r); if (!blob) continue;
           const path = "photos and videos/" + String(entries.length + 1).padStart(3, "0") + " " + r.name.replace(/[\\/:*?"<>|\u0000-\u001F]/g, "-").slice(-80);
-          files.push({ ...describe(r), duration: +r.duration || 0, path }); entries.push({ path, blob }); }
+          files.push({ ...describe(r), ...(r.kind === "file" ? { kind: "file" } : {}), duration: +r.duration || 0, path }); entries.push({ path, blob }); }
         const folders = {};
         data.otherFiles = more.map(({ store, folder, rec: { blob, ...rec } }) => { const path = folder + "/" + String(folders[store] = (folders[store] || 0) + 1).padStart(3, "0") + " " + String(rec.name || "picture").replace(/[\\/:*?"<>|\u0000-\u001F]/g, "-").slice(-80); entries.push({ path, blob }); return { store, path, rec, type: blob.type }; });
         data.mediaFiles = files; save(await zip([{ path: "backup.json", blob: text() }, ...entries]), "zip"); d.close();
@@ -636,7 +663,7 @@
     const zipped = await unzip(file), key = [...zipped.keys()].find(k => /(^|\/)backup\.json$/.test(k)), entry = key && zipped.get(key);
     if (!entry || entry.size > 10485760) return { text: "{}", note: "", restore: async () => "" };
     const text = await (await entry.read()).text(), base = key.slice(0, -11); let list = [], more = [];
-    try { const d = JSON.parse(text); list = (Array.isArray(d.mediaFiles) ? d.mediaFiles : []).slice(0, 5000).map(f => ({ ...clean([f])[0], from: zipped.get(base + String(f && f.path)) })).filter(f => f.id && f.from && f.from.size);
+    try { const d = JSON.parse(text); list = (Array.isArray(d.mediaFiles) ? d.mediaFiles : []).slice(0, 5000).map(f => ({ ...clean([f])[0], ...(f && f.kind === "file" ? { kind: "file" } : {}), from: zipped.get(base + String(f && f.path)) })).filter(f => f.id && f.from && f.from.size);
       more = (Array.isArray(d.otherFiles) ? d.otherFiles : []).slice(0, 5000).map(f => ({ kind: OTHER[Object.hasOwn(OTHER, f?.store) ? f.store : ""], rec: f?.rec, type: String(f?.type || ""), from: zipped.get(base + String(f?.path)) })).filter(f => f.kind && f.rec && f.kind[1].test(f.rec.id) && f.from?.size); } catch { /* importData says the file is not valid */ }
     const total = [...list, ...more].reduce((a, f) => a + f.from.size, 0);
     return { text, note: list.length || more.length ? fileCount(list, more) + " (" + size(total) + ") will be saved in this browser too." : "",
@@ -644,9 +671,9 @@
         let bad = 0, full = false, had = new Set((await allRecs().catch(() => [])).map(r => r.id));
         for (const f of list) {
           if (had.has(f.id)) continue;
-          try { const blob = await f.from.read(), mime = await sniff(blob); if (!mime) throw new Error("type");
+          try { const blob = await f.from.read(), mime = f.kind === "file" ? await docType(blob, f.name) : await sniff(blob); if (!mime) throw new Error("type");
             const free = await freeSpace(); if (free < blob.size * 1.05 + 2e6) { full = true; throw new Error("full"); }
-            await run("readwrite", s => { s.put({ id: f.id, name: f.name, kind: mime.startsWith("video") ? "video" : "image", mime, size: blob.size, width: f.w, height: f.h, duration: 0, blob: new Blob([blob], { type: mime }), storage: "idb", createdAt: Date.now(), bornAt: Date.now() }); });
+            await run("readwrite", s => { s.put({ id: f.id, name: f.name, kind: f.kind === "file" ? "file" : mime.startsWith("video") ? "video" : "image", mime, size: blob.size, width: f.w, height: f.h, duration: 0, ...(f.kind === "file" ? { noThumb: true } : {}), blob: new Blob([blob], { type: mime }), storage: "idb", createdAt: Date.now(), bornAt: Date.now() }); });
           } catch { bad++; }
         }
         for (const f of more) try { // only plain values, and never a type the browser would run
@@ -662,35 +689,40 @@
   }
 
   /* ---------- wiring ---------- */
-  build(); buildSaveAs(); buildLibrary();
+  build(); buildSaved(); buildLibrary();
   const importInput = document.querySelector('input[data-act="importData"]'); if (importInput) importInput.accept = ".json,.zip,application/json,application/zip";
   ACTIONS.omLibrary = libraryAction;
   fileInput.addEventListener("change", () => { const files = [...fileInput.files]; fileInput.value = ""; const id = swapId; swapId = ""; if (id && files.length) replaceFile(id, files[0]); else addFiles(files); });
   fileInput.addEventListener("cancel", () => { swapId = ""; });
-  area.addEventListener("input", e => { if (!e.target.matches(".om-alt")) return; const f = cur.find(x => x.id === e.target.closest(".om-tile").dataset.omId); if (f) { f.alt = e.target.value; window.__saveComposerDraft(); } });
   linkInput.addEventListener("input", () => { paintLink(); paintNote(); });
-  ["p-type", "p-status", "p-workspace", "p-platform", "p-date", "p-time"].forEach(id => $(id).addEventListener("change", () => { paintNote(); paintSaveAs(); }));
-  ["platform-list", "platform-chips"].forEach(id => $(id).addEventListener("click", () => setTimeout(paintNote, 0)));
+  ["p-type", "p-status", "p-workspace", "p-platform", "p-date", "p-time"].forEach(id => $(id).addEventListener("change", paintNote));
   $("p-text").addEventListener("input", () => { $("om-saved").hidden = true; });
 
   area.addEventListener("click", e => {
     const b = e.target.closest("[data-om]"); if (!b) return;
     const act = b.dataset.om, tile = b.closest(".om-tile"), id = tile && tile.dataset.omId, i = cur.findIndex(f => f.id === id);
-    if (act === "view") { if (!dragged) show(cur.slice(), +b.dataset.omI); }
+    if (act === "view") { if (!dragged) show(cur.slice(), +b.dataset.omI, true); }
+    else if (act === "more") fileInput.click();
     else if (act === "left" || act === "right") { move(id, i + (act === "left" ? -1 : 1)); const t = area.querySelector(`[data-om-id="${CSS.escape(id)}"]`), again = t && t.querySelector(`[data-om="${act}"]`); if (t) (again.disabled ? t.querySelector(`[data-om="${act === "left" ? "right" : "left"}"]`) : again).focus(); }
     else if (act === "remove") remove(id);
     else if (act === "swap") { swapId = id; fileInput.click(); }
     else if (act === "ok") { problems.splice(+b.dataset.omI, 1); paint(); }
     else if (act === "pick") pickFromLibrary();
     else if (act === "link") { linkOpen = !linkOpen || !!linkInput.value.trim(); paintLink(); if (!$("om-link").hidden) linkInput.focus(); }
-    else if (act === "unlink") { linkInput.value = ""; linkOpen = false; changed(); area.querySelector('[data-om="link"]').focus(); }
+    else if (act === "unlink") { linkInput.value = ""; linkOpen = false; changed(); fileInput.focus(); }
     else if (act === "type") { const t = $("p-type"); t.value = b.dataset.omV; t.dispatchEvent(new Event("change", { bubbles: true })); toast("Post type set to " + t.selectedOptions[0].textContent); }
   });
   document.addEventListener("click", async e => {
     const b = e.target instanceof Element && e.target.closest("[data-om],[data-om-post]"); if (!b || area.contains(b)) return;
     const act = b.dataset.om;
     if (b.dataset.omPost) { const p = posts.find(x => x.id === +b.dataset.omPost); if (p) show(clean(p.files), +b.dataset.omI); return; }
-    if (act === "status") { const s = $("p-status"); s.value = b.dataset.omV; s.dispatchEvent(new Event("change", { bubbles: true })); }
+    if (act === "cover") setCover();
+    else if (/^v(left|right|swap|remove)$/.test(act) && shown && shown.edit) {
+      const id = shown.list[shown.i].id, i = cur.findIndex(f => f.id === id); if (i < 0) return;
+      if (act === "vswap") { $("om-view").close(); swapId = id; fileInput.click(); }
+      else if (act === "vremove") { $("om-view").close(); remove(id); }
+      else { const to = i + (act === "vleft" ? -1 : 1); move(id, to); show(cur.slice(), to, true); }
+    }
     else if (act === "prev") step(-1); else if (act === "next") step(1);
     else if (act === "down" && shown) download([shown.list[shown.i]]);
     else if (act === "downall" && shown) download(shown.list);
@@ -706,18 +738,18 @@
   document.addEventListener("click", e => {
     const b = e.target instanceof Element && e.target.closest('[data-act="delPost"],[data-act="bulkDelete"]'); if (!b) return;
     let ids = [...selectedPosts]; if (b.dataset.act === "delPost") try { ids = JSON.parse(b.dataset.args); } catch { return; }
-    release(posts.filter(p => ids.includes(p.id)).flatMap(p => (p.files || []).map(f => f.id)));
+    release(posts.filter(p => ids.includes(p.id)).flatMap(p => [...(p.files || []), ...OmniPostParts.optFiles(p)].map(f => f.id)));
   }, true);
 
   /* Drag a tile with the mouse. Touch and keyboard use the arrow buttons. */
   let drag = null, dragged = false;
-  area.addEventListener("pointerdown", e => { dragged = false; const t = e.target.closest(".om-tile[data-om-id]"); if (e.button || e.pointerType === "touch" || !t || e.target.closest(".om-ctl,.om-alt") || cur.length < 2) return; drag = { t, x: e.clientX, y: e.clientY, on: false }; });
+  area.addEventListener("pointerdown", e => { dragged = false; const t = e.target.closest(".om-tile[data-om-id]"); if (e.button || e.pointerType === "touch" || !t || e.target.closest(".om-ctl,.om-del,.om-plus") || cur.length < 2) return; drag = { t, x: e.clientX, y: e.clientY, on: false }; });
   document.addEventListener("pointermove", e => {
     if (!drag) return;
     if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; drag.on = true; drag.t.classList.add("om-drag"); }
     e.preventDefault();
     const over = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest(".om-tile[data-om-id]")).find(x => x && x !== drag.t); if (!over) return;
-    if (drag.t.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING) over.after(drag.t); else over.before(drag.t);
+    if (over.classList.contains("om-plus")) return; if (drag.t.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING) over.after(drag.t); else over.before(drag.t);
   });
   const endDrag = keep => { if (!drag) return; const d = drag; drag = null; if (!d.on) return; dragged = true; d.t.classList.remove("om-drag"); setTimeout(() => { dragged = false; }, 50);
     if (keep) { const order = [...$("om-tiles").children].map(li => li.dataset.omId); cur.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); changed(); say("Order changed"); } else paint(); };
@@ -737,17 +769,23 @@
     e.preventDefault(); addFiles(files.map(f => /^image\.\w+$/.test(f.name) ? new File([f], "Pasted picture " + new Date().toTimeString().slice(0, 8).replace(/:/g, "-") + "." + f.name.split(".").pop(), { type: f.type }) : f), place() === "library" ? "library" : "");
   });
   window.addEventListener("omni-post-saved", e => {
-    const { status, date, time, edited } = e.detail, el = $("om-saved"); if (edited) { el.hidden = true; return; }
-    el.innerHTML = `Added to Queue as ${esc(STATUS_LABEL[status] || status)}${date ? " for " + esc(date) + (time ? " at " + esc(time) : "") : ""}. <button type="button" class="plain small" data-om="queue">Open Queue</button>`; el.hidden = false;
+    const { status, date, time, count, edited, undone } = e.detail, el = $("om-saved"); if (edited || undone) { el.hidden = true; return; }
+    el.innerHTML = `${count > 1 ? count + " posts are" : "The post is"} in Queue as ${esc(STATUS_LABEL[status] || status)}${date ? ", " + esc(whenText({ date, time })) : ""}. <button type="button" class="plain small" data-om="queue">Open Queue</button>`; el.hidden = false;
   });
   window.addEventListener("omni-post-part", async e => {
     const { action, id } = e.detail; if (!/^om-/.test(action)) return; const p = posts.find(x => x.id === id), files = p ? clean(p.files) : []; if (!files.length) return;
     closeMoreMenus(); if (action === "om-view") show(files, 0); else download(files);
   });
 
+  window.addEventListener("beforeunload", e => { if (busy) { e.preventDefault(); e.returnValue = ""; } });
+
   window.OmniMedia = {
     has: () => cur.length > 0,
-    onPreview() { mountPreview(); paintSaveAs(); paintLink(); paintNote(); },
+    onPreview() { mountPreview(); paintLink(); paintNote(); },
+    count: () => cur.length, kinds: () => cur.map(f => f.kind), pick: () => fileInput.click(), library: pickFromLibrary, icon: ICON, size, saveDoc: storeDoc,
+    /* A picture kept for a choice, such as the thumbnail for YouTube. */
+    async savePicture(file) { const r = await store1(file, String(file.name || "Picture")); if (r.kind !== "image") { release([r.id]); throw new Error("Choose a JPG or PNG picture."); } return { id: r.id, name: r.name, size: r.size, mime: r.mime }; },
+    download: p => download([...clean(p.files), ...OmniPostParts.optFiles(p)]),
     okToSave, renderLibrary: paintLibrary, backup, isPack, openPack, migrate, release,
     /* fn() returns (or resolves to) saved data kept outside localStorage; a file named in it is never deleted. */
     addKeeper: fn => { keepers.push(fn); },
@@ -762,7 +800,7 @@
     read: () => cur.length ? cur.slice() : null,
     write(v) {
       const next = clean(v), old = cur.filter(f => !next.some(n => n.id === f.id)).map(f => f.id);
-      session++; busy = 0; problems = []; linkOpen = false; cur = next; release(old); paint(); paintSaveAs(); adoptOldPhoto();
+      session++; busy = 0; problems = []; linkOpen = false; cur = next; release(old); paint(); adoptOldPhoto();
     },
     check: () => busy ? "A photo or video is still being saved. Wait a moment, then try again." : "",
     media(p) {
@@ -778,4 +816,500 @@
   paint(); renderPreview(); paintDraftState();
   if (posts.some(p => (p.files || []).length)) renderPosts();
   paintLibrary(); migrate(); setTimeout(freeSpace, 1500); setTimeout(sweep, 8000);
+})();
+
+/* ---------- Write a post: the desk ----------
+   Tools under the text, own text for a platform, choices for each platform, the preview cards and the bar at the bottom.
+   app.js keeps the accounts, saves the draft and the posts, and calls OmniDesk when something changed. */
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id), P = OmniPostParts, M = OmniMedia;
+  const page = $("s-composer"), text = $("p-text"), own = $("cx-own-text"), tools = $("cx-tools"), sheet = page && page.querySelector(".cx-sheet");
+  if (!sheet || !tools) return;
+  const svg = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const I = { ...M.icon,
+    write: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>'), emoji: svg('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>'),
+    tags: svg('<path d="M5 9h15M4 15h15M10 4 8 20M16 4l-2 16"/>'), mention: svg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 5 1.5V12a9 9 0 1 0-3.5 7"/>'),
+    saved: svg('<path d="M6 4h12v16l-6-4-6 4z"/>'), link: svg('<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.700l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.700l1.5-1.5"/>'),
+    place: svg('<path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>'), library: svg('<path d="M4 5h6l2 3h8v11H4z"/>'),
+    doc: svg('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'), more: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>',
+    heart: svg('<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.500A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>'), talk: svg('<path d="M4 5h16v11H10l-5 4v-4H4z"/>'), send: svg('<path d="M21 3 3 10l7 3 3 7z"/>'), again: svg('<path d="M4 9h13l-3-3M20 15H7l3 3"/>') };
+  const isLinkedIn = p => /^LinkedIn/.test(p), slug = p => p.replace(/\W+/g, "");
+  const names = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  const keep = () => { if (window.__saveComposerDraft) window.__saveComposerDraft(); };
+  const setHTML = (el, html) => { if (el.__html !== html) { el.__html = html; el.innerHTML = html; return true; } return false; };
+  const setText = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
+  const coarse = () => matchMedia("(pointer:coarse)").matches;
+
+  /* ---------- writing into the text, at the cursor ---------- */
+  let tab = "", ownOn = false;
+  const field = () => tab ? own : text;
+  /* gap = keep a space around it, for names and hashtags */
+  function put(str, gap) {
+    const f = field(), a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a, back = document.activeElement;
+    const ins = (gap && a && !/\s/.test(f.value[a - 1]) ? " " : "") + str + (gap && !/^\s/.test(f.value.slice(b)) ? " " : "");
+    let done = false;
+    if (!coarse()) { f.focus({ preventScroll: true }); f.setSelectionRange(a, b); try { done = document.execCommand("insertText", false, ins); } catch { /* the next line does it */ } }
+    if (!done) { f.setRangeText(ins, a, b, "end"); f.dispatchEvent(new Event("input", { bubbles: true })); }
+    if (back && back !== f && back.isConnected) back.focus({ preventScroll: true });
+  }
+  function replaceText(value, msg) {
+    const f = field(), before = f.value, at = tab; f.value = value; f.dispatchEvent(new Event("input", { bubbles: true }));
+    toast(msg, () => { if (tab !== at) show(at); f.value = before; f.dispatchEvent(new Event("input", { bubbles: true })); });
+  }
+
+  /* ---------- the small windows of the tools ---------- */
+  let pop = null, popBtn = null, popKind = "";
+  function closePop(back) {
+    if (!pop) return; const b = popBtn;
+    if (popKind === "saved") savedBox.append($("p-bar-wrap"), ...[$("st-endings"), $("templates")].filter(Boolean));
+    pop.remove(); pop = popBtn = null; popKind = ""; if (b) { b.setAttribute("aria-expanded", "false"); if (back) b.focus({ preventScroll: true }); }
+  }
+  function openPop(kind, btn) {
+    if (popKind === kind) return closePop(true);
+    closePop(); togglePlatformDropdown(false);
+    const [title, draw] = POPS[kind];
+    pop = document.createElement("div"); pop.className = "cx-pop cx-pop-" + kind; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", title); pop.tabIndex = -1;
+    pop.innerHTML = `<div class="cx-pop-head"><b>${title}</b><button type="button" class="ghost v-quiet cx-close" data-cx="close" aria-label="Close">${I.x}</button></div><div class="cx-pop-body"></div>`;
+    popBtn = btn; popKind = kind; sheet.append(pop); toTop(pop, true); new ResizeObserver(placePop).observe(pop); btn.setAttribute("aria-expanded", "true");
+    draw(pop.querySelector(".cx-pop-body")); placePop();
+    (!coarse() && pop.querySelector("[data-first]") || pop).focus({ preventScroll: true });
+  }
+  const toTop = (el, on) => { if (!el.showPopover) return; el.popover = "manual"; if (el.matches(":popover-open") !== on) el[on ? "showPopover" : "hidePopover"](); };
+  /* Under its button, or above it when there is more room. On a phone the style sheet puts it at the bottom. */
+  function placeAt(el, by) {
+    const s = sheet.getBoundingClientRect(), b = by.getBoundingClientRect(), low = innerHeight - b.bottom - 16, high = b.top - 16, up = low < 300 && high > low;
+    el.style.setProperty("--cx-h", Math.round(Math.max(200, up ? high : low)) + "px");
+    const w = el.offsetWidth, h = el.offsetHeight;
+    el.style.setProperty("--cx-x", Math.round(Math.max(8, Math.min(b.left, s.right - w - 8, innerWidth - w - 8))) + "px"); el.style.setProperty("--cx-y", Math.round(up ? b.top - h - 6 : b.bottom + 6) + "px");
+  }
+  const listBox = $("platform-dd-panel"), listBtn = $("platform-dd-btn");
+  const placePop = () => { if (pop) placeAt(pop, popBtn); if (!listBox.hidden) placeAt(listBox, listBtn); };
+  document.addEventListener("pointerdown", e => { if (pop && !pop.contains(e.target) && !popBtn.contains(e.target) && !e.target.closest("dialog,.dp-pop,#toast")) closePop(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && pop && !document.querySelector("dialog[open]")) { e.stopPropagation(); closePop(true); } }, true);
+  window.addEventListener("resize", placePop); document.addEventListener("scroll", e => { if (!e.target.closest || !e.target.closest(".cx-pop,.cx-panel")) placePop(); }, { capture: true, passive: true });
+
+  /* Emoji: the character, then the words it can be found by */
+  const EMOJI = `😀 smile happy|😃 happy|😄 laugh happy|😁 grin|😅 sweat relief|😂 laugh tears funny|🤣 laughing|🙂 smile|😉 wink|😊 warm smile|😍 love eyes|🥰 love|😘 kiss|😋 tasty food|😎 cool sunglasses|🤩 wow star|🥳 party birthday|🤔 think|🤫 secret quiet|🙄 eyes roll|😴 sleep|😮 surprised|😱 shock|😭 cry|😢 sad|😡 angry|🤯 mind blown|🥹 touched|🫶 hands heart love|🙏 thanks please dua|👏 clap well done|🙌 hands up celebrate|👍 yes good like|👎 no|👌 ok perfect|✌️ peace|🤝 deal handshake|💪 strong gym|👋 hello wave|👉 point right|👇 point down below|👆 point up|☝️ one up|✍️ write|👀 eyes look|🧠 brain idea|❤️ heart red love|🧡 heart orange|💛 heart yellow|💚 heart green|💙 heart blue|💜 heart purple|🖤 heart black|🤍 heart white|💔 broken heart|💕 hearts|💯 hundred perfect|✨ sparkle shine new|⭐ star|🌟 star glow|🔥 fire hot|💥 boom|⚡ fast power|🎉 celebrate party|🎊 confetti|🎁 gift present|🎂 birthday cake|🏆 trophy win award|🥇 first gold medal|🎯 target goal|🚀 launch rocket grow|📈 growth chart up|📉 chart down|📊 chart numbers|💡 idea tip|📌 pin|📍 place location|🔗 link|📎 clip attach|✅ done check yes|☑️ check|❌ no wrong cross|❗ important|❓ question|⚠️ warning careful|🚫 not allowed|🔔 bell reminder|📢 announce news|📣 megaphone|🗓️ calendar date|⏰ alarm time|⏳ time waiting|🕒 clock|📱 phone mobile|💻 laptop work|🖥️ computer|⌨️ keyboard|📷 camera photo|📸 photo flash|🎥 video film|🎬 film edit clapper|🎞️ film reel|🎧 headphones music|🎵 music note|🎤 mic podcast|🎨 art design paint|✏️ pencil|📝 note write|📚 books learn|📖 read book|🎓 graduate course|💼 business work|🏢 office|🏠 home house|🏡 home garden property|🔑 key|🛒 shop cart|🛍️ shopping bags sale|💰 money|💵 cash|💳 card pay|🏷️ price tag sale|📦 delivery box order|🚚 delivery truck|✈️ travel plane|🌍 world|🗺️ map|🏖️ beach holiday|🏔️ mountain|🌅 sunrise|☀️ sun summer|🌙 moon night ramadan|🌧️ rain|❄️ snow winter|🌈 rainbow|🌸 flower spring|🌹 rose|🌻 sunflower|🌿 leaf natural|🌱 plant grow|🌳 tree|🍀 luck|🐱 cat|🐶 dog|🦋 butterfly|🐐 goat eid|🍕 pizza|🍔 burger|🍟 fries|🍛 curry biryani rice|🥗 salad healthy|🍰 cake dessert|🍩 donut|🍫 chocolate|🍪 cookie|🍎 apple|🥭 mango|🍓 strawberry|☕ coffee tea chai|🍵 tea|🥤 drink|🍽️ dinner restaurant|👗 dress fashion|👠 heels|👟 shoes sneakers|💄 makeup lipstick beauty|💅 nails|💍 ring wedding|👰 bride wedding|🤵 groom wedding|👶 baby|👨‍👩‍👧 family|🕌 mosque|🕋 kaaba|⚽ football|🏏 cricket|🏋️ gym lift|🧘 yoga calm|🚗 car|🛠️ tools fix|⚙️ settings|🔒 lock safe|🆕 new|🆓 free|1️⃣ one|2️⃣ two|3️⃣ three|4️⃣ four|5️⃣ five|➡️ arrow right|⬇️ arrow down|🇵🇰 pakistan flag|🇦🇪 uae dubai flag|🇬🇧 uk flag|🇺🇸 usa flag|🇸🇦 saudi flag`.split("|").map(x => { const i = x.indexOf(" "); return [x.slice(0, i), x.slice(i + 1)]; });
+  const usedEmoji = () => { const v = appPrefs().emojiUsed; return (Array.isArray(v) ? v : []).filter(e => EMOJI.some(x => x[0] === e)).slice(0, 16); };
+  function popEmoji(body) {
+    body.innerHTML = `<input type="search" data-first aria-label="Search emoji" placeholder="Search, for example gift" autocomplete="off"><div class="cx-emoji" data-list></div>`;
+    const list = body.querySelector("[data-list]"), q = body.querySelector("input");
+    const cell = ([e, w]) => `<button type="button" data-emoji="${e}" aria-label="${esc(w)}" title="${esc(w.split(" ")[0])}">${e}</button>`;
+    const draw = () => { const s = searchFold(q.value.trim()), used = usedEmoji(), hit = EMOJI.filter(x => !s || searchFold(x[1]).includes(s));
+      list.innerHTML = (!s && used.length ? `<p class="cx-list-t">Used often</p><div class="cx-emoji-g">${used.map(e => cell(EMOJI.find(x => x[0] === e))).join("")}</div><p class="cx-list-t">All</p>` : "") + (hit.length ? `<div class="cx-emoji-g">${hit.map(cell).join("")}</div>` : '<p class="cx-none">No emoji for that word.</p>'); };
+    q.addEventListener("input", draw); draw();
+    list.addEventListener("click", e => { const b = e.target.closest("[data-emoji]"); if (!b) return; put(b.dataset.emoji); store.set("sm-prefs", { ...appPrefs(), emojiUsed: [b.dataset.emoji, ...usedEmoji().filter(x => x !== b.dataset.emoji)].slice(0, 16) }); });
+  }
+  function popTags(body) {
+    body.innerHTML = `<form class="cx-line" novalidate><input data-first aria-label="Hashtags to add" placeholder="Type hashtags" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="600"><button type="submit" class="ghost">Add</button></form><div data-list></div>`;
+    const used = new Map(); posts.forEach(p => tagsIn(effectiveVariant(p) + " " + (p.comment || "")).forEach(t => used.set(t, (used.get(t) || 0) + 1)));
+    const top = [...used].sort((a, b) => b[1] - a[1]).slice(0, 14).map(x => x[0]), sets = [...customItems.filter(x => x.kind === "hashtag").slice(0, 60).map(x => [x.name, x.content]), ...TAGSETS];
+    const list = body.querySelector("[data-list]"), here = () => tagsIn(field().value);
+    const draw = () => { const now = here(), low = now.map(t => t.toLowerCase());
+      list.innerHTML = (top.length ? `<p class="cx-list-t">You used before</p><div class="chips">${top.map(t => `<button type="button" class="chipbtn" data-tag="${esc(t)}" aria-pressed="${low.includes(t.toLowerCase())}">${esc(t)}</button>`).join("")}</div>` : "")
+        + `<p class="cx-list-t">Sets</p><div class="cx-menu-l">${sets.map(([n, t]) => `<button type="button" data-set="${esc(t)}"><b>${esc(n)}</b><span>${esc(t)}</span></button>`).join("")}</div>`
+        + `<p class="v-meta">${now.length ? plural(now.length, "hashtag", "hashtags") + " in this text." : "Instagram allows 5 in one post, Threads uses 1."}</p>` + (now.length > 1 ? '<button type="button" class="ghost" data-save-set>Save these as a set</button>' : ""); };
+    const add = v => { const parsed = parseTags(v), all = parsed.tags, low = here().map(t => t.toLowerCase()), fresh = all.filter(t => !low.includes(t.toLowerCase())); if (!all.length) return toast("Type a hashtag first"); if (fresh.length) put(fresh.join(" "), true); else toast("Already in the text"); draw(); };
+    body.querySelector("form").addEventListener("submit", e => { e.preventDefault(); const i = e.target.querySelector("input"); add(i.value); i.value = ""; });
+    list.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.tag) add(b.dataset.tag); else if (b.dataset.set) add(b.dataset.set); else { const now = here().join(" "); closePop(); newLibItem("hashtag", { content: now }); } });
+    draw();
+  }
+  function people() {
+    const seen = new Map(), add = (h, who) => { h = String(h || "").trim().replace(/^@+/, ""); if (/^[\p{L}\p{N}_.-]{2,40}$/u.test(h) && !seen.has(h.toLowerCase())) seen.set(h.toLowerCase(), [h, who || ""]); };
+    const saved = store.get("sm-contacts", []); (Array.isArray(saved) ? saved : saved.contacts || saved.rows || []).slice(0, 3000).forEach(c => c && add(c.handle, c.name || "Contact"));
+    outreach.slice(0, 1000).forEach(o => { if (/^@/.test(o.brand || "")) add(o.brand, "Brand outreach"); }); competitors.forEach(c => add(c.handle, c.name));
+    posts.forEach(p => (effectiveVariant(p).match(/(?<![\p{L}\p{N}_.])@[\p{L}\p{N}_.]{2,40}/gu) || []).forEach(h => add(h.replace(/\.$/, ""), "In an earlier post")));
+    return [...seen.values()];
+  }
+  function popMention(body) {
+    body.innerHTML = `<form class="cx-line" novalidate><input data-first aria-label="Name to mention" placeholder="@name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button type="submit" class="ghost">Add</button></form><div class="cx-menu-l" data-list></div><p class="v-meta">It becomes a link only if the platform has an account with this name.</p>`;
+    const q = body.querySelector("input"), list = body.querySelector("[data-list]"), all = people();
+    const draw = () => { const s = searchFold(q.value.trim().replace(/^@/, "")), hit = all.filter(([h, w]) => !s || searchFold(h + " " + w).includes(s)).slice(0, 30);
+      list.innerHTML = hit.map(([h, w]) => `<button type="button" data-name="${esc(h)}"><b>@${esc(h)}</b><span>${esc(w)}</span></button>`).join("") || (all.length ? "" : '<p class="cx-none">People from Contacts, Brand outreach and Competitors show here.</p>'); };
+    q.addEventListener("input", draw); draw();
+    const add = h => { h = h.trim().replace(/^@+/, "").replace(/\s+/g, ""); if (!h) return q.focus(); put("@" + h, true); closePop(true); };
+    body.querySelector("form").addEventListener("submit", e => { e.preventDefault(); add(q.value); });
+    list.addEventListener("click", e => { const b = e.target.closest("[data-name]"); if (b) add(b.dataset.name); });
+  }
+  /* Templates, saved captions and the endings from Settings live here while the window is closed. */
+  const savedBox = document.createElement("div"); savedBox.hidden = true; page.append(savedBox); savedBox.append($("p-bar-wrap"));
+  function popSaved(body) {
+    const ends = $("st-endings"), tpl = $("templates"); tpl.hidden = false;
+    body.innerHTML = `<div class="cx-pop-acts"><button type="button" class="ghost" data-cx="save-caption">Save this text</button><button type="button" class="ghost v-quiet" data-cx="library-page">Open Library</button></div>`;
+    if (ends && !ends.hidden) { body.insertAdjacentHTML("beforeend", '<p class="cx-list-t">Endings</p>'); body.append(ends); }
+    body.insertAdjacentHTML("beforeend", '<p class="cx-list-t">Captions and templates</p>'); body.append(tpl);
+  }
+  $("templates").addEventListener("click", () => setTimeout(() => closePop(), 0));
+  function popLink(body) {
+    body.innerHTML = `<form class="cx-line" novalidate><input data-first type="url" inputmode="url" aria-label="Link to add to the text" placeholder="https://" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit" class="ghost">Add</button></form><p class="field-error" hidden></p>
+      ${selectedPlatforms().some(p => /^Instagram/.test(p)) ? '<p class="v-meta">Links in an Instagram caption cannot be pressed. Put it in your profile and say so in the text.</p>' : ""}
+      <button type="button" class="ghost v-quiet" data-cx="utm">Add tracking to the link in the text</button>`;
+    body.querySelector("form").addEventListener("submit", e => { e.preventDefault(); const i = e.target.querySelector("input"), raw = i.value.trim(), url = safeUrl(raw), err = body.querySelector(".field-error");
+      if (!raw || !url || !/^https?:/i.test(url) || !/\./.test(url)) { err.textContent = "This link does not look right. It should start with https://"; err.hidden = false; i.setAttribute("aria-invalid", "true"); return i.focus(); }
+      put(url.replace(/\/$/, raw.endsWith("/") ? "/" : ""), true); closePop(true); });
+  }
+  function popPlace(body) {
+    const insta = selectedPlatforms().filter(p => (P.OPTIONS[p] || []).some(f => f.k === "place"));
+    body.innerHTML = `<form class="cx-line" novalidate><input data-first aria-label="Name of the place" placeholder="For example Lahore Fort" autocomplete="off" maxlength="160" value="${esc(insta.length ? (opts[insta[0]] || {}).place || "" : "")}"><button type="submit" class="ghost">Add</button></form><p class="v-meta">${insta.length ? "Saved as the place for " + esc(names(insta)) + ". You choose it from the list in the app when you post." : "Added to the text. Only Instagram has a separate field for a place here."}</p>`;
+    body.querySelector("form").addEventListener("submit", e => { e.preventDefault(); const v = e.target.querySelector("input").value.trim();
+      if (insta.length) { insta.forEach(p => setOpt(p, "place", v || undefined)); redraw(insta); toast(v ? "Place saved for " + names(insta) : "Place removed"); } else if (v) put(v, true); else return; closePop(true); });
+  }
+  /* Help me write: patterns that work without internet, or the model on this computer when one was set up. */
+  let spec = { topic: "", tone: "", lang: "en", short: false, n: 0 }, wrote = "";
+  function popWrite(body) {
+    const A = window.OmniAnswers, model = A && A.modelName ? A.modelName() : "";
+    body.innerHTML = `<form novalidate class="cx-write"><label class="flabel" for="cx-topic">What is the post about?</label><input id="cx-topic" data-first maxlength="200" autocomplete="off" placeholder="For example a wedding film in Lahore" value="${esc(spec.topic)}">
+      <div class="cx-two"><div><label class="flabel" for="cx-tone">Tone</label><select id="cx-tone">${[["", "Friendly"], ["funny", "Funny"], ["formal", "Professional"], ["warm", "Warm"], ["luxe", "Calm and premium"]].map(([v, l]) => `<option value="${v}"${spec.tone === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div><label class="flabel" for="cx-lang">Language</label><select id="cx-lang"><option value="en">English</option><option value="ur"${spec.lang === "ur" ? " selected" : ""}>Roman Urdu</option></select></div></div>
+      <label class="cx-check"><input type="checkbox" id="cx-short"${spec.short ? " checked" : ""}> Keep it short</label><button type="submit" class="ghost">Write a draft</button></form>
+      <div class="cx-wrote" data-out role="status"></div><p class="v-meta">${model ? "Written by " + esc(model) + " on this computer." : 'Written from patterns, no AI model is connected. <button type="button" class="plain" data-cx="ai-settings">Connect one</button>'}</p>`;
+    const out = body.querySelector("[data-out]"), read = () => ({ topic: $("cx-topic").value.trim(), tone: $("cx-tone").value, lang: $("cx-lang").value, short: $("cx-short").checked, n: spec.n, platform: tab || strictest() });
+    const draw = (t, note) => { wrote = t; out.innerHTML = `<p class="cx-wrote-t" dir="auto">${esc(t)}</p>${note ? `<p class="v-meta">${esc(note)}</p>` : ""}<div class="cx-pop-acts"><button type="button" class="ghost" data-use>Use it</button><button type="button" class="ghost v-quiet" data-again>Another one</button></div>`; };
+    const run = async again => { const s = read(); if (!A) return toast("Help is still loading. Try again in a moment"); if (!s.topic) { $("cx-topic").setAttribute("aria-invalid", "true"); $("cx-topic").focus(); return toast("Say what the post is about first"); }
+      spec = { ...s, n: again ? spec.n + 1 : 0 }; const mine = spec; let r = null;
+      if (model) { out.innerHTML = '<p class="v-meta">Writing. This can take a while.</p>'; r = await A.modelCaption(mine).catch(() => null); if (mine !== spec || !out.isConnected) return; }
+      if (r) draw(r.text, ""); else { const c = A.writeCaption(mine); draw(c.text, model ? "The model did not answer, so this comes from patterns. " + c.note : c.note); } };
+    body.querySelector("form").addEventListener("submit", e => { e.preventDefault(); $("cx-topic").removeAttribute("aria-invalid"); run(false); });
+    out.addEventListener("click", e => { if (e.target.closest("[data-again]")) run(true); else if (e.target.closest("[data-use]")) { const t = wrote; closePop(); replaceText(t, "Draft put in the text. Change it into your own words"); field().focus(); } });
+    if (text.value.trim() && !spec.topic) $("cx-topic").value = sliceChars(text.value.trim().split("\n")[0].replace(/#\S+/g, "").trim(), 80);
+  }
+  function popMore(body) {
+    const item = (cx, icon, label, cls) => `<button type="button" class="${cls || ""}" ${cx}>${icon}<span>${label}</span></button>`;
+    body.innerHTML = `<div class="cx-menu-l one">${item('data-cx="link"', I.link, "Add a link", "narrow")}${item('data-cx="place"', I.place, "Add a place", "narrow")}${item('data-om="pick"', I.library, "Photo from library")}${selectedPlatforms().some(isLinkedIn) ? item('data-cx="doc"', I.doc, "Document for LinkedIn", "narrow") : ""}
+      ${item('data-om="link" aria-expanded="false"', I.photo, "Paste a link to a photo or video")}${item('data-cx="hook"', I.write, "Options for the first line")}${item('data-cx="copy"', I.saved, "Copy the text for all platforms")}${item('data-cx="discard"', I.x, "Discard draft")}</div>`;
+    [...body.querySelectorAll("button")].find(b => b.checkVisibility()).setAttribute("data-first", "");
+  }
+  function popCount(body) {
+    const draw = () => { body.innerHTML = `<ul class="cx-counts">${textCheck().map(x => `<li class="${x.over ? "over" : ""}">${platIcon(x.p)}<span>${esc(x.p)}${x.own ? ", own text" : ""}</span><b>${x.n.toLocaleString("en")} / ${x.lim.toLocaleString("en")}</b></li>`).join("")}</ul>`; };
+    body.__draw = draw; draw();
+  }
+  const POPS = { write: ["Help me write", popWrite], emoji: ["Emoji", popEmoji], tags: ["Hashtags", popTags], mention: ["Mention someone", popMention], saved: ["Saved text", popSaved], link: ["Add a link", popLink], place: ["Add a place", popPlace], more: ["More", popMore], count: ["Characters", popCount] };
+
+  const tool = (kind, label, cls) => `<button type="button" class="cx-tool ${cls || ""}" data-cx="${kind}" aria-haspopup="dialog" aria-expanded="false" aria-label="${label}" title="${label}">${I[kind]}</button>`;
+  tools.setAttribute("role", "group"); tools.setAttribute("aria-label", "Add to the post");
+  tools.querySelector(".filepick-btn").innerHTML = I.photo + "<span>Photo or video</span>";
+  tools.insertAdjacentHTML("beforeend", `<button type="button" class="cx-tool wide" data-cx="doc" aria-label="Document for LinkedIn" title="Document for LinkedIn" hidden>${I.doc}</button><i class="cx-gap" aria-hidden="true"></i>`
+    + `<button type="button" class="cx-tool cx-help" data-cx="write" aria-haspopup="dialog" aria-expanded="false" aria-label="Help me write" title="Help me write">${I.write}<span>Help me write</span></button>` + tool("emoji", "Emoji") + tool("tags", "Hashtags") + tool("mention", "Mention someone") + tool("saved", "Saved text") + tool("link", "Add a link", "wide") + tool("place", "Add a place", "wide") + tool("more", "More"));
+  tools.append($("cx-count")); $("cx-count").dataset.cx = "count";
+
+  sheet.addEventListener("click", e => {
+    const b = e.target.closest("[data-cx]"); if (!b) return; const k = b.dataset.cx;
+    if (k === "close") closePop(true);
+    else if (k === "own") { ownOn = true; closePop(); show(b.dataset.p); own.focus(); }
+    else if (k === "same") { const p = b.dataset.p, was = ownText(p); setOwnText(p, ""); own.value = text.value; changed(); toast(p + " uses the text for all", () => { setOwnText(p, was); ownOn = true; show(p); changed(); }); }
+    else if (k === "save-caption") { const t = field().value.trim(); if (!t) return toast("Write the text first"); closePop(); newLibItem("caption", { content: t }); }
+    else if (k === "library-page") { closePop(); openSection("library"); }
+    else if (k === "ai-settings") { closePop(); openSection("settings/ai"); }
+    else if (k === "utm") { closePop(); show(""); addUtm(); }
+    else if (k === "hook") { closePop(); show(""); hookHelp(); $("hook-panel").querySelector("button")?.focus(); }
+    else if (k === "copy") { closePop(true); copyAllPlatforms(); }
+    else if (k === "discard") { closePop(true); ACTIONS.discardDraft(); }
+    else if (k === "doc") { closePop(); pickFile(selectedPlatforms().filter(isLinkedIn), "doc"); }
+    else if (POPS[k]) { const at = pop && pop.contains(b) ? tools.querySelector('[data-cx="more"]') : b; if (pop && pop.contains(b)) closePop(); openPop(k, at); }
+  });
+  sheet.addEventListener("click", e => { if (pop && pop.contains(e.target) && e.target.closest('[data-om="pick"],[data-om="link"]')) setTimeout(() => closePop(), 0); });
+
+  /* ---------- own text for a platform ---------- */
+  const changed = () => { updateCount(); renderPreview(); keep(); };
+  const strictest = () => textCheck().reduce((a, b) => b.lim < a.lim ? b : a).p;
+  function show(p) { tab = p && selectedPlatforms().includes(p) ? p : ""; if (tab) ownOn = true; own.value = tab ? ownText(tab) || text.value : ""; updateCount(); }
+  function paintTabs() {
+    const list = selectedPlatforms(), box = $("cx-tabs"), sw = $("cx-own");
+    if (list.some(p => ownText(p))) ownOn = true;
+    if (tab && !list.includes(tab) || !ownOn) tab = "";
+    sw.checked = ownOn; sw.closest("label").hidden = list.length < 2 && !ownOn;
+    const had = box.contains(document.activeElement);
+    box.hidden = !ownOn;
+    if (setHTML(box, ownOn ? ["", ...list].map(p => `<button type="button" role="tab" data-tab="${esc(p)}" aria-selected="${p === tab}" aria-controls="${p ? "cx-own-text" : "p-text"}" tabindex="${p === tab ? 0 : -1}">${p ? platIcon(p) : ""}<span>${p ? esc(p) : "All"}</span>${p && ownText(p) ? '<i class="cx-dot" aria-hidden="true"></i><span class="sr-only">, own text</span>' : ""}</button>`).join("") : "") && had) box.querySelector('[aria-selected="true"]')?.focus();
+    text.hidden = !!tab; own.hidden = !tab;
+    if (tab) { own.setAttribute("aria-label", "Text for " + tab + " only"); if (document.activeElement !== own) own.value = ownText(tab) || text.value; }
+  }
+  $("cx-tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { show(b.dataset.tab); $("cx-tabs").querySelector('[aria-selected="true"]').focus(); } });
+  $("cx-tabs").addEventListener("keydown", e => {
+    const all = [...$("cx-tabs").querySelectorAll("[data-tab]")], i = all.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key]; if (i < 0 || to === undefined) return;
+    e.preventDefault(); show(all[(to + all.length) % all.length].dataset.tab); $("cx-tabs").querySelector('[aria-selected="true"]').focus(); });
+  $("cx-own").addEventListener("change", e => {
+    const list = selectedPlatforms();
+    if (e.target.checked) { ownOn = true; show(list[0]); own.focus(); return; }
+    const was = list.map(p => [p, ownText(p)]).filter(x => x[1]); was.forEach(([p]) => setOwnText(p, "")); ownOn = false; tab = ""; changed();
+    if (was.length) toast("Every platform uses the same text now", () => { was.forEach(([p, t]) => setOwnText(p, t)); ownOn = true; changed(); });
+  });
+  own.addEventListener("input", () => { if (!tab) return; setOwnText(tab, own.value === text.value ? "" : own.value); changed(); });
+  [text, own].forEach(f => f.addEventListener("input", grow));
+  function grow() { const f = field(); f.style.setProperty("height", "auto"); f.style.setProperty("height", Math.min(520, Math.max(120, f.scrollHeight + 2)) + "px"); }
+
+  /* Notes beside the text: too long, too many hashtags, whose text this is. */
+  function paintNotes() {
+    const list = textCheck(), rows = [];
+    list.filter(x => x.over).slice(0, 3).forEach(x => rows.push([`${x.p}: ${plural(x.over, "character", "characters")} too long.`, x.p !== tab && (x.own || list.length > 1) ? ["own", x.p, x.own ? "Open its text" : "Write own text"] : null, "bad"]));
+    list.forEach(x => { const max = TAG_LIMITS[x.p], n = max ? tagsIn(composerText(x.p)).length : 0; if (n > max) rows.push([x.p === "Threads" ? `Threads turns only 1 hashtag into a link, this text has ${n}.` : x.p === "YouTube" ? `YouTube ignores all hashtags above ${max}, this text has ${n}.` : `${x.p} allows ${max} hashtags, this text has ${n}.`]); });
+    if (tab) rows.push(ownText(tab) ? [`Only ${tab} gets this text.`, ["same", tab, "Use the text for all"]] : [`The same as the text for all. A change here is only for ${tab}.`]);
+    setHTML($("cx-warn"), rows.map(([t, b, c]) => `<p class="cx-note ${c || ""}"><span>${esc(t)}</span>${b ? ` <button type="button" class="plain" data-cx="${b[0]}" data-p="${esc(b[1])}">${esc(b[2])}</button>` : ""}</p>`).join(""));
+  }
+
+  /* ---------- the choices of each platform ---------- */
+  let opts = {}; // as typed; P.cleanOpts makes the saved form
+  const LOOK = { "Instagram": "Reel, Story, collaborators, place", "Instagram Standalone": "Reel, Story, collaborators, place", "Facebook Page": "Reel or Story", "LinkedIn Profile": "Poll, document, who can see it", "LinkedIn Page": "Poll or document",
+    "YouTube": "Title, Short, who can see it, tags", "TikTok": "Who can see it, comments, paid content", "TikTok Business": "Who can see it, comments, paid content", "X (Twitter)": "Who can reply, thread", "Threads": "Who can reply, topic, thread", "Pinterest": "Board, title, link",
+    "Google Business Profile": "Event, offer, button", "Telegram Channel": "Send without sound", "Discord": "Send without a notification", "Reddit": "Community, title", "Mastodon": "Content warning", "Listmonk": "Subject", "Dev.to": "Title, tags", "Hashnode": "Title, tags", "Medium": "Title, tags", "Tumblr": "Title, tags" };
+  const cleaned = p => (P.cleanOpts({ [p]: opts[p] || {} }) || {})[p] || {};
+  const optBox = $("cx-opts"), panel = p => [...optBox.children].find(d => d.dataset.plat === p);
+  const fid = (p, k) => "cx-o-" + slug(p) + "-" + k, fieldOf = (p, k) => (P.OPTIONS[p] || []).find(f => f.k === k);
+  function setOpt(p, k, v) { const o = opts[p] = { ...(opts[p] || {}) }; if (v === undefined || v === "" || v === false) delete o[k]; else o[k] = v; if (!Object.keys(o).length) delete opts[p]; }
+  const typeNow = p => P.typeFor(p, opts[p], $("p-type").value);
+  /* Reel, Story and so on: the person's own choice, or what the post type says. */
+  function asNow(p) { const f = fieldOf(p, "as"); if (!f) return ""; const v = (opts[p] || {}).as, t = $("p-type").value, has = x => f.of.some(c => c[0] === x); return v || (has(t) ? t : t === "reel" && has("short") ? "short" : f.of[0][0]); }
+  const nowOf = (p, f) => f.k === "as" ? asNow(p) : (opts[p] || {})[f.k] || f.of[0][0];
+  function fieldHTML(p, f) {
+    const id = fid(p, f.k), v = (opts[p] || {})[f.k], hint = f.hint ? `<p class="v-meta cx-hint">${esc(f.hint)}</p>` : "", err = `<p class="field-error" id="${id}-e" hidden></p>`;
+    const label = `<label class="flabel" for="${id}">${esc(f.l)}</label>`, wide = ["poll", "thread", "file"].includes(f.t) ? " wide" : "", lim = f.t === "text" && f.max <= 300;
+    let c = "";
+    if (f.t === "pick" && (f.k === "as" || f.k === "kind")) return `<fieldset class="field wide" data-k="${f.k}"><legend class="flabel">${esc(f.l)}</legend><div class="cx-seg">${f.of.map(([x, l]) => `<label><input type="radio" name="${id}" value="${x}"${nowOf(p, f) === x ? " checked" : ""}><span>${esc(l)}</span></label>`).join("")}</div></fieldset>`;
+    if (f.t === "on") return `<div class="field" data-k="${f.k}"><label class="cx-check"><input type="checkbox" id="${id}"${v ? " checked" : ""}> ${esc(f.l)}</label></div>`;
+    if (f.t === "pick") c = `<select id="${id}">${f.of.map(([x, l]) => `<option value="${x}"${(v || "") === x ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+    else if (f.t === "text") c = f.max > 300 ? `<textarea id="${id}" rows="2" maxlength="${f.max}">${esc(v || "")}</textarea>` : `<input id="${id}" maxlength="${f.max}" autocomplete="off" value="${esc(v || "")}"${f.k === "sub" ? ' placeholder="r/"' : ""}>`;
+    else if (f.t === "url") c = `<input id="${id}" type="url" inputmode="url" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" value="${esc(v || "")}">`;
+    else if (f.t === "date") c = `<input id="${id}" type="date" aria-label="${esc(f.l)}" value="${esc(v || "")}">`;
+    else if (f.t === "names") c = `<input id="${id}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${f.at ? "@name, @name" : "First, second"}" value="${esc(Array.isArray(v) ? v.map(x => (f.at ? "@" : "") + x).join(", ") : v || "")}">`;
+    else return `<div class="field${wide}" data-k="${f.k}"><div data-inner></div>${err}</div>`;
+    return `<div class="field" data-k="${f.k}">${lim ? `<div class="cx-lrow">${label}<span class="cx-lim" aria-hidden="true"></span></div>` : label}${c}${hint}${err}</div>`;
+  }
+  /* Fields that grow: a file, a poll, a thread */
+  function drawInner(p, f, box) {
+    const id = fid(p, f.k), v = (opts[p] || {})[f.k], inner = box.querySelector("[data-inner]");
+    if (f.t === "file") inner.innerHTML = `<span class="flabel">${esc(f.l)}</span>` + (v ? `<div class="cx-file">${f.k === "thumb" ? I.photo : I.doc}<span><b>${esc(v.name)}</b><span class="v-meta">${v.size ? M.size(v.size) : ""}</span></span><button type="button" class="ghost v-quiet" id="${id}" data-file>Replace</button><button type="button" class="ghost v-quiet cx-sq" data-file-x aria-label="Remove ${esc(v.name)}">${I.x}</button></div>`
+      : `<button type="button" class="ghost" id="${id}" data-file aria-label="Choose a file: ${esc(f.l)}" aria-describedby="${id}-h">Choose a file</button><p class="v-meta" id="${id}-h">${esc(f.hint)}</p>`);
+    if (f.t === "poll") inner.innerHTML = `<label class="cx-check"><input type="checkbox" id="${id}" data-poll-on${v ? " checked" : ""}> Add a poll</label>` + (v ? `<div class="cx-poll"><label class="flabel" for="${id}-q">Question</label><input id="${id}-q" data-poll-q maxlength="140" autocomplete="off" value="${esc(v.q || "")}">
+      ${v.a.map((a, i) => `<div class="cx-line"><input data-poll-a="${i}" maxlength="30" autocomplete="off" aria-label="Answer ${i + 1}" placeholder="Answer ${i + 1}" value="${esc(a || "")}">${i > 1 ? `<button type="button" class="ghost v-quiet cx-sq" data-poll-x="${i}" aria-label="Remove answer ${i + 1}">${I.x}</button>` : ""}</div>`).join("")}
+      <div class="cx-pop-acts">${v.a.length < 4 ? '<button type="button" class="ghost" data-poll-add>Add an answer</button>' : ""}<label class="cx-days">Open for <select data-poll-days aria-label="Open for">${P.POLL_DAYS.map(([d, l]) => `<option value="${d}"${v.days === d ? " selected" : ""}>${l}</option>`).join("")}</select></label></div></div>` : "");
+    if (f.t === "thread") { const list = Array.isArray(v) ? v : []; inner.innerHTML = `<span class="flabel">Thread</span>${list.map((t, i) => `<div class="cx-th"><textarea rows="2" data-th="${i}"${i ? "" : ` id="${id}"`} aria-label="Post ${i + 2} of the thread" placeholder="Post ${i + 2}">${esc(t)}</textarea><div><span class="cx-lim"></span><button type="button" class="ghost v-quiet cx-sq" data-th-x="${i}" aria-label="Remove post ${i + 2}">${I.x}</button></div></div>`).join("")}${list.length < 24 ? `<button type="button" class="ghost" data-th-add>${list.length ? "Add another post" : "Add a post after this one"}</button>` : ""}`; }
+  }
+  const FAIL = new Map(); // "platform|field" -> message, only after an attempt
+  function paintPanel(p) {
+    const d = panel(p); if (!d) return; const o = opts[p] || {}, c = cleaned(p), as = fieldOf(p, "as"), now = as ? { ...o, as: asNow(p) } : o;
+    P.OPTIONS[p].forEach(f => {
+      const box = d.querySelector(`[data-k="${f.k}"]`), e = $(fid(p, f.k) + "-e") || box.querySelector(".field-error"), msg = FAIL.get(p + "|" + f.k) || "", ctl = box.querySelector("input,select,textarea");
+      box.hidden = !P.optShown(f, now);
+      if (e) { setText(e, msg); e.hidden = !msg; if (ctl) { if (msg) ctl.setAttribute("aria-invalid", "true"); else ctl.removeAttribute("aria-invalid"); } }
+      const lim = f.t === "text" && box.querySelector(".cx-lim"); if (lim) setText(lim, o[f.k] ? charCount(o[f.k]) + "/" + f.max : "");
+      if (f.t === "thread") box.querySelectorAll(".cx-th").forEach((x, i) => { const n = charCount((o[f.k] || [])[i] || ""), l = x.querySelector(".cx-lim"); setText(l, n ? n + "/" + f.max : ""); l.classList.toggle("over", n > f.max); }); });
+    const label = as ? as.of.find(x => x[0] === asNow(p))[1] : "", rest = P.optShort({ platform: p, opts: { [p]: { ...c, as: undefined } } });
+    const val = d.querySelector(".cx-val"), chosen = [as && asNow(p) !== as.of[0][0] ? label : "", rest].filter(Boolean).join(", ");
+    setText(val, chosen || LOOK[p] || "Title"); val.classList.toggle("set", !!chosen);
+    const hand = pickedAccounts().some(t => t.platform === p && !autoPosts(t.platform, t.account));
+    setText(d.querySelector(".cx-hand"), hand ? "You post to " + p + " yourself. These choices are listed with the post, so you can set them in the app." : "");
+  }
+  function makePanel(p) {
+    const d = document.createElement("details"); d.className = "cx-row"; d.dataset.plat = p;
+    d.innerHTML = `<summary>${platIcon(p)}<b>${esc(p)}</b><span class="cx-val"></span></summary><div class="cx-body cx-grid">${P.OPTIONS[p].map(f => fieldHTML(p, f)).join("")}<p class="v-meta cx-hand wide"></p></div>`;
+    P.OPTIONS[p].filter(f => ["file", "poll", "thread"].includes(f.t)).forEach(f => drawInner(p, f, d.querySelector(`[data-k="${f.k}"]`)));
+    return d;
+  }
+  function paintOpts() {
+    const list = selectedPlatforms().filter(p => P.OPTIONS[p]);
+    [...optBox.children].forEach(d => { if (!list.includes(d.dataset.plat)) d.remove(); });
+    list.forEach((p, i) => { const d = panel(p) || makePanel(p); if (optBox.children[i] !== d) optBox.insertBefore(d, optBox.children[i] || null); paintPanel(p); });
+    tools.querySelector('.cx-tool[data-cx="doc"]').hidden = !list.some(isLinkedIn);
+  }
+  /* Draw some panels again, for example after a value came from somewhere else. */
+  function redraw(list) { list.forEach(p => { const d = panel(p); if (!d) return; const next = makePanel(p); next.open = d.open; d.replaceWith(next); }); paintOpts(); renderPreview(); keep(); }
+  const at = e => { const box = e.target.closest("[data-k]"), d = e.target.closest("[data-plat]"); return box && d ? { p: d.dataset.plat, box, f: fieldOf(d.dataset.plat, box.dataset.k) } : null; };
+  const optChanged = (p, k) => { FAIL.delete(p + "|" + k); paintPanel(p); renderPreview(); keep(); };
+  optBox.addEventListener("input", e => {
+    const w = at(e); if (!w) return; const { p, f } = w, el = e.target, o = opts[p] || {};
+    if (f.t === "file") return;
+    if (f.t === "poll") { if (!o.poll) return; const v = { ...o.poll, a: [...o.poll.a] };
+      if (el.dataset.pollQ !== undefined) v.q = el.value; else if (el.dataset.pollA) v.a[+el.dataset.pollA] = el.value; else if (el.dataset.pollDays !== undefined) v.days = +el.value; else return; setOpt(p, "poll", v); }
+    else if (f.t === "thread") { if (!el.dataset.th) return; const v = [...(o.thread || [])]; v[+el.dataset.th] = el.value; setOpt(p, "thread", v); }
+    else setOpt(p, f.k, f.t === "on" ? el.checked : el.value);
+    optChanged(p, f.k);
+  });
+  optBox.addEventListener("change", e => {
+    const w = at(e); if (!w) return; const { p, f, box } = w, el = e.target;
+    if (el.dataset.pollOn !== undefined) { const was = (opts[p] || {}).poll; setOpt(p, "poll", el.checked ? { q: "", a: ["", ""], days: 7 } : undefined);
+      if (!el.checked && was && (was.q || was.a.some(Boolean))) toast("Poll removed", () => { setOpt(p, "poll", was); redraw([p]); });
+      drawInner(p, f, box); optChanged(p, "poll"); (box.querySelector("[data-poll-q]") || box.querySelector("[data-poll-on]")).focus(); }
+    if (f.t === "url" && el.value.trim() && !cleaned(p)[f.k]) { FAIL.set(p + "|" + f.k, "This link does not look right. It should start with https://"); paintPanel(p); }
+    if (f.t === "names" && el.value.split(",").filter(x => x.trim()).length > f.many) { FAIL.set(p + "|" + f.k, "Only the first " + f.many + " are kept."); paintPanel(p); }
+  });
+  optBox.addEventListener("click", e => {
+    const b = e.target.closest("button"), w = b && at(e); if (!w) return;
+    const { p, f, box } = w, o = opts[p] || {}, d = b.dataset, again = sel => { drawInner(p, f, box); optChanged(p, f.k); (box.querySelector(sel) || box.querySelector("button,input,textarea"))?.focus(); };
+    if (d.pollAdd !== undefined) { const n = o.poll.a.length; setOpt(p, "poll", { ...o.poll, a: [...o.poll.a, ""] }); again(`[data-poll-a="${n}"]`); }
+    else if (d.pollX) { setOpt(p, "poll", { ...o.poll, a: o.poll.a.filter((x, i) => i !== +d.pollX) }); again("[data-poll-add]"); }
+    else if (d.thAdd !== undefined) { const n = (o.thread || []).length; setOpt(p, "thread", [...(o.thread || []), ""]); again(`[data-th="${n}"]`); }
+    else if (d.thX) { const was = o.thread, i = +d.thX; setOpt(p, "thread", was.length > 1 ? was.filter((x, n) => n !== i) : undefined); again("[data-th-add]"); if (was[i].trim()) toast("Post removed from the thread", () => { setOpt(p, "thread", was); redraw([p]); }); }
+    else if (d.file !== undefined) pickFile([p], f.k);
+    else if (d.fileX !== undefined) { const was = o[f.k]; setOpt(p, f.k, undefined); M.release([was.id]); again("[data-file]"); toast("File removed", () => { setOpt(p, f.k, was); redraw([p]); }); }
+  });
+  /* One hidden file field for documents and thumbnails */
+  const picker = document.createElement("input"); picker.type = "file"; picker.id = "cx-file"; picker.hidden = true; picker.setAttribute("aria-label", "Choose a file"); page.append(picker); let pickFor = null;
+  function pickFile(list, k) { if (!list.length) return; pickFor = { list, k }; picker.accept = fieldOf(list[0], k).accept; picker.value = ""; picker.click(); }
+  picker.addEventListener("change", async () => {
+    const file = picker.files[0], w = pickFor; pickFor = null; if (!file || !w) return; const { list, k } = w;
+    try { const saved = await (k === "doc" ? M.saveDoc(file) : M.savePicture(file)); list.forEach(p => { const old = (opts[p] || {})[k]; setOpt(p, k, saved); if (old) M.release([old.id]); FAIL.delete(p + "|" + k); }); redraw(list); toast("Added " + saved.name); }
+    catch (err) { list.forEach(p => { FAIL.set(p + "|" + k, err.message); paintPanel(p); }); toast(err.message); }
+    if (panel(list[0])) panel(list[0]).open = true;
+  });
+  /* Asked when a post is about to be planned: writes the message at every field and returns the first one. */
+  function missing(plats) {
+    let first = null; FAIL.clear();
+    for (const p of plats.filter(p => P.OPTIONS[p])) {
+      const c = cleaned(p), raw = opts[p] || {}, bad = new Map(P.optMissing(p, c));
+      P.OPTIONS[p].forEach(f => {
+        if (f.t === "url" && P.optShown(f, c) && String(raw[f.k] || "").trim() && !c[f.k]) bad.set(f.k, "This link does not look right. It should start with https://");
+        if (f.t === "thread" && (c.thread || []).some(t => charCount(t) > f.max)) bad.set(f.k, "A post in the thread is over " + f.max + " characters.");
+        if (f.t === "poll" && c.poll && (M.count() || c.doc)) bad.set(f.k, "LinkedIn does not take a poll together with photos, videos or a document. Remove one of them."); });
+      bad.forEach((m, k) => FAIL.set(p + "|" + k, m)); paintPanel(p);
+      if (bad.size && !first) { const [k, m] = [...bad][0], box = panel(p) && panel(p).querySelector(`[data-k="${k}"]`); first = { text: p + ": " + m, el: box && box.querySelector("input,textarea,button,select") }; }
+    }
+    return first;
+  }
+
+  /* ---------- the preview ---------- */
+  const unfolded = new Set(), FOLD = { "Instagram": 125, "Instagram Standalone": 125, "LinkedIn Profile": 210, "LinkedIn Page": 210, "Facebook Page": 400, "Facebook Group": 400, "TikTok": 90, "TikTok Business": 90 };
+  function shape(p) {
+    const t = typeNow(p);
+    if (/^TikTok|^Snapchat/.test(p) || (/^Instagram|^Facebook Page/.test(p) && ["reel", "story"].includes(t)) || (p === "YouTube" && t === "reel")) return "tall";
+    return /^Instagram/.test(p) ? "insta" : p === "YouTube" ? "video" : /^X \(|^Threads|^Bluesky|^Mastodon|^Farcaster|^Nostr|^Moltbook/.test(p) ? "micro" : p === "Pinterest" ? "pin" : /^Telegram|^WhatsApp|^Discord|^Slack/.test(p) ? "chat"
+      : /^WordPress|^Dev\.to|^Hashnode|^Medium|^Listmonk|^Lemmy|^Reddit|^Dribbble|^Tumblr/.test(p) ? "article" : "feed";
+  }
+  const media = (p, mode, ratio, cls) => M.count() ? `<div data-om-preview="${esc(p)}" data-om-mode="${mode}" data-om-ratio="${ratio}"></div>` : `<button type="button" class="px-empty ${cls}" data-px="pick">${I.photo}<span>${p === "YouTube" ? "Add a video" : "Add a photo or video"}</span></button>`;
+  function body(p, foldable) {
+    const t = composerText(p), lim = LIMITS[p] || 2200, fold = foldable && FOLD[p], n = charCount(t);
+    if (!hasVisible(t)) return '<span class="px-ghost">Your text shows here</span>';
+    if (n > lim) { const ok = sliceChars(t, lim); return pvTags(ok) + `<span class="pv-cut" title="Over the limit">${esc(sliceChars(t.slice(ok.length), 280))}</span>`; }
+    if (fold && n > fold && !unfolded.has(p)) return pvTags(sliceChars(t, fold).replace(/\s+$/, "")) + `<button type="button" class="px-more" data-px="more" data-p="${esc(p)}">... more</button>`;
+    return pvTags(t);
+  }
+  const acts = (...i) => `<div class="px-acts" aria-hidden="true">${i.map(x => /^</.test(x) ? x : `<span>${x}</span>`).join("")}</div>`;
+  function card(t) {
+    const p = t.platform, o = cleaned(p), kind = shape(p), who = knownAccount(p, t.account) ? t.account.replace(/^@/, "") : "Your account", when = whenLine() || "Now", story = typeNow(p) === "story";
+    const head = sub => `<div class="px-head">${avaChip(who)}<span><b>${esc(who)}</b><span>${esc(sub || when)}</span></span></div>`, comment = $("p-comment").value.trim(), txt = fold => `<div class="px-text" dir="auto">${body(p, fold)}</div>`;
+    const title = ph => `<p class="px-title" dir="auto">${o.title ? esc(o.title) : `<span class="px-ghost">${ph}</span>`}</p>`, file = m => M.count() ? media(p, m, "", "") : "";
+    const poll = o.poll ? `<div class="px-poll"><b>${esc(o.poll.q || "Your question")}</b>${o.poll.a.map((a, i) => `<span>${esc(a || "Answer " + (i + 1))}</span>`).join("")}</div>` : "";
+    const doc = o.doc ? `<div class="px-doc">${I.doc}<b>${esc(o.docTitle || o.doc.name)}</b></div>` : "";
+    const thread = (o.thread || []).filter(x => x.trim()).map(x => `<div class="px-reply">${avaChip(who)}<div><b>${esc(who)}</b><div class="px-text" dir="auto">${pvTags(x)}</div></div></div>`).join("");
+    let html = "";
+    if (kind === "tall") html = `<div class="px-tall">${media(p, "one", ".5625", "r916")}<div class="px-over"><b>${esc(who)}</b>${story ? "" : p === "YouTube" ? title("The title goes here") : txt(true)}</div></div>${story ? '<p class="v-meta px-pad">A Story shows no caption. Put the words in the picture.</p>' : ""}`;
+    else if (kind === "insta") html = head([o.place, o.with ? "with " + o.with.map(x => "@" + x).join(", ") : ""].filter(Boolean).join(", ")) + media(p, "strip", ".8", "r45") + acts(I.heart, I.talk, I.send) + `<div class="px-text px-pad" dir="auto"><b>${esc(who)}</b> ${body(p, true)}</div>`;
+    else if (kind === "video") html = media(p, "one", "1.7778", "r169") + `<div class="px-pad px-top">${title("The title goes here")}</div>` + head(o.who === "private" ? "Private" : o.who === "unlisted" ? "Unlisted" : "") + `<div class="px-pad">${txt(false)}</div>`;
+    else if (kind === "micro") html = `<div class="px-micro">${avaChip(who)}<div><p class="px-line"><b>${esc(who)}</b> <span>${esc(when)}</span></p>${o.warning ? `<p class="v-meta">${esc(o.warning)}</p>` : ""}${txt(false)}${file(p === "Threads" ? "strip" : "grid")}${acts(I.talk, I.again, I.heart, I.send)}${thread}</div></div>`;
+    else if (kind === "pin") html = `<div class="px-pin">${media(p, "strip", "", "r23")}</div><div class="px-pad">${title("The title goes here")}${txt(false)}${o.link ? `<p class="v-meta">${esc(o.link.replace(/^https?:\/\/(www\.)?/, ""))}</p>` : ""}</div>`;
+    else if (kind === "chat") html = `<div class="px-chat"><div class="px-bubble">${file("grid")}<b>${esc(who)}</b>${txt(false)}<span class="v-meta">${esc(when)}</span></div></div>`;
+    else if (kind === "article") html = head() + `<div class="px-pad">${title(p === "Listmonk" ? "The subject goes here" : "The title goes here")}</div>${file("strip")}<div class="px-pad">${txt(false)}</div>`;
+    else html = head(o.kind === "event" ? "Event" : o.kind === "offer" ? "Offer" : "") + `<div class="px-pad">${o.title ? title("") : ""}${txt(true)}</div>` + (poll || doc || media(p, "grid", "", "r11")) + (o.button && o.kind !== "offer" ? `<div class="px-pad"><span class="px-btn">${esc(fieldOf(p, "button").of.find(x => x[0] === o.button)[1])}</span></div>` : "") + (isLinkedIn(p) ? acts("Like", "Comment", "Repost", "Send") : /^Facebook/.test(p) ? acts("Like", "Comment", "Share") : "");
+    if (comment && kind !== "chat" && !story) html += `<p class="px-com px-pad" dir="auto"><b>${esc(who)}</b> ${pvTags(sliceChars(comment, firstCommentLimit(p)))}</p>`;
+    const as = fieldOf(p, "as"), what = as && asNow(p) !== as.of[0][0] ? ", " + as.of.find(x => x[0] === asNow(p))[1] : "";
+    return `<figure class="px-card ${kind}"><figcaption>${platIcon(p)}<span>${esc(p + what)}</span></figcaption><div class="px-post">${html}</div></figure>`;
+  }
+  function preview() {
+    const plats = selectedPlatforms(), all = pickedAccounts(), one = previewPlatform, box = $("pv-body");
+    const list = one ? [all.find(t => t.platform === one) || { platform: one, account: usualAccount(one) }] : plats.length ? plats.map(p => all.find(t => t.platform === p)) : [mainTarget()];
+    const had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.px : "";
+    setHTML($("px-tabs"), plats.length > 1 || one ? [["", "All"], ...plats.map(p => [p, p])].map(([v, l]) => `<button type="button" data-pv="${esc(v)}" aria-pressed="${(one || "") === v}"${v ? ` aria-label="${esc(l)}" title="${esc(l)}"` : ""}>${v ? platIcon(v) || esc(l.slice(0, 1)) : "All"}</button>`).join("") : "");
+    paintWhen(); box.innerHTML = list.map(card).join(""); if (had) box.querySelector(`[data-px="${had}"]`)?.focus({ preventScroll: true });
+    setText($("pv-when"), whenLine() || "");
+    paintRows(); bar();
+  }
+  $("px-tabs").addEventListener("click", e => { const b = e.target.closest("[data-pv]"); if (!b) return; previewPlatform = b.dataset.pv || null; renderPreview(); $("px-tabs").querySelector('[aria-pressed="true"]')?.focus(); });
+  $("pv-body").addEventListener("click", e => { const b = e.target.closest("[data-px]"); if (!b) return; if (b.dataset.px === "pick") M.pick(); else { unfolded.add(b.dataset.p); renderPreview(); } });
+
+  /* ---------- the quiet rows under the text ---------- */
+  const allAuto = () => { const all = pickedAccounts(); return all.length > 0 && all.every(t => autoPosts(t.platform, t.account)); };
+  function paintRows() {
+    const c = $("p-comment").value.trim(), plats = selectedPlatforms(), sel = id => $(id).selectedOptions[0]?.textContent || "";
+    setText($("cx-comment-val"), c ? c.replace(/\s+/g, " ") : "A link or hashtags under the post"); $("cx-comment-val").classList.toggle("set", !!c);
+    setText($("cx-comment-on"), plats.length ? "For " + names(plats) + "." + (allAuto() ? "" : " Where you post yourself, you also add this yourself.") : "");
+    const more = [$("p-type").value !== "post" ? sel("p-type") : "", $("p-recycle").value !== "0" ? sel("p-recycle") : "", $("p-workspace").value ? sel("p-workspace").replace(/ \([^)]*\)$/, "") : "", $("p-assignee").value ? sel("p-assignee") : ""].filter(Boolean).join(", ");
+    setText($("cx-more-val"), more || "Post, once only, personal"); $("cx-more-val").classList.toggle("set", !!more);
+  }
+
+  /* ---------- when: the next free time, a date, or now ---------- */
+  let whenPick = "", kept = ["", ""], slot = null; // whenPick = what was pressed; empty = the date says it
+  const reviewer = () => { const id = $("p-workspace").value, w = id && workspaces.find(x => String(x.id) === id); return !!w && w.role === "editor"; };
+  const intent = () => { const v = $("p-status").value; return editId ? (whenPick === "now" ? "ready" : v) : v === "draft" ? (reviewer() ? "review" : "ready") : v; };
+  const when = () => whenPick === "now" ? "now" : $("p-date").value || whenPick === "date" ? "date" : whenPick === "slot" || !editId || intent() === "ready" ? "slot" : "";
+  const whenLine = () => when() === "date" ? $("p-date").value && composerWhen() : when() === "slot" && slot ? whenText({ ...slot, timezone: $("p-tz").value }) : "";
+  function paintWhen() {
+    const w = when(); slot = w === "slot" ? nextFreeSlot() : null;
+    page.querySelectorAll("[data-when]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.when === w)));
+    $("cx-when-f").hidden = w !== "date"; $("slot-hint").hidden = w !== "slot";
+    setText($("cx-when-say"), w === "slot" ? (slot ? whenLine() : noSlotText() + ".") : w === "now" ? (allAuto() ? "Goes out as soon as it is saved." : "Saved first, then the text and files are ready for you to post.") : "");
+    $("cx-when-say").hidden = !["slot", "now"].includes(w);
+  }
+  page.querySelectorAll("[data-when]").forEach(b => b.addEventListener("click", () => {
+    const to = b.dataset.when, d = $("p-date"), t = $("p-time"); if (to === when()) return;
+    if (to === "date") { [d.value, t.value] = kept; whenPick = "date"; } else { if (d.value) kept = [d.value, t.value]; d.value = t.value = ""; whenPick = to; }
+    renderPreview(); keep(); if (to === "date") d.focus();
+  }));
+
+  /* ---------- the bar: what really happens when it is pressed ---------- */
+  /* Before a save: which status the post gets and its time. Returns how to undo that, or null to stop. */
+  let nowHad = null;
+  function plan(as) {
+    const st = $("p-status"), d = $("p-date"), t = $("p-time"), was = [st.value, d.value, t.value], w = when(), want = as || intent(); closePop(); nowHad = null;
+    st.value = want;
+    if (want === "ready" && w === "date" && !d.value) { st.value = was[0]; fieldError("Choose a date, or take the next free time.", d); return null; }
+    if (w === "slot" && !d.value && (want === "ready" || whenPick === "slot") && !setNextSlot(true)) { st.value = was[0]; return null; }
+    if (w === "now" && want === "ready") { const now = wallAt(Date.now(), $("p-tz").value); d.value = now.date; t.value = now.time; composerNow = true; nowHad = new Set(posts.map(p => p.id)); if (editId) nowHad.delete(editId); }
+    return () => { [st.value, d.value, t.value] = was; };
+  }
+  /* After a save that was meant for now: the first post that the person has to post by hand opens with its text and files. */
+  function after(ok) {
+    const had = nowHad; nowHad = null; composerNow = false; if (ok) { whenPick = ""; kept = ["", ""]; } renderPreview();
+    if (ok && had) { const hand = posts.filter(p => !had.has(p.id) && !goesOutByItself(p)); if (hand.length) postNow(hand[0].id); }
+  }
+  function bar() {
+    const all = pickedAccounts(), n = all.length, st = intent(), w = when(), auto = all.filter(t => autoPosts(t.platform, t.account)).length, at = whenLine();
+    setText($("add-post-btn"), st === "ready" && w === "now" ? (auto ? "Post now" : "Save and post it yourself") : editId ? "Update post" : st === "review" ? "Save for review" : st === "posted" ? "Save as posted" : n && auto === n ? "Schedule" : "Add to queue");
+    const how = auto === n ? "Goes out on its own" : auto ? auto + " of " + n + " go out on their own, you post the rest" : "You post it yourself";
+    setText($("cx-says"), !n ? "No account chosen" : st === "review" ? "Waits in Queue for approval" : st === "posted" ? "Kept in Queue as already posted" : st === "draft" ? "Draft" + (at ? ", " + at : "") : w === "now" ? how : at ? at + ". " + how : "Choose a date");
+    $("cx-draft").hidden = !!editId;
+  }
+  function paintMenu() {
+    const st = editId ? $("p-status").value : intent();
+    $("cx-menu").innerHTML = (editId ? [["draft", "Save as draft"], ["review", "Save for review"], ["ready", "Save as ready"], ["posted", "Save as posted"]] : [["ready", "Add to queue"], ["review", "Save for review"], ["posted", "It is already posted"]]).filter(x => x[0] !== st).map(([as, l]) => `<button type="button" class="ghost" data-as="${as}">${l}</button>`).join("");
+  }
+  const split = page.querySelector(".cx-split details");
+  split.querySelector("summary").addEventListener("click", paintMenu); split.addEventListener("toggle", () => { if (split.open && !$("cx-menu").children.length) paintMenu(); });
+  $("cx-menu").addEventListener("click", e => { const b = e.target.closest("[data-as]"); if (b) { split.open = false; addPost(b.dataset.as); } });
+  $("cx-draft").addEventListener("click", () => addPost("draft"));
+  ["p-status", "p-workspace", "p-tz", "p-recycle", "p-assignee", "p-account"].forEach(id => $(id).addEventListener("change", () => renderPreview()));
+  $("p-type").addEventListener("change", () => redraw(selectedPlatforms().filter(p => fieldOf(p, "as"))));
+  $("p-comment").addEventListener("input", () => renderPreview());
+
+  /* Add many posts */
+  const bulk = $("cx-bulk"); $("cx-bulk-open").addEventListener("click", () => { bulk.showModal(); $("bulk-text").focus(); });
+  bulk.addEventListener("click", e => { if (e.target === bulk || e.target.closest("[data-cx-close]")) bulk.close();
+    else if (e.target.closest('[data-act="bulkAdd"]')) setTimeout(() => { if (!$("bulk-text").value.trim() && !$("bulk-skipped").textContent.trim()) bulk.close(); }, 0); });
+
+  const files = () => Object.values(opts).flatMap(o => [o.doc, o.thumb].filter(Boolean).map(f => f.id));
+  function toError(msg) { const e = $("cx-to-error"); setText(e, msg); e.hidden = !msg; if (msg) $("platform-dd-btn").setAttribute("aria-invalid", "true"); else $("platform-dd-btn").removeAttribute("aria-invalid"); }
+  P.add({
+    key: "opts",
+    read: () => P.cleanOpts(opts),
+    write(v) { const old = files(), next = P.cleanOpts(v); opts = next ? JSON.parse(JSON.stringify(next)) : {}; const now = files(); M.release(old.filter(id => !now.includes(id)));
+      FAIL.clear(); unfolded.clear(); optBox.replaceChildren(); $("hook-panel").replaceChildren(); ownOn = false; tab = ""; whenPick = ""; kept = ["", ""]; toError(""); paintOpts(); },
+    badge: post => { const t = P.optShort(post); return t ? `<p class="cx-badge">${esc(t)}</p>` : ""; }
+  });
+  M.addKeeper(files);
+
+  window.OmniDesk = {
+    list(open) { toTop(listBox, open); placePop(); }, // the list of accounts opened or closed
+    story: () => selectedPlatforms().length > 0 && selectedPlatforms().every(p => typeNow(p) === "story"),
+    tab: () => tab, bar, plan, after, preview, missing, toError,
+    showText(p) { ownOn = ownOn || !!p; show(p || ""); },
+    /* the text, the accounts or a limit changed */
+    text() { if (selectedPlatforms().length) toError(""); paintTabs(); paintNotes(); paintOpts(); if (popKind === "count") pop.querySelector(".cx-pop-body").__draw(); grow(); },
+    /* a saved post was opened for editing */
+    opened() { closePop(); tab = ""; ownOn = false; updateCount(); renderPreview(); }
+  };
+  /* app.js restored the draft before this file was ready */
+  if (!editId) { const d = store.get("sm-composer-draft-v2", null); if (d) opts = P.cleanOpts(d.opts) || {}; }
+  if (window.__renderCross) window.__renderCross(); updateCount(); renderPreview(); paintDraftState();
+  if (posts.some(p => p.opts)) renderPosts();
+  new MutationObserver(() => { if (page.classList.contains("active")) { grow(); renderPreview(); } else closePop(); }).observe(page, { attributes: true, attributeFilter: ["class"] });
 })();

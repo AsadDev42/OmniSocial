@@ -186,13 +186,8 @@ test('Cycle32 806/807/812: MCP bari line ka suffix nahi chalta, queue/list asal 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('Cycle32 798: the YouTube preview says the title is typed on YouTube and never cuts the first line without a word', () => {
+test('Cycle32 798: a YouTube title is asked for a video and is never cut without a word', () => {
   const app = loadApp();
-  const tip = (text) => app.call('pvSpecific', 'YouTube', text);
-  assert.match(tip('My <video>\nMore'), /type it on YouTube[\s\S]*Your first line fits: My &lt;video&gt;/);
-  assert.match(tip('x'.repeat(101)), /Your first line has 101, so shorten it/);
-  assert.doesNotMatch(tip('x'.repeat(101)), /x{20}/);
-  assert.doesNotMatch(tip(''), /first line/);
   assert.strictEqual(app.call('youtubeTitleApplies', 'YouTube', 'video'), true);
   assert.strictEqual(app.call('youtubeTitleApplies', 'YouTube', 'post'), false);
   assert.strictEqual(app.call('youtubeTitleIssue', 'x'.repeat(100)), '');

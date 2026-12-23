@@ -28,8 +28,8 @@ test('Chunk 2 & 3 flow fixes: zero Overview growth nav-clone, single AI DM simul
   // V-16: Single unified AI DM simulator (no stacked #ai-sandbox-form)
   assert.ok(!campJs.includes('id="ai-sandbox-form"'), 'campaigns-ai.js must consolidate #ai-sandbox-form into #flow-sim-form');
   assert.ok(campJs.includes('id="flow-sim-faq"'), 'unified flow simulator includes FAQ pricing preset');
-  // V-02: Compose has one UTM control. It is the addUtm button, because composer-media.js with the other builder is not loaded.
-  assert.equal((indexHtml.match(/data-act="addUtm"/g) || []).length, 1, 'index.html has one UTM button');
+  // V-02: Compose has one UTM control. It is the tag button of the writing box (omni-media.js), because composer-media.js with the other builder is not loaded.
+  assert.equal((indexHtml.match(/data-act="addUtm"/g) || []).length + (read('omni-media.js').match(/addUtm\(\)/g) || []).length, 1, 'Compose has one UTM control');
   assert.ok(!indexHtml.includes('composer-media.js'), 'the second UTM builder is not loaded next to it');
   // V-19: Dead closeAnd* keys removed from app.js
   // The phone "More" sheet now uses closeAndCmd and closeAndTheme, so a closeAnd* helper is dead only when nothing references it.

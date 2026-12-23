@@ -35,9 +35,9 @@ test('Compose groups its extra fields, and the module selectors align with real 
   // workspace.js is not loaded by the app (docs/product/FEATURE-GAP.md). Its Schedule jump needs a new target before it is loaded again.
   assert.ok(!html.includes('src="workspace.js'), 'the jump list with the old Schedule heading is not on the page');
   const composer = html.slice(html.indexOf('id="s-composer"'));
-  const group = (composer.split('<summary>More options: team, repeat, versions</summary>')[1] || '').split('</details>')[0];
-  for (const id of ['p-workspace', 'p-status', 'p-assignee', 'p-recycle', 'p-variant-x', 'p-variant-li']) assert.ok(group.includes(`id="${id}"`), `${id} is in the group`);
-  for (const id of ['p-date', 'p-time', 'p-tz']) assert.ok(composer.includes(`id="${id}"`) && !group.includes(`id="${id}"`), `${id} is visible without opening the group`);
+  const group = (composer.split('id="cx-more"')[1] || '').split('</details>')[0];
+  for (const id of ['p-workspace', 'p-assignee', 'p-recycle', 'p-type']) assert.ok(group.includes(`id="${id}"`), `${id} is in the group`);
+  for (const id of ['p-date', 'p-time', 'p-tz', 'p-status']) assert.ok(composer.includes(`id="${id}"`) && !group.includes(`id="${id}"`), `${id} is visible without opening the group`);
   assert.match(ws, /\["Notes", "\.mod-card-head:has\(\+ #comp-list\) (?::is\(h2,h3\)|h2)"/, 'Competitors Notes jump must target h2');
   assert.match(comp, /<h2>Tracked competitors and notes<\/h2>/);
   assert.match(ws, /\["Preview", "\.mod-card-head:has\(\+ #camp-ad-preview\) (?::is\(h2,h3\)|h2)"/, 'Campaigns Preview jump must target h2');

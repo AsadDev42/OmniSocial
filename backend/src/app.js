@@ -1477,7 +1477,7 @@ function createApp(db, options = {}) {
       const s = getSchedulerState();
       const scheduler = { mode: options.schedulerMode ?? 'not_managed_here', running: s.running, started_at: s.started_at,
         last_run_at: s.last_run_at, last_results: s.last_results, has_error: Boolean(s.last_error) };
-      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, post_repeat_schema: PERSONAL_REPEAT_SCHEMA, post_comment_dm_schema: POST_COMMENT_DM_SCHEMA, scheduler });
+      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, post_repeat_schema: PERSONAL_REPEAT_SCHEMA, post_comment_dm_schema: POST_COMMENT_DM_SCHEMA, post_silent_schema: 1, scheduler });
     } catch {
       res.status(503).json({ ok: false, service: 'omnisocial-backend', db: false });
     }

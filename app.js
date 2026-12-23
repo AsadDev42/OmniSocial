@@ -721,18 +721,21 @@ function cleanResultInfo(v){
 }
 /* The server stores the Comment to DM rule as text in comment_dm. Only a rule that is switched on is sent. */
 /* An older server does not know the field and would refuse the whole request, so ask first (the answer is kept for ten minutes). */
-let dmServer={url:"",at:0,ok:false};
+let dmServer={url:"",at:0,ok:false,silent:false};
 async function dmOnServer(){
   if(dmServer.url===backend.url&&Date.now()-dmServer.at<600000)return dmServer.ok;
-  try{const h=await beFetch("/health",{quietRead:true});dmServer={url:backend.url,at:Date.now(),ok:h.post_comment_dm_schema===1};}catch(e){return false;}
+  try{const h=await beFetch("/health",{quietRead:true});dmServer={url:backend.url,at:Date.now(),ok:h.post_comment_dm_schema===1,silent:h.post_silent_schema===1};}catch(e){return false;}
   return dmServer.ok;}
 const dmForServer=p=>p.dm&&p.dm.on!==false&&OmniPostParts.DM_PLATFORMS.includes(p.platform)?JSON.stringify(p.dm):"";
+/* The choices for the platform (Reel, privacy, title and so on), in the server's own names. undefined = nothing to say. */
+const metaForServer=p=>{if(!p.opts)return undefined;const m=OmniPostParts.optMeta(p.platform,OmniPostParts.optsOf(p));if(!dmServer.silent)delete m.suppress_notifications;return Object.keys(m).length?JSON.stringify(m):"";};
 /* What this browser knows about a post and the server copy does not say. */
 const keepLocalParts=(x,old)=>{const mine=old&&old.dm,dm=x.comment_dm===undefined?mine:OmniPostParts.cleanDm(x.comment_dm)||(mine&&(mine.on===false||!OmniPostParts.DM_PLATFORMS.includes(old.platform))?mine:undefined);
   /* A number the platform gave stays when the server copy of a personal post is older */
   const info=old&&old.result_info,got=info&&!old.workspace_id?RESULT_KEYS.filter(k=>info.got&&info.got[k]!==undefined&&info.got[k]===old["result_"+k]):[];
   return{...(dm?{dm}:mine?{dm:undefined}:{}),...(old&&old.live_url?{live_url:old.live_url}:{}),...(info?{result_info:info}:{}),...Object.fromEntries(got.map(k=>["result_"+k,info.got[k]])),...(old&&old.files?{files:old.files}:{}),...(old&&old.assignee?{assignee:old.assignee}:{}),
-    ...(old&&!x.media&&/^data:/.test(old.media||"")?{media:old.media}:{})};};
+    ...(old&&!x.media&&/^data:/.test(old.media||"")?{media:old.media}:{}),...keepOpts(x,old)};};
+const keepOpts=(x,old)=>{const plat=resolvePlatform(x.platform),mine=old&&old.platform===plat&&old.opts,from=mine||x.platform_meta!==undefined?OmniPostParts.optsMerged(plat,x.platform_meta,mine):null;return from?{opts:from}:{};};
 function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({...OmniPostParts.clean(x),...(liveUrl(x)?{live_url:liveUrl(x)}:{}),...(cleanResultInfo(x.result_info)?{result_info:cleanResultInfo(x.result_info)}:{}),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,assignee:_str(x.assignee,40).replace(/[^A-Za-z0-9_-]/g,""),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?sliceChars(_clean(val),LIMITS[k]):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
   /* Cycle 13 (369): wahi server_id do posts par ho to doosri ka
      server link toot jata hai, warna share/edit ghalat post par jata tha */
@@ -1001,7 +1004,7 @@ function saveAll(){
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const all=[...document.querySelectorAll('[data-fkey="'+key+'"]')],el=all.find(x=>x.getClientRects().length)||all[0];if(el)el.focus({preventScroll:true});}}
 function resetEditUI(){editId=null;preEditDraft=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
-  const b=document.getElementById("add-post-btn");if(b)b.textContent="Add to queue";document.dispatchEvent(new Event("omni-edit"));}
+  const b=document.getElementById("add-post-btn");if(b)b.textContent="Add to queue";if(window.OmniDesk)window.OmniDesk.bar();document.dispatchEvent(new Event("omni-edit"));}
 function copyText(txt,msg){
   const done=()=>toast(msg),fail=()=>toast("Copy failed. Select the text and copy it manually.");
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(done).catch(fail);return}
@@ -2053,7 +2056,8 @@ wirePostDrag();
 function fieldError(msg,el){const e=document.getElementById("p-error");e.textContent=msg||"";
   document.getElementById("p-text").removeAttribute("aria-invalid");
   document.getElementById("p-media").removeAttribute("aria-invalid");
-  if(el){el.setAttribute("aria-invalid","true");el.focus();}
+  if(el){for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;
+    el.setAttribute("aria-invalid","true");el.addEventListener("input",()=>el.removeAttribute("aria-invalid"),{once:true});el.focus();}
   if(msg)toast(msg);}
 function paintTzHint(){
   const el=document.getElementById("tz-hint");if(!el)return;
@@ -2067,6 +2071,7 @@ function resetComposerSettings(){
   document.getElementById("p-date").value="";document.getElementById("p-time").value="";
   document.getElementById("p-status").value="draft";document.getElementById("p-recycle").value="0";if(document.getElementById("p-assignee"))document.getElementById("p-assignee").value="";
   document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";
+  composerOwn={};
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
   const wsEl=document.getElementById("p-workspace");if(wsEl)wsEl.value="";
@@ -2094,13 +2099,15 @@ function collectComposerDraft(){
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
     workspace:v("p-workspace"),recycle:v("p-recycle")||"0",
+    own:{...composerOwn},accounts:postTo.map(t=>[t.platform,t.account]),none:postToNone,
     cross:window.__crossSelection?window.__crossSelection():[]};
 }
 function draftHasContent(d){
   const def=(typeof window!=="undefined"&&window.OmniSettings?.postDefaults())||{}; /* what Settings filled in is not the user's own draft */
   return !!(d&&((d.text||"").trim()||d.date||d.time||d.media||((d.comment||"").trim()&&(d.comment||"").trim()!==def.comment)
     ||(d.variantX||"").trim()||(d.variantLi||"").trim()||d.workspace
-    ||(Array.isArray(d.cross)&&d.cross.length)
+    ||(Array.isArray(d.cross)&&d.cross.length)||(Array.isArray(d.accounts)&&d.accounts.length)
+    ||Object.values(d.own||{}).some(hasVisible)
     ||d.mediaDropped||OmniPostParts.filled(d)
     ||(d.status&&d.status!=="draft"&&d.status!==def.status)||(d.type&&d.type!=="post"&&d.type!==def.type)
     ||(d.recycle&&d.recycle!=="0")));
@@ -2138,8 +2145,8 @@ function applyComposerDraft(d){
   set("p-variant-li",d.variantLi||"");set("p-type",d.type||"post");
   if(d.tz)set("p-tz",d.tz);
   set("p-recycle",d.recycle||"0");
-  if(window.__setCrossSelection)window.__setCrossSelection(Array.isArray(d.cross)?d.cross:[]);
-  else window.__pendingCross=Array.isArray(d.cross)?d.cross:[];
+  composerOwn=cleanOwn(d.own);
+  setPostTo(Array.isArray(d.accounts)&&d.accounts.length?d.accounts:d.cross,d.none);
   OmniPostParts.write(OmniPostParts.clean(d));
   paintTzHint();renderPlatformChips();updateCount();renderPreview();paintDraftState();
 }
@@ -2172,17 +2179,8 @@ function renderAccountSelect(keep){
   const samePlatform=sel.dataset.platform===plat;
   sel.dataset.platform=plat;
   sel.value=accounts.includes(cur)&&(keep||samePlatform)?cur:(accounts.includes(remembered)?remembered:(accounts.includes(defaultAccountFor(plat))?defaultAccountFor(plat):accounts[0]));
-  const hint=document.getElementById("account-hint");
   const chosen=sel.value;
-  const live=isConnectedAccount(plat,chosen);
-  if(hint)hint.textContent=autoPosts(plat,chosen)
-    ? "Once it is Ready, the post goes out on its own at its date and time."
-    : (live?"":plat+" is not connected. ")+"You post this one yourself from Queue. OmniSocial does not send it.";
-  if(hint&&!live&&chosen){
-    const go=document.createElement("button");go.type="button";go.className="plain small hint-connect";go.textContent="Connect "+plat;
-    go.addEventListener("click",()=>connectPlatform(plat,chosen,go));hint.append(" ",go);
-  }
-  // Only ask which account when there is a real choice.
+  postTo=postTo.filter(t=>!sameTarget(t,{platform:plat,account:chosen}));
   if(window.__renderCross)window.__renderCross(); /* the account is chosen inside the Post to list, so refresh it */
 }
 function renderComposerWorkspace(){
@@ -2201,29 +2199,36 @@ function renderComposerWorkspace(){
       ? "Choose a team and the post enters the approval flow: editors send it for review, admins/owners mark it ready."
       : "You are logged in to the backend, but no online team has loaded yet. Open My team to load it.";
 }
+let composerNow=false; /* true while "Post now" saves the post with the time of this minute */
 let addPostBusy=false,postIdem={key:"",fingerprint:""};
-async function addPost(){
-  // Cycle 11 (319): duplicate confirm khula ho to doosra click doosri
-  // post nahi banata
+/* as = "draft", "ready", "review" or "posted". The page decides it from the main button when it is not given. */
+async function addPost(as){
   if(addPostBusy)return;
-  addPostBusy=true;
-  try{await addPostInner();}finally{addPostBusy=false;}
+  addPostBusy=true;let ok=false;const back=window.OmniDesk?window.OmniDesk.plan(as):()=>{};
+  /* Anything that stops the save leaves the page as it was, except the message about it. */
+  try{if(back)ok=!!(await addPostInner());return ok;}finally{addPostBusy=false;if(!ok&&back)back();if(window.OmniDesk)window.OmniDesk.after(ok);}
 }
 async function addPostInner(){
   const textEl=document.getElementById("p-text"),text=textEl.value; /* Cycle 32 (796) */
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
-  if(!hasVisible(text))return fieldError("Write a caption first. Empty posts cannot be queued.",textEl); /* Cycle 30 (753) */
+  const targets=pickedAccounts(),plats=[...new Set(targets.map(t=>t.platform))],finished=["ready","posted"].includes(document.getElementById("p-status").value);
+  if(!targets.length){if(window.OmniDesk)window.OmniDesk.toError("Choose at least one account.");return fieldError("Choose at least one account to post to.",document.getElementById("platform-dd-btn"));}
+  if(!hasVisible(text))return fieldError(window.OmniDesk&&window.OmniDesk.story()?"Write a few words first, so you can find this Story again. They are not shown in the Story.":"Write a caption first. Empty posts cannot be queued.",textEl); /* Cycle 30 (753) */
   /* Cycle 36 (878): control/bidi harf local save ho kar reload par
      badal jata tha aur sync girata tha, yahin rukta hai */
   if(hasBadChars(text))return fieldError("The caption contains hidden control characters the platform will not accept. Paste plain text and try again.",textEl);
   if(charCount(text)>70000)return fieldError("Caption is over 70,000 characters and will not save on the server. Shorten it.",textEl); /* Cycle 28 (722) */
   /* Cycle 16 (431): apnay platform ki variant chhoti ho to lamba asal caption rukawat nahi */
   const ownVariant=preserveText(plat==="X (Twitter)"?document.getElementById("p-variant-x").value
-    :(plat==="LinkedIn Profile"||plat==="LinkedIn Page")?document.getElementById("p-variant-li").value:""); /* Cycle 32 (796) */ /* Cycle 21 (560) */
-  const effective=ownVariant||text;
+    :(plat==="LinkedIn Profile"||plat==="LinkedIn Page")?document.getElementById("p-variant-li").value:composerOwn[plat]||""); /* Cycle 32 (796) */ /* Cycle 21 (560) */
   /* Cycle 29 (738): draft/review lambi ho sakti hai, jaisay
      backend/MCP/CSV mein hai; had ready/posted par hai. */
-  if(["ready","posted"].includes(document.getElementById("p-status").value)&&charCount(effective)>lim)return fieldError(plat+" limit is "+lim.toLocaleString("en")+" characters; the caption is "+(charCount(effective)-lim)+" over. Shorten it, switch platform, or keep it as a draft.",textEl);
+  if(finished){
+    const long=plats.map(n=>({n,own:!!ownText(n),over:charCount(ownText(n)||text)-(LIMITS[n]||2200)})).filter(x=>x.over>0);
+    if(long.length){
+      if(window.OmniDesk)window.OmniDesk.showText(long[0].own?long[0].n:"");
+      return fieldError("Too long for "+long.map(x=>x.n+" ("+x.over.toLocaleString("en")+" over)").join(", ")+". Shorten it, write own text for "+(long.length>1?"them":"it")+", or save it as a draft.",long[0].own?document.getElementById("cx-own-text"):textEl);}
+  }
   const mediaEl=document.getElementById("p-media");
   if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Media link must start with http or https, or be a valid photo/video from your phone. Corrupt or oversized files will not save.",mediaEl); /* Cycle 23 (617) */
   /* Cycle 22 (573): 500 se lamba media link server sync gira deta tha */
@@ -2246,12 +2251,13 @@ async function addPostInner(){
   /* Cycle 34 (845): draft/review mein bhi comment 5,000 se lamba
      save nahi hota, warna poora sync server par girta tha */
   if(charCount(preserveText(commentEl.value))>5000)return fieldError("First comment is over 5,000 characters and will not save on the server. Shorten it.",commentEl);
-  const commentLim=Math.min(5000,LIMITS[plat]||5000);
-  if(["ready","posted"].includes(document.getElementById("p-status").value)&&charCount(preserveText(commentEl.value))>commentLim /* Cycle 32 (796) */)return fieldError("First comment is over "+commentLim.toLocaleString("en")+" characters and will be cut off on "+plat+". Shorten it or keep it as a draft.",commentEl); /* Cycle 29 (738) */
-  const partError=OmniPostParts.check([plat,...(window.__crossSelection?window.__crossSelection():[])]);if(partError)return fieldError(partError);
+  const cutOn=plats.filter(n=>charCount(preserveText(commentEl.value))>firstCommentLimit(n));
+  if(finished&&cutOn.length)return fieldError("The first comment is too long for "+cutOn.join(", ")+" (limit "+Math.min(...cutOn.map(firstCommentLimit)).toLocaleString("en")+"). Shorten it or save the post as a draft.",commentEl); /* Cycle 29 (738), Cycle 29 (741) */
+  const partError=OmniPostParts.check(plats);if(partError)return fieldError(partError);
   const askReview=needsReview(editId?posts.find(x=>x.id===editId):null,document.getElementById("p-status").value);
   const statusVal=askReview?"review":document.getElementById("p-status").value,dateVal=document.getElementById("p-date").value;
   const timeVal=document.getElementById("p-time").value;
+  if(finished&&window.OmniDesk){const missing=window.OmniDesk.missing(plats);if(missing)return fieldError(missing.text,missing.el);}
   if(statusVal==="ready"&&!dateVal)return fieldError("Ready posts need a date, otherwise there is nothing to schedule.",document.getElementById("p-date"));
   if(statusVal==="posted"&&dateVal&&dateVal>todayInTz((document.getElementById("p-tz")||{}).value))return fieldError("A posted post cannot have a future date. Keep it Ready to schedule it.",document.getElementById("p-date")); /* Cycle 13 (352) + 15 (399) */
   if(statusVal==="posted"&&dateVal&&timeVal&&validDate(dateVal)&&validTime(timeVal)
@@ -2260,8 +2266,8 @@ async function addPostInner(){
   /* Cycle 25 (660): guzra waqt Ready karne par post foran due hoti
      hai, calendar ki tarah yahan bhi pehle poochha jata hai */
   if(statusVal==="ready"&&dateVal&&validDate(dateVal)
-    &&postDueMs({date:dateVal,time:timeVal,timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi"})<=Date.now()
-    &&!(await askConfirm("This time has already passed. Marking it Ready will make the post due immediately. Mark it Ready anyway?")))return;
+    &&postDueMs({date:dateVal,time:timeVal,timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi"})<=Date.now()&&!composerNow
+    &&!(await askConfirm("This time has already passed, so the post is due at once. Add it anyway?")))return;
   if(dateVal&&!validDate(dateVal))return fieldError("That date is not valid.",document.getElementById("p-date"));
   if(timeVal&&!validTime(timeVal))return fieldError("That time is not valid. Use hour 00-23 and minutes 00-59.",document.getElementById("p-time"));
   if(window.OmniMedia&&!(await window.OmniMedia.okToSave({status:statusVal,team:document.getElementById("p-workspace").value})))return;
@@ -2270,9 +2276,10 @@ async function addPostInner(){
   // kat jati thi; purani edit hoti rehti hai
   if(posts.length>=5000&&!(editId&&posts.some(x=>x.id===editId)))
     return fieldError("The queue is at its 5,000-post limit. Delete some old posts first.",textEl);
+  const before=collectComposerDraft();
   const accountVal=document.getElementById("p-account").value||defaultAccountFor(plat);
   /* Cycle 30 (756): wahi caption doosray account par duplicate nahi hai */
-  if(!editId&&posts.some(x=>x.text===text&&x.platform===plat&&sameAccount(x.account,accountVal))&&!(await askConfirm("This caption is already in the queue for this account. Add it anyway?")))return;
+  if(!editId&&posts.some(x=>x.text===(ownVariant||text)&&x.platform===plat&&sameAccount(x.account,accountVal))&&!(await askConfirm("This caption is already in the queue for this account. Add it anyway?")))return;
   const wsVal=document.getElementById("p-workspace").value;
   const wsId=wsVal?+wsVal:null;
   const wsObj=workspaces.find(w=>w.id===wsId);
@@ -2284,6 +2291,8 @@ async function addPostInner(){
   if(charCount(vl)>3000)return fieldError("The LinkedIn version is over 3,000 characters. Shorten it.",document.getElementById("p-variant-li"));
   /* Cycle 15 (404): doosray platforms ki variant edit mein nahi urti */
   const variants=Object.assign({},editingPost&&editingPost.variants?editingPost.variants:{});
+  Object.keys(variants).forEach(k=>{if(!ownTextField(k))delete variants[k];});
+  Object.entries(composerOwn).forEach(([k,v])=>{if(hasVisible(v))variants[k]=v;});
   if(vx)variants["X (Twitter)"]=vx;else delete variants["X (Twitter)"];
   /* Cycle 23 (617): Profile aur Page ki alag shaklain edit mein
      nahi urtin. Field waisa hi ho jaisa khula tha to dono purani
@@ -2296,10 +2305,13 @@ async function addPostInner(){
     if(oldLiPage)variants["LinkedIn Page"]=oldLiPage;else delete variants["LinkedIn Page"];
   }else if(vl){variants["LinkedIn Profile"]=vl;variants["LinkedIn Page"]=vl;}
   else{delete variants["LinkedIn Profile"];delete variants["LinkedIn Page"];} /* Cycle 21 (560) */
-  const data={dm:undefined,files:undefined,...OmniPostParts.clean(OmniPostParts.read()),platform:plat,account:accountVal,date:dateVal,time:timeVal,status:statusVal,
+  const parts=OmniPostParts.clean(OmniPostParts.read()),allOpts=parts.opts||{};
+  const data={dm:undefined,files:undefined,...parts,opts:optsForSave(allOpts,plat,editingPost),platform:plat,account:accountVal,date:dateVal,time:timeVal,status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,assignee:(document.getElementById("p-assignee")||{}).value||"",
-    workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:(document.getElementById("p-type")||{}).value||"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
+    workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:OmniPostParts.typeFor(plat,allOpts[plat],(document.getElementById("p-type")||{}).value),timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
     history:editingPost&&Array.isArray(editingPost.history)?editingPost.history.slice():[]};
+  /* A new post is saved with the text its platform gets, so it can be changed later in one place. */
+  if(!editingPost&&ownVariant){data.text=ownVariant;delete data.variants[plat];if(plat==="LinkedIn Page")delete data.variants["LinkedIn Profile"];}
   addHistory(data,editId?"Post edited":"Post created ("+STATUS_LABEL[statusVal]+")");
   if(data.status==="posted"&&!data.date)data.date=todayInTz(data.timezone); /* Cycle 20 (534) */
   // Team post: server par jati hai, approval rule wahi lagta hai (issue 50)
@@ -2313,13 +2325,15 @@ async function addPostInner(){
       return fieldError("Editors can send a post for review. An admin or owner marks it Ready, so set the status to Review.",document.getElementById("p-status"));
     const btn=document.getElementById("add-post-btn");btn.disabled=true;
     try{
-      const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
-        media:data.media,date:data.date,time:data.time,status:data.status,recycle:data.recycle,post_type:data.post_type,timezone:data.timezone,history:JSON.stringify(data.history),variants:JSON.stringify(data.variants), /* Cycle 15 (399) */
-        workspace_id:wsId,sort_order:editingPost?Math.min(100000000,Math.max(0,Math.round(+editingPost.order||0))):nextOrder()}; /* Cycle 36 (881) */
+      const knows=await dmOnServer();
+      const teamBody=d=>({platform:d.platform,account:d.account,text:d.text,comment:d.comment,
+        media:d.media,date:d.date,time:d.time,status:d.status,recycle:d.recycle,post_type:d.post_type,timezone:d.timezone,history:JSON.stringify(d.history),variants:JSON.stringify(d.variants), /* Cycle 15 (399) */
+        workspace_id:wsId,sort_order:editingPost?Math.min(100000000,Math.max(0,Math.round(+editingPost.order||0))):nextOrder(), /* Cycle 36 (881) */
+        ...(knows&&(dmForServer(d)||(editingPost&&editingPost.dm))?{comment_dm:dmForServer(d)}:{}),
+        ...(knows&&metaForServer(d)!==undefined?{platform_meta:metaForServer(d)}:{})});
+      const payload=teamBody(data);
       const mate=serverAssignee(data.assignee,wsId),mateWas=editingPost?serverAssignee(editingPost.assignee,wsId):null;
       if(mate!==mateWas)payload.assignee_member_id=mate; /* only people with a login in this team are known to the server */
-      const hasDm=!!(dmForServer(data)||(editingPost&&editingPost.dm)),dmSent=hasDm&&await dmOnServer();
-      if(dmSent)payload.comment_dm=dmForServer(data);
       // Slow internet par timeout ke baad dobara dabao to server wahi
       // post wapis karega, duplicate nahi banegi. Caption badal jaye to
       // nayi key banti hai.
@@ -2341,15 +2355,27 @@ async function addPostInner(){
         // par nayi nahi banti. Edit mode usi server post par rehta hai,
         // dobara save PUT hoga, duplicate POST nahi.
         editId=localPost.id;document.getElementById("cancel-edit").hidden=false;
-        btn.textContent="Update post";btn.disabled=false;
+        btn.disabled=false;
         toast("Post saved on the server, but not in this browser. Saving again will update this same post, not create a new one");
         return;}
+      /* The other chosen accounts, one post each. What the server refuses stays open here. */
+      const left=[];let why="";
+      if(!editingPost)for(const t of targets.slice(1)){
+        const extra=postForAccount(data,t,text,allOpts);
+        try{const s=await beFetch("/api/posts",{method:"POST",body:JSON.stringify(teamBody(extra)),headers:{"Idempotency-Key":postIdem.key||(crypto.randomUUID?crypto.randomUUID():"k"+Date.now()+"-"+Math.random().toString(36).slice(2))}});
+          posts.push(Object.assign({id:uid(),order:nextOrder()},extra,{server_id:s.id,workspace_id:s.workspace_id||null,workspace_name:wsObj?wsObj.name:""}));}
+        catch(e){left.push([t.platform,t.account]);why=e.message;}
+      }
+      if(targets.length>1)store.set("sm-posts",posts);
       const teamStash=preEditDraft;resetEditUI();
-      const teamRestored=restoreStashOrClear(teamStash);
+      const teamRestored=restoreStashOrClear(left.length?{...before,platform:left[0][0],account:left[0][1],accounts:left.slice(1),cross:[]}:teamStash);
       renderPosts();renderDash();
-      toast((wsId?"Team post saved ("+STATUS_LABEL[data.status]+")":"Post is now personal")
+      if(left.length)fieldError("Saved for the team, but not for "+left.map(x=>x[0]).join(", ")+": "+why+" The rest is still open here.");
+      else toast((wsId?(targets.length>1&&!editingPost?targets.length+" team posts":"Team post")+" saved ("+STATUS_LABEL[data.status]+")":"Post is now personal")
         +(teamRestored?". Your previous draft has been restored":""));
       if(editingPost)leaveEditor(editingPost.id);
+      btn.disabled=false;
+      return true;
     }catch(e){fieldError("Team post could not be saved: "+e.message);}
     btn.disabled=false;
     return;
@@ -2359,8 +2385,9 @@ async function addPostInner(){
   let msg;
   if(editId){const cur=posts.find(x=>x.id===editId);
     if(cur){Object.assign(cur,data);msg="Post updated";}else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));msg="That post was no longer in the queue, so a new one was created";}}
-  else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));msg="Added to queue";}
-  if(!editId&&window.__crossPost){const cr=window.__crossPost(data);if(cr)msg=msg+" + "+cr;}
+  else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));
+    const made=postTo.length?window.__crossPost(data,text,allOpts):{n:0,note:""};
+    msg=(data.status==="draft"?(made.n?made.n+1+" drafts saved":"Draft saved"):(made.n?made.n+1+" posts added":"Added")+" to Queue")+(made.note?". "+made.note:"");}
   if(data.status==="posted"&&data.recycle&&!wasPosted){
     /* Cycle 23 (619): agli copy aaj se ginni jati hai, purani date se nahi */
     const target=addDaysISO(todayInTz(data.timezone),data.recycle); /* Cycle 33 (832) */
@@ -2370,12 +2397,67 @@ async function addPostInner(){
     else if(target&&posts.length>=5000)msg=msg+". The queue is at the 5,000 limit, so no repeat copy was created";
   }
   if(!store.set("sm-posts",posts)){posts=snapshot;editId=prevEdit;renderPosts();renderDash();return;}
+  const had=new Set(snapshot.map(x=>x.id)),fresh=posts.filter(x=>!had.has(x.id)).map(x=>x.id),older=prevEdit&&snapshot.find(x=>x.id===prevEdit);
   resetEditUI();
   const restoredDraft=restoreStashOrClear(stash);
   renderPosts();renderDash();
-  toast(msg+(askReview?" as In review. Settings asks for a check before Ready":"")+(restoredDraft?". Your previous draft has been restored":""));
-  window.dispatchEvent(new CustomEvent("omni-post-saved",{detail:{status:data.status,date:data.date,time:data.time,edited:!!prevEdit}}));
+  toast(msg+(askReview?" as In review. Settings asks for a check before Ready":"")+(restoredDraft?". Your previous draft has been restored":""),()=>{
+    const now=posts;posts=posts.filter(x=>!fresh.includes(x.id)).map(x=>older&&x.id===older.id?older:x);
+    if(!store.set("sm-posts",posts)){posts=now;return;}
+    /* A new post goes back into the editor, unless something else was started there since. */
+    if(!prevEdit&&!editId&&!draftHasContent(collectComposerDraft())){applyComposerDraft(before);saveComposerDraft();}
+    window.dispatchEvent(new CustomEvent("omni-post-saved",{detail:{undone:true}}));refreshPostViews();});
+  window.dispatchEvent(new CustomEvent("omni-post-saved",{detail:{status:data.status,date:data.date,time:data.time,count:fresh.length,edited:!!prevEdit}}));
   if(prevEdit)leaveEditor(prevEdit);
+  return true;
+}
+/* ---------- Post to: one text, several accounts ----------
+   The main account stays in p-platform and p-account, postTo holds the others. Two accounts of one platform are possible. */
+let postTo=[],postToNone=false;
+const sameTarget=(a,b)=>a.platform===b.platform&&sameAccount(a.account,b.account);
+const mainTarget=()=>{const platform=document.getElementById("p-platform").value;return{platform,account:document.getElementById("p-account").value||defaultAccountFor(platform)};};
+const pickedAccounts=()=>postToNone?[]:[mainTarget(),...postTo];
+/* The account a platform starts with: the last one used, a connected one, or its usual one. */
+function usualAccount(name){
+  const all=accountsForPlatform(name);let last="";try{last=localStorage.getItem("sm-account-"+name)||""}catch(e){}
+  return all.includes(last)?last:all.find(h=>isConnectedAccount(name,h))||defaultAccountFor(name);}
+/* True for an account the person really has, not the example name of a platform. */
+const knownAccount=(name,h)=>isConnectedAccount(name,h)||connections.some(c=>c.platform===name&&sameAccount(c.handle,h))||PLATFORMS.some(x=>basePlatform(x.name)===name&&!isPlaceholderHandle(x.user)&&sameAccount(x.user,h));
+function setMainAccount(t){
+  document.getElementById("p-platform").value=t.platform;renderAccountSelect(t.account);
+  try{localStorage.setItem("sm-account-"+t.platform,t.account);
+    const r=[t.platform,...JSON.parse(localStorage.getItem("sm-recent-platforms")||"[]").filter(x=>x!==t.platform)].slice(0,4);localStorage.setItem("sm-recent-platforms",JSON.stringify(r));}catch(e){}}
+/* list: platform names (older drafts) or [platform, account] pairs, without the main account. */
+function setPostTo(list,none){
+  const main=mainTarget();postTo=[];postToNone=!!none;
+  (Array.isArray(list)?list:[]).slice(0,60).forEach(x=>{const [n,a]=Array.isArray(x)?x:[x,""];if(!LIMITS[n])return;
+    const t={platform:n,account:typeof a==="string"&&a?a:usualAccount(n)};if(!sameTarget(t,main)&&!postTo.some(y=>sameTarget(y,t)))postTo.push(t);});
+  if(window.__renderCross)window.__renderCross();}
+function chooseAccounts(list){
+  if(list.length){postToNone=false;setMainAccount(list[0]);setPostTo(list.slice(1).map(t=>[t.platform,t.account]));}else setPostTo([],true);
+  postToChanged();}
+/* A saved post has one account, so while it is edited a new choice replaces the old one. */
+function toggleAccount(t){
+  if(editId||postToNone)return chooseAccounts([t]);
+  const now=pickedAccounts(),on=now.some(x=>sameTarget(x,t));
+  chooseAccounts(on?now.filter(x=>!sameTarget(x,t)):[...now,t]);}
+function postToChanged(){
+  if(previewPlatform&&!selectedPlatforms().includes(previewPlatform))previewPlatform=null;
+  if(window.__renderCross)window.__renderCross();
+  updateCount();renderPreview();saveComposerDraft();}
+/* Own text of one platform. X and LinkedIn have their own fields; the others are kept here until the post is saved. */
+let composerOwn={};
+const ownTextField=p=>p==="X (Twitter)"?"p-variant-x":p==="LinkedIn Profile"||p==="LinkedIn Page"?"p-variant-li":"";
+const ownText=p=>{const f=ownTextField(p);return preserveText(f?document.getElementById(f).value:composerOwn[p]||"");};
+function setOwnText(p,v){const f=ownTextField(p);if(f)document.getElementById(f).value=v||"";else if(hasVisible(v))composerOwn[p]=v;else delete composerOwn[p];}
+const cleanOwn=v=>Object.fromEntries(Object.entries(v&&typeof v==="object"?v:{}).filter(([k,x])=>LIMITS[k]&&!ownTextField(k)&&typeof x==="string"&&hasVisible(x)));
+/* A post keeps only the choices of its own platform. {} says that earlier choices were taken out. */
+function optsForSave(all,plat,old){const o=all[plat];return o?{[plat]:o}:old&&old.opts?{}:undefined;}
+/* The same post for another account: its own text, its own choices and its own type. */
+function postForAccount(data,t,text,allOpts){
+  const variants={...data.variants},own=ownText(t.platform);delete variants[t.platform];
+  return Object.assign(clonePost(data),{platform:t.platform,account:t.account,text:own||text,variants,opts:optsForSave(allOpts,t.platform),
+    post_type:OmniPostParts.typeFor(t.platform,allOpts[t.platform],(document.getElementById("p-type")||{}).value)});
 }
 /* After "Update post" or "Cancel edit" the user is back on the page where Edit was pressed, at the same post. */
 let editFrom="";
@@ -2410,6 +2492,7 @@ function fillEditor(p){
   if(!editId)preEditDraft=collectComposerDraft();
   editId=p.id;document.getElementById("cancel-edit").hidden=false;
   document.getElementById("add-post-btn").textContent="Update post";
+  postTo=[];postToNone=false;
   document.getElementById("p-platform").value=normPlatform(p.platform);
   renderAccountSelect(p.account||"");
   renderComposerWorkspace();
@@ -2430,15 +2513,16 @@ function fillEditor(p){
   if(document.getElementById("p-tz")&&p.timezone)document.getElementById("p-tz").value=p.timezone;
   document.getElementById("p-variant-x").value=(p.variants&&p.variants["X (Twitter)"])||"";
   document.getElementById("p-variant-li").value=(p.variants&&(p.variants["LinkedIn Profile"]||p.variants["LinkedIn Page"]))||""; /* Cycle 21 (560) */
+  composerOwn=cleanOwn(p.variants);
   if(window.__clearCrossSelection)window.__clearCrossSelection();
   OmniPostParts.write(OmniPostParts.clean(p));
-  renderPlatformChips();paintTzHint();
+  renderPlatformChips();paintTzHint();if(window.OmniDesk)window.OmniDesk.opened(p.platform);
   document.dispatchEvent(new Event("omni-edit"));
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   if(posts.length>=5000)return toast("The queue is at the 5,000-post limit. Delete some old posts first"); /* Cycle 35 (872) */
   addPostCopy(clonePost(p),"Copy created as a draft");}
-function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment?"\n\nFirst comment: "+p.comment:""),"Caption copied");}
+function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment?"\n\nFirst comment: "+p.comment:"")+(OmniPostParts.optText(p)?"\n\nSet in "+p.platform+":\n"+OmniPostParts.optText(p):""),"Caption copied");}
 /* One small form in its own dialog. onOk(dialog) may return an error text to show, or false to stay open. Focus goes back to the post's menu button. */
 function postDialog({title,body,okLabel,id,onOk,wire}){
   const from=document.activeElement;closeMoreMenus();
@@ -2544,7 +2628,7 @@ const needsHandPost=p=>p.status==="ready"&&isOverduePost(p)&&!goesOutByItself(p)
 function postNow(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   if(isHeldPost(p))return window.OmniDeliveryCheck?window.OmniDeliveryCheck.open(p.server_id):openSendingStatus(); /* it may be live already */
-  const media=String(p.media||""),files=Array.isArray(p.files)?p.files:[],saver=window.OmniMedia&&typeof window.OmniMedia.download==="function";
+  const media=String(p.media||""),files=[...(Array.isArray(p.files)?p.files:[]),...OmniPostParts.optFiles(p)],saver=window.OmniMedia&&typeof window.OmniMedia.download==="function";
   const at=POST_AT[p.platform]||safeUrl(profileUrl({name:p.platform,user:p.account||"",url:""})),ahead=p.date&&postDueMs(p)>Date.now();
   const mediaStep=[files.length?(saver?`<button type="button" class="ghost" data-now-files>Download ${plural(files.length,"file","files")}</button>`:`<button type="button" class="ghost" data-now-edit>Open the post to get its ${plural(files.length,"file","files")}</button>`):"",
     /^data:image\//.test(media)?`<a class="ghost" href="${esc(media)}" download="post-${numId(p.id)}">Download photo</a>`:safeUrl(media)?`<a class="ghost" href="${esc(safeUrl(media))}" target="_blank" rel="noopener noreferrer">Open media</a>`:""].join("");
@@ -2554,6 +2638,7 @@ function postNow(id){
         <li><label class="flabel" for="now-caption">Copy the caption</label><textarea id="now-caption" readonly rows="4">${esc(effectiveVariant(p))}</textarea>
           <div class="row"><button type="button" class="ghost" data-now-copy>Copy caption</button>${p.comment?'<button type="button" class="ghost" data-now-comment>Copy first comment</button>':""}</div></li>
         ${mediaStep?`<li><span class="flabel">Get the media</span><div class="row">${mediaStep}</div>${files.map((f,i)=>f.alt?`<p class="sub">Alt text for photo ${i+1}: ${esc(f.alt)}</p>`:"").join("")}</li>`:""}
+        ${OmniPostParts.optText(p)?`<li><span class="flabel">Set these in ${esc(p.platform)}</span><p class="now-opts">${esc(OmniPostParts.optText(p))}</p></li>`:""}
         <li><span class="flabel">Post it</span><div class="row">${at?`<a class="ghost" href="${esc(at)}" target="_blank" rel="noopener noreferrer">Open ${esc(p.platform)}</a>`:`<span class="sub">Open ${esc(p.platform)} and paste the caption.</span>`}</div></li>
         <li><label class="flabel" for="now-link">Paste the link of the live post (optional)</label><input id="now-link" type="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(p.live_url||"")}">
           ${ahead?`<p class="hintline">This post was planned for ${esc(whenText(p))}. Marking it as posted changes its date to now.</p>`:""}</li>
@@ -2655,7 +2740,7 @@ function youtubeTitleIssue(title){
   return "";
 }
 function readComposerVariants(){
-  return {"X (Twitter)":preserveText((document.getElementById("p-variant-x")||{}).value||""),
+  return {...(typeof composerOwn==="object"?composerOwn:{}),"X (Twitter)":preserveText((document.getElementById("p-variant-x")||{}).value||""),
     "LinkedIn Profile":preserveText((document.getElementById("p-variant-li")||{}).value||""),
     "LinkedIn Page":preserveText((document.getElementById("p-variant-li")||{}).value||"")};
 }
@@ -2665,14 +2750,17 @@ function firstCommentLimit(k){return Math.min(5000,LIMITS[k]||2200);}
 function manualYoutubeFields(caption,title){
   return title?"YouTube title:\n"+title+"\n\nDescription:\n"+caption:caption;
 }
+/* What was chosen for this platform in the open post, for the copied text. */
+const composerChoices=k=>{const o=typeof OmniPostParts==="undefined"?null:(OmniPostParts.read().opts||{})[k],t=o?OmniPostParts.optText({platform:k,opts:{[k]:o}}):"";return t?"\n\nSet in "+k+":\n"+t:"";};
 function copyAllPlatforms(){
   const t=document.getElementById("p-text").value;if(!hasVisible(t))return toast("Write a caption first"); /* Cycle 32 (798) */
   const box=document.getElementById("copy-options");
   const copyVariants=readComposerVariants();
-  box.innerHTML=Object.keys(LIMITS).map(k=>{
+  const chosen=selectedPlatforms();
+  box.innerHTML=[...chosen,...Object.keys(LIMITS).filter(k=>!chosen.includes(k))].map(k=>{
     const cut=charCount(copyVariants[k]||t)>LIMITS[k]; /* Cycle 32 (798) */ /* Cycle 21 (566) */
     const cmCut=charCount(preserveText(document.getElementById("p-comment").value))>firstCommentLimit(k); /* Cycle 32 (798) */ /* Cycle 28 (723) */
-    return `<label class="copy-pick-row"><input type="checkbox" class="copy-pick" value="${esc(k)}" checked> ${esc(k)} <span class="meta-text">${LIMITS[k]} chars${cut?", caption will be trimmed":""}${cmCut?", first comment will be trimmed":""}</span></label>`;}).join("");
+    return `<label class="copy-pick-row"><input type="checkbox" class="copy-pick" value="${esc(k)}"${chosen.includes(k)?" checked":""}> ${esc(k)} <span class="meta-text">${LIMITS[k]} chars${cut?", caption will be trimmed":""}${cmCut?", first comment will be trimmed":""}</span></label>`;}).join("");
   box.querySelectorAll(".copy-pick").forEach(c=>c.addEventListener("change",paintCopyPreview));
   paintCopyPreview();
   document.getElementById("copy-dialog").showModal();
@@ -2696,7 +2784,7 @@ function copySelection(){
       return "--- Mastodon (check your server) ---\n"+selected+(cm?"\n\nReply (paste in Mastodon): "+cm:"");
     const caption=captionExcerpt(k,selected,LIMITS[k]);
     return "--- "+k+" ("+LIMITS[k]+" chars) ---\n"+manualYoutubeFields(caption,k==="YouTube"?title:"")
-      +(cm?"\n\nFirst comment: "+sliceChars(cm,firstCommentLimit(k)):"");
+      +(cm?"\n\nFirst comment: "+sliceChars(cm,firstCommentLimit(k)):"")+(typeof composerChoices==="function"?composerChoices(k):"");
   }).join("\n\n");
   return {issue,text};
 }
@@ -2726,9 +2814,9 @@ function hookHelp(){
   const panel=document.getElementById("hook-panel");
   panel.innerHTML=options.map((o,i)=>`<button type="button" class="chipbtn" data-i="${i}">${esc(o)}</button>`).join("");
   panel.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
-    el.value=options[+b.dataset.i]+(rest?"\n"+rest:"");
+    const before=el.value;el.value=options[+b.dataset.i]+(rest?"\n"+rest:"");
     el.dispatchEvent(new Event("input"));panel.innerHTML="";el.focus();
-    toast("First line replaced. Check it still says what the post delivers");}));
+    toast("First line replaced. Check it still says what the post delivers",()=>{el.value=before;el.dispatchEvent(new Event("input"));});}));
 }
 /* One change at a time per post: a second tap while the server is answering used to run the action twice. */
 const postActionBusy=new Set();
@@ -2752,6 +2840,7 @@ async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(
   if(next==="ready"&&!p.date)return fixInEdit("Add a date before marking this post Ready.");
   if(["ready","posted"].includes(next)&&charCount(effectiveVariant(p))>(LIMITS[p.platform]||70000))return fixInEdit("The caption is over the "+p.platform+" limit, so it cannot be "+label+"."); /* Cycle 29 (740) */
   if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return fixInEdit("The first comment is over the "+p.platform+" limit, so this post cannot be "+label+"."); /* Cycle 28 (722) */
+  if(next==="ready"&&goesOutByItself(p)){const miss=OmniPostParts.optMissing(p.platform,OmniPostParts.optsOf(p))[0];if(miss)return fixInEdit(miss[1]);}
   if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("This post time has passed. Marking it Ready will make it due immediately. Mark Ready anyway?")))return; /* Cycle 25 (660) */
   const ahead=next==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now())); /* Cycle 15 (399) + Cycle 27 (692) */
   if(ahead&&team)return toast("This post is scheduled for the future and cannot be marked posted yet");
@@ -2827,12 +2916,28 @@ function bestSlot(plat,tz,day){
   const hit=days.find(d=>day?wallAt(at(d),tz).date===day:at(d)>Date.now());
   return wallAt(at(hit||from),tz);
 }
-function bestTime(){const plat=document.getElementById("p-platform").value,dateEl=document.getElementById("p-date");
-  const slot=bestSlot(plat,(document.getElementById("p-tz")||{}).value||"Asia/Karachi",dateEl.value);
-  document.getElementById("p-time").value=slot.time;
-  if(!dateEl.value)dateEl.value=slot.date;
+/* The time to suggest for the main account of Write a post: from the results of its own posts first, the general table second. */
+function suggestedTime(){
+  const main=mainTarget(),bt=anBestTime({mine:posts.filter(p=>sameTarget(main,p))});
+  if(bt.time){const top=bt.use.filter(p=>bt.part(p)===bt.time.k).sort((a,b)=>bt.lift(b)-bt.lift(a))[0];return{time:top.time,day:bt.day?bt.day.k:-1,from:bt.use.length};}
+  return{time:bestSlot(main.platform,(document.getElementById("p-tz")||{}).value||"Asia/Karachi",(document.getElementById("p-date")||{}).value).time,day:-1,from:0};}
+function bestTime(){const plat=document.getElementById("p-platform").value,sug=suggestedTime(),dateEl=document.getElementById("p-date");
+  if(!sug.from){const slot=bestSlot(plat,(document.getElementById("p-tz")||{}).value||"Asia/Karachi",dateEl.value);
+    document.getElementById("p-time").value=slot.time;if(!dateEl.value)dateEl.value=slot.date;}
+  else document.getElementById("p-time").value=sug.time;
+  if(sug.from&&!dateEl.value){
+    // Cycle 20 (533): aaj/kal post ke chunay hue timezone se ginna
+    // hai, hamesha Karachi se nahi
+    const tzSel=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
+    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tzSel,
+      year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})
+      .formatToParts(new Date()).map(x=>[x.type,x.value]));
+    const d=new Date(String(parts.year).padStart(4,"0")+"-"+parts.month+"-"+parts.day+"T00:00:00"); /* Cycle 29 (732) */
+    if(sug.time<=parts.hour+":"+parts.minute)d.setDate(d.getDate()+1);
+    for(let i=0;sug.day>=0&&i<7&&anDow(localDate(d))!==sug.day;i++)d.setDate(d.getDate()+1);
+    document.getElementById("p-date").value=localDate(d);}
   renderPreview();saveComposerDraft();
-  toast(plat+" suggested time set ("+(((document.getElementById("p-tz")||{}).value)||"Asia/Karachi")+")");}
+  toast("Set to "+composerWhen()+(sug.from?", from your own results on "+plat:", a general estimate for "+plat));}
 function updateBulkCount(){
   const el=document.getElementById("bulk-text"),out=document.getElementById("bulk-count");
   if(!el||!out)return;
@@ -3136,6 +3241,24 @@ const cleanSlots29=v=>{const out=Array.isArray(v)?[...new Set(v.map(t=>normTime(
 /* Queue times for one date. A weekday can have its own list (Settings, Queue times); an empty list means no posts that day. */
 function slotsFor(ds){const q=appPrefs().queue,own=q&&q.byDay&&q.days?q.days[new Date(ds+"T12:00:00Z").getUTCDay()]:null;
   return Array.isArray(own)?[...new Set(own.filter(validTime))].sort().slice(0,24):cleanSlots29(store.get("sm-queue-slots",null));}
+/* The next queue time that is free for the main account of Write a post. */
+function nextFreeSlot(){
+  const slotTz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi",main=mainTarget(),today=todayInTz(slotTz); /* Cycle 21 (569) */
+  const now=wallAt(Date.now(),slotTz).time;
+  for(let dayOff=0;dayOff<=14;dayOff++){
+    const ds=addDaysISO(today,dayOff);if(!ds)continue; /* Cycle 33 (832) */
+    const taken=new Set(posts.filter(p=>p.id!==editId&&p.date===ds&&p.time&&p.status!=="posted"&&sameTarget(main,p)&&(p.timezone||"Asia/Karachi")===slotTz).map(p=>p.time)); /* Cycle 23 (624): only posts of this account in this time zone take a slot */
+    const time=slotsFor(ds).find(t=>!taken.has(t)&&(dayOff>0||t>now));if(time)return{date:ds,time};
+  }
+  return null;}
+const noSlotText=()=>[0,1,2,3,4,5,6].some(n=>slotsFor(addDaysISO(localDate(),n)).length)?"Every queue time of the next two weeks already has a post. Add another time in Settings, Queue times, or choose the date and time yourself":"Your queue has no times. Add one in Settings, Queue times, or choose the date and time yourself";
+const composerWhen=()=>whenText({date:document.getElementById("p-date").value,time:document.getElementById("p-time").value,timezone:document.getElementById("p-tz").value});
+function setNextSlot(quiet){
+  const s=nextFreeSlot();if(!s){toast(noSlotText());return false;}
+  const d=document.getElementById("p-date"),t=document.getElementById("p-time"),was=[d.value,t.value];
+  d.value=s.date;t.value=s.time;renderPreview();saveComposerDraft();
+  if(!quiet)toast("Set to "+composerWhen(),()=>{[d.value,t.value]=was;renderPreview();saveComposerDraft();});
+  return true;}
 function scheduleCalDraftNextSlot(id){
   const p=posts.find(x=>x.id===id);
   if(!canDragCalendarPost(p)||p.date)return;
@@ -7338,28 +7461,26 @@ function importData(input){
     if(window.OmniMedia)window.OmniMedia.afterImport(oldFiles);
   }).catch(()=>toast("Import failed. Check the file and try again."));
 }
+/* The text each chosen platform gets, with its length and its limit. */
+const composerText=p=>ownText(p)||document.getElementById("p-text").value;
+function textCheck(){
+  const plats=selectedPlatforms();return(plats.length?plats:[document.getElementById("p-platform").value]).map(p=>{const n=charCount(composerText(p)),lim=LIMITS[p]||2200;return{p,n,lim,over:Math.max(0,n-lim),own:!!ownText(p)};});}
 function updateCount(){
   if(window.__paintCommentCount)window.__paintCommentCount();
-  const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
-  /* Cycle 23 (618): ginati usi shakl par hai jo asal mein jayegi */
-  const ownVar=preserveText(plat==="X (Twitter)"?document.getElementById("p-variant-x").value
-    :(plat==="LinkedIn Profile"||plat==="LinkedIn Page")?document.getElementById("p-variant-li").value:""); /* Cycle 32 (798) */
-  const n=charCount(ownVar||document.getElementById("p-text").value);
-  const el=document.getElementById("p-count");
-  /* Cycle 39 (947): #123 aur link wala # hashtag nahi hai, pehlay
-     comment walay hashtag bhi ginati mein hain, preview jaisa hisaab */
-  const tagCount=([document.getElementById("p-text").value,document.getElementById("p-comment").value].join("\n")
-    .match(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gmu)||[]).length;
-  el.textContent=n.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters, "+plat+(tagCount?", "+tagCount+" hashtags":"")+(n>lim?" — over the limit, shorten it":"");
-  el.style.color=n>lim?"var(--color-danger)":"";
+  const tab=window.OmniDesk?window.OmniDesk.tab():"",list=textCheck(),shared=list.filter(x=>!x.own);
+  /* One text for several platforms counts against the shortest limit among them. */
+  const x=tab&&list.find(y=>y.p===tab)||(shared.length?shared:list).reduce((a,b)=>b.lim<a.lim?b:a);
+  const n=tab?x.n:charCount(document.getElementById("p-text").value),lim=x.lim,over=n>lim;
+  document.getElementById("p-count").textContent=n.toLocaleString("en")+" / "+lim.toLocaleString("en")+(list.length>1||over?", "+x.p.replace(/ (\(.*\)|Profile|Page|Business Profile)$/,""):"");
+  document.getElementById("cx-count").classList.toggle("over",over);
   const bar=document.getElementById("p-bar");
   bar.style.width=Math.min(100,Math.round(n/lim*100))+"%";
-  bar.classList.toggle("over",n>lim);document.getElementById("p-bar-wrap").setAttribute("aria-valuenow",Math.min(100,Math.round(n/lim*100)));
+  bar.classList.toggle("over",over);document.getElementById("p-bar-wrap").setAttribute("aria-valuenow",Math.min(100,Math.round(n/lim*100)));
   const ring=document.getElementById("p-ring"),rv=document.getElementById("p-ring-val");
-  if(ring&&rv){rv.style.strokeDashoffset=String(50.3*(1-Math.min(1,n/lim)));ring.classList.toggle("over",n>lim);}
-  const info=pvInfo(plat),hint=document.getElementById("best-hint");
-  if(hint)hint.textContent="Suggested: "+info.bestLabel+" Pakistan time (estimate).";
-  try{renderPlatformChips()}catch(e){}
+  if(ring&&rv){rv.style.strokeDashoffset=String(50.3*(1-Math.min(1,n/lim)));ring.classList.toggle("over",over);}
+  const plat=document.getElementById("p-platform").value,hint=document.getElementById("best-hint"),sug=hint&&suggestedTime();
+  if(hint)hint.textContent="Suggested for "+plat+": "+(sug.day>=0?AN_DOW[sug.day]+", ":"")+clockText(sug.time)+". "+(sug.from?"From your last "+sug.from+" posts with results.":"A general estimate.");
+  if(window.OmniDesk)window.OmniDesk.text();
 }
 async function addUtm(){const el=document.getElementById("p-text");
   /* Cycle 39 (948): www wala, markdown wala aur band qaus wala
@@ -7397,61 +7518,16 @@ function loadMediaPreview(btn){const img=document.createElement("img");img.src=b
   img.onerror=()=>btn.replaceWith(document.createTextNode("Photo could not load. Check the link."));
   btn.replaceWith(img);}
 const pvInfo=plat=>PLATFORM_DEFS.find(p=>p.name===plat)||PLATFORM_DEFS[0];
+/* Cycle 39 (947): #123 and a # inside a link are not hashtags */
 const pvTags=t=>esc(t).replace(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gu,'$1<span class="pv-tag">$2</span>'); /* Cycle 35 (856): URL/email wala # aur #123 hashtag nahi, lookbehind bhi nahi (purana Safari) */
-function pvSpecific(plat,text){
-  const first=(text||"").split("\n")[0]||"";
-  const map={"YouTube":"<b>Title:</b> type it on YouTube, up to "+YOUTUBE_TITLE_LIMIT+" characters."+(hasVisible(first)?charCount(first)>YOUTUBE_TITLE_LIMIT?" Your first line has "+charCount(first)+", so shorten it if you use it.":" Your first line fits: "+esc(first):"")+"<br>Use a 1280x720 thumbnail.",
-    "Pinterest":"<b>Board:</b> choose the board for this pin on Pinterest.<br>A 1000x1500 (2:3) photo works best.",
-    "Reddit":"<b>Subreddit:</b> choose the community for this post on Reddit; each community has its own rules.",
-    "Instagram":"<b>Photo/Reel:</b> 1080x1350 photo, 1080x1920 reel. Use the first comment for hashtags.",
-    "TikTok":"<b>Video:</b> 1080x1920; make the point clear in the first 2 seconds.",
-    "LinkedIn Profile":"<b>Tone:</b> professional; put the main point in the first 2 lines, then the details.",
-    "X (Twitter)":"<b>Short post:</b> 280 characters, one idea, link at the end.",
-    "WhatsApp Business":"<b>Status/Broadcast:</b> 1080x1920 status; broadcasts are sent to each person individually."};
-  return map[plat]?'<div class="pv-specific">'+map[plat]+"</div>":"";
-}
 const MEDIA_SIZES={"Instagram":"1080x1350 photo, 1080x1920 reel","YouTube":"1280x720 thumbnail, video 1920x1080","TikTok":"1080x1920 video","Pinterest":"1000x1500 pin","LinkedIn Profile":"1200x627 photo","Facebook Page":"1200x630 photo","X (Twitter)":"1600x900 photo"};
+/* The pictures of the post as each platform shows it are drawn in omni-media.js (base64 ka poora text preview mein nahi chapta). */
 function renderPreview(){
-  const plat=previewPlatform||document.getElementById("p-platform").value;
-  const info=pvInfo(plat),lim=info.limit;
-  let text=document.getElementById("p-text").value;
-  // Cycle 14 (382): preview mein bhi wahi shakl jo publish hogi
-  if(plat==="X (Twitter)"&&hasVisible(document.getElementById("p-variant-x").value))text=document.getElementById("p-variant-x").value; /* Cycle 32 (798) */
-  if((plat==="LinkedIn Profile"||plat==="LinkedIn Page")&&hasVisible(document.getElementById("p-variant-li").value))text=document.getElementById("p-variant-li").value; /* Cycle 21 (560) */
-  const media=document.getElementById("p-media").value.trim();
-  const comment=preserveText(document.getElementById("p-comment").value); /* Cycle 32 (798) */
-  const date=document.getElementById("p-date").value,time=document.getElementById("p-time").value;
-  document.getElementById("pv-who").textContent="Preview on "+plat;
-  const mh=document.getElementById("media-hint");
-  if(mh)mh.textContent=MEDIA_SIZES[plat]?"Media size for "+plat+": "+MEDIA_SIZES[plat]+".":"";
-  const pvSel=document.getElementById("pv-select");if(pvSel&&pvSel.value!==plat)pvSel.value=plat;
-  /* Cycle 30 (764): preview sirf limit+280 tak segment karta hai,
-     poora 70,000 har key par nahi ghumta */
-  const headParts=(()=>{const out=[];if(_segmenter){for(const part of _segmenter.segment(text)){if(out.length>=lim+280)break;out.push(part.segment);}}else out.push(...[...text].slice(0,lim+280));return out;})(); /* Cycle 33 (819) */
-  const visible=headParts.slice(0,lim).join(""),cut=headParts.slice(lim,lim+280).join("");
-  const textCount=charCount(text);
-  const chosenAccount=plat===document.getElementById("p-platform").value
-    ? (document.getElementById("p-account").value||info.who) : info.who;
-  const initials=chosenAccount.replace(/^@+/,"") /* Cycle 21 (558) */.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(x=>firstGrapheme(x).toUpperCase()) /* Cycle 32 (813) */.join("")||"OS";
-  const files=window.OmniMedia&&window.OmniMedia.has()?"<div data-om-preview></div>":"",picFirst=["Instagram","TikTok","YouTube","Pinterest","Snapchat"].includes(plat);
-  document.getElementById("pv-body").innerHTML=`<div class="pv-card">
-    <div class="pv-profile"><span class="pv-avatar" data-dyn="background:${esc(info.color)};color:${avatarTextColor(info.color)}" aria-hidden="true">${esc(initials)}</span>
-      <span><span class="pv-name">${esc(chosenAccount)}</span><br><span class="pv-handle">${esc(plat)}${isConnectedAccount(plat,chosenAccount)?" — connected":""}</span></span>
-      <span class="pv-platform plat-name">${platChip(plat)}${esc(plat)}</span></div>
-    ${picFirst?files:""}<div class="pv-text">${text?pvTags(visible)+(cut?`<span class="pv-cut" title="This part is over the limit">${pvTags(cut)}${textCount>lim+280?"…":""}</span>`:""):'<span class="placeholder">Write a caption and the preview will build here.</span>'}</div>
-    ${picFirst?"":files}${pvSpecific(plat,text)}
-    ${media?(/^data:image\//i.test(media)
-      ?`<div class="pv-media-box mt3"><img src="${esc(media)}" alt="Post photo preview" class="pv-img"></div>` /* Cycle 15 (405): base64 ka poora text preview mein nahi chapta */
-      :/\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i.test(media)&&safeUrl(media).startsWith("https://")
-      ?`<div class="pv-media-box mt3"><button type="button" class="ghost" data-url="${esc(safeUrl(media))}" data-act="loadMediaPreview" data-ev="click" data-args='["$this"]'>Load photo preview (from an external server)</button></div>`
-      :`<div class="pv-media-box mt3">Photo / video<br>${esc(/^data:/.test(media)?"File attached from your phone, stored only in this browser":media)}</div>`):""}
-    ${comment?`<div class="pv-comment"><b>${esc(chosenAccount)}</b> ${pvTags(sliceChars(comment,500))}${charCount(comment)>500?"…":""}</div>`:""}
-  </div>`;
-  const mediaEl=document.getElementById("pv-media");mediaEl.hidden=true;mediaEl.textContent="";
-  document.getElementById("pv-count").innerHTML=textCount.toLocaleString("en")+" / "+lim.toLocaleString("en")+" characters"+
-    (textCount>lim?' <span class="pv-over">'+(textCount-lim).toLocaleString("en")+' over; the cut-off part is shown in red</span>':"");
-  document.getElementById("pv-when").textContent=date?("Schedule: "+date+(time?" "+clockText(time):"")):"No date set yet";
-  document.getElementById("pv-comment").textContent=comment?"First comment is in the preview":"";
+  const plat=previewPlatform||document.getElementById("p-platform").value,mh=document.getElementById("media-hint"),when=document.getElementById("pv-when");
+  if(mh)mh.textContent=MEDIA_SIZES[plat]&&(previewPlatform||selectedPlatforms().length<2)?"Best size for "+plat+": "+MEDIA_SIZES[plat]+".":"";
+  const pvSel=document.getElementById("pv-select");if(pvSel&&pvSel.value!==(previewPlatform||""))pvSel.value=previewPlatform||"";
+  if(when)when.textContent=document.getElementById("p-date").value?composerWhen():"";
+  if(window.OmniDesk)window.OmniDesk.preview();
   if(window.OmniMedia)window.OmniMedia.onPreview();
 }
 function fillPlatformSelect(id,all){const el=document.getElementById(id);if(!el)return;const cur=el.value;
@@ -7459,7 +7535,7 @@ function fillPlatformSelect(id,all){const el=document.getElementById(id);if(!el)
   if([...el.options].some(o=>o.value===cur))el.value=cur;}
 ["p-platform","a-platform","in-platform","acc-add-platform"].forEach(id=>fillPlatformSelect(id,false));
 ["q-platform","a-filter"].forEach(id=>fillPlatformSelect(id,true));
-document.getElementById("pv-select").innerHTML=PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
+document.getElementById("pv-select").innerHTML='<option value="">Your accounts</option>'+PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
 document.getElementById("q-platform").innerHTML='<option value="">All platforms</option>'+PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
 let showAllTimes=false;
 function renderBestTimes(){
@@ -7470,11 +7546,11 @@ function renderBestTimes(){
     +(PLATFORM_DEFS.length>7?`<button type="button" class="more-times" data-act="toggleAllTimes" data-ev="click">${showAllTimes?"Show less":"Show times for the other "+(PLATFORM_DEFS.length-7)+" platforms"}</button>`:"");
 }
 renderBestTimes();
-document.getElementById("pv-select").addEventListener("change",e=>{previewPlatform=e.target.value;renderPreview();});
+document.getElementById("pv-select").addEventListener("change",e=>{previewPlatform=e.target.value||null;renderPreview();});
 ["p-text","p-media","p-comment","p-date","p-time","p-variant-x","p-variant-li"].forEach(id=>{
   document.getElementById(id).addEventListener("input",renderPreview);
 });
-document.getElementById("p-platform").addEventListener("change",()=>{previewPlatform=null;renderAccountSelect();renderPreview();});
+document.getElementById("p-platform").addEventListener("change",()=>{previewPlatform=null;postToNone=false;renderAccountSelect();renderPreview();});
 document.getElementById("p-account").addEventListener("change",e=>{
   try{localStorage.setItem("sm-account-"+document.getElementById("p-platform").value,e.target.value)}catch(err){}
   renderPreview();});
@@ -8134,11 +8210,10 @@ function renderLibFilters(q){
 function setLibFolder(f){libFolder=f;renderLibrary();}
 function setLibType(t){libType=t;renderLibrary();}
 async function useTemplate(el){
-  const t=document.getElementById("p-text");
-  if(t.value.trim()&&t.value.trim()!==el.dataset.t.trim()&&
-     !(await askConfirm("A caption is already written. Applying this template will replace it. Continue?")))return;
+  const t=document.getElementById("p-text"),before=t.value;
   t.value=el.dataset.t;t.dispatchEvent(new Event("input"));updateCount();renderPreview();t.focus();
-  toast(/\[[^\]\n]{2,}\]/.test(el.dataset.t)?"Template loaded. Replace the bracketed parts with your own detail":"Caption loaded");
+  toast(/\[[^\]\n]{2,}\]/.test(el.dataset.t)?"Template loaded. Replace the bracketed parts with your own detail":"Caption loaded",
+    ()=>{t.value=before;t.dispatchEvent(new Event("input"));updateCount();renderPreview();});
 }
 renderCustomItems();renderMediaLinks();
 renderWeekPlan();
@@ -8151,7 +8226,7 @@ function paintDraftState(){
   const el=document.getElementById("draft-state");if(!el)return;
   const curDraft=collectComposerDraft();
   el.textContent=(draftEl.value.trim()||draftHasContent(curDraft))
-    ?"Draft saved automatically, "+new Date().toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"})
+    ?(editId?"Changes kept, ":"Draft kept, ")+new Date().toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"})
       +(curDraft.mediaDropped?". Photos/videos from your phone are not saved in the draft and must be re-attached after reload":"") /* Cycle 24 (641) */
     :"";
 }
@@ -8688,7 +8763,7 @@ async function backendPushInner(){
   try{
     const personalPosts=posts.filter(p=>!p.workspace_id);
     const teamCount=posts.length-personalPosts.length;
-    const hasDm=personalPosts.some(dmForServer),dmOk=hasDm&&await dmOnServer();
+    const hasDm=personalPosts.some(dmForServer),dmOk=(hasDm||personalPosts.some(p=>p.opts))&&await dmOnServer();
     const chunks={
       posts:personalPosts.map(p=>{const row=Object.assign({},p,{server_id:p.server_id||null,sort_order:Math.min(100000000,Math.max(0,Math.round(+p.order||0))), /* Cycle 36 (881) */
         /* Cycle 15 (405): phone wali photo server par nahi jati, us
@@ -8696,7 +8771,8 @@ async function backendPushInner(){
         media:/^data:/.test(p.media||"")?"":(p.media||""),
         history:JSON.stringify(p.history||[]),variants:JSON.stringify(p.variants||{})});
         delete row.id;delete row.order;delete row.workspace_name;
-        delete row.dm;delete row.files;delete row.live_url;delete row.result_info;delete row.assignee; /* the team list is only in this browser, the server refuses the field */if(dmOk&&dmForServer(p))row.comment_dm=dmForServer(p);return row;}),
+        delete row.dm;delete row.files;delete row.live_url;delete row.result_info;delete row.assignee; /* the team list is only in this browser, the server refuses the field */if(dmOk&&dmForServer(p))row.comment_dm=dmForServer(p);
+        delete row.opts;const meta=metaForServer(p);if(dmOk&&meta!==undefined)row.platform_meta=meta;return row;}),
       outreach:outreach.filter(o=>o.status!=="todo").map(o=>({brand:o.brand,from_account:o.from||"",date:o.date||"",status:o.status,
         status_date:o.statusDate||o.date||"",status_dates:o.statusDates||{},
         note:o.note||"",website_issue:o.website_issue||"",reply:o.reply||"",next_action:o.next_action||""})),
@@ -9350,52 +9426,33 @@ function reopenOnboard(){try{localStorage.removeItem("sm-onboard-done")}catch(e)
 
 // Composer platform chips: aam platform pehle, baqi "Saaray" ke peeche
 const COMMON_PLATFORMS=["Instagram","LinkedIn Profile","Facebook Page","YouTube","TikTok","X (Twitter)","Threads"];
-function selectedPlatforms(){
-  const cur=document.getElementById("p-platform").value;
-  const cross=window.__crossSelection?window.__crossSelection():[];
-  return [cur,...cross.filter(n=>n!==cur)];
-}
+function selectedPlatforms(){return[...new Set(pickedAccounts().map(t=>t.platform))];}
 function renderPlatformChips(){
   const box=document.getElementById("platform-chips");if(!box)return;
-  const sel=selectedPlatforms(),cur=sel[0];
-  const label=document.getElementById("platform-dd-label");
-  if(label)label.textContent=sel.length>2?sel.slice(0,2).join(", ")+" +"+(sel.length-2):sel.join(", ");
-  const count=document.getElementById("platform-dd-count");
-  if(count){count.textContent=sel.length+" selected";count.hidden=sel.length<2;}
-  window.__pillPop=null;
-  box.innerHTML=sel.map(n=>`<span class="sel-chip">${platIcon(n,"on-violet")}${esc(n)}${(n===cur?(document.getElementById("p-account")||{}).value:defaultAccountFor(n))?' <span class="sel-chip-acct">'+esc(n===cur?document.getElementById("p-account").value:defaultAccountFor(n))+"</span>":""}${n===cur?' <em>Main</em>':""}<button type="button" aria-label="Remove ${esc(n)}" data-remove-platform="${esc(n)}">\u00d7</button></span>`).join("");
-  box.querySelectorAll("[data-remove-platform]").forEach(b=>b.addEventListener("click",()=>{
-    if(window.__togglePlatformSelection)window.__togglePlatformSelection(b.dataset.removePlatform);}));
+  const all=pickedAccounts(),sel=selectedPlatforms(),label=document.getElementById("platform-dd-label"),faces=document.getElementById("cx-faces"),count=document.getElementById("platform-dd-count");
+  if(label)label.textContent=!all.length?"Choose accounts":all.length===1?(knownAccount(all[0].platform,all[0].account)?all[0].account+", ":"")+all[0].platform:all.length===2&&sel.length===2?sel.join(", "):all.length+" accounts";
+  if(faces)faces.innerHTML=all.slice(0,5).map(t=>faceChip(t.account,t.platform,"s")).join("")+(all.length>5?`<span class="cx-plus">+${all.length-5}</span>`:"");
+  if(count){count.textContent=": "+sel.join(", ");count.hidden=all.length<2||label.textContent===sel.join(", ");}
+  box.innerHTML=all.map(t=>`<span>${esc(t.platform)} ${esc(t.account)}</span>`).join("");
 }
-/* The live preview sits beside the caption on wide screens and right under it on phones. */
-(function(){const box=document.querySelector("#s-composer .previewbox"),side=document.getElementById("pv-slot-side"),low=document.getElementById("pv-slot-mobile");
-  if(!box||!side||!low)return;const mq=matchMedia("(max-width:900px)");
-  const place=()=>{(mq.matches?low:side).appendChild(box);};place();
-  mq.addEventListener?mq.addEventListener("change",place):mq.addListener(place);})();
 function togglePlatformDropdown(force){
   const panel=document.getElementById("platform-dd-panel"),btn=document.getElementById("platform-dd-btn");
   if(!panel||!btn)return;
   const open=force!==undefined?force:panel.hidden;
-  panel.hidden=!open;btn.setAttribute("aria-expanded",String(open));
-  if(open){if(window.__renderCross)window.__renderCross();
-    const q=document.getElementById("platform-search");if(q)q.focus();}
+  panel.hidden=!open;btn.setAttribute("aria-expanded",String(open));if(window.OmniDesk)window.OmniDesk.list(open);
+  if(open){const q=document.getElementById("platform-search");if(q)q.value="";
+    if(window.__renderCross)window.__renderCross();
+    if(q&&!matchMedia("(pointer: coarse)").matches)q.focus();}
 }
 document.getElementById("platform-dd-btn")?.addEventListener("click",e=>{e.stopPropagation();togglePlatformDropdown();});
 document.getElementById("platform-dd-panel")?.addEventListener("click",e=>e.stopPropagation());
-document.addEventListener("click",()=>togglePlatformDropdown(false));
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const panel=document.getElementById("platform-dd-panel"),inside=panel&&panel.contains(document.activeElement);
-  togglePlatformDropdown(false);if(inside)document.getElementById("platform-dd-btn")?.focus();});
-document.getElementById("platform-dd-panel")?.addEventListener("focusout",e=>{const to=e.relatedTarget;if(to&&!to.closest("#platform-dd-panel,#platform-dd-btn"))togglePlatformDropdown(false);});
+document.addEventListener("click",e=>{if(!e.target.closest("#toast"))togglePlatformDropdown(false);});
+document.addEventListener("keydown",e=>{const panel=document.getElementById("platform-dd-panel");if(e.key!=="Escape"||!panel||panel.hidden)return;
+  e.stopPropagation();togglePlatformDropdown(false);document.getElementById("platform-dd-btn").focus();},true);
+document.getElementById("platform-dd-panel")?.addEventListener("focusout",e=>{const to=e.relatedTarget;if(to&&!to.closest("#platform-dd-panel,#platform-dd-btn,#toast"))togglePlatformDropdown(false);});
 document.getElementById("platform-search")?.addEventListener("input",()=>{
   if(window.__renderCross)window.__renderCross();});
-function pickPlatform(name){
-  const sel=document.getElementById("p-platform");sel.value=name;
-  try{const r=[name,...JSON.parse(localStorage.getItem("sm-recent-platforms")||"[]").filter(x=>x!==name)].slice(0,4);
-    localStorage.setItem("sm-recent-platforms",JSON.stringify(r));}catch(e){}
-  previewPlatform=null;renderAccountSelect();updateCount();renderPreview();renderPlatformChips();
-  if(window.__renderCross)window.__renderCross();
-  saveComposerDraft();
-}
+function pickPlatform(name){chooseAccounts([{platform:name,account:usualAccount(name)},...postTo.filter(t=>t.platform!==name)]);}
 fillOutreachFrom();
 function addTagSet(el){
   const c=document.getElementById("p-comment");
@@ -9403,7 +9460,7 @@ function addTagSet(el){
   const add=el.dataset.t.split(/\s+/).filter(t=>!have.has(t));
   if(!add.length)return toast("These hashtags are already added");
   const joined=(c.value.trim()?c.value.trim()+" ":"")+add.join(" ");
-  const cLim=Math.min(5000,LIMITS[document.getElementById("p-platform").value]||5000); /* Cycle 23 (618) */
+  const cLim=Math.min(5000,...selectedPlatforms().map(firstCommentLimit)); /* Cycle 23 (618) */
   if(charCount(joined)>cLim)return toast("The first comment would exceed "+cLim.toLocaleString("en")+" characters. Shorten it first"); /* Cycle 15 (416) */
   c.value=joined;
   c.dispatchEvent(new Event("input"));renderPreview();
@@ -10766,10 +10823,10 @@ document.body.insertAdjacentHTML("beforeend",`<dialog class="ask employee-dialog
 async function discardDraft(){
   if(editId)return toast("You are editing a saved post. Use Cancel edit instead.");
   if(!draftHasContent(collectComposerDraft()))return toast("There is no draft to discard");
-  if(!await askConfirm("Discard this draft? The caption and settings will be cleared."))return;
+  const before=collectComposerDraft();
   restoreStashOrClear(null);
   if(window.__clearCrossSelection)window.__clearCrossSelection();
-  renderPlatformChips();updateCount();renderPreview();toast("Draft discarded");
+  renderPlatformChips();updateCount();renderPreview();toast("Draft discarded",()=>{applyComposerDraft(before);saveComposerDraft();});
 }
 /* The report uses real records only, never the demo numbers, and the same totals as the page */
 function anReportRows(c){
@@ -10866,11 +10923,9 @@ function parseCompetitorLines(text,defPlat){
   const c=document.getElementById("p-comment");
   if(c&&!document.getElementById("first-comment-count")){
     const p=document.createElement("p");p.className="hintline";p.id="first-comment-count";p.setAttribute("aria-live","polite");c.insertAdjacentElement("afterend",p);
-    window.__paintCommentCount=()=>{const n=charCount(preserveText(c.value));const lim=Math.min(5000,LIMITS[document.getElementById("p-platform").value]||2200);
-      p.textContent=n?n.toLocaleString("en")+" of "+lim.toLocaleString("en")+" characters in the first comment":"";p.classList.toggle("over",n>lim);};
+    window.__paintCommentCount=()=>{const n=charCount(preserveText(c.value)),plats=selectedPlatforms(),lim=Math.min(5000,...plats.map(firstCommentLimit)),who=plats.find(x=>firstCommentLimit(x)===lim&&lim<5000);
+      p.textContent=n?n.toLocaleString("en")+" of "+lim.toLocaleString("en")+" characters"+(who&&plats.length>1?", the limit of "+who:""):"";p.classList.toggle("over",n>lim);};
     c.addEventListener("input",window.__paintCommentCount);window.__paintCommentCount();}
-  const more=document.querySelector("#s-composer .more-actions-menu");
-  if(more&&!more.querySelector('[data-act="discardDraft"]'))more.insertAdjacentHTML("beforeend",'<button type="button" class="ghost" data-act="discardDraft" data-ev="click">Discard draft</button>');
   document.body.insertAdjacentHTML("beforeend",`<dialog class="ask comp-ai-dialog" id="comp-ai-dialog" aria-labelledby="comp-ai-title"><div class="ask-pad">
     <h2 class="sectitle nomargin" id="comp-ai-title">Add several competitors</h2>
     <div class="field"><label class="flabel" for="comp-ai-paste">One account per line</label><textarea id="comp-ai-paste" rows="6" placeholder="https://www.instagram.com/rivalstudio&#10;Rival Studio | @rivalstudio | Instagram" aria-describedby="comp-ai-hint"></textarea><p class="hintline" id="comp-ai-hint">A profile link, or name, handle and platform.</p></div>
@@ -11053,84 +11108,73 @@ async function applyTryIt(){
 }
 /* Basic-missing fixes (2026-12-12): wo cheezain jo honi chahiye theen */
 (function(){
-  // 1) Cross-post chips: aik caption, kai platforms ki queue
-  const crossSel=new Set();
-  try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
-    (window.__pendingCross||(dv2&&Array.isArray(dv2.cross)?dv2.cross:[]))
-      .forEach(n=>{if(LIMITS[n])crossSel.add(n);});}catch(e){}
+  // 1) The Post to list: search, groups, one row for each account
+  try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");if(dv2)setPostTo(Array.isArray(dv2.accounts)&&dv2.accounts.length?dv2.accounts:dv2.cross,dv2.none);}catch(e){}
+  const groupsOf=()=>{const g=appPrefs().accountGroups;return (Array.isArray(g)?g:[]).filter(x=>x&&hasVisible(x.name)&&Array.isArray(x.accounts)).slice(0,20)
+    .map(x=>({name:sliceChars(String(x.name).trim(),40),accounts:x.accounts.filter(a=>Array.isArray(a)&&LIMITS[a[0]]&&hasVisible(String(a[1]||""))).map(a=>({platform:a[0],account:String(a[1])}))})).filter(x=>x.accounts.length);};
+  const saveGroups=list=>store.set("sm-prefs",{...appPrefs(),accountGroups:list.map(g=>({name:g.name,accounts:g.accounts.map(a=>[a.platform,a.account])}))});
+  const sameSet=(a,b)=>a.length===b.length&&a.every(x=>b.some(y=>sameTarget(x,y)));
+  let naming=false;
+  function accountRows(){
+    const q=searchFold((document.getElementById("platform-search")?.value||"").trim()),rank=n=>{const i=COMMON_PLATFORMS.indexOf(n);return i<0?99:i;};
+    const hit=t=>!q||searchFold(t.platform+" "+t.account).includes(q),yours=[],more=[],picked=pickedAccounts();
+    PLATFORM_DEFS.slice().sort((a,b)=>rank(a.name)-rank(b.name)).forEach(d=>{
+      const own=accountsForPlatform(d.name).filter(h=>knownAccount(d.name,h)).map(h=>({platform:d.name,account:h}));
+      picked.filter(t=>t.platform===d.name&&!own.some(x=>sameTarget(x,t))&&!sameAccount(t.account,defaultAccountFor(d.name))).forEach(t=>own.push(t));
+      if(own.length)yours.push(...own);else more.push({platform:d.name,account:defaultAccountFor(d.name),blank:true});});
+    return{yours:yours.filter(hit),more:more.filter(t=>!q||searchFold(t.platform).includes(q)),picked};
+  }
   function renderCross(){
     const box=document.getElementById("platform-list");if(!box)return;
-    const cur=document.getElementById("p-platform").value;
-    crossSel.delete(cur);
-    const q=(document.getElementById("platform-search")?.value||"").trim().toLowerCase();
-    const rank=n=>{const i=COMMON_PLATFORMS.indexOf(n);return i<0?99:i;};
-    const rows=PLATFORM_DEFS.filter(p=>!q||p.name.toLowerCase().includes(q)).sort((a,b)=>rank(a.name)-rank(b.name));
-    box.innerHTML=rows.length?rows.map(p=>{
-      const on=p.name===cur||crossSel.has(p.name);
-      const pop=window.__rowPop===p.name;
-      return `<label class="platform-row${on?" on":""}${pop?" pop":""}">
-        <input type="checkbox" data-cross="${esc(p.name)}" ${on?"checked":""} aria-label="Post to ${esc(p.name)}">
-        <span class="platform-row-chip" aria-hidden="true">${platChip(p.name)}</span>
-        <span class="platform-row-main"><b>${esc(p.name)}</b>${p.name===cur&&accountsForPlatform(cur).length>1
-          ?`<select class="row-account" aria-label="Account to post from on ${esc(p.name)}">${accountsForPlatform(cur).map(a=>`<option value="${esc(a)}"${a===(document.getElementById("p-account").value||"")?" selected":""}>${esc(a)}</option>`).join("")}</select>`
-          :`<span>${esc((p.name===cur&&document.getElementById("p-account").value)||defaultAccountFor(p.name)||p.who||"")}</span>`}</span>
-        ${p.name===cur?'<span class="badge review">Main</span>':""}
-      </label>`;
-    }).join(""):'<p class="hintline">No platform matches that search.</p>';
-    window.__rowPop=null;
-    box.querySelectorAll(".row-account").forEach(sel=>{
-      sel.addEventListener("change",()=>{const pa=document.getElementById("p-account");pa.value=sel.value;
-        pa.dispatchEvent(new Event("change"));renderAccountSelect(sel.value);
-        const again=document.querySelector("#platform-list .row-account");if(again)again.focus();});});
-    box.querySelectorAll("[data-cross]").forEach(c=>c.addEventListener("change",()=>{
-      window.__rowPop=c.dataset.cross;window.__togglePlatformSelection(c.dataset.cross);}));
+    const had=document.activeElement&&box.contains(document.activeElement)?document.activeElement.dataset:null,top=box.scrollTop;
+    const {yours,more,picked}=accountRows();
+    const row=t=>{const on=picked.some(x=>sameTarget(x,t)),live=isConnectedAccount(t.platform,t.account);
+      return `<label class="platform-row${on?" on":""}"><input type="checkbox" data-cross="${esc(t.platform)}" data-acc="${esc(t.account)}" ${on?"checked":""} aria-label="Post to ${esc(t.platform)}${t.blank?"":", "+esc(t.account)}">
+        ${t.blank?`<span class="v-ava s cx-blank">${platChip(t.platform)}</span>`:faceChip(t.account,t.platform,"s")}
+        <span class="platform-row-main"><b>${esc(t.blank?t.platform:t.account)}</b><span>${t.blank?"No account added yet":esc(t.platform)+(live?", connected":"")}</span></span></label>`;};
+    box.innerHTML=(yours.length?'<p class="cx-list-t">Your accounts</p>'+yours.map(row).join(""):"")+(more.length?'<p class="cx-list-t">More platforms</p>'+more.map(row).join(""):"")
+      ||'<p class="cx-none">No account matches that search.</p>';
+    box.scrollTop=top;
+    if(had&&had.cross)[...box.querySelectorAll("[data-cross]")].find(x=>x.dataset.cross===had.cross&&x.dataset.acc===had.acc)?.focus({preventScroll:true});
+    const g=document.getElementById("cx-groups"),list=groupsOf();
+    if(g&&!naming)g.innerHTML=list.map((x,i)=>`<span class="cx-group"><button type="button" class="chipbtn" data-group="${i}" aria-pressed="${sameSet(x.accounts,picked)}">${esc(x.name)} <span class="cx-n">${x.accounts.length}</span></button><button type="button" class="cx-x" data-group-del="${i}" aria-label="Delete the group ${esc(x.name)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>`).join("")
+      +(picked.length>1&&!editId&&!list.some(x=>sameSet(x.accounts,picked))&&list.length<20?'<button type="button" class="plain cx-group-new" data-group-new>Save these as a group</button>':"");
+    const all=document.getElementById("cx-all"),none=document.getElementById("cx-clear");
+    if(all)all.hidden=!!editId||!yours.length;if(none)none.disabled=!picked.length||!!editId;
     renderPlatformChips();
   }
-  window.__togglePlatformSelection=function(name){
-    const cur=document.getElementById("p-platform").value;
-    if(name===cur){
-      if(!crossSel.size){toast("Pick at least one account to post to");renderCross();return;}
-      const next=[...crossSel][0];crossSel.delete(next);pickPlatform(next);
-    }else if(crossSel.has(name)){crossSel.delete(name);renderCross();}
-    else{crossSel.add(name);renderCross();}
-    if(window.__saveComposerDraft)window.__saveComposerDraft();
-  };
+  document.getElementById("platform-list").addEventListener("change",e=>{const b=e.target.closest("[data-cross]");if(b)toggleAccount({platform:b.dataset.cross,account:b.dataset.acc});});
+  document.getElementById("cx-clear").addEventListener("click",()=>{const was=pickedAccounts();chooseAccounts([]);toast("No accounts chosen",()=>chooseAccounts(was));});
+  document.getElementById("cx-all").addEventListener("click",()=>{const now=pickedAccounts();chooseAccounts([...now,...accountRows().yours.filter(t=>!now.some(x=>sameTarget(x,t)))]);});
+  document.getElementById("cx-connect").addEventListener("click",()=>{togglePlatformDropdown(false);openSection("connect");});
+  document.getElementById("cx-groups").addEventListener("click",e=>{
+    const g=e.target.closest("[data-group]"),del=e.target.closest("[data-group-del]"),box=e.currentTarget;
+    if(g){const x=groupsOf()[+g.dataset.group];if(x)chooseAccounts(editId?x.accounts.slice(0,1):x.accounts);box.querySelector('[data-group="'+g.dataset.group+'"]')?.focus();}
+    else if(del){const list=groupsOf(),gone=list.splice(+del.dataset.groupDel,1)[0];if(!gone||!saveGroups(list))return;renderCross();document.getElementById("platform-search").focus();
+      toast("Group "+gone.name+" deleted",()=>{const now=groupsOf();now.splice(+del.dataset.groupDel,0,gone);if(saveGroups(now))renderCross();});}
+    else if(e.target.closest("[data-group-new]")){naming=true;box.innerHTML='<form class="cx-name" novalidate><label class="sr-only" for="cx-gname">Name of the group</label><input id="cx-gname" maxlength="40" autocomplete="off" placeholder="Name of the group"><button type="submit" class="ghost">Save</button><button type="button" class="ghost v-quiet" data-group-stop>Cancel</button></form>';box.querySelector("input").focus();}
+    else if(e.target.closest("[data-group-stop]")){naming=false;renderCross();box.querySelector("[data-group-new]")?.focus();}
+  });
+  document.getElementById("cx-groups").addEventListener("submit",e=>{e.preventDefault();const inp=document.getElementById("cx-gname"),name=inp.value.trim(),list=groupsOf();
+    if(!hasVisible(name)||list.some(x=>x.name.toLowerCase()===name.toLowerCase())){inp.setAttribute("aria-invalid","true");inp.focus();return toast(hasVisible(name)?"There is already a group with this name":"Give the group a name");}
+    if(!saveGroups([...list,{name,accounts:pickedAccounts()}]))return;naming=false;renderCross();toast("Group "+name+" saved");document.getElementById("platform-search").focus();});
+  window.__togglePlatformSelection=name=>{const on=pickedAccounts().find(t=>t.platform===name);toggleAccount(on||{platform:name,account:usualAccount(name)});};
   window.__renderCross=renderCross;
-  window.__crossSelection=()=>[...crossSel];
-  window.__setCrossSelection=arr=>{crossSel.clear();
-    (Array.isArray(arr)?arr:[]).forEach(n=>{if(LIMITS[n])crossSel.add(n);});renderCross();};
-  window.__clearCrossSelection=()=>{crossSel.clear();renderCross();};
-  window.__crossPost=function(data){
-    let made=0;const skipped=[],dup=[],skippedComment=[],full35=[]; /* Cycle 29 (741) + Cycle 35 (872) */
-    crossSel.forEach(name=>{
-      if(name===data.platform)return;
-      const lim=LIMITS[name]||2200;
-      const rawVariant=data.variants?data.variants[name]:"";const txt=(typeof rawVariant==="string"&&rawVariant.trim())?rawVariant:data.text; /* Cycle 19 (501) */
-      if(charCount(txt)>lim){skipped.push(name);return;}
-      if(charCount(data.comment||"")>Math.min(5000,lim)){skippedComment.push(name);return;} /* Cycle 29 (741) */
-      // chuna hua account wahan bhi hai to wohi, warna us platform ka
-      // yaad wala ya connected account, warna default
-      const accounts=accountsForPlatform(name);
-      let remembered="";try{remembered=localStorage.getItem("sm-account-"+name)||""}catch(e){}
-      const connectedAcc=accounts.find(h=>isConnectedAccount(name,h));
-      const account=accounts.includes(data.account)?data.account
-        :(remembered&&accounts.includes(remembered)?remembered
-        :(connectedAcc||defaultAccountFor(name)));
+  window.__crossSelection=()=>selectedPlatforms().filter(n=>n!==document.getElementById("p-platform").value);
+  window.__setCrossSelection=arr=>setPostTo(arr);
+  window.__clearCrossSelection=()=>setPostTo([]);
+  /* One post for each other account. Returns how many were made, and a note about the ones that were not. */
+  window.__crossPost=function(data,text,allOpts){
+    let made=0;const dup=[],full35=[]; /* Cycle 35 (872) */
+    postTo.forEach(t=>{
+      const p=postForAccount(data,t,text,allOpts||{});
       /* Cycle 30 (756): duplicate sirf usi account par hai */
-      if(posts.some(x=>x.text===txt&&x.platform===name&&x.date===data.date&&sameAccount(x.account,account))){dup.push(name);return;}
-      if(posts.length>=5000){full35.push(name);return;} /* Cycle 35 (872) */
-      posts.push(Object.assign(clonePost(data),{id:uid(),order:nextOrder(),platform:name,
-        account:account,text:txt,server_id:null,workspace_id:null,workspace_name:""}));
-      made++;
+      if(posts.some(x=>x.text===p.text&&x.platform===p.platform&&x.date===data.date&&sameAccount(x.account,p.account))){dup.push(t.platform);return;}
+      if(posts.length>=5000){full35.push(t.platform);return;} /* Cycle 35 (872) */
+      posts.push(Object.assign(p,{id:uid(),order:nextOrder(),server_id:null,workspace_id:null,workspace_name:""}));made++;
     });
-    crossSel.clear();renderCross();
-    const parts=[];
-    if(made)parts.push("Also added to "+made+" more platform"+(made===1?"":"s"));
-    if(skipped.length)parts.push("Not added to "+skipped.join(", ")+": caption over the character limit");
-    if(skippedComment.length)parts.push("Not added to "+skippedComment.join(", ")+": first comment over the character limit"); /* Cycle 29 (741) */
-    if(dup.length)parts.push("Already on "+dup.join(", ")+", so no duplicate was created");
-    if(full35.length)parts.push("Not added to "+full35.join(", ")+": queue is at the 5,000 limit"); /* Cycle 35 (872) */
-    return parts.join(". ");
+    setPostTo([]);
+    return{n:made,note:[dup.length?"Already in Queue for "+dup.join(", ")+", so it was not added twice":"",full35.length?"Not added for "+full35.join(", ")+": Queue is at the 5,000 limit":""].filter(Boolean).join(". ")};
   };
   // 2) Account edit/add: handles hardcode thay, naya user apna likh hi nahi sakta tha
   /* Cycle 29 (742): handle link, sirf @, ya ?/# wala nahi hota */
@@ -11303,30 +11347,6 @@ async function applyTryIt(){
       renderSlotHint();
       toast("Queue times saved"+(badParts.length?". These times were invalid and were not saved: "+badParts.slice(0,5).join(", "):"")
         +(parts.filter(x=>normTime(x)).length>24?". Only the first 24 times were saved":""));return;}
-    if(e.target.id==="queue-slot-btn"){
-      const slotTz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
-      const slotPlat=document.getElementById("p-platform").value;
-      const slotAccount=(document.getElementById("p-account")||{}).value||"";
-      const now=new Date(),today=todayInTz(slotTz); /* Cycle 21 (569): kal bhi isi timezone se */
-      const nowTime=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:slotTz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now).map(x=>[x.type,x.value]));
-      /* Cycle 23 (624): waqt sirf isi platform/account/timezone ki
-         anay wali post se bhara mana jata hai. Saaray waqt bharay
-         hon to aglay dinon mein khali waqt milta hai, bhara hua
-         waqt chup chaap nahi lagta. */
-      const normH=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 27 (705) */
-      let date="",time="";
-      for(let dayOff=0;dayOff<=14&&!time;dayOff++){
-        const ds=addDaysISO(today,dayOff);if(!ds)continue; /* Cycle 33 (832) */
-        const taken=new Set(posts.filter(p=>p.date===ds&&p.time&&p.status!=="posted"
-          &&p.platform===slotPlat&&normH(p.account)===normH(slotAccount)
-          &&(p.timezone||"Asia/Karachi")===slotTz).map(p=>p.time));
-        time=slotsFor(ds).find(t=>!taken.has(t)&&(dayOff>0||t>(nowTime.hour+":"+nowTime.minute)))||"";
-        if(time)date=ds;
-      }
-      if(!time)return toast([0,1,2,3,4,5,6].some(n=>slotsFor(addDaysISO(today,n)).length)?"Every queue time that day already has a post, and so do the next two weeks. Add another time in Settings, Queue times, or set the date and time yourself":"Your queue has no times. Add one in Settings, Queue times, or set the date and time yourself");
-      document.getElementById("p-date").value=date;document.getElementById("p-time").value=time;
-      if(document.getElementById("p-status").value==="draft")document.getElementById("p-status").value="ready";
-      renderPreview();saveComposerDraft();toast("Queue time set: "+date+" "+clockText(time));return;}
   });
   function renderSlotHint(){
     const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
@@ -11341,8 +11361,6 @@ async function applyTryIt(){
     tz.value=draftTz||store.get("sm-tz","Asia/Karachi");
     tz.addEventListener("change",()=>{store.set("sm-tz",tz.value);paintTzHint();});
     paintTzHint();}
-  const platSel=document.getElementById("p-platform");
-  if(platSel)platSel.addEventListener("change",renderCross);
   renderCross();renderSlotHint();renderAccounts();
   if(window.__pendingDraft){const edit=window.__pendingDraft.editing;applyComposerDraft(window.__pendingDraft);window.__pendingDraft=null;
     if(edit)document.addEventListener("DOMContentLoaded",()=>resumeEdit(edit));} /* after the photo and Comment to DM parts are loaded */
