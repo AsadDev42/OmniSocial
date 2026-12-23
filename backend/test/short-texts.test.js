@@ -56,6 +56,7 @@ test('the window shows the question first and what it means below it, as plain t
   const owner = show('Make Omar the main owner? Only they can give it back.', { okLabel: 'Make main owner' });
   assert.deepEqual(owner, { ask: 'Make Omar the main owner? ', more: ['ask-more: Only they can give it back.'], ok: 'Make main owner', red: false, focus: 'ask-ok' });
   assert.deepEqual(show('Leave this page?').more, []); assert.equal(show('Leave this page?').ok, 'Leave');
+  assert.equal(show('Disconnect Meta?\n\nYour ads keep running.').ask, 'Disconnect Meta? ', 'no empty line between the two');
   assert.equal(show('Name of the set').ask, 'Name of the set');
   assert.deepEqual(show('Delete “<b>x</b>”? It is gone.').more, ['ask-more: It is gone.']);
 });

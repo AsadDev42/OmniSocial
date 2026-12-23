@@ -1175,9 +1175,9 @@ function askDialog(msg,withInput,def,type,opts){
   return new Promise(resolve=>{
     const dlg=document.getElementById("ask-dialog");
     const input=document.getElementById("ask-input");
-    const say=document.getElementById("ask-msg"),two=/^([^\n]*?\?)(\s+)(\S[\s\S]*)$/.exec(msg); /* the question in bold, what it means below it */
-    say.textContent=two?two[1]+two[2]:msg;
-    if(two){const more=document.createElement("span");more.className="ask-more";more.textContent=two[3];say.append(more);}
+    const say=document.getElementById("ask-msg"),two=/^([^\n]*?\?)\s+(\S[\s\S]*)$/.exec(msg); /* the question in bold, what it means below it */
+    say.textContent=two?two[1]+" ":msg;
+    if(two){const more=document.createElement("span");more.className="ask-more";more.textContent=two[2];say.append(more);}
     const link=document.getElementById("ask-link"),okBtn=document.getElementById("ask-ok");
     link.hidden=!(opts&&opts.href);if(opts&&opts.href){link.href=opts.href;link.textContent="Open platform screen";}
     /* The button says what happens, and it is red when something goes away */
@@ -4578,7 +4578,7 @@ async function connRemoveApp(){
 }
 async function disconnectPlatform(name,handle,btn,skipConfirm){
   if(connState({platform:name,handle})==="marked")return setMarked(name,handle,false); /* only a note on this device, with Undo */
-  if(!skipConfirm&&!(await askConfirm("Disconnect "+name+" "+handle+"? Its login is deleted from your server.")))return;
+  if(!skipConfirm&&!(await askConfirm("Disconnect "+name+" "+handle+"? Its login is deleted from your server. Remove OmniSocial in the settings of "+name+" too.")))return;
   if(btn)btn.disabled=true;
   try{
     const c=connFor(name,handle);
