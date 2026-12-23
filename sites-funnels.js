@@ -3507,6 +3507,8 @@
     openProject,
     addProject,
     purgeImages,
+    /* for the backup with files */
+    fileStore: { all: () => picStore("readonly", store => store.getAll()), put: rec => picStore("readwrite", store => store.put(rec)).then(() => { picsMissing.delete(rec.id); }) },
     listProjects: () => {
       try {
         return readSiteProjects(localStorage.getItem(KEY)).map(({ id, name, kind }) => ({ id, name, kind }));

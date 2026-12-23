@@ -36,6 +36,7 @@
     let timer = 0, dirty = false, failed = false;
     const run = () => { clearTimeout(timer); timer = 0; dirty = true; failed = write(el.value) === false; };
     el.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 500); });
+    addEventListener("pagehide", () => { if (timer) run(); }); // a reload right after the last letter
     el.addEventListener("change", () => { if (timer) run(); if (dirty && !failed) saved(); dirty = false; });
   }
   const setPrefs = patch => store.set("sm-prefs", { ...appPrefs(), ...patch });
@@ -115,6 +116,8 @@
     if (a) { e.preventDefault(); openSettings(true); }
   });
   document.getElementById("conn-login")?.setAttribute("data-args", '["settings/login"]');
+
+  $('[data-act="importData"]', panels.backup)?.setAttribute("aria-label", "Import a backup file, JSON or ZIP");
 
   /* ---------- profile ---------- */
   panels.profile.insertAdjacentHTML("beforeend", `<p class="sub">Shown in your profile menu in this browser.</p>
@@ -212,7 +215,7 @@
     ["followups", "Follow-ups due", "Brand outreach and WhatsApp"], ["posts", "Posts ready or late", "From your queue"], ["tokens", "Accounts to connect again", "When a connection runs out"], ["backup", "Backup reminders", "When it is time to export a backup"]];
   $("h2", panels.notifications).insertAdjacentHTML("afterend", `<h3>The bell</h3><div class="st-card" id="wt-set-notifprefs">${KINDS.map(([k, t, d]) =>
     `<label class="wt-toggle st-toggle"><span><b>${t}</b><span class="hintline">${d}</span></span><input type="checkbox" data-bell="${k}"></label>`).join("")}</div><h3>Alerts</h3>
-    <p class="hintline">Once a day, while OmniSocial is open in a tab: late posts, follow-ups due and accounts to connect again. Kinds you switched off above stay quiet here too.</p>`);
+    <p class="hintline">A small window of your device for each new thing in the bell, once, while OmniSocial is open in a tab. Kinds you switched off above stay quiet here too.</p>`);
   $("#notify-row").insertAdjacentHTML("afterend", `${toggle("st-alerts", "Show alerts", "Turn this off to keep the permission but stay quiet.")}
     <div class="st-row" id="st-test-row"><span class="flabel">Check that it works</span><div class="st-ctl"><button type="button" class="ghost" id="st-test">Send a test alert</button></div></div>
     ${toggle("st-quiet", "Quiet hours", "No alerts between these times. The bell keeps counting.")}
@@ -240,7 +243,7 @@
     if (e.target.id === "st-alerts") return void save({ reminders: e.target.checked });
     if (/^st-quiet/.test(e.target.id)) saveQuiet();
   });
-  $("#st-test").addEventListener("click", () => { showAlert("This is how an alert looks."); toast("Test alert sent. If you see nothing, check notifications in your device settings"); });
+  $("#st-test").addEventListener("click", () => { showReminder("This is how an alert looks.", "", "test"); toast("Test alert sent. If you see nothing, check notifications in your device settings"); });
 
   /* ---------- new posts ---------- */
   panels.posts.insertAdjacentHTML("beforeend", `<p class="sub">Every new post starts with these. You can still change them on each post.</p>
@@ -392,8 +395,8 @@
       ${row("Model", '<input id="st-llm-model" list="st-llm-models" autocapitalize="off" spellcheck="false"><datalist id="st-llm-models"></datalist>', "", "st-llm-model")}
       <div class="row"><button type="button" class="btn" id="st-llm-test">Test connection</button></div><div class="st-result" id="st-llm-out" role="status"></div></div>
     ${row("Tone", '<input id="st-tone" maxlength="200" placeholder="Helpful, direct, plain English">', "How the AI model should sound. Built-in rules do not use it.", "st-tone")}
-    <h3>Answers to common questions</h3>
-    ${toggle("st-usefaq", "Use these in Reply with AI", "When a customer’s message has one of the words, your own answer is suggested.")}
+    <h3>Reply answers</h3>
+    ${toggle("st-usefaq", "Use these in Reply with AI", "When a customer’s message has one of the words, your own answer is suggested. Ads & Campaigns shows the same list.")}
     <div class="list" id="st-faqs"></div>
     <form class="st-form" id="st-faq-form"><input type="hidden" id="st-faq-id"><div class="field"><label class="flabel" for="st-faq-words">Words to look for</label><input id="st-faq-words" maxlength="200" required placeholder="price, cost, package"></div>
       <div class="field"><label class="flabel" for="st-faq-answer">Your answer</label><textarea id="st-faq-answer" rows="2" maxlength="1000" required placeholder="Our packages start at..."></textarea></div>
@@ -416,7 +419,7 @@
     } catch { return ""; }
   };
   function paintFaqs() {
-    $("#st-faqs").innerHTML = faqs().map(f => `<div class="item"><div class="main"><div class="title">${esc(f.keywords || "No words yet")}</div><div class="desc">${esc(f.answer)}</div></div>
+    $("#st-faqs").innerHTML = faqs().filter(f => !window.OmniCampaigns?.isExampleAnswer(f)).map(f => `<div class="item"><div class="main"><div class="title">${esc(f.keywords || "No words yet")}</div><div class="desc">${esc(f.answer)}</div></div>
       <div class="acts"><button type="button" class="ghost small" data-faq-edit="${esc(f.id)}" aria-label="Edit answer for ${esc(f.keywords || "")}">Edit</button><button type="button" class="ghost small danger" data-faq-del="${esc(f.id)}" aria-label="Delete answer for ${esc(f.keywords || "")}">Delete</button></div></div>`).join("")
       || '<div class="empty">No answers yet. Add the question you get most, such as your price.</div>';
   }
@@ -425,7 +428,7 @@
     $$('[name="st-llm"]', sec).forEach(r => { r.checked = r.value === c.provider; });
     $("#st-ollama").hidden = c.provider !== "ollama";
     $("#st-llm-url").value = c.ollamaUrl; $("#st-llm-model").value = c.ollamaModel; $("#st-pull").textContent = "ollama pull " + c.ollamaModel;
-    $("#st-tone").value = aiConf().tone || ""; $("#st-usefaq").checked = !!appPrefs().ai?.faqs;
+    $("#st-tone").value = aiConf().tone || ""; $("#st-usefaq").checked = appPrefs().ai?.faqs !== false;
     paintFaqs();
   };
   panels.ai.addEventListener("change", e => {
@@ -473,10 +476,9 @@
     e.preventDefault();
     const id = $("#st-faq-id").value, keywords = $("#st-faq-words").value.split(",").map(x => x.trim().toLowerCase()).filter(Boolean).join(", "), answer = $("#st-faq-answer").value.trim(), list = faqs();
     if (!keywords || !answer) return toast("Enter the words and your answer");
-    if (!id && list.length >= 50) return toast("You have 50 answers. Delete one first");
+    if (!id && list.length >= 100) return toast("You have 100 answers. Delete one first");
     const next = id ? list.map(f => String(f.id) === id ? { ...f, keywords, answer } : f) : [...list, { id: "faq-" + uid(), keywords, answer }];
     if (!setAi({ faqs: next })) return;
-    if (!id && !list.length && appPrefs().ai?.faqs === undefined) setPrefs({ ai: { ...appPrefs().ai, faqs: true } }); // the first own answer is meant to be used
     resetFaq(); PAINT.ai(); saved(true, id ? "Answer saved" : "Answer added");
   });
   $("#st-faqs").addEventListener("click", e => {
@@ -490,28 +492,6 @@
       resetFaq(); paintFaqs(); toast("Answer deleted", () => { setAi({ faqs: before }); paintFaqs(); });
     }
   });
-  /* Reply with AI reads the person's own answers as one more saved reply. */
-  function faqFor(messages) {
-    const list = (Array.isArray(messages) ? messages : []).filter(m => m && m.body); let i = list.length;
-    while (i > 0 && list[i - 1].direction === "inbound") i--;
-    const said = " " + list.slice(i).map(m => m.body).join(" ").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ";
-    for (const f of faqs()) for (const w of String(f.keywords || "").toLowerCase().split(",")) {
-      const word = w.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-      if (word && said.includes(" " + word + " ")) return { word, answer: f.answer };
-    }
-    return null;
-  }
-  if (window.OmniReplyAI?.suggest) {
-    const own = window.OmniReplyAI.suggest;
-    window.OmniReplyAI = { ...window.OmniReplyAI, suggest: async (a = {}) => {
-      const hit = appPrefs().ai?.faqs ? faqFor(a.messages) : null;
-      if (!hit) return own(a);
-      const out = await own({ ...a, savedReplies: [...(a.savedReplies || []), { title: hit.word, body: hit.answer }] });
-      // Very short words such as "fee" are skipped by the saved reply match.
-      return out.source === "rules" && /^Suggested reply\./.test(out.note || "") ? { ...out, text: hit.answer, note: "Written from your answer for “" + hit.word + "”. Check it before you save." } : out;
-    } };
-  }
-
   /* ---------- connections ---------- */
   panels.connections.insertAdjacentHTML("beforeend", `<p class="sub">What OmniSocial can reach right now.</p><div class="st-card" id="st-conn"></div>
     <div id="wt-set-agent"><h3>Let your AI app use OmniSocial (MCP)</h3><p class="hintline" id="wt-mcp-note"></p>
@@ -674,6 +654,9 @@
     else if (b.dataset.tmGive) openGive(b.dataset.tmGive);
     else { openSection("whatsapp"); window.OmniWhatsAppHub?.show("chats"); }
   });
+
+  // A web address is checked and saved when you leave its box. A reload is leaving it too.
+  addEventListener("pagehide", () => { const el = document.activeElement; if (el?.matches?.("#st-link,#st-llm-url")) el.dispatchEvent(new Event("change", { bubbles: true })); });
 
   /* ---------- start ---------- */
   const active = () => sec.classList.contains("active");

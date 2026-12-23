@@ -1003,9 +1003,10 @@ function waChats(){try{if(localStorage.getItem("sm-wa-local-threads")===null&&!b
   return window.OmniWhatsAppInbox?.threads?.()||[];}
 function renderNavCounts(){
   const freshInbox=inbox.filter(x=>x.status==="new").length;
-  const ready=posts.filter(p=>p.status==="ready").length;
-  setCount("nav-queue",(posts.length?plural(posts.length,"post","posts")+(ready?", "+ready+" ready":""):"")
-    +(typeof shareNewsCount!=="undefined"&&shareNewsCount?", "+plural(shareNewsCount,"new client reply","new client replies"):""));
+  /* The number beside Queue is what waits for the person: posts whose time has passed and new client replies */
+  const late=posts.filter(p=>p.status!=="posted"&&p.date&&postDueMs(p)<Date.now()).length;
+  const news=typeof shareNewsCount!=="undefined"&&shareNewsCount||0;
+  setCount("nav-queue",[late&&late+" overdue",news&&plural(news,"new client reply","new client replies")].filter(Boolean).join(", ")||(posts.length?plural(posts.length,"post","posts"):""));
   const due=dueCount();
   setCount("nav-outreach",due?due+" due":(outreach.length?plural(outreach.length,"brand","brands"):""));
   const freshCm=inbox.filter(x=>x.status==="new"&&x.kind==="comment").length,freshDm=freshInbox-freshCm;
@@ -1027,9 +1028,10 @@ function renderNavCounts(){
 }
 
 /* Contacts and Campaigns rows: built here so index.html stays under its byte budget. Icons come from the shared sprite. */
-[["whatsapp","contacts","Contacts","user-check"],["competitors","campaigns","Ads & Campaigns","megaphone"],["campaigns","sites","Sites & Funnels","globe"]].forEach(([after,id,label,icon])=>{
+[["whatsapp","contacts","Contacts","user-check"],["<analytics","campaigns","Ads & Campaigns","megaphone"],["<analytics","sites","Sites & Funnels","globe"]].forEach(([beside,id,label,icon])=>{
+  const where=beside[0]==="<"?"beforebegin":"afterend",after=beside.replace("<","");
   const ref=document.querySelector('#nav button[data-s="'+after+'"]');if(!ref||document.getElementById("nav-"+id))return;
-  ref.insertAdjacentHTML("afterend",'<button type="button" data-s="'+id+'" title="'+label.replace("&","&amp;")+'"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#'+icon+'"/></svg>'+label.replace("&","&amp;")+'<span class="count" id="nav-'+id+'"></span></button>');
+  ref.insertAdjacentHTML(where,'<button type="button" data-s="'+id+'" title="'+label.replace("&","&amp;")+'"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#'+icon+'"/></svg>'+label.replace("&","&amp;")+'<span class="count" id="nav-'+id+'"></span></button>');
 });
 let currentSection="dashboard"; /* name of the open section; yt-comments.js, composer-media.js and others read it */
 document.getElementById("nav").addEventListener("click",e=>{
@@ -1078,6 +1080,7 @@ const setPageState=(st,push)=>{const tab=!push&&st.page==="settings"?settingsTab
 function keepScroll(){const s=pageState();if(pageReady&&s&&s.page===currentSection)setPageState({...s,y:Math.round(scrollY)});}
 const pageLabel=name=>{const b=document.querySelector('#nav button[data-s="'+name+'"]');
   return b?([...b.childNodes].find(n=>n.nodeType===3&&n.data.trim())||{data:b.title}).data.trim():"Today";};
+function paintTitle(name){const W=window.OmniWorkspaces;document.title=pageLabel(name||currentSection)+(W?.several()?" | "+W.current().name:"")+" | OmniSocial";}
 function enterPage(b,pressed){
   const name=b.dataset.s,was=pageState(),back=pageY;pageY=null;
   let y=0;
@@ -1086,7 +1089,7 @@ function enterPage(b,pressed){
   else if(pageTyped)setPageState({page:name,i:++pageIndex,y:0}); /* the browser has already made the entry */
   else if(was&&was.page===name)setPageState({page:name,i:pageIndex,y:0});
   else setPageState({page:name,i:++pageIndex,y:0},true);
-  document.title=pageLabel(name)+" | OmniSocial";
+  paintTitle(name);
   /* A page opened by a shortcut or a link may sit outside a short side bar. A pressed row never moves it. */
   const bar=pressed?null:b.closest("aside");
   if(bar&&bar.scrollHeight>bar.clientHeight){const r=b.getBoundingClientRect(),box=bar.getBoundingClientRect();
@@ -1126,7 +1129,7 @@ function openAddress(hash){
   if(document.querySelector('#nav button[data-s="'+CSS.escape(name)+'"]')&&document.getElementById("s-"+name)
     &&(name!==currentSection||!pageReady||(name==="settings"&&settingsTab())))return openSection(name==="settings"&&settingsTab()?"settings/"+settingsTab():name);
   setPageState({page:currentSection,i:pageTyped?++pageIndex:pageIndex,y:Math.round(scrollY)});
-  document.title=pageLabel(currentSection)+" | OmniSocial";
+  paintTitle();
   if(raw&&name!==currentSection&&!document.getElementById(raw)) /* an id is a jump inside the open page */
     toast("There is no page called “"+sliceChars(raw,40)+"”. You are on "+pageLabel(currentSection)+".");
 }
@@ -2459,19 +2462,17 @@ function addPostCopy(copy,msg){
   if(!store.set("sm-posts",posts)){posts.pop();return;}
   refreshPostViews();
   toast(msg,()=>{posts=posts.filter(x=>x.id!==copy.id);if(store.set("sm-posts",posts))refreshPostViews();});}
-function bestTime(){const plat=document.getElementById("p-platform").value;
-  document.getElementById("p-time").value=BEST[plat]||"19:00";
-  if(!document.getElementById("p-date").value){
-    // Cycle 20 (533): aaj/kal post ke chunay hue timezone se ginna
-    // hai, hamesha Karachi se nahi
-    const tzSel=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
-    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tzSel,
-      year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})
-      .formatToParts(new Date()).map(x=>[x.type,x.value]));
-    const d=new Date(String(parts.year).padStart(4,"0")+"-"+parts.month+"-"+parts.day+"T00:00:00"); /* Cycle 29 (732) */
-    const bt=BEST[plat]||"19:00";
-    if(bt<=parts.hour+":"+parts.minute)d.setDate(d.getDate()+1);
-    document.getElementById("p-date").value=localDate(d);}
+/* The suggested hours are in Pakistan time. Gives the same moment in the post's own timezone: on the given day, or the next one from now. */
+function bestSlot(plat,tz,day){
+  const time=BEST[plat]||"19:00",at=d=>postDueMs({date:d,time,timezone:"Asia/Karachi"}),from=day||karachiDate();
+  const days=[-1,0,1].map(n=>addDaysISO(from,n)).filter(Boolean);
+  const hit=days.find(d=>day?wallAt(at(d),tz).date===day:at(d)>Date.now());
+  return wallAt(at(hit||from),tz);
+}
+function bestTime(){const plat=document.getElementById("p-platform").value,dateEl=document.getElementById("p-date");
+  const slot=bestSlot(plat,(document.getElementById("p-tz")||{}).value||"Asia/Karachi",dateEl.value);
+  document.getElementById("p-time").value=slot.time;
+  if(!dateEl.value)dateEl.value=slot.date;
   renderPreview();saveComposerDraft();
   toast(plat+" suggested time set ("+(((document.getElementById("p-tz")||{}).value)||"Asia/Karachi")+")");}
 function updateBulkCount(){
@@ -2573,13 +2574,14 @@ function bulkAdd(){
     if(seen.has(bulkKey(plat,date,bulkAccount,text))){skipped.push({e:e,why:"duplicate: this caption already exists on "+plat+" for this date and account"});return;}
     /* Cycle 24 (648): guzri date, ya aaj ka guzra best time, ready
        nahi banta. Post draft rehti hai taake foran overdue na ho. */
-    const bulkPast=!!date&&(date<today||(date===today&&(bulkTime||BEST[plat]||"")<=(nowParts0.hour+":"+nowParts0.minute))); /* Cycle 38 (934) */ /* Cycle 34 (844) */
+    if(!bulkTime)bulkTime=bestSlot(plat,bulkTz0,date).time;
+    const bulkPast=!!date&&(date<today||(date===today&&bulkTime<=(nowParts0.hour+":"+nowParts0.minute))); /* Cycle 38 (934) */ /* Cycle 34 (844) */
     /* Cycle 29 (739): draft banne wali lambi line skip nahi hoti,
        sirf ready banne wali par platform had hai. */
     if(charCount(text)>70000||(date&&!bulkPast&&charCount(text)>LIMITS[plat])){skipped.push({e:e,why:plat+" limit of "+LIMITS[plat]+" by "+(charCount(text)-LIMITS[plat])+" characters"});return;}
     if(bulkPast)past++;
     seen.add(bulkKey(plat,date,bulkAccount,text));
-    posts.push({id:uid(),order:nextOrder(),platform:plat,account:bulkAccount,date:date,time:bulkTime||BEST[plat]||"", /* Cycle 38 (934) */status:date&&!bulkPast?"ready":"draft",text:text,media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",server_id:null,
+    posts.push({id:uid(),order:nextOrder(),platform:plat,account:bulkAccount,date:date,time:bulkTime, /* Cycle 38 (934) */status:date&&!bulkPast?"ready":"draft",text:text,media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",server_id:null,
       /* Cycle 20 (547): bulk post bhi poori shakl mein banti hai */
       post_type:"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
       history:[{at:karachiDate(),what:"Added in bulk"}],variants:{},
@@ -2728,7 +2730,7 @@ async function calBestDay(ds,platform,time){
     if(sel&&sel.value!==platform){sel.value=platform;if(typeof renderAccountSelect==="function")renderAccountSelect();updateCount();}
   }
   const timeEl=document.getElementById("p-time");
-  if(timeEl&&time)timeEl.value=time;
+  if(timeEl&&time)timeEl.value=bestSlot(platform,(document.getElementById("p-tz")||{}).value||"Asia/Karachi",ds).time;
   renderPreview();saveComposerDraft();
 }
 function icsEscape(v){
@@ -3211,8 +3213,7 @@ function setMarked(name,handle,on){
   toast(on?handle+" is marked as used":handle+" is no longer marked as used",()=>{connected[key]=!!prev;store.set("sm-connected",connected);renderConnect();renderAccountSelect();});return true;
 }
 function popMark(i,on){const p=PLATFORMS[+i];if(!p)return;if(setMarked(basePlatform(p.name),p.user,on))showAccPop({mode:"account",i:+i,platform:"",q:""});}
-function popLogin(){closeAccPop();openSection("settings");document.querySelector('#s-settings .set-jump [data-args*="backend-anchor"]')?.click();
-  setTimeout(()=>{document.getElementById("backend-anchor")?.scrollIntoView({block:"start"});document.getElementById("be-url")?.focus({preventScroll:true});},60);}
+function popLogin(){closeAccPop();openSettings(true);}
 function clearAccFilters(){["acc-search","acc-group","acc-conn"].forEach(id=>{const e=document.getElementById(id);if(e)e.value="";});renderAccounts();}
 /* Shows one account in the list: by its place, or by "name|handle". */
 function openAccountRow(ref){
@@ -3233,7 +3234,7 @@ function paintAccPop(){
     const go=(act,args,label,k)=>`<button type="button" class="${k||"ghost"}" data-act="${act}" data-ev="click" data-args='[${args}]'>${label}</button>`;
     const acts=r.st==="connected"?go("popDisconnect",st.i,"Disconnect","ghost danger")
       :r.ph?`<button type="button" class="btn" data-edit-account="${st.i}">Add the real handle</button>`
-      :r.st==="marked"?go("popMark",st.i+",false","Remove the mark")
+      :r.st==="marked"?go("popMark",st.i+",false","Remove mark")
       :live&&!manual?go("popConnect",st.i,r.st==="reconnect_needed"?"Reconnect":"Connect","btn")+(r.st==="reconnect_needed"?go("popDisconnect",st.i,"Disconnect","ghost danger"):"")
       :go("popMark",st.i+",true","Mark as used","btn");
     h=head(`<span class="acc-pop-id">${platChip(r.plat)}<span><b id="acc-pop-title">${esc(p.name)}</b><small class="${r.ph?"ph":""}">${r.ph?"Add the real handle":esc(p.user)}</small></span></span>`)+
@@ -3307,7 +3308,7 @@ function connectRows(){
   return rows;
 }
 /* Every account is in exactly one of these four states. A mark is only a note on this device, never a connection. */
-const CONN_LABEL={connected:"Connected",reconnect_needed:"Needs reconnecting",marked:"Only marked on this device",disconnected:"Not connected"};
+const CONN_LABEL={connected:"Connected",reconnect_needed:"Needs reconnecting",marked:"Marked as used",disconnected:"Not connected"};
 const connManual=name=>connHow(name).kind==="manual";
 function connState(row){
   const c=backend.token?connFor(row.platform,row.handle):null;
@@ -3332,7 +3333,7 @@ function connNext(row,st){
   const c=connFor(row.platform,row.handle),o=connOpts(),opt=connOpt(row.platform),name=row.platform;
   if(st==="connected")return {sub:[c&&c.publishing_queue?"Posts go out on their own":"You publish its posts by hand",c&&c.expiry_state==="expiring_soon"&&!c.refresh_supported?"login ends "+String(c.token_expires_at).slice(0,10):""].filter(Boolean).join(" · ")};
   if(st==="reconnect_needed")return {btn:o&&!o.can?"Ask an admin":"Reconnect",sub:"The login ended. Approve it again."};
-  if(connManual(name)||(opt&&opt.kind==="manual"))return st==="marked"?{sub:"You publish here by hand"}:{btn:"Mark",sub:"No app may post here. You publish by hand."};
+  if(connManual(name)||(opt&&opt.kind==="manual"))return st==="marked"?{sub:"You publish here by hand"}:{btn:"Mark as used",sub:"No app may post here. You publish by hand."};
   if(!backend.token)return {btn:"Connect",sub:st==="marked"?"Log in to your server to connect it for real":"Needs your server login"};
   if(o&&!o.can)return {btn:"Ask an admin",sub:"An owner or admin connects accounts"};
   if(!opt)return {btn:"Connect",sub:""};
@@ -3348,25 +3349,26 @@ function renderConnect(){
   const marked=allRows.filter(r=>connState(r)==="marked").length;
   document.getElementById("connect-summary").textContent=
     (backend.token?"Backend confirmed. ":"")+
-    done+" / "+allRows.length+" connected."+(need?" "+need+" to reconnect.":"")+(marked?" "+marked+" only marked on this device.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some tokens expire soon.":"")
+    done+" / "+allRows.length+" connected."+(need?" "+need+" to reconnect.":"")+(marked?" "+marked+" marked as used.":"")+(connections.some(c=>c.expiry_state==="expiring_soon")?" Some tokens expire soon.":"")
     +(window._lastPublish?" Last published: "+window._lastPublish+".":"");
   const q=searchFold((document.getElementById("conn-search")?.value||"").trim()); /* Cycle 26 (682) */
-  const f=document.getElementById("conn-filter")?.value||"";
+  const pick=document.getElementById("conn-filter"),f=pick?.value||"";
+  if(pick&&!pick.querySelector('[value="marked"]')){pick.innerHTML='<option value="">All platforms</option>'+Object.entries(CONN_LABEL).map(([v,t])=>`<option value="${v}">${t}</option>`).join("");pick.value=f;}
   const rank={connected:0,reconnect_needed:1,marked:2,disconnected:3};
   const rows=allRows
     .filter(r=>{const c=connFor(r.platform,r.handle);const info=PLATFORM_DEFS.find(x=>x.name===r.platform)||{};const st=connState(r);
       return (!q||searchFold([r.platform,r.handle,r.label,CONN_LABEL[st],c?c.provider:"",info.hint||"",info.mcp||""].join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */) /* Cycle 18 (492) */
-      &&(!f||st===f||(f==="disconnected"&&st==="marked"));})
+      &&(!f||st===f);})
     .slice().sort((a,b)=>rank[connState(a)]-rank[connState(b)]||a.platform.localeCompare(b.platform)||a.handle.localeCompare(b.handle));
   const cc=document.getElementById("conn-count");if(cc)cc.textContent=rows.length===allRows.length?allRows.length+" listed":rows.length+" of "+allRows.length+" shown";
-  const groupLabel={connected:"Connected",reconnect_needed:"Needs reconnecting",marked:"Only marked on this device",disconnected:"Not connected yet"};
+  const groupLabel={connected:"Connected",reconnect_needed:"Needs reconnecting",marked:"Marked as used",disconnected:"Not connected"};
   const sec=document.getElementById("s-connect");
   if(sec&&!document.getElementById("conn-dash")){const d=document.createElement("div");d.id="conn-dash";d.className="conn-dash";const p=sec.querySelector(".panel.mb6");p.before(d);p.classList.add("conn-links");}
   if(sec&&!document.getElementById("conn-result")){const n=document.createElement("div");n.id="conn-result";n.setAttribute("role","status");document.getElementById("conn-dash").before(n);}
   paintConnNotice();
   {const tot=allRows.length,rec=need,off=tot-done-need,pct=tot?Math.round(done/tot*100):0;
    const dd=document.getElementById("conn-dash");
-   if(dd)dd.innerHTML='<div class="ad-kpis">'+[["Connected",done,"of "+tot+" accounts"],["Need reconnecting",rec,rec?"approve them again":"nothing to renew"],["Not connected yet",off,marked?marked+" only marked on this device":off?"pick one and press its button":"all done"]].map(([l,v,t])=>`<div class="ad-kpi"><span class="ad-kl">${l}</span><b class="ad-kv">${v}</b><span class="ad-delta flat">${t}</span></div>`).join("")+`<div class="ad-kpi conn-prog"><span class="ad-kl">Progress</span><b class="ad-kv">${pct}%</b><i class="conn-bar" aria-hidden="true"><i data-dyn="width:${pct}%"></i></i></div></div>`;}
+   if(dd)dd.innerHTML='<div class="ad-kpis">'+[["Connected",done,"of "+tot+" accounts"],["Need reconnecting",rec,rec?"approve them again":"nothing to renew"],["Not connected",off,marked?marked+" marked as used":off?"pick one and press its button":"all done"]].map(([l,v,t])=>`<div class="ad-kpi"><span class="ad-kl">${l}</span><b class="ad-kv">${v}</b><span class="ad-delta flat">${t}</span></div>`).join("")+`<div class="ad-kpi conn-prog"><span class="ad-kl">Progress</span><b class="ad-kv">${pct}%</b><i class="conn-bar" aria-hidden="true"><i data-dyn="width:${pct}%"></i></i></div></div>`;}
   const counts={};rows.forEach(r=>{const k=connState(r);counts[k]=(counts[k]||0)+1;});
   const mayRemove=!backend.token||!connOpts()||connOpts().can;
   let lastGroup=null;
@@ -3379,7 +3381,7 @@ function renderConnect(){
     const sub=[next.sub,c&&c.connected_at?"since "+localDate(new Date(String(c.connected_at).replace(" ","T").replace(/Z?$/,"Z"))):""].filter(Boolean).map(esc).join(" · ");
     return head+`<div class="acc-row conn-row">
    <div class="acc-id">${platChip(r.platform)}<div class="acc-t"><b>${esc(r.label)}</b><span>${isPlaceholderHandle(r.handle)?"Handle not added yet":esc(r.handle)}</span></div></div>
-   <div class="acc-st">${stDot(st==="connected"?"ok":st==="reconnect_needed"?"warn":"off",CONN_LABEL[st])}</div><div class="acc-note acc-sub">${sub}</div>
+   <div class="acc-st">${stDot((ST_UI[st]||ST_UI.disconnected)[0],CONN_LABEL[st])}</div><div class="acc-note acc-sub">${sub}</div>
    <div class="acts">${acts}</div></div>`;}).join("")
     :'<div class="empty"><b>No accounts found.</b> Check the name or set the filter to All platforms.</div>';
   renderNavCounts();renderBestTimes();renderAccounts(); /* the Accounts list shows the same connection state */
@@ -3422,14 +3424,38 @@ function connNoticeClose(){setConnNotice(null);document.getElementById("conn-sea
 function connNoticeGo(){const go=connNotice&&connNotice.go;setConnNotice(null);if(go)go();}
 const connHandleOk=h=>{const s=String(h||"").trim();return !!normHandle(s)&&charCount(s)<=120&&!/^(https?:|www\.)/i.test(s)&&!badHandleShape(s)&&!invisibleHandle(s);};
 const connSaveAccounts=()=>store.set("sm-accounts-list",PLATFORMS.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"})));
+/* Posts, messages, comments, numbers, outreach and account groups follow an account to its new handle.
+   Returns a function that puts the old handle back, or null when this could not be saved (nothing is changed then). */
+function renameAccountUses(plat,from,to){
+  if(from===to)return ()=>{};
+  const hit=h=>normHandle(h)===normHandle(from)&&!!normHandle(h),back=[],keys=new Set();
+  const move=(key,rows,field)=>rows.forEach(x=>{const old=x[field];x[field]=to;keys.add(key);back.push(()=>{x[field]=old;});});
+  move("sm-posts",posts.filter(p=>p.platform===plat&&hit(p.account)),"account");
+  move("sm-inbox",inbox.filter(x=>x.platform===plat&&hit(x.account)),"account");
+  /* a day that already has numbers under the new handle keeps its own row */
+  const taken=new Set(stats.filter(x=>x.platform===plat&&x.account!==from&&normHandle(x.account)===normHandle(to)).map(x=>x.date));
+  move("sm-stats",stats.filter(x=>x.platform===plat&&hit(x.account)&&!taken.has(x.date)),"account");
+  if(!PLATFORMS.some(p=>basePlatform(p.name)!==plat&&hit(p.user)))move("sm-outreach",outreach.filter(o=>hit(o.from)),"from");
+  const groups=store.get("sm-brands",null),draft=store.get("sm-composer-draft-v2",null),id=plat+"|"+from;
+  if(Array.isArray(groups))groups.filter(g=>g&&Array.isArray(g.accounts)&&g.accounts.includes(id)).forEach(g=>{const old=g.accounts;g.accounts=old.map(a=>a===id?plat+"|"+to:a);keys.add("sm-brands");back.push(()=>{g.accounts=old;});});
+  if(draft&&draft.platform===plat&&hit(draft.account))move("sm-composer-draft-v2",[draft],"account");
+  const lists={"sm-posts":posts,"sm-inbox":inbox,"sm-stats":stats,"sm-outreach":outreach,"sm-brands":groups,"sm-composer-draft-v2":draft},save=()=>[...keys].every(k=>store.set(k,lists[k]));
+  const undo=()=>{back.forEach(f=>f());save();};
+  if(!save()){undo();return null;}
+  try{if(hit(localStorage.getItem("sm-account-"+plat)))localStorage.setItem("sm-account-"+plat,to);}catch(e){}
+  const pick=document.getElementById("p-account"),chosen=pick&&pick.selectedOptions[0]; /* the post being written stays on this account */
+  if(chosen&&document.getElementById("p-platform").value===plat&&hit(chosen.value))chosen.value=to;
+  if(analyticsPlatform===id)analyticsPlatform=plat+"|"+to;
+  return undo;
+}
 /* Puts the approved name on a listed account, so posts planned for it match the connection. */
 function connUseName(i,handle){
   const p=PLATFORMS[i];if(!p||!connHandleOk(handle))return false;
   const plat=basePlatform(p.name);
   if(PLATFORMS.some((x,j)=>j!==i&&basePlatform(x.name)===plat&&normHandle(x.user)===normHandle(handle)))return false;
-  const old={user:p.user,url:p.url};
+  const old={user:p.user,url:p.url},back=renameAccountUses(plat,p.user,handle);if(!back)return false;
   p.user=handle;p.url=profileUrl({name:p.name,user:handle,url:""})||"";
-  if(!connSaveAccounts()){Object.assign(p,old);return false;}
+  if(!connSaveAccounts()){Object.assign(p,old);back();return false;}
   renderConnect();refreshAccountDropdowns();return true;
 }
 const connPlaceholder=name=>PLATFORMS.findIndex(p=>basePlatform(p.name)===name&&isPlaceholderHandle(p.user));
@@ -3477,7 +3503,7 @@ async function connReturned(r){
   if(!asked||typeof asked!=="object"||(r.provider&&asked.provider!==r.provider))asked={};
   const name=connNameOf(r.provider)||connNameOf(String(asked.provider||""))||"the platform",handle=String(asked.handle||"");
   const again=()=>connectPlatform(name,handle,null),known=PLATFORM_DEFS.some(x=>x.name===name);
-  if(!backend.token){setConnNotice({title:"Log in to see the result.",text:"Your server login ended while you were away.",btn:"Log in",go:()=>openSection("settings")});return;}
+  if(!backend.token){setConnNotice({title:"Log in to see the result.",text:"Your server login ended while you were away.",btn:"Log in",go:()=>openSettings(true)});return;}
   if(!r.ok){
     const [title,text]=(Object.hasOwn(CONN_ERRORS,r.error)?CONN_ERRORS[r.error]:n=>["Not connected.",(known?n:"The platform")+" did not finish the connection, so nothing was saved."])(name);
     setConnNotice({title,text,...(known&&r.error!=="STATE_REPLAYED"?{btn:"Try again",go:again}:{})});
@@ -3533,8 +3559,8 @@ function connBody(st){
   if(st.step==="error")return ["Connect "+n,'<p>Your server did not answer. Check that it is running and up to date, then try again.</p>',btn("Try again")];
   if(st.step==="login")return ["Connect "+n,`<p>Accounts are connected by your OmniSocial server, so log in to it first. After that, press Connect again.</p>
     <p class="sub">Without a server you can only mark the account on this device. A mark is a note for you: nothing is checked and no post is sent.</p>${handleIn}`,
-    `<button type="button" class="btn" data-act="connGoLogin" data-ev="click">Log in</button><button type="submit" class="ghost" id="conn-pop-ok">Only mark it here</button>`];
-  if(st.step==="mark")return ["Mark "+n,`<p>${esc(how.note||name+" does not let apps publish for you.")}</p>${connSteps(["Plan and schedule the post in OmniSocial as usual.","When it is due, copy it and publish it in "+name+" yourself.","Mark the account here so it shows up in your lists. The mark stays on this device."])}${handleIn}`,btn("Mark on this device")];
+    `<button type="button" class="btn" data-act="connGoLogin" data-ev="click">Log in</button><button type="submit" class="ghost" id="conn-pop-ok">Mark as used</button>`];
+  if(st.step==="mark")return ["Mark "+n,`<p>${esc(how.note||name+" does not let apps publish for you.")}</p>${connSteps(["Plan and schedule the post in OmniSocial as usual.","When it is due, copy it and publish it in "+name+" yourself.","Mark the account here so it shows up in your lists. The mark stays on this device."])}${handleIn}`,btn("Mark as used")];
   if(st.step==="whatsapp")return ["Connect "+n,"<p>WhatsApp has its own page, with a QR code or the official Meta API.</p>",'<button type="button" class="btn" data-act="connGoWhatsApp" data-ev="click">Open WhatsApp</button>'];
   if(st.step==="ask")return ["Connect "+n,`<p>Only an owner or admin of this workspace can connect accounts. You are ${esc(({editor:"an editor",viewer:"a viewer"})[connOpts()?.role]||"a member")}.</p><p class="sub">Send them a short message with what to do.</p>`,side("Copy the message","connCopyAsk")];
   if(st.step==="key")return [(st.conn?"Reconnect ":"Connect ")+n,`${CONNECT_KEY_HELP[name]?`<p>${esc(CONNECT_KEY_HELP[name][1])}</p>`:""}${handleIn}${connKeyFields(opt.fields||[])}
@@ -3612,7 +3638,7 @@ function connMark(st){
   if(!connListAccount(st.name,handle)){connErr("This could not be saved in this browser. Nothing changed.");return;}
   const key=connKey(st.name,handle),prev=connected[key];connected[key]=true;
   if(!store.set("sm-connected",connected)){connected[key]=prev;renderConnect();connErr("This could not be saved in this browser. Nothing changed.");return;}
-  closeConnPop();renderConnect();renderAccountSelect();toast(handle+" is marked on this device only");
+  closeConnPop();renderConnect();renderAccountSelect();toast(handle+" is marked as used");
 }
 async function connSaveKey(st){
   const handle=connHandle();if(!handle)return;
@@ -3668,7 +3694,7 @@ async function connSavePages(st){
   await loadConnections();
   connSaved(connections.filter(c=>got.has(String(c.id))&&c.status==="connected"),st.name,st.handle,()=>connectPlatform(st.name,st.handle,null));
 }
-function connGoLogin(){closeConnPop();openSection("settings");document.getElementById("be-url")?.scrollIntoView({block:"center"});}
+function connGoLogin(){closeConnPop();openSettings(true);}
 function connGoWhatsApp(){closeConnPop();openSection("whatsapp");}
 function connEditApp(){if(connPop)connStep(connPop,"setup");}
 function connCopyReturn(){const o=connPop&&connOpt(connPop.name);if(o)copyText(o.redirect_uri,"Return address copied");}
@@ -4274,7 +4300,7 @@ function openOutreach(id,focus,keep){
       <button type="button" class="ghost small danger" data-act="delOutreach" data-ev="click" data-args='[${n}]'>Delete brand</button></div>`,
     {key:"brand:"+id,keepScroll:keep,isDirty:()=>outDirty(id)});
   const msg=document.getElementById("out-msg");
-  if(msg){msg.addEventListener("change",()=>saveOutreachDraft(id));msg.addEventListener("input",()=>paintOutreachMsg());paintOutreachMsg();}
+  if(msg){msg.addEventListener("change",()=>saveOutreachDraft(id));let wait=0;msg.addEventListener("input",()=>{paintOutreachMsg();clearTimeout(wait);wait=setTimeout(()=>{if(msg.isConnected)saveOutreachDraft(id);},400);});paintOutreachMsg();}
   body.querySelectorAll('[name="out-outcome"]').forEach(r=>r.addEventListener("change",paintOutreachOutcome));paintOutreachOutcome();
   typed.forEach(([k,v,was])=>{const el=document.getElementById(k);if(el&&el.defaultValue===was){el.value=v;sidePanel.touched=true;}});
   const target=focus==="msg"?(document.getElementById("out-issue-now")||msg):focus==="reply"?document.getElementById("out-reply"):focus==="details"?document.getElementById("out-brand"):null;
@@ -4580,6 +4606,7 @@ function logInboxRow(r){
   if(inbox.length>=5000)return {ok:false,error:"Inbox is at the 5,000-message limit. Delete some older messages first."}; /* Cycle 34 (853) */
   const row=sanitizeInbox([{...r,id:uid()}])[0];
   if(!row)return {ok:false,error:"There is no text to save."};
+  if(row.kind==="comment"&&!row.post_id){const p=postByWords(row.platform,row.post);if(p)row.post_id=p.id;}
   inbox.unshift(row);
   if(!store.set("sm-inbox",inbox)){inbox.shift();return {ok:false,error:""};}
   return {ok:true,row};
@@ -4605,6 +4632,13 @@ function keepCommentButton({at,...r}){
 }
 /* The posts a comment can belong to: published first, newest first. */
 const postTitle=p=>sliceChars(String(effectiveVariant(p)||"").trim().split("\n")[0],120).trim();
+/* The post a comment names by its first words, when exactly one post fits. */
+function postByWords(platform,words){
+  const fold=v=>searchFold(String(v||"")).replace(/\s+/g," ").trim(),w=fold(words).replace(/(?:…|\.\.\.)$/,"").trim();
+  if(w.length<8)return null;
+  const hits=posts.filter(p=>p.platform===platform&&fold(effectiveVariant(p)).startsWith(w));
+  return hits.length===1?hits[0]:null;
+}
 function inboxPostOptions(platform,current){
   const rows=posts.filter(p=>p.platform===platform)
     .sort((a,b)=>(b.status==="posted")-(a.status==="posted")||String(b.date||"").localeCompare(String(a.date||""))).slice(0,100);
@@ -4660,6 +4694,10 @@ function addInbox(another){
   resetInboxFilters(kind);
   if(!inboxIsMobile())inboxOpen[kind]=added.id;
   renderInbox();renderNavCounts();toast(added.kind==="comment"?"Added to Comments":"Added to Messages");
+  if(another!==true){
+    const row=document.querySelector("#"+INBOX_PANES[kind].list+' [data-id="'+numId(added.id)+'"]');
+    (row&&row.checkVisibility()?row:document.querySelector(".section.active .inbox-log-btn"))?.focus({preventScroll:true});
+  }
 }
 /* Where each platform lets you send the reply. Public inbox pages only, no account data. */
 const PLATFORM_INBOX={"Instagram":"https://www.instagram.com/direct/inbox/","Facebook Page":"https://business.facebook.com/latest/inbox","Facebook Group":"https://www.facebook.com/messages/","X (Twitter)":"https://x.com/messages","LinkedIn Profile":"https://www.linkedin.com/messaging/","LinkedIn Page":"https://www.linkedin.com/messaging/","YouTube":"https://studio.youtube.com/","TikTok":"https://www.tiktok.com/messages","Threads":"https://www.threads.net/","Pinterest":"https://www.pinterest.com/notifications/","Reddit":"https://www.reddit.com/message/inbox/","WhatsApp Business":"https://web.whatsapp.com/","WhatsApp":"https://web.whatsapp.com/","Telegram Channel":"https://web.telegram.org/","Bluesky":"https://bsky.app/messages","Discord":"https://discord.com/channels/@me"};
@@ -4859,6 +4897,7 @@ function inboxEmptyDetailHTML(kind,any){
 function renderInboxPane(kind){
   const cfg=INBOX_PANES[kind],el=document.getElementById(cfg.list);if(!el)return;
   const detail=document.getElementById(cfg.detail),ws=document.getElementById(cfg.workspace),sec=document.getElementById(cfg.section);
+  const held=sec?.contains(document.activeElement)?document.activeElement:null,pressed=held?.dataset.act?held:null;
   renderInboxRail(kind);
   const f=(document.getElementById(cfg.filter)||{}).value||"",plat=inboxPlat[kind];
   const q=searchFold(((document.getElementById(cfg.search)||{}).value||"").trim()); /* Cycle 26 (682) */
@@ -4901,6 +4940,12 @@ function renderInboxPane(kind){
     /* A comment opens at what the person wrote, under any older ones. A message opens at the end. */
     if(body)body.scrollTop=top!=null?top:kind==="comment"?body.querySelector(".bubble-group.in").getBoundingClientRect().top-body.getBoundingClientRect().top-12:body.scrollHeight;
     detail.dataset.seen=String(!!body&&body.clientHeight>0); /* a pane drawn while hidden has no scroll place to keep */
+  }
+  /* The button that was pressed is drawn again: the focus goes to its new copy, or to the same action when its value changed. */
+  if(held&&!held.isConnected&&held.id==="chat-title-"+kind)document.getElementById(held.id)?.focus({preventScroll:true});
+  if(pressed&&!pressed.isConnected){
+    const same=[...sec.querySelectorAll('[data-act="'+pressed.dataset.act+'"]')].filter(b=>b.checkVisibility());
+    (same.find(b=>b.dataset.args===pressed.dataset.args)||(pressed.closest(".chat")?same[0]||document.getElementById("chat-title-"+kind):null))?.focus({preventScroll:true});
   }
 }
 function openInboxChat(id,kind){
@@ -4953,12 +4998,13 @@ function pickInboxPost(id){
 }
 async function setInboxPost(id,value){
   const x=inbox.find(y=>y.id===id);if(!x)return;
-  const p=posts.find(y=>String(y.id)===String(value));let title=p?postTitle(p):"";
+  let p=posts.find(y=>String(y.id)===String(value)),title=p?postTitle(p):"";
   if(value==="other"){
     const typed=await askPrompt("Write the first words of the post this comment is on",x.post&&!x.post_id?x.post:"");
     if(typed===null){renderInbox();return;}
     title=typed.trim();
     if(charCount(title)>120||hasBadChars(title)){renderInbox();return toast("Keep the name of the post within 120 plain characters");}
+    p=postByWords(x.platform,title);
   }
   const before={post:x.post,post_id:x.post_id};
   x.post=title;if(p)x.post_id=p.id;else delete x.post_id;
@@ -5337,13 +5383,10 @@ function anPostIn(p,scope,groups){
   return groups.filter(g=>g.platform===scope.platform).length<2||anNorm(defaultAccountFor(scope.platform))===anNorm(scope.account);
 }
 const anState=p=>p.status==="posted"?"posted":p.status==="draft"?"draft":p.date<anToday||(p.date===anToday&&isOverduePost(p))?"late":"planned";
-/* Comments saved in the app that asked for the message of a post with Comment to DM */
+/* People who asked for the message of a post with Comment to DM. The Comments page counts them, so both show one number. */
 function anDmAsks(scope,groups,from,to){
-  const parts=window.OmniPostParts,rules=posts.filter(p=>p.dm&&anPostIn(p,scope,groups));if(!rules.length||!parts)return null;
-  const of=(x,p)=>{if(x.post_id)return String(x.post_id)===String(p.id)||String(x.post_id)===String(p.server_id);
-    const cut=searchFold(String(x.post||"").replace(/(\.{3}|…)\s*$/,"")).trim();return cut?searchFold(p.text).startsWith(cut):p.dm.match!=="any";};
-  return inbox.filter(x=>x.kind==="comment"&&x.received_at).filter(x=>{const d=String(x.received_at).slice(0,10);
-    return (!from||d>=from)&&d<=to&&rules.some(p=>p.platform===x.platform&&of(x,p)&&parts.matches(p.dm,x.message));}).length;
+  const dm=window.OmniCommentDmInbox,rules=posts.filter(p=>p.dm&&anPostIn(p,scope,groups));
+  return rules.length&&dm?dm.asked(new Set(rules.map(p=>p.id)),from,to):null;
 }
 function anContext(real){
   const today=anToday=karachiDate(),days=analyticsRange||0,start=days?addDaysISO(today,-(days-1)):"",before=days?addDaysISO(today,-days):"",prevFrom=days?addDaysISO(today,-(2*days-1)):"";
@@ -5632,7 +5675,7 @@ function renderAnalyticsDash(){
       anTipAttr(label,x.cur===null?[]:[[fmtNum(x.cur),"latest record of "+plural(groups.length,"account","accounts")],...(vals.length>1?[[fmtNum(Math.max(...vals)),"highest"],[fmtNum(Math.round(Math.min(...vals))),"lowest"]]:[])],(field==="followers"?"":"Numbers of the last 7 days before each record. ")+(x.late&&days?plural(x.late,"account is","accounts are")+" compared with a first record inside this period.":"")));};
   const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">Followers, reach and engagement are not fetched from the platforms. Log them once a week and this page draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Preview with sample numbers</button></span></div>';
   const diffPosts=done.length-c.prevDone,postKpi=card("posts","Posts published",fmtNum(done.length),days?anDelta(diffPosts,null,"vs the "+days+" days before"):flat("Since "+anDay(c.first)),"",anTipAttr("Posts published",[[fmtNum(done.length),"marked Posted"],...(days?[[fmtNum(c.prevDone),"in the "+days+" days before"]]:[])],"Counted from the OmniSocial queue."));
-  const dmKpi=c.dm===null?"":`<div class="an-kpi" tabindex="0" role="group" ${anTipAttr("Comment to DM requests",[[fmtNum(c.dm),"comments asked for the message"]],"Counted from the comments saved in OmniSocial on posts with Comment to DM.")}><span class="an-kl">Comment to DM requests</span><b class="an-kv">${fmtNum(c.dm)}</b>${days?anDelta(c.dm-c.dmPrev,null,"vs the "+days+" days before"):flat("All saved comments")}</div>`;
+  const dmKpi=c.dm===null?"":`<div class="an-kpi" tabindex="0" role="group" ${anTipAttr("Comment to DM requests",[[fmtNum(c.dm),c.dm===1?"person asked for the message":"people asked for the message"]],"From the comments saved in OmniSocial. Each person counts once per post.")}><span class="an-kl">Comment to DM requests</span><b class="an-kv">${fmtNum(c.dm)}</b>${days?anDelta(c.dm-c.dmPrev,null,"vs the "+days+" days before"):flat("All saved comments")}</div>`;
   const rate=c.rate,kpis=`<div class="an-kpis2${dmKpi&&anyStats?" five":""}">`+(anyStats?num("Followers","followers",c.fol)+num("Weekly reach","reach",c.reach)+
     card("engagement","Engagement rate",rate.cur===null?"Not logged":rate.cur+"%",rate.cur===null?flat("Needs reach and engagement"):rate.diff===null?flat(rate.logged?"First record, nothing to compare yet":"No new record in this period"):anDelta(rate.diff,null,ago(c.reach),"points"),"",anTipAttr("Engagement rate",rate.cur===null?[]:[[rate.cur+"%","of the people reached"]],"Likes and comments divided by reach, from the latest records."))+postKpi+dmKpi:postKpi+dmKpi+start)+"</div>";
   /* ---- Main chart ---- */
@@ -6117,7 +6160,7 @@ function addBio(){
 function addBioLink(name,url){
   const clean=safeBioUrl(url);
   if(!clean||clean.length>500){toast("Add a valid web address first");return false;}
-  if(bio.some(b=>safeBioUrl(b.url)===clean)){toast("This link is already in your bio links");return false;}
+  if(bio.some(b=>bioKey(b.url)===bioKey(clean))){toast("This link is already in your bio links");return false;}
   if(bio.length>=5000){toast("Links are at the 5,000 limit. Delete some older links first.");return false;}
   bio.push({name:String(name||"Link").slice(0,120),url:clean,sort:bio.reduce((m,b)=>Math.max(m,+b.sort||0),-1)+1});
   if(!store.set("sm-bio",bio)){bio.pop();return false;}
@@ -6376,7 +6419,7 @@ function copyBioOnline(){const u=bioOnlineUrl();if(u)copyText(u,"Address copied"
 /* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz","sm-profile-name","sm-signatures","sm-queue-sort","sm-bulk-text",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-media-files","sm-wa-local-threads",
-  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates"];
+  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-ideas","sm-whatsapp"];
 const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
 const restoreObserved=new Map();
 function recordBackupBaseline(key,raw){
@@ -6414,14 +6457,14 @@ function validateBackupPreferences(extra){
   const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
   const badKeys=new Set(["__proto__","constructor","prototype"]);
   const badUrl=/^\s*(?:javascript|vbscript|file):|^\s*data:\s*(?!image\/(?:png|jpeg|webp|gif);base64,)/i;
-  const urlKeys=new Set(["url","src","thumbSrc","media","formAction","href","website","link","avatar"]);
+  const urlKeys=new Set(["url","src","thumbSrc","media","formAction","href","website","link","avatar","photo"]);
   const strip=(t,max)=>String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").slice(0,max);
   const clean=(val,depth,hint)=>{
     if(depth>8)return undefined;
     if(val===null||typeof val==="boolean")return val;
     if(typeof val==="number")return Number.isFinite(val)?val:0;
     if(typeof val==="string"){
-      const big=["customHtml","customCss","customJs","thumbSrc","src"].includes(hint);
+      const big=["customHtml","customCss","customJs","thumbSrc","src","photo"].includes(hint);
       const text=strip(val,big?120000:8000);
       return urlKeys.has(hint)&&badUrl.test(text)?"":text;}
     if(Array.isArray(val)){const out=[];
@@ -6450,10 +6493,12 @@ function validateBackupPreferences(extra){
         next.ab=ab;}
       return next;});
     return proj;}).filter(Boolean);
-  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":30,"sm-signatures":30,"sm-outreach-opt-outs":5000};
-  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-prefs":32,"sm-notif-state":500,"sm-outreach-templates":8};
+  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":30,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500};
+  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-prefs":32,"sm-notif-state":500,"sm-outreach-templates":8,"sm-whatsapp":8};
   const out={};
-  for(const [k,value] of Object.entries(isObj(extra)?extra:{})){
+  for(const [k,saved] of Object.entries(isObj(extra)?extra:{})){
+    /* older lists of brands to leave alone hold plain names */
+    const value=k==="sm-outreach-opt-outs"&&Array.isArray(saved)?saved.map(x=>typeof x==="string"?{brand:x}:x):saved;
     if(Object.hasOwn(listCaps,k)){
       if(!Array.isArray(value)||value.length>listCaps[k]||!value.every(isObj))continue;
       out[k]=k==="sm-sites"?cleanSites(value):value.map(item=>clean(item,1,"")).filter(isObj);
@@ -6541,7 +6586,7 @@ function importData(input){
     if(d.extra&&typeof d.extra==="object"&&!Array.isArray(d.extra)){
       const okAcc=c=>c&&typeof c.name==="string"&&typeof c.user==="string"&&hasVisible(c.name)&&c.user.trim()&&!invisibleHandle(c.user) /* Cycle 31 (775) */&&charCount(c.name)<=120&&charCount(c.user)<=120&&!hasBadChars(c.name)&&!hasBadChars(c.user)&&!linkLikeAccount(c.user)&&!badHandleShape(c.user)&&!/^@+$/.test(c.user.trim()); /* Cycle 28 (728) */
       const okExtra={"sm-custom-accounts":v=>Array.isArray(v)&&v.length<=100&&v.every(okAcc),
-        "sm-accounts-list":v=>Array.isArray(v)&&v.length>=1&&v.length<=100&&v.every(okAcc), /* Cycle 29 (742) */
+        "sm-accounts-list":v=>Array.isArray(v)&&v.length<=100&&v.every(okAcc), /* Cycle 29 (742) */
         /* Cycle 29 (751): override asal mein {name,user} hota hai,
            purani jaanch string maang kar sab rok deti thi. */
         "sm-account-overrides":v=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length<=100&&Object.entries(v).every(([k,val])=>/^\d+$/.test(k)&&val&&typeof val==="object"&&typeof val.name==="string"&&typeof val.user==="string"&&hasVisible(val.name)&&!invisibleHandle(val.user)&&charCount(val.name)<=120&&charCount(val.user)<=120&&!!val.user.trim() /* Cycle 31 (775) */&&!hasBadChars(val.name)&&!hasBadChars(val.user)),
@@ -6629,7 +6674,7 @@ const pvInfo=plat=>PLATFORM_DEFS.find(p=>p.name===plat)||PLATFORM_DEFS[0];
 const pvTags=t=>esc(t).replace(/(^|[^\p{L}\p{N}_\/:.;#])(#(?=[\p{L}\p{N}_]*[\p{L}_])[\p{L}\p{N}_]+)/gu,'$1<span class="pv-tag">$2</span>'); /* Cycle 35 (856): URL/email wala # aur #123 hashtag nahi, lookbehind bhi nahi (purana Safari) */
 function pvSpecific(plat,text){
   const first=(text||"").split("\n")[0]||"";
-  const map={"YouTube":"<b>Title:</b> "+esc(sliceChars(first,100)||"first line will be the title") /* Cycle 32 (798) */+"<br>Use a 1280x720 thumbnail and keep the title within 100 characters.",
+  const map={"YouTube":"<b>Title:</b> type it on YouTube, up to "+YOUTUBE_TITLE_LIMIT+" characters."+(hasVisible(first)?charCount(first)>YOUTUBE_TITLE_LIMIT?" Your first line has "+charCount(first)+", so shorten it if you use it.":" Your first line fits: "+esc(first):"")+"<br>Use a 1280x720 thumbnail.",
     "Pinterest":"<b>Board:</b> choose the board for this pin on Pinterest.<br>A 1000x1500 (2:3) photo works best.",
     "Reddit":"<b>Subreddit:</b> choose the community for this post on Reddit; each community has its own rules.",
     "Instagram":"<b>Photo/Reel:</b> 1080x1350 photo, 1080x1920 reel. Use the first comment for hashtags.",
@@ -6977,11 +7022,10 @@ async function useMediaInComposer(url){
   openSection("composer");renderPreview();saveComposerDraft();
   toast("Media link added to the composer");
 }
-const csvCell=v=>{let t=String(v??"");if(/^'?\s*[=+\-@|＝＋－＠]/.test(t)||/^'?[\t\r]/.test(t))t="'"+t; /* Cycle 36 (893): | se shuru value bhi spreadsheet formula nahi banti */ /* Cycle 32 (815) */ /* Cycle 17 (457) */
+const csvCell=v=>{let t=String(v??"");if(/^[\s']*[=+\-@|＝＋－＠]/.test(t)||/^'*[\t\r]/.test(t))t="'"+t; /* Cycle 36 (893): | se shuru value bhi spreadsheet formula nahi banti */ /* Cycle 32 (815) */ /* Cycle 17 (457) */
   return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
-/* Takes off the ' that csvCell put before a cell that looks like a formula. */
-const csvUnguard=v=>(/^'\s*[=+\-@|＝＋－＠]/.test(v)||/^''\s*[=+\-@|＝＋－＠]/.test(v) /* Cycle 36 (893) */
-  ||/^'\s+'[=+\-@|]/.test(v)||/^'[\t\r]/.test(v))?v.slice(1):v; /* Cycle 26 (683) + Cycle 34 (854) */
+/* Takes off the ' that csvCell put before a cell that looks like a formula. The two patterns belong together: every export must come back unchanged. */
+const csvUnguard=v=>/^'[\s']*[=+\-@|＝＋－＠]/.test(v)||/^'+[\t\r]/.test(v)?v.slice(1):v; /* Cycle 26 (683) + Cycle 34 (854) + Cycle 36 (893) */
 function downloadText(name,text,type,plain){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([(plain?"":"\uFEFF")+text],{type:type||"text/csv;charset=utf-8"})); /* Cycle 35 (867) */
@@ -7058,6 +7102,7 @@ function parseCSV(text){
 let csvPlan=null,csvDone=null,csvError="";
 const CSV_ALIASES={caption:"text",post_text:"text",content:"text",message:"text",platform_name:"platform",channel:"platform",network:"platform",account_handle:"account",account_name:"account",handle:"account",username:"account",first_comment:"comment",media_link:"media",media_url:"media",image_url:"media",video_url:"media",image:"media",photo_url:"media",posttype:"post_type",type:"post_type",time_zone:"timezone",tz:"timezone",from:"from_account",sender_account:"from_account",website:"website_issue",issue:"website_issue",next:"next_action",reach:"result_reach",saves:"result_saves",clicks:"result_clicks",scheduled_date:"date",schedule_date:"date",publish_date:"date",post_date:"date",scheduled_time:"time",publish_time:"time",brand_name:"brand",company:"brand",dm_date:"date",sent_date:"date",caption_text:"text",post_caption:"text",social_platform:"platform",social_network:"platform",account_username:"account",profile_handle:"account",brand_handle:"brand",scheduled_at:"date",publish_at:"date"}; /* Cycle 40 (970) */ /* Cycle 39 (952): doosray tools walay header bhi chaltay hain */
 const csvShort=v=>'"'+(charCount(v)>40?sliceChars(v,40)+"…":v)+'"';
+const csvPostKey=p=>[p.platform,p.text,p.date||"",p.time||"",String(p.account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase()].join("\n");
 /* One post line. Returns {item,note} when it can be added, or {why} in plain words. */
 function readPostLine(get,getRaw,seen,line){
   const notes=[],plain=n=>{const v=getRaw(n);if(!hasBadChars(v))return v;notes.push("Hidden marks were removed from the "+(n==="text"?"text":"first comment"));return _clean(v);};
@@ -7073,7 +7118,7 @@ function readPostLine(get,getRaw,seen,line){
   const handle=normHandle40(get("account")); /* Cycle 40 (957) */
   if(get("account")&&(invisibleHandle(get("account"))||charCount(handle)>120||linkLikeAccount(handle)||badHandleShape(handle)||/^@+$/.test(handle)))return{why:"The account "+csvShort(get("account"))+" cannot be used. Write a name, such as @yourname."}; /* Cycle 20 (535) + Cycle 26 (672) + Cycle 28 (724) */
   const account=handle||defaultAccountFor(plat);
-  const key=[plat,text,date,time,account.replace(/^@+/,"").normalize("NFC").toLowerCase()].join("\n"); /* Cycle 30 (756) */
+  const key=csvPostKey({platform:plat,text,date,time,account}); /* Cycle 30 (756) */
   if(seen.has(key))return{why:seen.get(key)?"This is the same post as line "+seen.get(key)+".":"You already have this post."};
   const media=safeUrl(get("media"));
   if(get("media")&&(!media||media.length>500))return{why:"The photo or video link is not a complete web address."}; /* Cycle 22 (573) + Cycle 28 (725) */
@@ -7170,7 +7215,7 @@ function planCSV(text,kind,file){
   if(missing.length)return{error:(isPosts?head.includes("brand"):head.includes("text")&&head.includes("platform"))?"This looks like a file with "+(isPosts?"brands. Use Import brands":"posts. Use Import posts")+" for it."
     :"The column "+missing.join(" and ")+" is missing. This file has: "+head.filter(Boolean).slice(0,8).join(", ")+". Download the example to see the names."};
   const seen=new Map();
-  if(isPosts)posts.forEach(x=>seen.set([x.platform,x.text,x.date||"",x.time||"",String(x.account||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase()].join("\n"),0));
+  if(isPosts)posts.forEach(x=>seen.set(csvPostKey(x),0));
   else outreach.forEach(o=>seen.set(normSearch(o.brand),0));
   let room=5000-(isPosts?posts:outreach).length; /* Cycle 31 (777) */
   const lines=rows.slice(1).map(r=>{
@@ -7199,11 +7244,17 @@ async function importCSV(input,kind){
     const plan=got.error?got:planCSV(got.text,kind,file.name);
     if(plan.error)csvError=plan.error;else csvPlan=plan;
   }
-  renderCsvTools();const box=document.getElementById("csv-review");box.focus({preventScroll:true});box.scrollIntoView({block:"start",behavior:"instant"});
+  renderCsvTools();
+  /* Brand outreach has its own Import button. The lines to check are shown in Library, so open them there. */
+  if(!document.getElementById("s-library").classList.contains("active")){openSection("library");showLibTab("csv");}
+  const box=document.getElementById("csv-review");box.focus({preventScroll:true});box.scrollIntoView({block:"start",behavior:"instant"});
 }
 function confirmCSV(){
   const plan=csvPlan;if(!plan)return;
-  const isPosts=plan.kind==="posts",good=plan.lines.filter(l=>l.item),before=isPosts?posts.slice():outreach.slice(),ids=[];
+  const isPosts=plan.kind==="posts",before=isPosts?posts.slice():outreach.slice(),ids=[];
+  /* The list can have changed since the file was checked, also in another tab */
+  const key=x=>isPosts?csvPostKey(x):normSearch(x.brand),have=new Set(before.map(key));
+  const good=plan.lines.filter(l=>l.item&&!have.has(key(l.item))).slice(0,Math.max(0,5000-before.length));
   good.forEach(l=>{const id=uid();ids.push(id);
     if(isPosts)posts.push({id,order:nextOrder(),...l.item});else outreach.push({id,...l.item});});
   if(!store.set(isPosts?"sm-posts":"sm-outreach",isPosts?posts:outreach)){if(isPosts)posts=before;else outreach=before;return;}
@@ -7260,7 +7311,7 @@ function renderCsvTools(){
 }
 renderCsvTools();
 /* Reminders on this device. They need an open tab: nothing here runs on a server. */
-const REMIND_LINE="They arrive only while OmniSocial is open in this browser.";
+const REMIND_LINE="They show only while OmniSocial is open in this browser.";
 function remindersOn(){return "Notification" in window&&Notification.permission==="granted"&&store.get("sm-prefs",null)?.reminders!==false;}
 /* sm-prefs.quiet = {on:true,from:"22:00",to:"08:00"}, in the time of this device */
 function inQuietHours(){
@@ -7270,22 +7321,22 @@ function inQuietHours(){
 }
 function paintNotifyState(){
   const el=document.getElementById("notify-state");if(!el)return;
-  el.textContent=!("Notification" in window)?"This browser does not support reminders. The bell still lists everything."
-    :Notification.permission==="denied"?"Reminders are blocked. Allow notifications for this site in your browser settings."
-    :remindersOn()?"Reminders are on. "+REMIND_LINE:"Reminders are off. "+REMIND_LINE;
+  el.textContent=!("Notification" in window)?"This browser does not support alerts. The bell still lists everything."
+    :Notification.permission==="denied"?"Alerts are blocked. Allow notifications for this site in your browser settings."
+    :remindersOn()?"Alerts are on. "+REMIND_LINE:"Alerts are off. "+REMIND_LINE;
 }
 /* Only ever called from a click: Settings, or the row at the top of the bell. */
 async function enableNotifications(){
-  if(!("Notification" in window)){paintNotifyState();return toast("This browser does not support reminders");}
+  if(!("Notification" in window)){paintNotifyState();return toast("This browser does not support alerts");}
   const perm=await Notification.requestPermission();
   if(perm==="granted"){
     const prefs=store.get("sm-prefs",null)||{};
     if(prefs.reminders===false&&!store.set("sm-prefs",{...prefs,reminders:true}))return;
     patchNotifState({on:null});await checkNotifications(); /* what is already waiting is in the bell, it does not all arrive at once */
-    showReminder("Reminders are on",REMIND_LINE,"on");
+    showReminder("Alerts are on",REMIND_LINE,"on");
   }
   paintNotifyState();renderNotif();window.OmniSettings?.refresh();
-  toast(perm==="granted"?"Reminders are on":perm==="denied"?"Reminders are blocked. Allow notifications for this site in your browser settings.":"Reminders stay off");
+  toast(perm==="granted"?"Alerts are on":perm==="denied"?"Alerts are blocked. Allow notifications for this site in your browser settings.":"Alerts stay off");
 }
 function showReminder(title,body,id){
   const opt={body,tag:"omni-"+id,icon:"icon-192.png",data:{alert:id}};
@@ -7636,7 +7687,8 @@ function manualInboxBlock(){
   try{
     const saved=JSON.parse(localStorage.getItem("sm-backend")||"null");
     if(!backend.token&&!saved?.token)return "";
-    if(!backend.token||saved?.token!==backend.token||saved.url!==backend.url||saved.email!==backend.email)return "session";
+    /* After a reload the saved login has no token, it lives in this tab only. So it is compared only when there is one. */
+    if(!backend.token||(saved?.token&&saved.token!==backend.token)||saved?.url!==backend.url||saved.email!==backend.email)return "session";
     const owner=localStorage.getItem("sm-local-owner")||"";
     if(owner===backend.url+"|"+backend.email)return "";
     const records=localStorage.getItem("sm-inbox");
@@ -8223,6 +8275,7 @@ window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId
     addDet.classList.add("inbox-log-drawer");
     addDet.addEventListener("toggle",()=>["in-log-toggle","cm-log-toggle"].forEach(id=>{const b=document.getElementById(id);
       if(b)b.setAttribute("aria-expanded",String(addDet.open&&!!b.closest(".section")?.contains(addDet)));}));
+    addDet.querySelector('#in-kind option[value="comment"]').textContent="Comment";
     const add=addDet.querySelector('[data-act="addInbox"]');
     if(add&&!document.getElementById("in-post")){
       add.insertAdjacentHTML("beforebegin",'<div class="grow160" id="in-post-wrap" hidden><label class="flabel" for="in-post">Post</label><select id="in-post"></select><input id="in-post-other" autocomplete="off" maxlength="120" aria-label="First words of the post" placeholder="First words of the post" hidden></div>'
@@ -8577,7 +8630,9 @@ function cmdData(){
   document.querySelectorAll("#nav button[data-s]:not([hidden])").forEach(b=>{
     const ic=b.querySelector("svg"),label=(b.getAttribute("title")||b.textContent).trim();
     if(label)items.push({label,group:"Go to",icon:ic?ic.outerHTML:"",run:()=>b.click()});});
-  (window.OmniSettings?.tabs||[]).forEach(t=>items.push({label:t.label,sub:t.desc,group:"Settings",icon:CMD_BOLT,run:()=>openSection("settings/"+t.id)}));
+  /* Settings come from the page itself, so a new setting is found without a second list. */
+  const near=h=>{let out="";for(let n=h&&h.nextElementSibling,k=0;n&&!/^H[23]$/.test(n.tagName)&&k<6;n=n.nextElementSibling,k++)out+=" "+n.textContent.slice(0,240);return out;};
+  (window.OmniSettings?.tabs||[]).forEach(t=>items.push({label:t.label,sub:t.desc,words:near(document.querySelector("#st-panel-"+t.id+" h2")),group:"Settings",icon:CMD_BOLT,run:()=>openSection("settings/"+t.id)}));
   const act=(label,words,run)=>items.push({label,words,group:"Actions",icon:CMD_BOLT,run}),go=g=>()=>window.OmniAnswers?.open(g);
   act("Write a new post","create compose caption draft",()=>{openSection("composer");document.getElementById("p-text").focus();});
   act("Apply suggested time","best time schedule",()=>{openSection("composer");bestTime();});
@@ -8611,10 +8666,8 @@ function cmdData(){
   bio.forEach(b=>lib(b.name,"Link in bio",b.url,"bio",b.name));mediaLinks.forEach(m=>lib(m.name,"Media link",m.url,"media",m.name));
   customItems.forEach(c=>lib(c.name,c.kind==="prompt"?"Prompt":"Hashtag set",text(c.content||c.text,300),"sets",c.name));
   TAGSETS.forEach(t=>lib(t[0],"Hashtag set",t[1],"sets",t[0]));PROMPTS.forEach(t=>lib(t[0],"Prompt",t[1],"sets",t[0]));
-  /* Settings come from the page itself, so a new setting is found without a second list. */
-  const secs=[...document.querySelectorAll("#s-settings h2,#s-settings h3")].filter(h=>!h.classList.contains("pagetitle")&&!h.closest("article")&&h.textContent.trim());
-  secs.forEach(h=>{let near="";for(let n=h.nextElementSibling,k=0;n&&!/^H[23]$/.test(n.tagName)&&k<6;n=n.nextElementSibling,k++)near+=" "+n.textContent.slice(0,240);
-    items.push({label:h.textContent.trim(),sub:"Settings",words:near,group:"Settings",icon:CMD_BOLT,run:()=>openSettingAt(h)});});
+  [...document.querySelectorAll("#s-settings h3")].filter(h=>!h.closest("article")&&h.textContent.trim()).forEach(h=>
+    items.push({label:h.textContent.trim(),sub:"Settings",words:near(h),group:"Settings",icon:CMD_BOLT,run:()=>openSettingAt(h)}));
   (window.OmniAnswers?.helpTopics?.()||[]).forEach(t=>items.push({label:t.title,sub:"How to",words:t.words,group:"Help",icon:CMD_BOLT,run:()=>{openSection("assistant");sendChat("How do I "+t.title[0].toLowerCase()+t.title.slice(1)+"?");}}));
   /* Cycle 36 (890): folded text aik dafa banta hai, har keystroke
      par 5,000 label dobara fold nahi hotay */
@@ -8622,10 +8675,7 @@ function cmdData(){
   return items;
 }
 function openSettingAt(h){
-  openSection("settings");
-  /* The settings page shows one group at a time: press the button of the group this title belongs to. */
-  const all=[...document.querySelectorAll("#s-settings h2[id]")].filter(x=>x===h||(x.compareDocumentPosition(h)&4)),anchor=h.id||(all.length?all[all.length-1].id:"");
-  if(anchor)document.querySelector('#s-settings .set-jump [data-args*="'+CSS.escape(anchor)+'"]')?.click();
+  openSection("settings/"+(h.closest("[data-set]")?.dataset.set||"")); /* one group is open at a time */
   setTimeout(()=>{h.scrollIntoView({block:"start",behavior:"instant"});h.classList.add("as-flash");setTimeout(()=>h.classList.remove("as-flash"),1600);},80);
 }
 /* True when two words differ by one small slip: a wrong, missing, extra or swapped letter (two slips in a long word). */
@@ -8780,7 +8830,7 @@ function notifItems(){
   const starter=store.get("sm-demo",null)?.ids||{},own=(list,k)=>{const m=new Set(starter[k]||[]);return list.some(x=>!m.has(String(x.id)));};
   if(last?daysSince(last)>=7:own(posts,"sm-posts")||own(inbox,"sm-inbox")||own(outreach,"sm-outreach")){
     const sub=last?"The last one was "+plural(daysSince(last),"day ago","days ago"):"Nothing has been backed up yet";
-    add(needs,{id:"backup-"+(last||"never")+"-"+today.slice(0,7),kind:"backup",icon:"Backup",rank:6,t:0,title:"Back up your data",sub,when:"Settings, Data backup",tag:"Backup",cls:"info",go:"backup",remind:{at:nine,title:"Back up your data",body:sub+"."}});}
+    add(needs,{id:"backup-"+(last||"never")+"-"+today.slice(0,7),kind:"backup",icon:"Backup",rank:6,t:0,title:"Back up your data",sub,when:"Settings, Backup",tag:"Backup",cls:"info",go:"backup",remind:{at:nine,title:"Back up your data",body:sub+"."}});}
   /* Messages and comments stay here until they are answered or marked done. New in the inbox is unread here. */
   inbox.forEach(x=>{if(x.reply||x.status!=="new"&&x.status!=="read")return;
     const cm=x.kind==="comment",who=x.sender||x.platform,title=who+(cm?" commented":" sent a message");
@@ -8857,7 +8907,7 @@ function openNotif(n){
     contacts(){openSection("contacts");window.OmniContacts?.openContact(n.ref);},
     account(){const [plat,handle]=n.ref.split("|"),i=PLATFORMS.findIndex(p=>basePlatform(p.name)===plat&&normHandle(p.user)===normHandle(handle));
       openSection(i<0?"connect":"accounts");if(i>=0)openAccountPop(i);},
-    backup(){openSection("settings");showFound(document.getElementById("backup-anchor"));},
+    backup(){openSection("settings/backup");showFound(document.getElementById("backup-anchor"));},
     whatsapp(){openSection("whatsapp");window.OmniWhatsAppHub?.show("chats");let tries=0;
       const open=()=>{if(window.OmniWhatsAppInbox?.openThread?.(n.ref,n.draft||""))return;
         if(++tries<15)return void setTimeout(open,150);if(n.draft!==undefined)window.OmniWhatsAppHub?.show("tools");gone();};open();},
@@ -8895,9 +8945,9 @@ function renderNotif(){
   else if(act&&act.closest&&act.closest("#notif-panel")&&act.hidden)panel.focus();
   const ask="Notification" in window&&Notification.permission==="default"&&needs.length&&!notifState().ask;
   document.getElementById("notif-foot").innerHTML=
-    (ask?`<div class="nt-ask"><p><b>Get a reminder when something is due?</b> ${REMIND_LINE}</p><div><button type="button" class="btn small" data-nt="ask">Turn on reminders</button><button type="button" class="plain small" data-nt="noask">Not now</button></div></div>`:"")
+    (ask?`<div class="nt-ask"><p><b>Show an alert when something is due?</b> ${REMIND_LINE}</p><div><button type="button" class="btn small" data-nt="ask">Turn on alerts</button><button type="button" class="plain small" data-nt="noask">Not now</button></div></div>`:"")
     +(away.length?`<div class="nt-line"><span>${plural(away.length,"item","items")} snoozed</span><button type="button" class="plain small" data-nt="wake">Show now</button></div>`:"")
-    +`<div class="nt-line"><span>${remindersOn()?"Reminders are on while OmniSocial is open":""}</span><button type="button" class="plain small" data-nt="go" data-go="inbox">Open Messages</button><button type="button" class="plain small" data-nt="prefs">Settings</button></div>`;
+    +`<div class="nt-line"><span>${remindersOn()?"Alerts are on while OmniSocial is open":""}</span><button type="button" class="plain small" data-nt="go" data-go="inbox">Open Messages</button><button type="button" class="plain small" data-nt="prefs">Settings</button></div>`;
 }
 function openNotifPanel(){const panel=document.getElementById("notif-panel");if(!panel)return;
   panel.hidden=false;notifOpenRow="";notifShown={};renderNotif();document.getElementById("notif-list").scrollTop=0;
@@ -8933,7 +8983,7 @@ function closeNotif(back){const panel=document.getElementById("notif-panel");if(
     if(what==="wake"){const st=notifState();patchNotifState(Object.fromEntries(Object.entries(st).filter(([,v])=>v.snooze).map(([id,v])=>[id,{snooze:0}])));notifChanged();return (panel.querySelector(".notif-item")||panel).focus();}
     if(what==="ask")return enableNotifications();
     if(what==="noask"){patchNotifState({ask:{hide:1}});return renderNotif();}
-    if(what==="prefs"){closeNotif();openSection("settings");return showFound(document.getElementById("notifications-anchor"));}
+    if(what==="prefs"){closeNotif();openSection("settings/notifications");return showFound(document.getElementById("notifications-anchor"));}
     if(what==="go"){closeNotif();openSection(el.dataset.go);}
   };
   panel.addEventListener("click",e=>{const b=e.target.closest("[data-nt]");if(b)act(b.dataset.nt,b);});
@@ -9170,7 +9220,7 @@ document.addEventListener("keydown",e=>{
 });
 /* Cycle 7 (142): share link khulay to sirf wahi post dikhti hai.
    Backend address link mein hai, koi login/token nahi bheja jata. */
-let shareCtx=null;
+let shareCtx=null,shareLoadSeq=0;
 async function openShareView(){
   const q=new URLSearchParams(location.search);
   const token=q.get("share"),be=(q.get("be")||"").replace(/\/+$/,"");
@@ -9181,10 +9231,11 @@ async function openShareView(){
   if(parsed.username||parsed.password||parsed.search||parsed.hash)return;
   if(parsed.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(parsed.hostname))return;
   shareCtx={token:token,be:be};
-  const dlg=document.getElementById("share-dialog");
+  const dlg=document.getElementById("share-dialog"),seq=++shareLoadSeq;
   try{
     const res=await fetch(be+"/api/share/"+encodeURIComponent(token));
     const d=await res.json().catch(()=>({}));
+    if(seq!==shareLoadSeq)return; /* a newer load is on its way, an old answer must not replace it */
     if(!res.ok)throw new Error(d.error||"This link is not working");
     const p=d.post||{};
     document.getElementById("share-body").innerHTML=
@@ -9200,6 +9251,7 @@ async function openShareView(){
       +(c.body?`<div class="text">${esc(c.body)}</div>`:"")+`</div></div>`).join("");
     if(!dlg.open)dlg.showModal();
   }catch(e){
+    if(seq!==shareLoadSeq)return;
     document.getElementById("share-body").innerHTML='<div class="empty"><b>This link no longer works.</b> '+esc(e.message)+'</div>';
     if(!dlg.open)dlg.showModal();
   }
@@ -9873,7 +9925,7 @@ async function applyTryIt(){
           color:/^#[0-9a-f]{6}$/i.test(c.color||"")?c.color:"#888"}))
         .filter(c=>{const k=basePlatform(c.name)+"|"+normHandle(c.user);
           if(seenAcc.has(k))return false;seenAcc.add(k);return true;});
-      if(cleanList.length)PLATFORMS.splice(0,PLATFORMS.length,...cleanList); /* khali/kharab list asal accounts nahi urati */
+      if(cleanList.length||!savedList.length)PLATFORMS.splice(0,PLATFORMS.length,...cleanList); /* a damaged list never removes the accounts, an emptied one does */
     }}catch(e){}
   const persistAccounts=()=>store.set("sm-accounts-list",
     PLATFORMS.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"})));
@@ -9889,13 +9941,14 @@ async function applyTryIt(){
     if(PLATFORMS.some((x,j)=>j!==i&&basePlatform(x.name)===platName&&normHandle(x.user)===normHandle(user))
       ||connections.some(c=>c.platform===platName&&normHandle(c.handle)===normHandle(user)&&normHandle(c.handle)!==normHandle(p.user)))return "This account is already in the list.";
     const prev={name:p.name,user:p.user,url:p.url},oldKey=connKey(platName,p.user),newKey=connKey(platName,user),was=!!connected[oldKey],oldNote=notes[i];
+    const back=renameAccountUses(platName,p.user,user);if(!back)return "This could not be saved. The previous details are back.";
     /* The platform stays in front of the name, because connecting and publishing read it from there. */
     p.name=!name||name===platName?platName:name.startsWith(platName+" — ")?name:platName+" — "+name;p.user=user;
     if(normHandle(prev.user)!==normHandle(user)||!prev.url)p.url=profileUrl({name:p.name,user,url:""})||"";
     if(was&&oldKey!==newKey){delete connected[oldKey];connected[newKey]=true;}
     if(note)notes[i]=note;else delete notes[i];
     if(!persistAccounts()||!store.set("sm-connected",connected)||!store.set("sm-notes",notes)){
-      Object.assign(p,prev);if(was&&oldKey!==newKey){delete connected[newKey];connected[oldKey]=true;}if(oldNote)notes[i]=oldNote;else delete notes[i];
+      back();Object.assign(p,prev);if(was&&oldKey!==newKey){delete connected[newKey];connected[oldKey]=true;}if(oldNote)notes[i]=oldNote;else delete notes[i];
       persistAccounts();store.set("sm-connected",connected);store.set("sm-notes",notes);renderAccounts();
       return "This could not be saved. The previous details are back.";}
     overrides[i]={name:p.name,user:p.user};store.set("sm-account-overrides",overrides);

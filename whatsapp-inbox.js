@@ -4046,6 +4046,8 @@
     pickImport: () => { if (localMode) pickImport(); },
     exportChats,
     purgeFiles,
+    /* for the backup with files */
+    fileStore: { all: () => inFiles("readonly", box => box.getAll()), put: rec => inFiles("readwrite", box => box.put(rec)) },
     rules: () => JSON.parse(JSON.stringify(localMode || workspaceRuleScope?.stamp ? localRules : readLocalRules().rules)),
     ruleList,
     tryRules: (text, options) => pickRule(text, options),

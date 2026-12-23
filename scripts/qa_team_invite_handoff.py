@@ -96,7 +96,7 @@ def visit(browser, base, db, width):
     act(l("#entry-invite"))
     expect(l("#team-invite-title")).to_be_focused()
     l("#team-new-ws").fill("Review Room")
-    act(p.get_by_role("button",name="Create workspace",exact=True))
+    act(p.get_by_role("button",name="Create team",exact=True))
     expect(l("#team-ws-name")).to_contain_text("Review Room")
     expect(l("#team-invite-title")).to_be_focused()
     expect(l("#online-invite-scope")).to_contain_text("link to Review Room")

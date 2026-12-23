@@ -56,7 +56,7 @@ with sync_playwright() as pw:
   owner=f'owner{w}@example.invalid'; recipient=f'recipient{w}@example.invalid'; wrong=f'wrong{w}@example.invalid'
   for email in (owner,recipient,wrong):register(email)
   c,p,acalls=make(b,w);p.goto(base+'#team');login(p,owner);expect(p.locator('#team-status')).to_contain_text('owner')
-  p.locator('#team-new-ws').fill('Secondary QA '+str(w));p.get_by_role('button',name='Create workspace').click()
+  p.locator('#team-new-ws').fill('Secondary QA '+str(w));p.get_by_role('button',name='Create team').click()
   expect(p.locator('#team-ws-name')).to_contain_text('Secondary QA')
   options=p.locator('#team-ws-select option').evaluate_all('(a)=>a.map(e=>e.value)')
   a=p.locator('#team-ws-select').input_value();other=next(x for x in options if x!=a)

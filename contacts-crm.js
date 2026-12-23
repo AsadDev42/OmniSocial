@@ -1117,7 +1117,7 @@
       if (inFunnel && !inFunnel(c)) return false;
       if (more && !more(c)) return false;
       if (!q) return true;
-      if (digits.length >= 3 && phoneDigits(c.phone).includes(digits)) return true;
+      if (digits.length >= 3 && (phoneDigits(c.phone).includes(digits) || samePhone(phoneDigits(c.phone), phoneDigits(q)))) return true;
       return [
         c.name,
         c.person,
@@ -2254,6 +2254,32 @@
     if (el) el.hidden = !Object.keys(drafts.get(selectedId) || {}).some(k => k.startsWith("crm-detail-"));
   }
 
+  // Text that is not saved yet also survives a reload of this tab, but never outlives the contacts themselves.
+  const DRAFT_KEY = "sm-crm-drafts";
+  const addFields = () => [...$("crm-add-form").querySelectorAll("input[id], textarea[id], select[id]")];
+  function keepDrafts() {
+    try {
+      const cleared = contacts.length ? localStorage.getItem(KEY) === null : !Object.keys(localStorage).some(k => /^(sm|wt)-/.test(k));
+      const typed = addFields().some(el => el.tagName !== "SELECT" && el.value);
+      if (cleared || (!drafts.size && !typed)) return sessionStorage.removeItem(DRAFT_KEY);
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+        drafts: [...drafts], selectedId, open: !$("crm-add-form").hidden,
+        add: typed ? addFields().map(el => [el.id, el.value]) : []
+      }));
+    } catch { /* Storage is blocked or full. The text stays in the fields. */ }
+  }
+  function restoreDrafts() {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
+      if (!kept) return;
+      for (const [id, own] of list(kept.drafts)) if (get(id) && own && typeof own === "object") drafts.set(id, own);
+      if (drafts.has(kept.selectedId)) selectedId = kept.selectedId;
+      const add = new Map(list(kept.add));
+      addFields().forEach(el => { if (add.has(el.id)) el.value = add.get(el.id); });
+      if (add.size && kept.open) { $("crm-add-form").hidden = false; $("crm-add-toggle").setAttribute("aria-expanded", "true"); }
+    } catch { /* Nothing to bring back. */ }
+  }
+
   // Back and Next walk the four sales stages only. Opting out is a separate, deliberate choice.
   function stepStage(c, delta) {
     const i = PIPELINE.findIndex(s => s.id === c?.stage);
@@ -2537,6 +2563,10 @@
     mergeContacts
   };
   render();
+  restoreDrafts();
+  if (drafts.size) render();
+  window.addEventListener("pagehide", keepDrafts);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) keepDrafts(); });
   // Outreach can paint before this file has loaded. Its links to contacts need one more look.
   if ($("s-outreach")?.classList?.contains("active") && typeof renderOutreach === "function") renderOutreach();
 })();

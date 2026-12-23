@@ -426,7 +426,7 @@
           : "None of these connections can read messages yet. Check account permissions below.";
     } catch (e) {
       if (resultCurrent(version, ctx)) status.textContent = e?.status === 404
-        ? "This server does not have the connected message reader yet. The Manual inbox still works separately."
+        ? "This server does not have the connected message reader yet. Messages you log yourself still work."
         : errorCopy(e, "Couldn’t check workspace connections. Try again.");
     } finally {
       if (resultCurrent(version, ctx)) { load.disabled = false; panel.removeAttribute("aria-busy"); }

@@ -28,8 +28,9 @@ test('Chunk 2 & 3 flow fixes: zero Overview growth nav-clone, single AI DM simul
   // V-16: Single unified AI DM simulator (no stacked #ai-sandbox-form)
   assert.ok(!campJs.includes('id="ai-sandbox-form"'), 'campaigns-ai.js must consolidate #ai-sandbox-form into #flow-sim-form');
   assert.ok(campJs.includes('id="flow-sim-faq"'), 'unified flow simulator includes FAQ pricing preset');
-  // V-02: No legacy prompt-based addUtm button in index.html Compose tools
-  assert.ok(!indexHtml.includes('data-act="addUtm"'), 'index.html removes legacy addUtm duplicate button');
+  // V-02: Compose has one UTM control. It is the addUtm button, because composer-media.js with the other builder is not loaded.
+  assert.equal((indexHtml.match(/data-act="addUtm"/g) || []).length, 1, 'index.html has one UTM button');
+  assert.ok(!indexHtml.includes('composer-media.js'), 'the second UTM builder is not loaded next to it');
   // V-19: Dead closeAnd* keys removed from app.js
   // The phone "More" sheet now uses closeAndCmd and closeAndTheme, so a closeAnd* helper is dead only when nothing references it.
   for (const dead of ['closeAndCmd', 'closeAndSettings', 'closeAndShortcuts', 'closeAndTheme']) {
@@ -76,9 +77,10 @@ test('Chunk 6 live createApp() mounting: all Phase 3-7 routers respond on Expres
   const swJs = read('sw.js');
   for (const mod of ['./media-studio.js', './copilot-ui.js', './i18n-rtl.js', './voice-copilot.js']) {
     assert.ok(ccJs.includes(mod), `${mod} wired in channel-connect.js PARITY_MODULES`);
-    assert.ok(swJs.includes(mod), `${mod} precached in sw.js SHELL`);
+    // The app works offline with what index.html loads. A module that is not loaded is not stored on the device either.
+    assert.equal(swJs.includes(`"${mod}"`), read('index.html').includes(mod.slice(2)), `${mod} is precached exactly when the app loads it`);
   }
-  assert.ok(swJs.includes('./vendor/voice/elevenlabs-client.js'), 'voice client precached in sw.js SHELL');
+  assert.equal(swJs.includes('./vendor/voice/elevenlabs-client.js'), read('index.html').includes('voice-copilot.js'), 'the voice client is precached only together with the voice module');
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-flow-p36-'));
   const db = openDb(path.join(tmpDir, 'test.db'));

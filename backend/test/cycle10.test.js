@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
@@ -209,19 +210,48 @@ test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('Change a team post date in Edit so it goes through the approval flow'), 'calendar drag team rok');
   assert.ok(appJs.includes('ghayab workspace ka purana filter'), 'queue filter taza');
   assert.ok(appJs.includes('edit wali post ka account list mein na ho'), 'edit account mehfooz');
-  assert.match(appJs, /if\(pendingCache\)return retrySavedComposerCache\(pendingCache\)/,
-    'confirmed server saves retry browser reconciliation without a second request');
   assert.ok(appJs.includes('mustaqbil ka ya be-had bara record'), 'analytics sanitize');
-  assert.ok(appJs.includes('Totals use each account’s latest matching record.'), 'totals ka sach wala label');
-  // The old local-clock assignment was replaced by an instant conversion.
-  // scripts/qa_posting_time_review.py checks the actual control, DST, date crossing and save.
-  assert.match(appJs, /function bestTime\(\)[\s\S]*?timeZone:tzSel/,
-    'suggested instant is formatted for the draft time zone'); // Cycle 20 (533)
+  assert.ok(appJs.includes('are the latest records logged for each account.'), 'the report says what the totals are');
   assert.ok(appJs.includes('Intl.Segmenter'), 'emoji aik character');
   assert.ok(appJs.includes('Only the sections in the backup will change; other data stays as is.'), 'import absent hisa nahi urata');
   assert.ok(fs.readFileSync(path.join(root, 'composer-media.js'), 'utf8').includes('parsed.searchParams.set("utm_source"'), 'the one Compose link builder sets query parameters before the fragment');
   assert.ok(appJs.includes('Bulk status: '), 'bulk history');
   assert.ok(appJs.includes('delete row.id'), 'sync par local id server record nahi pakarta');
+});
+
+test('Cycle10 286: a post saved on the server but not in the browser is updated by the next save, not created twice', async () => {
+  const sent = [];
+  const app = loadApp({
+    fetch: async (url, options = {}) => {
+      if (/\/api\/posts/.test(String(url))) sent.push([options.method, new URL(String(url)).pathname]);
+      const body = { id: 77, workspace_id: 5 };
+      return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body, text: async () => JSON.stringify(body) };
+    },
+  });
+  app.run('backend.url="http://localhost:8080";backend.token="t";workspaces=[{id:5,name:"Team",role:"owner"}];posts=[];window.dmOnServer=async()=>false;');
+  for (const [id, value] of Object.entries({ 'p-text': 'Team caption', 'p-platform': 'Instagram', 'p-status': 'draft', 'p-workspace': '5', 'p-account': '@brand', 'p-tz': 'Asia/Karachi', 'p-recycle': '0' })) {
+    app.el(id).value = value;
+  }
+  const write = app.storage.setItem;
+  app.storage.setItem = (k, v) => { if (k.startsWith('sm-posts')) throw new Error('storage full'); write(k, v); };
+  await app.run('addPost()');
+  assert.deepStrictEqual(sent, [['POST', '/api/posts']]);
+  assert.ok(app.toasts.some((t) => t.includes('Saving again will update this same post')), app.toasts.join(' / '));
+  app.storage.setItem = write;
+  await app.run('addPost()');
+  assert.deepStrictEqual(sent[1], ['PUT', '/api/posts/77']);
+  assert.strictEqual(sent.length, 2);
+  assert.strictEqual(app.run('posts.length'), 1);
+});
+
+test('Cycle10 289: the totals add the latest record of each account, not every record', () => {
+  const row = (id, account, date, followers) => ({ id, platform: 'Instagram', account, date, followers, reach: 0, engagement: 0, posts_count: 0 });
+  const app = loadApp({
+    now: Date.parse('2026-12-23T10:00:00Z'),
+    storage: { 'sm-stats': [row(1, '@a', '2026-12-01', 100), row(2, 'A', '2026-12-20', 150), row(3, '@b', '2026-12-10', 40)] },
+  });
+  assert.strictEqual(app.run('anContext(true).fol.cur'), 190);
+  assert.strictEqual(app.run('anContext(true).groups.length'), 2);
 });
 
 test('Cycle10 295: zinda docs ki ginati aik jaisi hai', () => {

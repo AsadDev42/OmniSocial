@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { postDueKarachi, publishPost, parsePublishResponse } = require('../src/scheduler');
@@ -251,6 +252,33 @@ test('Cycle23 610/611 MCP: accounts page SQL se, envelope sakht', async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('Cycle23 616: an account counts as connected only when the server lists it, whatever handle was typed', () => {
+  const app = loadApp();
+  const notices = [];
+  app.ctx.__notice = (n) => void notices.push(n);
+  app.run('setConnNotice=(n)=>__notice(n);connSaved([],"Instagram","@typed",()=>{});');
+  assert.match(notices[0].title, /No new connection was found/);
+  app.run('connSaved([{id:1,platform:"Instagram",handle:"@real",status:"connected"}],"Instagram","@typed",()=>{});');
+  assert.match(notices[1].title, /^@real is connected to Instagram/);
+});
+
+test('Cycle23 620: client replies that could not be loaded are said so and stay new', async () => {
+  const replies = { 1: [{ name: 'Ali', decision: 'approve', body: 'Good <b>work</b>' }], 2: null };
+  const app = loadApp({ fetch: async (url) => {
+    const id = (/share-links\/(\d+)\/comments/.exec(String(url)) || [])[1];
+    if (id && !replies[id]) throw new Error('offline');
+    const body = id ? { comments: replies[id] } : { share_links: [{ id: 1, token: 'a', text: 'First' }, { id: 2, token: 'b', text: 'Second', comments_count: 3 }] };
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body, text: async () => JSON.stringify(body) };
+  } });
+  app.run('backend.url="http://localhost:8080";backend.token="t";');
+  await app.run('loadShareLinks()');
+  const html = app.el('share-links-list').innerHTML;
+  assert.match(html, /Client approved/);
+  assert.match(html, /Good &lt;b&gt;work&lt;\/b&gt;/, 'the reply of a client is text, not HTML');
+  assert.match(html, /Client replies could not be loaded/);
+  assert.deepStrictEqual(JSON.parse(app.storage.getItem('sm-share-seen')), { 1: 1 }, 'only the loaded replies count as seen');
+});
+
 test('Cycle23 tool fixes: 612-620', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   for (const n of [612, 613, 614, 615, 616, 617, 618, 619]) {
@@ -258,9 +286,6 @@ test('Cycle23 tool fixes: 612-620', () => {
   }
   assert.ok(app.includes('safeUrl(x.url).length<=500'), 'media link had mein hai');
   assert.ok(app.includes('dataMediaOk'), 'data media jaanch hai');
-  assert.match(app,/function wireClientReviewHistory/,'review responses load from the selected disclosure');
-  assert.match(app, /beFetch\("\/api\/connections\/complete",\{method:"POST",body:JSON\.stringify\(\{connection_id:start\.connection_id,state:start\.state\}\)/,
-    'provider verification uses only the connection ID and state');
   assert.ok(!app.includes('external_account_id:handle'),
     'handle provider pehchan ban kar nahi jata');
 });

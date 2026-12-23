@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { publishPost, parsePublishResponse } = require('../src/scheduler');
@@ -275,18 +276,46 @@ test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
 
 test('Cycle24 647-650: share batch, bulk/calendar sach, CSV duplicate', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const marker of ['Cycle 24 (648)',
-    'Cycle 24 (649)', 'Cycle 24 (650)']) {
+  for (const marker of ['Cycle 24 (648)', 'Cycle 24 (649)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
-  assert.match(app,/details.addEventListener\("toggle"/,'opening review history triggers its own request');
   assert.ok(app.includes('status:date&&!bulkPast?"ready":"draft"'),
     'guzra bulk waqt draft rehta hai');
   assert.ok(app.includes('postDueMs(p)>Date.now()'),
     'calendar drag guzra waqt ready nahi karta');
-  const seenAt = app.indexOf('seenCsv.add(csvKey); /* Cycle 24 (650)');
-  const pushAt = app.indexOf('posts.push(p);', seenAt);
-  assert.ok(seenAt > 0 && seenAt < pushAt, 'CSV duplicate sahi line par lagta hai');
+});
+
+test('Cycle24 647: client replies are asked for at most 5 links at a time and the order stays', async () => {
+  let open = 0, most = 0;
+  const links = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, token: 't' + i, text: 'Post number ' + (i + 1) + '.' }));
+  const app = loadApp({ fetch: async (url) => {
+    const one = /comments/.test(String(url));
+    if (one) { open++; most = Math.max(most, open); await new Promise((resolve) => setImmediate(resolve)); open--; }
+    const body = one ? { comments: [] } : { share_links: links };
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body, text: async () => JSON.stringify(body) };
+  } });
+  app.run('backend.url="http://localhost:8080";backend.token="t";');
+  await app.run('loadShareLinks()');
+  assert.strictEqual(most, 5);
+  assert.deepStrictEqual([...app.el('share-links-list').innerHTML.matchAll(/Post number (\d+)\./g)].map((m) => +m[1]), links.map((l) => l.id));
+});
+
+test('Cycle24 650: a CSV line with a mistake does not make the corrected line below it a duplicate', () => {
+  const app = loadApp();
+  const plan = app.call('planCSV', 'text,platform,date,status\nHello,Instagram,2026-12-28,wrong\nHello,Instagram,2026-12-28,draft\nHello,Instagram,2026-12-28,draft', 'posts', 'a.csv');
+  assert.match(plan.lines[0].why, /is not a status/);
+  assert.ok(plan.lines[1].item, plan.lines[1].why);
+  assert.match(plan.lines[2].why, /same post as line 3/);
+});
+
+test('A checked CSV file is compared again when it is added, so a change in between makes no duplicate and keeps the limit', () => {
+  const app = loadApp();
+  app.run('outreach=[];posts=[];');
+  app.run('csvPlan=planCSV("brand\\n@one\\n@two","outreach","b.csv");outreach.push({id:1,brand:"@ONE",status:"todo",date:"2026-12-01",statusDates:{}});confirmCSV();');
+  assert.deepStrictEqual(app.run('outreach.map(o=>o.brand)'), ['@ONE', '@two']);
+  assert.strictEqual(app.run('csvDone.left'), 1);
+  app.run('csvPlan=planCSV("text,platform\\nA,Instagram\\nB,Instagram\\nC,Instagram","posts","a.csv");posts=Array.from({length:4999},(_,i)=>({id:-i-1,platform:"X",text:"t"+i}));confirmCSV();');
+  assert.strictEqual(app.run('posts.length'), 5000);
 });
 
 test('Cycle24 651: cache v40, mask token, docs ginati', () => {

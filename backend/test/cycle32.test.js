@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { spawn } = require('node:child_process');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
@@ -185,6 +186,27 @@ test('Cycle32 806/807/812: MCP bari line ka suffix nahi chalta, queue/list asal 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('Cycle32 798: the YouTube preview says the title is typed on YouTube and never cuts the first line without a word', () => {
+  const app = loadApp();
+  const tip = (text) => app.call('pvSpecific', 'YouTube', text);
+  assert.match(tip('My <video>\nMore'), /type it on YouTube[\s\S]*Your first line fits: My &lt;video&gt;/);
+  assert.match(tip('x'.repeat(101)), /Your first line has 101, so shorten it/);
+  assert.doesNotMatch(tip('x'.repeat(101)), /x{20}/);
+  assert.doesNotMatch(tip(''), /first line/);
+  assert.strictEqual(app.call('youtubeTitleApplies', 'YouTube', 'video'), true);
+  assert.strictEqual(app.call('youtubeTitleApplies', 'YouTube', 'post'), false);
+  assert.strictEqual(app.call('youtubeTitleIssue', 'x'.repeat(100)), '');
+  assert.match(app.call('youtubeTitleIssue', 'x'.repeat(101)), /100 characters/);
+});
+
+test('Cycle32 815: a cell that a spreadsheet could read as a formula is made harmless', () => {
+  const app = loadApp();
+  for (const value of ['=1+1', ' =1+1', "'=1+1", "''=1", '+92 300', '-5', '@brand', '|cmd', '\t=1', '\r=1', '＝1']) {
+    assert.match(app.call('csvCell', value), /^"?'/, JSON.stringify(value));
+  }
+  assert.strictEqual(app.call('csvCell', 'Tea = coffee'), 'Tea = coffee');
+});
+
 test('Cycle32 796/798/799/810/813/814/815: tool preserve, card, bulk, CSV nishaan', () => {
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   for (const marker of [
@@ -194,10 +216,6 @@ test('Cycle32 796/798/799/810/813/814/815: tool preserve, card, bulk, CSV nishaa
     'preserveText(document.getElementById("p-comment").value)',
     'const effText=effectiveVariant(p)',
     'const YOUTUBE_TITLE_LIMIT=100;',
-    'if(plat!=="YouTube"||(postType!=="video"&&postType!=="reel"))return null;',
-    'youtubeTitleStatus.setAttribute("role","status")',
-    'This preview does not set a YouTube title.',
-    "if(/^'?\\s*[=+\\-@|]/.test(t)",
   ]) assert.ok(appJs.includes(marker), marker);
   assert.ok(!appJs.includes('sliceChars(first,100)'), 'do not silently truncate a title suggestion');
   assert.ok(!appJs.includes('The first line will be used as the title.'), 'do not promise a title mapping');

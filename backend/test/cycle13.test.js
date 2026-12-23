@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { loadApp } = require('./app-sandbox');
 const { openDb } = require('../src/db');
 const { createApp } = require('../src/app');
 const { publishGuard } = require('../src/scheduler');
@@ -183,12 +184,29 @@ test('Cycle13 346/353/354/369: tool ke local id aur sanitize fix mojood hain', (
 test('Cycle13 355-361/365/371: tool ke flow fix mojood hain', () => {
   const root = path.join(__dirname, '..', '..');
   const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  for (const n of [355, 356, 357, 358, 359, 360, 361, 365, 371]) {
+  for (const n of [355, 356, 357, 358, 359, 361, 365, 371]) {
     assert.ok(appJs.includes(`Cycle 13 (${n})`), 'fix ' + n + ' mojood hai');
   }
   assert.ok(appJs.includes('Media: '), 'media link sync hota hai');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.ok(Number((sw.match(/omnisocial-v(\d+)/) || [])[1]) >= 41, 'cache naya hai');
+});
+
+test('Cycle13 360: a backup file never changes the server address or the account email', async () => {
+  const app = loadApp({ storage: { 'sm-backend': { url: 'https://mine.example', email: 'me@example.com' } } });
+  app.answer(true);
+  const backup = { version: 1, bio: [{ name: 'Portfolio', url: 'https://example.com' }],
+    settings: { theme: 'dark', backendUrl: 'https://user:secret@evil.example/?a=1#x', backendEmail: 'evil@example.com', url: 'https://evil.example', email: 'evil@example.com' },
+    extra: { 'sm-backend': { url: 'https://evil.example', email: 'evil@example.com' }, 'sm-backend-host': 'evil.example' } };
+  const text = JSON.stringify(backup);
+  app.ctx.__input = { files: [{ name: 'backup.json', size: text.length, text: async () => text }], value: 'x' };
+  app.run('importData(__input)');
+  for (let i = 0; i < 50 && !app.toasts.length; i++) await new Promise((resolve) => setImmediate(resolve));
+  assert.match(app.toasts.join(' '), /Data imported/);
+  assert.strictEqual(app.run('bio[0].name'), 'Portfolio');
+  assert.deepStrictEqual(app.run('({url:backend.url,email:backend.email})'), { url: 'https://mine.example', email: 'me@example.com' });
+  assert.deepStrictEqual(JSON.parse(app.storage.getItem('sm-backend')), { url: 'https://mine.example', email: 'me@example.com' });
+  assert.strictEqual(app.storage.getItem('sm-backend-host'), null);
 });
 
 test('Cycle13 366/370: website copy sach hai, MCP pehchan saaf hai', () => {

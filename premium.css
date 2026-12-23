@@ -181,7 +181,7 @@ dialog.acc-pop .acc-pick .acc-badge{inset:auto}
 @media(max-width:760px){
   .section:not(#s-dashboard) .pagehead{gap:12px}
   .section:not(#s-dashboard) .inbox-head-actions{width:100%}
-  .section:not(#s-dashboard) .inbox-head-actions>*{flex:1 1 0}
+  .section:not(#s-dashboard) .inbox-head-actions>*{flex:1 1 auto}
   .section:not(#s-dashboard) .row-end:has(>button)>div{flex-basis:100%}
   .section:not(#s-dashboard) .row-end>button{flex:1 1 40%}
   .section:not(#s-dashboard) .an-range>.chipbtn{flex:1 1 20%}

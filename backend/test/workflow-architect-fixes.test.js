@@ -547,6 +547,28 @@ test('WF-D1: sites-funnels version restore handles object snapshots and legacy a
   assert.equal(roundTrip.arr.length, 1);
 });
 
+test('A client link loads only from a safe address, and an old answer never replaces a newer one', async () => {
+  const { loadApp } = require('./app-sandbox');
+  const reply = (body) => ({ ok: true, status: 200, json: async () => body });
+  const asked = [];
+  for (const be of ['http://evil.example', 'https://a:b@api.example', 'https://api.example?x=1', 'javascript:alert(1)']) {
+    loadApp({ search: '?share=tok&be=' + encodeURIComponent(be), fetch: async (url) => { asked.push(String(url)); return reply({}); } });
+  }
+  assert.deepEqual(asked.filter((url) => url.includes('/api/share/')), []);
+
+  const waiting = [];
+  const app = loadApp({ search: '?share=tok&be=' + encodeURIComponent('https://api.example'),
+    fetch: (url) => (String(url).includes('/api/share/') ? new Promise((resolve) => waiting.push(resolve)) : Promise.reject(new Error('offline'))) });
+  const second = app.run('openShareView()');
+  assert.equal(waiting.length, 2);
+  waiting[1](reply({ post: { platform: 'Instagram', text: 'New <i>text</i>' } }));
+  await second;
+  waiting[0](reply({ post: { platform: 'Instagram', text: 'Old text' } }));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(app.el('share-body').innerHTML, /New &lt;i&gt;text&lt;\/i&gt;/);
+  assert.doesNotMatch(app.el('share-body').innerHTML, /Old text/);
+});
+
 test('WF-D2: frontend modules enforce storage integrity, baseline sync, and SPA safety guards', () => {
   const appJs = fs.readFileSync(path.join(REPO_ROOT, 'app.js'), 'utf8');
   const waJs = fs.readFileSync(path.join(REPO_ROOT, 'whatsapp-inbox.js'), 'utf8');
