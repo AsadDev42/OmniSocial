@@ -911,7 +911,9 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     }
     if (!Array.isArray(history) || history.length > 30
         || history.some((h) => !h || typeof h !== 'object' || Array.isArray(h)
-          || Object.keys(h).some((k) => !['at', 'what'].includes(k))
+          || Object.keys(h).some((k) => !['at', 'what'].includes(k)
+            // "Return to review" stores its own id here, so a post sent back can still be edited
+            && !(k === 'revision' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(h.revision)))
           || h.at === undefined || h.what === undefined || !hasVisible(h.what) // Cycle 30 (763): khali history entry nahi
           // Cycle 25 (668): history ki tareekh asal ho, mustaqbil ki na ho
           || (h.at !== undefined && (typeof h.at !== 'string'

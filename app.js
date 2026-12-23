@@ -578,8 +578,8 @@ function setOutreachStop(brand,on,fromContacts){
   const key=outStopKey(brand),rows=outStopRows(),had=rows.some(x=>outStopKey(x.brand)===key);
   if(had!==!!on){
     const next=rows.filter(x=>outStopKey(x.brand)!==key);if(on)next.push({brand:String(brand),date:karachiDate(),...(typeof fromContacts==="string"?{contact:fromContacts}:{})});
-    if(!store.set("sm-outreach-opt-outs",next.slice(-2000)))return false;
-    outStopsChanged();}
+    if(!store.set("sm-outreach-opt-outs",next.slice(-5000)))return false; /* as many as the server keeps */
+    outStopsChanged();window.OmniOutreachStops?.changed(brand,!!on);}
   if(!fromContacts)window.OmniContacts?.outreachOptOut?.(brand,!!on);
   return true;
 }
@@ -1082,7 +1082,8 @@ document.getElementById("nav").addEventListener("click",e=>{
   if(b.dataset.s==="connect")loadConnections();
   if(b.dataset.s==="analytics")void quietResults();
   if(b.dataset.s==="team")loadTeam();
-  if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();}
+  if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();mergeTeamPosts();}
+  if(b.dataset.s==="outreach")window.OmniOutreachStops?.sync();
   if(b.dataset.s==="composer")renderComposerWorkspace();
   syncBottom(b.dataset.s);enterPage(b,e.isTrusted);
   offerNextStep();
@@ -1204,6 +1205,7 @@ function postHTML(p,selectable,inQueue){
     <div class="meta">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${inQueue&&p.date?esc(whenText(p)):esc(p.date||"no date set")+(p.time?" "+esc(clockText(p.time)):"")}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${OmniPostParts.media(p)}${OmniPostParts.badges(p)}
+    ${inQueue?(window.OmniTeamApproval?.note(p)||"")+(window.OmniDeliveryCheck?.note(p)||""):""}
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
     ${p.assignee&&memberName(p.assignee)?`<div class="desc mt2">Assigned to ${esc(memberName(p.assignee))}</div>`:""}
@@ -1212,7 +1214,8 @@ function postHTML(p,selectable,inQueue){
     ${safeUrl(p.live_url)?`<div class="meta mt2">Live post: <a href="${esc(safeUrl(p.live_url))}" target="_blank" rel="noopener noreferrer">${esc(sliceChars(safeUrl(p.live_url).replace(/^https?:\/\/(www\.)?/,""),60))}</a></div>`:""}
     ${safeUrl(p.media)?`<div class="meta mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
   </div><div class="acts">
-    ${inQueue&&needsHandPost(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post now</button>`:""}
+    ${inQueue?(window.OmniTeamApproval?.button(p)||"")+(window.OmniDeliveryCheck?.button(p)||""):""}
+    ${inQueue&&needsHandPost(p)&&!window.OmniDeliveryCheck?.isHeld(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post now</button>`:""}
     <button type="button" class="ghost" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>Edit</button>
     <button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for this post" title="More actions" data-fkey="post-more-${numId(p.id)}" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
     <div class="more-menu" role="menu" hidden>
@@ -2411,6 +2414,7 @@ async function setPostStatus(id,next,opts){return oncePerPost(id,()=>cycleStatus
 /* opts: {now: true when it was just posted by hand, link: address of the live post} */
 async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   const label=STATUS_LABEL[next],team=p.workspace_id&&p.server_id;
+  if(team&&window.OmniTeamApproval?.take(id,next))return; /* the review dialog asks and saves */
   const fixInEdit=async why=>{if(await askConfirm(why+" Open the post to fix it?",{okLabel:"Open the post"}))editPost(id);return false;};
   if(next==="ready"&&!p.date)return fixInEdit("Add a date before marking this post Ready.");
   if(["ready","posted"].includes(next)&&charCount(effectiveVariant(p))>(LIMITS[p.platform]||70000))return fixInEdit("The caption is over the "+p.platform+" limit, so it cannot be "+label+"."); /* Cycle 29 (740) */
@@ -3870,7 +3874,7 @@ async function mergeTeamPosts(){
         order:x.sort_order||0,workspace_id:x.workspace_id,workspace_name:wsName(x.workspace_id),server_id:x.id,
         post_type:x.post_type||"post",timezone:x.timezone||"Asia/Karachi", /* Cycle 15 (399) */
         history:parseJson(x.history,[]),variants:parseJson(x.variants,{}),
-        result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0};
+        result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0,...window.OmniTeamApproval?.keep(x)};
       const existing=posts.find(p=>p.server_id===x.id);
       Object.assign(local,keepLocalParts(x,existing));
       if(existing){
@@ -3889,25 +3893,25 @@ const handPost=q=>{const p=posts.find(x=>x.server_id&&x.server_id===serverId(q.p
 async function loadPublishQueue(){
   const seq=++loadSeq.queue;
   const el=document.getElementById("publish-queue");if(!el)return;
-  if(!backend.token){
+  if(!backend.token){window.OmniDeliveryCheck?.clear();
     el.innerHTML='<div class="empty"><b>Log in to see publishing status.</b> Until an account connection is confirmed, posts go out by copy-paste and there is no scheduler record to show.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in to backend</button></div></div>';
     return;
   }
   try{
     const d=await beFetch("/api/queue");
     if(seq!==loadSeq.queue)return;
-    const rows=d.queue||[];
+    const check=window.OmniDeliveryCheck,rows=check?check.read(d):d.queue||[];
     const lastPub=rows.find(q=>q.state==="published");
     window._lastPublish=lastPub?String(lastPub.processed_at||lastPub.due_at||"").slice(0,16):"";
     /* Newest record first: a post is failed only when its last try failed */
-    const last=new Set();publishFailed=rows.filter(q=>!last.has(q.post_id)&&last.add(q.post_id)&&q.state==="failed"&&q.post_status!=="posted");paintNotifBadge();
+    const last=new Set();publishFailed=rows.filter(q=>!last.has(q.post_id)&&last.add(q.post_id)&&(q.state==="failed"||q.verification_required)&&q.post_status!=="posted");paintNotifBadge();
     const label={published:"Published",copy_paste:"Copy-paste",failed:"Failed",queued:"Queued"};
     el.innerHTML=rows.length?rows.slice(0,20).map(q=>`<div class="item"><div class="main">
       <div class="meta"><span>${esc(q.platform)}${q.account?" — "+esc(q.account):""}</span><span>${esc(q.due_at||"")}</span>
-      <span class="badge ${q.state==="published"?"posted":q.state==="failed"?"due":"ready"}">${label[q.state]||esc(q.state)}</span></div>
+      <span class="badge ${q.state==="published"?"posted":q.state==="failed"||q.verification_required?"due":"ready"}">${q.verification_required?"Not confirmed":label[q.state]||esc(q.state)}</span></div>
       <div class="text">${esc(sliceChars(String(q.text||""),120))}</div>
-      ${q.detail?`<div class="desc">${esc(q.detail)}</div>`:""}</div>
-      ${q.state==="failed"?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Requeue</button></div>`:q.state==="copy_paste"&&handPost(q)?`<div class="acts"><button type="button" class="ghost" data-act="postNow" data-ev="click" data-args='[${handPost(q)}]'>Post now</button></div>`:""}</div>`).join("")
+      ${q.detail?`<div class="desc">${esc(check?check.detail(q):q.detail)}</div>`:""}</div>
+      ${q.verification_required?`<div class="acts">${check?check.rowButton(q):""}</div>`:check?.canRetry(q)?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Requeue</button></div>`:q.state==="copy_paste"&&handPost(q)?`<div class="acts"><button type="button" class="ghost" data-act="postNow" data-ev="click" data-args='[${handPost(q)}]'>Post now</button></div>`:""}</div>`).join("")
       :'<div class="empty"><b>Nothing has reached the scheduler yet.</b> When a Ready post comes due on a confirmed account, its result will be recorded here.</div>';
   }catch(e){
     if(seq!==loadSeq.queue)return;
@@ -3932,7 +3936,7 @@ async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
     const askedWs=workspaceId;
     const d=await beFetch("/api/workspaces/"+askedWs+"/members");
     if(seq!==loadSeq.team||workspaceId!==askedWs)return;
-    teamMembers=d.members||[];myRole=d.role||myRole;
+    teamMembers=d.members||[];myRole=d.role||myRole;window.OmniTeamApproval?.rule(askedWs,d.workspace.required_approvals);
     document.getElementById("team-ws-name").textContent=d.workspace.name+" (team workspace "+d.workspace.id+")";
     auditLog=[];
     if(myRole==="admin"||myRole==="owner"){
@@ -4286,7 +4290,7 @@ function focusOutreachForm(){const el=document.getElementById("o-brand");el.scro
 function paintOutreachStops(){
   const box=document.getElementById("outreach-opt-outs"),rows=outStopRows();if(!box)return;
   box.hidden=!rows.length;if(!rows.length){box.innerHTML="";return;}
-  box.innerHTML=`<summary>Do not contact (${rows.length})</summary><p class="sub">These brands get no reminders and no message text. The list stays when you delete a brand.</p>`
+  box.innerHTML=`<summary>Do not contact (${rows.length})</summary><p class="sub">These brands get no reminders and no message text. The list stays when you delete a brand. ${window.OmniOutreachStops?.place()||""}</p>`
     +rows.map(x=>`<div class="opt-out-row"><span>${esc(x.brand)}${x.date?", since "+esc(outDay(x.date)):""}</span><button type="button" class="ghost small" aria-label="Allow contact with ${esc(x.brand)} again" data-act="allowOutreachBrand" data-ev="click" data-args='["${escArg(x.brand)}"]'>Allow again</button></div>`).join("");
 }
 /* Shows one brand in the list and opens it. False when it is gone, so the caller can keep its place. */
@@ -6832,7 +6836,7 @@ function validateBackupPreferences(extra){
         next.ab=ab;}
       return next;});
     return proj;}).filter(Boolean);
-  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":30,"sm-signatures":30,"sm-outreach-opt-outs":2000,"sm-ideas":500};
+  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":30,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500};
   const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-prefs":32,"sm-notif-state":500,"sm-outreach-templates":8,"sm-whatsapp":8};
   const out={};
   for(const [k,saved] of Object.entries(isObj(extra)?extra:{})){
@@ -8062,6 +8066,7 @@ function localizeServerError(rawMessage,code,status){
     "Account pehle se bana hua hai":"An account with this email already exists.",
     "Naye account band hain":"New account registration is currently closed on this server.",
     "Bohat zyada koshishein, thori dair baad dobara koshish karo":"Too many attempts. Wait a moment and try again.",
+    "Two teammates must approve this exact draft. Open Team approvals in Queue.":"Two people must approve this post first. Set it to In review, then press Review in Queue.",
     "Post dobara publish line mein lag gayi":"Post queued for another publishing attempt."
   };
   if(Object.hasOwn(exact,msg))return exact[msg];
@@ -8149,7 +8154,7 @@ async function backendAuthInner(mode){
     paintSyncBanner();
     endWorkspaceSession();connected={};store.set("sm-connected",connected); /* Cycle 14 (387): puranay account ke nishaan naye par nahi */
     try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null}))}catch(e){}
-    loadConnections();loadTeam();loadPublishQueue();
+    loadConnections();loadTeam();loadPublishQueue();window.OmniOutreachStops?.sync();
     toast(mode==="register"?"Account created and logged in":"Logged in");
   }catch(e){beStatus("Failed: "+e.message);toast(e.message);}
 }
@@ -9228,8 +9233,9 @@ function notifItems(){
     const title="Follow up with "+c.name,sub=cut(f.note,90)||(c.funnelName?"In the funnel "+c.funnelName:"From your contacts");
     add(needs,{id:"crm-"+c.id+"-"+f.ms,kind:"followups",icon:c.name,rank:3,t:f.ms,title,sub,when:dayName(f.day)+(c.funnelName&&f.note?" · "+c.funnelName:""),
       tag:f.day<dev?"Overdue":"Due today",cls:f.day<dev?"bad":"due",go:"contacts",ref:c.id,remind:{at:f.ms,title,body:sub}});});
-  publishFailed.forEach(q=>{const plat=basePlatform(q.platform),title=plat.replace(/ Profile$| \(.*$/,"")+" post was not published",sub=cut(q.text,90);
-    add(needs,{id:"pub-"+q.id,kind:"posts",plat,rank:0,t:0,title,sub,when:cut(q.detail,120)||"The server could not publish it",tag:"Failed",cls:"bad",go:"publish",ref:q.post_id,remind:{at:0,title,body:sub}});});
+  publishFailed.forEach(q=>{const plat=basePlatform(q.platform),held=q.verification_required, /* held: nobody knows yet if it went out, so never call it "not published" */
+      title=plat.replace(/ Profile$| \(.*$/,"")+(held?" post: check if it went out":" post was not published"),sub=cut(q.text,90);
+    add(needs,{id:(held?"chk-":"pub-")+q.id,kind:"posts",plat,rank:0,t:0,title,sub,when:held?"The platform gave no clear answer":cut(q.detail,120)||"The server could not publish it",tag:held?"Check":"Failed",cls:held?"due":"bad",go:"publish",ref:q.post_id,remind:{at:0,title,body:sub}});});
   if(typeof shareNewsCount!=="undefined"&&shareNewsCount)add(needs,{id:"share-"+today+"-"+shareNewsCount,kind:"posts",icon:"Client",rank:3,t:now,title:plural(shareNewsCount,"new client reply","new client replies"),
     sub:"On the posts you shared for approval",when:"",tag:"Reply",cls:"info",go:"share"});
   /* Same rule as the note in Settings: a week old, or never. A browser that holds only starter data needs no backup. */
