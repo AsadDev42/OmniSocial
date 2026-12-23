@@ -7090,7 +7090,7 @@ dialog.acc-pop .acc-pop-b>p{margin:0;font-size:14px;line-height:22px}
 .cn-tile .sup-plat{flex:none;width:40px;height:40px;border:0;border-radius:10px;background:var(--color-surface-raised);font-size:16px}
 .cn-tile .sup-plat .plat-ico{width:22px;height:22px}
 .cn-tile>span:last-child{display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-width:0}
-.cn-tile b{font-size:14px;line-height:20px;font-weight:600;overflow-wrap:anywhere}
+.cn-tile b{font-size:14px;line-height:20px;font-weight:600;white-space:normal;overflow-wrap:break-word}
 .cn-tile small{font-size:13px;line-height:18px;color:var(--color-text-secondary)}
 .cn-tile input{position:absolute;opacity:0;width:1px;height:1px}
 .cn-tile:has(input:checked){border-color:var(--color-accent);background:var(--v-sel)}
