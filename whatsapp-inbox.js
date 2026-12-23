@@ -41,6 +41,7 @@
     { id: "mine", label: "Mine" },
     { id: "unassigned", label: "Unassigned" },
     { id: "tosend", label: "To send", local: true },
+    { id: "starred", label: "Starred", local: true },
     { id: "resolved", label: "Resolved" },
     { id: "archived", label: "Archived", local: true }
   ];
@@ -51,6 +52,25 @@
 
   const mountTarget = $("wa-inbox-mount");
   if (!mountTarget) return;
+
+  // Line icons of this page, one size and one stroke.
+  const PATHS = {
+    back: "m15 18-6-6 6-6", down: "m6 9 6 6 6-6", up: "m18 15-6-6-6 6", close: "M18 6 6 18M6 6l12 12", check: "M20 6 9 17l-5-5", checks: "M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16",
+    clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2", alert: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v4M12 16h.01", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
+    more: "M5 12h.01M12 12h.01M19 12h.01", clip: "M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9",
+    mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11v1a7 7 0 0 1-14 0v-1M12 19v3", slash: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10 16l4-8",
+    note: "M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8zM15 3v4a2 2 0 0 0 2 2h4", ai: "M10 4l1.8 4.7L16.5 10.5l-4.7 1.8L10 17l-1.8-4.7L3.5 10.5l4.7-1.8zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z",
+    pin: "M12 17v4M9 4h6M10 4v6l-3 3.5V17h10v-3.5L14 10V4", mute: "M8.7 3.6A6 6 0 0 1 18 8.5c0 1.8.2 3.2.6 4.4M17 17H4s2.500-2 2.500-8.500c0-.6.100-1.200.300-1.700M10.300 20.500a2 2 0 0 0 3.400 0M3 3l18 18",
+    bell: "M6 8.500a6 6 0 0 1 12 0C18 15 20.500 17 20.500 17h-17S6 15 6 8.500M10.300 20.500a2 2 0 0 0 3.400 0", star: "M12 3.500l2.600 5.300 5.900.9-4.200 4.100 1 5.800-5.300-2.700-5.300 2.700 1-5.800-4.200-4.100 5.900-.9z",
+    tag: "M12 3H5a2 2 0 0 0-2 2v7l8.600 8.600a2 2 0 0 0 2.800 0l6.200-6.200a2 2 0 0 0 0-2.800zM7.500 7.500h.01", ban: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.700 5.700l12.600 12.600", solved: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.500 12l2.500 2.500 4.500-5",
+    archive: "M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4", edit: "M4 20l1.200-4.500L16.500 4.200a1.700 1.700 0 0 1 2.400 0l.9.9a1.700 1.700 0 0 1 0 2.400L8.500 18.800zM14.500 6.200l3.300 3.300", save: "M12 4v11M7.500 10.500L12 15l4.500-4.500M4 19h16",
+    trash: "M4 6.500h16M18.500 6.500l-.8 12a1.500 1.500 0 0 1-1.500 1.500H7.800a1.500 1.500 0 0 1-1.500-1.500l-.8-12M9 6.500V4h6v2.500", unread: "M12 4H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3l3 3.500 3-3.500h3a2 2 0 0 0 2-2v-3M19 4.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z",
+    person: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 20a7 7 0 0 1 14 0", reply: "M20 18v-2a4 4 0 0 0-4-4H4M9 17l-5-5 5-5", copy: "M9 9h10v11H9zM5 15H4V4h11v1", open: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
+    share: "M12 15V3M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7", undo: "M9 14L4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11", keep: "M18 20l-6-3.500L6 20V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1z",
+    send: "M21 3L10 14M21 3l-7 18-4-7-7-4z", qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2", chart: "M4 20V4M4 20h16M9 16v-5M14 16V8M19 16v-3", shop: "M4 10v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9M3 10l2-6h14l2 6zM10 20v-5h4v5"
+  };
+  const icon = (id, size = 20) => `<svg class="chat-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${id === "more" ? 2.6 : 1.7}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${PATHS[id]}"/></svg>`;
+  const menuItem = (attrs, ico, text, cls = "") => `<button type="button" class="chat-menu-item${cls}" ${attrs}>${icon(ico, 18)}<span>${text}</span></button>`;
 
   // Static shell; all dynamic customer, note, and saved-reply content is rendered with textContent below.
   mountTarget.outerHTML = `
@@ -75,9 +95,12 @@
         </div>
       </div>
       <div id="wa-inbox-empty" class="empty" hidden>
-        <strong id="wa-inbox-empty-title">No conversations yet</strong>
+        <b id="wa-inbox-empty-title">No conversations yet</b>
         <p class="sub" id="wa-inbox-empty-desc">New WhatsApp conversations show up here.</p>
-        <div class="row mt2"><button type="button" class="ghost small" id="wa-inbox-empty-cta">Refresh inbox</button></div>
+        <div class="emptyact"><button type="button" class="btn" id="wa-inbox-empty-cta">Refresh inbox</button>
+          <button type="button" class="chat-quiet" data-wa-start="contact" data-wa-local>Pick from Contacts</button>
+          <button type="button" class="chat-quiet" data-wa-start="import" data-wa-local>Import an exported chat</button></div>
+        <p class="chat-empty-more" data-wa-local>Have a business number at Meta? <button type="button" class="chat-link" data-wa-start="connect">Connect it</button></p>
       </div>
       <div class="row" id="wa-inbox-cta-row">
         <button type="button" class="btn" id="wa-inbox-signin" data-act="openSettings" data-ev="click" data-args='[true,"whatsapp"]'>Open sign-in settings</button>
@@ -120,14 +143,20 @@
         <div class="row" id="wa-triage-buttons" role="group" aria-label="Triage filters">
           <button type="button" class="wa-triage-btn is-active" data-triage="all" aria-pressed="true"><span>All</span><span class="meta-text" data-triage-count="all">0</span></button>
           <button type="button" class="wa-triage-btn" data-triage="unread" aria-pressed="false"><span>Unread</span><span class="meta-text" data-triage-count="unread">0</span></button>
-          <button type="button" class="wa-triage-btn" data-triage="mine" aria-pressed="false"><span>Mine</span><span class="meta-text" data-triage-count="mine">0</span></button>
-          <button type="button" class="wa-triage-btn" data-triage="unassigned" aria-pressed="false"><span>Unassigned</span><span class="meta-text" data-triage-count="unassigned">0</span></button>
           <button type="button" class="wa-triage-btn" data-triage="tosend" aria-pressed="false" data-wa-local><span>To send</span><span class="meta-text" data-triage-count="tosend">0</span></button>
-          <button type="button" class="wa-triage-btn" data-triage="resolved" aria-pressed="false"><span>Resolved</span><span class="meta-text" data-triage-count="resolved">0</span></button>
-          <button type="button" class="wa-triage-btn" data-triage="archived" aria-pressed="false" data-wa-local><span>Archived</span><span class="meta-text" data-triage-count="archived">0</span></button>
+          <details class="chat-filter" id="wa-more-filters">
+            <summary><span id="wa-more-filters-name">More</span>${icon("down", 16)}</summary>
+            <div class="chat-menu">
+              <button type="button" class="wa-triage-btn" data-triage="mine" aria-pressed="false"><span>Mine</span><span class="meta-text" data-triage-count="mine">0</span></button>
+              <button type="button" class="wa-triage-btn" data-triage="unassigned" aria-pressed="false"><span>Unassigned</span><span class="meta-text" data-triage-count="unassigned">0</span></button>
+              <button type="button" class="wa-triage-btn" data-triage="starred" aria-pressed="false" data-wa-local><span>Starred</span><span class="meta-text" data-triage-count="starred">0</span></button>
+              <button type="button" class="wa-triage-btn" data-triage="resolved" aria-pressed="false"><span>Resolved</span><span class="meta-text" data-triage-count="resolved">0</span></button>
+              <button type="button" class="wa-triage-btn" data-triage="archived" aria-pressed="false" data-wa-local><span>Archived</span><span class="meta-text" data-triage-count="archived">0</span></button>
+              <select id="wa-label-filter" class="wa-label-filter" aria-label="Show chats with one label" hidden></select>
+            </div>
+          </details>
         </div>
         <input type="search" id="wa-inbox-search" aria-label="Search conversations" placeholder="Search conversations" autocomplete="off" spellcheck="false">
-        <select id="wa-label-filter" class="wa-label-filter" aria-label="Show chats with one label" hidden></select>
       </div>
       <div class="wa-inbox-grid" id="wa-inbox-grid" hidden>
         <section class="wa-list-pane" aria-labelledby="wa-inbox-list-title">
@@ -137,50 +166,45 @@
           <p id="wa-conversations-page-status" class="meta-text" role="status" hidden></p>
         </section>
         <section class="wa-thread-pane" aria-labelledby="wa-inbox-thread-title">
-          <div class="wa-thread-header">
-            <div class="wa-thread-head-main">
-              <button type="button" class="plain wa-back-to-list" id="wa-back-to-list" aria-label="Back to conversations"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span></button>
-              <span class="wa-row-ava wa-thread-ava" id="wa-thread-ava" aria-hidden="true">WA</span>
+          <div class="wa-thread-header chat-top">
+            <button type="button" class="chat-ic wa-back-to-list" id="wa-back-to-list" aria-label="Back to conversations">${icon("back")}</button>
+            <div class="wa-thread-head-main chat-who-box">
+              <button type="button" class="chat-who-open" id="wa-person-btn" aria-expanded="false" aria-controls="wa-person" aria-label="Contact details" hidden></button>
+              <span class="wa-thread-ava" id="wa-thread-ava" aria-hidden="true"></span>
               <div class="wa-thread-ident">
-                <div class="wa-thread-title-row">
-                  <h3 id="wa-inbox-thread-title" tabindex="-1">Conversation</h3>
-                  <span class="mod-badge" id="wa-resolved-badge" hidden>Resolved</span>
-                  <span class="wa-csw-pill" id="wa-csw-pill" hidden></span>
-                </div>
-                <span id="wa-thread-facts" class="wa-thread-facts"></span>
-                <span id="wa-bot-badge"></span>
+                <h3 id="wa-inbox-thread-title" tabindex="-1">Conversation</h3>
+                <p class="chat-line"><span id="wa-thread-facts"></span><span class="chat-dot is-ok" id="wa-resolved-badge" hidden>Resolved</span><span class="chat-dot" id="wa-csw-pill" hidden></span><span class="chat-dot" id="wa-bot-badge" hidden></span></p>
               </div>
             </div>
             <div class="wa-thread-bar" id="wa-thread-bar" hidden>
-              <button type="button" class="ghost small" id="wa-takeover-btn" aria-pressed="false" aria-describedby="wa-takeover-error">Take over</button>
-              <button type="button" class="ghost small" id="wa-resolve-btn" aria-pressed="false">Resolve</button>
-              <details class="wa-thread-more" id="wa-thread-more">
-                <summary>Assign &amp; more</summary>
-                <div class="wa-thread-options">
-                  <label>Assigned to <select id="wa-assign-select" aria-label="Assign conversation to teammate"></select></label>
-                  <label data-wa-local>Stage in Contacts <select id="wa-stage-select"></select></label>
-                  <div class="wa-label-edit" data-wa-local>
-                    <span id="wa-label-title">Labels</span>
-                    <span class="wa-label-chips" id="wa-label-chips"></span>
-                    <div class="wa-label-add">
-                      <input id="wa-label-input" list="wa-label-list" maxlength="30" autocomplete="off" placeholder="Add a label" aria-labelledby="wa-label-title">
-                      <datalist id="wa-label-list"></datalist>
-                      <button type="button" class="ghost small" id="wa-label-add">Add</button>
-                    </div>
-                  </div>
-                  <div class="wa-thread-acts">
-                    <button type="button" class="plain" id="wa-log-contact-btn">Save to Contacts</button>
-                    <button type="button" class="plain" data-wa-chat="remind" data-wa-local>Set a reminder</button>
-                    <button type="button" class="plain" data-wa-chat="edit" data-wa-local>Edit name and number</button>
-                    <button type="button" class="plain" data-wa-chat="unread" data-wa-local>Mark as unread</button>
-                    <button type="button" class="plain" data-wa-chat="export" data-wa-local>Export this chat</button>
-                    <button type="button" class="plain" data-wa-chat="optout" data-wa-local>Mark as opted out</button>
-                    <button type="button" class="plain" data-wa-chat="archive" data-wa-local>Archive</button>
-                    <button type="button" class="plain danger" data-wa-chat="delete" data-wa-local>Delete chat</button>
-                  </div>
+              <button type="button" class="chat-ic chat-owner" id="wa-owner-btn" aria-label="Assign this chat" title="Assign this chat"></button>
+              <button type="button" class="chat-ic" id="wa-find-btn" aria-label="Search in this chat" title="Search in this chat" aria-expanded="false" aria-controls="wa-find">${icon("search")}</button>
+              <button type="button" class="chat-btn" id="wa-takeover-btn" aria-pressed="false" aria-describedby="wa-takeover-error">Take over</button>
+              <button type="button" class="chat-btn" id="wa-resolve-btn" aria-pressed="false">Resolve</button>
+              <details class="wa-thread-more" id="wa-thread-more" data-wa-local>
+                <summary class="chat-ic" aria-label="More for this chat" title="More for this chat">${icon("more")}</summary>
+                <div class="wa-thread-options chat-menu">
+                  ${menuItem('data-wa-chat="find"', "search", "Search in this chat", " chat-narrow")}
+                  ${menuItem('data-wa-chat="unread"', "unread", "Mark as unread")}
+                  ${menuItem('data-wa-chat="pin"', "pin", "Pin to the top")}
+                  ${menuItem('data-wa-chat="mute"', "mute", "Mute")}
+                  <hr>
+                  ${menuItem('data-wa-chat="edit"', "edit", "Edit name and number")}
+                  ${menuItem('data-wa-chat="export"', "save", "Export this chat")}
+                  ${menuItem('data-wa-chat="archive"', "archive", "Archive")}
+                  <hr>
+                  ${menuItem('data-wa-chat="optout"', "ban", "Mark as opted out")}
+                  ${menuItem('data-wa-chat="delete"', "trash", "Delete chat", " danger")}
                 </div>
               </details>
             </div>
+          </div>
+          <div class="chat-find" id="wa-find" role="search" hidden>
+            <input type="search" id="wa-find-text" aria-label="Search in this chat" placeholder="Search in this chat" autocomplete="off" spellcheck="false">
+            <span class="chat-find-n" id="wa-find-count" role="status"></span>
+            <button type="button" class="chat-ic" id="wa-find-prev" aria-label="Older match">${icon("up")}</button>
+            <button type="button" class="chat-ic" id="wa-find-next" aria-label="Newer match">${icon("down")}</button>
+            <button type="button" class="chat-ic" id="wa-find-close" aria-label="Close search">${icon("close")}</button>
           </div>
           <p id="wa-takeover-error" class="mod-notice" role="status" hidden></p>
           <div id="wa-strips" class="wa-strips"></div>
@@ -189,69 +213,81 @@
           <p id="wa-history-status" class="meta-text" role="status" hidden></p>
           <ol id="wa-inbox-thread" class="wa-inbox-thread"></ol>
           <div class="wa-composer-dock" id="wa-composer-dock" data-wa-composer-mode="reply">
-            <div class="wa-composer-tabs" id="wa-composer-tabs" role="tablist" aria-label="Message tools">
-              <button type="button" class="wa-ctab" role="tab" data-wa-cmode="reply" aria-selected="true">Reply</button>
-              <button type="button" class="wa-ctab" role="tab" data-wa-cmode="log" aria-selected="false" data-wa-local>Log their message</button>
-              <button type="button" class="wa-ctab" role="tab" data-wa-cmode="note" aria-selected="false">Internal note</button>
-              <button type="button" class="wa-ctab" role="tab" data-wa-cmode="saved" aria-selected="false">Saved replies</button>
-            </div>
-            <form class="wa-reply-box" id="wa-reply-form" hidden>
+            <div class="chat-mode" id="wa-composer-tabs"><b id="wa-mode-name"></b><button type="button" class="chat-quiet" data-wa-cmode="reply">Back to the reply</button></div>
+            <form class="wa-reply-box chat-box" id="wa-reply-form" hidden>
+              <div class="chat-slash" id="wa-slash" hidden>
+                <div role="listbox" id="wa-slash-list" aria-label="Saved replies"></div>
+                <button type="button" class="chat-quiet" data-wa-cmode="saved">Edit saved replies</button>
+              </div>
               <div class="mod-notice" id="wa-billing-guard" role="status" hidden></div>
+              <div class="chat-quote" id="wa-quote" hidden><p><b id="wa-quote-who"></b><span id="wa-quote-text"></span></p><button type="button" class="chat-ic" id="wa-quote-close" aria-label="Do not answer this message">${icon("close", 18)}</button></div>
               <ul class="wa-files" id="wa-reply-files" aria-label="Files in this reply" hidden></ul>
-              <div class="wa-reply-input-row">
-                <textarea id="wa-reply-text" rows="2" placeholder="Write a WhatsApp reply…" aria-label="WhatsApp reply message"></textarea>
-              </div>
-              <div class="wa-reply-acts">
-                <button type="button" class="ghost wa-attach-btn" id="wa-attach-btn" aria-label="Attach a photo or file" title="Attach a photo or file" data-wa-local><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg></button>
-                <button type="button" class="ghost small" id="wa-reply-ai-btn" aria-describedby="wa-reply-state"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l1.8 4.7L16.5 10.5l-4.7 1.8L10 17l-1.8-4.7L3.5 10.5l4.7-1.8zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z"/></svg><span>Reply with AI</span></button>
+              <textarea id="wa-reply-text" rows="1" placeholder="Write a reply" aria-label="WhatsApp reply message" aria-controls="wa-slash-list"></textarea>
+              <div class="chat-tools" id="wa-reply-tools-row">
+                <button type="button" class="chat-ic" id="wa-attach-btn" aria-label="Attach a photo or file" title="Attach a photo or file" data-wa-local>${icon("clip")}</button>
+                <button type="button" class="chat-ic chat-wide" id="wa-voice-btn" aria-label="Record a voice note" title="Record a voice note" data-wa-local>${icon("mic")}</button>
+                <button type="button" class="chat-ic" id="wa-slash-btn" aria-label="Saved replies" title="Saved replies, or type /" aria-expanded="false" aria-controls="wa-slash">${icon("slash")}</button>
+                <button type="button" class="chat-ic chat-wide" data-wa-cmode="note" aria-label="Write a note for your team" title="Write a note for your team">${icon("note")}</button>
+                <button type="button" class="chat-ic chat-ai" id="wa-reply-ai-btn" aria-describedby="wa-reply-state">${icon("ai")}<span>Reply with AI</span></button>
                 <select id="wa-template-select" aria-label="Reply mode or template"></select>
-                <span class="wa-acts-gap"></span>
-                <button type="submit" class="btn wa-send-btn" id="wa-reply-send-btn" aria-describedby="wa-billing-guard wa-reply-mode-hint wa-draft-save-error" disabled>Send</button>
-                <button type="button" class="btn wa-open-btn" id="wa-reply-open-btn" aria-describedby="wa-reply-mode-hint" data-wa-local>Open in WhatsApp</button>
+                <span class="chat-gap"></span>
+                <button type="submit" class="chat-go" id="wa-reply-send-btn" aria-describedby="wa-billing-guard wa-reply-mode-hint wa-draft-save-error" disabled>Send</button>
+                <span class="chat-split" data-wa-local>
+                  <button type="button" class="chat-go" id="wa-reply-open-btn">Open in WhatsApp</button>
+                  <details class="chat-more" id="wa-send-more">
+                    <summary class="chat-go" aria-label="Other ways to finish this reply">${icon("down", 18)}</summary>
+                    <div class="chat-menu">
+                      <button type="submit" class="chat-menu-item" id="wa-save-btn">${icon("keep", 18)}<span>Save here, send later</span></button>
+                      ${menuItem('id="wa-voice-item"', "mic", "Record a voice note", " chat-narrow")}
+                      ${menuItem('data-wa-cmode="note"', "note", "Write a note for your team", " chat-narrow")}
+                    </div>
+                  </details>
+                </span>
               </div>
-              <span class="meta-text" id="wa-reply-mode-hint">Connect the WhatsApp companion to send live replies</span>
-              <p class="meta-text wa-reply-state" id="wa-reply-state" role="status"></p>
-              <p class="mod-notice" id="wa-draft-save-error" role="status" hidden></p>
+              <div class="chat-tools chat-voice" id="wa-voice" hidden><span class="chat-rec" aria-hidden="true"></span><span id="wa-voice-time" role="timer">0:00</span><span class="chat-gap"></span><button type="button" class="chat-quiet" id="wa-voice-drop">Discard</button><button type="button" class="chat-go" id="wa-voice-keep">Add to reply</button></div>
             </form>
-            <form class="wa-log-box" id="wa-log-form" novalidate>
-              <label class="flabel nomargin" for="wa-log-text">What did they write?</label>
+            <div class="chat-under" id="wa-under">
+              <span id="wa-reply-mode-hint">Connect the WhatsApp companion to send live replies</span>
+              <p id="wa-reply-state" class="wa-reply-state" role="status"></p>
+              <button type="button" class="chat-link" data-wa-cmode="log" data-wa-local>Add a message they sent</button>
+            </div>
+            <p class="mod-notice" id="wa-draft-save-error" role="status" hidden></p>
+            <form class="wa-log-box chat-box" id="wa-log-form" novalidate>
               <ul class="wa-files" id="wa-log-files" aria-label="Files they sent" hidden></ul>
-              <textarea id="wa-log-text" rows="2" maxlength="4000" placeholder="Paste the message you got in WhatsApp" aria-describedby="wa-log-status"></textarea>
-              <div class="wa-reply-acts">
-                <button type="button" class="ghost wa-attach-btn" id="wa-log-attach" aria-label="Add a photo or file they sent" title="Add a photo or file they sent"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg></button>
-                <label class="wa-log-when">Received <input type="datetime-local" id="wa-log-when"></label>
-                <span class="wa-acts-gap"></span>
-                <button type="submit" class="btn" id="wa-log-add">Add to chat</button>
+              <textarea id="wa-log-text" rows="2" maxlength="4000" placeholder="Paste what they wrote in WhatsApp" aria-label="What did they write?" aria-describedby="wa-log-status"></textarea>
+              <div class="chat-tools">
+                <button type="button" class="chat-ic" id="wa-log-attach" aria-label="Add a photo or file they sent" title="Add a photo or file they sent">${icon("clip")}</button>
+                <label class="chat-when">Received <input type="datetime-local" id="wa-log-when"></label>
+                <span class="chat-gap"></span>
+                <button type="submit" class="chat-go" id="wa-log-add">Add to chat</button>
               </div>
               <p class="mod-notice" id="wa-log-status" role="status" hidden></p>
             </form>
             <input type="file" id="wa-file-input" multiple hidden tabindex="-1" aria-label="Choose photos or files">
             <details class="wa-thread-extra" id="wa-note-tools"><summary>Internal note</summary>
-            <div class="wa-whisper-note" id="wa-whisper-box" hidden>
-              <div class="wa-reply-row">
-                <label class="flabel nomargin" for="wa-whisper-input">Internal team note</label>
-                <span class="meta-text" id="wa-whisper-scope">Internal note · never sent to the customer</span>
-              </div>
-              <textarea id="wa-whisper-input" rows="2" placeholder="Leave a handoff note for your team…" aria-describedby="wa-whisper-scope wa-whisper-status"></textarea>
-              <div class="wa-reply-row">
-                <p class="meta-text nomargin" id="wa-whisper-status" role="status" hidden></p>
-                <button type="button" class="btn small" id="wa-whisper-add-btn">Add note</button>
+            <div class="chat-box is-note" id="wa-whisper-box" hidden>
+              <textarea id="wa-whisper-input" rows="2" placeholder="What should your team know?" aria-label="Internal team note" aria-describedby="wa-whisper-scope wa-whisper-status"></textarea>
+              <div class="chat-tools">
+                <span class="chat-hint" id="wa-whisper-scope">Internal note · never sent to the customer</span>
+                <span class="chat-gap"></span>
+                <button type="button" class="chat-go" id="wa-whisper-add-btn">Add note</button>
               </div>
             </div>
+            <p class="chat-under" id="wa-whisper-status" role="status" hidden></p>
             </details>
             <details class="wa-thread-extra" id="wa-reply-tools"><summary>Saved replies</summary>
             <div class="wa-saved-replies" id="wa-saved-replies" hidden>
               <div class="wa-reply-row">
-                <div><strong>Saved replies</strong> <span class="meta-text" id="wa-sr-count"></span> <span class="meta-text">Write {name} where the first name goes.</span></div>
+                <span class="chat-hint">{name} becomes the first name. <span id="wa-sr-count"></span></span>
                 <div class="row">
-                  <button type="button" class="plain" id="wa-sr-restore-btn" hidden>Restore defaults</button>
-                  <button type="button" class="ghost small" id="wa-sr-toggle-btn" aria-expanded="false" aria-controls="wa-sr-add-box">New snippet</button>
+                  <button type="button" class="chat-quiet" id="wa-sr-restore-btn" hidden>Restore defaults</button>
+                  <button type="button" class="chat-quiet" id="wa-sr-toggle-btn" aria-expanded="false" aria-controls="wa-sr-add-box">New reply</button>
                 </div>
               </div>
               <div id="wa-sr-add-box" hidden>
                 <div class="mod-form-grid">
                   <div>
-                    <label class="flabel" for="wa-sr-title">Snippet title</label>
+                    <label class="flabel" for="wa-sr-title">Title</label>
                     <input id="wa-sr-title" placeholder="Pricing follow-up" autocomplete="off">
                   </div>
                   <div>
@@ -264,7 +300,7 @@
                   <textarea id="wa-sr-body" rows="2" placeholder="Write the message you'll reuse"></textarea>
                 </div>
                 <div class="row">
-                  <button type="button" class="btn" id="wa-sr-save-btn">Save snippet</button>
+                  <button type="button" class="btn" id="wa-sr-save-btn">Save reply</button>
                   <button type="button" class="plain" id="wa-sr-cancel-btn">Cancel</button>
                 </div>
               </div>
@@ -273,7 +309,29 @@
             </details>
           </div>
         </section>
+        <aside class="chat-person" id="wa-person" aria-labelledby="wa-person-title" hidden>
+          <div class="chat-person-head"><h3 id="wa-person-title" tabindex="-1">Contact</h3><button type="button" class="chat-ic" id="wa-person-close" aria-label="Close contact details">${icon("close")}</button></div>
+          <div class="chat-person-body">
+            <div class="chat-person-id"><span id="wa-person-ava" aria-hidden="true"></span><b id="wa-person-name"></b>
+              <span class="chat-person-phone" id="wa-person-phone"></span>
+              <button type="button" class="chat-btn" id="wa-log-contact-btn">Save to Contacts</button></div>
+            <div class="chat-fields">
+              <label>Assigned to <select id="wa-assign-select" aria-label="Assign conversation to teammate"></select></label>
+              <label data-wa-local>Stage <select id="wa-stage-select" aria-label="Stage in Contacts"></select></label>
+              <label data-wa-local>Broadcasts <select id="wa-consent-select" aria-label="Did they agree to get broadcasts?"></select></label>
+              <div class="chat-field wa-label-edit" data-wa-local><span id="wa-label-title">Labels</span>
+                <div><span class="wa-label-chips" id="wa-label-chips"></span>
+                  <input id="wa-label-input" list="wa-label-list" maxlength="30" autocomplete="off" placeholder="Add a label" aria-labelledby="wa-label-title"><datalist id="wa-label-list"></datalist>
+                  <button type="button" class="chat-quiet" id="wa-label-add">Add</button></div></div>
+            </div>
+            <section class="chat-part" data-wa-local><div class="chat-part-head"><h4>Reminders</h4><button type="button" class="chat-quiet" data-wa-chat="remind">Add</button></div><ul id="wa-person-reminders"></ul></section>
+            <section class="chat-part"><div class="chat-part-head"><h4>Notes</h4><button type="button" class="chat-quiet" data-wa-chat="note">Add</button></div><ul id="wa-person-notes"></ul></section>
+            <section class="chat-part" data-wa-local><div class="chat-part-head"><h4>Starred messages</h4></div><ul id="wa-person-starred"></ul></section>
+            <section class="chat-part" data-wa-local><div class="chat-part-head"><h4>Photos and files</h4></div><ul id="wa-person-files"></ul></section>
+          </div>
+        </aside>
       </div>
+      <div class="chat-menu chat-pop" id="wa-msg-menu" role="menu" aria-label="Message menu" hidden></div>
     </section>
   `;
 
@@ -440,8 +498,14 @@
   });
   inboxEmptyCta?.addEventListener("click", () => {
     if (inboxEmptyBox.hidden || inboxEmptyCta.hidden) return;
-    if (localMode) newLocalBtn?.click();
+    if (localMode) newConversation();
     else if (liveCurrent(liveInbox) && !rows.length) openWorkspaceSetup();
+  });
+  inboxEmptyBox.addEventListener("click", e => {
+    const how = e.target.closest?.("[data-wa-start]")?.dataset.waStart;
+    if (how === "contact") newConversation({ from: "contact" });
+    if (how === "import") pickImport();
+    if (how === "connect") hub()?.show?.("setup");
   });
   const threadBar = $("wa-thread-bar"), assignSel = $("wa-assign-select"), botBadge = $("wa-bot-badge");
   const resolvedBadge = $("wa-resolved-badge"), cswPill = $("wa-csw-pill");
@@ -462,6 +526,7 @@
   const srSaveBtn = $("wa-sr-save-btn"), srCancelBtn = $("wa-sr-cancel-btn"), srList = $("wa-sr-list");
   const strips = $("wa-strips"), threadFacts = $("wa-thread-facts"), labelFilterSel = $("wa-label-filter");
   const stageSel = $("wa-stage-select"), labelChips = $("wa-label-chips"), labelInput = $("wa-label-input"), labelList = $("wa-label-list");
+  const personPane = $("wa-person"), personBtn = $("wa-person-btn"), ownerBtn = $("wa-owner-btn"), moreMenu = $("wa-thread-more"), sendMore = $("wa-send-more");
   const attachBtn = $("wa-attach-btn"), openWaBtn = $("wa-reply-open-btn"), fileInput = $("wa-file-input");
   const replyFilesBox = $("wa-reply-files"), logFilesBox = $("wa-log-files");
   const logForm = $("wa-log-form"), logText = $("wa-log-text"), logWhen = $("wa-log-when"), logStatus = $("wa-log-status");
@@ -521,8 +586,24 @@
   const date = value => {
     if (!value) return "";
     const time = new Date(value);
-    return Number.isNaN(time.getTime()) ? "" : time.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
+    return Number.isNaN(time.getTime()) ? "" : dayOf(time) + ", " + clockOf(time);
   };
+  const clockOf = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  const dayOf = d => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+  const daysAgo = d => Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+  // The list has room for one short word: the time today, then Yesterday, then the day.
+  function shortDate(value) {
+    const d = new Date(value || NaN);
+    if (Number.isNaN(d.getTime())) return "";
+    const ago = daysAgo(d);
+    return ago === 0 ? clockOf(d) : ago === 1 ? "Yesterday" : dayOf(d);
+  }
+  function dayTitle(ms) {
+    const d = new Date(ms), ago = daysAgo(d);
+    return ago === 0 ? "Today" : ago === 1 ? "Yesterday" : ago > 1 && ago < 7 ? d.toLocaleDateString("en-GB", { weekday: "long" }) : dayOf(d);
+  }
+  // A face is the same one everywhere in the app (faceChip in app.js). size: "" 40, "s" 32, "l" 64, "chat-tiny" 20.
+  function face(el, who, size = "") { el.innerHTML = faceChip(who, "", size); return el; }
   const node = (tag, text, className) => {
     const el = document.createElement(tag);
     if (text) el.textContent = text;
@@ -1124,11 +1205,11 @@
     const n = Number(row?.unreadCount);
     return row && !row.archived && !isRowResolved(row) && Number.isSafeInteger(n) && n > 0 ? n : 0;
   };
-  // The badge counts chats with something unread, the same number as the Unread filter and the bell.
+  // The badge counts chats with something unread, the same number as the bell. A muted chat shows its number in the list only.
   function updateNavBadge() {
     const navBadge = $("nav-whatsapp");
     if (!navBadge) return;
-    const openUnread = rows.filter(unreadOf).length;
+    const openUnread = rows.filter(row => unreadOf(row) && !row.muted).length;
     const label = openUnread > 0 ? openUnread + " unread" : "";
     if (typeof setCount === "function") setCount("nav-whatsapp", label);
     else navBadge.textContent = label;
@@ -1179,7 +1260,7 @@
         state: "unknown",
         remainingMs: null,
         shortLabel: "",
-        pillLabel: Array.isArray(messages) ? "24h window unverified" : "24h window · Open thread to check",
+        pillLabel: Array.isArray(messages) ? "24h window not verified" : "Open the chat to check the 24h window",
         pillCls: ""
       };
     }
@@ -1197,7 +1278,7 @@
         state: expiring ? "expiring" : "open",
         remainingMs,
         shortLabel: "24h · " + clock,
-        pillLabel: "24h window: " + clock + " left" + (localMode ? "" : ""),
+        pillLabel: clock + " left to reply",
         pillCls: expiring ? "is-expiring" : "is-open"
       };
     }
@@ -1206,7 +1287,7 @@
       state: "closed",
       remainingMs: 0,
       shortLabel: "24h closed",
-      pillLabel: "24h window closed · Template needed" + (localMode ? "" : ""),
+      pillLabel: "24h window closed, template needed",
       pillCls: "is-closed"
     };
   }
@@ -1233,12 +1314,12 @@
 
   function renderSavedReplies() {
     populateTemplateSelect();
-    srCount.textContent = "(" + savedReplies.length + ")";
+    srCount.textContent = savedReplies.length + (savedReplies.length === 1 ? " reply" : " replies");
     srRestoreBtn.hidden = savedReplies.length > 0;
     srList.replaceChildren();
 
     if (!savedReplies.length) {
-      const empty = node("div", "No saved replies yet. Add a snippet above or restore defaults.", "empty");
+      const empty = node("div", "No saved reply yet. Write one above, or bring back the three examples.", "empty");
       srList.append(empty);
       return;
     }
@@ -1255,15 +1336,15 @@
       main.append(titleLine, node("div", item.body, "desc"));
 
       const acts = node("div", null, "acts");
-      const insertBtn = node("button", "Insert", "ghost small");
+      const insertBtn = node("button", "Insert", "chat-btn");
       insertBtn.type = "button";
       insertBtn.dataset.srInsert = item.id;
       insertBtn.setAttribute("aria-label", "Insert saved reply " + item.title);
-      const editBtn = node("button", "Edit", "plain");
+      const editBtn = node("button", "Edit", "chat-quiet");
       editBtn.type = "button";
       editBtn.dataset.srEdit = item.id;
       editBtn.setAttribute("aria-label", "Edit saved reply " + item.title);
-      const delBtn = node("button", "Delete", "plain");
+      const delBtn = node("button", "Delete", "chat-quiet");
       delBtn.type = "button";
       delBtn.dataset.srDelete = item.id;
       delBtn.setAttribute("aria-label", "Delete saved reply " + item.title);
@@ -1301,8 +1382,8 @@
     const key = route() + "/" + selected;
     const busy = !localMode && replyPending(key);
     sendButton.disabled = !row || (!localMode && (!!reason || busy));
+    sendButton.hidden = localMode;
     sendButton.textContent = localMode ? "Save reply" : busy ? "Sending…" : "Send reply";
-    sendButton.classList.toggle("is-quiet", localMode);
     billingGuard.hidden = !reason;
     billingGuard.textContent = reason;
     return !sendButton.disabled;
@@ -1325,13 +1406,13 @@
       const wait = waitingSince(row);
       cswPill.hidden = !wait;
       cswPill.textContent = wait ? "Waiting " + wait : "";
-      cswPill.className = "wa-csw-pill" + (/day/.test(wait) ? " is-expiring" : " is-open");
+      cswPill.className = "chat-dot" + (/day/.test(wait) ? " is-bad" : " is-warn");
       return;
     }
     const csw = computeCsw(row);
     cswPill.hidden = false;
     cswPill.textContent = csw.pillLabel;
-    cswPill.className = "wa-csw-pill" + (csw.pillCls ? " " + csw.pillCls : "");
+    cswPill.className = "chat-dot" + ({ "is-expiring": " is-warn", "is-closed": " is-bad", "is-open": " is-ok" }[csw.pillCls] || "");
   }
 
   function getCurrentUserLabels() {
@@ -1374,6 +1455,7 @@
     if (filterId === "archived") return Boolean(row.archived);
     if (row.archived) return false;
     if (filterId === "tosend") return isUnsent(row.messages?.[row.messages.length - 1]);
+    if (filterId === "starred") return Boolean(row.messages?.some(m => m.starred));
     if (filterId === "resolved") return resolved;
     if (filterId === "unread") return !resolved && Number(row.unreadCount) > 0;
     if (filterId === "mine") return !resolved && isAssignedToMe(row);
@@ -1387,7 +1469,7 @@
     const needle = q.toLowerCase();
     // Normalize only phone queries so mixed text still searches literally.
     if (phonePattern.test(q)) {
-      const digits = q.replace(/\D/g, "");
+      const digits = q.replace(/\D/g, "").replace(/^0+/, ""); // 0321 also finds +92 321
       if (digits && row.phone && String(row.phone).replace(/\D/g, "").includes(digits)) return true;
       // The local “Customer name or number” prompt stores either value as displayName.
       const label = name(row);
@@ -1422,6 +1504,10 @@
       if (countEl) countEl.textContent = String(counts[fid] || 0);
     }
     paintLabelFilter();
+    // The closed menu says which of its filters is on.
+    const inside = $("wa-more-filters"), on = inside.querySelector('.wa-triage-btn[aria-pressed="true"] span')?.textContent || labelFilter;
+    $("wa-more-filters-name").textContent = on || "More";
+    inside.classList.toggle("is-on", Boolean(on));
   }
 
   function fillAssigneeOptions(currentVal = "") {
@@ -1505,10 +1591,13 @@
     paintRuleContext();
     const contactRow = rows.find(row => row.id === selected);
     logContactBtn.hidden = !contactRow || !(localMode || currentThread(contactRow));
-    logContactBtn.textContent = !logContactBtn.hidden && savedContact(contactRow) ? "View contact" : "Save to Contacts";
+    logContactBtn.textContent = !logContactBtn.hidden && savedContact(contactRow) ? "Open in Contacts" : "Save to Contacts";
     paintLocalOnly();
     paintChatDetails(contactRow);
+    personBtn.hidden = !selected;
+    composerDock.hidden = !selected;
     if (!selected) {
+      showPerson(false);
       threadBar.hidden = true;
       replyForm.hidden = true;
       whisperBox.hidden = true;
@@ -1523,27 +1612,21 @@
     whisperBox.hidden = false;
     savedRepliesBox.hidden = false;
     fillAssigneeOptions(activeMeta.assignee);
-    if (localMode) {
-      botBadge.textContent = activeMeta.humanTakeover ? "Takeover on" : "No live automation";
-      botBadge.className = "meta-text";
-      takeoverBtn.textContent = activeMeta.humanTakeover ? "End takeover" : "Take over";
-    } else {
-      botBadge.textContent = activeMeta.humanTakeover ? "Human handling · Bot paused" : "Not paused for this conversation";
-      botBadge.className = activeMeta.humanTakeover ? "mod-badge warn" : "mod-badge ok";
-      takeoverBtn.textContent = activeMeta.humanTakeover ? "Resume automation" : "Take over";
-    }
+    // On this device no bot answers, so there is nothing to take over and nothing to say about it.
+    takeoverBtn.hidden = localMode;
+    botBadge.hidden = localMode || !activeMeta.humanTakeover;
+    botBadge.textContent = "Bot paused";
+    takeoverBtn.textContent = activeMeta.humanTakeover ? "Resume automation" : "Take over";
     resolvedBadge.hidden = !activeMeta.resolved;
-    resolvedBadge.className = "mod-badge ok";
+    paintOwner();
     takeoverBtn.setAttribute("aria-pressed", String(activeMeta.humanTakeover));
     resolveBtn.textContent = activeMeta.resolved ? "Reopen" : "Resolve";
     resolveBtn.setAttribute("aria-pressed", String(activeMeta.resolved));
-    whisperScope.textContent = localMode
-      ? "Saved in this browser only. Never sent to the customer."
-      : "Visible to teammates with inbox access. Never sent to the customer.";
+    whisperScope.textContent = localMode ? "Only on this device, never sent" : "Your team sees it, the customer does not";
     paintNoteAccess();
-    replyHint.textContent = localMode
-      ? "Nothing is sent from here. Open in WhatsApp fills in the text, and you press Send there."
-      : "The companion reports the reply status. Replies saved in this browser are not sent.";
+    replyHint.hidden = localMode;
+    replyHint.textContent = "Sent from your business number. Each message shows if it was delivered.";
+    tplSel.hidden = localMode && !tplSel.value;
     paintCswPill();
     paintReplyGuard();
   }
@@ -1566,20 +1649,13 @@
     }
   }
 
-  const composerDock = $("wa-composer-dock"), composerTabs = $("wa-composer-tabs"), threadAva = $("wa-thread-ava");
-  function initialsFor(labelText) {
-    const parts = String(labelText || "WA").trim().split(/\s+/).filter(Boolean);
-    return (parts.length >= 2 ? parts[0][0] + parts[1][0] : (parts[0] || "WA").slice(0, 2)).toUpperCase();
-  }
+  const composerDock = $("wa-composer-dock"), threadAva = $("wa-thread-ava");
   function setComposerMode(mode, quiet = false) {
     const m = ["reply", "note", "saved"].includes(mode) || (mode === "log" && localMode) ? mode : "reply";
     if (composerDock) composerDock.dataset.waComposerMode = m;
-    if (composerTabs) {
-      for (const b of composerTabs.querySelectorAll("[data-wa-cmode]")) {
-        b.setAttribute("aria-selected", String(b.dataset.waCmode === m));
-        b.tabIndex = b.dataset.waCmode === m ? 0 : -1;
-      }
-    }
+    $("wa-mode-name").textContent = { note: "Note for your team", log: "A message they sent", saved: "Saved replies" }[m] || "";
+    sendMore.open = false;
+    closeSlash();
     const noteDet = $("wa-note-tools"), replyDet = $("wa-reply-tools");
     if (noteDet) noteDet.open = m === "note";
     if (replyDet) replyDet.open = m === "saved";
@@ -1589,18 +1665,9 @@
     else if (m === "log") logText.focus();
     else if (m === "reply" && selected) $("wa-reply-text")?.focus();
   }
-  composerTabs?.addEventListener("click", e => {
+  composerDock.addEventListener("click", e => {
     const b = e.target instanceof Element ? e.target.closest("[data-wa-cmode]") : null;
     if (b) setComposerMode(b.dataset.waCmode);
-  });
-  /* Arrow keys show another tool and stay on the tabs; Enter also moves to its text field. */
-  composerTabs?.addEventListener("keydown", e => {
-    const tabs = [...composerTabs.querySelectorAll("[data-wa-cmode]")].filter(b => b.getClientRects().length), i = tabs.indexOf(document.activeElement), n = tabs.length;
-    const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
-    if (i < 0 || to === undefined) return;
-    e.preventDefault();
-    setComposerMode(tabs[to].dataset.waCmode, true);
-    tabs[to].focus();
   });
   function syncWaThreadAttr() {
     const isOpen = reader.dataset.threadView === "open";
@@ -1608,6 +1675,13 @@
   }
   $("wa-reply-text")?.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      // Enter does what the violet button says. On a touch keyboard it makes a new line, as WhatsApp does.
+      if (localMode && !e.ctrlKey && !e.metaKey) {
+        if (matchMedia("(pointer:coarse)").matches) return;
+        e.preventDefault();
+        if (replyText.value.trim() || replyFiles.length) openWaBtn.click();
+        return;
+      }
       const sendBtnEl = $("wa-reply-send-btn");
       if (sendBtnEl && !sendBtnEl.disabled) {
         e.preventDefault();
@@ -1616,10 +1690,13 @@
     }
   });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !document.querySelector("dialog[open]") && $("wa-thread-more").open) {
-      $("wa-thread-more").open = false;
-      $("wa-thread-more").querySelector("summary").focus();
-      return;
+    if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+      // Esc closes the thing on top first.
+      const menu = [moreMenu, sendMore, $("wa-more-filters")].find(d => d.open);
+      if (menu) { menu.open = false; menu.querySelector("summary").focus(); return; }
+      if (!$("wa-msg-menu").hidden) return closeMessageMenu(true);
+      if (!$("wa-find").hidden && reader.contains(document.activeElement)) return closeFind();
+      if (!personPane.hidden && personPane.contains(document.activeElement)) return showPerson(false, true);
     }
     if (e.key === "Escape" && !document.querySelector("dialog[open]") && page?.classList.contains("active") && reader.dataset.threadView === "open") {
       delete reader.dataset.threadView;
@@ -1632,6 +1709,9 @@
     setComposerMode("reply", true);
     for (const id of ["wa-thread-more", "wa-note-tools", "wa-reply-tools"]) $(id).open = false;
     clearLogForm();
+    closeFind(true);
+    stopVoice();
+    setQuote(null);
     setReplyFiles([]);
     strips.replaceChildren();
     threadEpoch++;
@@ -1641,7 +1721,7 @@
     activeMeta = { assignee: "", humanTakeover: false, resolved: false };
     thread.replaceChildren();
     title.textContent = "Conversation";
-    if (threadAva) threadAva.textContent = "WA";
+    if (threadAva) face(threadAva, "WA");
     threadState.textContent = message;
     whisperInput.value = "";
     setNoteStatus();
@@ -1710,45 +1790,84 @@
     }
     timeline.sort((a, b) => a.ts - b.ts);
 
-    threadState.textContent = timeline.length ? "" : "No messages in this conversation yet";
+    threadState.textContent = timeline.length ? "" : localMode ? "No messages yet. Add what they wrote, or write first." : "No messages in this conversation yet";
     const parts = document.createDocumentFragment();
+    let day = "", side = "", before = 0;
     for (const entry of timeline) {
+      const title = entry.ts ? dayTitle(entry.ts) : "";
+      if (title && title !== day) {
+        day = title;
+        side = "";
+        parts.append(node("li", title, "chat-day"));
+      }
       if (entry.kind === "note") {
         const n = entry.data;
-        const item = node("li", null, "wa-whisper-note");
-        const head = node("div", null, "wa-reply-row");
-        const metaText = [
-          "Internal note (not sent to customer)",
-          n.author,
-          date(n.createdAt)
-        ].filter(Boolean).join(" · ");
-        head.append(node("span", metaText, "wa-inbox-message-meta"));
-        const delBtn = node("button", "Remove", "plain");
+        const item = node("li", null, "wa-whisper-note chat-notice");
+        item.append(node("p", n.text));
+        const foot = node("div", null, "chat-notice-foot");
+        foot.append(node("span", ["Note", n.author, clockOf(new Date(entry.ts))].filter(Boolean).join(" · ")));
+        const delBtn = node("button", "Remove", "chat-link");
         delBtn.type = "button";
         delBtn.dataset.whisperDel = n.id;
         delBtn.setAttribute("aria-label", "Remove internal note");
-        if (localMode || n.canRemove) head.append(delBtn);
-        item.append(head, node("p", n.text));
+        if (localMode || n.canRemove) foot.append(delBtn);
+        item.append(foot);
         parts.append(item);
+        side = "";
         continue;
       }
 
-      const m = entry.data;
-      const item = node("li", null, m.direction === "outbound" ? "wa-msg-out" : "wa-msg-in");
-      const sender = m.direction === "outbound" ? "Your team" : "Customer";
-      const tplLabel = m.templateName ? "Template: " + m.templateName : "";
-      const receiptLabel = receipts[m.status] || m.status;
-      const files = messageFiles(m);
+      const m = entry.data, out = m.direction === "outbound", files = messageFiles(m);
+      const item = node("li", null, (out ? "wa-msg-out" : "wa-msg-in") + " chat-bub" + (side === m.direction && entry.ts - before < 300000 ? " is-next" : ""));
+      side = m.direction;
+      before = entry.ts;
       item.dataset.msg = m.id || "";
+      item.append(node("span", out ? "You: " : "Customer: ", "sr-only"));
+      if (m.replyTo?.text) {
+        const quote = node("button", null, "chat-bub-quote");
+        quote.type = "button";
+        quote.dataset.msgJump = m.replyTo.id || "";
+        quote.append(node("b", m.replyTo.who || ""), node("span", m.replyTo.text));
+        item.append(quote);
+      }
       if (files.length) item.append(renderFiles(files));
       else if (m.kind && m.kind !== "text") item.append(node("p", (kinds[m.kind] || "Attachment") + " · Can't preview here"));
-      if (typeof m.body === "string" && m.body) item.append(node("p", m.body, "wa-msg-body"));
-      const meta = node("p", [sender, tplLabel, date(m.timestamp), receiptLabel].filter(Boolean).join(" · "), "wa-inbox-message-meta");
-      item.append(localMode && row ? messageActions(row, m, entry === timeline[timeline.length - 1], meta) : meta);
+      if (m.templateName) item.append(node("small", "Template: " + m.templateName, "chat-hint"));
+      const line = node("div", null, "chat-bub-line");
+      if (typeof m.body === "string" && m.body) line.append(markFound(node("p", null, "wa-msg-body"), m.body));
+      line.append(messageFoot(m, entry.ts));
+      item.append(line);
+      if (localMode && row) item.append(...messageActions(row, m, entry === timeline[timeline.length - 1]));
+      else if (m.body) item.append(messageMenuButton());
       parts.append(item);
     }
     thread.append(parts);
     toNewest();
+  }
+  // The corner of a bubble: a star, the time and one sign for how far the message got. The words are there for a pointer and a screen reader.
+  const TICKS = { queued: "clock", accepted: "check", sent: "check", marked_sent: "check", imported: "check", delivered: "checks", read: "checks", failed: "alert", unconfirmed: "alert" };
+  function messageFoot(m, ts) {
+    const foot = node("span", null, "wa-inbox-message-meta chat-bub-foot"), words = receipts[m.status] || m.status || "";
+    if (m.starred) { const star = node("span", null, "chat-star"); star.innerHTML = icon("star", 14); star.append(node("span", "Starred", "sr-only")); foot.append(star); }
+    const time = node("time", ts ? clockOf(new Date(ts)) : "");
+    if (ts) { time.dateTime = new Date(ts).toISOString(); time.title = date(ts); }
+    foot.append(time);
+    if (m.direction !== "outbound") return foot;
+    const sign = node("span", null, "chat-tick" + (m.status === "read" ? " is-read" : ["failed", "unconfirmed"].includes(m.status) ? " is-bad" : ""));
+    sign.title = words;
+    if (TICKS[m.status]) { sign.innerHTML = icon(TICKS[m.status], 16); sign.append(node("span", words, "sr-only")); }
+    else { sign.classList.add("is-word"); sign.append(node("span", ["local_preview", "template_preview", "draft", "dry_run"].includes(m.status) ? "Not sent" : words)); }
+    foot.append(sign);
+    return foot;
+  }
+  function messageMenuButton() {
+    const b = node("button", null, "chat-bub-more");
+    b.type = "button";
+    b.dataset.msgAct = "more";
+    b.setAttribute("aria-label", "Message menu");
+    b.setAttribute("aria-haspopup", "menu");
+    b.innerHTML = icon("down", 18);
+    return b;
   }
   // The newest message is the one to read. Measured again after the pane is laid out, because a phone shows it only when a chat opens.
   let atNewest = true, threadRoom = 0;
@@ -1775,7 +1894,7 @@
     list.replaceChildren();
     const visible = rows.filter(row => matchesTriage(row, triageFilter) && matchesSearch(row, searchQuery) &&
       (!labelFilter || rowLabels(row).includes(labelFilter)));
-    if (localMode) visible.sort((a, b) => (Date.parse(b.lastMessageAt) || 0) - (Date.parse(a.lastMessageAt) || 0));
+    if (localMode) visible.sort((a, b) => Boolean(b.pinned) - Boolean(a.pinned) || (Date.parse(b.lastMessageAt) || 0) - (Date.parse(a.lastMessageAt) || 0));
     const contactOf = localMode ? contactLookup() : () => null;
 
     if (!visible.length) {
@@ -1786,7 +1905,7 @@
       emptyBox.append(node("p", rows.length && filtered ? "No conversations match your filter or search"
         : rows.length ? "Every chat is archived. Open Archived to see them." : "No conversations yet"));
       if (rows.length && filtered) {
-        const resetBtn = node("button", "Clear filters", "ghost small mt3");
+        const resetBtn = node("button", "Clear filters", "chat-btn");
         resetBtn.type = "button";
         resetBtn.addEventListener("click", () => {
           triageFilter = "all";
@@ -1801,42 +1920,62 @@
       return;
     }
 
-    const parts = document.createDocumentFragment();
+    const parts = document.createDocumentFragment(), reminders = new Map();
+    if (localMode) for (const it of Array.isArray(waTools().scheduled) ? waTools().scheduled : []) if (it?.chat && !(Date.parse(it.at) >= Date.parse(reminders.get(it.chat)))) reminders.set(it.chat, it.at);
     for (const row of visible) {
-      const item = node("li"), button = node("button", null, "ghost wa-conv-row");
+      const item = node("li"), button = node("button", null, "wa-conv-row chat-row");
       button.type = "button";
       button.dataset.conversation = row.id;
       const display = name(row);
       const n = Number(row.unreadCount);
       const unread = unreadOf(row) > 0;
       if (unread) button.classList.add("unread");
-      button.append(node("span", initialsFor(display), "wa-row-ava"));
+      button.append(face(node("span", null, "wa-row-ava"), display));
+      button.lastChild.setAttribute("aria-hidden", "true");
       const main = node("span", null, "wa-row-main");
       const top = node("span", null, "wa-row-top");
       top.append(node("strong", display));
-      const when = date(row.lastMessageAt);
-      if (when) top.append(node("span", when, "wa-row-when"));
+      const when = shortDate(row.lastMessageAt);
+      if (when) { top.append(node("span", when, "wa-row-when")); top.lastChild.title = date(row.lastMessageAt); }
       main.append(top);
+      const under = node("span", null, "chat-row-under"), preview = node("span"), line = node("span", null, "wa-row-preview");
+      line.append(preview);
       const lastMsg = Array.isArray(row.messages) && row.messages.length ? row.messages[row.messages.length - 1] : null;
       const draftText = localMode ? row.draft?.body?.trim() || (row.draft?.files?.length ? fileWords(row.draft.files) : "") : "";
       const lastText = lastMsg ? (typeof lastMsg.body === "string" && lastMsg.body.trim()) || fileWords(messageFiles(lastMsg)) : "";
-      if (draftText) main.append(node("span", "Draft: " + draftText, "wa-row-preview"));
+      if (draftText) preview.append(node("b", "Draft: ", "chat-draft"), draftText);
       else if (lastText) {
-        main.append(node("span", (lastMsg.direction !== "outbound" ? "" : isUnsent(lastMsg) ? "Not sent yet: " : "You: ") + lastText, "wa-row-preview"));
+        if (lastMsg.direction === "outbound") preview.append(isUnsent(lastMsg) ? node("b", "Not sent: ", "chat-draft") : "You: ");
+        preview.append(lastText);
+      } else preview.textContent = row.phone ? phoneText(row.phone) : "";
+      // Everything else about the chat is a small sign with its words behind it.
+      const chips = node("span", null, "wa-row-chips"), sign = (id, words, cls = "") => {
+        const s = node("span", null, "chat-sign" + cls);
+        s.innerHTML = icon(id, 16);
+        s.title = words;
+        s.append(node("span", words, "sr-only"));
+        chips.append(s);
+      };
+      const csw = computeCsw(row), noteCount = localMode ? getWhisperNotes(row).length : 0, words = rowLabels(row);
+      if (isOptedOut(row, contactOf)) sign("ban", "Opted out", " is-bad");
+      if (!localMode && csw.state === "closed") sign("clock", "The 24-hour reply window is closed", " is-bad");
+      if (!localMode && row.humanTakeover) sign("person", "A person has taken over");
+      if (isRowResolved(row)) sign("solved", "Resolved");
+      if (words.length) sign("tag", (words.length > 1 ? "Labels: " : "Label: ") + words.join(", "));
+      if (noteCount) sign("note", noteCount + (noteCount === 1 ? " note" : " notes"));
+      if (reminders.has(row.id)) sign("bell", "Reminder " + date(reminders.get(row.id)));
+      if (row.muted) sign("mute", "Muted");
+      if (row.pinned) sign("pin", "Pinned");
+      if (row.assignee) {
+        const who = face(node("span"), row.assignee, "chat-tiny"), words = "Assigned to " + row.assignee + (row.assigneeState === "inactive" ? " (inactive)" : "");
+        who.title = words;
+        who.setAttribute("role", "img");
+        who.setAttribute("aria-label", words);
+        chips.append(who);
       }
-      const chips = node("span", null, "wa-row-chips");
-      if (unread) chips.append(node("span", n + " unread", "wa-chip-pill unread"));
-      if (isRowResolved(row)) chips.append(node("span", "Resolved", "wa-chip-pill ok"));
-      if (row.assignee) chips.append(node("span", "Assigned: " + row.assignee +
-        (row.assigneeState === "inactive" ? " (inactive)" : ""), "wa-chip-pill"));
-      if (row.humanTakeover) chips.append(node("span", localMode ? "Takeover" : "Human takeover", "wa-chip-pill warn"));
-      const csw = computeCsw(row);
-      if (!localMode && csw.state === "closed" && csw.shortLabel) chips.append(node("span", csw.shortLabel, "wa-chip-pill danger"));
-      const noteCount = localMode ? getWhisperNotes(row).length : 0;
-      if (noteCount > 0) chips.append(node("span", noteCount + (noteCount === 1 ? " note" : " notes"), "wa-chip-pill"));
-      if (isOptedOut(row, contactOf)) chips.append(node("span", "Opted out", "wa-chip-pill danger"));
-      for (const word of rowLabels(row)) chips.append(node("span", word, "wa-chip-pill"));
-      if (chips.childNodes.length) main.append(chips);
+      if (unread) { chips.append(node("span", String(n), "chat-count" + (row.muted ? " is-muted" : ""))); chips.lastChild.append(node("span", " unread", "sr-only")); }
+      under.append(line, chips);
+      main.append(under);
       button.append(main);
       button.addEventListener("click", () => showThread(row, true));
       item.append(button);
@@ -1891,7 +2030,10 @@
     if (switched) {
       setComposerMode("reply", true);
       clearLogForm();
-      openMessage = "";
+      closeFind(true);
+      stopVoice();
+      setQuote(null);
+      closeMessageMenu();
       freeFileUrls();
       for (const id of ["wa-thread-more", "wa-note-tools", "wa-reply-tools"]) $(id).open = false;
       tplSel.value = "";
@@ -1903,7 +2045,7 @@
     }
     mark();
     title.textContent = name(row);
-    if (threadAva) threadAva.textContent = initialsFor(name(row));
+    if (threadAva) face(threadAva, name(row));
     if (focus) { title.focus({ preventScroll: true }); title.scrollIntoView({ block: "nearest" }); }
     const resolved = isRowResolved(row);
     if (localMode) {
@@ -1911,6 +2053,7 @@
         replyText.value = typeof row.draft?.body === "string" ? row.draft.body : "";
         tplSel.value = row.draft?.templateName || "";
         setReplyFiles(messageFiles(row.draft));
+        setQuote(row.draft?.replyTo || null);
       }
       if (focus) markRead(row);
       activeMeta = {
@@ -2220,13 +2363,13 @@
     }
   }
 
-  const localNotice = "Replies are saved on this device. Connect WhatsApp Business in Settings to send them to customers.";
+  const localNotice = "Saved on this device. You press Send in WhatsApp.";
   // An empty list hides the two panes, so the page shows one message and one next step.
   function paintNoChats() {
     if (!localMode) return;
     grid.hidden = triageBar.hidden = !rows.length;
-    setInboxEmpty(!rows.length, "No conversations yet",
-      "Add a person who wrote to you, or start a chat from a number. OmniSocial keeps the chat and prepares your replies.", "+ New conversation");
+    newLocalBtn.hidden = !rows.length; // An empty page has its own button.
+    setInboxEmpty(!rows.length, "Your first WhatsApp chat", "Add the number of someone who wrote to you. The chat stays here with your notes and reminders.", "Add a chat");
   }
   function enterLocalMode() {
     reader.removeAttribute("aria-busy");
@@ -2471,7 +2614,7 @@
   const fileSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((n || 0) / 1024)) + " KB";
   const chatFiles = row => [...messageFiles(row?.draft), ...(Array.isArray(row?.messages) ? row.messages : []).flatMap(messageFiles)];
   const fileUrls = new Map();
-  let filesDb = null, openMessage = "";
+  let filesDb = null;
   function openFiles() {
     if (filesDb) return filesDb;
     const opening = new Promise((done, fail) => {
@@ -2586,7 +2729,9 @@
       const line = node("div", null, "wa-file-line"), words = node("span", null, "wa-file-name");
       const size = node("small", fileSize(f.size));
       words.append(node("b", f.name), size);
-      const save = node("button", "Download", "ghost small");
+      const save = node("button", null, "chat-ic");
+      save.innerHTML = icon("save", 18);
+      save.title = "Download";
       save.type = "button";
       save.setAttribute("aria-label", "Download " + f.name);
       save.addEventListener("click", () => void downloadFile(f));
@@ -2615,7 +2760,8 @@
     box.hidden = !files.length;
     for (const f of files) {
       const item = node("li", null, "wa-file-chip"), pic = node("span", fileKind(f) === "image" ? "" : (/\.(\w{1,4})$/.exec(f.name)?.[1] || "file").toUpperCase(), "wa-file-pic");
-      const words = node("span", null, "wa-file-name"), drop = node("button", "×", "plain wa-file-x");
+      const words = node("span", null, "wa-file-name"), drop = node("button", null, "chat-ic");
+      drop.innerHTML = icon("close", 18);
       words.append(node("b", f.name), node("small", fileSize(f.size)));
       drop.type = "button";
       drop.setAttribute("aria-label", "Remove " + f.name);
@@ -2683,44 +2829,95 @@
   }
 
   /* ---- One message: prepared here, sent by the person in WhatsApp, then marked. ---- */
-  function messageActions(row, m, last, meta) {
-    const parts = document.createDocumentFragment(), files = messageFiles(m), unsent = isUnsent(m), open = openMessage === m.id;
-    const make = (act, text, cls = "ghost small") => {
-      const b = node("button", text, cls);
-      b.type = "button";
-      b.dataset.msgAct = act;
-      return b;
-    };
-    const foot = node("div", null, "wa-msg-foot");
-    const send = () => [make("open", "Open in WhatsApp"), make("sent", "Mark as sent"), ...(files.length && canShare(files) ? [make("share", files.length > 1 ? "Share files" : "Share file")] : [])];
-    const more = make("more", "", "plain wa-msg-more");
-    more.setAttribute("aria-label", open ? "Close the message menu" : "More for this message");
-    more.setAttribute("aria-expanded", String(open));
-    more.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
-    foot.append(meta, more);
-    parts.append(foot);
-    if (unsent && last && !open) {
+  function messageActions(row, m, last) {
+    const out = [messageMenuButton()];
+    if (last && isUnsent(m)) {
       const acts = node("div", null, "wa-msg-acts");
-      acts.append(...send());
-      parts.append(acts);
+      for (const [act, text] of sendWays(m)) {
+        const b = node("button", text, "chat-btn");
+        b.type = "button";
+        b.dataset.msgAct = act;
+        acts.append(b);
+      }
+      out.push(acts);
     }
-    if (open) {
-      const acts = node("div", null, "wa-msg-acts");
-      if (unsent) acts.append(...send(), make("edit", "Edit"));
-      if (m.status === "marked_sent") acts.append(make("unsent", "Not sent yet"));
-      if (m.body) acts.append(make("copy", "Copy text"));
-      if (!unsent && files.length && canShare(files)) acts.append(make("share", "Share"));
-      acts.append(make("delete", "Delete"));
-      parts.append(acts);
-    }
-    return parts;
+    return out;
   }
+  const sendWays = m => {
+    const files = messageFiles(m);
+    return [["open", "Open in WhatsApp"], ["sent", "Mark as sent"], ...(files.length && canShare(files) ? [["share", files.length > 1 ? "Share files" : "Share file"]] : [])];
+  };
+  // The menu of one message: a click on its arrow, a right click or a long press.
+  const msgMenu = $("wa-msg-menu");
+  let menuFor = "", menuFrom = null;
+  const menuIsTop = typeof msgMenu.showPopover === "function";
+  if (menuIsTop) msgMenu.popover = "manual";
+  function messageMenu(m) {
+    const items = localMode ? [["reply", "reply", "Reply to this"]] : [], unsent = isUnsent(m), files = messageFiles(m);
+    if (m.body) items.push(["copy", "copy", "Copy text"]);
+    if (!localMode) return items;
+    items.push(["star", "star", m.starred ? "Remove the star" : "Star"]);
+    if (unsent) items.push(...sendWays(m).map(([act, text]) => [act, { open: "open", sent: "check", share: "share" }[act], text]), ["edit", "edit", "Edit"]);
+    else if (files.length && canShare(files)) items.push(["share", "share", "Share"]);
+    if (m.status === "marked_sent") items.push(["unsent", "undo", "Not sent yet"]);
+    return [...items, ["delete", "trash", "Delete", " danger"]];
+  }
+  function openMessageMenu(id, from) {
+    const row = rows.find(r => r.id === selected), m = (getThreadMessages(row) || []).find(x => x.id === id), items = m && messageMenu(m);
+    if (!items?.length) return;
+    closeMessageMenu();
+    menuFor = id;
+    menuFrom = from;
+    msgMenu.innerHTML = items.map(([act, ico, text, cls]) => menuItem('role="menuitem" data-msg-do="' + act + '"', ico, text, cls)).join("");
+    msgMenu.hidden = false;
+    if (menuIsTop) msgMenu.showPopover();
+    const at = from.getBoundingClientRect(), box = msgMenu.getBoundingClientRect(), under = at.bottom + 4 + box.height <= innerHeight - 8;
+    msgMenu.style.setProperty("--x", Math.max(8, Math.min(at.right - box.width, innerWidth - box.width - 8)) + "px");
+    msgMenu.style.setProperty("--y", Math.max(8, under ? at.bottom + 4 : at.top - box.height - 4) + "px");
+    from.setAttribute("aria-expanded", "true");
+    msgMenu.querySelector("button").focus({ preventScroll: true });
+  }
+  function closeMessageMenu(back = false) {
+    if (msgMenu.hidden) return;
+    if (menuIsTop) msgMenu.hidePopover();
+    msgMenu.hidden = true;
+    const from = menuFrom;
+    menuFor = "";
+    menuFrom = null;
+    from?.removeAttribute("aria-expanded");
+    if (back && from?.isConnected) from.focus({ preventScroll: true });
+  }
+  document.addEventListener("pointerdown", e => { if (!msgMenu.contains(e.target) && !menuFrom?.contains(e.target)) closeMessageMenu(); }, true);
+  thread.addEventListener("scroll", () => closeMessageMenu(), { passive: true });
+  window.addEventListener("resize", () => closeMessageMenu());
+  msgMenu.addEventListener("keydown", e => {
+    const all = [...msgMenu.querySelectorAll("button")], at = all.indexOf(document.activeElement), to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (e.key === "Tab") { e.preventDefault(); closeMessageMenu(true); }
+    if (to === undefined) return;
+    e.preventDefault();
+    all[(to + all.length) % all.length].focus();
+  });
+  thread.addEventListener("contextmenu", e => {
+    const item = e.target.closest?.("[data-msg]");
+    if (!item || String(getSelection()) || e.target.closest("a,img,video,audio")) return;
+    e.preventDefault();
+    openMessageMenu(item.dataset.msg, item.querySelector(".chat-bub-more") || item);
+  });
+  // Safari on a phone has no context menu event, so a long press is timed here.
+  let press = 0;
+  const endPress = () => { clearTimeout(press); press = 0; };
+  thread.addEventListener("touchstart", e => {
+    const item = e.target.closest?.("[data-msg]");
+    endPress();
+    if (!item || e.touches.length > 1 || e.target.closest("button,audio,video")) return;
+    press = setTimeout(() => { press = 0; if (menuFor !== item.dataset.msg) openMessageMenu(item.dataset.msg, item.querySelector(".chat-bub-more") || item); }, 550);
+  }, { passive: true });
+  for (const kind of ["touchend", "touchmove", "touchcancel"]) thread.addEventListener(kind, endPress, { passive: true });
   const changeMessage = (row, id, patch) => saveLocalThreadChange(row, { messages: row.messages.map(m => m.id === id ? { ...m, ...patch } : m) });
   function markSent(row, id, sent = true) {
     const m = rows.includes(row) && row.messages.find(x => x.id === id);
     if (!m || !changeMessage(row, id, sent ? { status: "marked_sent", sentAt: new Date().toISOString() }
       : { status: m.templateName ? "template_preview" : "local_preview", sentAt: "" })) return notify(storageFull);
-    openMessage = "";
     if (selected === row.id) setReplyState();
     repaintChat(row);
     notify(sent ? "Marked as sent by you" : "Marked as not sent");
@@ -2729,7 +2926,6 @@
     const at = row.messages.findIndex(m => m.id === id), gone = row.messages[at];
     if (at < 0) return null;
     if (!saveLocalThreadChange(row, { messages: row.messages.filter(m => m !== gone) })) { notify(storageFull); return null; }
-    openMessage = "";
     repaintChat(row);
     return () => {
       if (!rows.includes(row)) return;
@@ -2741,17 +2937,42 @@
   }
   thread.addEventListener("click", e => {
     const b = e.target instanceof Element ? e.target.closest("[data-msg-act]") : null, id = b?.closest("[data-msg]")?.dataset.msg;
-    const row = rows.find(r => r.id === selected), m = row?.messages?.find(x => x.id === id);
-    if (!localMode || !m) return;
-    const act = b.dataset.msgAct;
-    if (act === "more") {
-      openMessage = openMessage === id ? "" : id;
-      repaintThread(row);
-      const item = [...thread.querySelectorAll("[data-msg]")].find(li => li.dataset.msg === id);
-      item?.scrollIntoView({ block: "nearest" });
-      item?.querySelector('[data-msg-act="more"]')?.focus({ preventScroll: true });
+    if (id && b.dataset.msgAct === "more") menuFor === id ? closeMessageMenu(true) : openMessageMenu(id, b);
+    else if (id) messageAct(b.dataset.msgAct, id);
+    const jump = e.target.closest?.("[data-msg-jump]")?.dataset.msgJump;
+    if (jump) jumpTo(jump);
+  });
+  msgMenu.addEventListener("click", e => {
+    const act = e.target.closest("[data-msg-do]")?.dataset.msgDo, id = menuFor;
+    if (!act) return;
+    closeMessageMenu(true);
+    messageAct(act, id);
+  });
+  function jumpTo(id) {
+    const item = [...thread.querySelectorAll("[data-msg]")].find(li => li.dataset.msg === id);
+    if (!item) return notify("This message is not in the chat anymore");
+    atNewest = false;
+    item.scrollIntoView({ block: "center" });
+    item.classList.add("is-here");
+    setTimeout(() => item.classList.remove("is-here"), 1600);
+  }
+  function messageAct(act, id) {
+    const row = rows.find(r => r.id === selected), m = (getThreadMessages(row) || []).find(x => x.id === id);
+    if (!m || (!localMode && act !== "copy")) return;
+    if (act === "reply") {
+      setComposerMode("reply");
+      setQuote({ id: m.id, who: m.direction === "outbound" ? "You" : name(row), text: (m.body || fileWords(messageFiles(m)) || kinds[m.kind] || "Message").replace(/\s+/g, " ").slice(0, 200) });
+      replyEditRevision++;
+      queueDraftSave();
     }
-    if (act === "open") void openWhatsApp(row, m.body).then(ok => { if (ok) afterOpening(row, m); });
+    if (act === "star") {
+      if (!changeMessage(row, id, { starred: !m.starred })) return notify(storageFull);
+      repaintThread(row);
+      paintPerson(row);
+      syncTriageUI();
+      return notify(m.starred ? "Star removed" : "Message starred");
+    }
+    if (act === "open") void openWhatsApp(row, waText(m)).then(ok => { if (ok) afterOpening(row, m); });
     if (act === "sent") markSent(row, id);
     if (act === "unsent") markSent(row, id, false);
     if (act === "copy" && typeof copyText === "function") copyText(m.body, "Message copied");
@@ -2763,6 +2984,7 @@
       tplSel.value = "";
       replyText.value = m.body || "";
       setReplyFiles(messageFiles(m));
+      setQuote(m.replyTo || null);
       replyEditRevision++;
       storeDraft();
       paintReplyGuard();
@@ -2775,7 +2997,198 @@
       notifyUndo("Message deleted from this chat", undo);
       title.focus({ preventScroll: true });
     }
+  }
+
+  /* ---- The message a reply answers ---- */
+  let replyTo = null;
+  function setQuote(quote) {
+    replyTo = quote?.id && quote.text ? { id: String(quote.id), who: String(quote.who || ""), text: String(quote.text) } : null;
+    $("wa-quote").hidden = !replyTo;
+    $("wa-quote-who").textContent = replyTo?.who || "";
+    $("wa-quote-text").textContent = replyTo?.text || "";
+  }
+  $("wa-quote-close").addEventListener("click", () => { setQuote(null); replyEditRevision++; queueDraftSave(); replyText.focus(); });
+  // A link cannot point at a message, so the text starts with the quoted line. WhatsApp shows a line after ">" as a quote.
+  const waText = m => (m.replyTo?.text ? "> " + m.replyTo.text + "\n\n" : "") + (m.body || "");
+
+  /* ---- Search inside the open chat ---- */
+  let findText = "", findAt = 0;
+  const findBox = $("wa-find"), findInput = $("wa-find-text");
+  function markFound(el, text) {
+    if (!findText) { el.textContent = text; return el; }
+    const parts = text.split(new RegExp("(" + findText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi"));
+    el.append(...parts.map((part, i) => i % 2 ? node("mark", part) : part));
+    return el;
+  }
+  function showFound(step = 0) {
+    const all = [...thread.querySelectorAll("mark")];
+    findAt = step ? (findAt + step + all.length) % (all.length || 1) : all.length - 1;
+    all.forEach((el, i) => el.classList.toggle("is-here", i === findAt));
+    $("wa-find-count").textContent = !findText ? "" : all.length ? findAt + 1 + " of " + all.length : "No match";
+    $("wa-find-prev").disabled = $("wa-find-next").disabled = all.length < 2;
+    if (!all.length) return;
+    atNewest = false;
+    all[findAt].scrollIntoView({ block: "center" });
+  }
+  function repaintFound() {
+    const row = rows.find(r => r.id === selected);
+    if (row) renderMessages(getThreadMessages(row) || [], row.id);
+  }
+  function closeFind(quiet = false) {
+    if (findBox.hidden) return;
+    const had = findText;
+    findBox.hidden = true;
+    findText = findInput.value = "";
+    $("wa-find-btn").setAttribute("aria-expanded", "false");
+    if (quiet) return;
+    if (had) repaintFound();
+    ($("wa-find-btn").checkVisibility() ? $("wa-find-btn") : moreMenu.querySelector("summary")).focus();
+  }
+  $("wa-find-btn").addEventListener("click", () => {
+    if (!findBox.hidden) return closeFind();
+    findBox.hidden = false;
+    $("wa-find-btn").setAttribute("aria-expanded", "true");
+    showFound();
+    findInput.focus();
   });
+  findInput.addEventListener("input", () => { findText = findInput.value.trim(); repaintFound(); showFound(); });
+  findInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); showFound(e.shiftKey ? 1 : -1); } });
+  $("wa-find-prev").addEventListener("click", () => showFound(-1));
+  $("wa-find-next").addEventListener("click", () => showFound(1));
+  $("wa-find-close").addEventListener("click", () => closeFind());
+
+  /* ---- "/" opens the saved replies and the services over the writing box ---- */
+  const slashBox = $("wa-slash"), slashList = $("wa-slash-list"), slashBtn = $("wa-slash-btn");
+  let slashItems = [], slashAt = 0;
+  const services = () => (Array.isArray(waTools().services) ? waTools().services : []).filter(s => s && typeof s.name === "string" && s.name.trim());
+  const serviceText = s => [[s.name, s.price].filter(Boolean).join(": "), s.text, s.url].filter(Boolean).join("\n");
+  function slashWord() {
+    const before = replyText.value.slice(0, replyText.selectionStart), hit = /(?:^|\s)\/([^\s/]{0,30})$/.exec(before);
+    return hit ? { from: before.length - hit[1].length - 1, to: before.length, q: hit[1].toLowerCase() } : null;
+  }
+  function openSlash(q = "") {
+    const row = rows.find(r => r.id === selected);
+    slashItems = [...savedReplies.map(r => ({ title: r.title, body: withName(r.body, row), templateName: r.templateName })),
+      ...services().map(s => ({ title: s.name, body: serviceText(s) }))].filter(x => !q || (x.title + " " + x.body).toLowerCase().includes(q));
+    slashAt = 0;
+    slashList.replaceChildren(...slashItems.map((x, i) => {
+      const item = node("div", null, "chat-slash-item");
+      item.id = "wa-slash-" + i;
+      item.setAttribute("role", "option");
+      item.dataset.at = i;
+      item.append(node("b", x.title), node("span", x.body.replace(/\s+/g, " ")));
+      return item;
+    }));
+    if (!slashItems.length) slashList.append(node("p", q ? "No saved reply has “" + q + "”." : "No saved reply yet.", "chat-hint"));
+    slashBox.hidden = false;
+    slashBtn.setAttribute("aria-expanded", "true");
+    paintSlashAt();
+  }
+  function paintSlashAt() {
+    [...slashList.querySelectorAll("[role=option]")].forEach((el, i) => {
+      el.setAttribute("aria-selected", String(i === slashAt));
+      if (i === slashAt) el.scrollIntoView({ block: "nearest" });
+    });
+    if (slashItems.length) replyText.setAttribute("aria-activedescendant", "wa-slash-" + slashAt);
+    else replyText.removeAttribute("aria-activedescendant");
+  }
+  function closeSlash() {
+    slashBox.hidden = true;
+    slashBtn.setAttribute("aria-expanded", "false");
+    replyText.removeAttribute("aria-activedescendant");
+  }
+  function pickSlash(at) {
+    const item = slashItems[at], word = slashWord(), text = replyText.value;
+    if (!item) return;
+    replyText.value = word ? text.slice(0, word.from) + item.body + text.slice(word.to) : text.trim() ? text.replace(/\s*$/, "\n") + item.body : item.body;
+    const row = rows.find(r => r.id === selected);
+    if (!localMode && item.templateName && computeCsw(row).state === "closed") tplSel.value = item.templateName;
+    closeSlash();
+    replyEditRevision++;
+    queueDraftSave();
+    paintReplyGuard();
+    growReply();
+    replyText.focus();
+  }
+  slashBtn.addEventListener("click", () => { if (slashBox.hidden) { openSlash(); replyText.focus(); } else closeSlash(); });
+  slashList.addEventListener("pointerdown", e => e.preventDefault()); // The writing box keeps the focus.
+  slashList.addEventListener("click", e => { const at = e.target.closest("[data-at]")?.dataset.at; if (at) pickSlash(Number(at)); });
+  replyText.addEventListener("input", () => { const word = slashWord(); if (word) openSlash(word.q); else closeSlash(); });
+  replyForm.addEventListener("keydown", e => {
+    if (slashBox.hidden || e.isComposing) return;
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step && slashItems.length) { slashAt = (slashAt + step + slashItems.length) % slashItems.length; paintSlashAt(); }
+    else if ((e.key === "Enter" || e.key === "Tab") && slashItems.length && e.target === replyText) pickSlash(slashAt);
+    else if (e.key === "Escape") { closeSlash(); replyText.focus(); }
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  document.addEventListener("pointerdown", e => { if (!slashBox.hidden && !slashBox.contains(e.target) && !slashBtn.contains(e.target) && e.target !== replyText) closeSlash(); });
+  // The box grows with the text, up to six lines.
+  function growReply() {
+    replyText.style.setProperty("--h", "auto");
+    if (replyText.scrollHeight) replyText.style.setProperty("--h", Math.min(replyText.scrollHeight, 148) + "px");
+  }
+
+  /* ---- Voice note: recorded here, added to the reply as a file ---- */
+  let voice = null;
+  const voiceRow = $("wa-voice"), voiceTime = $("wa-voice-time");
+  function paintVoice() {
+    const on = Boolean(voice?.recorder);
+    voiceRow.hidden = !on;
+    $("wa-reply-tools-row").hidden = on;
+    const s = on ? Math.floor((Date.now() - voice.start) / 1000) : 0;
+    voiceTime.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    if (on && s >= 600) stopVoice(true);
+  }
+  function noVoice(text) {
+    setReplyAction(text, "Choose an audio file", () => { fileTarget = "reply"; fileInput.click(); });
+  }
+  async function startVoice() {
+    const row = rows.find(r => r.id === selected);
+    if (!localMode || !row || voice) return;
+    sendMore.open = false;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return noVoice("This browser cannot record sound.");
+    const mine = voice = { chat: row.id };
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (error) {
+      voice = null;
+      return noVoice(error?.name === "NotFoundError" ? "No microphone found." : "The microphone is blocked. Allow it in your browser settings.");
+    }
+    const end = () => stream.getTracks().forEach(t => t.stop());
+    if (voice !== mine || selected !== row.id) return end();
+    const type = ["audio/mp4;codecs=mp4a.40.2", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "", parts = [];
+    try { mine.recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined); }
+    catch { voice = null; end(); return noVoice("This browser cannot record sound."); }
+    mine.recorder.addEventListener("dataavailable", e => { if (e.data?.size) parts.push(e.data); });
+    mine.recorder.addEventListener("stop", () => {
+      end();
+      if (!mine.keep || selected !== mine.chat) return;
+      const kind = (mine.recorder.mimeType || type || "audio/webm").split(";")[0], ending = { "audio/mp4": "m4a", "audio/ogg": "ogg" }[kind] || "webm";
+      void addFiles([new File(parts, "Voice note " + date(new Date()).replace(":", ".") + "." + ending, { type: kind })]).then(() => replyText.focus());
+    });
+    mine.start = Date.now();
+    mine.timer = setInterval(paintVoice, 500);
+    mine.recorder.start(1000);
+    setReplyState();
+    paintVoice();
+    $("wa-voice-keep").focus();
+  }
+  function stopVoice(keep = false) {
+    const mine = voice;
+    if (!mine) return;
+    voice = null;
+    clearInterval(mine.timer);
+    mine.keep = keep;
+    if (mine.recorder?.state === "recording") mine.recorder.stop();
+    paintVoice();
+  }
+  $("wa-voice-btn").addEventListener("click", () => void startVoice());
+  $("wa-voice-item").addEventListener("click", () => void startVoice());
+  $("wa-voice-keep").addEventListener("click", () => stopVoice(true));
+  $("wa-voice-drop").addEventListener("click", () => { stopVoice(); replyText.focus(); });
 
   // The app cannot send. It opens the chat in WhatsApp with the text filled in, and the person presses Send there.
   async function openWhatsApp(row, text = "") {
@@ -2788,17 +3201,18 @@
   }
   function setReplyAction(message, label, act) {
     setReplyState(message);
-    const b = node("button", label, "ghost small");
+    const b = node("button", label, "chat-link");
     b.type = "button";
     b.addEventListener("click", act);
-    replyState.append(b);
+    replyState.append(" ", b);
   }
   function afterOpening(row, m) {
     if (selected !== row.id || !isUnsent(m)) return;
     setComposerMode("reply", true);
-    setReplyAction(messageFiles(m).length
-      ? "A link cannot carry files. Add them in WhatsApp yourself, press Send, then mark it here."
-      : "WhatsApp has the text. Press Send there, then mark it here.", "Mark as sent", () => markSent(row, m.id));
+    const text = messageFiles(m).length ? "A link cannot carry files. Add them in WhatsApp yourself and press Send." : "WhatsApp has the text. Press Send there.";
+    // The newest message already carries the button.
+    if (row.messages[row.messages.length - 1]?.id === m.id) setReplyState(text + " Then mark it as sent.");
+    else setReplyAction(text, "Mark as sent", () => markSent(row, m.id));
   }
   function saveLocalReply(row, body, mode) {
     const now = new Date().toISOString(), isTemplatePreview = mode === "template", files = replyFiles;
@@ -2811,6 +3225,7 @@
       templateName: tplSel.value || "",
       body,
       ...(files.length ? { files } : {}),
+      ...(replyTo ? { replyTo } : {}),
       status: isTemplatePreview ? "template_preview" : "local_preview",
       timestamp: now
     };
@@ -2831,9 +3246,10 @@
     activeMeta.humanTakeover = true;
     showTakeoverError();
     paintReplySaveError();
-    openMessage = "";
     replyText.value = "";
     setReplyFiles([]);
+    setQuote(null);
+    growReply();
     setReplyState();
     repaintChat(row, true);
     return entry;
@@ -2842,7 +3258,7 @@
     const row = rows.find(r => r.id === selected), body = replyText.value.trim(), withFiles = replyFiles.length;
     if (!localMode || !row) return;
     flushDraft();
-    if (!await openWhatsApp(row, body)) return;
+    if (!await openWhatsApp(row, waText({ body, replyTo }))) return;
     if (!body && !withFiles) return setReplyState("WhatsApp opened with this chat.");
     if (selected !== row.id) return;
     const entry = saveLocalReply(row, body, tplSel.value ? "template" : "text");
@@ -2908,7 +3324,11 @@
       setConvMeta(row.id, { resolved: false });
       if (selected === row.id) activeMeta.resolved = false;
     }
-    if (isOptOutText(body)) return { entry, optedOut: syncOptOut(row, true) };
+    if (isOptOutText(body)) {
+      // They said stop, so an earlier yes to broadcasts no longer counts.
+      if (savedContact(row)?.waConsent) setConsent([savedContact(row).id], "");
+      return { entry, optedOut: syncOptOut(row, true) };
+    }
     if (OPT_IN.test(body) && isOptedOut(row)) return { entry, optedIn: syncOptOut(row, false) };
     return { entry, hit: isOptedOut(row) ? null : pickRule(body, { first }) };
   }
@@ -2942,7 +3362,7 @@
   });
 
   /* ---- Details of one chat ---- */
-  const STAGES = nameStages([["lead", "Lead"], ["qualified", "Qualified"], ["proposal", "Proposal"], ["customer", "Customer"], ["opted_out", "Opted out"]]);
+  const STAGES = nameStages([["lead", "Lead"], ["qualified", "Qualified"], ["proposal", "Proposal"], ["customer", "Customer"], ["lost", "Lost"], ["opted_out", "Opted out"]]);
   const SUGGESTED_LABELS = ["New lead", "Hot lead", "Customer", "Follow-up", "Waiting for payment"];
   const allLabels = () => [...new Set(rows.flatMap(rowLabels))].sort((a, b) => a.localeCompare(b));
   function paintLabelFilter() {
@@ -2955,27 +3375,142 @@
   labelFilterSel.addEventListener("change", () => { labelFilter = labelFilterSel.value; renderConversationList(); });
   function paintChatDetails(row) {
     const contact = localMode && row ? savedContact(row) : null, stage = STAGES.find(x => x[0] === contact?.stage)?.[1] || "";
-    threadFacts.replaceChildren();
-    for (const [text, cls] of localMode && row ? [[row.phone ? phoneText(row.phone) : "No number yet", ""], [stage, "wa-chip-pill"], ...rowLabels(row).map(w => [w, "wa-chip-pill"])] : []) {
-      if (text && text !== name(row)) threadFacts.append(node("span", text, cls));
-    }
+    threadFacts.textContent = !row ? "" : [row.phone && phoneText(row.phone) !== name(row) ? phoneText(row.phone) : "", stage].filter(Boolean).join(" · ") || (localMode && !row.phone ? "No number yet" : "");
     paintStrips(row);
+    paintPerson(row);
     if (!localMode || !row) return;
     stageSel.replaceChildren(...(contact ? [] : [new Option("Not in Contacts yet", "")]), ...STAGES.map(([v, l]) => new Option(l, v)));
     stageSel.value = contact?.stage || "";
+    const stopped = isOptedOut(row);
+    consentSel.replaceChildren(...(stopped ? [new Option("Asked you to stop", "")] : [new Option("Not asked yet", ""), ...CONSENT.map(([v, l]) => new Option("Agreed " + l, v))]));
+    consentSel.value = stopped ? "" : contact?.waConsent?.how || "";
+    consentSel.disabled = stopped;
     labelChips.replaceChildren(...rowLabels(row).map(word => {
-      const b = node("button", word + " ×", "wa-chip-pill");
+      const b = node("button", word, "chat-label");
       b.type = "button";
       b.dataset.waUnlabel = word;
       b.setAttribute("aria-label", "Remove label " + word);
+      b.insertAdjacentHTML("beforeend", icon("close", 14));
       return b;
     }));
     labelList.replaceChildren(...[...new Set([...allLabels(), ...SUGGESTED_LABELS])].filter(w => !rowLabels(row).includes(w)).map(w => new Option(w, w)));
-    const say = (act, text) => { $("wa-thread-more").querySelector('[data-wa-chat="' + act + '"]').textContent = text; };
+    const say = (act, text) => { moreMenu.querySelector('[data-wa-chat="' + act + '"] span').textContent = text; };
     say("archive", row.archived ? "Take out of the archive" : "Archive");
+    say("pin", row.pinned ? "Unpin" : "Pin to the top");
+    say("mute", row.muted ? "Unmute" : "Mute");
+    say("unread", row.unreadCount ? "Mark as read" : "Mark as unread");
     say("optout", isOptedOut(row) ? "Remove the opt-out" : "Mark as opted out");
   }
-  // Short notes above the messages: asked to stop, archived, a reminder.
+  /* ---- Contact details beside the chat ---- */
+  const consentSel = $("wa-consent-select");
+  const CONSENT = [["form", "on a form"], ["whatsapp", "in WhatsApp"], ["phone", "on the phone"], ["person", "in person"], ["paper", "on paper"]];
+  // Kept on the contact with the day and the way they agreed, because WhatsApp asks a business to have a yes first.
+  function setConsent(ids, how) {
+    const crm = window.OmniContacts, words = CONSENT.find(c => c[0] === how)?.[1], now = new Date().toISOString(), all = crm?.load?.() || [];
+    let n = 0;
+    for (const c of all) {
+      if (!ids.includes(c.id) || (how && c.optedOut)) continue;
+      if (words) c.waConsent = { at: now, how };
+      else delete c.waConsent;
+      c.timeline = [{ at: now, source: "WhatsApp", text: words ? "Agreed to WhatsApp broadcasts " + words : "No longer agrees to WhatsApp broadcasts" }, ...(c.timeline || [])].slice(0, 100);
+      c.updatedAt = now;
+      n++;
+    }
+    if (!n) return 0;
+    const raw = JSON.stringify(all);
+    try { localStorage.setItem("sm-contacts", raw); }
+    catch { crm.load(); notify(storageFull); return 0; }
+    window.recordBackupBaselineKey?.("sm-contacts", raw);
+    crm.render?.();
+    return n;
+  }
+  // The contact of a chat, saved now if it is not there yet.
+  function contactFor(row, stage = "lead") {
+    const known = savedContact(row), crm = window.OmniContacts;
+    if (known || !crm) return known;
+    const res = crm.saveManualSource({ ...contactPayload(row), stage, note: "Added from a WhatsApp chat" });
+    if (!res?.ok) { notify("Could not save to Contacts. Check browser storage and try again."); return null; }
+    saveLocalThreadChange(row, { contactId: res.id });
+    return savedContact(row);
+  }
+  consentSel.addEventListener("change", () => {
+    const row = rows.find(r => r.id === selected), how = consentSel.value;
+    if (!localMode || !row) return;
+    const contact = how ? contactFor(row) : savedContact(row);
+    if (contact && setConsent([contact.id], how)) notify(how ? name(row) + " can be on your broadcast list" : name(row) + " is off your broadcast list");
+    paintThreadBar();
+  });
+  const narrow = () => matchMedia("(max-width:959px)").matches || document.documentElement.classList.contains("phone-shell");
+  function showPerson(on, back = false) {
+    if (on !== personPane.hidden) return;
+    personPane.hidden = !on;
+    grid.classList.toggle("has-person", on);
+    personBtn.setAttribute("aria-expanded", String(on));
+    if (on) {
+      paintPerson(rows.find(r => r.id === selected));
+      personPane.querySelector(".chat-person-body").scrollTop = 0;
+      if (narrow()) $("wa-person-title").focus({ preventScroll: true });
+    } else if (back) personBtn.focus({ preventScroll: true });
+  }
+  // The button lies over the picture. With a mouse the name works too.
+  personBtn.parentElement.addEventListener("click", () => { if (selected) showPerson(personPane.hidden); });
+  $("wa-person-close").addEventListener("click", () => showPerson(false, true));
+  function paintOwner() {
+    const who = activeMeta.assignee;
+    ownerBtn.replaceChildren();
+    if (who) ownerBtn.append(face(node("span"), who, "chat-small"));
+    else ownerBtn.innerHTML = icon("person");
+    ownerBtn.title = who ? "Assigned to " + who : "Assign this chat";
+    ownerBtn.setAttribute("aria-label", who ? "Assigned to " + who + ". Change" : "Assign this chat");
+  }
+  ownerBtn.addEventListener("click", () => {
+    showPerson(true);
+    assignSel.focus({ preventScroll: true });
+    try { assignSel.showPicker?.(); } catch { /* The list is open for a click all the same. */ }
+  });
+  function paintPerson(row) {
+    if (personPane.hidden || !row) return;
+    const line = (words, small, acts = []) => {
+      const li = node("li"), text = node("p", words);
+      if (small) text.append(node("small", small));
+      li.append(text);
+      for (const [label, act, aria] of acts) {
+        const b = node("button", label, "chat-quiet");
+        b.type = "button";
+        if (aria) b.setAttribute("aria-label", aria);
+        b.addEventListener("click", act);
+        li.append(b);
+      }
+      return li;
+    };
+    const fill = (id, items, keep = false) => { const ul = $(id); ul.replaceChildren(...items); ul.hidden = !items.length; if (!keep) ul.closest(".chat-part").hidden = !localMode || !items.length; };
+    face($("wa-person-ava"), name(row), "l");
+    $("wa-person-name").textContent = name(row);
+    const phone = row.phone ? phoneText(row.phone) : "", phoneBox = $("wa-person-phone");
+    phoneBox.replaceChildren(phone && phone !== name(row) ? phone : "");
+    if (phone) {
+      const b = node("button", null, "chat-ic");
+      b.type = "button";
+      b.innerHTML = icon("copy", 16);
+      b.title = "Copy the number";
+      b.setAttribute("aria-label", "Copy the number");
+      b.addEventListener("click", () => { if (typeof copyText === "function") copyText(phone, "Number copied"); });
+      phoneBox.append(b);
+    }
+    fill("wa-person-notes", getWhisperNotes(row).slice().reverse().map(n => line(n.text, [n.author, date(n.createdAt)].filter(Boolean).join(", "))), true);
+    if (!localMode) return;
+    fill("wa-person-reminders", (hub()?.followups?.(row.id) || []).map(it => line(date(it.at) || it.when || "No time", it.msg, [
+      ["Change", () => remind(row, it), "Change the reminder for " + date(it.at)], ["Done", () => hub().doneFollowup(it.id), "Reminder for " + date(it.at) + " is done"]])), true);
+    fill("wa-person-starred", (row.messages || []).filter(m => m.starred).reverse().map(m => line((m.body || fileWords(messageFiles(m))).slice(0, 160), date(m.timestamp), [
+      ["Show", () => { if (narrow()) showPerson(false); jumpTo(m.id); }, "Show this message in the chat"]])));
+    fill("wa-person-files", (row.messages || []).flatMap(m => messageFiles(m).map(file => [file, m])).reverse().map(([file, m]) => line(file.name, fileSize(file.size) + ", " + date(m.timestamp), [
+      [fileKind(file) === "image" ? "Open" : "Download", async () => {
+        const url = await fileUrl(file.id);
+        if (fileKind(file) === "image" && url) showPhoto(file, url);
+        else void downloadFile(file);
+      }, (fileKind(file) === "image" ? "Open " : "Download ") + file.name]])));
+  }
+  // Short notes above the messages: asked to stop, archived, a reminder for today. Later reminders are in the contact details.
   function paintStrips(row) {
     strips.replaceChildren();
     if (!localMode || !row) return;
@@ -2983,7 +3518,7 @@
       const box = node("div", null, "wa-strip " + cls);
       box.append(node("p", text));
       for (const [label, act] of buttons) {
-        const b = node("button", label, "ghost small");
+        const b = node("button", label, "chat-quiet");
         b.type = "button";
         b.addEventListener("click", act);
         box.append(b);
@@ -2992,7 +3527,7 @@
     };
     if (isOptedOut(row)) add("Asked you to stop writing" + (row.optedOutAt ? " on " + date(row.optedOutAt) : "") + ". Write only if they ask again.", "is-warn", [["Remove opt-out", () => chatAct("optout")]]);
     if (row.archived) add("This chat is archived.", "", [["Take out", () => chatAct("archive")]]);
-    for (const it of (hub()?.followups?.(row.id) || []).slice(0, 2)) {
+    for (const it of (hub()?.followups?.(row.id) || []).filter(it => Date.parse(it.at || "") - Date.now() < 86400000).slice(0, 2)) {
       const due = Date.parse(it.at || "") <= Date.now();
       add((due ? "Reminder due: " : "Reminder for " + date(it.at) + (it.msg ? ": " : "")) + (it.msg || (due ? "write to " + name(row) : "")), due ? "is-warn" : "", [
         ["Change", () => remind(row, it)],
@@ -3000,18 +3535,14 @@
       ]);
     }
   }
-  document.addEventListener("wa-followups-change", () => { const row = rows.find(r => r.id === selected); if (row) paintStrips(row); });
+  document.addEventListener("wa-followups-change", () => { const row = rows.find(r => r.id === selected); if (row) { paintStrips(row); paintPerson(row); } if (localMode) renderConversationList(); });
   stageSel.addEventListener("change", () => {
     const row = rows.find(r => r.id === selected), stage = stageSel.value, crm = window.OmniContacts;
     if (!localMode || !row || !stage || !crm) return;
     const contact = savedContact(row);
     if (stage === "opted_out" || contact?.optedOut || row.optedOut) saveLocalThreadChange(row, { optedOut: stage === "opted_out", optedOutAt: stage === "opted_out" ? new Date().toISOString() : "" });
     if (contact) crm.moveStage(contact.id, stage, "WhatsApp");
-    else {
-      const res = crm.saveManualSource({ ...contactPayload(row), stage, note: "Added from a WhatsApp chat" });
-      if (!res?.ok) notify("Could not save to Contacts. Check browser storage and try again.");
-      else { saveLocalThreadChange(row, { contactId: res.id }); notify("Saved to Contacts"); }
-    }
+    else if (contactFor(row, stage)) notify("Saved to Contacts");
     paintThreadBar();
     renderConversationList();
   });
@@ -3040,26 +3571,39 @@
     labelInput.focus();
   });
   document.addEventListener("click", e => {
-    const more = $("wa-thread-more");
-    if (more.open && !more.contains(e.target) && e.target.isConnected && !document.querySelector("dialog[open]")) more.open = false;
+    if (!e.target.isConnected || document.querySelector("dialog[open]")) return;
+    for (const menu of [moreMenu, sendMore, $("wa-more-filters")]) if (menu.open && !menu.contains(e.target)) menu.open = false;
   });
-  $("wa-thread-more").addEventListener("toggle", () => { reader.querySelector(".wa-thread-options").scrollTop = 0; });
   function closeThread() {
     delete reader.dataset.threadView;
     syncWaThreadAttr();
   }
   function chatAct(act) {
+    if (act === "find") return $("wa-find-btn").click();
     const row = rows.find(r => r.id === selected);
     if (!localMode || !row) return;
-    $("wa-thread-more").open = false;
+    moreMenu.open = false;
     if (act === "remind") return remind(row);
+    if (act === "pin") {
+      if (!row.pinned && rows.filter(r => r.pinned).length >= 3) return notify("You can pin 3 chats. Unpin one first.");
+      if (!saveLocalThreadChange(row, { pinned: !row.pinned })) return notify(storageFull);
+      repaintChat(row);
+      return notify(row.pinned ? "Pinned to the top" : "Unpinned");
+    }
+    if (act === "mute") {
+      if (!saveLocalThreadChange(row, { muted: !row.muted })) return notify(storageFull);
+      repaintChat(row);
+      return notify(row.muted ? "Muted. It no longer shows in the bell or the side bar." : "Unmuted");
+    }
     if (act === "edit") return void editPerson(row);
     if (act === "export") return saveText("WhatsApp chat with " + name(row) + ".txt", chatAsText(row));
     if (act === "unread") {
-      if (!saveLocalThreadChange(row, { unreadCount: 1 })) return notify(storageFull);
-      closeThread();
+      const on = !row.unreadCount;
+      if (!saveLocalThreadChange(row, { unreadCount: on ? 1 : 0 })) return notify(storageFull);
+      if (on) closeThread();
+      paintChatDetails(row);
       renderConversationList();
-      return notify("Marked as unread");
+      return notify(on ? "Marked as unread" : "Marked as read");
     }
     if (act === "optout") {
       const on = !isOptedOut(row);
@@ -3075,9 +3619,10 @@
     }
     if (act === "delete") removeChat(row);
   }
-  $("wa-thread-more").addEventListener("click", e => {
+  grid.addEventListener("click", e => {
     const act = e.target.closest?.("[data-wa-chat]")?.dataset.waChat;
-    if (act) chatAct(act);
+    if (act === "note") { if (narrow()) showPerson(false); setComposerMode("note"); }
+    else if (act) chatAct(act);
   });
   function removeChat(row) {
     flushDraft();
@@ -3222,6 +3767,7 @@
     });
     ui.q("#wa-new-import").addEventListener("click", () => { ui.close(); pickImport(); });
     number.box.focus();
+    if (prefill.from === "contact") ui.q('[name="wa-from"][value="contact"]').click();
   }
   // Resolves to true when the chat was saved.
   function editPerson(row, reason = "") {
@@ -3238,7 +3784,7 @@
         if (!saveLocalThreadChange(row, { displayName: label || read.text, phone: read.text || "" })) return ui.fail(storageFull);
         saved = true;
         ui.close();
-        if (selected === row.id) { title.textContent = name(row); threadAva.textContent = initialsFor(name(row)); }
+        if (selected === row.id) { title.textContent = name(row); face(threadAva, name(row)); }
         repaintChat(row);
         notify("Name and number saved");
       } });
@@ -3398,8 +3944,9 @@
     const assignee = assignSel.value;
     if (localMode) {
       const row = rows.find(r => r.id === selected);
-      if (row) { row.assignee = assignee; saveLocalThreads(rows); }
+      if (!row || !saveLocalThreadChange(row, { assignee })) { assignSel.value = activeMeta.assignee || ""; return notify(storageFull); }
       activeMeta.assignee = assignee;
+      paintOwner();
       renderConversationList();
       notify(assignee ? "Assigned to " + assignee : "Conversation unassigned");
       return;
@@ -3425,6 +3972,7 @@
       if (row) Object.assign(row, updated);
       if (selected === request.thread) {
         Object.assign(activeMeta, updated);
+        paintOwner();
         notify(updated.assignee ? "Assigned to " + updated.assignee : "Conversation unassigned");
       }
       renderConversationList();
@@ -3479,9 +4027,7 @@
     if (!selected) return;
     const nextResolved = !activeMeta.resolved;
     const row = rows.find(r => r.id === selected);
-    if (row && nextResolved && localMode && row.unreadCount) {
-      row.unreadCount = 0;
-    }
+    if (row && nextResolved && localMode && row.unreadCount) saveLocalThreadChange(row, { unreadCount: 0 });
     setConvMeta(selected, { resolved: nextResolved });
     activeMeta.resolved = nextResolved;
     paintThreadBar();
@@ -3533,6 +4079,7 @@
           throw new Error("Unconfirmed note save");
         }
         opened.notes = saved;
+        paintPerson(opened.row);
         const sameText = whisperInput.value.trim() === text;
         if (sameText) whisperInput.value = "";
         noteRetries.delete(key);
@@ -3570,7 +4117,9 @@
     const msgs = getThreadMessages(row) || [];
     renderMessages(msgs, selected);
     renderConversationList();
-    setNoteStatus("Note saved in this browser. Nothing was sent.");
+    paintPerson(row);
+    setComposerMode("reply");
+    notify("Note saved. Only your team sees it.");
   }
   whisperAddBtn.addEventListener("click", addWhisperNote);
   whisperInput.addEventListener("input", () => setNoteStatus());
@@ -3625,7 +4174,7 @@
     const paintNotes = notes => {
       if (!localMode || !rows.includes(row)) return;
       setConvMeta(row.id, { whisperNotes: notes });
-      if (selected === row.id) repaintThread(row);
+      if (selected === row.id) { repaintThread(row); paintPerson(row); }
       renderConversationList();
     };
     paintNotes(before.filter(n => n.id !== noteId));
@@ -3636,9 +4185,9 @@
   function setSavedReplyFormOpen(open) {
     srAddBox.hidden = !open;
     srToggleBtn.setAttribute("aria-expanded", String(open));
-    srToggleBtn.textContent = open ? "Hide form" : "New snippet";
+    srToggleBtn.textContent = open ? "Hide form" : "New reply";
     if (!open) editingSnippet = "";
-    srSaveBtn.textContent = editingSnippet ? "Save changes" : "Save snippet";
+    srSaveBtn.textContent = editingSnippet ? "Save changes" : "Save reply";
     if (open) srTitle.focus();
   }
   srToggleBtn.addEventListener("click", () => {
@@ -3655,9 +4204,9 @@
     const titleVal = srTitle.value.trim();
     const bodyVal = srBody.value.trim();
     const rawTpl = srTpl.value.trim().toLowerCase().replace(/[\s-]+/g, "_");
-    if (!titleVal) { srTitle.focus(); notify("Add a title for this snippet"); return; }
+    if (!titleVal) { srTitle.focus(); notify("Add a title for this reply"); return; }
     if (titleVal.length > 80) { srTitle.focus(); notify("Keep the title to 80 characters or fewer"); return; }
-    if (!bodyVal) { srBody.focus(); notify("Add the reply text for this snippet"); return; }
+    if (!bodyVal) { srBody.focus(); notify("Write the text of this reply"); return; }
     if (bodyVal.length > 2000) { srBody.focus(); notify("Keep reply text to 2,000 characters or fewer"); return; }
     if (rawTpl && !/^[a-z0-9_]{1,80}$/.test(rawTpl)) {
       srTpl.focus();
@@ -3738,7 +4287,7 @@
     }
   });
 
-  replyText.addEventListener("input", () => { replyEditRevision++; queueDraftSave(); });
+  replyText.addEventListener("input", () => { replyEditRevision++; growReply(); queueDraftSave(); });
   tplSel.addEventListener("change", () => {
     replyEditRevision++;
     const found = savedReplies.find(t => t.templateName && t.templateName === tplSel.value);
@@ -3768,11 +4317,11 @@
     if (!row || (!localMode && !currentThread(row))) return false;
     const body = replyText.value.trim(), templateName = tplSel.value;
     const saved = localMode ? row.draft : loadServerDrafts()[draftKey(row.id)];
-    const sameFiles = !localMode || messageFiles(saved).map(f => f.id).join() === replyFiles.map(f => f.id).join();
+    const sameFiles = !localMode || (messageFiles(saved).map(f => f.id).join() === replyFiles.map(f => f.id).join() && (saved?.replyTo?.id || "") === (body || replyFiles.length ? replyTo?.id || "" : ""));
     if (sameFiles && (saved?.body || "") === body && (saved?.templateName || "") === (body ? templateName : "")) return true;
     if (localMode) {
       return saveLocalThreadChange(row, { draft: body || replyFiles.length
-        ? { body, templateName, ...(replyFiles.length ? { files: replyFiles } : {}) } : undefined });
+        ? { body, templateName, ...(replyFiles.length ? { files: replyFiles } : {}), ...(replyTo ? { replyTo } : {}) } : undefined });
     }
     return body ? saveServerDraft(row.id, body) : clearServerDraft(row.id);
   }
@@ -3955,7 +4504,6 @@
     if (!window.OmniContacts) { notify("Contacts isn't ready yet. Try again in a moment."); return; }
     const known = savedContact(row);
     if (known) {
-      $("wa-thread-more").open = false;
       openSection("contacts");
       window.OmniContacts.openContact(known.id);
       return;
@@ -3974,7 +4522,6 @@
       else notify("Could not save to Contacts. Check browser storage and try again.");
       return;
     }
-    $("wa-thread-more").open = false;
     if (localMode && res.id) saveLocalThreadChange(row, { contactId: res.id });
     if (isOptedOut(row)) syncOptOut(row, true);
     paintThreadBar();
@@ -4007,9 +4554,12 @@
     closeInInbox(host) { if (inboxHost === host) resetReaderHome(); },
     // What the Automation and Tools tabs, the bell and the funnel map may read. Browser chats only: workspace messages stay in the inbox.
     threads: () => (localMode ? rows : backend.token ? [] : loadLocalThreads()).map(row => ({
-      id: row.id, name: name(row), phone: row.phone || "", unread: unreadOf(row), optedOut: Boolean(row.optedOut), archived: Boolean(row.archived), contactId: row.contactId || "",
-      inbound: (Array.isArray(row.messages) ? row.messages : []).filter(m => m?.direction === "inbound").map(m => String(m.body || ""))
+      id: row.id, name: name(row), phone: row.phone || "", unread: row.muted ? 0 : unreadOf(row), muted: Boolean(row.muted), optedOut: Boolean(row.optedOut), archived: Boolean(row.archived), contactId: row.contactId || "",
+      inbound: (Array.isArray(row.messages) ? row.messages : []).filter(m => m?.direction === "inbound").map(m => String(m.body || "")),
+      log: (Array.isArray(row.messages) ? row.messages : []).map(m => ({ in: m?.direction === "inbound", at: Date.parse(m?.timestamp || "") || 0, status: m?.status || "" }))
     })),
+    consentWays: CONSENT,
+    setConsent: (ids, how) => { const n = setConsent(ids, how); const row = rows.find(r => r.id === selected); if (row) paintChatDetails(row); return n; },
     openThread(id, draft = "") {
       const row = rows.find(r => r.id === id);
       if (!row) return false;
@@ -4055,7 +4605,8 @@
     readNumber: (phone, code = "") => readNumber(phone, code || guessCountry()),
     phoneText,
     withName: (text, label) => withName(text, { displayName: label }),
-    newConversation: () => newConversation(),
+    newConversation: prefill => newConversation(prefill),
+    icon,
     pickImport: () => { if (localMode) pickImport(); },
     exportChats,
     purgeFiles,

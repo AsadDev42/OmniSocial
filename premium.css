@@ -289,7 +289,6 @@ dialog.acc-pop .acc-pick .acc-badge{inset:auto}
 
 /* Campaign rows: the numbers stand in the same columns on every row */
 
-
 /* Between a tablet and a wide screen: nothing left alone on a second row, no number in two lines */
 @media(min-width:761px) and (max-width:1180px){
   .section:not(#s-dashboard) .an-kpis2.five{grid-template-columns:repeat(6,minmax(0,1fr))}

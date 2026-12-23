@@ -588,7 +588,8 @@ test('WF-D2: frontend modules enforce storage integrity, baseline sync, and SPA 
 
   // Replies refresh the scoped live thread, not the destructive thread-open
   // path. Browser outcome coverage also checks notes, older history and typing.
-  const replyHandler = waJs.slice(waJs.indexOf('async function submitReply'), waJs.indexOf('replyForm.addEventListener'));
+  const replyAt = waJs.indexOf('async function submitReply');
+  const replyHandler = waJs.slice(replyAt, waJs.indexOf('replyForm.addEventListener', replyAt));
   assert.match(replyHandler, /if \(liveCurrent\(liveInbox\)\) \{\s*if \(liveInbox\.busy\) liveInbox\.refreshAfterReply = true;\s*else void updateLiveInbox\(liveInbox\);/);
   assert.doesNotMatch(replyHandler, /showThread\(/);
   assert.match(waJs, /window\.recordBackupBaselineKey\?\.\(LOCAL_KEY,\s*raw\)/);

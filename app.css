@@ -813,7 +813,6 @@ body {
 #cmd-list .cmd-item .sub2{max-width:100%}
 @media(max-width:390px){#cmd-list .cmd-item{gap:var(--space-2)} .cmd-head #cmd-input{padding-inline:var(--space-3)}}
 
-
 /* Shared workspace patterns: page hierarchy, setup rows, composer and status cards. */
 h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 :is(button,a).btn{font-size:var(--text-base)}
@@ -853,7 +852,6 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
   .onboard li{flex-wrap:wrap}
   .onboard li .step{flex-basis:100%}
 }
-
 
 /* Keep the first action and caption legible without crowding the setup fields. */
 .caption-label{margin-block-start:var(--space-4)}
@@ -1329,7 +1327,6 @@ dialog.cmd,dialog.ask,dialog#shortcuts{border-radius:20px;box-shadow:var(--shado
   .composer-actions{bottom:calc(84px + env(safe-area-inset-bottom))}
   button.btn,a.btn{flex:1 1 auto;min-width:max-content}
 }
-
 
 /* Nav wrap fix (pending 2026-12-19): labels/count/Ctrl+K never wrap or truncate */
 #nav button{white-space:nowrap}
@@ -2311,8 +2308,6 @@ nav button:hover{background:var(--bu-violet-bg);color:var(--bu-violet-tx)}
 .item:hover{border-color:var(--vz-violet)}
 .item.selected{border-color:var(--vz-violet);background:var(--bu-violet-bg)}
 h1,h2{letter-spacing:-.03em}
-@media(max-width:760px){
-}
 nav button.active,#bottomnav button.active{background:var(--bu-violet-bg)!important;color:var(--bu-violet-tx)!important;font-weight:600}
 nav button.active .navicon{color:inherit}
 
@@ -2926,7 +2921,6 @@ button[aria-busy="true"]::after,.btn.loading::after{content:"";display:inline-bl
 .chipbtn:active{transform:scale(.95)} /* Segmented press */
 @media(prefers-reduced-motion:reduce){.iconbtn:hover svg,.notif-btn .dot,.notif-badge,input[type="checkbox"]:checked,input[type="radio"]:checked,#toast.show{animation:none!important}:is(button,a).btn:hover,button.ghost:hover{transform:none}}
 
-
 /* Dropdown lists. Chromium 135+ lets the list that opens from a <select> be styled, so it matches the
    rest of the app instead of the operating system's blue highlight. Other browsers keep their native list. */
 @supports (appearance: base-select) {
@@ -2949,7 +2943,6 @@ button[aria-busy="true"]::after,.btn.loading::after{content:"";display:inline-bl
   select:not([multiple]):not([size]) option:disabled { color: var(--color-text-muted); cursor: not-allowed; }
 }
 
-
 /* Post to: common platforms are one-click toggles; the dropdown holds the rest. */
 .plat-pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
 .plat-pill{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--color-border);
@@ -2960,7 +2953,6 @@ button[aria-busy="true"]::after,.btn.loading::after{content:"";display:inline-bl
 .plat-pill em{font-style:normal;font-size:11px;font-weight:700;opacity:.8}
 #platform-chips{display:none}
 #account-field[hidden]{display:none}
-
 
 /* Sidebar rows: 36px with a mouse, 44px on touch. The global button min-height made the list taller than a laptop screen. */
 @media (hover:hover) and (pointer:fine){

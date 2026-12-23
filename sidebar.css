@@ -1,7 +1,7 @@
 /* Side bar on wide screens (sidebar.js folds it). One inset of 12, icons, logo and workspace tile start on one line at 24,
    rows of one height, only numbers that wait for the person. Phones: see the phone rules, nothing here applies there. */
 #side-toggle,.side-tip{display:none}
-@media (min-width:761px){
+@media (min-width:900px){
   html:not(.phone-shell){--side-w:248px;--side-row:36px}
   html:not(.phone-shell)[data-sidebar=compact]{--side-w:64px}
   html:not(.phone-shell) body,html:not(.phone-shell)[data-sidebar=compact] body{grid-template-columns:var(--side-w) minmax(0,1fr)}
@@ -49,8 +49,8 @@
   .side-tip small{font-size:12px;opacity:.75}
 }
 /* Fingers need more room than a mouse, a low window less */
-@media (min-width:761px) and (pointer:coarse){html:not(.phone-shell){--side-row:44px}html:not(.phone-shell) #side-toggle{inline-size:44px;block-size:44px;inset-block-start:10px}}
-@media (min-width:761px) and (max-height:940px) and (pointer:fine){html:not(.phone-shell){--side-row:32px}}
+@media (min-width:900px) and (pointer:coarse){html:not(.phone-shell){--side-row:44px}html:not(.phone-shell) #side-toggle{inline-size:44px;block-size:44px;inset-block-start:10px}}
+@media (min-width:900px) and (max-height:940px) and (pointer:fine){html:not(.phone-shell){--side-row:32px}}
 @keyframes sideTip{from{opacity:0;transform:translateX(-4px)}}
 
 /* Folding: the bar is wiped to its new width while the page glides into its new place */

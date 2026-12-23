@@ -6,7 +6,7 @@
   const root = document.documentElement, KEY = "sm-sidebar", $ = id => document.getElementById(id);
   const aside = document.querySelector("body > aside"), nav = $("nav"), btn = $("side-toggle");
   if (!aside || !nav || !btn) return;
-  const wide = matchMedia("(min-width:761px)"), roomy = matchMedia("(min-width:1001px)");
+  const wide = matchMedia("(min-width:900px)"), roomy = matchMedia("(min-width:1001px)");
   const compact = () => root.dataset.sidebar === "compact";
   const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   const calm = () => root.dataset.motion === "reduce" || document.hidden || matchMedia("(prefers-reduced-motion:reduce)").matches;
