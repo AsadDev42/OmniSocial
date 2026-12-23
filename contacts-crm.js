@@ -2316,7 +2316,7 @@
   }
   function actionBar(c) {
     const { ways, look } = waysToReach(c), main = c.optedOut ? [] : ways.slice(0, 3), rest = [...(c.optedOut ? [] : ways.slice(3)), ...look];
-    const round = ([label, icon, attrs, tag = "button"]) => `<${tag}${tag === "button" ? ' type="button"' : ""} class="crm-round" ${attrs}><span>${ico(icon, 20)}</span>${escH(label)}</${tag}>`;
+    const round = ([label, icon, attrs, tag = "button"]) => `<${tag}${tag === "button" ? ' type="button"' : ""} class="crm-round" data-gesture="${{ whatsapp: "whatsapp", send: "outreach" }[icon] || "other"}" ${attrs}><span>${ico(icon, 20)}</span>${escH(label)}</${tag}>`;
     const more = `<details class="ad-menu crm-round-more" id="crm-more"><summary class="crm-round" aria-label="More for ${escH(c.name)}"><span>${DOTS}</span>More</summary><div class="ad-menu-list">
       ${rest.map(([label, , attrs, tag = "button"]) => `<${tag}${tag === "button" ? ' type="button"' : ""} class="crm-menu-row" ${attrs}>${escH(label)}</${tag}>`).join("")}
       ${contacts.length > 1 ? '<button type="button" id="crm-merge-with">Merge with another contact</button>' : ""}
@@ -2804,8 +2804,8 @@
             </select>
           </div>
           <div class="crm-view-toggle" id="crm-view-toggle" role="group" aria-label="Contacts view">
-            <button type="button" id="crm-view-list" data-crm-view="list" aria-pressed="true" class="is-active">${ico("list")}List</button>
-            <button type="button" id="crm-view-pipeline" data-crm-view="pipeline" aria-pressed="false">${ico("board")}Pipeline</button>
+            <button type="button" id="crm-view-list" data-gesture="queue" data-crm-view="list" aria-pressed="true" class="is-active">${ico("list")}List</button>
+            <button type="button" id="crm-view-pipeline" data-gesture="analytics" data-crm-view="pipeline" aria-pressed="false">${ico("board")}Pipeline</button>
           </div>
         </div>
         <div class="crm-chips" id="crm-views" role="group" aria-label="Saved filters" hidden></div>
@@ -3419,8 +3419,8 @@
         <section class="crm-col" data-crm-col="${st.id}" aria-label="${escH(st.colLabel)} column">
           <div class="crm-col-head">
             <h3>${escH(st.colLabel)}</h3>
-            <span class="crm-col-n">${colItems.length}</span>
-            <span class="crm-col-total">${escH(sum)}</span>
+            <span class="crm-col-n" data-alive="count" data-alive-key="crm-n-${st.id}">${colItems.length}</span>
+            <span class="crm-col-total" data-alive="count" data-alive-key="crm-sum-${st.id}">${escH(sum)}</span>
           </div>
           ${st.id === "lost" && colItems.length ? `<p class="crm-col-why">${escH(lostLine(colItems))}</p>` : ""}
           <div class="crm-cards">${colItems.length ? colItems.slice(0, most).map(c => {
@@ -3488,7 +3488,7 @@
     const useCents = hasFractionalDeals(contacts), total = contacts.length, filtered = matchingContacts();
     // The sums belong to the people that are shown.
     const open = filtered.filter(c => !c.optedOut && valued(c) && ["lead", "qualified", "proposal"].includes(c.stage)), won = filtered.filter(c => c.stage === "customer" && valued(c));
-    $("crm-kpis").innerHTML = [[open, "in open deals"], [won, "won"]].filter(x => x[0].length).map(([rows, what]) => `<span><b>${escH(sumText(rows, useCents))}</b> ${what}</span>`).join("");
+    $("crm-kpis").innerHTML = [[open, "in open deals"], [won, "won"]].filter(x => x[0].length).map(([rows, what]) => `<span><b data-alive="count" data-alive-key="crm-${what}">${escH(sumText(rows, useCents))}</b> ${what}</span>`).join("");
     if ($("crm-stage-filter").value === "lost") $("crm-kpis").textContent = lostLine(filtered);
 
     const dueRows = dueFollowUps(), dueBox = $("crm-due");

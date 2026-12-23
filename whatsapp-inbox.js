@@ -141,17 +141,17 @@
       <p class="hintline" id="wa-meter-wrap" hidden></p>
       <div class="wa-triage-bar" id="wa-triage-bar" role="region" aria-label="Filter and search conversations" hidden>
         <div class="row" id="wa-triage-buttons" role="group" aria-label="Triage filters">
-          <button type="button" class="wa-triage-btn is-active" data-triage="all" aria-pressed="true"><span>All</span><span class="meta-text" data-triage-count="all">0</span></button>
-          <button type="button" class="wa-triage-btn" data-triage="unread" aria-pressed="false"><span>Unread</span><span class="meta-text" data-triage-count="unread">0</span></button>
-          <button type="button" class="wa-triage-btn" data-triage="tosend" aria-pressed="false" data-wa-local><span>To send</span><span class="meta-text" data-triage-count="tosend">0</span></button>
+          <button type="button" class="wa-triage-btn is-active" data-triage="all" aria-pressed="true"><span>All</span><span class="meta-text" data-alive="count" data-alive-key="wa-all" data-triage-count="all">0</span></button>
+          <button type="button" class="wa-triage-btn" data-triage="unread" aria-pressed="false"><span>Unread</span><span class="meta-text" data-alive="count" data-alive-key="wa-unread" data-triage-count="unread">0</span></button>
+          <button type="button" class="wa-triage-btn" data-triage="tosend" aria-pressed="false" data-wa-local><span>To send</span><span class="meta-text" data-alive="count" data-alive-key="wa-tosend" data-triage-count="tosend">0</span></button>
           <details class="chat-filter" id="wa-more-filters">
             <summary><span id="wa-more-filters-name">More</span>${icon("down", 16)}</summary>
             <div class="chat-menu">
-              <button type="button" class="wa-triage-btn" data-triage="mine" aria-pressed="false"><span>Mine</span><span class="meta-text" data-triage-count="mine">0</span></button>
-              <button type="button" class="wa-triage-btn" data-triage="unassigned" aria-pressed="false"><span>Unassigned</span><span class="meta-text" data-triage-count="unassigned">0</span></button>
-              <button type="button" class="wa-triage-btn" data-triage="starred" aria-pressed="false" data-wa-local><span>Starred</span><span class="meta-text" data-triage-count="starred">0</span></button>
-              <button type="button" class="wa-triage-btn" data-triage="resolved" aria-pressed="false"><span>Resolved</span><span class="meta-text" data-triage-count="resolved">0</span></button>
-              <button type="button" class="wa-triage-btn" data-triage="archived" aria-pressed="false" data-wa-local><span>Archived</span><span class="meta-text" data-triage-count="archived">0</span></button>
+              <button type="button" class="wa-triage-btn" data-triage="mine" aria-pressed="false"><span>Mine</span><span class="meta-text" data-alive="count" data-alive-key="wa-mine" data-triage-count="mine">0</span></button>
+              <button type="button" class="wa-triage-btn" data-triage="unassigned" aria-pressed="false"><span>Unassigned</span><span class="meta-text" data-alive="count" data-alive-key="wa-unassigned" data-triage-count="unassigned">0</span></button>
+              <button type="button" class="wa-triage-btn" data-triage="starred" aria-pressed="false" data-wa-local><span>Starred</span><span class="meta-text" data-alive="count" data-alive-key="wa-starred" data-triage-count="starred">0</span></button>
+              <button type="button" class="wa-triage-btn" data-triage="resolved" aria-pressed="false"><span>Resolved</span><span class="meta-text" data-alive="count" data-alive-key="wa-resolved" data-triage-count="resolved">0</span></button>
+              <button type="button" class="wa-triage-btn" data-triage="archived" aria-pressed="false" data-wa-local><span>Archived</span><span class="meta-text" data-alive="count" data-alive-key="wa-archived" data-triage-count="archived">0</span></button>
               <select id="wa-label-filter" class="wa-label-filter" aria-label="Show chats with one label" hidden></select>
             </div>
           </details>
@@ -228,7 +228,7 @@
                 <button type="button" class="chat-ic chat-wide" id="wa-voice-btn" aria-label="Record a voice note" title="Record a voice note" data-wa-local>${icon("mic")}</button>
                 <button type="button" class="chat-ic" id="wa-slash-btn" aria-label="Saved replies" title="Saved replies, or type /" aria-expanded="false" aria-controls="wa-slash">${icon("slash")}</button>
                 <button type="button" class="chat-ic chat-wide" data-wa-cmode="note" aria-label="Write a note for your team" title="Write a note for your team">${icon("note")}</button>
-                <button type="button" class="chat-ic chat-ai" id="wa-reply-ai-btn" aria-describedby="wa-reply-state">${icon("ai")}<span>Reply with AI</span></button>
+                <button type="button" class="chat-ic chat-ai" id="wa-reply-ai-btn" data-gesture="assistant" aria-describedby="wa-reply-state">${icon("ai")}<span>Reply with AI</span></button>
                 <select id="wa-template-select" aria-label="Reply mode or template"></select>
                 <span class="chat-gap"></span>
                 <button type="submit" class="chat-go" id="wa-reply-send-btn" aria-describedby="wa-billing-guard wa-reply-mode-hint wa-draft-save-error" disabled>Send</button>

@@ -207,7 +207,7 @@
     if (!s || s.getAttribute("viewBox") !== svg.getAttribute("viewBox")) return null;
     const box = document.createElementNS(NS, "g");
     for (const a of s.attributes) if (!/^(?:id|viewBox)$/.test(a.name)) box.setAttribute(a.name, a.value);
-    box.dataset.parts = name; box.style.display = "none";
+    box.dataset.parts = name; box.setAttribute("display", "none"); /* an attribute, so a copy of the icon as text stays allowed */
     for (const c of s.children) box.append(document.importNode(c, true));
     svg.append(box);
     return box;
@@ -217,8 +217,8 @@
     if (!use) return { list: [...svg.children], end() {} };
     const box = parts(use);
     if (!box) return { list: [], end() {} };
-    box.style.display = ""; use.style.visibility = "hidden";
-    return { list: [...box.children], end() { box.style.display = "none"; use.style.visibility = ""; } };
+    box.removeAttribute("display"); use.setAttribute("visibility", "hidden");
+    return { list: [...box.children], end() { box.setAttribute("display", "none"); use.removeAttribute("visibility"); } };
   }
   const swing = (tl, el, prop, values, duration, at = 0) => tl.to(el, { keyframes: { [prop]: values, easeEach: "sine.inOut" }, duration, ease: "none" }, at);
   const sketch = (tl, el, duration, at = 0, len = 24) => tl.fromTo(el, { strokeDasharray: len + " " + 2 * len, strokeDashoffset: len }, { strokeDashoffset: 0, duration, ease: "power2.out" }, at);
@@ -269,11 +269,11 @@
   function gesture(btn) {
     const svg = btn?.querySelector("svg");
     if (!svg || off() || live.has(svg) || !seen(svg) || quiet(btn)) return;
-    const made = shapes(svg), name = btn.dataset.gesture || (btn.id === "more-open" ? "more" : btn.dataset.s);
+    const made = shapes(svg), name = btn.dataset.gesture || (btn.id === "more-open" ? "more" : btn.dataset.s || btn.dataset.more);
     const move = made.list.length && GESTURES[name] || GESTURES.other;
     run(svg, [svg, ...made.list], (tl, m) => move(tl, made.list, pose(m, svg, HINGE[name])), made.end);
   }
-  const ICONS = "#nav button[data-s],#bottomnav button,#more-sheet button[data-s],[data-gesture]";
+  const ICONS = "#nav button[data-s],#bottomnav button,#more-sheet button[data-more],[data-gesture]";
 
   /* ---- Counts in the side bar and the bottom bar ---- */
   let holdQueue = false; /* the queue count waits for the post that is on its way to it */
@@ -336,7 +336,7 @@
     const t = $("toast");
     if (t) setTimeout(() => { if (seen(t) && t.classList.contains("show")) { const q = t.getBoundingClientRect(); mark({ right: q.left + 14, top: q.top }); } }, 210);
   }
-  const GOOD = /\b(?:copied|saved|sent|connected|added|created|scheduled|answered|renamed|updated|uploaded|imported|confirmed|joined|restored|downloaded|exported|verified|ready)\b/i;
+  const GOOD = /\b(?:copied|saved|sent|connected|added|created|scheduled|answered|renamed|updated|uploaded|imported|confirmed|joined|restored|downloaded|exported|verified|ready|noted)\b/i;
   const BAD = /\b(?:not|no|nothing|never|cannot|failed|first|choose|keep|enter|already|invalid|limit|full|expired|paused|copy your|was no longer|if the)\b|can[’']t|couldn[’']t|didn[’']t|^add |^copy /i;
   function message() {
     const text = ($("toast")?.firstChild?.nodeValue || "").trim();
@@ -466,6 +466,8 @@
   /* ---- Numbers count when they change. The four on Today are counted by the app itself. ---- */
   const NUMBERS = ".an-kv,.ad-kv,.ad-cv>b,.mod-kpi-val,.v-stat-n,.v-stats dd,[data-alive~='count']";
   const shown = new Map(), counting = new Map();
+  /* The open page, and a window that lies over it */
+  const boxes = sec => [sec, ...document.querySelectorAll("dialog[open]")].filter((b, i) => !i || !sec.contains(b));
   const PARTS = /^(\D*?)(-?\d[\d,]*(?:\.\d+)?)(\D*)$/;
   function numbers(sec) {
     const list = sec.querySelectorAll(NUMBERS);
@@ -524,9 +526,9 @@
       if (dots.length) tl.fromTo(dots, { opacity: 0 }, { opacity: 1, duration: .12, stagger: { amount: .36 } }, dots.length > 1 ? .08 : .4);
     });
   }
-  function charts(sec) {
+  function charts(all) {
     const used = {}, now = performance.now();
-    for (const el of sec.querySelectorAll(BARS + "," + LINES)) {
+    for (const el of all.flatMap(b => [...b.querySelectorAll(BARS + "," + LINES)])) {
       if (quiet(el)) continue;
       const isLine = el.matches(LINES), row = el.closest("tr,li,.an-acc,.ff-stage,.rv-row,.rv-pair,button") || el.parentElement;
       let key = (isLine ? "line " : "bar ") + (el.closest("[data-alive-key]")?.dataset.aliveKey || el.closest("[data-fkey]")?.dataset.fkey || row.querySelector("b,span,th")?.textContent.replace(/[\d.,]+/g, "").trim() || "");
@@ -546,7 +548,7 @@
   /* ---- An empty page: its drawing settles once ---- */
   function empties(sec) {
     for (const el of sec.querySelectorAll(".empty,[data-alive~='art']")) {
-      const name = el.textContent.slice(0, 60);
+      const name = el.dataset.aliveKey || el.textContent.slice(0, 60);
       if (visit.empties.has(name) || quiet(el) || !seen(el) || !near(el.getBoundingClientRect())) continue;
       visit.empties.add(name);
       const art = el.matches("svg,img") ? el : [...el.querySelectorAll("svg")].find(s => s.getBoundingClientRect().width >= 32), look = getComputedStyle(el, "::before");
@@ -558,10 +560,11 @@
 
   function look(sec) {
     if (!visit || sec !== visit.sec) return;
-    numbers(sec);
+    const all = boxes(sec);
+    all.forEach(numbers);
     if (off()) return;
-    charts(sec);
-    empties(sec);
+    charts(all);
+    all.forEach(empties);
   }
 
   /* ---- An answer from the assistant ---- */

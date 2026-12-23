@@ -201,7 +201,7 @@
   /* What someone has to do, in words. Each part opens the list behind it. */
   function sumHTML(w) {
     const todo = w.post.filter(x => !x.review), late = todo.filter(x => x.late).length, due = [...w.out, ...w.crm].filter(x => x.due).length;
-    const part = (n, one, many, kind, late) => n ? `<button type="button" class="tm-n${late ? " tm-late" : ""}" data-tm="see" data-kind="${kind}">${late ? n + " late" : plural(n, one, many)}</button>` : "";
+    const part = (n, one, many, kind, late) => n ? `<button type="button" class="tm-n${late ? " tm-late" : ""}" data-alive="count" data-tm="see" data-kind="${kind}">${late ? n + " late" : plural(n, one, many)}</button>` : "";
     return [part(todo.length, "post to do", "posts to do", "post"), part(late, "", "", "post", true), part(w.rev.length, "review waiting", "reviews waiting", "rev"),
       part(due, "follow-up due", "follow-ups due", w.out.some(x => x.due) ? "out" : "crm"), part(w.chat.length, "chat", "chats", "chat"), part(w.dm.length, "message", "messages", "dm"),
       part(w.cm.length, "comment", "comments", "cm"), part(w.cmp.length, "campaign", "campaigns", "cmp")].join("") || "<span>Nothing to do right now</span>";
@@ -651,7 +651,7 @@
   function render() {
     made = null;
     const at = document.activeElement, key = at?.closest?.("#s-team,#side-panel") ? at.dataset.fkey || at.id : "", n = waiting().length;
-    paintInvite(); $("#tm-tab-reviews").innerHTML = "Reviews" + (n ? ` <span>${n}</span>` : "");
+    paintInvite(); $("#tm-tab-reviews").innerHTML = "Reviews" + (n ? ` <span data-alive="count" data-alive-key="team-reviews">${n}</span>` : "");
     if (sec.classList.contains("active")) PAINT[tab]();
     if ($("#side-panel .tm-card")) { if (person(panelFor)) openPerson(panelFor); else closeSidePanel(true); }
     if (key && !document.contains(at)) ($(`[data-fkey="${CSS.escape(key)}"]`) || document.getElementById(key))?.focus({ preventScroll: true });

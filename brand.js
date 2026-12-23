@@ -293,7 +293,7 @@
     <div class="bd-row"><div class="bd-what"><label class="flabel" for="bd-avoid">Words to avoid</label><p class="hintline">AI texts are told to leave these out. Check the text before you post it.</p></div><div class="bd-ctl"><textarea id="bd-avoid" rows="2" maxlength="400" dir="auto" placeholder="cheap, best ever"></textarea></div></div>
     <div class="bd-row"><div class="bd-what"><label class="flabel" for="bd-tone">Tone</label><p class="hintline">How AI texts and reply drafts should sound.</p></div><div class="bd-ctl"><textarea id="bd-tone" rows="2" maxlength="300" dir="auto"></textarea><div class="bd-tones" role="group" aria-label="Ready tones">${TONES.map(([l], i) => `<button type="button" class="chipbtn" data-bd-tone="${i}">${l}</button>`).join("")}</div></div></div>`;
   let savedTimer = 0;
-  function sayIt(root, words = "Saved") { const s = root.querySelector("#bd-saved"); if (!s) return; s.textContent = words; clearTimeout(savedTimer); savedTimer = setTimeout(() => { s.textContent = ""; }, 2500); }
+  function sayIt(root, words = "Saved") { const s = root.querySelector("#bd-saved"); if (!s) return; s.textContent = words; s.removeAttribute("data-alive-done"); s.setAttribute("data-alive-done", ""); clearTimeout(savedTimer); savedTimer = setTimeout(() => { s.textContent = ""; s.removeAttribute("data-alive-done"); }, 2500); }
   const bad = e => { if (!e.plain) console.error(e); toast(e.plain ? e.message : "This picture could not be read. Try another file."); };
 
   function paintSample(root) {

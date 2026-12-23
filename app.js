@@ -1194,7 +1194,7 @@ function setCount(id,txt){const el=document.getElementById(id);if(!el)return;
   const prev=el.textContent;if(prev!==txt)el.textContent=txt;
   el.classList.toggle("alert",/\b(new|due|ready|overdue|unread)\b/i.test(full)); /* attention counts show a dot, the rest only on hover */
   /* A count that really changed gives one small bump, so a queued post or a new reply is felt */
-  if(prev&&txt&&prev!==txt&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+  if(prev&&txt&&prev!==txt&&!MOTION_RM()){
     el.classList.remove("bump");void el.offsetWidth;el.classList.add("bump");
     setTimeout(()=>el.classList.remove("bump"),700);}}
 /* The WhatsApp number counts chats with something unread, the same as the Unread filter on its page. */
@@ -1932,7 +1932,7 @@ function renderQueueChips(){
   const cur=document.getElementById("q-filter").value;
   const items=[["","All",posts.length],["ready","Ready",counts.ready],["review","Review",counts.review],["draft","Draft",counts.draft],["posted","Posted",counts.posted]];
   document.getElementById("q-chips").innerHTML=items.map(([v,l,n])=>
-    `<button type="button" class="chipbtn" aria-pressed="${cur===v}" data-act="setQueueFilter" data-ev="click" data-args='["${escArg(v)}"]'>${l}<span class="n">${n}</span></button>`).join("");
+    `<button type="button" class="chipbtn" aria-pressed="${cur===v}" data-act="setQueueFilter" data-ev="click" data-args='["${escArg(v)}"]'>${l}<span class="n" data-alive="count" data-alive-key="queue-${v||"all"}">${n}</span></button>`).join("");
 }
 function setQueueFilter(v){document.getElementById("q-filter").value=v;renderPosts();}
 /* The line under the title: what is late and what comes next. The Filter button says how many filters are on. */
@@ -2062,7 +2062,7 @@ async function stopAllRecycle(){const n=posts.filter(p=>p.recycle).length;if(!n)
 /* The chosen Queue sort is remembered, so an order made by hand is still there after a reload */
 const QUEUE_SORTS=["date","manual","new","platform","status"];
 {const el=document.getElementById("q-sort"),v=store.get("sm-queue-sort","date");if(el&&QUEUE_SORTS.includes(v))el.value=v;}
-const calmMotion=()=>!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+const calmMotion=()=>MOTION_RM();
 /* Scrolls the page while something is dragged near its top or bottom edge. Returns a function that stops it. */
 function edgeScroll(pointerY,moved){
   let raf=0;const zone=90;
@@ -2777,7 +2777,7 @@ async function copyInDialog(dlg,txt,sel){
   const b=dlg.querySelector(sel),was=b.dataset.label||(b.dataset.label=b.textContent);let ok=false;
   try{await navigator.clipboard.writeText(txt);ok=true;}
   catch(e){const ta=document.createElement("textarea");ta.value=txt;ta.className="sr-only";dlg.appendChild(ta);ta.select();try{ok=document.execCommand("copy");}catch(x){}ta.remove();b.focus();}
-  b.textContent=ok?"Copied":"Select the text above and copy it";setTimeout(()=>{b.textContent=was;},2500);}
+  b.textContent=ok?"Copied":"Select the text above and copy it";b.toggleAttribute("data-alive-done",ok);setTimeout(()=>{b.textContent=was;b.removeAttribute("data-alive-done");},2500);}
 let shareNewsCount=0,publishFailed=[]; /* posts the server could not publish, for the bell */
 async function loadShareLinks(){
   const el=document.getElementById("share-links-list");if(!el)return;
@@ -3808,7 +3808,7 @@ function paintAccounts(){
   if(bar){bar.hidden=!accDemoOn();bar.innerHTML=accDemoOn()?'<span><b>Example view.</b> 10 platforms have the word Demo. They are not connected, and nothing is saved.</span><button type="button" class="ghost small v-quiet" data-act="toggleAccDemo" data-ev="click">Exit demo</button>':"";}
   paintConnNotice();paintAccPlats(all);
   const show=document.getElementById("acc-show");
-  if(show)show.innerHTML=[["","All"],["connected","Connected"],["attention","Needs attention"+(need?` <span class="n">${need}</span>`:"")]].map(([v,t])=>`<button type="button" class="chipbtn" aria-pressed="${accShow===v}" data-fkey="acc-show-${v}" data-act="setAccShow" data-ev="click" data-args='["${v}"]'>${t}</button>`).join("");
+  if(show)show.innerHTML=[["","All"],["connected","Connected"],["attention","Needs attention"+(need?` <span class="n" data-alive="count" data-alive-key="acc-attention">${need}</span>`:"")]].map(([v,t])=>`<button type="button" class="chipbtn" aria-pressed="${accShow===v}" data-fkey="acc-show-${v}" data-act="setAccShow" data-ev="click" data-args='["${v}"]'>${t}</button>`).join("");
   const rows=all.filter(r=>{const info=PLATFORM_DEFS.find(x=>x.name===r.plat)||{};
     return (!q||searchFold([r.p.name,r.p.user,r.extra?"":notes[r.i]||"",(ACC_ST[r.st]||[])[1],accType(r),r.c?r.c.provider:"",info.hint||"",info.mcp||"",...groups.filter(g=>g.accounts.includes(accGroupId(r.p))).map(g=>g.name)].join(" ")).includes(q)) /* Cycle 18 (492) + Cycle 32 (811) */
       &&(!accPlat||accFamily(r.plat)===accPlat)&&(!kind||(ACC_KINDS[kind]||[]).includes(r.plat))
@@ -5085,7 +5085,7 @@ function outNumbers(){
     if(o.stage==="won"){won++;if(Number(o.dealValue)>0){const c=o.currency||"";sums.set(c,(sums.get(c)||0)+Number(o.dealValue));}}});
   const money=[...sums].map(([currency,dealValue])=>outMoney({currency,dealValue})).join(" + ");
   const rows=[week&&[String(week),"sent this week"],said&&[Math.round(said/wrote*100)+"%",said+" of "+wrote+" answered"],won&&[money||String(won),money?"won in "+plural(won,"deal","deals"):(won===1?"deal":"deals")+" won"]].filter(Boolean);
-  el.hidden=!rows.length;el.innerHTML=rows.map(([n,l])=>`<div><dt>${esc(l)}</dt><dd>${esc(n)}</dd></div>`).join("");
+  el.hidden=!rows.length;el.innerHTML=rows.map(([n,l])=>`<div><dt>${esc(l)}</dt><dd data-alive="count">${esc(n)}</dd></div>`).join("");
 }
 const outBadge=o=>({replied:"posted",closed:o.stage==="won"?"posted":"closed",todo:"draft"})[o.status]||"ready";
 /* The Today page shows this row, so its look stays as it is. */
@@ -5155,7 +5155,7 @@ function renderOutreach(){
   let room=200; /* Cycle 34 (853): 5,000 card mobile par nahi bantay */
   outShown=[];
   const html=groups.map(([k,name,rows])=>{const show=rows.slice(0,room);room-=show.length;outShown.push(...show.map(o=>o.id));
-    return show.length?`<section class="out-group" aria-labelledby="out-g-${k}"><h3 id="out-g-${k}">${name} <span>${rows.length}</span></h3><div class="list v-rows">${show.map(o=>outreachRowHTML(o,drafts)).join("")}</div></section>`:"";}).join("");
+    return show.length?`<section class="out-group" aria-labelledby="out-g-${k}"><h3 id="out-g-${k}">${name} <span data-alive="count" data-alive-key="out-${k}">${rows.length}</span></h3><div class="list v-rows">${show.map(o=>outreachRowHTML(o,drafts)).join("")}</div></section>`:"";}).join("");
   [...outPicked].forEach(id=>{if(!outShown.includes(id))outPicked.delete(id);});
   const all=outreach.filter(OUT_FILTERS[0][2]).length,total=fEl.value==="archived"?outreach.length:all;
   document.getElementById("o-count").textContent=!outreach.length?"":(outShown.length<total?outShown.length+" of ":"")+plural(total,"brand","brands")+(list.length>outShown.length?". Search or filter to see the rest":"");
@@ -6159,7 +6159,7 @@ function renderInboxRail(kind){
   const btn=(name,label,icon)=>{const c=cnt(name),on=inboxPlat[kind]===name;
     return `<button type="button" class="inbox-chip${on?" on":""}${c.n?"":" idle"}" aria-pressed="${on}" data-act="setInboxPlatform" data-ev="click" data-args='${esc(JSON.stringify([name,kind]))}'>`
       +`<span class="inbox-chip-ico" aria-hidden="true">${icon}</span><span class="inbox-chip-name">${esc(label)}</span>`
-      +(c.fresh?`<span class="inbox-chip-n new" title="${c.fresh} new">${c.fresh}</span>`:c.n?`<span class="inbox-chip-n">${c.n}</span>`:"")+`</button>`;};
+      +(c.fresh?`<span class="inbox-chip-n new" data-alive="count" data-alive-key="${kind}-new-${esc(name||"all")}" title="${c.fresh} new">${c.fresh}</span>`:c.n?`<span class="inbox-chip-n">${c.n}</span>`:"")+`</button>`;};
   const allIcon='<svg class="plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>';
   rail.innerHTML=btn("","All",allIcon)+inboxRailPlatforms(kind).map(n=>btn(n,n,platChip(n))).join("");
 }
@@ -10509,7 +10509,10 @@ document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
 const moreSheet=document.getElementById("more-sheet");
 /* The sidebar count each row repeats. */
 const MORE_COUNT_IDS={inbox:"nav-inbox-count",comments:"nav-comments-count",whatsapp:"nav-whatsapp",outreach:"nav-outreach"};
-const moreIcon=s=>document.querySelector('#nav button[data-s="'+s+'"] .navicon')?.outerHTML||"";
+/* An icon as text, without what a movement left on it: the page policy blocks style attributes in markup */
+const iconText=el=>{if(!el)return "";const c=el.cloneNode(true);c.querySelectorAll("[data-parts]").forEach(x=>x.remove());
+  [c,...c.querySelectorAll("[style]")].forEach(x=>x.removeAttribute("style"));return c.outerHTML;};
+const moreIcon=s=>iconText(document.querySelector('#nav button[data-s="'+s+'"] .navicon'));
 const moreRow=([s,l,id=MORE_COUNT_IDS[s]])=>
   `<button type="button" class="cmd-item" data-more="${s}" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${moreIcon(s)}<span>${l.replace("&","&amp;")}</span>${id?`<span class="more-count" data-more-count="${id}" hidden></span>`:""}</button>`;
 /* The sheet is read from the side bar: the same pages, order and groups, without the pages that have their own tab.
@@ -10592,7 +10595,7 @@ function cmdData(){
   /* Go to: built from the sidebar itself, so names, order and icons always match it */
   document.querySelectorAll("#nav button[data-s]:not([hidden])").forEach(b=>{
     const ic=b.querySelector("svg"),label=(b.getAttribute("title")||b.textContent).trim();
-    if(label)items.push({label,group:"Go to",icon:ic?ic.outerHTML:"",run:()=>b.click()});});
+    if(label)items.push({label,group:"Go to",icon:iconText(ic),run:()=>b.click()});});
   /* Settings come from the page itself, so a new setting is found without a second list. */
   const near=h=>{let out="";for(let n=h&&h.nextElementSibling,k=0;n&&!/^H[23]$/.test(n.tagName)&&k<6;n=n.nextElementSibling,k++)out+=" "+n.textContent.slice(0,240);return out;};
   (window.OmniSettings?.tabs||[]).forEach(t=>items.push({label:t.label,sub:t.desc,words:near(document.querySelector("#st-panel-"+t.id+" h2")),group:"Settings",icon:CMD_BOLT,run:()=>openSection("settings/"+t.id)}));
@@ -11296,7 +11299,7 @@ function renderCompetitors(){
   if(!some)ui.tab="numbers";if(!compById(ui.sel))ui.sel=0;
   if(ui.plat&&!competitors.some(c=>compSide(c.platform)===ui.plat))ui.plat="";if(ui.who&&!compById(ui.who))ui.who="";
   const topics=new Set(compAllTopics().map(x=>x[0]));["topic","ptopic"].forEach(k=>{if(ui[k]&&!topics.has(ui[k]))ui[k]="";});
-  const tab=(k,l,n)=>`<button type="button" role="tab" id="comp-tab-${k}" aria-selected="${ui.tab===k}" aria-controls="${{numbers:"comp-top",posts:"comp-mixed",gaps:"comp-gaps"}[k]}" tabindex="${ui.tab===k?0:-1}" data-act="showCompTab" data-ev="click" data-args='["${k}"]' data-fkey="comp-tab-${k}">${l}${n?` <span class="n">${n}</span>`:""}</button>`;
+  const tab=(k,l,n)=>`<button type="button" role="tab" id="comp-tab-${k}" aria-selected="${ui.tab===k}" aria-controls="${{numbers:"comp-top",posts:"comp-mixed",gaps:"comp-gaps"}[k]}" tabindex="${ui.tab===k?0:-1}" data-act="showCompTab" data-ev="click" data-args='["${k}"]' data-fkey="comp-tab-${k}">${l}${n?` <span class="n" data-alive="count" data-alive-key="comp-tab-${k}">${n}</span>`:""}</button>`;
   const samples=competitors.filter(compIsSample).length;
   preserveFocus(()=>{
     add.hidden=some&&!ui.adding;document.getElementById("comp-add-close").hidden=!some;
@@ -11390,7 +11393,7 @@ function compChart(c,own){
   let a=Y(them[them.length-1].v),b=you.length?Y(you[you.length-1].v):0;if(you.length&&Math.abs(a-b)<24){const mid=Math.min(88,Math.max(12,(a+b)/2)),up=a<=b;a=mid+(up?-12:12);b=mid+(up?12:-12);}
   const name=(k,l,p,y)=>`<span class="rv-end ${k}" data-dyn="top:${y.toFixed(1)}%"><b>${esc(l)}</b> ${compPct(p[p.length-1].v)}</span>`;
   return `<figure class="rv-chart"><figcaption>Follower growth since ${esc(compDay(base.date))}</figcaption><div class="rv-plot"><div class="rv-y" aria-hidden="true">${ticks.slice().reverse().map(t=>`<span>${t}%</span>`).join("")}</div><div class="rv-area"><div class="rv-grid" aria-hidden="true">${ticks.map(t=>`<i${t===0?' class="zero"':""} data-dyn="top:${Y(t).toFixed(2)}%"></i>`).join("")}</div>
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">${you.length?poly(you,"you"):""}${poly(them,"them")}</svg>${dots(you,"you","You")}${dots(them,"them",c.name)}</div><div class="rv-ends">${name("them",sliceChars(c.name,16),them,a)}${you.length?name("you","You",you,b):""}</div></div>
+    <svg data-alive="line" data-alive-key="rival-line-${numId(c.id)}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">${you.length?poly(you,"you"):""}${poly(them,"them")}</svg>${dots(you,"you","You")}${dots(them,"them",c.name)}</div><div class="rv-ends">${name("them",sliceChars(c.name,16),them,a)}${you.length?name("you","You",you,b):""}</div></div>
     <div class="rv-x" aria-hidden="true"><span>${esc(compDay(base.date))}</span><span>${esc(compDay(end))}</span></div></figure>`;
 }
 function compVersus(c,own){
@@ -11403,7 +11406,7 @@ function compDetailHTML(c,inDialog){
   const id=numId(c.id),own=compOwn(compSide(c.platform)),last=compLast(c),g=compChange(c.log,compFrom()),wk=compWeekly(c),url=compIsSample(c)?"":compUrl(c),shots=c.ideas.slice().reverse(),h=inDialog?"h2":"h3";
   return `<header class="rv-top">${compFace(c,c.platform,"l")}<div class="rv-id"><${h} id="comp-name-${inDialog?"d":"s"}">${esc(c.name)}</${h}><p>${esc(compUnder(c))}</p>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the profile of ${esc(c.name)} in a new tab">Open profile</a>`:""}</div>
       <div class="acts">${kebabMenu("More for "+c.name,[["Numbers and history","openCompForm",`["log",${id}]`],["Edit","openCompForm",`["edit",${id}]`],["Remove","delCompetitor",`[${id}]`,1]])}</div></header>
-    ${last?`<dl class="rv-facts"><div><dd>${anBig(last.followers)}</dd><dt>followers${g?`, ${compPct(g.pct??0)} since ${esc(compDay(g.since))}`:` on ${esc(compDay(last.date))}`}</dt></div>${wk===null?"":`<div><dd>${compWeek(wk)}</dd><dt>posts a week, you ${compWeek(compOwnWeek(compSide(c.platform)))}</dt></div>`}</dl>`:""}
+    ${last?`<dl class="rv-facts" data-alive-key="rival-${numId(c.id)}"><div><dd data-alive="count">${anBig(last.followers)}</dd><dt>followers${g?`, ${compPct(g.pct??0)} since ${esc(compDay(g.since))}`:` on ${esc(compDay(last.date))}`}</dt></div>${wk===null?"":`<div><dd>${compWeek(wk)}</dd><dt>posts a week, you ${compWeek(compOwnWeek(compSide(c.platform)))}</dt></div>`}</dl>`:""}
     ${compChart(c,own)}${last&&own?`<p class="rv-vs">${compVersus(c,own)}</p>`:""}
     <section class="rv-why"><h4>Why you watch them</h4>${c.note?`<p>${esc(c.note)}</p>`:`<p>${compAct("openCompForm",`["edit",${id}]`,"Write a note","ghost v-quiet")}</p>`}${c.topics.length?`<p class="rv-topics">${c.topics.map(esc).join(", ")}</p>`:""}</section>
     <section class="rv-few"><h4>Posts that work for them</h4><div class="rv-strip">${shots.slice(0,3).map(x=>`<button type="button" class="rv-mini" data-act="openCompForm" data-ev="click" data-args='["idea",${id},"",${numId(x.id)}]' aria-label="Open the saved post: ${esc(sliceChars(x.text,80))}">${compShot(c,x)}</button>`).join("")}${shots.length<3?`<button type="button" class="rv-mini rv-new" data-act="openCompForm" data-ev="click" data-args='["idea",${id}]'><span aria-hidden="true">+</span>Save a post</button>`:""}</div>
@@ -12311,8 +12314,8 @@ function paintSlotTimes(){
 })();
 
 /* Motion module. The page fade, lists, menus and tabs live in motion.js and motion.css.
-   Settings can switch movement off with data-motion="reduce" on the html element. */
-function MOTION_RM(){return document.documentElement.dataset.motion==="reduce"||matchMedia("(prefers-reduced-motion: reduce)").matches;}
+   Settings can switch movement off with data-motion="less" or "off" on the html element. */
+function MOTION_RM(){return /^(?:less|off|reduce)$/.test(document.documentElement.dataset.motion||"")||matchMedia("(prefers-reduced-motion: reduce)").matches;}
 if(window.gsap)document.body.classList.add("gsap-on");
 let todayBarsGrown=false;
 function animateSection(sec){

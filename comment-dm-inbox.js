@@ -260,7 +260,7 @@
       person ? `<span class="cm-fact">For ${esc(person.name)}</span>` : "", x.follow_up ? `<span class="cm-fact${x.follow_up <= today ? " late" : ""}">Reminder ${esc(dayText(x.follow_up))}</span>` : "", draft ? `<span class="cm-fact">Draft: ${esc(sliceChars(x.draft.replace(/\s+/g, " "), 60))}</span>` : ""].filter(Boolean).join("");
     return `<article class="cm-c${x.status === "new" ? " is-new" : ""}${gone ? " is-hidden" : ""}" data-id="${id}" tabindex="-1" aria-label="Comment by ${esc(name)}">${face(name, card.none ? x.platform : "", "s")}<div class="cm-c-main">
       <div class="cm-bub"><b>${esc(name)}</b>${x.status === "new" ? '<span class="cm-dot" role="img" aria-label="New"></span>' : ""}<p>${esc(x.message)}</p></div>
-      <div class="cm-line">${when(x.at, x.received_at)}${press("like", id, esc(likeName) + (x.likes ? ` <span class="cm-n">${x.likes}</span>` : ""), "cm-act", ` aria-pressed="${likeOn}" title="${esc(likeHelp)}"`)}${press("reply", id, "Reply", "cm-act", ` aria-label="Reply to ${esc(name)}"`)}${card.none ? press("place", id, "Choose the post", "cm-act") : ""}${more({ ref: id, label: "the comment by " + name }, menu)}</div>
+      <div class="cm-line">${when(x.at, x.received_at)}${press("like", id, esc(likeName) + (x.likes ? ` <span class="cm-n" data-alive="count" data-alive-key="cm-likes-${id}">${x.likes}</span>` : ""), "cm-act", ` aria-pressed="${likeOn}" title="${esc(likeHelp)}"`)}${press("reply", id, "Reply", "cm-act", ` aria-label="Reply to ${esc(name)}"`)}${card.none ? press("place", id, "Choose the post", "cm-act") : ""}${more({ ref: id, label: "the comment by " + name }, menu)}</div>
       ${facts ? `<div class="cm-facts">${facts}</div>` : ""}${x.note ? `<p class="cm-note"><b>Note</b> ${esc(x.note)}</p>` : ""}${dmLine(x, i, all)}
       ${answers(x).map((r, n) => answerHTML(x, r, n, card)).join("")}${inboxOpen.comment === id ? composeHTML(card, x) : ""}</div></article>`;
   }
@@ -305,7 +305,7 @@
 
   function paintRail(list) {
     const btn = (name, label, icon) => { const rows = name ? list.filter(x => x.platform === name) : list, fresh = rows.filter(x => x.status === "new").length, on = inboxPlat.comment === name;
-      return `<button type="button" class="cm-plat${on ? " on" : ""}${rows.length ? "" : " idle"}" aria-pressed="${on}" data-cm="platform" data-ref="${esc(name)}" data-k="platform:${esc(name)}"><span class="cm-plat-ico" aria-hidden="true">${icon}</span><span class="cm-plat-name">${esc(label)}</span>${fresh ? `<span class="cm-n" aria-label="${fresh} new">${fresh}</span>` : ""}</button>`; };
+      return `<button type="button" class="cm-plat${on ? " on" : ""}${rows.length ? "" : " idle"}" aria-pressed="${on}" data-cm="platform" data-ref="${esc(name)}" data-k="platform:${esc(name)}"><span class="cm-plat-ico" aria-hidden="true">${icon}</span><span class="cm-plat-name">${esc(label)}</span>${fresh ? `<span class="cm-n" data-alive="count" data-alive-key="cm-new-${esc(name || "all")}" aria-label="${fresh} new">${fresh}</span>` : ""}</button>`; };
     const all = '<svg class="plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>';
     const names = inboxRailPlatforms("comment").filter(n => !/WhatsApp|Telegram|Discord/.test(n) || list.some(x => x.platform === n)), has = n => list.some(x => x.platform === n) ? 0 : 1;
     put($("cm-rail"), btn("", "All", all) + names.sort((a, b) => has(a) - has(b)).map(n => btn(n, n, platChip(n))).join(""));
@@ -324,7 +324,7 @@
   const put = (el, html) => { if (el && el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } };
   function paintBar(list, shown) {
     const waits = list.filter(x => !hiddenHere(x) && !x.reply && x.status !== "closed").length;
-    $("cm-seg").querySelectorAll("button").forEach(b => { const v = b.dataset.ref; b.setAttribute("aria-pressed", String(quick === v)); b.hidden = v === "mine" && !members.length; if (v === "open") put(b, "Not answered" + (waits ? ` <span class="cm-n">${waits}</span>` : "")); });
+    $("cm-seg").querySelectorAll("button").forEach(b => { const v = b.dataset.ref; b.setAttribute("aria-pressed", String(quick === v)); b.hidden = v === "mine" && !members.length; if (v === "open") put(b, "Not answered" + (waits ? ` <span class="cm-n" data-alive="count" data-alive-key="cm-waits">${waits}</span>` : "")); });
     const f = $("cm-filter"), later = f.querySelector('[value="later"]'); later.hidden = later.disabled = f.value !== "later" && !list.some(x => x.follow_up);
     const d = $("cm-dates"), on = pick.from || pick.to; d.textContent = !on ? "Any date" : pick.from && pick.to ? (pick.from === pick.to ? big(dayText(pick.from)) : big(dayText(pick.from)) + " to " + dayText(pick.to)) : pick.from ? "From " + dayText(pick.from) : "Until " + dayText(pick.to);
     d.classList.toggle("on", !!on); $("cm-from").value = pick.from; $("cm-to").value = pick.to; $("cm-from").max = $("cm-to").max = karachiDate();

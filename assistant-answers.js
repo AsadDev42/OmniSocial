@@ -1017,7 +1017,7 @@
       if (fresh.has(m)) { fresh.delete(m); enter(el); }
     });
   }
-  const still = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = () => /^(?:less|off|reduce)$/.test(document.documentElement.dataset.motion || "") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   function enter(el) { if (!still() && el.animate) el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "cubic-bezier(0.22,1,0.36,1)" }); }
   function grow(t) { t.style.setProperty("height", "auto"); t.style.setProperty("height", Math.min(t.scrollHeight + 2, t === input ? 200 : 420) + "px"); }
 

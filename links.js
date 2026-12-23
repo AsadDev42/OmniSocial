@@ -256,7 +256,7 @@
     return `<div class="item lnk-row" data-link="${id}"><div class="v-row-main">
       <button type="button" class="v-title lnk-name" data-lnk="${counted ? "stats" : "edit"}" data-id="${id}" dir="auto">${esc(name)}</button>
       <div class="v-meta" dir="ltr"><span class="lnk-short">${esc(cut(bare(counted ? x.url : x.target), 70))}</span>${isSample(x) ? ' <span class="lnk-sample">Sample</span>' : ""}</div></div>
-      <div class="lnk-n">${counted ? `<b>${fmtNum(x.clicks)}</b><span>${x.clicks === 1 ? "click" : "clicks"}${x.last ? ", last " + esc(when(x.last)) : ""}</span>` : "<span>Counted by your website, not here</span>"}</div>
+      <div class="lnk-n">${counted ? `<b data-alive="count" data-alive-key="link-${esc(x.id)}">${fmtNum(x.clicks)}</b><span>${x.clicks === 1 ? "click" : "clicks"}${x.last ? ", last " + esc(when(x.last)) : ""}</span>` : "<span>Counted by your website, not here</span>"}</div>
       <div class="acts"><button type="button" class="ghost" data-lnk="copy" data-id="${id}" aria-label="Copy the address of ${esc(name)}">${ICON.copy}</button>
       ${menu("More actions for " + name, [counted && ["Show clicks", "stats", x.id], [ICON.qr, "qr", x.id], ["Edit", "edit", x.id], !counted && ready().ok && ["Count its clicks", "count", x.id], ["Use in a post", "post", x.id], ["Delete", "delete", x.id, true]])}</div></div>`;
   }
@@ -388,7 +388,7 @@
 
   function qr(x) {
     const pic = OmniQR.svg(x.url, "QR code for " + title(x));
-    const d = libWindow("QR code", pic ? `<div class="lnk-qr">${pic}</div><p class="lnk-under" dir="ltr">${esc(cut(bare(x.url), 80))}</p><p class="hintline">${x.kind === "counted" ? "Scans are counted like clicks. The code keeps working when you change the address behind it." : "Print it or put it in a picture. Scan it once with your phone before you print."}</p>`
+    const d = libWindow("QR code", pic ? `<div class="lnk-qr" data-alive="art" data-alive-key="qr-${esc(x.id)}">${pic}</div><p class="lnk-under" dir="ltr">${esc(cut(bare(x.url), 80))}</p><p class="hintline">${x.kind === "counted" ? "Scans are counted like clicks. The code keeps working when you change the address behind it." : "Print it or put it in a picture. Scan it once with your phone before you print."}</p>`
       : '<p class="hintline">This address is too long for a QR code. A short link makes it fit.</p>', pic ? { ok: "Save as picture", save: () => OmniQR.save(x.url, title(x)), focus: '[type="submit"]' } : { focus: "button" });
     d.querySelector(".ask-actions .ghost").textContent = "Close";
   }
@@ -418,13 +418,13 @@
       el.innerHTML = `<dl class="v-stats"><div><dt>Clicks in all</dt><dd>${fmtNum(got.link.clicks)}</dd></div>${got.link.last ? `<div><dt>Last click</dt><dd class="lnk-last">${esc(when(got.link.last))}</dd></div>` : ""}</dl>
         ${got.link.clicks ? `<div class="lnk-ch-h"><h3>${fmtNum(sum)} ${sum === 1 ? "click" : "clicks"} in ${n} days</h3><div class="seg" role="group" aria-label="Days shown">${[30, 90].map(v => `<button type="button" class="chipbtn" data-span="${v}" aria-pressed="${v === n}">${v} days</button>`).join("")}</div></div>
         <div class="lnk-ch" role="img" aria-label="Clicks per day for ${n} days. ${best[1] ? "Most on " + dayWords(best[0]) + ": " + best[1] + "." : "No clicks in this time."}"><div class="lnk-ch-y" aria-hidden="true"><span>${fmtNum(high)}</span>${high > 1 && high % 2 === 0 ? `<span>${fmtNum(high / 2)}</span>` : ""}<span>0</span></div>
-          <div class="lnk-ch-p${n > 40 ? " dense" : ""}">${days.map(([k, v]) => `<i data-tip="${esc(dayWords(k))}: ${v} ${v === 1 ? "click" : "clicks"}"><b></b></i>`).join("")}<span class="lnk-tip" hidden></span></div>
+          <div class="lnk-ch-p${n > 40 ? " dense" : ""}" data-alive-key="link-days">${days.map(([k, v]) => `<i data-tip="${esc(dayWords(k))}: ${v} ${v === 1 ? "click" : "clicks"}"><b data-alive="bar-up"></b></i>`).join("")}<span class="lnk-tip" hidden></span></div>
           <div class="lnk-ch-x" aria-hidden="true"><span>${esc(dayWords(days[0][0]))}</span><span>${esc(dayWords(days[Math.floor(n / 2)][0]))}</span><span>Today</span></div></div>` : '<div class="empty"><b>Not opened yet.</b> The first click shows here a moment after it happens.</div>'}
         ${got.sources.length ? `<h3>Where people came from</h3><ul class="lnk-from">${got.sources.map(s => `<li><span>${esc(s.site)}</span><b>${fmtNum(s.clicks)}</b></li>`).join("")}${got.link.clicks > known ? `<li><span>Not known</span><b>${fmtNum(got.link.clicks - known)}</b></li>` : ""}</ul>` : ""}
         ${used.length ? `<h3>Where you use it</h3><ul class="lnk-from">${used.slice(0, 6).map(u => `<li><span>${esc(u.text)}</span></li>`).join("")}</ul>${used.filter(u => /^Post/.test(u.text)).length > 1 ? '<p class="hintline">Several posts share this address, so their clicks cannot be told apart.</p>' : ""}` : ""}
         ${sum ? `<details class="lnk-more"><summary>Clicks per day as a table</summary><table class="v-table lnk-t"><thead><tr><th scope="col">Day</th><th scope="col" class="v-num">Clicks</th></tr></thead><tbody>${days.filter(r => r[1]).reverse().map(([k, v]) => `<tr><td>${esc(dayWords(k))}</td><td class="v-num">${fmtNum(v)}</td></tr>`).join("")}</tbody></table></details>` : ""}
         <p class="hintline">One person pressing twice within ten seconds counts once. Programs that only read the link for a preview are left out as far as they say who they are.</p>`;
-      el.querySelectorAll(".lnk-ch-p>i").forEach((bar, i) => bar.style.setProperty("--h", days[i][1] / high));
+      el.querySelectorAll(".lnk-ch-p>i").forEach((bar, i) => { bar.firstChild.style.height = days[i][1] / high * 100 + "%"; });
       el.querySelectorAll("[data-span]").forEach(b => b.addEventListener("click", () => { paint(+b.dataset.span); here().querySelector(`[data-span="${b.dataset.span}"]`).focus(); }));
       const plot = el.querySelector(".lnk-ch-p"), tip = el.querySelector(".lnk-tip");
       if (!plot) return;

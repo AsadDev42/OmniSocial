@@ -9,7 +9,7 @@
   const wide = matchMedia("(min-width:900px)"), roomy = matchMedia("(min-width:1001px)");
   const compact = () => root.dataset.sidebar === "compact";
   const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-  const calm = () => root.dataset.motion === "reduce" || document.hidden || matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const calm = () => /^(?:less|off|reduce)$/.test(root.dataset.motion || "") || document.hidden || matchMedia("(prefers-reduced-motion:reduce)").matches;
 
   function paint() {
     const on = !compact(), name = on ? "Collapse side bar" : "Expand side bar";

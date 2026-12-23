@@ -1662,7 +1662,7 @@
   function rowHTML(c) {
     const there = linked(c), read = there.some(r => r.spend !== null), t = tally(read ? there : resultRows(c)), pic = c.ads.find(a => a.src && !a.off)?.src, late = timing(c), next = nextStep(c), at = STEPS.findIndex(s => s.id === next.view), g = GOALS[c.goal], r = resultOf(c, t);
     return `<li class="camp-row" data-camp-row="${escH(c.id)}">
-      <button type="button" class="camp-row-open" ${attrs("open", c.id)}>
+      <button type="button" class="camp-row-open" data-gesture="campaigns" ${attrs("open", c.id)}>
         <span class="camp-thumb" data-plat="${c.platforms[0] || ""}">${pic ? `<img src="${escH(pic)}" alt="" loading="lazy">` : c.platforms.length ? brand(c.platforms[0]) : ico("megaphone")}</span>
         <span class="camp-row-text"><b>${escH(c.name)}</b><span>${escH([platformsShort(c), datesShort(c), budgetShort(c)].join(", "))}</span></span>
       </button>
@@ -1696,7 +1696,7 @@
     const present = Object.keys(STATUS_META).filter(s => list.some(c => c.status === s) || there.some(r => remoteStatus(r) === s));
     if (listFilter && !present.includes(listFilter)) listFilter = "";
     const ready = SETUP[setup().platform].filter(x => !x.later).every(x => hasSetup(setup().platform, x.id));
-    const stat = (k, v) => `<div><dt>${escH(k)}</dt><dd>${escH(v)}</dd></div>`;
+    const stat = (k, v) => `<div><dt>${escH(k)}</dt><dd data-alive="count">${escH(v)}</dd></div>`;
     return `${status}${alertHTML()}
       ${showNew ? newForm() : ""}
       ${main ? `<dl class="v-stats camp-kpis">
@@ -2356,7 +2356,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     const single = days.every(d => d.from === d.date), span = dayNum(days.at(-1).date) - dayNum(days[0].date) + 1, slots = single && span <= 45 ? Array.from({ length: span }, (_, i) => { const date = addDays(days[0].date, i); return days.find(d => d.date === date) || { from: date, date, t: null }; }) : days.slice(-45);
     const top = Math.max(...slots.map(d => d.t && get2(d) || 0)) || 1;
     return `<section class="mod-card" aria-labelledby="cr-days"><div class="mod-card-head"><h3 id="cr-days">Day by day</h3><div class="mod-tabs" role="group" aria-label="Show">${Object.entries(by).map(([k, [l]]) => `<button type="button" id="camp-day-${k}" data-camp-day="${k}" aria-pressed="${k === now}">${l}</button>`).join("")}</div></div>
-      <div class="camp-chart" role="img" aria-label="${escH(`${name} by day, highest ${show(top)}. The same numbers are in Entries.`)}"><small>${escH(show(top))}</small><div>${slots.map(d => { const v = d.t ? get2(d) : null; return `<span title="${escH((d.from !== d.date ? showDay(d.from) + " to " : "") + showDay(d.date) + ": " + (v === null ? "no number" : show(v)))}"><i data-dyn="height:${v ? Math.max(3, Math.round(v / top * 100)) : 0}%"></i></span>`; }).join("")}</div></div>
+      <div class="camp-chart" data-alive-key="camp-days" role="img" aria-label="${escH(`${name} by day, highest ${show(top)}. The same numbers are in Entries.`)}"><small>${escH(show(top))}</small><div>${slots.map(d => { const v = d.t ? get2(d) : null; return `<span title="${escH((d.from !== d.date ? showDay(d.from) + " to " : "") + showDay(d.date) + ": " + (v === null ? "no number" : show(v)))}"><i data-alive="bar-up" data-dyn="height:${v ? Math.max(3, Math.round(v / top * 100)) : 0}%"></i></span>`; }).join("")}</div></div>
       <div class="camp-days-legend"><span>${showDay(slots[0].from)}</span><span>${showDay(slots.at(-1).date)}</span></div></section>`;
   }
 
@@ -2369,7 +2369,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
         ${addBy === "file" && !editLog ? `<div id="camp-import">${importHTML(c)}</div>` : '<form id="camp-log-form" novalidate aria-labelledby="cr-add"></form>'}</section>`;
     const seen = `<section class="mod-card camp-stack camp-story-card" aria-labelledby="camp-results-title"><div class="mod-card-head"><h3 id="camp-results-title">${rows.length ? "So far" : "No numbers yet"}</h3>${rows.length ? button("ghost small", "report", c.id, "Client report") : ""}</div>
         ${rows.length ? `<p class="camp-lead">${escH(sentence(c, t))}</p>${flowHTML(c, t, people)}<dl class="camp-costs">${costs.map(([k, v]) => `<div><dt>${k}</dt><dd>${escH(v)}</dd></div>`).join("")}</dl>
-        ${used !== null ? `<div class="camp-budget"><div><span>${escH(money(c.currency, t.spend))} of ${escH(money(c.currency, pl.total))} spent</span><b class="${used > 1 ? "danger-text" : ""}">${Math.round(used * 100)}%</b></div><div class="camp-bar" role="img" aria-label="${Math.round(used * 100)}% of the budget is spent"><i class="${used > 1 ? "is-over" : ""}" data-dyn="width:${Math.min(100, Math.round(used * 100))}%"></i></div></div>` : ""}`
+        ${used !== null ? `<div class="camp-budget"><div><span>${escH(money(c.currency, t.spend))} of ${escH(money(c.currency, pl.total))} spent</span><b class="${used > 1 ? "danger-text" : ""}">${Math.round(used * 100)}%</b></div><div class="camp-bar" role="img" aria-label="${Math.round(used * 100)}% of the budget is spent"><i class="${used > 1 ? "is-over" : ""}" data-alive="bar" data-alive-key="camp-used" data-dyn="width:${Math.min(100, Math.round(used * 100))}%"></i></div></div>` : ""}`
         : `<p>Copy the numbers from ${escH(c.platforms.map(p => PLATFORMS[p].manager).join(" or ") || "the ad platform")}, or import its file. Then you see what one ${g.one === "1,000 views" ? "thousand views" : g.one} costs.</p>`}</section>`;
     return `${!isLive(c) ? `<section class="camp-nextbox"><div><b>Not marked as running yet</b><p>You can still add results. Mark it as running when it is on in the ad platform.</p></div>${button("ghost", "open", c.id, "Open launch steps", { view: "launch" })}</section>` : ""}
       <div class="camp-two camp-results"><div class="camp-stack">${rows.length ? seen : add}${daysChart(c)}
@@ -2662,7 +2662,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     const v = judge(c), last = c.decisions.at(-1), fresh = lastDecision(c), scores = adScores(c).filter(x => x.id !== "only"), hist = [...c.decisions].reverse();
     const face = { go: "go", wait: "wait", change: "change", stop: "stop", ask: "ask" }[v.tone];
     return `<div class="camp-two camp-even"><div class="camp-stack"><section class="mod-card camp-verdict is-${v.tone}" aria-labelledby="cd-title"><span class="camp-verdict-ico">${drawn(face, 26)}</span><div class="camp-stack"><div><h3 id="cd-title">${escH(v.title)}</h3><p>${escH(v.why)}</p></div>
-        ${v.need ? `<ul class="camp-needs">${v.need.map(([k, have, want, show]) => `<li><span>${escH(k)}</span><div class="camp-bar" role="img" aria-label="${escH(`${show(have)} of ${show(want)} ${k}`)}"><i data-dyn="width:${Math.min(100, Math.round(have / want * 100))}%"></i></div><b>${escH(show(have))} of ${escH(show(want))}</b></li>`).join("")}</ul>` : ""}
+        ${v.need ? `<ul class="camp-needs">${v.need.map(([k, have, want, show]) => `<li><span>${escH(k)}</span><div class="camp-bar" role="img" aria-label="${escH(`${show(have)} of ${show(want)} ${k}`)}"><i data-alive="bar" data-alive-key="camp-need-${escH(k)}" data-dyn="width:${Math.min(100, Math.round(have / want * 100))}%"></i></div><b>${escH(show(have))} of ${escH(show(want))}</b></li>`).join("")}</ul>` : ""}
         ${v.rule ? `<p class="camp-rule"><b>The rule</b> ${escH(v.rule)}</p>` : ""}
         ${fresh ? `<p class="camp-inuse">${escH(`${showDay(fresh.at)}: ${fresh.did}. Look again on ${showDay(fresh.next)}, or when you add new numbers.`)}</p>` : ""}
         <div class="row">${v.acts.map((a, i) => button(i || fresh ? "ghost" : "btn", a.does, a.id, a.label, a.extra)).join("")}</div></div></section>
