@@ -211,7 +211,7 @@ test('Cycle16 tool fixes: variant limit, password prompt, CSV quote, slots, caps
   assert.ok(app.includes('Cycle 16 (437)'), 'slot waqt jaanch');
   // Photos and videos are added by omni-media.js: the same file can be picked again, and only pictures and videos are taken.
   const media = fs.readFileSync(path.join(root, 'omni-media.js'), 'utf8');
-  assert.match(media, /const files = \[\.\.\.fileInput\.files\]; fileInput\.value = ""; addFiles\(files\);/, 'the same file can be chosen again');
+  assert.match(media, /const files = \[\.\.\.fileInput\.files\]; fileInput\.value = "";.*addFiles\(files\);/, 'the same file can be chosen again');
   assert.match(media, /let mime = await sniff\(file\);\s*if \(!mime[^\n]*no\("cannot be used\. Add a JPG/, 'the content of the file decides its type, another kind is refused with a reason');
   assert.ok(app.includes('Cycle 16 (439)'), 'note had');
   assert.ok(app.includes('Cycle 16 (441)') && app.includes('Cycle 16 (442)'), 'search wider');

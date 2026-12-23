@@ -33,7 +33,7 @@
 }
 
 /* Global P0 WCAG AA contrast fixes across all screens */
-[data-theme="dark"] .ad-hm.lv4,[data-theme="dark"] .comp-add-plus{background:#7c3aed!important;color:#ffffff!important}
+[data-theme="dark"] .ad-hm.lv4{background:#7c3aed!important;color:#ffffff!important}
 :root[data-theme="light"] .ghost.danger,:root:not([data-theme="dark"]) .ghost.danger{color:#b91c1c!important}
 .pv-avatar{background-color:#c1255b!important;color:#ffffff!important}
 
@@ -1134,9 +1134,6 @@ aside{position:sticky;z-index:2;overflow-x:visible}
 [data-theme="dark"] .inbox-sources-dock>a.plain,[data-theme="dark"] #comments-sources>a.plain{color:#c4b5fd}
 
 /* Competitors grid never overflows tablet/mobile viewport */
-#s-competitors,.comp-posts,.comp-post,.comp-thumb,.comp-post-body{min-width:0;max-width:100%;box-sizing:border-box}
-.comp-posts{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))!important}
-.comp-post-by .sub{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 
 /* Tablet & Mobile header: prevent #cmd-open from colliding into #notif-btn at 768px-1024px */
 @media(max-width:1024px){

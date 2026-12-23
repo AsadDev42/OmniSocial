@@ -121,7 +121,37 @@
       if (ls.getItem("sm-wa-local-threads") === null) ls.setItem("sm-wa-local-threads", "[]");
     } catch (e) {}
   }
+  /* Numbers over 90 days and saved posts of the sample competitors, by name. Also given to sample records from before these existed. */
+  var rivals = function () {
+    var f = null; try { f = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }); } catch (e) {}
+    var day = function (n) { var d = new Date(Date.now() + n * DAY); return f ? f.format(d) : d.toISOString().slice(0, 10); };
+    var OFF_DAYS = [-91, -63, -42, -28, -14, -3], n = 0;
+    var one = function (note, counts, perWeek, posts) {
+      return { note: note, log: counts.map(function (c, i) { return { date: day(OFF_DAYS[i]), followers: c, posts: perWeek[i] === undefined ? perWeek[0] : perWeek[i] }; }),
+        ideas: posts.map(function (x) { return { id: 7770000200 + (++n), text: x[0], why: x[1], format: x[2], stat: x[3], topics: x[4], date: day(x[5]), url: "" }; }) };
+    };
+    return {
+      "Studio Reel Co": one("Same clients as us: cafes and salons. They show the result before the work.", [16900, 17240, 17600, 17890, 18150, 18400], [4, 4, 5, 5, 5, 5], [
+        ["Raw clip, then the finished reel, in three seconds", "The result comes first, so nobody scrolls on", "Reel or short", "212K views", ["Before and after"], -9],
+        ["What a cafe reel costs, line by line", "Prices are the question every client has", "Carousel", "4.1K saves", ["Pricing"], -23],
+        ["Behind the scenes of a one hour shoot", "People see the team and trust it", "Reel or short", "38K views", ["Behind the scenes"], -40]]),
+      "Corner Cut Films": one("Small team that grows fast. Look at their first lines.", [5200, 5640, 6080, 6420, 6830, 7150], [3, 4, 5, 6, 6, 6], [
+        ["Stop filming in 4K for reels", "It says the opposite of what people expect", "Reel or short", "96K views", ["Camera settings"], -6],
+        ["Five hooks we would never use again", "A list people save for later", "Carousel", "2.3K saves", ["Hooks"], -17]]),
+      "Frame & Flow": one("Quick lessons, always one idea per clip.", [44100, 46300, 48200, 49900, 51200, 52300], [7, 7, 8, 7, 7, 7], [
+        ["One trick, 15 seconds, no intro", "Nothing to wait for", "Reel or short", "540K views", ["Quick tutorials"], -12],
+        ["The same clip with three kinds of sound", "You want to hear all three", "Reel or short", "188K views", ["Sound design"], -31]]),
+      "Agency Ops": one("Writes for agency owners. Good for our LinkedIn posts.", [8600, 8720, 8850, 8980, 9100, 9200], [3], [
+        ["We reviewed 10 homepages this week", "Real pages, clear mistakes, names left out", "Carousel", "1.2K reactions", ["Landing page reviews"], -8],
+        ["Why we said no to a big client", "An honest story with a number in it", "Text", "870 reactions", ["Pricing"], -27]]),
+      "Cut Lab": one("Long lessons with project files to download.", [29800, 30300, 30700, 31100, 31500, 31800], [1], [
+        ["Full edit from start to finish, with the files", "Viewers can follow along on their own computer", "Video", "74K views", ["Editing breakdowns"], -20]]),
+      "Bright Edits PK": one("Works in the same city with lower prices.", [12410, 12450, 12500, 12530, 12570, 12600], [4], [
+        ["Client result of the week", "The same day every week, so people wait for it", "Photo", "310 comments", ["Client results"], -11]])
+    };
+  };
   window.OmniDemoData = {
+    rivals: rivals,
     active: function () { return !!get(MANIFEST, null); },
     off: function () { try { return ls.getItem(OFF) === "1"; } catch (e) { return false; } },
     summary: summary,
@@ -203,10 +233,21 @@
   var DM_POST = "Behind the scenes: editing a 40 minute interview into a 60 second reel.";
   var DM_RULE = { on: true, match: "word", words: "GUIDE", message: "Hi {{username}}, here is the guide you asked for.",
     link: "https://example.com/guide", reply: "Thanks, I'll message you the guide.", siteId: "" };
+  /* What a connected platform gives for a posted post: reach (or views), likes, comments, saves, clicks. null: that platform does not give it */
+  var RESULTS = { "-2": [1840, null, 164, 23, 61, 12], "-3": [960, null, 58, 14, null, 37], "-4": [410, null, 19, 3, null, 8], "-6": [null, 2310, 142, 17, null, null],
+    "-8": [null, 3250, 268, 31, 44, null], "-10": [1420, null, 121, 9, 38, 6], "-13": [780, null, 41, 11, null, 22] };
+  function resultsOf(day, platform) {
+    var r = RESULTS[day], got = {};
+    if (!r) return {};
+    ["reach", "views", "likes", "comments", "saves", "clicks"].forEach(function (k, i) { if (r[i] !== null) got[k] = r[i]; });
+    return { result_reach: got.reach || 0, result_saves: got.saves || 0, result_clicks: got.clicks || 0,
+      result_info: { from: platform.split(" ")[0], at: new Date(Date.now() - 2 * 36e5).toISOString(), got: got } };
+  }
   seed("sm-posts", P.map(function (p, i) {
     var post = { id: nid(), order: i + 1, platform: p[0], account: "", date: isoDay(p[2]), time: p[3], status: p[1], text: p[4], media: "",
       comment: "", recycle: 0, workspace_id: null, workspace_name: "", variants: {}, post_type: "post", timezone: "Asia/Karachi",
       assignee: p[5], history: [] };
+    if (p[1] === "posted") Object.assign(post, resultsOf(p[2], p[0]));
     if (p[4] === DM_POST) { post.account = "@pixel_2tech"; post.dm = DM_RULE; }
     return post;
   }));
@@ -425,15 +466,16 @@
 
   /* ---- competitors ---- */
   var K = [
-    ["Studio Reel Co", "Instagram", "@studioreelco", "https://www.instagram.com/studioreelco/", 18400, 5, "Reel / Short", "Before and after edit in three seconds", ["Before/after edits", "Retention hooks", "Client reels"]],
+    ["Studio Reel Co", "Instagram", "@studioreelco", "https://www.instagram.com/studioreelco/", 18400, 5, "Reel / Short", "Before and after edit in three seconds", ["Before and after", "Pricing", "Behind the scenes"]],
+    ["Corner Cut Films", "Instagram", "@cornercutfilms", "https://www.instagram.com/cornercutfilms/", 7150, 6, "Reel / Short", "Stop filming in 4K for reels", ["Hooks", "Camera settings"]],
     ["Frame & Flow", "TikTok", "@frameandflow", "https://www.tiktok.com/@frameandflow", 52300, 7, "Reel / Short", "One trick, 15 seconds, no intro", ["Quick tutorials", "Transitions", "Sound design"]],
-    ["Agency Ops", "LinkedIn Profile", "Creative Ops", "", 9200, 3, "Carousel", "We reviewed 10 homepages this week", ["Landing page audits", "Agency ops", "Pricing"]],
-    ["Cut Lab", "YouTube", "@cutlab", "https://www.youtube.com/@cutlab", 31800, 1, "Long video", "Full edit breakdown with project files", ["Editing breakdowns", "Gear", "Workflows"]],
+    ["Agency Ops", "LinkedIn Profile", "Creative Ops", "", 9200, 3, "Carousel", "We reviewed 10 homepages this week", ["Landing page reviews", "Pricing"]],
+    ["Cut Lab", "YouTube", "@cutlab", "https://www.youtube.com/@cutlab", 31800, 1, "Long video", "Full edit breakdown with project files", ["Editing breakdowns", "Gear"]],
     ["Bright Edits PK", "Facebook Page", "Bright Edits PK", "", 12600, 4, "Post", "Client result of the week", ["Client results", "Offers"]]
-  ];
+  ], R = rivals();
   seed("sm-competitors", K.map(function (k) {
     return { id: nid(), name: k[0], platform: k[1], handle: k[2], url: k[3], followers: k[4], cadence: k[5], format: k[6],
-      topHookNote: k[7], contentPillars: k[8], source: "Manual public note", checkedAt: isoDay(-3) };
+      topHookNote: k[7], contentPillars: k[8], source: "Manual public note", checkedAt: isoDay(-3), note: R[k[0]].note, log: R[k[0]].log, ideas: R[k[0]].ideas };
   }));
   put("sm-competitors-meta", { niche: NICHE, dismissed: ["sug-ig-edit", "sug-li-agency", "sug-tt-creator"] });
 

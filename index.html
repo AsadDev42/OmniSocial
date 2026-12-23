@@ -468,18 +468,21 @@
 
 
   <section id="s-competitors" class="section">
-    <h2 class="pagetitle">Competitors</h2>
-    <p class="sub">Your top 5 rivals and what they post.</p>
-    <div class="panel formcard"><div class="row row-end mb0">
-      <div class="grow200"><label class="flabel" for="comp-name">Competitor name</label><input id="comp-name" aria-label="Competitor name" placeholder="e.g. Rival Studio"></div>
-      <div class="grow200"><label class="flabel" for="comp-handle">Handle</label><input id="comp-handle" aria-label="Competitor handle" placeholder="@brand"></div>
-      <div><label class="flabel" for="comp-platform">Platform</label><span class="plat-select"><span class="plat-select-ico" id="comp-platform-ico" aria-hidden="true"></span><select id="comp-platform" aria-label="Competitor platform"></select></span></div>
-      <button type="button" class="btn" data-act="addCompetitor" data-ev="click">Add competitor</button>
-    </div></div>
-    <h2 class="sectitle">Top 5 competitors</h2>
-    <div class="list" id="comp-top"></div>
-    <h2 class="sectitle">Mixed competitor content</h2>
-    <div class="list" id="comp-mixed"></div>
+    <div class="pagehead"><div><h2 class="pagetitle">Competitors</h2>
+      <p class="sub">Who you watch, how fast they grow and which posts work for them.</p></div>
+      <div class="acts rv-acts" id="comp-acts"></div></div>
+    <div class="v-tabs" id="comp-band" role="tablist" aria-label="Competitors" hidden></div>
+    <div class="v-soft rv-add" id="comp-add" role="group" aria-label="Add a competitor">
+      <div class="rv-add-row"><div class="rv-link"><label class="flabel" for="comp-handle">Profile link or handle</label><input id="comp-handle" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="https://www.instagram.com/rivalstudio" aria-describedby="comp-add-hint"></div>
+        <div><label class="flabel" for="comp-name">Competitor name</label><input id="comp-name" autocomplete="off" maxlength="120" placeholder="Rival Studio"></div>
+        <div><label class="flabel" for="comp-platform">Platform</label><span class="plat-select"><span class="plat-select-ico" id="comp-platform-ico" aria-hidden="true"></span><select id="comp-platform"></select></span></div>
+        <button type="button" class="btn" data-act="addCompetitor" data-ev="click">Add</button>
+        <button type="button" class="ghost" id="comp-add-close" data-act="closeCompAdd" data-ev="click" hidden>Done</button></div>
+      <p class="rv-hint" id="comp-add-hint" role="status"></p>
+    </div>
+    <div id="comp-top" role="tabpanel" aria-labelledby="comp-tab-numbers"></div>
+    <div id="comp-mixed" role="tabpanel" aria-labelledby="comp-tab-posts" hidden></div>
+    <div id="comp-gaps" role="tabpanel" aria-labelledby="comp-tab-gaps" hidden></div>
   </section>
 
   <section id="s-whatsapp" class="section"><div id="wa-inbox-mount"></div></section>
