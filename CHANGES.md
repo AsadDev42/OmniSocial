@@ -44,6 +44,9 @@ Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md
 ### Pages: popup, bar, quiz and payment
 - **`page-extras.js`, `page-extras.css`**: a popup, a bar at the top or bottom, a form with one question at a time, a quiz with results, where a price plan is paid, and saved blocks.
 
+### Repeats and queue times
+- A repeating post can have a last day, and the repeat of one post can be stopped. **Settings, Queue times** can hold own times for one account.
+
 ### Links, brand, reviews and e-mail
 - **`links.js`, `qr.js`**: short links that count presses, QR codes, saved words and news feeds in the Library.
 - **`brand.js`, `reviews.js`**: name, logo, colours, fonts and tone in one place, used by pages, AI and review links. Ask for reviews and answer them under Contacts.
@@ -63,7 +66,12 @@ Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md
 - **`motion.js`, `alive.js`, `motion.css`**: small movements for the bell, icons, saved and sent moments, numbers and charts, with GSAP. Settings, Look lowers or stops all of it.
 
 ### Verification
-@@VERIFY@@
+- Server tests: 1,212 of 1,212 pass, after every part was joined.
+- Pages: all 19 open signed in. Two devices joined with a test server: 7 of 7 and 4 of 4 steps, with repeats, times of one account, topics and saved blocks.
+- Flows pressed through in a real browser at 390 and 1440: Write a post, Queue, Calendar, drag, Topics, Library, WhatsApp, Contacts, Ads, Sites, Settings, Competitors, Analytics and Back. A funnel was published to a test server, a visitor finished its quiz and the lead arrived once.
+- Text running out of its box: every page scanned at 390, 768, 1024 and 1440. What it still lists are long names that end in "…" and menus lying open over a list.
+- HTML and script put into names, messages, files and AI answers never ran on any page.
+- Known small thing: deleting a file and pressing Undo at once can write one harmless line in the browser console.
 
 ### Known limits
 - Posting, results and ads on real platforms need a developer app, its approval and keys for each platform. None of that was tried with a real account.

@@ -23,5 +23,5 @@
 - [x] The same data on every signed-in device.
 - [x] Short links, QR codes, news feeds, brand, reviews, e-mail notices and report.
 ## 7. Checks
-- [ ] Ten separate checks on the joined app, with fixes.
-- [ ] Full server test run compared with untouched `main`.
+- [x] Ten separate checks on the joined app, with fixes.
+- [x] Full server test run compared with untouched `main`.

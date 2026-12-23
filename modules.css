@@ -6967,7 +6967,7 @@ details.out-box>summary:focus-visible{outline:2px solid var(--color-accent);outl
 @media(max-width:1180px){
   body #s-outreach.section .v-rows>.out-row{grid-template-columns:40px minmax(0,1fr) 140px 220px}
   .out-row>.v-status{grid-column:3}body #s-outreach.section .out-row>.acts{grid-column:4}
-  .out-row>.out-money{grid-column:3;grid-row:1;align-self:end;margin-block-end:-24px}
+  .out-row>.out-money{grid-column:3;grid-row:1;align-self:start;margin-block-start:24px}
   .out-row:has(>.out-money)>.v-status{align-self:start}
 }
 @media(max-width:760px){
@@ -7730,3 +7730,11 @@ body #s-assistant .aa-rows>.aa-row.v-row{gap:8px;padding:0 12px 0 0;--v-inset:16
 .sync-state:hover{color:var(--color-text)}
 .sync-words{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:760px){.sync-list li{flex-direction:column}.sync-panel button,.sync-panel select{min-block-size:44px}.sync-panel select{inline-size:100%;font-size:16px}}
+
+/* A choice box keeps room for its arrow, so the arrow never sits on the words. */
+@media(min-width:761px){
+  #s-contacts #crm-mounted #crm-toolbar>#crm-stage-filter{min-inline-size:128px}
+  #s-contacts #crm-mounted #crm-toolbar>#crm-sort{min-inline-size:146px}
+  #o-sort#o-sort{min-width:160px}
+  #s-composer#s-composer #pv-select{max-width:160px}
+}
