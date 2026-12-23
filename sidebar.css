@@ -3,7 +3,7 @@
 #side-toggle,.side-tip{display:none}
 @media (min-width:900px){
   html:not(.phone-shell){--side-w:248px;--side-row:36px}
-  html:not(.phone-shell)[data-sidebar=compact]{--side-w:72px}
+  html:not(.phone-shell)[data-sidebar=compact]{--side-w:80px}
   html:not(.phone-shell) body,html:not(.phone-shell)[data-sidebar=compact] body{grid-template-columns:var(--side-w) minmax(0,1fr)}
   html:not(.phone-shell) body>aside{display:flex;flex-direction:column;box-sizing:border-box;inline-size:var(--side-w);block-size:100dvh;padding:16px 12px 0;overflow:hidden}
   html:not(.phone-shell) body>aside>*{flex:none}
@@ -36,7 +36,6 @@
   /* Folded: icons on one line, the number becomes a dot, names appear beside the icon */
   [data-sidebar=compact]:not(.phone-shell) body>aside .logo{inline-size:40px;padding:0 6px;box-sizing:border-box;overflow:hidden}
   [data-sidebar=compact]:not(.phone-shell) body>aside .logo-lockup{inline-size:28px;block-size:26px;object-fit:cover;object-position:left center;max-inline-size:none}
-  [data-sidebar=compact]:not(.phone-shell) #side-toggle{position:static;inline-size:40px;block-size:36px;margin:0 0 8px}
   [data-sidebar=compact] #side-toggle .side-pane{transform:scaleX(.5)}
   [data-sidebar=compact]:not(.phone-shell) #ws-switch{min-block-size:40px}
   [data-sidebar=compact]:not(.phone-shell) .ws-open{inline-size:40px;min-block-size:40px;padding:3px;border-color:transparent;background:none;justify-content:center}
@@ -46,24 +45,38 @@
   [data-sidebar=compact]:not(.phone-shell) #nav button:not([hidden]){position:relative;inline-size:40px;padding:0;gap:0;justify-content:center;font-size:0}
   [data-sidebar=compact]:not(.phone-shell) #nav .navsep{margin-inline:8px}
   [data-sidebar=compact]:not(.phone-shell) #nav button .count.alert{position:absolute;inset-block-start:6px;inset-inline-end:6px;inline-size:8px!important;block-size:8px!important;min-inline-size:0!important;padding:0!important;font-size:0!important;border-radius:50%!important;box-shadow:0 0 0 2px var(--color-surface-deep)}
-  /* One column of 40 wide tiles: only Create post is filled, the open page is clearly tinted */
-  [data-sidebar=compact]:not(.phone-shell) body>aside{padding-inline:16px 15px}
-  [data-sidebar=compact]:not(.phone-shell) body>aside .logo{margin-block-end:8px}
-  [data-sidebar=compact]:not(.phone-shell) #side-toggle{margin-block-end:12px}
+  /* A bold violet rail that stands free of the edges: white icons, the open page is the one white tile, amber dots wait for the person */
+  [data-sidebar=compact]:not(.phone-shell){--rail:#3b1478;--rail-on:#5b21b6}
+  [data-sidebar=compact][data-theme=dark]:not(.phone-shell){--rail:#2a1157}
+  [data-sidebar=compact]:not(.phone-shell) body>aside{inset-block-start:8px;inline-size:64px;block-size:calc(100dvh - 16px);margin:8px 0 8px 8px;padding:12px 12px 0;border:0;border-radius:20px;background:var(--rail)}
+  [data-sidebar=compact]:not(.phone-shell) body>aside .logo{margin-block-end:12px}
+  [data-sidebar=compact]:not(.phone-shell) .logo-lockup{filter:brightness(0) invert(1)}
+  /* The button that opens the bar stands beside the rail, in the free edge of the page */
+  [data-sidebar=compact]:not(.phone-shell) #side-toggle{position:fixed;inset:36px auto auto 76px;z-index:20;inline-size:24px;block-size:32px;border:1px solid var(--color-border-strong);background:var(--color-surface);color:var(--color-text-secondary)}
+  [data-sidebar=compact]:not(.phone-shell) #side-toggle::after{content:"";position:absolute;inset:-6px -2px}
+  [data-sidebar=compact]:not(.phone-shell) #side-toggle:hover{background:var(--color-surface-raised);color:var(--color-text)}
+  [data-sidebar=compact]:not(.phone-shell) #side-toggle:focus-visible{outline-color:var(--color-accent)!important}
+  [data-sidebar=compact]:not(.phone-shell) #side-toggle svg{inline-size:16px;block-size:16px}
   [data-sidebar=compact]:not(.phone-shell) .ws-open{block-size:40px;padding:0}
-  [data-sidebar=compact]:not(.phone-shell) .ws-open .ws-tile{inline-size:40px;block-size:40px;border-radius:10px;background:var(--color-surface);color:var(--bu-violet-tx,#5b21b6);box-shadow:inset 0 0 0 1px var(--color-border-strong)}
-  [data-sidebar=compact]:not(.phone-shell) body>aside #create-post{border-radius:10px;margin-block-end:16px}
-  [data-sidebar=compact]:not(.phone-shell) #create-post svg,[data-sidebar=compact]:not(.phone-shell) #side-toggle svg,[data-sidebar=compact]:not(.phone-shell) #nav .navicon{inline-size:20px;block-size:20px}
-  [data-sidebar=compact]:not(.phone-shell) #nav{margin-inline:-16px -15px;padding-inline:16px 15px}
-  [data-sidebar=compact]:not(.phone-shell) #nav button:not([hidden]){border-radius:10px}
-  [data-sidebar=compact]:not(.phone-shell) #nav button:not([hidden])[aria-current=page]{background:rgb(109 40 217/.16)!important}
-  [data-sidebar=compact][data-theme=dark]:not(.phone-shell) #nav button:not([hidden])[aria-current=page]{background:rgb(139 92 246/.3)!important}
-  [data-sidebar=compact][data-theme=dark]:not(.phone-shell) .ws-open .ws-tile{color:#ddd6fe}
+  [data-sidebar=compact]:not(.phone-shell) .ws-open .ws-tile{inline-size:40px;block-size:40px;border-radius:12px;background:rgb(255 255 255/.14);color:#fff;font-size:12px;font-weight:700}
+  [data-sidebar=compact]:not(.phone-shell) .ws-open:hover .ws-tile{background:rgb(255 255 255/.22)}
+  [data-sidebar=compact]:not(.phone-shell) body>aside #create-post{border:0;border-radius:12px;margin-block-end:12px;background:#8b5cf6;color:#fff}
+  [data-sidebar=compact]:not(.phone-shell) body>aside #create-post:hover{background:#7c3aed}
+  [data-sidebar=compact]:not(.phone-shell) #create-post svg,[data-sidebar=compact]:not(.phone-shell) #nav .navicon{inline-size:20px;block-size:20px}
+  [data-sidebar=compact]:not(.phone-shell) #nav .navicon{stroke-width:2;color:inherit}
+  [data-sidebar=compact]:not(.phone-shell) #nav{border-radius:0 0 20px 20px}
+  [data-sidebar=compact]:not(.phone-shell) #nav .navsep{margin:6px 10px;background:rgb(255 255 255/.18);border-color:rgb(255 255 255/.18)}
+  [data-sidebar=compact]:not(.phone-shell) #nav button:not([hidden]){border-radius:12px;color:rgb(255 255 255/.86)}
+  [data-sidebar=compact]:not(.phone-shell) #nav button:not([hidden]):hover{background:rgb(255 255 255/.14)!important;color:#fff}
+  [data-sidebar=compact]:not(.phone-shell) #nav button:not([hidden])[aria-current=page]{background:#fff!important;color:var(--rail-on)!important}
+  [data-sidebar=compact]:not(.phone-shell) #nav button .count.alert{background:#fbbf24!important;box-shadow:0 0 0 2px var(--rail)}
+  [data-sidebar=compact]:not(.phone-shell) #nav button[aria-current=page] .count.alert{background:var(--rail-on)!important;box-shadow:0 0 0 2px #fff}
+  [data-sidebar=compact]:not(.phone-shell) body>aside button:focus-visible{outline:2px solid #fff;outline-offset:1px}
   .side-tip:not([hidden]){position:fixed;z-index:90;display:flex;align-items:center;gap:8px;block-size:32px;padding:0 10px;border-radius:8px;background:var(--color-text);color:var(--color-bg);font-size:13px;font-weight:500;white-space:nowrap;pointer-events:none;translate:0 -50%;animation:sideTip .14s cubic-bezier(.22,1,.36,1)}
   .side-tip small{font-size:12px;opacity:.75}
 }
 /* Fingers need more room than a mouse, a low window less */
-@media (min-width:900px) and (pointer:coarse){html:not(.phone-shell){--side-row:44px}html:not(.phone-shell) #side-toggle{inline-size:44px;block-size:44px;inset-block-start:10px}}
+@media (min-width:900px) and (pointer:coarse){html:not(.phone-shell){--side-row:44px}html:not(.phone-shell) #side-toggle{inline-size:44px;block-size:44px;inset-block-start:10px}[data-sidebar=compact]:not(.phone-shell) #side-toggle{inline-size:24px;block-size:44px;inset-block-start:30px}}
 @media (min-width:900px) and (max-height:940px) and (pointer:fine){html:not(.phone-shell){--side-row:32px}}
 @keyframes sideTip{from{opacity:0;transform:translateX(-4px)}}
 

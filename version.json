@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v112",
- "notes": "v112: Choose several accounts while editing a post, a tidier Today page, and a clearer folded side bar.",
+ "cache": "omnisocial-v113",
+ "notes": "v113: A new Followers list on Today, a bold folded side bar, and tidier Analytics controls on phones.",
  "released": "2026-12-24",
- "version": "112"
+ "version": "113"
 }

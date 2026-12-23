@@ -4071,7 +4071,7 @@ dialog.is-pulled{transition:none!important}
   html[lang] #s-dashboard .ai-row .btn{flex:none;inline-size:auto}
   html[lang] #s-dashboard .ai-chips{margin-block:0}
 
-  html[lang] #s-dashboard :is(.onboard,#dash-stats,#dash-next:has(>.item),#dash-due:has(>.item),#dash-outreach:has(>.item),#dash-chart .chart){
+  html[lang] #s-dashboard :is(.onboard,#dash-stats,#dash-next:has(>.item),#dash-due:has(>.item),#dash-outreach:has(>.item)){
     border:1px solid var(--color-border)!important;border-radius:14px;background:var(--color-surface);box-shadow:none}
   html[lang] #s-dashboard .onboard{position:relative;margin:0 0 12px;padding:0 16px}
   html[lang] #s-dashboard .onboard h2{display:block;margin:0;padding-block:12px 8px;font-size:14px;font-weight:600}
@@ -4110,14 +4110,6 @@ dialog.is-pulled{transition:none!important}
   html[lang] #s-dashboard :is(#dash-due,#dash-outreach)>.item>.main>.text{order:-1;font-size:14px;line-height:20px}
   html[lang] #s-dashboard :is(#dash-due,#dash-outreach)>.item>.acts{grid-column:2/-1;gap:8px}
 
-  html[lang] #s-dashboard #dash-chart .chart{display:block;padding:0 16px}
-  html[lang] #s-dashboard #dash-chart .chart .col{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;min-block-size:0;min-height:0;padding:12px 0;border:0;border-block-start:1px solid var(--color-border);border-radius:0;background:none}
-  html[lang] #s-dashboard #dash-chart .chart .col:first-child{border-block-start:0}
-  html[lang] #s-dashboard #dash-chart .chart .k{order:1;font-size:13px;font-weight:400;line-height:18px}
-  html[lang] #s-dashboard #dash-chart .chart .v{order:2;font-size:16px;font-weight:600;letter-spacing:0}
-  html[lang] #s-dashboard #dash-chart .chart .v::after{content:"since last record";display:block;font-size:12px;font-weight:400;color:var(--color-text-muted)}
-  html[lang] #s-dashboard #dash-chart .chart .v{text-align:end}
-  html[lang] #s-dashboard #dash-chart :is(.chart .col i,.hintline){display:none}
 }
 
 /* Brand outreach on phones: the list first, the form when asked for */

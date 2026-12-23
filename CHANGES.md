@@ -2,6 +2,15 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 24 — GSD v113 Followers list, bold folded side bar, phone controls
+
+- **Followers on Today (`app.js`, `page-extras.css`)**: the cards are now one list, biggest account first: name, line of the records, total, and change since the record before. The total of all accounts stands on top. Eight rows at most, then a link to Analytics.
+- **Up next (`app.js`, `page-extras.css`)**: same design with more air. Dates read "Today 19:00" or "Wed 23 Dec 19:00".
+- **Folded side bar (`sidebar.css`)**: a dark violet rail with round corners that stands free of the edge. White icons, the open page is a white tile, amber dots mark what waits. The button that opens the bar stands outside, beside the rail.
+- **Analytics on phones (`page-extras.css`)**: the five periods share one track, the account has its own row, and the three buttons are equal. The link of a notice no longer sticks out of its card.
+- **Phones 320 wide**: Library stays inside the screen, and the menu of a comment is no longer cut off.
+- Tests: `backend/test/followers-list.test.js`. Checked in the browser at 1440, 1000, 390 and 320 wide; dark at 1440 and 1000.
+
 ## Dec 24 — GSD v112 Several accounts while editing, Today, folded side bar
 
 - **Several accounts while editing (`app.js`, `omni-media.js`)**: with a saved post open, every tick in Post to replaced the one before. Now the open post keeps the first account and each other account gets a new post on save. The button says it: "Update and add 2 more". Select all, Clear and account groups work here too. Undo takes the new posts back.

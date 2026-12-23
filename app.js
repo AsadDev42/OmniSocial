@@ -1422,7 +1422,7 @@ function postHTML(p,selectable,inQueue){
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   const tag=esc(p.platform+" post"+(effText.trim()?": "+sliceChars(effText.trim().replace(/\s+/g," "),40):"")); /* tells rows apart when a screen reader lists the buttons */
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select ${tag}" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" role="button" tabindex="0" title="Drag to move" aria-label="Move ${esc(p.platform)} post. Use the up and down arrow keys" data-fkey="post-drag-${numId(p.id)}">⠿</span><div class="main">
-    <div class="meta">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${inQueue&&p.date?esc(whenText(p)):esc(p.date||"no date set")+(p.time?" "+esc(clockText(p.time)):"")}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${p.date?esc(whenText(p)):esc(p.date||"no date set")+(p.time?" "+esc(clockText(p.time)):"")}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${OmniPostParts.media(p)}${OmniPostParts.badges(p)}
     ${inQueue?(window.OmniTeamApproval?.note(p)||"")+(window.OmniDeliveryCheck?.note(p)||""):""}
@@ -1924,25 +1924,22 @@ function renderChart(elId){
   const el=document.getElementById(elId);if(!el)return;
   const rows=latestStats();
   if(!rows.length){el.innerHTML='<div class="empty"><b>No follower records yet.</b> Add numbers in Analytics to see growth here.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"analytics\"]\'>Add numbers</button></div></div>';return;}
-  // Cycle 6 (10): bar pichlay record se growth dikhata hai, kul followers
-  // nahi, taake bara platform chhotay ko daba na de
-  /* Cycle 25 (670): series aik dafa map mein banti hai, har row par
-     poori stats list dobara nahi ghumti (mobile par sust tha) */
+  /* One list, biggest account first: who, the line of the records, the total, and the change since the record before. */
+  const keyOf=x=>x.platform+"|"+String(x.account||"").trim().replace(/^@+/,"") /* Cycle 34 (839) */.normalize("NFC").toLowerCase();
+  /* Cycle 25 (670): series aik dafa map mein banti hai, har row par poori stats list dobara nahi ghumti */
   const seriesByKey=new Map();
-  stats.forEach(y=>{const k=y.platform+"|"+String(y.account||"").trim().replace(/^@+/,"") /* Cycle 34 (839) */.normalize("NFC").toLowerCase();
-    if(!seriesByKey.has(k))seriesByKey.set(k,[]);seriesByKey.get(k).push(y);});
+  stats.forEach(y=>{const k=keyOf(y);if(!seriesByKey.has(k))seriesByKey.set(k,[]);seriesByKey.get(k).push(y);});
   seriesByKey.forEach(s=>s.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0));
-  const growth=rows.map(x=>{
-    const series=seriesByKey.get(x.platform+"|"+String(x.account||"").trim().replace(/^@+/,"") /* Cycle 34 (839) */.normalize("NFC").toLowerCase())||[];
-    const prev=series.length>1?series[series.length-2]:null;
-    return prev?x.followers-prev.followers:null;});
-  const max=Math.max.apply(null,growth.map(g=>Math.abs(g||0)).concat([1]));
-  el.innerHTML='<div class="chart" role="img" aria-label="Followers growth chart: '+rows.map((x,i)=>esc(x.platform)+" "+Number(x.followers).toLocaleString("en")+(growth[i]===null?", add another record to see growth":", vs previous record "+growth[i])).join(", ")+'">'+
-    rows.map((x,i)=>'<div class="col"><span class="v">'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</span><i data-dyn="height:'+Math.max(3,Math.round(Math.abs(growth[i]||0)/max*88))+'px'+(growth[i]<0?';background:var(--color-danger)':'')+';--share:'+Math.max(4,Math.round(Math.abs(growth[i]||0)/max*100))+'%"></i><span class="k"><b>'+esc(x.platform)+'</b>'+(x.account?'<br>'+esc(x.account):'')+'<br>'+Number(x.followers).toLocaleString("en")+' followers</span></div>').join("")+"</div>"
-    +'<p class="hintline">Bars show change from the previous record; total followers are listed below.</p>'
-    +'<details class="chartdata"><summary>View chart numbers as a list</summary><table><thead><tr><th>Platform</th><th>Followers</th><th>Growth</th><th>Date</th></tr></thead><tbody>'
-    +rows.map((x,i)=>'<tr><td>'+platChip(x.platform)+esc(x.platform)+'</td><td>'+Number(x.followers).toLocaleString("en")+'</td><td>'+(growth[i]===null?"—":growth[i])+'</td><td>'+esc(x.date||"")+'</td></tr>').join("")
-    +'</tbody></table></details>';
+  const num=n=>Number(n||0).toLocaleString("en"),change=n=>n===null?"First record":n>0?"+"+num(n):n<0?"\u2212"+num(-n):"No change",tone=n=>n>0?" is-up":n<0?" is-down":"";
+  const list=rows.map(x=>{const series=seriesByKey.get(keyOf(x))||[],prev=series.length>1?series[series.length-2]:null;
+    return {x,series,diff:prev?x.followers-prev.followers:null};}).sort((a,b)=>b.x.followers-a.x.followers);
+  const known=list.filter(r=>r.diff!==null),diff=known.length?known.reduce((n,r)=>n+r.diff,0):null,max=8;
+  el.innerHTML='<div class="fl"><div class="fl-sum"><div><b>'+num(list.reduce((n,r)=>n+Number(r.x.followers||0),0))+'</b><span>followers on '+list.length+(list.length===1?" account":" accounts")+'</span></div>'
+    +(diff===null?"":'<div class="fl-since"><span class="fl-diff'+tone(diff)+'">'+change(diff)+'</span><span>since the last record</span></div>')+'</div>'
+    +'<ul class="fl-list">'+list.slice(0,max).map(({x,series,diff})=>'<li>'+platChip(x.platform)
+      +'<span class="fl-who"><b>'+esc(x.account||x.platform)+'</b><span>'+esc(x.platform)+'</span></span>'
+      +'<span class="fl-line">'+sparkline(series)+'</span><b class="fl-n">'+num(x.followers)+'<span class="sr-only"> followers</span></b><span class="fl-diff'+tone(diff)+'">'+change(diff)+'</span></li>').join("")+'</ul>'
+    +'<button type="button" class="fl-more" data-act="openSection" data-ev="click" data-args=\'["analytics"]\'>'+(list.length>max?"See all "+list.length+" in Analytics":"Open Analytics")+'</button></div>';
 }
 const STATUS_ORDER={ready:0,review:1,draft:2,posted:3};
 function queueDateLabel(date,rows){

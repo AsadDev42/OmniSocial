@@ -5,13 +5,13 @@ same version. No user may keep running an old version.
 
 How it works:
 
-- `version.json` on GitHub Pages is the latest version (currently 112).
-- `update-check.js` carries `APP_VERSION` (currently "112") and checks
+- `version.json` on GitHub Pages is the latest version (currently 113).
+- `update-check.js` carries `APP_VERSION` (currently "113") and checks
   `version.json` fresh from the network on open, every 60 seconds, and
   when the app returns to the front. A mismatch blocks the whole app
   behind an "Update available" screen with no close button. Update now
   clears old OmniSocial caches, updates the service worker, reloads.
-- `sw.js` cache is `omnisocial-v112`. When a new service worker activates
+- `sw.js` cache is `omnisocial-v113`. When a new service worker activates
   over an old one, every open window is reloaded onto the new version,
   so even users on a pre-gate version are forced forward.
 - `version.json` is never cached and never intercepted by the worker.

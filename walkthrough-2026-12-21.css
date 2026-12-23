@@ -122,17 +122,6 @@ aside{position:sticky;z-index:2;overflow-x:visible}
   background:var(--color-surface)!important;
 }
 
-/* Followers card redesign: clean platform cards (light + dark) */
-#dash-chart .chart{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:stretch;border-bottom:0;padding:4px 0;background:transparent;border:0;box-shadow:none!important}
-#dash-chart .chart .col{background:var(--wt-surf);border:1px solid var(--wt-line);border-radius:18px;padding:16px 12px 14px;align-items:flex-start;gap:6px;min-height:132px;color:var(--wt-ink)}
-#dash-chart .chart .col:nth-child(2n){background:#fbfff2}
-#dash-chart .chart .col:nth-child(3n){background:#fff7fa}
-[data-theme="dark"] #dash-chart .chart .col,
-[data-theme="dark"] #dash-chart .chart .col:nth-child(2n),
-[data-theme="dark"] #dash-chart .chart .col:nth-child(3n){background:var(--wt-surf);border-color:var(--wt-line)}
-#dash-chart .chart .v{order:1;font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--wt-ink)}
-#dash-chart .chart .k{order:2;text-align:left;font-weight:650;color:var(--wt-ink);line-height:1.45}
-#dash-chart .chart .col i{order:3;width:100%;max-width:none;height:10px!important;min-height:10px;border-radius:99px;margin-top:auto}
 
 /* AI chat collapsible + resize no cut */
 .wt-collapse{width:100%;margin-bottom:10px}
@@ -878,7 +867,6 @@ aside{position:sticky;z-index:2;overflow-x:visible}
   .wt-wa-main{padding:12px}
   .wt-setnav,.wt-tabs{overflow-x:auto;flex-wrap:nowrap;padding-bottom:8px}
   .wt-setnav .wt-btn,.wt-tabs .wt-btn{white-space:nowrap}
-  #dash-chart .chart{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
   .wt-cardwrap .wt-actions{gap:6px;padding:10px}
   .wt-cardwrap .wt-actions .wt-btn{flex:0 0 auto;padding:8px 12px}
   /* Prevent 320px/360px handle & analytics row label clipping */

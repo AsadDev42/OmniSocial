@@ -441,9 +441,6 @@ body:has(#s-entry.active #entry-manual.btn) #nav [data-needs-setup]::after{displ
 #main .section .mod-card:has(> details.mcp-tools-details){
   border:0;background:transparent;padding:0;box-shadow:none;border-radius:0
 }
-#s-dashboard #dash-chart .chart{
-  border:0;background:transparent;padding:0;box-shadow:none;border-radius:0
-}
 #s-analytics #an-totals.strip{
   gap:0;border:1px solid var(--color-border);border-radius:var(--card-radius);background:var(--color-surface);box-shadow:var(--ui-shadow);overflow:hidden
 }

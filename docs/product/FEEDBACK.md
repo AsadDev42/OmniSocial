@@ -226,3 +226,10 @@ Record each new OmniSocial prompt here in the owner's words, omitting credential
   - “is ma multi account ni select kr parh ahu please is fix kro”
   - “thora issue ha kay spscing ka aur thora issue ha kay font ki heaidng subheading bold hoga ya ni thiora in consistent sa ha pleas ios ko be fix krn ah a”
   - “collaps ma side bar acha ni lagta pleas eis ko be sai kro p”
+- **Dec 24 owner prompts (v113), with screenshots of Followers, Up next, the folded side bar and Analytics on a phone:**
+  - “ya achay ni ha is ko redesign kro please”
+  - “is ko thora easy achi spaing kay sath bnao please design sai ha thora adjsut kro is ko please”
+  - “collaps ma is ka color bold kro aur is ka layout and designa nd style be change kro please”
+  - “please fix this design issue as well”
+  - “please collaps ka icon is kay ander ni bahir rakho pelase”
+  - “pelase fix these type of design issue”
