@@ -2,6 +2,16 @@
 
 The website runs without a server. Posting by itself, sync between devices, client links and e-mails need one.
 
+## Railway, free to start
+
+Rules read on 2026-12-24: no card, $5 of use each month and one 0.5 GB disk that keeps its data. For the first 30 days the server stays awake. After that you choose the Free plan, and it sleeps after 5 to 10 quiet minutes. **A sleeping server does not send posts at their time**, so use a paid plan once posting by itself matters.
+
+1. On <https://railway.com/new> sign in with GitHub and choose this repository.
+2. Add a volume to the service with the mount path `/data`.
+3. Under **Variables** set `ALLOW_REGISTRATION=first`, `OMNI_HOSTED_UI=1`, `TRUST_PROXY=1`, `JWT_SECRET` and `TOKEN_ENCRYPTION_KEY`. Make each secret with the command in [.env.example](../backend/.env.example) and keep a private copy.
+4. Under **Settings, Networking** generate a domain, then deploy again so the server learns its address.
+5. Open `https://<your address>/OmniSocial/` and create your account at once.
+
 ## Render, the prepared way
 
 [render.yaml](../render.yaml) holds every setting. Prices read on 2026-12-24: about $7 a month for the server and $0.25 per GB a month for the disk, so about $8.25 with 5 GB. The free plan has no disk and loses all data on every restart, so do not use it.
