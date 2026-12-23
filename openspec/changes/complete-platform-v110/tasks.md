@@ -15,6 +15,13 @@
 ## 5. Look and movement
 - [x] One spacing, corner and card style; calm movement; no jumping side bar.
 - [x] Redraw the Analytics bars.
-## 6. Checks
+- [x] Own layout for each page on phones.
+- [x] Small movements for the bell, icons, numbers and charts, with a setting for less.
+## 6. Server parts
+- [x] Connect an ad account first; the app never starts an ad.
+- [x] Posts of connected accounts go out by themselves, with their files.
+- [x] The same data on every signed-in device.
+- [x] Short links, QR codes, news feeds, brand, reviews, e-mail notices and report.
+## 7. Checks
 - [ ] Ten separate checks on the joined app, with fixes.
 - [ ] Full server test run compared with untouched `main`.

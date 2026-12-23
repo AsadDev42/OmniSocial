@@ -202,3 +202,14 @@ Record each new OmniSocial prompt here in the owner's words, omitting credential
   - “Write a post ab aik main issue dhk lo is ma proper featurs hn he ni manay media ider say uplaod krni ha … asay he issue hn plaform ma boaht jaga please fix all find all and fixx all”
   - “ads and compagin ma be seen hona chataia ha q kay funnel be ha … manay galti sauy remove kr dia tha please is ko be again aff kro”
   - “manay abi tak jo jo be kaha ha please say mi implmentation kro please kuch be miss ni ho make sure”
+  - “Ads & Campaigns kay proper flow add ni … please do reseach har chexz dhako”
+  - “Sites & Funnels kay be isi tra saray flow dha ko yhar chezzz ko impletemnt krnaha”
+  - “platform kay design ko dha ko mostly areamma mujy issue ha … messay aur clutter be lag rha ha … ai slop be qafi jaga par ha”
+  - “please is ko mobile app be be dhk lana”
+  - “asi ainimation be plform ma add kro jis sa ya alive lagay”
+  - “is ko collaps ka button missing ha (side bar)”
+  - “Social Integration kay lia asay hum kr skty hn i think this is the easy way”
+  - “ads kay phalay connection ho ga … learing kro alll about GHL … kia missing … add kro polish and fix kro”
+  - “Analytics wala mara acha ha is ko change ni krna kcuha add krna ha to krdana”
+  - “a design thora kharb hotah ajo is ko sai krdana (Posting activity)”
+  - “Ye saara kaam complete karke main branch par live karna hai”

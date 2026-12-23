@@ -2,6 +2,63 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 23 — GSD v110 Complete platform: every task from start to finish
+
+### Write a post takes photos and videos
+- **`omni-media.js`, `composer-media.js`, `post-parts.js`**: add files from the computer, by drop, by paste or from the library; order, replace, describe or remove them. They stay with the post after a reload. Before, only a web link could be added.
+- **How to use**: Write a post, Add photo or video.
+
+### Comment to DM on new and posted posts
+- **`comment-dm.js`, `comment-dm-inbox.js`, `backend/src/comment-dm.js`, `backend/src/meta-post-link.js`**: choose words, a message and a link. Turn it on while writing, or later from the post in Queue. Comments lists who is waiting for the message.
+- Without a server you copy and send each message yourself. With a server and an approved Meta account the server sends it once for each person and post.
+
+### Several workspaces
+- **`workspaces.js`, `workspaces.css`**: one workspace for each brand or client, switched at the top of the side bar. Posts, messages, contacts, funnels, library, settings and files stay apart. Existing data is the first workspace.
+- Each workspace signs in to the server on its own, so each client needs its own email. A backup holds one workspace.
+
+### Settings opens one tab at a time
+- **`settings-tabs.js`**: no scrolling to a section; each tab has its own address and works with Back. New: time and dates, new posts, queue times for each weekday, AI replies, privacy and data, shortcuts.
+
+### Sites & Funnels
+- **`sites-funnels.js`, `funnel-flow.js`, `funnel-templates.js`, `backend/src/funnel-pages.js`**: start from a template or a goal; pictures, forms, look, privacy page, versions, A/B, copy and undo. With a server a funnel can be online there, with its visits and leads. Without one it is exported as files.
+
+### Ads & Campaigns
+- **`campaigns-ai.js`, `ad-accounts.js`**: the page is back after it was removed by mistake. First connect an ad account (Meta, Google, TikTok, LinkedIn), then plan, approve the budget, link a funnel, add results and see the cost for each lead.
+- The app never switches an ad on and never raises a budget. A campaign it creates is paused.
+
+### Posts go out by themselves
+- **`backend/src/channels/auto-publish.js`, `docs/AUTOPOST.md`**: a Ready post of a connected account is sent with its photos and videos. A slow video is waited for, a limit is tried again later, and nothing is sent twice. Queue says who sends each post and what is missing.
+- The server needs a public https address for photos and videos. Until TikTok and Pinterest approve the app, their posts are visible only to the owner of the account.
+
+### The same data on every device
+- **`sync-records.js`, `backend/src/sync-records.js`, `docs/SYNC.md`**: after signing in, contacts, funnels, campaigns, chats, settings and the rest travel by themselves. Changes from two devices are joined field by field. What could not be joined is listed in Settings, Server login. Passwords and keys never travel.
+
+### Links, brand, reviews and e-mail
+- **`links.js`, `qr.js`**: short links that count presses, QR codes, saved words and news feeds in the Library.
+- **`brand.js`, `reviews.js`**: name, logo, colours, fonts and tone in one place, used by pages, AI and review links. Ask for reviews and answer them under Contacts.
+- **`mail-settings.js`, `backend/src/mail*`**: notices and a report by e-mail, when the server has a mail account.
+
+### Other pages completed
+- **Today and Queue**: posts move up and down by mouse, touch and keyboard. The look of Today is unchanged.
+- **WhatsApp**: Reply with AI in place of Draft; add chats by number, from Contacts or from an export; files, labels, reminders, keyword replies with a test box.
+- **Outreach, Contacts, Messages, Comments, Library, Competitors, the assistant and the bell**: missing steps added, with Undo and empty states.
+- **Accounts and Connect**: each platform says what it needs first and shows its real answer afterwards. 34 of 37 platforms were refused before, because the app sent a name the server did not know.
+- **Analytics**: bars redrawn, a clear legend, one Export menu.
+
+- **Comments** are grouped by post. **My team** has roles, work lists and approvals. **Phone**: each page has its own layout, with a More sheet.
+
+### Look and movement
+- **`premium.css`, `modules.css`**: one spacing, corner, card and tab style; calm movement; the side bar no longer jumps when pressed.
+- **`motion.js`, `alive.js`, `motion.css`**: small movements for the bell, icons, saved and sent moments, numbers and charts, with GSAP. Settings, Look lowers or stops all of it.
+
+### Verification
+@@VERIFY@@
+
+### Known limits
+- Posting, results and ads on real platforms need a developer app, its approval and keys for each platform. None of that was tried with a real account.
+- Each workspace signs in with its own e-mail address. A backup holds one workspace.
+- E-mail was tried only against a test mail server. No real phone was used.
+
 ## Dec 23 — GSD v110 Lost features, group A: team decisions
 
 Commit `64a4794` (Dec 19) removed these by accident. The server still had them. Connecting accounts and the list in the browser were already back in v110; this adds the rest.
