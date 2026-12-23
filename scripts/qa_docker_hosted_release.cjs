@@ -77,6 +77,7 @@ async function main() {
   const sw = await (await fetch(prefix+'sw.js')).text();
   for (const name of ['SHELL','WEBSITE_PROOF']) {
     const match = sw.match(new RegExp('const '+name+' = (\\[[^\\]]+\\])'));
+    if (!match && name !== 'SHELL') continue; // the second list is optional, as in backend/src/hosted.js
     assert.ok(match, 'service worker list '+name);
     const files = JSON.parse(match[1].replace(/,\s*\]$/,']'));
     while (files.length) await Promise.all(files.splice(0,8).map(async f => {

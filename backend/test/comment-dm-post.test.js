@@ -142,6 +142,10 @@ test('bulk sync stores and returns the rule, and a missing rule means off', asyn
   r = await push([{ ...row, server_id: id, time: '10:00' }], pull.sync_version);
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.deepEqual([JSON.parse(f.post(id).comment_dm).on, JSON.parse(f.post(id).comment_dm).message], [false, rule().message], 'switched off, text kept');
+  // A second sync without the rule has nothing to change. It used to fail on Node 22 and 24, and to wipe the kept text on Node 26.
+  r = await push([{ ...row, server_id: id, time: '11:00' }], r.json.sync_version);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(JSON.parse(f.post(id).comment_dm)?.message, rule().message, 'text still kept');
 
   r = await push([{ ...row, server_id: id, comment_dm: rule({ link: 'data:text/html,x' }) }], r.json.sync_version);
   assert.equal(r.status, 400);

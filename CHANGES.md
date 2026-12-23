@@ -66,7 +66,8 @@ Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md
 - **`motion.js`, `alive.js`, `motion.css`**: small movements for the bell, icons, saved and sent moments, numbers and charts, with GSAP. Settings, Look lowers or stops all of it.
 
 ### Verification
-- Server tests: 1,212 of 1,212 pass, after every part was joined.
+- Server tests: 1,212 of 1,212 pass on Node 22 and on Node 26, after every part was joined.
+- GitHub's own run on Node 22 and 24 found a fault after the first push of v110: a second sync of a post without Comment to DM ended in a server error, and on Node 26 it removed the kept text of a rule that was off. Fixed in `backend/src/app.js`, with a test. The hosted package check also asked for a list that `sw.js` no longer has.
 - Pages: all 19 open signed in. Two devices joined with a test server: 7 of 7 and 4 of 4 steps, with repeats, times of one account, topics and saved blocks.
 - Flows pressed through in a real browser at 390 and 1440: Write a post, Queue, Calendar, drag, Topics, Library, WhatsApp, Contacts, Ads, Sites, Settings, Competitors, Analytics and Back. A funnel was published to a test server, a visitor finished its quiz and the lead arrived once.
 - Text running out of its box: every page scanned at 390, 768, 1024 and 1440. What it still lists are long names that end in "…" and menus lying open over a list.

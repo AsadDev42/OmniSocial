@@ -29,6 +29,7 @@ async function main() {
   const cache = await (await call(200,'/OmniSocial/sw.js')).text();
   for (const name of ['SHELL','WEBSITE_PROOF']) {
     const match = cache.match(new RegExp('const '+name+' = (\\[[^\\]]+\\])'));
+    if (!match && name !== 'SHELL') continue; // the second list is optional, as in backend/src/hosted.js
     assert.ok(match, 'Missing service worker list ' + name);
     const paths = JSON.parse(match[1].replace(/,\s*\]$/,']'));
     for (const file of paths) assert.ok((await (await call(200,'/OmniSocial/'+file)).arrayBuffer()).byteLength,file);

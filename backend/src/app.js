@@ -4321,7 +4321,8 @@ function createApp(db, options = {}) {
                 : field === 'post_type' ? 'post'
                 : field === 'timezone' ? 'Asia/Karachi' : '';
             }
-            const cols = Object.keys(data);
+            // undefined means "leave as it is". Node 22 and 24 refuse to store it, Node 26 would store NULL over the kept text.
+            const cols = Object.keys(data).filter((c) => data[c] !== undefined);
             if (cols.length) {
               db.prepare(`UPDATE ${resource.table} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
                 .run(...cols.map((c) => data[c]), match.id);
