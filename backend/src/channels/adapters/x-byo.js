@@ -796,8 +796,13 @@ async function fetchPostAnalytics(ctx, releaseId) {
     return { ok: false, platform: 'x', code: 'invalid_post', detail: 'Valid numeric tweet ID is required for X post analytics.' };
   }
 
-  const url = `${X_API_BASE}/tweets/${encodeURIComponent(cleanId)}?tweet.fields=public_metrics,non_public_metrics,organic_metrics,created_at`;
-  const res = await xFetchJson(auth, url, { method: 'GET' });
+  const url = `${X_API_BASE}/tweets/${encodeURIComponent(cleanId)}?tweet.fields=`;
+  let res = await xFetchJson(auth, `${url}public_metrics,non_public_metrics,organic_metrics,created_at`, { method: 'GET' });
+  // X gives the private numbers only for the last 30 days and refuses the whole question after that.
+  if (res.code !== 'rate_limited' && !(res.ok && res.data?.data?.public_metrics)) {
+    const open = await xFetchJson(auth, `${url}public_metrics,created_at`, { method: 'GET' });
+    if (open.ok || !res.ok) res = open;
+  }
   if (!res.ok) return { ok: false, platform: 'x', code: res.code, detail: res.detail };
 
   const tweet = res.data?.data || {};

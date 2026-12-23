@@ -939,14 +939,10 @@ async function fetchPostAnalytics(ctx, releaseId) {
   if (!urnRes.ok) return { ok: false, code: 'invalid_post', error: urnRes.error };
 
   const filterKey = urnRes.urn.includes(':ugcPost:') ? 'ugcPosts' : 'shares';
+  // List(...) is written into the address as it is: a second encoding is refused.
   const res = await safeLinkedInRequest(ctx, {
     method: 'GET',
-    path: '/rest/organizationalEntityShareStatistics',
-    query: {
-      q: 'organizationalEntity',
-      organizationalEntity: orgRes.urn,
-      [filterKey]: `List(${encodeURIComponent(urnRes.urn)})`,
-    },
+    path: `/rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(orgRes.urn)}&${filterKey}=List(${encodeURIComponent(urnRes.urn)})`,
   });
   if (!res.ok) return { ok: false, code: res.code, status: res.status, error: res.error };
 

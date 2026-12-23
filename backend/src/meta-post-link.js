@@ -80,4 +80,4 @@ async function findPostIdByLink({ platform, accountId, link, token, fetchImpl = 
   return { reason: 'This post was not found in the latest posts of the chosen account. Check the link and the account, then turn the rule on.' };
 }
 
-module.exports = { cleanPostLink, findPostIdByLink };
+module.exports = { cleanPostLink, findPostIdByLink, postKey };

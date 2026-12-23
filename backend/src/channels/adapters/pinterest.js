@@ -543,13 +543,17 @@ async function fetchAccountAnalytics(ctx, days = 30) {
   };
 }
 
+// A number the platform left out stays empty. Number(null) would make it 0.
+const givenNumber = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
 async function fetchPostAnalytics(ctx, releaseId) {
   const idCheck = sanitizeIdSegment(releaseId, 'Pinterest pin ID');
   if (!idCheck.ok) return { ok: false, code: 'invalid_post', error: idCheck.error };
 
   const now = ctx && ctx.now instanceof Date ? ctx.now : new Date();
   const endDate = now.toISOString().slice(0, 10);
-  const startDate = new Date(now.getTime() - 30 * 86400000).toISOString().slice(0, 10);
+  // Pinterest looks back 90 days at most.
+  const startDate = new Date(now.getTime() - 89 * 86400000).toISOString().slice(0, 10);
 
   const res = await safePinterestRequest(ctx, {
     method: 'GET',
@@ -564,10 +568,10 @@ async function fetchPostAnalytics(ctx, releaseId) {
 
   const allBucket = (res.data && res.data.all) || res.data || {};
   const s = allBucket.summary_metrics || allBucket.lifetime_metrics || {};
-  const impressions = Number.isFinite(Number(s.IMPRESSION)) ? Number(s.IMPRESSION) : null;
-  const saves = Number.isFinite(Number(s.SAVE)) ? Number(s.SAVE) : null;
-  const pinClicks = Number.isFinite(Number(s.PIN_CLICK)) ? Number(s.PIN_CLICK) : null;
-  const outClicks = Number.isFinite(Number(s.OUTBOUND_CLICK)) ? Number(s.OUTBOUND_CLICK) : null;
+  const impressions = givenNumber(s.IMPRESSION);
+  const saves = givenNumber(s.SAVE);
+  const pinClicks = givenNumber(s.PIN_CLICK);
+  const outClicks = givenNumber(s.OUTBOUND_CLICK);
   const clicks = pinClicks === null && outClicks === null ? null : (pinClicks || 0) + (outClicks || 0);
   const totalEng = saves === null && clicks === null ? null : (saves || 0) + (clicks || 0);
 

@@ -638,13 +638,13 @@ function upsertChannelSnapshots(db, workspaceId, snapshots, { now = new Date() }
      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(workspace_id, platform, account_handle, snapshot_date) DO UPDATE SET
        connection_id = COALESCE(excluded.connection_id, analytics_channel_snapshots.connection_id),
-       followers = excluded.followers,
-       impressions = excluded.impressions,
-       reach = excluded.reach,
-       engagements = excluded.engagements,
-       profile_views = excluded.profile_views,
-       clicks = excluded.clicks,
-       posts_count = excluded.posts_count,
+       followers = COALESCE(excluded.followers, analytics_channel_snapshots.followers),
+       impressions = COALESCE(excluded.impressions, analytics_channel_snapshots.impressions),
+       reach = COALESCE(excluded.reach, analytics_channel_snapshots.reach),
+       engagements = COALESCE(excluded.engagements, analytics_channel_snapshots.engagements),
+       profile_views = COALESCE(excluded.profile_views, analytics_channel_snapshots.profile_views),
+       clicks = COALESCE(excluded.clicks, analytics_channel_snapshots.clicks),
+       posts_count = COALESCE(excluded.posts_count, analytics_channel_snapshots.posts_count),
        breakdown_json = excluded.breakdown_json,
        extra_metrics_json = excluded.extra_metrics_json,
        source = excluded.source,
@@ -1289,6 +1289,43 @@ function parseBuiltInPlatformAnalyticsResponse(platform, data, fallbackDate) {
   return [];
 }
 
+// Two logins of one network can need their own adapter: Instagram's own login and Facebook's login for Instagram.
+const PROVIDER_ADAPTERS = new Set(['instagram-standalone', 'tiktok-business']);
+const adapterKey = (conn, platform) => (conn && PROVIDER_ADAPTERS.has(conn.provider) ? conn.provider : platform);
+
+/** The numbers inside an adapter's answer, or why there are none. Older adapters answer with the numbers themselves. */
+function readAdapterAnswer(answer) {
+  if (!answer || typeof answer !== 'object') return { ok: false, code: 'upstream_error', error: 'The platform gave no answer.', metrics: {} };
+  if (answer.ok === false) {
+    return { ok: false, code: String(answer.code || 'upstream_error'), status: answer.status || null,
+      error: String(answer.error || answer.detail || 'The platform refused the request.'), metrics: {} };
+  }
+  const metrics = answer.metrics && typeof answer.metrics === 'object' ? answer.metrics : answer;
+  return { ok: true, metrics, insights: answer.insights || null, series: Array.isArray(answer.series) ? answer.series : [] };
+}
+
+const needsNewLogin = (answer) => ['auth_expired', 'auth_error', 'invalid_config', 'byo_key_required'].includes(answer.code)
+  || answer.status === 401;
+
+const DAY_METRICS = Object.freeze({
+  reach: 'reach', page_total_media_view_unique: 'reach', page_impressions_unique: 'reach',
+  views: 'impressions', impressions: 'impressions', page_media_view: 'impressions', page_impressions: 'impressions',
+  page_post_engagements: 'engagements', profile_views: 'profile_views', page_views_total: 'profile_views',
+});
+
+// A total over several days is never saved as the number of one day. Only the daily values are.
+function snapshotsFromAnswer(metrics, series, today) {
+  const days = new Map();
+  const day = (date) => { if (!days.has(date)) days.set(date, { snapshot_date: date }); return days.get(date); };
+  for (const point of series) {
+    const field = DAY_METRICS[point && point.metric];
+    const value = toNullableInt(point && point.value);
+    if (field && value !== null && isValidIsoDate(point.date) && point.date <= today) day(point.date)[field] = value;
+  }
+  if (toNullableInt(metrics.followers) !== null) day(today).followers = metrics.followers;
+  return [...days.values()];
+}
+
 async function syncChannelAnalytics(db, workspaceId, connectionId, {
   period = 30,
   adapter = null,
@@ -1352,10 +1389,12 @@ async function syncChannelAnalytics(db, workspaceId, connectionId, {
   }
   const secrets = accessToken ? [accessToken] : [];
 
+  const key = adapterKey(conn, platform);
   const resolvedAdapter = adapter
-    || (typeof adapterResolver === 'function' ? adapterResolver(platform) : null)
-    || (adapters && adapters[platform])
+    || (typeof adapterResolver === 'function' ? adapterResolver(key) : null)
+    || (adapters && adapters[key])
     || null;
+  let periodTotals = null;
 
   const fallbackDate = toIsoDate(now);
   const range = computePeriodRanges(validPeriod, now);
@@ -1375,10 +1414,29 @@ async function syncChannelAnalytics(db, workspaceId, connectionId, {
         now,
       };
       const result = await resolvedAdapter.fetchAccountAnalytics(ctx, validPeriod);
+      const answer = readAdapterAnswer(result);
+      if (!Array.isArray(result) && !answer.ok) {
+        return {
+          ok: true,
+          synced: false,
+          status: needsNewLogin(answer) ? 'reconnect_needed' : 'upstream_error',
+          code: answer.code,
+          upstream_status: answer.status,
+          connection_id: conn.id,
+          platform,
+          account_handle: conn.handle || '',
+          snapshots_saved: 0,
+          snapshots: [],
+          boundary_reason: redactSecrets(answer.error, secrets),
+        };
+      }
       if (Array.isArray(result)) {
         rawSnapshots = result;
       } else if (result && Array.isArray(result.snapshots)) {
         rawSnapshots = result.snapshots;
+      } else if (result.metrics && typeof result.metrics === 'object') {
+        periodTotals = answer.metrics;
+        rawSnapshots = snapshotsFromAnswer(answer.metrics, answer.series, fallbackDate);
       } else if (result && Array.isArray(result.series)) {
         rawSnapshots = result.series;
       } else if (result && typeof result === 'object') {
@@ -1496,6 +1554,7 @@ async function syncChannelAnalytics(db, workspaceId, connectionId, {
     account_handle: conn.handle || '',
     snapshots_saved: saved.length,
     snapshots: saved,
+    ...(periodTotals ? { period: validPeriod, totals: periodTotals } : {}),
   };
 }
 
@@ -1520,7 +1579,7 @@ function upsertPostMetrics(db, workspaceId, postId, input = {}, { now = new Date
     );
   }
 
-  const impressions = toNullableInt(input.impressions);
+  const impressions = toNullableInt(input.impressions ?? input.views);
   const reach = toNullableInt(input.reach);
   const likes = toNullableInt(input.likes);
   const comments = toNullableInt(input.comments);
@@ -1558,15 +1617,15 @@ function upsertPostMetrics(db, workspaceId, postId, input = {}, { now = new Date
      ON CONFLICT(workspace_id, post_id, platform) DO UPDATE SET
        connection_id = COALESCE(excluded.connection_id, analytics_post_metrics.connection_id),
        external_post_id = CASE WHEN excluded.external_post_id != '' THEN excluded.external_post_id ELSE analytics_post_metrics.external_post_id END,
-       impressions = excluded.impressions,
-       reach = excluded.reach,
-       likes = excluded.likes,
-       comments = excluded.comments,
-       shares = excluded.shares,
-       saves = excluded.saves,
-       clicks = excluded.clicks,
-       engagement_rate = excluded.engagement_rate,
-       media_metrics_json = excluded.media_metrics_json,
+       impressions = COALESCE(excluded.impressions, analytics_post_metrics.impressions),
+       reach = COALESCE(excluded.reach, analytics_post_metrics.reach),
+       likes = COALESCE(excluded.likes, analytics_post_metrics.likes),
+       comments = COALESCE(excluded.comments, analytics_post_metrics.comments),
+       shares = COALESCE(excluded.shares, analytics_post_metrics.shares),
+       saves = COALESCE(excluded.saves, analytics_post_metrics.saves),
+       clicks = COALESCE(excluded.clicks, analytics_post_metrics.clicks),
+       engagement_rate = COALESCE(excluded.engagement_rate, analytics_post_metrics.engagement_rate),
+       media_metrics_json = CASE WHEN excluded.media_metrics_json != '{}' THEN excluded.media_metrics_json ELSE analytics_post_metrics.media_metrics_json END,
        source = excluded.source,
        synced_at = excluded.synced_at,
        updated_at = excluded.updated_at`
@@ -1728,6 +1787,59 @@ function getPostAnalytics(db, workspaceId, postId, {
   };
 }
 
+/** The connection a post belongs to: the one it was published with, else the same account name, else the only one. */
+function findPostConnection(rows, { account = '', connectionId = null, externalAccountId = '' } = {}) {
+  const name = (v) => String(v || '').normalize('NFC').trim().toLowerCase().replace(/^@+/, '');
+  const used = rows.find((c) => connectionId && c.id === connectionId && c.access_token_enc);
+  if (used) return { conn: used, several: false };
+  const wanted = name(account);
+  const named = rows.filter((c) => (externalAccountId && c.external_account_id === externalAccountId)
+    || (wanted && (name(c.handle) === wanted || name(c.custom_name) === wanted)));
+  const list = named.length ? named : rows;
+  // One account can be connected twice: directly and through a publishing service, which has no token here.
+  const able = list.filter((c) => c.access_token_enc);
+  const best = able.length ? able : list;
+  if (best.length === 1 || (named.length && best.length)) return { conn: best[0], several: false };
+  return { conn: null, several: best.length > 1 };
+}
+
+/** Asks the platform for one post. Never throws. Error texts come back without the token. */
+async function askForPost({
+  conn, platform, externalId, workspaceId, postId = null, accessToken, adapter = null, adapters = null,
+  adapterResolver = null, fetchImpl = null, lookupImpl = null, now = new Date(),
+}) {
+  const key = adapterKey(conn, platform);
+  const resolved = adapter || (typeof adapterResolver === 'function' ? adapterResolver(key) : null) || (adapters && adapters[key]) || null;
+  if (!resolved || typeof resolved.fetchPostAnalytics !== 'function') return { ok: false, code: 'no_adapter', error: '', metrics: {} };
+  const secrets = accessToken ? [accessToken] : [];
+  try {
+    const answer = readAdapterAnswer(await resolved.fetchPostAnalytics({
+      workspaceId,
+      postId,
+      platform,
+      connectionId: conn ? conn.id : null,
+      externalAccountId: conn ? conn.external_account_id || '' : '',
+      // LinkedIn answers only to a version of the last year.
+      ...(platform.startsWith('linkedin') ? { apiVersion: '202611' } : {}),
+      accessToken,
+      fetchImpl: fetchImpl || globalThis.fetch,
+      lookupImpl,
+      now,
+    }, externalId));
+    return answer.ok ? answer : { ...answer, error: redactSecrets(answer.error, secrets) };
+  } catch (err) {
+    return {
+      ok: false,
+      code: 'upstream_error',
+      metrics: {},
+      error: redactSecrets(err && err.message ? err.message : 'Post analytics sync failed.', secrets),
+    };
+  }
+}
+
+const POST_NUMBERS = Object.freeze(['impressions', 'views', 'reach', 'likes', 'comments', 'shares', 'reposts', 'saves', 'bookmarks', 'clicks']);
+const hasPostNumbers = (metrics) => POST_NUMBERS.some((k) => toNullableInt(metrics[k]) !== null);
+
 async function syncPostAnalytics(db, workspaceId, postId, {
   userId = null,
   adapter = null,
@@ -1748,73 +1860,48 @@ async function syncPostAnalytics(db, workspaceId, postId, {
       || (post.workspace_id === null && userId !== null && post.user_id !== userId)) {
     throw makeHttpError(404, 'Post not found in this workspace.');
   }
+  const done = (status, extra = {}) => ({
+    ...getPostAnalytics(db, workspaceId, cleanPostId, { userId, baseOrigin }),
+    sync_status: status,
+    ...extra,
+  });
   const platform = normalizePostPlatform(post.platform);
-  if (!platform) {
-    return {
-      ...getPostAnalytics(db, workspaceId, cleanPostId, { userId, baseOrigin }),
-      sync_status: 'unsupported_platform',
-    };
-  }
-  const resolvedAdapter = adapter
-    || (typeof adapterResolver === 'function' ? adapterResolver(platform) : null)
-    || (adapters && adapters[platform])
-    || null;
-  if (!resolvedAdapter || typeof resolvedAdapter.fetchPostAnalytics !== 'function') {
-    return {
-      ...getPostAnalytics(db, workspaceId, cleanPostId, { userId, baseOrigin }),
-      sync_status: 'no_live_adapter',
-    };
-  }
-  const releaseId = post.release_id || '';
-  if (!releaseId) {
-    return {
-      ...getPostAnalytics(db, workspaceId, cleanPostId, { userId, baseOrigin }),
-      sync_status: 'missing_release_id',
-    };
-  }
-
-  const conn = db.prepare(
+  if (!platform) return done('unsupported_platform');
+  const release = db.prepare('SELECT connection_id, external_account_id FROM post_releases WHERE post_id = ?').get(cleanPostId) || {};
+  const rows = db.prepare(
     `SELECT * FROM social_connections
-     WHERE workspace_id = ? AND status = 'connected'
+     WHERE workspace_id = ? AND status = 'connected' AND disabled = 0
      ORDER BY id ASC`
-  ).all(workspaceId).find((c) => normalizePostPlatform(c.platform) === platform);
+  ).all(workspaceId).filter((c) => normalizePostPlatform(c.platform) === platform);
+  const { conn, several } = findPostConnection(rows, {
+    account: post.account, connectionId: release.connection_id, externalAccountId: release.external_account_id,
+  });
+  const key = adapterKey(conn, platform);
+  const resolvedAdapter = adapter
+    || (typeof adapterResolver === 'function' ? adapterResolver(key) : null)
+    || (adapters && adapters[key])
+    || null;
+  if (!resolvedAdapter || typeof resolvedAdapter.fetchPostAnalytics !== 'function') return done('no_live_adapter');
+  const releaseId = post.release_id || '';
+  if (!releaseId) return done('missing_release_id');
+  if (several) return done('account_unclear');
 
-  let accessToken = null;
-  if (conn && conn.access_token_enc && encryptionKey) {
-    accessToken = decryptToken(conn.access_token_enc, encryptionKey);
-  }
-  const secrets = accessToken ? [accessToken] : [];
-  try {
-    const liveData = await resolvedAdapter.fetchPostAnalytics({
-      workspaceId,
-      postId: post.id,
-      platform,
-      connectionId: conn ? conn.id : null,
-      accessToken,
-      fetchImpl: fetchImpl || globalThis.fetch,
-      lookupImpl,
-      now,
-    }, releaseId);
-    if (liveData && typeof liveData === 'object') {
-      upsertPostMetrics(db, workspaceId, cleanPostId, {
-        ...liveData,
-        platform,
-        connection_id: conn ? conn.id : null,
-        external_post_id: releaseId,
-        source: 'live_adapter',
-      }, { now });
-    }
-    return {
-      ...getPostAnalytics(db, workspaceId, cleanPostId, { userId, baseOrigin }),
-      sync_status: 'synced',
-    };
-  } catch (err) {
-    return {
-      ...getPostAnalytics(db, workspaceId, cleanPostId, { userId, baseOrigin }),
-      sync_status: 'upstream_error',
-      sync_error: redactSecrets(err && err.message ? err.message : 'Post analytics sync failed.', secrets),
-    };
-  }
+  const accessToken = conn && conn.access_token_enc && encryptionKey ? decryptToken(conn.access_token_enc, encryptionKey) : null;
+  const answer = await askForPost({
+    conn, platform, externalId: releaseId, workspaceId, postId: post.id, accessToken,
+    adapter: resolvedAdapter, fetchImpl, lookupImpl, now,
+  });
+  // The old numbers stay when the platform refused, failed or had nothing to say.
+  if (!answer.ok) return done(needsNewLogin(answer) ? 'reconnect_needed' : 'upstream_error', { sync_error: answer.error });
+  if (!hasPostNumbers(answer.metrics)) return done('no_numbers');
+  upsertPostMetrics(db, workspaceId, cleanPostId, {
+    ...answer.metrics,
+    platform,
+    connection_id: conn ? conn.id : null,
+    external_post_id: releaseId,
+    source: 'live_adapter',
+  }, { now });
+  return done('synced');
 }
 
 // ---------------------------------------------------------------------------
@@ -2293,6 +2380,10 @@ module.exports = {
   upsertPostMetrics,
   getPostAnalytics,
   syncPostAnalytics,
+  askForPost,
+  findPostConnection,
+  hasPostNumbers,
+  needsNewLogin,
   validateGithubOwnerAndRepo,
   validateGithubRepoInput,
   buildGithubApiUrl,

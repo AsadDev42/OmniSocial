@@ -4,6 +4,9 @@
 // Standalone router ready to mount directly in `app.js` or isolated test harnesses:
 //   - GET    /api/analytics/live/channels
 //   - POST   /api/analytics/live/channels/:id/sync
+//   - POST   /api/analytics/live/posts/refresh
+//   - GET    /api/analytics/live/posts/results
+//   - POST   /api/analytics/live/accounts/refresh
 //   - GET    /api/analytics/live/posts/:id
 //   - GET    /api/analytics/github/repos
 //   - POST   /api/analytics/github/repos
@@ -25,6 +28,7 @@ const {
   syncGithubRepo,
   getGithubRepoTrend,
 } = require('./live-analytics');
+const { createPostResults } = require('./post-results');
 
 const ROLE_RANK = Object.freeze({ viewer: 1, editor: 2, admin: 3, owner: 4 });
 
@@ -153,6 +157,18 @@ function createLiveAnalyticsRouter(db, deps = {}) {
   const adapterResolver = deps.adapterResolver || null;
   const githubToken = deps.githubToken || null;
   const getNow = () => resolveNow(deps.now);
+  const results = createPostResults(db, {
+    encryptionKey, adapters, adapterResolver, fetchImpl, lookupImpl, env: deps.env, resultLimits: deps.resultLimits,
+  });
+  // The person can lose access while a platform answers. Then nothing is saved for this request.
+  const actorCheck = (req, wsId) => () => {
+    const user = db.prepare('SELECT token_version FROM users WHERE id=?').get(req.userId);
+    const member = db.prepare("SELECT role FROM workspace_members WHERE workspace_id=? AND user_id=? AND status='active'").get(wsId, req.userId);
+    if (!user || (Number.isInteger(req.tokenVersion) && req.tokenVersion !== user.token_version)
+        || !['editor', 'admin', 'owner'].includes(member?.role)) {
+      throw Object.assign(new Error('Workspace access changed. No numbers were saved for this request.'), { status: 403, code: 'ANALYTICS_ACCESS_CHANGED' });
+    }
+  };
 
   // PZ-106: GET /api/analytics/live/channels
   router.get('/api/analytics/live/channels', requireAuth, (req, res) => {
@@ -214,6 +230,61 @@ function createLiveAnalyticsRouter(db, deps = {}) {
       });
       verifyActor();
       return res.json({ ...result, workspace_id: ctx.ws.id });
+    } catch (err) {
+      return sendRouteError(res, err);
+    }
+  });
+
+  // Reads the numbers of many published posts. One post is read at most once an hour.
+  router.post('/api/analytics/live/posts/refresh', requireAuth, async (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const list = isPlainObject(req.body) ? req.body.posts : null;
+    if (!Array.isArray(list) || !list.length || list.length > results.limits.posts) {
+      return res.status(400).json({ ok: false, error: `Send 1 to ${results.limits.posts} posts.` });
+    }
+    const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const items = [];
+    for (const p of list) {
+      const id = isPlainObject(p) && p.id !== undefined && p.id !== null ? strictPositiveInt(p.id) : null;
+      if (!isPlainObject(p) || (p.id !== undefined && p.id !== null && !id) || !text(p.ref, 80) || (!id && !text(p.platform, 60))) {
+        return res.status(400).json({ ok: false, error: 'Each post needs a ref and a platform.' });
+      }
+      items.push({
+        ref: text(p.ref, 80), id, platform: text(p.platform, 60), account: text(p.account, 120),
+        date: text(p.date, 10), live_url: typeof p.live_url === 'string' && p.live_url.length <= 500 ? p.live_url.trim() : '',
+      });
+    }
+    try {
+      const verifyActor = actorCheck(req, ctx.ws.id);
+      verifyActor();
+      const out = await results.refreshPosts({ workspaceId: ctx.ws.id, userId: req.userId, items, now: getNow(), verifyActor });
+      return res.json({ ok: true, workspace_id: ctx.ws.id, ...out });
+    } catch (err) {
+      return sendRouteError(res, err);
+    }
+  });
+
+  // The numbers read before. Nothing is asked from a platform.
+  router.get('/api/analytics/live/posts/results', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'viewer');
+    if (!ctx) return;
+    return res.json({ ok: true, workspace_id: ctx.ws.id, posts: results.savedPosts({ workspaceId: ctx.ws.id, userId: req.userId }) });
+  });
+
+  // Followers and the last seven days of every connected account. One account is read at most once an hour.
+  router.post('/api/analytics/live/accounts/refresh', requireAuth, async (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'editor');
+    if (!ctx) return;
+    const now = getNow();
+    // The day of the person's own calendar, which can be one day away from the server's.
+    const asked = isPlainObject(req.body) && /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.date || '')) ? req.body.date : '';
+    const date = asked && Math.abs(Date.parse(asked) - now.getTime()) < 2 * 86400000 ? asked : now.toISOString().slice(0, 10);
+    try {
+      const verifyActor = actorCheck(req, ctx.ws.id);
+      verifyActor();
+      const out = await results.refreshAccounts({ workspaceId: ctx.ws.id, userId: req.userId, now, date, verifyActor });
+      return res.json({ ok: true, workspace_id: ctx.ws.id, ...out });
     } catch (err) {
       return sendRouteError(res, err);
     }

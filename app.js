@@ -672,6 +672,16 @@ const livePostLink=v=>{const u=safeUrl(v);if(!u||u.length>500)return"";try{const
   return h==="facebook.com"&&/\/(?:posts|videos|reel|watch|photo|photos|photo\.php|permalink\.php|story\.php|share|groups)(?:\/|$)/.test(x.pathname)&&(x.pathname.split("/").filter(Boolean).length>1||x.search)?x.href:"";}catch(e){return"";}};
 /* The address of the published post, on any platform. */
 const liveUrl=x=>{const u=typeof x.live_url==="string"&&x.live_url.length<=500?safeUrl(x.live_url):"";return u.length<=500?u:"";};
+/* Where the numbers of a post come from. `got` holds what the platform gave; a number that differs from it was typed in. */
+const RESULT_KEYS=["reach","saves","clicks"];
+function cleanResultInfo(v){
+  if(!v||typeof v!=="object"||Array.isArray(v))return null;
+  const day=t=>{const d=typeof t==="string"&&t.length<40?Date.parse(t):NaN;return Number.isFinite(d)?new Date(d).toISOString():"";};
+  const raw=v.got&&typeof v.got==="object"?v.got:{},got={};
+  [...RESULT_KEYS,"views"].forEach(k=>{const n=raw[k]===null||raw[k]===undefined?NaN:_num(raw[k]);if(n>=0)got[k]=Math.min(1000000000000,Math.floor(n));});
+  const out={from:_str(v.from,60),at:day(v.at),typed:day(v.typed),checked:day(v.checked),key:_str(v.key,800),why:_str(v.why,300),step:["link","connect","account"].includes(v.step)?v.step:"",note:_str(v.note,200),got};
+  return out.at||out.typed||out.checked?out:null;
+}
 /* The server stores the Comment to DM rule as text in comment_dm. Only a rule that is switched on is sent. */
 /* An older server does not know the field and would refuse the whole request, so ask first (the answer is kept for ten minutes). */
 let dmServer={url:"",at:0,ok:false};
@@ -682,9 +692,11 @@ async function dmOnServer(){
 const dmForServer=p=>p.dm&&p.dm.on!==false&&OmniPostParts.DM_PLATFORMS.includes(p.platform)?JSON.stringify(p.dm):"";
 /* What this browser knows about a post and the server copy does not say. */
 const keepLocalParts=(x,old)=>{const mine=old&&old.dm,dm=x.comment_dm===undefined?mine:OmniPostParts.cleanDm(x.comment_dm)||(mine&&(mine.on===false||!OmniPostParts.DM_PLATFORMS.includes(old.platform))?mine:undefined);
-  return{...(dm?{dm}:mine?{dm:undefined}:{}),...(old&&old.live_url?{live_url:old.live_url}:{}),...(old&&old.files?{files:old.files}:{}),...(old&&old.assignee?{assignee:old.assignee}:{}),
+  /* A number the platform gave stays when the server copy of a personal post is older */
+  const info=old&&old.result_info,got=info&&!old.workspace_id?RESULT_KEYS.filter(k=>info.got&&info.got[k]!==undefined&&info.got[k]===old["result_"+k]):[];
+  return{...(dm?{dm}:mine?{dm:undefined}:{}),...(old&&old.live_url?{live_url:old.live_url}:{}),...(info?{result_info:info}:{}),...Object.fromEntries(got.map(k=>["result_"+k,info.got[k]])),...(old&&old.files?{files:old.files}:{}),...(old&&old.assignee?{assignee:old.assignee}:{}),
     ...(old&&!x.media&&/^data:/.test(old.media||"")?{media:old.media}:{})};};
-function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({...OmniPostParts.clean(x),...(liveUrl(x)?{live_url:liveUrl(x)}:{}),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,assignee:_str(x.assignee,40).replace(/[^A-Za-z0-9_-]/g,""),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?sliceChars(_clean(val),LIMITS[k]):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
+function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({...OmniPostParts.clean(x),...(liveUrl(x)?{live_url:liveUrl(x)}:{}),...(cleanResultInfo(x.result_info)?{result_info:cleanResultInfo(x.result_info)}:{}),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,assignee:_str(x.assignee,40).replace(/[^A-Za-z0-9_-]/g,""),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?sliceChars(_clean(val),LIMITS[k]):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
   /* Cycle 13 (369): wahi server_id do posts par ho to doosri ka
      server link toot jata hai, warna share/edit ghalat post par jata tha */
   const seenServer=new Set();rows.forEach(x=>{if(x.server_id){if(seenServer.has(x.server_id))x.server_id=null;else seenServer.add(x.server_id);}});
@@ -883,7 +895,7 @@ let mediaLinks=sanitizeMedia(store.get("sm-media",[]));
    (reach/saves/clicks) saath le jati thi, nayi draft par purana
    number dikhta tha. Copy hamesha khali result se shuru hoti hai. */
 const clonePost=p=>Object.assign({},p,{
-  result_reach:0,result_saves:0,result_clicks:0,
+  result_reach:0,result_saves:0,result_clicks:0,result_info:null,
   history:Array.isArray(p.history)?JSON.parse(JSON.stringify(p.history)):[],live_url:"",
   variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{}});
 const addHistory=(p,what)=>{if(!Array.isArray(p.history))p.history=[];p.history.push({at:karachiDate(),what:what});p.history=p.history.slice(-30);}; /* Cycle 23 (614) */
@@ -1064,6 +1076,7 @@ document.getElementById("nav").addEventListener("click",e=>{
     window.OmniWhatsAppInbox?.enter();
   }else window.OmniWhatsAppInbox?.leave();
   if(b.dataset.s==="connect")loadConnections();
+  if(b.dataset.s==="analytics")void quietResults();
   if(b.dataset.s==="team")loadTeam();
   if(b.dataset.s==="queue"){loadPublishQueue();loadShareLinks();}
   if(b.dataset.s==="composer")renderComposerWorkspace();
@@ -1190,7 +1203,7 @@ function postHTML(p,selectable,inQueue){
     ${p.comment?`<div class="desc mt2">First comment: ${esc(shownComment)}</div>`:""}
     ${p.recycle?`<div class="desc mt2">Repeats every ${esc(p.recycle)} days</div>`:""}
     ${p.assignee&&memberName(p.assignee)?`<div class="desc mt2">Assigned to ${esc(memberName(p.assignee))}</div>`:""}
-    ${(p.result_reach||p.result_saves||p.result_clicks)?`<div class="desc mt2">Result: reach ${Number(p.result_reach||0).toLocaleString("en")}, saves ${Number(p.result_saves||0).toLocaleString("en")}, clicks ${Number(p.result_clicks||0).toLocaleString("en")}</div>`:""}
+    ${hasResult(p)?`<div class="desc mt2">Result: ${resultWords(p)}${resultSource(p)?` <span class="res-src">${esc(resultSource(p))}</span>`:""}</div>`:resultWhy(p)?`<div class="desc mt2 res-why"><span>No numbers yet. ${esc(resultWhy(p).why)}</span>${resultStepBtn(p)}</div>`:""}
     ${p.history&&p.history.length?`<details class="desc mt2"><summary>History (${p.history.length})</summary>${p.history.slice().reverse().map(h=>esc(h.at)+" — "+esc(h.what)).join("<br>")}</details>`:""}
     ${safeUrl(p.live_url)?`<div class="meta mt2">Live post: <a href="${esc(safeUrl(p.live_url))}" target="_blank" rel="noopener noreferrer">${esc(sliceChars(safeUrl(p.live_url).replace(/^https?:\/\/(www\.)?/,""),60))}</a></div>`:""}
     ${safeUrl(p.media)?`<div class="meta mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
@@ -1205,7 +1218,7 @@ function postHTML(p,selectable,inQueue){
       <button type="button" role="menuitem" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>Change status</button>
       <button type="button" role="menuitem" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
       <button type="button" role="menuitem" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Repeat in ${+p.recycle||14} days</button>
-      <button type="button" role="menuitem" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>${p.result_reach||p.result_saves||p.result_clicks?"Edit results":"Add results"}</button>
+      <button type="button" role="menuitem" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>${hasResult(p)?"Edit results":"Add results"}</button>
       <button type="button" role="menuitem" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>
       <button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up</button>
       <button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down</button>
@@ -2112,11 +2125,12 @@ const postLine=p=>`<p class="sub post-dialog-post">${platChip(p.platform)}<span>
 function liveLink(v){v=String(v||"").trim();if(!v)return "";
   const u=safeUrl(/^[a-z][a-z0-9+.-]*:/i.test(v)?v:"https://"+v);
   return u&&/^https?:/i.test(u)&&/\.[a-z]{2,}/i.test(u)&&u.length<=500?u:null;}
-async function editPostResult(id){
+async function editPostResult(id,at){
   const first=posts.find(x=>x.id===id);if(!first)return toast("This post could not be found");
+  const about=[resultSource(first)&&resultSource(first)+".",resultLater(first),resultWhy(first)&&resultWhy(first).why].filter(Boolean).join(" ");
   const field=(key,label)=>`<div><label class="flabel" for="res-${key}">${label}</label><input id="res-${key}" name="${key}" inputmode="numeric" autocomplete="off" value="${Number(first["result_"+key])||""}" placeholder="0"></div>`;
-  postDialog({id,title:"Add results",okLabel:"Save results",
-    body:postLine(first)+`<div class="post-dialog-grid">${field("reach","Reach")}${field("saves","Saves")}${field("clicks","Clicks")}</div>
+  postDialog({id,title:"Add results",okLabel:"Save results",wire:at==="link"?dlg=>dlg.querySelector("#res-link").setAttribute("autofocus",""):null,
+    body:postLine(first)+(about?`<p class="sub">${esc(about)}</p>`:"")+`<div class="post-dialog-grid">${field("reach","Reach")}${field("saves","Saves")}${field("clicks","Clicks")}</div>
       <label class="flabel" for="res-link">Link to the live post (optional)</label><input id="res-link" name="link" type="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(first.live_url||"")}">`,
     onOk:async dlg=>{
       const p=posts.find(x=>x.id===id);if(!p)return "This post was deleted meanwhile";
@@ -2131,7 +2145,9 @@ async function editPostResult(id){
       return savePostResult(p,nums,link)}});
 }
 async function savePostResult(p,{reach,saves,clicks},link){
-  const what="Result entered: reach "+reach+", saves "+saves+", clicks "+clicks,team=p.workspace_id&&p.server_id;
+  const oldLink=p.live_url||"",typed=reach!==(p.result_reach||0)||saves!==(p.result_saves||0)||clicks!==(p.result_clicks||0);
+  if(!typed&&link===oldLink)return;
+  const what=typed?"Result entered: reach "+reach+", saves "+saves+", clicks "+clicks:link?"Link of the live post saved":"Link of the live post removed",team=p.workspace_id&&p.server_id;
   // Cycle 9 (270): team post ka result sirf yahan save hota tha, server
   // par jata hi nahi tha aur pull par ur jata tha
   if(team){
@@ -2143,8 +2159,8 @@ async function savePostResult(p,{reach,saves,clicks},link){
       p.history=teamHist;}
     catch(e){return "Result could not be saved on the server: "+e.message;}
   }
-  const before={result_reach:p.result_reach,result_saves:p.result_saves,result_clicks:p.result_clicks,live_url:p.live_url||"",history:[...(p.history||[])]};
-  Object.assign(p,{result_reach:reach,result_saves:saves,result_clicks:clicks,live_url:link});
+  const before={result_reach:p.result_reach,result_saves:p.result_saves,result_clicks:p.result_clicks,live_url:oldLink,result_info:p.result_info||null,history:[...(p.history||[])]};
+  Object.assign(p,{result_reach:reach,result_saves:saves,result_clicks:clicks,live_url:link});if(typed)resultTyped(p);
   if(!team)addHistory(p,what);
   if(!store.set("sm-posts",posts)){
     /* Cycle 20 (540): team post server par badal chuki hai, local
@@ -2152,8 +2168,9 @@ async function savePostResult(p,{reach,saves,clicks},link){
     if(!team)Object.assign(p,before);
     refreshPostViews();return "The result could not be saved in this browser";}
   refreshPostViews();
-  toast("Result saved",team?null:()=>{const cur=posts.find(x=>x.id===p.id);if(cur)Object.assign(cur,before);
+  toast(typed?"Result saved":link?"Link saved":"Link removed",team?null:()=>{const cur=posts.find(x=>x.id===p.id);if(cur)Object.assign(cur,before);
     if(store.set("sm-posts",posts))refreshPostViews();});
+  if(link&&link!==oldLink&&p.status==="posted")void readLinkedPost(p.id);
 }
 async function sharePostLink(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
@@ -3860,6 +3877,7 @@ async function mergeTeamPosts(){
       else{posts.push(Object.assign({id:uid()},local));changed=true;}
     });
     if(changed&&store.set("sm-posts",posts)){renderPosts();renderDash();}
+    void loadSavedResults();
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
 /* The post in this browser behind a publishing record that waits for copy-paste */
@@ -5503,22 +5521,31 @@ function anActivity(c,width){
   return `<section class="panel an-act"><div class="an-h"><div><h3 class="ad-ct">Posting activity</h3><p class="ad-cs">${anSpan(from,to)}. ${c.done.length?perWeek+" posted a week on average.":"Nothing marked posted in this period."}</p></div>${anLegend(anCount(inView))}</div>${
     inView.length?(tiles?anTimeline(inView,from,to):anColumns(inView,from,to,width)):`<p class="ad-none">No dated posts here${c.scope?" for "+esc(c.scope.label):""} yet. Give a post a date and it shows on its day.<span class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["composer"]'>Write a post</button></span></p>`}${notes?`<p class="an-note">${notes} <button type="button" class="plain" data-an="${later?"cal":"queue"}" data-v="${later?addDaysISO(to,1):""}">${later?"Open the calendar":"Open the queue"}</button></p>`:""}${bars}</section>`;
 }
-/* Best posts. Numbers of a connected account come from the server; typing them in is the second way and stays folded until asked for. */
+/* Best posts. Numbers of a connected account come from the server; typing them in is the second way.
+   Posts that could not be read stand under their reason, with the one step that solves it. */
 function anBestPosts(c){
-  const has=p=>p.result_reach||p.result_saves||p.result_clicks,name=AN_RESULTS.find(r=>r[0]===anBestBy)[1];
-  const ranked=c.done.filter(p=>p[anBestBy]>0).sort((a,b)=>b[anBestBy]-a[anBestBy]),top=ranked.slice(0,anTopAll?50:5),max=top.length?top[0][anBestBy]:1;
-  const rest=c.done.filter(p=>!has(p)).sort((a,b)=>a.date<b.date?1:-1),show=anRestAll?rest.slice(0,50):rest.slice(0,5),withR=c.done.length-rest.length;
-  const form=p=>`<form class="an-res" data-an-form="${numId(p.id)}">${AN_RESULTS.map(([k,l])=>`<label>${l}<input type="text" inputmode="numeric" autocomplete="off" name="${k}" value="${p[k]||""}" placeholder="0"></label>`).join("")}<span class="an-res-a"><button type="submit" class="btn small">Save</button><button type="button" class="ghost small" data-an="result" data-v="0">Cancel</button></span><p class="an-err" role="alert" hidden></p></form>`;
-  const who=p=>`<span class="an-post-t"><span>${esc(anCap(p,90))}</span><small>${esc(p.platform)}, ${anDay(p.date)}</small></span>`;
-  const row=(p,need)=>{const open=anResultId===p.id;return `<li class="an-post${open?" open":""}">${anChip(p.platform,"pl")}${who(p)}${need?"":`<span class="an-post-b" tabindex="0" role="img" aria-label="${esc(AN_RESULTS.map(([k,l])=>l+" "+fmtNum(p[k])).join(", "))}" ${anTipAttr(anCap(p,60),AN_RESULTS.map(([k,l])=>[p[k]?fmtNum(p[k]):"0",l]),p.platform+", "+anDay(p.date)+(p.time?" at "+p.time:""))}><span class="an-bar"><i class="posted" data-dyn="width:${p[anBestBy]/max*100}%"></i></span><b>${anBig(p[anBestBy])}</b></span>`}${open?"":`<button type="button" class="plain" data-an="result" data-v="${numId(p.id)}" data-fkey="an-res-${numId(p.id)}" aria-label="${need?"Add":"Edit"} results of ${esc(p.platform)} post from ${anDay(p.date)}">${need?"Add":"Edit"}</button>`}${open?form(p):""}</li>`;};
-  const byHand=anByHand||rest.some(p=>p.id===anResultId),online=!!(typeof backend!=="undefined"&&backend.token);
-  const hand=rest.length?`<button type="button" class="an-fold" aria-expanded="${byHand}" aria-controls="an-rest" data-an="byhand" data-fkey="an-byhand"><span>${withR?plural(rest.length,"posted post has","posted posts have")+" no results":"Type results in yourself"}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-    <div id="an-rest"${byHand?"":" hidden"}><ul class="an-posts">${show.map(p=>row(p,true)).join("")}</ul>${rest.length>5?`<button type="button" class="plain" data-an="restall" data-fkey="an-restall">${anRestAll?"Show fewer":rest.length>50?"Show the newest 50":"Show all "+rest.length}</button>`:""}</div>`:"";
+  const key=anBestBy.slice(7),name=AN_RESULTS.find(r=>r[0]===anBestBy)[1],online=!!backend.token,val=p=>resultOf(p,key);
+  const ranked=c.done.filter(p=>val(p)>0).sort((a,b)=>val(b)-val(a)),top=ranked.slice(0,anTopAll?50:5),max=top.length?val(top[0]):1;
+  const rest=c.done.filter(p=>!hasResult(p)).sort((a,b)=>a.date<b.date?1:-1),withR=c.done.length-rest.length,groups=[];
+  rest.forEach(p=>{const i=resultWhy(p),why=i?i.why:"";let g=groups.find(x=>x.why===why);if(!g)groups.push(g={why,step:i?i.step:"",list:[]});g.list.push(p);});
+  groups.sort((a,b)=>!!b.step-!!a.step);
+  const limit=anRestAll?50:groups.length>1?3:5,cut=groups.some(g=>g.list.length>(groups.length>1?3:5)),need=groups.some(g=>g.step);
+  const form=p=>`<form class="an-res" data-an-form="${numId(p.id)}">${AN_RESULTS.map(([k,l])=>`<label>${l}<input type="text" inputmode="numeric" autocomplete="off" name="${k}" value="${p[k]||""}" placeholder="0"></label>`).join("")}<span class="an-res-a"><button type="submit" class="btn small">Save</button><button type="button" class="ghost small" data-an="result" data-v="0">Cancel</button></span>${resultLater(p)?`<p class="an-res-n">${esc(resultLater(p))}</p>`:""}<p class="an-err" role="alert" hidden></p></form>`;
+  const who=p=>`<span class="an-post-t"><span>${esc(anCap(p,90))}</span><small>${esc(p.platform)}, ${anDay(p.date)}</small>${resultSource(p)?`<small class="an-post-s">${esc(resultSource(p))}</small>`:""}</span>`;
+  const row=(p,need)=>{const open=anResultId===p.id,views=!p[anBestBy]&&key==="reach",told=(p.result_info||{}).got||{};
+    return `<li class="an-post${open?" open":""}">${anChip(p.platform,"pl")}${who(p)}${need?"":`<span class="an-post-b" tabindex="0" role="img" aria-label="${esc(resultWords(p))}" ${anTipAttr(anCap(p,60),[...AN_RESULTS.map(([k,l])=>[p[k]?fmtNum(p[k]):"0",l]),...(told.views===undefined?[]:[[fmtNum(told.views),"Views"]])],p.platform+", "+anDay(p.date)+(p.time?" at "+p.time:""))}><span class="an-bar"><i class="posted" data-dyn="width:${val(p)/max*100}%"></i></span><b>${anBig(val(p))}${views?"<small>views</small>":""}</b></span>`}${open?"":`<span class="an-post-a">${need&&resultWhy(p)&&resultWhy(p).step!=="connect"?resultStepBtn(p):""}<button type="button" class="plain" data-an="result" data-v="${numId(p.id)}" data-fkey="an-res-${numId(p.id)}" aria-label="${need?"Add":"Edit"} results of ${esc(p.platform)} post from ${anDay(p.date)}">${need?"Add":"Edit"}</button></span>`}${open?form(p):""}</li>`;};
+  const byHand=anByHand||rest.some(p=>p.id===anResultId);
+  const hand=rest.length?`<button type="button" class="an-fold" aria-expanded="${byHand}" aria-controls="an-rest" data-an="byhand" data-fkey="an-byhand"><span>${withR||need?plural(rest.length,"posted post has","posted posts have")+" no results"+(need?". See what "+(rest.length===1?"it needs":"they need"):""):"Type results in yourself"}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div id="an-rest"${byHand?"":" hidden"}>${groups.map(g=>(g.why?`<div class="an-grp"><p>${g.list.length>1?plural(g.list.length,"post","posts")+". ":""}${esc(g.why)}</p>${g.step==="connect"?resultStepBtn(g.list[0]):""}</div>`:"")+`<ul class="an-posts">${g.list.slice(0,limit).map(p=>row(p,true)).join("")}</ul>`).join("")}${cut?`<button type="button" class="plain" data-an="restall" data-fkey="an-restall">${anRestAll?"Show fewer":rest.length>50&&groups.length<2?"Show the newest 50":"Show all "+rest.length}</button>`:""}</div>`:"";
+  /* why a post is missing from this ranking although its numbers came in */
+  const gaps=[...new Set(c.done.filter(p=>p.result_info&&p.result_info.note&&!val(p)&&p.result_info.got[key]===undefined&&p.result_info.at).map(p=>p.result_info.note))].slice(0,2).join(" ");
   const none=!c.done.length?`<p class="ad-none">No post is marked Posted ${c.days?"in this period":"yet"}. ${c.scope?"Try all accounts or a longer period.":"Mark a post as Posted in the queue and rank it here."}<span class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args='["queue"]'>Open the queue</button></span></p>`
     :withR?`<p class="an-note">No post has ${name.toLowerCase()} yet. Pick another number.</p>`
-    :`<div class="an-auto"><b>No results yet</b><p>${online?"Reach, saves and clicks come in by themselves for posts of a connected account.":"Connect an account and OmniSocial reads reach, saves and clicks of its posts for you."}</p><button type="button" class="btn small" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect an account</button></div>`;
-  return `<section class="panel an-best"><div class="an-h"><div><h3 class="ad-ct">What worked best</h3><p class="ad-cs">${withR?"Posted posts with results, by "+name.toLowerCase():"Your posts, ranked by reach, saves or clicks"}</p></div>${withR?`<div class="an-seg" role="group" aria-label="Rank posts by">${AN_RESULTS.map(([k,l])=>`<button type="button" aria-pressed="${k===anBestBy}" data-an="best" data-v="${k}" data-fkey="an-best-${k}">${l}</button>`).join("")}</div>`:""}</div>${
-    top.length?`<ol class="an-posts">${top.map(p=>row(p)).join("")}</ol>${ranked.length>5?`<button type="button" class="plain" data-an="topall" data-fkey="an-topall">${anTopAll?"Show the best 5":"Show "+(ranked.length>50?"the best 50":"all "+ranked.length)}</button>`:""}`:none}${hand}</section>`;
+    :`<div class="an-auto"><b>No results yet</b><p>${online?"The numbers your platform gives come in by themselves for posts of a connected account.":"Sign in and connect an account, and OmniSocial reads the numbers its platform gives for your posts."}</p>${connections.some(x=>x.status==="connected")?"":`<button type="button" class="btn small" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect an account</button>`}</div>`;
+  const src=online&&c.done.length?anSource():null;
+  return `<section class="panel an-best"><div class="an-h"><div><h3 class="ad-ct">What worked best</h3><p class="ad-cs">${withR?"Posted posts with results, by "+name.toLowerCase()+(top.some(p=>!p[anBestBy])?", or by views where the platform gives no reach":""):"Your posts, ranked by reach, saves or clicks"}</p></div>${withR?`<div class="an-seg" role="group" aria-label="Rank posts by">${AN_RESULTS.map(([k,l])=>`<button type="button" aria-pressed="${k===anBestBy}" data-an="best" data-v="${k}" data-fkey="an-best-${k}">${l}</button>`).join("")}</div>`:""}</div>${
+    src?`<div class="an-src" id="an-src"><p role="status">${esc(src.text)}</p>${src.button?`<button type="button" class="ghost small" data-an="read" data-fkey="an-read"${anRead.busy?' aria-busy="true"':""}>Refresh</button>`:""}</div>${src.stale?`<div class="an-grp"><p>${esc(src.stale.result_info.why)}</p>${resultStepBtn(src.stale)}</div>`:""}`:""}${
+    top.length?`<ol class="an-posts">${top.map(p=>row(p)).join("")}</ol>${ranked.length>5?`<button type="button" class="plain" data-an="topall" data-fkey="an-topall">${anTopAll?"Show the best 5":"Show "+(ranked.length>50?"the best 50":"all "+ranked.length)}</button>`:""}`:none}${gaps?`<p class="an-note">${esc(gaps)}</p>`:""}${hand}</section>`;
 }
 /* Best time: every post is measured against the usual reach of its own platform, so a big account does not win for its hour */
 function anBestTime(c){
@@ -5595,6 +5622,7 @@ function anBuild(sec){
     const b=e.target.closest("[data-an]");if(!b)return;const v=b.dataset.v||"";
     const run={scope:()=>setAnalyticsScope(v),day:()=>{if(+b.dataset.n)openQueueDay(v);else if(v>=karachiDate())calDay(v);},cal:()=>anOpenCalendar(v),queue:()=>openSection("queue"),
       best:redraw(()=>{anBestBy=v;}),heat:redraw(()=>{anHeatBy=v;}),restall:redraw(()=>{anRestAll=!anRestAll;}),topall:redraw(()=>{anTopAll=!anTopAll;}),
+      read:()=>void readNow(),
       byhand:()=>{const open=anByHand||anResultId&&!!el("#an-rest:not([hidden])");anByHand=!open;if(open)anResultId=0;renderStats();el('[data-fkey="an-byhand"]')?.focus();},
       result:()=>{const was=anResultId;anResultId=+v;renderStats();if(anResultId)el(".an-res input")?.focus();else el(`[data-fkey="an-res-${was}"]`)?.focus();},
       sort:()=>{anCmpSort=v;anCompare();el(`[data-fkey="an-sort-${v}"]`)?.focus();},
@@ -5673,7 +5701,7 @@ function renderAnalyticsDash(){
   const num=(label,field,x)=>{const s=anSeries(groups,field,c.start,c.today).map(p=>p.v),vals=s.length?s:[];
     return card(field,label,x.cur===null?"Not logged":anBig(x.cur),x.cur===null?flat("Log it to see it here"):x.diff===null?flat(x.logged?"First record, nothing to compare yet":"No new record in this period"):anDelta(x.diff,x.pct,ago(x)),anMini(vals),
       anTipAttr(label,x.cur===null?[]:[[fmtNum(x.cur),"latest record of "+plural(groups.length,"account","accounts")],...(vals.length>1?[[fmtNum(Math.max(...vals)),"highest"],[fmtNum(Math.round(Math.min(...vals))),"lowest"]]:[])],(field==="followers"?"":"Numbers of the last 7 days before each record. ")+(x.late&&days?plural(x.late,"account is","accounts are")+" compared with a first record inside this period.":"")));};
-  const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">Followers, reach and engagement are not fetched from the platforms. Log them once a week and this page draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Preview with sample numbers</button></span></div>';
+  const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">'+(backend.token&&connections.some(x=>x.status==="connected")?"Followers and reach come in by themselves for connected accounts whose platform gives them. Log the others once a week.":(backend.token?"Connect":"Sign in and connect")+" an account, and OmniSocial reads the numbers its platform gives. Or log them once a week.")+' This page then draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Preview with sample numbers</button></span></div>';
   const diffPosts=done.length-c.prevDone,postKpi=card("posts","Posts published",fmtNum(done.length),days?anDelta(diffPosts,null,"vs the "+days+" days before"):flat("Since "+anDay(c.first)),"",anTipAttr("Posts published",[[fmtNum(done.length),"marked Posted"],...(days?[[fmtNum(c.prevDone),"in the "+days+" days before"]]:[])],"Counted from the OmniSocial queue."));
   const dmKpi=c.dm===null?"":`<div class="an-kpi" tabindex="0" role="group" ${anTipAttr("Comment to DM requests",[[fmtNum(c.dm),c.dm===1?"person asked for the message":"people asked for the message"]],"From the comments saved in OmniSocial. Each person counts once per post.")}><span class="an-kl">Comment to DM requests</span><b class="an-kv">${fmtNum(c.dm)}</b>${days?anDelta(c.dm-c.dmPrev,null,"vs the "+days+" days before"):flat("All saved comments")}</div>`;
   const rate=c.rate,kpis=`<div class="an-kpis2${dmKpi&&anyStats?" five":""}">`+(anyStats?num("Followers","followers",c.fol)+num("Weekly reach","reach",c.reach)+
@@ -5696,7 +5724,7 @@ function renderAnalyticsDash(){
   const main=`<section class="panel ad-chart"><div class="an-h"><div><h3 class="ad-ct">${label}</h3><p class="ad-cs">${esc(scope?scope.label:"All accounts")}, ${days?"last "+days+" days":"all time"}</p></div><div class="ad-cv"><b>${head[0]}</b>${head[1]}</div></div><div class="an-seg" role="group" aria-label="Chart shows">${AN_METRICS.map(([k,l])=>`<button type="button" aria-pressed="${k===metric}" data-act="setAnalyticsMetric" data-ev="click" data-args='["${k}"]' data-fkey="an-m-${k}">${l}</button>`).join("")}</div><div class="ad-plot">${chart}</div>${list}</section>`;
   /* ---- Accounts ---- */
   const ranked=c.all.map(g=>{const end=anAsOf(g,c.today);return {g,end,ch:anChange([g],"followers",c.today,c.before)};}).sort((a,b)=>b.end.followers-a.end.followers),maxF=Math.max(1,...ranked.map(r=>r.end.followers));
-  const accs=`<section class="panel an-accs"><h3 class="ad-ct">Accounts</h3><p class="ad-cs">${anyStats?"Followers, and the change "+(days?"in "+days+" days":"since the first record"):"No account numbers yet"}</p>${anyStats?ranked.slice(0,6).map(({g,end,ch})=>{const on=!!scope&&groups.length===1&&groups[0]===g,rr=anAsOf(g,c.today,"reach");return `<button type="button" class="an-acc" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(g.raw)}"]' data-fkey="an-acc-${esc(g.key)}" ${anTipAttr((g.account?g.account+", ":"")+g.platform,[[fmtNum(end.followers),"followers"],...(rr?[[fmtNum(rr.reach),"weekly reach"],[Math.round(rr.engagement/rr.reach*1000)/10+"%","engagement rate"]]:[])],"Last logged "+anDay(end.date)+". Press to see only this account.")}>${anChip(g.platform,"pl")}<span class="an-acc-n">${esc(g.account||g.platform)}${g.account?`<small>${esc(g.platform)}</small>`:""}</span><span class="an-acc-v"><b>${anBig(end.followers)}</b>${ch.diff?`<small class="an-delta ${ch.diff>0?"up":"down"}">${ch.diff>0?"+":"-"}${anBig(Math.abs(ch.diff))}</small>`:`<small class="an-delta">${ch.diff===0?"No change":"No new record"}</small>`}</span><span class="an-bar"><i class="posted" data-dyn="width:${end.followers/maxF*100}%"></i></span></button>`;}).join("")+(ranked.length>6?`<p class="an-note">6 largest of ${ranked.length}. All of them are under Compare accounts.</p>`:""):'<p class="an-note">Log followers for an account to see it here.</p><div class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div>'}</section>`;
+  const accs=`<section class="panel an-accs"><h3 class="ad-ct">Accounts</h3><p class="ad-cs">${anyStats?"Followers, and the change "+(days?"in "+days+" days":"since the first record"):"No account numbers yet"}</p>${anyStats?ranked.slice(0,6).map(({g,end,ch})=>{const on=!!scope&&groups.length===1&&groups[0]===g,rr=anAsOf(g,c.today,"reach");return `<button type="button" class="an-acc" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(g.raw)}"]' data-fkey="an-acc-${esc(g.key)}" ${anTipAttr((g.account?g.account+", ":"")+g.platform,[[fmtNum(end.followers),"followers"],...(rr?[[fmtNum(rr.reach),"weekly reach"],[Math.round(rr.engagement/rr.reach*1000)/10+"%","engagement rate"]]:[])],"Last logged "+anDay(end.date)+". Press to see only this account.")}>${anChip(g.platform,"pl")}<span class="an-acc-n">${esc(g.account||g.platform)}${g.account?`<small>${esc(g.platform)}</small>`:""}</span><span class="an-acc-v"><b>${anBig(end.followers)}</b>${ch.diff?`<small class="an-delta ${ch.diff>0?"up":"down"}">${ch.diff>0?"+":"-"}${anBig(Math.abs(ch.diff))}</small>`:`<small class="an-delta">${ch.diff===0?"No change":"No new record"}</small>`}</span><span class="an-bar"><i class="posted" data-dyn="width:${end.followers/maxF*100}%"></i></span></button>`;}).join("")+(ranked.length>6?`<p class="an-note">6 largest of ${ranked.length}. All of them are under Compare accounts.</p>`:""):'<p class="an-note">Log followers for an account to see it here.</p><div class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div>'}${backend.token?anRead.accounts.filter(a=>a.step).slice(0,2).map(a=>`<div class="an-grp"><p>${esc(a.reason)}</p><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect the account</button></div>`).join(""):""}</section>`;
   const sample=c.sample?'<div class="ad-sample"><span><b>Demo numbers.</b> The follower, reach and engagement numbers are not yours and nothing is saved. Log your own and they replace this preview.</span><button type="button" class="btn small" data-act="openLog" data-ev="click">Log my numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Exit preview</button></div>':"";
   const icon={up:anArrow(true),warn:"!",info:""},notes=anNotes(c),clear=scope?`<button type="button" class="ghost small" data-act="clearAnalyticsPlatform" data-ev="click">Show all accounts</button>`:"";
   const sum=`<section class="panel an-sum"><div class="an-sum-h"><p class="an-sum-t" role="status">${esc(anSentence(c))}</p>${clear}</div>${notes.length?`<ul class="an-notes">${notes.map(([t,s,a,v,l])=>`<li class="${t}"><i aria-hidden="true">${icon[t]}</i><span>${esc(s)}</span>${a?`<button type="button" class="plain" data-an="${a==="log"?"logpick":a}" data-v="${esc(v)}" data-n="1">${esc(l)}</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
@@ -5712,7 +5740,7 @@ async function anSaveResult(form){
   form.querySelectorAll("[aria-invalid]").forEach(i=>i.removeAttribute("aria-invalid"));err.hidden=true;
   const next={};for(const [k,l] of AN_RESULTS){const i=form.elements[k],n=i.value.trim()===""?0:_num(i.value);
     if(!Number.isInteger(n)||n<0||n>1e12)return fail(l+": enter a whole number, for example 1200 or 1.2k.",i);next[k]=n;}
-  const old=Object.fromEntries(AN_RESULTS.map(([k])=>[k,p[k]||0]));
+  const old={...Object.fromEntries(AN_RESULTS.map(([k])=>[k,p[k]||0])),result_info:p.result_info||null};
   if(!AN_RESULTS.some(([k])=>next[k]||old[k]))return fail("Enter at least one number.",form.elements.result_reach);
   const what="Result entered: reach "+next.result_reach+", saves "+next.result_saves+", clicks "+next.result_clicks,team=!!(p.workspace_id&&p.server_id);
   if(team){
@@ -5721,12 +5749,185 @@ async function anSaveResult(form){
     try{await beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify({...next,history:JSON.stringify(hist)})});p.history=hist;}
     catch(e){return fail("The server did not save it: "+e.message);}
   }
-  Object.assign(p,next);if(!team)addHistory(p,what);
+  Object.assign(p,next);if(AN_RESULTS.some(([k])=>next[k]!==old[k]))resultTyped(p);if(!team)addHistory(p,what);
   if(!store.set("sm-posts",posts)){if(!team){Object.assign(p,old);p.history.pop();}return;}
-  const left=anContext().done.filter(x=>x.id!==p.id&&!AN_RESULTS.some(([k])=>x[k])).sort((a,b)=>a.date<b.date?1:-1)[0],adding=!AN_RESULTS.some(([k])=>old[k]);
+  const left=anContext().done.filter(x=>x.id!==p.id&&!hasResult(x)).sort((a,b)=>a.date<b.date?1:-1)[0],adding=!AN_RESULTS.some(([k])=>old[k]);
   anResultId=adding&&left?left.id:0;renderPosts();renderDash();renderStats();
   const f=document.querySelector("#s-analytics .an-res input")||document.querySelector(`#s-analytics [data-fkey="an-res-${p.id}"]`);if(f)f.focus({preventScroll:!!anResultId});
   toast("Results saved",team?undefined:()=>{Object.assign(p,old);if(store.set("sm-posts",posts)){anResultId=0;renderPosts();renderDash();renderStats();}});
+}
+/* ---- Numbers of posts and accounts, read by the server from the connected platforms ---- */
+const ANREAD_HOUR=3600000,RESULT_STEPS={link:"Add the link",connect:"Connect the account",account:"Choose the account"};
+let anRead={busy:false,wait:0,msg:"",err:"",accounts:[],accAt:0,conn:null,run:null};
+function agoText(iso){
+  const m=Math.floor((Date.now()-Date.parse(iso))/60000),h=Math.floor(m/60),d=Math.floor(h/24);
+  return !(m>=1)?"just now":m<60?plural(m,"minute ago","minutes ago"):h<24?plural(h,"hour ago","hours ago"):d<30?plural(d,"day ago","days ago"):anDay(localDate(new Date(iso)));
+}
+/* The answer of the server belongs to this platform, account and link. When one of them changes, it is asked again. */
+const resultKey=p=>[p.platform,anNorm(p.account),p.live_url||""].join("|");
+const hasResult=p=>!!(p.result_reach||p.result_saves||p.result_clicks||(p.result_info&&p.result_info.at));
+/* Some platforms give views and no reach. Views are kept apart and only stand in for the ranking. */
+const resultOf=(p,k)=>p["result_"+k]||(k==="reach"?((p.result_info||{}).got||{}).views||0:0);
+const resultTyped=p=>{p.result_info=cleanResultInfo({...(p.result_info||{}),typed:new Date().toISOString()});};
+function resultWords(p){
+  const got=(p.result_info||{}).got||{},read=Object.keys(got).length>0;
+  return [...RESULT_KEYS.filter(k=>p["result_"+k]||!read||got[k]!==undefined).map(k=>k+" "+fmtNum(p["result_"+k])),...(got.views===undefined?[]:["views "+fmtNum(got.views)])].join(", ");
+}
+/* "From Instagram, 2 hours ago", "Typed in", or both */
+function resultSource(p){
+  const i=p.result_info||{},got=i.got||{},own=RESULT_KEYS.filter(k=>p["result_"+k]&&p["result_"+k]!==got[k]);
+  if(i.at&&(got.views!==undefined||RESULT_KEYS.some(k=>got[k]!==undefined&&got[k]===(p["result_"+k]||0))))
+    return "From "+i.from+", "+agoText(i.at)+(own.length?". "+own.join(" and ").replace(/^./,x=>x.toUpperCase())+" typed in":"");
+  return own.length?"Typed in"+(i.typed?", "+agoText(i.typed):""):"";
+}
+/* Says before typing which numbers will not stay */
+function resultLater(p){
+  const i=p.result_info||{},k=i.at?RESULT_KEYS.filter(x=>i.got[x]!==undefined):[];
+  return k.length?"The next reading from "+i.from+" replaces "+(k.length>1?k.slice(0,-1).join(", ")+" and ":"")+k[k.length-1]+".":"";
+}
+/* The reason a posted post could not be read, as long as it still fits the post */
+function resultWhy(p){const i=p.result_info;return backend.token&&p.status==="posted"&&i&&i.why&&i.key===resultKey(p)?i:null;}
+function resultStepBtn(p){
+  const i=resultWhy(p);if(!i||!i.step)return "";
+  return `<button type="button" class="plain res-step" data-act="resultStep" data-ev="click" data-args='[${numId(p.id)}]' data-fkey="res-step-${numId(p.id)}"${i.step==="connect"?"":` aria-label="${RESULT_STEPS[i.step]} of the ${esc(p.platform)} post from ${esc(p.date?anDay(p.date):"no date")}"`}>${RESULT_STEPS[i.step]}</button>`;
+}
+function resultStep(id){
+  const p=posts.find(x=>x.id===id),i=p&&resultWhy(p);if(!i)return;
+  if(i.step==="link")editPostResult(id,"link");else if(i.step==="account")editPost(id);else openSection("connect");
+}
+const connNow=()=>connections.map(c=>c.id+":"+c.status).join();
+/* Numbers of the last three months are read again after an hour, older ones after a week. */
+function readDue(p){
+  if(p.status!=="posted"||!p.date||p.date>karachiDate())return false;
+  const i=p.result_info||{},t=Date.parse(i.checked||"");
+  if(!t||i.key!==resultKey(p)||(["connect","account"].includes(i.step)&&anRead.conn!==connNow()))return true;
+  return Date.now()-t>(anGap(p.date,karachiDate())>90?168:1)*ANREAD_HOUR;
+}
+/* Puts the answers on the posts. Only numbers the platform gave are written, and nothing typed in after that reading is lost. */
+function applyResults(rows){
+  const out={read:0,same:0,stuck:0,left:0};
+  rows.forEach(r=>{
+    const p=r&&posts.find(x=>r.ref?String(x.id)===r.ref:x.server_id===r.id);if(!p||p.status!=="posted")return;
+    if(["waiting","later","limit"].includes(r.status)){out.left++;return;}
+    const old=p.result_info||{},n=r.numbers||{};
+    if(r.live_url&&!p.live_url&&liveUrl(r))p.live_url=liveUrl(r);
+    if(r.read_at&&r.read_at!==old.at&&r.read_at>(old.typed||""))RESULT_KEYS.forEach(k=>{if(n[k]!==undefined)p["result_"+k]=n[k];});
+    if(r.status==="read")r.read_at===old.at?out.same++:out.read++;else out.stuck++;
+    p.result_info=cleanResultInfo({from:r.from||old.from||p.platform,at:r.read_at||old.at,typed:old.typed,checked:r.checked_at||new Date().toISOString(),key:resultKey(p),why:r.reason,step:r.step,note:r.note,got:r.read_at?n:old.got});
+  });
+  if(rows.length)store.set("sm-posts",posts);
+  return out;
+}
+/* The line above the ranking: when it was read, or what is happening now */
+function anSource(){
+  const done=posts.filter(p=>p.status==="posted"&&p.result_info),last=done.map(p=>p.result_info.at).sort().pop();
+  const viewer=myRole==="viewer",stale=done.find(p=>p.result_info.at&&resultWhy(p)&&p.result_info.step==="connect");
+  return {button:!viewer,stale,text:anRead.busy?"Reading the numbers of your posts…":anRead.err||anRead.msg||(last?"Last read "+agoText(last)+".":done.length?"No post could be read yet.":"Nothing was read yet.")+(viewer?" An editor of this workspace can refresh.":"")};
+}
+function anSourcePaint(){
+  const el=document.getElementById("an-src");if(!el)return;
+  el.querySelector("p").textContent=anSource().text;const b=el.querySelector("button");
+  if(b)anRead.busy?b.setAttribute("aria-busy","true"):b.removeAttribute("aria-busy");
+}
+/* New numbers appear without moving the page, closing a list or touching a form that is being filled in. */
+function anRepaint(){
+  if(currentSection!=="analytics")return refreshPostViews();
+  const box=document.getElementById("an-dash");
+  if(!box||[...box.querySelectorAll(".an-res input")].some(i=>i===document.activeElement||i.value!==i.defaultValue))return anSourcePaint();
+  const open=[...box.querySelectorAll("details")].map(d=>d.open),part=[...box.querySelectorAll("section")].find(x=>x.getBoundingClientRect().bottom>90);
+  const cls=part&&"section."+[...part.classList].join("."),top=part&&part.getBoundingClientRect().top,y=window.scrollY;
+  renderStats();
+  box.querySelectorAll("details").forEach((d,i)=>{if(open[i])d.open=true;});
+  const now=y>0&&cls&&box.querySelector(cls);if(now)window.scrollTo({top:y+now.getBoundingClientRect().top-top+(window.scrollY-y),behavior:"instant"});
+}
+async function readResults({ids=null,all=false}={}){
+  if(!backend.token)return null;
+  if(anRead.busy){if(!ids)return null;await anRead.run;}
+  const sum={read:0,same:0,stuck:0,left:0,asked:0};let free;
+  Object.assign(anRead,{busy:true,msg:"",err:"",run:new Promise(r=>{free=r;})});anSourcePaint();
+  try{
+    if(!workspaceId||!workspaces.length)await loadWorkspaces();
+    const list=posts.filter(p=>ids?ids.includes(p.id):p.status==="posted"&&(all||readDue(p))).sort((a,b)=>a.date<b.date?1:-1).slice(0,100),byWs=new Map();
+    list.forEach(p=>{const ws=(p.server_id&&p.workspace_id)||workspaceId;if(ws)byWs.set(ws,[...(byWs.get(ws)||[]),p.id]);});
+    for(const [ws,own] of byWs){
+      if(((workspaces.find(w=>w.id===ws)||{}).role||myRole)==="viewer"){await loadSavedResults(ws);continue;}
+      let left=own;
+      for(let round=0;left.length&&round<12;round++){
+        const part=left.slice(0,25),send=part.map(id=>posts.find(p=>p.id===id)).filter(Boolean);left=left.slice(25);if(!send.length)continue;
+        const d=await beFetch("/api/analytics/live/posts/refresh",{method:"POST",quiet:true,body:JSON.stringify({workspace_id:ws,
+          posts:send.map(p=>({ref:String(p.id),...(p.server_id?{id:p.server_id}:{}),platform:p.platform,account:p.account||"",date:p.date||"",live_url:p.live_url||""}))})});
+        const rows=d.posts||[],got=applyResults(rows),later=rows.filter(r=>r.status==="later").map(r=>+r.ref);
+        ["read","same","stuck","left"].forEach(k=>{sum[k]+=got[k];});sum.asked+=send.length;sum.left-=later.length;
+        if(later.length===send.length){sum.left+=later.length+left.length;break;}
+        left=[...later,...left];
+        if(rows.some(r=>r.status==="limit")){sum.left+=left.length;sum.limit=true;break;}
+        if(got.read&&left.length)anRepaint();
+      }
+    }
+    anRead.conn=connNow();
+    if(sum.left)anRead.wait=Date.now()+ANREAD_HOUR;
+  }catch(e){
+    anRead.wait=Date.now()+ANREAD_HOUR;sum.failed=true;
+    anRead.err=e.status===404?"Your server is older and cannot read post numbers yet. Update it, or type them in.":"The numbers could not be read. "+e.message+(/[.?]$/.test(e.message)?"":".");
+  }
+  anRead.busy=false;free();
+  return sum;
+}
+/* Followers and the reach of the last seven days, for every connected account that gives them */
+async function readAccounts(){
+  if(!workspaceId||!workspaces.length)await loadWorkspaces();
+  const out={names:[],count:0};
+  if(!workspaceId||myRole==="viewer")return out;
+  const d=await beFetch("/api/analytics/live/accounts/refresh",{method:"POST",quiet:true,body:JSON.stringify({workspace_id:workspaceId,date:karachiDate()})}),rows=d.accounts||[];
+  anRead.accAt=Date.now();anRead.accounts=rows.filter(a=>a.reason);out.count=rows.length;
+  if(applyAccountRows(rows.map(a=>a.record)))anRepaint();
+  out.names=rows.filter(a=>a.status==="read").map(a=>a.from+(a.account?" "+a.account:""));
+  return out;
+}
+/* One record a week plus the newest one, like the numbers people type in. A record that was typed in is never replaced. */
+function applyAccountRows(rows){
+  const before=JSON.stringify(stats);
+  rows.forEach(r=>{
+    const row=r&&r.followers!==null&&sanitizeStats([{...r,source:"api"}])[0];if(!row)return;
+    const own=stats.filter(x=>anSame(x,row.platform,row.account)).sort((a,b)=>a.date<b.date?1:-1),[last,older]=own,same=own.find(x=>x.date===row.date);
+    if(same){if(same.source==="api")Object.assign(same,row,{posts_count:row.posts_count||same.posts_count});}
+    else if(!editingStatKey&&last&&older&&last.source==="api"&&last.date<row.date&&older.date>addDaysISO(row.date,-7))Object.assign(last,row);
+    else if(stats.length<5000)stats.push(row);});
+  if(JSON.stringify(stats)===before)return false;
+  if(store.set("sm-stats",stats))return true;
+  stats=JSON.parse(before);return false;
+}
+/* What the server has read before, for a colleague's team posts and for people who may only look */
+async function loadSavedResults(only){
+  const ids=only?[only]:[...new Set(posts.filter(p=>p.status==="posted"&&p.server_id&&p.workspace_id).map(p=>p.workspace_id))];
+  for(const id of ids){
+    try{const d=await beFetch("/api/analytics/live/posts/results?workspace_id="+id,{quietRead:true});if(applyResults(d.posts||[]).read)anRepaint();}
+    catch(e){if(only)throw e;return;}
+  }
+}
+/* Opening Analytics reads what is due in the background */
+async function quietResults(){
+  if(!backend.token||anRead.busy||Date.now()<anRead.wait)return;
+  Object.assign(anRead,{msg:"",err:""});
+  if(posts.some(readDue)){const was=JSON.stringify(posts);await readResults();if(JSON.stringify(posts)!==was)anRepaint();else anSourcePaint();}
+  if(Date.now()-anRead.accAt>ANREAD_HOUR){anRead.accAt=Date.now();try{await readAccounts();}catch(e){/* the numbers already here stay */}}
+}
+/* The Refresh button */
+async function readNow(){
+  if(anRead.busy)return;
+  const sum=await readResults({all:true});if(!sum)return;
+  if(!sum.failed){
+    const more=sum.stuck?" "+plural(sum.stuck,"post","posts")+" could not be read, see why below.":"";
+    anRead.msg=!sum.asked?"There is no posted post to read yet.":sum.limit?"The limit for this hour is reached. The other posts are read later.":sum.read?plural(sum.read,"post was","posts were")+" read just now."+more
+      :sum.same?"Already up to date. A platform is asked at most once an hour."+more:more.trim()||"There was nothing new to read.";}
+  anRepaint();
+  try{await readAccounts();}catch(e){/* shown for the posts already */}
+}
+/* A new link is tried at once, so the numbers are there without a second step */
+async function readLinkedPost(id){
+  const sum=await readResults({ids:[id]}),p=posts.find(x=>x.id===id),i=p&&p.result_info;if(!sum)return;
+  anRepaint();
+  if(sum.read)toast("The numbers of this post came in from "+i.from);else if(sum.stuck&&i&&i.why)toast(i.why);
 }
 /* ---- Log numbers: pick the account, type, save, and the next account is ready ---- */
 const AN_FIELDS=[["a-followers","followers","Followers"],["a-reach","reach","Reach"],["a-engagement","engagement","Engagement"],["a-posts","posts_count","Posts"]];
@@ -5974,13 +6175,17 @@ function exportAnalyticsCSV(){
 }
 async function refreshLiveAnalytics(btn){return withBusy(btn,()=>refreshLiveAnalyticsInner());}
 async function refreshLiveAnalyticsInner(){
-  if(typeof backend==="undefined"||!backend.token){
+  if(!backend.token){
     if(await askConfirm("Reading numbers from an account needs a sign in and a connected account. Until then, type the numbers in here.",{okLabel:"Open sign in"}))openSettings(true);
     return;}
   try{
+    const got=await readAccounts();
+    if(got.names.length)return toast("Followers and reach came in for "+got.names.join(", "));
+    if(got.count)return toast(anRead.accounts.length?anRead.accounts[0].reason:"The connected accounts gave no new numbers. Your own records are unchanged");
+    /* A server can also have one source of its own for all accounts */
     const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
-    if(!data.ok){toast(data.message||"No connected account supplied numbers yet. Manual records are unchanged");return;}
-    toast("Numbers received for "+(data.saved||[]).join(", ")+". In Settings, Server login, choose Get data from server to see them here.");
+    if(applyAccountRows((data.records||[]).map(r=>r&&r.row))){anRepaint();return toast("Numbers received for "+(data.saved||[]).join(", "));}
+    if(await askConfirm("No connected account can give followers and reach yet. Connect one, or type the numbers in here.",{okLabel:"Connect an account"}))openSection("connect");
   }catch(e){toast(e.message);}
 }
 
@@ -7748,7 +7953,7 @@ async function beFetch(path,opts){
   let parsed;try{parsed=new URL(url)}catch(e){throw new Error("Invalid backend address. Start it with https://")}
   if(parsed.protocol==="http:"&&parsed.hostname==="[::1]")throw new Error("Use 127.0.0.1 instead of [::1] in the backend address; browsers block [::1] addresses"); /* Scan fix */
   if((parsed.protocol!=="https:"&&!["localhost","127.0.0.1","[::1]"].includes(parsed.hostname)) /* Cycle 31 (785) */||parsed.username||parsed.password||parsed.search||parsed.hash)throw new Error("The backend address must use https with no password or query string, or the browser will block it"); /* Cycle 12 (330) */
-  const quietRead=opts?.quietRead===true&&(!opts.method||opts.method==="GET"); /* background refreshes don't touch the sync status */
+  const quietRead=(opts?.quietRead===true&&(!opts.method||opts.method==="GET"))||opts?.quiet===true; /* background refreshes don't touch the sync status */
   if(!quietRead)setSync("busy","Contacting the backend…");
   const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),30000);
   // Cycle 9 (251): login/register/reset/verify par purana token nahi
@@ -7955,7 +8160,7 @@ async function backendPushInner(){
         media:/^data:/.test(p.media||"")?"":(p.media||""),
         history:JSON.stringify(p.history||[]),variants:JSON.stringify(p.variants||{})});
         delete row.id;delete row.order;delete row.workspace_name;
-        delete row.dm;delete row.files;delete row.live_url;delete row.assignee; /* the team list is only in this browser, the server refuses the field */if(dmOk&&dmForServer(p))row.comment_dm=dmForServer(p);return row;}),
+        delete row.dm;delete row.files;delete row.live_url;delete row.result_info;delete row.assignee; /* the team list is only in this browser, the server refuses the field */if(dmOk&&dmForServer(p))row.comment_dm=dmForServer(p);return row;}),
       outreach:outreach.filter(o=>o.status!=="todo").map(o=>({brand:o.brand,from_account:o.from||"",date:o.date||"",status:o.status,
         status_date:o.statusDate||o.date||"",status_dates:o.statusDates||{},
         note:o.note||"",website_issue:o.website_issue||"",reply:o.reply||"",next_action:o.next_action||""})),
@@ -9792,7 +9997,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");const ok=store.set("sm-tz",e.target.value);window.OmniSettings?.saved(ok);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,setCompFormat,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp};
+const ACTIONS={resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,setCompFormat,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,popDisconnect,popAddConnect,toggleAnalyticsSample,closeAccAdd,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addAccountConnect,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,rememberPrev,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
