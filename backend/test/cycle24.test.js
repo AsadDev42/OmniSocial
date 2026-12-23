@@ -254,8 +254,9 @@ test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const calendarMove = app.slice(app.indexOf('function calMove(d)'), app.indexOf('async function calDay('));
   const calendar = app.slice(app.indexOf('function renderCal()'), app.indexOf('let dragCalId'));
-  assert.match(app, /const karachiDate=\(\)=>todayInTz\("Asia\/Karachi"\)/,
-    'Today uses Karachi irrespective of the device timezone');
+  assert.match(app, /const karachiDate=\(\)=>todayInTz\(dayZone\(\)\)/,
+    'Today uses the zone from Settings irrespective of the device timezone');
+  assert.match(app, /const dayZone=.*:"Asia\/Karachi";\}/, 'which is Karachi until someone changes it');
   // The calendar now browses by offsets (calOffset/calWeekOffset) from the Karachi date.
   assert.match(calendarMove, /calWeekOffset=d===0\?0:/, 'Today clears the browsed week');
   assert.match(calendarMove, /calOffset=d===0\?0:/, 'Today clears the browsed month');

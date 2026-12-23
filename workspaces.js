@@ -21,7 +21,7 @@
      one workspace: a new key is separate until someone decides otherwise, which is the safe way to be wrong.
      The server sign-in is separate too: the server keeps queue, links and team posts per sign-in, not per workspace,
      so one sign-in in two workspaces would mix two clients. */
-  const SHARED = new Set(["sm-theme", "sm-theme-version", "sm-profile-name", "sm-shortcuts-off", "sm-sidebar", "sm-chat-collapsed", "wt-chat-collapsed"]);
+  const SHARED = new Set(["sm-theme", "sm-theme-version", "sm-profile-name", "sm-me", "sm-shortcuts-off", "sm-sidebar", "sm-chat-collapsed", "wt-chat-collapsed"]);
   const SHARED_TAB = new Set(["sm-try-caption"]); // handed over by the website before the app opens
 
   /* ---------- the real storage ---------- */
@@ -211,10 +211,12 @@
   function firstData(o) {
     const out = {}, from = o.from && find(o.from) ? o.from : "", raw = (id, k) => rget(L, keyOf(id, k));
     const demo = from ? (json(raw(from, "sm-demo"), {}) || {}).ids || {} : {}, notDemo = (k, name) => { const ids = new Set((demo[k] || []).map(String)); return x => !ids.has(String(name(x))); };
-    /* Only what belongs to the person comes along. The rest of sm-prefs (link, first comment, bio page, funnel plans, report name) is about one client. */
-    const all = json(raw(cur, "sm-prefs"), {}) || {}, prefs = Object.fromEntries(["role", "photo", "look", "time", "mute", "reminders", "quiet"].filter(k => all[k] !== undefined).map(k => [k, all[k]]));
-    const days = from && (json(raw(from, "sm-prefs"), {}) || {}).queue; if (days) prefs.queue = days; // queue times for each weekday
-    if (Object.keys(prefs).length) out["sm-prefs"] = JSON.stringify(prefs);
+    /* Your own choices are the same everywhere. How the other workspace works comes along only when it is the pattern, and never what it says about that client. */
+    const obj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {}, own = obj(json(raw(cur, "sm-prefs"), {})), like = from ? obj(json(raw(from, "sm-prefs"), {})) : {}, keep = {};
+    ME_KEYS.forEach(k => { if (own[k] !== undefined) keep[k] = own[k]; });
+    ["queue", "inbox", "outreach", "crm", "ai", "money", "backup"].forEach(k => { if (like[k] !== undefined) keep[k] = like[k]; });
+    if (like.post) { const { comment, link, accounts, assignee, campaign, ...how } = obj(like.post); keep.post = how; }
+    if (Object.keys(keep).length) out["sm-prefs"] = JSON.stringify(keep);
     if (ZONES.includes(o.zone)) out["sm-tz"] = JSON.stringify(o.zone);
     if (o.accounts && o.accounts.length) out["sm-accounts-list"] = JSON.stringify(o.accounts);
     if (!from) return out;
@@ -686,6 +688,8 @@
     inside, tile: id => find(id) ? tile(find(id)) : "",
     open: go, openMenu, openNew, openManage: () => { moreOpen = editing = ""; openManage(); },
     /* the keys that "Clear all data" may remove: only the open workspace, and not the shared ones while others exist */
+    /* Settings, Workspace changes the open one with the same checks */
+    edit: patch => { const err = change(cur, patch); if (!err) paintAll(); return err; }, colorField, separate: isolated, remove: () => openDelete(cur),
     ownKeys: () => Object.keys(localStorage).filter(k => list.items.length < 2 || !SHARED.has(k)),
     isLocal: s => s === L,
     /* everything saved in this browser that this page cannot see, as [key, value]: the photo clean-up looks here first */

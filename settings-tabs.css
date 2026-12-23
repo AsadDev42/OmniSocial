@@ -1,93 +1,8 @@
-/* Settings and My team */
-.st-shell{display:grid;grid-template-columns:264px minmax(0,1fr);gap:var(--space-8);align-items:start;margin-top:var(--space-5)}
-.st-nav{position:sticky;top:84px;display:grid;gap:2px;max-height:calc(100dvh - 104px);overflow-y:auto;overscroll-behavior:contain;padding:2px}
-.st-tab{display:grid;grid-template-columns:20px minmax(0,1fr);gap:var(--space-3);align-items:center;width:100%;min-height:48px;padding:6px var(--space-3);border:0;border-radius:var(--radius-control);
-  background:transparent;color:var(--color-text);font:inherit;text-align:left;cursor:pointer;transition:background-color var(--duration-fast) var(--ease)}
-.st-tab.gap{margin-top:var(--space-3)}
-.st-tab>svg{width:20px;height:20px;color:var(--color-text-secondary)}
-.st-tab .st-chev{display:none}
-.st-tx{display:grid;min-width:0}
-.st-tx b{font-size:var(--text-base);font-weight:var(--weight-medium);line-height:1.35}
-.st-tx span{font-size:12.5px;line-height:1.35;color:var(--color-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.st-tab:hover{background:var(--color-surface-raised)}
-.st-tab[aria-selected="true"]{background:color-mix(in srgb,var(--color-accent) 12%,transparent)}
-.st-tab[aria-selected="true"] b{font-weight:var(--weight-semibold)}
-.st-tab[aria-selected="true"]>svg:first-child{color:var(--color-accent)}
-[data-theme="dark"] .st-tab[aria-selected="true"]>svg:first-child{color:var(--color-accent-hover)}
-.st-tab:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
-.st-main{min-width:0;background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-6)}
-.st-main .st-back{display:none}
-.st-panel[hidden],.st-panel [hidden]{display:none!important}
-.st-panel>h2.sectitle{margin:0 0 var(--space-2);font-size:var(--text-xl);outline:none}
-.st-panel>h2+.st-row{border-top:0}
-.st-panel h3{margin:var(--space-6) 0 var(--space-2);font-size:var(--text-md);font-weight:var(--weight-semibold)}
-.st-panel .st-card h3{margin-top:0}
-.st-panel>.sub{margin:0 0 var(--space-4);max-width:62ch}
-.st-panel h3+.hintline{margin:0 0 var(--space-4);max-width:62ch}
-.st-panel>h2+:is(.row,.st-card){margin-top:var(--space-4)}
-.st-row>.seg{justify-self:start}
-.st-panel>.row+h3{margin-top:var(--space-8)}
-
-/* One setting: its name on the left, its control on the right */
-.st-row{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:var(--space-2) var(--space-6);align-items:center;padding:var(--space-4) 0;border-top:1px solid var(--color-border)}
-.st-row .flabel{margin:0!important}
-.st-row .hintline{margin:var(--space-1) 0 0}
-.st-row>.hintline{grid-column:2;margin:0}
-.st-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-width:0}
-.st-ctl>:is(input:not([type="time"],.sr-file0),select,textarea){width:100%;max-width:440px}
+/* My team, the text size and movement of the whole app, and what depends on a server login. The Settings page itself is in modules.css. */
 /* The file field covers its whole button, so a press or a dropped file anywhere on it works */
 #s-settings .filelabel2{position:relative}
 #s-settings .filelabel2>.sr-file0{inset:0;width:100%;height:100%;padding:0;border:0;cursor:pointer}
-.st-row>select{max-width:440px}
-.st-ctl input[type="time"]{width:auto}
-.st-ctl .field-error{width:100%;min-height:0;margin:0}
-.st-ctl .field-error:empty{display:none}
-.st-panel .st-toggle{padding:var(--space-4) 0;border:0;border-top:1px solid var(--color-border)}
-#be-form .field{max-width:440px}
-.st-toggle .hintline{display:block;margin:2px 0 0;font-weight:var(--weight-regular)}
-.st-card{border:1px solid var(--color-border);border-radius:var(--radius-md);padding:0 var(--space-4)}
-.st-panel .st-card>:is(.st-row,.st-toggle):first-child{border-top:0}
-.st-toggle+.list,.st-card+.st-row,.st-card+.st-toggle,#st-ollama[hidden]+.st-row,.st-panel>.panel{margin-top:var(--space-4)}
-#notify-state:empty{display:none}
-.st-card .st-row{grid-template-columns:minmax(0,1fr) auto;padding:var(--space-3) 0}
-.st-card>b{display:block}
-.st-card>:is(h3,b,p,ul):first-child{padding-top:var(--space-4)}
-.st-card ul{margin:0;padding:0 0 var(--space-4) 18px;display:grid;gap:var(--space-1);color:var(--color-text-secondary)}
-.st-card>p{margin:0;padding:var(--space-1) 0 var(--space-4);max-width:70ch}
-#st-news{overflow-wrap:anywhere}
-.st-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--space-3);margin-bottom:var(--space-6)}
-.st-form{display:grid;gap:var(--space-3);margin-top:var(--space-4);padding:var(--space-4);border-radius:var(--radius-md);background:var(--color-surface-raised)}
-.st-form :is(input,textarea){width:100%}
-.st-form .field{margin:0}
-.st-steps{margin:var(--space-3) 0 var(--space-4);padding-left:20px;display:grid;gap:var(--space-2);max-width:62ch}
-.st-panel code{font-family:var(--font-mono);font-size:13px;overflow-wrap:anywhere;background:var(--color-surface-raised);border-radius:var(--radius-sm);padding:2px 6px}
-#st-ollama{padding-bottom:var(--space-4)}
-.st-result{margin-top:var(--space-3);overflow-wrap:anywhere}
-button.plain.st-inline{display:inline;min-height:0;padding:0;font-size:inherit;text-decoration:underline}
-.st-dot{display:inline-block;width:8px;height:8px;margin-right:var(--space-2);border-radius:50%;border:1.5px solid var(--color-text-muted)}
-.st-dot.on{border-color:var(--color-success);background:var(--color-success)}
-
-.st-photo{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-weight:var(--weight-semibold);font-size:var(--text-lg);background:color-mix(in srgb,var(--color-accent) 14%,var(--color-surface))}
 .has-photo :is(.st-photo,#pp-ava,#profile-btn .sup-ava){background:var(--me-photo) center/cover!important;color:transparent!important}
-
-.st-day{display:grid;grid-template-columns:110px minmax(0,1fr);gap:var(--space-3);align-items:start;padding:var(--space-3) 0;border-top:1px solid var(--color-border)}
-.st-day>b{line-height:var(--control-height);font-weight:var(--weight-medium)}
-.st-times{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;min-height:var(--control-height)}
-.st-time{display:inline-flex;align-items:center;border:1px solid var(--color-border-strong);border-radius:var(--radius-control)}
-.st-times .st-time input{width:auto;border:0;background:transparent;min-height:38px}
-.st-time button{min-width:36px;min-height:38px;padding:0;font-size:18px;line-height:1}
-
-.st-bar{height:8px;border-radius:4px;background:var(--color-surface-raised);overflow:hidden}
-.st-bar i{display:block;height:100%;width:var(--used,1%);background:var(--color-accent)}
-.st-danger{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;justify-content:space-between;margin:var(--space-6) 0 0;padding:var(--space-4);border:1px solid color-mix(in srgb,var(--color-danger) 40%,transparent);border-radius:var(--radius-md)}
-.st-danger .hintline{margin:2px 0 0;max-width:52ch}
-.st-now{margin-bottom:var(--space-4)}
-.st-main .plans-app{grid-template-columns:repeat(auto-fit,minmax(max(210px,34%),1fr))}
-.st-main .plan-app h3{margin:0}
-.st-keys{margin:var(--space-2) 0 0}
-.st-keys div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:var(--space-3);align-items:center;padding:var(--space-2) 0;border-top:1px solid var(--color-border)}
-.st-keys dd{margin:0}
-.st-keys kbd{font-family:inherit;font-size:13px;padding:2px 8px;border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);background:var(--color-surface-raised)}
 #st-endings{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2)}
 #st-endings[hidden]{display:none}
 
@@ -115,28 +30,11 @@ html:not(.is-online) .team-on,html.is-online .team-off{display:none!important}
 /* Text size. The phone layout uses its own zoom on the page, so this one sits on the sections. */
 html[data-text="large"] main>.section{zoom:1.1}
 html[data-text="xl"] main>.section{zoom:1.2}
-html[data-motion="less"] :is(*,*::before,*::after){animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+/* Animations. Less: nothing slides, grows or repeats, colours may still fade. Off: nothing moves at all. */
+html[data-motion="less"] :is(*,*::before,*::after){animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-property:color,background-color,border-color,opacity!important;scroll-behavior:auto!important}
+html[data-motion="off"] :is(*,*::before,*::after,::backdrop){animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
 
-@media(max-width:1100px){.st-shell{grid-template-columns:220px minmax(0,1fr);gap:var(--space-5)}.st-main .st-row{grid-template-columns:minmax(0,1fr)}.st-main .st-row>.hintline{grid-column:1}.st-card .st-row{grid-template-columns:minmax(0,1fr) auto}}
-
-/* Phone: the list first, then one page with a way back */
 @media(max-width:760px){
-  .st-shell{grid-template-columns:minmax(0,1fr);gap:0;margin-top:var(--space-4)}
-  .st-nav{position:static;max-height:none;overflow:visible;padding:0}
-  .st-open .st-nav,.st-open>:is(.pagetitle,.sub),#s-settings:not(.st-open) .st-main{display:none}
-  .st-open .st-shell{margin-top:0}
-  .st-tab{grid-template-columns:22px minmax(0,1fr) 18px;min-height:58px;padding:var(--space-2);border-radius:0;border-bottom:1px solid var(--color-border)}
-  .st-tab.gap{margin-top:var(--space-4)}
-  .st-tab[aria-selected="true"]{background:transparent}
-  .st-tab .st-chev{display:block;width:18px;height:18px}
-  .st-main{border:0;padding:0;background:transparent}
-  .st-main .st-back{display:inline-flex;align-items:center;gap:var(--space-1);min-height:44px;margin-bottom:var(--space-4);padding-left:var(--space-2)}
-  .st-back svg{width:20px;height:20px;flex:none}
-  .st-day{grid-template-columns:minmax(0,1fr);gap:0}
-  .st-times .st-time :is(input,button){min-height:44px}.st-time button{min-width:44px}
-  .st-main :is(.ghost,.btn,.plain,.chipbtn){min-height:44px}
-  .st-main .seg{display:flex;width:100%}.st-main .seg .chipbtn{flex:1;padding-inline:var(--space-2)}
-  .st-ctl>:is(input:not([type="time"],.sr-file0),select,textarea),.st-row>select{max-width:none}
   .tm-todo button.plain,.tm-acts button,.tm-sum button{min-height:44px}
   .tm-todo button.plain{white-space:normal;padding:var(--space-1) 0}
 }

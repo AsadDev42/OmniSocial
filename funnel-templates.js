@@ -174,7 +174,7 @@
     if (before === null || before === "[]") list = list.filter(p => window.OmniContacts?.funnelContacts?.(p).length);
     if (list.length >= MAX_PROJECTS) { toast("You have 100 projects. Delete one you no longer use, then try again."); return false; }
     const proj = buildProject(tpl, new Set(list.map(p => p.name.trim().toLowerCase())));
-    const saved = sites.addProject(proj, { view: "flow", keep: p => list.some(x => x.id === p.id) });
+    const saved = sites.addProject(proj, { view: "flow", fresh: true, keep: p => list.some(x => x.id === p.id) });
     if (!saved) return false;
     flow.savePlan(saved.id, plan => {
       plan.on = true;

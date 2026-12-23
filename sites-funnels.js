@@ -1315,6 +1315,8 @@
   function addProject(raw, options = {}) {
     const keep = options.keep || (() => true); // "keep" leaves out the example funnel of an empty app
     if (projects.every(keep) && !hasProjectRoom()) return null;
+    // A new project starts with the privacy link and bottom text from Settings, Sites & Funnels.
+    if (options.fresh) raw = { ...raw, look: { privacy: appPrefs().sites?.privacy, footer: appPrefs().sites?.footer, ...raw.look } };
     const proj = sanitizeSiteProject({ ...raw, id: uid(raw?.kind === "funnel" ? "fun" : "site"), versions: raw?.versions || [] });
     if (!proj || !proj.pages.length) return null;
     if (!change(() => {
@@ -2494,7 +2496,7 @@
         newPage("Home", "home", "", [BLOCK_DEFAULTS.hero(), BLOCK_DEFAULTS.features(), BLOCK_DEFAULTS.proof(), BLOCK_DEFAULTS.cta()]),
         newPage("Services", "services", "", [BLOCK_DEFAULTS.pricing(), BLOCK_DEFAULTS.faq()]),
         newPage("Contact", "contact", "", [BLOCK_DEFAULTS.form()])
-      ] }, { view: "edit", message: "Created a new website" })) finishCreation();
+      ] }, { view: "edit", fresh: true, message: "Created a new website" })) finishCreation();
     });
 
     $("site-new-funnel").addEventListener("click", () => {
@@ -2502,7 +2504,7 @@
         newPage("Opt-in", "opt-in", "", [BLOCK_DEFAULTS.hero(), BLOCK_DEFAULTS.form()]),
         newPage("Offer", "offer", "", [BLOCK_DEFAULTS.pricing(), BLOCK_DEFAULTS.proof()]),
         newPage("Thank You", "thank-you", "", [{ id: uid("b"), type: "hero", heading: "Thanks, we have your details", body: "We’ll reply within one business day. Want to talk sooner? Send us a message.", cta: "Message us" }])
-      ] }, { view: "edit", message: "Created a 3-step funnel" })) finishCreation();
+      ] }, { view: "edit", fresh: true, message: "Created a 3-step funnel" })) finishCreation();
     });
 
     $("site-empty").addEventListener("click", event => {
@@ -3163,7 +3165,7 @@
         const b = blocks[Number(d.fieldAdd)], type = t.value;
         if (!b || !Object.hasOwn(FIELD_KINDS, type)) return;
         const list = (b.fields || LEGACY_FIELDS).map(f => ({ ...f })), at = type === "consent" ? list.length : list.findIndex(f => f.type === "consent");
-        const add = { type, label: type === "text" ? "" : FIELD_KINDS[type].label, required: type !== "message" && type !== "text" };
+        const add = { type, label: type === "text" ? "" : type === "consent" && String(appPrefs().sites?.consent || "").trim() || FIELD_KINDS[type].label, required: type !== "message" && type !== "text" };
         const where = at < 0 ? list.length : at;
         list.splice(where, 0, add);
         b.fields = list;

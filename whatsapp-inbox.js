@@ -2332,6 +2332,8 @@
     return "+" + country[0] + " " + rest.slice(0, 3) + " " + rest.slice(3);
   }
   function guessCountry() {
+    const chosen = appPrefs().inbox?.country; // Settings, Messages
+    if (COUNTRIES.some(c => c[0] === chosen)) return chosen;
     const known = rows.map(r => fullNumber(r.phone)).find(Boolean) || fullNumber(waTools().link?.number);
     if (known && countryOf(known)) return countryOf(known)[0];
     let zone = "";
@@ -2940,7 +2942,7 @@
   });
 
   /* ---- Details of one chat ---- */
-  const STAGES = [["lead", "Lead"], ["qualified", "Qualified"], ["proposal", "Proposal"], ["customer", "Customer"], ["opted_out", "Opted out"]];
+  const STAGES = nameStages([["lead", "Lead"], ["qualified", "Qualified"], ["proposal", "Proposal"], ["customer", "Customer"], ["opted_out", "Opted out"]]);
   const SUGGESTED_LABELS = ["New lead", "Hot lead", "Customer", "Follow-up", "Waiting for payment"];
   const allLabels = () => [...new Set(rows.flatMap(rowLabels))].sort((a, b) => a.localeCompare(b));
   function paintLabelFilter() {
@@ -3991,6 +3993,7 @@
     }
   };
   window.OmniWhatsAppInbox = {
+    countries: COUNTRIES.map(c => [c[0], c[1]]), // for Settings, Messages
     enter: () => { if (inboxHost) resetReaderHome(); return enter(); },
     leave: resetReaderHome,
     showInInbox(host) {

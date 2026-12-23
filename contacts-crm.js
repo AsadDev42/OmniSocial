@@ -6,13 +6,13 @@
   const KEY = "sm-contacts";
   const MAX_CONTACTS = 2000;
   const MAX_CSV_BYTES = 5 * 1024 * 1024;
-  const STAGES = [
+  const STAGES = (typeof nameStages === "function" ? nameStages : list => list)([ // own names from Settings, Contacts
     { id: "lead", label: "Lead", colLabel: "Lead", cls: "accent" },
     { id: "qualified", label: "Qualified", colLabel: "Qualified", cls: "warn" },
     { id: "proposal", label: "Proposal", colLabel: "Proposal", cls: "accent" },
     { id: "customer", label: "Customer", colLabel: "Customer", cls: "ok" },
     { id: "opted_out", label: "Opted out", colLabel: "Opted out (DNC)", cls: "danger" }
-  ];
+  ]);
   const STAGE_ALIASES = {
     lead: "lead",
     newlead: "lead",
@@ -171,18 +171,6 @@
   const PIPELINE = STAGES.filter(s => s.id !== "opted_out");
   const NOTE_KINDS = ["Note", "Call", "Message", "Meeting"];
 
-  const USD_WHOLE = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  });
-  const USD_CENTS = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
 
   const $ = id => document.getElementById(id);
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({
@@ -219,7 +207,7 @@
   const followDay = c => {
     if (!c.followUpAt || c.followUpDone) return "";
     if (isDay(c.followUpAt)) return c.followUpAt;
-    return new Date(c.followUpAt).toLocaleDateString("sv-SE", { timeZone: "Asia/Karachi" });
+    return new Date(c.followUpAt).toLocaleDateString("sv-SE", { timeZone: typeof dayZone === "function" ? dayZone() : "Asia/Karachi" });
   };
   const addDays = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
   const dayText = day => isDay(day) ? new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "";
@@ -251,7 +239,7 @@
       if (!Number.isFinite(raw) || raw < 0 || raw > 1e12) return undefined;
       return Math.round(raw * 100) / 100;
     }
-    const cleaned = String(raw).trim().replace(/^\$\s*/, "").replace(/,/g, "");
+    const cleaned = String(raw).trim().replace(/^(?:[^\d\s.,-]{1,3}|Rs\.?|[A-Z]{3})\s*/, "").replace(/,/g, "");
     if (cleaned === "" || cleaned === "—" || cleaned === "-") return null;
     if (!/^\d+(?:\.\d+)?$/.test(cleaned)) return undefined;
     const n = Number(cleaned);
@@ -269,7 +257,7 @@
     if (val === null || val === undefined || val === "") return "—";
     const n = Number(val);
     if (!Number.isFinite(n)) return "—";
-    return forceCents || !Number.isInteger(n) ? USD_CENTS.format(n) : USD_WHOLE.format(n);
+    return moneyText(n, forceCents || !Number.isInteger(n));
   }
 
   function hasFractionalDeals(list) {
@@ -1754,7 +1742,7 @@
             <div><label class="flabel" for="crm-stage">Pipeline stage</label>
               <select id="crm-stage">${stageOptions("lead")}</select>
             </div>
-            <div><label class="flabel" for="crm-deal-value">Deal value (USD)</label><input id="crm-deal-value" type="number" min="0" step="0.01" inputmode="decimal" placeholder="1200"></div>
+            <div><label class="flabel" for="crm-deal-value">Deal value (<span data-currency>${currencyCode()}</span>)</label><input id="crm-deal-value" type="number" min="0" step="0.01" inputmode="decimal" placeholder="1200"></div>
             <div><label class="flabel" for="crm-next">Next follow-up</label><input id="crm-next" type="date"></div>
             <div><label class="flabel" for="crm-tags">Tags</label><input id="crm-tags" placeholder="agency, hot-lead"></div>
           </div>
@@ -2514,7 +2502,7 @@
             <label class="flabel" for="crm-detail-stage">Pipeline stage</label>
             <select id="crm-detail-stage" aria-describedby="crm-stage-help">${stageOptions(active.stage)}</select>
           </div>
-          ${field("deal", "Deal value (USD)", active.dealValue !== null && Number.isFinite(active.dealValue) ? active.dealValue : "", ' type="number" min="0" step="0.01" inputmode="decimal"')}
+          ${field("deal", "Deal value (" + currencyCode() + ")", active.dealValue !== null && Number.isFinite(active.dealValue) ? active.dealValue : "", ' type="number" min="0" step="0.01" inputmode="decimal"')}
           ${field("tags", "Tags", (active.tags || []).join(", "), ' placeholder="agency, hot-lead"')}
           ${field("owner", "Owner", active.owner)}
           ${field("website", "Website", active.website, ' inputmode="url" placeholder="brand.com"')}

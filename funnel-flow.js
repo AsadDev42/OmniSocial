@@ -7,7 +7,7 @@
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = s => String(s ?? "").trim().toLowerCase();
   const plural = (n, one, many = one + "s") => n.toLocaleString("en") + " " + (n === 1 ? one : many);
-  const usd = n => "$" + n.toLocaleString("en", { maximumFractionDigits: 2 });
+  const usd = n => moneyText(n, !Number.isInteger(n)); // in the currency of this workspace
   const rows = key => {
     try { const list = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(list) ? list.filter(x => x && typeof x === "object") : []; }
     catch { return []; }
@@ -73,7 +73,7 @@
     { id: "outreach", label: "Outreach emails", hint: "For brands you contact" },
     { id: "ads", label: "Ads", hint: "The address your ad opens" }
   ];
-  const STAGES = [["lead", "Lead"], ["qualified", "Qualified"], ["proposal", "Proposal"], ["customer", "Customer"]];
+  const STAGES = nameStages([["lead", "Lead"], ["qualified", "Qualified"], ["proposal", "Proposal"], ["customer", "Customer"]]);
   const stageLabel = id => STAGES.find(s => s[0] === id)?.[1] || "Lead";
   const SITES = "sm-sites", CRM = "sm-contacts", PREFS = "sm-prefs", WA = "sm-wa-tools", DAY = 864e5;
   const MAX_PAGES = 30, MAX_REMINDERS = 200, SHOWN = 6;

@@ -488,11 +488,11 @@
 
   /* ---------- a post that went live without OmniSocial ---------- */
   function openLive() {
-    const today = todayInTz("Asia/Karachi");
+    const today = karachiDate();
     const link = el("input", { type: "url", id: "cdm-live-link", inputMode: "url", autocomplete: "off", spellcheck: false, placeholder: "https://www.instagram.com/p/...", "aria-describedby": "cdm-live-hint", on: { input: fillAccounts } });
     const account = el("select", { id: "cdm-live-account" });
     const text = el("textarea", { id: "cdm-live-text", rows: 2, maxLength: 2000, "aria-describedby": "cdm-live-text-hint" });
-    const now = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+    const now = new Intl.DateTimeFormat("en-GB", { timeZone: dayZone(), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
     const time = el("input", { type: "time", id: "cdm-live-time", value: now });
     const date = el("input", { type: "date", id: "cdm-live-date", value: today, max: today, on: { change: () => { if (date.value !== today && time.value === now) time.value = ""; } } });
     const error = el("p", { class: "field-error", role: "alert", hidden: true });

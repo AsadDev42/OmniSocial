@@ -590,6 +590,8 @@
       "You draft short, helpful, honest customer DM replies for OmniSocial.",
       "Never claim a human sent this manually, never invent pricing or guarantees, and keep replies under 60 words with zero exclamation marks.",
       aiConfig.tone ? "Tone: " + aiConfig.tone : "",
+      appPrefs().ai?.brand === false ? "" : brandNote(),
+      appPrefs().ai?.lang ? "Always write in " + appPrefs().ai.lang + "." : "Write in the language of the customer message.",
       contextNote ? "Flow context: " + contextNote : ""
     ].filter(Boolean).join(" ");
 
@@ -1084,7 +1086,7 @@
 
   function createCampaign({ name, goal = "leads", funnelId = "" }) {
     const c = tidy(full({ id: uid("cmp"), name, status: "draft", goal, funnelId, funnelName: projects().find(p => p.id === funnelId)?.name || "",
-      platforms: ["meta"], currency: campaigns[0]?.currency || "USD", utmCampaign: freeTag(name), spend: null, clicks: null, leads: null, createdAt: new Date().toISOString() }), {});
+      platforms: ["meta"], currency: appPrefs().money ? currencyCode() : campaigns[0]?.currency || "USD", utmCampaign: freeTag(name), spend: null, clicks: null, leads: null, createdAt: new Date().toISOString() }), {});
     return change(list => { list.unshift(c); }) ? c.id : "";
   }
 

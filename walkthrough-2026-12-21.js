@@ -47,7 +47,7 @@ function whatsappExtra(){
   let saved=readWaTools();
   const fresh=()=>{saved=readWaTools();return saved;}; /* An import or another tab may have changed the file since the last look. */
   const keep=()=>{if(store.set(WA_TOOLS_KEY,saved))return true;saved=readWaTools();toast("Browser storage is full or blocked. Nothing was saved.");return false;};
-  const STAGES=[["lead","Lead"],["qualified","Qualified"],["proposal","Proposal"],["customer","Customer"]];
+  const STAGES=nameStages([["lead","Lead"],["qualified","Qualified"],["proposal","Proposal"],["customer","Customer"]]);
   const options=(list,cur)=>list.map(([v,l])=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`).join("");
 
   // 1. Header + tab bar
@@ -576,7 +576,7 @@ function settingsExtra(){
   const keys={"New messages":"messages","New comments":"comments","Follow-up due":"followups","Post published / failed":"posts","Token expiring":"tokens"},mute={};
   for(const k in keys)if(old.notifs&&old.notifs[k]===false)mute[keys[k]]=true;
   if(!store.get("sm-profile-name","")&&typeof old.name==="string"&&old.name!=="Asad Farooq")store.set("sm-profile-name",old.name.slice(0,60));
-  if(store.set("sm-prefs",{...appPrefs(),role:old.role==="Co-Founder at Pixel2Tech"?"":String(old.role||"").slice(0,80),mute}))localStorage.removeItem("wt-settings-v1");
+  if(setAppPrefs({role:old.role==="Co-Founder at Pixel2Tech"?"":String(old.role||"").slice(0,80),mute}))localStorage.removeItem("wt-settings-v1");
   window.OmniSettings?.apply();
 }
 

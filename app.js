@@ -458,11 +458,43 @@ const PROMPTS=[
  ["Outreach DM","Write a short English DM for this brand: start with Hello, name one real problem, soft close, no double dashes."]];
 const _debTimers={};function debouncedRender(fn){clearTimeout(_debTimers[fn]);_debTimers[fn]=setTimeout(()=>window[fn]&&window[fn](),180);}
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast(window.OmniStorage?.state==="blocked"?"Not saved. This browser blocks storage for OmniSocial.":"Could not save. Browser storage is full. Export a backup from Settings and clear old data.");return false}}};
-/* Everything chosen in Settings lives in one object. Read often, so it is parsed again only when it changed. */
-let appPrefsRaw=null,appPrefsVal={};
-const appPrefs=()=>{let raw="";try{raw=localStorage.getItem("sm-prefs")||""}catch(e){}
-  if(raw!==appPrefsRaw){appPrefsRaw=raw;let v=null;try{v=JSON.parse(raw||"{}")}catch(e){}appPrefsVal=v&&typeof v==="object"&&!Array.isArray(v)?v:{};}
+/* Everything chosen in Settings: sm-prefs holds what belongs to this workspace, sm-me what belongs to the person
+   (theme, clock, alerts) and is the same in every workspace. Both are read as one object. A personal choice that was
+   only ever saved in sm-prefs keeps working from there. Read often, so it is parsed again only when it changed. */
+const ME_KEYS=["role","photo","look","time","home","reminders","mute","quiet","alerts"];
+let appPrefsRaw=null,appMeRaw=null,appPrefsVal={};
+const prefsObj=raw=>{let v=null;try{v=JSON.parse(raw||"{}")}catch(e){}return v&&typeof v==="object"&&!Array.isArray(v)?v:{};};
+const appPrefs=()=>{let raw="",me="";try{raw=localStorage.getItem("sm-prefs")||"";me=localStorage.getItem("sm-me")||""}catch(e){}
+  if(raw!==appPrefsRaw||me!==appMeRaw){appPrefsRaw=raw;appMeRaw=me;appPrefsVal=prefsObj(raw);const own=prefsObj(me);
+    ME_KEYS.forEach(k=>{if(!(k in own))return;if(own[k]===null)delete appPrefsVal[k];else appPrefsVal[k]=own[k];});}
   return appPrefsVal;};
+/* Saves only the parts in "patch", each in the record it belongs to. A part that is undefined is removed. */
+const setAppPrefs=patch=>{const me={},rest={};let mine=false,other=false;
+  Object.keys(patch).forEach(k=>{if(ME_KEYS.includes(k)){me[k]=patch[k]===undefined?null:patch[k];mine=true;}else{rest[k]=patch[k];other=true;}});
+  return (!mine||store.set("sm-me",{...prefsObj(localStorage.getItem("sm-me")),...me}))&&(!other||store.set("sm-prefs",{...prefsObj(localStorage.getItem("sm-prefs")),...rest}));};
+/* Money is written in the currency of this workspace. Only the sign changes, never the amount. */
+const CURRENCIES=["USD","PKR","AED","GBP","EUR","SAR","INR","CAD","AUD"];
+const currencyCode=()=>CURRENCIES.includes(appPrefs().money)?appPrefs().money:"USD";
+const moneyForms={};
+const moneyText=(n,cents)=>{const c=currencyCode(),l={in:"en-IN",eu:"de"}[appPrefs().time?.numbers]||"en-US",k=c+l+(cents?2:0);
+  moneyForms[k]=moneyForms[k]||new Intl.NumberFormat(l,{style:"currency",currency:c,currencyDisplay:c==="PKR"?"narrowSymbol":"symbol",minimumFractionDigits:cents?2:0,maximumFractionDigits:cents?2:0});
+  return moneyForms[k].format(n).replace(/\u00a0/g," ");};
+/* Contact stages can have other names in Settings. The saved ids stay, so nothing is lost when a name changes. */
+const stageName=(id,word)=>{const v=appPrefs().crm?.stages?.[id];return (typeof v==="string"&&v.replace(/[<>"`]/g,"").trim().slice(0,24))||word;};
+const nameStages=list=>list.map(s=>{const arr=Array.isArray(s),out=arr?[...s]:{...s},id=arr?s[0]:s.id;if(id==="opted_out")return out;
+  (arr?[1]:["label","colLabel"]).forEach(k=>Object.defineProperty(out,k,{enumerable:true,get:()=>stageName(id,s[k])}));return out;});
+/* With "Check before Ready" on, a draft goes to In review first. */
+const needsReview=(p,next)=>next==="ready"&&!!appPrefs().post?.review&&(!p||!p.status||p.status==="draft");
+/* What Settings, Workspace says about the business, as lines for an AI model. "" when nothing is filled in. */
+const brandNote=()=>{const p=appPrefs(),b=p.brand||{},t=(v,n)=>typeof v==="string"?sliceChars(v.replace(/\s+/g," ").trim(),n):"";
+  return [["The business is called ",p.reportBrand,80],["What it does: ",b.about,500],["Its customers: ",b.audience,200],["Never use these words: ",b.avoid,200]]
+    .map(([w,v,n])=>{const x=t(v,n);return x?w+x+(/[.!?]$/.test(x)?"":"."):"";}).filter(Boolean).join(" ");};
+/* The page that opens when the address names none. */
+const homePage=()=>{const h=appPrefs().home;return typeof h==="string"&&/^[a-z]+$/.test(h)&&document.querySelector('#nav button[data-s="'+h+'"]')?"#"+h:"";};
+/* Days until the first and the second follow-up to a brand, and the days between two backups */
+const wholeDays=(v,d,max)=>Number.isInteger(v)&&v>=1&&v<=max?v:d;
+const followDays=()=>{const o=appPrefs().outreach||{};return [wholeDays(o.first,3,60),wholeDays(o.second,4,60)];};
+const backupEvery=()=>wholeDays(appPrefs().backup?.every,7,90);
 /* A saved "HH:MM" shown as a 24-hour or 12-hour clock (Settings, Time and dates). */
 const clockText=t=>{if(!validTime(t)||appPrefs().time?.clock!=="12")return t||"";const h=+t.slice(0,2);return (h%12||12)+t.slice(2)+(h<12?" AM":" PM");};
 /* First day of the week: 1 Monday unless Settings says Sunday (0) or Saturday (6). */
@@ -509,7 +541,8 @@ const todayInTz=tz=>{try{const p=Object.fromEntries(new Intl.DateTimeFormat("en-
 /* Cycle 21 (562): outreach/inbox/analytics ki tareekh Karachi par
    hai, jaisay backend maanta hai; device aagay ho to aaj wali
    tareekh mustaqbil ban kar record nahi girati */
-const karachiDate=()=>todayInTz("Asia/Karachi");
+const dayZone=()=>{const z=appPrefs().time?.zone;return ["Asia/Dubai","Europe/London","America/New_York","America/Los_Angeles","UTC"].includes(z)?z:"Asia/Karachi";}; /* Settings, Time and formats. Never ahead of Karachi, so the server accepts every date. */
+const karachiDate=()=>todayInTz(dayZone());
 /* Cycle 19 (501): khali variant asal caption hai, copy/bulk bhi wahi */
 const effectiveVariant=p=>{const v=p&&p.variants?(p.variants[p.platform]||(p.platform==="LinkedIn Page"?p.variants["LinkedIn Profile"]:"")):"";return (typeof v==="string"&&hasVisible(v))?v:(p?p.text:""); /* Cycle 32 (797) */}; /* Cycle 21 (560) */
 /* Cycle 19 (518): post ka waqt us ke timezone mein hai, tartib/overdue
@@ -558,12 +591,12 @@ const normHandle40=v=>{const s=String(v||"").trim();const m=/^(?:https?:\/\/)?(?
 /* Cycle 26 (682): search mein Ä ki dono shaklain aik hain */
 const normSearch=v=>String(v??"").normalize("NFC").toLowerCase();
 const daysSince=ds=>validDate(ds)?Math.round((Date.parse(karachiDate()+"T00:00:00Z")-Date.parse(ds+"T00:00:00Z"))/86400000):0; /* Cycle 21 (562) */ /* Cycle 16 (435): DST wala 23 ghantay ka din bhi aik din hai */
-/* The day a brand needs a message again: day 3, then day 7, or the day they asked for. "" when nothing is planned. */
+/* The day a brand needs a message again: day 3, then day 7 unless Settings says otherwise, or the day they asked for. "" when nothing is planned. */
 function outreachDueDate(o){
   if(!o||outStopped(o.brand))return"";
   const d=o.statusDates||{};
-  if(o.status==="sent")return addDaysISO(d.sent||o.date,3);
-  if(o.status==="followup")return addDaysISO(d.followup||o.statusDate||o.date,4);
+  if(o.status==="sent")return addDaysISO(d.sent||o.date,followDays()[0]);
+  if(o.status==="followup")return addDaysISO(d.followup||o.statusDate||o.date,followDays()[1]);
   return o.status==="replied"&&o.outcome==="not_now"&&!o.contact_id&&validDate(o.revisit)?o.revisit:"";
 }
 const isDue=o=>{const day=outreachDueDate(o);return!!day&&day<=karachiDate();};
@@ -1460,7 +1493,7 @@ function renderDash(){
   const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
   document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups due. See them all in Outreach.</div>':""):
-    '<div class="empty"><b>No follow-ups due.</b> Day-3 and day-7 reminders land here.</div>';
+    '<div class="empty"><b>No follow-ups due.</b> Day-'+followDays()[0]+' and day-'+(followDays()[0]+followDays()[1])+' reminders land here.</div>';
   renderChart("dash-chart");
   const recent=[...outreach].sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
   document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
@@ -1794,7 +1827,7 @@ function draftHasContent(d){
     ||(d.variantX||"").trim()||(d.variantLi||"").trim()||d.workspace
     ||(Array.isArray(d.cross)&&d.cross.length)
     ||d.mediaDropped||OmniPostParts.filled(d)
-    ||(d.status&&d.status!=="draft")||(d.type&&d.type!=="post"&&d.type!==def.type)
+    ||(d.status&&d.status!=="draft"&&d.status!==def.status)||(d.type&&d.type!=="post"&&d.type!==def.type)
     ||(d.recycle&&d.recycle!=="0")));
 }
 function clearComposerDraftStorage(){
@@ -1860,6 +1893,7 @@ function renderAccountSelect(keep){
   if(keep&&!accounts.includes(keep))accounts.push(keep);
   sel.innerHTML=accounts.map(h=>`<option value="${esc(h)}">${esc(h)}${isConnectedAccount(plat,h)?" (connected)":""}</option>`).join("");
   let remembered="";try{remembered=localStorage.getItem("sm-account-"+plat)||""}catch(e){}
+  const fixed=appPrefs().post?.accounts?.[plat];if(fixed&&accounts.includes(fixed)&&!_arr(store.get("sm-brands",[])).some(b=>b&&b.active))remembered=fixed; /* Settings, Posting. An account group in use goes first. */
   const samePlatform=sel.dataset.platform===plat;
   sel.dataset.platform=plat;
   sel.value=accounts.includes(cur)&&(keep||samePlatform)?cur:(accounts.includes(remembered)?remembered:(accounts.includes(defaultAccountFor(plat))?defaultAccountFor(plat):accounts[0]));
@@ -1940,7 +1974,8 @@ async function addPostInner(){
   const commentLim=Math.min(5000,LIMITS[plat]||5000);
   if(["ready","posted"].includes(document.getElementById("p-status").value)&&charCount(preserveText(commentEl.value))>commentLim /* Cycle 32 (796) */)return fieldError("First comment is over "+commentLim.toLocaleString("en")+" characters and will be cut off on "+plat+". Shorten it or keep it as a draft.",commentEl); /* Cycle 29 (738) */
   const partError=OmniPostParts.check([plat,...(window.__crossSelection?window.__crossSelection():[])]);if(partError)return fieldError(partError);
-  const statusVal=document.getElementById("p-status").value,dateVal=document.getElementById("p-date").value;
+  const askReview=needsReview(editId?posts.find(x=>x.id===editId):null,document.getElementById("p-status").value);
+  const statusVal=askReview?"review":document.getElementById("p-status").value,dateVal=document.getElementById("p-date").value;
   const timeVal=document.getElementById("p-time").value;
   if(statusVal==="ready"&&!dateVal)return fieldError("Ready posts need a date, otherwise there is nothing to schedule.",document.getElementById("p-date"));
   if(statusVal==="posted"&&dateVal&&dateVal>todayInTz((document.getElementById("p-tz")||{}).value))return fieldError("A posted post cannot have a future date. Keep it Ready to schedule it.",document.getElementById("p-date")); /* Cycle 13 (352) + 15 (399) */
@@ -2061,7 +2096,7 @@ async function addPostInner(){
   resetEditUI();
   const restoredDraft=restoreStashOrClear(stash);
   renderPosts();renderDash();
-  toast(msg+(restoredDraft?". Your previous draft has been restored":""));
+  toast(msg+(askReview?" as In review. Settings asks for a check before Ready":"")+(restoredDraft?". Your previous draft has been restored":""));
   window.dispatchEvent(new CustomEvent("omni-post-saved",{detail:{status:data.status,date:data.date,time:data.time,edited:!!prevEdit}}));
   if(prevEdit)leaveEditor(prevEdit);
 }
@@ -2431,6 +2466,7 @@ function cycleStatus(id){
 async function setPostStatus(id,next,opts){return oncePerPost(id,()=>cycleStatusNow(id,next,opts||{}));}
 /* opts: {now: true when it was just posted by hand, link: address of the live post} */
 async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
+  if(needsReview(p,next)&&!(p.workspace_id&&p.server_id)){next="review";opts={...opts,asked:true};}
   const label=STATUS_LABEL[next],team=p.workspace_id&&p.server_id;
   if(team&&window.OmniTeamApproval?.take(id,next))return; /* the review dialog asks and saves */
   const fixInEdit=async why=>{if(await askConfirm(why+" Open the post to fix it?",{okLabel:"Open the post"}))editPost(id);return false;};
@@ -2483,7 +2519,7 @@ async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(
   // Cycle 12 (337): Undo sirf yehi tabdeeli wapis karta hai. Pehle
   // posts ki list purani lambai par kat jati thi, beech mein bani
   // nayi posts Undo dabane par ur jati theen.
-  toast("Status: "+STATUS_LABEL[next]+note,()=>{
+  toast("Status: "+STATUS_LABEL[next]+(opts.asked?". Settings asks for a check before Ready":"")+note,()=>{
     const cur=posts.find(x=>x.id===id);if(cur)putBack(cur);
     if(recycleCopyId)posts=posts.filter(x=>x.id!==recycleCopyId);
     if(store.set("sm-posts",posts))refreshPostViews();});
@@ -2668,7 +2704,7 @@ async function delPostNow(id){
   toast("Post deleted",()=>{posts.splice(Math.min(i,posts.length),0,removed);
     if(store.set("sm-posts",posts))refreshPostViews();});}
 
-let calOffset=0,calView="month",calWeekOffset=0;
+let calOffset=0,calView=appPrefs().look?.cal==="week"?"week":"month",calWeekOffset=0;
 function setCalView(v){calView=v;
   document.getElementById("cal-view-month").setAttribute("aria-pressed",String(v==="month"));
   document.getElementById("cal-view-week").setAttribute("aria-pressed",String(v==="week"));
@@ -2694,7 +2730,7 @@ async function calDay(ds){
   document.querySelector('[data-s="composer"]').click();
   document.getElementById("p-date").value=ds;
   // Issue 60: pehle se lagi time khud nahi badalti; khali ho tab best time
-  if(!document.getElementById("p-time").value)bestTime();
+  const usual=appPrefs().post?.time;if(!document.getElementById("p-time").value){if(validTime(usual))document.getElementById("p-time").value=usual;else bestTime();}
   document.getElementById("p-date").value=ds;renderPreview();saveComposerDraft();
   toast("Write a post for "+dayLabel(ds,(document.getElementById("p-tz")||{}).value));}
 function openCalPost(id){editPost(id);}
@@ -4301,7 +4337,7 @@ function renderOutreach(){
     +(list.length>shownOut.length?". Search or filter to see the rest":"");
   el.innerHTML=list.length?shownOut.map(outreachRowHTML).join(""):
     outreach.length?'<div class="empty"><b>No brand matches this search or filter.</b><div class="emptyact"><button type="button" class="ghost" data-act="clearOutreachFilters" data-ev="click">Show all brands</button></div></div>':
-    '<div class="empty"><b>No brands yet.</b> Add a brand you want to write to. You get the message text, a reminder on day 3 and day 7, and a place for the reply.<div class="emptyact"><button type="button" class="btn" data-act="focusOutreachForm" data-ev="click">Add a brand</button></div></div>';
+    '<div class="empty"><b>No brands yet.</b> Add a brand you want to write to. You get the message text, a reminder on day '+followDays()[0]+' and day '+(followDays()[0]+followDays()[1])+', and a place for the reply.<div class="emptyact"><button type="button" class="btn" data-act="focusOutreachForm" data-ev="click">Add a brand</button></div></div>';
   paintOutreachStops();
   renderInbox();
 }
@@ -4468,12 +4504,14 @@ async function copyOutreachMsg(id,where){
   toast(where==="profile"?"Message copied. Paste it in their inbox":"Message copied");
   if(where==="profile")go(outProfile(o));
 }
-function markOutreachSent(id){
+async function markOutreachSent(id){
   const o=outById(id),el=document.getElementById("out-msg");if(!o||!el)return;
   const step=el.dataset.step,day=outVal("when"),text=_str(el.value,2000).trim(),d=o.statusDates||{},prev=step==="followup2"?d.followup||d.sent:d.sent||"";
   if(!validDate(day)||day>karachiDate())return toast("Enter a date of today or earlier");
   if(step!=="sent"&&prev&&day<prev)return toast(OUT_STEPS[step]+" cannot be before "+outDay(prev));
   if(text.includes(OUT_GAP))return toast("The message still says "+OUT_GAP+". Fill it in first");
+  const most=wholeDays(appPrefs().outreach?.limit,0,500),firsts=most&&step==="sent"?outreach.filter(x=>x.id!==id&&(x.statusDates?.sent||(x.status==="sent"?x.date:""))===day).length:0;
+  if(most&&firsts>=most&&!(await askConfirm(plural(firsts,"first message","first messages")+" already went out on "+outDay(day)+". Your daily limit is "+most+". Mark this one as sent too?",{okLabel:"Mark as sent"})))return;
   outChange(id,x=>{
     x.messages={...(x.messages||{}),[step]:text};
     x.status=step;x.statusDate=day;
@@ -4821,7 +4859,7 @@ const QUICK_REPLIES={
 };
 /* The team's own saved replies are written once, in WhatsApp, and work here too. */
 const savedReplyList=()=>_arr(store.get("sm-wa-saved-replies",[])).filter(r=>r&&typeof r.title==="string"&&typeof r.body==="string"&&r.title.trim()&&r.body.trim());
-const quickReplies=kind=>[...(QUICK_REPLIES[kind]||QUICK_REPLIES.dm).map(t=>({label:t,text:t})),
+const quickReplies=kind=>[...(appPrefs().inbox?.ownOnly?[]:QUICK_REPLIES[kind]||QUICK_REPLIES.dm).map(t=>({label:t,text:t})),
   ...savedReplyList().filter(r=>kind!=="comment"||r.body.length<=200).slice(0,12).map(r=>({label:r.title.trim(),text:r.body.trim(),saved:true}))];
 const reactionsForItem=(x,kind)=>kind==="comment"?(PLATFORM_REACTIONS[x.platform]||_LK):DM_REACTIONS;
 const reactionLabel=(platform,key,kind)=>{
@@ -5004,7 +5042,7 @@ function openInboxChat(id,kind){
   const x=inbox.find(y=>y.id===id);if(!x)return;
   flushInboxDraft();
   inboxOpen[kind]=id;inboxPicking=null;
-  if(x.status==="new"){x.status="read";if(!store.set("sm-inbox",inbox)){x.status="new";}else renderNavCounts();}
+  if(x.status==="new"&&!appPrefs().inbox?.keepNew){x.status="read";if(!store.set("sm-inbox",inbox)){x.status="new";}else renderNavCounts();}
   renderInbox();
   if(inboxIsMobile()){
     const t=document.getElementById("chat-title-"+kind);if(t)t.focus({preventScroll:true});
@@ -6785,7 +6823,7 @@ function copyBioOnline(){const u=bioOnlineUrl();if(u)copyText(u,"Address copied"
 /* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz","sm-profile-name","sm-signatures","sm-queue-sort","sm-bulk-text",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-media-files","sm-wa-local-threads",
-  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-ideas","sm-whatsapp"];
+  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-ideas","sm-whatsapp","sm-me"];
 const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
 const restoreObserved=new Map();
 function recordBackupBaseline(key,raw){
@@ -6816,8 +6854,8 @@ function exportData(){
 function renderBackupNote(){const el=document.getElementById("backup-note");if(!el)return;
   let last="";try{last=localStorage.getItem("sm-last-backup")||""}catch(e){}
   el.textContent=!last?"No backup yet. Export one today.":
-    daysSince(last)>=7?"Last backup was on "+last+". Export again.":
-    "Last backup taken on "+last+".";}
+    daysSince(last)>=backupEvery()?"Last backup was on "+outDay(last)+". Export again.":
+    "Last backup taken on "+outDay(last)+".";}
 /* Module data from a backup file: known keys only, right shape, size caps, no script URLs or prototype keys. Self-contained on purpose. */
 function validateBackupPreferences(extra){
   const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
@@ -6860,7 +6898,7 @@ function validateBackupPreferences(extra){
       return next;});
     return proj;}).filter(Boolean);
   const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":30,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500};
-  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-prefs":32,"sm-notif-state":500,"sm-outreach-templates":8,"sm-whatsapp":8};
+  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-notif-state":500,"sm-outreach-templates":8,"sm-whatsapp":8,"sm-prefs":48,"sm-me":24};
   const out={};
   for(const [k,saved] of Object.entries(isObj(extra)?extra:{})){
     /* older lists of brands to leave alone hold plain names */
@@ -6966,6 +7004,7 @@ function importData(input){
         try{localStorage.setItem(k,JSON.stringify(extraVal));extraApplied=true;}catch(e){}}});
     }
     const modulePrefs=validateBackupPreferences(d.extra);
+    if(modulePrefs["sm-prefs"]&&!modulePrefs["sm-me"])try{localStorage.removeItem("sm-me");}catch(e){} /* an older backup keeps the personal choices in sm-prefs */
     Object.entries(modulePrefs).forEach(([k,v])=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}});
     if(modulePrefs["sm-competitors"])reloadCompetitors();
     if(modulePrefs["sm-ai-chats"])reloadAiChats();
@@ -7678,10 +7717,11 @@ function renderCsvTools(){
 renderCsvTools();
 /* Reminders on this device. They need an open tab: nothing here runs on a server. */
 const REMIND_LINE="They show only while OmniSocial is open in this browser.";
-function remindersOn(){return "Notification" in window&&Notification.permission==="granted"&&store.get("sm-prefs",null)?.reminders!==false;}
-/* sm-prefs.quiet = {on:true,from:"22:00",to:"08:00"}, in the time of this device */
+function remindersOn(){return "Notification" in window&&Notification.permission==="granted"&&appPrefs().reminders!==false;}
+/* quiet = {on:true,from:"22:00",to:"08:00",days:[0,6]}, in the time of this device */
 function inQuietHours(){
-  const q=store.get("sm-prefs",null)?.quiet;if(!q||!q.on||!validTime(q.from)||!validTime(q.to)||q.from===q.to)return false;
+  const q=appPrefs().quiet;if(Array.isArray(q?.days)&&q.days.includes(new Date().getDay()))return true;
+  if(!q||!q.on||!validTime(q.from)||!validTime(q.to)||q.from===q.to)return false;
   const d=new Date(),t=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
   return q.from<q.to?t>=q.from&&t<q.to:t>=q.from||t<q.to;
 }
@@ -7696,8 +7736,7 @@ async function enableNotifications(){
   if(!("Notification" in window)){paintNotifyState();return toast("This browser does not support alerts");}
   const perm=await Notification.requestPermission();
   if(perm==="granted"){
-    const prefs=store.get("sm-prefs",null)||{};
-    if(prefs.reminders===false&&!store.set("sm-prefs",{...prefs,reminders:true}))return;
+    if(appPrefs().reminders===false&&!setAppPrefs({reminders:true}))return;
     patchNotifState({on:null});await checkNotifications(); /* what is already waiting is in the bell, it does not all arrive at once */
     showReminder("Alerts are on",REMIND_LINE,"on");
   }
@@ -7710,18 +7749,31 @@ function showReminder(title,body,id){
   catch(e){navigator.serviceWorker?.ready.then(r=>r.showNotification(title,opt)).catch(()=>{});} /* Android allows them only through the service worker */
 }
 /* One reminder per item, once. The list of items already told is shared by every tab, and one tab checks at a time. */
+/* A short tone for the kinds that ask for one in Settings. The browser allows it only after the first click on the page. */
+let pingBox=null;
+function playPing(){
+  try{pingBox=pingBox||new AudioContext();pingBox.resume?.();
+    const t=pingBox.currentTime,g=pingBox.createGain();g.connect(pingBox.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.5);
+    [[660,0],[880,.12]].forEach(([f,at])=>{const o=pingBox.createOscillator();o.frequency.value=f;o.connect(g);o.start(t+at);o.stop(t+.5);});return true;}
+  catch(e){return false;}
+}
 async function checkNotifications(){
-  if(!remindersOn())return;
+  const how=appPrefs().alerts||{},sound=how.sound||{},off=how.off||{},again=[3,24].includes(how.again)?how.again*36e5:0;
+  if(!remindersOn()&&!Object.values(sound).some(Boolean))return;
   const run=()=>{
     const st=notifState(),now=Date.now(),first=!st.on,here=!document.hidden&&document.hasFocus();
     const {needs,alerts}=notifItems();
-    const due=[...needs,...alerts].filter(n=>n.remind&&n.remind.at<=now&&!n.read&&!(st[n.id]&&st[n.id].told));
+    /* told is the time of the last reminder (1 in older data). What waits for you can be told again after some hours. */
+    const old=n=>{const t=st[n.id]?.told;return !!t&&(!again||n.kind==="messages"||n.kind==="comments"||t>1&&now-t<again);};
+    const due=[...needs,...alerts].filter(n=>n.remind&&n.remind.at<=now&&!n.read&&!old(n));
     /* A message that arrives while you are looking at the page shows in the bell only */
-    const seen=due.filter(n=>first||here&&(n.kind==="messages"||n.kind==="comments"));
+    const seen=due.filter(n=>first||st[n.id]?.told===1||here&&(n.kind==="messages"||n.kind==="comments"));
     const tell=first||inQuietHours()?[]:due.filter(n=>!seen.includes(n)).slice(0,4);
     if(!first&&!seen.length&&!tell.length)return;
-    const patch={on:{}};[...seen,...tell].forEach(n=>{patch[n.id]={told:1};});
-    if(patchNotifState(patch,true))tell.forEach(n=>showReminder(n.remind.title,n.remind.body,n.id));
+    const patch={on:{}};[...seen,...tell].forEach(n=>{patch[n.id]={told:now};});
+    if(!patchNotifState(patch,true))return;
+    if(remindersOn())tell.filter(n=>!off[n.kind]).forEach(n=>showReminder(n.remind.title,n.remind.body,n.id));
+    if(tell.some(n=>sound[n.kind]))playPing();
   };
   try{if(navigator.locks)await navigator.locks.request("sm-reminders",run);else run();}catch(e){}
 }
@@ -7839,7 +7891,7 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
   if(man)man.href="manifest-light.webmanifest";}
 themeBtn.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="light"?"dark":"light";
   document.documentElement.dataset.theme=next;try{saveOmniTheme(next)}catch(e){}
-  const pr=appPrefs();if(pr.look?.theme==="system"){const look={...pr.look};delete look.theme;store.set("sm-prefs",{...pr,look});}
+  const pr=appPrefs();if(pr.look?.theme==="system"){const look={...pr.look};delete look.theme;setAppPrefs({look});}
   paintTheme();});
 paintTheme();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
@@ -8741,7 +8793,7 @@ function renderAll(){
 }
 renderAll();
 try{history.scrollRestoration="manual";}catch(e){}
-if(!location.hash||!(applyInviteHash()||applyConnectHash()))openAddress(location.hash);
+if(!location.hash||!(applyInviteHash()||applyConnectHash()))openAddress(location.hash||homePage());
 pageReady=true;paintAppNotice();
 /* After a reload, pages built by other files only have their full height once everything has loaded */
 {const from=pageState();if(from&&from.y)window.addEventListener("load",()=>{if(currentSection===from.page)window.scrollTo({top:from.y,behavior:"instant"});},{once:true});}
@@ -8796,7 +8848,7 @@ function bulkStatus(status){
   const snap=JSON.parse(JSON.stringify(posts));
   let done=0,skipped=0,pastReady=0; /* Cycle 25 (660) */
   const skipWhy={date:0,limit:0,future:0,comment:0}; /* Cycle 17 (472) + Cycle 28 (722) */
-  let teamSkipped=0,same=0;
+  let teamSkipped=0,same=0,toReview=0;
   const recycleCopies=[];let recycleFull=0; /* Cycle 37 (910) */
   ids.forEach(id=>{const p=posts.find(x=>x.id===id);
     if(p.workspace_id){teamSkipped++;return;}
@@ -8808,6 +8860,7 @@ function bulkStatus(status){
     if((status==="ready"||status==="posted")&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000)){skipped++;skipWhy.comment++;return;} /* Cycle 28 (722) */
     if(status==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now()))){skipped++;skipWhy.future++;return;} /* Cycle 13 (352) + 15 (399) + Cycle 27 (692) */
     const wasPosted=p.status==="posted";
+    if(needsReview(p,status)){p.status="review";addHistory(p,"Bulk status: "+STATUS_LABEL.review);toReview++;return;}
     if(p.status===status){same++;return;}
     if(status!=="posted")delete p.live_url;
     if(status==="ready"&&postDueMs(p)<=Date.now())pastReady++; /* Cycle 25 (660) */
@@ -8825,12 +8878,12 @@ function bulkStatus(status){
           status:"draft",date:target,server_id:null,workspace_id:null,workspace_name:""}));
     }});
   const why=[skipWhy.date?skipWhy.date+" with no date":"",skipWhy.limit?skipWhy.limit+" over the character limit":"",skipWhy.future?skipWhy.future+" scheduled in the future":"",skipWhy.comment?skipWhy.comment+" with a first comment that is too long":""].filter(Boolean).join(", "); /* Cycle 17 (472) */
-  if(!done)return toast(skipped?"No status was changed. Skipped: "+why:teamSkipped?"Team post status cannot be changed in bulk. Use the approval flow":"These posts are "+STATUS_LABEL[status]+" already");
+  if(!done&&!toReview)return toast(skipped?"No status was changed. Skipped: "+why:teamSkipped?"Team post status cannot be changed in bulk. Use the approval flow":"These posts are "+STATUS_LABEL[status]+" already");
   posts.push(...recycleCopies);
   if(!store.set("sm-posts",posts)){posts=snap;return;}
   const changed=new Set(ids),copies=new Set(recycleCopies.map(x=>x.id));
   selectedPosts.clear();refreshPostViews();
-  toast(plural(done,"post","posts")+" marked as "+STATUS_LABEL[status]
+  toast((toReview?plural(toReview,"draft","drafts")+" moved to In review for a check first"+(done?". ":""):"")+(done||!toReview?plural(done,"post","posts")+" marked as "+STATUS_LABEL[status]:"")
     +(skipped?". "+plural(skipped,"post","posts")+" skipped ("+why+")":"")
     +(pastReady?". "+(pastReady===1?"1 post was already past its scheduled time and is due now":pastReady+" posts were already past their scheduled time and are due now"):"") /* Cycle 25 (660) */
     +(recycleFull?". The queue is at the 5,000 limit, so "+plural(recycleFull,"recycled copy","recycled copies")+" could not be created":"") /* Cycle 37 (910) */
@@ -9191,17 +9244,13 @@ function cmdData(){
   bio.forEach(b=>lib(b.name,"Link in bio",b.url,"bio",b.name));mediaLinks.forEach(m=>lib(m.name,"Media link",m.url,"media",m.name));
   customItems.forEach(c=>lib(c.name,c.kind==="prompt"?"Prompt":"Hashtag set",text(c.content||c.text,300),"sets",c.name));
   TAGSETS.forEach(t=>lib(t[0],"Hashtag set",t[1],"sets",t[0]));PROMPTS.forEach(t=>lib(t[0],"Prompt",t[1],"sets",t[0]));
-  [...document.querySelectorAll("#s-settings h3")].filter(h=>!h.closest("article")&&h.textContent.trim()).forEach(h=>
-    items.push({label:h.textContent.trim(),sub:"Settings",words:near(h),group:"Settings",icon:CMD_BOLT,run:()=>openSettingAt(h)}));
+  /* Settings come from the page itself, so a new setting is found without a second list. */
+  (window.OmniSettings?.rows()||[]).forEach(r=>items.push({label:r.label,sub:"Settings, "+r.tab,words:r.words,group:"Settings",icon:CMD_BOLT,run:()=>window.OmniSettings.openAt(r)}));
   (window.OmniAnswers?.helpTopics?.()||[]).forEach(t=>items.push({label:t.title,sub:"How to",words:t.words,group:"Help",icon:CMD_BOLT,run:()=>{openSection("assistant");sendChat("How do I "+t.title[0].toLowerCase()+t.title.slice(1)+"?");}}));
   /* Cycle 36 (890): folded text aik dafa banta hai, har keystroke
      par 5,000 label dobara fold nahi hotay */
   items.forEach(x=>{x.name=searchFold(x.label);x.folded=searchFold(x.label+" "+(x.sub||"")+" "+x.group+" "+(x.words||""));});
   return items;
-}
-function openSettingAt(h){
-  openSection("settings/"+(h.closest("[data-set]")?.dataset.set||"")); /* one group is open at a time */
-  setTimeout(()=>{h.scrollIntoView({block:"start",behavior:"instant"});h.classList.add("as-flash");setTimeout(()=>h.classList.remove("as-flash"),1600);},80);
 }
 /* True when two words differ by one small slip: a wrong, missing, extra or swapped letter (two slips in a long word). */
 function typoNear(a,b){
@@ -9303,9 +9352,9 @@ function contactFollowUp(c){
   const day=validDate(raw)?raw:localDate(new Date(ms));
   return {day,ms:validDate(raw)?new Date(raw+"T09:00:00").getTime():ms,note:String(c.followUpNote||typeof v==="object"&&v.note||"")};
 }
-/* Each kind can be switched off in Settings, Notifications (sm-prefs.mute). */
+/* Each kind can be switched off in Settings, Notifications (mute). */
 function notifItems(){
-  const needs=[],alerts=[],prefs=store.get("sm-prefs",null)||{},mute=prefs.mute||{},st=notifState(),now=Date.now(),today=karachiDate(),tz=store.get("sm-tz","Asia/Karachi");
+  const needs=[],alerts=[],mute=appPrefs().mute||{},st=notifState(),now=Date.now(),today=karachiDate(),tz=store.get("sm-tz","Asia/Karachi");
   /* Dates and time zones are slow to work out, and many rows share them */
   const once=fn=>{const m=new Map();return (k,x)=>{if(!m.has(k))m.set(k,fn(x===undefined?k:x));return m.get(k);};},dayName=once(inboxWhen),dayIn=once(todayInTz),dueOf=once(postDueMs);
   const nine=new Date().setHours(9,0,0,0); /* day based reminders wait for the morning */
@@ -9353,10 +9402,10 @@ function notifItems(){
     add(needs,{id:(held?"chk-":"pub-")+q.id,kind:"posts",plat,rank:0,t:0,title,sub,when:held?"The platform gave no clear answer":cut(q.detail,120)||"The server could not publish it",tag:held?"Check":"Failed",cls:held?"due":"bad",go:"publish",ref:q.post_id,remind:{at:0,title,body:sub}});});
   if(typeof shareNewsCount!=="undefined"&&shareNewsCount)add(needs,{id:"share-"+today+"-"+shareNewsCount,kind:"posts",icon:"Client",rank:3,t:now,title:plural(shareNewsCount,"new client reply","new client replies"),
     sub:"On the posts you shared for approval",when:"",tag:"Reply",cls:"info",go:"share"});
-  /* Same rule as the note in Settings: a week old, or never. A browser that holds only starter data needs no backup. */
+  /* Same rule as the note in Settings: as old as Settings, Backup allows, or never. A browser that holds only starter data needs no backup. */
   let last="";try{last=localStorage.getItem("sm-last-backup")||"";}catch(e){}
   const starter=store.get("sm-demo",null)?.ids||{},own=(list,k)=>{const m=new Set(starter[k]||[]);return list.some(x=>!m.has(String(x.id)));};
-  if(last?daysSince(last)>=7:own(posts,"sm-posts")||own(inbox,"sm-inbox")||own(outreach,"sm-outreach")){
+  if(last?daysSince(last)>=backupEvery():own(posts,"sm-posts")||own(inbox,"sm-inbox")||own(outreach,"sm-outreach")){
     const sub=last?"The last one was "+plural(daysSince(last),"day ago","days ago"):"Nothing has been backed up yet";
     add(needs,{id:"backup-"+(last||"never")+"-"+today.slice(0,7),kind:"backup",icon:"Backup",rank:6,t:0,title:"Back up your data",sub,when:"Settings, Backup",tag:"Backup",cls:"info",go:"backup",remind:{at:nine,title:"Back up your data",body:sub+"."}});}
   /* Messages and comments stay here until they are answered or marked done. New in the inbox is unread here. */
@@ -9575,7 +9624,7 @@ window.addEventListener("storage",e=>{
     [["sm-contacts","nav-contacts"],["sm-sites","nav-sites"],["sm-campaigns","nav-campaigns"]].forEach(([k,id])=>{if(!keys.includes(k))return;
       const el=document.getElementById(id),v=store.get(k,[]);if(el)el.textContent=Array.isArray(v)&&v.length?String(v.length):"";});
     renderNavCounts();clearTimeout(tabTimer);tabTimer=setTimeout(refreshSection,120);
-  }else if(e.key==="sm-prefs"||e.key==="sm-notif-state"){paintNotifBadge();paintNotifyState();}
+  }else if(e.key==="sm-prefs"||e.key==="sm-me"||e.key==="sm-notif-state"){paintNotifBadge();paintNotifyState();if(e.key==="sm-me")window.OmniSettings?.look();}
   else if(e.key==="sm-theme"&&/^(light|dark)$/.test(e.newValue||"")&&document.documentElement.dataset.theme!==e.newValue){document.documentElement.dataset.theme=e.newValue;paintTheme();}
 });
 (function(){
@@ -9585,7 +9634,7 @@ window.addEventListener("storage",e=>{
   function paint(){const name=store.get("sm-profile-name","")||"";
     document.getElementById("pp-name").textContent=name||"Add your name";
     const ini=name?initials(name):"Me";document.getElementById("pp-ava").textContent=ini;btn.querySelector(".sup-ava").textContent=ini;
-    document.getElementById("pp-status").textContent=backend&&backend.token?"Signed in as "+(backend.email||"your backend account"):"Local only. Data stays in this browser.";}
+    document.getElementById("pp-status").textContent=(appPrefs().role?appPrefs().role+". ":"")+(backend&&backend.token?"Signed in as "+(backend.email||"your backend account"):"Local only. Data stays in this browser.");}
   function toggle(force){const open=force!==undefined?force:pop.hidden;pop.hidden=!open;btn.setAttribute("aria-expanded",String(open));
     if(open){paint();const f=pop.querySelector("button,a");if(f)f.focus();}}
   btn.addEventListener("click",e=>{e.stopPropagation();toggle();});
@@ -10589,7 +10638,7 @@ function setTheme(t){const want=t==="system"?(matchMedia("(prefers-color-scheme:
   if(document.documentElement.dataset.theme!==want)document.getElementById("theme-toggle")?.click();
   else try{saveOmniTheme(want)}catch(e){}
   const pr=appPrefs(),look={...pr.look};if(t==="system")look.theme="system";else delete look.theme;
-  store.set("sm-prefs",{...pr,look});syncThemeSeg();window.OmniSettings?.saved();}
+  const ok=setAppPrefs({look});syncThemeSeg();window.OmniSettings?.saved(ok);}
 new MutationObserver(syncThemeSeg).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 function paintSettingsExtras(){syncThemeSeg();
   const sel=document.getElementById("set-tz"),src=document.getElementById("p-tz");if(!sel||!src)return;

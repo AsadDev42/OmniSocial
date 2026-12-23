@@ -1,5 +1,6 @@
 /* Settings: one page of settings at a time, each with its own address (#settings/backup).
-   Everything chosen here is saved in the sm-prefs object, so Export, Import and Clear cover it. */
+   What belongs to the person is saved in sm-me (the same in every workspace), what belongs to the workspace in sm-prefs.
+   Export, Import and Clear cover both. */
 (() => {
   "use strict";
   const sec = document.getElementById("s-settings");
@@ -9,28 +10,34 @@
   const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
   const TABS = [
-    { id: "profile", label: "Profile", desc: "Your name, role and photo", icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' },
-    { id: "appearance", label: "Appearance", desc: "Theme, text size, movement", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>' },
-    { id: "time", label: "Time and dates", desc: "Time zone, clock, first weekday", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
-    { id: "notifications", label: "Notifications", desc: "The bell, alerts, quiet hours", icon: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/>' },
-    { id: "posts", label: "New posts", desc: "What a new post starts with", gap: true, icon: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18 3l3 3-8 8H10v-3z"/>' },
+    { id: "profile", group: "You", label: "Profile", desc: "Your name, role and photo", icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' },
+    { id: "appearance", label: "Appearance", desc: "Theme, text size, density, animations, first page", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>' },
+    { id: "time", label: "Time and formats", desc: "Time zone, clock, first weekday, dates, numbers", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
+    { id: "notifications", label: "Notifications", desc: "The bell, alerts, sounds, quiet hours", icon: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/>' },
+    { id: "shortcuts", label: "Shortcuts", desc: "Keys that open pages", icon: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>' },
+    { id: "workspace", group: "workspace", label: "Workspace", desc: "Name, colour, business details, currency", icon: '<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>' },
+    { id: "posts", label: "Posting", desc: "What a new post starts with, endings, links", icon: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18 3l3 3-8 8H10v-3z"/>' },
     { id: "queue", label: "Queue times", desc: "When posts go out each day", icon: '<path d="M4 6h10M4 12h7M4 18h6"/><circle cx="17" cy="15" r="4.5"/><path d="M17 13v2l1.2 1"/>' },
-    { id: "ai", label: "AI replies", desc: "Model, tone and saved answers", icon: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v5M9.5 10.5h5"/>' },
-    { id: "connections", label: "Connections", desc: "Accounts, WhatsApp, AI apps", gap: true, icon: '<path d="M9 15 15 9"/><path d="M11 6l2-2a4 4 0 0 1 6 6l-2 2M13 18l-2 2a4 4 0 0 1-6-6l2-2"/>' },
+    { id: "inbox", label: "Messages", desc: "Unread chats, ready-made replies, phone numbers", icon: '<path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/>' },
+    { id: "ai", label: "AI replies", desc: "Model, tone, language and your own answers", icon: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v5M9.5 10.5h5"/>' },
+    { id: "contacts", label: "Contacts", desc: "Stage names and the usual channel", icon: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5"/>' },
+    { id: "outreach", label: "Outreach", desc: "Follow-up days, daily limit, message templates", icon: '<path d="M21 4 3 11l7 3 3 7z"/><path d="m10 14 4-4"/>' },
+    { id: "sites", label: "Sites & Funnels", desc: "Consent text, privacy link and footer of new projects", icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/>' },
+    { id: "connections", label: "Connections", desc: "Accounts, WhatsApp, AI apps", icon: '<path d="M9 15 15 9"/><path d="M11 6l2-2a4 4 0 0 1 6 6l-2 2M13 18l-2 2a4 4 0 0 1-6-6l2-2"/>' },
     { id: "login", label: "Server login", desc: "Optional, for online teams", icon: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>' },
-    { id: "backup", label: "Backup", desc: "Save your work or bring it back", gap: true, icon: '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
-    { id: "data", label: "Privacy and data", desc: "What is saved, and clearing it", icon: '<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/>' },
+    { id: "backup", group: "App", label: "Backup", desc: "Save your work or bring it back", icon: '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
+    { id: "data", label: "Privacy and data", desc: "What is saved, sample data, clearing it", icon: '<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/>' },
     { id: "plan", label: "Plan", desc: "What you have today", icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>' },
-    { id: "shortcuts", label: "Shortcuts", desc: "Faster on a keyboard", gap: true, icon: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>' },
     { id: "help", label: "Help and version", desc: "Guides, contact, what is new", icon: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>' }
   ];
+  const wsName = () => window.OmniWorkspaces?.current().name || "This workspace";
   const initials = n => (n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("") || "Me").toUpperCase();
   const has = id => TABS.some(t => t.id === id);
   const isPhone = () => matchMedia("(max-width:760px)").matches || document.documentElement.classList.contains("phone-shell");
 
   /* ---------- saving ---------- */
   const saved = (ok = true, words = "Saved") => { if (ok !== false) toast(words); return ok !== false; };
-  const save = (patch, words) => saved(store.set("sm-prefs", { ...appPrefs(), ...patch }), words);
+  const save = (patch, words) => saved(setAppPrefs(patch), words);
   /* Text saves shortly after typing stops, so closing the tab does not lose it. The message shows once, when the box is left. */
   function autosave(el, write) {
     let timer = 0, dirty = false, failed = false;
@@ -39,36 +46,80 @@
     addEventListener("pagehide", () => { if (timer) run(); }); // a reload right after the last letter
     el.addEventListener("change", () => { if (timer) run(); if (dirty && !failed) saved(); dirty = false; });
   }
-  const setPrefs = patch => store.set("sm-prefs", { ...appPrefs(), ...patch });
-  /* A group of buttons where one is chosen. */
-  const segHTML = (label, name, options) => `<div class="seg" role="group" aria-label="${esc(label)}">${options.map(([v, t]) => `<button type="button" class="chipbtn" data-${name}="${esc(v)}" aria-pressed="false">${esc(t)}</button>`).join("")}</div>`;
-  const paintSeg = (name, value) => $$(`[data-${name}]`, sec).forEach(b => b.setAttribute("aria-pressed", String(b.getAttribute("data-" + name) === String(value))));
-  const row = (label, control, hint = "", forId = "") => `<div class="st-row"><div class="st-what">${forId ? `<label class="flabel" for="${forId}">${label}</label>` : `<span class="flabel">${label}</span>`}${hint ? `<p class="hintline">${hint}</p>` : ""}</div><div class="st-ctl">${control}</div></div>`;
-  const toggle = (id, title, text) => `<label class="wt-toggle st-toggle"><span><b>${title}</b><span class="hintline">${text}</span></span><input type="checkbox" id="${id}"></label>`;
+  const setPrefs = setAppPrefs;
+  /* One choice by its path, such as "look.text". undefined takes it out again, so the app's own default counts. */
+  const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+  const at = path => path.split(".").reduce((o, k) => isObj(o) ? o[k] : undefined, appPrefs());
+  function put(path, value) {
+    const [top, ...rest] = path.split("."); if (!rest.length) return setPrefs({ [top]: value });
+    const box = isObj(appPrefs()[top]) ? { ...appPrefs()[top] } : {}; let o = box;
+    rest.slice(0, -1).forEach(k => { o = o[k] = isObj(o[k]) ? { ...o[k] } : {}; });
+    o[rest[rest.length - 1]] = value; return setPrefs({ [top]: box });
+  }
+  /* Controls with data-pref read and save that choice by themselves. AFTER says what else has to be drawn again. */
+  const AFTER = {};
+  const after = path => AFTER[path.split(".")[0]]?.();
+  const seg = (label, pref, options, def = "", extra = "") => `<div class="seg" role="group" aria-label="${esc(label)}" data-seg="${pref}" data-def="${esc(def)}"${extra}>${options.map(([v, t]) => `<button type="button" class="chipbtn" data-v="${esc(v)}" aria-pressed="false">${esc(t)}</button>`).join("")}</div>`;
+  const choose = (id, pref, options, def = "", extra = "") => `<select id="${id}" data-pref="${pref}" data-def="${esc(def)}"${extra}>${options.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>`;
+  const row = (label, control, hint = "", forId = "", words = "") => `<div class="st-row"${words ? ` data-words="${esc(words)}"` : ""}><div class="st-what">${forId ? `<label class="flabel" for="${forId}">${label}</label>` : `<span class="flabel">${label}</span>`}${hint ? `<p class="hintline">${hint}</p>` : ""}</div><div class="st-ctl">${control}</div></div>`;
+  /* A switch. pref = where it is saved, on = it is on until someone turns it off. */
+  const toggle = (id, title, text, pref = "", on = false, words = "") => `<label class="wt-toggle st-toggle" for="${id}"${words ? ` data-words="${esc(words)}"` : ""}><span><b>${title}</b>${text ? `<span class="hintline">${text}</span>` : ""}</span><input type="checkbox" role="switch" id="${id}"${pref ? ` data-pref="${pref}"` : ""}${on ? " data-on" : ""}></label>`;
   const go = (tab, words, cls = "ghost") => `<button type="button" class="${cls}" data-go="${tab}">${words}</button>`;
 
   /* ---------- the page: a list on the left, one open panel on the right ---------- */
   const shell = document.createElement("div");
   shell.className = "st-shell";
-  shell.innerHTML = `<div class="st-nav" role="tablist" aria-orientation="vertical" aria-label="Settings">${TABS.map(t =>
-    `<button type="button" role="tab" class="st-tab${t.gap ? " gap" : ""}" id="st-tab-${t.id}" data-tab="${t.id}" aria-controls="st-panel-${t.id}" aria-selected="false" tabindex="-1">${icon(t.icon)}<span class="st-tx"><b>${t.label}</b><span>${t.desc}</span></span><svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`).join("")}</div>
+  shell.innerHTML = `<div class="st-side"><input type="search" id="st-find" autocomplete="off" spellcheck="false" placeholder="Search settings" aria-label="Search settings" aria-controls="st-found">
+    <div class="st-found" id="st-found" hidden></div><p class="sr-only" id="st-found-n" role="status"></p>
+    <div class="st-nav" role="tablist" aria-orientation="vertical" aria-label="Settings">${TABS.map(t =>
+    `${t.group ? `<span class="st-group" role="presentation"${t.group === "workspace" ? " data-ws-name" : ""}>${t.group === "workspace" ? esc(wsName()) : t.group}</span>` : ""}<button type="button" role="tab" class="st-tab" id="st-tab-${t.id}" data-tab="${t.id}" aria-controls="st-panel-${t.id}" aria-selected="false" tabindex="-1">${icon(t.icon)}<span class="st-tx">${t.label}</span><svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`).join("")}</div></div>
     <div class="st-main"><button type="button" class="ghost st-back">${icon('<path d="m15 6-6 6 6 6"/>')}All settings</button></div>`;
   const main = $(".st-main", shell), panels = {};
   for (const t of TABS) {
     let p = $(`[data-set="${t.id}"]`, sec);
     if (!p) { p = document.createElement("div"); p.dataset.set = t.id; }
     if (!$("h2", p)) p.insertAdjacentHTML("afterbegin", `<h2 class="sectitle">${t.label}</h2>`);
+    $("h2", p).textContent = t.label;
     p.id = "st-panel-" + t.id; p.classList.add("st-panel");
     p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", "st-tab-" + t.id);
     p.hidden = true; panels[t.id] = p; main.append(p);
   }
   sec.append(shell);
   // Other parts of the app add their own block to the end of Settings (the sample data card does).
-  const adopt = () => [...sec.children].forEach(el => { if (el !== shell && !el.matches(".pagetitle,.sub,script,template")) panels.data.append(el); });
+  const adopt = () => [...sec.children].forEach(el => { if (el !== shell && !el.matches(".pagetitle,.sub,script,template")) { const end = $(".st-danger", panels.data); if (end) end.before(el); else panels.data.append(el); } });
   new MutationObserver(adopt).observe(sec, { childList: true });
 
   let current = "";
   const PAINT = {};
+  function paint(id) {
+    if (!has(id)) return; // no page is open yet
+    PAINT[id]?.();
+    $$("[data-pref]", panels[id]).forEach(el => {
+      const v = at(el.dataset.pref);
+      if (el.type === "checkbox") el.checked = v === undefined ? el.hasAttribute("data-on") : !!v;
+      else if (el !== document.activeElement || el.tagName === "SELECT") el.value = v === undefined ? el.dataset.def || "" : v;
+    });
+    $$("[data-seg]", panels[id]).forEach(box => { const v = at(box.dataset.seg); $$("[data-v]", box).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === String(v === undefined ? box.dataset.def : v)))); });
+    const back = $("[data-reset]", panels[id]); if (back) back.hidden = !RESET[id].some(k => isObj(appPrefs()[k]) ? Object.values(appPrefs()[k]).some(v => v !== undefined && v !== "" && v !== false) : appPrefs()[k] !== undefined);
+  }
+  /* A place for other parts of the app: window.OmniSettingsParts = { notifications: el => { ... } } draws into its own block at the end of that page,
+     each time the page opens. Rows with .st-row and data-pref there are saved and found by the search like the others. A new page needs one line in TABS. */
+  function part(id) {
+    const draw = window.OmniSettingsParts?.[id]; if (typeof draw !== "function") return;
+    let box = $("#st-part-" + id);
+    if (!box) { box = document.createElement("div"); box.id = "st-part-" + id; box.className = "st-part"; const end = $(".st-reset,.st-danger", panels[id]); if (end) end.before(box); else panels[id].append(box); }
+    try { draw(box); } catch (err) { console.error(err); }
+  }
+  /* What "Reset" puts back on each page. Texts people wrote as a list, such as endings and answers, stay. */
+  const RESET = { appearance: ["look", "home"], time: ["time"], notifications: ["mute", "quiet", "alerts", "reminders"], workspace: ["brand", "reportBrand", "money"], posts: ["post"], queue: ["queue"],
+    inbox: ["inbox"], ai: ["ai"], contacts: ["crm"], outreach: ["outreach"], sites: ["sites"], backup: ["backup"] };
+  function resetTab(id) {
+    const keys = RESET[id], old = Object.fromEntries(keys.map(k => [k, appPrefs()[k]])), theme = document.documentElement.dataset.theme, empty = blankPost();
+    const done = back => { if (empty) startPost(); if (id === "appearance" && back !== document.documentElement.dataset.theme) setTheme(back); keys.forEach(after); paint(id); };
+    if (!setPrefs(Object.fromEntries(keys.map(k => [k, undefined])))) return;
+    done(id === "appearance" ? "light" : theme);
+    toast(TABS.find(t => t.id === id).label + " is back to the defaults", () => { if (setPrefs(old)) { done(theme); if (id === "appearance") setPrefs(old); paint(id); } });
+  }
   function show(id, { focus = false, list = false } = {}) {
     if (!has(id)) id = "profile";
     const changed = current !== id;
@@ -79,7 +130,9 @@
       b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
       panels[t.id].hidden = !on;
     }
-    PAINT[id]?.();
+    const nav = $(".st-nav", shell), at = $("#st-tab-" + id); // the list is longer than a small screen: keep the open page in view
+    if (at.offsetTop < nav.scrollTop || at.offsetTop + at.offsetHeight > nav.scrollTop + nav.clientHeight) nav.scrollTop = at.offsetTop - nav.clientHeight / 2;
+    part(id); paint(id);
     if (appPrefs().tab !== id) setPrefs({ tab: id });
     history.replaceState(history.state, "", list ? "#settings" : "#settings/" + id);
     if (list) return;
@@ -94,8 +147,20 @@
     if (has(want)) show(want); else show(last, { list: isPhone() });
   }
   document.getElementById("nav").addEventListener("click", e => { if (e.target.closest('button[data-s="settings"]')) enter(); });
+  shell.addEventListener("change", e => {
+    const el = e.target, path = el.dataset.pref; if (!path || !(el.type === "checkbox" || el.tagName === "SELECT")) return;
+    const v = el.type === "checkbox" ? (el.checked === el.hasAttribute("data-on") ? undefined : el.checked) : el.value === (el.dataset.def || "") ? undefined : el.hasAttribute("data-num") ? +el.value : el.value;
+    if (saved(put(path, v))) after(path);
+    paint(current);
+  });
   shell.addEventListener("click", e => {
-    const tab = e.target.closest(".st-tab"), to = e.target.closest("[data-go]");
+    const tab = e.target.closest(".st-tab"), to = e.target.closest("[data-go]"), pick = e.target.closest("[data-seg] [data-v]"), back = e.target.closest("[data-reset]");
+    if (back) return resetTab(back.dataset.reset);
+    if (pick) {
+      const box = pick.closest("[data-seg]"), v = pick.dataset.v;
+      if (saved(put(box.dataset.seg, v === box.dataset.def && !box.hasAttribute("data-keep") ? undefined : box.hasAttribute("data-num") ? +v : v))) after(box.dataset.seg);
+      return paint(current);
+    }
     if (tab) return show(tab.dataset.tab, { focus: isPhone() });
     if (to) return openSection(has(to.dataset.go) ? "settings/" + to.dataset.go : to.dataset.go);
     if (e.target.closest(".st-back")) { show(current, { list: true }); $("#st-tab-" + current).focus({ preventScroll: true }); $("#st-tab-" + current).scrollIntoView({ block: "nearest" }); }
@@ -120,10 +185,11 @@
   $('[data-act="importData"]', panels.backup)?.setAttribute("aria-label", "Import a backup file, JSON or ZIP");
 
   /* ---------- profile ---------- */
-  panels.profile.insertAdjacentHTML("beforeend", `<p class="sub">Shown in your profile menu in this browser.</p>
-    <div class="st-row"><div class="st-photo" id="st-photo" aria-hidden="true"></div><div class="st-ctl"><label class="ghost filelabel2">Choose photo<input type="file" id="st-photo-file" class="sr-file0" accept="image/png,image/jpeg,image/webp" aria-label="Choose a profile photo"></label><button type="button" class="ghost" id="st-photo-del">Remove photo</button></div></div>
+  panels.profile.insertAdjacentHTML("beforeend", `<p class="sub">Shown in your profile menu, the same in every workspace.</p>
+    <div class="st-me"><div class="st-photo" id="st-photo" aria-hidden="true"></div><div class="st-ctl"><label class="ghost filelabel2">Choose photo<input type="file" id="st-photo-file" class="sr-file0" accept="image/png,image/jpeg,image/webp" aria-label="Choose a profile photo"></label><button type="button" class="ghost" id="st-photo-del">Remove photo</button></div></div>
     ${row("Name", '<input id="wt-set-name" maxlength="60" autocomplete="name" placeholder="Your name">', "", "wt-set-name")}
-    ${row("Role", '<input id="wt-set-role" maxlength="80" autocomplete="organization-title" placeholder="What you do">', "", "wt-set-role")}`);
+    ${row("Role", '<input id="wt-set-role" maxlength="80" autocomplete="organization-title" placeholder="What you do">', "", "wt-set-role")}
+    <div class="team-on">${row("Email", '<span id="st-mail"></span>', "The address of your server login")}</div>`);
   const photo = () => { const s = appPrefs().photo?.src; return typeof s === "string" && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : ""; };
   function paintPhoto() {
     const src = photo(), root = document.documentElement, name = store.get("sm-profile-name", "") || "";
@@ -132,7 +198,7 @@
     $("#st-photo").textContent = name ? initials(name) : "Me";
     $("#st-photo-del").hidden = !src;
   }
-  PAINT.profile = () => { $("#wt-set-name").value = store.get("sm-profile-name", "") || ""; $("#wt-set-role").value = appPrefs().role || ""; paintPhoto(); };
+  PAINT.profile = () => { $("#wt-set-name").value = store.get("sm-profile-name", "") || ""; $("#wt-set-role").value = appPrefs().role || ""; $("#st-mail").textContent = backend.email || ""; paintPhoto(); };
   autosave($("#wt-set-name"), v => { const ok = store.set("sm-profile-name", v.trim().slice(0, 60)); document.dispatchEvent(new Event("sm-profile-change")); return ok; });
   autosave($("#wt-set-role"), v => setPrefs({ role: v.trim().slice(0, 80) }));
   document.addEventListener("sm-profile-change", paintPhoto);
@@ -154,13 +220,21 @@
   });
 
   /* ---------- appearance ---------- */
+  const PAGES = $$("#nav button[data-s]").filter(b => !b.hidden && b.dataset.s !== "connect").map(b => [b.dataset.s, b.title || b.textContent.trim()]);
   panels.appearance.insertAdjacentHTML("beforeend",
-    row("Text size", segHTML("Text size", "textsize", [["", "Normal"], ["large", "Large"], ["xl", "Extra large"]]), "Makes the words and buttons on every page bigger.")
-    + toggle("st-calm", "Less movement", "Pages, menus and lists change without sliding or fading."));
+    row("Text size", seg("Text size", "look.text", [["", "Normal"], ["large", "Large"], ["xl", "Extra large"]]), "", "", "bigger font letters zoom")
+    + row("Density", seg("Density", "look.density", [["", "Comfortable"], ["compact", "Compact"]]), "Compact shows more rows on a computer. Phones keep the larger touch size.", "", "spacing rows tight dense")
+    + row("Animations", seg("Animations", "look.motion", [["full", "Full"], ["less", "Less"], ["off", "Off"]], "full", " data-keep"), "Less stops sliding and drawing. Off also stops small fades.", "", "motion movement reduce calm")
+    + `<h3>When it opens</h3>`
+    + row("First page", choose("st-home", "home", [...PAGES.filter(x => x[0] === "dashboard").map(x => ["", x[1]]), ...PAGES.filter(x => x[0] !== "dashboard")]), "Used when the address does not name a page", "st-home", "start home default landing")
+    + row("Calendar", seg("Calendar opens as", "look.cal", [["", "Month"], ["week", "Week"]]), "", "", "view")
+    + row("Analytics", seg("Analytics period", "look.range", [["7", "7 days"], ["30", "30 days"], ["0", "All"]], "30", " data-num"), "", "", "period range"));
+  const moving = () => { const l = appPrefs().look || {}; return ["full", "less", "off"].includes(l.motion) ? l.motion : l.calm ? "less" : "full"; }; // calm is how "Less movement" was saved before
   function applyLook() {
     const look = appPrefs().look || {}, root = document.documentElement;
     if (["large", "xl"].includes(look.text)) root.dataset.text = look.text; else delete root.dataset.text;
-    if (look.calm) root.dataset.motion = "less"; else delete root.dataset.motion;
+    if (look.density === "compact") root.dataset.density = "compact"; else delete root.dataset.density;
+    if (moving() !== "full") root.dataset.motion = moving(); else delete root.dataset.motion;
     if (look.theme === "system") {
       const want = nativeMatch("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       if (root.dataset.theme !== want) { root.dataset.theme = want; try { saveOmniTheme(want); } catch { /* storage is full or blocked */ } paintTheme(); }
@@ -168,100 +242,136 @@
     syncThemeSeg();
   }
   const nativeMatch = window.matchMedia.bind(window);
-  // The app asks the browser whether to move things. "Less movement" answers for the device.
+  // The app asks the browser whether to move things. "Less" and "Off" answer for the device.
   window.matchMedia = q => {
     const m = nativeMatch(q);
-    if (!appPrefs().look?.calm || !/prefers-reduced-motion/.test(q)) return m;
+    if (moving() === "full" || !/prefers-reduced-motion/.test(q)) return m;
     const none = () => {};
     return { matches: /:\s*reduce\s*\)/.test(q), media: q, onchange: null, addEventListener: none, removeEventListener: none, addListener: none, removeListener: none };
   };
   nativeMatch("(prefers-color-scheme: dark)").addEventListener("change", applyLook);
-  PAINT.appearance = () => { const look = appPrefs().look || {}; paintSeg("textsize", look.text || ""); $("#st-calm").checked = !!look.calm; syncThemeSeg(); };
-  panels.appearance.addEventListener("click", e => {
-    const b = e.target.closest("[data-textsize]"); if (!b) return;
-    if (save({ look: { ...appPrefs().look, text: b.dataset.textsize } })) { applyLook(); PAINT.appearance(); }
-  });
-  $("#st-calm").addEventListener("change", e => { if (save({ look: { ...appPrefs().look, calm: e.target.checked } })) applyLook(); PAINT.appearance(); });
+  PAINT.appearance = () => { $('[data-seg="look.motion"]', panels.appearance).dataset.def = moving(); syncThemeSeg(); };
+  AFTER.look = () => {
+    applyLook(); const look = appPrefs().look || {};
+    if ((look.cal === "week" ? "week" : "month") !== calView) setCalView(look.cal === "week" ? "week" : "month");
+    if ((look.range ?? 30) !== analyticsRange) setAnalyticsRange(look.range ?? 30);
+  };
 
-  /* ---------- time and dates ---------- */
-  $("#set-tz").closest(".st-row").insertAdjacentHTML("beforeend", '<p class="hintline">You can still change it on each post.</p>');
+  /* ---------- time and formats ---------- */
+  const zones = $$("#p-tz option").map(o => [o.value, o.textContent.replace(/ \(.*\)$/, "")]);
+  const zoneRow = $("#set-tz").closest(".st-row"); // the zone of a new post belongs to Posting, see below
   panels.time.insertAdjacentHTML("beforeend",
-    row("Clock", segHTML("Clock", "clock", [["24", "24-hour"], ["12", "12-hour"]]), '<span id="st-clock-eg"></span>')
-    + row("Week starts on", segHTML("Week starts on", "week", [["1", "Monday"], ["0", "Sunday"], ["6", "Saturday"]]), "Used by the calendar and the date picker.")
-    + '<p class="hintline">Follow-ups and reports count days in Pakistan time.</p>');
+    row("Your time zone", choose("st-zone", "time.zone", zones, "Asia/Karachi"), "Decides when a new day starts for follow-ups, late posts and reports", "st-zone", "timezone country city")
+    + row("Clock", seg("Clock", "time.clock", [["24", "24-hour"], ["12", "12-hour"]], "24"), '<span id="st-clock-eg"></span>', "", "am pm hours")
+    + row("Week starts on", seg("Week starts on", "time.week", [["1", "Monday"], ["0", "Sunday"], ["6", "Saturday"]], "1", " data-num"), "", "", "first day calendar")
+    + row("Dates", seg("Dates", "time.order", [["", "23 Dec 2026"], ["mdy", "Dec 23, 2026"]]), "", "", "format order month day")
+    + row("Numbers", choose("st-numbers", "time.numbers", [["", "1,234,567"], ["in", "12,34,567"], ["eu", "1.234.567"]]), "", "st-numbers", "format thousands lakh separator"));
   PAINT.time = () => {
     paintSettingsExtras();
-    const t = appPrefs().time || {};
-    paintSeg("clock", t.clock === "12" ? "12" : "24"); paintSeg("week", weekStartDay());
+    $('[data-seg="time.week"]', panels.time).dataset.def = weekStartDay();
     $("#st-clock-eg").textContent = "A post at " + clockText("14:30") + ". Boxes where you type a time follow your browser.";
   };
-  panels.time.addEventListener("click", e => {
-    const c = e.target.closest("[data-clock]"), w = e.target.closest("[data-week]"); if (!c && !w) return;
-    const time = { ...appPrefs().time }; if (c) time.clock = c.dataset.clock; if (w) time.week = +w.dataset.week;
-    if (save({ time })) { window.__renderSlotHint?.(); renderPosts(); renderCal(); renderPreview(); }
-    PAINT.time();
-  });
-  // Message times on every page are written by the browser, so the chosen clock is set in one place.
-  for (const name of ["toLocaleTimeString", "toLocaleString"]) {
-    const native = Date.prototype[name];
+  AFTER.time = () => { window.__renderSlotHint?.(); renderPosts(); renderCal(); renderPreview(); renderStats(); renderOutreach(); renderDash(); renderNotif(); window.OmniContacts?.render(); };
+  // Dates, times and numbers on every page are written by the browser, so the chosen form is set in one place.
+  const english = l => l === undefined || ["en", "en-GB", "en-US"].includes(l);
+  for (const name of ["toLocaleTimeString", "toLocaleString", "toLocaleDateString"]) {
+    const native = Date.prototype[name], dateOnly = name === "toLocaleDateString";
     Date.prototype[name] = function (locale, o) {
-      const asks = name === "toLocaleTimeString" || !o || o.timeStyle || o.hour;
-      return native.call(this, locale, asks && !o?.hourCycle && o?.hour12 === undefined ? { ...o, hourCycle: appPrefs().time?.clock === "12" ? "h12" : "h23" } : o);
+      const time = appPrefs().time || {}, asks = !dateOnly && (name === "toLocaleTimeString" || !o || o.timeStyle || o.hour);
+      if (english(locale) && (dateOnly || time.order === "mdy")) locale = time.order === "mdy" ? "en-US" : "en-GB";
+      return native.call(this, locale, asks && !o?.hourCycle && o?.hour12 === undefined ? { ...o, hourCycle: time.clock === "12" ? "h12" : "h23" } : o);
     };
   }
+  const plainNumber = Number.prototype.toLocaleString;
+  Number.prototype.toLocaleString = function (locale, o) {
+    const own = { in: "en-IN", eu: "de" }[appPrefs().time?.numbers];
+    return plainNumber.call(this, own && english(locale) ? own : locale, o);
+  };
 
   /* ---------- notifications ---------- */
+  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const KINDS = [["messages", "New messages", "Direct messages and WhatsApp"], ["comments", "New comments", "Comments you haven’t answered"],
     ["followups", "Follow-ups due", "Brand outreach and WhatsApp"], ["posts", "Posts ready or late", "From your queue"], ["tokens", "Accounts to connect again", "When a connection runs out"], ["backup", "Backup reminders", "When it is time to export a backup"]];
-  $("h2", panels.notifications).insertAdjacentHTML("afterend", `<h3>The bell</h3><div class="st-card" id="wt-set-notifprefs">${KINDS.map(([k, t, d]) =>
-    `<label class="wt-toggle st-toggle"><span><b>${t}</b><span class="hintline">${d}</span></span><input type="checkbox" data-bell="${k}"></label>`).join("")}</div><h3>Alerts</h3>
-    <p class="hintline">A small window of your device for each new thing in the bell, once, while OmniSocial is open in a tab. Kinds you switched off above stay quiet here too.</p>`);
-  $("#notify-row").insertAdjacentHTML("afterend", `${toggle("st-alerts", "Show alerts", "Turn this off to keep the permission but stay quiet.")}
-    <div class="st-row" id="st-test-row"><span class="flabel">Check that it works</span><div class="st-ctl"><button type="button" class="ghost" id="st-test">Send a test alert</button></div></div>
-    ${toggle("st-quiet", "Quiet hours", "No alerts between these times. The bell keeps counting.")}
-    <div class="st-row" id="st-quiet-times"><span class="flabel">From and to</span><div class="st-ctl"><input type="time" id="st-quiet-from" aria-label="Quiet hours start"><span>to</span><input type="time" id="st-quiet-to" aria-label="Quiet hours end"></div></div>`);
+  const WAYS = [["bell", "Bell"], ["alert", "Alert"], ["sound", "Sound"]];
+  $("h2", panels.notifications).insertAdjacentHTML("afterend", `<p class="sub">Alerts and sounds come once for each item, and only while OmniSocial is open in a tab.</p>`);
+  $("#notify-row").insertAdjacentHTML("afterend", `${toggle("st-alerts", "Show alerts", "")}
+    <div class="st-row" id="st-test-row"><div class="st-what"><span class="flabel">Check that it works</span></div><div class="st-ctl"><button type="button" class="ghost" id="st-test">Send a test alert</button></div></div>
+    <h3>What to tell you</h3><table class="st-matrix" id="wt-set-notifprefs"><thead><tr><th scope="col"><span class="sr-only">About</span></th>${WAYS.map(w => `<th scope="col">${w[1]}</th>`).join("")}</tr></thead><tbody>${KINDS.map(([k, t, d]) =>
+      `<tr data-words="alert sound bell"><th scope="row"><b>${t}</b><span class="hintline">${d}</span></th>${WAYS.map(([w, n]) => `<td><label><input type="checkbox" data-${w}="${k}" aria-label="${esc(t + ", " + n.toLowerCase())}"></label></td>`).join("")}</tr>`).join("")}</tbody></table>
+    ${row("Remind me again", choose("st-again", "alerts.again", [["0", "No, once is enough"], ["3", "After 3 hours"], ["24", "The next day"]], "0", " data-num"), "For work that still waits: late posts, follow-ups, accounts and backups", "st-again", "repeat snooze late")}
+    <h3>Quiet times</h3>${toggle("st-quiet", "Quiet hours", "No alerts or sounds between these times. The bell keeps counting.", "", false, "night sleep do not disturb mute")}
+    <div class="st-row" id="st-quiet-times"><div class="st-what"><span class="flabel">From and to</span></div><div class="st-ctl"><input type="time" id="st-quiet-from" aria-label="Quiet hours start"><span>to</span><input type="time" id="st-quiet-to" aria-label="Quiet hours end"></div></div>
+    <div class="st-row" id="st-quiet-days" data-words="weekend friday sunday off"><div class="st-what"><span class="flabel">Quiet days</span><p class="hintline">No alerts or sounds the whole day</p></div><div class="st-ctl st-week" role="group" aria-label="Quiet days"></div></div>`);
   PAINT.notifications = () => {
-    const p = appPrefs(), perm = "Notification" in window ? Notification.permission : "none";
-    $$("[data-bell]", sec).forEach(i => { i.checked = !p.mute?.[i.dataset.bell]; });
+    const p = appPrefs(), perm = "Notification" in window ? Notification.permission : "none", how = p.alerts || {};
+    $$("[data-bell]", panels.notifications).forEach(i => { i.checked = !p.mute?.[i.dataset.bell]; });
+    // A kind that is not in the bell gives no alert and no sound either.
+    $$("[data-alert]", panels.notifications).forEach(i => { i.checked = !p.mute?.[i.dataset.alert] && !how.off?.[i.dataset.alert]; i.disabled = !!p.mute?.[i.dataset.alert]; });
+    $$("[data-sound]", panels.notifications).forEach(i => { i.checked = !p.mute?.[i.dataset.sound] && !!how.sound?.[i.dataset.sound]; i.disabled = !!p.mute?.[i.dataset.sound]; });
     $("#notify-state").textContent = { granted: "Allowed", denied: "Blocked. Allow notifications for this site in your browser, then reload.", none: "This browser cannot show alerts.", default: "" }[perm];
     $("#notify-on").hidden = perm !== "default";
-    for (const id of ["st-alerts", "st-quiet"]) $("#" + id).closest("label").hidden = perm !== "granted";
-    $("#st-test-row").hidden = perm !== "granted";
+    $("#st-alerts").closest("label").hidden = $("#st-test-row").hidden = perm !== "granted";
     $("#st-alerts").checked = p.reminders !== false;
     $("#st-quiet").checked = !!p.quiet?.on;
-    $("#st-quiet-times").hidden = perm !== "granted" || !p.quiet?.on;
+    $("#st-quiet-times").hidden = !p.quiet?.on;
     $("#st-quiet-from").value = p.quiet?.from || "22:00"; $("#st-quiet-to").value = p.quiet?.to || "08:00";
+    const days = Array.isArray(p.quiet?.days) ? p.quiet.days : [];
+    $(".st-week", panels.notifications).innerHTML = weekOrder([1, 2, 3, 4, 5, 6, 0]).map(d => `<button type="button" class="st-daybtn" data-qday="${d}" aria-pressed="${days.includes(d)}" aria-label="${DAYS[d]}">${DAYS[d].slice(0, 2)}</button>`).join("");
   };
   const saveQuiet = () => {
     const from = $("#st-quiet-from").value, to = $("#st-quiet-to").value;
     if (!from || !to) { PAINT.notifications(); return toast("Choose both a start and an end time"); }
-    save({ quiet: { on: $("#st-quiet").checked, from, to } }); PAINT.notifications();
+    save({ quiet: { ...appPrefs().quiet, on: $("#st-quiet").checked, from, to } }); paint("notifications");
   };
   panels.notifications.addEventListener("change", e => {
-    const k = e.target.dataset.bell;
-    if (k) { const mute = { ...appPrefs().mute }; if (e.target.checked) delete mute[k]; else mute[k] = true; if (!save({ mute })) PAINT.notifications(); return paintNotifBadge(); }
-    if (e.target.id === "st-alerts") return void save({ reminders: e.target.checked });
+    const { bell, alert, sound } = e.target.dataset, on = e.target.checked;
+    if (bell) { const mute = { ...appPrefs().mute }; if (on) delete mute[bell]; else mute[bell] = true; save({ mute }); paint("notifications"); return paintNotifBadge(); }
+    if (alert) { saved(put("alerts.off." + alert, on ? undefined : true)); return paint("notifications"); }
+    if (sound) { if (saved(put("alerts.sound." + sound, on || undefined)) && on) playPing(); return paint("notifications"); }
+    if (e.target.id === "st-alerts") return void save({ reminders: on ? undefined : false });
     if (/^st-quiet/.test(e.target.id)) saveQuiet();
   });
-  $("#st-test").addEventListener("click", () => { showReminder("This is how an alert looks.", "", "test"); toast("Test alert sent. If you see nothing, check notifications in your device settings"); });
+  panels.notifications.addEventListener("click", e => {
+    const b = e.target.closest("[data-qday]"); if (!b) return;
+    const d = +b.dataset.qday, days = Array.isArray(appPrefs().quiet?.days) ? appPrefs().quiet.days : [];
+    save({ quiet: { ...appPrefs().quiet, days: days.includes(d) ? days.filter(x => x !== d) : [...days, d].sort() } });
+    paint("notifications"); $(`[data-qday="${d}"]`, panels.notifications).focus();
+  });
+  AFTER.mute = paintNotifBadge;
+  $("#st-test").addEventListener("click", () => { showReminder("This is how an alert looks", REMIND_LINE, "test", "", "test"); toast("Test alert sent. If you see nothing, check notifications in your device settings"); });
 
   /* ---------- new posts ---------- */
   panels.posts.insertAdjacentHTML("beforeend", `<p class="sub">Every new post starts with these. You can still change them on each post.</p>
     ${row("Platform", '<select id="st-platform"></select>', "", "st-platform")}
-    ${row("Post type", '<select id="st-type"></select>', "", "st-type")}
-    ${row("First comment", '<textarea id="st-comment" rows="2" maxlength="1000" spellcheck="false" placeholder="#yourbrand #yourcity"></textarea>', "Hashtags fit well here.", "st-comment")}
-    <h3>Ready-made endings</h3><p class="hintline">These show as buttons under the caption in Write a post. One tap adds the text to the end.</p>
-    ${row("Your link", '<input id="st-link" type="url" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="500" placeholder="https://your-site.com"><p class="field-error" id="st-link-err" role="alert"></p>', "", "st-link")}
-    <div class="list" id="st-signs"></div>
-    <form class="st-form" id="st-sign-form"><input type="hidden" id="st-sign-id"><div class="field"><label class="flabel" for="st-sign-name">Name of the ending</label><input id="st-sign-name" maxlength="40" required placeholder="Booking line"></div>
+    ${row("Post type", '<select id="st-type"></select>', "", "st-type", "reel story carousel")}
+    <div id="st-accounts"></div>
+    ${row("Time", '<input type="time" id="st-time">', "Filled in when you pick a day and leave the time empty", "st-time", "hour default best")}
+    <div id="st-zone-here"></div>
+    ${row("Status", '<select id="st-status"><option value="">Draft</option><option value="review">In review</option><option value="ready">Ready</option></select>', "", "st-status")}
+    <div id="st-person-row">${row("Assigned to", '<select id="st-person"></select>', "", "st-person", "team member person")}</div>
+    ${row("First comment", '<textarea id="st-comment" rows="2" maxlength="1000" spellcheck="false" placeholder="#yourbrand #yourcity"></textarea>', "Hashtags fit well here", "st-comment", "hashtags signature")}
+    ${toggle("st-review", "Check before Ready", "A draft goes to In review first. Someone looks at it and then sets it to Ready.", "post.review", false, "approval approve client")}
+    <h3>Ready-made endings</h3><p class="hintline">Buttons under the caption in Write a post. One tap adds the text to the end.</p>
+    <div class="list v-rows" id="st-signs"></div><button type="button" class="ghost st-new" id="st-sign-new">Add an ending</button>
+    <form class="st-form" id="st-sign-form" hidden><input type="hidden" id="st-sign-id"><div class="field"><label class="flabel" for="st-sign-name">Name of the ending</label><input id="st-sign-name" maxlength="40" required placeholder="Booking line"></div>
       <div class="field"><label class="flabel" for="st-sign-body">Text</label><textarea id="st-sign-body" rows="2" maxlength="1000" required placeholder="Want this for your brand? Send us a message."></textarea></div>
-      <div class="row"><button type="submit" class="btn" id="st-sign-save">Add ending</button><button type="button" class="ghost" id="st-sign-cancel" hidden>Cancel</button></div></form>`);
+      <div class="row"><button type="submit" class="btn" id="st-sign-save">Add ending</button><button type="button" class="ghost" id="st-sign-cancel">Cancel</button></div></form>
+    <h3>Your link</h3>
+    ${row("Web address", '<input id="st-link" type="url" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="500" placeholder="https://your-site.com"><p class="field-error" id="st-link-err" role="alert"></p>', "Becomes the ending “My link”", "st-link", "website url")}
+    <div id="st-utm-rows">${toggle("st-utm", "Say where visitors come from", "Adds UTM tags with the platform name, so your website statistics can tell them apart.", "post.utm", false, "utm tracking link campaign")}
+    ${row("Campaign name in the link", '<input id="st-utm-name" maxlength="60" spellcheck="false" placeholder="summer-offer">', "", "st-utm-name", "utm")}</div>`);
+  $("#st-zone-here").append(zoneRow);
+  $("#set-tz").previousElementSibling.textContent = "Time zone";
   const signs = () => { const v = store.get("sm-signatures", []); return Array.isArray(v) ? v.filter(x => x && typeof x === "object" && x.body) : []; };
   const postPrefs = () => { const v = appPrefs().post; return v && typeof v === "object" ? v : {}; };
+  const blankPost = () => !editId && !draftHasContent(collectComposerDraft());
+  const startPost = () => { $("#p-type").value = "post"; $("#p-comment").value = ""; $("#p-status").value = "draft"; if ($("#p-assignee")) $("#p-assignee").value = ""; renderAccountSelect(); fillNewPost(); };
+  /* "" for an empty box, null for something that is not a web address */
+  const webAddress = v => { const raw = v.trim(), url = raw && safeUrl(/^https?:/i.test(raw) ? raw : "https://" + raw); return !raw ? "" : url && /\.[a-z]{2,}/i.test(url) ? url : null; };
   const setPost = patch => {
-    const blank = !editId && !draftHasContent(collectComposerDraft()); // asked before the change, while the old starting values still count as empty
+    const blank = blankPost(); // asked before the change, while the old starting values still count as empty
     const ok = setPrefs({ post: { ...postPrefs(), ...patch } });
-    if (ok && blank) { $("#p-type").value = "post"; $("#p-comment").value = ""; fillNewPost(); }
+    if (ok && blank) startPost();
     return ok;
   };
   function fillNewPost() {
@@ -269,26 +379,43 @@
     if (offers(plat, d.platform) && plat.value !== d.platform) { plat.value = d.platform; previewPlatform = null; renderAccountSelect(); renderPlatformChips(); window.__renderCross?.(); }
     if (offers(type, d.type)) type.value = d.type;
     if (d.comment) $("#p-comment").value = d.comment;
+    if (offers($("#p-status"), d.status)) $("#p-status").value = d.status;
+    if ($("#p-assignee") && offers($("#p-assignee"), d.assignee)) $("#p-assignee").value = d.assignee;
     window.__paintCommentCount?.(); updateCount(); renderPreview();
   }
   function paintSigns() {
     $("#st-signs").innerHTML = signs().map(s => `<div class="item"><div class="main"><div class="title">${esc(s.name || "Ending")}</div><div class="desc">${esc(s.body)}</div></div>
       <div class="acts"><button type="button" class="ghost small" data-sign-edit="${esc(s.id)}" aria-label="Edit ${esc(s.name || "ending")}">Edit</button><button type="button" class="ghost small danger" data-sign-del="${esc(s.id)}" aria-label="Delete ${esc(s.name || "ending")}">Delete</button></div></div>`).join("")
-      || '<div class="empty">No endings yet. Add a sign-off or a booking line below and it becomes a button in Write a post.</div>';
+      ;
     paintEndings();
   }
+  /* The link with the platform of this post in it, when Settings asks for that */
+  function taggedLink(link) {
+    const d = postPrefs(), slug = v => String(v || "").toLowerCase().replace(/\(.*?\)/g, "").trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    if (!d.utm) return link;
+    try {
+      const u = new URL(link); u.searchParams.set("utm_source", slug($("#p-platform").value) || "social"); u.searchParams.set("utm_medium", "social");
+      if (slug(d.utmCampaign)) u.searchParams.set("utm_campaign", slug(d.utmCampaign));
+      return u.toString();
+    } catch { return link; }
+  }
+  /* The usual time, as soon as a day is picked and no time is there yet */
+  $("#p-date").addEventListener("change", e => {
+    const t = $("#p-time"), usual = postPrefs().time;
+    if (e.target.value && !t.value && validTime(usual)) { t.value = usual; t.dispatchEvent(new Event("change", { bubbles: true })); }
+  });
   /* The buttons under the caption */
   function paintEndings() {
     let box = $("#st-endings");
     const list = signs().map(s => [s.name || "Ending", s.body]);
-    if (postPrefs().link) list.push(["My link", postPrefs().link]);
+    if (postPrefs().link) list.push(["My link", postPrefs().link, " data-my-link"]);
     if (!box) { box = document.createElement("div"); box.id = "st-endings"; box.className = "chips"; box.setAttribute("role", "group"); box.setAttribute("aria-label", "Add to the end of the caption"); $("#p-bar-wrap").after(box); }
     box.hidden = !list.length;
-    box.innerHTML = list.map(([n, t]) => `<button type="button" class="chipbtn" data-t="${esc(t)}">+ ${esc(n)}</button>`).join("");
+    box.innerHTML = list.map(([n, t, mark = ""]) => `<button type="button" class="chipbtn" data-t="${esc(t)}"${mark}>+ ${esc(n)}</button>`).join("");
   }
   document.addEventListener("click", e => {
     const b = e.target.closest?.("#st-endings [data-t]"); if (!b) return;
-    const box = $("#p-text"), text = b.dataset.t;
+    const box = $("#p-text"), text = b.hasAttribute("data-my-link") ? taggedLink(b.dataset.t) : b.dataset.t;
     if (box.value.includes(text)) return toast("That is already in the caption");
     box.value = box.value.replace(/\s+$/, "") + (box.value.trim() ? "\n\n" : "") + text;
     box.dispatchEvent(new Event("input", { bubbles: true })); box.focus();
@@ -299,19 +426,33 @@
     $("#st-type").innerHTML = $("#p-type").innerHTML;
     $("#st-platform").value = d.platform || ""; $("#st-type").value = d.type || "post";
     $("#st-comment").value = d.comment || ""; $("#st-link").value = d.link || ""; $("#st-link-err").textContent = "";
-    paintSigns();
+    $("#st-time").value = validTime(d.time) ? d.time : ""; $("#st-status").value = d.status || ""; $("#st-utm-name").value = d.utmCampaign || "";
+    $("#st-person").innerHTML = '<option value="">Nobody</option>' + members.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+    $("#st-person").value = members.some(m => m.id === d.assignee) ? d.assignee : ""; $("#st-person-row").hidden = !members.length;
+    $("#st-utm-rows").hidden = !d.link; $("#st-utm-name").closest(".st-row").hidden = !d.utm;
+    // Only a platform with more than one account needs an answer.
+    $("#st-accounts").innerHTML = [...$("#p-platform").options].map((o, i) => [o.value, accountsForPlatform(o.value), "st-acc-" + i]).filter(x => x[1].length > 1).map(([plat, list, id]) =>
+      row(esc(plat) + " account", `<select id="${id}" data-acc="${esc(plat)}"><option value="">The one used last</option>${list.map(h => `<option${d.accounts?.[plat] === h ? " selected" : ""}>${esc(h)}</option>`).join("")}</select>`, "", id, "default account")).join("");
+    paintSettingsExtras(); paintSigns();
   };
+  AFTER.post = () => { paintEndings(); };
+  $("#st-time").addEventListener("change", e => saved(setPost({ time: e.target.value || undefined })));
+  $("#st-status").addEventListener("change", e => saved(setPost({ status: e.target.value || undefined })));
+  $("#st-person").addEventListener("change", e => saved(setPost({ assignee: e.target.value || undefined })));
+  $("#st-accounts").addEventListener("change", e => saved(setPost({ accounts: { ...postPrefs().accounts, [e.target.dataset.acc]: e.target.value || undefined } })));
+  autosave($("#st-utm-name"), v => setPrefs({ post: { ...postPrefs(), utmCampaign: v.trim() || undefined } }));
   $("#st-platform").addEventListener("change", e => saved(setPost({ platform: e.target.value })));
   $("#st-type").addEventListener("change", e => saved(setPost({ type: e.target.value === "post" ? "" : e.target.value })));
   autosave($("#st-comment"), v => setPost({ comment: v.trim() }));
   $("#st-link").addEventListener("change", e => {
-    const raw = e.target.value.trim(), url = raw && safeUrl(/^https?:/i.test(raw) ? raw : "https://" + raw), ok = !raw || (url && /\.[a-z]{2,}/i.test(url));
+    const url = webAddress(e.target.value), ok = url !== null;
     $("#st-link-err").textContent = ok ? "" : "Enter a full web address, such as https://your-site.com. It was not saved.";
     if (!ok) return;
-    e.target.value = url || ""; saved(setPrefs({ post: { ...postPrefs(), link: url || "" } })); paintEndings();
+    e.target.value = url || ""; saved(setPrefs({ post: { ...postPrefs(), link: url || "" } })); paintEndings(); paint("posts");
   });
-  const resetSign = () => { $("#st-sign-form").reset(); $("#st-sign-id").value = ""; $("#st-sign-save").textContent = "Add ending"; $("#st-sign-cancel").hidden = true; };
-  $("#st-sign-cancel").addEventListener("click", resetSign);
+  const resetSign = (open = false) => { $("#st-sign-form").reset(); $("#st-sign-id").value = ""; $("#st-sign-save").textContent = "Add ending"; $("#st-sign-form").hidden = !open; $("#st-sign-new").hidden = open; };
+  $("#st-sign-new").addEventListener("click", () => { resetSign(true); $("#st-sign-name").focus(); });
+  $("#st-sign-cancel").addEventListener("click", () => { resetSign(); $("#st-sign-new").focus(); });
   $("#st-sign-form").addEventListener("submit", e => {
     e.preventDefault();
     const id = $("#st-sign-id").value, name = $("#st-sign-name").value.trim(), body = $("#st-sign-body").value.trim(), list = signs();
@@ -324,8 +465,8 @@
     const ed = e.target.closest("[data-sign-edit]"), del = e.target.closest("[data-sign-del]"), before = signs();
     if (ed) {
       const s = before.find(x => x.id === ed.dataset.signEdit); if (!s) return;
-      $("#st-sign-id").value = s.id; $("#st-sign-name").value = s.name || ""; $("#st-sign-body").value = s.body;
-      $("#st-sign-save").textContent = "Save ending"; $("#st-sign-cancel").hidden = false; $("#st-sign-body").focus();
+      resetSign(true); $("#st-sign-id").value = s.id; $("#st-sign-name").value = s.name || ""; $("#st-sign-body").value = s.body;
+      $("#st-sign-save").textContent = "Save ending"; $("#st-sign-body").focus();
     }
     if (del && store.set("sm-signatures", before.filter(x => x.id !== del.dataset.signDel))) {
       resetSign(); paintSigns(); toast("Ending deleted", () => { store.set("sm-signatures", before); paintSigns(); });
@@ -333,8 +474,7 @@
   });
 
   /* ---------- queue times ---------- */
-  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  $("h2", panels.queue).insertAdjacentHTML("afterend", `<p class="sub">Use next queue slot in Write a post, and Next slot in the calendar, pick the first free time from here.</p>
+  $("h2", panels.queue).insertAdjacentHTML("afterend", `<p class="sub">Next queue slot in Write a post and in the calendar picks the first free time from here.</p>
     ${toggle("st-byday", "Different times on each weekday", "Leave a day empty if you do not post on it.")}<div id="st-days"></div>`);
   const baseTimes = () => cleanSlots29(store.get("sm-queue-slots", null));
   const queuePrefs = () => { const v = appPrefs().queue; return v && typeof v === "object" ? v : {}; };
@@ -347,7 +487,7 @@
     $("#st-days").innerHTML = by ? order.map(d => group(d, DAYS[d], dayTimes(d))).join("") : group("all", "Every day", baseTimes());
     window.__renderSlotHint?.(); paintSlotTimes();
   }
-  PAINT.queue = paintQueue;
+  PAINT.queue = paintQueue; AFTER.queue = paintQueue;
   const readDay = box => [...new Set($$("input", box).map(i => i.value).filter(validTime))].sort();
   function saveDay(key, times, words) {
     const ok = key === "all" ? store.set("sm-queue-slots", times) : setPrefs({ queue: { ...queuePrefs(), days: { ...queuePrefs().days, [key]: times } } });
@@ -388,19 +528,25 @@
   const AI_URL = "http://localhost:11434/v1", AI_MODEL = "llama3.2:3b";
   panels.ai.insertAdjacentHTML("beforeend", `<p class="sub">Used by Reply with AI. It only writes a suggestion. You read it and send it yourself.</p>
     <h3>Who writes the reply</h3>
-    <div class="st-card">${[["local", "Built-in rules", "Works right away. Uses your saved replies and the answers below."], ["ollama", "AI model on this computer", "Free and private. Needs the Ollama app, which runs the model on your own machine."]].map(([v, t, d]) =>
+    <div>${[["local", "Built-in rules", "Works right away. Uses your saved replies and the answers below."], ["ollama", "AI model on this computer", "Free and private. Needs the Ollama app, which runs the model on your own machine."]].map(([v, t, d]) =>
       `<label class="wt-toggle st-toggle"><span><b>${t}</b><span class="hintline">${d}</span></span><input type="radio" name="st-llm" value="${v}"></label>`).join("")}</div>
     <div id="st-ollama"><ol class="st-steps"><li>Install Ollama from <a href="https://ollama.com" target="_blank" rel="noopener noreferrer">ollama.com</a> and open it.</li><li>Run <code id="st-pull"></code> once to download the model. <button type="button" class="plain" id="st-pull-copy">Copy</button></li><li>Test the connection here.</li></ol>
       ${row("Address", `<input id="st-llm-url" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="${AI_URL}"><p class="field-error" id="st-llm-err" role="alert"></p>`, "Leave this as it is unless you changed it in Ollama.", "st-llm-url")}
       ${row("Model", '<input id="st-llm-model" list="st-llm-models" autocapitalize="off" spellcheck="false"><datalist id="st-llm-models"></datalist>', "", "st-llm-model")}
       <div class="row"><button type="button" class="btn" id="st-llm-test">Test connection</button></div><div class="st-result" id="st-llm-out" role="status"></div></div>
-    ${row("Tone", '<input id="st-tone" maxlength="200" placeholder="Helpful, direct, plain English">', "How the AI model should sound. Built-in rules do not use it.", "st-tone")}
+    <h3>How the AI model writes</h3><p class="hintline">Built-in rules do not use these three.</p>
+    ${row("Tone", '<input id="st-tone" maxlength="200" placeholder="Helpful, direct, plain English">', "", "st-tone", "voice style")}
+    ${row("Language", choose("st-ai-lang", "ai.lang", [["", "Same as the customer"], ...["English", "Urdu", "Roman Urdu", "Arabic", "Hindi", "Spanish", "French", "German", "Turkish"].map(x => [x, x])]), "", "st-ai-lang")}
+    ${toggle("st-ai-brand", "Business details", 'What you wrote in <button type="button" class="plain st-inline" data-go="workspace">Workspace</button> about your business and the words to avoid', "ai.brand", true, "brand voice")}
+    <h3>What a reply may use</h3>
+    ${toggle("st-ai-names", "The customer’s first name", "", "ai.names", true, "greeting hi")}
+    ${toggle("st-ai-saved", "Your saved replies", "", "ai.saved", true)}
     <h3>Reply answers</h3>
-    ${toggle("st-usefaq", "Use these in Reply with AI", "When a customer’s message has one of the words, your own answer is suggested. Ads & Campaigns shows the same list.")}
-    <div class="list" id="st-faqs"></div>
-    <form class="st-form" id="st-faq-form"><input type="hidden" id="st-faq-id"><div class="field"><label class="flabel" for="st-faq-words">Words to look for</label><input id="st-faq-words" maxlength="200" required placeholder="price, cost, package"></div>
+    ${toggle("st-usefaq", "Use these answers", "When a customer’s message has one of the words, your own answer is suggested. Ads & Campaigns shows the same list.")}
+    <div class="list v-rows" id="st-faqs"></div><button type="button" class="ghost st-new" id="st-faq-new">Add an answer</button>
+    <form class="st-form" id="st-faq-form" hidden><input type="hidden" id="st-faq-id"><div class="field"><label class="flabel" for="st-faq-words">Words to look for</label><input id="st-faq-words" maxlength="200" required placeholder="price, cost, package"></div>
       <div class="field"><label class="flabel" for="st-faq-answer">Your answer</label><textarea id="st-faq-answer" rows="2" maxlength="1000" required placeholder="Our packages start at..."></textarea></div>
-      <div class="row"><button type="submit" class="btn" id="st-faq-save">Add answer</button><button type="button" class="ghost" id="st-faq-cancel" hidden>Cancel</button></div></form>`);
+      <div class="row"><button type="submit" class="btn" id="st-faq-save">Add answer</button><button type="button" class="ghost" id="st-faq-cancel">Cancel</button></div></form>`);
   const aiConf = () => { const v = store.get("sm-ai-dm", null); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
   const llm = () => { const v = aiConf().llm || {}; return { provider: v.provider === "ollama" ? "ollama" : "local", ollamaUrl: v.ollamaUrl || AI_URL, ollamaModel: v.ollamaModel || AI_MODEL }; };
   const faqs = () => { const v = aiConf().faqs; return Array.isArray(v) ? v.filter(f => f && f.answer) : []; };
@@ -420,8 +566,7 @@
   };
   function paintFaqs() {
     $("#st-faqs").innerHTML = faqs().filter(f => !window.OmniCampaigns?.isExampleAnswer(f)).map(f => `<div class="item"><div class="main"><div class="title">${esc(f.keywords || "No words yet")}</div><div class="desc">${esc(f.answer)}</div></div>
-      <div class="acts"><button type="button" class="ghost small" data-faq-edit="${esc(f.id)}" aria-label="Edit answer for ${esc(f.keywords || "")}">Edit</button><button type="button" class="ghost small danger" data-faq-del="${esc(f.id)}" aria-label="Delete answer for ${esc(f.keywords || "")}">Delete</button></div></div>`).join("")
-      || '<div class="empty">No answers yet. Add the question you get most, such as your price.</div>';
+      <div class="acts"><button type="button" class="ghost small" data-faq-edit="${esc(f.id)}" aria-label="Edit answer for ${esc(f.keywords || "")}">Edit</button><button type="button" class="ghost small danger" data-faq-del="${esc(f.id)}" aria-label="Delete answer for ${esc(f.keywords || "")}">Delete</button></div></div>`).join("");
   }
   PAINT.ai = () => {
     const c = llm();
@@ -470,8 +615,9 @@
     const b = e.target.closest("[data-use-model]"); if (!b) return;
     if (setAi({ llm: { ...llm(), ollamaModel: b.dataset.useModel } })) { PAINT.ai(); $("#st-llm-test").click(); }
   });
-  const resetFaq = () => { $("#st-faq-form").reset(); $("#st-faq-id").value = ""; $("#st-faq-save").textContent = "Add answer"; $("#st-faq-cancel").hidden = true; };
-  $("#st-faq-cancel").addEventListener("click", resetFaq);
+  const resetFaq = (open = false) => { $("#st-faq-form").reset(); $("#st-faq-id").value = ""; $("#st-faq-save").textContent = "Add answer"; $("#st-faq-form").hidden = !open; $("#st-faq-new").hidden = open; };
+  $("#st-faq-new").addEventListener("click", () => { resetFaq(true); $("#st-faq-words").focus(); });
+  $("#st-faq-cancel").addEventListener("click", () => { resetFaq(); $("#st-faq-new").focus(); });
   $("#st-faq-form").addEventListener("submit", e => {
     e.preventDefault();
     const id = $("#st-faq-id").value, keywords = $("#st-faq-words").value.split(",").map(x => x.trim().toLowerCase()).filter(Boolean).join(", "), answer = $("#st-faq-answer").value.trim(), list = faqs();
@@ -485,27 +631,141 @@
     const ed = e.target.closest("[data-faq-edit]"), del = e.target.closest("[data-faq-del]"), before = faqs();
     if (ed) {
       const f = before.find(x => String(x.id) === ed.dataset.faqEdit); if (!f) return;
-      $("#st-faq-id").value = f.id; $("#st-faq-words").value = f.keywords; $("#st-faq-answer").value = f.answer;
-      $("#st-faq-save").textContent = "Save answer"; $("#st-faq-cancel").hidden = false; $("#st-faq-answer").focus();
+      resetFaq(true); $("#st-faq-id").value = f.id; $("#st-faq-words").value = f.keywords; $("#st-faq-answer").value = f.answer;
+      $("#st-faq-save").textContent = "Save answer"; $("#st-faq-answer").focus();
     }
     if (del && setAi({ faqs: before.filter(x => String(x.id) !== del.dataset.faqDel) })) {
       resetFaq(); paintFaqs(); toast("Answer deleted", () => { setAi({ faqs: before }); paintFaqs(); });
     }
   });
+  /* Reply with AI: without the person's name, or without the saved replies, when that is switched off here */
+  if (window.OmniReplyAI?.suggest) {
+    const suggest = window.OmniReplyAI.suggest;
+    window.OmniReplyAI = { ...window.OmniReplyAI, suggest: (a = {}) => suggest({ ...a, ...(appPrefs().ai?.names === false ? { name: "" } : {}), ...(appPrefs().ai?.saved === false ? { savedReplies: [] } : {}) }) };
+  }
+
+  /* ---------- workspace ---------- */
+  const WS = window.OmniWorkspaces;
+  const textRow = (label, id, pref, hint, { area = false, max = 200, hold = "", words = "" } = {}) => row(label, area
+    ? `<textarea id="${id}" data-pref="${pref}" rows="3" maxlength="${max}" placeholder="${esc(hold)}"></textarea>` : `<input id="${id}" data-pref="${pref}" maxlength="${max}" autocomplete="off" placeholder="${esc(hold)}">`, hint, id, words);
+  /* A row that leads to the page where something is set, so nothing is asked in two places */
+  const linkRow = (title, text, attrs, words = "") => `<button type="button" class="st-row st-link" ${attrs}${words ? ` data-words="${esc(words)}"` : ""}><span class="st-what"><span class="flabel">${title}</span><span class="hintline">${text}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`;
+  panels.workspace.insertAdjacentHTML("beforeend", `<p class="sub">Each workspace has its own, one for every brand or client.</p>
+    ${WS ? row("Name", '<input id="st-ws-name" maxlength="60" autocomplete="off"><p class="field-error" id="st-ws-err" role="alert"></p>', "", "st-ws-name", "rename client brand")
+      + row("Handle", '<input id="st-ws-handle" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@brand">', "", "st-ws-handle", "username")
+      + row("Colour", '<div id="st-ws-colors"></div>', "", "", "color logo") : ""}
+    ${row("Currency", choose("st-money", "money", CURRENCIES.map(c => [c, c + ", " + new Intl.DisplayNames("en", { type: "currency" }).of(c)]), "USD"), "Changes the sign on deals and new campaigns. Amounts are not converted.", "st-money", "money dollar rupee pound euro dirham")}
+    <h3>About the business</h3><p class="hintline">The AI model reads this before it writes. The name is also on your reports.</p>
+    ${textRow("Business name", "st-brand-name", "reportBrand", "", { max: 60, hold: "Bright Cafe", words: "company report brand" })}
+    ${textRow("What it does", "st-brand-about", "brand.about", "", { area: true, max: 500, hold: "Coffee and breakfast, two shops in Lahore, delivery until 22:00", words: "brand voice description" })}
+    ${textRow("Who it is for", "st-brand-for", "brand.audience", "", { max: 200, hold: "Office teams and students nearby", words: "customers audience" })}
+    ${textRow("Words to avoid", "st-brand-avoid", "brand.avoid", "Write a post tells you when a caption has one", { max: 200, hold: "cheap, guaranteed", words: "brand voice banned forbidden" })}
+    <h3>People and workspaces</h3>
+    ${linkRow("My team", '<span id="st-team-n"></span>', 'data-go="team"', "roles members employees permission invite")}
+    ${WS ? linkRow("All workspaces", "Add, order, archive or back up a workspace", 'id="st-ws-manage" aria-haspopup="dialog"', "client brand new switch") : ""}`);
+  PAINT.workspace = () => {
+    $("#st-team-n").textContent = members.length ? plural(members.length, "person", "people") + ", with their role" : "Add people and give them posts";
+    if (!WS) return;
+    const w = WS.current(), here = document.activeElement;
+    for (const [id, v] of [["st-ws-name", w.name], ["st-ws-handle", w.handle]]) if (here?.id !== id) $("#" + id).value = v || "";
+    if (!$("#st-ws-colors").contains(here)) $("#st-ws-colors").innerHTML = WS.colorField("st-ws-color", w.color);
+  };
+  if (WS) {
+    const edit = patch => { const err = WS.edit(patch); $("#st-ws-err").textContent = err ? err + " It was not saved." : ""; return !err; };
+    autosave($("#st-ws-name"), v => edit({ name: v }));
+    autosave($("#st-ws-handle"), v => edit({ handle: v }));
+    $("#st-ws-colors").addEventListener("change", e => saved(edit({ color: e.target.value })));
+    $("#st-ws-manage").addEventListener("click", () => WS.openManage());
+    window.addEventListener("omni-workspaces-changed", () => { $("[data-ws-name]", shell).textContent = wsName(); if (active() && current === "workspace") PAINT.workspace(); });
+  }
+  AFTER.money = () => { document.querySelectorAll("[data-currency]").forEach(x => { x.textContent = currencyCode(); }); window.OmniContacts?.render(); };
+  /* A line under the caption when it has a word the brand avoids */
+  function checkWords() {
+    const words = String(at("brand.avoid") || "").split(/[,\n]/).map(w => w.trim()).filter(Boolean).slice(0, 50), text = $("#p-text").value;
+    const hit = words.filter(w => new RegExp("(?:^|[^\\p{L}\\p{N}])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:$|[^\\p{L}\\p{N}])", "iu").test(text));
+    let p = $("#st-avoid"); if (!p && !hit.length) return;
+    if (!p) { p = document.createElement("p"); p.id = "st-avoid"; p.className = "hintline"; p.setAttribute("role", "status"); $("#st-endings").after(p); }
+    p.hidden = !hit.length; p.textContent = hit.length ? "This brand avoids: " + hit.join(", ") + "." : "";
+  }
+  $("#p-text").addEventListener("input", checkWords);
+  AFTER.brand = checkWords;
+
+  /* ---------- messages ---------- */
+  const countries = window.OmniWhatsAppInbox?.countries || [];
+  panels.inbox.insertAdjacentHTML("beforeend", `<p class="sub">For Messages, Comments and WhatsApp.</p>
+    ${toggle("st-keepnew", "Keep a chat unread until you answer", "Opening a message or comment does not mark it as read.", "inbox.keepNew", false, "mark as read")}
+    ${toggle("st-ownonly", "Only your own saved replies", "Hides the ready-made ones that come with the app.", "inbox.ownOnly", false, "quick replies canned")}
+    ${countries.length ? row("Country of phone numbers", choose("st-country", "inbox.country", [["", "Work it out"], ...countries.map(([code, name]) => [code, name + " (+" + code + ")"])]), "Used when a number has no country code", "st-country", "phone code whatsapp") : ""}
+    <h3>Set on the WhatsApp page</h3>
+    ${linkRow("Saved replies", "Your texts, used in WhatsApp, Messages and Comments", 'data-wa="saved"', "quick replies canned templates")}
+    ${linkRow("Welcome and away replies", "Texts for a first message and for hours you are closed", 'data-wa="automation"', "auto reply working hours out of office rules")}
+    ${linkRow("Business profile and chat link", "Name, about text, opening hours and your number", 'data-wa="tools"', "whatsapp number labels working hours")}`);
+  panels.inbox.addEventListener("click", e => {
+    const b = e.target.closest("[data-wa]"); if (!b) return;
+    openSection("whatsapp"); window.OmniWhatsAppHub?.show(b.dataset.wa === "saved" ? "chats" : b.dataset.wa);
+    if (b.dataset.wa === "saved") setTimeout(() => document.querySelector('[data-wa-cmode="saved"]')?.click(), 60);
+  });
+  AFTER.inbox = () => renderInbox();
+
+  /* ---------- contacts ---------- */
+  const STAGE_WORDS = { lead: "Lead", qualified: "Qualified", proposal: "Proposal", customer: "Customer" }, stageShown = { ...STAGE_WORDS };
+  const channels = () => [...document.querySelectorAll("#crm-channel option")].map(o => [o.value, o.textContent]);
+  panels.contacts.insertAdjacentHTML("beforeend", `<h3>Stage names</h3><p class="hintline">The names on the board, in chats and in funnels. Nobody moves when you change a name.</p>
+    ${Object.entries(STAGE_WORDS).map(([id, word], i) => textRow("Stage " + (i + 1), "st-stage-" + id, "crm.stages." + id, "", { max: 24, hold: word, words: "pipeline deal " + word })).join("")}
+    <h3>New contacts</h3>${row("Primary channel", choose("st-channel", "crm.channel", channels(), channels()[0]?.[0] || ""), "", "st-channel", "source instagram whatsapp")}`);
+  function paintStages() {
+    for (const id in STAGE_WORDS) {
+      const now = stageName(id, STAGE_WORDS[id]); if (now === stageShown[id]) continue;
+      document.querySelectorAll(`select option[value="${id}"]`).forEach(o => { if (Object.keys(STAGE_WORDS).every(x => o.closest("select").querySelector(`option[value="${x}"]`))) o.textContent = o.textContent.replace(stageShown[id], () => now); });
+      stageShown[id] = now;
+    }
+  }
+  function paintChannel() {
+    const sel = document.getElementById("crm-channel"), want = at("crm.channel"); if (!sel) return;
+    const usual = [...sel.options].some(o => o.value === want) ? want : sel.options[0]?.value;
+    [...sel.options].forEach(o => { o.defaultSelected = o.value === usual; }); sel.value = usual;
+  }
+  AFTER.crm = () => { paintStages(); paintChannel(); window.OmniContacts?.render(); };
+
+  /* ---------- outreach ---------- */
+  const dayList = list => list.map(n => [String(n), plural(n, "day", "days")]);
+  panels.outreach.insertAdjacentHTML("beforeend", `<p class="sub">You send every message yourself. These decide when you are reminded.</p>
+    ${row("First follow-up", choose("st-first", "outreach.first", dayList([1, 2, 3, 4, 5, 7, 10, 14]), "3", " data-num"), "After the first message", "st-first", "reminder day 3")}
+    ${row("Second follow-up", choose("st-second", "outreach.second", dayList([1, 2, 3, 4, 5, 7, 10, 14]), "4", " data-num"), "After the first follow-up", "st-second", "reminder day 7")}
+    ${row("First messages a day", choose("st-limit", "outreach.limit", [["", "No limit"], ...[5, 10, 15, 20, 30, 50].map(n => [String(n), "Up to " + n])], "", " data-num"), "The app asks before it counts one more. Platforms may limit accounts that write to many new people.", "st-limit", "daily limit dm")}
+    ${linkRow("Message templates", "The three texts that fill each message", 'id="st-templates" aria-haspopup="dialog"', "dm text follow up")}`);
+  $("#st-templates").addEventListener("click", () => { openSection("outreach"); openOutreachTemplates(); });
+  const daysText = [...document.querySelectorAll("#s-outreach>.sub,#s-dashboard b")].filter(el => /day 3\b/i.test(el.textContent)).map(el => [el, el.textContent]);
+  function paintDays() { const [a, b] = followDays(); daysText.forEach(([el, was]) => { el.textContent = was.replace(/day 3\b/i, m => m.slice(0, 4) + a).replace(/day 7\b/i, m => m.slice(0, 4) + (a + b)); }); }
+  AFTER.outreach = () => { paintDays(); renderOutreach(); renderNavCounts(); paintNotifBadge(); };
+
+  /* ---------- sites and funnels ---------- */
+  panels.sites.insertAdjacentHTML("beforeend", `<p class="sub">A new website or funnel starts with these. Projects you already have stay as they are.</p>
+    ${row("Privacy policy", '<input id="st-site-privacy" type="url" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="500" placeholder="https://your-site.com/privacy"><p class="field-error" id="st-privacy-err" role="alert"></p>', "Linked at the bottom of every page", "st-site-privacy", "gdpr link legal")}
+    ${textRow("Text at the bottom", "st-site-footer", "sites.footer", "", { area: true, max: 500, hold: "Bright Cafe, 12 Mall Road, Lahore", words: "footer address company" })}
+    ${textRow("Consent text", "st-site-consent", "sites.consent", "The words beside the tick box you add to a form", { area: true, max: 200, hold: "I agree to be contacted about my request.", words: "gdpr permission form" })}
+    ${linkRow("Domain and tracking", "Each project has its own, under Manage", 'data-go="sites"', "domain pixel analytics tracking id tag")}`);
+  PAINT.sites = () => { if (document.activeElement?.id !== "st-site-privacy") { $("#st-site-privacy").value = at("sites.privacy") || ""; $("#st-privacy-err").textContent = ""; } };
+  $("#st-site-privacy").addEventListener("change", e => {
+    const url = webAddress(e.target.value);
+    $("#st-privacy-err").textContent = url === null ? "Enter a full web address, such as https://your-site.com/privacy. It was not saved." : "";
+    if (url !== null) { e.target.value = url; saved(put("sites.privacy", url || undefined)); }
+  });
+
   /* ---------- connections ---------- */
-  panels.connections.insertAdjacentHTML("beforeend", `<p class="sub">What OmniSocial can reach right now.</p><div class="st-card" id="st-conn"></div>
+  panels.connections.insertAdjacentHTML("beforeend", `<p class="sub">What OmniSocial can reach right now.</p><div id="st-conn"></div>
     <div id="wt-set-agent"><h3>Let your AI app use OmniSocial (MCP)</h3><p class="hintline" id="wt-mcp-note"></p>
       <div class="team-on">${row("MCP address", '<input id="wt-mcp-url" readonly>', "", "wt-mcp-url")}</div>
       <div class="row"><button type="button" class="ghost" id="wt-mcp-copy">Copy setup text</button><button type="button" class="ghost team-off" data-go="login">Open Server login</button></div></div>`);
   PAINT.connections = () => {
     const on = !!(backend.token && backend.url), live = connections.filter(c => c.status === "connected").length, again = connections.filter(c => c.status === "reconnect_needed" || c.expiry_state === "expiring_soon").length;
     const wa = store.get("sm-whatsapp-url", ""), ai = llm();
-    const line = (title, text, ok, to, words) => `<div class="st-row"><div class="st-what"><b><i class="st-dot${ok ? " on" : ""}" aria-hidden="true"></i>${title}</b><p class="hintline">${esc(text)}</p></div><div class="st-ctl">${go(to, words)}</div></div>`;
+    const line = (title, text, ok, to) => linkRow(`<i class="st-dot${ok ? " on" : ""}" aria-hidden="true"></i>${title}`, esc(text), `data-go="${to}"`);
     $("#st-conn").innerHTML =
-      line("Social accounts", live ? plural(live, "account", "accounts") + " connected" + (again ? ", " + again + " to connect again" : "") : "None connected. You copy a post and publish it yourself.", live, "accounts", "Open accounts")
-      + line("WhatsApp", wa ? "Uses " + wa : "Not set up. Chats you add yourself still work.", !!wa, "whatsapp", "Open WhatsApp")
-      + line("AI model", ai.provider === "ollama" ? ai.ollamaModel + " on this computer. Test it to be sure." : "Built-in rules, no model.", ai.provider === "ollama", "ai", "Open AI replies")
-      + line("Server", on ? "Signed in as " + (backend.email || "your account") : "Not signed in. Everything stays in this browser.", on, "login", on ? "Open account" : "Open login");
+      line("Social accounts", live ? plural(live, "account", "accounts") + " connected" + (again ? ", " + again + " to connect again" : "") : "None connected. You copy a post and publish it yourself.", live, "accounts")
+      + line("WhatsApp", wa ? "Uses " + wa : "Not set up. Chats you add yourself still work.", !!wa, "whatsapp")
+      + line("AI model", ai.provider === "ollama" ? ai.ollamaModel + " on this computer. Test it to be sure." : "Built-in rules, no model.", ai.provider === "ollama", "ai")
+      + line("Server", on ? "Signed in as " + (backend.email || "your account") : "Not signed in. Everything stays in this browser.", on, "login");
     $("#wt-mcp-url").value = on ? String(backend.url).replace(/\/+$/, "") + "/api/mcp" : "";
     $("#wt-mcp-copy").hidden = !on;
     $("#wt-mcp-note").textContent = on ? "Paste the setup text into your AI app and put your server API key in place of YOUR_API_KEY." : "An AI app such as Claude can read your queue and write drafts through your server. It needs a server login first.";
@@ -513,12 +773,16 @@
   $("#wt-mcp-copy").addEventListener("click", () => copyText(JSON.stringify({ mcpServers: { omnisocial: { type: "streamable-http", url: $("#wt-mcp-url").value, headers: { Authorization: "Bearer YOUR_API_KEY" } } } }, null, 2), "Setup text copied"));
 
   /* ---------- backup ---------- */
-  panels.backup.insertAdjacentHTML("beforeend", `<p class="hintline" id="st-site-pics">Pictures and files on your Sites &amp; Funnels pages are not in this backup. To keep them, open each project there and choose Manage, then Save as a file.</p>`);
+  panels.backup.insertAdjacentHTML("beforeend", `${row("Remind me", choose("st-backup-every", "backup.every", [["3", "Every 3 days"], ["7", "Every week"], ["14", "Every 2 weeks"], ["30", "Every month"]], "7", " data-num"), "When the last export is older than this", "st-backup-every", "backup reminder export")}
+    <p class="hintline" id="st-site-pics">Pictures and files on your Sites &amp; Funnels pages are not in this backup. To keep them, open each project there and choose Manage, then Save as a file.</p>`);
+
+  $(".sub", panels.backup).firstChild.textContent = "Your work lives in this browser. Keep a copy somewhere safe. ";
+  AFTER.backup = () => { renderBackupNote(); paintNotifBadge(); };
 
   /* ---------- server login ---------- */
   $("h2", panels.login).insertAdjacentHTML("afterend", `<div class="team-off"><p class="sub"><b>You do not need this to use OmniSocial.</b> There is no public OmniSocial server today. Log in only if you or your company run one.</p>
-    <div class="st-two"><div class="st-card"><h3>Works without a login</h3><ul><li>Writing, queue and calendar</li><li>Messages, comments and contacts you add</li><li>Funnels, analytics you type in, backups</li></ul></div>
-    <div class="st-card"><h3>A server login adds</h3><ul><li>Posts, outreach, messages, numbers and links on more than one device</li><li>Team members with their own login</li><li>Account connections, if the server has them set up</li></ul></div></div></div>
+    <div class="st-two"><div><h3>Works without a login</h3><ul><li>Writing, queue and calendar</li><li>Messages, comments and contacts you add</li><li>Funnels, analytics you type in, backups</li></ul></div>
+    <div><h3>A server login adds</h3><ul><li>Posts, outreach, messages, numbers and links on more than one device</li><li>Team members with their own login</li><li>Account connections, if the server has them set up</li></ul></div></div></div>
     <p class="team-on sub" id="st-who"></p><p class="team-on hintline">Posts, outreach, messages, comments, numbers, links and account notes can be sent and brought back. Contacts, funnels, WhatsApp chats, team members and settings stay in this browser. Use <button type="button" class="plain st-inline" data-go="backup">Backup</button> to move those.</p>`);
   PAINT.login = () => { $("#st-who").textContent = backend.token ? "Signed in as " + (backend.email || "your account") + " on " + String(backend.url || "").replace(/^https?:\/\//, "") + "." : ""; };
 
@@ -536,16 +800,18 @@
   const countIn = k => { const v = store.get(k, null); return Array.isArray(v) ? v.length : 0; };
   const clearAll = $("#reset-data-btn");
   $("h2", panels.data).insertAdjacentHTML("afterend", `<p class="sub">Everything you add is saved in this browser. OmniSocial has no tracking, and nothing leaves this device unless you log in to a server, connect an account or copy it out. <a href="privacy.html">Read the privacy policy</a>.</p>
-    <div class="st-meter"><div class="st-bar" role="img" id="st-bar"><i></i></div><p class="hintline" id="st-used"></p></div><h3>Saved here</h3><div class="st-card" id="st-parts"></div>
-    <div class="st-danger"><div><b>Clear everything</b><p class="hintline">Removes all of the above, your settings and saved files from this browser. A server copy, if you have one, stays.</p></div></div>`);
-  $(".st-danger", panels.data).append(clearAll);
+    <div class="st-meter"><div class="st-bar" role="img" id="st-bar"><i></i></div><p class="hintline" id="st-used"></p></div><h3>Saved here</h3><div id="st-parts"></div>
+    <div class="st-danger"><h3>Delete</h3>${WS ? row("Delete this workspace", '<button type="button" class="ghost danger" id="st-ws-delete">Delete workspace</button>', "Its posts, chats, contacts and settings. Your other workspaces stay.", "", "remove client") : ""}
+      ${row("Clear everything", "", "Removes all of the above, your settings and saved files from this browser. A server copy, if you have one, stays.", "", "reset erase wipe")}</div>`);
+  $$(".st-danger .st-ctl", panels.data).pop().append(clearAll);
+  $("#st-ws-delete")?.addEventListener("click", () => WS.remove());
   PAINT.data = () => {
-    adopt();
+    adopt(); if (WS) $("#st-ws-delete").closest(".st-row").hidden = !WS.several();
     const keys = appKeys(), left = new Set(keys), total = keys.reduce((n, k) => n + keySize(k), 0), cap = 5 * 1048576;
     $("#st-parts").innerHTML = PARTS.map((p, i) => {
       const mine = keys.filter(p.own), n = mine.reduce((s, k) => s + countIn(k), 0), bytes = mine.reduce((s, k) => s + keySize(k), 0); mine.forEach(k => left.delete(k));
-      return bytes ? `<div class="st-row"><div class="st-what"><b>${esc(p.name)}</b><p class="hintline">${n ? plural(n, "item", "items") + ", " : ""}${size(bytes)}</p></div><div class="st-ctl"><button type="button" class="ghost small" data-clear="${i}" aria-label="Clear ${esc(p.name)}">Clear</button></div></div>` : "";
-    }).join("") + `<div class="st-row"><div class="st-what"><b>Accounts, settings and other</b><p class="hintline">${size([...left].reduce((s, k) => s + keySize(k), 0))}</p></div></div>`;
+      return bytes ? `<div class="st-row"><div class="st-what"><span class="flabel">${esc(p.name)}</span><p class="hintline">${n ? plural(n, "item", "items") + ", " : ""}${size(bytes)}</p></div><div class="st-ctl"><button type="button" class="ghost small v-quiet" data-clear="${i}" aria-label="Clear ${esc(p.name)}">Clear</button></div></div>` : "";
+    }).join("") + `<div class="st-row"><div class="st-what"><span class="flabel">Accounts, settings and other</span><p class="hintline">${size([...left].reduce((s, k) => s + keySize(k), 0))}</p></div></div>`;
     $("#st-bar i").style.setProperty("--used", Math.min(100, Math.max(1, total / cap * 100)) + "%");
     $("#st-bar").setAttribute("aria-label", "Storage used: " + Math.round(total / cap * 100) + " percent");
     $("#st-used").textContent = size(total) + " used of about 5 MB for text and lists." + (total > cap * .8 ? " It is nearly full. Export a backup, then clear a part you no longer need." : "");
@@ -570,7 +836,7 @@
   /* ---------- plan ---------- */
   const mail = (subject, body = "") => "mailto:sales@pixel2tech.com?subject=" + encodeURIComponent(subject) + (body ? "&body=" + encodeURIComponent(body) : "");
   const card = (name, price, per, note, items, action, cls = "") => `<article class="plan-app ${cls}"><h3>${name}</h3><div class="plan-app-price${per ? "" : " contact"}">${price}${per ? "<span>/month</span>" : ""}</div>${note ? `<p class="meta-text">${note}</p>` : ""}<ul>${items.map(x => `<li>${x}</li>`).join("")}</ul>${action}</article>`;
-  panels.plan.insertAdjacentHTML("beforeend", `<div class="st-card st-now"><b>You are on Free</b><p>Everything you can open in OmniSocial today works without paying. No limits are switched on and no card is saved. Paid plans are not on sale yet.</p></div>
+  panels.plan.insertAdjacentHTML("beforeend", `<div class="st-now"><b>You are on Free</b><p>Everything you can open in OmniSocial today works without paying. No limits are switched on and no card is saved. Paid plans are not on sale yet.</p></div>
     <h3>Planned prices</h3><div class="plans-app">
     ${card("Free", "$0", true, "", ["3 accounts, 30 posts a month", "Queue, calendar, basic analytics", "No team seats"], '<span class="plan-app-here">Your plan</span>', "current")}
     ${card("Starter", "$15", true, "$12/month billed yearly", ["10 accounts, 300 posts a month", "Inbox, live analytics, AI assistant", "2 team seats"], `<a class="btn" href="${mail("OmniSocial Starter plan", "Please tell me when the Starter plan opens.")}">Ask about Starter</a>`)}
@@ -579,19 +845,21 @@
     <p class="hintline">WhatsApp add-on, planned: $19/month per number on paid plans. The buttons open an email to our sales team. Nothing is charged. <a href="website/index.html#pricing">Compare plans on the website</a>.</p>`);
 
   /* ---------- shortcuts ---------- */
+  const keyList = $$("#shortcuts tr").map(r => [r.cells[0].textContent.trim(), r.cells[1].textContent.trim()]);
+  if (!keyList.some(([k]) => /ctrl b/i.test(k))) keyList.splice(1, 0, ["Ctrl B", "Fold or open the side bar"]);
   panels.shortcuts.insertAdjacentHTML("beforeend", `<p class="sub">They do not run while you are typing in a box.</p>${toggle("st-keys", "Single-key shortcuts", "Turn these off if keys open pages by accident. Ctrl K always works.")}
-    <dl class="st-keys">${$$("#shortcuts tr").map(r => `<div><dt>${r.cells[0].textContent.split(" ").map(k => `<kbd>${esc(k.length === 1 ? k.toUpperCase() : k)}</kbd>`).join(" ")}</dt><dd>${esc(r.cells[1].textContent)}</dd></div>`).join("")}</dl>`);
+    <dl class="st-keys">${keyList.map(([k, t]) => `<div><dt>${k.split(" ").map(x => `<kbd>${esc(x.length === 1 ? x.toUpperCase() : x)}</kbd>`).join(" ")}</dt><dd>${esc(t)}</dd></div>`).join("")}</dl>`);
   PAINT.shortcuts = () => { $("#st-keys").checked = !shortcutsOff.checked; };
   $("#st-keys").addEventListener("change", e => { shortcutsOff.checked = !e.target.checked; shortcutsOff.dispatchEvent(new Event("change")); saved(); });
 
   /* ---------- help and version ---------- */
   panels.help.insertAdjacentHTML("beforeend", `<h3>Contact</h3><p class="hintline">Tell us what you pressed and what happened. The details button copies your app version, browser and screen size. It does not copy your posts or messages.</p>
     <div class="row"><a class="ghost" href="${mail("OmniSocial help")}">Email us</a><button type="button" class="ghost" id="st-details">Copy details</button></div>
-    <h3>Version <span id="st-ver"></span></h3><div class="row"><button type="button" class="ghost" id="st-update">Check for updates</button><span class="meta-text" id="st-update-out" role="status"></span></div><h3>What is new</h3><div class="st-card" id="st-news"><p class="hintline">Loading…</p></div>`);
+    <h3>Version <span id="st-ver"></span></h3><div class="row"><button type="button" class="ghost" id="st-update">Check for updates</button><span class="meta-text" id="st-update-out" role="status"></span></div><h3>What is new</h3><div id="st-news"><p class="hintline">Loading…</p></div>`);
   async function readVersion() { const r = await fetch("version.json?check=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error(); return r.json(); }
   PAINT.help = () => {
     $("#st-ver").textContent = window.OMNISOCIAL_VERSION || "";
-    readVersion().then(v => { $("#st-news").innerHTML = `<b>${esc(v.released || "")}</b><p>${esc(String(v.notes || "").replace(/^v\d+:\s*/, ""))}</p>`; }).catch(() => { $("#st-news").innerHTML = '<p class="hintline">You seem to be offline. Open this page again when you are connected.</p>'; });
+    readVersion().then(v => { $("#st-news").innerHTML = `<b>${esc(outDay(v.released) || v.released || "")}</b><p>${esc(String(v.notes || "").replace(/^v\d+:\s*/, ""))}</p>`; }).catch(() => { $("#st-news").innerHTML = '<p class="hintline">You seem to be offline. Open this page again when you are connected.</p>'; });
   };
   $("#st-update").addEventListener("click", async () => {
     const out = $("#st-update-out"); out.textContent = "Checking…";
@@ -658,16 +926,72 @@
   // A web address is checked and saved when you leave its box. A reload is leaving it too.
   addEventListener("pagehide", () => { const el = document.activeElement; if (el?.matches?.("#st-link,#st-llm-url")) el.dispatchEvent(new Event("change", { bubbles: true })); });
 
+  /* ---------- text boxes with data-pref, and Reset at the end of a page ---------- */
+  $$("input[data-pref]:not([type=checkbox]),textarea[data-pref]", shell).forEach(el => {
+    autosave(el, v => put(el.dataset.pref, v.trim() || undefined));
+    el.addEventListener("change", () => { after(el.dataset.pref); paint(current); });
+  });
+  for (const id in RESET) panels[id].insertAdjacentHTML("beforeend", `<button type="button" class="ghost v-quiet st-reset" data-reset="${id}" hidden>Reset this page</button>`);
+
+  /* ---------- search ---------- */
+  /* Every row on every page, read from the page itself, so a new setting is found without a second list. */
+  function rows() {
+    const off = backend.token ? ".team-off" : ".team-on";
+    TABS.forEach(t => { if (!$("#st-part-" + t.id)) part(t.id); });
+    return TABS.flatMap(t => $$(".st-row,.st-toggle,h3,.st-matrix tbody tr,.st-day,#reset-data-btn", panels[t.id]).map(el => {
+      const name = $(".flabel,b", el) || el, label = name.textContent.trim(), hid = el.closest("[hidden]");
+      return !label || (hid && hid !== panels[t.id]) || el.closest(off + ",article,.st-form,#emp-list") || (el.id === "reset-data-btn" && el.closest(".st-row")) ? null
+        : { label, tab: t.label, id: t.id, el, words: ((el.dataset.words || "") + " " + (el.matches("h3") ? el.nextElementSibling?.textContent || "" : el.textContent)).replace(/\s+/g, " ").slice(0, 300) };
+    }).filter(Boolean));
+  }
+  function openAt(r) {
+    openSection("settings/" + r.id);
+    setTimeout(() => {
+      // A list may have been drawn again when its page opened: look the row up by its name.
+      const el = r.el.isConnected ? r.el : rows().find(x => x.id === r.id && x.label === r.label)?.el; if (!el) return;
+      el.scrollIntoView({ block: "center", behavior: "instant" }); el.classList.add("st-hit"); setTimeout(() => el.classList.remove("st-hit"), 1600);
+      const c = el.matches("button") ? el : $("input:not([disabled]),select,textarea,button", el); if (c && !isPhone()) c.focus({ preventScroll: true });
+    }, 80);
+  }
+  const find = $("#st-find"), found = $("#st-found");
+  function paintFound() {
+    const words = find.value.toLowerCase().split(/\s+/).filter(Boolean), nav = $(".st-nav", shell);
+    found.hidden = !words.length; nav.hidden = !!words.length;
+    if (!words.length) { found.innerHTML = ""; $("#st-found-n").textContent = ""; return; }
+    const pages = TABS.map(t => ({ label: t.label, tab: "", id: t.id, el: $("h2", panels[t.id]), words: t.desc }));
+    const hits = [...pages, ...rows()].map(r => {
+      const l = r.label.toLowerCase(), all = (l + " " + r.tab + " " + r.words).toLowerCase();
+      return words.every(w => all.includes(w)) ? { r, n: words.every(w => l.includes(w)) ? (l.startsWith(words[0]) ? 0 : 1) : 2 } : null;
+    }).filter(Boolean).sort((a, b) => a.n - b.n).slice(0, 12).map(x => x.r);
+    found.replaceChildren(...hits.map(r => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "st-hitrow";
+      const name = document.createElement("span"), where = document.createElement("small"); name.textContent = r.label; where.textContent = r.tab || "Page"; b.append(name, where);
+      b.addEventListener("click", () => { find.value = ""; paintFound(); openAt(r); }); return b;
+    }));
+    if (!hits.length) { const p = document.createElement("p"); p.className = "hintline"; p.textContent = "Nothing found for “" + find.value.trim() + "”."; found.append(p); }
+    $("#st-found-n").textContent = hits.length ? plural(hits.length, "setting", "settings") + " found" : "Nothing found";
+  }
+  find.addEventListener("input", paintFound);
+  $(".st-side", shell).addEventListener("keydown", e => {
+    const list = $$("button", found), i = list.indexOf(document.activeElement);
+    if (e.key === "Escape" && find.value) { e.preventDefault(); e.stopPropagation(); find.value = ""; paintFound(); find.focus(); }
+    else if (e.key === "Enter" && e.target === find && list[0]) { e.preventDefault(); list[0].click(); }
+    else if (list.length && (e.key === "ArrowDown" || (e.key === "ArrowUp" && i >= 0))) { e.preventDefault(); (e.key === "ArrowUp" && !i ? find : list[Math.max(0, Math.min(list.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]).focus(); }
+  });
+
   /* ---------- start ---------- */
   const active = () => sec.classList.contains("active");
-  function apply() { applyLook(); paintPhoto(); paintEndings(); document.dispatchEvent(new Event("sm-profile-change")); window.__renderSlotHint?.(); if (active()) PAINT[current]?.(); }
+  function apply() { applyLook(); paintPhoto(); paintEndings(); checkWords(); paintStages(); paintChannel(); paintDays(); AFTER.money(); document.dispatchEvent(new Event("sm-profile-change")); window.__renderSlotHint?.(); if (active()) paint(current); }
   window.OmniSettings = {
     tabs: TABS.map(({ id, label, desc }) => ({ id, label, desc })), saved, apply, fillNewPost, memberWork, paintFree,
-    postDefaults: () => ({ type: postPrefs().type || "post", comment: postPrefs().comment || "" }),
-    refresh() { if (active()) PAINT[current]?.(); }
+    postDefaults: () => ({ type: postPrefs().type || "post", comment: postPrefs().comment || "", status: postPrefs().status || "" }),
+    rows, openAt, look() { applyLook(); if (active()) paint(current); },
+    refresh() { if (active()) paint(current); }
   };
   apply(); paintOnline(); renderEmployees();
   if (!editId && !draftHasContent(collectComposerDraft())) fillNewPost();
+  if (calView === "week") setCalView("week");
+  if ([0, 7].includes(at("look.range"))) setAnalyticsRange(at("look.range"));
   if (active()) enter();
   offerUndo();
 })();
