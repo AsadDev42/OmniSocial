@@ -12,19 +12,24 @@ function rotateAll(db, oldKey, newKey) {
   let rotated = 0; let failed = 0;
   db.exec('BEGIN IMMEDIATE');
   try {
-    const rows = db.prepare(
-      'SELECT id, access_token_enc, refresh_token_enc FROM social_connections WHERE access_token_enc IS NOT NULL OR refresh_token_enc IS NOT NULL'
-    ).all();
-    for (const row of rows) {
-      const access = rotateToken(row.access_token_enc, oldKey, newKey);
-      const refresh = rotateToken(row.refresh_token_enc, oldKey, newKey);
-      if ((row.access_token_enc && access === null)
-        || (row.refresh_token_enc && refresh === null)) { failed++; continue; }
-      if (row.access_token_enc || row.refresh_token_enc) {
-        const upd = db.prepare(`UPDATE social_connections SET access_token_enc = ?, refresh_token_enc = ?, updated_at = datetime('now')
-          WHERE id = ? AND access_token_enc IS ? AND refresh_token_enc IS ?`)
-          .run(access, refresh, row.id, row.access_token_enc, row.refresh_token_enc);
-        if (upd.changes) rotated++;
+    // Logins of ad accounts are kept in their own table, which only exists once the server used it.
+    const tables = [['social_connections', ", updated_at = datetime('now')"], ['ad_logins', '']]
+      .filter(([name]) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
+    for (const [table, more] of tables) {
+      const rows = db.prepare(
+        `SELECT id, access_token_enc, refresh_token_enc FROM ${table} WHERE access_token_enc IS NOT NULL OR refresh_token_enc IS NOT NULL`
+      ).all();
+      for (const row of rows) {
+        const access = rotateToken(row.access_token_enc, oldKey, newKey);
+        const refresh = rotateToken(row.refresh_token_enc, oldKey, newKey);
+        if ((row.access_token_enc && access === null)
+          || (row.refresh_token_enc && refresh === null)) { failed++; continue; }
+        if (row.access_token_enc || row.refresh_token_enc) {
+          const upd = db.prepare(`UPDATE ${table} SET access_token_enc = ?, refresh_token_enc = ?${more}
+            WHERE id = ? AND access_token_enc IS ? AND refresh_token_enc IS ?`)
+            .run(access, refresh, row.id, row.access_token_enc, row.refresh_token_enc);
+          if (upd.changes) rotated++;
+        }
       }
     }
     if (failed > 0) {

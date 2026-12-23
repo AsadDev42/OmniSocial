@@ -38,6 +38,7 @@ const { registerWhatsAppInbox } = require('./whatsapp-inbox');
 const { registerMetaInboxRead } = require('./meta-inbox-read');
 const { registerYouTubeComments } = require('./youtube-comments');
 const { registerMetaComments } = require('./meta-comments');
+const { registerAdAccounts } = require('./ad-accounts-routes');
 const { TEAM_VIDEO_CONFLICT, teamVideoShapeIssue, teamVideoAssetExists, withoutTeamVideo } = require('./team-video-draft');
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
@@ -1256,6 +1257,12 @@ function createApp(db, options = {}) {
         [/^\/api\/workspaces\/[^/]+\/billing\/(?:checkout|portal)$/, ['POST']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox(?:\/[A-Za-z0-9_-]{1,128})?$/, ['GET']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/rule-drafts$/, ['GET']],
+        [/^\/api\/ads\/(?:platforms|accounts)$/, ['GET']],
+        [/^\/api\/ads\/campaigns$/, ['GET', 'POST']],
+        [/^\/api\/ads\/campaigns\/[1-9]\d{0,14}$/, ['PATCH']],
+        [/^\/api\/ads\/(?:connect|callback)\/(?:meta|google|tiktok|linkedin)$/, ['POST']],
+        [/^\/api\/ads\/(?:accounts|logins)\/[1-9]\d{0,14}$/, ['DELETE']],
+        [/^\/api\/ads\/accounts\/[1-9]\d{0,14}\/(?:select|sync)$/, ['POST']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/rule-drafts\/(?:welcome|keyword|away|followup)$/, ['PUT']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/notes$/, ['POST']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/notes\/[1-9]\d{0,14}$/, ['DELETE']],
@@ -5998,6 +6005,12 @@ function createApp(db, options = {}) {
 
   registerMetaComments(app, db, { requireAuth, resolveWorkspaceFor, encryptionKey: encKey, fetchImpl: options.metaCommentsFetch, now: options.now,
     readLimit: rateLimit('post-comments-read', 20, 60 * 1000, tokenKey), actLimit: rateLimit('post-comments-act', 30, 60 * 1000, tokenKey) });
+
+  // Ad accounts of Meta, Google, TikTok and LinkedIn
+  registerAdAccounts(app, db, {
+    requireAuth, resolveWorkspaceFor, rateLimit, limitKey: tokenKey, encryptionKey: encKey,
+    env: envSnapshot, fetchImpl: options.fetchImpl, lookupImpl: options.lookupImpl, now: options.now,
+  });
 
   // 15. Phase 4B: Auto-Plugs, PostPlug & Comment-to-DM Automations
   app.use(createPlugsAutomationsRouter(db, {

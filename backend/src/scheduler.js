@@ -2051,6 +2051,13 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
   let running = false;
   let stopped = false;
   let activeTick = null;
+  let adReading = null;
+  // Reading the ad accounts can take a while, so publishing never waits for it.
+  const readAdAccounts = () => {
+    if (adReading || stopped || !tokenOpts) return;
+    adReading = require('./ad-accounts').syncDueAdAccounts(db, tokenOpts)
+      .catch((e) => console.error('Ad accounts:', e.message)).finally(() => { adReading = null; });
+  };
   schedulerState.started_at = new Date().toISOString();
   const tick = () => {
     if (running || stopped) return activeTick || Promise.resolve(); // pichla round chal raha ho to overlap nahi
@@ -2069,6 +2076,7 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
         if (results.length) console.log(`[scheduler] ${schedulerState.last_run_at} published=${schedulerState.last_results.published} copy_paste=${schedulerState.last_results.copy_paste} failed=${schedulerState.last_results.failed}`);
         // Social tokens expiry se pehle refresh, fail ho to sirf wohi account reconnect mangay ga
         if (tokenOpts && !stopped) await require('./connect-team').refreshDueConnections(db, tokenOpts);
+        readAdAccounts();
       } catch (e) { schedulerState.last_error = e.message; schedulerState.last_run_at = new Date().toISOString(); console.error('Scheduler error:', e.message); }
       finally { running = false; schedulerState.running = false; activeTick = null; }
     })();
@@ -2081,6 +2089,7 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
     stopped = true;
     clearInterval(timer);
     if (activeTick) await activeTick.catch(() => {});
+    if (adReading) await adReading;
   };
   return timer;
 }

@@ -5934,3 +5934,38 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
   #s-comments#s-comments .cm-emoji button{width:44px;min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){#s-comments#s-comments :is(.cm-plat,.cm-act,.cm-field,.icon-btn,.icon-more,.cm-seg button),.cm-compose,.cm-acct>.v-ava{transition:none}}
+/* Ads page, ad accounts (ad-accounts.js): one calm row per platform on one surface */
+.adacc-list{margin:0;padding:0;list-style:none;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)}
+.adacc-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:0 12px;min-height:64px;padding:12px 16px}
+.adacc-row+.adacc-row{border-block-start:1px solid var(--color-border)}
+.adacc-row.is-single{grid-template-columns:auto minmax(0,1fr) auto;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)}
+.adacc-ico{display:flex;gap:8px;color:var(--color-text)}
+.adacc-ico .plat-ico{width:24px;height:24px}
+.adacc-main{min-width:0}
+.adacc-main>b{display:block;color:var(--color-text);font-size:14px;font-weight:600;line-height:20px;overflow-wrap:anywhere}
+.adacc-main>p{display:flex;gap:8px;max-width:68ch;margin:0;color:var(--color-text-secondary);font-size:13px;font-weight:400;line-height:20px;overflow-wrap:anywhere;text-wrap:pretty}
+.adacc-dot{flex:none;width:8px;height:8px;margin-block-start:6px;border-radius:50%;background:var(--color-text-muted)}
+.adacc-dot.is-ok{background:var(--color-success)}
+.adacc-dot.is-warn{background:var(--color-warning)}
+.adacc-dot.is-bad{background:var(--color-danger)}
+.adacc-acts{position:relative;display:flex;align-items:center;gap:8px;margin:0}
+.adacc-out{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.adacc-more{display:flex;flex-wrap:wrap;grid-column:2/-1;gap:8px 16px;min-width:0;padding-block-start:8px}
+.adacc-pick{display:flex;align-items:center;gap:8px;min-width:0;margin:0;color:var(--color-text-secondary);font-size:13px;font-weight:400}
+.adacc-pick>span{flex:none}
+.adacc-pick select{width:auto;min-width:0;max-width:280px;min-height:36px;margin:0;border-radius:10px;font-size:13px;text-overflow:ellipsis}
+.adacc-setup{display:grid;gap:12px;min-width:0;margin:4px 0;padding-inline-start:20px;color:var(--color-text);font-size:13px;line-height:20px}
+.adacc-setup p{margin:0;max-width:60ch}
+.adacc-setup a{color:var(--color-accent-hover)}
+.adacc-copy{display:flex;align-items:center;gap:8px;margin-block-start:4px}
+.adacc-copy code{min-width:0;padding:0;border:0;background:none;color:var(--color-text);font-size:12px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}
+.adacc-copy .ghost{flex:none}
+@media(max-width:760px){
+  .adacc-row.is-wide{grid-template-columns:24px minmax(0,1fr)}
+  .adacc-row.is-wide>.adacc-acts{grid-column:2;justify-content:space-between;margin-block-start:8px}
+  .adacc-row.is-single{grid-template-columns:minmax(0,1fr);gap:8px}
+  .adacc-row.is-single>.adacc-acts{grid-column:1;margin:0}
+  .adacc-pick{flex:1 1 100%;flex-wrap:wrap;gap:4px}
+  .adacc-pick>span{inline-size:100%}
+  .adacc-pick select{inline-size:100%;max-width:none;min-height:44px;font-size:16px}
+}

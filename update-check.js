@@ -132,6 +132,7 @@
           bust("whatsapp-inbox.js" + q),
           bust("contacts-crm.js" + q),
           bust("campaigns-ai.js" + q),
+          bust("ad-accounts.js" + q),
           bust("vendor/gsap.min.js" + q),
           bust("funnel-flow.css" + q),
           bust("funnel-flow.js" + q),
