@@ -32,7 +32,7 @@
   const detail = q => String(q.detail || "").replace(PREFIX, "").replace(/provider_post_id:/g, "Post number on the platform:").replace(/provider_post_url:/g, "Link:")
     .replace("Operator confirmed not published. The worker will wait for an explicit retry.", "Checked on the account: not published. It waits until you press Requeue.").replace("Operator confirmed published", "Checked on the account: published");
   /* Requeue only where the server accepts it. An older server does not say, so the button stays as it was. */
-  const canRetry = q => q.state === "failed" && !q.verification_required && q.can_retry !== false;
+  const canRetry = q => q.state === "failed" && q.can_retry !== false;
 
   /* ---------- the dialog ---------- */
   async function open(postId) {

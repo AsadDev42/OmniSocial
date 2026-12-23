@@ -5,5 +5,6 @@
 - **A held post is read again before a decision.** The dialog asks for that one post, sends the id of the attempt it showed, and never sends or retries the post. "It is published" is offered only when the server says the saved post is the one that was sent.
 - **Do not contact: stopping wins.** A brand on either side is added to the other. A brand is removed only when the person pressed "Allow again", here or on another device that had already shared it. If the server cannot be reached, the list in this browser stays in force and is sent later.
 - **Whose list it is.** The list is shared only when this browser's data belongs to the signed-in account (`sm-local-owner`), the same rule as other personal data.
+- **One server fix.** "Return to review" writes an entry with its own id in the post history, and the edit check refused entries with more than a date and a text. So a returned post could not be edited. The check now accepts that id, in its exact form only. Everything else uses the server as it was.
 ## Not included
 Team video, client review history and the other groups on the list. The owner has not chosen them yet.

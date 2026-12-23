@@ -25,3 +25,7 @@ My team SHALL let an owner require two approvals from people other than the auth
 #### Scenario: Return to review
 - **WHEN** an owner or admin returns a Ready post to review under the rule
 - **THEN** it leaves the publishing line and needs two new approvals
+
+#### Scenario: A returned post is edited
+- **WHEN** somebody edits a post that was returned to review
+- **THEN** the server accepts the edit and the post needs approvals for the new version

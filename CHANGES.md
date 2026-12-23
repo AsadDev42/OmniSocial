@@ -2,6 +2,31 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 23 — GSD v110 Lost features, group A: team decisions
+
+Commit `64a4794` (Dec 19) removed these by accident. The server still had them. Connecting accounts and the list in the browser were already back in v110; this adds the rest.
+
+### Team approval in the Queue
+- **Where (`team-approval.js`, `team-approval.css`)**: a team post that is In review has a **Review** button in the Queue. It opens the whole caption, the first comment and the media link, with what the team says.
+- Owners and admins approve, or ask for changes with a short note that shows on the post. Editors give an opinion. Viewers only look.
+- If the post changed after it was opened, nothing is approved and the new version is shown. A missing account, date or time is asked for first, and a time that has passed needs a yes.
+- **Two approvals**: My team has a rule, "Two people must approve every post". An owner turns it on. Ready then opens after two people other than the author agree, and "Return to review" clears the approvals.
+
+### Did this post go out?
+- **Where (`delivery-check.js`)**: when a platform gives no clear answer, the post is held. The Queue says so on the post and in Publishing status, with **Check delivery** in place of Requeue.
+- Look at the account, then record that the post is there (it becomes Posted, with its link) or that it is not (you can then press Requeue). Recording sends nothing.
+
+### Do not contact, on every device
+- **Where (`outreach-stops.js`)**: the list in Brand outreach is saved with the sign-in as well as in the browser. Both lists are joined, so a stop on one device counts on all. A brand leaves the list only after "Allow again". Without a server the list works as before.
+
+### Server
+- A post that was returned to review could not be edited any more: the server refused the entry it had written in the history itself. Fixed in `backend/src/app.js`. The hosted server needs this version before the two-approvals rule is used.
+
+### Verification
+- `backend/test/team-decisions.test.js`: ten tests run the real screens' code against the real server code in memory, as owner, admin, two editors, viewer and an outsider.
+- Browser: Queue, both dialogs, My team and Brand outreach on phone and desktop, in light and dark, on a temporary local server with made-up people.
+- No real platform, brand or team member was contacted.
+
 ## Dec 23 — GSD v109 Full audit: funnel, WhatsApp, connections and layout
 
 ### Sites & Funnels follows a person from source to customer
