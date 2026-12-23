@@ -402,17 +402,40 @@
   ]);
 
   /* ---- campaigns ---- */
+  /* Two sample ads, drawn here so that no picture file is needed: a contact sheet of 12 reels, and a month with ideas in it. */
+  var poster = function (paper, ink, title, under, cells) {
+    try {
+      var cv = document.createElement("canvas"), g = cv.getContext("2d"), i, n = cells.cols * cells.rows, gap = 8, w = (480 - 72 - gap * (cells.cols - 1)) / cells.cols, h = (344 - gap * (cells.rows - 1)) / cells.rows;
+      cv.width = 480; cv.height = 600;
+      g.fillStyle = paper; g.fillRect(0, 0, 480, 600);
+      for (i = 0; i < n; i++) {
+        var x = 36 + (i % cells.cols) * (w + gap), y = 36 + Math.floor(i / cells.cols) * (h + gap);
+        g.fillStyle = cells.tones[(i * 3 + Math.floor(i / cells.cols)) % cells.tones.length]; g.fillRect(x, y, w, h);
+        if (cells.play) { g.fillStyle = "rgba(255,255,255,.9)"; g.beginPath(); g.moveTo(x + w / 2 - 7, y + h / 2 - 9); g.lineTo(x + w / 2 + 9, y + h / 2); g.lineTo(x + w / 2 - 7, y + h / 2 + 9); g.fill(); }
+      }
+      g.fillStyle = ink; g.font = "700 44px Arial, sans-serif"; g.fillText(title[0], 34, 444); g.fillText(title[1], 34, 494);
+      g.font = "400 22px Arial, sans-serif"; g.fillText(under, 36, 548);
+      return cv.toDataURL("image/jpeg", 0.82);
+    } catch (e) { return ""; }
+  };
+  var picPrice = poster("#1b1a22", "#ffffff", ["12 reels a month.", "One flat price."], "Pixel2Tech, 48 hour turnaround", { cols: 6, rows: 2, play: true, tones: ["#c8553d", "#e9b872", "#588b8b", "#8d6b94", "#3f5e8c", "#a3a380", "#d98c5f"] });
+  var picIdeas = poster("#f4ecdf", "#23202b", ["30 days of", "post ideas, free."], "Pixel2Tech content checklist", { cols: 6, rows: 5, play: false, tones: ["#e3d6c1", "#c8553d", "#e3d6c1", "#588b8b", "#e3d6c1", "#e9b872", "#e3d6c1"] });
+  var picWinter = poster("#23415e", "#ffffff", ["Winter content", "bundle"], "Eight videos, one shoot day", { cols: 4, rows: 2, play: true, tones: ["#9fc2d6", "#e8eef2", "#5b88a8", "#d7b08a", "#3c6484"] });
+  var adDays = [];
+  [[-10, 690, 9, 0, 590, 13, 1], [-9, 940, 13, 1, 1180, 24, 2], [-8, 980, 14, 0, 1240, 25, 1], [-7, 1010, 15, 1, 1290, 27, 3], [-6, 960, 13, 0, 1310, 26, 2], [-5, 990, 14, 1, 1260, 24, 2], [-4, 930, 12, 0, 1350, 28, 3], [-3, 970, 13, 1, 1330, 27, 2], [-2, 950, 12, 1, 1370, 28, 3], [-1, 920, 11, 0, 1390, 29, 3]].forEach(function (r, i) {
+    adDays.push({ id: "res-" + (i * 2 + 1), date: isoDay(r[0]), adId: "ad-price", platform: "meta", spend: i ? 11.5 : 7.8, impressions: r[1], reach: Math.round(r[1] * 0.86), clicks: r[2], leads: r[3], sales: r[0] === -3 ? 750 : 0 });
+    adDays.push({ id: "res-" + (i * 2 + 2), date: isoDay(r[0]), adId: "ad-checklist", platform: "meta", spend: i ? 12.9 : 6.4, impressions: r[4], reach: Math.round(r[4] * 0.84), clicks: r[5], leads: r[6], sales: 0 });
+  });
   seed("sm-campaigns", [
-    { id: "cmp-q1-lead-offer", name: "Q1 lead offer", status: "running", channel: "Meta Ads (IG & FB)", objective: "Lead Generation", goal: "leads", platforms: ["meta"], funnelId: "site-lead-funnel", funnelName: "Lead magnet funnel", destinationUrl: "", utmCampaign: "q1-lead-offer", currency: "USD", budgetType: "daily", budget: 25, dailyBudget: 25, startDate: isoDay(-12), endDate: isoDay(16), audience: "Founders who post on Instagram but have no editor", places: "Lahore, Karachi, Dubai", ages: "24-45", headline: "Get 12 reels edited every month", copy: "Flat pricing, 48 hour turnaround.", cta: "Book now", spend: null, clicks: null, leads: null, checks: { page: true, payment: true }, createdAt: ago(24 * 18), approvedAt: ago(24 * 13), launchedAt: isoDay(-12),
+    { id: "cmp-q1-lead-offer", name: "Q1 lead offer", status: "running", channel: "Meta Ads (IG & FB)", objective: "Lead Generation", goal: "leads", platforms: ["meta"], funnelId: "site-lead-funnel", funnelName: "Lead magnet funnel", destinationUrl: "", utmCampaign: "q1-lead-offer", currency: "USD", budgetType: "daily", budget: 25, dailyBudget: 25, target: 15, saleValue: 250, closeRate: 2, startDate: isoDay(-10), endDate: isoDay(16), business: "agency", audience: "Founders who post on Instagram but have no editor", places: "Lahore, Karachi, Dubai", ages: "24-45", headline: "Get 12 reels edited every month", copy: "Flat pricing, 48 hour turnaround.", cta: "Book now", spend: null, clicks: null, leads: null, checks: { page: true, payment: true }, createdAt: ago(24 * 18), approvedAt: ago(24 * 13), launchedAt: isoDay(-10),
+      offer: { what: "12 edited reels a month", gain: "you post three times a week without editing", pain: "Editing takes your whole evening?", price: "USD 250 a month" },
+      sheet: ["meta:start", "meta:campaign", "meta:set", "meta:ad:ad-price", "meta:ad:ad-checklist", "meta:publish"], links: {},
       ads: [
-        { id: "ad-price", name: "Flat price", copy: "Flat pricing, 48 hour turnaround.", headline: "Get 12 reels edited every month", cta: "Book now", src: "", fileName: "" },
-        { id: "ad-checklist", name: "Free checklist", copy: "Not sure what to post? Take our 30 day checklist. It is free.", headline: "A month of post ideas", cta: "Download", src: "", fileName: "" }],
-      log: [
-        { id: "res-1", date: isoDay(-9), adId: "ad-price", platform: "meta", spend: 46, reach: 5200, clicks: 88, leads: 3, sales: 0 },
-        { id: "res-2", date: isoDay(-9), adId: "ad-checklist", platform: "meta", spend: 41.5, reach: 6100, clicks: 131, leads: 7, sales: 0 },
-        { id: "res-3", date: isoDay(-3), adId: "ad-price", platform: "meta", spend: 49, reach: 5600, clicks: 79, leads: 2, sales: 750 },
-        { id: "res-4", date: isoDay(-3), adId: "ad-checklist", platform: "meta", spend: 44, reach: 6400, clicks: 114, leads: 7, sales: 0 }] },
-    { id: "cmp-winter-promo", name: "Winter promo (PKR)", status: "pending_approval", channel: "TikTok Ads", objective: "Website Traffic", funnelId: "", funnelName: "", destinationUrl: "https://pixel2tech.com/winter", currency: "PKR", dailyBudget: 3000, audience: "Lahore and Karachi, 18-34", headline: "Winter content bundle", copy: "", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 5) },
+        { id: "ad-price", name: "Flat price", copy: "Flat pricing, 48 hour turnaround.", headline: "Get 12 reels edited every month", cta: "Book now", src: picPrice, kind: "image", fileName: picPrice ? "flat-price.jpg" : "", w: 1440, h: 1800 },
+        { id: "ad-checklist", name: "Free checklist", copy: "Not sure what to post? Take our 30 day checklist. It is free.", headline: "A month of post ideas", cta: "Download", src: picIdeas, kind: "image", fileName: picIdeas ? "checklist.jpg" : "", w: 1440, h: 1800 }],
+      log: adDays },
+    { id: "cmp-winter-promo", name: "Winter promo (PKR)", status: "pending_approval", channel: "TikTok Ads", objective: "Website Traffic", goal: "traffic", platforms: ["tiktok"], funnelId: "", funnelName: "", destinationUrl: "https://pixel2tech.com/winter", currency: "PKR", dailyBudget: 3000, startDate: isoDay(5), endDate: isoDay(12), audience: "Lahore and Karachi, 18-34", headline: "Winter content bundle", copy: "", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 5),
+      ads: [{ id: "ad-1", name: "Winter bundle", copy: "Eight short videos from one shoot day. Winter price until 31 January.", headline: "Winter content bundle", cta: "Learn more", src: picWinter, kind: "image", fileName: picWinter ? "winter.jpg" : "", w: 1440, h: 1800 }] },
     { id: "cmp-brand-awareness", name: "Studio introduction", status: "draft", channel: "Multi-Channel", objective: "Brand Awareness", funnelId: "", funnelName: "", destinationUrl: "", currency: "AED", dailyBudget: 50, audience: "", headline: "Meet the studio", copy: "Short-form video for agencies.", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 2) }
   ]);
 

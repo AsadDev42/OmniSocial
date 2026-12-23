@@ -9236,7 +9236,7 @@ function cmdData(){
   outreach.forEach(o=>items.push({label:o.brand,sub:OUT_LABEL[o.status]+(isDue(o)?", follow-up due":""),words:(o.note||"")+" "+(o.from||""),
     group:"Brands",icon:avaChip(o.brand),run:go({to:"brand",id:o.brand})}));
   (window.OmniSites?.listProjects?.()||[]).forEach(p=>items.push({label:p.name,sub:p.kind==="funnel"?"Funnel":"Website",words:"site page",group:"Sites & Funnels",icon:CMD_BOLT,run:go({to:"site",id:p.id})}));
-  list("sm-campaigns").forEach(c=>items.push({label:String(c.name||"Campaign"),sub:[c.platform,window.OmniAnswers?.campaignStatus(c.status)].filter(Boolean).join(", "),words:"ad ads",group:"Campaigns",icon:CMD_BOLT,run:go({to:"campaign",id:c.id})}));
+  list("sm-campaigns").forEach(c=>items.push({label:String(c.name||"Campaign"),sub:window.OmniCampaigns?.stateOf?.(c.id)||"",words:"ad ads",group:"Campaigns",icon:CMD_BOLT,run:()=>{openSection("campaigns");window.OmniCampaigns?.openCampaign(c.id);}}));
   competitors.forEach(c=>items.push({label:c.name,sub:[c.handle,c.platform].filter(Boolean).join(", "),words:c.note,group:"Competitors",icon:avaChip(c.name),run:go({to:"competitor",id:c.id})}));
   PLATFORMS.forEach((p,i)=>items.push({label:p.name,sub:isPlaceholderHandle(p.user)?"Needs a handle":p.user,words:notes[i]||"",group:"Accounts",icon:platChip(basePlatform(p.name)),
     run:()=>{openAccountRow(i);openAccountPop(i);}}));
@@ -9400,6 +9400,9 @@ function notifItems(){
   publishFailed.forEach(q=>{const plat=basePlatform(q.platform),held=q.verification_required, /* held: nobody knows yet if it went out, so never call it "not published" */
       title=plat.replace(/ Profile$| \(.*$/,"")+(held?" post: check if it went out":" post was not published"),sub=cut(q.text,90);
     add(needs,{id:(held?"chk-":"pub-")+q.id,kind:"posts",plat,rank:0,t:0,title,sub,when:held?"The platform gave no clear answer":cut(q.detail,120)||"The server could not publish it",tag:held?"Check":"Failed",cls:held?"due":"bad",go:"publish",ref:q.post_id,remind:{at:0,title,body:sub}});});
+  /* Ads: a running ad without new numbers, or one whose last day has passed */
+  (window.OmniCampaigns?.reminders?.()||[]).forEach(a=>{const title=a.approve?"Approve the budget of "+a.name:a.ended?a.name+" has ended":"Add results for "+a.name,sub=a.approve?a.approve+". Nothing is spent before you say yes.":a.ended?"The last day has passed. Add the last numbers and mark it as finished.":"The ad is running and has no numbers for "+plural(a.days,"day","days")+".";
+    add(needs,{id:"ad-"+a.id+"-"+(a.approve?"approve":a.ended?"ended":"quiet-"+a.since),key:"ad-"+a.id,kind:"followups",icon:a.name,rank:3,t:0,title,sub,when:"Ads & Campaigns",tag:a.approve?"Approval":a.ended?"Ended":"Results",cls:"due",go:"campaigns",ref:a.id,view:a.approve?"check":"results",remind:{at:nine,title,body:sub}});});
   if(typeof shareNewsCount!=="undefined"&&shareNewsCount)add(needs,{id:"share-"+today+"-"+shareNewsCount,kind:"posts",icon:"Client",rank:3,t:now,title:plural(shareNewsCount,"new client reply","new client replies"),
     sub:"On the posts you shared for approval",when:"",tag:"Reply",cls:"info",go:"share"});
   /* Same rule as the note in Settings: as old as Settings, Backup allows, or never. A browser that holds only starter data needs no backup. */
@@ -9486,6 +9489,7 @@ function openNotif(n){
     contacts(){openSection("contacts");window.OmniContacts?.openContact(n.ref);},
     account(){const [plat,handle]=n.ref.split("|"),i=PLATFORMS.findIndex(p=>basePlatform(p.name)===plat&&normHandle(p.user)===normHandle(handle));
       openSection(i<0?"connect":"accounts");if(i>=0)openAccountPop(i);},
+    campaigns(){openSection("campaigns");window.OmniCampaigns?.openCampaign(n.ref,n.view)||gone();},
     backup(){openSection("settings/backup");showFound(document.getElementById("backup-anchor"));},
     whatsapp(){openSection("whatsapp");window.OmniWhatsAppHub?.show("chats");let tries=0;
       const open=()=>{if(window.OmniWhatsAppInbox?.openThread?.(n.ref,n.draft||""))return;

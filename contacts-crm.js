@@ -1636,6 +1636,8 @@
       sources.forEach(s => { if (norm(s.split("›")[0]) === norm(funnel.name)) used.add(s); });
       rows.push([funnel.kind === "site" ? "Site" : "Funnel", funnel.name, `<button type="button" class="plain" id="crm-open-funnel" data-funnel="${escH(funnel.id)}">Open funnel</button>`]);
     }
+    const ads = window.OmniCampaigns, campaign = c.utmCampaign && ads?.byTag?.(c.utmCampaign);
+    if (campaign) rows.push(["Ad campaign", ads.nameOf(campaign), `<button type="button" class="plain" data-crm-campaign="${escH(campaign)}">Open campaign</button>`]);
     for (const s of sources) if (!used.has(s)) rows.push([s, "", ""]);
     return rows;
   }
@@ -2108,6 +2110,8 @@
       if (at("#crm-open-funnel")) return void window.OmniSites?.openProject?.(at("#crm-open-funnel").dataset.funnel);
       const c = get(selectedId);
       if (!c) return;
+      const ad = at("[data-crm-campaign]");
+      if (ad) { window.OmniCampaigns.openCampaign(ad.dataset.crmCampaign, "results"); return; }
       const chat = at("[data-crm-chat]"), thread = at("[data-crm-thread]"), brand = at("[data-crm-brand]"), fresh = at("[data-crm-newchat]");
       if (fresh) {
         const c = contacts.find(x => String(x.id) === fresh.dataset.crmNewchat);

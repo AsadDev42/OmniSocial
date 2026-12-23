@@ -288,7 +288,6 @@ dialog.acc-pop .acc-pick .acc-badge{inset:auto}
 #crm-data-tools>.row .desc{padding:4px 12px 8px}
 
 /* Campaign rows: the numbers stand in the same columns on every row */
-@media(min-width:1240px){#s-campaigns .camp-row{grid-template-columns:minmax(0,1fr) 148px 264px minmax(192px,auto)}}
 
 
 /* Between a tablet and a wide screen: nothing left alone on a second row, no number in two lines */
