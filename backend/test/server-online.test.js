@@ -82,6 +82,7 @@ test('the image and the Render file keep the database and the uploads on the dis
   assert.match(docker, /DATABASE_PATH=\/data\//);
   assert.match(docker, /MEDIA_STORAGE_DIR=\/data\/media/);
   assert.match(docker, /CMD \["node", "backend\/src\/start-container\.js"\]/);
+  assert.doesNotMatch(docker, /^VOLUME/m); // Railway refuses to build with it
   const render = read('render.yaml');
   assert.match(render, /mountPath: \/data\n/);
   assert.match(render, /healthCheckPath: \/health\n/);
