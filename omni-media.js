@@ -454,8 +454,8 @@
     const group = document.querySelector('.libgroup[data-libgroup="media"]'), tab = document.querySelector('[data-libtab="media"]'); if (!group) return;
     if (tab) tab.textContent = "Media";
     const box = document.createElement("div"); box.id = "om-lib"; box.className = "om-lib";
-    box.innerHTML = `<h2 class="sectitle">Photos and videos</h2><p class="sub mb3" id="om-lib-sub"></p>
-      <div class="om-bar om-libbar"><label class="filepick om-add"><input id="om-lib-file" type="file" accept="image/*,video/*" multiple aria-label="Add photos or videos to the library"><span class="filepick-btn">Add photo or video</span></label><span class="om-tip" id="om-lib-tip"></span></div>
+    box.innerHTML = `<div class="lib-head"><div><h2 class="sectitle">Photos and videos</h2><p class="sub" id="om-lib-sub"></p></div>
+      <div class="om-bar om-libbar lib-tool"><span class="om-tip" id="om-lib-tip"></span><label class="filepick om-add"><input id="om-lib-file" type="file" accept="image/*,video/*" multiple aria-label="Add photos or videos to the library"><span class="filepick-btn">Add photo or video</span></label></div></div>
       <div class="om-grid" id="om-lib-grid"></div>`;
     group.prepend(box);
     $("om-lib-file").addEventListener("change", async e => { const files = [...e.target.files]; e.target.value = ""; if (!files.length) return; $("om-lib-tip").textContent = "Adding " + plus(files.length, "file", "files"); await addFiles(files, "library"); paintLibrary(); });
@@ -465,9 +465,9 @@
     libQuery = q; const grid = $("om-lib-grid"); if (!grid) return 0;
     const rows = libraryRows(q);
     grid.innerHTML = rows.length ? rows.slice(0, 200).map(r => { const n = r.f.id ? useCount(r.f.id) : 0;
-      return `<div class="om-card item"><button type="button" class="om-box" data-om="libview" data-om-k="${esc(r.key)}" aria-label="Open ${esc(r.f.name)}">${rowThumb(r)}</button>
-        <div class="om-name" title="${esc(r.f.name)}">${esc(r.f.name)}</div><div class="om-meta">${[r.f.size ? size(r.f.size) : "", n ? "in " + plus(n, "post", "posts") : ""].filter(Boolean).join(", ") || (r.f.kind === "video" ? "Video" : "Picture")}</div>
-        <div class="acts"><button type="button" class="ghost small" data-om="libuse" data-om-k="${esc(r.key)}">Use in a post</button>${kebabMenu("More actions for " + r.f.name, (r.saved ? [["Rename", "omLibrary", `["rename","${escArg(r.key)}"]`]] : [["Save to library", "omLibrary", `["keep","${escArg(r.key)}"]`]]).concat([["Download", "omLibrary", `["down","${escArg(r.key)}"]`]], r.saved ? [["Delete", "omLibrary", `["del","${escArg(r.key)}"]`, true]] : []))}</div></div>`; }).join("")
+      return `<div class="om-card v-tile"><div class="v-pic"><button type="button" class="om-box" data-om="libview" data-om-k="${esc(r.key)}" aria-label="Open ${esc(r.f.name)}">${rowThumb(r)}</button><button type="button" class="ghost small om-use" data-om="libuse" data-om-k="${esc(r.key)}">Use in a post</button></div>
+        <div class="om-cap"><div><div class="om-name" title="${esc(r.f.name)}">${esc(r.f.name)}</div><div class="om-meta">${[r.f.size ? size(r.f.size) : "", n ? "in " + plus(n, "post", "posts") : ""].filter(Boolean).join(", ") || (r.f.kind === "video" ? "Video" : "Picture")}</div></div>
+        <div class="acts">${kebabMenu("More actions for " + r.f.name, (r.saved ? [["Rename", "omLibrary", `["rename","${escArg(r.key)}"]`]] : [["Save to library", "omLibrary", `["keep","${escArg(r.key)}"]`]]).concat([["Download", "omLibrary", `["down","${escArg(r.key)}"]`]], r.saved ? [["Delete", "omLibrary", `["del","${escArg(r.key)}"]`, true]] : []))}</div></div></div>`; }).join("")
       + (rows.length > 200 ? `<div class="empty">Showing the first 200 of ${rows.length} files. Search to find the rest.</div>` : "")
       : q ? '<div class="empty"><b>No files match that search.</b></div>' : '<div class="empty"><b>No photos or videos yet.</b> Add the files you use often, such as a logo or a cover, and pick them in Write a post.</div>';
     $("om-lib-sub").textContent = "Files you use again. They are saved in this browser on this device.";
@@ -769,6 +769,7 @@
       const files = clean(p.files); if (/^data:/.test(p.media || "")) setTimeout(migrate, 0); if (!files.length) return "";
       return `<div class="om-thumbs">${files.slice(0, 4).map((f, i) => `<button type="button" class="om-box" data-om-post="${+p.id}" data-om-i="${i}" aria-label="Open ${word(f)} ${i + 1} of ${files.length}: ${esc(f.name)}">${thumbHTML(f)}${i === 3 && files.length > 4 ? `<span class="om-more">+${files.length - 4}</span>` : ""}</button>`).join("")}</div>`;
     },
+    tile(p) { const files = clean(p.files); return files.length ? thumbHTML(files[0]) : ""; },
     menu(p) { const files = clean(p.files); return files.length ? [["Open " + nouns(files), "om-view"], ["Download " + nouns(files), "om-download"]] : []; }
   });
 

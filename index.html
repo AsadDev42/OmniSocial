@@ -544,13 +544,13 @@
   </section>
 
   <section id="s-library" class="section">
-    <h2 class="pagetitle">Library</h2><p class="sub">Links, hashtags, captions and prompts, ready to use again.</p>
+    <h2 class="pagetitle">Library</h2><p class="sub">Pictures, captions, hashtags and links, ready to use again.</p>
     <div class="libtabs" role="group" aria-label="Library sections">
-      <button type="button" class="chipbtn" data-libtab="bio" aria-pressed="true">Link in bio</button>
-      <button type="button" class="chipbtn" data-libtab="sets" aria-pressed="false">Hashtags</button>
+      <button type="button" class="chipbtn" data-libtab="media" aria-pressed="true">Media</button>
       <button type="button" class="chipbtn" data-libtab="captions" aria-pressed="false">Captions &amp; hooks</button>
+      <button type="button" class="chipbtn" data-libtab="sets" aria-pressed="false">Hashtags</button>
       <button type="button" class="chipbtn" data-libtab="prompts" aria-pressed="false">AI prompts</button>
-      <button type="button" class="chipbtn" data-libtab="media" aria-pressed="false">Media links</button>
+      <button type="button" class="chipbtn" data-libtab="bio" aria-pressed="false">Link in bio</button>
       <button type="button" class="chipbtn" data-libtab="csv" aria-pressed="false">Import &amp; export</button>
     </div>
     <div class="toolbar"><input id="lib-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search the whole library" placeholder="Search the whole library" data-act="debouncedRender" data-ev="input" data-args='["renderLibrary"]'><span class="resultcount" id="lib-count" role="status"></span></div>
@@ -569,10 +569,11 @@
     </div>
     <p class="hintline lib-tool" id="bio-check" role="status" hidden></p>
     <div class="lib-acts lib-tool">
-      <button type="button" class="ghost" data-act="pickBioSite" data-ev="click">Choose from Sites &amp; Funnels</button>
-      <button type="button" class="ghost" id="copy-bio-btn" data-act="copyBio" data-ev="click">Copy full list</button>
+      <button type="button" class="ghost v-quiet" data-act="pickBioSite" data-ev="click">Choose from Sites &amp; Funnels</button>
+      <button type="button" class="ghost v-quiet" id="copy-bio-btn" data-act="copyBio" data-ev="click">Copy full list</button>
     </div>
-    <div class="list" id="bio-list"></div>
+    <div class="list v-rows" id="bio-list"></div>
+    <div class="lib-tool" id="bio-setup"></div>
     </div>
     <div class="lib-page lib-tool" id="bio-page"></div>
     </div>
@@ -587,7 +588,7 @@
       <input id="media-url" type="url" autocomplete="off" aria-label="Media link" placeholder="https://..." class="flex2">
       <button type="button" class="ghost" data-act="addMediaLink" data-ev="click">Add</button>
     </div>
-    <div class="list" id="media-list"></div>
+    <div class="list v-rows" id="media-list"></div>
     </div>
     <div class="libgroup" data-libgroup="csv">
     <h2 class="sectitle">Import and export</h2>

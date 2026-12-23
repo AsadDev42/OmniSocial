@@ -636,7 +636,11 @@ Tumblr:'<path fill="currentColor" d="M14.6 21.5c-3.4 0-5.1-1.7-5.1-4.9v-5.4H6.8V
 const platIconKey=name=>{const n=String(name||"");for(const k of Object.keys(PLAT_ICONS))if(n.startsWith(k)||n.includes(k))return k;return "";};
 const platIcon=(name,cls)=>{const k=platIconKey(name);if(!k)return "";return `<svg class="plat-ico ${cls||""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-dyn="color:${esc(platColor(name))}">${PLAT_ICONS[k]}</svg>`;};
 const platChip=name=>`<span class="sup sup-plat" aria-hidden="true">${platIcon(name)||esc(String(name||"").slice(0,1)||"O")}</span>`;
-const avaChip=name=>{const t=String(name||"?").replace(/^@/,"").trim();const ini=(t.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase();return `<span class="sup sup-ava" aria-hidden="true">${esc(ini)}</span>`;};
+const avaChip=name=>{const t=String(name||"?").replace(/^@/,"").trim();const ini=(t.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase();return `<span class="sup sup-ava" data-tint="${nameTint(t)}" aria-hidden="true">${esc(ini)}</span>`;};
+/* One of six quiet colours, always the same one for the same name. */
+const nameTint=name=>{let h=0;for(const c of String(name||"").toLowerCase())h=(h*31+c.codePointAt(0))>>>0;return h%6+1;};
+/* A face with the platform it came from in the corner. size: "s" 32, "" 40, "l" 64. */
+const faceChip=(name,platform,size)=>`<span class="v-ava ${size||""}">${avaChip(name)}${platform?platChip(platform):""}</span>`;
 const ringChip=(done,total,label)=>{const pct=total>0?Math.max(0,Math.min(100,Math.round(done/total*100))):0;const c=2*Math.PI*9;return `<span class="sup sup-ring" role="img" aria-label="${esc(label)}: ${done} of ${total}"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--color-border)" stroke-width="3"/><circle cx="13" cy="13" r="9" fill="none" stroke="var(--color-accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-pct/100)).toFixed(1)}" transform="rotate(-90 13 13)"/></svg><b>${pct}%</b></span>`;};
 const barsChip=(vals,label)=>{const v=(vals||[]).filter(n=>isFinite(n));if(!v.length)return "";const mx=Math.max.apply(null,v.concat([1]));return `<span class="sup sup-bars" role="img" aria-label="${esc(label)}">${v.map(n=>`<i data-dyn="height:${Math.max(18,Math.round(n/mx*100))}%"></i>`).join("")}</span>`;};
 const safeUrl=u=>{try{let raw=String(u||"").trim();const md40=/^\[[^\]]*\]\(([^\s)]+)\)$/.exec(raw)||/^<([^\s>]+)>$/.exec(raw)||/^["']([^\s"']+)["']$/.exec(raw);if(md40)raw=md40[1]; /* Cycle 40 (964) */const bare=raw.startsWith("//")?"https:"+raw:(! /^[A-Za-z][A-Za-z0-9+.-]*:(?!\d+(?:[/?#]|$))/.test(raw)&&/^(?:[A-Za-z0-9-]+\.)+(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]{2,})(?::\d+)?(?:[/?#].*)?$/.test(raw)?"https://"+raw:raw);const x=new URL(bare);return((x.protocol==="http:"||x.protocol==="https:")&&!x.username&&!x.password&&!raw.includes("\\"))?x.href:""}catch(e){return""}}; /* Cycle 38 (923) + Cycle 39 (942): //example.com/x, example.com:8080/x */ /* Cycle 12 (333): password wala link nahi chalta */
@@ -6299,7 +6303,7 @@ async function addStat(){
 }
 /* ---------- Library: link in bio ----------
    Links are in sm-bio ({name,url,sort,hidden?}). The title, text and colours of the bio page are in sm-prefs.bioPage. */
-let libTab="bio",libFolder="",libType="",bioOnline={key:"",state:"idle",page:null,error:""};
+let libTab="media",libFolder="",libType="",bioOnline={key:"",state:"idle",page:null,error:""};
 const libHits={};
 const libQuery=()=>searchFold((document.getElementById("lib-search")?.value||"").trim());
 const bioKey=u=>{try{const x=new URL(safeBioUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeBioUrl(u);}};
@@ -6329,6 +6333,13 @@ function bioUrlCheck(raw,skip=-1){
 function paintLibNote(id,text,tone){const el=document.getElementById(id);if(!el)return;
   el.textContent=text||"";el.classList.toggle("over",tone==="bad");el.classList.toggle("warn",tone==="warn");el.hidden=!text;}
 function checkBioInput(value){const c=bioUrlCheck(value);paintLibNote("bio-check",c.msg,c.ok?(c.warn?"warn":""):"bad");}
+/* A small mark for a link: the platform it opens, otherwise the first letter of its address. */
+function bioMark(link){
+  const url=safeBioUrl(link),host=bioHost(url),low=url.toLowerCase();
+  const plat=/^https:\/\/(wa\.me|api\.whatsapp)/.test(low)?"WhatsApp":/youtu\.be/.test(low)?"YouTube":/t\.me\//.test(low)?"Telegram":/^https:\/\/(www\.)?(x|twitter)\.com/.test(low)?"X (Twitter)"
+    :Object.keys(PLAT_ICONS).find(k=>k.length>1&&k!=="Google"&&host.toLowerCase().includes(k.toLowerCase()+"."));
+  return `<span class="v-thumb s lib-mark" aria-hidden="true"${plat?"":` data-tint="${nameTint(host)}"`}>${plat?platIcon(plat):esc((/^mailto:/.test(low)?"@":/^tel:/.test(low)?"#":host.slice(0,1)||"?").toUpperCase())}</span>`;
+}
 function renderBio(){
   const el=document.getElementById("bio-list");if(!el)return;
   const q=libQuery(),rows=bio.map((b,i)=>({b,i})).filter(({b})=>!q||searchFold(b.name+" "+b.url).includes(q));
@@ -6336,7 +6347,7 @@ function renderBio(){
   el.innerHTML=(rows.length?rows.slice(0,200).map(({b,i})=>{ /* Cycle 34 (853) */
     const url=safeBioUrl(b.url),web=/^https?:/.test(url),target=web?' target="_blank" rel="noopener noreferrer"':"";
     return `<div class="item lib-link${b.hidden?" is-off":""}" data-bio="${i}">${!q&&bio.length>1?`<button type="button" class="draghandle lib-drag" aria-label="Move ${esc(b.name)}. Drag it, or press the up and down arrow keys." title="Drag to change the order">⠿</button>`:""}
-    <div class="main"><div class="title" dir="auto">${esc(b.name)}${b.hidden?' <span class="mod-badge">Hidden</span>':""}</div>
+    ${bioMark(b.url)}<div class="main"><div class="title" dir="auto">${esc(b.name)}${b.hidden?' <span class="mod-badge">Hidden</span>':""}</div>
     <div class="desc">${url?`<a href="${esc(url)}"${target}>${esc(b.url)}</a>`:esc(b.url)}</div></div>
     <div class="acts">${url?`<a class="ghost" href="${esc(url)}"${target} aria-label="Open ${esc(b.name)}">Open</a>`:""}
     <button type="button" class="ghost" data-act="editBio" data-ev="click" data-args='[${i}]' aria-label="Edit ${esc(b.name)}">Edit</button>
@@ -6552,16 +6563,17 @@ ${bioPageBody()}
   toast("Page saved to your downloads as link-in-bio.html, with "+plural(n,"link","links"));
 }
 function renderBioPage(){
-  const box=document.getElementById("bio-page");if(!box)return;
-  if(!box.firstElementChild)box.innerHTML=`<h3 class="lib-sub">Your bio page</h3>
-    <p class="hintline">One page with the links from your list. What you see below is what visitors get.</p>
-    <label class="flabel" for="bio-page-title">Page title</label><input id="bio-page-title" autocomplete="off" dir="auto" maxlength="80" data-act="saveBioPage" data-ev="input" data-args='["title","$value"]'>
-    <label class="flabel" for="bio-page-about">A short line about you (optional)</label><textarea id="bio-page-about" rows="2" dir="auto" maxlength="200" placeholder="What you do and who it is for" data-act="saveBioPage" data-ev="input" data-args='["about","$value"]'></textarea>
-    <div class="seg" role="group" aria-label="Page colours">${["light","dark"].map(t=>`<button type="button" class="chipbtn" data-bio-theme="${t}" data-act="saveBioPage" data-ev="click" data-args='["theme","${t}"]'>${t==="light"?"Light":"Dark"} page</button>`).join("")}</div>
-    <div class="lib-phone" id="bio-preview" role="region" aria-label="Preview of your bio page" tabindex="0"></div>
-    <button type="button" class="btn" data-act="downloadBioPage" data-ev="click">Download the page</button>
-    <p class="hintline">You get one file, link-in-bio.html. Upload it to any web hosting, then put its address in your Instagram or TikTok profile.</p>
+  const box=document.getElementById("bio-page"),setup=document.getElementById("bio-setup");if(!box||!setup)return;
+  if(!setup.firstElementChild)setup.innerHTML=`<h3 class="sectitle">Your bio page</h3>
+    <div class="v-form"><div><label class="flabel" for="bio-page-title">Page title</label><input id="bio-page-title" autocomplete="off" dir="auto" maxlength="80" data-act="saveBioPage" data-ev="input" data-args='["title","$value"]'></div>
+    <div><label class="flabel" for="bio-page-about">A short line about you (optional)</label><textarea id="bio-page-about" rows="2" dir="auto" maxlength="200" placeholder="What you do and who it is for" data-act="saveBioPage" data-ev="input" data-args='["about","$value"]'></textarea></div></div>
+    <h3 class="sectitle">Put it in your profile</h3>
+    <p class="sub">Download the page as one file, link-in-bio.html. Upload it to any web hosting, then put its address in your Instagram or TikTok profile.</p>
+    <button type="button" class="ghost" data-act="downloadBioPage" data-ev="click">Download the page</button>
     <div class="lib-online" id="bio-online"></div>`;
+  if(!box.firstElementChild)box.innerHTML=`<div class="lib-page-head"><h3 class="lib-sub">What visitors see</h3>
+    <div class="seg" role="group" aria-label="Page colours">${["light","dark"].map(t=>`<button type="button" class="chipbtn" data-bio-theme="${t}" data-act="saveBioPage" data-ev="click" data-args='["theme","${t}"]'>${t==="light"?"Light":"Dark"}</button>`).join("")}</div></div>
+    <div class="lib-phone" id="bio-preview" role="region" aria-label="Preview of your bio page" tabindex="0"></div>`;
   const p=bioPage(),t=document.getElementById("bio-page-title"),a=document.getElementById("bio-page-about");
   t.placeholder=bioTitle();if(document.activeElement!==t)t.value=p.title;if(document.activeElement!==a)a.value=p.about;
   box.querySelectorAll("[data-bio-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.bioTheme===p.theme)));
@@ -7115,14 +7127,14 @@ function delCustomItem(i){const removed=customItems[i];if(!removed)return;
 function libCard(x,ref){
   const own=typeof ref==="number",arg=JSON.stringify([ref]),type=libTypeOf(x),label=x.kind==="hashtag"||x.kind==="prompt"?"":LIB_TYPES[type].label,n=x.kind==="hashtag"?tagsIn(x.content).length:-1;
   const btn=(act,text,cls)=>`<button type="button" class="${cls}" data-act="${act}" data-ev="click" data-args='${arg}' aria-label="${esc(text+": "+x.name)}">${text}</button>`;
-  const use=btn("useLibItem","Use in a post","ghost"),copy=btn("copyLibItem","Copy","ghost"),prompt=x.kind==="prompt";
+  const use=btn("useLibItem","Use in a post","ghost"),copy=btn("copyLibItem","Copy",x.kind==="prompt"?"ghost":"ghost v-quiet"),prompt=x.kind==="prompt";
   return `<div class="item lib-card" data-lib="${ref}"><div class="lib-card-head"><div class="title" dir="auto">${esc(x.name)}</div>
     <div class="acts">${kebabMenu("More actions for "+x.name,own?[["Edit","editCustomItem",arg],[prompt?"Use in a post":"Copy",prompt?"useLibItem":"copyLibItem",arg],["Delete","delCustomItem",arg,true]]
       :[["Change it and save as mine","editBuiltinItem",JSON.stringify([x.kind,+String(ref).split(":")[1]])],[prompt?"Use in a post":"Copy",prompt?"useLibItem":"copyLibItem",arg]])}</div></div>
     ${label||x.folder?`<div class="lib-badges">${label?`<span class="mod-badge">${label}</span>`:""}${x.folder?`<span class="mod-badge accent" dir="auto">${esc(x.folder)}</span>`:""}</div>`:""}
     <div class="lib-text" dir="auto">${esc(charCount(x.content)>700?sliceChars(x.content,700)+"…":x.content)}</div>
     <div class="lib-card-foot">${n>=0?`<span class="lib-count${n>TAG_LIMITS.Instagram?" warn":""}">${n?tagCountText(n):"No hashtags in this text. Edit it to change what it is."}</span>`:""}
-    <div class="lib-acts">${prompt?copy:use}${own?btn("editCustomItem","Edit","ghost"):prompt?"":copy}</div></div></div>`;
+    <div class="lib-acts">${prompt?copy:use}${own?btn("editCustomItem","Edit","ghost v-quiet"):prompt?"":copy}</div></div></div>`;
 }
 function renderLibList(id,types,empty){
   const box=document.getElementById(id);if(!box)return 0;
@@ -7213,7 +7225,7 @@ function renderMediaLinks(q=libQuery()){
   }
   const rows=matches.slice(0,200);
   /* Cycle 34 (853): pehle 200 media link, kul ginati neeche hai */
-  el.innerHTML=(rows.length?rows.map(x=>`<div class="item"><div class="main"><div class="title">${esc(x.name)}</div>
+  el.innerHTML=(rows.length?rows.map(x=>`<div class="item">${bioMark(x.url)}<div class="main"><div class="title">${esc(x.name)}</div>
     <div class="desc"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></div></div>
     <div class="acts"><button type="button" class="ghost" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in composer</button>
     ${kebabMenu("More actions for "+x.name,[["Copy link","copyText","[\""+escArg(x.url)+"\",\"Media link copied\"]"]].concat(x.post?[]:[["Delete","delMediaLink","["+x.i+"]",true]]))}</div></div>`).join("")
@@ -7580,6 +7592,7 @@ function renderLibrary(){
   none.hidden=!q||found>0;
   none.innerHTML=none.hidden?"":`<b>Nothing found for "${esc(document.getElementById("lib-search").value.trim())}".</b> The search looks at names, texts, addresses and folders in every tab. Try a shorter word.<div class="lib-acts"><button type="button" class="ghost" data-act="clearLibSearch" data-ev="click">Clear the search</button></div>`;
   renderLibFilters(q);
+  window.moveLibInd?.(true);
 }
 function clearLibSearch(){const s=document.getElementById("lib-search");s.value="";renderLibrary();s.focus();}
 function showLibTab(tab){

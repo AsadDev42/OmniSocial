@@ -72,6 +72,11 @@
     filled: source => ["dm", "files"].some(k => { const v = source && source[k]; return Array.isArray(v) ? v.length : !!v; }),
     badges: post => each(p => p.badge ? p.badge(post) : "", "").join(""),
     media: post => each(p => p.media ? p.media(post) : "", "").join(""),
+    /* One small picture for a post: its first photo or video, otherwise its platform on a light tint. size: "s" 40, "" 56, "l" 72. */
+    tile(post, size) {
+      const pic = each(p => p.tile ? p.tile(post) : "", "").find(Boolean) || "", name = String(post.platform || "").split(",")[0].trim();
+      return `<span class="v-thumb ${size || ""}${pic ? "" : " no-pic"}" aria-hidden="true"${pic ? "" : ` data-dyn="--v-p:${esc(platColor(name))}"`}>${pic || platIcon(name)}</span>`;
+    },
     menu: post => each(p => p.menu ? p.menu(post) : [], []).flat()
   };
   document.addEventListener("click", e => {

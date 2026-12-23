@@ -449,14 +449,27 @@
     { id: "sig-cta", name: "Booking CTA", channel: "", body: "Want this for your brand? Send us a message and we will plan your first month.", createdAt: iso(200) },
     { id: "sig-follow", name: "Follow line", channel: "Instagram", body: "Follow @pixel_2tech for daily editing tips.", createdAt: iso(200) }
   ]);
-  var cover = function (c1, c2, t) {
-    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='" + c1 + "'/><stop offset='1' stop-color='" + c2 + "'/></linearGradient></defs><rect width='320' height='320' fill='url(#g)'/><text x='24' y='284' font-family='Arial' font-size='26' font-weight='700' fill='white'>" + t + "</text></svg>";
+  /* Flat sample covers: one colour, the words large, and one simple shape. Lines are split with "|". */
+  var cover = function (bg, ink, t, shape) {
+    var lines = t.split("|"), svg = "<svg xmlns='http://www.w3.org/2000/svg' width='640' height='640'><rect width='640' height='640' fill='" + bg + "'/>" + (shape || "") +
+      lines.map(function (line, i) { return "<text x='48' y='" + (592 - (lines.length - 1 - i) * 72) + "' font-family='Segoe UI,Arial,sans-serif' font-size='64' font-weight='700' fill='" + ink + "'>" + line + "</text>"; }).join("") + "</svg>";
     return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
   };
+  var art = {
+    play: "<circle cx='320' cy='224' r='104' fill='#fff'/><path d='M290 168l88 56-88 56z' fill='#3b1a78'/>",
+    bars: [150, 90, 210, 120, 250, 170, 110].map(function (h, i) { return "<rect x='" + (48 + i * 80) + "' y='" + (320 - h) + "' width='48' height='" + h + "' rx='12' fill='#0b3b3a'/>"; }).join(""),
+    lines: "<rect x='48' y='72' width='544' height='220' rx='24' fill='#fff'/><rect x='88' y='190' width='330' height='24' rx='12' fill='#7a2e0e'/><rect x='88' y='230' width='220' height='24' rx='12' fill='#eeb48c'/>",
+    cup: "<path d='M176 120h240v120a96 96 0 0 1-96 96h-48a96 96 0 0 1-96-96z' fill='#fff'/><path d='M416 152h28a48 48 0 0 1 0 96h-32' fill='none' stroke='#fff' stroke-width='26'/>",
+    swatch: ["#8a4b2a", "#c98455", "#e8b98d", "#f6dfc8"].map(function (c, i) { return "<rect x='" + (48 + i * 136) + "' y='72' width='136' height='240' fill='" + c + "'/>"; }).join(""),
+    split: "<rect x='48' y='72' width='264' height='240' fill='#8b93a7'/><rect x='328' y='72' width='264' height='240' fill='#f2b8a0'/>"
+  };
   seed("sm-media-library", [
-    { id: "media-cover-1", name: "Reel cover: wedding highlight", src: cover("#6d28d9", "#c084fc", "Wedding highlight"), kind: "image", mime: "image/svg+xml", width: 320, height: 320, savedAt: iso(48) },
-    { id: "media-cover-2", name: "Carousel cover: 5 slow-reel mistakes", src: cover("#0ea5e9", "#6366f1", "5 mistakes"), kind: "image", mime: "image/svg+xml", width: 320, height: 320, savedAt: iso(30) },
-    { id: "media-cover-3", name: "Thumbnail: caption breakdown", src: cover("#e11d48", "#f97316", "Caption breakdown"), kind: "image", mime: "image/svg+xml", width: 320, height: 320, savedAt: iso(12) }
+    { id: "media-cover-1", name: "Reel cover: wedding highlight", src: cover("#4c1d95", "#ffffff", "Wedding|highlight", art.play), kind: "image", mime: "image/svg+xml", width: 640, height: 640, savedAt: iso(48) },
+    { id: "media-cover-2", name: "Carousel cover: 5 slow-reel mistakes", src: cover("#bfe3df", "#0b3b3a", "5 slow reel|mistakes", art.bars), kind: "image", mime: "image/svg+xml", width: 640, height: 640, savedAt: iso(30) },
+    { id: "media-cover-3", name: "Thumbnail: caption breakdown", src: cover("#f7d3bb", "#7a2e0e", "Caption|breakdown", art.lines), kind: "image", mime: "image/svg+xml", width: 640, height: 640, savedAt: iso(12) },
+    { id: "media-cover-4", name: "Client story: Lahore cafe", src: cover("#1f5f4a", "#ffffff", "A cafe, twice|the reel views", art.cup), kind: "image", mime: "image/svg+xml", width: 640, height: 640, savedAt: iso(60) },
+    { id: "media-cover-5", name: "Colour grading: warm skin tones", src: cover("#fbf3ea", "#4a2512", "Warm skin|in three steps", art.swatch), kind: "image", mime: "image/svg+xml", width: 640, height: 640, savedAt: iso(80) },
+    { id: "media-cover-6", name: "Before and after: the grade", src: cover("#232733", "#ffffff", "Before|and after", art.split), kind: "image", mime: "image/svg+xml", width: 640, height: 640, savedAt: iso(96) }
   ]);
 
   try { ls.removeItem(OFF); } catch (e) {}

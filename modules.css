@@ -4134,3 +4134,414 @@ button.wa-word{cursor:pointer}
   #an-rest .an-post>.an-post-a:has(.res-step){grid-column:2/-1;grid-row:2;justify-content:flex-start}
   #an-rest .res-step{padding-inline-start:0}
 }
+/* ---------- Visual: shared look ----------
+   Real content first: pictures, faces and page previews. One sheet for a group, not a box for each row.
+   One main button on a page. Colour only where it says something. Today (#s-dashboard) and Analytics (#s-analytics) are left out and must stay as they are.
+   Existing classes need the prefix "body .section:not(#s-dashboard,#s-analytics)", because premium.css loads after this file. */
+:root{
+  --v-line:color-mix(in srgb,var(--color-border) 78%,transparent);
+  --v-hover:color-mix(in srgb,var(--color-accent) 5%,transparent);
+  --v-sel:color-mix(in srgb,var(--color-accent) 10%,transparent);
+  --v-ready:var(--color-info);--v-review:var(--color-accent);--v-draft:var(--color-warning);--v-posted:var(--color-success);--v-late:var(--color-danger);
+  --v-ease:cubic-bezier(.22,1,.36,1);
+  --v-ghost-ink:color-mix(in srgb,var(--color-accent) 24%,var(--color-border));
+  --v-ghost-rows:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 96'%3E%3Crect x='4' y='4' width='28' height='28' rx='8'/%3E%3Crect x='42' y='8' width='72' height='8' rx='4'/%3E%3Crect x='42' y='22' width='112' height='6' rx='3' opacity='.5'/%3E%3Cg opacity='.6'%3E%3Crect x='4' y='38' width='28' height='28' rx='8'/%3E%3Crect x='42' y='42' width='54' height='8' rx='4'/%3E%3Crect x='42' y='56' width='96' height='6' rx='3' opacity='.5'/%3E%3C/g%3E%3Cg opacity='.3'%3E%3Crect x='4' y='72' width='28' height='20' rx='8'/%3E%3Crect x='42' y='76' width='64' height='8' rx='4'/%3E%3C/g%3E%3C/svg%3E");
+  --v-ghost-chat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 96'%3E%3Ccircle cx='14' cy='22' r='10' opacity='.6'/%3E%3Crect x='32' y='6' width='84' height='32' rx='12'/%3E%3Crect x='62' y='46' width='94' height='24' rx='12' opacity='.5'/%3E%3Ccircle cx='14' cy='84' r='10' opacity='.3'/%3E%3Crect x='32' y='76' width='56' height='16' rx='8' opacity='.3'/%3E%3C/svg%3E");
+  --v-ghost-tiles:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 96'%3E%3Cpath fill-rule='evenodd' d='M12 8h40a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8V16a8 8 0 0 1 8-8Zm8 10a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM10 62h44L38 36 26 52l-6-6Z'/%3E%3Crect x='66' y='8' width='40' height='64' rx='8' opacity='.55'/%3E%3Crect x='112' y='8' width='40' height='64' rx='8' opacity='.28'/%3E%3Crect x='4' y='80' width='38' height='6' rx='3' opacity='.6'/%3E%3Crect x='66' y='80' width='26' height='6' rx='3' opacity='.35'/%3E%3C/svg%3E");
+  --v-ghost-people:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 96'%3E%3Cg opacity='.4'%3E%3Ccircle cx='36' cy='34' r='15'/%3E%3Cpath d='M8 80a28 28 0 0 1 56 0Z'/%3E%3Ccircle cx='124' cy='34' r='15'/%3E%3Cpath d='M96 80a28 28 0 0 1 56 0Z'/%3E%3C/g%3E%3Ccircle cx='80' cy='28' r='19'/%3E%3Cpath d='M44 88a36 36 0 0 1 72 0Z'/%3E%3C/svg%3E");
+  --v-ghost-chart:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 96'%3E%3Crect x='8' y='58' width='18' height='30' rx='5' opacity='.35'/%3E%3Crect x='34' y='46' width='18' height='42' rx='5' opacity='.5'/%3E%3Crect x='60' y='52' width='18' height='36' rx='5' opacity='.5'/%3E%3Crect x='86' y='32' width='18' height='56' rx='5' opacity='.7'/%3E%3Crect x='112' y='22' width='18' height='66' rx='5' opacity='.85'/%3E%3Crect x='138' y='8' width='18' height='80' rx='5'/%3E%3C/svg%3E");
+  --v-ghost-page:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 96'%3E%3Cpath fill-rule='evenodd' d='M58 2h44a9 9 0 0 1 9 9v74a9 9 0 0 1-9 9H58a9 9 0 0 1-9-9V11a9 9 0 0 1 9-9Zm1 5a5 5 0 0 0-5 5v72a5 5 0 0 0 5 5h42a5 5 0 0 0 5-5V12a5 5 0 0 0-5-5Z'/%3E%3Ccircle cx='80' cy='24' r='8'/%3E%3Crect x='66' y='37' width='28' height='4' rx='2' opacity='.5'/%3E%3Crect x='61' y='47' width='38' height='9' rx='4.5' opacity='.75'/%3E%3Crect x='61' y='60' width='38' height='9' rx='4.5' opacity='.5'/%3E%3Crect x='61' y='73' width='38' height='9' rx='4.5' opacity='.3'/%3E%3C/svg%3E");
+  --v-ghost-ad:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 96'%3E%3Crect x='30' y='4' width='100' height='54' rx='8' opacity='.45'/%3E%3Cpath d='M72 20v22l20-11Z'/%3E%3Crect x='30' y='66' width='52' height='8' rx='4'/%3E%3Crect x='30' y='80' width='38' height='6' rx='3' opacity='.5'/%3E%3Crect x='98' y='66' width='32' height='20' rx='7'/%3E%3C/svg%3E");
+}
+
+/* Sheet: one white surface for a group. Never a bordered box inside it. */
+.v-sheet{border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)}
+.v-pad{padding:20px}
+.v-soft{border-radius:14px;background:var(--color-surface-raised);padding:16px 20px}
+
+/* Rows: put v-rows on the list. Its .item cards become flat rows on one sheet, with a line between them. */
+body .section:not(#s-dashboard,#s-analytics) .v-rows{display:block;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)}
+body .section:not(#s-dashboard,#s-analytics) .v-rows:empty{display:none}
+body .section:not(#s-dashboard,#s-analytics) .v-rows>:is(.item,.v-row){position:relative;display:flex;align-items:center;gap:12px;min-height:64px;margin:0;padding:12px 16px;border:0;border-radius:0;background:none;box-shadow:none;transform:none}
+body .section:not(#s-dashboard,#s-analytics) .v-rows>:is(.item,.v-row)+:is(.item,.v-row)::after{content:"";position:absolute;inset:0 16px auto var(--v-inset,16px);height:1px;background:var(--v-line);pointer-events:none}
+body .section:not(#s-dashboard,#s-analytics) .v-rows>:first-child{border-start-start-radius:13px;border-start-end-radius:13px}
+body .section:not(#s-dashboard,#s-analytics) .v-rows>:last-child{border-end-start-radius:13px;border-end-end-radius:13px}
+body .section:not(#s-dashboard,#s-analytics) .v-rows>.empty{margin:0;border:0;background:none}
+@media(hover:hover){body .section:not(#s-dashboard,#s-analytics) .v-rows>:is(.item,.v-row):hover{background:var(--v-hover)}}
+/* A row that is being moved lifts off the sheet */
+body .section:not(#s-dashboard,#s-analytics) .v-rows>:is(.item,.v-row):is(.dragging,.is-dragging){z-index:5;border-radius:14px;background:var(--color-surface);box-shadow:var(--lift-menu)!important}
+body .section:not(#s-dashboard,#s-analytics) .v-rows:has(>:is(.dragging,.is-dragging))>*::after{display:none}
+.v-row-main{flex:1 1 auto;min-width:0;display:grid;gap:2px}
+.v-title{font-size:15px;line-height:22px;font-weight:600;color:var(--color-text);overflow-wrap:anywhere}
+.v-meta{font-size:13px;line-height:20px;color:var(--color-text-secondary);overflow-wrap:anywhere}
+.v-num{font-variant-numeric:tabular-nums;text-align:end}
+
+/* Quiet button: no line until the pointer or the keyboard is on it. For rows and toolbars. */
+body .section:not(#s-dashboard,#s-analytics) :is(.v-quiet,.v-rows .acts :is(.ghost,.icon-more)):not(.btn){border-color:transparent!important;background:transparent!important;color:var(--color-text-secondary);transition:background-color 140ms var(--v-ease),color 140ms var(--v-ease)}
+body .section:not(#s-dashboard,#s-analytics) :is(.v-quiet,.v-rows .acts :is(.ghost,.icon-more)):not(.btn):is(:hover,[aria-expanded="true"]){background:var(--color-surface-raised)!important;color:var(--color-text)}
+body .section:not(#s-dashboard,#s-analytics) .v-rows .acts :is(.ghost,.icon-more){min-height:36px;padding-inline:10px;border-radius:10px}
+body .section:not(#s-dashboard,#s-analytics) .v-rows .acts .icon-more{width:36px;padding:0}
+
+/* Page tabs: words with a line under the chosen one. Track (.seg) = another view of the same thing. Chips = filters. */
+.v-tabs{position:relative;display:flex;gap:24px;border-bottom:1px solid var(--color-border);overflow-x:auto;scrollbar-width:none}
+.v-tabs::-webkit-scrollbar{display:none}
+body .section:not(#s-dashboard,#s-analytics) .v-tabs>button{flex:none;min-height:44px;margin:0 0 -1px;padding:0 2px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--color-text-secondary);font-size:14px;font-weight:600}
+body .section:not(#s-dashboard,#s-analytics) .v-tabs>button:hover{color:var(--color-text)}
+body .section:not(#s-dashboard,#s-analytics) .v-tabs>button:is([aria-pressed="true"],[aria-selected="true"]){border-bottom-color:var(--color-accent);color:var(--color-text)!important}
+
+/* Numbers: one line of figures without boxes. The first one leads. */
+.v-stats{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 40px;margin:0}
+.v-stats>div{display:grid;gap:2px;min-width:0}
+.v-stats dt,.v-stat-l{font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+.v-stats dd,.v-stat-n{margin:0;font-size:22px;line-height:28px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--color-text)}
+.v-stats>div:first-child :is(dd,.v-stat-n){font-size:34px;line-height:40px}
+.v-stats dt{order:1}.v-stats dd{order:0}
+
+/* Status: a dot and a word. Always the same five colours. */
+.v-status{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:20px;font-weight:600;color:var(--color-text-secondary);white-space:nowrap}
+.v-status::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:var(--v-c,var(--color-text-secondary))}
+.v-status.ready{--v-c:var(--v-ready)}.v-status.review{--v-c:var(--v-review)}.v-status.draft{--v-c:var(--v-draft)}.v-status.posted{--v-c:var(--v-posted)}
+.v-status.late{--v-c:var(--v-late);color:var(--v-late)}
+body :is(#s-queue,#s-calendar,#s-composer,#s-team) .badge:is(.ready,.review,.draft,.posted){background:color-mix(in srgb,var(--v-c) 13%,var(--color-surface));color:var(--v-c)}
+body :is(#s-queue,#s-calendar,#s-composer,#s-team) .badge.ready{--v-c:var(--v-ready)}
+body :is(#s-queue,#s-calendar,#s-composer,#s-team) .badge.review{--v-c:var(--v-review)}
+body :is(#s-queue,#s-calendar,#s-composer,#s-team) .badge.draft{--v-c:var(--v-draft)}
+body :is(#s-queue,#s-calendar,#s-composer,#s-team) .badge.posted{--v-c:var(--v-posted)}
+
+/* Pictures. OmniPostParts.tile(post) draws the first photo of a post, or its platform on a light tint. */
+.v-thumb{--v-s:56px;position:relative;flex:none;display:grid;place-items:center;width:var(--v-s);height:var(--v-s);overflow:hidden;border-radius:10px;background:var(--color-surface-raised);color:var(--color-text-secondary)}
+.v-thumb.s{--v-s:40px;border-radius:8px}.v-thumb.l{--v-s:72px}
+.v-thumb :is(img,video,.om-th){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0}
+.v-thumb.no-pic{background:color-mix(in srgb,var(--v-p,var(--color-accent)) 12%,var(--color-surface))}
+.v-thumb.no-pic .plat-ico{width:24px;height:24px}.v-thumb.s.no-pic .plat-ico{width:20px;height:20px}
+:root[data-theme="dark"] .v-thumb .plat-ico{filter:brightness(1.5) saturate(.85)}
+.v-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:24px 16px}
+.v-tile{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start}
+.v-tile>.v-pic{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;overflow:hidden;border-radius:14px;background:var(--color-surface-raised)}
+.v-tile>.v-pic.tall{aspect-ratio:4/5}.v-tile>.v-pic.wide{aspect-ratio:16/9}
+.v-tile>.v-pic :is(img,video,.om-th){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* Faces: initials on a tint picked from the name (data-tint="1" to "6"), the platform in the corner. */
+.v-ava{position:relative;flex:none;display:inline-flex}
+body .section:not(#s-dashboard,#s-analytics) .sup-ava[data-tint]{border:0;border-radius:50%;background:var(--v-ab);color:var(--v-ai);font-weight:650}
+.v-ava>.sup-ava{width:40px;height:40px;font-size:14px}
+.v-ava.s>.sup-ava{width:32px;height:32px;font-size:12px}
+.v-ava.l>.sup-ava{width:64px;height:64px;font-size:20px}
+.v-ava>.sup-plat{position:absolute;inset:auto -4px -4px auto;width:20px;height:20px;border:2px solid var(--color-surface);border-radius:50%;background:var(--color-surface)}
+.v-ava>.sup-plat .plat-ico{width:12px;height:12px}
+[data-tint="1"]{--v-ab:#dbe7fb;--v-ai:#1e4a8c}[data-tint="2"]{--v-ab:#d8efe1;--v-ai:#1c5a3a}[data-tint="3"]{--v-ab:#f8e6c4;--v-ai:#6f4a06}
+[data-tint="4"]{--v-ab:#fbdde0;--v-ai:#8f2537}[data-tint="5"]{--v-ab:#e4dbfb;--v-ai:#4c2a9c}[data-tint="6"]{--v-ab:#d3eef0;--v-ai:#145a63}
+:root[data-theme="dark"] [data-tint="1"]{--v-ab:#23344f;--v-ai:#bcd4fb}:root[data-theme="dark"] [data-tint="2"]{--v-ab:#1f3b2d;--v-ai:#abdfc1}
+:root[data-theme="dark"] [data-tint="3"]{--v-ab:#43361b;--v-ai:#f0d190}:root[data-theme="dark"] [data-tint="4"]{--v-ab:#472631;--v-ai:#f6b8c2}
+:root[data-theme="dark"] [data-tint="5"]{--v-ab:#372b58;--v-ai:#d5c7fb}:root[data-theme="dark"] [data-tint="6"]{--v-ab:#1c3d42;--v-ai:#a4dde3}
+
+/* Tables: lines only, numbers on the right */
+.v-table{width:100%;border-collapse:collapse}
+.v-table th{height:40px;padding:0 12px;font-size:13px;font-weight:600;color:var(--color-text-secondary);text-align:start}
+.v-table td{height:56px;padding:8px 12px;border-top:1px solid var(--v-line);font-size:14px}
+.v-table :is(th,td).v-num{text-align:end}
+
+/* Two columns: content, and a panel that stays in view */
+.v-split{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:32px;align-items:start}
+.v-split>.v-side{position:sticky;top:88px;min-width:0}
+.v-form{display:grid;gap:16px;max-width:560px}
+
+/* Empty: a quiet outline of what will be here, one sentence, one button. Notes without a <b> stay plain text. */
+body .section:not(#s-dashboard,#s-analytics) .empty:has(>b){padding:40px 24px;text-align:center;border-style:solid;border-color:var(--v-line);color:var(--color-text-secondary);font-size:14px;line-height:22px;text-wrap:balance}
+body .section:not(#s-dashboard,#s-analytics) .empty:has(>b)::before{width:160px;height:96px;margin:0 auto 20px;border-radius:0;background:var(--v-ghost-ink);-webkit-mask:var(--v-ghost,var(--v-ghost-rows)) center/contain no-repeat;mask:var(--v-ghost,var(--v-ghost-rows)) center/contain no-repeat}
+body .section:not(#s-dashboard,#s-analytics) :is(.panel,.v-sheet,.mod-card,.wt-card,.inbox-list-pane,.wa-inbox-grid,.ff-follow) .empty{border:0;background:none}
+body .section:not(#s-dashboard,#s-analytics) .empty>b{font-size:17px;line-height:24px;font-weight:650;color:var(--color-text);margin-bottom:4px}
+body .section:not(#s-dashboard,#s-analytics) .empty:not(:has(>b))::before{display:none}
+#s-inbox,#s-comments,#s-whatsapp{--v-ghost:var(--v-ghost-chat)}
+#s-library [data-libgroup="media"],#s-composer{--v-ghost:var(--v-ghost-tiles)}
+#s-contacts,#s-team,#s-outreach{--v-ghost:var(--v-ghost-people)}
+#s-competitors{--v-ghost:var(--v-ghost-chart)}
+#s-sites,#s-library [data-libgroup="bio"]{--v-ghost:var(--v-ghost-page)}
+#s-campaigns{--v-ghost:var(--v-ghost-ad)}
+
+@media(max-width:1080px){.v-split{grid-template-columns:minmax(0,1fr)}.v-split>.v-side{position:static}}
+@media(max-width:760px){
+  body .section:not(#s-dashboard,#s-analytics) :is(.v-quiet,.v-rows .acts :is(.ghost,.btn,.icon-more)){min-height:44px}
+  body .section:not(#s-dashboard,#s-analytics) .v-rows .acts .icon-more{width:44px}
+  .v-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+  .v-stats{gap:12px 28px}
+  body .section:not(#s-dashboard,#s-analytics) .empty:has(>b){padding:32px 16px}
+}
+@media(prefers-reduced-motion:reduce){body .section:not(#s-dashboard,#s-analytics) :is(.v-quiet,.v-rows .acts :is(.ghost,.icon-more)){transition:none}}
+
+/* ---------- Visual: Messages (and the same shell on Comments) ----------
+   Three calm parts: who wrote, what they wrote, one box to answer in. */
+body :is(#s-inbox,#s-comments).active{gap:16px!important}
+body :is(#s-inbox,#s-comments) .inbox-pagehead{border-bottom:0;padding-bottom:0!important}
+body :is(#s-inbox,#s-comments) .inbox-pagehead .sub{max-width:none;font-size:14px;line-height:22px}
+/* The solid button of this page is the one that saves the answer, so these two are lighter. */
+body .section:is(#s-inbox,#s-comments) .inbox-head-actions .inbox-log-btn{background:var(--color-surface);border-color:var(--color-border-strong);color:var(--color-text)}
+body .section:is(#s-inbox,#s-comments) .inbox-head-actions .inbox-log-btn:hover{background:var(--color-surface-raised);filter:none}
+body .section:is(#s-inbox,#s-comments) .inbox-head-actions .ghost{border-color:transparent;background:none;color:var(--color-text-secondary)}
+body .section:is(#s-inbox,#s-comments) .inbox-head-actions .ghost:hover{background:var(--color-surface-raised);color:var(--color-text)}
+
+/* Platforms: a filter, not eight boxes */
+body :is(#s-inbox,#s-comments) .inbox-rail{gap:4px!important;padding:0 0 4px!important;scrollbar-width:none}
+body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip{min-height:36px;padding:4px 12px 4px 8px!important;gap:8px!important;border-color:transparent!important;border-radius:10px!important;background:none!important;color:var(--color-text-secondary)!important;font-weight:600!important}
+body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip:hover{background:var(--color-surface-raised)!important;color:var(--color-text)!important}
+body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip.on{background:var(--color-surface)!important;border-color:var(--color-border)!important;color:var(--color-text)!important}
+body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip.idle{opacity:1}
+body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-ico{width:20px;height:20px;border-radius:0}
+body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-ico .sup-plat{width:20px;height:20px;padding:0;border:0;background:none}
+body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-n{min-width:0;margin:0!important;padding:0;background:none!important;font-size:13px;font-weight:600;color:var(--color-text-secondary)!important}
+body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-n.new{color:var(--color-accent)!important}
+
+/* The list */
+body :is(#s-inbox,#s-comments) .inbox-workspace{border-radius:14px}
+body .section:is(#s-inbox,#s-comments) .inbox-list-pane{background:var(--color-surface);border-inline-end-color:var(--v-line)}
+body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar{gap:8px;padding:16px 16px 8px!important;border-bottom:0}
+body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar input[type="search"]{min-height:40px;border-color:transparent!important;background-color:var(--color-surface-raised);font-size:14px}
+body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar input[type="search"]:focus{border-color:var(--color-accent)!important;background-color:var(--color-surface)}
+body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar select{flex:0 1 auto;border-color:transparent;font-weight:600;color:var(--color-text-secondary)}
+body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar select:hover{background-color:var(--color-surface-raised)}
+body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar .ghost.small{margin-inline-start:auto;border-color:transparent;background:none;color:var(--color-text-secondary);font-size:13px}
+body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar .ghost.small:hover{background:var(--color-surface-raised);color:var(--color-text)}
+body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar .dm-filter[aria-pressed="true"]{background:var(--v-sel);color:var(--color-accent)}
+body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar .resultcount{margin:0;padding:0 4px;font-size:12px;line-height:16px}
+body :is(#inbox-list,#cm-list){gap:2px!important;padding:4px 8px 12px!important}
+body :is(#s-inbox,#s-comments) .inbox-item{grid-template-columns:40px minmax(0,1fr);gap:12px!important;padding:12px!important;margin:0!important;border:0!important;border-radius:12px!important}
+body :is(#s-inbox,#s-comments) :is(.inbox-item,.inbox-item.unread){background:none!important}
+body :is(#s-inbox,#s-comments) .inbox-item:hover{background:var(--v-hover)!important}
+body :is(#s-inbox,#s-comments) .inbox-item.active{background:var(--v-sel)!important}
+body :is(#s-inbox,#s-comments) .inbox-item:focus-visible{outline-offset:-2px}
+body .section:is(#s-inbox,#s-comments) .inbox-item-ava,body .section:is(#s-inbox,#s-comments) .inbox-item-ava .sup-ava{width:40px;height:40px;font-size:14px}
+body :is(#s-inbox,#s-comments) .inbox-item-plat-badge{right:-4px;bottom:-4px;border-width:2px;box-shadow:none}
+body :is(#s-inbox,#s-comments) .inbox-item-plat-badge .sup-plat{width:16px!important;height:16px!important;min-width:0!important;min-height:0!important;border:0;background:none}
+body :is(#s-inbox,#s-comments) .inbox-item-main{gap:0}
+body :is(#s-inbox,#s-comments) .inbox-item-sender b{font-size:15px;line-height:22px}
+body :is(#s-inbox,#s-comments) .inbox-item.unread .inbox-item-sender b{font-weight:650}
+body :is(#s-inbox,#s-comments) .inbox-item-when{font-size:12px;line-height:16px;font-weight:400}
+body :is(#s-inbox,#s-comments) .inbox-item-post{font-size:13px;line-height:20px;font-weight:400;color:var(--color-text-secondary)}
+body :is(#s-inbox,#s-comments) .inbox-item-text{font-size:14px;line-height:20px;color:var(--color-text-secondary)}
+body :is(#s-inbox,#s-comments) .inbox-item.unread .inbox-item-text{color:var(--color-text);font-weight:400}
+body :is(#s-inbox,#s-comments) .inbox-item-reply{font-size:13px;line-height:20px}
+body :is(#s-inbox,#s-comments) .inbox-item-reply b{font-weight:600;color:var(--color-text-secondary)}
+body :is(#s-inbox,#s-comments) .inbox-item-draft b{color:var(--v-draft)}
+body :is(#s-inbox,#s-comments) .inbox-item-meta{gap:8px;margin-top:4px}
+body :is(#s-inbox,#s-comments) .inbox-item-acct{font-size:12px;line-height:16px}
+body :is(#s-inbox,#s-comments) .inbox-item-react{padding:0;border:0;background:none}
+/* Unread, Replied and Done: a dot and a word. Done was red, as if something went wrong. */
+body .section:is(#s-inbox,#s-comments) :is(.inbox-item-meta,.chat-name) .badge{--v-c:var(--color-text-secondary);min-height:0;padding:0;border:0;background:none;color:var(--color-text-secondary);font-size:12px;line-height:16px;font-weight:600}
+body .section:is(#s-inbox,#s-comments) .chat-name .badge{font-size:13px;line-height:20px}
+body .section:is(#s-inbox,#s-comments) :is(.inbox-item-meta,.chat-name) .badge::before{background:var(--v-c)}
+body .section:is(#s-inbox,#s-comments) :is(.inbox-item-meta,.chat-name) .badge.ready{--v-c:var(--color-accent)}
+body .section:is(#s-inbox,#s-comments) :is(.inbox-item-meta,.chat-name) .badge.posted{--v-c:var(--v-posted)}
+
+body #s-comments .inbox-list-toolbar .dm-filter{order:1}
+body #s-comments .inbox-list-toolbar .resultcount{order:2;flex:1 1 55%}
+body #s-comments .inbox-list-toolbar [data-act="markAllSeen"]{order:3}
+
+/* The conversation */
+body :is(#s-inbox,#s-comments){--v-mine:color-mix(in srgb,var(--color-accent) 16%,var(--color-surface))}
+:root[data-theme="dark"] body :is(#s-inbox,#s-comments){--v-mine:#3a3058}
+body .section:is(#s-inbox,#s-comments) .inbox-detail-pane{background:var(--v-chat-bg,color-mix(in srgb,var(--color-surface-raised) 45%,var(--color-surface)))}
+body :is(#s-inbox,#s-comments) .chat-head{min-height:64px;padding:12px 20px!important;border-bottom-color:var(--v-line)}
+body :is(#s-inbox,#s-comments) .chat-id{gap:12px}
+body :is(#s-inbox,#s-comments) .chat-name h3{font-size:16px;line-height:24px;font-weight:650}
+body :is(#s-inbox,#s-comments) .chat-sub{margin-top:0;font-size:13px;line-height:20px}
+body :is(#s-inbox,#s-comments) .chat-account{font-size:13px!important}
+body .section:is(#s-inbox,#s-comments) .chat-head-acts :is(.chat-done,.chat-act-sub,.chat-act-contact,.chat-act-del){border-radius:10px;font-size:13px;font-weight:600}
+body .section:is(#s-inbox,#s-comments) .chat-head-acts :is(.chat-act-sub,.chat-act-contact,.chat-act-del){border-color:transparent!important;background:none!important}
+body .section:is(#s-inbox,#s-comments) .chat-head-acts :is(.chat-act-sub,.chat-act-contact):not(.saved){color:var(--color-text-secondary)}
+body .section:is(#s-inbox,#s-comments) .chat-head-acts :is(.chat-act-sub,.chat-act-contact,.chat-act-del):hover{background:var(--color-surface-raised)!important}
+body :is(#s-inbox,#s-comments) .chat .chat-context{padding:8px 20px!important;border-bottom-color:var(--v-line);background:var(--color-surface)!important}
+body :is(#s-inbox,#s-comments) .chat-context-k{font-size:13px;font-weight:400;color:var(--color-text-secondary)}
+body :is(#s-inbox,#s-comments) .chat-body{gap:16px!important;padding:24px 20px!important}
+body :is(#s-inbox,#s-comments) .bubble-group{max-width:min(560px,85%)}
+body :is(#s-inbox,#s-comments) .bubble{gap:4px;padding:12px 16px!important;border:0!important;line-height:22px}
+body :is(#s-inbox,#s-comments) .bubble.past{max-width:min(560px,85%)!important;opacity:1}
+body :is(#s-inbox,#s-comments) .bubble-group .bubble.past{max-width:100%!important}
+body :is(#s-inbox,#s-comments) .bubble.out{background:var(--v-mine)!important;color:var(--color-text)!important}
+body :is(#s-inbox,#s-comments) :is(.bubble,.bubble.out) .bubble-meta{font-size:12px;line-height:16px;color:var(--color-text-secondary)!important}
+body :is(#s-inbox,#s-comments) .bubble-react-pill{padding:0;border:0;background:none}
+body :is(#s-inbox,#s-comments) .chat-react{gap:2px;margin:0}
+body :is(#s-inbox,#s-comments) .chat-react-btn{min-width:32px;min-height:32px;padding:4px 8px;border-color:transparent;background:none;color:var(--color-text-secondary);font-size:13px;opacity:.75}
+body :is(#s-inbox,#s-comments) .chat-react-btn:is(:hover,:focus-visible,[aria-pressed="true"]){border-color:transparent;background:var(--v-sel);color:var(--color-text);opacity:1;transform:none}
+body :is(#s-inbox,#s-comments) .dm-card{padding:16px 20px;border-color:var(--color-border);border-radius:14px}
+
+/* Where messages are read from: closed, it is a line, not a box */
+body :is(#s-inbox,#s-comments) :is(.inbox-sources-dock,#comments-sources){grid-template-columns:minmax(0,1fr)}
+body .section:is(#s-inbox,#s-comments) :is(.inbox-sources-dock>details,#comments-sources>details,details.listening):not([open]){padding:0;border-color:transparent;background:none}
+body .section:is(#s-inbox,#s-comments) :is(.inbox-sources-dock>details,#comments-sources>details,details.listening):not([open])>summary{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:12px;font-weight:600;color:var(--color-text-secondary)}
+body .section:is(#s-inbox,#s-comments) :is(.inbox-sources-dock>details,#comments-sources>details,details.listening):not([open])>summary:hover{background:var(--color-surface-raised);color:var(--color-text)}
+
+/* One box to answer in: the text, and under it the ways to finish it. The line about pasting stands below the box. */
+body :is(#s-inbox,#s-comments) .chat-compose-wrap{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto;gap:0;padding:0 20px 12px;border-top:0;background:none}
+body :is(#s-inbox,#s-comments) .chat-compose-wrap::before{content:"";grid-area:3/1/6/-1;border:1px solid var(--color-border-strong);border-radius:14px;background:var(--color-surface);pointer-events:none;transition:border-color 140ms var(--v-ease)}
+body :is(#s-inbox,#s-comments) .chat-compose-wrap:has(textarea:focus)::before{border-color:var(--color-accent);box-shadow:0 0 0 1px var(--color-accent)}
+body :is(#s-inbox,#s-comments) .chat-editing{grid-area:1/1/2/-1;margin-bottom:8px}
+body :is(#s-inbox,#s-comments) .chat-quick-replies{grid-area:2/1/3/-1;gap:8px;padding:0 0 12px}
+body :is(#s-inbox,#s-comments) .chat-qr-chip{min-height:32px;padding:4px 12px;border-color:var(--color-border);background:var(--color-surface);font-size:13px;font-weight:400;color:var(--color-text)}
+body :is(#s-inbox,#s-comments) .chat-qr-chip.own{border-style:solid;font-weight:600}
+body :is(#s-inbox,#s-comments) .chat :is(.chat-compose,.chat-compose-foot){display:contents!important}
+body .section:is(#s-inbox,#s-comments) .chat .chat-compose textarea{grid-area:3/1/4/-1;position:relative;width:100%;min-height:64px!important;padding:12px 16px 4px!important;border:0!important;border-radius:14px!important;background:none!important;box-shadow:none!important;outline:0!important;line-height:22px}
+body .section:is(#s-inbox,#s-comments) .chat .chat-compose-foot :is(.ghost,.plain){grid-row:4;position:relative;min-height:40px;margin:8px 0;padding:0 12px;border-color:transparent;border-radius:10px;background:none;color:var(--color-text-secondary);font-size:13px;font-weight:600;white-space:nowrap}
+body .section:is(#s-inbox,#s-comments) .chat .chat-compose-foot .chat-ai-btn{grid-column:1;margin-inline-start:8px}
+body .section:is(#s-inbox,#s-comments) .chat .chat-compose-foot .chat-open-btn{grid-column:2}
+body .section:is(#s-inbox,#s-comments) .chat .chat-compose-foot .chat-dm-handoff{grid-column:3}
+body .section:is(#s-inbox,#s-comments) .chat .chat-compose-foot :is(.ghost,.plain):hover{background:var(--color-surface-raised);color:var(--color-text)}
+body :is(#s-inbox,#s-comments) .chat .chat-send-btn{grid-area:4/5/5/6;position:relative;min-height:40px!important;margin:8px;padding:0 16px!important;border-radius:10px!important;font-size:14px!important;font-weight:600!important}
+body :is(#s-inbox,#s-comments) .chat-state{grid-area:6/1/7/-1;margin-top:8px}
+body :is(#s-inbox,#s-comments) .chat .chat-compose-foot .hintline{grid-area:7/1/8/-1;margin-top:8px;text-align:start;font-size:12px;line-height:16px}
+
+/* Nothing here yet: one message for the page, not an empty list beside an empty conversation */
+body :is(#s-inbox,#s-comments) .chat-empty-state h3{margin:0;font-size:17px;line-height:24px;font-weight:650;color:var(--color-text)}
+body :is(#s-inbox,#s-comments) .chat-empty-state .sub{margin:0;font-size:14px;line-height:22px}
+body :is(#s-inbox,#s-comments) .chat-empty-ico svg{display:none}
+body :is(#s-inbox,#s-comments) .chat-empty-ico{width:160px;height:96px;margin:0 auto 20px;background:var(--v-ghost-ink);-webkit-mask:var(--v-ghost-chat) center/contain no-repeat;mask:var(--v-ghost-chat) center/contain no-repeat}
+body .section:is(#s-inbox,#s-comments) :is(#inbox-list,#cm-list)>.empty{margin:auto;padding:24px 16px;font-size:14px;line-height:22px}
+body :is(#s-inbox,#s-comments) .inbox-empty-acts{margin-top:20px}
+body .section:is(#s-inbox,#s-comments) .empty .inbox-empty-acts :is(.btn,.ghost){margin:0;min-height:44px}
+body :is(#s-inbox,#s-comments) .inbox-workspace:has(.empty .btn){grid-template-columns:minmax(0,1fr)!important;height:auto!important;min-height:400px!important}
+body :is(#s-inbox,#s-comments) .inbox-workspace:has(.empty .btn) :is(.inbox-detail-pane,.inbox-list-toolbar){display:none!important}
+body :is(#s-inbox,#s-comments) .inbox-workspace:has(.empty .btn) .inbox-list-pane{border:0}
+body :is(#s-inbox,#s-comments):has(.inbox-workspace .empty .btn)>.inbox-rail{display:none!important}
+
+@media(min-width:960px){
+  html:not(.phone-shell) body .section:is(#s-inbox,#s-comments) .inbox-workspace{grid-template-columns:360px minmax(0,1fr);height:clamp(560px,calc(100dvh - 236px),880px)}
+}
+@media(max-width:959px){
+  body .section:is(#s-inbox,#s-comments) .inbox-rail .inbox-chip{min-height:44px!important}
+  body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar{padding:12px 12px 4px!important}
+  body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar input[type="search"]{min-height:44px!important}
+  body .section:is(#s-inbox,#s-comments) .chat-head{padding:8px 12px!important}
+  body .section:is(#s-inbox,#s-comments) .chat .chat-context{padding:4px 12px!important}
+  body .section:is(#s-inbox,#s-comments) .chat-body{padding:16px 12px!important}
+  body .section:is(#s-inbox,#s-comments) .chat-compose-wrap{padding:0 12px 12px!important;gap:0!important}
+  body .section:is(#s-inbox,#s-comments) .chat-qr-chip{min-height:44px!important}
+  body .section:is(#s-inbox,#s-comments) .chat .chat-compose textarea{min-height:48px!important}
+  body .section:is(#s-inbox,#s-comments) .chat .chat-compose-foot :is(.ghost,.plain){min-height:44px!important;margin:0;padding-inline:10px}
+  body .section:is(#s-inbox,#s-comments) .chat .chat-compose-foot .chat-ai-btn{margin-inline-start:6px}
+  body .section:is(#s-inbox,#s-comments) .chat .chat-send-btn{grid-area:5/1/6/-1;min-height:44px!important;margin:4px 8px 8px}
+}
+@media(prefers-reduced-motion:reduce){body :is(#s-inbox,#s-comments) .chat-compose-wrap::before{transition:none}}
+
+/* ---------- Visual: Library ----------
+   The thing itself is large: the picture, the text, the phone page. Its name and buttons are small. */
+#s-library.active{display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
+#s-library>*{grid-column:1/-1;min-width:0}
+#s-library>.libtabs{grid-column:1;grid-row:3}
+#s-library>.toolbar{grid-column:2;grid-row:3}
+body #s-library>.libtabs{display:flex;flex-wrap:nowrap;gap:24px;height:52px;margin:24px 0 0;padding:0;border-bottom:1px solid var(--color-border);overflow-x:auto;scrollbar-width:none}
+body #s-library>.libtabs::-webkit-scrollbar{display:none}
+body .section:not(#s-dashboard)#s-library .libtabs>.chipbtn{flex:none;min-height:52px;padding:0 2px;border:0!important;border-radius:0;background:none!important;color:var(--color-text-secondary);font-size:14px;line-height:20px;box-shadow:none!important}
+body .section:not(#s-dashboard)#s-library .libtabs>.chipbtn:hover,body .section:not(#s-dashboard)#s-library .libtabs>.chipbtn[aria-pressed="true"]{color:var(--color-text)!important}
+body .section:not(#s-dashboard)#s-library .libtabs>.chipbtn:focus-visible{outline-offset:-4px;border-radius:10px}
+/* The sliding marker is now a line under the word */
+body .section:not(#s-dashboard)#s-library .libtabs .tab-ind{border:0;border-radius:0;background:none;box-shadow:inset 0 -2px var(--color-accent)}
+body #s-library>.toolbar{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;height:52px;margin:24px 0 0;padding:0 0 8px 24px;border:0;border-bottom:1px solid var(--color-border);border-radius:0;background:none}
+body #s-library>.toolbar input{flex:1 1 auto;min-width:0;min-height:40px;border-color:transparent;background-color:var(--color-surface-raised)}
+body #s-library>.toolbar input:focus{border-color:var(--color-accent);background-color:var(--color-surface)}
+#s-library #lib-count{flex:none;margin:0;font-size:13px;white-space:nowrap;color:var(--color-text-secondary)}
+#s-library #lib-count:empty{display:none}
+#s-library .libgroup{margin-block-start:24px}
+#s-library .lib-head{align-items:flex-start;margin-block-end:4px}
+body .section:not(#s-dashboard)#s-library .sectitle+.sub{margin-block:4px 0}
+body .section:not(#s-dashboard)#s-library .lib-main>.sub{margin-block:4px 16px}
+
+/* Media: a wall of pictures. "Use in a post" shows on the picture you point at, and always on a touch screen. */
+#s-library .om-lib{margin-bottom:48px}
+#s-library .om-libbar{display:flex;align-items:center;gap:16px;margin:0;padding:0;border:0}
+#s-library .om-libbar .om-tip{flex:none}
+#s-library .om-libbar .om-tip:empty{display:none}
+#s-library .om-libbar .om-add{margin:0}
+#s-library .om-libbar .filepick-btn{border-radius:12px;font-weight:600}
+#s-library .om-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:24px 16px;margin-top:20px}
+#s-library .om-card .v-pic{border-radius:14px}
+#s-library .om-card .om-box{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:14px;aspect-ratio:auto;background:none}
+#s-library .om-card .om-box :is(img,video){width:100%;height:100%;object-fit:cover;transition:transform 200ms var(--v-ease)}
+#s-library .om-card .om-box:focus-visible{outline-offset:-4px}
+body #s-library .om-card .om-use{position:absolute;inset:auto 12px 12px;min-height:40px;border:0!important;border-radius:10px;background:var(--color-surface)!important;color:var(--color-text);font-weight:600;transition:opacity 140ms var(--v-ease)}
+#s-library .om-cap{display:flex;align-items:flex-start;gap:8px}
+#s-library .om-cap>div:first-child{flex:1 1 auto;min-width:0}
+#s-library .om-cap .om-name{margin:0;font-size:14px;line-height:20px;font-weight:600;color:var(--color-text)}
+#s-library .om-cap .om-meta{min-height:0;margin:0;font-size:12px;line-height:16px;color:var(--color-text-secondary)}
+#s-library .om-card .acts{flex:none;margin:-4px -8px 0 0}
+body #s-library .om-card .icon-more{border-color:transparent;background:none}
+body #s-library .om-card .icon-more:is(:hover,[aria-expanded="true"]){background:var(--color-surface-raised)}
+@media(hover:hover){
+  #s-library .om-card .om-use{opacity:0}
+  #s-library .om-card:is(:hover,:focus-within) .om-use{opacity:1}
+  #s-library .om-card .v-pic:hover .om-box :is(img,video){transform:scale(1.03)}
+}
+#s-library [data-libgroup="media"]>.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:12px;max-width:760px;margin:16px 0}
+#s-library [data-libgroup="media"]>.row :is(input,button){width:auto;min-width:0;margin:0}
+
+/* The second empty list of the same tab is one line, not a second picture */
+body .section:not(#s-dashboard)#s-library #media-list>.empty{min-height:0;padding:20px;text-align:start}
+body .section:not(#s-dashboard)#s-library #media-list>.empty::before{display:none}
+
+/* Texts: the text is the card, its name stands small above it */
+#s-library :is(#tags,#prompts,#lib-captions){gap:16px}
+#s-library .lib-card{gap:8px;padding:20px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)}
+#s-library .lib-card .title{font-size:13px;line-height:20px;font-weight:600;color:var(--color-text-secondary)}
+#s-library .lib-text{font-size:15px;line-height:24px;color:var(--color-text)}
+#s-library .lib-badges .mod-badge:not(.accent){padding:0;border:0;background:none;color:var(--color-text-secondary);font-size:12px;line-height:16px;font-weight:400}
+#s-library .lib-card-foot{padding-block-start:12px}
+#s-library .lib-card-foot .lib-acts{gap:4px}
+body .section:not(#s-dashboard)#s-library .lib-card-foot :is(.ghost,.v-quiet){min-height:36px;padding:0 12px;border-radius:10px;font-size:13px}
+#s-library :is(#tags,#prompts,#lib-captions)>.lib-sub{margin-block:24px 0;font-size:17px;line-height:24px;font-weight:650}
+
+/* Link in bio: the phone is the picture of this tab, the list and the words serve it */
+#s-library .lib-bio{grid-template-columns:minmax(0,1fr) 320px;gap:48px}
+#s-library .lib-main>.lib-acts{gap:4px;margin:8px 0 16px -12px}
+body .section:not(#s-dashboard)#s-library #lib-open-sites-bio{border-color:transparent;background:none;box-shadow:none;color:var(--color-text-secondary)}
+body .section:not(#s-dashboard)#s-library #lib-open-sites-bio:hover{background:var(--color-surface-raised);color:var(--color-text)}
+#s-library #bio-list.v-rows{display:block}
+#s-library #bio-list.v-rows .lib-link{gap:12px;padding:12px 16px;--v-inset:96px}
+#s-library #bio-list .lib-link .acts{gap:0}
+#s-library #bio-list .lib-link .title{font-size:15px;line-height:22px;font-weight:600}
+#s-library #bio-list .lib-link .desc{margin:0;font-size:13px;line-height:20px}
+#s-library #bio-list .lib-link .desc a{color:var(--color-text-secondary);text-decoration:none}
+#s-library #bio-list .lib-link .desc a:hover{color:var(--color-accent);text-decoration:underline}
+#s-library .lib-drag{margin-inline:-8px -4px}
+.lib-mark{font-size:15px;font-weight:650}
+.lib-mark[data-tint]{background:var(--v-ab);color:var(--v-ai)}
+#bio-setup{display:grid;gap:12px;justify-items:start;margin-block-start:40px}
+#bio-setup .v-form{width:100%;margin-bottom:28px}
+#bio-setup .v-form :is(input,textarea){width:100%;box-sizing:border-box}
+#bio-setup .sub{margin:0;max-width:560px}
+#bio-setup .lib-online{width:100%;max-width:560px;margin-block-start:16px;padding-block-start:16px}
+#s-library .lib-page{position:sticky;top:88px;gap:16px;padding:0;border:0;background:none}
+.lib-page-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#s-library .lib-page .seg{margin:0}
+#s-library .lib-phone{box-sizing:border-box;width:304px;height:min(600px,calc(100dvh - 200px));min-height:420px;block-size:auto;margin-inline:auto;border:8px solid #17131f;border-radius:36px;background:var(--color-surface);scrollbar-width:none}
+#s-library .lib-phone::-webkit-scrollbar{display:none}
+:root[data-theme="dark"] #s-library .lib-phone{border-color:#3a3646}
+
+/* Import and export */
+body .section:not(#s-dashboard)#s-library [data-libgroup="csv"] .sectitle+.sub{margin-block:4px 16px}
+#s-library :is(.lib-csv-card,.lib-review){padding:20px}
+
+@media(max-width:1080px){
+  #s-library .lib-bio{grid-template-columns:minmax(0,1fr);gap:40px}
+  #s-library .lib-page{position:static;max-width:320px;width:100%;margin-inline:auto}
+}
+@media(max-width:900px){
+  #s-library>:is(.libtabs,.toolbar){grid-column:1/-1;grid-row:auto}
+  body #s-library>.toolbar{height:auto;margin-top:12px;padding:0;border:0}
+}
+@media(max-width:760px){
+  body #s-library>.libtabs{margin-inline:-16px;padding-inline:16px;height:48px;margin-top:12px}
+  body .section:not(#s-dashboard)#s-library .libtabs>.chipbtn{min-height:48px}
+  body #s-library>.toolbar input{min-height:44px}
+  #s-library .om-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+  #s-library .om-libbar{width:100%;flex-direction:column-reverse;align-items:stretch;gap:8px}
+  body #s-library .om-card .om-use{min-height:44px;inset:auto 8px 8px;padding:0 8px}
+  #s-library [data-libgroup="media"]>.row{grid-template-columns:minmax(0,1fr)}
+  body .section:not(#s-dashboard)#s-library .lib-card-foot :is(.ghost,.v-quiet){min-height:44px}
+  body .section:not(#s-dashboard)#s-library #media-list>.item{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 12px;align-items:start;padding-block-end:4px;--v-inset:68px}
+  #s-library #media-list>.item>.acts{grid-column:2;inline-size:auto;margin:0 0 0 -10px}
+  /* The address itself opens the link, so the row keeps only Edit and the menu */
+  #s-library #bio-list .lib-link{flex-wrap:nowrap}
+  #s-library #bio-list .lib-link .main{flex:1 1 auto}
+  #s-library #bio-list .lib-link .acts{inline-size:auto}
+  #s-library #bio-list .lib-link .acts a.ghost{display:none}
+  #s-library #bio-list .lib-link .desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(prefers-reduced-motion:reduce){#s-library .om-card :is(.om-box :is(img,video),.om-use){transition:none;transform:none!important}}
