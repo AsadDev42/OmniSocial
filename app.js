@@ -1181,7 +1181,7 @@ function postHTML(p,selectable,inQueue){
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (full caption in Edit or Copy)":effText;
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
   return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select ${esc(p.platform)} post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" role="button" tabindex="0" title="Drag to move" aria-label="Move ${esc(p.platform)} post. Use the up and down arrow keys" data-fkey="post-drag-${numId(p.id)}">⠿</span><div class="main">
-    <div class="meta">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${esc(p.date||"no date set")}${p.time?" "+esc(clockText(p.time)):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
+    <div class="meta">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${inQueue&&p.date?esc(whenText(p)):esc(p.date||"no date set")+(p.time?" "+esc(clockText(p.time)):"")}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${OmniPostParts.media(p)}${OmniPostParts.badges(p)}
     ${inQueue?(window.OmniTeamApproval?.note(p)||"")+(window.OmniDeliveryCheck?.note(p)||""):""}
@@ -1255,7 +1255,7 @@ function wallAt(ms,tz){
 function whenText(p){
   if(!p.date)return "no date";
   const t=todayInTz(p.timezone),d=p.date===t?"Today":p.date===addDaysISO(t,1)?"Tomorrow":
-    new Date(p.date+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"});
+    new Date(p.date+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:p.date.slice(0,4)===t.slice(0,4)?undefined:"numeric",timeZone:"UTC"});
   return d+(p.time?" "+clockText(p.time):"");}
 /* A time for one post between two others and never in the past: its own time of day first, then the best time and the queue times. */
 function freeTimeBetween(p,low,high,day){
@@ -3090,9 +3090,9 @@ function renderAccounts(){
   bar.hidden=!accDemoOn();
   bar.innerHTML=accDemoOn()?'<span><b>Demo view.</b> 10 platforms have a Demo label so you can see the page. They are not connected, nothing is saved, and it ends when you mark or connect an account.</span><button type="button" class="ghost small" data-act="toggleAccDemo" data-ev="click">Exit demo</button>':"";
   accTiles("acc-dash",[["Accounts",PLATFORMS.length,"across "+nPlat+(nPlat===1?" platform":" platforms")],
-    ["Marked as used",nMark,nMark?"your own note, not a connection":"open an account to mark it"],
+    ["Marked as used",nMark,nMark?"your own note":"mark it in its card"],
     accLive()?[nRe?"Need reconnecting":"Connected",nRe||nConn,nRe?"approve them again":"confirmed by the server"]:["Connected",0,"needs a server login"],
-    ["Need a handle",nHandle,nHandle?"open one and add the real handle":"all have a handle"]]);
+    ["Need a handle",nHandle,nHandle?"add the real handle":"all have a handle"]]);
   if(!PLATFORMS.length){document.getElementById("accounts").innerHTML=
     '<div class="empty"><b>No accounts yet.</b> Use Connect account to add the first one, then log its numbers in Analytics.</div>';
     renderNavCounts();return;}
