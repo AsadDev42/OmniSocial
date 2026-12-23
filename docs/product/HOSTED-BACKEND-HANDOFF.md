@@ -1,5 +1,7 @@
 # OmniSocial hosted backend handoff
 
+**Newer decision, 2026-12-24:** the owner asked to put the server online. The steps are in [SERVER-ONLINE.md](../SERVER-ONLINE.md).
+
 **Owner decision, 2026-12-18:** keep the deployable backend in Git, independent of any hosting vendor. Do not provision a service, connect accounts, or start a worker for this handoff. Deferred checks are listed below, not counted as passes. A future assistant should start here and continue from the checked-in code.
 
 ## What is in Git

@@ -3,6 +3,8 @@
 const assert = require('node:assert/strict');
 const base = 'http://127.0.0.1:3000';
 const credentials = {email: 'docker-volume-fixture@example.invalid', password: 'Omni-Disposable-Volume-908!', name: 'QA container owner'};
+// The smallest valid PNG, 1 by 1 pixel.
+const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 const fixtureCaption = 'Exact scheduled draft persists across container replacement';
 async function call(status, route, method = 'GET', body, token) {
   const response = await fetch(base + route, {
@@ -44,10 +46,14 @@ async function main() {
       status:'draft', post_type:'post', timezone:'Asia/Karachi', date:'2090-12-12', time:'12:30',
     },user.token);
     assert.ok(Number.isInteger(post.id));
-    process.stdout.write(JSON.stringify({id:post.id,workspace:ws}));
+    const second = await api(403,'/api/auth/register','POST',{...credentials,email:'second-'+credentials.email});
+    assert.equal(second.code,'registration_closed');
+    // An uploaded file must be on the volume, or the next deploy loses it.
+    const file = await api(201,'/api/media','POST',{workspace_id:ws,filename:'proof.png',content_base64:png},user.token);
+    process.stdout.write(JSON.stringify({id:post.id,workspace:ws,media:file.item.id}));
   } else {
     assert.ok(phase === 'verify' || phase === 'restore');
-    const {id,workspace} = JSON.parse(process.argv[3]);
+    const {id,workspace,media} = JSON.parse(process.argv[3]);
     const closed = await api(403,'/api/auth/register','POST',{});
     assert.equal(closed.code,'registration_closed');
     const {token} = await api(200,'/api/auth/login','POST',{email:credentials.email,password:credentials.password});
@@ -61,6 +67,11 @@ async function main() {
     assert.equal(post.date,'2090-12-12');
     assert.equal(post.time,'12:30');
     assert.equal(post.timezone,'Asia/Karachi');
+    if (phase === 'verify') { // the checkpoint holds the database only
+      const file = await call(200,'/api/media/'+media+'/blob','GET',undefined,token);
+      // The server saves a cleaned copy, so compare the kind of file and not every byte.
+      assert.equal(Buffer.from(await file.arrayBuffer()).subarray(1,4).toString(),'PNG');
+    }
     const step = phase === 'restore' ? 'Restored volume' : 'Container replacement';
     console.log(step + ': exact draft and workspace verified, with scheduler and signup closed.');
   }

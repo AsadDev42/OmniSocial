@@ -910,7 +910,7 @@ test('Phase 2 Developer Ecosystem: omni CLI, @omnisocial/sdk, n8n node, SKILL.md
     assert.ok(skillMd.includes('get_platform_schema') && skillMd.includes('evidence_ledger'));
 
     const dockerfile = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
-    assert.ok(dockerfile.includes('FROM node:22-alpine') && dockerfile.includes('USER node') && dockerfile.includes('HEALTHCHECK'));
+    assert.ok(dockerfile.includes('FROM node:22-alpine') && dockerfile.includes('start-container.js') && dockerfile.includes('HEALTHCHECK'));
 
     const compose = fs.readFileSync(path.join(ROOT, 'docker-compose.yml'), 'utf8');
     assert.ok(compose.includes('omni_data:/data') && compose.includes('DATABASE_PATH: /data/omnisocial.sqlite'));

@@ -21,10 +21,17 @@ Two small things from the list of lost features. The server already knew both si
 
 ### Verification
 - `backend/test/main-owner-app.test.js` and `backend/test/install-app-setting.test.js`: eleven tests. The first six use the real server code in memory, and one of them runs the real scheduler before and after the change.
-- Backend suite on v110: 1223 tests, 1223 pass. Workflow gate 7 of 7.
+- Backend suite with the server work of `main` (`5db017a`) merged in: 1227 tests, 1227 pass. Workflow gate 7 of 7.
 - Browser: My team and Settings on phone and desktop, in light and dark, with a temporary local server and made-up people. New controls are at least 44 px high on a phone.
 - Not tried: a real installation (the offer of the browser was made by hand in the test), a real iPhone or Mac, and the hosted server.
 - No change to the database, the API or `index.html`.
+
+## Dec 24 — Ready to put the server online
+- **`render.yaml`, `docs/SERVER-ONLINE.md`**: one page on Render with every setting filled in and the secrets made there.
+- **`Dockerfile`**: uploaded photos and videos are now kept on the disk. Before, they were inside the container and every new deploy lost them.
+- **`backend/src/start-container.js`**: takes over a disk that belongs to root, drops root before the server starts, and learns the public address from the host.
+- **`backend/src/registration.js`**: `ALLOW_REGISTRATION=first` lets only the first person create an account. The company sign-in now follows the same setting; before, it ignored `false`, `no` and `off`.
+- **Still open**: no server is online yet. The owner has to open the hosting account.
 
 ## Dec 23 — GSD v110 Complete platform: every task from start to finish
 

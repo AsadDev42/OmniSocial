@@ -143,7 +143,7 @@ For a single-origin deployment, install dependencies with `npm ci --prefix backe
 | JWT_SECRET | Use a stable, randomly generated secret kept outside the repo. |
 | DATABASE_PATH | Use a persistent SQLite path with tested backups. Run one instance. |
 | CORS_ORIGINS | Use the exact HTTPS origin of this installation. Terminate TLS at a trusted proxy. Configure HOST, PORT and TRUST_PROXY for that proxy. |
-| ALLOW_REGISTRATION | Use 0 on a private installation. Explicitly open registration on an isolated signup rehearsal host. |
+| ALLOW_REGISTRATION | Use 0 on a private installation, or `first` to let only the very first account in. Explicitly open registration on an isolated signup rehearsal host. |
 | OMNI_SCHEDULER_MODE | Use off for rehearsals. Enable only after the authorized delivery checks. |
 | OMNI_PUBLIC_ORIGIN | Canonical HTTPS origin without a path or trailing slash, required for the sandbox return to /OmniSocial/#team and for the confirm and stop links in e-mails. |
 | SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, COMPANY_EMAIL | The mail account of your own domain, for the e-mails in Settings, Notifications, By e-mail. Without it nothing is sent. The scheduler must be active. |
