@@ -148,6 +148,7 @@
           bust("brand.js" + q),
           bust("reviews.js" + q),
           bust("brand.css" + q),
+          bust("client-approval.js" + q), bust("client-approval.css" + q), bust("topics.js" + q), bust("topics.css" + q),
           bust("meta-inbox.js" + q),
           bust("yt-comments.js" + q),
           bust("listening.js" + q)

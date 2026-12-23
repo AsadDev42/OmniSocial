@@ -28,6 +28,7 @@ const { isReader, createPressGuard, sendGone } = require('./link-clicks');
 const { findFeed } = require('./feed-finder');
 const { createMediaStorageDriver } = require('./media-storage');
 const { createMediaRouter } = require('./media-routes');
+const { registerShareSets, closeShareSets } = require('./share-sets');
 const { createOAuthChannelsRouter } = require('./channels/oauth-routes');
 const { createPlugsAutomationsRouter } = require('./plugs-routes');
 const { createLiveAnalyticsRouter } = require('./live-analytics-routes');
@@ -1172,6 +1173,9 @@ function createApp(db, options = {}) {
         [/^\/api\/share\/[^/]+\/comments$/, ['GET', 'POST']],
         [/^\/api\/share\/[^/]+$/, ['GET', 'DELETE']],
         [/^\/api\/share-links$/, ['GET']],
+        [/^\/api\/share-sets$/, ['GET', 'POST']],
+        [/^\/api\/share-sets\/[^/]+$/, ['DELETE']],
+        [/^\/api\/share-set\/[^/]+\/(?:open|answer)$/, ['POST']],
         [/^\/api\/share-links\/[^/]+\/comments$/, ['GET']],
         [/^\/api\/channels\/catalog$/, ['GET']],
         [/^\/api\/connections$/, ['GET']],
@@ -1885,6 +1889,10 @@ function createApp(db, options = {}) {
         FROM share_comments c JOIN share_links s ON s.id = c.share_id
         WHERE s.user_id = ? AND (${reviewAccessWhere}) ORDER BY c.id`)
         .all(req.userId, ...reviewAccessArgs(req.userId)),
+      share_sets: q(`SELECT s.id, s.name, s.expires_at, s.revoked, s.created_at,
+        (SELECT group_concat(x.post_id) FROM share_set_posts x WHERE x.set_id = s.id) AS post_ids FROM share_sets s WHERE s.user_id = ? ORDER BY s.id`),
+      share_set_answers: q(`SELECT a.set_id, a.post_id, a.name, a.body, a.decision, a.created_at
+        FROM share_set_answers a JOIN share_sets s ON s.id = a.set_id WHERE s.user_id = ? ORDER BY a.id`),
       publish_queue: db.prepare(`SELECT q.* FROM publish_queue q JOIN posts p ON p.id=q.post_id WHERE q.user_id=? AND
         ((p.workspace_id IS NULL AND p.user_id=?) OR EXISTS (SELECT 1 FROM workspace_members m
           WHERE m.workspace_id=p.workspace_id AND m.user_id=? AND m.status='active' AND m.role!='viewer')) ORDER BY q.id`)
@@ -1958,6 +1966,7 @@ function createApp(db, options = {}) {
           db.prepare(`UPDATE share_links SET revoked = 1 WHERE review_scope = ?
             OR (review_scope IS NULL AND post_id IN (SELECT id FROM posts WHERE workspace_id = ?))`)
             .run(`w:${ws.id}`, ws.id);
+          closeShareSets(db, ws.id);
           db.prepare(`DELETE FROM publish_queue WHERE post_id IN
             (SELECT id FROM posts WHERE workspace_id = ? AND user_id != ?)`).run(ws.id, req.userId);
           db.prepare(`UPDATE users SET sync_version = sync_version + 1
@@ -4820,6 +4829,15 @@ function createApp(db, options = {}) {
     res.set('Cache-Control', 'no-store').json({ share_link: shareLinkView(row), comments, inline_comments: inlineComments });
   });
 
+  registerShareSets(app, db, { requireAuth, strictId, unknownBody, unknownQuery, badChars, hasVisible, memberRole, rateLimit, shareKey, tokenKey,
+    tokenHash, expiryIso, nowIso, reviewScopeFor, reviewAccessWhere, reviewAccessArgs, reviewBinding, reviewCarousel, sharePostView, shareBrand,
+    mayChangePost: shareMayChangePost, readyCheck: (post) => validateBody('posts', RESOURCES.posts, { status: 'ready' }, true, post),
+    pendingDelivery: (id) => Boolean(pendingDelivery(db, id)), isDue: (post) => postDueKarachi(post) <= karachiNowString(),
+    today: () => karachiNowString().slice(0, 10), bumpSync, audit: (...a) => audit(...a),
+    signFile: (row, variant) => { // a picture for the client page: a signed address that ends after an hour
+      const store = app.locals.mediaStorage, key = variant === 'thumb' ? row.thumbnail_key : row.object_key;
+      try { return store.signUrl(store.driverName === 's3_r2' ? key : row.id, { variant, ttlSeconds: 3600 })?.url || null; } catch { return null; }
+    } });
   registerTeamReviewOpinions(app, db, { requireAuth, strictId, unknownQuery, memberRole, reviewVersion: queueReviewVersion });
   registerCarouselReferences(app, db, {
     requireAuth, strictId, unknownQuery, memberRole, reviewVersion: queueReviewVersion,

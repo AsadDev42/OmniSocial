@@ -2177,6 +2177,41 @@ const MIGRATIONS = [
       UPDATE posts SET required_review_version = NULL WHERE id = NEW.id AND required_review_version IS NOT NULL;
     END;
   `,
+  // One link for a client to approve many posts. The token and the password are kept as hashes only.
+  // share_set_answers.binding: the fingerprint of the version of the post the answer was about.
+  `
+  CREATE TABLE IF NOT EXISTS share_sets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    review_scope TEXT NOT NULL,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    password_hash TEXT,
+    brand TEXT,
+    expires_at TEXT NOT NULL,
+    revoked INTEGER NOT NULL DEFAULT 0 CHECK (revoked IN (0, 1)),
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_share_sets_scope ON share_sets(review_scope, user_id);
+  CREATE TABLE IF NOT EXISTS share_set_posts (
+    set_id INTEGER NOT NULL REFERENCES share_sets(id) ON DELETE CASCADE,
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    PRIMARY KEY (set_id, post_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_share_set_posts_post ON share_set_posts(post_id);
+  CREATE TABLE IF NOT EXISTS share_set_answers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    set_id INTEGER NOT NULL REFERENCES share_sets(id) ON DELETE CASCADE,
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    binding TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    decision TEXT NOT NULL CHECK (decision IN ('approve', 'changes')),
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_share_set_answers_set ON share_set_answers(set_id, id);
+  CREATE INDEX IF NOT EXISTS idx_share_set_answers_post ON share_set_answers(post_id);
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

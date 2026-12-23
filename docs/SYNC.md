@@ -88,6 +88,7 @@ One line in `KINDS` in `sync-records.js` and one in `KINDS` in `backend/src/sync
 | `sm-brands` | `group` | Team | `active` |
 | `sm-brand` | `look` (logo, colours, fonts) | Team | |
 | `sm-reviews` | `reviews` | Team | |
+| `sm-topics` | `topic` | Own | The posts a topic plans are normal posts and travel as posts |
 | `sm-links` | `short-link` | Team | Counted links have their own address, `/api/short-links` |
 | `sm-comment-posts` | `comment-post` | Team | Likes, shares and totals, and rows read from a connected account |
 | `sm-media-files` | `library-file`, `file` | Team | |

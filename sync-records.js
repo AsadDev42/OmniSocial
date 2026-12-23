@@ -58,6 +58,7 @@
     { kind: "prefs", key: "sm-prefs", shape: "one", one: "workspace settings", page: "settings", own: true, local: PERSONAL },
     { kind: "queue-times", key: "sm-queue-slots", shape: "one", one: "queue times", page: "settings", own: true },
     { kind: "time-zone", key: "sm-tz", shape: "one", one: "time zone", page: "settings", own: true },
+    { kind: "topic", key: "sm-topics", one: "topic", page: "queue", own: true },
     { kind: "goal", key: "sm-streak-goal", shape: "one", one: "posting goal", own: true },
     { kind: "seen", key: "sm-notif-state", shape: "map", one: "read notice", own: true, hush: true, id: k => ["on", "ask"].includes(k) ? "" : k },
     { kind: "assistant-chat", key: "sm-ai-chats", one: "assistant chat", page: "assistant", own: true },
@@ -541,6 +542,7 @@
     (parse(read("sm-posts"), []) || []).forEach(p => { if (p && !sample(p) && (p.workspace_id ? p.workspace_id === state.ws : !state.shared)) (Array.isArray(p.files) ? p.files : []).forEach(f => f?.id && out.set(f.id, "media")); });
     (parse(read("sm-media-files"), []) || []).forEach(f => f?.id && out.set(f.id, "media"));
     for (const kind of ["site", "site-block"]) { const rows = here(BY_KIND.get(kind)); if (rows) (canon([...rows.values()]).match(/\bim[0-9a-f]{16}\b/g) || []).forEach(id => out.set(id, "site")); }
+    if (!state.shared) (parse(read("sm-topics"), []) || []).forEach(t => (t?.items || []).forEach(i => (i?.files || []).forEach(f => f?.id && out.set(f.id, "media"))));
     return out;
   }
   async function files(mark) {

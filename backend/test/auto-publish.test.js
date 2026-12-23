@@ -583,3 +583,19 @@ test('In the browser: a failed post shows the reason and what helps, and a post 
   b.run('posts[0].text="Two, changed here"'); await b.run('loadPublishQueue()');
   assert.equal(b.run('posts[0].status'), 'ready');
 });
+
+test('a draft goes out only after the client approved it through the link, and one time', async (t) => {
+  const w = await world(t); text(w); w.connect('facebook'); await w.serve();
+  const yes = w.post('Facebook Page', { status: 'draft' }), no = w.post('Facebook Page', { status: 'draft', text: 'Not yet' });
+  await w.tick();
+  assert.equal(w.count('POST', /feed$/), 0, 'a draft waits for the client');
+  const made = await w.api('/api/share-sets', { method: 'POST', body: { name: 'Plan', days: 7, post_ids: [yes, no] } });
+  assert.equal(made.status, 201, JSON.stringify(made.data));
+  const seen = (await w.api(`/api/share-set/${made.data.token}/open`, { method: 'POST', body: {}, uid: 0 })).data;
+  const answer = (id, body) => w.api(`/api/share-set/${made.data.token}/answer`, { method: 'POST', uid: 0, body: { name: 'Sara', posts: [{ id, version: seen.posts.find((p) => p.id === id).version }], ...body } });
+  assert.equal((await answer(yes, { decision: 'approve' })).status, 201);
+  assert.equal((await answer(no, { decision: 'changes', body: 'Shorter please' })).status, 201);
+  await w.tick(MIN); await w.tick(MIN);
+  assert.equal(w.count('POST', /feed$/), 1);
+  assert.deepEqual([w.row(yes).status, w.row(no).status], ['posted', 'draft']);
+});
