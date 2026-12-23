@@ -1,0 +1,7 @@
+- [x] 1. Compare with v110 and drop what is already restored
+- [ ] 2. Review dialog, approval rule, status change path
+- [ ] 3. Delivery check for held posts
+- [ ] 4. Do-not-contact list with the server
+- [ ] 5. Tests against the real server code
+- [ ] 6. Browser check: phone and desktop, light and dark, owner, admin, editor and viewer
+- [ ] 7. Full server tests compared with the v110 baseline, workflow gate
