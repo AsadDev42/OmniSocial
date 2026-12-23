@@ -120,10 +120,7 @@ html[data-theme="light"] .app-header .shell-brand .mark-dark{display:none}
 @media(min-width:361px) and (max-width:520px){
  .app-header .workspace-wordmark{inline-size:96px}
 }
-.team-access-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:var(--space-4);align-items:start}
-.team-online-panel{min-inline-size:0;border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--studio-panel-pad);background:var(--color-surface)}
-.team-online-panel > .panel{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
-.team-online-panel > .sectitle:first-child,.analytics-entry > .sectitle:first-child{margin-block-start:0}
+.analytics-entry > .sectitle:first-child{margin-block-start:0}
 /* Social accounts: use a directory rather than a surface wrapped around every level. */
 #s-accounts #accounts-conn-summary,
 #s-accounts .account-workbench{
@@ -151,7 +148,6 @@ html[data-theme="light"] .app-header .shell-brand .mark-dark{display:none}
 
 .analytics-workbench .an-range{margin-block-start:0}
 #library-backup-title{scroll-margin-top:100px}
-@media(max-width:1000px){.team-access-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:460px){
  #s-accounts .account-workbench .toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  #s-accounts .account-workbench .toolbar :is(input,select){
@@ -242,14 +238,6 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 }
 @media(max-width:420px){
  #s-queue #q-toolbar:not([hidden]){grid-template-columns:minmax(0,1fr)}
-}
-
-/* Pending invitations can have three actions. Keep them in the row at
-   phone widths and clear sticky navigation when keyboard or click scrolls. */
-@media(max-width:520px){
- #s-team .list .item{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
- #s-team .list .item > .acts{min-width:0;max-width:100%;flex-shrink:1;justify-content:flex-start}
- #s-team .list .item .acts button{scroll-margin-block:110px}
 }
 
 /* WhatsApp inbox: workspace reads, not a second dashboard. */
@@ -420,8 +408,7 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 }
 
 /* Team, Library & Dialog unslop polish */
-#emp-list .desc,#backup-note{font-variant-numeric:tabular-nums}
-#s-team .item .acts .plain:last-child:not(.danger-text){color:var(--color-text-secondary)}
+#backup-note{font-variant-numeric:tabular-nums}
 .item .acts .plain.danger-text,#s-library .danger-text{color:var(--color-danger)}
 #s-library .item .desc a{font-size:var(--text-sm)}
 #s-library .item .plain.grow-left .title{color:var(--color-text)}
@@ -658,56 +645,8 @@ dialog#copy-dialog .copy-pick:focus-visible,dialog#shortcuts #shortcuts-off:focu
   #s-inbox #in-capture > button.btn{justify-self:stretch}
 }
 
-#team-invite-return:not([hidden]){position:sticky;inset-block-start:64px;z-index:2;display:flex;justify-content:flex-end;gap:var(--space-3);padding:var(--space-2) 0;background:var(--color-bg)}
-#team-invite-return button,#team-list [data-invite-copy]{min-height:var(--control-touch)}
-#team-invite-title,#team-list [data-invite-copy]{scroll-margin-block:128px 104px}
-#s-team{container-type:inline-size}
-#s-team .team-access-grid{grid-template-columns:minmax(0,1fr)}
-#s-team .team-local{min-width:0;margin:0;padding:0 0 var(--space-4)}
-#s-team .team-online-panel{min-inline-size:0}
-#s-team .team-access-grid > * + *{border-block-start:1px solid var(--color-border);padding-block-start:var(--space-4)}
-#s-team #team-access-status .statusline{border:0;background:none;padding-inline:0}
-#s-team :is(#emp-list,#team-list) .item{border:0;border-block-end:1px solid var(--color-border);border-radius:0;background:none;padding-inline:0;box-shadow:none}
-#s-team #team-review-policy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-3);align-items:center;margin-block-end:var(--space-4);padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--card-radius);background:var(--color-surface-raised)}
-#s-team #team-review-policy h2{font-size:var(--text-base);margin:0}
-#s-team #team-approval-state{margin-block:var(--space-1);font-weight:var(--weight-medium)}
-#s-team #team-approval-help{margin:0;color:var(--color-text-secondary)}
-#s-team #team-review-policy button{min-block-size:var(--control-touch);white-space:normal}
-@media(max-width:760px){#s-team #team-review-policy{grid-template-columns:minmax(0,1fr)}}
-#s-team #ws-actions:not([hidden]){border-block-start:1px solid var(--color-border);padding-block-start:var(--space-3);margin-block-start:var(--space-4)}
-#s-team #ws-actions .ghost{border-color:transparent;background:none;padding-inline:var(--space-2);min-block-size:var(--control-touch);text-decoration:underline;text-underline-offset:.2em}
-#s-team #ws-actions .ghost:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-#s-team :is(.accept-invite,#team-audit-wrap) > summary{min-block-size:var(--control-touch)}
-#s-team .team-local h2{margin-top:0}
-#s-team :is(#team-server-entry,#team-ws-name,#team-members-title,#team-list,#team-role-explainer)[hidden]{display:none}
-#s-team .team-server-entry button{min-block-size:var(--control-touch)}
-#s-team #team-access-jump{display:none}
-@container(max-width:55.999rem){
- #s-team #team-local-panel:first-child #team-access-jump{display:inline-flex;align-items:center;min-block-size:var(--control-touch);margin-inline-start:var(--space-3);color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:.2em}
-}
 #workspace-access-title{scroll-margin-top:108px}
-#emp-open{margin-block:var(--space-3);min-height:var(--control-touch)}
-#emp-list .item{flex-wrap:wrap;row-gap:var(--space-2)}
-#emp-list .item .main{flex:1 1 12rem}
-#emp-list .item .acts{max-inline-size:100%;gap:var(--space-2);justify-content:flex-start}
-#s-team .item .acts .plain{min-inline-size:var(--control-height);min-block-size:var(--control-height)}
-#s-team .row>*{max-inline-size:100%;min-width:0}
-#s-team :is(.item,.sub,.statusline,.desc,.title){overflow-wrap:anywhere}
-#team-invite-controls,.accept-invite,#team-audit-wrap{padding-block:var(--space-3);border-block-start:1px solid var(--color-border)}
-#team-invite-controls .sectitle{margin-top:0}
-#team-audit-wrap summary,.accept-invite summary{font-weight:var(--weight-medium);cursor:pointer;padding-block:var(--space-3)}
-#s-team .pending-invite{background:var(--color-surface-raised);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-4)}
 #invite-landing-note button{margin-block-start:var(--space-2)}
-@container(min-width:56rem){
- #s-team .team-access-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
- #s-team .team-access-grid > * + *{border-block-start:0;border-inline-start:1px solid var(--color-border);padding-block-start:0;padding-inline-start:var(--space-4)}
-}
-@container(max-width:38rem){
- #s-team .team-online-panel .row:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr)}
- #s-team .team-online-panel .row>*{width:100%;min-height:var(--control-touch)}
- #s-team .team-online-panel .row label{min-height:auto}
- #team-list .item{flex-wrap:wrap}
-}
 
 /* Analytics: shape the report first; keep contributions, raw records and
    manual entry as separate jobs. Comparison has its own scrolling area. */

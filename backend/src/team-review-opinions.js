@@ -18,6 +18,12 @@ function registerTeamReviewOpinions(app, db, { requireAuth, strictId, unknownQue
       AND EXISTS (SELECT 1 FROM workspace_members m
         WHERE m.workspace_id=o.workspace_id AND m.user_id=o.reviewer_user_id
           AND m.status='active' AND m.role IN ('owner','admin','editor'))`);
+  // Who asks for changes, as member numbers: the page turns them into the names it may show.
+  const asking = db.prepare(`
+    SELECT m.id FROM team_review_opinions o JOIN workspace_members m
+      ON m.workspace_id=o.workspace_id AND m.user_id=o.reviewer_user_id AND m.status='active' AND m.role IN ('owner','admin','editor')
+    WHERE o.post_id=? AND o.workspace_id=? AND o.review_version=? AND o.reviewer_user_id<>? AND o.formal=? AND o.opinion='changes'
+    ORDER BY m.id`);
   const save = db.prepare(`
     INSERT INTO team_review_opinions (post_id,workspace_id,reviewer_user_id,review_version,opinion,formal)
     VALUES (?,?,?,?,?,?)
@@ -47,6 +53,7 @@ function registerTeamReviewOpinions(app, db, { requireAuth, strictId, unknownQue
     const counts = totals.get(req.userId,post.id,post.workspace_id,version,author,Number(required));
     return {status:200,payload:{post_id:post.id,workspace_id:post.workspace_id,
       review_decision_version:version,support:Number(counts.support),changes:Number(counts.changes),
+      changes_by:asking.all(post.id,post.workspace_id,version,author,Number(required)).map(m=>m.id),
       my_opinion:counts.my_opinion,can_record:canRecord,...(required ? {required_approvals:2} : {})}};
   }
   const send = (res, value) => res.set('Cache-Control','no-store').status(value.status).json(value.payload);

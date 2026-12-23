@@ -294,7 +294,7 @@
   #pv-tabs::-webkit-scrollbar{display:none}
   .pvtab{flex-shrink:0}
   .previewbox .pv-head{flex-wrap:wrap}
-  #s-inbox>.row,#s-analytics>.row,#s-team>.row,#s-library>.row{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-5)}
+  #s-inbox>.row,#s-analytics>.row,#s-library>.row{background:var(--card-bg);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-5)}
   #s-library>.row:last-of-type{background:none;border:0;padding:0}
   .panel{border-radius:var(--card-radius)}
   .sidefoot .ghost{border:0;padding:0 var(--space-2);min-height:36px}
@@ -306,7 +306,7 @@
     .strip>div{padding:var(--space-4) var(--space-3)}
     .strip .n{font-size:var(--text-xl)}
     .toolbar select{flex:1;min-width:0}
-    #s-inbox>.row,#s-analytics>.row,#s-team>.row,#s-library>.row{padding:var(--space-4)}
+    #s-inbox>.row,#s-analytics>.row,#s-library>.row{padding:var(--space-4)}
     .composer .side{padding:var(--space-4)}
   }
 
@@ -366,9 +366,9 @@
   .composer-extra{grid-column:1/-1}
   @media(max-width:760px){
     /* 107: connect/team row chhoti, action dayein taraf */
-    #connect-list .item,#s-team .item{flex-direction:row;align-items:center;padding:var(--space-3) var(--space-4)}
+    #connect-list .item{flex-direction:row;align-items:center;padding:var(--space-3) var(--space-4)}
     #connect-list .item .desc{display:none}
-    #connect-list .item .acts,#s-team .item .acts{justify-content:flex-end;flex-shrink:0}
+    #connect-list .item .acts{justify-content:flex-end;flex-shrink:0}
     /* 112: keyboard ke saath caption tang nahi */
     #s-composer textarea#p-text{min-height:min(34dvh,260px)}
   }
@@ -446,7 +446,6 @@ nav button{height:auto;min-height:var(--nav-row-height)}
 #an-totals{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:900px){#an-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #emp-role{width:100%}
-#s-team .item .acts .plain{min-height:40px;font-size:var(--text-sm)}
 .item .acts .plain.danger-text{color:var(--color-danger)}
 .pv-avatar{font-weight:var(--weight-semibold)}
 @media(max-width:640px){
@@ -897,9 +896,6 @@ h1,.pagetitle,.sectitle{font-weight:var(--weight-medium)}
 .wa-guide{margin-block:var(--space-3);padding:var(--space-3);border:1px solid var(--studio-rule);border-radius:var(--card-radius)}
 .wa-guide summary{cursor:pointer;min-block-size:var(--nav-row-height);padding-block:var(--space-2);font-weight:var(--weight-medium)}
 .wa-guide[open]>.list{margin-block-start:var(--space-2)}
-#s-team .team-local .sectitle{margin-block-start:0}
-#s-team .team-local .list{margin-block-start:var(--space-3)}
-.team-server-entry{margin-block:var(--space-3)}
 @media(max-width:760px){
   #s-composer .composer-main{padding:0;border:0;background:transparent}
   .composer-review,.composer-review .composer-actions{inline-size:100%}
@@ -1290,7 +1286,6 @@ dialog#shortcuts td kbd{font-size:var(--text-sm)}
 button.plain,a.plain,button.ghost.small,label.ghost{min-height:44px}
 .sidefoot a{display:inline-flex;align-items:center;min-height:44px}
 .item .acts .plain,.item .acts .ghost,.item .acts a{min-height:44px;display:inline-flex;align-items:center}
-#s-team .item .acts .plain{min-height:44px}
 .item .acts .plain{min-height:44px;min-width:44px;justify-content:center}
 label.importlabel{min-height:44px;display:inline-flex;align-items:center}
 label.ghost.importlabel,.filelabel,.filelabel2{min-height:44px}

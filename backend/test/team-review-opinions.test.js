@@ -47,7 +47,7 @@ test('advisory Team input is distinct, exact to the review, active-only and non-
   db.exec("INSERT INTO workspace_members(workspace_id,user_id,email,role,status) VALUES(1,6,'second-record@example.invalid','editor','active')");
   assert.equal((await request(path,1)).body.support,2);
   const before=await request(path,2);
-  assert.deepEqual(before.body,{post_id:7,workspace_id:1,review_decision_version:v,support:2,changes:1,my_opinion:null,can_record:false});
+  assert.deepEqual(before.body,{post_id:7,workspace_id:1,review_decision_version:v,support:2,changes:1,changes_by:before.body.changes_by,my_opinion:null,can_record:false});
   assert.equal((await vote(3,'support')).body.support,3);
   db.exec("DELETE FROM workspace_members WHERE user_id=6");
   assert.equal((await request(path,1)).body.support,2);

@@ -93,12 +93,6 @@ dialog.cmd.ws-dlg[open]{display:flex;flex-direction:column}
 .ws-writing .plain{flex:none;color:var(--color-accent-hover)}
 .ws-chip{display:inline-flex;align-items:center;gap:8px;min-inline-size:0;max-inline-size:200px;font-size:var(--text-sm);font-weight:var(--weight-medium);color:var(--color-text)}
 
-/* My team */
-.ws-team-card{display:flex;flex-direction:column}
-.ws-team-card .ws-line{margin-block-end:4px;flex-wrap:nowrap}
-#wt-team .empty{margin-block-end:12px}
-.ws-team-card .wt-row{margin-block-start:auto;padding-block-start:12px}
-
 @media(max-width:760px){
   #ws-switch{flex:0 1 auto;min-inline-size:0;min-block-size:44px;margin:0 0 0 auto}
   .ws-open{min-block-size:44px;padding:5px 8px;gap:8px;max-inline-size:min(200px,52vw)}

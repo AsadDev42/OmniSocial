@@ -868,61 +868,6 @@
   });
   $("#st-details").addEventListener("click", () => copyText(["OmniSocial " + (window.OMNISOCIAL_VERSION || ""), navigator.userAgent, "Screen " + innerWidth + " x " + innerHeight, "Theme " + document.documentElement.dataset.theme, "Signed in to a server: " + (backend.token ? "yes" : "no")].join("\n"), "Details copied"));
 
-  /* ---------- My team ---------- */
-  $("#team-offline").innerHTML = `<p>Your team can also share one workspace, each with their own login. Editors write, admins approve, viewers only look.</p>
-    <ol class="st-steps"><li>Log in to an OmniSocial server. There is no public one today, so you or your company must run one.</li><li>Create a workspace here.</li><li>Invite people by email and pick their role.</li></ol>
-    <div class="row"><button type="button" class="ghost" id="tm-login">Open Server login</button></div>`;
-  $("#tm-login").addEventListener("click", () => openSettings(true));
-  $("#emp-list").insertAdjacentHTML("afterend", '<p class="tm-free" id="tm-free"></p>');
-  const byDate = (a, b) => ((a.date || "9999") + (a.time || "")).localeCompare((b.date || "9999") + (b.time || ""));
-  const dayWords = p => p.date ? new Date(p.date + "T00:00:00Z").toLocaleDateString("en", { day: "numeric", month: "short", timeZone: "UTC" }) + (p.time ? ", " + clockText(p.time) : "") : "No date";
-  const postLine = p => `<b>${esc(p.platform)}</b> <span>${esc(dayWords(p))}</span> <span class="tm-cap">${esc(sliceChars(p.text, 90))}${charCount(p.text) > 90 ? "…" : ""}</span>`;
-  function chatsFor(m) {
-    const list = store.get("sm-wa-local-threads", []), name = m.name.trim().toLowerCase();
-    return (Array.isArray(list) ? list : []).filter(t => t && !t.resolved && String(t.assignee || "").trim().toLowerCase() === name).length;
-  }
-  /* What one member has to do. app.js puts it in their card. */
-  function memberWork(m) {
-    const mine = posts.filter(p => p.assignee === m.id), open = mine.filter(p => p.status !== "posted").sort(byDate), late = open.filter(isOverduePost).length, chats = chatsFor(m);
-    return `<div class="tm-sum"><b>${open.length ? plural(open.length, "post", "posts") + " to do" : "Nothing to do"}</b>${late ? `<span class="badge due">${late} late</span>` : ""}${mine.length - open.length ? `<span>${mine.length - open.length} posted</span>` : ""}${chats ? `<button type="button" class="plain" data-tm-chats>${plural(chats, "WhatsApp chat", "WhatsApp chats")}</button>` : ""}</div>
-      ${open.length ? `<ul class="tm-todo">${open.slice(0, 3).map(p => `<li><button type="button" class="plain" data-tm-post="${numId(p.id)}">${postLine(p)}</button></li>`).join("")}</ul>` : ""}
-      <div class="tm-acts">${mine.length ? `<button type="button" class="ghost small" data-tm-open="${esc(m.id)}">Open ${mine.length === 1 ? "their post" : "all " + mine.length + " posts"}</button>` : ""}<button type="button" class="ghost small" data-tm-give="${esc(m.id)}" aria-label="Give posts to ${esc(m.name)}">Give posts</button></div>`;
-  }
-  const freePosts = () => posts.filter(p => !p.assignee && p.status !== "posted").sort(byDate);
-  function paintFree() {
-    const n = freePosts().length;
-    $("#tm-free").innerHTML = members.length && n ? `${plural(n, "post has", "posts have")} nobody on ${n === 1 ? "it" : "them"}. <button type="button" class="plain" data-tm-open="none">Show in Queue</button>` : "";
-  }
-  function openWork(id) {
-    clearQueueFilters(); openSection("queue"); paintQueueAssignee();
-    const s = $("#q-assignee"); if (s) { s.value = id; s.hidden = false; }
-    renderPosts();
-    toast(id === "none" ? "Posts with nobody on them" : "Posts for " + memberName(id) + ". Choose Anyone to see all");
-  }
-  document.body.insertAdjacentHTML("beforeend", `<dialog class="ask tm-give" id="tm-give" aria-labelledby="tm-give-title"><form class="ask-pad" method="dialog"><h2 class="sectitle nomargin" id="tm-give-title"></h2><p class="sub" id="tm-give-sub"></p><div class="tm-pick" id="tm-pick"></div><div class="row"><button type="button" class="btn" id="tm-give-ok">Give posts</button><button type="submit" class="ghost">Cancel</button></div></form></dialog>`);
-  const dlg = $("#tm-give");
-  function openGive(id) {
-    const free = freePosts().slice(0, 200); dlg.dataset.id = id;
-    $("#tm-give-title").textContent = "Give posts to " + memberName(id);
-    $("#tm-give-sub").textContent = free.length ? "Posts nobody is on yet. Tick the ones to hand over." : "Every open post already has someone. Write a new post and pick them under More options, or change the person on a post in Queue.";
-    $("#tm-pick").innerHTML = free.map(p => `<label><input type="checkbox" value="${numId(p.id)}"><span>${postLine(p)}</span></label>`).join("");
-    $("#tm-give-ok").hidden = !free.length; dlg.showModal();
-  }
-  $("#tm-give-ok").addEventListener("click", () => {
-    const ids = new Set($$("input:checked", dlg).map(i => +i.value)), id = dlg.dataset.id;
-    if (!ids.size) return toast("Tick at least one post");
-    const put = who => { posts.forEach(p => { if (ids.has(p.id)) p.assignee = who; }); const ok = store.set("sm-posts", posts); renderEmployees(); renderPosts(); return ok; };
-    if (!put(id)) return put("");
-    dlg.close(); toast(plural(ids.size, "post", "posts") + " given to " + memberName(id), () => put(""));
-  });
-  document.getElementById("s-team").addEventListener("click", e => {
-    const b = e.target.closest("[data-tm-post],[data-tm-open],[data-tm-give],[data-tm-chats]"); if (!b) return;
-    if (b.dataset.tmPost) editPost(+b.dataset.tmPost);
-    else if (b.dataset.tmOpen) openWork(b.dataset.tmOpen);
-    else if (b.dataset.tmGive) openGive(b.dataset.tmGive);
-    else { openSection("whatsapp"); window.OmniWhatsAppHub?.show("chats"); }
-  });
-
   // A web address is checked and saved when you leave its box. A reload is leaving it too.
   addEventListener("pagehide", () => { const el = document.activeElement; if (el?.matches?.("#st-link,#st-llm-url")) el.dispatchEvent(new Event("change", { bubbles: true })); });
 
@@ -983,7 +928,7 @@
   const active = () => sec.classList.contains("active");
   function apply() { applyLook(); paintPhoto(); paintEndings(); checkWords(); paintStages(); paintChannel(); paintDays(); AFTER.money(); document.dispatchEvent(new Event("sm-profile-change")); window.__renderSlotHint?.(); if (active()) paint(current); }
   window.OmniSettings = {
-    tabs: TABS.map(({ id, label, desc }) => ({ id, label, desc })), saved, apply, fillNewPost, memberWork, paintFree,
+    tabs: TABS.map(({ id, label, desc }) => ({ id, label, desc })), saved, apply, fillNewPost,
     postDefaults: () => ({ type: postPrefs().type || "post", comment: postPrefs().comment || "", status: postPrefs().status || "" }),
     rows, openAt, look() { applyLook(); if (active()) paint(current); },
     refresh() { if (active()) paint(current); }

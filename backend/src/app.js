@@ -1142,6 +1142,7 @@ function createApp(db, options = {}) {
         [/^\/api\/posts\/[^/]+\/share$/, ['POST']],
         [/^\/api\/posts\/[^/]+\/repeat$/, ['POST']],
         [/^\/api\/posts\/[^/]+\/review-decision$/, ['POST']],
+        [/^\/api\/posts\/[^/]+\/review-opinion$/, ['GET', 'POST']],
         [/^\/api\/workspaces\/[^/]+\/two-person-approval$/, ['PUT']],
         [/^\/api\/posts\/[^/]+\/carousel-references$/, ['GET', 'PUT']],
         [/^\/api\/posts\/[^/]+\/carousel-references\/[^/]+\/original$/, ['GET']],

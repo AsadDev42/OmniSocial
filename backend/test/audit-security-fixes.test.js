@@ -63,6 +63,8 @@ test('C1: CORS OPTIONS preflight passes (204) for opt-outs, review-decision, rep
     ['/api/outreach/opt-outs', 'GET'],
     ['/api/outreach/opt-outs', 'POST'],
     ['/api/posts/42/review-decision', 'POST'],
+    ['/api/posts/42/review-opinion', 'GET'],
+    ['/api/posts/42/review-opinion', 'POST'],
     ['/api/posts/42/repeat', 'POST'],
     ['/api/workspaces/1/billing', 'GET'],
     ['/api/workspaces/1/billing/checkout', 'POST'],

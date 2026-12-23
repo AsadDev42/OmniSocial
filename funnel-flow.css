@@ -392,11 +392,6 @@ body:not(.qfilter-open) #s-queue #q-toolbar>:is(select:not(.sr-only,#q-sort),#q-
 @media(max-width:760px){[data-theme="dark"] body,[data-theme="dark"] body>aside{background:#141417}}
 
 /* Brands and the bell's switches */
-.brand-pick{display:grid;gap:2px;max-block-size:280px;overflow-y:auto;margin:10px 0;padding:0;border:0}
-.brand-pick legend{padding:0 0 6px;font-size:13px;font-weight:600}
-.brand-pick label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px;cursor:pointer}
-.brand-pick input{width:20px;height:20px;flex:none;accent-color:var(--color-accent)}
-.brand-pick small{color:var(--color-text-secondary);font-size:13px}
 .bell-prefs{max-inline-size:640px}.bell-prefs .wt-toggle{cursor:pointer}.bell-prefs .wt-toggle:last-child{border-bottom:0;padding-block-end:0}
 #wt-settings .wt-card{max-inline-size:640px}
 .inbox-list-toolbar select,.toolbar select{white-space:nowrap;padding-inline-end:34px}

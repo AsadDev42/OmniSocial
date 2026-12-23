@@ -94,6 +94,18 @@
       Object.keys(meta).forEach(function (k) { if (wa.some(function (id) { return k === id || k.slice(-id.length - 1) === ":" + id; })) delete meta[k]; });
       if (Object.keys(meta).length) put("sm-wa-thread-meta", meta); else ls.removeItem("sm-wa-thread-meta");
     }
+    /* Who had which sample item, and the sample lines of the activity list */
+    var tm = get("sm-team", null);
+    if (tm && typeof tm === "object") {
+      var gone = {};
+      ["sm-inbox", "sm-outreach", "sm-campaigns", "sm-posts"].forEach(function (k) { (m.ids[k] || []).forEach(function (i) { gone[i] = 1; }); });
+      Object.keys(tm.work || {}).forEach(function (p) {
+        Object.keys(tm.work[p]).forEach(function (k) { tm.work[p][k] = [].concat(tm.work[p][k]).filter(function (i) { return !gone[i]; }); if (!tm.work[p][k].length) delete tm.work[p][k]; });
+        if (!Object.keys(tm.work[p]).length) delete tm.work[p];
+      });
+      tm.log = (Array.isArray(tm.log) ? tm.log : []).filter(function (x) { return x && !x.s; });
+      if (Object.keys(tm.work || {}).length || tm.log.length || (tm.roster || []).length) put("sm-team", tm); else ls.removeItem("sm-team");
+    }
     var cm = get("sm-competitors-meta", null);
     if (cm && cm.niche === NICHE) ls.removeItem("sm-competitors-meta");
     ls.removeItem(MANIFEST);
@@ -231,6 +243,8 @@
     ["Instagram", "posted", -10, "19:00", "A day in the studio: from raw footage to a published reel.", "mhira"],
     ["LinkedIn Profile", "posted", -13, "09:00", "Three things clients ask for in every first call, and how we answer them.", "musman"]
   ];
+  /* One draft came back from the reviewer with a note */
+  var BACK_POST = "Carousel: 5 mistakes that make your reels feel slow, and the fix for each.";
   /* One posted reel answers comments with a private message, so Comment to DM has something to show */
   var DM_POST = "Behind the scenes: editing a 40 minute interview into a 60 second reel.";
   var DM_RULE = { on: true, match: "word", words: "GUIDE", message: "Hi {{username}}, here is the guide you asked for.",
@@ -251,6 +265,7 @@
       comment: "", recycle: 0, workspace_id: null, workspace_name: "", variants: {}, post_type: "post", timezone: "Asia/Karachi",
       assignee: p[5], history: [] };
     if (p[1] === "posted") Object.assign(post, resultsOf(p[2], p[0]));
+    if (p[4] === BACK_POST) post.history = [{ at: isoDay(-2), what: "Status Draft -> In review" }, { at: isoDay(-1), what: "Sent back by Usman Tariq: Shorten the first slide and end with one clear question." }];
     if (p[4] === DM_POST) { post.account = "@pixel_2tech"; post.dm = DM_RULE; }
     if (p[1] === "posted") idOf[p[4]] = post.id;
     return post;
@@ -569,6 +584,21 @@
     } catch (e) {}
     return p;
   }));
+
+  /* ---- My team: who takes care of which message, brand and campaign ---- */
+  if (!get("sm-team", null)) {
+    var idsOf = function (key, field, words) { return get(key, []).filter(function (x) { return x && words.indexOf(x[field]) > -1; }).map(function (x) { return String(x.id); }); };
+    put("sm-team", { reviewer: "me", roster: [],
+      work: {
+        mhira: { cm: idsOf("sm-inbox", "sender", ["fit.with.sana", "mariam.edits", "Areeba S"]) },
+        musman: { dm: idsOf("sm-inbox", "sender", ["Hina Farooq", "Omar Siddiqui"]), out: idsOf("sm-outreach", "brand", ["Bake & Co", "Lahore Bridal House"]), cmp: ["cmp-winter-promo"] }
+      },
+      log: [
+        { at: ago(74), text: "Zara Ali was added to the team", p: "mzara", s: 1 },
+        { at: ago(50), text: "1 campaign given to Usman Tariq", p: "musman", s: 1 },
+        { at: ago(27), text: "3 comments given to Hira Malik", p: "mhira", s: 1 }
+      ] });
+  }
 
   try { ls.removeItem(OFF); } catch (e) {}
   put(MANIFEST, { at: new Date(now).toISOString(), ids: ids, sig: sig });

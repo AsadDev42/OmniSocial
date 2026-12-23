@@ -789,30 +789,24 @@ function readBrands(){
 function teamExtra(){
   const sec=$("#s-team");if(!sec||$("#wt-team"))return;
   let brands=readBrands(),editing="";
-  const wrap=document.createElement("div");wrap.id="wt-team";wrap.className="mb6";
+  const wrap=document.createElement("div");wrap.id="wt-team";
   const keep=()=>{if(store.set(BRANDS_KEY,brands))return true;brands=readBrands();toast("Browser storage is full or blocked. Nothing was saved.");return false;};
   const label=id=>{const p=PLATFORMS.find(x=>accountId(x)===id);return p?basePlatform(p.name)+" "+p.user:"";};
   const paint=()=>{
-    const W=window.OmniWorkspaces,kept=$("#wt-ws-new",wrap)?.value||"",spaces=W?.list().filter(w=>!w.archived)||[];
-    wrap.innerHTML=`<h2 class="sectitle">Workspaces</h2>
-      <p class="sub">One for each brand or client, with its own posts, calendar, messages, contacts, funnels, library and settings.</p>
-      <div class="wt-grid">${spaces.map(w=>{const i=W.inside(w.id);
-        return `<div class="wt-card ws-team-card"><div class="ws-line">${W.tile(w.id)}<h3 class="ws-name" title="${esc(w.name)}">${esc(w.name)}</h3></div>
-        <p>${plural(i.posts,"post","posts")}, ${plural(i.contacts,"contact","contacts")}${i.due?", "+i.due+" due":""}</p>
-        <div class="wt-row">${w.open?'<span class="wt-demo">Open now</span>':`<button type="button" class="ghost" data-ws-go="${esc(w.id)}" aria-label="Open ${esc(w.name)}">Open</button>`}</div></div>`;}).join("")}
-        <form class="wt-card" id="wt-brand-form"><h3>New workspace</h3><label class="wt-field">Name<input id="wt-ws-new" maxlength="60" autocomplete="off" placeholder="Your brand or client" value="${esc(kept)}"></label>
-        <button type="submit" class="btn">Create workspace</button></form></div>
-      <div class="row mb6"><button type="button" class="ghost" data-ws-act="manage">Manage workspaces</button></div>
-      <h2 class="sectitle">Account groups</h2>
-      <p class="sub">For several accounts inside one workspace. The group in use picks the account when you write a post.</p>
-      ${brands.length?`<div class="wt-grid">${brands.map(b=>{
+    const W=window.OmniWorkspaces,spaces=W?.list().filter(w=>!w.archived)||[];
+    wrap.innerHTML=`<div class="tm-spaces">${spaces.map(w=>{const i=W.inside(w.id),facts=plural(i.posts,"post","posts")+", "+plural(i.contacts,"contact","contacts");
+        return `<button type="button" class="tm-space"${w.open?' aria-current="true"':""} data-ws-go="${esc(w.id)}">${W.tile(w.id)}<span class="v-row-main"><span class="v-title">${esc(w.name)}</span><span class="v-meta">${facts}</span>${w.open?'<span class="v-status posted">Open now</span>':i.due?`<span class="v-status draft">${i.due} due</span>`:""}</span></button>`;}).join("")}
+        <button type="button" class="tm-space tm-space-new" id="tm-ws-new"><span class="tm-plus" aria-hidden="true"></span><span class="v-row-main"><span class="v-title">New workspace</span><span class="v-meta">For one more brand or client</span></span></button></div>
+      <div class="row tm-under"><button type="button" class="ghost" data-ws-act="manage">Manage workspaces</button>${brands.length?"":'<button type="button" class="ghost v-quiet" id="wt-group-new">New account group</button>'}</div>
+      ${brands.length?`<h3 class="tm-h">Account groups<button type="button" class="tm-link" id="wt-group-new">New group</button></h3>
+      <p class="hintline">For several accounts inside this workspace. The group in use picks the account when you write a post.</p>
+      <div class="v-rows">${brands.map(b=>{
         const names=b.accounts.map(label).filter(Boolean),open=editing===b.id;
-        return `<div class="wt-card" data-brand="${esc(b.id)}"><h3>${esc(b.name)}${b.active?' <span class="wt-demo">In use</span>':""}</h3>
-        ${open?`<fieldset class="brand-pick"><legend>Accounts in this group</legend>${PLATFORMS.map(p=>`<label><input type="checkbox" value="${esc(accountId(p))}"${b.accounts.includes(accountId(p))?" checked":""}><span>${esc(basePlatform(p.name))} <small>${esc(p.user||"")}</small></span></label>`).join("")||"<p>Add an account in Accounts first.</p>"}</fieldset>
-        <div class="wt-row"><button type="button" class="btn" data-brand-act="save">Save accounts</button><button type="button" class="ghost" data-brand-act="cancel">Cancel</button></div>`
-        :`<p>${names.length?esc(names.join(", ")):b.note?esc(b.note)+". Choose the matching accounts.":"No accounts chosen yet"}</p>
-        <div class="wt-row">${b.active?'<button type="button" class="ghost" data-brand-act="stop">Stop using</button>':`<button type="button" class="ghost" data-brand-act="use"${names.length?"":" disabled"}>Use this group</button>`}<button type="button" class="ghost" data-brand-act="edit">Choose accounts</button><button type="button" class="ghost" data-brand-act="split">Make it a workspace</button><button type="button" class="plain danger" data-brand-act="remove" aria-label="Remove ${esc(b.name)}">Remove</button></div>`}</div>`;}).join("")}</div>`:'<div class="empty">No groups yet. Make one when this workspace has more than one account on the same platform.</div>'}
-      <div class="row"><button type="button" class="ghost" id="wt-group-new">New account group</button></div>`;
+        return `<div class="v-row" data-brand="${esc(b.id)}"><div class="v-row-main"><span class="v-title">${esc(b.name)}</span>
+        ${open?`<fieldset class="tm-pick"><legend class="sr-only">Accounts in this group</legend>${PLATFORMS.map(p=>`<label><input type="checkbox" value="${esc(accountId(p))}"${b.accounts.includes(accountId(p))?" checked":""}>${platChip(p.name)}<span><b>${esc(p.user||basePlatform(p.name))}</b><small>${esc(basePlatform(p.name))}</small></span></label>`).join("")||"<p>Add an account in Accounts first.</p>"}</fieldset>
+        <div class="row"><button type="button" class="btn" data-brand-act="save">Save accounts</button><button type="button" class="ghost" data-brand-act="cancel">Cancel</button></div></div>`
+        :`<span class="v-meta">${names.length?esc(names.join(", ")):b.note?esc(b.note)+". Choose the matching accounts.":"No accounts chosen yet"}</span></div>
+        ${b.active?'<span class="v-status posted">In use</span>':""}<div class="acts">${b.active?'<button type="button" class="ghost" data-brand-act="stop">Stop using</button>':names.length?'<button type="button" class="ghost" data-brand-act="use">Use this group</button>':'<button type="button" class="ghost" data-brand-act="edit">Choose accounts</button>'}<span class="tm-menu"><button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(b.name)}" title="More actions" data-act="toggleMore" data-ev="click" data-args='["$this",0]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button><div class="more-menu" role="menu" hidden>${names.length?'<button type="button" role="menuitem" data-brand-act="edit">Choose accounts</button>':""}<button type="button" role="menuitem" data-brand-act="split">Make it a workspace</button><button type="button" role="menuitem" class="danger" data-brand-act="remove">Remove</button></div></span></div>`}</div>`;}).join("")}</div>`:""}`;
   };
   // Compose remembers one account per platform. Using a brand sets that memory to the brand's accounts.
   const use=b=>{
@@ -823,11 +817,7 @@ function teamExtra(){
     renderAccountSelect();return true;
   };
   paint();
-  const before=$("#local-team-anchor",sec);if(before)before.before(wrap);else sec.appendChild(wrap);
-  wrap.addEventListener("submit",e=>{
-    e.preventDefault();
-    window.OmniWorkspaces?.openNew({name:$("#wt-ws-new",wrap).value});
-  });
+  ($("#tm-spaces",sec)||sec).appendChild(wrap);
   const newGroup=async()=>{
     const name=((await askPrompt("Name of the account group"))||"").replace(/\s+/g," ").trim().slice(0,60);
     if(!name)return;
@@ -839,15 +829,16 @@ function teamExtra(){
   };
   window.addEventListener("omni-workspaces-changed",()=>{if(!wrap.contains(document.activeElement)||!editing)paint();});
   // an import, or an account with a new handle, changed the saved groups
-  $('#nav button[data-s="team"]')?.addEventListener("click",()=>{if(!editing){brands=readBrands();paint();}});
+  window.addEventListener("omni-team-spaces",()=>{if(!editing){brands=readBrands();paint();}});
   wrap.addEventListener("click",e=>{
     if(e.target.closest("#wt-group-new"))return void newGroup();
-    const btn=e.target.closest("[data-brand-act]");if(!btn)return;
+    if(e.target.closest("#tm-ws-new"))return void window.OmniWorkspaces?.openNew({});
+    const btn=e.target.closest("[data-brand-act]");if(!btn)return;closeMoreMenus();
     const id=btn.closest("[data-brand]").dataset.brand,b=brands.find(x=>x.id===id),act=btn.dataset.brandAct;if(!b)return;
     if(act==="split")return window.OmniWorkspaces?.openNew({name:b.name,accounts:PLATFORMS.filter(p=>b.accounts.includes(accountId(p))).map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"}))});
     if(act==="edit"||act==="cancel")editing=act==="edit"?id:"";
     if(act==="save"){
-      b.accounts=$$(".brand-pick input:checked",btn.closest("[data-brand]")).map(i=>i.value);b.note="";editing="";
+      b.accounts=$$(".tm-pick input:checked",btn.closest("[data-brand]")).map(i=>i.value);b.note="";editing="";
       if(b.active&&b.accounts.length?!use(b):!keep())return;
       toast("Accounts saved for "+b.name);
     }

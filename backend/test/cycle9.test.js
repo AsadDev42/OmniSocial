@@ -67,7 +67,7 @@ test('Cycle9 251/252/260/261/262/263/264/270/271/272/273: tool walay fix mojood 
   assert.ok(appJs.includes('\\uFEFF'), 'CSV BOM saaf');
   assert.ok(appJs.includes('.map(csvCell).join'), 'analytics CSV formula rok');
   assert.ok(appJs.includes('Result could not be saved on the server'), 'team result server par');
-  assert.ok(appJs.includes('["owner","admin","editor","viewer"]'), 'owner transfer UI');
+  assert.match(fs.readFileSync(path.join(root, 'team.js'), 'utf8'), /p\.login \? \["owner"\] : \[\]\)\.concat\("admin", "editor", "viewer"\)/, 'owner transfer UI');
   assert.ok(appJs.includes('details[open]'), 'dashboard refresh focus nahi torta');
   assert.ok(appJs.includes('shareSending'), 'share do click rok');
   assert.ok(appJs.includes('data-act="openCalDay"') && appJs.includes('} more</button>'), 'calendar +N aur');

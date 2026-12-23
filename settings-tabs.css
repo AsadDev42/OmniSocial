@@ -9,24 +9,6 @@
 /* What needs a server login, and what replaces it without one */
 html:not(.is-online) .team-on,html.is-online .team-off{display:none!important}
 
-/* My team */
-.tm-sum{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);margin-top:var(--space-2);font-size:var(--text-base)}
-.tm-sum b{font-weight:var(--weight-medium)}
-.tm-todo{list-style:none;margin:var(--space-1) 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr)}
-.tm-todo button.plain{display:block;width:100%;max-width:100%;min-height:32px;padding:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--weight-regular);text-decoration:none}
-.tm-todo button.plain:hover .tm-cap{text-decoration:underline}
-.tm-cap{color:var(--color-text-secondary)}
-.tm-acts{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2)}
-#s-team #emp-list .item{align-items:flex-start}
-#s-team #emp-list .main{min-width:0;max-width:100%;flex:1 1 280px}
-.tm-free{margin:var(--space-3) 0 0;color:var(--color-text-secondary)}
-.tm-free:empty{display:none}
-.tm-give{width:min(560px,calc(100vw - 24px))}
-.tm-pick{display:grid;max-height:46dvh;overflow-y:auto;margin-bottom:var(--space-4)}
-.tm-pick label{display:grid;grid-template-columns:22px minmax(0,1fr);gap:var(--space-3);align-items:start;padding:var(--space-3) 0;border-top:1px solid var(--color-border);cursor:pointer}
-.tm-pick label:first-child{border-top:0}
-.tm-pick input[type="checkbox"]{width:20px;height:20px;min-height:0;margin:0}
-
 /* Text size. The phone layout uses its own zoom on the page, so this one sits on the sections. */
 html[data-text="large"] main>.section{zoom:1.1}
 html[data-text="xl"] main>.section{zoom:1.2}
@@ -34,7 +16,3 @@ html[data-text="xl"] main>.section{zoom:1.2}
 html[data-motion="less"] :is(*,*::before,*::after){animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-property:color,background-color,border-color,opacity!important;scroll-behavior:auto!important}
 html[data-motion="off"] :is(*,*::before,*::after,::backdrop){animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
 
-@media(max-width:760px){
-  .tm-todo button.plain,.tm-acts button,.tm-sum button{min-height:44px}
-  .tm-todo button.plain{white-space:normal;padding:var(--space-1) 0}
-}

@@ -6346,3 +6346,183 @@ button.cal-hour-btn{cursor:pointer}
   .cal-week-row{grid-template-columns:88px minmax(0,1fr);gap:8px;padding-inline:12px 4px}
 }
 @media(prefers-reduced-motion:reduce){.cal *{transition:none!important}}
+/* ---------- My team ---------- */
+.tm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.tm-head .btn{flex:none}
+#s-team .pagetitle{margin:0}
+#s-team .tm-head .sub{max-width:64ch;margin:4px 0 0}
+#tm-tabs button{font-family:inherit}
+:is(.tm-alone,.tm-look) #emp-add-btn,.tm-called #team-offline,.tm-called.tm-alone #emp-list{display:none}
+.tm-rule{padding-block:0 16px;margin-block-end:20px;cursor:pointer}
+.tm-rule b{font-size:14px;line-height:20px;font-weight:600}
+.tm-rule .hintline{font-size:13px;line-height:20px}
+.tm-alone .emptyact{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.tm-alone .tm-roles{display:none}
+#tm-tabs span,.tm-h span{color:var(--color-text-secondary);font-weight:500;font-variant-numeric:tabular-nums}
+.tm-pane{padding-top:24px}
+.tm-pane[hidden]{display:none}
+.tm-h{display:flex;align-items:baseline;gap:8px;margin:32px 0 12px;font-size:16px;line-height:24px;font-weight:600;color:var(--color-text)}
+.tm-pane>.tm-h:first-child,#team-audit>.tm-h:first-child,#team-list>.tm-h:first-child{margin-top:0}
+#team-list:not(:empty){margin-top:32px}
+.tm-h .tm-link{margin-inline-start:auto}
+.tm-link{display:inline;min-height:0;padding:0;border:0;background:none;color:var(--color-text);font:inherit;font-size:13px;line-height:20px;font-weight:400;text-align:start;text-decoration:underline;text-decoration-color:var(--color-border-strong);text-underline-offset:3px;cursor:pointer;overflow-wrap:anywhere}
+.tm-link:hover{text-decoration-color:currentColor}
+#s-team .v-row-main{grid-template-columns:minmax(0,1fr)}
+.tm-link{max-width:100%}
+.tm-menu{position:relative;display:inline-flex}
+.tm-pic img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+
+/* One person: face, name, what is left to do, the next three posts */
+body #s-team .v-rows>.v-row.tm-row{gap:16px;padding:16px;--v-inset:96px}
+.tm-name{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.tm-open{padding:0;border:0;background:none;color:var(--color-text);font:inherit;font-size:15px;line-height:22px;font-weight:600;text-align:start;cursor:pointer;overflow-wrap:anywhere}
+.tm-open:hover{text-decoration:underline;text-underline-offset:3px}
+.tm-sum{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+.tm-n{min-height:24px;padding:0;border:0;background:none;color:var(--color-text);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer}
+.tm-n:hover{text-decoration:underline;text-underline-offset:3px}
+#s-team .tm-late{color:var(--color-danger);font-weight:600}
+.tm-next{flex:0 0 136px;display:flex;gap:8px}
+.tm-next button{padding:0;border:0;border-radius:8px;background:none;cursor:pointer}
+#s-team .v-rows .acts{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:4px;margin:0}
+.tm-two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tm-note{font-size:13px;line-height:20px;color:var(--color-text);overflow-wrap:anywhere}
+.tm-note b,.tm-what b{font-weight:600}
+.tm-what{font-size:14px;line-height:20px;overflow-wrap:anywhere}
+.tm-free{margin:12px 0 0;font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+.tm-free:empty{display:none}
+
+/* The online team, the offer to have one, an invite that waits, the note above the editor */
+.tm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+.tm-bar-name{flex:1 1 220px;display:grid;min-width:0}
+.tm-bar-name b{font-size:16px;line-height:24px;font-weight:600;overflow-wrap:anywhere}
+#s-team .tm-bar select{width:auto;max-width:240px;margin:0}
+:is(.tm-offer,.tm-invited,.tm-back){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px}
+:is(.tm-offer,.tm-invited,.tm-back)[hidden]{display:none}
+:is(.tm-offer,.tm-invited,.tm-back)>div:first-child{flex:1 1 320px;min-width:0}
+:is(.tm-offer,.tm-invited,.tm-back) b{font-size:14px;line-height:22px;font-weight:600}
+:is(.tm-offer,.tm-invited,.tm-back) p{margin:0;max-width:68ch;font-size:13px;line-height:20px;color:var(--color-text-secondary);overflow-wrap:anywhere}
+:is(.tm-offer,.tm-invited) .row{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;border:0;background:none}
+.tm-offer{margin-top:32px}
+.tm-invited{margin-bottom:16px}
+.tm-back{margin-bottom:16px}
+.tm-back p{color:var(--color-text)}
+.tm-roles{margin-top:24px}
+.tm-roles summary{display:inline-flex;align-items:center;min-height:36px;font-size:14px;font-weight:600;cursor:pointer}
+.tm-roles summary::before{content:"";width:7px;height:7px;margin:0 10px 0 2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+.tm-roles[open] summary::before{transform:rotate(45deg)}
+.tm-roles .hintline{margin:4px 0 8px}
+.tm-scroll{overflow-x:auto}
+.tm-roles .v-table{max-width:760px}
+.tm-roles .v-table :is(td,tbody th){height:40px;border-top:1px solid var(--v-line);font-size:13px;font-weight:400;color:var(--color-text)}
+.tm-no{color:var(--color-text-secondary)}
+.tm-filter{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+#s-team .tm-filter :is(label,select){width:auto;margin:0}
+#s-team :is(.flabel),:is(#tm-give,.tm-review,.post-dialog,#emp-form) .flabel{font-size:13px;line-height:20px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--color-text)}
+body #s-team .v-rows.tm-log>.v-row{min-height:56px;padding-block:8px}
+
+/* Workspaces */
+.tm-spaces{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}
+.tm-space{display:flex;align-items:center;gap:12px;min-height:96px;padding:16px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface);color:var(--color-text);font:inherit;text-align:start;cursor:pointer;transition:border-color 140ms var(--v-ease)}
+.tm-space:hover{border-color:var(--color-border-strong)}
+.tm-space[aria-current="true"]{cursor:default}
+.tm-space :is(.ws-tile,.tm-plus){flex:none;inline-size:48px;block-size:48px;border-radius:10px;font-size:16px}
+.tm-space-new{border-style:dashed;background:none}
+.tm-plus{background:linear-gradient(var(--color-text-secondary),var(--color-text-secondary)) center/16px 1.5px no-repeat,linear-gradient(var(--color-text-secondary),var(--color-text-secondary)) center/1.5px 16px no-repeat,var(--color-surface-raised)}
+#s-team .tm-under{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;border:0;background:none}
+
+/* The side panel of one person */
+.tm-card{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+:is(.tm-card,.tm-pick,.tm-photo) .sup-ava[data-tint]{border:0;border-radius:50%;background:var(--v-ab);color:var(--v-ai);font-weight:600}
+.tm-card>*{margin:0}
+.tm-top{display:flex;align-items:center;gap:16px}
+.tm-lines{display:flex;flex-wrap:wrap;gap:0 16px}
+.tm-lines a{font-size:13px;line-height:20px;color:var(--color-text);text-underline-offset:3px;overflow-wrap:anywhere}
+.tm-may{font-size:14px;line-height:22px;color:var(--color-text-secondary)}
+.tm-card>.row{display:flex;flex-wrap:wrap;gap:8px}
+.tm-card .tm-h{margin:12px 0 4px;font-size:14px;line-height:20px}
+.tm-card .hintline{margin:0}
+.tm-group{scroll-margin-top:16px}
+.tm-group:focus{outline:none}
+.tm-card .v-row{position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0}
+.tm-card .v-row+.v-row{border-top:1px solid var(--v-line)}
+.tm-card .acts{display:flex}
+.tm-card :is(.v-quiet,.acts .icon-more):not(.btn){border-color:transparent;background:transparent}
+.tm-card :is(.v-quiet,.acts .icon-more):is(:hover,[aria-expanded="true"]){background:var(--color-surface-raised)}
+.tm-item{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.tm-item :is(.v-title,.v-meta){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm-item .v-title{font-size:14px;line-height:20px}
+.tm-item:hover .v-title{text-decoration:underline;text-underline-offset:3px}
+.tm-acc{display:flex;flex-wrap:wrap;gap:8px 16px;margin:4px 0 0;padding:0;list-style:none}
+.tm-acc li{display:inline-flex;align-items:center;gap:8px;font-size:13px;line-height:20px;overflow-wrap:anywhere}
+
+/* Windows: give work, choose a person, role or accounts, review */
+dialog.ask:is(.tm-give,.tm-review){width:min(560px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 32px);overflow-y:auto}
+:is(.tm-give,.tm-review)>.ask-pad,#s-team dialog .ask-pad,#team-invite-out:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#s-team dialog.ask{width:min(480px,calc(100vw - 24px));max-width:none}
+#s-team dialog .v-form[hidden]{display:none}
+:is(.tm-give,.tm-review,#s-team dialog) :is(.sheet-title,p,.field-error,.ask-actions,.field){margin:0}
+:is(.tm-give,.tm-review,#s-team dialog) .ask-pad :is(input,select,textarea){margin-bottom:0}
+:is(.tm-give,.tm-review,#s-team dialog) .hintline{margin-top:4px}
+.tm-review .field-error:empty{display:none}
+.tm-kinds{display:flex;flex-wrap:wrap;gap:8px}
+.tm-kinds .chipbtn{min-height:36px;padding-inline:12px;font-size:13px}
+.tm-kinds span{color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
+.tm-kinds [aria-pressed="true"] span{color:inherit}
+.tm-find{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.tm-find input[type="search"]{flex:1 1 200px;width:auto}
+.tm-check{display:inline-flex;align-items:center;gap:8px;min-height:36px;font-size:13px;cursor:pointer}
+.tm-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:16px}
+.tm-body>*{margin:0}
+.tm-body :is(.field,input,select,.hintline){margin-bottom:0}
+.tm-pick{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;max-height:44dvh;margin:0;padding:0;border:0;overflow-y:auto;overscroll-behavior:contain}
+.tm-pick label{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 4px;cursor:pointer}
+.tm-pick label+label{border-top:1px solid var(--v-line)}
+.tm-pick label>span:last-child{flex:1;min-width:0;display:grid}
+.tm-pick b{font-size:14px;line-height:20px;font-weight:600;overflow-wrap:anywhere}
+.tm-pick small{font-size:13px;line-height:20px;color:var(--color-text-secondary);overflow-wrap:anywhere}
+.ask-pad :is(.tm-pick,.tm-check) input,#s-team .tm-pick input{flex:none;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--color-accent)}
+.tm-nobody{flex:none;width:32px;height:32px;border:1px dashed var(--color-border-strong);border-radius:50%}
+.tm-text{max-height:240px;padding:12px 16px;border-radius:10px;background:var(--color-surface-raised);font-size:14px;line-height:22px;white-space:pre-wrap;overflow-y:auto;overflow-wrap:anywhere}
+.tm-talk{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.tm-talk li{display:flex;justify-content:space-between;gap:16px;font-size:13px;line-height:20px;overflow-wrap:anywhere}
+.tm-talk small{flex:none;font-size:13px;color:var(--color-text-secondary)}
+.tm-decide [data-do="edit"],.tm-decide .v-quiet[data-tm="close"]{margin-inline-end:auto;padding-inline:0;border-color:transparent;background:none}
+.tm-decide a.ghost{display:inline-flex;align-items:center;text-decoration:none}
+.tm-photo{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+#emp-form{gap:16px}
+#emp-form :is(h2,p,.sub,.field,.hintline){margin:0}
+#emp-form :is(input,select){margin-bottom:0}
+#emp-form .hintline{margin-top:4px}
+#emp-form .field-error:empty{display:none}
+
+@media(max-width:760px){
+  .tm-head{flex-direction:column;align-items:stretch}
+  .tm-pane{padding-top:16px}
+  #tm-tabs{gap:20px}
+  /* The whole text of a row opens the person, where every group is listed with full size rows */
+  body #s-team .v-rows>.v-row.tm-row{flex-wrap:wrap;gap:12px;--v-inset:16px}
+  .tm-row>.v-row-main{position:relative;flex:1 1 calc(100% - 76px)}
+  body #s-team .tm-row>.acts{margin-inline-start:auto}
+  .tm-row .tm-open::after{content:"";position:absolute;inset:0}
+  .tm-row .tm-name{display:grid}
+  .v-title.tm-two{display:block;overflow:visible}
+  body #s-team .tm-row .tm-open{min-height:24px} /* the whole row opens the person, see ::after */
+  .tm-row .tm-n{pointer-events:none}
+  .tm-next{flex:1 0 136px}
+  .tm-next button{min-width:44px;min-height:44px}
+  body #s-team .v-rows>.v-row[data-post]{flex-wrap:wrap}
+  .v-row[data-post]>.v-row-main{flex:1 1 calc(100% - 68px)}
+  .v-row[data-post]>.acts{margin-inline-start:auto!important}
+  .tm-link,.tm-check,.tm-roles summary{min-height:44px}
+  .tm-link{display:inline-flex;align-items:center}
+  .v-row-main>.tm-link{display:block;padding-block:12px;overflow:hidden;text-overflow:ellipsis}
+  .tm-kinds{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .tm-kinds .chipbtn{flex:none;min-height:44px}
+  .tm-offer .row,.tm-invited .row{flex:1 1 100%}
+  :is(.tm-offer,.tm-invited,.tm-back) button,.tm-bar button,.tm-under button,.tm-photo :is(label,button){min-height:44px}
+  .tm-bar-name{flex-basis:100%}
+  .tm-item{min-height:44px}
+  .tm-lines a{display:inline-flex;align-items:center;min-height:44px}
+  .tm-decide>:is(button,a){flex:1 1 40%;justify-content:center;margin:0}
+}
+@media(prefers-reduced-motion:reduce){.tm-space{transition:none}}

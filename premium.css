@@ -300,7 +300,6 @@ dialog.acc-pop .acc-pick .acc-badge{inset:auto}
 .section:not(#s-dashboard) .plan-app-tag{background:var(--color-accent);color:var(--color-surface);font-size:12px;line-height:16px;font-weight:600}
 .section:not(#s-dashboard) .plan-app:not(.pop) .btn{background:var(--color-surface);border-color:var(--color-border-strong);color:var(--color-text)}
 #starter-data-btn{margin-top:12px}
-#s-team>.row:has(>#emp-add-btn){padding:0;border:0;background:none}
 #starter-data-card{margin-top:32px}
 
 /* Dark: a few old lines were almost white */

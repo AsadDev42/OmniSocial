@@ -2141,7 +2141,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
         if (owners <= 1) return res.status(400).json({ error: 'Promote another owner before changing the only owner’s role.' });
       }
       if (member.status === 'invited' && role !== member.role) {
-        const nextRev = crypto.randomBytes(16).toString('hex');
+        const nextRev = crypto.randomUUID();
         db.prepare('UPDATE workspace_members SET role = ?, invite_revision = ? WHERE id = ?')
           .run(role, nextRev, member.id);
       } else {

@@ -213,7 +213,7 @@ body #toast button{color:var(--color-accent-hover)}
 @media(min-width:761px){
   aside.app-sidebar #nav{padding-bottom:20px}
 }
-#s-queue .item,#s-outreach .item,#s-accounts .item,#s-team .item{border-radius:12px}
+#s-queue .item,#s-outreach .item,#s-accounts .item{border-radius:12px}
 #s-analytics .an-card{border-radius:12px;box-shadow:var(--ui-shadow)}
 #s-analytics .an-card[aria-pressed=true]{border-color:var(--color-accent);background:var(--ui-tint)}
 body th{font-weight:550;color:var(--color-text-secondary);background:var(--color-surface-deep)}
@@ -334,7 +334,7 @@ body:has(#s-entry.active #entry-manual.btn) #nav [data-needs-setup]::after{displ
 .queue-blank a{display:inline-flex;align-items:center;min-height:36px;padding-block:4px;width:fit-content;color:var(--color-accent);text-underline-offset:4px;font-weight:500}
 #caption-options[open] summary{margin-bottom:14px}
 #billing-preview,.plans .expenses{border:1px solid var(--color-border);border-radius:12px;padding:16px;margin:18px auto;text-align:left;background:var(--color-surface);max-width:800px}
-#billing-preview summary,.expenses summary,#webpage-draft-tool>summary,#ideas-board-band details>summary,#team-accept-details>summary,#channel-profile>summary{font-weight:600;cursor:pointer;min-height:32px;padding-block:6px;line-height:1.4;box-sizing:border-box}
+#billing-preview summary,.expenses summary,#webpage-draft-tool>summary,#ideas-board-band details>summary,#channel-profile>summary{font-weight:600;cursor:pointer;min-height:32px;padding-block:6px;line-height:1.4;box-sizing:border-box}
 #billing-preview :is(p,.row),.expenses p{margin:14px 0;font-size:14px;color:var(--color-text-secondary)}
 #billing-preview label,.plans .expense-fields label{display:grid;flex:1;min-width:135px;gap:6px;margin:0;font-size:14px}
 .plans .expense-fields input{width:100%;padding:10px;min-height:var(--control-touch)}
@@ -538,7 +538,7 @@ body:has(#s-entry.active #entry-manual.btn) #nav [data-needs-setup]::after{displ
 }
 @media(max-width:760px),(pointer:coarse){
   .queue-blank a{min-height:var(--control-touch)}
-  #billing-preview summary,.expenses summary,#webpage-draft-tool>summary,#ideas-board-band details>summary,#team-accept-details>summary,#channel-profile>summary{min-height:var(--control-touch);padding-block:11px}
+  #billing-preview summary,.expenses summary,#webpage-draft-tool>summary,#ideas-board-band details>summary,#channel-profile>summary{min-height:var(--control-touch);padding-block:11px}
   #s-library button.small,#ideas-board button{min-width:44px;min-height:var(--control-touch)}
 }
 #faq-search{display:block;width:100%;min-height:var(--control-touch);margin:8px 0;padding:10px 12px;font-size:16px;border-radius:8px}

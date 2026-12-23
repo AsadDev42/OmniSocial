@@ -930,6 +930,24 @@ const anyConnectedPlatform=platform=>accountsForPlatform(platform).some(h=>isCon
 const connectedAccountCount=()=>Object.keys(connected).filter(k=>connected[k]).length;
 posts=sanitizePosts(posts);outreach=sanitizeOutreach(outreach);stats=sanitizeStats(stats);bio=sanitizeBio(bio);inbox=sanitizeInbox(inbox);
 notes=sanitizeNotes(notes);connected=sanitizeConnected(connected);
+/* Clean a list of team members from storage or a backup file: valid shape, unique ids, bounded text */
+function sanitizeMembers(list){const seen=new Set(),out=[];
+  (Array.isArray(list)?list:[]).forEach(m=>{if(out.length>=200||!m||typeof m!=="object")return;
+    const id=String(m.id||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,40),name=String(m.name||"").replace(/\s+/g," ").trim().slice(0,60);
+    if(!id||!name||seen.has(id))return;seen.add(id);
+    const email=String(m.email||"").trim().slice(0,120),phone=String(m.phone||"").trim().slice(0,24);
+    const photo=typeof m.photo==="string"&&m.photo.length<60000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(m.photo)?m.photo:"";
+    const accounts=[...new Set((Array.isArray(m.accounts)?m.accounts:[]).filter(a=>typeof a==="string"&&a.includes("|")).map(a=>a.slice(0,200)))].slice(0,100);
+    out.push({id,name,job:String(m.job||"").trim().slice(0,60),email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:"",
+      phone:/^\+?[0-9 ()-]{6,24}$/.test(phone)?phone:"",role:["editor","admin","viewer"].includes(m.role)?m.role:"editor",...(photo?{photo}:{}),...(accounts.length?{accounts}:{})});});
+  return out;}
+/* Read here with the other saved data: the first drawing of Today and Queue already names the person on a post */
+var members=sanitizeMembers(store.get("sm-assignees",[]));
+/* People with a login on the server, as they were last loaded. "as" is the id of the same person in this browser ("me" for the user). */
+function sanitizeRoster(list){const seen=new Set();
+  return (Array.isArray(list)?list:[]).filter(r=>r&&Number.isInteger(r.mid)&&Number.isInteger(r.ws)&&!seen.has(r.mid)&&seen.add(r.mid)).slice(0,500)
+    .map(r=>({id:"o"+r.mid,mid:r.mid,ws:r.ws,name:String(r.name||"").replace(/\s+/g," ").trim().slice(0,60)||"Member "+r.mid,role:["owner","admin","editor"].includes(r.role)?r.role:"editor",as:String(r.as||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,40)}));}
+var teamRoster=sanitizeRoster((store.get("sm-team",null)||{}).roster);
 /* Cycle 13 (365): server library ki asal had (naam 120, text 5000,
    kind template/note bhi) yahan kat-ti nahi thi to pull ke baad
    agla push server ka data chhota karke ura deta tha */
@@ -951,6 +969,11 @@ const clonePost=p=>Object.assign({},p,{
   history:Array.isArray(p.history)?JSON.parse(JSON.stringify(p.history)):[],live_url:"",
   variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{}});
 const addHistory=(p,what)=>{if(!Array.isArray(p.history))p.history=[];p.history.push({at:karachiDate(),what:what});p.history=p.history.slice(-30);}; /* Cycle 23 (614) */
+/* Set when a reviewer sent the post back and it is still a draft: {by, note}. The server writes "Changes requested". */
+function postSentBack(p){if(!p||p.status!=="draft"||!Array.isArray(p.history))return null;
+  for(let i=p.history.length-1;i>=0;i--){const what=String(p.history[i]&&p.history[i].what||""),m=/^(?:Sent back(?: by (.+?))?|Changes requested): ([\s\S]*)$/.exec(what);
+    if(m)return {by:m[1]||"",note:m[2],at:p.history[i].at||""};if(/^(?:Status |Approved|Returned to Review)/.test(what))return null;}
+  return null;}
 const nextOrder=()=>Math.min(100000000,posts.reduce((m,x)=>Math.max(m,+x.order||0),-1)+1); /* Cycle 36 (881): order had se aagay ja kar sync nahi girata */
 function snapshotAll(){return JSON.parse(JSON.stringify({posts:posts,outreach:outreach,stats:stats,bio:bio,notes:notes,connected:connected,customItems:customItems,mediaLinks:mediaLinks,inbox:inbox,members:members}));}
 function restoreAll(snap){posts=snap.posts;outreach=snap.outreach;stats=snap.stats;bio=snap.bio;notes=snap.notes;connected=snap.connected;if(snap.customItems)customItems=snap.customItems;if(snap.mediaLinks)mediaLinks=snap.mediaLinks;if(snap.inbox)inbox=snap.inbox;
@@ -978,7 +1001,7 @@ function saveAll(){
 function preserveFocus(fn){const a=document.activeElement;const key=a&&a.dataset?a.dataset.fkey:null;fn();
   if(key){const all=[...document.querySelectorAll('[data-fkey="'+key+'"]')],el=all.find(x=>x.getClientRects().length)||all[0];if(el)el.focus({preventScroll:true});}}
 function resetEditUI(){editId=null;preEditDraft=null;const c=document.getElementById("cancel-edit");if(c)c.hidden=true;
-  const b=document.getElementById("add-post-btn");if(b)b.textContent="Add to queue";}
+  const b=document.getElementById("add-post-btn");if(b)b.textContent="Add to queue";document.dispatchEvent(new Event("omni-edit"));}
 function copyText(txt,msg){
   const done=()=>toast(msg),fail=()=>toast("Copy failed. Select the text and copy it manually.");
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(done).catch(fail);return}
@@ -1101,7 +1124,8 @@ function renderNavCounts(){
   paintNotifBadge();
   setCount("nav-connect",connectedAccountCount()+"/"+Math.max(PLATFORMS.length,connectedAccountCount())); /* Badge sirf ginati: "0/22 accounts" sidebar mein clip hota tha, label pehle hi Connect accounts hai */
   /* Cycle 23 (614): anay wali post asal due waqt par hai, device tareekh par nahi */
-  const upcoming=posts.filter(p=>p.status!=="posted"&&p.date&&postDueMs(p)>=Date.now()).length;
+  const upcoming=posts.filter(p=>p.status!=="posted"&&p.date&&postDueMs(p)>=Date.now()).length,toReview=posts.filter(p=>p.status==="review").length;
+  setCount("nav-team",toReview?toReview+" to review":"");
   setCount("nav-calendar",upcoming?upcoming+" upcoming":"");
   setCount("nav-accounts",connectedAccountCount()?String(connectedAccountCount()):""); /* Connected only; saved placeholders are not accounts yet */
   setCount("nav-analytics",stats.length?plural(stats.length,"record","records"):"");
@@ -1238,7 +1262,7 @@ function applyInviteHash(){
   openSection("team");
   const wsEl=document.getElementById("team-accept-ws"),tokEl=document.getElementById("team-accept-token");
   if(wsEl)wsEl.value=ws;if(tokEl)tokEl.value=token;
-  const det=document.getElementById("team-accept-details");if(det)det.open=true;
+  try{sessionStorage.setItem("sm-team-invite",JSON.stringify({ws,token,be:be||""}));}catch(e){}
   if(be){const beEl=document.getElementById("be-url");
     /* Cycle 24 (638): invite wala backend chup chaap nahi lagta,
        khali field ho tab bhi server ka naam saaf dikhta hai */
@@ -1247,8 +1271,7 @@ function applyInviteHash(){
     else if(beEl&&beEl.value.replace(/\/+$/,"")!==be.replace(/\/+$/,""))
       beStatus("The invite link contains the backend address "+be+". Before logging in, check this is the right server, then update the address in Settings and log in.");}
   setPageState({page:"team",i:pageIndex,y:0});
-  toast(backend.token?"Invite filled in. Tap Join team."
-    :"Invite filled in. Log in to the server first, then tap Join team.");
+  window.OmniTeam?.render();
   return true;
 }
 window.addEventListener("hashchange",()=>{
@@ -2293,6 +2316,8 @@ async function addPostInner(){
       const payload={platform:data.platform,account:data.account,text:data.text,comment:data.comment,
         media:data.media,date:data.date,time:data.time,status:data.status,recycle:data.recycle,post_type:data.post_type,timezone:data.timezone,history:JSON.stringify(data.history),variants:JSON.stringify(data.variants), /* Cycle 15 (399) */
         workspace_id:wsId,sort_order:editingPost?Math.min(100000000,Math.max(0,Math.round(+editingPost.order||0))):nextOrder()}; /* Cycle 36 (881) */
+      const mate=serverAssignee(data.assignee,wsId),mateWas=editingPost?serverAssignee(editingPost.assignee,wsId):null;
+      if(mate!==mateWas)payload.assignee_member_id=mate; /* only people with a login in this team are known to the server */
       const hasDm=!!(dmForServer(data)||(editingPost&&editingPost.dm)),dmSent=hasDm&&await dmOnServer();
       if(dmSent)payload.comment_dm=dmForServer(data);
       // Slow internet par timeout ke baad dobara dabao to server wahi
@@ -2400,7 +2425,7 @@ function fillEditor(p){
   document.getElementById("p-media").value=p.media||"";
   document.getElementById("p-comment").value=p.comment||"";
   document.getElementById("p-recycle").value=p.recycle||0;
-  paintAssigneeSelect();if(document.getElementById("p-assignee"))document.getElementById("p-assignee").value=members.some(m=>m.id===p.assignee)?p.assignee:"";
+  paintAssigneeSelect();if(document.getElementById("p-assignee"))document.getElementById("p-assignee").value=teamPeople().some(m=>m.id===p.assignee)?p.assignee:"";
   if(document.getElementById("p-type"))document.getElementById("p-type").value=p.post_type||"post";
   if(document.getElementById("p-tz")&&p.timezone)document.getElementById("p-tz").value=p.timezone;
   document.getElementById("p-variant-x").value=(p.variants&&p.variants["X (Twitter)"])||"";
@@ -2408,6 +2433,7 @@ function fillEditor(p){
   if(window.__clearCrossSelection)window.__clearCrossSelection();
   OmniPostParts.write(OmniPostParts.clean(p));
   renderPlatformChips();paintTzHint();
+  document.dispatchEvent(new Event("omni-edit"));
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   if(posts.length>=5000)return toast("The queue is at the 5,000-post limit. Delete some old posts first"); /* Cycle 35 (872) */
@@ -2958,7 +2984,7 @@ async function delPostNow(id){
     if(store.set("sm-posts",posts))refreshPostViews();});}
 
 /* The calendar: month, week, day and list. Each keeps its own place in time; a new view opens on the days that were on screen. */
-let calOffset=0,calView=appPrefs().look?.cal==="week"?"week":"",calWeekOffset=0,calDayOffset=0,calDates=[];
+let calOffset=0,calView=["week","day","list"].includes(appPrefs().look?.cal)?appPrefs().look.cal:"month",calWeekOffset=0,calDayOffset=0,calDates=[];
 const CAL_VIEWS={month:"Month",week:"Week",day:"Day",list:"List"};
 function setCalView(v){
   if(!CAL_VIEWS[v])return;
@@ -3652,10 +3678,10 @@ async function popAddConnect(platform){
   if(!accLive()||connHow(platform).kind==="manual")return openAccountPop(PLATFORMS.indexOf(p)); /* the next steps are on its own card */
   closeAccPop();return connectPlatform(platform,p.user,null);
 }
-let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[];
+let connections=[],myRole="",workspaceId=null,teamMembers=[],workspaces=[],auditLog=[],teamInfo={};
 let loadSeq={connections:0,team:0,queue:0,merge:0}; /* Cycle 12 (338): purana jawab naye ko nahi dabata */
 // Cycle 11 (321): record mein code nahi, saaf Roman Urdu likha ata hai
-const AUDIT_LABEL={"workspace.created":"Online team created","workspace.renamed":"Online team renamed","team.left":"Member left the team", /* Cycle 33 (823) */"team.invited":"Invite sent","team.joined":"Team joined","team.role_changed":"Role changed","team.removed":"Member removed","connection.started":"Connection started","connection.connected":"Account connected","connection.disconnected":"Account disconnected","connection.expired":"Token expired","connection.reconnect_needed":"Reconnect needed","connection.refreshed":"Token refreshed","connection.refresh_failed":"Token refresh failed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.shared":"Share link created","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client commented"};
+const AUDIT_LABEL={"workspace.created":"Online team created","workspace.renamed":"Online team renamed","team.left":"Member left the team", /* Cycle 33 (823) */"team.invited":"Invite link created","team.joined":"Team joined","team.role_changed":"Role changed","team.removed":"Member removed","connection.started":"Connection started","connection.connected":"Account connected","connection.disconnected":"Account disconnected","connection.expired":"Token expired","connection.reconnect_needed":"Reconnect needed","connection.refreshed":"Token refreshed","connection.refresh_failed":"Token refresh failed","connection.unverified":"Connection not confirmed","post.approved":"Post approved","post.shared":"Share link created","post.share_approve":"Client approved","post.share_changes":"Client requested changes","post.share_comment":"Client commented","team.invite_canceled":"Invite cancelled","post.changes_requested":"Changes requested","post.review_reopened":"Post returned to review","post.approval_policy_changed":"Approval rule changed","post.rescheduled":"Post moved to another time","connection.updated":"Connection updated","connection.tested":"Connection tested","connection.test_failed":"Connection test failed","post.share_inline_comment":"Client commented","whatsapp.assigned":"WhatsApp chat assigned","whatsapp.replied":"WhatsApp reply sent"};
 /* Cycle 13 (358): '@handle' aur 'handle' aik hi account hai */
 const normHandle=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 25 (663) */ /* Cycle 21 (558) */
 const connFor=(platform,handle)=>connections.find(c=>c.platform===platform&&normHandle(c.handle)===normHandle(handle));
@@ -4096,43 +4122,23 @@ async function disconnectPlatform(name,handle,btn,skipConfirm){
   finally{if(btn)btn.disabled=false;}
 }
 /* Cycle 14 (385): owner ko neeche karna bhi UI se hota hai */
-function renderTeam(){renderEmployees();paintOnline();
-  const el=document.getElementById("team-list");if(!el)return;
-  const st=document.getElementById("team-status");
-  if(!backend.token){
-    st.textContent="";el.innerHTML="";
-    const au=document.getElementById("team-audit");if(au)au.innerHTML="";
-    return;
-  }
-  st.textContent="Your role: "+(myRole||"loading")+". Editors create drafts and send posts for review. Admins and owners approve posts as Ready.";
-  el.innerHTML=teamMembers.length?teamMembers.map(m=>`<div class="item"><div class="main">
-    <div class="title">${esc(m.name||m.email)} <span class="badge ${m.status==="active"?"posted":"ready"}">${m.status==="active"?"In team":"Invite sent"}</span></div>
-    <div class="desc">${esc(m.email)} — role: ${esc(m.role)}${m.status!=="active"&&m.invite_expires_at?" — invite expires: "+esc(String(m.invite_expires_at).slice(0,10)):""}</div></div>
-   <div class="acts acts-center">
-    ${myRole==="owner"?`<select aria-label="${esc(m.email)} — change role" data-act="changeRole" data-ev="change" data-args='[${serverId(m.id)},"$value","$this"]' class="wauto">
-      ${["owner","admin","editor","viewer"].map(r=>`<option value="${r}"${m.role===r?" selected":""}>${r}</option>`).join("")}</select>`:""}
-    ${m.status!=="active"?`<button type="button" class="plain" data-act="copyPendingInvite" data-ev="click" data-args='["${escArg(m.email)}"]'>Copy invite link</button>`:""}
-    ${m.role!=="owner"&&(myRole==="owner"||myRole==="admin")?`<button type="button" class="plain" data-act="removeMember" data-ev="click" data-args='[${serverId(m.id)},"${escArg(m.email)}","$this",${m.status!=="active"}]'>${m.status!=="active"?"Cancel invite":"Remove"}</button>`:""}
-   </div></div>`).join("")
-   :'<div class="empty"><b>You are the only member so far.</b> Enter an email above and send the first invite.</div>';
-  const nav=document.getElementById("nav-team");
-  if(nav)nav.textContent=teamMembers.filter(m=>m.status==="active").length?teamMembers.filter(m=>m.status==="active").length+" members":"";
-  const au=document.getElementById("team-audit");
-  if(au)au.innerHTML=auditLog.length?auditLog.slice(0,30).map(a=>`<div class="item"><div class="main">
-    <div class="title">${esc(AUDIT_LABEL[a.action]||a.action)} <span class="meta-text">${esc(String(a.created_at||"").slice(0,16))}</span></div>
-    <div class="desc">${esc(a.actor_email||"")} — ${esc(a.target||"")}${a.detail?" — "+esc(a.detail):""}</div></div></div>`).join("")
-    :'<div class="empty"><b>No activity yet.</b> '+(myRole==="admin"||myRole==="owner"?"Connections, invites and approvals will appear here.":"This activity is visible only to admins and owners.")+'</div>';
-  renderComposerWorkspace();
-  const pend=pendingInvites().filter(x=>String(x.workspace_id)===String(workspaceId));
-  const out=document.getElementById("team-invite-out");
-  if(out&&pend.length&&!out.textContent)paintInviteOut(pend[pend.length-1]);
-  else if(out&&teamMembers.some(m=>m.status!=="active")&&!pend.length&&!out.textContent)
-    out.textContent="There is a pending invite, but its link is not saved in this browser. Send a new invite to the same email above to create a new link.";
+function renderTeam(){paintOnline();renderEmployees();
+  if(backend.token)renderComposerWorkspace();
 }
-async function loadWorkspaces(){
+/* The people of every online team this login is in. Someone who is also on the list in this browser stays one person. */
+function takeRoster(rows){
+  const low=v=>String(v||"").trim().toLowerCase(),mail=new Map(teamMembers.map(m=>[m.id,m]));
+  const next=sanitizeRoster((rows||[]).map(r=>{const m=mail.get(r.id),email=m&&/^[^•]+@/.test(m.email||"")?m.email:"";
+    const real=/^Member #\d+$/.test(r.name||"")?"":r.name,name=real||email.split("@")[0]||"Member "+r.id;
+    const twin=r.is_me?{id:"me"}:members.find(x=>email&&low(x.email)===low(email))||members.find(x=>real&&low(x.name)===low(real));
+    return {mid:r.id,ws:r.workspace_id,name,role:r.role,as:twin?twin.id:(teamRoster.find(x=>x.mid===r.id&&(x.as==="me"||members.some(y=>y.id===x.as)))||{}).as||""};}));
+  if(JSON.stringify(next)===JSON.stringify(teamRoster))return;
+  teamRoster=next;window.OmniTeam?.keepRoster();
+}
+async function loadWorkspaces(quiet){
   if(!backend.token){workspaces=[];renderComposerWorkspace();return workspaces;}
-  const d=await beFetch("/api/workspaces");
-  workspaces=d.workspaces||[];
+  const d=await beFetch("/api/workspaces",quiet?{quietRead:true}:{});
+  workspaces=d.workspaces||[];teamInfo.people=d.assignment_members||[];
   let saved=null;try{saved=+localStorage.getItem("sm-workspace-id")||null}catch(e){}
   if(!workspaces.some(w=>w.id===workspaceId))
     workspaceId=workspaces.some(w=>w.id===saved)?saved:(workspaces[0]?workspaces[0].id:null);
@@ -4154,7 +4160,7 @@ async function switchWorkspace(id){
   await loadTeam();await loadConnections();
   if(document.getElementById("s-whatsapp")?.classList.contains("active"))void window.OmniWhatsAppInbox?.enter();
 }
-async function mergeTeamPosts(){
+async function mergeTeamPosts(quiet){
   const seq=++loadSeq.merge;
   if(!backend.token)return;
   try{
@@ -4162,7 +4168,7 @@ async function mergeTeamPosts(){
        5,000 ke baad wali ghayab nahi rehti */
     let allServerPosts=[],mergeTotal=0;
     for(let offset=0;;offset+=5000){
-      const page=await beFetch("/api/posts?limit=5000&offset="+offset);
+      const page=await beFetch("/api/posts?limit=5000&offset="+offset,quiet?{quietRead:true}:{});
       if(seq!==loadSeq.merge)return;
       const rows=page.posts||[];
       allServerPosts=allServerPosts.concat(rows);
@@ -4213,6 +4219,7 @@ async function mergeTeamPosts(){
         history:parseJson(x.history,[]),variants:parseJson(x.variants,{}),
         result_reach:+x.result_reach||0,result_saves:+x.result_saves||0,result_clicks:+x.result_clicks||0,...window.OmniTeamApproval?.keep(x)};
       const existing=posts.find(p=>p.server_id===x.id);
+      if(x.assignee_member_id!==undefined)local.assignee=localAssignee(x.assignee_member_id,x.workspace_id,existing?existing.assignee:"");
       Object.assign(local,keepLocalParts(x,existing));
       if(existing){
         const before=JSON.stringify(existing);
@@ -4221,7 +4228,7 @@ async function mergeTeamPosts(){
       }
       else{posts.push(Object.assign({id:uid()},local));changed=true;}
     });
-    if(changed&&store.set("sm-posts",posts)){renderPosts();renderDash();}
+    if(changed&&store.set("sm-posts",posts)){renderPosts();renderDash();window.OmniTeam?.render();}
     void loadSavedResults();
   }catch(e){/* team posts na ayen to local queue waisi hi chalti hai */}
 }
@@ -4262,30 +4269,31 @@ async function retryPublish(postId,btn){
     }catch(e){toast("Could not requeue: "+e.message);}
   });
 }
-async function loadTeam(btn){if(btn)return withBusy(btn,()=>loadTeam());
-  const seq=++loadSeq.team;
+async function loadTeam(btn,quiet){if(btn)return withBusy(btn,()=>loadTeam());
+  const seq=++loadSeq.team,opts=quiet?{quietRead:true}:{};
   if(!backend.token){renderTeam();return;}
-  document.getElementById("team-list").innerHTML=skeletonRows();
   try{
-    await loadWorkspaces();
+    await loadWorkspaces(quiet);
     if(seq!==loadSeq.team)return;
     if(!workspaceId)throw new Error("Workspace not found");
     const askedWs=workspaceId;
-    const d=await beFetch("/api/workspaces/"+askedWs+"/members");
+    const d=await beFetch("/api/workspaces/"+askedWs+"/members",opts);
     if(seq!==loadSeq.team||workspaceId!==askedWs)return;
-    teamMembers=d.members||[];myRole=d.role||myRole;window.OmniTeamApproval?.rule(askedWs,d.workspace.required_approvals);
-    document.getElementById("team-ws-name").textContent=d.workspace.name+" (team workspace "+d.workspace.id+")";
+    teamMembers=d.members||[];myRole=d.role||myRole;
+    teamInfo={...teamInfo,id:d.workspace.id,name:d.workspace.name,owner:d.workspace.owner_id,two:d.workspace.required_approvals,owners:Number(d.owner_count)||0,error:""};
+    takeRoster(teamInfo.people);
     auditLog=[];
     if(myRole==="admin"||myRole==="owner"){
-      try{const a=await beFetch("/api/workspaces/"+askedWs+"/audit");
+      try{const a=await beFetch("/api/workspaces/"+askedWs+"/audit",opts);
         if(seq!==loadSeq.team||workspaceId!==askedWs)return;
         auditLog=a.audit||[];}catch(e){if(seq!==loadSeq.team)return;auditLog=[];}
     }
-  }catch(e){if(seq!==loadSeq.team)return;renderTeam();
-    document.getElementById("team-list").innerHTML=errorRow("Team could not be loaded.",e.message,"loadTeam");
+  }catch(e){if(seq!==loadSeq.team)return;teamInfo.error=e.message;renderTeam();
     return;}
+  if(!quiet)syncDone("Team loaded");
   renderTeam();
-  mergeTeamPosts();
+  await mergeTeamPosts(quiet);
+  if(seq===loadSeq.team)window.OmniTeam?.render();
 }
 async function createWorkspace(btn){return withBusy(btn,()=>createWorkspaceInner());}
 async function createWorkspaceInner(){
@@ -4318,40 +4326,28 @@ function dropPendingInvite(wsId,email){
     pendingInvites().filter(x=>!(String(x.workspace_id)===String(wsId)
       &&String(x.email||"").toLowerCase()===String(email||"").toLowerCase()))));}catch(e){}
 }
-function paintInviteOut(inv){
-  const out=document.getElementById("team-invite-out");if(!out||!inv)return;
-  const link=inviteLinkFor(inv.workspace_id,inv.token);
-  out.textContent=inv.email+" — send this link: "+link
-    +" — they open the link, log in with their email, the workspace and token fill in automatically, then they select Join team."
-    +(inv.expires_at?" Link expires "+String(inv.expires_at).slice(0,10)+".":"")
-    +" While the invite is pending, you can copy this link again here or from the members list. ";
-  const copyBtn=document.createElement("button");copyBtn.type="button";copyBtn.className="ghost small";
-  copyBtn.textContent="Copy invite link";
-  copyBtn.onclick=()=>copyText(link,"Invite link copied");
-  out.appendChild(copyBtn);
-}
+const inviteFor=email=>pendingInvites().find(x=>String(x.workspace_id)===String(workspaceId)&&String(x.email||"").toLowerCase()===String(email||"").toLowerCase());
 function copyPendingInvite(email){
-  const inv=pendingInvites().find(x=>String(x.workspace_id)===String(workspaceId)
-    &&String(x.email||"").toLowerCase()===String(email||"").toLowerCase());
-  if(!inv)return toast("This invite link is not saved here. Send a new invite above to create a new link");
-  paintInviteOut(inv);
+  const inv=inviteFor(email);
+  if(!inv)return toast("This link was made in another browser. Make a new link instead");
   copyText(inviteLinkFor(inv.workspace_id,inv.token),"Invite link copied");
 }
 async function inviteMember(btn){return withBusy(btn,()=>inviteMemberInner());}
-async function inviteMemberInner(){
-  const email=document.getElementById("team-email").value.trim();
-  const role=document.getElementById("team-role").value;
-  if(!email)return toast("Enter an email");
+/* No email goes out: the server makes a link and the user sends it. m is a pending invite whose link is replaced. */
+async function inviteMemberInner(m){
+  const box=document.getElementById("team-email"),email=m?m.email:box.value.trim(),role=m?m.role:document.getElementById("team-role").value;
+  if(!email){box.focus();return toast("Enter an email");}
   if(!backend.token)return toast("Log in to the backend in Settings first");
   try{
     if(!workspaceId)await loadTeam();
-    const d=await beFetch("/api/workspaces/"+workspaceId+"/invite",{method:"POST",body:JSON.stringify({email:email,role:role})});
+    const d=await beFetch("/api/workspaces/"+workspaceId+"/invite",{method:"POST",body:JSON.stringify({email:email,role:role,...(m?{replace:true,...(m.invite_revision?{revision:m.invite_revision}:{})}:{})})});
     const inv={email:email,role:role,workspace_id:workspaceId,token:d.invite_token,expires_at:d.invite_expires_at||""};
     savePendingInvite(inv);
-    document.getElementById("team-email").value="";
-    await loadTeam();paintInviteOut(inv);
-    toast("Invite ready. Send them the link");
-  }catch(e){toast("Invite could not be sent: "+e.message);}
+    if(!m)box.value="";
+    await loadTeam();window.OmniTeam?.invited(inv);
+    toast(m?"New link made. The old one stopped working":"Invite link ready. Send it yourself, no email goes out");
+    return inv;
+  }catch(e){toast("The invite link could not be made: "+e.message);if(e.code==="invite_changed")await loadTeam();}
 }
 async function acceptInvite(btn){return withBusy(btn,()=>acceptInviteInner());}
 async function acceptInviteInner(){
@@ -4359,34 +4355,38 @@ async function acceptInviteInner(){
   if(!/^\d+$/.test(wsId))return toast("Enter the team number using numbers only");
   const token=document.getElementById("team-accept-token").value.trim();
   if(!wsId||!token)return toast("Enter both the team number and token");
-  if(!backend.token){openSettings(true);return toast("Log in with your own email first, then go back to My team. The invite stays filled in");}
+  if(!backend.token){openSettings(true);return toast("Log in with the email that was invited. This page brings you back to the invite");}
   try{const d=await beFetch("/api/workspaces/"+wsId+"/accept",{method:"POST",body:JSON.stringify({token:token})});
     workspaceId=+wsId;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}
-    document.getElementById("team-accept-token").value="";
-    history.replaceState(null,"","#team");
-    await loadTeam();await loadConnections();toast("Joined the team. Your role: "+d.role);
+    document.getElementById("team-accept-token").value="";document.getElementById("team-accept-ws").value="";
+    window.OmniTeam?.forgetInvite();
+    history.replaceState(history.state,"","#team");
+    await loadTeam();await loadConnections();toast("You are in the team. Your role: "+d.role);
   }catch(e){toast("Could not join: "+e.message);}
 }
 async function changeRole(memberId,role,el){
-  // Cycle 9 (271): owner banana UI se mumkin hi nahi tha, backend tayyar tha
-  if(role!=="owner"&&teamMembers.some(m=>m.id===memberId&&m.role==="owner")
-     &&!(await askConfirm("Change this owner to "+role+"? If they are the last owner, the server will block this."))){
-    await loadTeam();return;}
-  if(role==="owner"&&!(await askConfirm("Make this person an owner? They will become a team owner and you will remain an owner too."))){
-    await loadTeam();return;}
+  const m=teamMembers.find(x=>x.id===memberId);if(!m||m.role===role)return;
+  const who=m.name||m.email;
+  if(role==="owner"&&!(await askConfirm("Make "+who+" an owner? Owners can do everything, also remove you. You stay an owner too.",{okLabel:"Make owner"}))){
+    window.OmniTeam?.render();return;}
+  if(m.role==="owner"&&!(await askConfirm("Change "+who+" from owner to "+role+"?",{okLabel:"Change role"}))){
+    window.OmniTeam?.render();return;}
   if(el)el.disabled=true;
-  try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"PUT",body:JSON.stringify({role:role})});
-    await loadTeam();toast("Role changed: "+role);
+  /* primary:false: without it the server hands the whole team over to the new owner */
+  try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"PUT",body:JSON.stringify({role:role,from_role:m.role,...(role==="owner"?{primary:false}:{})})});
+    await loadTeam();toast(who+" is now "+role);
   }catch(e){toast("Role could not be changed: "+e.message);await loadTeam();}
   finally{if(el)el.disabled=false;}
 }
-async function removeMember(memberId,email,btn,isInvite){
-  if(!(await askConfirm(isInvite?email+" — cancel this invite? The token will stop working.":email+" — remove from the team? Their access will end immediately.")))return;
+/* An invite is cancelled at its own address, with the revision that is on screen, so a link that was just used is not cancelled by mistake. */
+async function removeMember(memberId,email,btn,isInvite,sure){
+  const m=teamMembers.find(x=>x.id===memberId);
+  if(!sure&&!(await askConfirm(isInvite?"Cancel the invite for "+email+"? Its link stops working.":"Remove "+email+" from the online team? Their access ends at once.",{okLabel:isInvite?"Cancel invite":"Remove"})))return false;
   if(btn)btn.disabled=true;
-  try{await beFetch("/api/workspaces/"+workspaceId+"/members/"+memberId,{method:"DELETE"});
+  try{await beFetch("/api/workspaces/"+workspaceId+(isInvite?"/invitations/":"/members/")+memberId,{method:"DELETE",...(isInvite?{body:JSON.stringify({revision:m&&m.invite_revision||null})}:{})});
     if(isInvite)dropPendingInvite(workspaceId,email);
-    await loadTeam();toast(isInvite?"Invite cancelled":"Member removed");
-  }catch(e){toast("Could not remove: "+e.message);}
+    await loadTeam();toast(isInvite?"Invite cancelled":"Removed from the online team");return true;
+  }catch(e){toast((isInvite?"The invite could not be cancelled: ":"Could not remove: ")+e.message);await loadTeam();return false;}
   finally{if(btn)btn.disabled=false;}
 }
 
@@ -7143,7 +7143,7 @@ function copyBioOnline(){const u=bioOnlineUrl();if(u)copyText(u,"Address copied"
 /* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz","sm-profile-name","sm-signatures","sm-queue-sort","sm-bulk-text",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-media-files","sm-wa-local-threads",
-  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-ideas","sm-whatsapp","sm-me","sm-comment-posts","sm-saved-replies"];
+  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-ideas","sm-whatsapp","sm-me","sm-comment-posts","sm-saved-replies","sm-team"];
 const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
 const restoreObserved=new Map();
 function recordBackupBaseline(key,raw){
@@ -7218,7 +7218,7 @@ function validateBackupPreferences(extra){
       return next;});
     return proj;}).filter(Boolean);
   const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":30,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500,"sm-saved-replies":200,"sm-comment-posts":400};
-  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-notif-state":500,"sm-outreach-templates":8,"sm-whatsapp":8,"sm-prefs":48,"sm-me":24};
+  const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-notif-state":500,"sm-outreach-templates":8,"sm-whatsapp":8,"sm-prefs":48,"sm-me":24,"sm-team":8};
   const out={};
   for(const [k,saved] of Object.entries(isObj(extra)?extra:{})){
     /* older lists of brands to leave alone hold plain names */
@@ -7329,6 +7329,7 @@ function importData(input){
     if(modulePrefs["sm-competitors"])reloadCompetitors();
     if(modulePrefs["sm-ai-chats"])reloadAiChats();
     window.OmniSettings?.apply();
+    if(modulePrefs["sm-team"])window.OmniTeam?.load();
     if(Object.keys(modulePrefs).length){window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniSites?.load?.();window.OmniWhatsAppInbox?.refresh?.();
       window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();window.OmniSites?.render?.();}
     resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
@@ -8420,7 +8421,7 @@ function setBackendUrlFromInput(){
 }
 /* Changes on every sign-in, sign-out or server change, so a slow answer for the previous account is never shown to the next one. */
 let authEpoch=0;
-function endWorkspaceSession(){authEpoch++;connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];publishFailed=[];}
+function endWorkspaceSession(){authEpoch++;connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];publishFailed=[];teamInfo={};}
 function personalSyncScope(){return backend.url+"|"+backend.email+"|"+backend.token;}
 /* Why this browser's own inbox can't be mixed with the signed-in workspace: another tab changed the login, or the records belong to someone else. */
 function manualInboxBlock(){
@@ -8540,7 +8541,7 @@ async function backendAuthInner(mode){
   if(taken){const text="This sign-in already keeps the data of \""+taken+"\". Use another email for this workspace, or open \""+taken+"\" from the workspace name at the top.";beStatus(text);return toast(text);}
   if(!(await confirmBackendHost("Your email and password")))return; /* Cycle 21 (557) */
   try{
-    const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass})});
+    const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass,...(mode==="register"&&myName()?{name:myName()}:{})})});
     backend.token=data.token;const beSaved=beSave();document.getElementById("be-pass").value="";syncDone("Backend login completed");
     if(!beSaved)toast("Logged in, but it could not be saved in this browser. You will need to log in again after refreshing");
     beStatus("Logged in: "+backend.email+" ("+backend.url+"). The data in this browser may be out of date. Use Get data from server below to bring in the server copy.");
@@ -9700,12 +9701,12 @@ function notifItems(){
     const days=p.date&&validDate(p.date)?daysBetween(p.date,today):null;
     const due=days===null?Infinity:Math.abs(days)<=1?dueOf(p.date+"|"+p.time+"|"+p.timezone,p):Date.parse(p.date+"T"+(validTime(p.time)?p.time:"09:00")+":00Z");
     const late=due<now,isToday=!late&&days!==null&&Math.abs(days)<=1&&p.date===dayIn(p.timezone);
-    const state=late?"late":isToday?"today":p.status==="review"?"review":p.status==="ready"&&days===null?"ready":"";if(!state)return;
+    const back=postSentBack(p),state=late?"late":isToday?"today":back?"back":p.status==="review"?"review":p.status==="ready"&&days===null?"ready":"";if(!state)return;
     const plat=basePlatform(p.platform),text=cut(effectiveVariant(p),90),justNow=late&&now-due<36e5,zone=p.timezone&&p.timezone!==tz?" "+p.timezone.split("/").pop().replace(/_/g," ")+" time":"";
-    const title=plat.replace(/ Profile$| \(.*$/,"")+" post "+({late:justNow?"is due now":"is overdue",today:"is due today",review:"is waiting for review",ready:"is ready, with no date"})[state];
-    add(needs,{id:"post-"+p.id+"-"+state+"-"+(p.date||"")+(p.time||""),key:"post-"+p.id,kind:"posts",plat,rank:{late:1,today:2,review:4,ready:5}[state],t:due===Infinity?p.id:due,title,sub:text,
+    const title=plat.replace(/ Profile$| \(.*$/,"")+" post "+({late:justNow?"is due now":"is overdue",today:"is due today",back:"was sent back",review:"is waiting for review",ready:"is ready, with no date"})[state];
+    add(needs,{id:"post-"+p.id+"-"+state+"-"+(p.date||"")+(p.time||""),key:"post-"+p.id,kind:"posts",plat,rank:{late:1,today:2,back:3,review:4,ready:5}[state],t:due===Infinity?p.id:due,title,sub:state==="back"?cut(back.note,90)||text:text,
       when:(days===null?"":dayName(p.date)+(validTime(p.time)?" at "+clockText(p.time)+zone:""))+(p.status==="draft"?" · still a draft":p.status==="review"&&state!=="review"?" · still in review":""),
-      tag:{late:justNow?"Due now":"Overdue",today:"Due today",review:"In review",ready:"Ready"}[state],cls:{late:"bad",today:"due",review:"info",ready:"ok"}[state],
+      tag:{late:justNow?"Due now":"Overdue",today:"Due today",back:"Sent back",review:"In review",ready:"Ready"}[state],cls:{late:"bad",today:"due",back:"due",review:"info",ready:"ok"}[state],
       go:"queue",ref:p.id,remind:late?{at:due,title,body:text}:null});});
   outreach.filter(isDue).forEach(o=>{
     if(o.status!=="sent"&&o.status!=="followup"){ /* the owner chose a day to write again */
@@ -9927,7 +9928,7 @@ const TAB_DATA={
   "sm-posts":v=>mergeRows(posts,sanitizePosts(v)),"sm-inbox":v=>mergeRows(inbox,sanitizeInbox(v)),"sm-outreach":v=>mergeRows(outreach,sanitizeOutreach(v)),
   "sm-stats":v=>mergeRows(stats,sanitizeStats(v)),"sm-bio":v=>mergeRows(bio,sanitizeBio(v)),"sm-custom":v=>mergeRows(customItems,sanitizeCustom(v)),"sm-media":v=>mergeRows(mediaLinks,sanitizeMedia(v)),
   "sm-notes":v=>mergeMap(notes,sanitizeNotes(v)),"sm-connected":v=>mergeMap(connected,sanitizeConnected(v)),
-  "sm-assignees":v=>{members=sanitizeMembers(v);renderEmployees();},
+  "sm-assignees":v=>{members=sanitizeMembers(v);renderEmployees();},"sm-team":()=>{window.OmniTeam?.load();},
   "sm-competitors":()=>{competitors=loadCompetitors();},
   "sm-accounts-list":v=>{const rows=(Array.isArray(v)?v:[]).filter(a=>a&&typeof a.name==="string"&&typeof a.user==="string"&&resolvePlatform(basePlatform(a.name)));
     if(rows.length){PLATFORMS.splice(0,PLATFORMS.length,...rows.slice(0,100).map(a=>({name:a.name,user:a.user,url:safeUrl(a.url)||"",color:/^#[0-9a-f]{6}$/i.test(a.color||"")?a.color:"#888"})));refreshAccountDropdowns();}},
@@ -10702,42 +10703,33 @@ function exportCompetitors(kind){
 }
 renderCompetitors();
 /* Team members on this device: add, edit, remove, assign posts */
-/* Clean a list of team members from storage or a backup file: valid shape, unique ids, bounded text */
-function sanitizeMembers(list){const seen=new Set(),out=[];
-  (Array.isArray(list)?list:[]).forEach(m=>{if(out.length>=200||!m||typeof m!=="object")return;
-    const id=String(m.id||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,40),name=String(m.name||"").replace(/\s+/g," ").trim().slice(0,60);
-    if(!id||!name||seen.has(id))return;seen.add(id);
-    const email=String(m.email||"").trim().slice(0,120),phone=String(m.phone||"").trim().slice(0,24);
-    out.push({id,name,job:String(m.job||"").trim().slice(0,60),email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:"",
-      phone:/^\+?[0-9 ()-]{6,24}$/.test(phone)?phone:"",role:["editor","admin","viewer"].includes(m.role)?m.role:"editor"});});
-  return out;}
-var members=sanitizeMembers(store.get("sm-assignees",[]));
-function memberName(id){const m=(members||[]).find(x=>x.id===id);return m?m.name:"";}
+function myName(){return String(store.get("sm-profile-name","")||"").trim();}
+/* Everyone work can be given to: the user, the people on this device, and people who only have a login on the server */
+function teamPeople(){return [{id:"me",name:myName()||"Me",me:true},...members,...teamRoster.filter(r=>!r.as)];}
+function memberName(id){if(id==="me")return myName()||"you";
+  const m=(members||[]).find(x=>x.id===id);if(m)return m.name;
+  const r=teamRoster.find(x=>x.id===id);return r?(r.as?memberName(r.as):r.name):"";}
+/* The same person on the server and here. A post of an online team keeps its person on the server. */
+function serverAssignee(id,ws){const r=id?teamRoster.find(x=>x.ws===ws&&(x.id===id||x.as===id)):null;return r?r.mid:null;}
+function localAssignee(mid,ws,was){if(mid){const r=teamRoster.find(x=>x.ws===ws&&x.mid===mid);return r?r.as||r.id:"";}
+  return was&&members.some(m=>m.id===was)&&!teamRoster.some(x=>x.as===was)?was:"";}
 function saveMembers(){const ok=store.set("sm-assignees",members);return ok!==false;}
-function paintAssigneeSelect(){const sel=document.getElementById("p-assignee");if(!sel||!members)return;const cur=sel.value;
-  sel.innerHTML='<option value="">Nobody</option>'+members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}${m.job?" — "+esc(m.job):""}</option>`).join("");
-  sel.value=members.some(m=>m.id===cur)?cur:"";paintQueueAssignee();}
+function personOption(m){return `<option value="${esc(m.id)}">${esc(m.me&&m.name!=="Me"?m.name+" (you)":m.name)}${m.job?" — "+esc(m.job):""}</option>`;}
+function paintAssigneeSelect(){const sel=document.getElementById("p-assignee");if(!sel||!members)return;const cur=sel.value,all=teamPeople();
+  sel.innerHTML='<option value="">Nobody</option>'+all.map(personOption).join("");
+  sel.value=all.some(m=>m.id===cur)?cur:"";paintQueueAssignee();}
 function paintQueueAssignee(){const w=document.getElementById("q-workspace");if(!w||!members)return;
   let sel=document.getElementById("q-assignee");
   if(!sel){sel=document.createElement("select");sel.id="q-assignee";sel.setAttribute("aria-label","Filter by team member");
     sel.setAttribute("data-act","renderPosts");sel.setAttribute("data-ev","change");w.insertAdjacentElement("afterend",sel);}
-  const cur=sel.value;
-  sel.innerHTML='<option value="">Anyone</option><option value="none">Not assigned</option>'+members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
-  sel.value=[...sel.options].some(o=>o.value===cur)?cur:"";sel.hidden=!members.length;}
+  const cur=sel.value,all=teamPeople();
+  sel.innerHTML='<option value="">Anyone</option><option value="none">Not assigned</option>'+all.map(personOption).join("");
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:"";sel.hidden=all.length<2&&!posts.some(p=>p.assignee);}
 /* A WhatsApp chat link only when the number carries its country code (+ or 00), so no country is ever guessed */
 function waLink(phone){const p=String(phone||"").trim();if(!/^(\+|00)/.test(p))return"";
   const d=p.replace(/\D/g,"").replace(/^00/,"");if(d.length<8||d.length>15)return"";
   return '<a class="ghost small" href="https://wa.me/'+d+'" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp '+esc(p)+'">WhatsApp</a>';}
-function renderEmployees(){const box=document.getElementById("emp-list");if(!box||!members)return;
-  const used=id=>posts.filter(p=>p.assignee===id).length;
-  document.getElementById("emp-count").textContent=members.length?plural(members.length,"member","members"):"No members yet";
-  box.innerHTML=members.length?members.map(m=>`<div class="item" data-emp="${esc(m.id)}"><div class="main"><div class="meta"><span class="sup sup-ava" aria-hidden="true">${esc((m.name.split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase())}</span><b>${esc(m.name)}</b><span class="badge">${esc(m.role||"editor")}</span></div>
-    <div class="desc">${[m.job,m.email,m.phone].filter(Boolean).map(esc).join(" · ")||"No contact details"}</div>
-    ${window.OmniSettings?.memberWork(m)||`<div class="desc">${plural(used(m.id),"post","posts")} assigned</div>`}</div>
-    <div class="acts">${waLink(m.phone)}<button type="button" class="ghost small" data-act="openEmployee" data-ev="click" data-args='["${esc(m.id)}"]' aria-label="Edit ${esc(m.name)}">Edit</button>
-    <button type="button" class="ghost small danger" data-act="removeEmployee" data-ev="click" data-args='["${esc(m.id)}"]' aria-label="Remove ${esc(m.name)}">Remove</button></div></div>`).join("")
-    :'<div class="empty">Nobody here yet. Add a team member, then give them posts from here or in Write a post under More options.</div>';
-  window.OmniSettings?.paintFree();paintAssigneeSelect();}
+function renderEmployees(){if(!members)return;window.OmniTeam?.render();paintAssigneeSelect();}
 let empEditId="";renderEmployees();
 function openEmployee(id){const dlg=document.getElementById("emp-dialog");if(!dlg)return;
   const m=members.find(x=>x.id===id)||null;empEditId=m?m.id:"";
@@ -10745,14 +10737,12 @@ function openEmployee(id){const dlg=document.getElementById("emp-dialog");if(!dl
   document.getElementById("emp-name").value=m?m.name:"";document.getElementById("emp-job").value=m?m.job||"":"";
   document.getElementById("emp-email").value=m?m.email||"":"";document.getElementById("emp-phone").value=m?m.phone||"":"";
   document.getElementById("emp-role").value=m?m.role||"editor":"editor";document.getElementById("emp-error").textContent="";
+  dlg.dataset.photo=m&&m.photo||"";dlg.dispatchEvent(new Event("omni-open"));
   if(!dlg.open)dlg.showModal();document.getElementById("emp-name").focus();}
-function removeEmployee(id){const m=members.find(x=>x.id===id);if(!m)return;
-  askConfirm("Remove "+m.name+"? Their posts stay, but become unassigned.").then(yes=>{if(!yes)return;
-    const at=members.indexOf(m),theirs=new Set(posts.filter(p=>p.assignee===id).map(p=>p.id));
-    const save=()=>{saveMembers();store.set("sm-posts",posts);renderEmployees();if(typeof renderPosts==="function")renderPosts();};
-    members=members.filter(x=>x.id!==id);posts.forEach(p=>{if(p.assignee===id)p.assignee="";});save();
-    toast(m.name+" removed",()=>{if(members.some(x=>x.id===id))return;members.splice(at,0,m);posts.forEach(p=>{if(theirs.has(p.id)&&!p.assignee)p.assignee=id;});save();});});}
-document.body.insertAdjacentHTML("beforeend",`<dialog class="ask employee-dialog" id="emp-dialog" aria-labelledby="emp-form-title"> <form id="emp-form" class="ask-pad employee-form" novalidate> <h2 class="sectitle nomargin" id="emp-form-title">Add team member</h2> <p class="sub" id="emp-form-hint">Saved in this browser only. No invitation is sent.</p> <div class="field"><label class="flabel" for="emp-name">Name</label><input id="emp-name" required autocomplete="off" maxlength="60"></div> <div class="field"><label class="flabel" for="emp-job">Job title (optional)</label><input id="emp-job" autocomplete="off" maxlength="60"></div> <div class="field"><label class="flabel" for="emp-email">Email (optional)</label><input id="emp-email" type="email" autocomplete="off" spellcheck="false" maxlength="120"></div> <div class="field"><label class="flabel" for="emp-phone">WhatsApp number (optional)</label><input id="emp-phone" type="tel" inputmode="tel" autocomplete="off" maxlength="24"></div> <div class="field"><label class="flabel" for="emp-role">Role (for reference)</label><select id="emp-role"><option value="editor">Editor</option><option value="admin">Admin</option><option value="viewer">Viewer</option></select></div> <p class="field-error" id="emp-error" role="alert"></p> <div class="ask-actions"><button type="button" class="ghost" id="emp-cancel">Cancel</button><button type="submit" class="btn" id="emp-save">Save member</button></div> </form></dialog>`);
+/* Takes a person off the list. My team first asks who takes over the work, posts that still name them then belong to nobody. */
+function dropMember(id){members=members.filter(x=>x.id!==id);posts.forEach(p=>{if(p.assignee===id)p.assignee="";});}
+function removeEmployee(id){window.OmniTeam?.remove(id);}
+document.body.insertAdjacentHTML("beforeend",`<dialog class="ask employee-dialog" id="emp-dialog" aria-labelledby="emp-form-title"> <form id="emp-form" class="ask-pad employee-form" novalidate> <h2 class="sectitle nomargin" id="emp-form-title">Add team member</h2> <p class="sub" id="emp-form-hint">Saved in this browser only. No invitation is sent.</p> <div class="tm-photo" id="emp-photo"></div> <div class="field"><label class="flabel" for="emp-name">Name</label><input id="emp-name" required autocomplete="off" maxlength="60"></div> <div class="field"><label class="flabel" for="emp-job">Job title (optional)</label><input id="emp-job" autocomplete="off" maxlength="60"></div> <div class="field"><label class="flabel" for="emp-email">Email (optional)</label><input id="emp-email" type="email" autocomplete="off" spellcheck="false" maxlength="120"></div> <div class="field"><label class="flabel" for="emp-phone">WhatsApp number (optional)</label><input id="emp-phone" type="tel" inputmode="tel" autocomplete="off" maxlength="24"></div> <div class="field"><label class="flabel" for="emp-role">Role (for reference)</label><select id="emp-role"><option value="editor">Editor</option><option value="admin">Admin</option><option value="viewer">Viewer</option></select><p class="hintline" id="emp-role-help"></p></div> <p class="field-error" id="emp-error" role="alert"></p> <div class="ask-actions"><button type="button" class="ghost" id="emp-cancel">Cancel</button><button type="submit" class="btn" id="emp-save">Save member</button></div> </form></dialog>`);
 (function(){const dlg=document.getElementById("emp-dialog"),form=document.getElementById("emp-form");if(!dlg||!form)return;
   document.getElementById("emp-cancel").addEventListener("click",()=>dlg.close());
   form.addEventListener("submit",e=>{e.preventDefault();const err=document.getElementById("emp-error");
@@ -10765,9 +10755,11 @@ document.body.insertAdjacentHTML("beforeend",`<dialog class="ask employee-dialog
     if(!empEditId&&members.length>=200){err.textContent="The list is full (200 members).";return;}
     const rec={id:empEditId||"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:name.slice(0,60),
       job:document.getElementById("emp-job").value.trim().slice(0,60),email:email.slice(0,120),phone:phone.slice(0,24),role:document.getElementById("emp-role").value};
+    const was=members.find(m=>m.id===empEditId),photo=dlg.dataset.photo||"";if(photo)rec.photo=photo;if(was&&was.accounts)rec.accounts=was.accounts;
+    const back=members.slice();
     if(empEditId)members=members.map(m=>m.id===empEditId?rec:m);else members.push(rec);
-    if(!saveMembers()){err.textContent="Could not save. Browser storage may be full or blocked.";return;}
-    dlg.close();renderEmployees();toast(name+(empEditId?" updated":" added"));
+    if(!saveMembers()){members=back;err.textContent="Could not save. Browser storage may be full or blocked.";return;}
+    dlg.close();window.OmniTeam?.saved(rec,was);renderEmployees();toast(name+(empEditId?" updated":" added"));
     const sel=document.getElementById("p-assignee");if(sel&&!empEditId&&document.getElementById("s-composer").classList.contains("active"))sel.value=rec.id;
     if(typeof renderPosts==="function")renderPosts();});})();
 /* Restored small tools: first-comment counter, discard draft, analytics report, competitor list from an AI assistant */
