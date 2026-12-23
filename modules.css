@@ -7191,3 +7191,197 @@ details.out-box>summary:focus-visible{outline:2px solid var(--color-accent);outl
   .out-done>.btn,.out-done>.ghost{flex:1 1 100%}
 }
 @media(prefers-reduced-motion:reduce){:is(#outreach-opt-outs,.side-panel .out-box)>summary::before,.out-face>.v-ava,.out-ways span{transition:none}}
+/* ---------- Accounts: one table, the connect window, invite links (agent social) ---------- */
+.ac-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px 32px;margin-bottom:24px}
+.ac-top>div:first-child{min-width:0}
+#s-accounts .ac-top :is(.pagetitle,.sub){margin-bottom:0}
+#acc-sum{font-variant-numeric:tabular-nums}
+.ac-top-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none}
+.ac-note{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:16px;padding:12px 16px;font-size:14px;line-height:22px;color:var(--color-text-secondary)}
+.ac-note[hidden]{display:none}
+.ac-note b{color:var(--color-text);font-weight:600}
+.ac-note :is(button,.acc-pop-a){flex:none}
+.ac-note .acc-pop-a{gap:8px}
+dialog.acc-pop .acc-pop-b .ac-note{margin:0}
+#s-accounts #acc-add{margin-bottom:16px}
+#s-accounts #acc-add[open]{border-radius:14px;padding:20px}
+
+/* Row of platforms: words with their mark, a line under the chosen one, the rest behind More */
+.ac-plats{display:flex;align-items:flex-end;border-bottom:1px solid var(--color-border)}
+.ac-plats .v-tabs{flex:1 1 auto;min-width:0;gap:22px;border-bottom:0}
+body .section:not(#s-dashboard,#s-analytics) .ac-plats .v-tabs>button{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:500;white-space:nowrap}
+body .section:not(#s-dashboard,#s-analytics) .ac-plats .v-tabs>button[aria-pressed="true"]{font-weight:600}
+.ac-plats button{font-family:inherit}
+.ac-plats .v-tabs>button:focus-visible{outline-offset:-2px}
+.ac-plats .sup-plat{width:18px;height:18px;border:0;border-radius:4px;background:none;font-size:11px}
+.ac-plats .sup-plat .plat-ico{width:18px;height:18px}
+.ac-more{position:relative;flex:none;margin-inline-start:16px}
+.ac-more>button{min-height:40px;margin-bottom:2px;padding:0 12px;border:1px solid transparent;border-radius:10px;font-size:14px;font-weight:500}
+.ac-more .more-menu{min-width:220px;max-height:min(420px,60vh);overflow-y:auto}
+.ac-more .more-menu button{gap:10px;white-space:nowrap}
+.ac-more .more-menu .n{margin-inline-start:auto;color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
+.ac-more .more-menu .ac-sep{margin-top:6px;border-top:1px solid var(--v-line);border-radius:0 0 8px 8px}
+.ac-bar{display:flex;align-items:center;gap:12px;margin:16px 0}
+.ac-bar #acc-search{width:280px;margin-inline-start:auto}
+.ac-bar .seg .n{margin-inline-start:4px;font-variant-numeric:tabular-nums}
+.ac-bar .resultcount:empty{display:none}
+
+/* The table. Each row is a grid of the same columns, so the cells stand under their titles. */
+.ac-table{border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)}
+.ac-row{position:relative;display:grid;grid-template-columns:minmax(190px,1fr) 160px 88px 164px 160px 156px;column-gap:14px;align-items:center;min-height:64px;padding:8px 8px 8px 16px;font-size:14px;line-height:20px}
+.ac-row+.ac-row::before{content:"";position:absolute;inset:0 16px auto;height:1px;background:var(--v-line);pointer-events:none}
+.ac-row.ac-head{min-height:40px;padding-block:0;font-size:13px;font-weight:600;color:var(--color-text-secondary)}
+.ac-row>*{min-width:0}
+.ac-row:last-child{border-end-start-radius:13px;border-end-end-radius:13px}
+.ac-row.as-flash{background:var(--v-sel)}
+@media(hover:hover){.ac-row:not(.ac-head):hover{background:var(--v-hover)}}
+.ac-open{display:flex;align-items:center;gap:14px;width:100%;min-width:0;min-height:48px;margin:0;padding:0;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:start}
+button.ac-open{cursor:pointer}
+button.ac-open:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.ac-t{display:grid;min-width:0}
+.ac-t .ac-s{display:none}
+.ac-t>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-t b{font-size:15px;line-height:22px;font-weight:600;color:var(--color-text)}
+.ac-t span{font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+.ac-mark .sup-plat{width:40px;height:40px;border:0;border-radius:50%;background:var(--color-surface-raised)}
+.ac-mark .sup-plat .plat-ico{width:20px;height:20px}
+.ac-row small{display:block;font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+.ac-st small{padding-inline-start:14px}
+.v-status.hollow::before{background:none;box-shadow:inset 0 0 0 1.5px var(--color-text-muted,var(--color-text-secondary))}
+.ac-end,.ac-sync{display:flex;align-items:center;gap:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ac-none{color:var(--color-text-muted,var(--color-text-secondary))}
+.ac-soon,.ac-row small.ac-soon,.ac-facts small.ac-soon{color:var(--color-warning);font-weight:500}
+.ac-acts{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:4px}
+body .section:not(#s-dashboard) .ac-row :is(.ac-acts .ghost,.ac-renew){min-height:36px;padding-inline:12px;border-radius:10px;font-size:13px;font-weight:600;white-space:nowrap}
+body .section:not(#s-dashboard) .ac-row .ac-acts .ghost{border-color:transparent;background:transparent;box-shadow:none;color:var(--color-text)}
+body .section:not(#s-dashboard) .ac-row .ac-acts .ghost:is(:hover,[aria-expanded="true"]){background:var(--color-surface-raised)}
+body .section:not(#s-dashboard) .ac-row .ac-acts .icon-more{width:36px;padding:0;color:var(--color-text-secondary)}
+.ac-acts .more-menu button{white-space:nowrap}
+.ac-switch{position:relative;display:inline-grid;place-items:center;flex:none;width:44px;min-height:44px;padding:0;border:0;background:none;cursor:pointer}
+.ac-switch span{position:relative;width:36px;height:22px;border-radius:999px;background:var(--color-border-strong);transition:background-color 140ms var(--v-ease)}
+.ac-switch span::after{content:"";position:absolute;inset:3px auto auto 3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform 140ms var(--v-ease)}
+.ac-switch[aria-checked="true"] span{background:var(--color-accent)}
+.ac-switch[aria-checked="true"] span::after{transform:translateX(14px)}
+[dir="rtl"] .ac-switch span::after{inset:3px 3px auto auto}
+[dir="rtl"] .ac-switch[aria-checked="true"] span::after{transform:translateX(-14px)}
+.ac-switch:disabled{cursor:default;opacity:.5}
+.ac-switch:focus-visible{outline:2px solid var(--color-accent);outline-offset:1px;border-radius:12px}
+#acc-list .errbox{margin-bottom:16px}
+
+/* Windows: account, connect, invite */
+dialog.acc-pop .v-quiet{border-color:transparent!important;background:transparent!important;box-shadow:none!important;color:var(--color-text-secondary)}
+dialog.acc-pop .v-quiet:hover{background:var(--color-surface-raised)!important;color:var(--color-text)}
+dialog.acc-pop .sup-ava[data-tint]{border:0;border-radius:50%;background:var(--v-ab);color:var(--v-ai);font-weight:600}
+dialog.acc-pop .acc-pop-id{align-items:center}
+dialog.acc-pop .acc-pop-id>.sup-plat{width:40px;height:40px;border-radius:50%}
+dialog.acc-pop .acc-pop-b>p{margin:0;font-size:14px;line-height:22px}
+.ac-facts{margin:0;display:grid}
+.ac-facts>div{display:grid;grid-template-columns:148px minmax(0,1fr);gap:4px 16px;align-items:center;min-height:44px;border-top:1px solid var(--v-line);font-size:14px;line-height:20px}
+.ac-facts>div:first-child{border-top:0}
+.ac-facts dt{color:var(--color-text-secondary)}
+.ac-facts dt,.ac-facts dd{padding-block:8px}
+.ac-facts dd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ac-facts small{font-size:13px;color:var(--color-text-secondary)}
+.ac-facts .ac-full{flex:1 0 100%;padding-bottom:8px}
+.ac-checks{display:grid;gap:4px}
+.ac-checks .checkline{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px}
+#acc-note{width:100%;resize:vertical}
+:is(#acc-note-error,#acc-groups-error,#acc-pop-err):empty{display:none}
+.acc-can .no{color:var(--color-text-secondary)}
+.acc-can i{position:relative;width:14px;height:14px;border-radius:0;background:none}
+.acc-can .yes i{background:none}
+.acc-can i::after{content:"";position:absolute;inset:6px 2px auto;height:1.5px;background:currentColor;opacity:.6}
+.acc-can .yes i::after{inset:2px auto auto 4px;width:4px;height:8px;border:solid var(--color-success);border-width:0 2px 2px 0;background:none;opacity:1;transform:rotate(45deg)}
+@media(min-width:561px){dialog.acc-pop.cn-wide{width:min(800px,calc(100vw - 32px))}}
+.cn-back{margin-inline:-8px 0;flex:none;display:grid;place-items:center}
+[dir="rtl"] .cn-back svg{transform:scaleX(-1)}
+#conn-tiles{display:grid;gap:8px}
+.cn-h{margin:16px 0 0;font-size:13px;line-height:20px;font-weight:600;color:var(--color-text-secondary)}
+.cn-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cn-tile{display:flex;align-items:center;gap:12px;min-width:0;min-height:64px;padding:11px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);color:var(--color-text);font:inherit;text-align:start;cursor:pointer;transition:background-color 140ms var(--v-ease),border-color 140ms var(--v-ease)}
+.cn-tile:hover{background:var(--v-hover);border-color:var(--color-border-strong)}
+.cn-tile:focus-visible,.cn-tile:has(:focus-visible){outline:2px solid var(--color-accent);outline-offset:2px}
+.cn-tile .sup-plat{flex:none;width:40px;height:40px;border:0;border-radius:10px;background:var(--color-surface-raised);font-size:16px}
+.cn-tile .sup-plat .plat-ico{width:22px;height:22px}
+.cn-tile>span:last-child{display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-width:0}
+.cn-tile b{font-size:14px;line-height:20px;font-weight:600;overflow-wrap:anywhere}
+.cn-tile small{font-size:13px;line-height:18px;color:var(--color-text-secondary)}
+.cn-tile input{position:absolute;opacity:0;width:1px;height:1px}
+.cn-tile:has(input:checked){border-color:var(--color-accent);background:var(--v-sel)}
+.cn-pick{margin:0;padding:0;border:0;min-width:0}
+.cn-pick .cn-tiles{margin-top:8px}
+.cn-two{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:16px}
+.cn-two :is(input,select){width:100%}
+.cn-foot{gap:4px 16px}
+.cn-foot a{display:inline-flex;align-items:center;min-height:36px;font-size:13px;font-weight:500;color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:3px}
+.cn-foot a:hover{color:var(--color-text)}
+.cn-foot button{margin-inline-start:-12px}
+.cn-or{width:100%;height:1px;margin:4px 0;border:0;background:var(--v-line)}
+.cn-say{align-self:center;font-size:13px;color:var(--color-text-secondary)}
+.cn-say:empty{display:none}
+#inv-url{width:100%;font-size:13px}
+.acc-pop-row.cn-link{grid-template-columns:auto minmax(0,1fr) auto}
+.cn-link .sup-plat{width:32px;height:32px;border-radius:50%}
+.cn-link .acts{display:flex;gap:4px;flex-wrap:nowrap}
+.cn-link .acc-t span{white-space:normal}
+#inv-pop .acc-more .acc-pop-list{margin-top:4px}
+
+/* Less room: first the type goes, then the switch. Both stay in the window of the account. */
+@media(max-width:1359px){
+  .ac-row{grid-template-columns:minmax(160px,1fr) 160px 164px 156px 156px;column-gap:12px}
+  .ac-type,.ac-head>:nth-child(3){display:none}
+}
+@media(max-width:1207px){
+  .ac-row{grid-template-columns:minmax(140px,1fr) 160px 164px 156px}
+  .ac-sync,.ac-head>:nth-child(5){display:none}
+}
+@media(max-width:1080px){
+  .ac-top{flex-wrap:wrap}
+  .ac-top-acts{flex:1 1 100%;justify-content:flex-start}
+  .ac-top-acts .btn{order:-2}
+  .ac-top-acts .ghost:not(.v-quiet){order:-1}
+}
+@media(min-width:961px) and (max-width:1040px){.ac-row{grid-template-columns:minmax(120px,1fr) 136px 158px 148px;column-gap:8px}}
+/* On a phone each account is an entry of two lines: who it is, then how it stands */
+@media(max-width:760px){
+  .ac-top{gap:16px;margin-bottom:16px}
+  .ac-top-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ac-top-acts button{width:100%;min-height:44px}
+  .ac-top-acts .btn{grid-column:1/-1}
+  body .section:not(#s-dashboard) .ac-top-acts .ghost{padding-inline:8px;font-size:13px}
+  .ac-note{flex-wrap:wrap}
+  #acc-demo button{margin-inline-start:-17px}
+  .ac-plats .v-tabs{gap:20px}
+  .ac-more{margin-inline-start:8px}
+  .ac-more .more-menu{max-height:min(320px,42vh)}
+  .ac-more>button{min-height:44px;margin-bottom:0}
+  .ac-bar{flex-wrap:wrap;gap:8px 12px}
+  .ac-bar .seg{display:flex;width:100%}
+  .ac-bar .seg>button{flex:1 1 auto;min-height:44px;padding-inline:8px}
+  .ac-bar #acc-search{order:3;width:100%;margin:0}
+  .ac-bar .resultcount{order:4}
+  .ac-head{display:none!important}
+  .ac-row{grid-template-columns:minmax(0,1fr) auto;gap:0 4px;min-height:68px;padding:8px 4px 8px 12px}
+  .ac-head+.ac-row::before{display:none}
+  .ac-l{display:none}
+  .ac-t .ac-s{display:flex;align-items:center;gap:8px}
+  .ac-s>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ac-s .v-status{flex:none;font-size:13px}
+  .ac-st{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} /* read out, the eye finds it in the second line */
+  .ac-end{display:none}
+  .ac-end:has(.ac-soon){display:flex;grid-column:1/-1;order:3;padding-inline-start:54px}
+  body .section:not(#s-dashboard) .ac-row :is(.ac-acts .ghost,.ac-renew){min-height:44px}
+  body .section:not(#s-dashboard) .ac-row .ac-acts .icon-more{width:44px}
+  .cn-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cn-tile{padding:9px;gap:10px}
+  .cn-tile .sup-plat{width:32px;height:32px;border-radius:8px}
+  .cn-tile .sup-plat .plat-ico{width:18px;height:18px}
+  .cn-two{grid-template-columns:minmax(0,1fr)}
+  .cn-foot :is(a,button){min-height:44px}
+  .ac-facts>div{grid-template-columns:112px minmax(0,1fr)}
+  .ac-checks .checkline{min-height:44px}
+  .acc-pop-row.cn-link{grid-template-columns:auto minmax(0,1fr)}
+  .cn-link .acts{grid-column:2;justify-content:flex-start}
+  .cn-link .acts .ghost{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.ac-switch span,.ac-switch span::after,.cn-tile{transition:none}}

@@ -1383,6 +1383,20 @@ async function syncChannelAnalytics(db, workspaceId, connectionId, {
     };
   }
 
+  if (conn.sync_paused) {
+    return {
+      ok: true,
+      synced: false,
+      status: 'sync_off',
+      connection_id: conn.id,
+      platform,
+      account_handle: conn.handle || '',
+      snapshots_saved: 0,
+      snapshots: [],
+      boundary_reason: 'Sync is switched off for this account. Switch it on under Accounts.',
+    };
+  }
+
   let accessToken = null;
   if (conn.access_token_enc && encryptionKey) {
     accessToken = decryptToken(conn.access_token_enc, encryptionKey);
@@ -1529,7 +1543,7 @@ async function syncChannelAnalytics(db, workspaceId, connectionId, {
 
   verifyActor();
   const current = db.prepare('SELECT * FROM social_connections WHERE workspace_id=? AND id=?').get(workspaceId, conn.id);
-  const identityFields = ['provider','platform','handle','external_account_id','access_token_enc','token_expires_at','scopes','connected_by','status','disabled','extra_settings'];
+  const identityFields = ['provider','platform','handle','external_account_id','access_token_enc','token_expires_at','scopes','connected_by','status','disabled','sync_paused','extra_settings'];
   if (!current || identityFields.some(key => current[key] !== conn[key])) {
     throw Object.assign(new Error('This channel changed while syncing. No new metrics were saved.'), { status:409, code:'ANALYTICS_CONNECTION_CHANGED' });
   }
@@ -1885,6 +1899,12 @@ async function syncPostAnalytics(db, workspaceId, postId, {
   const releaseId = post.release_id || '';
   if (!releaseId) return done('missing_release_id');
   if (several) return done('account_unclear');
+  if (conn && conn.sync_paused) {
+    return {
+      ...getPostAnalytics(db, workspaceId, cleanPostId, { userId, baseOrigin }),
+      sync_status: 'sync_off',
+    };
+  }
 
   const accessToken = conn && conn.access_token_enc && encryptionKey ? decryptToken(conn.access_token_enc, encryptionKey) : null;
   const answer = await askForPost({

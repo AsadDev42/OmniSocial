@@ -1207,7 +1207,7 @@ function createApp(db, options = {}) {
         [/^\/api\/trust\/traces$/, ['GET']],
         [/^\/api\/v1\/.*$/, ['GET', 'POST', 'PATCH', 'DELETE']],
         [/^\/api\/connections\/(?:start|complete)$/, ['POST']],
-        [/^\/api\/connections\/[^/]+\/(?:refresh|publishing|migrate)$/, ['POST']],
+        [/^\/api\/connections\/[^/]+\/(?:refresh|publishing|migrate|sync)$/, ['POST']],
         [/^\/api\/connections\/[^/]+\/scope-check$/, ['GET']],
         [/^\/api\/integrations\/connect-link$/, ['GET', 'POST']],
         [/^\/api\/integrations\/connect-link\/[^/]+$/, ['DELETE']],
@@ -1234,6 +1234,7 @@ function createApp(db, options = {}) {
         [/^\/api\/enterprise\/branding$/, ['GET', 'PUT']],
         [/^\/api\/enterprise\/embed\/token$/, ['POST']],
         [/^\/api\/admin\/(?:overview|status|posts\/[^/]+\/debug)$/, ['GET']],
+        [/^\/api\/integrations\/connect-link\/[A-Za-z0-9_-]{1,80}\/renew$/, ['POST']],
         [/^\/api\/connections\/[^/]+$/, ['DELETE']],
         [/^\/api\/workspaces$/, ['GET', 'POST']],
         [/^\/api\/workspaces\/[^/]+$/, ['PUT', 'DELETE']],
@@ -1294,12 +1295,13 @@ function createApp(db, options = {}) {
     const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     if (ct === 'application/json' || /^application\/[a-z0-9.+-]+\+json$/.test(ct)) return next();
     if (ct === 'application/x-www-form-urlencoded'
-        && (/^\/api\/oauth\/(?:token|revoke)$/.test(req.path) || /^\/api\/auth\/sso\/[^/]+\/callback$/.test(req.path))) return next();
+        && (/^\/integrations\/connect(?:\/[A-Za-z0-9_-]{1,120}\/start|-choose)$/.test(req.path) || /^\/api\/oauth\/(?:token|revoke)$/.test(req.path) || /^\/api\/auth\/sso\/[^/]+\/callback$/.test(req.path))) return next();
     if ((ct === 'multipart/form-data' || ct.startsWith('image/') || ct.startsWith('video/') || ct === 'application/octet-stream')
         && /^\/api\/media(?:\/[^/]+\/thumbnail)?$/.test(req.path)) return next();
     return res.status(415).json({ error: 'Send the data as JSON with Content-Type application/json' });
   });
 
+  app.post(/^\/integrations\/connect(?:\/[^/]+\/start|-choose)$/, express.urlencoded({ extended: false, limit: '16kb' }));
   app.post('/api/oauth/token', express.urlencoded({ extended: false, limit: '64kb' }));
   app.post('/api/oauth/revoke', express.urlencoded({ extended: false, limit: '64kb' }));
   app.post('/api/auth/sso/:provider/callback', express.urlencoded({ extended: false, limit: '256kb' }));
@@ -1436,6 +1438,22 @@ function createApp(db, options = {}) {
   // Saving a rule with a post link can ask Meta for ten pages of posts, so it has its own limit.
   app.use('/api/automations', (req, res, next) => (req.method === 'POST' || req.method === 'PATCH'
     ? rateLimit('automations-write', 30, 60 * 1000, tokenKey)(req, res, next) : next()));
+  // Client links: a person without a login opens these. Per link and per address; making links is limited per login.
+  const clientLimit = (...limit) => {
+    const check = rateLimit(...limit);
+    return (req, res, next) => {
+      const json = res.json;
+      res.json = (body) => {
+        res.json = json;
+        return req.baseUrl.startsWith('/api') ? res.json(body) : require('./channels/client-connect-page').sendProblem(res, res.statusCode, 'TOO_MANY');
+      };
+      check(req, res, (err) => { res.json = json; next(err); });
+    };
+  };
+  for (const path of ['/integrations/connect', '/api/integrations/connect']) app.use(path, clientLimit('client-link', 40, 15 * 60 * 1000, shareKey));
+  for (const path of ['/integrations/connect', '/integrations/connect-choose', '/api/integrations/connect']) app.use(path, clientLimit('client-link-ip', 200, 15 * 60 * 1000));
+  app.use('/api/integrations/connect-link', (req, res, next) => (req.method === 'POST'
+    ? rateLimit('client-link-make', 30, 15 * 60 * 1000, tokenKey)(req, res, next) : next()));
   app.use('/api', rateLimit('api', 300, 60 * 1000, tokenKey));
   app.use('/api', rateLimit('api-ip', 6000, 60 * 1000));
 

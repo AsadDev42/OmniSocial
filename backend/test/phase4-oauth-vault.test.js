@@ -603,11 +603,11 @@ test('1-Hr Client Shareable Connect Links (PZ-039) allow passwordless client OAu
   try {
     const agency = ctx.createUserAndWorkspace('agency@studio.test', 'Agency Owner');
 
-    // Reject TTL > 1 hour (3600s)
+    // Reject TTL > 7 days
     const badTtl = await httpJson(base, 'POST', '/api/integrations/connect-link', {
       workspace_id: agency.workspaceId,
       provider: 'instagram',
-      ttl_seconds: 7200,
+      ttl_seconds: 7 * 86400 + 1,
     }, agency.authHeader);
     assert.equal(badTtl.status, 400);
     assert.equal(badTtl.json.code, 'INVALID_TTL');
@@ -633,7 +633,8 @@ test('1-Hr Client Shareable Connect Links (PZ-039) allow passwordless client OAu
     const inspect = await httpJson(base, 'GET', `/api/integrations/connect/${encodeURIComponent(linkRes.json.token)}`);
     assert.equal(inspect.status, 200, inspect.text);
     assert.equal(inspect.json.valid, true);
-    assert.equal(inspect.json.customer_id, 'cust_boutique_01');
+    // The client sees the workspace and the platform, not the owner's client file, label or ids.
+    assert.deepEqual(['id', 'workspace_id', 'customer_id', 'label', 'redirect_url'].filter((k) => k in inspect.json), []);
     assert.equal(inspect.json.remaining_uses, 1);
     assert.ok(inspect.json.available_providers.includes('instagram'));
     assert.equal(inspect.text.includes('ig_client_secret_1'), false);

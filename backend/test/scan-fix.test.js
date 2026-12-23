@@ -70,7 +70,8 @@ test('Scan 2: http://[::1] backend address 127.0.0.1 banta hai (CSP IPv6 literal
 
 test('Scan 3: add/invite walay khaanon mein Enter bhi wahi kaam karta hai', () => {
   const appJs = read('app.js');
-  for (const id of ['o-issue', 'in-sender', 'in-message', 'team-new-ws',
+  assert.match(appJs, /\["o-brand","o-issue"[^\]]*\]\.forEach\(k=>onEnter\(k,addOutreach\)\)/, 'o-issue par Enter chalta hai');
+  for (const id of ['in-sender', 'in-message', 'team-new-ws',
     'team-email', 'team-accept-ws', 'team-accept-token',
     'media-name', 'media-url', 'slot-times']) {
     assert.ok(appJs.includes(`onEnter("${id}"`), `${id} par Enter chalta hai`);

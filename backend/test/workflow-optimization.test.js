@@ -96,7 +96,7 @@ test('App workflow hardening: backup baseline, error localization, cross-account
   assert.match(app, /localizeServerError\(data\.error,data\.code,res\.status\)/);
   // A login is renewed by the server before it ends. When that fails, the account asks to be connected again.
   assert.match(readRoot('backend/src/scheduler.js'), /require\('\.\/connect-team'\)\.refreshDueConnections\(db, tokenOpts\)/);
-  assert.match(app, /r\.st==="reconnect_needed"\?"Reconnect":"Connect"/);
+  assert.match(app, /reconnect_needed:\["late","Needs a new login"\]/);
   assert.match(app, /if\(k==="n"\)\{e\.preventDefault\(\);openSection\("composer"\);document\.getElementById\("p-text"\)\.focus\(\);\}/);
   assert.ok(!app.includes('function cycleOutreach'), 'dead cycleOutreach function should be removed');
 

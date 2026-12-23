@@ -187,7 +187,7 @@ function createPostResults(db, deps = {}) {
   const finish = db.prepare(`UPDATE analytics_reads SET external_id = ?, status = ?, reason = ?, numbers_json = ?, read_at = COALESCE(?, read_at)
     WHERE workspace_id = ? AND read_key = ?`);
   const connectionsOf = (workspaceId) => db.prepare(
-    `SELECT * FROM social_connections WHERE workspace_id = ? AND disabled = 0 AND status IN ('connected', 'reconnect_needed') ORDER BY id`
+    `SELECT * FROM social_connections WHERE workspace_id = ? AND disabled = 0 AND sync_paused = 0 AND status IN ('connected', 'reconnect_needed') ORDER BY id`
   ).all(workspaceId);
 
   // Counts every read of a workspace in the running hour.
@@ -391,9 +391,9 @@ function createPostResults(db, deps = {}) {
     const readAt = now.toISOString();
     return runImmediate(db, 'post_results', () => {
       // The account can be removed or changed while the platform answers.
-      const still = db.prepare('SELECT status, disabled, external_account_id FROM social_connections WHERE id = ? AND workspace_id = ?').get(conn.id, workspaceId);
+      const still = db.prepare('SELECT status, disabled, sync_paused, external_account_id FROM social_connections WHERE id = ? AND workspace_id = ?').get(conn.id, workspaceId);
       const row = post ? db.prepare('SELECT * FROM posts WHERE id = ?').get(post.id) : null;
-      if (!still || still.status !== 'connected' || still.disabled || still.external_account_id !== conn.external_account_id
+      if (!still || still.status !== 'connected' || still.disabled || still.sync_paused || still.external_account_id !== conn.external_account_id
           || (post && (!row || row.workspace_id !== post.workspace_id || (team && row.status !== 'posted')))) {
         return end({ status: 'try_later', reason: 'The account or the post changed while the numbers were read. Try again later.' });
       }

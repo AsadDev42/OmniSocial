@@ -35,6 +35,12 @@ const {
   inspectClientConnectLink,
   redeemClientConnectLink,
   revokeClientConnectLink,
+  renewClientConnectLink,
+  listClientConnectLinks,
+  finishClientConnectLink,
+  releaseClientConnectLink,
+  readClientSelection,
+  saveClientSelection,
   checkConnectionScopes,
   migrateProviderInPlace,
   refreshOAuthConnection,
@@ -48,6 +54,7 @@ const {
 } = require('./oauth-vault');
 const { CHANNEL_LIST } = require('./registry');
 const { OAUTH_SETUP } = require('../connect-catalog');
+const clientPage = require('./client-connect-page');
 
 const ROLE_RANK = Object.freeze({ viewer: 1, editor: 2, admin: 3, owner: 4 });
 
@@ -83,10 +90,11 @@ function appReturnUrlOf(req, res, value) {
 }
 
 /* Behind a proxy the server may not see its own public address; the owner can set it once. */
-const callbackAddress = (req, provider, env) => {
+const publicBase = (req, env) => {
   const fixed = String((env && env.OMNI_OAUTH_REDIRECT_BASE) || '').trim().replace(/\/+$/, '');
-  return `${/^https?:\/\/[^\s?#]+$/i.test(fixed) ? fixed : baseOriginOf(req)}/api/oauth/connect/${provider}/callback`;
+  return /^https?:\/\/[^\s?#]+$/i.test(fixed) ? fixed : baseOriginOf(req);
 };
+const callbackAddress = (req, provider, env) => `${publicBase(req, env)}/api/oauth/connect/${provider}/callback`;
 const isLoopback = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
 
 /* The platform sends a person's browser here. Without an app to return to, show words instead of code. */
@@ -291,23 +299,24 @@ function createOAuthChannelsRouter(db, deps = {}) {
   // 2. Unified OAuth2 + PKCE Connect Start, Callback & multiAdd Pages
   // ==========================================================================
 
+  // For a client without a login. The address the platform returns to is ours to decide, never the visitor's.
+  const redeemFor = (req, token, wanted) => {
+    const inspected = inspectClientConnectLink(db, token, { now, env, adapters });
+    const provider = normalizeOAuthProvider(wanted) || (wanted ? String(wanted) : inspected.provider) || '';
+    const out = redeemClientConnectLink(db, token, {
+      provider, defaultRedirectUri: callbackAddress(req, provider || 'oauth', env),
+      startOAuth: true, encryptionKey: encKey, env, now, adapters,
+    });
+    const { workspace_name, provider: used, use_count, max_uses, remaining_uses, expires_at } = out.link;
+    return { ...out, link: { workspace_name, provider: used, use_count, max_uses, remaining_uses, expires_at } };
+  };
+
   router.post('/api/oauth/connect/:provider/start', (req, res, next) => {
     const b = req.body && typeof req.body === 'object' ? req.body : {};
     // Allow passwordless client onboarding when a valid client_connect_token is supplied
     if (typeof b.client_connect_token === 'string' && b.client_connect_token.trim()) {
       try {
-        const provider = normalizeOAuthProvider(req.params.provider);
-        const defaultRedirectUri = callbackAddress(req, provider || req.params.provider, env);
-        const redeemed = redeemClientConnectLink(db, b.client_connect_token.trim(), {
-          provider: req.params.provider,
-          redirectUri: b.redirect_uri || '',
-          defaultRedirectUri,
-          startOAuth: true,
-          encryptionKey: encKey,
-          env,
-          now,
-          adapters,
-        });
+        const redeemed = redeemFor(req, b.client_connect_token.trim(), req.params.provider);
         return res.json({ ok: true, ...redeemed.oauth, client_connect_link: redeemed.link });
       } catch (err) {
         return sendVaultError(res, err);
@@ -373,6 +382,13 @@ function createOAuthChannelsRouter(db, deps = {}) {
     return res.redirect(302, target.toString());
   };
 
+  const clientProblem = (res, err) => clientPage.sendProblem(res, Number.isInteger(err && err.status) ? err.status : 500, String((err && err.code) || ''));
+  const showChooser = (res, token, missing = false) => {
+    const { provider, label, workspaceName, pages } = readClientSelection(db, token, { encryptionKey: encKey, now });
+    return clientPage.sendChooser(res, { workspace: workspaceName, provider, name: label, selectionToken: token, missing,
+      pages: pages.map((p) => ({ id: p.id, name: p.name || p.handle, detail: p.handle !== p.name ? p.handle : '' })) });
+  };
+
   router.get('/api/oauth/connect/:provider/callback', asyncRoute(async (req, res) => {
     try {
       const result = await completeOAuthCallback(db, {
@@ -387,6 +403,13 @@ function createOAuthChannelsRouter(db, deps = {}) {
         now,
         adapters,
       });
+      const clientOf = result.client_workspace_name;
+      delete result.client_workspace_name;
+      if (clientOf !== undefined && wantsPage(req)) {
+        return result.requires_page_selection
+          ? showChooser(res, result.selection_token)
+          : clientPage.sendDone(res, { workspace: clientOf, handles: [result.connection && result.connection.handle].filter(Boolean) });
+      }
       if (result.app_return_url) {
         return backToApp(res, result.app_return_url, {
           connected: result.provider,
@@ -409,6 +432,7 @@ function createOAuthChannelsRouter(db, deps = {}) {
       return res.json(result);
     } catch (err) {
       const provider = normalizeOAuthProvider(req.params.provider);
+      if (wantsPage(req) && err && err.fromClient) return clientProblem(res, err);
       if (wantsPage(req) && err && err.appReturnUrl) {
         return backToApp(res, err.appReturnUrl, { connect_error: String(err.code || 'UNKNOWN').slice(0, 60), ...(provider ? { provider } : {}) });
       }
@@ -502,7 +526,13 @@ function createOAuthChannelsRouter(db, deps = {}) {
       });
     }
 
-    const runSave = ({ workspaceId, userId, defaultSession = null }) => {
+    const runSave = ({ workspaceId, userId, defaultSession = null, clientLinkId = null }) => {
+      let saved = false;
+      const done = (out) => {
+        saved = true;
+        finishClientConnectLink(db, clientLinkId, out.connections);
+        return res.status(201).json(out);
+      };
       try {
         if (exactFacebookPages) {
           const chosen = new Set(b.selected_ids.map(String));
@@ -521,7 +551,7 @@ function createOAuthChannelsRouter(db, deps = {}) {
             tokenExpiresAt: defaultSession.tokenExpiresAt || null,
             now, adapters,
           });
-          return res.status(201).json(selected);
+          return done(selected);
         }
         let pagesToSave = Array.isArray(b.pages) ? b.pages : [];
         if (defaultSession && Array.isArray(b.selected_ids) && b.selected_ids.length > 0 && pagesToSave.length === 0) {
@@ -565,9 +595,11 @@ function createOAuthChannelsRouter(db, deps = {}) {
           now,
           adapters,
         });
-        return res.status(201).json(out);
+        return done(out);
       } catch (err) {
         return sendVaultError(res, err);
+      } finally {
+        if (clientLinkId && !saved) releaseClientConnectLink(db, clientLinkId);
       }
     };
 
@@ -583,6 +615,7 @@ function createOAuthChannelsRouter(db, deps = {}) {
         return runSave({
           workspaceId: consumed.workspaceId,
           userId: consumed.userId,
+          clientLinkId: consumed.meta?.clientLinkId || null,
           defaultSession: { ...consumed.session, customerId: consumed.meta?.customerId || null },
         });
       } catch (err) {
@@ -613,25 +646,13 @@ function createOAuthChannelsRouter(db, deps = {}) {
   });
 
   // ==========================================================================
-  // 3. 1-Hr Client Shareable Connect Links (PZ-039)
+  // 3. Client Connect Links (PZ-039): "Invite a client to connect"
   // ==========================================================================
 
   router.get('/api/integrations/connect-link', requireAuth, (req, res) => {
     const ctx = resolveWorkspaceFor(req, res, 'admin');
     if (!ctx) return;
-    const rows = db.prepare(
-      `SELECT id, workspace_id, created_by, provider, customer_id, label,
-              redirect_url, allow_multiple, max_uses, use_count,
-              expires_at, revoked_at, last_used_at, created_at
-       FROM client_connect_tokens
-       WHERE workspace_id = ?
-       ORDER BY created_at DESC LIMIT 50`
-    ).all(ctx.ws.id).map((r) => ({
-      ...r,
-      provider: r.provider || null,
-      redirect_url: r.redirect_url || null,
-      allow_multiple: Boolean(r.allow_multiple),
-    }));
+    const rows = listClientConnectLinks(db, ctx.ws.id, { now });
     return res.json({ ok: true, workspace_id: ctx.ws.id, links: rows, total: rows.length });
   });
 
@@ -650,7 +671,7 @@ function createOAuthChannelsRouter(db, deps = {}) {
         allowMultiple: Boolean(b.allow_multiple ?? b.allowMultiple),
         maxUses: b.max_uses ?? b.maxUses ?? null,
         ttlSeconds: b.ttl_seconds ?? b.ttlSeconds ?? 3600,
-        baseOrigin: baseOriginOf(req),
+        baseOrigin: publicBase(req, env),
         now,
       });
       return res.status(201).json({
@@ -660,6 +681,14 @@ function createOAuthChannelsRouter(db, deps = {}) {
     } catch (err) {
       return sendVaultError(res, err);
     }
+  });
+
+  router.post('/api/integrations/connect-link/:id/renew', requireAuth, (req, res) => {
+    const ctx = resolveWorkspaceFor(req, res, 'admin');
+    if (!ctx) return;
+    try {
+      return res.json(renewClientConnectLink(db, ctx.ws.id, req.params.id, { userId: req.userId, baseOrigin: publicBase(req, env), now }));
+    } catch (err) { return sendVaultError(res, err); }
   });
 
   router.delete('/api/integrations/connect-link/:id', requireAuth, (req, res) => {
@@ -672,69 +701,64 @@ function createOAuthChannelsRouter(db, deps = {}) {
     return res.json({ ok: true, ...out });
   });
 
-  // Public (no workspace login) client connect link inspection & optional OAuth redemption
+  // Public (no login): what the link is for, without the owner's label, client file or ids.
+  const publicLink = (l) => ({
+    ok: true, valid: true, workspace_name: l.workspace_name, provider: l.provider, remaining_uses: l.remaining_uses,
+    expires_at: l.expires_at, available_providers: l.available_providers,
+  });
   router.get('/api/integrations/connect/:token', (req, res) => {
     const token = String(req.params.token || '');
-    const wantStart = String(req.query.start || '') === '1' || String(req.query.redirect || '') === '1';
-    if (wantStart) {
-      try {
-        const provider = typeof req.query.provider === 'string' ? req.query.provider : '';
-        const inspected = inspectClientConnectLink(db, token, { now, env, adapters });
-        if (!inspected.ok) {
-          return res.status(inspected.status).json({ ok: false, code: inspected.code, error: inspected.error });
-        }
-        const effectiveProv = normalizeOAuthProvider(provider) || inspected.provider || '';
-        const defaultRedirectUri = callbackAddress(req, effectiveProv || 'oauth', env);
-        const redeemed = redeemClientConnectLink(db, token, {
-          provider: effectiveProv,
-          redirectUri: typeof req.query.redirect_uri === 'string' ? req.query.redirect_uri : '',
-          defaultRedirectUri,
-          startOAuth: true,
-          encryptionKey: encKey,
-          env,
-          now,
-          adapters,
-        });
-        if (String(req.query.redirect || '') === '1' && redeemed.oauth && redeemed.oauth.authorization_url) {
-          return res.redirect(302, redeemed.oauth.authorization_url);
-        }
-        return res.json(redeemed);
-      } catch (err) {
-        return sendVaultError(res, err);
-      }
-    }
-
+    const redirect = String(req.query.redirect || '') === '1';
     const inspected = inspectClientConnectLink(db, token, { now, env, adapters });
-    if (!inspected.ok) {
-      return res.status(inspected.status).json({ ok: false, code: inspected.code, error: inspected.error });
+    if (!inspected.ok) return res.status(inspected.status).json({ ok: false, code: inspected.code, error: inspected.error });
+    if (!redirect && String(req.query.start || '') !== '1') return res.json(publicLink(inspected));
+    try {
+      const redeemed = redeemFor(req, token, typeof req.query.provider === 'string' ? req.query.provider : '');
+      return redirect ? res.redirect(302, redeemed.oauth.authorization_url) : res.json(redeemed);
+    } catch (err) {
+      return sendVaultError(res, err);
     }
-    return res.json(inspected);
   });
 
   router.post('/api/integrations/connect/:token/start', (req, res) => {
     const b = req.body && typeof req.body === 'object' ? req.body : {};
     try {
-      const inspected = inspectClientConnectLink(db, req.params.token, { now, env, adapters });
-      if (!inspected.ok) {
-        return res.status(inspected.status).json({ ok: false, code: inspected.code, error: inspected.error });
-      }
-      const effectiveProv = normalizeOAuthProvider(b.provider || '') || inspected.provider || '';
-      const defaultRedirectUri = callbackAddress(req, effectiveProv || 'oauth', env);
-      const redeemed = redeemClientConnectLink(db, req.params.token, {
-        provider: effectiveProv,
-        redirectUri: b.redirect_uri || '',
-        defaultRedirectUri,
-        startOAuth: true,
-        encryptionKey: encKey,
-        env,
-        now,
-        adapters,
-      });
-      return res.json(redeemed);
+      return res.json(redeemFor(req, String(req.params.token || ''), typeof b.provider === 'string' ? b.provider : ''));
     } catch (err) {
       return sendVaultError(res, err);
     }
   });
+
+  // The pages the client really sees. Opening the link changes nothing, so previews in mail and chat cannot use it up.
+  router.get('/integrations/connect/:token', (req, res) => {
+    const link = inspectClientConnectLink(db, req.params.token, { now, env, adapters });
+    if (!link.ok) return clientPage.sendProblem(res, link.status, link.code);
+    const both = link.available_providers.includes('instagram') && link.available_providers.includes('instagram-standalone');
+    const platforms = link.available_providers.map((id) => ({ id, name: OAUTH_PROVIDERS[id].platform + (both && id === 'instagram' ? ' through Facebook' : '') }));
+    if (!platforms.length) return clientPage.sendProblem(res, 503, 'NOT_READY');
+    return clientPage.sendInvite(res, { token: req.params.token, workspace: link.workspace_name, platforms,
+      expiresAt: link.expires_at, uses: link.remaining_uses, nowMs: (now ? new Date(typeof now === 'function' ? now() : now) : new Date()).getTime() });
+  });
+
+  router.post('/integrations/connect/:token/start', (req, res) => {
+    try {
+      const provider = req.body && typeof req.body.provider === 'string' ? req.body.provider : '';
+      const { oauth, link } = redeemFor(req, String(req.params.token || ''), provider);
+      return clientPage.sendLeave(res, { name: OAUTH_PROVIDERS[link.provider].platform, url: oauth.authorization_url });
+    } catch (err) { return clientProblem(res, err); }
+  });
+
+  router.post('/integrations/connect-choose', asyncRoute(async (req, res) => {
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const token = typeof b.selection_token === 'string' ? b.selection_token : '';
+    const ids = [].concat(b.account === undefined ? [] : b.account).map(String);
+    try {
+      if (!ids.length) return showChooser(res, token, true);
+      const { workspaceName } = readClientSelection(db, token, { encryptionKey: encKey, now });
+      const saved = await saveClientSelection(db, token, ids, { encryptionKey: encKey, fetchImpl, now, adapters });
+      return clientPage.sendDone(res, { workspace: workspaceName, handles: saved.connections.map((c) => c.handle) });
+    } catch (err) { return clientProblem(res, err); }
+  }));
 
   // ==========================================================================
   // 4. Incremental Scope Check, In-Place Provider Migration & Refresh (PZ-041)

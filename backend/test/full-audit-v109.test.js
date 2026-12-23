@@ -103,8 +103,9 @@ describe('v109 navigation and connections', () => {
 
   it('never presents demo accounts as connected', () => {
     assert.match(app, /The Demo label is only an example\. This account is not connected\./);
-    assert.match(app, /demo:"Demo, not connected"/);
-    assert.match(app, /marked:"Marked as used"/, 'the user\'s own mark is not called a connection');
+    assert.match(app, /demo:\["hollow","Demo"\]/);
+    assert.match(app, /st==="demo"\?"Not connected"/, 'the row says it next to the label');
+    assert.match(app, /marked:\["","Marked as used"\]/, 'the user\'s own mark is not called a connection');
     assert.match(app, /accIsDemo/);
   });
 

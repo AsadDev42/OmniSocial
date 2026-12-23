@@ -26,6 +26,7 @@ const {
   normalizePlatformName,
 } = require('./channels/registry');
 const { testNostrConnection, decodeNsec } = require('./channels/adapters/nostr');
+const { syncInfo, syncSupported } = require('./connection-sync');
 
 const PLATFORMS = PLATFORM_NAMES;
 // Cycle 39 (940): @instagram / instagram.com platform hai aur
@@ -1004,6 +1005,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
   };
 
   // ---------- Connections ----------
+  const withSync = (row) => ({ ...publicConnection(row), sync: syncInfo(db, row) });
   app.get('/api/connections', requireAuth, (req, res) => {
     if (!queryKeysOk(req, ['workspace_id', 'limit', 'offset'])) return badQuery(res); // Cycle 23 (602)
     const ctx = workspaceFor(req, res);
@@ -1021,7 +1023,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
       .get(ctx.ws.id).c;
     const rows = db.prepare(connectionWithPolicy + ' WHERE c.workspace_id = ? ORDER BY c.platform, c.handle, c.id LIMIT ? OFFSET ?')
       .all(ctx.ws.id, Number(rawLimit), Number(rawOffset))
-      .map((r) => publicConnection(markExpired(db, r)));
+      .map((r) => withSync(markExpired(db, r)));
     res.json({ workspace_id: ctx.ws.id, role: ctx.role, connections: rows,
       total, limit: Number(rawLimit), offset: Number(rawOffset) });
   });
@@ -1491,6 +1493,25 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
       rollbackIfActive(db);
       throw error;
     }
+  });
+
+  // "Sync posts and numbers": while this is off, the server reads nothing from the platform for this account.
+  // Scheduled posts and messages do not depend on it.
+  app.post('/api/connections/:id/sync', requireAuth, (req, res) => {
+    if (!queryKeysOk(req, []) || unknownBody(req.body, ['workspace_id', 'on']) || typeof req.body.on !== 'boolean'
+        || (req.body.workspace_id !== undefined && !strictId(req.body.workspace_id))) {
+      return res.status(400).json({ error: 'Send on as true or false' });
+    }
+    const row = ownConnection(req, res);
+    if (!row) return;
+    if (req.body.workspace_id !== undefined && row.workspace_id !== strictId(req.body.workspace_id)) return res.status(404).json({ error: 'Connection not found' });
+    if (!['connected', 'reconnect_needed'].includes(row.status)) return res.status(409).json({ error: 'Connect this account first' });
+    if (!syncSupported(row)) return res.status(409).json({ code: 'SYNC_UNSUPPORTED', error: `OmniSocial cannot read posts and numbers of this ${row.platform} account` });
+    if (Boolean(row.sync_paused) === req.body.on) {
+      db.prepare('UPDATE social_connections SET sync_paused = ? WHERE id = ?').run(req.body.on ? 0 : 1, row.id);
+      audit(db, row.workspace_id, req.userId, req.body.on ? 'connection.sync_on' : 'connection.sync_off', `${row.platform} ${row.handle}`);
+    }
+    res.json({ connection: withSync(db.prepare(connectionWithPolicy + ' WHERE c.id = ?').get(row.id)) });
   });
 
   // Public static channel catalog (26 Phase-0 channels; zero secrets)

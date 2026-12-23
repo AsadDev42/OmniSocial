@@ -199,7 +199,7 @@ test('Cycle15 404-407/410-412/416/420-423: tool walay fix mojood hain', () => {
   // Analytics grouping shares the normalized connection identity.
   assert.match(appJs, /stats\.filter\(x=>x\.platform===def\.name&&normAcc\(x\.account\)===normAcc\(account\)\)/, 'analytics groups by platform and account');
   assert.match(appJs, /const normAcc=a=>String\(a\|\|""\)\.trim\(\)\.replace\(\/\^@\+\/,""\)[\s\S]*?\.toLowerCase\(\)/, 'analytics shares @ and case normalization');
-  assert.ok(appJs.includes('aria-label="${esc(p.name)} note"'), 'account naam escape hai');
+  assert.ok(appJs.includes('aria-label="Renew the login of ${esc(r.p.user)}"') && /<textarea id="acc-note"[^>]*>\$\{esc\(notes\[st\.i\]\|\|""\)\}/.test(appJs), 'account naam escape hai');
   assert.match(appJs, /const plat=resolvePlatform\(basePlatform\(c\.name\)\);\s*if\(!plat\|\|!validHandle29\(c\.user\)/, 'an account record with an unknown platform is dropped, not connected or synced');
   assert.ok(appJs.includes('effectiveVariant(p)'), 'bulk copy variant'); // Cycle 19 (501)
   assert.ok(appJs.includes('"post_type","timezone","variants"'), 'CSV roundtrip columns');

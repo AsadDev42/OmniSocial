@@ -25,7 +25,8 @@ const LINKED_IG_INBOX_SCOPES = ['instagram_manage_messages', 'pages_manage_metad
 
 const STATE_TTL_MS = 15 * 60 * 1000;            // 15 minutes
 const SELECTION_TTL_MS = 15 * 60 * 1000;        // 15 minutes for multiAdd page picker
-const CLIENT_CONNECT_MAX_TTL_SEC = 3600;        // 1 hour hard cap (PZ-039)
+const CLIENT_CONNECT_MAX_TTL_SEC = 7 * 86400;   // a client may need some days to answer; one use and cancel limit the risk
+const CLIENT_CONNECT_DEFAULT_TTL_SEC = 3600;
 const CLIENT_CONNECT_MIN_TTL_SEC = 60;          // 1 minute floor
 const DEFAULT_MENTIONS_TTL_SEC = 24 * 3600;     // 24 hours cache
 const MAX_RESPONSE_BYTES = 1024 * 1024;         // 1 MiB response cap
@@ -1261,13 +1262,14 @@ function consumeOAuthState(db, rawState, { expectedProvider = '', encryptionKey,
     return { ok: false, status: 400, code: 'STATE_INVALID', error: 'Unknown or invalid OAuth state parameter.' };
   }
   const appReturnUrl = stateReturnUrl(row);
+  const fromClient = Boolean(row.client_connect_token_id);
   if (row.consumed_at) {
-    return { ok: false, status: 409, code: 'STATE_REPLAYED', error: 'OAuth state has already been consumed (replay blocked).', appReturnUrl };
+    return { ok: false, status: 409, code: 'STATE_REPLAYED', error: 'OAuth state has already been consumed (replay blocked).', appReturnUrl, fromClient };
   }
   const nowDt = nowDate(now);
   const expMs = Date.parse(row.expires_at);
   if (!Number.isFinite(expMs) || expMs <= nowDt.getTime()) {
-    return { ok: false, status: 410, code: 'STATE_EXPIRED', error: 'OAuth state has expired (15-minute TTL). Start connection again.', appReturnUrl };
+    return { ok: false, status: 410, code: 'STATE_EXPIRED', error: 'OAuth state has expired (15-minute TTL). Start connection again.', appReturnUrl, fromClient };
   }
   if (expectedProvider) {
     const normExpected = normalizeOAuthProvider(expectedProvider);
@@ -1556,6 +1558,7 @@ function storePendingPageSelection(db, {
     'internal://multi-add',
     tokenData.grantedScopesStr || '',
     JSON.stringify({ kind: 'page_selection', customerId: customerId || null,
+      ...(clientConnectTokenId ? { clientLinkId: clientConnectTokenId } : {}),
       ...(provider === 'facebook' && clientConnectTokenId ? { facebookClientSelection: true } : {}),
       ...(provider === 'instagram' ? { linkedInstagramClientId: clientConnectTokenId || null,
         linkedInstagramReconnectId: reconnectConnectionId || null } : {}) }),
@@ -1592,6 +1595,7 @@ function readPendingPageSelection(db, rawSelectionToken, {
       throw makeError('Page selection token provider mismatch.', { status: 400, code: 'PROVIDER_MISMATCH' });
     }
   }
+  assertClientLinkOpen(db, parseJsonSafe(row.meta_json, {}).clientLinkId, row.workspace_id);
   if (row.provider === 'facebook') {
     if (!/^omni_sel_[A-Za-z0-9_-]{32}$/.test(token)) {
       throw makeError('Invalid page selection token.', { status: 400, code: 'SELECTION_TOKEN_INVALID' });
@@ -1872,6 +1876,7 @@ async function saveLinkedInstagramSelection(db, rawToken, selected, opts) {
       ...opts, exactLinkedInstagram:true, userId:pending.userId, customerId:pending.meta.customerId || null,
       tokenExpiresAt:pending.session.tokenExpiresAt || null,
     });
+    finishClientConnectLink(db, pending.meta.clientLinkId, stored.connections);
     db.exec('RELEASE '+sp);
     return stored;
   } catch (err) {
@@ -1879,15 +1884,98 @@ async function saveLinkedInstagramSelection(db, rawToken, selected, opts) {
   }
 }
 
-async function completeOAuthCallback(db, options = {}) {
-  const back = { url: null };
+/* The choice of a client who has several Pages, channels or places. Only for a login that came through a client link. */
+function readClientSelection(db, rawToken, { encryptionKey, now } = {}) {
+  const token = typeof rawToken === 'string' && /^omni_sel_[A-Za-z0-9_-]{32}$/.test(rawToken) ? rawToken : '';
+  const row = token && db.prepare("SELECT * FROM oauth_pkce_states WHERE state_hash = ? AND code_challenge = 'page_selection'").get(hashState(token));
+  const linkId = row && !row.user_id ? parseJsonSafe(row.meta_json, {}).clientLinkId : null;
+  if (!linkId) throw makeError('Invalid or unknown page selection token.', { status: 400, code: 'SELECTION_TOKEN_INVALID' });
+  if (row.consumed_at) throw makeError('Page selection token has already been used.', { status: 409, code: 'SELECTION_TOKEN_REPLAYED' });
+  if (Date.parse(row.expires_at) <= nowDate(now).getTime()) {
+    throw makeError('Page selection session expired. Please reconnect.', { status: 410, code: 'SELECTION_TOKEN_EXPIRED' });
+  }
+  assertClientLinkOpen(db, linkId, row.workspace_id);
+  const session = parseJsonSafe(decryptToken(row.code_verifier_enc, encryptionKey) || '', {});
+  return {
+    provider: row.provider, label: getProviderSpec(row.provider).platform, workspaceName: workspaceNameOfLink(db, linkId),
+    pages: (Array.isArray(session.pages) ? session.pages : []).map((p) => ({
+      id: String(p.external_account_id || p.externalAccountId || p.id || ''),
+      name: String(p.name || p.custom_name || p.handle || ''), handle: String(p.handle || p.username || ''),
+    })).filter((p) => p.id),
+  };
+}
+
+async function saveClientSelection(db, token, selectedIds, { encryptionKey, fetchImpl, now, adapters } = {}) {
+  const { provider, pages } = readClientSelection(db, token, { encryptionKey, now });
+  const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : [selectedIds]).map(String))];
+  if (!ids.length || ids.some((id) => !pages.some((p) => p.id === id))) {
+    throw makeError('Choose at least one account from the list.', { status: 400, code: 'EMPTY_PAGES' });
+  }
+  if (provider === 'instagram') return saveLinkedInstagramSelection(db, token, ids, { encryptionKey, fetchImpl, now, adapters });
+  const { workspaceId, session, meta } = consumePendingPageSelection(db, token, { expectedProvider: provider, encryptionKey, now });
+  const facebook = provider === 'facebook';
   try {
-    const result = await runOAuthCallback(db, options, back);
-    return back.url ? { ...result, app_return_url: back.url } : result;
+    const chosen = session.pages.filter((p) => ids.includes(String(p.external_account_id || p.externalAccountId || p.id || '')));
+    const saved = saveProviderPages(db, workspaceId, provider, chosen, {
+      ...(facebook ? { exactFacebookPages: true } : { scopes: session.scopes, defaultAccessToken: session.accessToken, defaultRefreshToken: session.refreshToken }),
+      encryptionKey, userId: null, customerId: meta.customerId || null, tokenExpiresAt: session.tokenExpiresAt || null, now, adapters,
+    });
+    finishClientConnectLink(db, meta.clientLinkId, saved.connections);
+    return saved;
   } catch (err) {
-    if (back.url && err && typeof err === 'object') err.appReturnUrl = back.url;
+    releaseClientConnectLink(db, meta.clientLinkId);
     throw err;
   }
+}
+
+async function completeOAuthCallback(db, options = {}) {
+  const back = { url: null, clientLinkId: null, fromClient: false };
+  try {
+    const result = await runOAuthCallback(db, options, back);
+    if (back.clientLinkId && result.connection) finishClientConnectLink(db, back.clientLinkId, [result.connection]);
+    if (back.fromClient) result.client_workspace_name = workspaceNameOfLink(db, back.clientLinkId);
+    return back.url ? { ...result, app_return_url: back.url } : result;
+  } catch (err) {
+    if (back.clientLinkId) releaseClientConnectLink(db, back.clientLinkId);
+    if (err && typeof err === 'object') {
+      if (back.url) err.appReturnUrl = back.url;
+      if (back.fromClient) err.fromClient = true;
+    }
+    throw err;
+  }
+}
+
+const workspaceNameOfLink = (db, linkId) => (db.prepare(`SELECT w.name FROM client_connect_tokens t
+  JOIN workspaces w ON w.id = t.workspace_id WHERE t.id = ?`).get(linkId) || {}).name || '';
+
+/* Cancelling a client link also stops a login that is already on its way. */
+function assertClientLinkOpen(db, linkId, workspaceId) {
+  if (!linkId) return;
+  const link = db.prepare('SELECT revoked_at FROM client_connect_tokens WHERE id = ? AND workspace_id = ?').get(linkId, workspaceId);
+  if (!link || link.revoked_at) {
+    throw makeError('This client connect link has been revoked.', { status: 410, code: 'LINK_REVOKED' });
+  }
+}
+
+/* The client said no, or the platform refused: nothing was saved, so the same link may be tried again. */
+function releaseClientConnectLink(db, linkId) {
+  db.prepare('UPDATE client_connect_tokens SET use_count = MAX(0, use_count - 1) WHERE id = ?').run(linkId);
+}
+
+/* Which account came in through the link, for the person who sent it. */
+function finishClientConnectLink(db, linkId, connections) {
+  const names = connections.map((c) => String((c && c.handle) || '')).filter(Boolean).join(', ').slice(0, 300);
+  if (linkId && names) db.prepare('UPDATE client_connect_tokens SET connected_as = ? WHERE id = ?').run(names, linkId);
+}
+
+/* A login that was started but never finished holds a use only until somebody starts again. */
+const OPEN_LINK_STARTS = `FROM oauth_pkce_states WHERE consumed_at IS NULL AND (client_connect_token_id = ?
+  OR (code_challenge = 'page_selection' AND json_extract(meta_json, '$.clientLinkId') = ?))`;
+const openLinkStarts = (db, linkId) => db.prepare(`SELECT COUNT(*) AS c ${OPEN_LINK_STARTS}`).get(linkId, linkId).c;
+function dropOldestLinkStart(db, linkId, nowIso) {
+  const row = db.prepare(`SELECT id ${OPEN_LINK_STARTS} ORDER BY created_at, rowid LIMIT 1`).get(linkId, linkId);
+  if (!row || db.prepare('UPDATE oauth_pkce_states SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL').run(nowIso, row.id).changes !== 1) return;
+  releaseClientConnectLink(db, linkId);
 }
 
 /* Words the platforms use when the person pressed Cancel. Anything else is a problem with the app's setup. */
@@ -1926,10 +2014,14 @@ async function runOAuthCallback(db, {
   const consumed = consumeOAuthState(db, state, { expectedProvider: spec.id, encryptionKey, now: nowDt });
   if (!consumed.ok) {
     back.url = consumed.appReturnUrl || null;
+    back.fromClient = consumed.fromClient === true;
     throw makeError(consumed.error, { status: consumed.status, code: consumed.code });
   }
   const { stateRow, codeVerifier } = consumed;
   back.url = stateReturnUrl(stateRow);
+  back.clientLinkId = stateRow.client_connect_token_id || null;
+  back.fromClient = Boolean(back.clientLinkId);
+  assertClientLinkOpen(db, back.clientLinkId, stateRow.workspace_id);
 
   if (error) {
     const safeErr = String(errorDescription || error).slice(0, 200);
@@ -1973,6 +2065,7 @@ async function runOAuthCallback(db, {
     codeVerifier,
     fetchImpl,
   });
+  assertClientLinkOpen(db, back.clientLinkId, stateRow.workspace_id);
 
   let accounts = [];
   if (!['facebook', 'instagram', 'instagram-standalone'].includes(spec.id)) {
@@ -2020,8 +2113,16 @@ async function runOAuthCallback(db, {
       reconnectConnectionId:stateRow.reconnect_connection_id,encryptionKey,now:nowDt,
     });
     if (stateRow.client_connect_token_id && linked.pages.length === 1) {
-      const selected = await saveLinkedInstagramSelection(db,selectionToken,[linked.pages[0].external_account_id],
-        {encryptionKey,fetchImpl,now,adapters});
+      let selected;
+      try {
+        selected = await saveLinkedInstagramSelection(db,selectionToken,[linked.pages[0].external_account_id],
+          {encryptionKey,fetchImpl,now,adapters});
+      } catch (err) {
+        // Nobody was given this choice, so it must not stay open.
+        db.prepare('UPDATE oauth_pkce_states SET consumed_at = ? WHERE state_hash = ? AND consumed_at IS NULL')
+          .run(toIsoUtc(nowDt), hashState(selectionToken));
+        throw err;
+      }
       return {ok:true,provider:spec.id,platform:spec.platform,requires_page_selection:false,
         connection:selected.connections[0],return_url:stateRow.meta?.returnUrl || null};
     }
@@ -2037,7 +2138,8 @@ async function runOAuthCallback(db, {
     const normalized = await normalizeInstagramLoginAccount(db, stateRow, exchanged, fetchImpl);
     reconnectConnectionId = normalized.existingId;
     exchanged.account = normalized.account;
-    if (Number.isSafeInteger(stateRow.user_id) && stateRow.user_id > 0 && creds.clientSecret) {
+    // A client's login needs the long access too: the short one from Instagram ends after an hour.
+    if (((Number.isSafeInteger(stateRow.user_id) && stateRow.user_id > 0) || back.clientLinkId) && creds.clientSecret) {
       const current = () => reconnectConnectionId ? db.prepare(
         'SELECT * FROM social_connections WHERE id=? AND workspace_id=?'
       ).get(reconnectConnectionId, stateRow.workspace_id) : null;
@@ -2582,7 +2684,7 @@ function createClientConnectLink(db, {
   redirectUrl = '',
   allowMultiple = false,
   maxUses = null,
-  ttlSeconds = CLIENT_CONNECT_MAX_TTL_SEC,
+  ttlSeconds = CLIENT_CONNECT_DEFAULT_TTL_SEC,
   baseOrigin = '',
   now,
 } = {}) {
@@ -2600,7 +2702,7 @@ function createClientConnectLink(db, {
   const ttlNum = Number(ttlSeconds);
   if (!Number.isFinite(ttlNum) || ttlNum < CLIENT_CONNECT_MIN_TTL_SEC || ttlNum > CLIENT_CONNECT_MAX_TTL_SEC) {
     throw makeError(
-      `Client connect link TTL must be between ${CLIENT_CONNECT_MIN_TTL_SEC} and ${CLIENT_CONNECT_MAX_TTL_SEC} seconds (max 1 hour).`,
+      `Client connect link TTL must be between ${CLIENT_CONNECT_MIN_TTL_SEC} and ${CLIENT_CONNECT_MAX_TTL_SEC} seconds (max 7 days).`,
       { status: 400, code: 'INVALID_TTL' }
     );
   }
@@ -2705,9 +2807,14 @@ function inspectClientConnectLink(db, rawToken, { now, env = process.env, encryp
   const nowDt = nowDate(now);
   const expMs = Date.parse(row.expires_at);
   if (!Number.isFinite(expMs) || expMs <= nowDt.getTime()) {
-    return { ok: false, status: 410, code: 'LINK_EXPIRED', error: 'This 1-hour client connect link has expired.' };
+    return { ok: false, status: 410, code: 'LINK_EXPIRED', error: 'This client connect link has expired.' };
   }
-  if (row.use_count >= row.max_uses) {
+  // A person who lost the right to connect accounts cannot leave a working link behind.
+  if (row.created_by && !['owner', 'admin'].includes(memberRole(db, row.workspace_id, row.created_by))) {
+    return { ok: false, status: 410, code: 'LINK_REVOKED', error: 'This client connect link has been revoked.' };
+  }
+  const finished = Math.max(0, row.use_count - openLinkStarts(db, row.id));
+  if (finished >= row.max_uses) {
     return { ok: false, status: 409, code: 'LINK_EXHAUSTED', error: 'This client connect link has already been used.' };
   }
 
@@ -2734,8 +2841,8 @@ function inspectClientConnectLink(db, rawToken, { now, env = process.env, encryp
     redirect_url: row.redirect_url || null,
     allow_multiple: Boolean(row.allow_multiple),
     max_uses: row.max_uses,
-    use_count: row.use_count,
-    remaining_uses: Math.max(0, row.max_uses - row.use_count),
+    use_count: finished,
+    remaining_uses: Math.max(0, row.max_uses - finished),
     expires_at: row.expires_at,
     available_providers: availableProviders,
   };
@@ -2780,6 +2887,10 @@ function redeemClientConnectLink(db, rawToken, {
   }
 
   const nowIso = toIsoUtc(nowDt);
+  // Starting again (after "back", or a closed window) replaces the login that was never finished.
+  if (db.prepare('SELECT 1 FROM client_connect_tokens WHERE id = ? AND use_count >= max_uses').get(inspected.id)) {
+    dropOldestLinkStart(db, inspected.id, nowIso);
+  }
   const upd = db.prepare(
     `UPDATE client_connect_tokens
      SET use_count = use_count + 1, last_used_at = ?
@@ -2825,6 +2936,7 @@ function redeemClientConnectLink(db, rawToken, {
     `link_id=${inspected.id}`
   );
 
+  const left = Math.max(0, inspected.max_uses - db.prepare('SELECT use_count FROM client_connect_tokens WHERE id = ?').get(inspected.id).use_count);
   return {
     ok: true,
     redeemed: true,
@@ -2836,13 +2948,53 @@ function redeemClientConnectLink(db, rawToken, {
       customer_id: inspected.customer_id,
       label: inspected.label,
       allow_multiple: inspected.allow_multiple,
-      use_count: inspected.use_count + 1,
+      use_count: inspected.max_uses - left,
       max_uses: inspected.max_uses,
-      remaining_uses: Math.max(0, inspected.max_uses - (inspected.use_count + 1)),
+      remaining_uses: left,
       expires_at: inspected.expires_at,
     },
     ...(oauth ? { oauth } : {}),
   };
+}
+
+/* Only the hash of a token is kept, so an old link cannot be read again. This gives the same invite a new
+   token and a new start of its time; the link that was sent before stops working. */
+function renewClientConnectLink(db, workspaceId, linkId, { userId = null, baseOrigin = '', now } = {}) {
+  const row = db.prepare('SELECT * FROM client_connect_tokens WHERE id = ? AND workspace_id = ?').get(String(linkId || ''), workspaceId);
+  if (!row) throw makeError('Client connect link not found.', { status: 404, code: 'LINK_NOT_FOUND' });
+  if (row.revoked_at) throw makeError('This client connect link has been revoked.', { status: 410, code: 'LINK_REVOKED' });
+  if (row.use_count - openLinkStarts(db, row.id) >= row.max_uses) {
+    throw makeError('This client connect link has already been used.', { status: 409, code: 'LINK_EXHAUSTED' });
+  }
+  const nowDt = nowDate(now);
+  const ttl = Date.parse(row.expires_at) - Date.parse(row.created_at);
+  const ttlMs = Number.isFinite(ttl) && ttl >= CLIENT_CONNECT_MIN_TTL_SEC * 1000 && ttl <= CLIENT_CONNECT_MAX_TTL_SEC * 1000
+    ? ttl : CLIENT_CONNECT_MAX_TTL_SEC * 1000;
+  const token = `omni_cc_${crypto.randomBytes(24).toString('base64url')}`;
+  const expiresAt = toIsoUtc(new Date(nowDt.getTime() + ttlMs));
+  db.prepare('UPDATE client_connect_tokens SET token_hash = ?, created_by = ?, created_at = ?, expires_at = ? WHERE id = ?')
+    .run(hashState(token), userId || row.created_by, toIsoUtc(nowDt), expiresAt, row.id);
+  writeAudit(db, workspaceId, userId, 'client_connect_link.renewed', row.provider || 'any', `link_id=${row.id}`);
+  const path = `/integrations/connect/${token}`;
+  return { ok: true, id: row.id, token, path, url: baseOrigin ? `${String(baseOrigin).replace(/\/+$/, '')}${path}` : path, expires_at: expiresAt };
+}
+
+/* The owner's list. "open" links still work; the rest say why they do not. The token itself is never part of it. */
+function listClientConnectLinks(db, workspaceId, { now } = {}) {
+  const nowMs = nowDate(now).getTime();
+  return db.prepare(`SELECT id, workspace_id, created_by, provider, customer_id, label, redirect_url, allow_multiple,
+      max_uses, use_count, expires_at, revoked_at, last_used_at, created_at, connected_as
+    FROM client_connect_tokens WHERE workspace_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 50`).all(workspaceId).map((r) => {
+    const waiting = openLinkStarts(db, r.id);
+    const finished = Math.max(0, r.use_count - waiting);
+    const orphan = r.created_by && !['owner', 'admin'].includes(memberRole(db, workspaceId, r.created_by));
+    return {
+      ...r, provider: r.provider || null, redirect_url: r.redirect_url || null, allow_multiple: Boolean(r.allow_multiple),
+      use_count: finished,
+      state: finished >= r.max_uses ? 'used' : r.revoked_at || orphan ? 'cancelled'
+        : !(Date.parse(r.expires_at) > nowMs) ? 'expired' : 'open',
+    };
+  });
 }
 
 function revokeClientConnectLink(db, workspaceId, linkId, { userId = null, now } = {}) {
@@ -3630,6 +3782,13 @@ module.exports = {
   inspectClientConnectLink,
   redeemClientConnectLink,
   revokeClientConnectLink,
+  renewClientConnectLink,
+  listClientConnectLinks,
+  readClientSelection,
+  saveClientSelection,
+  finishClientConnectLink,
+  releaseClientConnectLink,
+  openLinkStarts,
   computeMissingScopes,
   checkConnectionScopes,
   migrateProviderInPlace,

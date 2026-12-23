@@ -320,49 +320,32 @@
   </section>
 
   <section id="s-accounts" class="section">
-    <h2 class="pagetitle">Accounts</h2>
-    <p class="sub">Your handles, notes and connection status.</p>
-    <div class="toolbar"><input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'><select id="acc-group" aria-label="Filter by platform group" data-act="renderAccounts" data-ev="change"><option value="">All groups</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Chat</option></select>
-      <select id="acc-conn" aria-label="Filter by connection status" data-act="renderAccounts" data-ev="change"><option value="">All statuses</option><option value="connected">Connected / marked</option><option value="disconnected">Not yet</option></select>
-      <span class="resultcount" id="acc-count" role="status"></span></div>
-    <div class="row mb4"><button type="button" class="btn" id="add-account-btn">Add accounts</button></div>
-    <details class="more-fields" id="acc-add"><summary>Add one or several accounts</summary>
+    <div class="ac-top"><div><h2 class="pagetitle">Accounts</h2>
+    <p class="sub" id="acc-sum" role="status"></p></div>
+    <div class="ac-top-acts"><button type="button" class="ghost v-quiet" data-act="openInvites" data-ev="click">Manage invite links</button>
+      <button type="button" class="ghost" data-act="openInvite" data-ev="click">Invite a client to connect</button>
+      <button type="button" class="btn" id="connect-account-btn" data-act="openConnectPop" data-ev="click">Connect account</button></div></div>
+    <div id="conn-result" role="status"></div>
+    <div class="v-soft ac-note" id="acc-demo" hidden></div>
+    <details class="more-fields" id="acc-add"><summary>Add several accounts by hand</summary>
     <div class="row row-end">
       <div class="grow160"><label class="flabel" for="acc-add-platform">Platform</label>
       <span class="plat-select"><span class="plat-select-ico" id="acc-add-platform-ico" aria-hidden="true"></span><select id="acc-add-platform" aria-label="Platform for the new accounts"></select></span></div>
       <div class="grow2-200"><label class="flabel" for="acc-add-handles">Handles, one per line</label>
       <textarea id="acc-add-handles" rows="3" autocomplete="off" spellcheck="false" aria-label="Handles, one per line" placeholder="@brand_one&#10;@brand_two"></textarea></div>
       <button type="button" class="btn" id="acc-add-submit">Add to list</button>
+      <button type="button" class="ghost" data-act="closeAccAdd" data-ev="click">Cancel</button>
     </div></details>
-    <div class="list" id="accounts"></div>
+    <div class="ac-plats" id="acc-plats" role="group" aria-label="Platform"></div>
+    <div class="ac-bar"><div class="seg" id="acc-show" role="group" aria-label="Which accounts to show"></div>
+      <span class="resultcount" id="acc-count" role="status"></span>
+      <input id="acc-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search accounts" placeholder="Search accounts" data-act="debouncedRender" data-ev="input" data-args='["renderAccounts"]'>
+      <select id="acc-group" hidden aria-label="Kind of platform"><option value="">All</option><option value="video">Video</option><option value="text">Text</option><option value="chat">Chat</option></select></div>
+    <div id="acc-list"></div>
   </section>
 
-  <section id="s-connect" class="section">
-    <h2 class="pagetitle">Connect accounts</h2>
-    <p class="sub">Approve on the platform's own screen. Your password never enters OmniSocial.</p>
-    <button type="button" class="plain acc-back" data-act="openSection" data-ev="click" data-args='["accounts"]'>Back to your accounts</button>
-    <div class="panel mb6">
-      <div class="fwmed">Account connections</div>
-      <div class="desc statusline" id="connect-summary"></div>
-      <div class="row">
-        <button type="button" class="ghost" id="conn-login" data-act="openSection" data-ev="click" data-args='["settings"]'>Log in</button>
-        <a class="ghost" href="CONNECT-TEAM.md" target="_blank" rel="noopener noreferrer">Connection guide</a>
-        <a class="ghost" href="ONBOARDING.md" target="_blank" rel="noopener noreferrer">Getting started</a>
-      </div>
-    </div>
-    <div class="toolbar">
-      <input id="conn-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search platforms" placeholder="Search platforms" data-act="debouncedRender" data-ev="input" data-args='["renderConnect"]'>
-      <select id="conn-filter" aria-label="Filter by connection status" data-act="renderConnect" data-ev="change">
-        <option value="">All platforms</option>
-        <option value="connected">Connected only</option>
-        <option value="reconnect_needed">Needs reconnect</option>
-        <option value="disconnected">Not connected yet</option>
-      </select>
-      <span class="resultcount" id="conn-count" role="status"></span>
-      <button type="button" class="ghost small" data-act="addAccountConnect" data-ev="click" data-args='["$this"]'>Add another account</button>
-    </div>
-    <div class="list" id="connect-list"></div>
-  </section>
+  <!-- #connect opens Accounts with the connect window (app.js, openConnectPop) -->
+  <section id="s-connect" class="section"></section>
 
   <section id="s-outreach" class="section">
     <div class="out-head"><h2 class="pagetitle">Brand outreach</h2>

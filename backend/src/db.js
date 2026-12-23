@@ -141,6 +141,7 @@ function openDb(file, options = {}) {
     // Install the existing wait policy before any lock-taking startup work.
     db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     migrate(db);
+    ensureConnectionColumns(db);
     if (options && options.enableNormShadowColumns === true) {
       ensureNormShadowColumns(db);
     }
@@ -2114,6 +2115,15 @@ function addMissingColumns(db, tableName, columns) {
   }
 }
 
+/* Small additions to existing tables. They only ever add a missing column, so they need no version number. */
+function ensureConnectionColumns(db) {
+  const has = (table) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+  // The owner's switch "Sync posts and numbers" for one account. Publishing and messages do not look at it.
+  if (has('social_connections')) addMissingColumns(db, 'social_connections', [['sync_paused', 'INTEGER NOT NULL DEFAULT 0']]);
+  // Which account came in through a client link, for the person who sent the link.
+  if (has('client_connect_tokens')) addMissingColumns(db, 'client_connect_tokens', [['connected_as', "TEXT NOT NULL DEFAULT ''"]]);
+}
+
 function migrate(db) {
   const version = db.prepare('PRAGMA user_version').get().user_version;
   // Cycle 12 (342): nayi DB puranay code par khulay to chup chaap
@@ -2268,6 +2278,7 @@ function ensureNormShadowColumns(db, { backfill = true } = {}) {
 module.exports = {
   openDb,
   MIGRATIONS,
+  ensureConnectionColumns,
   POST_RULE_COLUMNS,
   normalizeHandle,
   normalizeSearchText,

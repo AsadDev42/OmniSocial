@@ -45,7 +45,8 @@ test('Cycle9 249/267/268: duplicate attribute nahi, data-act2 hai, SW mein 404 h
     const dup = attrs.filter((a, i) => attrs.indexOf(a) !== i);
     assert.deepStrictEqual(dup, [], tag.slice(0, 200));
   }
-  assert.ok(appJs.includes('data-act2="rememberPrev"'));
+  // The note is written in the window of the account now, so the old value is not remembered on focus. The second action stays possible.
+  assert.ok(appJs.includes("[data-act2][data-ev2='focus']"));
   assert.ok(appJs.includes('data-act="saveNote"'));
   assert.ok(appJs.includes('out.catch'), 'async ghalti toast mein ati hai');
   const actions = appJs.match(/const ACTIONS=\{([^}]+)\}/)[1].split(',').map((x) => x.trim());
