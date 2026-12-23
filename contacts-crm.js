@@ -11,6 +11,7 @@
     { id: "qualified", label: "Qualified", colLabel: "Qualified", cls: "warn" },
     { id: "proposal", label: "Proposal", colLabel: "Proposal", cls: "accent" },
     { id: "customer", label: "Customer", colLabel: "Customer", cls: "ok" },
+    { id: "lost", label: "Lost", colLabel: "Lost", cls: "" },
     { id: "opted_out", label: "Opted out", colLabel: "Opted out (DNC)", cls: "danger" }
   ]);
   const STAGE_ALIASES = {
@@ -28,6 +29,9 @@
     won: "customer",
     closedwon: "customer",
     client: "customer",
+    lost: "lost",
+    closedlost: "lost",
+    deallost: "lost",
     optedout: "opted_out",
     optout: "opted_out",
     dnc: "opted_out",
@@ -57,7 +61,9 @@
     "next_follow_up",
     "follow_up_note",
     "all_sources",
-    "notes"
+    "notes",
+    "currency",
+    "lost_reason"
   ];
   const CSV_HEADER_MAP = {
     name: "name",
@@ -157,7 +163,32 @@
     followupdate: "followUpAt",
     followupat: "followUpAt",
     followupnote: "followUpNote",
-    allsources: "sources"
+    allsources: "sources",
+    currency: "currency",
+    dealcurrency: "currency",
+    lostreason: "lostReason",
+    closedlostreason: "lostReason",
+    // Google and Outlook name the columns of a contacts export like this.
+    phone1value: "phone",
+    phone2value: "phone2",
+    phone3value: "phone2",
+    email1value: "email",
+    email2value: "email2",
+    email2address: "email2",
+    organizationname: "person",
+    organization1name: "person",
+    mobilephone: "phone",
+    businessphone: "phone2",
+    homephone: "phone2",
+    otherphone: "phone2",
+    website1value: "website",
+    webpage: "website",
+    whatsappnumber: "phone",
+    phone2: "phone2",
+    email2: "email2",
+    telefon: "phone",
+    link: "profileUrl",
+    social: "handle"
   };
   // What a CSV column can become, in the words of the form.
   const IMPORT_FIELDS = [
@@ -165,12 +196,66 @@
     ["phone", "Phone"], ["handle", "Social handle"], ["person", "Person or company"], ["website", "Website"], ["profileUrl", "Profile link"], ["channel", "Channel"],
     ["stage", "Stage"], ["dealValue", "Deal value"], ["tags", "Tags"], ["owner", "Owner"], ["note", "Note"], ["followUpAt", "Next follow-up date"],
     ["followUpNote", "Follow-up note"], ["source", "Source"], ["sources", "All sources"], ["optedOut", "Opted out"], ["utmSource", "UTM source"],
-    ["utmCampaign", "UTM campaign"], ["funnelName", "Funnel"], ["sourcePage", "Page"], ["variant", "Page version"]
+    ["utmCampaign", "UTM campaign"], ["funnelName", "Funnel"], ["sourcePage", "Page"], ["variant", "Page version"], ["phone2", "Second phone"], ["email2", "Second email"],
+    ["currency", "Currency"], ["lostReason", "Why it was lost"]
   ];
   const CHANNELS = ["Instagram", "WhatsApp Business", "Facebook Page", "LinkedIn Profile", "TikTok", "YouTube", "X (Twitter)", "Threads", "Website / Funnel", "Email", "Phone"];
   const PIPELINE = STAGES.filter(s => s.id !== "opted_out");
+  // Lost means no deal now. It is not the same as opted out: a lost person may still be written to.
+  const LOST = [["price", "Price"], ["no_answer", "No answer"], ["chose_another", "Chose another"], ["not_now", "Not now"]];
+  const lostText = v => LOST.find(x => x[0] === v)?.[1] || String(v || "");
+  const lostKey = v => { const t = String(v || "").trim(); return LOST.find(([id, label]) => id === t || label.toLowerCase() === t.toLowerCase())?.[0] || t.slice(0, 80); };
   const NOTE_KINDS = ["Note", "Call", "Message", "Meeting"];
 
+  const CURRENCIES = ["USD", "PKR", "AED", "GBP", "EUR", "SAR", "INR", "CAD", "AUD"];
+  const FIELD_KINDS = [["text", "Text"], ["number", "Number"], ["date", "Date"], ["choice", "List of choices"]];
+  // Every way a person can arrive. The guide on the page, the source filter and the counts all read this list.
+  const WAYS = [
+    { id: "messages", label: "Messages", icon: "inbox", how: "Someone writes to you. Save them from the open chat, or pick people here.", page: "inbox", open: "Open Messages", people: true },
+    { id: "comments", label: "Comments and Comment to DM", short: "Comments", icon: "comment", how: "Someone comments on a post, or gets a private message after a comment.", page: "comments", open: "Open Comments", people: true },
+    { id: "whatsapp", label: "WhatsApp chats", short: "WhatsApp", icon: "whatsapp", how: "Every chat has a name and a number. Pick the ones to keep.", page: "whatsapp", open: "Open WhatsApp", people: true },
+    { id: "outreach", label: "Brand outreach", icon: "send", how: "Brands you wrote to, with the messages, dates and reply.", page: "outreach", open: "Open Brand outreach", people: true },
+    { id: "funnel", label: "Funnel forms", icon: "form", how: "Your form service collects the entries of a published page. Export them there and import the file here.", page: "sites", open: "Import form entries" },
+    { id: "campaign", label: "Ad campaigns", icon: "ads", how: "People whose form entry carries the tag of a campaign are matched to it for you.", page: "campaigns", open: "Open campaigns" },
+    { id: "file", label: "Phone or CSV file", short: "File", icon: "file", how: "Contacts exported from a phone (.vcf), from Google, or from any spreadsheet (.csv).", open: "Choose a file" },
+    { id: "paste", label: "Paste a list", short: "Pasted list", icon: "paste", how: "Names, numbers, emails or @handles from a chat, a note or a sheet.", open: "Paste a list" },
+    { id: "hand", label: "By hand", icon: "hand", how: "Write down one person you met or talked to.", open: "Add contact" }
+  ];
+  const TEXTS = [
+    { id: "hello", label: "First hello", text: "Hello {name}, thanks for getting in touch. What do you need help with, and by when?" },
+    { id: "follow", label: "Follow up", text: "Hello {name}, just checking in. Do you have any questions I can help with?" },
+    { id: "price", label: "Price or offer", text: "Hello {name}, here is the price we talked about: {value}. Would you like to go ahead?" },
+    { id: "call", label: "Plan a call", text: "Hello {name}, could we have a short call this week? Which day and time works for you?" },
+    { id: "thanks", label: "Thank you", text: "Hello {name}, thank you for working with us. How is everything going so far?" }
+  ];
+  const ICONS = {
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    comment: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+    whatsapp: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.2 8.3c-.5 3.3 2.9 6.9 6.4 6.6.7-.1 1-1 .7-1.5l-1.4-.9-1 .7c-1-.4-1.8-1.200-2.200-2.200l.7-1-.8-1.500c-.5-.5-1.900-.9-2.400-.2z"/>',
+    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+    form: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 8h10M7 12h10M7 16h5"/>',
+    ads: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.600 16.800a3 3 0 1 1-5.800-1.600"/>',
+    file: '<path d="M14.500 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.500z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/>',
+    paste: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 11h6M9 15h6"/>',
+    hand: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+    other: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v1"/>',
+    phone: '<path d="M22 16.920v3a2 2 0 0 1-2.180 2 19.790 19.790 0 0 1-8.630-3.070 19.500 19.500 0 0 1-6-6 19.790 19.790 0 0 1-3.070-8.670A2 2 0 0 1 4.110 2h3a2 2 0 0 1 2 1.720 12.840 12.840 0 0 0 .7 2.810 2 2 0 0 1-.45 2.110L8.090 9.910a16 16 0 0 0 6 6l1.270-1.270a2 2 0 0 1 2.110-.45 12.840 12.840 0 0 0 2.810.7A2 2 0 0 1 22 16.920z"/>',
+    mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-10 6L2 7"/>',
+    note: '<path d="M12 20h9"/><path d="M16.500 3.500a2.120 2.120 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    meeting: '<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    move: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+    stop: '<circle cx="12" cy="12" r="9"/><path d="m5.700 5.700 12.600 12.600"/>',
+    link: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/>',
+    close: '<path d="M18 6 6 18M6 6l12 12"/>',
+    back: '<path d="m15 18-6-6 6-6"/>',
+    arrive: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    board: '<rect width="5" height="17" x="3" y="3.500" rx="1.500"/><rect width="5" height="11" x="9.500" y="3.500" rx="1.500"/><rect width="5" height="14" x="16" y="3.500" rx="1.500"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'
+  };
+  const ico = (name, size = 16) => ICONS[name] ? `<svg class="crm-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name]}</svg>` : "";
 
   const $ = id => document.getElementById(id);
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({
@@ -219,11 +304,15 @@
   let contacts = [];
   let selectedId = "";
   let activeView = "list";
-  let dragContactId = "";
   let lastImportStatus = "";
   let listLimit = 200;
   let detailOpen = false;
   let timelineAll = false;
+  let editingStep = "";
+  let guideOpen = false;
+  let importTo = null;
+  const picked = new Set();
+  let lastPick = "";
   // Text typed in the detail panel and not saved yet, kept per contact so a repaint or a look at someone else never loses it.
   const drafts = new Map();
 
@@ -239,7 +328,7 @@
       if (!Number.isFinite(raw) || raw < 0 || raw > 1e12) return undefined;
       return Math.round(raw * 100) / 100;
     }
-    const cleaned = String(raw).trim().replace(/^(?:[^\d\s.,-]{1,3}|Rs\.?|[A-Z]{3})\s*/, "").replace(/,/g, "");
+    const cleaned = String(raw).trim().replace(/^(?:[A-Z]{3}|Rs\.?|[$€£₹])\s*/i, "").replace(/\s*(?:[A-Z]{3}|[$€£₹])$/i, "").replace(/,/g, "");
     if (cleaned === "" || cleaned === "—" || cleaned === "-") return null;
     if (!/^\d+(?:\.\d+)?$/.test(cleaned)) return undefined;
     const n = Number(cleaned);
@@ -253,12 +342,38 @@
     return ["true", "1", "yes", "y", "dnc", "opted_out", "opted out"].includes(key);
   }
 
-  function formatUsd(val, forceCents = false) {
-    if (val === null || val === undefined || val === "") return "—";
+  // Amounts saved before a currency could be chosen were entered in US dollars.
+  const codeOf = v => /^[A-Z]{3}$/.test(String(v || "").trim().toUpperCase()) ? String(v).trim().toUpperCase() : "";
+  // A deal keeps its own currency. One without it is in the currency of the workspace (Settings, Workspace).
+  const usualCurrency = () => typeof currencyCode === "function" ? currencyCode() : "USD";
+  const currencyOf = c => codeOf(c?.currency) || usualCurrency();
+  const moneyFormats = new Map();
+  function money(val, currency, forceCents = false) {
     const n = Number(val);
-    if (!Number.isFinite(n)) return "—";
-    return moneyText(n, forceCents || !Number.isInteger(n));
+    if (val === null || val === undefined || val === "" || !Number.isFinite(n)) return "";
+    const code = codeOf(currency) || usualCurrency(), digits = forceCents || !Number.isInteger(n) ? 2 : 0;
+    if (!moneyFormats.has(code + digits)) moneyFormats.set(code + digits, new Intl.NumberFormat("en-US", { style: "currency", currency: code, minimumFractionDigits: digits, maximumFractionDigits: digits }));
+    return moneyFormats.get(code + digits).format(n);
   }
+  const dealText = (c, forceCents) => money(c.dealValue, currencyOf(c), forceCents);
+  const valued = c => c.dealValue !== null && Number.isFinite(c.dealValue);
+  // Different currencies are never added together.
+  function sumText(rows, forceCents) {
+    const sums = new Map();
+    for (const c of rows) if (valued(c)) sums.set(currencyOf(c), (sums.get(currencyOf(c)) || 0) + c.dealValue);
+    return [...sums].sort((a, b) => b[1] - a[1]).map(([code, n]) => money(n, code, forceCents)).join(" + ");
+  }
+
+  // Own fields, the usual currency and the last view live in the shared settings object, so backups and "Clear all data" cover them.
+  const MAX_VIEWS = 12;
+  const isMap = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+  function crmPrefs() {
+    const raw = typeof appPrefs === "function" && isMap(appPrefs().crm) ? appPrefs().crm : {};
+    return { ...raw, currency: usualCurrency(), fields: list(raw.fields).filter(f => f?.id && f.label).slice(0, 30),
+      views: list(raw.views).filter(v => v?.id && v.name).slice(0, MAX_VIEWS) };
+  }
+  const setCrmPrefs = patch => { if (typeof setAppPrefs !== "function") return false; const { currency, ...now } = crmPrefs(); return setAppPrefs({ crm: { ...now, ...patch } }) !== false; };
+  const customOf = c => isMap(c?.custom) ? c.custom : {};
 
   function hasFractionalDeals(list) {
     return list.some(c => c.dealValue !== null && Number.isFinite(c.dealValue) && !Number.isInteger(c.dealValue));
@@ -280,6 +395,7 @@
       source: String(raw.source || "Manual").trim(),
       stage,
       optedOut: stage === "opted_out",
+      lostReason: stage === "lost" ? lostKey(raw.lostReason) : "",
       dealValue: dealParsed === undefined ? null : dealParsed,
       utmSource: String(raw.utmSource || "").trim(),
       utmCampaign: String(raw.utmCampaign || "").trim(),
@@ -296,6 +412,9 @@
       followUpAt: followTime(raw.followUpAt),
       followUpNote: String(raw.followUpNote || "").trim(),
       followUpDone: Boolean(raw.followUpDone),
+      currency: codeOf(raw.currency),
+      custom: customOf(raw),
+      tasks: list(raw.tasks).filter(t => t?.id && String(t.text || "").trim()).slice(0, 50),
       sources: [...new Set([String(raw.source || "Manual"), ...list(raw.sources)].map(x => String(x || "").trim()).filter(Boolean))].slice(0, 30)
     };
   }
@@ -313,6 +432,26 @@
   function addSource(c, source) {
     const s = String(source || "").trim();
     if (s && !list(c.sources).includes(s)) c.sources = [...list(c.sources), s].slice(0, 30);
+  }
+
+  // Other steps wait in "tasks". The nearest open one with a day is always the follow-up, because the bell, Today and WhatsApp read that one.
+  function nextStep(c) {
+    if (followDay(c)) return;
+    const open = list(c.tasks).filter(t => !t.done && isDay(t.due)).sort((a, b) => a.due.localeCompare(b.due))[0];
+    if (!open) return;
+    c.tasks = c.tasks.filter(t => t !== open);
+    c.followUpAt = open.due;
+    c.followUpNote = open.text;
+    c.followUpDone = false;
+  }
+
+  function addStep(c, text, day) {
+    const now = followDay(c), put = (t, due) => { c.tasks = [...list(c.tasks), { id: uid(), text: t || "Follow up", due: isDay(due) ? due : "", done: false }].slice(-50); };
+    if (!day || (now && now <= day)) return put(text, day);
+    if (now) put(c.followUpNote, now);
+    c.followUpAt = day;
+    c.followUpNote = text;
+    c.followUpDone = false;
   }
 
   function load(strict = false, observe) {
@@ -533,7 +672,9 @@
     const p = payload && typeof payload === "object" ? payload : {};
     const existing = findExisting(p);
     const now = new Date().toISOString();
-    const event = p.note ? { at: now, source: p.source || "Workspace", text: String(p.note) } : null;
+    // The day it really happened, and the message it came from, when the sender knows them.
+    const seen = p.note ? (p.ref || p.noteAt ? p : traceNote(p)) : null, seenDay = isDay(seen?.noteAt);
+    const event = p.note ? { at: seenDay ? seen.noteAt + "T07:00:00.000Z" : seen.noteAt || now, source: p.source || "Workspace", text: String(p.note), ...(seenDay ? { day: true } : {}), ...(seen.ref ? { ref: seen.ref } : {}) } : null;
     const rawDeal = p.dealValue ?? p.deal_value ?? p.value ?? p.amount;
     const parsedDeal = parseDealValue(rawDeal);
     const dealValue = parsedDeal === undefined ? null : parsedDeal;
@@ -545,7 +686,8 @@
       if (p.phone && !existing.phone) existing.phone = String(p.phone).trim();
       if (p.handle && !existing.handle) existing.handle = String(p.handle).trim();
       if (p.channel && !existing.channel) existing.channel = String(p.channel).trim();
-      if (dealValue !== null && existing.dealValue === null) existing.dealValue = dealValue;
+      if (dealValue !== null && existing.dealValue === null) { existing.dealValue = dealValue; existing.currency = codeOf(p.currency) || crmPrefs().currency; }
+      if (isMap(p.custom)) existing.custom = { ...p.custom, ...Object.fromEntries(Object.entries(customOf(existing)).filter(([, v]) => v !== "")) };
       if (attr.utmSource && !existing.utmSource) existing.utmSource = attr.utmSource;
       if (attr.utmCampaign && !existing.utmCampaign) existing.utmCampaign = attr.utmCampaign;
       if (attr.funnelName && !existing.funnelName) {
@@ -567,9 +709,10 @@
       }
       if (event) {
         const dupTimeline = opts.dedupeTimeline && (existing.timeline || []).some(
-          t => t && t.source === event.source && t.text === event.text
+          t => t && ((t.source === event.source && t.text === event.text) || (event.ref && t.ref === event.ref))
         );
         if (!dupTimeline) existing.timeline = [event, ...(existing.timeline || [])].slice(0, 100);
+        if (!dupTimeline && event.at !== now) existing.timeline.sort((a, b) => String(b.at).localeCompare(String(a.at)));
       }
       existing.updatedAt = now;
       if (!opts.silent) {
@@ -596,7 +739,10 @@
       source: String(p.source || "Manual").trim(),
       stage,
       optedOut: stage === "opted_out",
+      lostReason: stage === "lost" ? lostKey(p.lostReason) : "",
       dealValue,
+      currency: codeOf(p.currency) || (dealValue === null ? "" : crmPrefs().currency),
+      custom: customOf(p),
       utmSource: attr.utmSource,
       utmCampaign: attr.utmCampaign,
       funnelName: attr.funnelName,
@@ -653,6 +799,44 @@
 
   const get = id => contacts.find(c => c.id === String(id)) || null;
 
+  // Many contacts, one save and one Undo.
+  let bulkUndo = null;
+  function changeMany(ids, fn, msg) {
+    let before;
+    try { load(true, raw => { before = raw; }); } catch { notify("Your contact list could not be read. Reload the page and try again"); return null; }
+    const hit = contacts.filter(c => ids.has(c.id)).filter(c => { const did = fn(c) !== false; if (did) c.updatedAt = new Date().toISOString(); return did; });
+    if (!hit.length) { render(); return []; }
+    if (!save()) { load(); render(); return null; }
+    render();
+    const back = undoTo(before);
+    bulkUndo = back;
+    if (msg) notify(typeof msg === "function" ? msg(hit) : msg, back);
+    return hit;
+  }
+
+  // Finds the message or chat behind a save that only sent its words, so the history gets the right day and a link back.
+  function traceNote(p) {
+    const source = String(p.source || ""), note = String(p.note || "");
+    if (/^whatsapp/i.test(source) && p.phone) {
+      const chat = whatsappChats().find(t => samePhone(phoneDigits(t.phone), phoneDigits(p.phone)));
+      return chat ? { ref: "wa:" + chat.id, noteAt: list(chat.messages).filter(m => m?.direction === "inbound").map(m => String(m.timestamp || "")).sort().pop() || "" } : {};
+    }
+    const said = /^(Comment|DM): ([\s\S]*)$/.exec(note);
+    if (!said) return {};
+    const who = [p.handle, p.name].map(norm).filter(Boolean), channel = contactChannelKey(p.channel);
+    const row = inboxRows().find(x => x && (x.kind === "comment") === (said[1] === "Comment") && who.includes(norm(x.sender)) && contactChannelKey(x.platform) === channel && String(x.message || "").startsWith(said[2]));
+    return row ? { ref: "inbox:" + row.id, noteAt: row.received_at || "" } : {};
+  }
+
+  // Chats kept in this browser. With a WhatsApp server the chats live there and are not listed here.
+  function whatsappChats() {
+    try {
+      if (!window.OmniWhatsAppInbox?.threads?.().length) return [];
+      const rows = JSON.parse(localStorage.getItem("sm-wa-local-threads") || "[]");
+      return list(rows).filter(t => t?.id && t.id !== "local-demo-1" && phoneDigits(t.phone).length >= 7);
+    } catch { return []; }
+  }
+
   // One place for a change to one contact: it reads the newest list, saves, repaints, and gives an Undo for that contact only.
   function change(id, fn, msg, opts = {}) {
     load();
@@ -700,9 +884,9 @@
 
   // ---- Outreach and Contacts share one person ----
   // Brings a brand over with its real dates. Entries carry a ref, so a second save updates them and never repeats them.
-  function saveFromOutreach(o, { quiet = false } = {}) {
+  function saveFromOutreach(o, { quiet = false, batch = false } = {}) {
     let before;
-    try { load(true, raw => { before = raw; }); } catch { notify("Your contact list could not be read. Reload the page and try again"); return null; }
+    if (!batch) try { load(true, raw => { before = raw; }); } catch { notify("Your contact list could not be read. Reload the page and try again"); return null; }
     const brand = String(o.brand || ""), handle = brand.startsWith("@") ? brand : "";
     let channel = "Instagram";
     try { if (o.profile_url) channel = (typeof resolvePlatform === "function" && resolvePlatform(new URL(o.profile_url).hostname)) || "Instagram"; } catch {}
@@ -736,6 +920,7 @@
     c.timeline = [...list(c.timeline).filter(t => !String(t?.ref || "").startsWith(ref) && !(!was && t?.text === "Added to Contacts")), ...rows]
       .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 100);
     c.updatedAt = new Date().toISOString();
+    if (batch) return { contact: c, created: !was };
     if (!save()) { load(); render(); return null; }
     if (!quiet) selectedId = c.id;
     render();
@@ -792,7 +977,6 @@
 
   // ---- Follow-ups ----
   const followUpDue = c => Boolean(followDay(c)) && !c.optedOut && followDay(c) <= today();
-  const followText = c => isDay(c.followUpAt) ? dayText(c.followUpAt) : fmtDate(c.followUpAt);
   function dueFollowUps() {
     return contacts.filter(followUpDue).sort((a, b) => followDay(a).localeCompare(followDay(b)))
       .map(c => ({ id: c.id, name: c.name, date: followDay(c), note: c.followUpNote }));
@@ -828,7 +1012,7 @@
   const MERGE_FIELDS = [["name", "Name"], ["person", "Person or company"], ["handle", "Handle"], ["channel", "Channel"], ["email", "Email"], ["phone", "Phone"], ["website", "Website"],
     ["profileUrl", "Profile link"], ["stage", "Stage"], ["dealValue", "Deal value"], ["owner", "Owner"], ["followUpAt", "Next follow-up"], ["followUpNote", "Follow-up note"],
     ["funnelName", "Funnel"], ["utmSource", "UTM source"], ["utmCampaign", "UTM campaign"]];
-  const mergeText = (k, v) => k === "stage" ? stageInfo(v).label : k === "dealValue" ? (v === null ? "" : formatUsd(v)) : k === "followUpAt" ? (isDay(v) ? dayText(v) : fmtDate(v)) : String(v ?? "");
+  const mergeText = (k, v) => k === "stage" ? stageInfo(v).label : k === "dealValue" ? (v === null ? "" : Number(v).toLocaleString("en-US")) : k === "followUpAt" ? (isDay(v) ? dayText(v) : fmtDate(v)) : String(v ?? "");
 
   // Puts two entries of one person together. Nothing is dropped: the email, phone and handle that were not picked are kept as old details.
   function mergeContacts(keepId, dropId, picks = {}) {
@@ -837,7 +1021,7 @@
     const a = get(keepId), b = get(dropId);
     if (!a || !b || a === b) return null;
     for (const c of [a, b]) if (c.followUpDone) { c.followUpAt = ""; c.followUpNote = ""; c.followUpDone = false; }
-    const old = { emails: [], phones: [], handles: [], names: [] };
+    const old = { emails: [], phones: [], handles: [], names: [] }, was = clone(a);
     for (const c of [a, b]) {
       for (const k of Object.keys(old)) old[k].push(...list(c.aliases?.[k]));
       if (c.email) old.emails.push(c.email);
@@ -850,6 +1034,13 @@
       if (k !== "stage" && (picks[k] === "b" || (picks[k] !== "a" && empty(a[k])))) a[k] = b[k];
       if (k === "stage" && picks[k] === "b") a.stage = b.stage;
     }
+    a.lostReason = a.stage === "lost" ? a.lostReason || b.lostReason : "";
+    // The amount and its currency always travel together.
+    if (a.dealValue !== null && (a.dealValue !== was.dealValue || was.dealValue === null)) a.currency = currencyOf(b);
+    a.custom = { ...customOf(b), ...Object.fromEntries(Object.entries(customOf(a)).filter(([, v]) => v !== "")) };
+    a.tasks = [...list(a.tasks), ...list(b.tasks)].slice(0, 50);
+    const other = picks.followUpAt === "b" || picks.followUpNote === "b" ? was : b;
+    if (followDay(was) && followDay(b) && (followDay(was) !== followDay(b) || was.followUpNote !== b.followUpNote)) addStep(a, other.followUpNote, followDay(other));
     if (!a.funnelId || norm(a.funnelName) === norm(b.funnelName)) a.funnelId = a.funnelId || (norm(a.funnelName) === norm(b.funnelName) ? b.funnelId : "") || "";
     if (a.optedOut || b.optedOut) { a.optedOut = true; a.stage = "opted_out"; } else a.optedOut = a.stage === "opted_out";
     a.tags = [...new Set([...list(a.tags), ...list(b.tags)])];
@@ -913,7 +1104,7 @@
             funnelName: o.funnelName || o.funnel_name || "",
             tags: ["outreach", o.status || "sent"],
             email: o.email || "", phone: o.phone || "", person: o.person || "", website: o.website || "", profileUrl: o.profile_url || "",
-            note: "Outreach (" + (o.status || "sent") + ")" + (issueText ? ": " + issueText : "")
+            note: "Outreach (" + (o.status || "sent") + ")" + (issueText ? ": " + issueText : ""), noteAt: o.statusDate || o.date || "", ref: "outreach:" + o.id + ":sync"
           }, { silent: true, skipLoad: true, dedupeTimeline: true });
           if (contacts.length > before) imported++;
         }
@@ -938,7 +1129,7 @@
             utmCampaign: m.utmCampaign || m.utm_campaign || "",
             funnelName: m.funnelName || m.funnel_name || "",
             tags: ["inbox", isComment ? "comment" : "dm"],
-            note: (isComment ? "Comment: " : "DM: ") + String(m.message || "").slice(0, 180)
+            note: (isComment ? "Comment: " : "DM: ") + String(m.message || "").slice(0, 180), noteAt: m.received_at || "", ref: "inbox:" + m.id
           }, { silent: true, skipLoad: true, dedupeTimeline: true });
           if (contacts.length > before) imported++;
         }
@@ -966,6 +1157,324 @@
     }
   }
 
+  // ---- Small parts of the page ----
+  const DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+  const face = (name, channel, size = "") => {
+    const mark = /email|phone|website/i.test(channel || "") ? "" : channel;
+    return typeof faceChip === "function" ? faceChip(name, mark, size) : typeof avaChip === "function" ? avaChip(name) : "";
+  };
+  // "23 Dec", with the year only when it is another one.
+  const shortDay = v => {
+    const day = String(v || "").slice(0, 10), t = isDay(v) ? new Date(day + "T00:00:00Z") : new Date(v || NaN);
+    if (Number.isNaN(t.getTime())) return "";
+    const zone = isDay(v) ? { timeZone: "UTC" } : {}, year = String(t.getUTCFullYear()) === today().slice(0, 4) ? {} : { year: "numeric" };
+    return t.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...year, ...zone });
+  };
+  const nearDay = day => day === today() ? "today" : day === addDays(today(), 1) ? "tomorrow" : shortDay(day);
+  const stageMark = c => `<span class="v-status crm-stage" data-stage="${escH(c.stage)}">${escH(stageInfo(c.stage).label)}</span>`;
+
+  // ---- Where contacts come from ----
+  const wayName = id => { const w = WAYS.find(x => x.id === id); return w ? w.short || w.label : "Another place"; };
+  // Which way a saved source belongs to. The guide, the filter and the labels all use this one rule.
+  function wayOf(source, c) {
+    const s = norm(source);
+    if (/outreach/.test(s)) return "outreach";
+    if (/^whatsapp/.test(s)) return "whatsapp";
+    if (/comment/.test(s)) return "comments";
+    if (/^(messages?|inbox|manual inbox|dm|ai dm)\b/.test(s)) return "messages";
+    if (/^(csv|phone file|phone contacts)/.test(s)) return "file";
+    if (/^pasted/.test(s)) return "paste";
+    if (/^(manual|manual entry|workspace)$/.test(s)) return "hand";
+    if (s.includes("›") || (c && (c.channel === "Website / Funnel" || (c.funnelName && s === norm(c.funnelName))))) return "funnel";
+    return "other";
+  }
+  function waysOf(c) {
+    const ways = new Set(list(c.sources).map(s => wayOf(s, c)));
+    if (c.utmCampaign && !/^outreach-/i.test(c.utmCampaign) && norm(c.utmSource) !== "outreach") ways.add("campaign");
+    return ways;
+  }
+
+  // People a page of this app already knows, each once, with their newest message.
+  function peopleIn(way) {
+    const map = new Map();
+    const put = (key, p) => { const had = map.get(key); if (!had || String(p.noteAt).slice(0, 19) > String(had.noteAt).slice(0, 19)) map.set(key, { ...p, tags: [...new Set([...p.tags, ...list(had?.tags)])] }); };
+    if (way === "messages" || way === "comments") {
+      for (const x of inboxRows()) {
+        const name = String(x?.sender || "").trim(), comment = x?.kind === "comment";
+        if (!name || comment !== (way === "comments")) continue;
+        put(contactChannelKey(x.platform) + "|" + norm(name), {
+          name, handle: name.startsWith("@") ? name : "", channel: x.platform || "Instagram", source: comment ? "Comments" : "Messages", sources: comment && x.dm_sent ? ["Comment to DM"] : [],
+          utmSource: norm(x.platform || "instagram"), tags: ["inbox", comment ? "comment" : "dm"], note: (comment ? "Comment: " : "DM: ") + String(x.message || "").slice(0, 180), noteAt: x.received_at || "", ref: "inbox:" + x.id
+        });
+      }
+    } else if (way === "whatsapp") {
+      for (const t of whatsappChats()) {
+        const last = list(t.messages).filter(m => m?.direction === "inbound").sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")))[0];
+        put(t.id, { name: t.displayName || t.phone, phone: t.phone, channel: "WhatsApp Business", source: "WhatsApp Inbox", utmSource: "whatsapp", tags: ["whatsapp"], optedOut: Boolean(t.optedOut),
+          note: last?.body ? "WhatsApp: " + String(last.body).slice(0, 180) : "Added from a WhatsApp chat", noteAt: last?.timestamp || t.lastMessageAt || "", ref: "wa:" + t.id });
+      }
+    } else if (way === "outreach") {
+      // Nobody wrote to a brand that is still "to do", so it is not a person we know yet.
+      for (const o of typeof outreach !== "undefined" && Array.isArray(outreach) ? outreach : []) {
+        if (!o?.brand || o.status === "todo") continue;
+        const brand = String(o.brand);
+        put("o" + o.id, { outreachId: o.id, name: brand, handle: brand.startsWith("@") ? brand : "", channel: "Instagram", email: o.email || "", phone: o.phone || "", source: "Brand outreach", tags: ["outreach"],
+          optedOut: typeof outStopped === "function" && outStopped(brand), note: o.reply ? "Replied: " + String(o.reply).slice(0, 180) : typeof OUT_LABEL !== "undefined" && OUT_LABEL[o.status] || "Message sent", noteAt: o.statusDate || o.date || "", linked: Boolean(o.contact_id && get(o.contact_id)) });
+      }
+    }
+    return [...map.values()].sort((a, b) => String(b.noteAt).localeCompare(String(a.noteAt)));
+  }
+  const waitingIn = (way, find = createFinder()) => peopleIn(way).filter(p => !p.linked && !find(p));
+
+  // Adds the picked people in one save. Someone already saved gets only what was missing.
+  function addPeople(people, tag = "") {
+    let before;
+    try { load(true, raw => { before = raw; }); } catch { notify("Your contact list could not be read. Reload the page and try again"); return null; }
+    const links = [], first = [];
+    let added = 0, joined = 0, full = 0;
+    for (const { outreachId, linked, alsoPhones, alsoEmails, ...p } of people) {
+      const known = findExisting(p);
+      if (!known && contacts.length >= MAX_CONTACTS) { full++; continue; }
+      const o = outreachId !== undefined && outreach.find(x => x.id === outreachId);
+      const c = o ? saveFromOutreach(o, { batch: true })?.contact : upsert(p, { silent: true, skipLoad: true, dedupeTimeline: true });
+      if (!c) { full++; continue; }
+      if (tag && !list(c.tags).some(t => norm(t) === norm(tag))) c.tags = [...list(c.tags), tag];
+      keepSpares(c, alsoPhones, alsoEmails);
+      if (o && o.contact_id !== c.id) links.push([o, o.contact_id, c.id]);
+      if (known) joined++; else { added++; first.push(c.id); }
+    }
+    if (!added && !joined) { load(); notify(full ? "Contacts is full. It holds up to 2,000 people" : "Nobody was added"); return null; }
+    if (!save()) { load(); render(); return null; }
+    if (links.length) { links.forEach(([o, , id]) => { o.contact_id = id; }); store.set("sm-outreach", outreach); }
+    const back = undoTo(before);
+    selectedId = first[0] || selectedId;
+    render();
+    notify([added && count(added, "person", "people") + " added to Contacts", joined && joined + " already there, missing details filled in", full && full + " left out, Contacts is full"].filter(Boolean).join(". "), () => {
+      if (!back() || !links.length) return;
+      links.forEach(([o, was]) => { if (was === undefined) delete o.contact_id; else o.contact_id = was; });
+      store.set("sm-outreach", outreach);
+    });
+    return { added, joined, full };
+  }
+
+  // A second number or address stays with the contact as an old detail, so that person is recognised by it too.
+  function keepSpares(c, phones, emails) {
+    if (!list(phones).length && !list(emails).length) return;
+    const old = { emails: [], phones: [], handles: [], names: [], ...c.aliases };
+    if (!c.phone && phones?.length) c.phone = phones[0];
+    if (!c.email && emails?.length) c.email = emails[0];
+    old.phones = [...new Set([...list(old.phones), ...list(phones).filter(x => !samePhone(phoneDigits(x), phoneDigits(c.phone)))])].slice(0, 20);
+    old.emails = [...new Set([...list(old.emails), ...list(emails).filter(x => norm(x) !== norm(c.email))])].slice(0, 20);
+    c.aliases = old;
+  }
+
+  // One list with a tick for each person, for every way in that brings more than one.
+  function openPicker({ title, intro, people, page = "", key = "crm-pick" }) {
+    if (typeof openSidePanel !== "function") return;
+    const find = createFinder(), rows = people.map(p => ({ p, known: p.linked || find(p) }));
+    rows.sort((a, b) => Boolean(a.known) - Boolean(b.known));
+    const on = new Set(rows.filter(r => !r.known && !r.p.optedOut)), fresh = rows.filter(r => !r.known).length;
+    openSidePanel(title, `
+      <p class="sub">${escH(intro)}</p>
+      <div class="crm-pick-tools"><input type="search" id="crm-pick-search" placeholder="Search this list" aria-label="Search this list"${rows.length > 6 ? "" : " hidden"}>
+        <label class="crm-check"><input type="checkbox" id="crm-pick-all"><span>Everyone</span></label></div>
+      <ul class="crm-picklist" id="crm-pick-list"></ul>
+      <div class="crm-pick-tag"><label class="flabel" for="crm-pick-tag">Tag for everyone you add, if you like</label><input id="crm-pick-tag" maxlength="40" placeholder="expo-december"></div>
+      <div class="crm-panel-foot"><button type="button" class="btn" id="crm-pick-go"></button>${page ? `<button type="button" class="ghost" id="crm-pick-page">${escH(WAYS.find(w => w.id === page)?.open || "")}</button>` : '<button type="button" class="ghost" data-side-close>Cancel</button>'}</div>`, { key });
+    const seen = () => { const q = $("crm-pick-search").value.trim().toLowerCase(); return q ? rows.filter(({ p }) => [p.name, p.handle, p.phone, p.email, p.person, p.note].join(" ").toLowerCase().includes(q)) : rows; };
+    const foot = () => {
+      const go = $("crm-pick-go"), shown = seen();
+      go.disabled = !on.size;
+      go.textContent = on.size ? "Add " + count(on.size, "person", "people") : "Add people";
+      $("crm-pick-all").checked = shown.length > 0 && shown.every(r => on.has(r));
+      $("crm-pick-all").indeterminate = !$("crm-pick-all").checked && shown.some(r => on.has(r));
+    };
+    const paint = () => {
+      const shown = seen();
+      $("crm-pick-list").innerHTML = shown.slice(0, 300).map(r => {
+        const p = r.p, note = /^(Imported|Added|Pasted)/.test(p.note || "") ? "" : p.note;
+        return `<li><label class="crm-pickrow"><input type="checkbox" data-i="${rows.indexOf(r)}"${on.has(r) ? " checked" : ""}>${face(p.name, p.channel, "s")}<span class="v-row-main"><b>${escH(p.name)}</b><span class="v-meta">${escH([p.handle !== p.name && p.handle, p.phone, p.email].filter(Boolean).join(" · ") || note || p.person || p.channel)}</span>
+          ${r.known || p.optedOut ? `<span class="v-meta">${r.known ? "Already in Contacts. Only missing details are filled in" : "Asked not to be contacted. They are saved as opted out"}</span>` : ""}</span>${p.noteAt ? `<span class="v-meta">${escH(shortDay(p.noteAt))}</span>` : ""}</label></li>`;
+      }).join("") + (shown.length > 300 ? `<li class="v-meta">And ${shown.length - 300} more. Search to see them.</li>` : "") || '<li class="v-meta">Nobody in this list matches.</li>';
+      foot();
+    };
+    paint();
+    $("crm-pick-search").addEventListener("input", paint);
+    $("crm-pick-list").addEventListener("change", e => { const r = rows[Number(e.target.dataset.i)]; if (!r) return; if (e.target.checked) on.add(r); else on.delete(r); foot(); });
+    $("crm-pick-all").addEventListener("change", e => { const tick = e.target.checked; seen().forEach(r => { if (tick) on.add(r); else on.delete(r); }); paint(); });
+    $("crm-pick-page")?.addEventListener("click", async () => { await closeSidePanel(true); openSection(WAYS.find(w => w.id === page).page); });
+    $("crm-pick-go").addEventListener("click", async () => {
+      const tag = $("crm-pick-tag").value.trim().replace(/,/g, " "), chosen = rows.filter(r => on.has(r)).map(r => r.p);
+      await closeSidePanel(true);
+      addPeople(chosen, tag);
+    });
+    if (!fresh && rows.length) $("crm-pick-go").disabled = !on.size;
+  }
+
+  // Phones, Google Contacts and Outlook export people as a .vcf file.
+  function vcardPeople(text) {
+    const lines = String(text || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n"), out = [];
+    const plain = v => v.replace(/\\n/gi, "\n").replace(/\\([,;:\\])/g, "$1").trim();
+    const parts = v => v.split(/(?<!\\);/).map(plain);
+    let card = null;
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i];
+      const quoted = /^[^:]*QUOTED-PRINTABLE/i.test(line);
+      if (quoted) while (/=$/.test(line) && i + 1 < lines.length) line = line.slice(0, -1) + lines[++i];
+      const m = /^(?:[\w-]+\.)?([\w-]+)((?:;[^:]*)?):([\s\S]*)$/.exec(line);
+      if (!m) continue;
+      const key = m[1].toUpperCase(), param = m[2].toLowerCase();
+      let value = m[3];
+      if (quoted) {
+        const bytes = [];
+        for (let k = 0; k < value.length; k++) { const hex = value[k] === "=" ? parseInt(value.slice(k + 1, k + 3), 16) : NaN; if (Number.isNaN(hex)) bytes.push(...new TextEncoder().encode(value[k])); else { bytes.push(hex); k += 2; } }
+        try { value = new TextDecoder(/charset=([\w-]+)/.exec(param)?.[1] || "utf-8").decode(new Uint8Array(bytes)); } catch { value = new TextDecoder().decode(new Uint8Array(bytes)); }
+      }
+      if (key === "BEGIN") { card = { phones: [], emails: [], tags: [] }; continue; }
+      if (!card) continue;
+      if (key === "FN") card.name = plain(value);
+      else if (key === "N") { const [last, first, middle] = parts(value); card.n = [first, middle, last].filter(Boolean).join(" "); }
+      else if (key === "ORG") card.org = parts(value)[0];
+      else if (key === "TITLE") card.title = plain(value);
+      else if (key === "TEL") { const wa = /waid=(\d{7,15})/.exec(param)?.[1], phone = wa ? "+" + wa : plain(value).replace(/^tel:/i, ""); if (phoneDigits(phone).length >= 5) card.phones.push([wa ? 0 : /cell|mobile|iphone|pref/.test(param) ? 1 : 2, phone]); }
+      else if (key === "EMAIL") { const email = plain(value).replace(/^mailto:/i, ""); if (email && emailOk(email)) card.emails.push(email); }
+      else if (key === "NOTE") card.note = plain(value).slice(0, 2000);
+      else if (key === "URL" || key === "X-SOCIALPROFILE") { const link = readPerson(plain(value)); if (link.handle && !card.handle) Object.assign(card, { handle: link.handle, channel: link.channel, profileUrl: link.profileUrl }); else if (key === "URL" && !card.website) card.website = webUrl(plain(value)); }
+      else if (key === "CATEGORIES") card.tags.push(...value.split(",").map(plain).filter(t => t && !/^mycontacts$/i.test(t)));
+      else if (key === "END") {
+        const phones = [...new Map(card.phones.sort((a, b) => a[0] - b[0]).map(x => [phoneDigits(x[1]), x[1]])).values()], [email = "", ...alsoEmails] = [...new Set(card.emails)], [phone = "", ...alsoPhones] = phones;
+        const name = card.name || card.n || card.org || card.handle || email || phone;
+        if (name) out.push({ name, person: card.org && card.org !== name ? card.org : "", phone, email, alsoPhones, alsoEmails, handle: card.handle || "", channel: card.channel || (phone ? "WhatsApp Business" : "Email"), profileUrl: card.profileUrl || "", website: card.website || "",
+          source: "Phone file", tags: card.tags, note: [card.title, card.note].filter(Boolean).join(". ") || "Imported from a phone file" });
+        card = null;
+      }
+    }
+    return out;
+  }
+
+  // Finds the email, number, @handle and profile link in one piece of text. What is left over is the name.
+  const PROFILE_HOSTS = [["Instagram", "instagram\\.com/@?([\\w.]+)"], ["TikTok", "tiktok\\.com/@([\\w.]+)"], ["YouTube", "youtube\\.com/@([\\w.-]+)"], ["LinkedIn Profile", "linkedin\\.com/(?:in|company)/([\\w%-]+)"],
+    ["Threads", "threads\\.(?:net|com)/@([\\w.]+)"], ["X (Twitter)", "(?:x|twitter)\\.com/(\\w+)"], ["Facebook Page", "(?:facebook|fb)\\.com/([\\w.-]+)"]]
+    .map(([channel, path]) => [channel, new RegExp("(?<![\\w.-])(?:https?://)?(?:[\\w-]+\\.)*" + path + "/?(?:\\?\\S*)?", "i")]);
+  const NOT_A_NAME = /^(p|reel|reels|stories|explore|watch|share|groups|events|home|profile\.php)$/i;
+  function readPerson(text, atChannel = "Instagram") {
+    const p = { name: "", email: "", phone: "", handle: "", channel: "", profileUrl: "", website: "" };
+    let rest = " " + text + " ";
+    const take = (re, fn) => { rest = rest.replace(re, (...m) => fn(m) === false ? m[0] : " "); };
+    take(/(?:https?:\/\/)?(?:api\.whatsapp\.com\/send\/?\?phone=|wa\.me\/)\+?(\d{7,15})\S*/i, m => { p.phone = "+" + m[1]; });
+    for (const [channel, re] of PROFILE_HOSTS) if (!p.handle) take(re, m => {
+      if (NOT_A_NAME.test(m[1])) return false;
+      p.handle = "@" + m[1]; p.channel = channel; p.profileUrl = webUrl(/^https?:/i.test(m[0]) ? m[0] : "https://" + m[0]);
+    });
+    take(/<?([^\s@<>"',;:()]+@[^\s@<>"',;:()]+\.[^\s@<>"',;:().]{2,})>?/, m => { p.email = m[1]; });
+    take(/https?:\/\/\S+/i, m => { p.website = webUrl(m[0]); });
+    take(/\+?\(?\d[\d\s().\/-]{5,}\d/, m => { const n = phoneDigits(m[0]).length; if (n < 7 || n > 15 || p.phone || isDay(m[0].trim())) return false; p.phone = m[0].trim(); });
+    if (!p.handle) take(/(^|[\s(,;])@([\w.]{2,40})/, m => { p.handle = "@" + m[2].replace(/\.$/, ""); p.channel = atChannel; });
+    const left = rest.split(/[\t|,;]|\s[-–—:]\s|\n/).map(x => x.replace(/^[\s"'(:–—-]+|[\s"'):–—-]+$/g, "").trim()).filter(x => /[\p{L}\p{N}]/u.test(x));
+    p.name = left[0] || "";
+    p.more = left.slice(1).join(", ");
+    p.channel = p.channel || (p.phone ? "WhatsApp Business" : p.email ? "Email" : "Instagram");
+    return p;
+  }
+  function pastedPeople(text, atChannel) {
+    const known = p => p.email || p.phone || p.handle, out = [];
+    for (const line of String(text || "").split(/\r?\n/)) {
+      const clean = line.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s+/, "").trim();
+      if (!clean) continue;
+      // "a@x.com, b@y.com" on one line is several people. "Sara, 0300 1234567" is one.
+      const bits = clean.split(/[,;]\s*/).filter(Boolean), each = bits.map(b => readPerson(b, atChannel));
+      for (const p of bits.length > 1 && each.every(known) && each.some((x, i) => i && ((x.email && each[0].email) || (x.phone && each[0].phone) || (x.handle && each[0].handle))) ? each : [readPerson(clean, atChannel)]) {
+        if (!p.name && !known(p)) continue;
+        const { more, ...rest } = p;
+        out.push({ ...rest, name: p.name || p.handle || p.email || p.phone, source: "Pasted list", tags: [], note: more || "Added from a pasted list" });
+      }
+    }
+    return out;
+  }
+
+  function openPaste() {
+    if (typeof openSidePanel !== "function") return;
+    openSidePanel("Paste a list", `
+      <p class="sub">One person on each line. A name, a phone number, an email, an @handle or a profile link is enough. Rows copied from a sheet work too.</p>
+      <label class="flabel" for="crm-paste-text">Your list</label>
+      <textarea id="crm-paste-text" rows="10" placeholder="Amina Khan, +92 300 5550192&#10;@kolachicoffee&#10;hello@brightcafe.pk"></textarea>
+      <div><label class="flabel" for="crm-paste-channel">Names with @ belong to</label><select id="crm-paste-channel">${CHANNELS.filter(x => !/whatsapp|website|email/i.test(x)).map(x => `<option>${escH(x)}</option>`).join("")}</select></div>
+      <p class="hintline" id="crm-paste-found" role="status"></p>
+      <div class="crm-panel-foot"><button type="button" class="btn" id="crm-paste-go" disabled>Check the list</button><button type="button" class="ghost" data-side-close>Cancel</button></div>`, { key: "crm-paste", isDirty: () => Boolean($("crm-paste-text")?.value.trim()) });
+    const box = $("crm-paste-text"), read = () => pastedPeople(box.value, $("crm-paste-channel").value);
+    // A copied sheet with a head row goes through the same column check as a file.
+    const table = () => { const rows = parseCsv(box.value); return rows.length > 1 && rows[0].length > 1 && csvColumns(rows[0]).filter(Boolean).length > 1 && !rows[0].some(x => /@\w|\d{5}/.test(x)) ? rows.length - 1 : 0; };
+    const check = () => { const n = table() || read().length; $("crm-paste-go").disabled = !n; $("crm-paste-found").textContent = !box.value.trim() ? "" : n ? count(n, "person", "people") + " found" : "No name, number, email or @handle found yet"; };
+    box.addEventListener("input", check);
+    $("crm-paste-channel").addEventListener("change", check);
+    $("crm-paste-go").addEventListener("click", () => {
+      const text = box.value;
+      if (table()) { let before; try { before = localStorage.getItem(KEY); } catch {} return previewImport(text, before, "Your list"); }
+      openPicker({ title: "Paste a list", intro: "Check who was found. Untick anyone you do not want.", people: read() });
+    });
+    box.focus();
+  }
+
+  // Chrome on Android can hand over people from the phone itself, picked by the owner in the phone's own list.
+  const phonePicker = () => typeof navigator !== "undefined" && typeof navigator.contacts?.select === "function";
+  async function pickFromPhone() {
+    try {
+      const rows = await navigator.contacts.select(["name", "tel", "email"], { multiple: true });
+      if (!rows?.length) return;
+      openPicker({ title: "People from this phone", intro: "Check the people you picked, then add them.", people: rows.map(r => {
+        const [phone = "", ...alsoPhones] = list(r.tel), [email = "", ...alsoEmails] = list(r.email);
+        return { name: list(r.name)[0] || email || phone, phone, email, alsoPhones, alsoEmails, channel: phone ? "WhatsApp Business" : "Email", source: "Phone contacts", tags: [], note: "Added from phone contacts" };
+      }).filter(p => p.name) });
+    } catch { notify("The phone did not share any contacts"); }
+  }
+
+  let toggleAdd = () => {};
+  function useWay(id) {
+    const way = WAYS.find(w => w.id === id);
+    if (id === "phone") return void pickFromPhone();
+    if (id === "hand") return toggleAdd(true);
+    if (id === "paste") return openPaste();
+    if (id === "file" || (id === "funnel" && savedFunnels().length)) { importTo = id === "funnel" ? savedFunnels()[0].id : null; return $("crm-import-file")?.click(); }
+    const people = way?.people ? waitingIn(id) : [];
+    if (people.length) return openPicker({ title: "Add from " + way.label, intro: "These people are in " + way.label + " but not in Contacts yet. Their last message, its day and a link back come along.", people, page: id });
+    if (way?.page && typeof openSection === "function") openSection(way.page);
+  }
+  // Shows only the people who came one way.
+  function showWay(id) {
+    clearFilters(false);
+    if ($("crm-source-filter")) $("crm-source-filter").value = id;
+    detailOpen = false;
+    listLimit = 200;
+    render();
+    $("crm-count")?.scrollIntoView({ block: "center" });
+    ($("crm-chips")?.querySelector("button") || $("crm-search"))?.focus({ preventScroll: true });
+  }
+
+  function renderGuide() {
+    const box = $("crm-sources"), toggle = $("crm-guide-btn"), open = guideOpen || !contacts.length;
+    if (!box) return;
+    toggle?.setAttribute("aria-expanded", String(open));
+    if (toggle) toggle.hidden = !contacts.length;
+    box.hidden = !open;
+    if (!open) { box.innerHTML = ""; return; }
+    // With no contacts yet the ways in are the page itself, so they stand under the empty list.
+    const before = contacts.length ? $("crm-import-status") : $("crm-workspace");
+    if (before.nextElementSibling !== box) before.after(box);
+    const found = {}, find = createFinder();
+    for (const c of contacts) for (const w of waysOf(c)) found[w] = (found[w] || 0) + 1;
+    const online = typeof backend !== "undefined" && backend.token && !window.OmniWhatsAppInbox?.onDevice?.();
+    box.innerHTML = `<div class="crm-ways-head"><h2 id="crm-sources-title">Where contacts come from</h2>${contacts.length ? '<button type="button" class="plain" id="crm-guide-close">Close</button>' : ""}</div>
+      <ul class="crm-ways">${WAYS.map(w => {
+        const n = found[w.id] || 0, wait = w.people ? waitingIn(w.id, find).length : 0;
+        const how = w.id === "whatsapp" && online ? "Your chats are on your server. Open a chat there and save the person from it." : w.how;
+        const act = wait ? "Add " + count(wait, "person", "people") : w.id === "funnel" && !savedFunnels().length ? "Make a funnel" : w.open;
+        return `<li><span class="crm-way-ico">${ico(w.icon, 20)}</span><div><h3>${escH(w.label)}</h3><p>${escH(how)}</p>
+          <div class="crm-way-acts"><button type="button" class="plain" data-crm-way="${w.id}" data-fkey="crm-way-${w.id}"${w.id === "file" && !contacts.length ? ' id="crm-empty-import"' : ""}>${escH(act)}</button>${w.id === "file" && phonePicker() ? '<button type="button" class="plain" data-crm-way="phone">Choose from this phone</button>' : ""}
+          ${n ? `<button type="button" class="plain crm-way-n" data-crm-from="${w.id}" data-fkey="crm-from-${w.id}" aria-label="Show ${escH(count(n, "contact", "contacts"))} from ${escH(w.label)}">${escH(count(n, "contact", "contacts"))}</button>` : contacts.length ? '<span class="crm-way-n">None yet</span>' : ""}</div></div></li>`;
+      }).join("")}</ul>
+      <p class="hintline">A person is saved once. When the phone number, email or handle matches, the new details join the contact you already have.${found.other ? ` <button type="button" class="plain" data-crm-from="other">${escH(count(found.other, "contact", "contacts"))} from another place</button>` : ""} Contacts are kept in this browser, and a backup in Settings includes them.</p>`;
+  }
+
   function stageInfo(id) {
     return STAGES.find(s => s.id === id) || STAGES[0];
   }
@@ -976,7 +1485,37 @@
     return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
   }
 
-  function moveStage(id, nextStage, originLabel = "Pipeline") {
+  // Without a place of its own a card stands by the day it was added, newest first.
+  const boardPos = c => Number.isFinite(c.boardPos) ? c.boardPos : -(Date.parse(c.createdAt) || 0);
+  const byBoard = (a, b) => boardPos(a) - boardPos(b);
+  function putBetween(c, place) {
+    const a = get(place.prev), b = get(place.next), lo = a && boardPos(a), hi = b && boardPos(b);
+    if (!a && !b) return;
+    if (!a) c.boardPos = hi - 1000;
+    else if (!b) c.boardPos = lo + 1000;
+    else if (hi - lo > 0.01) c.boardPos = (lo + hi) / 2;
+    else {
+      const rows = contacts.filter(x => x !== c && x.stage === c.stage).sort(byBoard), first = boardPos(rows[0]);
+      rows.splice(rows.indexOf(a) + 1, 0, c);
+      rows.forEach((x, i) => { x.boardPos = first + i * 1000; });
+    }
+  }
+  async function placeCard(id, stage, place) {
+    const c = get(id);
+    if (!c) return;
+    if (c.stage !== stage) await askMove(id, stage, "Pipeline board", place);
+    else if (!$("crm-sort").value) {
+      load();
+      putBetween(get(id), place);
+      if (!save()) load();
+      render();
+    }
+    const card = document.querySelector(`#crm-kanban [data-crm-card="${CSS.escape(id)}"]`);
+    card?.classList.add("landed");
+    setTimeout(() => card?.classList.remove("landed"), 900);
+  }
+
+  function moveStage(id, nextStage, originLabel = "Pipeline", place = null) {
     const c = contacts.find(x => x.id === id);
     if (!c) return false;
     const target = normalizeStage(nextStage, nextStage === "opted_out");
@@ -986,8 +1525,11 @@
     selectedId = c.id;
     const done = change(id, x => {
       if (out) x.stageBefore = x.stage;
+      const top = contacts.filter(o => o !== x && o.stage === target).sort(byBoard)[0];
       x.stage = target;
       x.optedOut = out;
+      x.lostReason = "";
+      putBetween(x, place || { next: top?.id });
       if (out) addEvent(x, "Compliance", "Marked as opted out (do-not-contact)");
       else if (wasOptedOut) addEvent(x, "Compliance", "Removed opt-out and moved to " + stageInfo(target).label);
       else addEvent(x, originLabel, "Moved to " + stageInfo(target).label);
@@ -999,7 +1541,7 @@
   }
 
   // Leaving Opted out always asks, whichever control was used.
-  async function askMove(id, stage, origin) {
+  async function askMove(id, stage, origin, place) {
     const c = get(id);
     if (!c || c.stage === stage) return false;
     if (c.optedOut && stage !== "opted_out" && typeof askConfirm === "function"
@@ -1007,7 +1549,84 @@
       render();
       return false;
     }
-    return moveStage(id, stage, origin);
+    if (!moveStage(id, stage, origin, place)) return false;
+    // The card on the board has no room for the question, so it is asked beside the card. The person panel has a field for it.
+    if (stage === "lost" && origin === "Pipeline board") {
+      const near = document.querySelector(`#crm-kanban [data-crm-grip="${CSS.escape(id)}"]`) || document.querySelector('#crm-kanban [data-crm-col="lost"]');
+      if (near) void askWhyLost(near, c.name).then(why => { if (why && get(id)?.stage === "lost") sayWhyLost(id, why); });
+    }
+    return true;
+  }
+
+  // Gives the reason, "" for no reason, or null when the question was closed.
+  const askWhyLost = (near, who) => new Promise(done => {
+    let said = null;
+    popMenu("crm-whymenu", "Why " + who + " was lost", '<p role="presentation">Why was it lost?</p>' + LOST.map(([v, label]) => `<button type="button" role="menuitem" data-crm-why="${v}">${label}</button>`).join("")
+      + '<button type="button" role="menuitem" data-crm-why="">Leave it open</button>', near, b => { said = b.dataset.crmWhy; }, back => { if (back && near.isConnected) near.focus?.({ preventScroll: true }); done(said); });
+  });
+  // The reason joins the line "Moved to Lost" in the history, and Undo of that move takes both back.
+  function sayWhyLost(id, why) {
+    change(id, c => {
+      c.lostReason = why;
+      const e = list(c.timeline).find(t => /moved to lost/i.test(t?.text) && !NOTE_KINDS.includes(t.source));
+      if (e) e.text = e.text.replace(/(moved to lost)(: .*)?$/i, (_, said) => said + (why ? ": " + lostText(why) : ""));
+    });
+  }
+  const lostCounts = (rows = contacts) => {
+    const n = new Map();
+    for (const c of rows) if (c.stage === "lost") n.set(c.lostReason, (n.get(c.lostReason) || 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1]);
+  };
+  const lostLine = rows => lostCounts(rows).map(([why, n]) => (lostText(why) || "No reason") + " " + n).join(", ");
+
+  // A menu beside a control of the page. Arrows move, Escape closes and gives the keyboard back.
+  function popMenu(id, label, html, near, pick, closed) {
+    $(id)?.remove();
+    const menu = document.createElement("div");
+    menu.id = id;
+    menu.className = "ad-menu-list crm-cardmenu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", label);
+    menu.innerHTML = html;
+    $("crm-mounted").appendChild(menu);
+    const r = near.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.setProperty("left", Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + "px");
+    menu.style.setProperty("top", (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + "px");
+    const items = [...menu.querySelectorAll("button")];
+    let over = false;
+    const shut = back => { if (over) return; over = true; document.removeEventListener("pointerdown", away, true); window.removeEventListener("scroll", scrolled, true); menu.remove(); closed(back); };
+    const away = e => { if (!menu.isConnected || (!menu.contains(e.target) && !near.contains(e.target))) shut(false); }, scrolled = e => { if (id === "crm-cardmenu") away(e); };
+    (items.find(b => b.getAttribute("aria-checked") === "true") || items[0]).focus({ preventScroll: true });
+    menu.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { pick(b); shut(true); } });
+    menu.addEventListener("keydown", e => {
+      const i = items.indexOf(document.activeElement);
+      if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); shut(true); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus(); }
+    });
+    document.addEventListener("pointerdown", away, true);
+    window.addEventListener("scroll", scrolled, true);
+    return menu;
+  }
+
+  // A press on the handle of a card shows the stages as a menu.
+  function closeCardMenu(back) {
+    const menu = $("crm-cardmenu");
+    if (!menu) return;
+    const grip = document.querySelector(`#crm-kanban [data-crm-grip="${CSS.escape(menu.dataset.id)}"]`);
+    menu.remove();
+    grip?.setAttribute("aria-expanded", "false");
+    if (back) grip?.focus({ preventScroll: true });
+  }
+  function openCardMenu(grip) {
+    const again = $("crm-cardmenu")?.dataset.id === grip.dataset.crmGrip;
+    closeCardMenu();
+    const c = get(grip.dataset.crmGrip);
+    if (again || !c) return;
+    let to = "";
+    grip.setAttribute("aria-expanded", "true");
+    const menu = popMenu("crm-cardmenu", "Move " + c.name + " to", STAGES.map(s => `<button type="button" role="menuitemradio" aria-checked="${s.id === c.stage}" data-crm-to="${s.id}"><span class="v-status crm-stage" data-stage="${s.id}">${escH(s.label)}</span>${s.id === c.stage ? ico("check") : ""}</button>`).join(""),
+      grip, b => { to = b.dataset.crmTo; }, back => { grip.setAttribute("aria-expanded", "false"); if (back && grip.isConnected) grip.focus({ preventScroll: true }); if (to && to !== c.stage) void askMove(c.id, to, "Pipeline board"); });
+    menu.dataset.id = c.id;
   }
 
   function csvEscape(value) {
@@ -1026,12 +1645,11 @@
     return window.OmniSites?.listProjects?.() || [];
   }
 
-  function funnelFilterTest() {
-    const value = $("crm-funnel-filter")?.value || "";
+  function funnelFilterTest(value) {
     if (!value) return null;
     if (value === "none") return c => !hasFunnel(c);
     const project = savedFunnels().find(p => "id:" + p.id === value);
-    return project ? c => belongsToFunnel(c, project) : null;
+    return project ? c => belongsToFunnel(c, project) : () => false;
   }
 
   function refreshFunnelFilter(want) {
@@ -1044,6 +1662,7 @@
       + '<option value="none">Not in a funnel</option>';
     select.value = [...select.options].some(o => o.value === value) ? value : "";
     select.hidden = !projects.length;
+    if (select.parentElement?.matches?.(".crm-filter-row")) select.parentElement.hidden = !projects.length;
   }
 
   // Opens Contacts showing one funnel, and one stage when the funnel map sends one.
@@ -1053,39 +1672,111 @@
     if ($("crm-stage-filter")) $("crm-stage-filter").value = STAGES.some(s => s.id === stage) ? stage : "";
     refreshFunnelFilter(funnelId ? "id:" + funnelId : "none");
     render();
-    $("crm-funnel-filter")?.focus({ preventScroll: true });
+    ($("crm-chips")?.querySelector("button") || $("crm-search"))?.focus({ preventScroll: true });
   }
 
-  // Follow-ups, sources and tags share one filter, because only one of them is ever needed at a time.
-  function moreFilterTest() {
-    const value = $("crm-more-filter")?.value || "";
+  // Way in, tag and person in charge can be combined with each other and with the filters below.
+  function pickedFilters({ source: way = "", tag = "", owner = "" }) {
+    const tests = [];
+    if (way) tests.push(way.startsWith("from:") ? c => list(c.sources).includes(way.slice(5)) : c => waysOf(c).has(way));
+    if (tag) tests.push(c => list(c.tags).some(t => t.toLowerCase() === tag));
+    if (owner) tests.push(owner === "none" ? c => !c.owner : c => norm(c.owner) === owner.slice(3));
+    return tests;
+  }
+  const FILTERS = ["crm-source-filter", "crm-tag-filter", "crm-owner-filter", "crm-funnel-filter", "crm-more-filter"];
+  // Every filter that is on is shown as a word that can be taken away.
+  function paintChips(noneLeft) {
+    const on = FILTERS.map(id => $(id)).filter(el => el?.value), box = $("crm-chips"), n = $("crm-filter-n");
+    if (!box) return;
+    n.textContent = on.length ? String(on.length) : "";
+    box.hidden = !on.length || Boolean(viewOn());
+    const say = { "crm-source-filter": "From ", "crm-tag-filter": "Tag: ", "crm-owner-filter": "Owner: ", "crm-funnel-filter": "", "crm-more-filter": "" };
+    box.innerHTML = on.map(el => { const text = say[el.id] + el.selectedOptions[0].textContent.replace(/ \(\d+\)$/, ""); return `<button type="button" class="crm-chip" data-crm-unfilter="${el.id}" aria-label="Remove the filter ${escH(text)}">${escH(text)}${ico("close", 14)}</button>`; }).join("")
+      + (on.length > 1 && !noneLeft ? '<button type="button" class="plain" data-crm-unfilter="">Clear filters</button>' : "");
+  }
+
+  // ---- Saved filters: a name, the choices, and how many match now ----
+  const VIEW = { q: "crm-search", stage: "crm-stage-filter", source: "crm-source-filter", tag: "crm-tag-filter", owner: "crm-owner-filter", funnel: "crm-funnel-filter", more: "crm-more-filter", sort: "crm-sort" };
+  const viewNow = () => Object.fromEntries(Object.entries(VIEW).map(([k, id]) => [k, ($(id)?.value || "").trim()]));
+  const viewKey = v => Object.keys(VIEW).filter(k => k !== "sort").map(k => String(v[k] || "").toLowerCase()).join("|");
+  const viewOn = () => { const now = viewKey(viewNow()); return crmPrefs().views.find(v => viewKey(v) === now); };
+  const optionText = el => (el?.selectedOptions?.[0]?.textContent || "").replace(/ \(\d+\)$/, "");
+  function paintViews() {
+    const box = $("crm-views"), keep = $("crm-keep"), views = crmPrefs().views, on = viewOn();
+    box.hidden = !views.length || !contacts.length;
+    box.innerHTML = box.hidden ? "" : views.map(v => `<button type="button" class="crm-chip" data-crm-saved="${escH(v.id)}" data-fkey="crm-view-${escH(v.id)}" aria-pressed="${v.id === on?.id}">${escH(v.name)}<b>${contacts.filter(rowTest(v)).length}</b></button>`).join("");
+    keep.textContent = on ? "Delete this filter" : "Save this filter";
+    keep.hidden = viewKey(viewNow()) === viewKey({});
+  }
+  function showView(id) {
+    const v = crmPrefs().views.find(x => x.id === id);
+    if (!v) return;
+    if (v.id === viewOn()?.id) return clearFilters(false);
+    if (v.funnel && v.funnel !== "none" && !savedFunnels().some(p => "id:" + p.id === v.funnel)) return notify("The funnel of this filter was deleted, so it finds nobody");
+    for (const [k, el] of Object.entries(VIEW).map(([k, id]) => [k, $(id)])) {
+      const want = String(v[k] || "");
+      if (el.options && ![...el.options].some(o => o.value === want)) el.add(new Option(k === "more" ? "Lost: " + lostText(want.slice(5)) : k === "source" ? wayName(want) : want.replace(/^(is|from):/, ""), want));
+      el.value = want;
+    }
+    detailOpen = false;
+    listLimit = 200;
+    render();
+  }
+  async function keepView() {
+    const views = crmPrefs().views, on = viewOn();
+    if (on) {
+      if (setCrmPrefs({ views: views.filter(v => v !== on && v.id !== on.id) })) { render(); notify("Filter " + on.name + " deleted. The contacts stay", () => { setCrmPrefs({ views }); render(); }); }
+      return;
+    }
+    if (views.length >= MAX_VIEWS) return notify("You can keep " + MAX_VIEWS + " filters. Delete one first");
+    const now = viewNow(), words = [now.q, ...["stage", "source", "tag", "owner", "funnel", "more"].filter(k => now[k]).map(k => optionText($(VIEW[k])))].filter(Boolean).join(", ");
+    const name = String(await askPrompt("Name of this filter", words.slice(0, 40)) || "").trim().slice(0, 40);
+    if (!name) return;
+    if (views.some(v => norm(v.name) === norm(name))) return notify("There is already a filter with this name");
+    if (setCrmPrefs({ views: [...views, { ...now, id: uid(), name }] })) { render(); notify("Filter saved. It stays above the list"); }
+  }
+
+  // New options, same choice. A choice that nobody matches any more stays, so the list does not suddenly show everyone.
+  function setOptions(el, html) {
+    if (!el) return;
+    const was = el.value, text = optionText(el);
+    el.innerHTML = html;
+    if (was && contacts.length && ![...el.options].some(o => o.value === was)) el.add(new Option(text + " (0)", was));
+    el.value = [...el.options].some(o => o.value === was) ? was : "";
+  }
+
+  function moreFilterTest(value) {
     if (!value) return null;
+    if (value.startsWith("lost:")) return c => c.stage === "lost" && c.lostReason === value.slice(5);
     if (value === "due") return followUpDue;
     if (value === "planned") return c => Boolean(followDay(c)) && !c.optedOut;
-    if (value === "none") return c => !followDay(c) && !c.optedOut && c.stage !== "customer";
+    if (value === "none") return c => !followDay(c) && !c.optedOut && c.stage !== "customer" && c.stage !== "lost";
     if (value === "bare") return c => !c.email && !c.phone && !c.handle;
     if (value === "twins") { const twins = duplicateIndex(); return c => twins.has(c.id); }
-    if (value.startsWith("from:")) return c => list(c.sources).includes(value.slice(5));
-    if (value.startsWith("tag:")) return c => list(c.tags).some(t => t.toLowerCase() === value.slice(4));
     return null;
   }
 
   function refreshMoreFilter(twins) {
     const select = $("crm-more-filter");
     if (!select) return;
-    const value = select.value, n = fn => contacts.filter(fn).length, sources = new Map(), tags = new Map();
+    const n = fn => contacts.filter(fn).length, sources = new Map(), tags = new Map(), ways = new Map(), owners = new Map();
     for (const c of contacts) {
-      for (const s of list(c.sources)) sources.set(s, (sources.get(s) || 0) + 1);
+      for (const w of waysOf(c)) ways.set(w, (ways.get(w) || 0) + 1);
+      for (const s of list(c.sources)) if (wayOf(s, c) === "other") sources.set(s, (sources.get(s) || 0) + 1);
+      if (c.owner) owners.set(norm(c.owner), [c.owner, (owners.get(norm(c.owner))?.[1] || 0) + 1]);
       for (const t of new Set(list(c.tags).map(x => x.toLowerCase()))) tags.set(t, (tags.get(t) || 0) + 1);
     }
     const opt = (v, text) => `<option value="${escH(v)}">${escH(text)}</option>`;
     const top = map => [...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 40);
-    select.innerHTML = opt("", "Everyone")
+    setOptions(select, opt("", "Everyone")
       + `<optgroup label="Follow-ups">${opt("due", "Follow-up due (" + n(followUpDue) + ")")}${opt("planned", "Follow-up planned (" + n(c => followDay(c) && !c.optedOut) + ")")}${opt("none", "No follow-up planned")}</optgroup>`
-      + `<optgroup label="Clean up">${opt("twins", "Possible duplicates (" + twins.size + ")")}${opt("bare", "No email, phone or handle")}</optgroup>`
-      + (sources.size ? `<optgroup label="Came from">${top(sources).map(([s, k]) => opt("from:" + s, s + " (" + k + ")")).join("")}</optgroup>` : "")
-      + (tags.size ? `<optgroup label="Tags">${top(tags).map(([t, k]) => opt("tag:" + t, t + " (" + k + ")")).join("")}</optgroup>` : "");
-    select.value = [...select.options].some(o => o.value === value) ? value : "";
+      + (lostCounts().length ? `<optgroup label="Lost">${lostCounts().map(([why, k]) => opt("lost:" + why, "Lost: " + (lostText(why) || "No reason") + " (" + k + ")")).join("")}</optgroup>` : "")
+      + `<optgroup label="Clean up">${opt("twins", "Possible duplicates (" + twins.size + ")")}${opt("bare", "No email, phone or handle")}</optgroup>`);
+    const fill = (id, html) => setOptions($(id), html);
+    fill("crm-source-filter", opt("", "Everywhere") + WAYS.filter(w => ways.has(w.id)).map(w => opt(w.id, wayName(w.id) + " (" + ways.get(w.id) + ")")).join("")
+      + (sources.size ? `<optgroup label="Another place">${opt("other", "Any other place (" + ways.get("other") + ")")}${top(sources).map(([s, k]) => opt("from:" + s, s + " (" + k + ")")).join("")}</optgroup>` : ""));
+    fill("crm-tag-filter", opt("", "Any tag") + top(tags).map(([t, k]) => opt(t, t + " (" + k + ")")).join(""));
+    fill("crm-owner-filter", opt("", "Anyone") + [...owners].sort((a, b) => a[1][0].localeCompare(b[1][0])).map(([k, [name, m]]) => opt("is:" + k, name + " (" + m + ")")).join("") + (owners.size ? opt("none", "Nobody yet (" + n(c => !c.owner) + ")") : ""));
   }
 
   const SORTS = {
@@ -1095,15 +1786,16 @@
     follow: (a, b) => (followDay(a) || "9999").localeCompare(followDay(b) || "9999")
   };
 
-  function matchingContacts() {
-    const q = ($("crm-search")?.value || "").trim().toLowerCase();
+  // True for the people that a set of choices finds, on screen or saved.
+  function rowTest(v) {
+    const q = String(v.q || "").trim().toLowerCase();
     const digits = /^[+()0-9.\s-]+$/.test(q) ? phoneDigits(q).replace(/^0/, "") : "";
-    const st = $("crm-stage-filter")?.value || "";
-    const inFunnel = funnelFilterTest(), more = moreFilterTest(), sort = SORTS[$("crm-sort")?.value];
-    const rows = contacts.filter(c => {
+    const st = v.stage || "", inFunnel = funnelFilterTest(v.funnel), more = moreFilterTest(v.more), also = pickedFilters(v);
+    return c => {
       if (st && c.stage !== st) return false;
       if (inFunnel && !inFunnel(c)) return false;
       if (more && !more(c)) return false;
+      if (also.some(test => !test(c))) return false;
       if (!q) return true;
       if (digits.length >= 3 && (phoneDigits(c.phone).includes(digits) || samePhone(phoneDigits(c.phone), phoneDigits(q)))) return true;
       return [
@@ -1122,14 +1814,20 @@
         c.funnelName,
         ...(c.tags || []),
         ...list(c.sources),
+        ...[...waysOf(c)].map(wayName),
+        ...Object.values(customOf(c)),
+        ...list(c.tasks).map(t => t.text),
         ...list(c.timeline).filter(t => NOTE_KINDS.includes(t?.source)).map(t => t.text)
       ].join(" ").toLowerCase().includes(q);
-    });
+    };
+  }
+  function matchingContacts() {
+    const rows = contacts.filter(rowTest(viewNow())), sort = SORTS[$("crm-sort")?.value];
     return sort ? rows.sort(sort) : rows;
   }
 
   let renderedContactSource;
-  function exportMatchingContacts() {
+  function exportMatchingContacts(only) {
     try {
       if (localStorage.getItem(KEY) !== renderedContactSource) {
         render();
@@ -1140,7 +1838,7 @@
       notify("Could not read your contacts. No file was downloaded.");
       return;
     }
-    return downloadContactsCsv(matchingContacts());
+    return downloadContactsCsv(only?.size ? contacts.filter(c => only.has(c.id)) : matchingContacts());
   }
 
   function exportCsv() {
@@ -1152,7 +1850,8 @@
       notify("No contacts to export yet");
       return "";
     }
-    const lines = [CSV_HEADERS.map(csvEscape).join(",")];
+    const own = crmPrefs().fields;
+    const lines = [[...CSV_HEADERS, ...own.map(f => f.label)].map(csvEscape).join(",")];
     for (const c of rows) {
       const row = [
         c.name,
@@ -1177,7 +1876,10 @@
         c.followUpDone ? "" : c.followUpAt,
         c.followUpDone ? "" : c.followUpNote,
         list(c.sources).join(" | "),
-        list(c.timeline).filter(t => NOTE_KINDS.includes(t?.source)).map(t => String(t.at || "").slice(0, 10) + " " + t.source + ": " + t.text).join("\n")
+        list(c.timeline).filter(t => NOTE_KINDS.includes(t?.source)).map(t => String(t.at || "").slice(0, 10) + " " + t.source + ": " + t.text).join("\n"),
+        valued(c) ? currencyOf(c) : "",
+        lostText(c.lostReason),
+        ...own.map(f => customOf(c)[f.id] ?? "")
       ];
       lines.push(row.map(csvEscape).join(","));
     }
@@ -1265,7 +1967,8 @@
   }
 
   const IDENTITY_FIELDS = ["name", "firstName", "email", "phone", "handle", "contact"];
-  const csvColumns = head => head.map(h => CSV_HEADER_MAP[String(h || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "")] || "");
+  const ownField = label => crmPrefs().fields.find(f => norm(f.label) === norm(label));
+  const csvColumns = head => head.map(h => CSV_HEADER_MAP[String(h || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "")] || (ownField(h) ? "own:" + ownField(h).id : ""));
   // Exported cells that start with a sign carry a quote mark in front, so a spreadsheet never runs them. Take it off again.
   const csvCell = v => String(v ?? "").trim().replace(/^'(?=\s*[=+\-@|])/, "");
 
@@ -1280,6 +1983,8 @@
         const val = csvCell(cells[c]);
         if (val && !rec[field]) rec[field] = val;
       }
+      if (rec.phone2 && !rec.phone) { rec.phone = rec.phone2; rec.phone2 = ""; }
+      if (rec.email2 && !rec.email) { rec.email = rec.email2; rec.email2 = ""; }
       splitContactColumn(rec);
       // A row that names a saved project goes there. Otherwise it belongs to the funnel the file was opened from.
       const funnel = funnels.get(norm(rec.funnelName)) || (defaults.funnelName ? { id: defaults.funnelId, name: defaults.funnelName } : null);
@@ -1319,6 +2024,11 @@
         profileUrl: rec.profileUrl || "",
         followUpAt: followTime(rec.followUpAt),
         followUpNote: rec.followUpNote || "",
+        currency: rec.currency || "",
+        lostReason: rec.lostReason || "",
+        custom: Object.fromEntries(Object.entries(rec).filter(([k]) => k.startsWith("own:")).map(([k, v]) => [k.slice(4), v])),
+        alsoPhones: rec.phone2 ? [rec.phone2] : [],
+        alsoEmails: rec.email2 ? [rec.email2] : [],
         note: rec.note || (fromForm ? "Lead form entry imported" : "Imported from CSV")
       };
     });
@@ -1329,11 +2039,12 @@
     const results = [], out = { added: 0, merged: 0, skipped: 0, capped: 0, stopped: 0, results };
     for (const p of people) {
       if (!p) { out.skipped++; results.push({ kind: "skip" }); continue; }
-      const { fromForm, ...payload } = p;
+      const { fromForm, alsoPhones, alsoEmails, ...payload } = p;
       const existing = findExisting(payload);
       if (!existing && contacts.length >= MAX_CONTACTS) { out.capped++; out.skipped++; results.push({ kind: "full" }); continue; }
       // The same file is often opened again next month. Do not repeat its history.
       const saved = upsert(payload, { silent: true, skipLoad: true, dedupeTimeline: true });
+      if (saved) keepSpares(saved, alsoPhones, alsoEmails);
       out[existing ? "merged" : "added"]++;
       if (saved?.optedOut) out.stopped++;
       results.push({ kind: existing ? "merge" : "new", name: saved?.name || "", stopped: Boolean(saved?.optedOut) });
@@ -1411,16 +2122,20 @@
   function previewImport(csvText, beforeRead, fileName) {
     const rows = parseCsv(csvText);
     if (rows.length < 2 || typeof openSidePanel !== "function") return importCsvText(csvText, beforeRead);
-    const head = rows[0], body = rows.slice(1), colMap = csvColumns(head);
+    const head = rows[0], body = rows.slice(1), colMap = csvColumns(head), projects = savedFunnels(), own = crmPrefs().fields, wanted = importTo;
+    importTo = null;
+    const fields = [...IMPORT_FIELDS, ...own.map(f => ["own:" + f.id, f.label]), ["new", "A new own field"]];
+    const form = () => { const p = projects.find(x => x.id === $("crm-import-funnel")?.value); return p ? { funnelId: p.id, funnelName: p.name } : {}; };
     const sample = c => csvCell(body.find(r => csvCell(r[c]))?.[c]).slice(0, 80);
     openSidePanel("Import contacts", `
       <p class="sub">${escH(fileName)} has ${escH(count(body.length, "row", "rows"))}. Nothing is saved until you press Import.</p>
       <div id="crm-preview-result" role="status"></div>
+      ${projects.length ? `<div><label class="flabel" for="crm-import-funnel">Are these form entries of a page?</label><select id="crm-import-funnel"><option value="">No, a normal list</option>${projects.map(p => `<option value="${escH(p.id)}"${p.id === wanted ? " selected" : ""}>${escH(p.name || "Untitled")}</option>`).join("")}</select></div>` : ""}
       <div class="out-links"><button type="button" class="btn" id="crm-preview-go">Import</button><button type="button" class="ghost" data-side-close>Cancel</button></div>
       <div class="out-box"><h3>Columns</h3>
         <p class="sub">Check what each column of your file becomes.</p>
         <ul class="crm-columns">${head.map((h, i) => `<li><label for="crm-col-${i}"><b>${escH(String(h || "").trim() || "Column " + (i + 1))}</b><span>${escH(sample(i) || "Empty")}</span></label>
-          <select id="crm-col-${i}" data-crm-column="${i}">${IMPORT_FIELDS.map(([v, l]) => `<option value="${v}"${colMap[i] === v ? " selected" : ""}>${escH(l)}</option>`).join("")}</select></li>`).join("")}</ul></div>
+          <select id="crm-col-${i}" data-crm-column="${i}">${fields.map(([v, l]) => `<option value="${v}"${colMap[i] === v ? " selected" : ""}>${escH(l)}</option>`).join("")}</select></li>`).join("")}</ul></div>
       <div class="out-box"><h3>First rows</h3><ul class="crm-preview" id="crm-preview-rows"></ul></div>`, { key: "crm-import" });
 
     const paint = () => {
@@ -1429,7 +2144,7 @@
       if (named) {
         // A trial run on a copy in memory. The saved list is read again right after.
         load();
-        people = csvPeople(body, colMap);
+        people = csvPeople(body, colMap, form());
         res = addCsvPeople(people);
         load();
       }
@@ -1454,9 +2169,13 @@
     };
     paint();
     for (const el of document.querySelectorAll("[data-crm-column]")) el.addEventListener("change", () => { colMap[Number(el.dataset.crmColumn)] = el.value; paint(); });
+    $("crm-import-funnel")?.addEventListener("change", paint);
     $("crm-preview-go").addEventListener("click", async () => {
+      const defaults = form(), made = [];
+      colMap.forEach((k, i) => { if (k !== "new") return; const f = { id: "f" + uid(), label: String(head[i] || "").trim().slice(0, 40) || "Column " + (i + 1), type: "text" }; made.push(f); colMap[i] = "own:" + f.id; });
+      if (made.length) setCrmPrefs({ fields: [...own, ...made] });
       await closeSidePanel(true);
-      importCsvText(csvText, beforeRead, {}, colMap);
+      importCsvText(csvText, beforeRead, defaults, colMap);
       $("crm-import-status")?.scrollIntoView({ block: "center" });
     });
   }
@@ -1495,17 +2214,6 @@
     }
   }
 
-  function renderAttributionBadges(c) {
-    const items = [];
-    if (c.utmSource) items.push(`<span title="UTM source">${escH(c.utmSource)}</span>`);
-    if (c.utmCampaign) items.push(`<span title="UTM campaign">${escH(c.utmCampaign)}</span>`);
-    if (c.funnelName) items.push(`<span title="Funnel">${escH(c.funnelName)}</span>`);
-    if (!items.length) {
-      items.push(`<span title="Source">${escH(c.source || c.channel)}</span>`);
-    }
-    return items.join("");
-  }
-
   function setView(view) {
     activeView = view === "pipeline" ? "pipeline" : "list";
     syncViewControls();
@@ -1539,10 +2247,11 @@
       const stageEl = $("crm-stage-filter");
       if (stageEl && stageEl.value && stageEl.value !== match.stage) stageEl.value = "";
       if (searchEl && searchEl.value) searchEl.value = "";
-      const inFunnel = funnelFilterTest();
+      const now = viewNow(), inFunnel = funnelFilterTest(now.funnel);
       if (inFunnel && !inFunnel(match)) $("crm-funnel-filter").value = "";
-      const more = moreFilterTest();
+      const more = moreFilterTest(now.more);
       if (more && !more(match)) $("crm-more-filter").value = "";
+      if (pickedFilters(now).some(test => !test(match))) for (const f of FILTERS.slice(0, 3)) if ($(f)) $(f).value = "";
     }
     selectedId = id;
     detailOpen = Boolean(match);
@@ -1555,10 +2264,10 @@
     title.scrollIntoView({ block: matchMedia("(min-width:961px)").matches && activeView === "list" ? "nearest" : "start", behavior: "instant" });
   }
 
-  function clearFilters() {
-    for (const id of ["crm-search", "crm-stage-filter", "crm-funnel-filter", "crm-more-filter"]) if ($(id)) $(id).value = "";
+  function clearFilters(focus = true) {
+    for (const id of ["crm-search", "crm-stage-filter", ...FILTERS]) if ($(id)) $(id).value = "";
     render();
-    $("crm-search")?.focus();
+    if (focus) $("crm-search")?.focus();
   }
 
   // ---- Ways to reach one person ----
@@ -1595,51 +2304,327 @@
     return /^(\+|00)/.test(p) && d.length >= 8 && d.length <= 15 ? "https://wa.me/" + d : "";
   };
 
+  function waysToReach(c) {
+    const chat = conversationsOf(c)[0], dm = directMessageOf(c), ways = [];
+    const link = (href, kind) => `href="${escH(href)}"${/^https?:/.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ""}${kind ? ` data-crm-kind="${kind}"` : ""}`;
+    if (chat) ways.push([chat.kind === "comment" ? "Comment" : "Chat", chat.kind === "comment" ? "comment" : "inbox", `data-crm-chat="${escH(chat.id)}"`]);
+    if (whatsappThreadOf(c) || whatsappUrl(c.phone)) ways.push(["WhatsApp", "whatsapp", 'data-crm-write="whatsapp"']);
+    if (dm) ways.push([contactChannelKey(c.channel) === "instagram" ? "Instagram" : "Messenger", "send", 'data-crm-write="dm"']);
+    if (c.email && emailOk(c.email)) ways.push(["Email", "mail", 'data-crm-write="email"']);
+    if (c.phone && phoneOk(c.phone)) ways.push(["Call", "phone", link("tel:" + c.phone.replace(/[^\d+]/g, ""), "Call"), "a"]);
+    return { ways, look: [[profileOf(c), "Open profile"], [webUrl(c.website), "Open website"]].filter(x => x[0]).map(([href, label]) => [label, "link", link(href), "a"]) };
+  }
   function actionBar(c) {
-    const profile = profileOf(c), site = webUrl(c.website), link = (href, text, kind, main) =>
-      `<a class="${main ? "btn" : "ghost"} small" href="${escH(href)}"${/^https?:/.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ""}${kind ? ` data-crm-kind="${kind}"` : ""}>${escH(text)}</a>`;
-    const look = [profile && link(profile, "Open profile"), site && link(site, "Website")].filter(Boolean).join("");
-    if (c.optedOut) {
-      return `<div class="crm-note-box" id="crm-stopped"><p><b>Do not contact.</b> This person asked not to hear from you. Message, email and call buttons and reminders are off.</p>
-        <div class="crm-actions">${look}<button type="button" class="ghost small" id="crm-allow">Allow contact again</button></div></div>`;
-    }
-    const chat = conversationsOf(c)[0], thread = whatsappThreadOf(c), dm = directMessageOf(c), wa = whatsappUrl(c.phone), ways = [];
-    if (chat) ways.push(main => `<button type="button" class="${main ? "btn" : "ghost"} small" data-crm-chat="${escH(chat.id)}">${chat.kind === "comment" ? "Open comment" : "Open conversation"}</button>`);
-    if (thread) ways.push(main => `<button type="button" class="${main ? "btn" : "ghost"} small" data-crm-thread="${escH(thread.id)}">Open WhatsApp chat</button>`);
-    else if (wa) ways.push(main => `<button type="button" class="${main ? "btn" : "ghost"} small" data-crm-newchat="${escH(c.id)}">Start WhatsApp chat</button>`);
-    if (dm) ways.push(main => link(dm[1], dm[0], "Message", main));
-    if (wa) ways.push(main => link(wa, "WhatsApp app", "Message", main));
-    if (c.email && emailOk(c.email)) ways.push(main => link("mailto:" + encodeURIComponent(c.email).replace(/%40/g, "@"), "Email", "Message", main));
-    if (c.phone && phoneOk(c.phone)) ways.push(main => link("tel:" + c.phone.replace(/[^\d+]/g, ""), "Call", "Call", main));
-    return `<div class="crm-actions" role="group" aria-label="Contact ${escH(c.name)}">${ways.map((w, i) => w(i === 0)).join("")}${look}</div>
-      ${ways.length ? "" : '<p class="hintline">Add an email, a phone number or a social handle below, then you can write or call from here.</p>'}
-      ${c.phone && !wa ? '<p class="hintline">To open WhatsApp, save the phone number with its country code, for example +92 300 5550192.</p>' : ""}`;
+    const { ways, look } = waysToReach(c), main = c.optedOut ? [] : ways.slice(0, 3), rest = [...(c.optedOut ? [] : ways.slice(3)), ...look];
+    const round = ([label, icon, attrs, tag = "button"]) => `<${tag}${tag === "button" ? ' type="button"' : ""} class="crm-round" ${attrs}><span>${ico(icon, 20)}</span>${escH(label)}</${tag}>`;
+    const more = `<details class="ad-menu crm-round-more" id="crm-more"><summary class="crm-round" aria-label="More for ${escH(c.name)}"><span>${DOTS}</span>More</summary><div class="ad-menu-list">
+      ${rest.map(([label, , attrs, tag = "button"]) => `<${tag}${tag === "button" ? ' type="button"' : ""} class="crm-menu-row" ${attrs}>${escH(label)}</${tag}>`).join("")}
+      ${contacts.length > 1 ? '<button type="button" id="crm-merge-with">Merge with another contact</button>' : ""}
+      ${c.optedOut ? "" : '<button type="button" id="crm-toggle-optout">Stop messages to them</button>'}
+      <button type="button" class="danger" id="crm-delete-btn">Delete contact</button></div></details>`;
+    return `${c.optedOut ? `<div class="crm-stopped" id="crm-stopped"><p><b>Do not contact.</b> They asked not to hear from you. Messages, calls and reminders are off.</p><button type="button" class="ghost small" id="crm-allow">Allow contact again</button></div>` : ""}
+      <div class="crm-reach" role="group" aria-label="Contact ${escH(c.name)}">${main.map(round).join("")}${more}</div>
+      ${c.optedOut || ways.length ? "" : '<p class="v-meta">No way to reach them yet. <button type="button" class="plain" data-crm-edit="crm-detail-phone">Add a number or email</button></p>'}`;
   }
 
-  // Every place this person came from, with a way back to it where there is one.
+  // Every place this person came from, the day, and a way back to it where there is one.
   function originRows(c) {
-    const rows = [], used = new Set(), sources = list(c.sources);
+    const rows = [], used = new Set(), sources = list(c.sources), day = source => list(c.timeline).filter(e => e?.source === source).map(e => String(e.at)).sort()[0] || "";
     const covers = re => sources.forEach(s => { if (re.test(s)) used.add(s); });
-    for (const x of conversationsOf(c).slice(0, 3)) {
-      const comment = x.kind === "comment";
-      covers(comment ? /^comments?$/i : /^(messages?|inbox|manual inbox)$/i);
-      rows.push([comment ? "Comments" : "Messages", String(x.message || "").slice(0, 90), `<button type="button" class="plain" data-crm-chat="${escH(x.id)}">Open</button>`]);
+    const seen = new Set();
+    for (const x of conversationsOf(c).slice().reverse()) {
+      const comment = x.kind === "comment", way = comment ? "comments" : "messages";
+      if (seen.has(way)) continue;
+      seen.add(way);
+      covers(comment ? /comment/i : /^(messages?|inbox|manual inbox)$/i);
+      rows.push([comment ? "Comments" : "Messages", x.dm_sent ? "Comment to DM" : "", `<button type="button" class="plain" data-crm-chat="${escH(x.id)}">Open</button>`, x.received_at, way]);
     }
     const thread = whatsappThreadOf(c);
-    if (thread) { covers(/^whatsapp/i); rows.push(["WhatsApp", thread.name || thread.phone, `<button type="button" class="plain" data-crm-thread="${escH(thread.id)}">Open</button>`]); }
+    if (thread) {
+      covers(/^whatsapp/i);
+      const first = list(whatsappChats().find(t => t.id === thread.id)?.messages).map(m => String(m?.timestamp || "")).filter(Boolean).sort()[0];
+      rows.push(["WhatsApp", "", `<button type="button" class="plain" data-crm-thread="${escH(thread.id)}">Open</button>`, first || day("WhatsApp Inbox"), "whatsapp"]);
+    }
     for (const o of outreachRowsFor(c).slice(0, 3)) {
       covers(/outreach/i);
-      rows.push(["Brand outreach", o.brand + (typeof OUT_LABEL !== "undefined" && OUT_LABEL[o.status] ? ", " + OUT_LABEL[o.status].toLowerCase() : ""), `<button type="button" class="plain" data-crm-brand="${escH(o.id)}" data-brand="${escH(o.brand)}">Open</button>`]);
+      rows.push(["Brand outreach", typeof OUT_LABEL !== "undefined" && OUT_LABEL[o.status] || "", `<button type="button" class="plain" data-crm-brand="${escH(o.id)}" data-brand="${escH(o.brand)}">Open</button>`, o.date, "send"]);
     }
     const funnel = savedFunnels().find(p => belongsToFunnel(c, p));
     if (funnel) {
+      const from = sources.find(s => norm(s.split("›")[0]) === norm(funnel.name));
       sources.forEach(s => { if (norm(s.split("›")[0]) === norm(funnel.name)) used.add(s); });
-      rows.push([funnel.kind === "site" ? "Site" : "Funnel", funnel.name, `<button type="button" class="plain" id="crm-open-funnel" data-funnel="${escH(funnel.id)}">Open funnel</button>`]);
+      rows.push([funnel.name, funnel.kind === "site" ? "Site" : "Funnel", `<button type="button" class="plain" id="crm-open-funnel" data-funnel="${escH(funnel.id)}">Open</button>`, from ? day(from) || c.createdAt : "", "form"]);
     }
     const ads = window.OmniCampaigns, campaign = c.utmCampaign && ads?.byTag?.(c.utmCampaign);
     if (campaign) rows.push(["Ad campaign", ads.nameOf(campaign), `<button type="button" class="plain" data-crm-campaign="${escH(campaign)}">Open campaign</button>`]);
-    for (const s of sources) if (!used.has(s)) rows.push([s, "", ""]);
+    for (const s of sources) if (!used.has(s)) { const way = wayOf(s, c); rows.push([way === "hand" ? "Added by hand" : s, "", "", day(s) || c.createdAt, WAYS.find(w => w.id === way)?.icon || "other"]); }
+    if (waysOf(c).has("campaign")) rows.push([c.utmCampaign, "Campaign", "", "", "ads"]);
     return rows;
+  }
+
+  // One history: what was saved here, together with the messages, comments, chats and outreach that live on their own pages.
+  const EVENT_ICONS = [[/^note|^details/i, "note"], [/^call/i, "phone"], [/^message$/i, "send"], [/^meeting/i, "meeting"], [/^follow/i, "check"], [/^compliance/i, "stop"], [/outreach/i, "send"], [/^whatsapp/i, "whatsapp"],
+    [/comment/i, "comment"], [/^(messages?|inbox|manual inbox)/i, "inbox"], [/^(pipeline|directory)/i, "move"], [/^(csv|phone)/i, "file"], [/^pasted/i, "paste"]];
+  function historyOf(c) {
+    const rows = [], live = new Set(), said = new Set();
+    const put = (at, where, text, more) => { if (text) rows.push({ at: String(at || ""), where, text: String(text), ...more }); };
+    for (const x of conversationsOf(c).slice(0, 60)) {
+      const comment = x.kind === "comment", icon = comment ? "comment" : "inbox", where = comment ? "Comments" : "Messages", open = `data-crm-chat="${escH(x.id)}"`;
+      live.add("inbox:" + x.id);
+      said.add((comment ? "Comment: " : "DM: ") + String(x.message || "").slice(0, 180));
+      put(x.received_at, where, x.message, { icon, open });
+      for (const r of list(x.earlier)) put(r.at || x.received_at, "Your reply", r.text, { icon, open, own: true });
+      if (x.reply) put(x.reply_at || x.received_at, "Your reply", x.reply, { icon, open, own: true });
+      if (x.dm_sent) put(x.dm_sent, "Comment to DM", "You sent the private message", { icon: "inbox", open, own: true });
+    }
+    const thread = whatsappThreadOf(c), chat = thread && whatsappChats().find(t => t.id === thread.id);
+    if (chat) {
+      live.add("wa:" + chat.id);
+      for (const m of list(chat.messages).filter(m => m?.body && (m.direction === "inbound" || m.direction === "outbound")).slice(-40)) {
+        said.add("WhatsApp: " + String(m.body).slice(0, 180));
+        said.add("WhatsApp: " + m.body);
+        put(m.timestamp, m.direction === "inbound" ? "WhatsApp" : "You, on WhatsApp", m.body, { icon: "whatsapp", open: `data-crm-thread="${escH(chat.id)}"`, own: m.direction === "outbound" });
+      }
+    }
+    const stored = list(c.timeline);
+    for (const o of outreachRowsFor(c).slice(0, 3)) {
+      if (stored.some(e => String(e?.ref || "").startsWith("outreach:" + o.id + ":"))) continue;
+      const d = o.statusDates || {}, m = o.messages || {}, open = `data-crm-brand="${escH(o.id)}" data-brand="${escH(o.brand)}"`;
+      for (const [key, label] of [["sent", "First DM"], ["followup", "Follow-up 1"], ["followup2", "Follow-up 2"]]) if (d[key]) put(d[key], "Brand outreach", label + " sent" + (m[key] ? ": " + m[key] : ""), { icon: "send", open, own: true });
+      if (d.replied) put(d.replied, "Brand outreach", o.reply ? "Replied: " + o.reply : "Replied", { icon: "send", open });
+    }
+    stored.forEach((e, i) => {
+      if (!e || (live.has(e.ref) && /^(Comment|DM|WhatsApp): /.test(e.text)) || said.has(e.text)) return;
+      const way = wayOf(e.source, null), src = /^(pipeline|directory|details|compliance)/i.test(e.source) ? "" : way === "hand" ? (waysOf(c).has("hand") ? "By hand" : "") : e.source;
+      put(e.day ? String(e.at).slice(0, 10) : e.at, src, e.text, { icon: EVENT_ICONS.find(([re]) => re.test(e.source))?.[1] || "arrive", del: NOTE_KINDS.includes(e.source) ? e.at + "|" + i : "" });
+    });
+    return rows.sort((a, b) => b.at.localeCompare(a.at));
+  }
+
+  // ---- Write to one person, with the right words ready ----
+  function fillText(text, c) {
+    const name = (c.person || c.name).trim(), call = name.startsWith("@") ? "" : name;
+    return text.replace(/ ?\{name\}/g, call ? " " + call : "").replace(/\{value\}/g, dealText(c) || "…").trim();
+  }
+  function openMessage(id, way) {
+    const c = get(id);
+    if (!c || c.optedOut || typeof openSidePanel !== "function") return;
+    const thread = whatsappThreadOf(c), dm = directMessageOf(c), wa = whatsappUrl(c.phone), rows = conversationsOf(c).filter(x => x.kind !== "comment");
+    const ways = [[wa || thread, "whatsapp", "WhatsApp"], [dm, "dm", dm?.[0].replace(/^Message on /, "") || ""], [c.email && emailOk(c.email), "email", "Email"]].filter(x => x[0]);
+    if (!ways.length) return notify("Add a phone number, email or handle first");
+    if (!ways.some(x => x[1] === way)) way = ways[0][1];
+    let replies = [];
+    try { replies = list(JSON.parse(localStorage.getItem("sm-wa-saved-replies") || "[]")).filter(r => r?.title && r.body).slice(0, 30); } catch {}
+    const texts = TEXTS.filter(t => t.id !== "price" || valued(c)), wrote = historyOf(c).some(r => r.own);
+    const first = { customer: "thanks", proposal: "follow", qualified: "call" }[c.stage] || (wrote ? "follow" : "hello");
+    const chat = whatsappChats().find(t => t.id === thread?.id);
+    openSidePanel("Message to " + c.name, `
+      ${ways.length > 1 ? `<div class="crm-by" role="group" aria-label="Send by">${ways.map(([, k, label]) => `<button type="button" data-crm-by="${k}" aria-pressed="false">${escH(label)}</button>`).join("")}</div>` : ""}
+      <p class="crm-quote" id="crm-text-last" hidden></p>
+      <div><label class="flabel" for="crm-text-pick">Start from</label><select id="crm-text-pick">${texts.map(t => `<option value="t:${t.id}"${t.id === first ? " selected" : ""}>${escH(t.label)}</option>`).join("")}${replies.length ? `<optgroup label="Your saved replies">${replies.map((r, i) => `<option value="r:${i}">${escH(r.title)}</option>`).join("")}</optgroup>` : ""}</select></div>
+      <div id="crm-subject-row" hidden><label class="flabel" for="crm-text-subject">Subject</label><input id="crm-text-subject" maxlength="150"></div>
+      <div><label class="flabel" for="crm-text">Message</label><textarea id="crm-text" rows="7" maxlength="4000"></textarea></div>
+      <p class="hintline" id="crm-text-note" role="status"></p>
+      <div class="crm-panel-foot"><a class="btn" id="crm-text-go" target="_blank" rel="noopener noreferrer"></a><button type="button" class="ghost" id="crm-text-chat" hidden></button></div>
+      <div class="crm-sent" id="crm-text-sent" hidden><p>Sent it? Then keep it in the history.</p><button type="button" class="ghost" id="crm-mark-sent">Yes, it is sent</button></div>`, { key: "crm-message" });
+    const body = $("side-body"), box = $("crm-text"), go = $("crm-text-go"), here = $("crm-text-chat");
+    let mine = false;
+    const label = () => ways.find(x => x[1] === way)[2];
+    const aim = () => {
+      const text = box.value.trim(), subject = $("crm-text-subject").value.trim();
+      go.textContent = way === "email" ? "Open in email" : way === "dm" ? "Copy and open " + label() : wa ? "Open in WhatsApp" : "Open the chat";
+      go.href = way === "email" ? "mailto:" + encodeURIComponent(c.email).replace(/%40/g, "@") + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(text) : way === "dm" ? dm[1] : wa ? wa + "?text=" + encodeURIComponent(text) : "#whatsapp";
+      go.setAttribute("aria-disabled", String(!text));
+    };
+    const lastSaid = () => {
+      if (way === "whatsapp") { const m = list(chat?.messages).filter(x => x?.body && /bound$/.test(x.direction)).slice(-1)[0]; return m?.direction === "inbound" ? String(m.body) : ""; }
+      if (way === "dm") { const x = rows[0]; return x && !x.reply ? String(x.message || "") : ""; }
+      return "";
+    };
+    const use = async () => {
+      const said = lastSaid(), pick = $("crm-text-pick").value;
+      $("crm-text-last").hidden = !said;
+      $("crm-text-last").textContent = said ? c.name + ": " + said.slice(0, 300) : "";
+      $("crm-subject-row").hidden = way !== "email";
+      if (!$("crm-text-subject").value) $("crm-text-subject").value = "Hello from " + (window.OmniWorkspaces?.name?.() || "us");
+      here.hidden = way !== "whatsapp" || !wa || !window.OmniWhatsAppHub?.openChat;
+      here.textContent = "Open the chat here";
+      body.querySelectorAll("[data-crm-by]").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.crmBy === way)); b.classList.toggle("active", b.dataset.crmBy === way); });
+      $("crm-text-note").textContent = "";
+      if (!mine) {
+        box.value = fillText(pick.startsWith("r:") ? replies[Number(pick.slice(2))].body : TEXTS.find(t => t.id === pick.slice(2)).text, c);
+        // They wrote last, so an answer fits better than a standard text.
+        if (said && !pick.startsWith("r:") && !use.picked && window.OmniReplyAI?.suggest) {
+          const now = way, s = await window.OmniReplyAI.suggest({ messages: way === "whatsapp" ? list(chat?.messages) : [{ direction: "inbound", body: said }], name: c.person || c.name, savedReplies: replies, channel: label() }).catch(() => null);
+          if (s?.text && now === way && !mine && $("crm-text") === box) { box.value = s.text; $("crm-text-note").textContent = "This answers their last message. Check it before you send it."; }
+          else if (s?.source === "blocked") $("crm-text-note").textContent = "Their last message asks you to stop. Check it before you write.";
+        }
+      }
+      aim();
+    };
+    body.addEventListener("click", e => { const b = e.target.closest("[data-crm-by]"); if (b) { way = b.dataset.crmBy; void use(); } });
+    $("crm-text-pick").addEventListener("change", () => { mine = false; use.picked = true; void use(); });
+    box.addEventListener("input", () => { mine = true; aim(); });
+    $("crm-text-subject").addEventListener("input", aim);
+    go.addEventListener("click", e => {
+      const text = box.value.trim();
+      if (!text) { e.preventDefault(); return box.focus(); }
+      if (way === "dm") { e.preventDefault(); copyAndOpen(text, dm[1], "Message copied. Paste it in " + label()); }
+      if (way === "whatsapp" && !wa) { e.preventDefault(); return void openThreadWith(thread.id, text); }
+      $("crm-text-sent").hidden = false;
+      $("crm-text-sent").scrollIntoView({ block: "nearest" });
+    });
+    here.addEventListener("click", async () => { const text = box.value.trim(); await closeSidePanel(true); window.OmniWhatsAppHub.openChat({ name: c.name, phone: c.phone, contactId: c.id, draft: text }); });
+    $("crm-mark-sent").addEventListener("click", async () => {
+      const text = box.value.trim(), by = label();
+      await closeSidePanel(true);
+      const inChat = way === "whatsapp" && window.OmniWhatsAppInbox?.recordSent?.({ phone: c.phone, body: text });
+      if (inChat) { render(); return notify("Saved in the WhatsApp chat and the history"); }
+      change(c.id, x => addEvent(x, "Message", by + ": " + text), "Saved in the history");
+    });
+    void use();
+    box.focus();
+  }
+  async function openThreadWith(thread, draft = "") {
+    await closeSidePanel(true);
+    openSection("whatsapp");
+    setTimeout(() => { if (window.OmniWhatsAppInbox?.openThread?.(thread, draft) === false) notify("Choose this chat in the WhatsApp list"); }, 0);
+  }
+
+  // ---- Work on several contacts at once ----
+  function paintPicked() {
+    const list = $("crm-list"), n = picked.size, bar = $("crm-bulk"), rows = [...list.querySelectorAll("[data-crm-pick]")];
+    rows.forEach(b => { b.checked = picked.has(b.dataset.crmPick); b.closest(".item").classList.toggle("is-picked", b.checked); });
+    list.classList.toggle("is-picking", n > 0);
+    bar.hidden = !n || activeView !== "list";
+    $("crm-count").hidden = !bar.hidden;
+    $("crm-every").checked = rows.length > 0 && rows.every(b => b.checked);
+    $("crm-every").indeterminate = n > 0 && !$("crm-every").checked;
+    if (!bar.firstChild) bar.innerHTML = `<b id="crm-bulk-n" role="status"></b>
+      <select id="crm-bulk-stage" aria-label="Move the picked contacts to a stage"><option value="">Move to stage</option>${stageOptions("")}</select>
+      <button type="button" class="ghost small" data-crm-bulk="tag">Add tag</button>
+      <details class="ad-menu"><summary class="ghost small" aria-label="More for the picked contacts">${DOTS}</summary><div class="ad-menu-list">
+        <button type="button" data-crm-bulk="owner">Set owner</button><button type="button" data-crm-bulk="follow">Set follow-up</button><button type="button" data-crm-bulk="export">Export to CSV</button>
+        <button type="button" data-crm-bulk="merge" id="crm-bulk-merge">Merge these two</button><button type="button" data-crm-bulk="stop">Stop messages to them</button><button type="button" class="danger" data-crm-bulk="delete">Delete</button></div></details>
+      <button type="button" class="plain" data-crm-bulk="none">Cancel</button>`;
+    $("crm-bulk-n").textContent = n + " picked";
+    $("crm-bulk-merge").hidden = n !== 2;
+  }
+  async function bulk(kind, value) {
+    const ids = new Set([...picked].filter(get)), who = count(ids.size, "contact", "contacts"), stage = $("crm-bulk-stage");
+    if (stage) stage.value = "";
+    if (!ids.size || kind === "none") { picked.clear(); paintPicked(); return void $("crm-search")?.focus({ preventScroll: true }); }
+    if (kind === "export") return void exportMatchingContacts(ids);
+    if (kind === "merge") { const [a, b] = [...ids]; picked.clear(); paintPicked(); return openMerge(a, b); }
+    if (kind === "tag") {
+      const tag = String(await askPrompt("Tag for " + who, "") || "").trim().replace(/,/g, " ").slice(0, 40);
+      if (tag) changeMany(ids, c => list(c.tags).some(t => norm(t) === norm(tag)) ? false : void (c.tags = [...list(c.tags), tag]), hit => "Tag " + tag + " added to " + count(hit.length, "contact", "contacts"));
+      return;
+    }
+    if (kind === "owner") {
+      const owner = await askPrompt("Who looks after " + (ids.size === 1 ? "this contact" : "these " + who) + "? Leave it empty for nobody", "");
+      if (owner !== null) changeMany(ids, c => { c.owner = owner.trim().slice(0, 80); }, owner.trim() ? owner.trim() + " now looks after " + who : "Owner removed from " + who);
+      return;
+    }
+    if (kind === "follow") {
+      const day = await askPrompt("Remind you about " + who + " on", addDays(today(), 1), "date");
+      if (day === null) return;
+      if (!isDay(day) || day < today()) return notify("Choose today or a later day");
+      changeMany(ids, c => { if (c.optedOut) return false; addStep(c, "Follow up", day); }, hit => "Reminder set for " + nearDay(day) + " on " + count(hit.length, "contact", "contacts") + (hit.length < ids.size ? ". Opted out people were left out" : ""));
+      return;
+    }
+    if (kind === "delete") {
+      let before;
+      try { load(true, raw => { before = raw; }); } catch { return notify("Your contact list could not be read. Reload the page and try again"); }
+      contacts = contacts.filter(c => !ids.has(c.id));
+      detailOpen = false;
+      picked.clear();
+      if (!save()) { load(); return render(); }
+      const back = undoTo(before);
+      render();
+      return notify(who + " deleted", back);
+    }
+    const target = kind === "stop" ? "opted_out" : value, out = target === "opted_out", told = [];
+    if (out && !(await askConfirm("Stop messages and reminders to " + who + "?", { okLabel: "Stop messages" }))) return;
+    const why = target === "lost" ? await askWhyLost(stage, count(ids.size, "contact", "contacts")) : "";
+    if (why === null) return;
+    // Someone who asked not to be contacted is never moved back in a group. That is asked one by one.
+    const hit = changeMany(ids, c => {
+      if (c.stage === target || (c.optedOut && !out)) return false;
+      if (out) { c.stageBefore = c.stage; addEvent(c, "Compliance", "Marked as opted out (do-not-contact)"); told.push(c.id); } else addEvent(c, "Pipeline", "Moved to " + stageInfo(target).label + (why ? ": " + lostText(why) : ""));
+      c.stage = target;
+      c.optedOut = out;
+      c.lostReason = why;
+    });
+    if (!hit) return;
+    const kept = ids.size - hit.length;
+    for (const id of told) if (get(id)) tellOutreach(get(id), true);
+    picked.clear();
+    paintPicked();
+    if (!hit.length) return notify(out ? "They were opted out already" : "Nobody was moved. Opted out people are moved one by one");
+    const back = bulkUndo;
+    notify(count(hit.length, "contact", "contacts") + (out ? " opted out" : " moved to " + stageInfo(target).label) + (kept && !out ? ". " + kept + " left as they were" : ""), () => { if (back?.() && told.length) for (const id of told) if (get(id)) tellOutreach(get(id), false); });
+  }
+
+  // ---- Currency and own fields ----
+  function openFields() {
+    if (typeof openSidePanel !== "function") return;
+    const prefs = crmPrefs();
+    openSidePanel("Currency and own fields", `
+      <div><label class="flabel" for="crm-pref-currency">Currency for new deals</label><select id="crm-pref-currency">${currencyOptions(prefs.currency)}</select></div>
+      <h3>Own fields</h3>
+      <ul class="crm-fields" id="crm-fields"></ul>
+      <form class="crm-field-new" id="crm-field-new" novalidate><div><label class="flabel" for="crm-field-name">New field</label><input id="crm-field-name" maxlength="40" placeholder="Wedding date"></div>
+        <div><label class="flabel" for="crm-field-type">Kind</label><select id="crm-field-type">${FIELD_KINDS.map(([v, l]) => `<option value="${v}">${escH(l)}</option>`).join("")}</select></div>
+        <div id="crm-field-choices-row" hidden><label class="flabel" for="crm-field-choices">Choices, with a comma between them</label><input id="crm-field-choices" maxlength="300" placeholder="Small, Medium, Large"></div>
+        <button type="submit" class="ghost">Add field</button></form>`, { key: "crm-fields" });
+    const paint = () => {
+      const { fields } = crmPrefs();
+      $("crm-fields").innerHTML = fields.map(f => `<li><span class="v-row-main"><b>${escH(f.label)}</b><span class="v-meta">${escH((FIELD_KINDS.find(k => k[0] === f.type) || FIELD_KINDS[0])[1])}, filled in for ${escH(count(contacts.filter(c => customOf(c)[f.id]).length, "contact", "contacts"))}</span></span>
+        <button type="button" class="plain" data-crm-field-name="${escH(f.id)}">Rename</button><button type="button" class="plain danger" data-crm-field-del="${escH(f.id)}" aria-label="Delete the field ${escH(f.label)}">Delete</button></li>`).join("") || '<li class="v-meta">No own fields yet. They show in the details of each contact and in the export.</li>';
+    };
+    const keep = fields => { if (!setCrmPrefs({ fields })) { notify("The field could not be saved. Browser storage is full"); return false; } paint(); render(); return true; };
+    paint();
+    $("crm-pref-currency").addEventListener("change", e => { if (setAppPrefs({ money: e.target.value }) !== false) { render(); notify("New deals are in " + e.target.value + ". Saved amounts keep their own currency"); } });
+    $("crm-field-type").addEventListener("change", e => { $("crm-field-choices-row").hidden = e.target.value !== "choice"; });
+    $("crm-field-new").addEventListener("submit", e => {
+      e.preventDefault();
+      const label = $("crm-field-name").value.trim(), type = $("crm-field-type").value, options = [...new Set($("crm-field-choices").value.split(",").map(x => x.trim()).filter(Boolean))].slice(0, 30), { fields } = crmPrefs();
+      if (!label) return $("crm-field-name").focus();
+      if (ownField(label)) return notify("There is already a field with this name");
+      if (fields.length >= 30) return notify("You can have up to 30 own fields");
+      if (type === "choice" && options.length < 2) { $("crm-field-choices").focus(); return notify("Write at least two choices"); }
+      if (!keep([...fields, { id: "f" + uid(), label, type, ...(type === "choice" ? { options } : {}) }])) return;
+      e.target.reset();
+      $("crm-field-choices-row").hidden = true;
+      $("crm-field-name").focus();
+    });
+    $("crm-fields").addEventListener("click", async e => {
+      const del = e.target.closest("[data-crm-field-del]"), name = e.target.closest("[data-crm-field-name]"), { fields } = crmPrefs();
+      if (name) {
+        const f = fields.find(x => x.id === name.dataset.crmFieldName), next = String(await askPrompt("New name for this field", f.label) || "").trim().slice(0, 40);
+        if (next && next !== f.label) keep(fields.map(x => x === f ? { ...x, label: next } : x));
+      } else if (del) {
+        const f = fields.find(x => x.id === del.dataset.crmFieldDel);
+        // What was typed stays with each contact, so Undo brings everything back.
+        if (keep(fields.filter(x => x !== f))) notify("Field " + f.label + " deleted", () => { setCrmPrefs({ fields }); render(); });
+      }
+    });
+  }
+  const currencyOptions = now => (CURRENCIES.includes(now) ? CURRENCIES : [now, ...CURRENCIES]).map(x => `<option${x === now ? " selected" : ""}>${escH(x)}</option>`).join("");
+  function ownInputs(prefix, values) {
+    return crmPrefs().fields.map(f => {
+      const id = prefix + "own-" + f.id, v = String(values[f.id] ?? "");
+      return `<div><label class="flabel" for="${escH(id)}">${escH(f.label)}</label>${f.type === "choice"
+        ? `<select id="${escH(id)}"><option value=""></option>${[...new Set([...list(f.options), ...(v ? [v] : [])])].map(o => `<option${o === v ? " selected" : ""}>${escH(o)}</option>`).join("")}</select>`
+        : `<input id="${escH(id)}" value="${escH(v)}" maxlength="500"${f.type === "number" ? ' type="number" step="any"' : f.type === "date" ? ' type="date"' : ""}>`}</div>`;
+    }).join("");
+  }
+  function paintOwnFields() {
+    const cur = $("crm-currency"), was = cur.value;
+    cur.innerHTML = currencyOptions(was || crmPrefs().currency);
+    const typed = Object.fromEntries(crmPrefs().fields.map(f => [f.id, $("crm-own-" + f.id)?.value || ""]));
+    $("crm-own-fields").innerHTML = ownInputs("crm-", typed);
   }
 
   function twinsOf(c, twins) {
@@ -1670,15 +2655,15 @@
     if (!a || !b) return notify("One of these contacts no longer exists");
     if (typeof openSidePanel !== "function") return;
     const filled = v => v !== "" && v !== null && v !== undefined;
-    const rank = c => PIPELINE.findIndex(s => s.id === c.stage);
+    const rank = c => c.stage === "lost" ? -1 : PIPELINE.findIndex(s => s.id === c.stage);
     const first = k => k === "stage" && rank(b) > rank(a) ? "b" : "a";
-    const stopped = a.optedOut || b.optedOut;
-    const differ = MERGE_FIELDS.filter(([k]) => !(/^followUp/.test(k) && (a.followUpDone || b.followUpDone)) && filled(a[k]) && filled(b[k]) && mergeText(k, a[k]).trim() !== mergeText(k, b[k]).trim() && !(k === "stage" && stopped));
+    const stopped = a.optedOut || b.optedOut, show = (k, c) => k === "dealValue" ? dealText(c) : mergeText(k, c[k]);
+    const differ = MERGE_FIELDS.filter(([k]) => !(/^followUp/.test(k) && (a.followUpDone || b.followUpDone)) && filled(a[k]) && filled(b[k]) && show(k, a).trim() !== show(k, b).trim() && !(k === "stage" && stopped));
     openSidePanel("Merge two contacts", `
       <p class="sub">${escH(a.name)} and ${escH(b.name)} become one contact. Tags, notes, history and sources of both are kept. An email, phone or handle you do not pick is still recognised as this person.</p>
       ${stopped ? '<p class="out-warn">One of them is opted out, so the merged contact stays opted out.</p>' : ""}
       ${differ.map(([k, label]) => `<fieldset class="crm-merge-field"><legend>${label}</legend>${[["a", a], ["b", b]].map(([side, c]) =>
-        `<label class="out-pick"><input type="radio" name="crm-merge-${k}" value="${side}"${side === first(k) ? " checked" : ""}><span>${escH(mergeText(k, c[k]))}</span></label>`).join("")}</fieldset>`).join("")
+        `<label class="out-pick"><input type="radio" name="crm-merge-${k}" value="${side}"${side === first(k) ? " checked" : ""}><span>${escH(show(k, c))}</span></label>`).join("")}</fieldset>`).join("")
         || '<p class="sub">Their details do not disagree, so there is nothing to choose.</p>'}
       <div class="out-links"><button type="button" class="btn" id="crm-merge-go">Merge</button><button type="button" class="ghost" data-side-close>Cancel</button></div>`, { key: "crm-merge" });
     $("crm-merge-go").addEventListener("click", async () => {
@@ -1712,7 +2697,9 @@
     if (profileUrl === null) return at("profile", "Check the profile link. It should look like instagram.com/brand");
     return {
       name: val("name") || handle || email || phone, email, phone, handle, dealValue, website, profileUrl, channel: val("channel") || "Instagram", person: val("person"), owner: val("owner"),
-      utmSource: val("utm-source"), utmCampaign: val("utm-campaign"), funnelName: val("funnel"), tags: [...new Set(val("tags").split(",").map(t => t.trim()).filter(Boolean))]
+      utmSource: val("utm-source"), utmCampaign: val("utm-campaign"), funnelName: val("funnel"), tags: [...new Set(val("tags").split(",").map(t => t.trim()).filter(Boolean))],
+      currency: dealValue === null ? "" : codeOf(val("currency")) || crmPrefs().currency,
+      custom: Object.fromEntries(crmPrefs().fields.map(f => [f.id, val("own-" + f.id)]))
     };
   }
 
@@ -1727,9 +2714,24 @@
         <div class="pagehead">
           <div>
             <h1 class="pagetitle">Contacts</h1>
-            <p class="sub">Everyone who messaged, commented or filled in a form, with their funnel and stage. Saved in this browser only.</p>
+            <p class="sub">People from your messages, comments, chats, forms and files</p>
           </div>
-          <button type="button" class="btn" id="crm-add-toggle" aria-controls="crm-add-form" aria-expanded="false">Add contact</button>
+          <div class="crm-head-acts">
+            <button type="button" class="ghost v-quiet" id="crm-guide-btn" aria-controls="crm-sources" aria-expanded="false">Where contacts come from</button>
+            <details class="ad-menu" id="crm-data-tools">
+              <summary class="ghost" aria-label="Import, export and settings" title="Import, export and settings">${DOTS}</summary>
+              <div class="ad-menu-list">
+                <button type="button" id="crm-sync-btn">Bring in everyone I talked to</button>
+                <button type="button" id="crm-import-btn" aria-describedby="crm-import-status">Import a file</button>
+                <button type="button" id="crm-paste-btn">Paste a list</button>
+                <button type="button" id="crm-export-btn" aria-describedby="crm-export-scope">Export all contacts</button>
+                <span class="sr-only" id="crm-export-scope"></span>
+                <button type="button" id="crm-fields-btn">Currency and own fields</button>
+              </div>
+            </details>
+            <input type="file" id="crm-import-file" accept=".csv,.tsv,.txt,.vcf,text/csv,text/vcard,text/x-vcard" class="sr-file" tabindex="-1" aria-label="Import a contacts file">
+            <button type="button" class="btn" id="crm-add-toggle" aria-controls="crm-add-form" aria-expanded="false">Add contact</button>
+          </div>
         </div>
         <form class="workspace-form-band" id="crm-add-form" novalidate hidden>
           <h2>Add contact</h2>
@@ -1744,7 +2746,7 @@
             <div><label class="flabel" for="crm-stage">Pipeline stage</label>
               <select id="crm-stage">${stageOptions("lead")}</select>
             </div>
-            <div><label class="flabel" for="crm-deal-value">Deal value (<span data-currency>${currencyCode()}</span>)</label><input id="crm-deal-value" type="number" min="0" step="0.01" inputmode="decimal" placeholder="1200"></div>
+            <div><label class="flabel" for="crm-deal-value">Deal value</label><div class="crm-money"><input id="crm-deal-value" type="number" min="0" step="0.01" inputmode="decimal" placeholder="1200"><select id="crm-currency" aria-label="Currency"></select></div></div>
             <div><label class="flabel" for="crm-next">Next follow-up</label><input id="crm-next" type="date"></div>
             <div><label class="flabel" for="crm-tags">Tags</label><input id="crm-tags" placeholder="agency, hot-lead"></div>
           </div>
@@ -1754,12 +2756,14 @@
               <div><label class="flabel" for="crm-person">Person or company</label><input id="crm-person" placeholder="Bright Cafe"></div>
               <div><label class="flabel" for="crm-website">Website</label><input id="crm-website" inputmode="url" placeholder="brand.com"></div>
               <div><label class="flabel" for="crm-profile">Profile link</label><input id="crm-profile" inputmode="url" placeholder="instagram.com/brand"></div>
-              <div><label class="flabel" for="crm-owner">Owner</label><input id="crm-owner" placeholder="Who looks after them"></div>
+              <div><label class="flabel" for="crm-owner">Owner</label><input id="crm-owner" list="crm-owner-list" placeholder="Who looks after them"></div>
               <div><label class="flabel" for="crm-utm-source">UTM source</label><input id="crm-utm-source" placeholder="instagram"></div>
               <div><label class="flabel" for="crm-utm-campaign">UTM campaign</label><input id="crm-utm-campaign" list="crm-campaign-list" placeholder="q1-launch"></div>
               <div><label class="flabel" for="crm-funnel">Funnel / site</label><input id="crm-funnel" list="crm-funnel-list" placeholder="Lead Magnet Funnel"></div>
             </div>
+            <div class="mod-form-grid" id="crm-own-fields"></div>
           </details>
+          <datalist id="crm-owner-list"></datalist>
           <datalist id="crm-campaign-list"></datalist>
           <datalist id="crm-funnel-list"></datalist>
           <div class="row mt3">
@@ -1768,68 +2772,107 @@
           </div>
           <p class="hintline mt2" id="crm-add-error" role="alert" hidden></p>
         </form>
-        <details class="crm-data-tools" id="crm-data-tools">
-          <summary class="ghost">Import, export &amp; sync</summary>
-          <div class="row">
-            <button type="button" class="ghost" id="crm-sync-btn">Sync Outreach, Messages &amp; Comments</button>
-            <button type="button" class="ghost" id="crm-import-btn" aria-describedby="crm-import-status">Import CSV</button>
-            <input type="file" id="crm-import-file" accept=".csv,text/csv" class="sr-file" aria-label="Import contacts CSV">
-            <button type="button" class="ghost" id="crm-export-btn" aria-describedby="crm-export-scope">Export all contacts</button>
-            <span class="desc" id="crm-export-scope"></span>
+        <p class="hintline" id="crm-import-status" role="status" hidden></p>
+        <section class="v-sheet" id="crm-sources" aria-labelledby="crm-sources-title" hidden></section>
+        <div class="crm-todo">
+          <div id="crm-due" hidden></div>
+          <div id="crm-twins" hidden></div>
+        </div>
+        <div class="crm-bar">
+          <div class="toolbar" id="crm-toolbar">
+            <input id="crm-search" type="search" placeholder="Search contacts" aria-label="Search contacts">
+            <select id="crm-stage-filter" aria-label="Filter contacts by stage">
+              <option value="">All stages</option>
+              ${stageOptions("")}
+            </select>
+            <details class="ad-menu" id="crm-filter">
+              <summary class="ghost">Filter<span id="crm-filter-n"></span></summary>
+              <div class="ad-menu-list crm-filter-list">
+                <label class="crm-filter-row"><span>Came from</span><select id="crm-source-filter"></select></label>
+                <label class="crm-filter-row"><span>Tag</span><select id="crm-tag-filter"></select></label>
+                <label class="crm-filter-row"><span>Owner</span><select id="crm-owner-filter"></select></label>
+                <label class="crm-filter-row"><span>Funnel</span><select id="crm-funnel-filter" hidden></select></label>
+                <label class="crm-filter-row"><span>Follow-up, lost and clean up</span><select id="crm-more-filter"></select></label>
+              </div>
+            </details>
+            <select id="crm-sort" aria-label="Sort contacts">
+              <option value="">Newest first</option>
+              <option value="updated">Last changed</option>
+              <option value="follow">Next step</option>
+              <option value="deal">Deal value</option>
+              <option value="name">Name</option>
+            </select>
           </div>
-        </details>
-        <p class="hintline mb4" id="crm-import-status" role="status" hidden></p>
-        <div class="crm-note-box" id="crm-due" hidden></div>
-        <div class="crm-note-box" id="crm-twins" hidden></div>
-        <div class="crm-view-toggle mb4" id="crm-view-toggle" role="group" aria-label="Contacts view">
-          <button type="button" id="crm-view-list" data-crm-view="list" aria-pressed="true" class="is-active">List</button>
-          <button type="button" id="crm-view-pipeline" data-crm-view="pipeline" aria-pressed="false">Pipeline</button>
+          <div class="crm-view-toggle" id="crm-view-toggle" role="group" aria-label="Contacts view">
+            <button type="button" id="crm-view-list" data-crm-view="list" aria-pressed="true" class="is-active">${ico("list")}List</button>
+            <button type="button" id="crm-view-pipeline" data-crm-view="pipeline" aria-pressed="false">${ico("board")}Pipeline</button>
+          </div>
         </div>
-        <div class="toolbar" id="crm-toolbar">
-          <input id="crm-search" type="search" placeholder="Search contacts" aria-label="Search contacts">
-          <select id="crm-stage-filter" aria-label="Filter contacts by stage">
-            <option value="">All stages</option>
-            ${stageOptions("")}
-          </select>
-          <select id="crm-more-filter" aria-label="Filter contacts by follow-up, source or tag"></select>
-          <select id="crm-funnel-filter" aria-label="Filter contacts by funnel" hidden></select>
-          <select id="crm-sort" aria-label="Sort contacts">
-            <option value="">Newest first</option>
-            <option value="updated">Last changed</option>
-            <option value="follow">Next follow-up</option>
-            <option value="deal">Deal value</option>
-            <option value="name">Name</option>
-          </select>
+        <div class="crm-chips" id="crm-views" role="group" aria-label="Saved filters" hidden></div>
+        <div class="crm-chips" id="crm-chips" role="group" aria-label="Filters that are on" hidden></div>
+        <div class="crm-line" id="crm-line">
+          <label class="crm-check" id="crm-every-wrap"><input type="checkbox" id="crm-every" aria-label="Pick everyone in this list"></label>
           <span class="resultcount" id="crm-count" role="status"></span>
+          <button type="button" class="plain" id="crm-keep" hidden></button>
+          <div class="crm-bulk" id="crm-bulk" role="group" aria-label="Change the picked contacts" hidden></div>
+          <p id="crm-kpis"></p>
         </div>
-        <div id="crm-pipeline-wrap" class="mb4" hidden>
-          <div class="mod-kpi-strip" id="crm-kpis"></div>
+        <div id="crm-pipeline-wrap" hidden>
           <div id="crm-pipeline-empty" hidden></div>
-          <p class="hintline" id="crm-board-help">Drag a card to another stage. With the keyboard, go to its move handle and press the left or right arrow.</p>
+          <p class="sr-only" id="crm-board-help">Drag a card to another place or stage. With the keyboard, go to its handle and use the arrow keys. Press Enter for the list of stages.</p>
           <div class="crm-kanban" id="crm-kanban" role="region" aria-label="Contact pipeline"></div>
         </div>
         <div class="mod-split" id="crm-workspace">
-          <div class="mod-card" id="crm-list-card">
-            <div class="mod-card-head"><h2>Directory</h2></div>
-            <div class="list" id="crm-list"></div>
+          <div id="crm-list-card">
+            <h2 class="sr-only">All contacts</h2>
+            <div class="list v-rows" id="crm-list"></div>
           </div>
-          <div class="mod-card" id="crm-detail"></div>
+          <section class="v-sheet" id="crm-detail" aria-label="Contact details"></section>
         </div>
       </div>
     `;
 
     $("crm-sync-btn").addEventListener("click", syncFromWorkspace);
-    $("crm-export-btn").addEventListener("click", exportMatchingContacts);
-    $("crm-import-btn").addEventListener("click", () => $("crm-import-file")?.click());
-    const tools = $("crm-data-tools");
-    document.addEventListener("click", e => { if (tools.open && (!tools.contains(e.target) || e.target.closest("button"))) tools.open = false; });
-    tools.addEventListener("keydown", e => { if (e.key === "Escape" && tools.open) { tools.open = false; tools.querySelector("summary").focus(); } });
+    $("crm-export-btn").addEventListener("click", () => exportMatchingContacts());
+    $("crm-import-btn").addEventListener("click", () => useWay("file"));
+    $("crm-paste-btn").addEventListener("click", openPaste);
+    $("crm-fields-btn").addEventListener("click", openFields);
+    $("crm-guide-btn").addEventListener("click", () => { guideOpen = !guideOpen; renderGuide(); });
+    $("crm-sources").addEventListener("click", e => {
+      const go = e.target.closest("[data-crm-way]"), from = e.target.closest("[data-crm-from]");
+      if (go) return useWay(go.dataset.crmWay);
+      if (from) return showWay(from.dataset.crmFrom);
+      if (e.target.closest("#crm-guide-close")) { guideOpen = false; renderGuide(); $("crm-guide-btn").focus(); }
+    });
+    // Menus close after a choice, on Escape and on a click somewhere else.
+    $("crm-data-tools").addEventListener("click", e => { if (e.target.closest("button")) $("crm-data-tools").open = false; });
+    sec.addEventListener("keydown", e => {
+      const menu = e.key === "Escape" && !e.defaultPrevented && (e.target.closest("details.ad-menu[open]") || sec.querySelector("details.ad-menu[open]"));
+      if (menu) { e.preventDefault(); e.stopPropagation(); menu.open = false; menu.querySelector("summary").focus(); }
+    });
+    document.addEventListener("pointerdown", e => { for (const menu of sec.querySelectorAll("details.ad-menu[open]")) if (!menu.contains(e.target)) menu.open = false; });
+    sec.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || e.defaultPrevented || activeView !== "pipeline" || !detailOpen) return;
+      e.preventDefault();
+      $("crm-back").click();
+    });
+    $("crm-chips").addEventListener("click", e => {
+      const b = e.target.closest("[data-crm-unfilter]");
+      if (!b) return;
+      if (!b.dataset.crmUnfilter) return clearFilters();
+      $(b.dataset.crmUnfilter).value = "";
+      refilter();
+      ($("crm-chips").querySelector("button") || $("crm-search")).focus();
+    });
+    $("crm-views").addEventListener("click", e => { const b = e.target.closest("[data-crm-saved]"); if (b) showView(b.dataset.crmSaved); });
+    $("crm-keep").addEventListener("click", keepView);
     $("crm-import-file").addEventListener("change", e => {
       const file = e.target.files?.[0];
       e.target.value = "";
       if (!file) return;
-      if (file.size > MAX_CSV_BYTES) {
-        const msg = "This CSV is over the 5 MB limit. Split it into smaller files and import each one.";
+      const card = /\.vcf$/i.test(file.name) || /vcard/i.test(file.type);
+      if (file.size > MAX_CSV_BYTES * (card ? 6 : 1)) {
+        const msg = card ? "This phone file is over the 30 MB limit. Export it again without photos." : "This CSV is over the 5 MB limit. Split it into smaller files and import each one.";
         setImportStatus(msg);
         notify(msg);
         return;
@@ -1841,7 +2884,14 @@
         return;
       }
       const reader = new FileReader();
-      reader.addEventListener("load", () => previewImport(String(reader.result || ""), beforeRead, file.name));
+      reader.addEventListener("load", () => {
+        const text = String(reader.result || "");
+        if (!card && !/^\uFEFF?\s*BEGIN:VCARD/i.test(text)) return previewImport(text, beforeRead, file.name);
+        const people = vcardPeople(text);
+        if (!people.length) { setImportStatus("No contacts were found in this phone file"); return notify("No contacts were found in this phone file"); }
+        setImportStatus("");
+        openPicker({ title: "Import from a phone file", intro: count(people.length, "person", "people") + " in " + file.name + ". Pick who you want here.", people });
+      });
       reader.addEventListener("error", () => {
         const msg = "Couldn't read that CSV file";
         setImportStatus(msg);
@@ -1865,15 +2915,17 @@
     // A new search starts from the first match again.
     const refilter = () => { detailOpen = false; listLimit = 200; render(); };
     $("crm-search").addEventListener("input", refilter);
-    for (const id of ["crm-stage-filter", "crm-funnel-filter", "crm-more-filter", "crm-sort"]) $(id).addEventListener("change", refilter);
+    for (const id of ["crm-stage-filter", ...FILTERS, "crm-sort"]) $(id).addEventListener("change", refilter);
     // Coming back to Contacts later starts at the list, not at the last person.
     new MutationObserver(() => { if (!sec.classList.contains("active") && detailOpen) { detailOpen = false; syncDetail(); } }).observe(sec, { attributes: true, attributeFilter: ["class"] });
 
     const toggleAddForm = (open, focus = true) => {
       $("crm-add-form").hidden = !open;
       $("crm-add-toggle").setAttribute("aria-expanded", String(open));
+      if (open) paintOwnFields();
       if (focus) $(open ? "crm-name" : "crm-add-toggle").focus();
     };
+    toggleAdd = toggleAddForm;
     $("crm-add-toggle").addEventListener("click", () => toggleAddForm($("crm-add-form").hidden));
     $("crm-add-cancel").addEventListener("click", () => toggleAddForm(false));
     $("crm-add-form").addEventListener("keydown", e => {
@@ -1915,9 +2967,7 @@
 
     $("crm-due").addEventListener("click", e => {
       if (!e.target.closest("#crm-show-due")) return;
-      $("crm-search").value = "";
-      $("crm-stage-filter").value = "";
-      $("crm-funnel-filter").value = "";
+      clearFilters(false);
       $("crm-more-filter").value = "due";
       $("crm-sort").value = "follow";
       setView("list");
@@ -1927,7 +2977,7 @@
 
     $("crm-twins").addEventListener("click", e => {
       if (!e.target.closest("#crm-show-twins")) return;
-      for (const id of ["crm-search", "crm-stage-filter", "crm-funnel-filter"]) $(id).value = "";
+      clearFilters(false);
       $("crm-more-filter").value = "twins";
       $("crm-sort").value = "name";
       setView("list");
@@ -1938,7 +2988,7 @@
     $("crm-list").addEventListener("click", e => {
       if (e.target.closest("#crm-clear-filters")) return clearFilters();
       if (e.target.closest("#crm-empty-add")) return toggleAddForm(true);
-      if (e.target.closest("#crm-empty-import")) return $("crm-import-file").click();
+      if (e.target.closest("#crm-empty-import")) return useWay("file");
       if (e.target.closest("#crm-empty-sync")) return syncFromWorkspace();
       if (e.target.closest("#crm-more-rows")) {
         const from = listLimit;
@@ -1950,149 +3000,165 @@
       const btn = e.target.closest("[data-crm-select]");
       if (btn) openContact(btn.dataset.crmSelect, { revealFromOutside: false });
     });
-    $("crm-list").addEventListener("change", e => {
-      const sel = e.target.closest("[data-crm-move]");
-      if (sel) void askMove(sel.dataset.crmMove, sel.value, "Directory");
+    // Ticking a row with Shift held ticks everyone in between.
+    $("crm-list").addEventListener("click", e => {
+      const box = e.target.closest("[data-crm-pick]");
+      if (!box) return;
+      const ids = [...$("crm-list").querySelectorAll("[data-crm-pick]")].map(x => x.dataset.crmPick), at = ids.indexOf(box.dataset.crmPick), from = e.shiftKey ? ids.indexOf(lastPick) : -1;
+      for (const id of from < 0 ? [ids[at]] : ids.slice(Math.min(at, from), Math.max(at, from) + 1)) if (box.checked) picked.add(id); else picked.delete(id);
+      lastPick = ids[at];
+      paintPicked();
     });
+    $("crm-every").addEventListener("change", e => {
+      const rows = matchingContacts();
+      picked.clear();
+      if (e.target.checked) rows.forEach(c => picked.add(c.id));
+      paintPicked();
+    });
+    $("crm-bulk").addEventListener("change", e => {
+      if (e.target.id === "crm-bulk-stage" && e.target.value) void bulk("stage", e.target.value);
+    });
+    $("crm-bulk").addEventListener("click", e => { const b = e.target.closest("[data-crm-bulk]"); if (b) { b.closest("details")?.removeAttribute("open"); void bulk(b.dataset.crmBulk); } });
 
     $("crm-pipeline-empty").addEventListener("click", e => {
       if (e.target.closest("#crm-clear-filters-board")) clearFilters();
     });
 
     const kanban = $("crm-kanban");
+    let dropped = false;
     kanban.addEventListener("click", e => {
-      const stepBtn = e.target.closest("[data-crm-step]");
-      if (stepBtn) {
-        const [id, delta] = stepBtn.dataset.crmStep.split(":");
-        const next = stepStage(get(id), Number(delta));
-        if (next) moveStage(id, next.id, "Pipeline board");
-        return;
-      }
-      const selBtn = e.target.closest("[data-crm-select]");
-      if (selBtn) {
-        openContact(selBtn.dataset.crmSelect, { revealFromOutside: false });
-        return;
-      }
-      if (e.target.closest("select, button, input, textarea")) return;
-      const card = e.target.closest("[data-crm-card]");
-      if (card) {
-        openContact(card.dataset.crmCard, { revealFromOutside: false });
-      }
-    });
-
-    kanban.addEventListener("change", e => {
-      const sel = e.target.closest("[data-crm-move]");
-      if (sel) void askMove(sel.dataset.crmMove, sel.value, "Pipeline board");
-    });
-
-    kanban.addEventListener("dragstart", e => {
-      if (e.target.closest("select, button, input, textarea")) {
-        e.preventDefault();
-        return;
-      }
-      const card = e.target.closest("[data-crm-card]");
-      if (!card) return;
-      dragContactId = card.dataset.crmCard || "";
-      card.classList.add("is-dragging");
-      if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", dragContactId);
-      }
-    });
-
-    const markColumn = col => kanban.querySelectorAll("[data-crm-col]").forEach(el => el.classList.toggle("is-dragover", el === col));
-    kanban.addEventListener("dragover", e => {
-      const col = e.target.closest("[data-crm-col]");
-      if (!col) return;
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-      markColumn(col);
-    });
-
-    kanban.addEventListener("dragleave", e => {
-      const col = e.target.closest("[data-crm-col]");
-      if (col && !col.contains(e.relatedTarget)) col.classList.remove("is-dragover");
-    });
-
-    kanban.addEventListener("drop", e => {
-      const col = e.target.closest("[data-crm-col]");
-      markColumn(null);
-      if (!col) return;
-      e.preventDefault();
-      const id = dragContactId || e.dataTransfer?.getData("text/plain") || "";
-      dragContactId = "";
-      if (id && col.dataset.crmCol) void askMove(id, col.dataset.crmCol, "Pipeline board");
-    });
-
-    kanban.addEventListener("dragend", () => {
-      dragContactId = "";
-      markColumn(null);
-      kanban.querySelectorAll(".is-dragging").forEach(el => el.classList.remove("is-dragging"));
-    });
-
-    // The handle works with a finger, a pen and the arrow keys, where the browser's own drag does not.
-    kanban.addEventListener("keydown", e => {
+      if (dropped) return;
+      const all = e.target.closest("[data-crm-see]");
+      if (all) { $("crm-stage-filter").value = all.dataset.crmSee; setView("list"); refilter(); return $("crm-list").querySelector("[data-crm-select]")?.focus(); }
       const grip = e.target.closest("[data-crm-grip]");
-      if (!grip || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-      e.preventDefault();
-      const c = get(grip.dataset.crmGrip), idx = STAGES.findIndex(s => s.id === c?.stage), next = STAGES[idx + (e.key === "ArrowRight" ? 1 : -1)];
-      if (c && next) void askMove(c.id, next.id, "Pipeline board").then(() => kanban.querySelector(`[data-crm-grip="${CSS.escape(c.id)}"]`)?.closest("[data-crm-card]").scrollIntoView({ block: "nearest", inline: "nearest" }));
+      if (grip) return openCardMenu(grip);
+      const card = e.target.closest("[data-crm-card]");
+      if (card) openContact(card.dataset.crmCard, { revealFromOutside: false });
     });
+
+    // The board moves like the posts on Today: the card is lifted, the others make room, and an empty place shows where it lands.
     kanban.addEventListener("pointerdown", e => {
-      const grip = e.target.closest("[data-crm-grip]");
-      if (!grip || e.button) return;
-      const card = grip.closest("[data-crm-card]"), id = grip.dataset.crmGrip, x0 = e.clientX, y0 = e.clientY, box = card.getBoundingClientRect();
-      let ghost = null, col = null, x = x0, y = y0, frame = 0;
-      // Otherwise the browser starts its own drag of the card and this one is cut off.
-      card.draggable = false;
-      grip.setPointerCapture(e.pointerId);
-      const place = () => {
-        ghost.style.setProperty("transform", `translate(${Math.round(box.left + x - x0)}px,${Math.round(box.top + y - y0)}px)`);
-        col = document.elementFromPoint(x, y)?.closest("[data-crm-col]") || null;
-        markColumn(col);
+      const card = e.target.closest("[data-crm-card]"), grip = e.target.closest("[data-crm-grip]");
+      if (!card || e.button > 0 || (e.pointerType === "touch" ? !grip : e.target.closest("select, input, textarea, a"))) return;
+      const id = card.dataset.crmCard, x0 = e.clientX, y0 = e.clientY, sortBy = SORTS[$("crm-sort").value], gap = 8;
+      let x = x0, y = y0, lifted = false, cols, mine, room, spot = null, slot, copy, stopEdge, frame = 0, end = 0;
+      const landing = (col, k) => k ? col.cards[k - 1].base + col.cards[k - 1].h + gap : col.first;
+      const lift = () => {
+        lifted = true;
+        closeCardMenu();
+        try { kanban.setPointerCapture(e.pointerId); } catch {}
+        const view = kanban.getBoundingClientRect(), box = card.getBoundingClientRect(), left = kanban.scrollLeft - view.left;
+        mine = { left: box.left + left, top: box.top - view.top, w: box.width, h: box.height, x: x0 - box.left, y: y0 - box.top };
+        room = mine.h + gap;
+        end = kanban.scrollWidth - kanban.clientWidth;
+        // "base" is where each card stands once this one is taken out.
+        cols = [...kanban.querySelectorAll("[data-crm-col]")].map(el => {
+          const holder = el.querySelector(".crm-cards").getBoundingClientRect(), all = [...el.querySelectorAll("[data-crm-card]")], at = all.indexOf(card);
+          const edge = el.getBoundingClientRect();
+          return { el, y0: edge.top - view.top, y1: edge.bottom - view.top, mid: holder.left + left + holder.width / 2, left: holder.left + left, w: holder.width, first: holder.top - view.top,
+            cards: all.filter(k => k !== card).map(k => { const q = k.getBoundingClientRect(), top = q.top - view.top; return { el: k, top, h: q.height, base: at >= 0 && all.indexOf(k) > at ? top - room : top }; }) };
+        });
+        kanban.style.setProperty("min-block-size", view.height + room + "px");
+        slot = document.createElement("div");
+        slot.className = "drop-slot";
+        slot.setAttribute("aria-hidden", "true");
+        slot.style.setProperty("height", mine.h + "px");
+        kanban.appendChild(slot);
+        copy = card.cloneNode(true);
+        copy.removeAttribute("data-crm-card");
+        copy.classList.add("crm-lift");
+        copy.setAttribute("aria-hidden", "true");
+        copy.inert = true;
+        copy.style.setProperty("inline-size", mine.w + "px");
+        $("crm-mounted").appendChild(copy);
+        card.classList.add("is-dragging");
+        kanban.classList.add("is-moving");
+        for (const col of cols) for (const r of col.cards) r.el.classList.add("drag-shift");
+        if (e.pointerType === "touch" && navigator.vibrate) try { navigator.vibrate(8); } catch {}
+        stopEdge = typeof edgeScroll === "function" ? edgeScroll(() => y, place) : () => {};
+        // Near a side edge the board scrolls on its own, so the last stages can be reached on a phone.
+        const slide = () => {
+          const r = kanban.getBoundingClientRect(), was = kanban.scrollLeft, step = x > Math.min(r.right, innerWidth) - 44 ? 8 : x < Math.max(r.left, 0) + 44 ? -8 : 0;
+          if (step) { kanban.scrollLeft = Math.min(end, Math.max(0, was + step)); if (kanban.scrollLeft !== was) place(); }
+          frame = requestAnimationFrame(slide);
+        };
+        frame = requestAnimationFrame(slide);
       };
-      // Near an edge the board scrolls on its own, so the last stages can be reached on a phone.
-      const scroll = () => {
-        const r = kanban.getBoundingClientRect(), step = x > Math.min(r.right, innerWidth) - 44 ? 6 : x < Math.max(r.left, 0) + 44 ? -6 : 0;
-        if (step) { kanban.scrollLeft += step; place(); }
-        frame = requestAnimationFrame(scroll);
+      const place = () => {
+        const view = kanban.getBoundingClientRect(), left = x - mine.x - view.left + kanban.scrollLeft, top = y - mine.y - view.top, mid = left + mine.w / 2;
+        copy.style.setProperty("transform", `translate(${x - mine.x}px,${y - mine.y}px)`);
+        card.style.setProperty("transform", `translate(${left - mine.left}px,${top - mine.top}px)`);
+        // Lost and Opted out stand under each other, so between those two the height decides.
+        const cy = top + mine.h / 2, far = c => Math.abs(c.mid - mid) * 100 + Math.max(0, c.y0 - cy, cy - c.y1);
+        const col = cols.reduce((a, b) => far(b) < far(a) ? b : a), same = spot?.col === col, off = i => Math.abs(landing(col, i) - top);
+        let k = same ? spot.k : 0;
+        if (sortBy) { const me = { ...get(id), stage: col.el.dataset.crmCol }, next = col.cards.findIndex(r => { const c = get(r.el.dataset.crmCard); return c && sortBy(c, me) > 0; }); k = next < 0 ? col.cards.length : next; }
+        else for (let i = 0; i <= col.cards.length; i++) if (off(i) < off(k) - (same ? 4 : 0)) k = i;
+        if (same && k === spot.k) return;
+        const from = spot;
+        spot = { col, k };
+        slot.style.setProperty("width", col.w + "px");
+        slot.style.setProperty("transform", `translate(${col.left}px,${landing(col, k)}px)`);
+        if (!from) { void slot.offsetHeight; slot.classList.add("on"); }
+        for (const q of cols) {
+          q.el.classList.toggle("is-dragover", q === col);
+          q.cards.forEach((r, i) => { const shift = r.base - r.top + (q === col && i >= k ? room : 0); r.el.style.setProperty("transform", shift ? `translateY(${shift}px)` : ""); });
+        }
       };
       const move = ev => {
+        if (ev.pointerId !== e.pointerId) return;
         x = ev.clientX; y = ev.clientY;
-        if (!ghost) {
-          if (Math.hypot(x - x0, y - y0) < 6) return;
-          ghost = document.createElement("div");
-          ghost.className = "crm-ghost";
-          ghost.textContent = get(id)?.name || "";
-          ghost.setAttribute("aria-hidden", "true");
-          ghost.style.setProperty("inline-size", box.width + "px");
-          document.body.appendChild(ghost);
-          card.classList.add("is-dragging");
-          kanban.classList.add("is-moving");
-          frame = requestAnimationFrame(scroll);
-        }
+        if (!lifted) { if (Math.hypot(x - x0, y - y0) < 4) return; lift(); }
         place();
       };
-      const stop = drop => {
-        grip.removeEventListener("pointermove", move);
-        grip.removeEventListener("pointerup", up);
-        grip.removeEventListener("pointercancel", cancel);
+      const finish = drop => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", cancel);
         document.removeEventListener("keydown", esc, true);
+        if (!lifted) return;
+        stopEdge();
         cancelAnimationFrame(frame);
-        const target = drop && ghost && col ? col.dataset.crmCol : "";
-        ghost?.remove();
-        card.draggable = true;
-        card.classList.remove("is-dragging");
+        dropped = true;
+        setTimeout(() => { dropped = false; }, 0);
+        slot.remove();
+        copy.remove();
         kanban.classList.remove("is-moving");
-        markColumn(null);
-        if (target) void askMove(id, target, "Pipeline board");
+        kanban.style.removeProperty("min-block-size");
+        card.classList.remove("is-dragging");
+        card.style.removeProperty("transform");
+        for (const col of cols) { col.el.classList.remove("is-dragover"); for (const r of col.cards) { r.el.classList.remove("drag-shift"); r.el.style.removeProperty("transform"); } }
+        if (!drop || !spot) return;
+        const at = i => spot.col.cards[i]?.el.dataset.crmCard;
+        void placeCard(id, spot.col.el.dataset.crmCol, { prev: at(spot.k - 1), next: at(spot.k) });
       };
-      const up = () => stop(true), cancel = () => stop(false);
-      const esc = ev => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); stop(false); } };
-      grip.addEventListener("pointermove", move);
-      grip.addEventListener("pointerup", up);
-      grip.addEventListener("pointercancel", cancel);
+      const up = ev => { if (ev.pointerId === e.pointerId) finish(true); }, cancel = ev => { if (ev.pointerId === e.pointerId) finish(false); };
+      const esc = ev => { if (ev.key === "Escape" && lifted) { ev.preventDefault(); ev.stopPropagation(); finish(false); } };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", cancel);
       document.addEventListener("keydown", esc, true);
+    });
+    kanban.addEventListener("dragstart", e => e.preventDefault());
+    kanban.addEventListener("scroll", boardEdge, { passive: true });
+    window.addEventListener("resize", boardEdge);
+
+    kanban.addEventListener("keydown", e => {
+      const grip = e.target.closest("[data-crm-grip]");
+      if (!grip || !/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
+      e.preventDefault();
+      const c = get(grip.dataset.crmGrip);
+      if (!c) return;
+      const show = () => kanban.querySelector(`[data-crm-grip="${CSS.escape(c.id)}"]`)?.closest("[data-crm-card]").scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        const next = STAGES[STAGES.findIndex(s => s.id === c.stage) + (e.key === "ArrowRight" ? 1 : -1)];
+        if (next) void askMove(c.id, next.id, "Pipeline board").then(show);
+        return;
+      }
+      const ids = [...grip.closest("[data-crm-col]").querySelectorAll("[data-crm-card]")].map(el => el.dataset.crmCard), at = ids.indexOf(c.id), to = at + (e.key === "ArrowUp" ? -1 : 1);
+      if (to < 0 || to >= ids.length) return;
+      ids.splice(at, 1);
+      void placeCard(c.id, c.stage, { prev: ids[to - 1], next: ids[to] }).then(show);
     });
 
     const detail = $("crm-detail");
@@ -2100,8 +3166,9 @@
       if (e.target.closest("#crm-back")) {
         detailOpen = false;
         syncDetail();
+        if (activeView === "pipeline") $("crm-kanban").querySelector(".is-selected")?.classList.remove("is-selected");
         const container = $(activeView === "pipeline" ? "crm-kanban" : "crm-list");
-        const target = container.querySelector('[data-crm-select][aria-pressed="true"]') || $("crm-search");
+        const target = container.querySelector(`[data-crm-select="${CSS.escape(selectedId || "")}"]`) || $("crm-search");
         target.focus({ preventScroll: true });
         target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
         return;
@@ -2125,14 +3192,38 @@
         openSection(kind === "comment" ? "comments" : "inbox");
         openInboxChat(x.id, kind);
       } else if (thread) {
-        openSection("whatsapp");
-        setTimeout(() => { if (window.OmniWhatsAppInbox?.openThread?.(thread.dataset.crmThread) === false) notify("Choose this chat in the WhatsApp list"); }, 0);
+        void openThreadWith(thread.dataset.crmThread);
       } else if (brand) {
         if (typeof focusOutreachRecord === "function") focusOutreachRecord(brand.dataset.crmBrand, brand.dataset.brand);
       } else if (at("[data-crm-kind]")) {
         // The link opens by itself. The note box is ready for what was said.
         const kind = $("crm-note-kind");
         if (kind) kind.value = at("[data-crm-kind]").dataset.crmKind;
+      } else if (at("[data-crm-write]")) {
+        openMessage(c.id, at("[data-crm-write]").dataset.crmWrite);
+      } else if (at("[data-crm-edit]")) {
+        $("crm-details-box").open = true;
+        const el = $(at("[data-crm-edit]").dataset.crmEdit);
+        el?.focus({ preventScroll: true });
+        el?.scrollIntoView({ block: "center" });
+      } else if (at("[data-crm-step-edit]")) {
+        editingStep = at("[data-crm-step-edit]").dataset.crmStepEdit;
+        dropDraft(c.id, ["crm-follow-date", "crm-follow-note"]);
+        render();
+        $("crm-follow-note")?.focus();
+      } else if (at("#crm-step-cancel")) {
+        editingStep = "";
+        dropDraft(c.id, ["crm-follow-date", "crm-follow-note"]);
+        render();
+        $("crm-follow-note")?.focus();
+      } else if (at("[data-crm-step-done]") || at("[data-crm-step-del]")) {
+        const b = at("[data-crm-step-done]") || at("[data-crm-step-del]"), done = Boolean(b.dataset.crmStepDone), id = b.dataset.crmStepDone || b.dataset.crmStepDel;
+        change(c.id, x => {
+          const t = list(x.tasks).find(s => s.id === id);
+          x.tasks = list(x.tasks).filter(s => s !== t);
+          if (done && t) addEvent(x, "Follow-up", "Done: " + t.text);
+        }, done ? "Step done" : "Step removed");
+        $("crm-follow-note")?.focus();
       } else if (at("#crm-allow") || at("#crm-toggle-optout")) {
         void (c.optedOut ? askMove(c.id, lastStage(c), "Pipeline") : askMove(c.id, "opted_out", "Pipeline"));
       } else if (at("[data-crm-in]")) {
@@ -2144,12 +3235,14 @@
       } else if (at("#crm-follow-done") || at("#crm-follow-clear")) {
         const done = Boolean(at("#crm-follow-done"));
         dropDraft(c.id, ["crm-follow-date", "crm-follow-note"]);
+        editingStep = "";
         change(c.id, x => {
           if (done) addEvent(x, "Follow-up", "Followed up" + (x.followUpNote ? ": " + x.followUpNote : ""));
           x.followUpDone = done;
           if (!done) { x.followUpAt = ""; x.followUpNote = ""; }
-        }, done ? "Follow-up done" : "Reminder removed");
-        ($("crm-follow-date") || $("crm-detail-title"))?.focus();
+          nextStep(x);
+        }, x => (done ? "Follow-up done" : "Reminder removed") + (followDay(x) ? ". Next one " + nearDay(followDay(x)) : ""));
+        ($("crm-follow-note") || $("crm-detail-title"))?.focus();
       } else if (at("[data-crm-note-del]")) {
         const [when, i] = at("[data-crm-note-del]").dataset.crmNoteDel.split("|");
         change(c.id, x => { const n = Number(i); if (x.timeline[n]?.at === when) x.timeline.splice(n, 1); }, "Note deleted");
@@ -2184,7 +3277,7 @@
 
     detail.addEventListener("input", e => {
       const el = e.target;
-      if (!el.id || !el.matches("input, textarea, select") || el.id === "crm-detail-stage" || !selectedId) return;
+      if (!el.id || !el.matches("input, textarea, select") || /^crm-(detail-stage|lost-why)$/.test(el.id) || !selectedId) return;
       const own = drafts.get(selectedId) || {};
       own[el.id] = el.value;
       drafts.set(selectedId, own);
@@ -2194,6 +3287,7 @@
     detail.addEventListener("change", e => {
       const c = get(selectedId);
       if (c && e.target.id === "crm-detail-stage") void askMove(c.id, e.target.value, "Pipeline");
+      else if (c && e.target.id === "crm-lost-why") sayWhyLost(c.id, e.target.value);
     });
 
     detail.addEventListener("submit", e => {
@@ -2205,9 +3299,12 @@
         const next = readContactForm("crm-detail-", notify);
         if (!next) return;
         const names = { name: "name", dealValue: "deal value", email: "email", phone: "phone", handle: "handle", channel: "channel", person: "person", website: "website", profileUrl: "profile link", owner: "owner" };
-        const changes = Object.keys(names).filter(k => c[k] !== next[k]).map(k => k === "dealValue" ? "deal value " + formatUsd(next[k], next[k] !== null && !Number.isInteger(next[k])) : k === "name" ? "name, was " + c.name : names[k]);
+        const changes = Object.keys(names).filter(k => c[k] !== next[k]).map(k => k === "dealValue" ? "deal value " + (dealText(next) || "removed") : k === "name" ? "name, was " + c.name : names[k]);
         if (c.utmSource !== next.utmSource || c.utmCampaign !== next.utmCampaign || c.funnelName !== next.funnelName) changes.push("attribution");
         if (list(c.tags).join() !== next.tags.join()) changes.push("tags");
+        if (c.dealValue === next.dealValue && valued(c) && currencyOf(c) !== currencyOf(next)) changes.push("currency, now " + next.currency);
+        for (const f of crmPrefs().fields) if (String(customOf(c)[f.id] ?? "") !== next.custom[f.id]) changes.push(f.label);
+        next.custom = { ...customOf(c), ...next.custom };
         const mine = drafts.get(c.id);
         dropDraft(c.id, Object.keys(mine || {}).filter(k => k.startsWith("crm-detail-")));
         if (!changes.length) { render(); return notify("Nothing to save. The details are the same"); }
@@ -2232,10 +3329,20 @@
   function saveFollowUp() {
     const c = get(selectedId), date = $("crm-follow-date")?.value || "", note = ($("crm-follow-note")?.value || "").trim();
     if (!c) return;
-    if (!isDay(date)) { $("crm-follow-date")?.focus(); return notify("Choose a day for the follow-up"); }
-    if (date < today()) { $("crm-follow-date")?.focus(); return notify("Choose today or a later day"); }
+    if (!date && !note) { $("crm-follow-note")?.focus(); return notify("Write what to do, or choose a day for the follow-up"); }
+    if (date && (!isDay(date) || date < today())) { $("crm-follow-date")?.focus(); return notify("Choose today or a later day"); }
+    const edit = editingStep;
+    editingStep = "";
     dropDraft(c.id, ["crm-follow-date", "crm-follow-note"]);
-    change(c.id, x => { if (followDay(x) !== date) x.followUpAt = date; x.followUpNote = note; x.followUpDone = false; }, "Reminder set for " + dayText(date));
+    change(c.id, x => {
+      const was = edit === "follow" && followDay(x) === date ? x.followUpAt : "";
+      if (edit === "follow") { x.followUpAt = ""; x.followUpNote = ""; }
+      else if (edit) x.tasks = list(x.tasks).filter(t => t.id !== edit);
+      addStep(x, note, date);
+      nextStep(x);
+      if (was && x.followUpAt === date) x.followUpAt = was;
+    }, date ? "Reminder set for " + dayText(date) : "Step saved");
+    $("crm-follow-note")?.focus();
   }
 
   function dropDraft(id, keys) {
@@ -2275,74 +3382,72 @@
     } catch { /* Nothing to bring back. */ }
   }
 
-  // Back and Next walk the four sales stages only. Opting out is a separate, deliberate choice.
-  function stepStage(c, delta) {
-    const i = PIPELINE.findIndex(s => s.id === c?.stage);
-    return i < 0 ? null : PIPELINE[i + delta] || null;
-  }
-
-  // On a phone the person takes the whole page, and Back returns to the list.
+  // In the list the person stands beside it. On the board they open over its right side. On a phone they take the whole page.
   function syncDetail() {
-    $("crm-mounted")?.classList.toggle("is-detail", detailOpen && contacts.length > 0);
+    const host = $("crm-mounted"), open = detailOpen && contacts.length > 0;
+    if (!host) return;
+    host.classList.toggle("is-detail", open);
+    host.classList.toggle("is-board", activeView === "pipeline");
+    $("crm-detail").hidden = !contacts.length || (activeView === "pipeline" && !open);
   }
 
+  // The one thing to know about the next step: late, today or the day it is planned for.
   function followBadge(c) {
     const day = followDay(c);
     if (!day || c.optedOut) return "";
-    return followUpDue(c) ? `<span class="mod-badge warn">Follow up${day < today() ? ", was " + escH(dayText(day)) : " today"}</span>` : `<span>Follow up ${escH(dayText(day))}</span>`;
+    return followUpDue(c) ? `<span class="crm-late">Follow up ${day < today() ? "was due " + escH(shortDay(day)) : "today"}</span>` : `<span>Follow up ${escH(nearDay(day))}</span>`;
   }
 
+  const GRIP = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg>';
+
   function renderKanban(filtered, total, useCents) {
-    const emptyBox = $("crm-pipeline-empty");
+    const emptyBox = $("crm-pipeline-empty"), none = total > 0 && !filtered.length;
     if (emptyBox) {
-      if (total > 0 && !filtered.length) {
-        emptyBox.hidden = false;
-        emptyBox.innerHTML = '<div class="empty mb4"><b>No matching contacts.</b> Try a different search or filter.<div class="emptyact"><button type="button" class="ghost small" id="crm-clear-filters-board">Clear filters</button></div></div>';
-      } else {
-        emptyBox.hidden = true;
-        emptyBox.innerHTML = "";
-      }
+      emptyBox.hidden = !none;
+      emptyBox.innerHTML = none ? '<div class="empty"><b>No matching contacts.</b> Try a different search or filter.<div class="emptyact"><button type="button" class="ghost" id="crm-clear-filters-board">Clear filters</button></div></div>' : "";
     }
 
     const kanban = $("crm-kanban");
     if (!kanban) return;
-    const left = kanban.scrollLeft;
-    kanban.innerHTML = STAGES.map(st => {
-      const colItems = filtered.filter(c => c.stage === st.id);
-      const valued = colItems.filter(c => c.dealValue !== null && Number.isFinite(c.dealValue));
-      const colSum = valued.reduce((acc, c) => acc + c.dealValue, 0);
-      const colTotalText = colItems.length + (valued.length ? " · " + formatUsd(colSum, useCents) : "");
-
+    closeCardMenu();
+    kanban.hidden = none;
+    const left = kanban.scrollLeft, sorted = Boolean($("crm-sort").value);
+    const column = (st, most = 100) => {
+      const colItems = filtered.filter(c => c.stage === st.id), sum = sumText(colItems.filter(valued), useCents);
+      if (!sorted) colItems.sort(byBoard);
       return `
         <section class="crm-col" data-crm-col="${st.id}" aria-label="${escH(st.colLabel)} column">
           <div class="crm-col-head">
             <h3>${escH(st.colLabel)}</h3>
-            <span class="crm-col-total">${escH(colTotalText)}</span>
+            <span class="crm-col-n">${colItems.length}</span>
+            <span class="crm-col-total">${escH(sum)}</span>
           </div>
-          ${colItems.length ? colItems.slice(0, 100).map(c => {
-            const isSel = c.id === selectedId, id = escH(c.id);
-            const identity = [c.handle, c.phone, c.email].filter(Boolean).slice(0, 2).join(" · ") || c.channel;
-            const step = (delta, label) => { const to = stepStage(c, delta); return `<button type="button" class="ghost small" data-fkey="crm-step${delta}-${id}" data-crm-step="${id}:${delta}" aria-label="${label}: ${to ? "move " + escH(c.name) + " to " + escH(to.label) : "no " + (delta < 0 ? "earlier" : "later") + " stage"}"${to ? "" : " disabled"}>${label}</button>`; };
+          ${st.id === "lost" && colItems.length ? `<p class="crm-col-why">${escH(lostLine(colItems))}</p>` : ""}
+          <div class="crm-cards">${colItems.length ? colItems.slice(0, most).map(c => {
+            const isSel = detailOpen && c.id === selectedId, id = escH(c.id), foot = [valued(c) ? `<b class="crm-deal-value">${escH(dealText(c, useCents))}</b>` : "", followBadge(c) || (c.lostReason ? `<span>${escH(lostText(c.lostReason))}</span>` : "")].filter(Boolean).join("");
             return `
-              <article class="crm-deal-card${isSel ? " is-selected" : ""}" draggable="true" data-crm-card="${id}" data-crm-stage="${escH(c.stage)}">
-                <div class="crm-card-top">
-                  <div class="meta"><b>${escH(c.name)}</b>${c.dealValue === null ? "" : `<span class="crm-deal-value">${escH(formatUsd(c.dealValue, useCents))}</span>`}</div>
-                  <button type="button" class="crm-grip" data-crm-grip="${id}" data-fkey="crm-grip-${id}" aria-describedby="crm-board-help" aria-label="Move ${escH(c.name)}, now in ${escH(st.label)}" title="Drag to another stage"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg></button>
+              <article class="crm-deal-card${isSel ? " is-selected" : ""}" data-crm-card="${id}" data-crm-stage="${escH(c.stage)}">
+                <div class="crm-card-top">${face(c.name, c.channel, "s")}
+                  <button type="button" class="crm-open" data-crm-select="${id}" data-fkey="crm-open-${id}" aria-pressed="${isSel}">${escH(c.name)}</button>
+                  <button type="button" class="crm-grip" data-crm-grip="${id}" data-fkey="crm-grip-${id}" aria-haspopup="menu" aria-expanded="false" aria-describedby="crm-board-help" aria-label="Move ${escH(c.name)}, now in ${escH(st.label)}" title="Drag, or press for the stages">${GRIP}</button>
                 </div>
-                <div class="desc">${escH(identity)}</div>
-                <div class="crm-utm-row">${renderAttributionBadges(c)}${followBadge(c)}</div>
-                <select data-crm-move="${id}" data-fkey="crm-stage-${id}" aria-label="Pipeline stage for ${escH(c.name)}">${stageOptions(c.stage)}</select>
-                <div class="row">
-                  ${c.optedOut ? "" : step(-1, "Back") + step(1, "Next")}
-                  <button type="button" class="plain" data-crm-select="${id}" data-fkey="crm-open-${id}" aria-pressed="${isSel}">${isSel ? "Viewing" : "Details"}</button>
-                </div>
+                ${foot ? `<div class="crm-card-foot">${foot}</div>` : ""}
               </article>
             `;
-          }).join("") + (colItems.length > 100 ? `<p class="hintline">And ${colItems.length - 100} more. Search or use the list to see them.</p>` : "") : `<p class="hintline">No contacts</p>`}
+          }).join("") + (colItems.length > most ? `<button type="button" class="plain" data-crm-see="${st.id}">Show all ${colItems.length} in the list</button>` : "") : '<p class="crm-col-none">No contacts</p>'}</div>
         </section>
       `;
-    }).join("");
+    };
+    kanban.innerHTML = STAGES.slice(0, -2).map(st => column(st)).join("") + `<div class="crm-col-ends">${STAGES.slice(-2).map(st => column(st, 5)).join("")}</div>`;
     kanban.scrollLeft = left;
+    boardEdge();
+  }
+
+  // The side that still has stages fades out, so it is clear that the board scrolls.
+  function boardEdge() {
+    const el = $("crm-kanban"), room = el ? el.scrollWidth - el.clientWidth : 0;
+    el?.classList.toggle("more-right", room - el.scrollLeft > 8);
+    el?.classList.toggle("more-left", room > 8 && el.scrollLeft > 8);
   }
 
   function render() {
@@ -2379,34 +3484,24 @@
       statusEl.hidden = !lastImportStatus;
     }
 
-    const useCents = hasFractionalDeals(contacts);
-    const total = contacts.length;
-    const activeValued = contacts.filter(c => !c.optedOut && c.stage !== "opted_out" && c.dealValue !== null && Number.isFinite(c.dealValue));
-    const activePipelineSum = activeValued.reduce((acc, c) => acc + c.dealValue, 0);
-    const activePipelineText = activeValued.length ? formatUsd(activePipelineSum, useCents) : "—";
-    const qualified = contacts.filter(c => c.stage === "qualified" || c.stage === "proposal" || c.stage === "customer").length;
-    const opted = contacts.filter(c => c.optedOut || c.stage === "opted_out").length;
-
-    $("crm-kpis").innerHTML = `
-      <div class="mod-kpi"><div class="mod-kpi-val">${total}</div><div class="mod-kpi-lbl">Total contacts</div></div>
-      <div class="mod-kpi"><div class="mod-kpi-val">${escH(activePipelineText)}</div><div class="mod-kpi-lbl">Active pipeline</div></div>
-      <div class="mod-kpi"><div class="mod-kpi-val">${qualified}</div><div class="mod-kpi-lbl">Qualified &amp; customers</div></div>
-      <div class="mod-kpi"><div class="mod-kpi-val">${opted}</div><div class="mod-kpi-lbl">Opted out (DNC)</div></div>
-    `;
+    const useCents = hasFractionalDeals(contacts), total = contacts.length, filtered = matchingContacts();
+    // The sums belong to the people that are shown.
+    const open = filtered.filter(c => !c.optedOut && valued(c) && ["lead", "qualified", "proposal"].includes(c.stage)), won = filtered.filter(c => c.stage === "customer" && valued(c));
+    $("crm-kpis").innerHTML = [[open, "in open deals"], [won, "won"]].filter(x => x[0].length).map(([rows, what]) => `<span><b>${escH(sumText(rows, useCents))}</b> ${what}</span>`).join("");
+    if ($("crm-stage-filter").value === "lost") $("crm-kpis").textContent = lostLine(filtered);
 
     const dueRows = dueFollowUps(), dueBox = $("crm-due");
     dueBox.hidden = !dueRows.length || $("crm-more-filter").value === "due";
     dueBox.innerHTML = dueBox.hidden ? "" : `<p><b>${escH(count(dueRows.length, "follow-up is due", "follow-ups are due"))}.</b> ${escH(dueRows.slice(0, 3).map(r => r.name).join(", ") + (dueRows.length > 3 ? " and " + (dueRows.length - 3) + " more" : ""))}</p>
-      <div class="crm-actions"><button type="button" class="ghost small" id="crm-show-due">Show them</button></div>`;
+      <button type="button" class="ghost small" id="crm-show-due">Show them</button>`;
 
     const twinBox = $("crm-twins");
     twinBox.hidden = !twins.size || $("crm-more-filter").value === "twins";
-    twinBox.innerHTML = twinBox.hidden ? "" : `<p><b>${twins.size} contacts may be the same people saved twice.</b> Compare them, then merge or keep both.</p>
-      <div class="crm-actions"><button type="button" class="ghost small" id="crm-show-twins">Review</button></div>`;
+    twinBox.innerHTML = twinBox.hidden ? "" : `<p><b>${twins.size} contacts may be saved twice.</b> Compare them, then merge or keep both</p>
+      <button type="button" class="ghost small" id="crm-show-twins">Review</button>`;
 
-    const filtered = matchingContacts();
     const exporting = $("crm-export-btn");
-    const hasFilter = Boolean($("crm-search").value.trim() || $("crm-stage-filter").value || $("crm-funnel-filter").value || $("crm-more-filter").value);
+    const hasFilter = Boolean($("crm-search").value.trim() || $("crm-stage-filter").value || FILTERS.some(id => $(id).value));
     exporting.textContent = hasFilter ? "Export matching contacts" : "Export all contacts";
     exporting.disabled = !filtered.length;
     $("crm-export-scope").textContent = filtered.length
@@ -2421,80 +3516,107 @@
     syncDetail();
     $("crm-toolbar").hidden = !total;
     $("crm-view-toggle").hidden = !total;
+    $("crm-line").hidden = !filtered.length;
+    $("crm-every-wrap").hidden = activeView !== "list";
+    $("crm-add-toggle").hidden = !total && $("crm-add-form").hidden;
+    paintChips(!filtered.length);
+    paintViews();
+    renderGuide();
 
     if (!filtered.length) {
+      const waiting = total ? 0 : new Set(WAYS.filter(w => w.people).flatMap(w => waitingIn(w.id, createFinder()).map(p => p.key || p.name))).size;
       $("crm-list").innerHTML = total === 0
-        ? `<div class="empty"><b>No contacts yet.</b> Add a person, import a CSV, or bring in people from Outreach, Messages and Comments.
-          <div class="emptyact"><button type="button" class="btn small" id="crm-empty-add">Add contact</button><button type="button" class="ghost small" id="crm-empty-import">Import CSV</button><button type="button" class="ghost small" id="crm-empty-sync">Bring people in</button></div></div>`
-        : '<div class="empty"><b>No matching contacts.</b> Try a different search or filter.<div class="emptyact"><button type="button" class="ghost small" id="crm-clear-filters">Clear filters</button></div></div>';
+        ? `<div class="empty"><b>No contacts yet.</b> Add someone by hand, or choose one of the ways below.
+          <div class="emptyact"><button type="button" class="btn" id="crm-empty-add">Add contact</button>${waiting ? '<button type="button" class="ghost v-quiet" id="crm-empty-sync">Bring in everyone I talked to</button>' : ""}</div></div>`
+        : '<div class="empty"><b>No matching contacts.</b> Try a different search or filter.<div class="emptyact"><button type="button" class="ghost" id="crm-clear-filters">Clear filters</button></div></div>';
     } else {
       $("crm-list").innerHTML = filtered.slice(0, listLimit).map(c => {
-        const id = escH(c.id);
-        const isActive = c.id === selectedId;
-        const hasAttrib = Boolean(c.utmSource || c.utmCampaign || c.funnelName);
-        return `<div class="item${isActive ? " selected" : ""}"><div class="main">
-          <div class="meta"><b>${escH(c.name)}</b>${followBadge(c)}<span>${escH(c.channel)}</span>${c.dealValue === null ? "" : `<span class="crm-deal-value">${escH(formatUsd(c.dealValue, useCents))}</span>`}${twins.has(c.id) ? '<span class="mod-badge">Possible duplicate</span>' : ""}</div>
-          <div class="desc">${escH([c.person, c.handle, c.email, c.phone].filter(Boolean).join(" · ") || c.source)}</div>
-          ${hasAttrib ? `<div class="crm-utm-row mt2">${renderAttributionBadges(c)}</div>` : ""}
-        </div><div class="acts"><select data-crm-move="${id}" data-fkey="crm-row-stage-${id}" aria-label="Pipeline stage for ${escH(c.name)}">${stageOptions(c.stage)}</select>
-          <button type="button" class="ghost small" data-crm-select="${id}" data-fkey="crm-row-open-${id}" aria-label="${isActive ? "Viewing" : "Open"} ${escH(c.name)}" aria-pressed="${isActive}">${isActive ? "Viewing" : "Open"}</button></div></div>`;
+        const id = escH(c.id), isActive = c.id === selectedId;
+        const line = [escH([c.handle !== c.name && c.handle, c.email, c.phone].filter(Boolean)[0] || c.person || (c.handle ? c.channel : "No email, phone or handle")), followBadge(c), twins.has(c.id) ? "<span>Possible duplicate</span>" : ""].filter(Boolean).join('<i aria-hidden="true">·</i>');
+        return `<div class="item crm-row${isActive ? " selected" : ""}">
+          <label class="crm-face">${face(c.name, c.channel)}<input type="checkbox" data-crm-pick="${id}" data-fkey="crm-pick-${id}" aria-label="Pick ${escH(c.name)}"></label>
+          <div class="v-row-main"><button type="button" class="crm-open" data-crm-select="${id}" data-fkey="crm-row-open-${id}" aria-pressed="${isActive}">${escH(c.name)}</button><span class="crm-row-line">${line}</span></div>
+          ${stageMark(c)}<span class="crm-deal-value">${valued(c) ? escH(dealText(c, useCents)) : ""}</span></div>`;
       }).join("") + (filtered.length > listLimit ? `<div class="emptyact"><button type="button" class="ghost" id="crm-more-rows">Show ${Math.min(200, filtered.length - listLimit)} more</button></div>` : "");
     }
+    const here = new Set(filtered.map(c => c.id));
+    for (const id of [...picked]) if (!here.has(id)) picked.delete(id);
+    paintPicked();
 
     if (activeView === "pipeline") renderKanban(filtered, total, useCents);
 
     window.OmniOverviewGrowth?.refresh();
-    $("crm-detail").hidden = !total;
-    if (!active) {
-      $("crm-detail").innerHTML = '<div class="empty"><b>Select a contact</b> to view or edit their details, deal value, and notes.</div>';
-      return;
-    }
+    if (!active) { $("crm-detail").innerHTML = ""; $("crm-detail").hidden = true; return; }
     renderDetail(active, twins, useCents);
   }
 
-  function renderDetail(active, twins, useCents) {
-    const stInfo = stageInfo(active.stage), events = list(active.timeline), shown = timelineAll ? events : events.slice(0, 20);
-    const field = (id, label, value, attrs = "") => `<div><label class="flabel" for="crm-detail-${id}">${label}</label><input id="crm-detail-${id}" value="${escH(value)}"${attrs}></div>`;
-    const due = followUpDue(active), follow = followDay(active), todo = active.followUpDone ? "" : active.followUpNote;
-    $("crm-detail").innerHTML = `
-      <button type="button" id="crm-back" class="plain mb4">Back to ${activeView === "pipeline" ? "pipeline" : "directory"}</button>
-      <div class="mod-card-head">
-        <div>
-          <h2 id="crm-detail-title" class="task-target" tabindex="-1">${escH(active.name)}</h2>
-          <p class="hintline">${escH([active.person, active.handle, active.email, active.phone].filter(Boolean).join(" · ") || active.channel)}</p>
-        </div>
-        <div class="row">
-          ${active.dealValue === null ? "" : `<span class="crm-deal-value">${escH(formatUsd(active.dealValue, useCents))}</span>`}
-          <span class="mod-badge ${stInfo.cls}">${escH(stInfo.label)}</span>
-        </div>
-      </div>
-      ${actionBar(active)}
-      ${twinsOf(active, twins).map(([c, why]) => `<div class="crm-note-box"><p><b>Possible duplicate:</b> ${escH([c.name, c.handle !== c.name && c.handle, c.phone || c.email, "from " + list(c.sources).join(" and ")].filter(Boolean).join(", "))}. ${why === "same name" ? "Only the name matches, so check that it is the same person." : "It has the " + escH(why) + "."}</p>
-        <div class="crm-actions"><button type="button" class="ghost small" data-crm-twin="${escH(c.id)}">Compare and merge</button><button type="button" class="plain" data-crm-not-twin="${escH(c.id)}">Not the same person</button></div></div>`).join("")}
-      ${active.optedOut ? "" : `<form class="crm-follow${due ? " is-due" : ""}" id="crm-follow-form" novalidate>
-        <h3>Next follow-up</h3>
-        ${follow ? `<p>${due ? "<b>Due now.</b> " : ""}${escH(followText(active))}${todo ? ": " + escH(todo) : ""}</p>` : ""}
-        <div class="crm-follow-fields">
-          <div><label class="flabel" for="crm-follow-date">Day</label><input id="crm-follow-date" type="date" min="${today()}" value="${escH(follow)}"></div>
-          <div><label class="flabel" for="crm-follow-note">What to do</label><input id="crm-follow-note" maxlength="300" value="${escH(todo)}" placeholder="Send the price list"></div>
-        </div>
-        <div class="crm-actions">
-          <button type="submit" class="ghost small" id="crm-follow-save">${follow ? "Save reminder" : "Set reminder"}</button>
-          ${follow ? '<button type="button" class="ghost small" id="crm-follow-done">Mark done</button><button type="button" class="plain" id="crm-follow-clear">Remove</button>'
-            : '<button type="button" class="plain" data-crm-in="1">Tomorrow</button><button type="button" class="plain" data-crm-in="3">In 3 days</button><button type="button" class="plain" data-crm-in="7">In a week</button>'}
-        </div>
-      </form>`}
-      <form class="crm-note-form" id="crm-note-form">
-        <h3>Notes</h3>
-        <div class="crm-note-fields"><div><label class="flabel" for="crm-note-kind">Type</label><select id="crm-note-kind">${NOTE_KINDS.map(k => `<option>${k}</option>`).join("")}</select></div>
-          <div><label class="flabel" for="crm-note-input">What happened</label><textarea id="crm-note-input" rows="2" maxlength="2000" placeholder="A call note, a reply or the next step"></textarea></div></div>
-        <div class="crm-actions"><button type="submit" class="ghost small">Add note</button></div>
+  const whenText = at => {
+    const t = new Date(at);
+    return isDay(at) || Number.isNaN(t.getTime()) ? shortDay(at) : shortDay(at) + ", " + t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  };
+  const newestStep = (a, b) => (a.day || "9999").localeCompare(b.day || "9999");
+
+  // The next step and the ones after it. A tick marks a step as done, its words open it for a change.
+  function stepsOf(c) {
+    const day = followDay(c), steps = day ? [{ id: "follow", text: c.followUpNote || "Follow up", day }] : [];
+    return steps.concat(list(c.tasks).map(t => ({ id: t.id, text: t.text, day: t.day || "" })).sort(newestStep));
+  }
+  function stepsBox(c) {
+    if (c.optedOut) return "";
+    const steps = stepsOf(c), edit = steps.find(s => s.id === editingStep);
+    if (!edit) editingStep = "";
+    const row = s => {
+      const late = s.day && s.day <= today(), done = s.id === "follow" ? 'id="crm-follow-done"' : `data-crm-step-done="${escH(s.id)}"`;
+      return `<li><button type="button" class="crm-tick" ${done} aria-label="Mark as done: ${escH(s.text)}" title="Mark as done">${ico("check", 14)}</button>
+        <button type="button" class="crm-step" data-crm-step-edit="${escH(s.id)}" data-fkey="crm-step-${escH(s.id)}" title="Change this step">${escH(s.text)}</button>
+        <span class="${late ? "crm-late" : "crm-when"}">${s.day ? escH(s.day < today() ? "Was due " + shortDay(s.day) : nearDay(s.day).replace(/^t/, "T")) : ""}</span></li>`;
+    };
+    const remove = !edit ? "" : edit.id === "follow" ? '<button type="button" class="plain" id="crm-follow-clear">Remove</button>' : `<button type="button" class="plain" data-crm-step-del="${escH(edit.id)}">Remove</button>`;
+    return `<section class="crm-part" aria-labelledby="crm-steps-title"><h3 id="crm-steps-title">Next step</h3>
+      ${steps.length ? `<ul class="crm-steps">${steps.filter(s => s !== edit).map(row).join("")}</ul>` : ""}
+      <form class="crm-follow" id="crm-follow-form" novalidate>
+        <input id="crm-follow-note" maxlength="300" value="${escH(edit?.text || "")}" placeholder="${steps.length ? "Another step" : "Send the price list"}" aria-label="What to do">
+        <input id="crm-follow-date" type="date" min="${today()}" value="${escH(edit?.day || "")}" aria-label="Day to remind you">
+        <button type="submit" class="ghost" id="crm-follow-save">${edit ? "Save" : "Add"}</button>
       </form>
-      <div class="crm-origins"><h3>Where they came from</h3>
-        <ul>${originRows(active).map(([where, what, button]) => `<li><span><b>${escH(where)}</b>${what ? " " + escH(what) : ""}</span>${button}</li>`).join("")}</ul>
-        ${active.utmSource || active.utmCampaign || active.funnelName ? `<div class="crm-utm-row">${renderAttributionBadges(active)}</div>` : ""}</div>
+      ${edit ? `<div class="crm-words">${remove}<button type="button" class="plain" id="crm-step-cancel">Cancel</button></div>`
+        : steps.length ? "" : '<div class="crm-words"><span>Remind me</span><button type="button" class="plain" data-crm-in="1">tomorrow</button><button type="button" class="plain" data-crm-in="3">in 3 days</button><button type="button" class="plain" data-crm-in="7">in a week</button></div>'}
+    </section>`;
+  }
+
+  function renderDetail(active, twins, useCents) {
+    const events = historyOf(active), shown = timelineAll ? events : events.slice(0, 12), fold = $("crm-details-box");
+    const same = $("crm-detail").dataset.id === active.id, foldOpen = same && fold?.open || Object.keys(drafts.get(active.id) || {}).some(k => k.startsWith("crm-detail-"));
+    const field = (id, label, value, attrs = "") => `<div><label class="flabel" for="crm-detail-${id}">${label}</label><input id="crm-detail-${id}" value="${escH(value)}"${attrs}></div>`;
+    const under = [active.person !== active.name && active.person, active.handle !== active.name && active.handle, active.email, active.phone].filter(Boolean).slice(0, 2);
+    $("crm-detail").dataset.id = active.id;
+    $("crm-detail").innerHTML = `
+      <button type="button" id="crm-back" class="plain">${ico("back")}${activeView === "pipeline" ? "Back to pipeline" : "Back to contacts"}</button>
+      <header class="crm-person">${face(active.name, active.channel, "l")}
+        <div><h2 id="crm-detail-title" class="task-target" tabindex="-1">${escH(active.name)}</h2>
+          ${under.length ? `<p class="crm-under">${under.map(x => `<span>${escH(x)}</span>`).join("")}</p>` : ""}</div>
+      </header>
+      <div class="crm-deal-line"><select id="crm-detail-stage" aria-label="Stage of ${escH(active.name)}">${stageOptions(active.stage)}</select>
+        <button type="button" class="plain crm-value" data-crm-edit="crm-detail-deal" title="Change the deal value">${valued(active) ? escH(dealText(active, useCents)) : "Add a value"}</button></div>
+      ${active.stage === "lost" ? `<label class="crm-why"><span>Why it was lost</span><select id="crm-lost-why"><option value="">No reason yet</option>${(LOST.some(x => x[0] === active.lostReason) || !active.lostReason ? LOST : [...LOST, [active.lostReason, active.lostReason]]).map(([v, label]) => `<option value="${escH(v)}"${v === active.lostReason ? " selected" : ""}>${escH(label)}</option>`).join("")}</select></label>` : ""}
+      ${stepsBox(active)}
+      ${actionBar(active)}
+      ${twinsOf(active, twins).map(([c, why]) => `<div class="v-soft crm-note-box"><p><b>Possible duplicate:</b> ${escH([c.name, c.handle !== c.name && c.handle, c.phone || c.email].filter(Boolean).join(", "))}. ${why === "same name" ? "Only the name matches, so check that it is the same person." : "It has the " + escH(why) + "."}</p>
+        <div class="crm-actions"><button type="button" class="ghost small" data-crm-twin="${escH(c.id)}">Compare and merge</button><button type="button" class="plain" data-crm-not-twin="${escH(c.id)}">Not the same person</button></div></div>`).join("")}
+      <section class="crm-part" aria-labelledby="crm-from-title"><h3 id="crm-from-title">Came from</h3>
+        <ul class="crm-from">${originRows(active).map(([where, what, button, at, way]) => `<li>${ico(WAYS.find(w => w.id === way)?.icon || (ICONS[way] ? way : "other"))}<span><b>${escH(where)}</b>${[what, shortDay(at)].filter(Boolean).map(x => ", " + escH(x)).join("")}</span>${button}</li>`).join("")}</ul></section>
+      <section class="crm-part" aria-labelledby="crm-notes-title"><h3 id="crm-notes-title">Notes and history</h3>
+        <form class="crm-note-form" id="crm-note-form">
+          <textarea id="crm-note-input" rows="2" maxlength="2000" placeholder="What did you talk about?" aria-label="New note"></textarea>
+          <div class="crm-actions"><select id="crm-note-kind" aria-label="Kind of note">${NOTE_KINDS.map(k => `<option>${k}</option>`).join("")}</select><button type="submit" class="ghost">Add note</button></div>
+        </form>
+        <ul class="crm-timeline" id="crm-timeline" tabindex="-1" aria-label="History, newest first">
+          ${shown.map(ev => `<li${ev.own ? ' class="is-own"' : ""}>${ico(ev.icon)}<div><p class="crm-when">${escH([ev.where, whenText(ev.at)].filter(Boolean).join(", "))}</p><p class="crm-event">${escH(ev.text)}</p></div>${ev.open ? `<button type="button" class="plain" ${ev.open} aria-label="Open it in ${escH(ev.icon === "whatsapp" ? "WhatsApp" : ev.icon === "comment" ? "Comments" : ev.icon === "send" ? "Brand outreach" : "Messages")}">Open</button>` : ev.del ? `<button type="button" class="plain" data-crm-note-del="${escH(ev.del)}" aria-label="Delete this note">Delete</button>` : ""}</li>`).join("")}
+        </ul>
+        ${events.length > shown.length ? `<button type="button" class="plain" id="crm-timeline-more">Show all ${events.length}</button>` : ""}
+      </section>
+      <details class="crm-fold" id="crm-details-box"${foldOpen ? " open" : ""}><summary>Details</summary>
       <form id="crm-edit-form" novalidate>
-        <h3>Details</h3>
         <div class="mod-form-grid">
           ${field("name", "Name", active.name)}
           ${field("person", "Person or company", active.person)}
@@ -2502,34 +3624,21 @@
           ${field("phone", "Phone / WhatsApp", active.phone, ' type="tel" placeholder="+92 300 5550192"')}
           ${field("handle", "Handle", active.handle, ' placeholder="@name"')}
           <div><label class="flabel" for="crm-detail-channel">Primary channel</label><select id="crm-detail-channel">${channelOptions(active.channel)}</select></div>
-          <div>
-            <label class="flabel" for="crm-detail-stage">Pipeline stage</label>
-            <select id="crm-detail-stage" aria-describedby="crm-stage-help">${stageOptions(active.stage)}</select>
-          </div>
-          ${field("deal", "Deal value (" + currencyCode() + ")", active.dealValue !== null && Number.isFinite(active.dealValue) ? active.dealValue : "", ' type="number" min="0" step="0.01" inputmode="decimal"')}
+          <div><label class="flabel" for="crm-detail-deal">Deal value</label><div class="crm-money"><input id="crm-detail-deal" type="number" min="0" step="0.01" inputmode="decimal" value="${escH(valued(active) ? active.dealValue : "")}"><select id="crm-detail-currency" aria-label="Currency">${currencyOptions(valued(active) ? currencyOf(active) : crmPrefs().currency)}</select></div></div>
           ${field("tags", "Tags", (active.tags || []).join(", "), ' placeholder="agency, hot-lead"')}
-          ${field("owner", "Owner", active.owner)}
+          ${field("owner", "Owner", active.owner, ' list="crm-owner-list"')}
           ${field("website", "Website", active.website, ' inputmode="url" placeholder="brand.com"')}
           ${field("profile", "Profile link", active.profileUrl, ' inputmode="url"')}
           ${field("utm-source", "UTM source", active.utmSource)}
           ${field("utm-campaign", "UTM campaign", active.utmCampaign, ' list="crm-campaign-list"')}
           ${field("funnel", "Funnel / site", active.funnelName, ' list="crm-funnel-list"')}
+          ${ownInputs("crm-detail-", customOf(active))}
         </div>
-        <p class="hintline" id="crm-stage-help">The stage is saved as soon as you change it. Press Save details for the other fields.</p>
         <p class="out-warn" id="crm-unsaved" role="status" hidden>You have changes that are not saved yet.</p>
-        <div class="crm-actions">
-          <button type="submit" class="btn small" id="crm-save-detail-btn">Save details</button>
-          <button type="button" class="ghost small" id="crm-toggle-optout">${active.optedOut ? "Remove opt-out" : "Mark opted out (DNC)"}</button>
-          ${contacts.length > 1 ? '<button type="button" class="ghost small" id="crm-merge-with">Merge with another contact</button>' : ""}
-          <button type="button" class="plain danger" id="crm-delete-btn">Delete contact</button>
-        </div>
-      </form>
-      <h3 class="sectitle">Activity timeline (${events.length})</h3>
-      <ul class="mod-timeline" id="crm-timeline" tabindex="-1">
-        ${shown.map((ev, i) => `<li><div class="mod-timeline-meta">${escH(ev.source)} · ${escH(ev.day ? dayText(String(ev.at).slice(0, 10)) : fmtDate(ev.at))}${NOTE_KINDS.includes(ev.source) ? `<button type="button" class="plain" data-crm-note-del="${escH(ev.at)}|${i}" aria-label="Delete this note">Delete</button>` : ""}</div><div class="crm-event">${escH(ev.text)}</div></li>`).join("")}
-      </ul>
-      ${events.length > shown.length ? `<button type="button" class="ghost small" id="crm-timeline-more">Show all ${events.length}</button>` : ""}
+        <button type="submit" class="ghost" id="crm-save-detail-btn">Save details</button>
+      </form></details>
     `;
+    if (!same) $("crm-detail").scrollTop = 0;
     for (const [id, value] of Object.entries(drafts.get(active.id) || {})) if ($(id)) $(id).value = value;
     paintUnsaved();
   }

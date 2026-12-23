@@ -633,7 +633,6 @@
   margin-top:auto;
   padding-top:var(--space-3);
 }
-#crm-list .item .main,
 #comp-list .item .main,
 #s-campaigns .item .main,
 #site-versions-card .item .main{
@@ -2134,31 +2133,24 @@
 }
 
 /* ---- Light Theme Surface Separation & Subtle Neutral Depth ---- */
-:root[data-theme="light"] .mod-tabs,
-:root[data-theme="light"] .crm-view-toggle{
+:root[data-theme="light"] .mod-tabs{
   background:var(--color-surface-raised);
 }
 :root[data-theme="light"] .mod-tabs button[aria-selected="true"],
-:root[data-theme="light"] .mod-tabs button[aria-pressed="true"],
-:root[data-theme="light"] .crm-view-toggle button[aria-pressed="true"],
-:root[data-theme="light"] .crm-view-toggle button[aria-selected="true"],
-:root[data-theme="light"] .crm-view-toggle button.is-active{
+:root[data-theme="light"] .mod-tabs button[aria-pressed="true"]{
   background:var(--color-surface);
   border-color:var(--color-border);
   box-shadow:0 1px 2px rgba(20,20,21,.06);
 }
-:root[data-theme="light"] .crm-col,
 :root[data-theme="light"] .idea-col{
   background:var(--color-surface-raised);
 }
-:root[data-theme="light"] .crm-deal-card,
 :root[data-theme="light"] .idea-card,
 :root[data-theme="light"] .comp-api-card,
 :root[data-theme="light"] .mcp-card{
   background:var(--color-surface);
   box-shadow:0 1px 2px rgba(20,20,21,.04);
 }
-:root[data-theme="light"] .crm-deal-card:hover,
 :root[data-theme="light"] .idea-card:hover,
 :root[data-theme="light"] .mcp-card:hover{
   background:var(--color-surface);
@@ -2177,14 +2169,6 @@
 #s-sites .toolbar select{
   flex:1 1 200px;
   min-width:min(100%,168px);
-  max-width:100%;
-}
-#s-contacts .toolbar input[type="search"]{
-  min-width:min(100%,180px);
-}
-#s-contacts .toolbar select{
-  flex:0 1 192px;
-  min-width:min(100%,152px);
   max-width:100%;
 }
 #s-competitors .pagehead .shell-page-actions,
@@ -2258,11 +2242,6 @@
   .wa-csw-pill{white-space:normal;overflow-wrap:anywhere}
   .mod-kpi-strip{grid-template-columns:minmax(0,1fr)}
   .streak-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .crm-kanban{
-    grid-template-columns:repeat(5,minmax(240px,82vw));
-    scroll-snap-type:x proximity;
-  }
-  .crm-col{scroll-snap-align:start}
   .ig-grid-3x3{
     max-width:100%;
     padding:var(--space-1);
@@ -2274,14 +2253,12 @@
   }
   #s-sites .toolbar select,
   #s-competitors .toolbar select,
-  #s-contacts .toolbar select,
   #s-competitors .pagehead .shell-page-actions,
   #s-competitors .pagehead .shell-page-actions label,
   #comp-niche.sel-auto,
   #comp-filter-plat.sel-auto,
   #cm-cta.sel-auto,
-  .wa-reply-row select,
-  #crm-note-input{flex:1 1 100%;width:100%;max-width:100%;min-width:0}
+  .wa-reply-row select{flex:1 1 100%;width:100%;max-width:100%;min-width:0}
 }
 @media(max-width:390px){
   .bio-gen-bar,
@@ -2292,9 +2269,6 @@
 }
 @media(pointer:coarse){
   .mod-tabs button,
-  .crm-view-toggle button,
-  .crm-deal-card select,
-  .crm-deal-card button,
   .idea-card select,
   .idea-card button,
   .streak-strip button,
@@ -2316,9 +2290,6 @@
 @media(forced-colors:active){
   .mod-tabs button[aria-selected="true"],
   .mod-tabs button[aria-pressed="true"],
-  .crm-view-toggle button[aria-pressed="true"],
-  .crm-view-toggle button[aria-selected="true"],
-  .crm-view-toggle button.is-active,
   .mcp-filter-bar button[aria-pressed="true"],
   .wa-triage-btn[aria-pressed="true"],
   .wa-triage-btn.is-active,
@@ -5969,3 +5940,302 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
   .adacc-pick>span{inline-size:100%}
   .adacc-pick select{inline-size:100%;max-width:none;min-height:44px;font-size:16px}
 }
+/* ---- Contacts ---- */
+/* Page: head, tools, one line of figures */
+#s-contacts #crm-mounted{gap:16px;grid-template-columns:minmax(0,1fr)}
+#crm-mounted [hidden]{display:none!important}
+.crm-ico{flex:none}
+#s-contacts #crm-mounted .crm-head-acts{flex:none;min-inline-size:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#s-contacts #crm-mounted .crm-head-acts>*{margin:0}
+#s-contacts #crm-mounted :is(button,select,input,textarea,.ghost):not(.crm-round,.crm-chip,.crm-tick){border-radius:10px}
+#s-contacts #crm-mounted button{font-family:inherit}
+#s-contacts #crm-mounted #crm-search{border-radius:10px!important}
+#s-contacts #crm-mounted .plain{min-block-size:32px;padding:0;color:var(--color-text);font-size:13px;font-weight:500;text-align:start;text-decoration:underline;text-decoration-color:var(--color-border-strong);text-decoration-thickness:1px;text-underline-offset:4px}
+#s-contacts #crm-mounted .plain:hover{text-decoration-color:currentColor}
+#s-contacts #crm-mounted :is(#crm-data-tools,#crm-more,#crm-bulk .ad-menu)>summary::after{display:none}
+#s-contacts #crm-mounted :is(#crm-data-tools,#crm-bulk .ad-menu)>summary{justify-content:center;inline-size:40px;min-inline-size:0;padding:0}
+#s-contacts #crm-mounted .ad-menu-list{border-radius:14px;box-shadow:0 8px 24px rgb(20 16 31/.12)}
+.crm-menu-row{display:flex;align-items:center;min-block-size:36px;padding:0 12px;border-radius:10px;color:var(--color-text);font-size:14px;text-decoration:none}
+.crm-menu-row:hover{background:var(--color-surface-raised)}
+#s-contacts #crm-mounted .ad-menu-list button{font-size:14px;font-weight:400;white-space:nowrap}
+#s-contacts #crm-mounted .ad-menu-list .danger{background:none;color:var(--color-danger)}
+#s-contacts #crm-mounted .ad-menu-list .danger:hover{background:var(--color-danger-soft,color-mix(in srgb,var(--color-danger) 8%,var(--color-surface)))!important}
+#s-contacts #crm-mounted .crm-todo:not(:has(>:not([hidden]))){display:none}
+#s-contacts #crm-mounted .crm-todo{display:grid;gap:8px}
+#s-contacts #crm-mounted .crm-todo>div{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;font-size:14px}
+#s-contacts #crm-mounted .crm-todo p{margin:0;min-inline-size:0;color:var(--color-text-secondary);overflow-wrap:anywhere}
+#s-contacts #crm-mounted .crm-todo b{color:var(--color-text);font-weight:600}
+#s-contacts #crm-mounted .crm-todo button{flex:none}
+#s-contacts #crm-mounted .crm-bar{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#s-contacts #crm-mounted .crm-bar:not(:has(>:not([hidden]))){display:none}
+#s-contacts #crm-mounted #crm-toolbar{position:static;flex:1 1 auto;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-inline-size:0;margin:0;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
+#s-contacts #crm-mounted #crm-toolbar #crm-search{flex:0 1 320px;inline-size:auto;min-inline-size:160px;padding-inline:12px}
+#s-contacts #crm-mounted #crm-toolbar>select{flex:0 1 auto;inline-size:auto;min-inline-size:0;text-overflow:ellipsis}
+#s-contacts #crm-mounted #crm-toolbar .ad-menu{flex:none;padding:0}
+#s-contacts #crm-mounted #crm-filter>summary{min-block-size:40px}
+#s-contacts #crm-mounted #crm-filter-n:not(:empty){min-inline-size:20px;padding:0 4px;border-radius:10px;background:var(--color-surface-raised);font-size:12px;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+#s-contacts #crm-mounted .crm-filter-list{inline-size:280px;gap:12px;padding:16px}
+#s-contacts #crm-mounted .crm-filter-row{display:grid;gap:4px;font-size:13px;color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-filter-row:has(select[hidden]){display:none}
+#s-contacts #crm-mounted .crm-filter-row select{inline-size:100%;min-inline-size:0;text-overflow:ellipsis}
+#s-contacts #crm-mounted .crm-view-toggle{display:inline-flex;flex:none;margin:0}
+#s-contacts #crm-mounted .crm-view-toggle button{display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:13px;color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-view-toggle button.is-active{color:var(--color-text)}
+#s-contacts #crm-mounted .crm-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#s-contacts #crm-mounted .crm-chip{display:inline-flex;align-items:center;gap:6px;min-block-size:32px;max-inline-size:100%;padding:0 8px 0 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);color:var(--color-text);font-size:13px}
+#s-contacts #crm-mounted .crm-chip:hover{border-color:var(--color-border-strong)}
+#s-contacts #crm-mounted .crm-chip[data-crm-saved]{padding-inline:12px;font-weight:500}
+#s-contacts #crm-mounted .crm-chip b{font-weight:400;color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
+#s-contacts #crm-mounted .crm-chip[aria-pressed="true"]{border-color:var(--color-accent);background:var(--v-sel)}
+#s-contacts #crm-mounted .crm-chip[aria-pressed="true"] b{color:var(--color-text)}
+#s-contacts #crm-mounted .crm-line:has(.crm-bulk:not([hidden])) #crm-keep{display:none}
+#s-contacts #crm-mounted .crm-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-block-size:36px;padding-inline:16px;font-size:13px;color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-line .resultcount{margin:0;font-size:13px}
+#s-contacts #crm-mounted #crm-kpis{display:flex;flex-wrap:wrap;gap:4px 24px;margin:0 0 0 auto}
+#s-contacts #crm-mounted :is(#crm-kpis,.crm-bulk) b{color:var(--color-text);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#s-contacts #crm-mounted .crm-check{display:grid;place-items:center;inline-size:40px;block-size:32px}
+#s-contacts #crm-mounted :is(.crm-check,.crm-face) input{inline-size:18px;block-size:18px;min-block-size:0;margin:0;accent-color:var(--color-accent)}
+#s-contacts #crm-mounted .crm-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#s-contacts #crm-mounted .crm-bulk select{inline-size:auto;min-block-size:36px}
+#s-contacts #crm-mounted .crm-bulk .plain{margin-inline-start:8px}
+
+/* List */
+#s-contacts #crm-mounted #crm-workspace{min-inline-size:0;margin:0}
+#s-contacts #crm-mounted #crm-workspace.mod-split{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+#s-contacts #crm-mounted #crm-list{--v-inset:68px}
+#s-contacts #crm-mounted #crm-workspace.mod-split:has(>#crm-detail[hidden]){grid-template-columns:minmax(0,1fr)}
+#s-contacts #crm-mounted .crm-row{min-block-size:64px}
+#s-contacts #crm-mounted .crm-row.selected{background:var(--v-sel)}
+#s-contacts #crm-mounted .crm-face{position:relative;z-index:1;display:grid;place-items:center;flex:none;inline-size:40px;block-size:40px;cursor:pointer}
+#s-contacts #crm-mounted .crm-face>*{grid-area:1/1}
+#s-contacts #crm-mounted .crm-face input{opacity:0}
+#s-contacts #crm-mounted :is(.crm-face:hover,.crm-face:focus-within:has(:focus-visible),.is-picking .crm-face,.is-picked .crm-face) .v-ava{visibility:hidden}
+#s-contacts #crm-mounted :is(.crm-face:hover,.crm-face:focus-within:has(:focus-visible),.is-picking .crm-face,.is-picked .crm-face) input{opacity:1}
+#s-contacts #crm-mounted .crm-open{display:block;inline-size:auto;max-inline-size:100%;min-block-size:0;min-inline-size:0;padding:0;border:0;background:none;color:var(--color-text);font-size:14px;line-height:20px;font-weight:600;text-align:start;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+#s-contacts #crm-mounted .crm-open::after{content:"";position:absolute;inset:0;border-radius:inherit}
+#s-contacts #crm-mounted .crm-open:focus-visible{outline:none}
+#s-contacts #crm-mounted .crm-open:focus-visible::after{outline:2px solid var(--color-accent);outline-offset:-2px}
+#s-contacts #crm-mounted .crm-row-line{font-size:13px;line-height:20px;color:var(--color-text-secondary);overflow-wrap:anywhere}
+#s-contacts #crm-mounted .crm-row-line i{margin-inline:6px;font-style:normal}
+#s-contacts #crm-mounted .crm-late{color:var(--color-danger);font-weight:500}
+.crm-stage{font-weight:400}
+.crm-stage[data-stage="lead"]{--v-c:var(--v-ready)}.crm-stage[data-stage="qualified"]{--v-c:var(--v-review)}.crm-stage[data-stage="proposal"]{--v-c:var(--v-draft)}.crm-stage[data-stage="customer"]{--v-c:var(--v-posted)}.crm-stage[data-stage="lost"]{--v-c:var(--v-late)}
+#s-contacts #crm-mounted .crm-row .crm-stage{flex:0 0 96px}
+#s-contacts #crm-mounted .crm-deal-value{font-size:14px;font-weight:600;color:var(--color-text);font-variant-numeric:tabular-nums;white-space:nowrap}
+#s-contacts #crm-mounted .crm-row>.crm-deal-value{flex:0 0 88px;text-align:end}
+#s-contacts #crm-mounted #crm-list .emptyact:not(.empty *){padding:12px 16px;border-block-start:1px solid var(--v-line)}
+
+/* One person */
+#s-contacts #crm-mounted #crm-detail{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:20px}
+#s-contacts #crm-mounted #crm-detail>*{margin:0;min-inline-size:0}
+#s-contacts #crm-mounted #crm-back{display:none;justify-self:start;align-items:center;gap:4px;text-decoration:none}
+#s-contacts #crm-mounted .crm-person{display:flex;align-items:center;gap:16px}
+#s-contacts #crm-mounted .crm-person>div{min-inline-size:0}
+#s-contacts #crm-mounted #crm-detail-title{margin:0;font-size:20px;line-height:28px;font-weight:600;overflow-wrap:anywhere;scroll-margin-block-start:80px}
+#s-contacts #crm-mounted .crm-under{display:grid;margin:0;font-size:13px;line-height:20px;color:var(--color-text-secondary);overflow-wrap:anywhere}
+#s-contacts #crm-mounted .crm-deal-line{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#s-contacts #crm-mounted .crm-deal-line select{flex:0 1 180px;min-inline-size:0}
+#s-contacts #crm-mounted .crm-value{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+#s-contacts #crm-mounted .crm-reach{display:flex;gap:8px}
+#s-contacts #crm-mounted .crm-round{flex:0 1 72px;display:grid;justify-items:center;gap:4px;min-inline-size:0;padding:0;border:0;background:none;color:var(--color-text-secondary);font-size:12px;line-height:16px;font-weight:400;text-align:center;text-decoration:none;cursor:pointer}
+#s-contacts #crm-mounted .crm-round>span{display:grid;place-items:center;inline-size:44px;block-size:44px;border-radius:50%;background:var(--color-surface-raised);color:var(--color-text)}
+#s-contacts #crm-mounted .crm-round:hover>span{background:var(--color-border)}
+#s-contacts #crm-mounted .crm-round-more{flex:0 1 72px}
+#s-contacts #crm-mounted .crm-stopped{display:grid;justify-items:start;gap:8px;padding:12px 16px;border-radius:10px;background:var(--color-surface-raised);font-size:13px;line-height:20px}
+#s-contacts #crm-mounted .crm-stopped p{margin:0}
+#s-contacts #crm-mounted .crm-note-box{display:grid;gap:8px;padding:12px 16px;border-radius:10px;font-size:13px;line-height:20px}
+#s-contacts #crm-mounted .crm-note-box p{margin:0;overflow-wrap:anywhere}
+.crm-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+#s-contacts #crm-mounted .crm-part{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding-block-start:16px;border-block-start:1px solid var(--v-line)}
+#s-contacts #crm-mounted .crm-part h3{margin:0;font-size:14px;line-height:20px;font-weight:600}
+#s-contacts #crm-mounted :is(.crm-steps,.crm-from,.crm-timeline){display:grid;gap:4px;margin:0;padding:0;list-style:none;font-size:14px;line-height:20px}
+#s-contacts #crm-mounted .crm-steps li{display:flex;align-items:center;gap:8px;min-block-size:36px}
+#s-contacts #crm-mounted .crm-tick{flex:none;display:grid;place-items:center;inline-size:24px;block-size:24px;min-block-size:0;min-inline-size:0;padding:0;border:1.5px solid var(--color-border-strong);border-radius:50%;background:none;color:transparent}
+#s-contacts #crm-mounted .crm-tick:is(:hover,:focus-visible){color:var(--color-text)}
+#s-contacts #crm-mounted .crm-step{flex:1 1 auto;min-inline-size:0;min-block-size:32px;padding:0;border:0;background:none;color:var(--color-text);font-size:14px;font-weight:400;text-align:start;overflow-wrap:anywhere;cursor:pointer}
+#s-contacts #crm-mounted .crm-step:hover{text-decoration:underline;text-underline-offset:4px}
+#s-contacts #crm-mounted .crm-when{margin:0;font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-steps>li>span{flex:none;font-size:13px}
+#s-contacts #crm-mounted .crm-follow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#s-contacts #crm-mounted .crm-follow #crm-follow-note{grid-column:1/-1}
+#s-contacts #crm-mounted .crm-follow>*{min-inline-size:0;inline-size:100%}
+#s-contacts #crm-mounted .crm-words{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:13px;color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-from li{display:flex;align-items:center;gap:12px;min-block-size:32px}
+#s-contacts #crm-mounted .crm-from .crm-ico,#s-contacts #crm-mounted .crm-timeline .crm-ico{color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-from li>span{flex:1 1 auto;min-inline-size:0;color:var(--color-text-secondary);overflow-wrap:anywhere}
+#s-contacts #crm-mounted .crm-from b{color:var(--color-text);font-weight:500}
+#s-contacts #crm-mounted .crm-note-form{display:grid;gap:8px}
+#s-contacts #crm-mounted .crm-note-form textarea{inline-size:100%;resize:vertical;line-height:20px}
+#s-contacts #crm-mounted .crm-note-form .crm-actions{justify-content:space-between;flex-wrap:nowrap}
+#s-contacts #crm-mounted .crm-note-form select{inline-size:auto;min-inline-size:0}
+#s-contacts #crm-mounted .crm-timeline{gap:16px;margin-block-start:4px}
+#s-contacts #crm-mounted .crm-timeline:focus{outline:none}
+#s-contacts #crm-mounted .crm-timeline li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:0 12px;align-items:start}
+#s-contacts #crm-mounted .crm-timeline .crm-ico{margin-block-start:2px}
+#s-contacts #crm-mounted .crm-timeline .plain{min-block-size:20px;line-height:20px;color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-event{display:-webkit-box;margin:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:6;white-space:pre-line;overflow-wrap:anywhere}
+#s-contacts #crm-mounted .crm-fold{border-block-start:1px solid var(--v-line)}
+#s-contacts #crm-mounted .crm-fold>summary{display:flex;align-items:center;justify-content:space-between;min-block-size:48px;margin-block-end:-12px;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+#s-contacts #crm-mounted .crm-fold>summary::-webkit-details-marker{display:none}
+#s-contacts #crm-mounted .crm-fold>summary::after{content:"";inline-size:7px;block-size:7px;margin-inline-end:4px;border-inline-end:1.5px solid;border-block-end:1.5px solid;transform:rotate(45deg)}
+#s-contacts #crm-mounted .crm-fold[open]>summary::after{transform:rotate(225deg)}
+#s-contacts #crm-mounted #crm-edit-form{display:grid;justify-items:start;gap:16px;padding-block-start:16px}
+#s-contacts #crm-mounted #crm-edit-form .mod-form-grid{inline-size:100%;grid-template-columns:minmax(0,1fr);gap:12px}
+:is(#crm-mounted,.side-panel) .crm-money{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px}
+#crm-add-form :is(input,select,textarea){inline-size:100%}
+/* While the form is open, Save contact is the one main button. */
+#s-contacts #crm-mounted #crm-add-toggle[aria-expanded="true"]{border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);box-shadow:none}
+#s-contacts #crm-mounted:has(#crm-add-form:not([hidden])) #crm-empty-add{display:none}
+
+/* Where contacts come from */
+#s-contacts #crm-mounted #crm-sources{padding:20px}
+#s-contacts #crm-mounted .crm-ways-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#s-contacts #crm-mounted .crm-ways-head h2{margin:0;font-size:16px;line-height:24px;font-weight:600}
+#s-contacts #crm-mounted .crm-ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;margin:16px 0;padding:0;list-style:none}
+#s-contacts #crm-mounted .crm-ways li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px}
+#s-contacts #crm-mounted .crm-way-ico{color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-ways h3{margin:0;font-size:14px;line-height:20px;font-weight:600}
+#s-contacts #crm-mounted .crm-ways p{margin:4px 0;font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-way-acts{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;font-size:13px}
+#s-contacts #crm-mounted .crm-way-n{color:var(--color-text-secondary);font-weight:400;font-variant-numeric:tabular-nums}
+#s-contacts #crm-mounted #crm-sources>.hintline{margin:0}
+
+/* Board */
+#s-contacts #crm-mounted #crm-pipeline-wrap{display:grid;grid-template-columns:minmax(0,1fr);min-inline-size:0}
+#s-contacts #crm-mounted .crm-kanban{position:relative;display:grid;grid-template-columns:repeat(5,minmax(168px,1fr));gap:12px;align-items:stretch;padding-block-end:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+#s-contacts #crm-mounted .crm-kanban.more-right{mask-image:linear-gradient(to left,transparent,#000 40px)}
+#s-contacts #crm-mounted .crm-kanban.more-left{mask-image:linear-gradient(to right,transparent,#000 40px)}
+#s-contacts #crm-mounted .crm-kanban.more-left.more-right{mask-image:linear-gradient(to right,transparent,#000 40px calc(100% - 40px),transparent)}
+#s-contacts #crm-mounted .crm-col{--v-c:var(--color-text-secondary);display:flex;flex-direction:column;gap:8px;min-block-size:240px;min-inline-size:0;padding:0 8px 8px;overflow:hidden;border:0;border-radius:14px;background:var(--color-surface-raised);box-shadow:inset 0 3px 0 var(--v-c)}
+#s-contacts #crm-mounted .crm-col[data-crm-col="lead"]{--v-c:var(--v-ready)}
+#s-contacts #crm-mounted .crm-col[data-crm-col="qualified"]{--v-c:var(--v-review)}
+#s-contacts #crm-mounted .crm-col[data-crm-col="proposal"]{--v-c:var(--v-draft)}
+#s-contacts #crm-mounted .crm-col[data-crm-col="customer"]{--v-c:var(--v-posted)}
+#s-contacts #crm-mounted .crm-col[data-crm-col="lost"]{--v-c:var(--v-late)}
+#s-contacts #crm-mounted .crm-col-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin:0;padding:16px 4px 4px;font-size:13px;line-height:20px;color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
+#s-contacts #crm-mounted .crm-col-head h3{margin:0;font-size:14px;line-height:20px;font-weight:600;color:var(--color-text)}
+#s-contacts #crm-mounted .crm-col-total{margin-inline-start:auto}
+#s-contacts #crm-mounted .crm-col-why{margin:-8px 4px 0;font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+/* Two ways to leave the board share the last place. Lost keeps free room under its cards, so a dragged card lands without pushing Opted out. */
+#s-contacts #crm-mounted .crm-col-ends{display:flex;flex-direction:column;gap:12px;min-inline-size:0}
+#s-contacts #crm-mounted .crm-col-ends .crm-col{flex:1 0 auto;min-block-size:128px}
+#s-contacts #crm-mounted .crm-col-ends .crm-col[data-crm-col="lost"]{flex:none;padding-block-end:88px}
+#s-contacts #crm-mounted .crm-col-ends .crm-col[data-crm-col="lost"]:has(.crm-col-none){padding-block-end:48px}
+#s-contacts #crm-mounted .crm-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start;flex:1 1 auto}
+#s-contacts #crm-mounted .crm-col-none{margin:8px 4px;font-size:13px;color:var(--color-text-secondary)}
+.crm-deal-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:8px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);color:var(--color-text);-webkit-user-select:none;user-select:none}
+@media(hover:hover){#s-contacts #crm-mounted .crm-deal-card:hover{border-color:var(--color-border-strong)}}
+#s-contacts #crm-mounted .crm-deal-card.is-selected{border-color:var(--color-accent)}
+.crm-card-top{display:flex;align-items:center;gap:8px;min-block-size:32px}
+#s-contacts #crm-mounted .crm-card-top .crm-open{flex:1 1 auto}
+#s-contacts #crm-mounted .crm-grip{position:relative;z-index:1;flex:none;display:grid;place-items:center;inline-size:28px;block-size:32px;min-inline-size:0;min-block-size:0;margin-inline-end:-4px;padding:0;border:0;background:none;color:var(--color-text-secondary);cursor:grab;touch-action:none}
+#s-contacts #crm-mounted .crm-grip:is(:hover,[aria-expanded="true"]){color:var(--color-text)}
+.crm-card-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding-inline-start:40px;font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-card-foot .crm-deal-value{font-size:13px}
+#s-contacts #crm-mounted .crm-kanban.is-moving{scroll-snap-type:none;cursor:grabbing;-webkit-user-select:none;user-select:none}
+#s-contacts #crm-mounted .crm-kanban.is-moving .drag-shift{transition:transform var(--motion-base,200ms) cubic-bezier(.22,1,.36,1)}
+#s-contacts #crm-mounted .crm-kanban>.drop-slot{inset:0 auto auto 0;border-radius:10px}
+#s-contacts #crm-mounted .crm-deal-card.is-dragging{visibility:hidden}
+#s-contacts #crm-mounted .crm-lift{position:fixed;inset:0 auto auto 0;z-index:60;scale:1.015;border-color:var(--color-accent);box-shadow:0 18px 40px rgb(40 20 90/.22);pointer-events:none}
+#s-contacts #crm-mounted .crm-deal-card.landed{border-color:var(--color-accent)}
+#s-contacts #crm-mounted .crm-cardmenu{position:fixed;inset:0 auto auto 0;z-index:60;min-inline-size:180px}
+#s-contacts #crm-mounted .crm-cardmenu button{justify-content:space-between}
+#s-contacts #crm-mounted .crm-cardmenu p{margin:0;padding:8px 12px 4px;font-size:13px;font-weight:600}
+#s-contacts #crm-mounted .crm-why{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;font-size:13px;color:var(--color-text-secondary)}
+#s-contacts #crm-mounted .crm-why select{inline-size:100%}
+@media(min-width:761px){
+  #s-contacts #crm-mounted.is-board #crm-back{display:inline-flex}
+  #s-contacts #crm-mounted.is-board #crm-detail{position:fixed;inset:76px 16px 16px auto;z-index:30;inline-size:min(400px,calc(100vw - 32px));align-content:start;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 18px 40px rgb(20 16 31/.18)}
+}
+@media(min-width:1081px){
+  #s-contacts #crm-mounted:not(.is-board) #crm-detail{position:sticky;inset-block-start:72px;align-content:start;max-block-size:calc(100vh - 88px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+}
+
+/* Side panels: message, pick people, import, merge, own fields */
+.crm-columns,.crm-preview,.crm-counts,.crm-picklist,.crm-fields{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.crm-columns li{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,200px);align-items:center;gap:12px}
+.crm-columns label{display:grid;min-inline-size:0;font-size:13px}
+.crm-columns label b,.crm-preview li>div b{min-inline-size:0;font-weight:500;overflow-wrap:anywhere}
+.crm-columns label span,.crm-preview li>span{color:var(--color-text-secondary);font-size:13px;overflow-wrap:anywhere}
+.crm-preview li{display:grid;gap:4px;padding-block-end:8px;border-block-end:1px solid var(--v-line)}
+.crm-preview li>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.crm-preview li>div button{margin-inline-start:auto}
+.crm-counts li{font-size:16px}
+.crm-counts b{font-variant-numeric:tabular-nums}
+.crm-merge-field{display:grid;min-inline-size:0;margin:0;padding:12px 0 0;border:0;border-block-start:1px solid var(--v-line)}
+.crm-merge-field legend{float:inline-start;padding:0;font-size:13px;font-weight:500;color:var(--color-text-secondary)}
+.crm-merge-field .out-pick{clear:both;min-inline-size:0}
+.crm-merge-field .out-pick span{min-inline-size:0;overflow-wrap:anywhere}
+.side-panel :is(#crm-merge-search,#crm-pick-search,#crm-text,#crm-text-pick,#crm-text-subject,#crm-paste-text,.crm-field-new input,.crm-field-new select){inline-size:100%}
+.side-panel #crm-text{line-height:20px;resize:vertical}
+.crm-quote{margin:0;padding:12px 16px;border-radius:10px;background:var(--color-surface-raised);font-size:13px;line-height:20px;overflow-wrap:anywhere}
+.crm-panel-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.crm-panel-foot .btn[aria-disabled="true"]{opacity:.5}
+.crm-sent{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-block-start:16px;border-block-start:1px solid var(--v-line);font-size:14px}
+.crm-sent p{margin:0}
+.crm-by{display:inline-flex;justify-self:start;gap:4px;padding:4px;border-radius:12px;background:var(--color-surface-raised)}
+.crm-by button{min-block-size:36px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--color-text-secondary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.crm-by button[aria-pressed="true"]{background:var(--color-surface);color:var(--color-text)}
+.side-panel .crm-pickrow .sup-ava[data-tint]{border:0;border-radius:50%;background:var(--v-ab);color:var(--v-ai);font-weight:600}
+.side-panel :is(#crm-pick-search,#crm-merge-search){border-radius:10px!important}
+.crm-pickrow>.v-meta{flex:none;margin-inline-start:auto;white-space:nowrap}
+.crm-pick-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.side-panel .crm-check{display:inline-flex;align-items:center;gap:8px;min-block-size:36px}
+.crm-picklist{gap:0}
+.crm-pickrow{display:flex;align-items:center;gap:12px;min-block-size:56px;padding-block:8px;border-block-end:1px solid var(--v-line);cursor:pointer}
+.crm-pickrow input{flex:none;inline-size:18px;block-size:18px;min-block-size:0;accent-color:var(--color-accent)}
+.crm-pickrow>span:not(.v-ava){min-inline-size:0;overflow-wrap:anywhere}
+.crm-fields li{display:flex;align-items:center;gap:12px;min-block-size:48px;border-block-end:1px solid var(--v-line);font-size:14px}
+.crm-field-new{display:grid;gap:12px;justify-items:start}
+.crm-field-new>div{inline-size:100%}
+
+@media(max-width:1180px){
+  #s-contacts #crm-mounted .crm-ways{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #s-contacts #crm-mounted #crm-workspace.mod-split{grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+}
+@media(max-width:1080px){
+  #s-contacts #crm-mounted #crm-workspace.mod-split{grid-template-columns:minmax(0,1fr)}
+  #s-contacts #crm-mounted .crm-kanban{grid-template-columns:repeat(5,minmax(200px,1fr))}
+}
+@media(max-width:760px){
+  /* One thing at a time: the list, or one person with Back at the top. */
+  #crm-mounted:not(.is-detail) #crm-detail,
+  #crm-mounted.is-detail :is(.pagehead,.crm-todo,.crm-bar,.crm-chips,.crm-line,#crm-sources,#crm-list-card,#crm-pipeline-wrap,#crm-import-status){display:none!important}
+  #s-contacts #crm-mounted :is(button,a.btn,a.ghost,summary,select,input:not([type="checkbox"],.sr-file)):not(.crm-open,.crm-tick,.crm-grip){min-block-size:44px}
+  #s-contacts #crm-mounted #crm-back{display:inline-flex}
+  #s-contacts #crm-mounted #crm-detail{padding:0;border:0;background:none}
+  #s-contacts #crm-mounted .crm-head-acts{inline-size:100%}
+  #s-contacts #crm-mounted .crm-head-acts #crm-guide-btn{padding-inline:0;margin-inline-end:auto;background:none!important}
+  #s-contacts #crm-mounted .crm-bar{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr) 96px;gap:8px}
+  #s-contacts #crm-mounted #crm-toolbar{display:contents}
+  #s-contacts #crm-mounted #crm-toolbar #crm-search{grid-column:1/3;inline-size:100%;min-inline-size:0}
+  #s-contacts #crm-mounted #crm-filter{grid-area:1/3}
+  #s-contacts #crm-mounted #crm-filter>summary{inline-size:100%;justify-content:center;gap:6px;padding-inline:8px}
+  #s-contacts #crm-mounted #crm-filter>summary::after{flex:none;margin:0}
+  #s-contacts #crm-mounted #crm-toolbar>select{inline-size:100%;padding-inline:12px 32px}
+  #s-contacts #crm-mounted .crm-view-toggle{padding:0;gap:0}
+  #s-contacts #crm-mounted .crm-view-toggle button{flex:1 1 0;min-inline-size:48px;justify-content:center;gap:0;padding:0;font-size:0}
+  #s-contacts #crm-mounted .crm-line{padding-inline:12px}
+  #s-contacts #crm-mounted #crm-kpis{gap:4px 12px}
+  #s-contacts #crm-mounted .crm-row{flex-flow:row wrap;justify-content:flex-start;gap:4px 12px;padding:12px}
+  #s-contacts #crm-mounted .crm-row .v-row-main{flex:1 1 0}
+  #s-contacts #crm-mounted .crm-row>.crm-deal-value{flex:0 0 auto}
+  #s-contacts #crm-mounted .crm-row .crm-stage{flex:1 0 100%;order:3;padding-inline-start:52px}
+  #s-contacts #crm-mounted .crm-face::before{content:"";position:absolute;inset:-4px}
+  #s-contacts #crm-mounted .crm-tick{position:relative}
+  #s-contacts #crm-mounted .crm-tick::before{content:"";position:absolute;inset:-10px}
+  #s-contacts #crm-mounted .crm-step{min-block-size:44px}
+  #s-contacts #crm-mounted .crm-timeline .plain{min-block-size:44px;margin-block:-12px}
+  #s-contacts #crm-mounted .crm-ways{grid-template-columns:minmax(0,1fr);gap:16px}
+  #s-contacts #crm-mounted #crm-sources{padding:16px}
+  #s-contacts #crm-mounted .crm-kanban{grid-template-columns:repeat(5,min(280px,78vw));scroll-snap-type:x proximity}
+  #s-contacts #crm-mounted .crm-col{scroll-snap-align:start}
+  #s-contacts #crm-mounted .crm-grip{inline-size:44px;block-size:44px;margin:-8px -8px -8px 0}
+  .crm-columns li{grid-template-columns:minmax(0,1fr)}
+  :is(.crm-preview li>div,.crm-by) button{min-block-size:44px}
+  .crm-pickrow{min-block-size:60px}
+  .side-panel .crm-check{min-block-size:44px}
+}
+@media(pointer:coarse){#s-contacts #crm-mounted .crm-grip{min-inline-size:44px;min-block-size:44px;margin-block:-6px}}
+@media(forced-colors:active){#s-contacts #crm-mounted .crm-view-toggle button.is-active{border:1px solid Highlight}}
+@media(prefers-reduced-motion:reduce){#s-contacts #crm-mounted .crm-kanban.is-moving .drag-shift{transition:none}#s-contacts #crm-mounted .crm-lift{scale:none}}
