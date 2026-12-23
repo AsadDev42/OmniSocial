@@ -1028,7 +1028,8 @@ function renderNavCounts(){
 }
 
 /* Contacts and Campaigns rows: built here so index.html stays under its byte budget. Icons come from the shared sprite. */
-[["whatsapp","contacts","Contacts","user-check"],["analytics","campaigns","Ads & Campaigns","megaphone","beforebegin"],["analytics","sites","Sites & Funnels","globe","beforebegin"]].forEach(([after,id,label,icon,where="afterend"])=>{
+[["whatsapp","contacts","Contacts","user-check"],["<analytics","campaigns","Ads & Campaigns","megaphone"],["<analytics","sites","Sites & Funnels","globe"]].forEach(([beside,id,label,icon])=>{
+  const where=beside[0]==="<"?"beforebegin":"afterend",after=beside.replace("<","");
   const ref=document.querySelector('#nav button[data-s="'+after+'"]');if(!ref||document.getElementById("nav-"+id))return;
   ref.insertAdjacentHTML(where,'<button type="button" data-s="'+id+'" title="'+label.replace("&","&amp;")+'"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#'+icon+'"/></svg>'+label.replace("&","&amp;")+'<span class="count" id="nav-'+id+'"></span></button>');
 });
