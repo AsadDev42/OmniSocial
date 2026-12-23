@@ -139,7 +139,7 @@ test('icons aur og images asal mein hain (service worker shell inhi par tikta ha
 
 test('Team member card links to WhatsApp only when the number has a country code', () => {
   const start = app.indexOf('function waLink(');
-  const { waLink } = new Function(`${app.slice(start, app.indexOf('function renderEmployees('))}; return {waLink};`)();
+  const { waLink } = new Function('esc', `${app.slice(start, app.indexOf('function renderEmployees('))}; return {waLink};`)(String);
   assert.match(waLink('+92 300 1234567'), /href="https:\/\/wa\.me\/923001234567"/);
   assert.match(waLink('0092 300 1234567'), /wa\.me\/923001234567/);
   assert.strictEqual(waLink('0300 1234567'), '', 'no country is guessed');

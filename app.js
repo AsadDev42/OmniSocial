@@ -843,7 +843,11 @@ function sanitizeStats(v){
   return [...byKey.values()].slice(0,5000); /* Cycle 34 (842) */}
 const INBOX_LABEL={new:"Unread",read:"Seen",replied:"Replied",closed:"Done"};
 /* Inbox fields kept only when filled: the linked post, a reply still being written (editing holds the text set aside
-   while a saved reply is changed), earlier replies, and the day the owner marked a Comment to DM message as sent. */
+   while a saved reply is changed), earlier replies, and the day the owner marked a Comment to DM message as sent.
+   A comment can also hold its exact time, a note, a person, a reminder day, the day it was hidden here, its likes, and
+   where it lives on the platform (remote), so an answer can be sent there. */
+const replyPhoto=v=>typeof v==="string"&&v.length<=60000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)?v:"";
+const replySent=v=>v===true||v==="check"?v:false; /* true: the platform took it. "check": it did not answer */
 function inboxExtras(x){
   const day=v=>{const d=normDate39(v);return d&&d<=karachiDate()?d:"";};
   const out={},postId=numId(x.post_id),draft=_str(x.draft,5000),dm=day(x.dm_sent),at=day(x.reply_at);
@@ -852,8 +856,19 @@ function inboxExtras(x){
   if(typeof x.editing==="string"&&x.reply)out.editing=_str(x.editing,5000);
   if(dm)out.dm_sent=dm;
   if(at&&x.reply)out.reply_at=at;
-  const earlier=_arr(x.earlier).filter(r=>r&&hasVisible(_str(r.text,5000))).slice(-20).map(r=>({text:_str(r.text,5000),at:day(r.at)}));
+  if(x.reply&&replySent(x.reply_sent))out.reply_sent=x.reply_sent;
+  if(x.reply&&replyPhoto(x.reply_photo))out.reply_photo=x.reply_photo;
+  const earlier=_arr(x.earlier).filter(r=>r&&hasVisible(_str(r.text,5000))).slice(-20).map(r=>({text:_str(r.text,5000),at:day(r.at),
+    ...(replySent(r.sent)?{sent:r.sent}:{}),...(replyPhoto(r.photo)?{photo:r.photo}:{})}));
   if(earlier.length)out.earlier=earlier;
+  const ms=typeof x.at==="string"&&/^\d{4}-\d{2}-\d{2}T/.test(x.at)?Date.parse(x.at):NaN,note=_str(x.note,1000).trim(),who=_str(x.assignee,80),r=x.remote;
+  if(ms>0&&ms<=Date.now()+300000)out.at=new Date(ms).toISOString();
+  if(hasVisible(note))out.note=note;
+  if(who)out.assignee=who;
+  if(validDate(_str(x.follow_up,10)))out.follow_up=x.follow_up;
+  if(day(x.hidden))out.hidden=day(x.hidden);
+  if(Number.isSafeInteger(x.likes)&&x.likes>0)out.likes=x.likes;
+  if(r&&typeof r==="object"&&numId(r.conn)&&/^\d{1,80}(?:_\d{1,80})?$/.test(r.id||""))out.remote={conn:numId(r.conn),id:r.id,post:_str(r.post,120),ref:_str(r.ref,1200),...(r.hidden===true?{hidden:true}:{})};
   return out;
 }
 /* The server stores fewer fields than this browser. After a pull, a message we already have keeps the rest. */
@@ -861,8 +876,8 @@ function keepInboxExtras(rows){
   const key=x=>[x.platform,x.account,x.sender,x.message].join("\n").normalize("NFC").toLowerCase(),mine=new Map();
   inbox.forEach(x=>{const k=key(x);if(!mine.has(k))mine.set(k,x);});
   rows.forEach(x=>{const old=mine.get(key(x));if(!old)return;mine.delete(key(x));
-    ["kind","post","post_id","draft","earlier","dm_sent","reaction"].forEach(f=>{if(old[f])x[f]=old[f];});
-    if(old.reply===x.reply)["reply_at","editing"].forEach(f=>{if(old[f]!==undefined)x[f]=old[f];});});
+    ["kind","post","post_id","draft","earlier","dm_sent","reaction","at","note","assignee","follow_up","hidden","likes","remote"].forEach(f=>{if(old[f])x[f]=old[f];});
+    if(old.reply===x.reply)["reply_at","editing","reply_sent","reply_photo"].forEach(f=>{if(old[f]!==undefined)x[f]=old[f];});});
   return rows;
 }
 function sanitizeInbox(v){return dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842) */.filter(x=>x&&typeof x==="object"&&hasVisible(_str(x.message,5000))) /* Cycle 30 (753) */.map(x=>({id:numId(x.id),platform:resolvePlatform(x.platform)||"",account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */,sender: /* Cycle 19 (520) + Cycle 26 (687) + Cycle 27 (706): link ya sirf @ wala sender naam nahi hai */(linkLikeAccount(_str(x.sender,120))||/^@+$/.test(_str(x.sender,120).trim())||invisibleHandle(_str(x.sender,120))||(_str(x.sender,120).trim().startsWith("@")&&badHandleShape(_str(x.sender,120))))?"":_str(x.sender,120).trim() /* Cycle 32 (808) */ /* Cycle 31 (773) */,message:_str(x.message,5000),reply:_str(x.reply,5000),status:normEnum38(x.status,Object.keys(INBOX_LABEL),"new") /* Cycle 38 (931) */ /* Cycle 25 (654) */,kind:x.kind==="comment"||(!x.kind&&x.message_type==="comment")?"comment":"dm",post:_str(x.post,120).trim(),reaction:_str(x.reaction,20).trim(),...inboxExtras(x),received_at:normDate39(x.received_at)&&normDate39(x.received_at)<=karachiDate()?normDate39(x.received_at):karachiDate() /* Cycle 39 (937) */ /* Cycle 21 (562) */ /* Cycle 18 (489/494) */})).slice(0,5000)); /* Cycle 34 (842) */}
@@ -4702,6 +4717,7 @@ function logInboxRow(r){
 }
 /* A button for a comment read from a connected source: adds it to the list here, and after that opens it. */
 function keepCommentButton({at,...r}){
+  if(Number.isFinite(Date.parse(at)))r.at=at;
   const day=Number.isFinite(Date.parse(at))?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Karachi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(at)):karachiDate();
   r.received_at=day>karachiDate()?karachiDate():day;
   const b=document.createElement("button"),like=sanitizeInbox([{...r,kind:"comment",id:uid()}])[0];
@@ -4772,7 +4788,7 @@ function addInbox(another){
   const post=picked?postTitle(picked):kind==="comment"&&pick==="other"?document.getElementById("in-post-other").value.trim():"";
   if(charCount(post)>120||hasBadChars(post))return toast("Keep the name of the post within 120 plain characters");
   const saved=logInboxRow({platform:document.getElementById("in-platform").value,account:inAccount,sender:senderVal,message:message,kind,
-    post,post_id:picked?picked.id:0,received_at:day});
+    post,post_id:picked?picked.id:0,received_at:day,at:kind==="comment"&&day===karachiDate()?new Date().toISOString():""});
   if(!saved.ok){if(saved.error)toast(saved.error);return;}
   const added=saved.row;
   msgEl.value="";document.getElementById("in-sender").value="";
@@ -4810,6 +4826,7 @@ const commentDm=kind=>kind==="comment"&&window.OmniCommentDmInbox||null;
 function resetInboxFilters(kind){
   ["search","filter"].forEach(k=>{const el=document.getElementById(INBOX_PANES[kind][k]);if(el)el.value="";});
   commentDm(kind)?.setFilter(false);
+  if(kind==="comment")window.OmniComments?.resetFilters();
 }
 function clearInboxFilters(kind){
   kind=kind==="comment"?"comment":"dm";inboxPlat[kind]="";resetInboxFilters(kind);renderInbox();
@@ -4857,10 +4874,33 @@ const QUICK_REPLIES={
   dm:["Thanks, I will send the details now.","Which day works for a quick call?","Got it. I will update you today."],
   comment:["Thank you so much.","Please send us a message and we will share the details.","Glad you like it."]
 };
-/* The team's own saved replies are written once, in WhatsApp, and work here too. */
-const savedReplyList=()=>_arr(store.get("sm-wa-saved-replies",[])).filter(r=>r&&typeof r.title==="string"&&typeof r.body==="string"&&r.title.trim()&&r.body.trim());
+/* One list of saved replies for Messages, Comments and WhatsApp. Each reply has ticks for its places: "dm", "comment", "whatsapp".
+   A reply with the WhatsApp tick stays in the list of the WhatsApp page (sm-wa-saved-replies). The others are in sm-saved-replies,
+   together with the two other ticks of the WhatsApp ones ({id, wa:true, in:[]}). Without such a note a short reply works everywhere. */
+const REPLY_PLACES=[["dm","Messages"],["comment","Comments"],["whatsapp","WhatsApp"]];
+function allSavedReplies(){
+  const good=r=>r&&typeof r==="object"&&typeof r.id==="string"&&r.id,places=v=>_arr(v).filter(p=>p==="dm"||p==="comment");
+  const own=_arr(store.get("sm-saved-replies",[])).filter(good),ticks=new Map(own.filter(r=>r.wa).map(r=>[r.id,places(r.in)]));
+  const wa=_arr(store.get("sm-wa-saved-replies",null)||window.OmniWhatsAppInbox?.savedReplies?.()||[]).filter(good);
+  return [...wa.map(r=>({r,in:["whatsapp",...(ticks.get(r.id)||["dm",...(_str(r.body,2000).trim().length<=200?["comment"]:[])])]})),...own.filter(r=>!r.wa).map(r=>({r,in:places(r.in)}))]
+    .map(x=>({id:x.r.id,title:_str(x.r.title,80).trim(),body:_str(x.r.body,2000).trim(),in:x.in})).filter(x=>x.title&&x.body);
+}
+const savedRepliesFor=place=>allSavedReplies().filter(r=>r.in.includes(place));
+/* Saves one reply ({id, title, body, in}), or removes it when "gone" is true. False when this browser could not save it. */
+function keepSavedReply(reply,gone){
+  const keys=["sm-saved-replies","sm-wa-saved-replies"],before=keys.map(k=>store.get(k,null)),inWa=!gone&&reply.in.includes("whatsapp"),rest=reply.in.filter(p=>p!=="whatsapp");
+  let own=_arr(before[0]).filter(r=>r&&r.id!==reply.id),wa=_arr(before[1]||window.OmniWhatsAppInbox?.savedReplies?.()||[]).filter(r=>r&&typeof r==="object");
+  const old=wa.find(r=>r.id===reply.id),had=!!old,words={title:reply.title,body:reply.body};
+  if(inWa){if(old)wa=wa.map(r=>r===old?{...r,...words}:r);else wa=[...wa,{id:reply.id,templateName:"",...words}];}
+  else wa=wa.filter(r=>r!==old);
+  if(!gone)own=[...own,inWa?{id:reply.id,wa:true,in:rest}:{id:reply.id,...words,in:rest}];
+  if(wa.length>100||own.length>200)return "There is room for 100 saved replies. Delete one first";
+  if(store.set(keys[0],own)&&(!(inWa||had)||store.set(keys[1],wa))){if(inWa||had)window.OmniWhatsAppInbox?.reloadSavedReplies?.();return true;}
+  if(before[0])store.set(keys[0],before[0]);
+  return false;
+}
 const quickReplies=kind=>[...(appPrefs().inbox?.ownOnly?[]:QUICK_REPLIES[kind]||QUICK_REPLIES.dm).map(t=>({label:t,text:t})),
-  ...savedReplyList().filter(r=>kind!=="comment"||r.body.length<=200).slice(0,12).map(r=>({label:r.title.trim(),text:r.body.trim(),saved:true}))];
+  ...savedRepliesFor(kind).slice(0,24).map(r=>({label:r.title,text:r.body,saved:true}))];
 const reactionsForItem=(x,kind)=>kind==="comment"?(PLATFORM_REACTIONS[x.platform]||_LK):DM_REACTIONS;
 const reactionLabel=(platform,key,kind)=>{
   if(!key)return "";
@@ -4984,6 +5024,7 @@ function inboxEmptyDetailHTML(kind,any){
   </div>`;
 }
 function renderInboxPane(kind){
+  if(kind==="comment")return void window.OmniComments?.render(); /* Comments has its own page: comment-dm-inbox.js */
   const cfg=INBOX_PANES[kind],el=document.getElementById(cfg.list);if(!el)return;
   const detail=document.getElementById(cfg.detail),ws=document.getElementById(cfg.workspace),sec=document.getElementById(cfg.section);
   const held=sec?.contains(document.activeElement)?document.activeElement:null,pressed=held?.dataset.act?held:null;
@@ -5041,6 +5082,7 @@ function openInboxChat(id,kind){
   kind=kind==="comment"?"comment":"dm";
   const x=inbox.find(y=>y.id===id);if(!x)return;
   flushInboxDraft();
+  if(kind==="comment")return void window.OmniComments?.open(id);
   inboxOpen[kind]=id;inboxPicking=null;
   if(x.status==="new"&&!appPrefs().inbox?.keepNew){x.status="read";if(!store.set("sm-inbox",inbox)){x.status="new";}else renderNavCounts();}
   renderInbox();
@@ -5074,6 +5116,7 @@ function toggleInboxLog(kind,open){
 function jumpInboxSources(kind){
   const cfg=INBOX_PANES[kind==="comment"?"comment":"dm"];
   const dock=document.getElementById(cfg.sources);if(!dock)return;
+  if(kind==="comment")window.OmniComments?.showSources(true);
   const first=dock.querySelector("details:not([hidden])");if(first&&!first.open)first.open=true;
   dock.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
   first?.querySelector("summary")?.focus({preventScroll:true});
@@ -5156,7 +5199,7 @@ async function writeInboxReplyAi(id,kind){
   const here=()=>{const box=document.getElementById("chat-reply-"+kind);return box&&+box.dataset.chatId===id?box:null;};
   paint(true);
   try{
-    const out=await window.OmniReplyAI.suggest({messages:inboxTalk(x,kind),name:x.sender||"",savedReplies:savedReplyList(),channel:x.platform,
+    const out=await window.OmniReplyAI.suggest({messages:inboxTalk(x,kind),name:x.sender||"",savedReplies:savedRepliesFor(kind),channel:x.platform,
       isPublic:kind==="comment",own:commentDm(kind)?.publicReply(x)||null});
     const box=here();if(!box)return; /* another conversation is open now */
     if(box.value!==before)return setInboxState(kind,"You kept typing, so the suggestion was not added.");
@@ -5228,6 +5271,8 @@ function clearInboxReply(id){
   if(x.editing!==undefined){if(x.editing)x.draft=x.editing;else delete x.draft;delete x.editing;}
   const last=_arr(x.earlier).pop();
   x.reply=last?last.text:"";if(last&&last.at)x.reply_at=last.at;else delete x.reply_at;
+  if(last&&last.sent)x.reply_sent=last.sent;else delete x.reply_sent;
+  if(last&&last.photo)x.reply_photo=last.photo;else delete x.reply_photo;
   if(!x.reply&&x.status==="replied")x.status="read";
   if(!store.set("sm-inbox",inbox)){put(before);return;}
   renderInbox();renderNavCounts();
@@ -5263,19 +5308,26 @@ window.addEventListener("resize",()=>{
     if(activeSec&&(activeSec.id==="s-inbox"||activeSec.id==="s-comments"))renderInbox();
   },180);
 });
+/* Saves a checked reply on its message. more: {sent, photo}. False when this browser could not save it. */
+function keepInboxReply(x,reply,more){
+  const before=JSON.parse(JSON.stringify(x)),sent=replySent(more&&more.sent),photo=replyPhoto(more&&more.photo);
+  /* A second reply is added under the first one. Only Edit changes a reply that is already saved. */
+  if(x.editing!==undefined){if(x.editing)x.draft=x.editing;else delete x.draft;delete x.editing;}
+  else{if(x.reply)x.earlier=[..._arr(x.earlier),{text:x.reply,at:x.reply_at||"",...(x.reply_sent?{sent:x.reply_sent}:{}),...(x.reply_photo?{photo:x.reply_photo}:{})}].slice(-20);delete x.draft;}
+  x.reply=preserveText(reply);x.reply_at=karachiDate();x.status="replied";
+  if(sent)x.reply_sent=sent;else delete x.reply_sent;
+  if(photo)x.reply_photo=photo;else delete x.reply_photo;
+  clearTimeout(inboxDraftTimer);inboxDraftTimer=null;
+  if(store.set("sm-inbox",inbox))return true;
+  Object.keys(x).forEach(k=>delete x[k]);Object.assign(x,before);return false;
+}
 function saveInboxReply(id,kind,openAfter){
   const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!x||!ta)return;
   const reply=ta.value;
   if(!hasVisible(reply)){ta.focus();return toast("Write your reply first");}
   if(charCount(preserveText(reply))>5000)return toast("Keep the reply within 5,000 characters. Nothing was saved."); /* Cycle 18 (490) */
   if(hasBadChars(reply))return toast("The reply contains hidden control characters. Paste plain text. Nothing was saved."); /* Cycle 36 (878) */
-  const before=JSON.parse(JSON.stringify(x));
-  /* A second reply is added under the first one. Only Edit changes a reply that is already saved. */
-  if(x.editing!==undefined){if(x.editing)x.draft=x.editing;else delete x.draft;delete x.editing;}
-  else{if(x.reply)x.earlier=[..._arr(x.earlier),{text:x.reply,at:x.reply_at||""}].slice(-20);delete x.draft;}
-  x.reply=preserveText(reply);x.reply_at=karachiDate();x.status="replied";
-  clearTimeout(inboxDraftTimer);inboxDraftTimer=null;
-  if(!store.set("sm-inbox",inbox)){Object.keys(x).forEach(k=>delete x[k]);Object.assign(x,before);return;}
+  if(!keepInboxReply(x,reply))return;
   kind=kind==="comment"?"comment":"dm";inboxOpen[kind]=x.id;
   renderInbox();renderNavCounts();
   const body=document.querySelector("#"+INBOX_PANES[kind].detail+" .chat-body");if(body)body.scrollTop=body.scrollHeight;
@@ -6823,7 +6875,7 @@ function copyBioOnline(){const u=bioOnlineUrl();if(u)copyText(u,"Address copied"
 /* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz","sm-profile-name","sm-signatures","sm-queue-sort","sm-bulk-text",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-media-files","sm-wa-local-threads",
-  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-ideas","sm-whatsapp","sm-me"];
+  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-ideas","sm-whatsapp","sm-me","sm-comment-posts","sm-saved-replies"];
 const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
 const restoreObserved=new Map();
 function recordBackupBaseline(key,raw){
@@ -6897,7 +6949,7 @@ function validateBackupPreferences(extra){
         next.ab=ab;}
       return next;});
     return proj;}).filter(Boolean);
-  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":30,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500};
+  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":30,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500,"sm-saved-replies":200,"sm-comment-posts":400};
   const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-notif-state":500,"sm-outreach-templates":8,"sm-whatsapp":8,"sm-prefs":48,"sm-me":24};
   const out={};
   for(const [k,saved] of Object.entries(isObj(extra)?extra:{})){
@@ -8778,7 +8830,7 @@ window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId
   }
   const section=document.createElement("section");
   section.id="s-comments";section.className="section";
-  section.innerHTML='<div class="pagehead inbox-pagehead"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">Comments from every platform, with the post they belong to. Write the reply here, then post it there.</p></div><div class="inbox-head-actions"><button type="button" class="btn small inbox-log-btn" id="cm-log-toggle" aria-expanded="false" aria-controls="in-add" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>+ Log comment</button><button type="button" class="ghost small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button><button type="button" class="ghost small" id="cm-sources-jump" data-act="jumpInboxSources" data-ev="click" data-args=\'["comment"]\'>Sources &amp; listening</button></div></div><div class="inbox-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="inbox-workspace" id="inbox-workspace-comment" data-thread-open="false"><div class="inbox-list-pane"><div class="toolbar inbox-list-toolbar"><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search comment, person, or post" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><select id="cm-filter" aria-label="Filter comments by status" data-act="renderInbox" data-ev="change"><option value="">All statuses</option><option value="new">Unread</option><option value="read">Seen</option><option value="replied">Replied</option><option value="closed">Done</option></select><button type="button" class="ghost small" data-act="markAllSeen" data-ev="click" data-args=\'["comment"]\'>Mark all seen</button><span class="resultcount" id="cm-count" role="status"></span></div><div class="list" id="cm-list"></div></div><div class="inbox-detail-pane" id="inbox-detail-comment" aria-live="polite"></div></div><div class="inbox-sources-dock" id="comments-sources"></div>';
+  section.innerHTML='<div class="pagehead cm-head"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">Every comment under the post it belongs to</p></div><div class="cm-head-acts"><button type="button" class="ghost small inbox-log-btn" id="cm-log-toggle" aria-expanded="false" aria-controls="in-add" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>Log comment</button><button type="button" class="ghost small" id="cm-sources-jump" aria-expanded="false" aria-controls="cm-sources">Sources and listening</button></div></div><div class="cm-sources" id="cm-sources" hidden><button type="button" class="ghost small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button><div class="inbox-sources-dock" id="comments-sources"></div></div><div class="cm-grid" id="inbox-workspace-comment"><div class="cm-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="cm-main" id="inbox-detail-comment"><div class="cm-bar" role="group" aria-label="Filters"><div class="cm-seg" id="cm-seg" role="group" aria-label="Which comments"><button type="button" aria-pressed="true" data-cm="quick" data-ref="">All</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="open">Not answered</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="mine">Mine</button></div><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search by word" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><button type="button" class="ghost cm-phone" id="cm-more" aria-expanded="false" aria-controls="cm-filters">Filter</button><div class="cm-filters" id="cm-filters"><select id="cm-filter" aria-label="State" data-act="renderInbox" data-ev="change"><option value="">Any state</option><option value="new">New</option><option value="replied">Answered</option><option value="dm">Waiting for a DM</option><option value="later">With a reminder</option><option value="closed">Hidden or done</option></select><div class="cm-accts" id="cm-accts" role="group" aria-label="Accounts"></div><div class="cm-pop-host"><button type="button" class="ghost" id="cm-dates" aria-expanded="false" aria-controls="cm-dates-pop">Any date</button><div class="cm-pop cm-dates-pop" id="cm-dates-pop" role="group" aria-label="Dates" hidden><label class="flabel" for="cm-from">From</label><input id="cm-from" type="date"><label class="flabel" for="cm-to">To</label><input id="cm-to" type="date"><button type="button" class="ghost small" id="cm-dates-clear">Any date</button></div></div></div><div class="cm-bar-end"><span class="cm-loaded" id="cm-loaded"></span><button type="button" class="icon-btn" id="cm-read-all" aria-label="Mark all as read" title="Mark all as read"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10l8-6 8 6v10H4zM4 10l8 6 8-6"/></svg></button><button type="button" class="icon-btn" id="cm-refresh" aria-label="Load new comments" title="Load new comments"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M4 4v4h4M20 20v-4h-4"/></svg></button></div></div><div class="cm-count-row"><span id="cm-count" role="status"></span><span id="cm-chips"></span></div><div class="cm-list" id="cm-list"></div></div></div>';
   inboxEl.after(section);
 })();
 function paintCommentsSignIn(){const b=document.getElementById("comments-signin");if(b)b.hidden=!!backend.token;}
@@ -9403,6 +9455,10 @@ function notifItems(){
   /* Ads: a running ad without new numbers, or one whose last day has passed */
   (window.OmniCampaigns?.reminders?.()||[]).forEach(a=>{const title=a.approve?"Approve the budget of "+a.name:a.ended?a.name+" has ended":"Add results for "+a.name,sub=a.approve?a.approve+". Nothing is spent before you say yes.":a.ended?"The last day has passed. Add the last numbers and mark it as finished.":"The ad is running and has no numbers for "+plural(a.days,"day","days")+".";
     add(needs,{id:"ad-"+a.id+"-"+(a.approve?"approve":a.ended?"ended":"quiet-"+a.since),key:"ad-"+a.id,kind:"followups",icon:a.name,rank:3,t:0,title,sub,when:"Ads & Campaigns",tag:a.approve?"Approval":a.ended?"Ended":"Results",cls:"due",go:"campaigns",ref:a.id,view:a.approve?"check":"results",remind:{at:nine,title,body:sub}});});
+  inbox.forEach(x=>{if(x.kind!=="comment"||!x.follow_up||x.follow_up>today)return;
+    const title="Follow up with "+(x.sender||"a comment"),sub=cut(x.note||x.message,90);
+    add(needs,{id:"cmt-"+x.id+"-"+x.follow_up,kind:"followups",icon:x.sender||x.platform,rank:3,t:Date.parse(x.follow_up),title,sub,when:dayName(x.follow_up)+" · Comment on "+x.platform,
+      tag:x.follow_up<today?"Overdue":"Due today",cls:x.follow_up<today?"bad":"due",go:"comments",ref:x.id,remind:{at:nine,title,body:sub}});});
   if(typeof shareNewsCount!=="undefined"&&shareNewsCount)add(needs,{id:"share-"+today+"-"+shareNewsCount,kind:"posts",icon:"Client",rank:3,t:now,title:plural(shareNewsCount,"new client reply","new client replies"),
     sub:"On the posts you shared for approval",when:"",tag:"Reply",cls:"info",go:"share"});
   /* Same rule as the note in Settings: as old as Settings, Backup allows, or never. A browser that holds only starter data needs no backup. */
@@ -9599,7 +9655,7 @@ const TAB_DATA={
   "sm-accounts-list":v=>{const rows=(Array.isArray(v)?v:[]).filter(a=>a&&typeof a.name==="string"&&typeof a.user==="string"&&resolvePlatform(basePlatform(a.name)));
     if(rows.length){PLATFORMS.splice(0,PLATFORMS.length,...rows.slice(0,100).map(a=>({name:a.name,user:a.user,url:safeUrl(a.url)||"",color:/^#[0-9a-f]{6}$/i.test(a.color||"")?a.color:"#888"})));refreshAccountDropdowns();}},
   "sm-contacts":()=>{window.OmniContacts?.load?.();},
-  "sm-wa-local-threads":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-thread-meta":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-saved-replies":()=>{window.OmniWhatsAppInbox?.refresh?.();},
+  "sm-wa-local-threads":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-thread-meta":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-saved-replies":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-saved-replies":()=>{},"sm-comment-posts":()=>{},
   "sm-sites":()=>{if(currentSection!=="sites")window.OmniSites?.load?.();},"sm-campaigns":()=>{if(currentSection!=="campaigns")window.OmniCampaigns?.load?.();}
 };
 let tabTimer=0,lastTyped=0;

@@ -4099,6 +4099,9 @@
       $("wa-rule-preview").scrollIntoView({ block: "nearest" });
       (isKeywordRule(kind) && !ruleKeyword.value ? ruleKeyword : ruleText).focus({ preventScroll: true });
     },
+    /* Messages and Comments share this list of saved replies. */
+    savedReplies: () => savedReplies.map(x => ({ ...x })),
+    reloadSavedReplies: () => { savedReplies = loadSavedReplies(); renderSavedReplies(); paintReplyGuard(); },
     refresh: () => {
       savedReplies = loadSavedReplies();
       threadMetaMap = loadThreadMeta();

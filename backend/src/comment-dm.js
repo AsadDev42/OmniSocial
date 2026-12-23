@@ -36,6 +36,9 @@ const normHandle = (v) => String(v || '').trim().replace(/^@+/, '').normalize('N
 
 // The same limits as cleanDm in post-parts.js, but a value that breaks them is refused, not cut.
 // Returns { value: JSON text or null } or { error }.
+// `reply` holds up to 5 public answers, one on each line. The engine picks one by chance.
+const MAX_REPLIES = 5;
+const replyLines = (text) => [...new Set(String(text || '').split(/\r?\n/).map((t) => t.trim()).filter(Boolean))];
 function cleanCommentDm(raw) {
   if (raw === null || raw === '') return { value: null };
   let v = raw;
@@ -44,6 +47,7 @@ function cleanCommentDm(raw) {
     if (v === null) return { value: null };
   }
   if (!v || typeof v !== 'object' || Array.isArray(v)) return { error: 'Comment to DM must be a JSON object.' };
+  if (Array.isArray(v.reply) && v.reply.every((t) => typeof t === 'string')) v = { ...v, reply: v.reply.join('\n') };
   if (v.on !== undefined && typeof v.on !== 'boolean') return { error: 'Comment to DM: "on" must be true or false.' };
   if (v.match !== undefined && !['any', 'word'].includes(v.match)) return { error: 'Comment to DM: "match" must be "any" or "word".' };
   for (const key of ['words', 'message', 'link', 'reply', 'siteId']) {
@@ -55,7 +59,10 @@ function cleanCommentDm(raw) {
   if (words.length > 10 || words.some((w) => w.length > 40)) {
     return { error: 'Comment to DM: use at most 10 words with 40 characters each.' };
   }
-  for (const [key, max, label] of [['message', 900, 'message'], ['reply', 300, 'public reply'], ['siteId', 80, 'site ID']]) {
+  const replies = replyLines(line('reply'));
+  if (replies.length > MAX_REPLIES) return { error: `Comment to DM: use at most ${MAX_REPLIES} public answers, one on each line.` };
+  if (replies.some((t) => t.length > 300)) return { error: 'Comment to DM: each public answer can have at most 300 characters.' };
+  for (const [key, max, label] of [['message', 900, 'message'], ['siteId', 80, 'site ID']]) {
     if (line(key).length > max) return { error: `Comment to DM: the ${label} can have at most ${max} characters.` };
   }
   let link = '';
@@ -69,7 +76,7 @@ function cleanCommentDm(raw) {
   }
   const rule = {
     on: v.on !== false, match: v.match === 'any' ? 'any' : 'word', words: words.join(', '),
-    message: line('message'), link, reply: line('reply'), siteId: line('siteId'),
+    message: line('message'), link, reply: replies.join('\n'), siteId: line('siteId'),
   };
   if (!rule.message && !rule.link) return { error: 'Comment to DM needs a message or a link.' };
   return { value: JSON.stringify(rule) };
@@ -258,9 +265,9 @@ function syncPostRule(db, postId, { now = new Date() } = {}) {
     whole_word: 1,
     keywords_json: JSON.stringify(plan.words),
     dm_templates_json: JSON.stringify([plan.message]),
-    public_reply_templates_json: JSON.stringify(plan.rule.reply ? [plan.rule.reply] : []),
+    public_reply_templates_json: JSON.stringify(replyLines(plan.rule.reply)),
     send_dm: 1,
-    send_public_reply: plan.rule.reply ? 1 : 0,
+    send_public_reply: replyLines(plan.rule.reply).length ? 1 : 0,
     enabled: !plan.reason && !heldByHand ? 1 : 0,
     blocked_reason: heldByHand ? PAUSED_BY_HAND : plan.reason,
     updated_at: nowIso,

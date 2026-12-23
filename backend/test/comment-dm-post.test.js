@@ -447,7 +447,7 @@ test('whole words match in any script, and saved rules keep their old matching',
 test('one message per person per post, and nothing for old comments', async (t) => {
   const f = await fixture(t);
   f.connect();
-  const first = await f.make({ status: 'posted', date: '2026-01-01', comment_dm: rule({ match: 'any' }) });
+  const first = await f.make({ status: 'posted', date: '2026-01-01', comment_dm: rule({ match: 'any', reply: '' }) });
   f.publish(first.id);
   const second = await f.make({ status: 'posted', date: '2026-01-02', text: 'Other', comment_dm: rule({ match: 'any' }) });
   f.publish(second.id, { providerPostId: '17900000000000002' });
@@ -470,6 +470,57 @@ test('one message per person per post, and nothing for old comments', async (t) 
   assert.equal(late.dm_status, 'skipped');
   assert.match(late.error_redacted, /older than 7 days/);
   assert.equal((await f.comment({ id: 'a7' })).status, 'skipped_duplicate', 'still one message after it was sent');
+});
+
+test('a second comment of the same person is answered in public and not messaged again', async (t) => {
+  const f = await fixture(t);
+  f.connect();
+  const { id } = await f.make({ status: 'posted', date: '2026-01-01', comment_dm: rule({ match: 'any' }) });
+  f.publish(id);
+  assert.equal((await f.comment({ id: 'c1' })).status, 'queued');
+  const again = await f.comment({ id: 'c2' });
+  assert.deepEqual([again.status, again.public_reply_only], ['queued', true]);
+  assert.equal((await f.comment({ id: 'c2' })).status, 'skipped_duplicate', 'Meta may send the same comment again');
+  assert.equal((await f.comment({ id: 'c3', at: Date.now() - 8 * DAY })).status, 'skipped_too_old');
+
+  const sent = [], run = c => f.db.prepare('SELECT * FROM automation_runs WHERE external_comment_id = ?').get(c);
+  let fail = true;
+  const metaDispatcher = async (m) => {
+    if (m.payload.comment_id === 'c2' && fail) { fail = false; return { ok: false, error: 'Temporary problem' }; }
+    sent.push([m.payload.comment_id, m.publicReplyText, m.dmText !== '']);
+    return { ok: true, provider_reply_id: 'r', provider_dm_id: m.dmText ? 'd' : '' };
+  };
+  const work = async () => { for (let i = 0; i < 6; i++) await processAutomationJobs(f.db, { workerId: 'w', jobStore: f.jobStore, metaDispatcher, now: new Date(Date.now() + i * 3600000 + 1000) }); };
+  await work();
+  assert.deepEqual(sent, [['c1', 'Check your messages', true], ['c2', 'Check your messages', false]], 'also after a retry');
+  assert.deepEqual([run('c1').status, run('c1').dm_status], ['sent', 'sent']);
+  assert.deepEqual([run('c2').status, run('c2').public_reply_status, run('c2').dm_status], ['replied_only', 'sent', 'skipped']);
+
+  // The third comment comes after the message was sent.
+  assert.equal((await f.comment({ id: 'c4' })).public_reply_only, true);
+  assert.equal((await f.comment({ id: 'c5', user: 'person_2' })).public_reply_only, undefined, 'another person gets the message');
+});
+
+test('up to five public answers, and each comment gets one of them', async (t) => {
+  const clean = (reply) => cleanCommentDm(rule({ reply }));
+  assert.equal(JSON.parse(clean(' One\r\n\nTwo \nOne').value).reply, 'One\nTwo', 'empty and repeated lines are dropped');
+  assert.equal(JSON.parse(clean(['One', 'Two']).value).reply, 'One\nTwo', 'a list is taken too');
+  assert.equal(JSON.parse(clean('Only one').value).reply, 'Only one', 'a rule from before stays the same');
+  assert.match(clean('1\n2\n3\n4\n5\n6').error, /at most 5/);
+  assert.match(clean(`ok\n${'x'.repeat(301)}`).error, /300/);
+
+  const f = await fixture(t);
+  f.connect();
+  const five = ['A1', 'A2', 'A3', 'A4', 'A5'];
+  const { id } = await f.make({ status: 'posted', date: '2026-01-01', comment_dm: rule({ match: 'any', reply: five.join('\n') }) });
+  f.publish(id);
+  assert.deepEqual([JSON.parse(f.auto(id).public_reply_templates_json), f.auto(id).send_public_reply], [five, 1]);
+  for (let i = 0; i < 40; i++) await f.comment({ id: `m${i}`, user: `person_${i}` });
+  const sent = [];
+  const metaDispatcher = async (m) => { sent.push(m.publicReplyText); return { ok: true, provider_reply_id: 'r', provider_dm_id: 'd' }; };
+  for (let i = 0; i < 30; i++) await processAutomationJobs(f.db, { workerId: 'w', jobStore: f.jobStore, metaDispatcher, now: new Date(Date.now() + i * 3600000 + 1000) });
+  assert.ok(sent.length >= 20 && sent.every((x) => five.includes(x)), `one whole line each: ${sent.slice(0, 3)}`);
+  assert.ok(new Set(sent).size > 1, 'not always the same one');
 });
 
 test('a failed message may be tried again, without a second public reply', async (t) => {

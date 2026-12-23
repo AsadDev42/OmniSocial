@@ -225,6 +225,9 @@
     if (words.length) out["sm-custom"] = JSON.stringify(words);
     const replies = rows(from, "sm-wa-saved-replies").filter(x => x && typeof x === "object").filter(notDemo("sm-wa-saved-replies", x => x.id));
     if (replies.length) out["sm-wa-saved-replies"] = JSON.stringify(replies);
+    /* replies used only in Messages or Comments, and the ticks of the ones above */
+    const more = rows(from, "sm-saved-replies").filter(x => x && typeof x === "object" && (!x.wa || replies.some(r => r.id === x.id)));
+    if (more.length) out["sm-saved-replies"] = JSON.stringify(more);
     const ai = json(raw(from, "sm-ai-dm"), null); // only how it writes; questions and flows hold facts about the other client
     if (ai && typeof ai === "object" && !Array.isArray(ai)) { const keep = {}; ["tone", "llm"].forEach(k => { if (ai[k] !== undefined) keep[k] = ai[k]; }); if (Object.keys(keep).length) out["sm-ai-dm"] = JSON.stringify(keep); }
     if (o.team) { const people = rows(from, "sm-assignees").filter(x => x && typeof x === "object").filter(notDemo("sm-assignees", x => x.id)); if (people.length) out["sm-assignees"] = JSON.stringify(people); }

@@ -37,7 +37,8 @@
     "sm-sites": function (x) { return String(x.id); },
     "sm-ideas": function (x) { return String(x.id); },
     "sm-signatures": function (x) { return String(x.id); },
-    "sm-media-library": function (x) { return String(x.id); }
+    "sm-media-library": function (x) { return String(x.id); },
+    "sm-comment-posts": function (x) { return String(x.id); }
   };
 
   /* The words a person would change to make a sample record their own. A record whose words changed is theirs and stays. */
@@ -54,6 +55,7 @@
     "sm-ideas": function (x) { return txt(x.title) + "|" + txt(x.notes); },
     "sm-signatures": function (x) { return txt(x.body); },
     "sm-custom": function (x) { return txt(x.content); },
+    "sm-comment-posts": function (x) { return (Array.isArray(x.own) ? x.own : []).map(function (o) { return txt(o.text); }).join("|"); },
     "sm-sites": function (x) {
       return txt(x.name) + "|" + (Array.isArray(x.pages) ? x.pages : []).map(function (p) {
         return txt(p.title) + ":" + (Array.isArray(p.blocks) ? p.blocks : []).map(function (b) { return [txt(b.heading), txt(b.body), txt(b.cta)].join("~"); }).join("^");
@@ -232,7 +234,8 @@
   /* One posted reel answers comments with a private message, so Comment to DM has something to show */
   var DM_POST = "Behind the scenes: editing a 40 minute interview into a 60 second reel.";
   var DM_RULE = { on: true, match: "word", words: "GUIDE", message: "Hi {{username}}, here is the guide you asked for.",
-    link: "https://example.com/guide", reply: "Thanks, I'll message you the guide.", siteId: "" };
+    link: "https://example.com/guide", reply: "Thanks, I'll message you the guide.\nGood choice, the guide is coming to your messages.", siteId: "" };
+  var idOf = {};
   /* What a connected platform gives for a posted post: reach (or views), likes, comments, saves, clicks. null: that platform does not give it */
   var RESULTS = { "-2": [1840, null, 164, 23, 61, 12], "-3": [960, null, 58, 14, null, 37], "-4": [410, null, 19, 3, null, 8], "-6": [null, 2310, 142, 17, null, null],
     "-8": [null, 3250, 268, 31, 44, null], "-10": [1420, null, 121, 9, 38, 6], "-13": [780, null, 41, 11, null, 22] };
@@ -249,11 +252,15 @@
       assignee: p[5], history: [] };
     if (p[1] === "posted") Object.assign(post, resultsOf(p[2], p[0]));
     if (p[4] === DM_POST) { post.account = "@pixel_2tech"; post.dm = DM_RULE; }
+    if (p[1] === "posted") idOf[p[4]] = post.id;
     return post;
   }));
 
   /* ---- inbox: direct messages and, per platform, comments on that platform's own posts ---- */
-  /* [platform, account, sender, message, kind, status, day offset, post commented on] */
+  /* [platform, account, sender, message, kind, status, day offset, post commented on]. */
+  var STUDIO = "A day in the studio: from raw footage to a published reel.", SOUND = "Sound design in 60 seconds: why silence makes your cut hit harder.",
+    PODCAST = "How to cut a podcast into ten Shorts in one afternoon.", PACKAGES = "New on the page: monthly content packages for restaurants and cafes.",
+    INBOX = "We moved every client approval into one inbox. Turnaround dropped from 4 days to 1.";
   var I = [
     ["Instagram", "@pixel_2tech", "Nadia Qureshi", "Please send the revised cover today, we are publishing tonight.", "dm", "new", 0, ""],
     ["Instagram", "@pixel_2tech", "lahore.eats", "Do you work with restaurants? We need 12 reels a month.", "dm", "replied", -3, ""],
@@ -267,49 +274,62 @@
     ["TikTok", "@pixel2tech", "creators.hub.pk", "We run a creator collective. Want to collaborate on a challenge?", "dm", "read", -3, ""],
     ["X (Twitter)", "@asadfarooq", "devika.reads", "Can I get your editing checklist as a PDF?", "dm", "new", -1, ""],
 
-    ["Instagram", "@pixel_2tech", "brightcafe.lhr", "Loved the reel! Can you share your rates for a monthly package?", "comment", "new", 0, "Before vs after: the same wedding highlight, graded and cut"],
-    ["Instagram", "@pixel_2tech", "fit.with.sana", "How long does a 60 second reel take to edit?", "comment", "new", 0, "Stop scrolling. This reel explains the hook in 3 seconds"],
-    ["Instagram", "@pixel_2tech", "zainab.films", "That color grade is unreal. Which LUT is this?", "comment", "replied", -1, "Before vs after: the same wedding highlight, graded and cut"],
-    ["Instagram", "@asadf_creations", "umer.visuals", "The transition at 0:12 is so clean 🔥", "comment", "read", -2, "Behind the scenes: editing a wedding highlight"],
-    ["TikTok", "@pixel2tech", "daily.dua.studio", "Which app do you use for those transitions?", "comment", "replied", -2, "3 transitions that look expensive but take two minutes"],
-    ["TikTok", "@pixel2tech", "mariam.edits", "Part 2 please!!", "comment", "new", -1, "3 transitions that look expensive but take two minutes"],
-    ["TikTok", "@pixel2tech", "rafay_k", "Sound design is what makes it. Great work.", "comment", "read", -3, "Sound design in 60 seconds"],
-    ["YouTube", "@Pixel2Tech", "TechTalk Karachi", "Great breakdown. Could you do one on captions next?", "comment", "new", -1, "How to cut a podcast into 10 shorts"],
-    ["YouTube", "@Pixel2Tech", "Bilal Ahmed", "Timestamp 4:30 saved me hours. Thank you.", "comment", "replied", -4, "How to cut a podcast into 10 shorts"],
-    ["YouTube", "@Pixel2Tech", "Areeba S", "Can you share the project file?", "comment", "new", -2, "Full breakdown: captions, pacing and sound design"],
-    ["LinkedIn Profile", "Asad Farooq", "Taha Mirza", "The first 3 seconds point is exactly what we saw in our ad tests.", "comment", "read", -2, "What 5 years of editing taught me about retention"],
-    ["LinkedIn Profile", "Asad Farooq", "Noor Fatima", "Would love a template for the hook checklist.", "comment", "new", -1, "What 5 years of editing taught me about retention"],
-    ["Facebook Page", "Pixel2Tech", "Rabia Khan", "Which cafe is this? We want the same result.", "comment", "new", -1, "Client spotlight: how a Lahore cafe doubled its reel views"],
-    ["Facebook Page", "Pixel2Tech", "Salman Yousuf", "Congratulations to the team!", "comment", "closed", -6, "Client spotlight: how a Lahore cafe doubled its reel views"],
-    ["X (Twitter)", "@asadfarooq", "growthwithfaiz", "Agree. Five openings tested is the minimum.", "comment", "read", -3, "Hot take: your hook matters more than your edit"]
+    /* comments: the seventh value is hours ago */
+    ["Instagram", "@pixel_2tech", "brightcafe.lhr", "Loved the reel! Can you share your rates for a monthly package?", "comment", "new", 1.2, STUDIO],
+    ["Instagram", "@pixel_2tech", "fit.with.sana", "How long does a 60 second reel take to edit?", "comment", "new", 3, DM_POST],
+    ["Instagram", "@pixel_2tech", "zainab.films", "That color grade is unreal. Which LUT is this?", "comment", "replied", 27, STUDIO],
+    ["Instagram", "@asadf_creations", "umer.visuals", "The transition at 0:12 is so clean 🔥", "comment", "read", 49, ""],
+    ["TikTok", "@pixel2tech", "daily.dua.studio", "Which app do you use for the sound effects?", "comment", "replied", 52, SOUND],
+    ["TikTok", "@pixel2tech", "mariam.edits", "Part 2 please!!", "comment", "new", 20, SOUND],
+    ["TikTok", "@pixel2tech", "rafay_k", "Sound design is what makes it. Great work.", "comment", "read", 74, SOUND],
+    ["YouTube", "@Pixel2Tech", "TechTalk Karachi", "Great breakdown. Could you do one on captions next?", "comment", "new", 22, PODCAST],
+    ["YouTube", "@Pixel2Tech", "Bilal Ahmed", "Timestamp 4:30 saved me hours. Thank you.", "comment", "replied", 97, PODCAST],
+    ["YouTube", "@Pixel2Tech", "Areeba S", "Can you share the project file?", "comment", "new", 46, PODCAST],
+    ["YouTube", "@Pixel2Tech", "Danish Mehmood", "Do the captions come from the same project?", "comment", "read", 110, PODCAST],
+    ["LinkedIn Profile", "Asad Farooq", "Taha Mirza", "One inbox cut our review time in half too.", "comment", "read", 51, INBOX],
+    ["LinkedIn Profile", "Asad Farooq", "Noor Fatima", "Would love to see the checklist your clients get.", "comment", "new", 25, INBOX],
+    ["Facebook Page", "Pixel2Tech", "Rabia Khan", "Do the packages include photos for a new menu?", "comment", "new", 5, PACKAGES],
+    ["Facebook Page", "Pixel2Tech", "Salman Yousuf", "Congratulations to the team!", "comment", "closed", 80, PACKAGES],
+    ["X (Twitter)", "@asadfarooq", "growthwithfaiz", "Agree. Five openings tested is the minimum.", "comment", "read", 76, "Test five openings before you polish one edit"]
   ];
   var RX = {
     "Loved the reel! Can you share your rates for a monthly package?": "like",
     "That color grade is unreal. Which LUT is this?": "like",
     "Timestamp 4:30 saved me hours. Thank you.": "heart",
-    "The first 3 seconds point is exactly what we saw in our ad tests.": "insightful",
+    "One inbox cut our review time in half too.": "insightful",
     "Congratulations to the team!": "love",
     "Part 2 please!!": "like"
   };
   var REPLIES = {
     "Do you work with restaurants? We need 12 reels a month.": "Yes, restaurants are a big part of our work. I have sent a package outline to your inbox.",
     "That color grade is unreal. Which LUT is this?": "Thank you! It is a custom grade, I will share a free version in the Library soon.",
-    "Which app do you use for those transitions?": "Premiere Pro, all built from adjustment layers. Part 2 is coming.",
+    "Which app do you use for the sound effects?": "Premiere Pro, with a small folder of our own recordings. Part 2 is coming.",
     "Timestamp 4:30 saved me hours. Thank you.": "Glad it helped, Bilal. Next one covers captions."
   };
-  var DM_COMMENTS = [["studio.noor", "GUIDE please, this is exactly what I need.", 0], ["haris.cuts", "Guide! Saving this for my next interview edit.", -1],
-    ["ayesha.reels", "How many cameras did you use for this one?", -1]].map(function (c, i) {
+  var LIKES = { "That color grade is unreal. Which LUT is this?": 6, "Timestamp 4:30 saved me hours. Thank you.": 11, "Sound design is what makes it. Great work.": 3, "One inbox cut our review time in half too.": 4 };
+  /* A comment keeps its exact time, and its day follows from it */
+  var commentAt = function (hours) { var at = ago(hours); return { at: at, received_at: fmt ? fmt.format(new Date(at)) : isoDay(0) }; };
+  var DM_COMMENTS = [["studio.noor", "GUIDE please, this is exactly what I need.", 2], ["haris.cuts", "Guide! Saving this for my next interview edit.", 23],
+    ["ayesha.reels", "How many cameras did you use for this one?", 26]].map(function (c, i) {
+    var t = commentAt(c[2]);
     return { id: 7770000900001 + i, platform: "Instagram", account: "@pixel_2tech", sender: c[0], message: c[1], kind: "comment", reply: "", status: "new",
-      received_at: isoDay(c[2]), post: DM_POST };
+      received_at: t.received_at, at: t.at, post: DM_POST, post_id: idOf[DM_POST] };
   });
   seed("sm-inbox", I.map(function (m) {
     var x = { id: nid(), platform: m[0], account: m[1], sender: m[2], message: m[3], kind: m[4],
       reply: m[5] === "replied" ? (REPLIES[m[3]] || "Thanks for reaching out. I have sent the details to your inbox.") : "",
       status: m[5], received_at: isoDay(m[6]) };
-    if (m[7]) x.post = m[7];
+    if (m[4] === "comment") { var t = commentAt(m[6]); x.at = t.at; x.received_at = t.received_at; if (LIKES[m[3]]) x.likes = LIKES[m[3]]; if (x.reply) x.reply_at = x.received_at; }
+    if (m[7]) { x.post = m[7]; if (idOf[m[7]]) x.post_id = idOf[m[7]]; }
     if (RX[m[3]]) x.reaction = RX[m[3]];
     return x;
   }).concat(DM_COMMENTS));
+  /* What the Comments page knows about the posts: their numbers, and a comment of our own */
+  seed("sm-comment-posts", [[DM_POST, "Instagram", "@pixel_2tech", 312, 18, 24], [STUDIO, "Instagram", "@pixel_2tech", 268, 9, 17], [PACKAGES, "Facebook Page", "Pixel2Tech", 84, 12, 6],
+    [PODCAST, "YouTube", "@Pixel2Tech", 141, null, 19], [SOUND, "TikTok", "@pixel2tech", 530, 41, 33], [INBOX, "LinkedIn Profile", "Asad Farooq", 96, 7, 8]].map(function (r) {
+    return { id: "p:" + idOf[r[0]], platform: r[1], account: r[2], text: r[0], post_id: idOf[r[0]], likes: r[3], shares: r[4], total: r[5],
+      own: r[0] === PACKAGES ? [{ id: nid(), text: "The full list of packages is on our website. Ask here and we answer the same day.", at: ago(90), account: r[2], sent: false }] : [] };
+  }));
 
   /* ---- brand outreach ---- */
   var O = [
@@ -536,6 +556,19 @@
     { id: "media-cover-5", name: "Colour grading: warm skin tones", src: cover("#fbf3ea", "#4a2512", "Warm skin|in three steps", art.swatch), kind: "image", mime: "image/svg+xml", width: 640, height: 640, savedAt: iso(80) },
     { id: "media-cover-6", name: "Before and after: the grade", src: cover("#232733", "#ffffff", "Before|and after", art.split), kind: "image", mime: "image/svg+xml", width: 640, height: 640, savedAt: iso(96) }
   ]);
+
+  /* The published posts show a picture from the media library; one shows a picture of the website. Nothing is loaded from outside. */
+  var pic = {}, covers = get("sm-media-library", []);
+  pic[idOf[DM_POST]] = "media-cover-6"; pic[idOf[PACKAGES]] = "media-cover-4"; pic[idOf[PODCAST]] = "media-cover-3";
+  pic[idOf[SOUND]] = "media-cover-2"; pic[idOf[STUDIO]] = "media-cover-1";
+  put("sm-posts", get("sm-posts", []).map(function (p) {
+    var c = pic[p.id] && covers.filter(function (x) { return x && x.id === pic[p.id]; })[0];
+    try {
+      if (c && !p.media) p.media = "data:image/svg+xml;base64," + btoa(decodeURIComponent(c.src.split(",")[1]));
+      if (p.id === idOf[INBOX] && !p.media) p.media = new URL("website/screens/queue.webp", location.href).href;
+    } catch (e) {}
+    return p;
+  }));
 
   try { ls.removeItem(OFF); } catch (e) {}
   put(MANIFEST, { at: new Date(now).toISOString(), ids: ids, sig: sig });

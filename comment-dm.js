@@ -108,7 +108,7 @@
   const payload = r => ({
     match_type: r.match === "any" ? "any_comment" : "keyword_contains", keywords: r.match === "any" ? [] : P.wordList(r.words),
     dm_message: template(r), dm_templates: [template(r)], send_dm: true,
-    public_reply: r.reply, public_reply_templates: r.reply ? [r.reply] : [], send_public_reply: !!r.reply
+    public_reply_templates: P.replyList(r.reply), send_public_reply: !!r.reply
   });
 
   /* ---------- the form ---------- */
@@ -124,7 +124,7 @@
     const words = el("input", { type: "text", id: id("words"), maxLength: 200, placeholder: "GUIDE", autocomplete: "off", spellcheck: false, "aria-describedby": id("words-hint"), on: { input: changed } });
     const message = el("textarea", { id: id("message"), rows: 3, maxLength: 900, "aria-describedby": id("message-hint"), on: { input: changed } });
     const link = el("input", { type: "url", inputMode: "url", id: id("link"), maxLength: 500, placeholder: "https://", autocomplete: "off", spellcheck: false, autocapitalize: "off", on: { input: () => { siteId = ""; changed(); } } });
-    const reply = el("input", { type: "text", id: id("reply"), maxLength: 300, placeholder: "Just sent you a message", "aria-describedby": id("reply-hint"), on: { input: changed } });
+    const reply = el("textarea", { id: id("reply"), rows: 2, maxLength: 1600, placeholder: "I will message you the link", "aria-describedby": id("reply-hint"), on: { input: changed } });
     const radio = (value, text) => el("label", { class: "cdm-choice" }, el("input", { type: "radio", name: id("match"), value, on: { change: changed } }), el("span", {}, text));
     const match = el("fieldset", { class: "cdm-match" }, el("legend", { class: "flabel" }, "Who gets the message"),
       radio("word", "Only comments with a word"), radio("any", "Anyone who comments"));
@@ -143,13 +143,13 @@
       el("div", { class: "cdm-fields" }, match, wordsField,
         field("message", "Message they get", message, "{{username}} turns into the person's name.", nameBtn),
         field("link", "Link to send", link, "", null), pages,
-        field("reply", "Public reply under their comment (optional)", reply, "Everyone can see this one.")),
+        field("reply", "Public answer under their comment (optional)", reply, "Everyone can see it. Write up to 5, one on each line, and one is picked by chance for each comment.")),
       el("div", { class: "cdm-side" }, preview, el("div", { class: "cdm-line" }, el("span", { class: "flabel" }, "Tell people what to comment"), lineText, lineBtn, lineNote)),
       title ? foot : null);
     const root = el("section", { class: "cdm-form", "aria-labelledby": id("title") },
       el("label", { class: "cdm-head", htmlFor: id("on") },
         el("span", {}, el(title ? "strong" : "span", { id: id("title"), class: title ? "cdm-title" : "cdm-title cdm-title-small" }, title ? "Comment to DM" : "Send a message when someone comments"),
-          el("span", { class: "hintline", id: id("about") }, title ? "Someone comments on this post, and they get a message with your link." : "One message for each comment, up to 7 days after it was written.")), on),
+          el("span", { class: "hintline", id: id("about") }, title ? "Someone comments on this post, and they get a message with your link." : "One message for each person and post, up to 7 days after the comment.")), on),
       body);
 
     function raw() {
@@ -213,6 +213,9 @@
       else if (/\[[^\]\n]{2,40}\]/.test(r.message)) bad = ["message", "Comment to DM: replace " + /\[[^\]\n]{2,40}\]/.exec(r.message)[0] + " in the message with your own text."];
       else if (!typed && /:\s*$/.test(r.message)) bad = ["link", "Comment to DM: add the link to send. Your message ends as if one follows."];
       else if (P.dmText({ ...clean(r) }, "x".repeat(30)).length > 1000) bad = ["message", "Comment to DM: the message and link together are over 1,000 characters. Shorten the message."];
+      const answers = r.reply.split(/\r?\n/).map(t => t.trim()).filter(Boolean);
+      if (!bad && answers.length > 5) bad = ["reply", "Comment to DM: keep at most 5 public answers, one on each line. There are " + answers.length + "."];
+      if (!bad && answers.some(t => t.length > 300)) bad = ["reply", "Comment to DM: keep each public answer within 300 characters."];
       if (!bad) return "";
       fail(...bad);
       const f = $(id(bad[0])); f.focus({ preventScroll: true }); f.scrollIntoView({ block: "center" });
@@ -249,9 +252,11 @@
     function paintPreview(r) {
       const say = r.match === "any" ? "Love this" : (firstWord(r) || "GUIDE");
       const text = P.dmText({ ...r, link: safeUrl(r.link.trim()) }, WHO);
+      const answers = P.replyList(r.reply);
       preview.replaceChildren(
         el("p", { class: "cdm-cap" }, "They comment"), el("p", { class: "cdm-comment" }, el("b", {}, WHO), " " + say),
-        ...(r.reply.trim() ? [el("p", { class: "cdm-comment cdm-mine" }, el("b", {}, "You"), " " + r.reply.trim())] : []),
+        ...(answers.length ? [el("p", { class: "cdm-comment cdm-mine" }, el("b", {}, "You"), " " + answers[0])] : []),
+        ...(answers.length > 1 ? [el("p", { class: "hintline" }, "Or one of the other " + (answers.length - 1) + ", picked by chance")] : []),
         el("p", { class: "cdm-cap" }, "They get this message"), el("p", { class: "cdm-dm" + (text ? "" : " is-empty") }, text || "Write a message or add a link."));
     }
     function paintLine(r) {

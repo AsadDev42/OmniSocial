@@ -37,6 +37,7 @@ const { createVoiceRouter } = require('./voice-bridge');
 const { registerWhatsAppInbox } = require('./whatsapp-inbox');
 const { registerMetaInboxRead } = require('./meta-inbox-read');
 const { registerYouTubeComments } = require('./youtube-comments');
+const { registerMetaComments } = require('./meta-comments');
 const { TEAM_VIDEO_CONFLICT, teamVideoShapeIssue, teamVideoAssetExists, withoutTeamVideo } = require('./team-video-draft');
 const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CONFLICT } = require('./carousel-references');
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
@@ -1246,6 +1247,8 @@ function createApp(db, options = {}) {
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/invitations\/[1-9]\d{0,14}$/, ['DELETE']],
         ...(allowMetaInboxReplies ? [[/^\/api\/workspaces\/[1-9]\d{0,14}\/meta-inbox\/accounts\/[1-9]\d{0,14}\/conversations\/[A-Za-z0-9._-]{1,1400}\/reply$/, ['POST']]] : []),
         ...(allowInstagramOwnedComments ? [[/^\/api\/workspaces\/[1-9]\d{0,14}\/meta-inbox\/accounts\/[1-9]\d{0,14}\/owned-media(?:\/[A-Za-z0-9._-]{1,1400}\/comments)?$/, ['GET']]] : []),
+        [/^\/api\/workspaces\/[1-9]\d{0,14}\/post-comments\/accounts(?:\/[1-9]\d{0,14}\/latest)?$/, ['GET']],
+        [/^\/api\/workspaces\/[1-9]\d{0,14}\/post-comments\/accounts\/[1-9]\d{0,14}\/actions$/, ['POST']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/meta-inbox\/accounts(?:\/[1-9]\d{0,14}\/conversations(?:\/[A-Za-z0-9._-]{1,1400}\/messages)?)?$/, ['GET']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/(?:assign|takeover|reply)$/, ['POST']],
         [/^\/api\/workspaces\/[^/]+\/audit$/, ['GET']],
@@ -5992,6 +5995,9 @@ function createApp(db, options = {}) {
     instagramOwnedComments: allowInstagramOwnedComments,
     replyLimit: rateLimit('meta-inbox-reply', 12, 60 * 1000, tokenKey),
   });
+
+  registerMetaComments(app, db, { requireAuth, resolveWorkspaceFor, encryptionKey: encKey, fetchImpl: options.metaCommentsFetch, now: options.now,
+    readLimit: rateLimit('post-comments-read', 20, 60 * 1000, tokenKey), actLimit: rateLimit('post-comments-act', 30, 60 * 1000, tokenKey) });
 
   // 15. Phase 4B: Auto-Plugs, PostPlug & Comment-to-DM Automations
   app.use(createPlugsAutomationsRouter(db, {

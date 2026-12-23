@@ -1323,13 +1323,13 @@ function findEarlierDm(db, workspaceId, rule, event, senderIdHash) {
   const ids = eventPostIds(event);
   if (!ids.length || !senderIdHash) return null;
   return db.prepare(
-    `SELECT r.id FROM automation_runs r LEFT JOIN workflow_jobs j ON j.id = r.job_id
+    `SELECT r.id, r.external_comment_id FROM automation_runs r LEFT JOIN workflow_jobs j ON j.id = r.job_id
      WHERE r.workspace_id = ? AND r.platform = ? AND r.sender_id_hash = ?
        AND (r.external_post_id IN (${ids.map(() => '?').join(',')}) OR (? <> '' AND r.automation_id = ?))
        AND ((r.status IN ('queued', 'sent', 'verify_hold') AND r.dm_status IN ('queued', 'sent'))
          OR (r.status = 'failed' AND r.dm_status = 'failed' AND j.state IN ('pending', 'leased')))
-     LIMIT 1`
-  ).get(workspaceId, event.platform, senderIdHash, ...ids, rule.target_post_id, rule.id) || null;
+     ORDER BY r.external_comment_id = ? DESC LIMIT 1`
+  ).get(workspaceId, event.platform, senderIdHash, ...ids, rule.target_post_id, rule.id, event.commentId) || null;
 }
 
 function handleMetaCommentWebhook(db, payload, {
@@ -1484,11 +1484,13 @@ function handleMetaCommentWebhook(db, payload, {
           continue;
         }
 
-        // GUARDRAIL 3: nothing for old comments, and one DM per person per post
+        // GUARDRAIL 3: nothing for old comments, and one DM per person per post. Meta counts per comment
+        // (one private reply, within 7 days). Another comment of the same person still gets the public reply.
         const commentedAtMs = event.commentedAtMs ?? nowMs;
         const tooOld = nowMs - commentedAtMs > MAX_COMMENT_AGE_MS;
         const earlierDm = !tooOld && rule.send_dm ? findEarlierDm(db, wsId, rule, event, senderIdHash) : null;
-        if (tooOld || earlierDm) {
+        const answerOnly = Boolean(earlierDm && rule.send_public_reply && earlierDm.external_comment_id !== event.commentId);
+        if (tooOld || (earlierDm && !answerOnly)) {
           const runId = makeId('arun');
           const status = tooOld ? 'skipped_no_match' : 'skipped_duplicate';
           db.prepare(
@@ -1580,7 +1582,7 @@ function handleMetaCommentWebhook(db, payload, {
           excerptRedacted,
           match.detail,
           rule.send_public_reply ? 'queued' : 'none',
-          rule.send_dm ? 'queued' : 'none',
+          answerOnly ? 'skipped' : rule.send_dm ? 'queued' : 'none',
           job.id,
           scheduledIso,
           nowIso,
@@ -1597,6 +1599,7 @@ function handleMetaCommentWebhook(db, payload, {
           job_id: job.id,
           channel_key: effectiveChannelKey,
           scheduled_for_utc: scheduledIso,
+          ...(answerOnly ? { public_reply_only: true, existing_run_id: earlierDm.id } : {}),
         });
       }
     }
@@ -1884,7 +1887,8 @@ async function processAutomationJobs(db, {
     const publicReplyText = rule.send_public_reply && !replyDone
       ? renderAutomationTemplate(pickVariant(rule.public_reply_templates, '', randomFn), templateVars)
       : '';
-    const dmText = rule.send_dm
+    const sendDm = rule.send_dm && runRow.dm_status !== 'skipped'; // skipped: this person already got it for this post
+    const dmText = sendDm
       ? renderAutomationTemplate(pickVariant(rule.dm_templates, '', randomFn), templateVars)
       : '';
 
@@ -1912,8 +1916,8 @@ async function processAutomationJobs(db, {
 
     if (outcome && outcome.ok) {
       const replyStatus = rule.send_public_reply || replyDone ? 'sent' : 'none';
-      const dmStatus = rule.send_dm ? 'sent' : 'none';
-      const finalStatus = rule.send_dm ? 'sent' : 'replied_only';
+      const dmStatus = sendDm ? 'sent' : rule.send_dm ? 'skipped' : 'none';
+      const finalStatus = sendDm ? 'sent' : 'replied_only';
       const providerReplyId = String(outcome.provider_reply_id || runRow.provider_reply_id || '').slice(0, 160);
       const providerDmId = String(outcome.provider_dm_id || '').slice(0, 160);
 

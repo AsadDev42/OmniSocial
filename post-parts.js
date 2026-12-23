@@ -17,11 +17,13 @@
      { on, match: "any"|"word", words: "GUIDE, LINK", message, link, reply, siteId } */
   const DM_PLATFORMS = ["Instagram", "Facebook Page"]; // the only two where Meta lets an app message a commenter
   const wordList = v => [...new Set(String(v || "").split(/[,\n]/).map(w => w.trim()).filter(Boolean).map(w => w.slice(0, 40)))].slice(0, 10);
+  /* Up to 5 public answers, one on each line. The server picks one by chance for each comment. */
+  const replyList = v => [...new Set((Array.isArray(v) ? v.join("\n") : String(v || "")).split(/\r?\n/).map(t => line(t, 300)).filter(Boolean))].slice(0, 5);
   function cleanDm(v) {
     if (typeof v === "string") { try { v = JSON.parse(v); } catch { return null; } }
     if (!v || typeof v !== "object" || Array.isArray(v)) return null;
     const rule = { on: v.on !== false, match: v.match === "any" ? "any" : "word", words: wordList(v.words).join(", "),
-      message: line(v.message, 900), link: webLink(v.link), reply: line(v.reply, 300), siteId: line(v.siteId, 80) };
+      message: line(v.message, 900), link: webLink(v.link), reply: replyList(v.reply).join("\n"), siteId: line(v.siteId, 80) };
     return rule.message || rule.link ? rule : null;
   }
   const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
@@ -63,7 +65,7 @@
   const each = (fn, fallback) => parts.map(p => { try { return fn(p); } catch (e) { console.error("Post part " + p.key, e); return fallback; } });
   window.OmniPostParts = {
     add(part) { parts.push(part); window.dispatchEvent(new CustomEvent("omni-post-parts-changed")); },
-    DM_PLATFORMS, cleanDm, matches, dmText, wordList, cleanFiles,
+    DM_PLATFORMS, cleanDm, matches, dmText, wordList, replyList, cleanFiles,
     /* what app.js calls */
     clean: x => { const dm = cleanDm(x.dm), files = cleanFiles(x.files); return { ...(dm ? { dm } : {}), ...(files.length ? { files } : {}) }; },
     read: () => Object.fromEntries(each(p => [p.key, p.read() || null], ["", null]).filter(e => e[0])),

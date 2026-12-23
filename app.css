@@ -3670,12 +3670,10 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
   .inbox-chip:hover{background:var(--color-surface-raised)}
   .inbox-chip.on{border-color:var(--color-accent);background:var(--bu-violet-bg)}
 }
-#s-comments>a.plain{display:inline-flex;margin:var(--space-3) 0 var(--space-4);font-size:var(--text-sm)}
-#s-comments .inbox-pane{margin-bottom:var(--space-8,32px)}
 
 /* Inbox as conversations: compact rows, then a chat thread on click */
 .toolbar[hidden]{display:none}
-#inbox-list,#cm-list{display:grid;gap:var(--space-2)}
+#inbox-list{display:grid;gap:var(--space-2)}
 .inbox-item{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-3);align-items:start;width:100%;min-height:0;height:auto;padding:var(--space-3) var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-card,14px);background:var(--color-surface);color:var(--color-text);font:inherit;text-align:start;cursor:pointer;transition:border-color var(--duration-fast) var(--ease),background-color var(--duration-fast) var(--ease)}
 .inbox-item:hover{border-color:var(--color-accent);background:var(--color-surface-raised)}
 .inbox-item.unread{border-inline-start:4px solid var(--role-attention)}
