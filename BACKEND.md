@@ -145,7 +145,8 @@ For a single-origin deployment, install dependencies with `npm ci --prefix backe
 | CORS_ORIGINS | Use the exact HTTPS origin of this installation. Terminate TLS at a trusted proxy. Configure HOST, PORT and TRUST_PROXY for that proxy. |
 | ALLOW_REGISTRATION | Use 0 on a private installation. Explicitly open registration on an isolated signup rehearsal host. |
 | OMNI_SCHEDULER_MODE | Use off for rehearsals. Enable only after the authorized delivery checks. |
-| OMNI_PUBLIC_ORIGIN | Canonical HTTPS origin without a path or trailing slash, required for the sandbox return to /OmniSocial/#team. |
+| OMNI_PUBLIC_ORIGIN | Canonical HTTPS origin without a path or trailing slash, required for the sandbox return to /OmniSocial/#team and for the confirm and stop links in e-mails. |
+| SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, COMPANY_EMAIL | The mail account of your own domain, for the e-mails in Settings, Notifications, By e-mail. Without it nothing is sent. The scheduler must be active. |
 | OMNI_STRIPE_TEST_KEY | Optional secret test key from the isolated Stripe sandbox. Leave blank to disable checkout. Never put this key in the browser, a repository or a chat. |
 
 Check /health, /OmniSocial/ and /OmniSocial/website/. The first visit preselects this server. The user can review the destination before sending credentials. Saved destinations and invitation checks remain in place. Static GitHub Pages still needs a separate server for connected features.

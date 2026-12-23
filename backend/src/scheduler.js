@@ -1559,6 +1559,14 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
       console.error('Notification digest tick error:', digestErr.message);
     }
   }
+  // Mails about leads, posts and accounts, and the weekly report. Does nothing without a mail account.
+  if (opts.processMail !== false) {
+    try {
+      await require('./mail-notices').tick(db, { env, mailer: opts.mailer, now });
+    } catch (mailErr) {
+      console.error('Mail tick error:', mailErr.message);
+    }
+  }
   return results;
 }
 

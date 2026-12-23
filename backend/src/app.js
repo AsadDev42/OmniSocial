@@ -1274,6 +1274,10 @@ function createApp(db, options = {}) {
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/rule-drafts\/(?:welcome|keyword|away|followup)$/, ['PUT']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/notes$/, ['POST']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox\/[A-Za-z0-9_-]{1,128}\/notes\/[1-9]\d{0,14}$/, ['DELETE']],
+        [/^\/api\/mail\/settings$/, ['GET', 'PUT']],
+        [/^\/api\/mail\/report\/preview$/, ['GET']],
+        [/^\/api\/mail\/(?:test|people|start|report\/send|people\/[1-9]\d{0,14}\/ask)$/, ['POST']],
+        [/^\/api\/mail\/people\/[1-9]\d{0,14}$/, ['PUT', 'DELETE']],
       ];
       const route = routeMethods.find(([re]) => re.test(pathOnly));
       if (!route) {
@@ -1301,7 +1305,8 @@ function createApp(db, options = {}) {
     const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     if (ct === 'application/json' || /^application\/[a-z0-9.+-]+\+json$/.test(ct)) return next();
     if (ct === 'application/x-www-form-urlencoded'
-        && (/^\/integrations\/connect(?:\/[A-Za-z0-9_-]{1,120}\/start|-choose)$/.test(req.path) || /^\/api\/oauth\/(?:token|revoke)$/.test(req.path) || /^\/api\/auth\/sso\/[^/]+\/callback$/.test(req.path) || /^\/p\/[^/]+\/form\/[^/]+$/.test(req.path))) return next();
+        && (/^\/integrations\/connect(?:\/[A-Za-z0-9_-]{1,120}\/start|-choose)$/.test(req.path) || /^\/api\/oauth\/(?:token|revoke)$/.test(req.path) || /^\/api\/auth\/sso\/[^/]+\/callback$/.test(req.path) || /^\/p\/[^/]+\/form\/[^/]+$/.test(req.path)
+          || /^\/mail\/(?:stop|start|confirm)\//.test(req.path))) return next(); // the last ones are the links in an e-mail, pressed in a mail program
     if ((ct === 'multipart/form-data' || ct.startsWith('image/') || ct.startsWith('video/') || ct === 'application/octet-stream')
         && /^\/api\/media(?:\/[^/]+\/thumbnail)?$/.test(req.path)) return next();
     return res.status(415).json({ error: 'Send the data as JSON with Content-Type application/json' });
@@ -1869,6 +1874,8 @@ function createApp(db, options = {}) {
         ((p.workspace_id IS NULL AND p.user_id=?) OR EXISTS (SELECT 1 FROM workspace_members m
           WHERE m.workspace_id=p.workspace_id AND m.user_id=? AND m.status='active' AND m.role!='viewer')) ORDER BY q.id`)
         .all(req.userId, req.userId, req.userId),
+      mail_addresses: q(`SELECT p.workspace_id, p.email, p.notices, p.reports, p.confirmed_at, p.stopped FROM mail_people p
+        JOIN workspaces w ON w.id = p.workspace_id WHERE w.owner_id = ? AND p.removed = 0 ORDER BY p.id`),
       connections: q(`SELECT c.workspace_id, c.provider, c.platform, c.handle, c.status, c.connected_at
         FROM social_connections c JOIN workspace_members m ON m.workspace_id = c.workspace_id
         WHERE m.user_id = ? AND m.status = 'active' ORDER BY c.id`), // Cycle 18 (477)
@@ -5887,6 +5894,7 @@ function createApp(db, options = {}) {
 
   require('./public-bio')(app, db, requireAuth, rateLimit('public-bio', 180, 60000));
   require('./funnel-pages')(app, db, requireAuth, rateLimit);
+  require('./mail-routes')(app, db, { requireAuth, resolveWorkspaceFor, rateLimit, env: () => options.env || process.env, mailer: options.mailer, now: options.now, origins });
 
   // 10. Shortlinks CRUD + Stats + Public /r/:slug Redirector (/api/short-links, /r/:slug)
   app.get('/api/short-links', requireAuth, (req, res) => {

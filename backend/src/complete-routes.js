@@ -636,6 +636,10 @@ function completeRouter(deps = {}) {
     const s = { id:"rep_" + Date.now(), enabled:true, cadence:req.body?.cadence || "weekly",
       email:req.body?.email || req.user?.email, format:req.body?.format || "pdf", whiteLabel:!!req.body?.whiteLabel };
     if (!s.email) return res.status(400).json({ ok:false, code:"bad_request", message:"email required" });
+    // Never an open mail sender: only an address that said yes, and only the owner's own workspace.
+    const no = deps.db ? require("./mail-notices").refuseReport(deps.db, tenantScope(req), req.user.id, s.email)
+      : isAllowedWorkspaceEmail(req, s.email) ? null : { code:"address_not_confirmed", message:"Only an address of your team can get the report." };
+    if (no) return res.status(403).json({ ok:false, ...no });
     s.nextRunAt = nextRun(s);
     if (deps.store) deps.store.setReportSchedule({ ...s, workspaceId: tenantScope(req), userId: req.user?.id || null });
     res.json({ ok:true, schedule:s, persisted: !!deps.store, note:"Sending runs from the scheduler and your own mailer." });
@@ -667,10 +671,16 @@ function completeRouter(deps = {}) {
   r.post("/reports/dispatch-due", requireLogin, guard("reports:*"), asyncRoute(async (req, res) => {
     // Never accept arbitrary client-supplied schedule recipients (prevents open email relay).
     const scope = tenantScope(req);
+    // With a database the report is written on the server and goes through the outbox, so no report goes out twice.
+    if (deps.db && /^\d+$/.test(scope)) {
+      const made = await require("./mail-notices").dispatchOld(deps.db, Number(scope), { env:deps.env || process.env, mailer:deps.mailer });
+      return res.json(made ? { ok:true, due:made.length, dispatched:made }
+        : { ok:true, due:0, dispatched:[], code:"not_connected", message:"Your server has no mail account yet. Nothing was sent." });
+    }
     const schedules = deps.store
       ? deps.store.listReportSchedules({ workspaceId: scope, enabled: true })
       : [];
-    res.json(await Email.dispatchDueReportEmails(schedules,
+    res.json(await Email.dispatchDueReportEmails(schedules.filter(s => isAllowedWorkspaceEmail(req, s.email)),
       { mailer:deps.mailer, buildReport:deps.buildReport, nextRun }));
   }));
   // ---- Approval workflow complete: ordered/parallel, quorum, delegate, share ----

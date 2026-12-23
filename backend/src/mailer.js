@@ -54,12 +54,24 @@ function validate({ to, subject, text, html }) {
 function encodeSubject(subject) {
   const s = cleanHeader(subject);
   // RFC 2047 encoded-word for non-ASCII subjects (Urdu etc.).
-  return /^[\x20-\x7e]*$/.test(s) ? s
-    : `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`;
+  if (/^[\x20-\x7e]*$/.test(s)) return s;
+  // One encoded word holds at most 75 characters, so a long subject is a folded row of them.
+  const parts = [];
+  let part = "";
+  for (const ch of s) {
+    if (Buffer.byteLength(part + ch, "utf8") > 45) { parts.push(part); part = ""; }
+    part += ch;
+  }
+  parts.push(part);
+  return parts.map(x => `=?UTF-8?B?${Buffer.from(x, "utf8").toString("base64")}?=`).join("\r\n ");
 }
+// Extra headers a message may carry. Any other name is left out, and a value stays on one line.
+const EXTRA_HEADERS = ["Message-ID", "List-Unsubscribe", "List-Unsubscribe-Post", "Auto-Submitted"];
+const extraHeaders = headers => EXTRA_HEADERS.filter(name => headers && headers[name])
+  .map(name => `${name}: ${cleanHeader(headers[name]).replace(/[^\x20-\x7e]/g, "")}`);
 const b64Lines = s => Buffer.from(String(s), "utf8").toString("base64").replace(/.{76}/g, "$&\r\n");
 
-function buildMime({ from, recipients, subject, text, html, replyTo }) {
+function buildMime({ from, recipients, subject, text, html, replyTo, headers: extra }) {
   const headers = [
     `From: ${cleanHeader(from)}`,
     `To: ${recipients.join(", ")}`,
@@ -67,6 +79,7 @@ function buildMime({ from, recipients, subject, text, html, replyTo }) {
     `Subject: ${encodeSubject(subject)}`,
     `Date: ${new Date().toUTCString()}`,
     "MIME-Version: 1.0",
+    ...extraHeaders(extra),
   ];
   let body;
   if (text && html) {
@@ -101,19 +114,20 @@ function smtpMailer(env) {
   const timeoutMs = Number(env.SMTP_TIMEOUT_MS) || 15000;
   const ehloName = cleanHeader(env.SMTP_EHLO || "omnisocial.app");
 
-  const mailer = ({ to, subject, text, html, replyTo } = {}) => new Promise((resolve, reject) => {
+  const mailer = ({ to, subject, text, html, replyTo, headers } = {}) => new Promise((resolve, reject) => {
     let recipients;
     try {
       recipients = validate({ to, subject, text, html });
       if (!from) throw Object.assign(new Error("COMPANY_EMAIL not set (mail is only sent from the company email)."), { code: "mailer_not_configured" });
     } catch (e) { return reject(e); }
 
-    let socket = null, buffer = "", waiter = null, settled = false;
+    // bodySent: the whole message left this machine, so without an answer nobody knows whether it arrived.
+    let socket = null, buffer = "", waiter = null, settled = false, bodySent = false;
     const fail = e => {
-      if (settled) return; settled = true;
+      if (settled) return; settled = true; clearTimeout(timer);
       try { socket && socket.destroy(); } catch { /* already gone */ }
       reject(Object.assign(e instanceof Error ? e : new Error(String(e)),
-        { code: e.code || "mailer_send_failed", provider: "smtp" }));
+        { code: e.code || "mailer_send_failed", provider: "smtp", ...(bodySent && !e.smtpCode ? { maybeSent: true } : {}) }));
     };
     const timer = setTimeout(() => fail(Object.assign(
       new Error(`SMTP timed out after ${timeoutMs}ms (${host}:${port})`), { code: "mailer_timeout" })), timeoutMs);
@@ -142,11 +156,14 @@ function smtpMailer(env) {
       s.on("error", fail);
       s.on("close", () => { if (!settled) fail(new Error("SMTP connection closed early.")); });
     };
-    const cmd = async (line, expect) => {
+    // label: what a failed step is called. The two login lines are a name and a password, so they are never repeated.
+    const refused = (label, reply) => Object.assign(new Error(`SMTP ${label} failed: ${reply.code} ${reply.text.split("\n").pop()}`),
+      { smtpCode: reply.code, smtpCommand: label });
+    const cmd = async (line, expect, label = line.split(" ")[0]) => {
       socket.write(line + "\r\n");
       const reply = await readReply();
       const ok = Array.isArray(expect) ? expect.includes(reply.code) : reply.code === expect;
-      if (!ok) throw new Error(`SMTP ${line.split(" ")[0]} failed: ${reply.code} ${reply.text.split("\n").pop()}`);
+      if (!ok) throw refused(label, reply);
       return reply;
     };
 
@@ -172,15 +189,16 @@ function smtpMailer(env) {
       }
       if (user && pass) {
         await cmd("AUTH LOGIN", 334);
-        await cmd(Buffer.from(user, "utf8").toString("base64"), 334);
-        await cmd(Buffer.from(pass, "utf8").toString("base64"), 235);
+        await cmd(Buffer.from(user, "utf8").toString("base64"), 334, "AUTH");
+        await cmd(Buffer.from(pass, "utf8").toString("base64"), 235, "AUTH");
       }
       await cmd(`MAIL FROM:<${addrOnly(from)}>`, 250);
       for (const rcpt of recipients) await cmd(`RCPT TO:<${addrOnly(rcpt)}>`, [250, 251]);
       await cmd("DATA", 354);
-      socket.write(buildMime({ from, recipients, subject, text, html, replyTo }));
+      socket.write(buildMime({ from, recipients, subject, text, html, replyTo, headers }));
+      bodySent = true;
       const done = await readReply();
-      if (done.code !== 250) throw new Error(`SMTP DATA failed: ${done.code} ${done.text}`);
+      if (done.code !== 250) throw refused("DATA", done);
       try { await cmd("QUIT", 221); } catch { /* message already accepted */ }
       settled = true; clearTimeout(timer);
       try { socket.end(); } catch { /* ignore */ }
