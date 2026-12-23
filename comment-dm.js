@@ -32,6 +32,8 @@
     ["Booking link", "BOOK", "Hi {{username}}, you can pick a time that suits you here:"],
     ["Discount code", "CODE", "Hi {{username}}, here is your discount code: [your code]"]
   ];
+  // Starts of this workspace, taken over from another one or kept here.
+  const ownStarts = () => (window.OmniAdExtras?.cleanStarts((typeof appPrefs === "function" ? appPrefs() : {}).dmStarts) || []).map(s => [s.label, s.words, s.message]);
   const EMPTY = { on: false, match: "word", words: "", message: FIRST_MESSAGE, link: "", reply: "", siteId: "" };
 
   /* ---------- the line in the caption ---------- */
@@ -136,7 +138,15 @@
     const lineNote = el("p", { class: "hintline", role: "status" });
     const where = el("p", { class: "cdm-note" }), state = el("div", { class: "cdm-state", role: "status" });
     const starts = el("div", { class: "cdm-starts", role: "group", "aria-label": "Start from an example" },
-      el("span", { class: "hintline" }, "Start from"), ...STARTS.map(s => el("button", { type: "button", class: "chipbtn", on: { click: () => start(s) } }, s[0])));
+      el("span", { class: "hintline" }, "Start from"), ...[...STARTS, ...ownStarts()].map(s => el("button", { type: "button", class: "chipbtn", on: { click: () => start(s) } }, s[0])),
+      ownStarts().length ? el("button", { type: "button", class: "plain", on: { click: dropStarts } }, "Remove copied starts") : "");
+    function dropStarts() {
+      const old = appPrefs().dmStarts;
+      if (!setAppPrefs({ dmStarts: undefined })) return;
+      [...starts.children].slice(STARTS.length + 1).forEach(b => { b.hidden = true; });
+      starts.querySelector("button").focus();
+      toast("Copied starts removed", () => { if (setAppPrefs({ dmStarts: old })) [...starts.children].forEach(b => { b.hidden = false; }); });
+    }
     const nameBtn = el("button", { type: "button", class: "plain", on: { click: addName } }, "Add their name");
     const foot = el("div", { class: "cdm-foot" }, where, state);
     const body = el("div", { class: "cdm-body" }, title ? null : foot, starts,
@@ -173,7 +183,7 @@
       const bracket = /\[[^\]]+\]/.exec(text);
       if (bracket) { message.focus(); message.setSelectionRange(bracket.index, bracket.index + bracket[0].length); }
       else link.focus();
-      if (before.words || ![FIRST_MESSAGE, ...STARTS.map(s => s[2])].includes(before.message)) toast(label + " filled in", () => { set({ ...before }); onChange(); });
+      if (before.words || ![FIRST_MESSAGE, ...[...STARTS, ...ownStarts()].map(s => s[2])].includes(before.message)) toast(label + " filled in", () => { set({ ...before }); onChange(); });
     }
     function addName() {
       const a = message.selectionStart ?? message.value.length, b = message.selectionEnd ?? a;

@@ -1,0 +1,56 @@
+/* Ads, the parts around a campaign: templates, people who know you, lead form, a post as an ad. */
+#s-campaigns .adx-templates{display:grid;gap:var(--space-3);padding-block-end:var(--space-5);border-block-end:1px solid var(--color-border)}
+#s-campaigns .adx-templates :is(h3,p){margin:0}
+#s-campaigns .adx-templates ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:var(--space-2);margin:0;padding:0;list-style:none}
+#s-campaigns .adx-templates li{display:flex;align-items:center;gap:var(--space-2);min-width:0;padding-inline-end:var(--space-3);border:1px solid var(--color-border-strong);border-radius:12px;background:var(--color-surface)}
+#s-campaigns .adx-template{display:flex;flex:1;align-items:center;gap:var(--space-3);min-width:0;min-height:60px;padding:var(--space-2) var(--space-3);border:0;border-radius:12px;background:none;color:var(--color-text);font:inherit;text-align:start;white-space:normal;cursor:pointer}
+#s-campaigns .adx-template:hover b{color:var(--color-accent)}
+#s-campaigns .adx-template img{flex:none;width:44px;height:44px;border-radius:8px;object-fit:cover}
+#s-campaigns .adx-template span{min-width:0}
+#s-campaigns .adx-template :is(b,small){display:block;overflow-wrap:anywhere}
+#s-campaigns .adx-template b{font-size:var(--text-sm);font-weight:600}
+#s-campaigns .adx-template small{color:var(--color-text-secondary);font-size:13px}
+
+#s-campaigns .adx-known>:is(p,div){margin-block:0 var(--space-3)}
+#s-campaigns .adx-kinds,#s-campaigns .adx-in{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
+#s-campaigns .adx-in{padding:var(--space-3) 0 var(--space-3) var(--space-4)}
+#s-campaigns .adx-in :is(p,.row,.field){margin:0}
+#s-campaigns .adx-days{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);font-size:var(--text-sm)}
+#s-campaigns .adx-days select{width:auto;min-height:40px}
+#s-campaigns .adx-warn{color:var(--color-text);font-weight:500;font-size:13px}
+.adx-count{margin:0;font-size:var(--text-sm);line-height:1.5}
+#s-campaigns .adx-files{display:grid;gap:var(--space-3);margin:0;padding:0;list-style:none}
+#s-campaigns .adx-files li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding-block-start:var(--space-3);border-block-start:1px solid var(--color-border)}
+#s-campaigns .adx-files li>span{flex:1 1 180px;min-width:0}
+#s-campaigns .adx-files li>span :is(b,small){display:block}
+#s-campaigns .adx-files b{font-size:var(--text-sm);font-weight:600}
+#s-campaigns .adx-files small{color:var(--color-text-secondary);font-size:13px;line-height:1.4}
+#s-campaigns .adx-files small.adx-warn{color:var(--color-text);font-weight:500}
+#s-campaigns .adx-files details{flex-basis:100%;font-size:var(--text-sm)}
+#s-campaigns .adx-files summary{display:flex;align-items:center;min-height:32px;color:var(--color-text-secondary);cursor:pointer}
+#s-campaigns .adx-files summary::before{content:"›";margin-inline-end:8px;transition:transform var(--duration-fast) var(--ease)}
+#s-campaigns .adx-files details[open]>summary::before{transform:rotate(90deg)}
+#s-campaigns .adx-files ol,.adx-steps{display:grid;gap:6px;margin:0 0 var(--space-2);padding-inline-start:20px;line-height:1.5}
+
+#s-campaigns .adx-mock{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+#s-campaigns .adx-mock li{padding:8px 10px;border:1px solid var(--color-border-strong);border-radius:8px;color:var(--color-text-secondary);font-size:13px;overflow-wrap:anywhere}
+#s-campaigns .adx-post{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--color-border-strong);border-radius:12px;font-size:var(--text-sm);line-height:1.5}
+#s-campaigns .adx-post :is(p,.row){margin:0}
+
+.adx-tick{display:flex;align-items:flex-start;gap:12px;min-block-size:44px;font-size:14px;line-height:20px;cursor:pointer}
+.adx-tick input,.wa-dialog.adx-dialog .ask-pad input[type="checkbox"]{flex:none;inline-size:18px;block-size:18px;min-block-size:0;margin:1px 0 0;accent-color:var(--color-accent)}
+.adx-tick small,.adx-sample small{display:block;color:var(--color-text-secondary);font-size:13px;line-height:18px}
+.adx-tick:has(input:disabled){cursor:default}
+.adx-how{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;color:var(--color-text-secondary);font-size:13px}
+#adx-leads-box{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.adx-file{display:inline-flex;align-items:center;justify-self:start;min-height:44px;cursor:pointer}
+.adx-file:has(+input:focus-visible){outline:2px solid var(--color-accent);outline-offset:2px}
+.adx-sample{display:grid;gap:8px;margin:0;padding:12px;border:1px solid var(--color-border);border-radius:12px;list-style:none;font-size:14px;overflow-wrap:anywhere}
+@media (max-width:760px){
+  #s-campaigns .adx-days select,#s-campaigns .adx-files summary{min-height:44px}
+  #s-campaigns .adx-in{padding-inline-start:0}
+}
+@media (prefers-reduced-motion:reduce){#s-campaigns .adx-files summary::before{transition:none}}
+/* Two actions under each other, so the first words of the post keep their room. */
+.an-post-a:has([data-post-part="ad-post"]){flex-direction:column;align-items:flex-end;gap:0}
+@media (min-width:761px){.an-post-a:has([data-post-part="ad-post"]) .plain{min-height:30px;padding-block:0}}

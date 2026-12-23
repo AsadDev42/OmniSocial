@@ -138,7 +138,7 @@
           bust("links.css" + q),
           bust("feeds.js" + q),
           bust("campaigns-ai.js" + q),
-          bust("ad-accounts.js" + q), bust("team.js" + q), bust("mail-settings.js" + q),
+          bust("ad-accounts.js" + q), bust("ad-extras.js" + q), bust("ad-extras.css" + q), bust("team.js" + q), bust("mail-settings.js" + q),
           bust("vendor/gsap.min.js" + q),
           bust("funnel-flow.css" + q),
           bust("funnel-flow.js" + q),

@@ -463,6 +463,19 @@ test('a browser at the address of the app may use every ad address, another site
   assert.equal(await ask('PUT', '/api/ads/campaigns/7'), 405);
 });
 
+test('a Facebook post that is there already is used itself, switched off, and a post of another Page is not', async (t) => {
+  const s = await setup(t), who = await s.person(), a = await s.connect(who, 'meta'), part = (k) => s.fake.parts.filter((x) => x.kind === k).map((x) => x.body);
+  const ad = (id, post) => ({ id, name: 'Ad ' + id, copy: 'The post', headline: '', src: '', post });
+  const r = await s.create(who, a, { goal: 'traffic', links: {}, ads: [ad('a1', '901_123456'), ad('a2', '55555_123456')] }, 'post-key-1');
+  assert.equal(r.status, 201, r.text);
+  assert.deepEqual(part('adcreatives').map((x) => [x.object_story_id, x.object_story_spec]), [['901_123456', undefined]]);
+  assert.equal(part('ads').length, 1);
+  assert.ok([...part('adsets'), ...part('ads'), ...s.fake.campaigns.meta].every((x) => x.status === 'PAUSED'));
+  assert.match(r.text, /Ad a2 is not included\. Its post is not from the Page/);
+  const long = await s.create(who, a, { goal: 'traffic', links: {}, ads: [ad('a1', 'not-a-post')] }, 'post-key-2');
+  assert.equal(long.status, 400);
+});
+
 test('every platform has the parts the page needs', () => {
   for (const [id, p] of Object.entries(PROVIDERS)) {
     for (const k of ['loginUrl', 'exchange', 'renew', 'accounts', 'read', 'create', 'pause', 'manageUrl']) assert.equal(typeof p[k], 'function', `${id}.${k}`);

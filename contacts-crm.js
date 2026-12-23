@@ -1052,6 +1052,8 @@
     if (followDay(was) && followDay(b) && (followDay(was) !== followDay(b) || was.followUpNote !== b.followUpNote)) addStep(a, other.followUpNote, followDay(other));
     if (!a.funnelId || norm(a.funnelName) === norm(b.funnelName)) a.funnelId = a.funnelId || (norm(a.funnelName) === norm(b.funnelName) ? b.funnelId : "") || "";
     if (a.optedOut || b.optedOut) { a.optedOut = true; a.stage = "opted_out"; } else a.optedOut = a.stage === "opted_out";
+    a.adsConsent = window.OmniAdExtras?.mergeConsent(a, b) || a.adsConsent;
+    if (!a.adsConsent) delete a.adsConsent;
     a.tags = [...new Set([...list(a.tags), ...list(b.tags)])];
     [b.source, ...list(b.sources)].forEach(x => addSource(a, x));
     a.aliases = Object.fromEntries(Object.entries(old).map(([k, v]) => [k, [...new Set(v)].slice(0, 20)]));
@@ -2072,11 +2074,43 @@
       // The same file is often opened again next month. Do not repeat its history.
       const saved = upsert(payload, { silent: true, skipLoad: true, dedupeTimeline: true });
       if (saved) keepSpares(saved, alsoPhones, alsoEmails);
+      // A yes to ads comes only from a lead form that asked for it. It never replaces a no.
+      if (saved && payload.adsConsent && !saved.optedOut && !saved.adsConsent) saved.adsConsent = payload.adsConsent;
       out[existing ? "merged" : "added"]++;
       if (saved?.optedOut) out.stopped++;
       results.push({ kind: existing ? "merge" : "new", name: saved?.name || "", stopped: Boolean(saved?.optedOut) });
     }
     return out;
+  }
+
+  // People that were read already, for example the leads of an ad form. One save, with Undo.
+  function addPeople(people) {
+    let before;
+    try { load(true, raw => { before = raw; }); } catch { return null; }
+    const out = addCsvPeople(people);
+    if (!(out.added + out.merged)) return out;
+    if (!save()) { load(); render(); return null; }
+    const undo = undoTo(before);
+    render();
+    return { ...out, undo };
+  }
+
+  // Who said yes to ads: [[id, true or false]]. A yes of someone who opted out is not taken.
+  function setAdsConsent(pairs, how) {
+    let before;
+    try { load(true, raw => { before = raw; }); } catch { return null; }
+    const now = new Date().toISOString();
+    let n = 0;
+    for (const [id, yes] of pairs) {
+      const c = get(id);
+      if (!c || (yes && c.optedOut)) continue;
+      c.adsConsent = yes ? { at: now, how: String(how || "") } : { at: now, no: true };
+      c.updatedAt = now; n++;
+    }
+    if (!n || !save()) { load(); render(); return null; }
+    const undo = undoTo(before);
+    render();
+    return { count: n, undo };
   }
 
   function importCsvText(csvText, beforeRead, defaults = {}, columns) {
@@ -3320,6 +3354,11 @@
         if (window.OmniWhatsAppInbox.setConsent([c.id], how)) notify(c.name + (how ? " can be on your broadcast list" : " is off your broadcast list"));
         $("crm-wa-consent")?.focus();
       }
+      else if (c && e.target.id === "crm-ads-yes") {
+        const yes = e.target.checked;
+        change(c.id, x => { x.adsConsent = yes ? { at: new Date().toISOString(), how: "" } : { at: new Date().toISOString(), no: true }; }, yes ? "Agreed to ads, saved with today's date" : "No longer in lists for ads");
+        $("crm-ads-yes")?.focus({ preventScroll: true });
+      } else if (c && e.target.id === "crm-ads-how") { const how = e.target.value; change(c.id, x => { x.adsConsent = { ...x.adsConsent, how }; }); $("crm-ads-how")?.focus({ preventScroll: true }); }
     });
 
     detail.addEventListener("submit", e => {
@@ -3639,6 +3678,7 @@
         <div class="crm-actions"><button type="button" class="ghost small" data-crm-twin="${escH(c.id)}">Compare and merge</button><button type="button" class="plain" data-crm-not-twin="${escH(c.id)}">Not the same person</button></div></div>`).join("")}
       <section class="crm-part" aria-labelledby="crm-from-title"><h3 id="crm-from-title">Came from</h3>
         <ul class="crm-from">${originRows(active).map(([where, what, button, at, way]) => `<li>${ico(WAYS.find(w => w.id === way)?.icon || (ICONS[way] ? way : "other"))}<span><b>${escH(where)}</b>${[what, shortDay(at)].filter(Boolean).map(x => ", " + escH(x)).join("")}</span>${button}</li>`).join("")}</ul></section>
+      ${window.OmniAdExtras?.contactHTML(active) || ""}
       <section class="crm-part" aria-labelledby="crm-notes-title"><h3 id="crm-notes-title">Notes and history</h3>
         <form class="crm-note-form" id="crm-note-form">
           <textarea id="crm-note-input" rows="2" maxlength="2000" placeholder="What did you talk about?" aria-label="New note"></textarea>
@@ -3701,7 +3741,10 @@
     saveFromOutreach,
     outreachOptOut,
     dueFollowUps,
-    mergeContacts
+    mergeContacts,
+    addPeople,
+    setAdsConsent,
+    csv: { parse: parseCsv, columns: csvColumns, people: csvPeople }
   };
   render();
   restoreDrafts();

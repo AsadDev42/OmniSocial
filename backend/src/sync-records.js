@@ -14,7 +14,7 @@ const TEAM = { team: true, read: 'viewer', write: 'editor' };
 const CHATS = { team: true, read: 'editor', write: 'editor' }; // customer chats: a viewer does not see them anywhere else either
 const OWN = { team: false };
 const KINDS = {
-  'contact': TEAM, 'site': TEAM, 'campaign': TEAM, 'competitor': TEAM, 'competitor-setup': TEAM, 'voice': TEAM, 'template': TEAM, 'idea': TEAM,
+  'contact': TEAM, 'site': TEAM, 'campaign': TEAM, 'ad-template': TEAM, 'competitor': TEAM, 'competitor-setup': TEAM, 'voice': TEAM, 'template': TEAM, 'idea': TEAM,
   'saved-reply': TEAM, 'signature': TEAM, 'person': TEAM, 'group': TEAM, 'look': TEAM, 'reviews': TEAM, 'short-link': TEAM, 'comment-post': TEAM, 'library-file': TEAM, 'file': TEAM, 'team-post-more': TEAM,
   'wa-chat': CHATS, 'wa-chat-note': CHATS, 'wa-reply': CHATS, 'wa-tools': CHATS, 'wa-rules': CHATS, 'wa-setup': CHATS,
   'post-more': OWN, 'brand-more': OWN, 'brand-draft': OWN, 'message-more': OWN, 'saved-set-more': OWN, 'link-more': OWN, 'account': OWN, 'team-work': OWN,

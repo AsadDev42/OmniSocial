@@ -21,6 +21,7 @@
     { kind: "contact", key: "sm-contacts", one: "contact", page: "contacts" },
     { kind: "site", key: "sm-sites", one: "site", page: "sites" },
     { kind: "campaign", key: "sm-campaigns", one: "campaign", page: "campaigns" },
+    { kind: "ad-template", key: "sm-ad-templates", one: "ad template", page: "campaigns" },
     { kind: "competitor", key: "sm-competitors", one: "competitor", page: "competitors" },
     { kind: "competitor-setup", key: "sm-competitors-meta", shape: "one", one: "competitor setup", page: "competitors" },
     { kind: "voice", key: "sm-ai-dm", shape: "one", one: "brand voice", page: "campaigns", local: ["llm"] },

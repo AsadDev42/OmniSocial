@@ -314,6 +314,8 @@ function cleanPlan(raw, account, now) {
       id: String(a.id || i).replace(/[^\w-]/g, '').slice(0, 40) || String(i), name: clean(a.name, 100) || `Ad ${i + 1}`, copy: String(a.copy || '').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 5000), headline: clean(a.headline, 255), cta: String(a.cta || ''),
       headlines: [a.headline, ...String(a.more || '').split(/\n/)].map((x) => clean(x, 200)).filter(Boolean), descriptions: [a.copy, ...String(a.moreText || '').split(/\n/)].map((x) => clean(x, 1000)).filter(Boolean),
       video: a.kind === 'video', image: data ? { bytes: data[1] } : webAddress(a.src, /^https:$/) ? { url: webAddress(a.src, /^https:$/) } : null, link: webAddress(c.links?.[a.id]) || webAddress(c.destinationUrl),
+      // A Facebook post that is there already, as Meta writes it: page_post.
+      post: /^\d{1,25}_\d{5,25}$/.test(String(a.post || '')) ? String(a.post) : '',
     };
   });
   return {

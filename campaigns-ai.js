@@ -3,6 +3,7 @@
 (() => {
   "use strict";
   const CAMP_KEY = "sm-campaigns";
+  const X = window.OmniAdExtras; // a post as an ad, own lists, lead form, templates
   const CAMPAIGN_LIMIT = 200;
   let campaignSnapshot;
   const AI_KEY = "sm-ai-dm";
@@ -805,7 +806,7 @@
     { id: "audience", label: "Audience", ask: "Who should see it, and where?", why: "Think of one kind of customer. The clearer you see them, the easier the ad is to write.", after: "Say who should see it." },
     { id: "budget", label: "Budget", ask: "How much, and for how long?", why: "Start with an amount you can afford to lose. The first week shows you what works.", after: "Set a safe amount and the dates." },
     { id: "ad", label: "Ad", ask: "What will people see?", why: "The picture stops them, the text gives a reason, the button says what to do.", after: "Make the picture and the text." },
-    { id: "landing", label: "Landing", ask: "Where do people go when they tap?", why: "The page has to say the same as the ad. The link carries a tag, so each lead finds its way back to this campaign.", after: "Choose what opens after a tap." },
+    { id: "landing", label: "Landing", ask: "Where do people go when they tap?", why: "It has to say the same as the ad. Each lead carries a tag, so it finds its way back to this campaign.", after: "Choose what opens after a tap." },
     { id: "check", label: "Check", ask: "Is everything ready?", why: "Fix it now. A change after launch can make the platform learn from the start again.", after: "Look at everything once more and approve the budget." },
     { id: "launch", label: "Launch", ask: "Put it live in the ad platform", why: "OmniSocial does not launch ads or spend money. Follow the platform's own screens and copy each field.", after: "Copy the plan into the ad platform." },
     { id: "results", label: "Results", ask: "What did it bring?", why: "Add the numbers every two or three days. The rest is worked out for you.", after: "Bring the numbers back here." },
@@ -938,6 +939,7 @@
 
   function landing(c) {
     if (c.goal === "messages") return { type: "chat", label: c.chatApp + " chat", url: "" };
+    if (X.usesForm(c)) return { type: "form", label: "Form inside " + X.formPlace(c), url: "" };
     if (c.funnelId) {
       const p = projects().find(x => x.id === c.funnelId);
       return p ? { type: "project", id: p.id, kind: p.kind, label: p.name, url: p.url }
@@ -946,6 +948,8 @@
     const url = validCampaignUrl(c.destinationUrl);
     return url ? { type: "url", label: new URL(url).hostname, url } : { type: "none", label: "No page chosen", url: "" };
   }
+
+  const landingForm = c => landing(c).type === "form";
 
   function trackedLink(c, source, medium, content) {
     const base = landing(c).url;
@@ -1014,7 +1018,8 @@
       let list = [];
       try { list = crm.load() || []; } catch { list = []; }
       const tags = new Set([c.utmCampaign, slugify(c.name)].filter(Boolean));
-      out.tagged = list.filter(p => p && p.utmCampaign && tags.has(tagOf(p.utmCampaign)));
+      // Someone who came through an earlier campaign keeps that one, and carries this tag too.
+      out.tagged = list.filter(p => p && ((p.utmCampaign && tags.has(tagOf(p.utmCampaign))) || (Array.isArray(p.tags) && p.tags.includes(c.utmCampaign))));
       const seen = new Set(out.tagged.map(p => p.id));
       out.funnel = c.funnelId && crm.funnelContacts ? crm.funnelContacts({ id: c.funnelId, name: landing(c).label }).filter(p => !seen.has(p.id)) : [];
     }
@@ -1125,16 +1130,19 @@
   }
 
   let making = "", makeError = "";
+  // Some plans can only be made by hand. The words say why.
+  const createStop = (c, p) => landing(c).type === "form" ? "The app cannot make the form inside the platform yet. Create this campaign by hand below, every field is ready to copy." : X.postTrouble(c, p);
   async function createThere(id, p) {
     flush();
     const c = get(id), a = c && accountFor(c, p), d = PLATFORMS[p];
     if (!c || making || c.made[p] || !canUse(a) || otherMoney(c, a)) return;
     const open = checks(c).find(x => !x.done);
     if (open) { openCampaign(id, open.step, open.focus, open.ad); return toast(open.todo); }
+    if (createStop(c, p)) return;
     making = p; makeError = ""; paintAds();
     try {
       const n = c.platforms.length, share = Math.round(c.budget / n * 100) / 100, copy = structuredClone(c);
-      const got = await bridge().create({ ...copy, budget: share, dailyBudget: plan({ ...copy, budget: share }).perDay, ads: copy.ads.filter(x => !x.off), platform: p, account_id: a.id, links: Object.fromEntries(c.ads.filter(x => !x.off).map(x => [x.id, placeUrl(c, p, x)])) });
+      const got = await bridge().create({ ...copy, budget: share, dailyBudget: plan({ ...copy, budget: share }).perDay, ads: copy.ads.filter(x => !x.off).map(x => X.usesPost(x, p) ? { ...x, post: X.storyId(x.postUrl) } : x), platform: p, account_id: a.id, links: Object.fromEntries(c.ads.filter(x => !x.off).map(x => [x.id, placeUrl(c, p, x)])) });
       const url = validCampaignUrl(String(got?.manage_url || ""));
       if (edit(id, x => { x.made = { ...x.made, [p]: { id: String(got?.external_id || ""), url, at: new Date().toISOString(), account: String(a.name || "") } }; x.links = { ...x.links, [p]: url || String(got?.external_id || "") }; })) toast(`Created in ${d.label}, switched off.`);
       remote.tried = 0;
@@ -1196,8 +1204,8 @@
   function checks(c) {
     const land = landing(c), p = plan(c), google = c.platforms.includes("google"), onlyGoogle = c.platforms.length > 0 && c.platforms.every(x => x === "google");
     const noHeadline = c.platforms.length > 0 && c.platforms.every(x => x === "tiktok"), ads = c.ads.filter(a => !a.off);
-    const noText = ads.find(a => !a.copy.trim() || (!noHeadline && !a.headline.trim()));
-    const noPic = onlyGoogle ? null : ads.find(a => !a.src);
+    const noText = ads.find(a => !X.onlyPost(c, a) && (!a.copy.trim() || (!noHeadline && !a.headline.trim())));
+    const noPic = onlyGoogle ? null : ads.find(a => !a.src && !X.onlyPost(c, a));
     const thin = google && !noText ? ads.find(a => headlinesOf(a).length < 3 || descriptionsOf(a).length < 2) : null;
     const datesWrong = Boolean(c.startDate && c.endDate && c.endDate < c.startDate);
     const approved = ["approved", "running", "paused", "finished"].includes(c.status) && Boolean(c.approvedAt);
@@ -1213,11 +1221,13 @@
       ...(onlyGoogle ? [] : [{ id: "picture", step: "ad", done: !noPic, label: "Every ad has a picture or video", todo: noPic ? `Add a picture or video to ${noPic.name}.` : "", ad: noPic?.id, focus: "camp-file" }]),
       c.goal === "messages"
         ? { id: "landing", step: "landing", done: true, label: "People land in " + c.chatApp, ok: flowOf(c) ? `First reply: ${flowOf(c).name}` : "No first reply chosen.", focus: "cm-chat" }
+        : land.type === "form" ? { id: "landing", step: "landing", done: !X.formOpen(c), label: "The form is ready to copy", ok: land.label, todo: X.formOpen(c)?.todo || "", focus: X.formOpen(c)?.focus || "cm-funnel" }
         : { id: "landing", step: "landing", done: Boolean(land.url) || c.goal === "awareness", label: "Landing page has a web address", ok: land.url || "Not needed to get seen.",
           todo: land.type === "project" ? `${land.label} has no web address yet.` : land.type === "missing" ? "The linked project was deleted. Choose another page." : "Choose the page people open.",
           focus: land.type === "project" ? "camp-land-address" : "cm-funnel" },
       c.goal === "messages"
         ? { id: "page", step: "check", manual: true, done: Boolean(c.checks.page), label: "Someone is free to answer messages", todo: "Agree who answers and how fast." }
+        : land.type === "form" ? { id: "page", step: "check", manual: true, done: Boolean(c.checks.page), label: "Someone is free to call the leads", todo: "Agree who calls and how fast. The same day works best." }
         : { id: "page", step: "check", manual: true, done: Boolean(c.checks.page), label: "Page tested on a phone", todo: "Open it on your phone and send one test lead." },
       { id: "payment", step: "check", manual: true, done: Boolean(paid), label: "Ad account and payment method ready", todo: "The platform will not start without them." },
       { id: "approved", step: "check", done: approved, label: "Budget approved",
@@ -1238,7 +1248,7 @@
     if (n > 1 && each !== null) add("budget", `The budget is shared by ${n} platforms. For a first test, one platform learns faster.`, "cm-platform-meta");
     if (c.category === "politics") add("audience", "Political ads have extra rules, and they are not allowed everywhere. Meta does not run them in the European Union.", "cm-category");
     if (c.platforms.includes("tiktok") && !c.ads.some(a => a.kind === "video")) add("ad", "TikTok is a video app. A picture alone rarely works there.", "camp-file");
-    if (["leads", "sales"].includes(c.goal) && !isLive(c)) for (const x of c.platforms) if (!hasSetup(x, "tracking")) add("landing", `Without ${SETUP[x].find(s => s.id === "tracking").label.replace(/^The /, "the ").replace(/ on your page$/, "")}, ${PLATFORMS[x].label} cannot see your ${GOALS[c.goal].more}. Leads in Contacts are still counted here.`, "camp-setup-" + x);
+    if (["leads", "sales"].includes(c.goal) && !isLive(c) && landing(c).type !== "form") for (const x of c.platforms) if (!hasSetup(x, "tracking")) add("landing", `Without ${SETUP[x].find(s => s.id === "tracking").label.replace(/^The /, "the ").replace(/ on your page$/, "")}, ${PLATFORMS[x].label} cannot see your ${GOALS[c.goal].more}. Leads in Contacts are still counted here.`, "camp-setup-" + x);
     if (c.goal === "messages") for (const x of c.platforms) if (x !== "meta" && !waLink(c)) add("landing", `${PLATFORMS[x].label} cannot open a chat by itself. Add your WhatsApp number, then the ad opens a WhatsApp link.`, "cm-phone");
     const last = c.ads.find(a => a.src && a.w && a.w < 600);
     if (last && c.platforms.includes("meta")) add("ad", `The picture in ${last.name} is ${last.w} pixels wide. Meta asks for at least 600.`, "camp-file");
@@ -1547,6 +1557,17 @@
     return change(list => { list.unshift(c); }) ? c.id : "";
   }
 
+  // A campaign that is filled in already, from a post or a template. It is a draft without dates, money and results.
+  function startFrom(row, { view = "", focus = "" } = {}) {
+    flush();
+    const name = String(row.name || "Campaign").slice(0, 120), base = campaigns[0] && full(campaigns[0]);
+    const c = tidy(full({ currency: accountsOf(row.platforms?.[0]).find(a => a.selected && a.currency)?.currency || base?.currency || (appPrefs().money ? currencyCode() : "") || "USD", business: base?.business || "", ...row, ...freshRun(), id: uid("cmp"), name, utmCampaign: freeTag(name), budget: null, target: null, saleValue: null, closeRate: null }), {});
+    if (!change(list => { list.unshift(c); })) return "";
+    showNew = false; newDraft = {};
+    openCampaign(c.id, view, focus);
+    return c.id;
+  }
+
   /* ---------- Small parts ---------- */
   const ico = name => `<svg class="camp-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><use href="vendor/design/lucide-nav.svg#${name}"/></svg>`;
   const arrow = '<svg class="camp-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"/></svg>';
@@ -1584,7 +1605,7 @@
   }
 
   function menu(c) {
-    const items = [["open", "Edit plan", { view: "goal" }], ["report", "Client report"], ["duplicate", "Duplicate"], ["give", "Give to someone"]];
+    const items = [["open", "Edit plan", { view: "goal" }], ["report", "Client report"], ["duplicate", "Duplicate"], ["give", "Give to someone"], ["template", "Save as template"]];
     if (c.status === "running") items.push(["pause", "Pause"]);
     if (["running", "paused"].includes(c.status)) items.push(["finish", "Mark as finished"]);
     if (c.status === "paused") items.push(["resume", "Resume"]);
@@ -1612,6 +1633,7 @@
   function newForm() {
     const pages = projects(), goal = newDraft.goal || "leads", month = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" }).format(new Date(today() + "T00:00:00Z"));
     return `<form class="mod-card camp-new" id="camp-create-form" novalidate aria-labelledby="campaign-form-title">
+      ${X.templatesHTML(Object.fromEntries(Object.entries(GOALS).map(([k, g]) => [k, g.label])), Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, p.label])))}
       <div><h2 id="campaign-form-title">What should the ad bring you?</h2><p class="hintline">Pick one. You can change everything later, and nothing is spent here.</p></div>
       <fieldset class="camp-set"><legend class="sr-only">Goal</legend><div class="camp-picks">${goalPicks("camp-new-goal", goal)}</div></fieldset>
       <div class="mod-form-grid"><div class="field"><label class="flabel" for="cm-new-name">Campaign name</label><input id="cm-new-name" maxlength="120" autocomplete="off" value="${escH(newDraft.name ?? (newDraft.funnelId ? pages.find(p => p.id === newDraft.funnelId)?.name || "" : ""))}" placeholder="${month} offer" aria-describedby="cm-new-error"><div class="field-error" id="cm-new-error" role="alert" hidden></div></div>
@@ -1634,10 +1656,10 @@
     const state = bridgeState(), ready = accountsOf().some(canUse), ask = bridge() && !ready;
     const road = [["Plan it here", "Goal, audience, budget, ad and page.", "leads"], ready ? ["Create it from here", "It arrives in the ad platform switched off. You switch it on there.", "go"] : ["Launch it in the ad platform", "Every field is ready to copy, screen by screen.", "go"], ["Read the results", ready ? "The numbers load by themselves." : "Type them in or import the file.", "ask"], ["Decide", "Wait, keep, change, stop or raise, with the reason.", "check"]];
     return `<section class="camp-start" aria-labelledby="camp-start-title">
-      <div class="camp-start-text"><h2 id="camp-start-title">${ask ? state === "expired" ? "Connect your ad account again" : "Connect an ad account" : "Plan your first ad"}</h2>
-        <p>${ask ? "Then your campaigns and their numbers load here, and an ad you plan can be created for you, switched off." : "You answer a few questions. Then you know what to launch, what it costs and how to judge it."}</p>
+      <div class="camp-start-text"><h2 id="camp-start-title">${ask ? state === "expired" ? "Connect your ad account again" : "Do you have an ad account?" : "Plan your first ad"}</h2>
+        <p>${ask ? "Connect it. Then your campaigns and their numbers load here, and an ad you plan can be created for you, switched off." : "You answer a few questions. Then you know what to launch, what it costs and how to judge it."}</p>
         ${ask ? '<div id="camp-connect"></div>' : ""}
-        <div class="camp-start-acts"><button type="button" class="${ask && state !== "no_server" && state !== "not_configured" ? "ghost" : "btn"}" data-camp-do="new" data-id="">${ask ? "Plan an ad without connecting" : "Start a campaign"}</button></div>
+        <div class="camp-start-acts"><button type="button" class="${ask && state !== "no_server" && state !== "not_configured" ? "ghost" : "btn"}" data-camp-do="new" data-id="">${ask ? "No, plan an ad without one" : "Start a campaign"}</button></div>
         <p class="hintline">Planning costs nothing. This app never switches an ad on and never raises a budget by itself.</p></div>
       <ol class="camp-road" aria-label="How it goes">${road.map(([t, d, i]) => `<li><i aria-hidden="true">${drawn(i, 20)}</i><div><b>${t}</b><span>${d}</span></div></li>`).join("")}</ol></section>`;
   }
@@ -1785,7 +1807,8 @@
         <div class="mod-form-grid"><div><label class="flabel" for="cm-places">Where they live</label><input id="cm-places" maxlength="200" data-camp-field="places" value="${escH(c.places)}" placeholder="Lahore and Karachi" autocomplete="off"></div>
           <div><label class="flabel" for="cm-ages">Age</label><input id="cm-ages" maxlength="40" data-camp-field="ages" value="${escH(c.ages)}" placeholder="24 to 45" autocomplete="off"></div></div>
         <div class="field"><label class="flabel" for="cm-category">Is the ad about one of these?</label><select id="cm-category" data-camp-field="category"><option value="">No</option>${options(Object.entries(CATEGORIES), c.category)}</select>
-          ${c.category ? `<p class="hintline">Tell the platform when you create the ad. Meta then limits what you can choose for age, gender and place. ${outside("https://www.facebook.com/business/help/298000447747885", "Read Meta's rule")}</p>` : ""}</div></section>
+          ${c.category ? `<p class="hintline">Tell the platform when you create the ad. Meta then limits what you can choose for age, gender and place. ${outside("https://www.facebook.com/business/help/298000447747885", "Read Meta's rule")}</p>` : ""}</div>
+        ${X.audienceHTML(c, dmOpen.known)}</section>
       <section class="mod-card camp-stack" aria-labelledby="cp-where"><div><h3 id="cp-where">Where it runs</h3><p class="hintline">One is enough for a first test.</p></div>
         <div class="camp-plats" role="group" aria-labelledby="cp-where" id="cm-channel">${Object.entries(PLATFORMS).map(([k, p]) =>
           `<label class="camp-pick"><input type="checkbox" id="cm-platform-${k}" value="${k}" data-camp-platform${c.platforms.includes(k) ? " checked" : ""}><span class="camp-pick-ico">${brand(k)}</span><span><b>${p.label}</b> <small class="camp-in">${p.sub}</small><small>${p.good}${p.floorText ? " " + p.floorText : ""}</small></span></label>`).join("")}</div>
@@ -1921,6 +1944,7 @@
         ${c.ads.length < AD_LIMIT ? '<button type="button" class="ghost small" id="camp-ad-new" data-camp-do="ad-new">+ Add ad</button>' : `<span class="hintline">${AD_LIMIT} ads is the most for one campaign.</span>`}</div>
       <div class="camp-two camp-ads"><section class="mod-card camp-stack" aria-label="${escH(ad.name)}">
         <div class="field"><label class="flabel" for="cm-ad-name">Ad name</label><input id="cm-ad-name" maxlength="60" data-ad-field="name" value="${escH(ad.name)}" autocomplete="off"></div>
+        ${X.postHTML(c, ad)}
         ${onlyGoogle ? "" : `<div class="field"><span class="flabel" id="cp-pic">Picture or video</span>
           <div class="camp-drop${ad.src ? " has-pic" : ""}" id="camp-drop">
             ${ad.src ? `<img src="${escH(ad.src)}" alt="Picture for ${escH(ad.name)}">` : ""}
@@ -2055,23 +2079,23 @@
 
   /* ---------- Step 5: where people land ---------- */
   function landingHTML(c) {
-    const land = landing(c), pages = projects(), own = !c.funnelId && (c.destinationUrl || landOther), flow = flowOf(c), chat = c.goal === "messages", wa = chat && c.chatApp === "WhatsApp";
+    const land = landing(c), form0 = land.type === "form", pages = projects(), own = !form0 && !c.funnelId && (c.destinationUrl || landOther), flow = flowOf(c), chat = c.goal === "messages", wa = chat && c.chatApp === "WhatsApp";
     const form = chat ? `<h3 id="cp-land">Where people write to you</h3>
         <div class="mod-form-grid"><div><label class="flabel" for="cm-chat">Chat app</label><select id="cm-chat" data-camp-field="chatApp">${options(CHAT_APPS.map(x => [x, x]), c.chatApp)}</select></div>
         <div><label class="flabel" for="cm-flow">Your first reply</label><select id="cm-flow" data-camp-field="flowId"><option value="">None</option>${options(aiConfig.flows.map(f => [f.id, f.name]), flow?.id || "")}</select></div></div>
         <div class="field"><label class="flabel" for="cm-hello">First message, ready for them to send</label><input id="cm-hello" maxlength="200" data-camp-field="hello" value="${escH(c.hello)}" placeholder="Hi, I saw your ad and I want to know more." autocomplete="off"><p class="hintline">We add “(${escH(refOf(c))})”. That code ties the chat to this campaign.</p></div>
         ${wa ? `<div class="field camp-short"><label class="flabel" for="cm-phone">Your WhatsApp number <span class="meta-text">(for a link)</span></label><input id="cm-phone" type="tel" inputmode="tel" maxlength="30" data-camp-field="phone" value="${escH(c.phone)}" placeholder="+92 300 1234567" autocomplete="off"></div>` : ""}
         <button type="button" class="plain camp-link" data-camp-do="edit-flow" data-id="${escH(flow?.id || "")}">Edit saved replies</button>`
-      : `<h3 id="cp-land">Page people open</h3><div class="field"><label class="flabel" for="cm-funnel">Site or funnel</label><select id="cm-funnel" data-camp-land>
-          <option value="">Choose a page</option>${land.type === "missing" ? `<option value="${escH(c.funnelId)}" selected>${escH(land.label)} (deleted)</option>` : ""}${options(pages.map(p => [p.id, p.name]), c.funnelId)}<option value="other"${own ? " selected" : ""}>Another web address</option></select></div>
-        ${own ? `<div class="field"><label class="flabel" for="cm-destination">Web address</label><input id="cm-destination" type="url" inputmode="url" maxlength="2048" value="${escH(c.destinationUrl)}" placeholder="https://example.com/offer" aria-describedby="campaign-destination-error"><div id="campaign-destination-error" class="field-error" role="alert" hidden></div></div>` : ""}
+      : `<h3 id="cp-land">${form0 ? "Form people fill in" : "Page people open"}</h3><div class="field"><label class="flabel" for="cm-funnel">${X.canForm(c) ? "Page or form" : "Site or funnel"}</label><select id="cm-funnel" data-camp-land>
+          <option value="">Choose a page</option>${land.type === "missing" ? `<option value="${escH(c.funnelId)}" selected>${escH(land.label)} (deleted)</option>` : ""}${options(pages.map(p => [p.id, p.name]), c.funnelId)}<option value="other"${own ? " selected" : ""}>Another web address</option>${X.canForm(c) ? `<option value="form"${form0 ? " selected" : ""}>Form inside ${escH(X.formPlace(c))}</option>` : ""}</select></div>
+        ${form0 ? X.formHTML(c) : ""}${own ? `<div class="field"><label class="flabel" for="cm-destination">Web address</label><input id="cm-destination" type="url" inputmode="url" maxlength="2048" value="${escH(c.destinationUrl)}" placeholder="https://example.com/offer" aria-describedby="campaign-destination-error"><div id="campaign-destination-error" class="field-error" role="alert" hidden></div></div>` : ""}
         ${land.type === "project" ? `<div class="camp-line"><span>${land.url ? escH(land.url) : "This page has no web address yet. An ad needs one."}</span>${land.url
           ? `<a class="camp-link" id="camp-land-address" href="${escH(land.url)}" target="_blank" rel="noopener noreferrer">Open page</a>` : `<button type="button" class="ghost small" id="camp-land-address" data-camp-do="site" data-id="${escH(land.id)}" data-view="publish">Add the address</button>`}
           <button type="button" class="plain camp-link" data-camp-do="site" data-id="${escH(land.id)}" data-view="edit">Edit page</button></div>` : ""}
-        ${!pages.length && !own ? '<p class="hintline">You have no pages yet. Make one, then come back. This campaign waits for you.</p><button type="button" class="ghost small" data-camp-do="sites">Make a page</button>' : ""}`;
+        ${!pages.length && !own && !form0 ? '<p class="hintline">You have no pages yet. Make one, then come back. This campaign waits for you.</p><button type="button" class="ghost small" data-camp-do="sites">Make a page</button>' : ""}`;
     return `<div class="camp-two camp-even"><div class="camp-stack"><section class="mod-card camp-stack" aria-labelledby="cp-land">${form}${cautionHTML(c, "landing")}</section>
-        <section class="mod-card camp-stack" aria-labelledby="cp-links"><h3 id="cp-links">Links that count</h3><div id="camp-links"></div></section></div>
-      <section class="mod-card camp-match" aria-labelledby="cp-match"><div><h3 id="cp-match">${chat ? "What they see" : "Do these two say the same?"}</h3><p class="hintline">${chat ? "The first message is ready. They only press send." : "People leave when the page talks about something else than the ad."}</p></div>${matchHTML(c)}</section></div>`;
+        <section class="mod-card camp-stack" aria-labelledby="cp-links"><h3 id="cp-links">${form0 ? "Leads that count" : "Links that count"}</h3><div id="camp-links"></div></section></div>
+      <section class="mod-card camp-match" aria-labelledby="cp-match"><div><h3 id="cp-match">${chat ? "What they see" : "Do these two say the same?"}</h3><p class="hintline">${chat ? "The first message is ready. They only press send." : `People leave when the ${form0 ? "form" : "page"} talks about something else than the ad.`}</p></div>${matchHTML(c)}</section></div>`;
   }
 
   /* The ad and the first screen of the page next to each other, or the chat that opens. */
@@ -2079,7 +2103,8 @@
     const ad = currentAd(c), land = landing(c), flow = flowOf(c), place = placesOf(c)[0];
     const small = `<div class="camp-phone is-ad"><span class="camp-phone-tag">The ad</span>${place === "search" ? mockHTML(c, ad, "search") : `<div class="camp-phone-pic">${ad.src ? `<img src="${escH(ad.src)}" alt="">` : '<span class="camp-nopic">No picture yet</span>'}</div><b>${escH(ad.headline.trim() || "Your headline")}</b><p>${escH(cutAt(ad.copy.trim() || "Your main text shows here.", 90))}</p><span class="camp-cta">${escH(ad.cta)}</span>`}</div>`;
     let next;
-    if (land.type === "chat") next = `<div class="camp-phone is-chat"><span class="camp-phone-tag">${escH(c.chatApp)}</span><p class="is-them">${escH(firstMessage(c))}</p>${flow ? `<p class="is-you">${escH([flow.dmMessage, flow.captureLead ? flow.leadPrompt : ""].filter(Boolean).join("\n\n"))}</p>` : '<p class="hintline">Choose a first reply to see it here.</p>'}</div>`;
+    if (land.type === "form") next = X.formMock(c);
+    else if (land.type === "chat") next = `<div class="camp-phone is-chat"><span class="camp-phone-tag">${escH(c.chatApp)}</span><p class="is-them">${escH(firstMessage(c))}</p>${flow ? `<p class="is-you">${escH([flow.dmMessage, flow.captureLead ? flow.leadPrompt : ""].filter(Boolean).join("\n\n"))}</p>` : '<p class="hintline">Choose a first reply to see it here.</p>'}</div>`;
     else {
       const s = land.type === "project" ? firstScreen(land.id) : null;
       next = `<div class="camp-phone is-page"${s?.accent ? ` data-dyn="--page:${s.accent}"` : ""}><span class="camp-phone-tag">Your page</span>${s ? `<div class="camp-page-top"><b>${escH(s.heading || "No heading yet")}</b><p>${escH(cutAt(s.body, 110))}</p>${s.cta ? `<span class="camp-cta">${escH(s.cta)}</span>` : ""}</div>${s.form ? '<div class="camp-page-form" aria-hidden="true"><i></i><i></i></div><small>Has a form</small>' : "<small>No form on this page</small>"}`
@@ -2096,6 +2121,7 @@
       <p class="hintline">People saved in Contacts with this tag show up in the results. Keep it the same after launch.</p></div>`;
     if (c.goal === "messages") return `<ul class="camp-links">${copyRow(drawn("messages"), "First message", firstMessage(c))}${wa ? copyRow(typeof platIcon === "function" ? platIcon("WhatsApp Business") : "", "WhatsApp link", wa) : ""}</ul>
       <p class="hintline">${wa ? "Use the link in your bio, in posts and on your page. In the ad itself the platform opens the chat for you." : "Paste the first message in the ad platform. It is asked for in the launch steps."}</p>${tag}`;
+    if (land.type === "form") return `<p class="hintline">There is no link to share. The leads you bring in from the form get this tag.</p>${tag}`;
     if (!land.url) return `<p class="hintline">Choose a page with a web address. The link for each platform appears here.</p>${tag}`;
     return `<p class="hintline">The launch steps use these links. You can see later which platform brought each person.</p>
       <ul class="camp-links">${c.platforms.map(p => copyRow(brand(p), PLATFORMS[p].label, trackedLink(c, p, "paid", ""))).join("") || '<li class="hintline">Choose a platform first.</li>'}</ul>${tag}`;
@@ -2163,34 +2189,36 @@
     const d = PLATFORMS[p], chat = c.goal === "messages", flow = flowOf(c), goal = GOALS[c.goal].ask[p], pl = plan(c), n = c.platforms.length || 1;
     const put = (k, v, none) => ({ k, v, none }), pick = (k, v) => ({ k, pick: v }), tell = t => ({ t });
     const start = put("Start date", c.startDate && showDay(c.startDate, true)), end = c.endDate ? put("End date", showDay(c.endDate, true)) : pick("End date", "None"), special = pick("Special ad category", c.category ? CATEGORIES[c.category] : "None");
-    const budget = put(c.budgetType === "total" ? "Lifetime budget" : "Daily budget", spendOn(c)), people = [put("Location", c.places), put("Age", c.ages), put("Audience", c.audience)];
+    const budget = put(c.budgetType === "total" ? "Lifetime budget" : "Daily budget", spendOn(c)), people = [put("Location", c.places), put("Age", c.ages), put("Audience", c.audience), ...X.audienceLines(c, p)], form = landing(c).type === "form", formScreen = form ? [{ id: "form", t: "Form", lines: X.formLines(c, p) }] : [];
     const live = c.ads.filter(a => !a.off), file = a => ({ k: a.kind === "video" ? "Video" : "Picture", pic: a }), url = a => placeUrl(c, p, a), tracked = hasSetup(p, "tracking");
     const made = { meta: () => [
         { id: "start", t: "Start", lines: [tell("Press Create."), pick("Buying type", "Auction"), pick("Campaign objective", goal), tell("Press Continue.")] },
         { id: "campaign", t: "Campaign", lines: [put("Campaign name", c.name), pick("Budget", "Ad set budget"), pick("A/B test", "Off"), special, tell("Press Next.")] },
         { id: "set", t: "Ad set", lines: [
           ...(chat ? [pick("Conversion location", "Message destinations"), pick("Message destination", c.chatApp), pick("Performance goal", "Conversations")]
-            : c.goal === "awareness" ? [pick("Performance goal", "Reach")] : [pick("Conversion location", "Website"), pick("Performance goal", c.goal === "traffic" || !tracked ? "Link clicks" : "Conversions"), ...(!tracked && c.goal !== "traffic" ? [tell("You have not ticked the Meta Pixel, so Meta cannot look for " + GOALS[c.goal].more + " yet. If Meta asks for a dataset, set up the Pixel first or choose the Traffic objective.")] : [])]),
+            : c.goal === "awareness" ? [pick("Performance goal", "Reach")] : form ? [pick("Conversion location", "Instant forms"), pick("Performance goal", "Leads")] : [pick("Conversion location", "Website"), pick("Performance goal", c.goal === "traffic" || !tracked ? "Link clicks" : "Conversions"), ...(!tracked && c.goal !== "traffic" ? [tell("You have not ticked the Meta Pixel, so Meta cannot look for " + GOALS[c.goal].more + " yet. If Meta asks for a dataset, set up the Pixel first or choose the Traffic objective.")] : [])]),
           budget, start, end, ...people, pick("Placements", "Leave the suggestion on"), tell("Press Next.")] },
-        ...live.map(a => ({ id: "ad:" + a.id, t: a.name, lines: [put("Ad name", a.name), pick("Identity", "Your Facebook Page and Instagram account"), pick("Ad setup", `Create ad, ${a.kind === "video" ? "single video" : "single image"}`), file(a), put("Primary text", a.copy), put("Headline", a.headline), pick("Call to action", a.cta),
-          ...(chat ? [put("Greeting in the message template", flow ? [flow.dmMessage, flow.captureLead ? flow.leadPrompt : ""].filter(Boolean).join("\n\n") : "", "No first reply chosen"), put("Ready message for the customer", firstMessage(c))] : [put("Website URL", url(a)), tell("This link already has your campaign tag, so leave URL parameters empty.")])] })),
+        ...live.map(a => ({ id: "ad:" + a.id, t: a.name, lines: [put("Ad name", a.name), pick("Identity", "Your Facebook Page and Instagram account"), ...(X.usesPost(a, p) ? X.postLines(a, p) : [pick("Ad setup", `Create ad, ${a.kind === "video" ? "single video" : "single image"}`), file(a), put("Primary text", a.copy), put("Headline", a.headline)]), pick("Call to action", a.cta),
+          ...(chat ? [put("Greeting in the message template", flow ? [flow.dmMessage, flow.captureLead ? flow.leadPrompt : ""].filter(Boolean).join("\n\n") : "", "No first reply chosen"), put("Ready message for the customer", firstMessage(c))] : form ? [pick("Destination", "Instant form")] : [put("Website URL", url(a)), tell("This link already has your campaign tag, so leave URL parameters empty.")])] })),
+        ...formScreen,
         { id: "publish", t: "Publish", lines: [tell("Look at the preview for each place, then press Publish. " + d.review)] }],
       google: () => [
         { id: "start", t: "Start", lines: [tell("Open Campaigns, press the plus button, then New campaign."), pick("Objective", goal), pick("Campaign type", "Search"), tell("Check the conversion goals, then press Continue.")] },
-        { id: "campaign", t: "Settings", lines: [put("Campaign name", c.name), pick("Bidding focus", tracked ? "Conversions" : "Clicks"), ...(tracked ? [] : [tell("Without conversion tracking Google cannot look for " + GOALS[c.goal].more + ", so start with clicks.")]), pick("Networks", "Turn Display Network off for a first test"), put("Locations", c.places), pick("Languages", "The language of your ad"), start, end] },
+        { id: "campaign", t: "Settings", lines: [put("Campaign name", c.name), pick("Bidding focus", tracked ? "Conversions" : "Clicks"), ...(tracked ? [] : [tell("Without conversion tracking Google cannot look for " + GOALS[c.goal].more + ", so start with clicks.")]), pick("Networks", "Turn Display Network off for a first test"), put("Locations", c.places), pick("Languages", "The language of your ad"), ...X.audienceLines(c, p), start, end] },
         { id: "set", t: "Keywords", lines: [put("Keywords", splitList(c.keywords.replace(/\n/g, ",")).join("\n"))] },
         ...live.map(a => ({ id: "ad:" + a.id, t: a.name, lines: [put("Final URL", url(a)), ...headlinesOf(a).slice(0, 15).map((h, i) => put("Headline " + (i + 1), h)), ...descriptionsOf(a).slice(0, 4).map((h, i) => put("Description " + (i + 1), h))] })),
         { id: "publish", t: "Budget and publish", lines: [put("Average daily budget", pl.perDay !== null ? c.currency + " " + Math.round(pl.perDay / n * 100) / 100 : spendOn(c)), tell("Read the overview, then press Publish. " + d.review)] }],
       tiktok: () => [
         { id: "start", t: "Start", lines: [tell("Press Create ad."), pick("Objective", goal), pick("Campaign type", "Manual campaign"), tell("Press Continue.")] },
         { id: "campaign", t: "Campaign", lines: [put("Campaign name", c.name), special, pick("Split test and campaign budget", "Off")] },
-        { id: "set", t: "Ad group", lines: [put("Ad group name", c.name), pick("Placement", "TikTok"), ...people, budget, start, end, tell("Leave bidding as it is.")] },
-        ...live.map(a => ({ id: "ad:" + a.id, t: a.name, lines: [put("Ad name", a.name), pick("Identity", "Your TikTok account"), pick("Format", a.kind === "video" ? "Single video" : "Single video, or Carousel for pictures"), file(a), put("Text", a.copy), pick("Call to action", a.cta), put("URL", url(a))] })),
+        { id: "set", t: "Ad group", lines: [put("Ad group name", c.name), pick("Placement", "TikTok"), ...(form ? [pick("Optimization location", "Instant form")] : []), ...people, budget, start, end, tell("Leave bidding as it is.")] },
+        ...live.map(a => ({ id: "ad:" + a.id, t: a.name, lines: [put("Ad name", a.name), ...(X.usesPost(a, p) ? X.postLines(a, p) : [pick("Identity", "Your TikTok account"), pick("Format", a.kind === "video" ? "Single video" : "Single video, or Carousel for pictures"), file(a), put("Text", a.copy)]), pick("Call to action", a.cta), form ? pick("Destination", "Instant form") : put("URL", url(a))] })),
+        ...formScreen,
         { id: "publish", t: "Submit", lines: [tell("Look at the preview, then press Submit. " + d.review)] }],
       linkedin: () => [
         { id: "start", t: "Start", lines: [tell("Press Create, then Campaign."), put("Campaign name", c.name), pick("Objective", goal), pick("Budget optimization", "Off")] },
-        { id: "set", t: "Audience and budget", lines: [put("Location", c.places), put("Audience", c.audience), tell("Turn your audience into job titles, industries or company sizes. LinkedIn needs at least 300 people and suggests 50,000 or more."), pick("Ad format", "Single image"), pick("Placement", "LinkedIn"), budget, start, end, pick("Bidding", "Maximum delivery")] },
-        ...live.map(a => ({ id: "ad:" + a.id, t: a.name, lines: [put("Ad name", a.name), file(a), put("Introductory text", a.copy), put("Headline", a.headline), put("Destination URL", url(a)), pick("Call to action", a.cta)] })),
+        { id: "set", t: "Audience and budget", lines: [put("Location", c.places), put("Audience", c.audience), ...X.audienceLines(c, p), tell("Turn your audience into job titles, industries or company sizes. LinkedIn needs at least 300 people and suggests 50,000 or more."), pick("Ad format", "Single image"), pick("Placement", "LinkedIn"), budget, start, end, pick("Bidding", "Maximum delivery")] },
+        ...live.map(a => ({ id: "ad:" + a.id, t: a.name, lines: [put("Ad name", a.name), ...(X.usesPost(a, p) ? X.postLines(a, p) : [file(a), put("Introductory text", a.copy), put("Headline", a.headline)]), put("Destination URL", url(a)), pick("Call to action", a.cta)] })),
         { id: "publish", t: "Review and launch", lines: [tell("Read the overview, add your payment method if LinkedIn asks for it, then launch. " + d.review)] }]
     }[p]();
     return made.map(s => ({ ...s, key: p + ":" + s.id, done: c.sheet.includes(p + ":" + s.id) }));
@@ -2213,17 +2241,18 @@
 
   /* With a connected account the app creates the campaign, always switched off. The way by hand stays below it. */
   function createHTML(c, p, acc, made, tabs, list, at, done) {
-    const d = PLATFORMS[p], open = checks(c).filter(x => !x.done), bad = accountTrouble(acc), other = !bad && otherMoney(c, acc), busy = making === p;
-    const byHand = `<details class="camp-more camp-card" data-dm-box="hand"${dmOpen.hand ? " open" : ""}><summary><span><b>${made ? "Look the fields up" : "Create it by hand instead"}</b><small>${done ? `${done} of ${list.length} screens done` : `Every field for ${escH(d.manager)}, ready to copy`}</small></span></summary><div class="row">${outside(d.url, "Open " + d.manager, "ghost")}<button type="button" class="ghost" data-camp-do="copy-all" data-id="${escH(c.id)}">Copy everything</button></div>${screensHTML(list, at)}</details>`;
+    const d = PLATFORMS[p], open = checks(c).filter(x => !x.done), bad = accountTrouble(acc), other = !bad && otherMoney(c, acc), busy = making === p, stop = made ? "" : createStop(c, p), hand = X.byHandNote(c, p);
+    const byHand = `<details class="camp-more camp-card" data-dm-box="hand"${dmOpen.hand ?? Boolean(stop) ? " open" : ""}><summary><span><b>${made ? "Look the fields up" : "Create it by hand instead"}</b><small>${done ? `${done} of ${list.length} screens done` : `Every field for ${escH(d.manager)}, ready to copy`}</small></span></summary><div class="row">${outside(d.url, "Open " + d.manager, "ghost")}<button type="button" class="ghost" data-camp-do="copy-all" data-id="${escH(c.id)}">Copy everything</button></div>${screensHTML(list, at)}</details>`;
     const facts = (rows, id) => `<dl class="camp-facts camp-facts-row"${id ? ` id="${id}"` : ""}>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${escH(v)}</dd></div>`).join("")}</dl>`;
     const main = made ? `<section class="mod-card camp-stack" aria-labelledby="camp-made"><div><h3 id="camp-made" tabindex="-1">Created in ${d.label}, switched off</h3><p class="hintline">Nothing is shown and nothing is spent until you switch it on in ${escH(d.manager)}. This app cannot do that for you.</p></div>
-        <ol class="camp-now"><li><b>Look at it there once</b><span>Check the picture, the text and the budget of ${escH(spendText(c))}.</span></li><li><b>Turn on the switch</b><span>For the campaign, and for the ad set and the ad if they are off. ${escH(d.review)}</span></li><li><b>Come back and say so</b><span>Then the numbers are read here every day.</span></li></ol>
+        <ol class="camp-now"><li><b>Look at it there once</b><span>Check the picture, the text and the budget of ${escH(spendText(c))}.</span></li>${hand ? `<li><b>Choose your audience</b><span>${escH(hand)}</span></li>` : ""}<li><b>Turn on the switch</b><span>For the campaign, and for the ad set and the ad if they are off. ${escH(d.review)}</span></li><li><b>Come back and say so</b><span>Then the numbers are read here every day.</span></li></ol>
         <div class="row">${outside(made.url || d.url, `Open it in ${d.manager}`, "btn")}${button("ghost", "live", c.id, "I switched it on")}</div></section>`
       : `<section class="mod-card camp-stack" aria-labelledby="camp-make"><div><h3 id="camp-make">Create it in ${d.label}</h3><p class="hintline">The campaign, the audience, the budget and ${many(c.ads.filter(a => !a.off).length, "ad")} are sent to your ad account. It arrives switched off.</p></div>
-        ${facts([["Ad account", acc.name], ["Budget", spendText(c)], ["Dates", datesShort(c)], ["Opens", placeUrl(c, p, c.ads[0]).replace(/^https?:\/\/|\?.*$/g, "") || (c.goal === "messages" ? c.chatApp : "Not set")]])}
+        ${facts([["Ad account", acc.name], ["Budget", spendText(c)], ["Dates", datesShort(c)], ["Opens", placeUrl(c, p, c.ads[0]).replace(/^https?:\/\/|\?.*$/g, "") || (c.goal === "messages" ? c.chatApp : landing(c).type === "form" ? "The form" : "Not set")]])}
         ${bad ? `<p class="camp-openline">${drawn("warn", 18)}<span>${bad} ${acc.status === "expired" ? '<button type="button" class="plain camp-link" data-camp-do="reconnect">Reconnect</button>' : outside(SETUP[p].find(x => x.id === "payment").url, "Fix it at " + d.label)}</span></p>` : other ? `<p class="camp-openline">${drawn("warn", 18)}<span>The ad account counts in ${escH(acc.currency)}, this plan in ${escH(c.currency)}. ${button("plain camp-link", "open", c.id, "Change the budget", { view: "budget" })}</span></p>` : open.length ? `<p class="camp-openline">${drawn("warn", 18)}<span>${escH(many(open.length, "thing is", "things are"))} still open in the check. ${button("plain camp-link", "open", c.id, "Show", { view: "check" })}</span></p>` : ""}
+        ${stop ? `<p class="camp-openline">${drawn("warn", 18)}<span>${escH(stop)}</span></p>` : hand ? `<p class="hintline">${escH(hand)}</p>` : ""}
         ${makeError ? `<p class="field-error" role="alert">${escH(makeError)}</p>` : ""}
-        <div class="row"><button type="button" class="btn" id="camp-create" ${attrs("create", c.id)}${bad || other || open.length || making ? " disabled" : ""}${busy ? ' aria-busy="true"' : ""}>${busy ? `Creating in ${d.label}` : `Create in ${d.label}, switched off`}</button></div>
+        <div class="row"><button type="button" class="btn" id="camp-create" ${attrs("create", c.id)}${bad || other || stop || open.length || making ? " disabled" : ""}${busy ? ' aria-busy="true"' : ""}>${busy ? `Creating in ${d.label}` : `Create in ${d.label}, switched off`}</button></div>
         <p class="hintline">You switch it on yourself. This app never switches an ad on and never raises a budget.</p></section>`;
     return `<div class="camp-stack">${tabs}${main}<div class="camp-folds">${byHand}${postsHTML(c)}</div></div>`;
   }
@@ -2429,8 +2458,10 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     const group = (list, title, act, id, label) => list.length ? `<div class="camp-line"><span><b>${list.length}</b> ${title}<small>${escH(list.slice(0, 3).map(x => x.name).join(", "))}${list.length > 3 ? " and more" : ""}</small></span><button type="button" class="plain" data-camp-do="${act}" data-id="${escH(id)}">${label}</button></div>` : "";
     return `<section class="mod-card" aria-labelledby="cr-people"><h3 id="cr-people">People from this campaign</h3>
       ${total ? "" : c.goal === "messages" ? `<p class="hintline">No chat carries the code <b>${escH(refOf(c))}</b> yet. It comes in when people send the ready message.</p>`
+        : land.type === "form" ? `<p class="hintline">No leads yet. They wait in the ad platform until you bring them in.</p>`
         : `<p class="hintline">Nobody in Contacts carries the tag <b>${escH(c.utmCampaign)}</b> yet. The tag comes in with the leads when the ad uses the link from the Landing step.</p>`}
       ${tagged.length ? `<p class="hintline">${many(tagged.length, "person", "people")} in Contacts, ${many(won, "customer")}.</p><ul class="camp-people">${tagged.slice(0, 5).map(row).join("")}</ul>${tagged.length > 5 ? `<button type="button" class="ghost small" data-camp-do="people-tag" data-id="${escH(c.utmCampaign)}">See all in Contacts</button>` : ""}` : ""}
+      ${land.type === "form" ? `<div class="row"><button type="button" class="${total ? "ghost" : "btn"} small" id="adx-leads" data-adx="leads">Bring in the leads</button></div>` : ""}
       ${group(chats, chats.length === 1 ? "chat with your code" : "chats with your code", "go", chats.every(x => x.where === "whatsapp") ? "whatsapp" : "inbox", "Open")}
       ${group(comments, comments.length === 1 ? "person asked in a comment" : "people asked in a comment", "go", "comments", "Open")}
       ${land.type === "project" ? `<div class="camp-line">${funnel.length ? `<span>${many(funnel.length, "more person", "more people")} in ${escH(land.label)} came another way.</span>` : tagged.length ? "" : `<span>Nobody else is in ${escH(land.label)} yet.</span>`}
@@ -2902,6 +2933,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     resume: el => { const c = get(el.dataset.id); c.launchedAt ? setStatus(c.id, "running", { finishedAt: "" }, "Marked as running. Turn it on in the ad platform too.") : setStatus(c.id, c.approvedAt ? "approved" : "draft", {}, "Ready to go on with."); },
     finish: el => setStatus(el.dataset.id, "finished", { finishedAt: today() }, "Marked as finished. Turn it off in the ad platform too."),
     duplicate: el => duplicateCampaign(el.dataset.id),
+    template: el => { flush(); X.saveTemplate(el.dataset.id); },
     delete: el => removeCampaign(el.dataset.id),
     report: el => openReport(el.dataset.id),
     idea: el => {
@@ -3043,6 +3075,9 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     } else if (el.matches("[data-camp-land]")) {
       const p = projects().find(x => x.id === el.value);
       landOther = el.value === "other";
+      const form = el.value === "form";
+      if (form !== landingForm(get(openId))) { flush(); edit(openId, c => { c.leadForm = { ...X.formOf(c), on: form }; }); }
+      if (form) { paintAds(); paintHead(); return; }
       if (el.value === "" || landOther || p) { queue({ funnelId: p?.id || "", funnelName: p?.name || "", ...(landOther ? {} : { destinationUrl: "" }) }); flush(); paintAds(); if (landOther) $("cm-destination")?.focus(); }
     } else if (el.id === "cm-destination") {
       const raw = el.value.trim(), url = raw ? validCampaignUrl(typeof safeUrl === "function" ? safeUrl(raw).replace(/^http:/, "https:") : raw) : "", err = $("campaign-destination-error");
@@ -3238,7 +3273,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     if (document.readyState === "complete") go(); else document.addEventListener("DOMContentLoaded", go, { once: true });
     window.addEventListener("pagehide", flush);
     window.addEventListener("storage", e => {
-      if (e.key !== null && e.key !== CAMP_KEY && e.key !== AI_KEY) return;
+      if (e.key !== null && e.key !== CAMP_KEY && e.key !== AI_KEY && e.key !== X.KEY) return;
       const typing = $("s-campaigns")?.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       if (typing || !$("s-campaigns")?.classList.contains("active")) { load(); updateNavAndOverview(); } else render();
     });
@@ -4128,6 +4163,10 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     getConfig, saveConfig, testModel, mountAgentSetup, isExampleAnswer: isStarter,
     openCampaign: (id, view) => { goTo("campaigns"); return openCampaign(id, view); }, newCampaign, reminders, byTag, stateOf, nameOf: id => get(id)?.name || "",
     forFunnel: id => forFunnel(id).map(({ id: key, name, status }) => ({ id: key, name, status })),
+    // for ad-extras.js
+    current: () => { flush(); return openId ? get(openId) : null; }, row: get, repaint: () => { paintAds(); if (openId) paintHead(); }, startFrom, readPicture,
+    change: fn => { flush(); if (openId && edit(openId, fn)) { paintAds(); paintHead(); note("Saved on this device"); } },
+    drop: id => { if (change(list => { const i = list.findIndex(x => x.id === id); if (i < 0) return false; list.splice(i, 1); })) { if (openId === id) openId = ""; paintAds(); } },
     resultsOf: id => { const c = get(id); return c && { ...tally(resultRows(c)), tag: c.utmCampaign }; } };
   render();
 })();

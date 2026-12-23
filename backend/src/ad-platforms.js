@@ -333,7 +333,7 @@ const meta = {
   async create(c) {
     const { plan, account } = c, act = `/act_${account.external_id}`, unit = WHOLE.has(account.currency) ? 1 : 100;
     if (plan.category === 'politics') throw invalid('Meta checks who pays for political ads. Make this campaign in Ads Manager.');
-    if (['leads', 'traffic', 'sales'].includes(plan.goal) && plan.ads.some((ad) => !ad.link)) throw invalid('Add the address of the page people open.');
+    if (['leads', 'traffic', 'sales'].includes(plan.goal) && plan.ads.some((ad) => !ad.link && !ad.post)) throw invalid('Add the address of the page people open.');
     const pages = account.pages.length ? account.pages : await metaPages(c, account.external_id);
     const page = pages.find((p) => p.id === account.page_id) || (pages.length === 1 ? pages[0] : null);
     if (!page) throw invalid(pages.length ? 'Choose the Facebook Page for this ad account first. You find it under Ad accounts.' : 'This login manages no Facebook Page. Meta needs a Page to show an ad.');
@@ -379,15 +379,17 @@ const meta = {
     const setId = await c.step('adset', setBody, async (key) => id(await post('/adsets', setBody, key)));
     let made = 0;
     for (const ad of plan.ads) {
-      if (ad.video || !ad.image) { notes.push(`${ad.name} is not included. Add its ${ad.video ? 'video' : 'picture'} in Ads Manager.`); continue; }
+      const own = ad.post && ad.post.startsWith(`${page.id}_`);
+      if (ad.post && !own) { notes.push(`${ad.name} is not included. Its post is not from the Page ${page.name || page.id}. Choose it in Ads Manager with Use existing post.`); continue; }
+      if (!own && (ad.video || !ad.image)) { notes.push(`${ad.name} is not included. Add its ${ad.video ? 'video' : 'picture'} in Ads Manager.`); continue; }
       const link = app === 'WHATSAPP' ? 'https://api.whatsapp.com/send' : app === 'INSTAGRAM_DIRECT' ? 'https://www.instagram.com/' : app === 'MESSENGER' ? 'https://fb.com/messenger_doc/' : ad.link || `https://www.facebook.com/${page.id}`;
       const button = app ? { type: { WHATSAPP: 'WHATSAPP_MESSAGE', INSTAGRAM_DIRECT: 'INSTAGRAM_MESSAGE', MESSENGER: 'MESSAGE_PAGE' }[app], value: { app_destination: app } } : { type: META_CTA[ad.cta] || 'LEARN_MORE', value: { link } };
-      const picture = ad.image.bytes ? { image_hash: await c.step(`image-${ad.id}`, digest(ad.image.bytes), async () => {
+      const picture = own ? {} : ad.image.bytes ? { image_hash: await c.step(`image-${ad.id}`, digest(ad.image.bytes), async () => {
         const got = Object.values((await post('/adimages', { bytes: ad.image.bytes })).images || {})[0]?.hash;
         if (!got) throw new AdsError('provider', SAY.down('meta'));
         return String(got);
       }) } : { picture: ad.image.url };
-      const creative = { name: `${plan.name}: ${ad.name}`, object_story_spec: { page_id: page.id, ...(instagram ? { instagram_user_id: instagram } : {}), link_data: { message: ad.copy, link, name: ad.headline, ...picture, call_to_action: button } } };
+      const creative = own ? { name: `${plan.name}: ${ad.name}`, object_story_id: ad.post } : { name: `${plan.name}: ${ad.name}`, object_story_spec: { page_id: page.id, ...(instagram ? { instagram_user_id: instagram } : {}), link_data: { message: ad.copy, link, name: ad.headline, ...picture, call_to_action: button } } };
       const creativeId = await c.step(`creative-${ad.id}`, creative, async (key) => id(await post('/adcreatives', creative, key)));
       const adBody = { name: ad.name, adset_id: setId, creative: { creative_id: creativeId }, status: 'PAUSED' };
       await c.step(`ad-${ad.id}`, adBody, async (key) => id(await post('/ads', adBody, key)));
