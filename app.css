@@ -3284,7 +3284,7 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .ad-hm.lv3{background:color-mix(in srgb,var(--color-accent) 60%,transparent);color:var(--color-on-accent,#fff)}
 .ad-hm.lv4{background:var(--color-accent);color:var(--color-on-accent,#fff)}
 .ad-empty{padding:40px 24px;text-align:center}
-.ad-empty .emptyact{display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.ad-empty .emptyact{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
 .ad-log{padding:0!important;margin-top:var(--space-6)}
 .ad-log>summary{list-style:none;cursor:pointer;display:grid;gap:2px;padding:16px 20px}
 .ad-log>summary::-webkit-details-marker{display:none}

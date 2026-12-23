@@ -9,6 +9,15 @@
   const say = ds => validDate(ds) ? new Date(ds + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "no date";
   const words = q => searchFold(q).replace(/[^\p{L}\p{N}@#%+]+/gu, " ").trim().split(" ").filter(Boolean);
   const many = (n, one, more) => fmtNum(n) + " " + (Number(n) === 1 ? one : more);
+  /* Small typing slips in the words a question turns on: "folowers", "mesages", "captoin". Names keep their spelling. */
+  const TOPIC = "followers follower subscribers messages message comments comment contacts contact customers customer campaigns campaign competitors competitor accounts account connected published overdue scheduled schedule tomorrow engagement analytics performance unread waiting pipeline outreach websites website funnels funnel drafts replies budget calendar caption captions backup instagram facebook linkedin youtube tiktok pinterest whatsapp".split(" ");
+  const REAL = new Set("massage massages contests connects connect contacted contract contracts contents writing wanting replied commented messaged followed following followup followups drafted tunnel commend commends".split(" "));
+  const SLIP = { suport: "support", leeds: "leads", redy: "ready", reddy: "ready", todey: "today", tday: "today", wich: "which", whch: "which", shud: "should", meny: "many", folow: "follow", tomorow: "tomorrow", tommorow: "tomorrow" };
+  const mend = q => String(q).replace(/[\p{L}]+/gu, (w, i) => {
+    const s = w.toLowerCase(); if (i && s !== w) return w;
+    if (SLIP[s]) return SLIP[s];
+    return s.length < 6 || TOPIC.includes(s) || REAL.has(s) ? w : TOPIC.find(t => t[0] === s[0] && typoNear(s, t)) || w;
+  });
   const page = (s, find) => find ? { to: "page", s, find } : { to: "page", s };
 
   /* ---------- Opening the exact place an answer talks about ---------- */
@@ -23,7 +32,7 @@
   function findIn(section, phrase) {
     const root = document.getElementById("s-" + section), want = searchFold(phrase);
     if (!root || !want) return null;
-    const all = [...root.querySelectorAll("button,summary,label,h2,h3,h4,legend,.flabel,b")];
+    const all = [...root.querySelectorAll("button,summary,label,h2,h3,h4,legend,.flabel,b")].filter(el => el.checkVisibility() || el.closest("details:not([open])")?.checkVisibility()); /* in a closed menu is fine, on a hidden panel is not */
     const text = el => searchFold((el.getAttribute("aria-label") || "") + " " + el.textContent).replace(/\s+/g, " ").trim();
     return all.find(el => text(el).startsWith(want)) || all.find(el => text(el).includes(want)) || null;
   }
@@ -36,6 +45,7 @@
     if (go.to === "contact") { openSection("contacts"); return void window.OmniContacts?.openContact?.(id); }
     if (go.to === "stage") { openSection("contacts"); const f = document.getElementById("crm-stage-filter"); if (f) { f.value = id; window.OmniContacts?.render?.(); } return; }
     if (go.to === "brand") { openSection("outreach"); const s = document.getElementById("o-search"); if (s) { s.value = String(id || ""); renderOutreach(); } return; }
+    if (go.to === "campaign") { openSection("campaigns"); return void window.OmniCampaigns?.openCampaign?.(id); }
     if (go.to === "site") return void window.OmniSites?.openProject?.(id, go.next || "flow");
     if (go.to === "competitor") { openSection("competitors"); return void showCompetitor(numId(id)); }
     if (go.to === "account") return void openAccountRow(id);
@@ -51,8 +61,7 @@
       return;
     }
     if (go.to === "setting") {
-      openSection("settings");
-      document.querySelector('#s-settings .set-jump [data-args*="' + CSS.escape(id) + '"]')?.click();
+      jumpTo(id); /* opens the Settings page that holds this part */
       return void setTimeout(() => flash(document.getElementById(id)), 80);
     }
     if (go.to === "act") {
@@ -182,13 +191,16 @@
   function postsAnswer(q) {
     const w = words(q), t = karachiDate(), has = (...a) => a.some(x => w.includes(x)), want = platformIn(q);
     let set = posts, label = "", filter = "all";
-    if (has("tomorrow", "kal")) { const d = addDaysISO(t, 1); set = openPosts().filter(p => p.date === d); label = "for tomorrow"; }
+    if (has("posted", "published") || has("did") && has("post", "publish") && !has("schedule", "scheduled", "plan", "planned")) {
+      const month = has("month", "mahine", "mahina"), week = has("week", "hafta", "haftay", "hafte"); filter = "posted";
+      set = posts.filter(p => p.status === "posted" && (month ? String(p.date).slice(0, 7) === t.slice(0, 7) : week ? p.date > addDaysISO(t, -7) && p.date <= t : true)); label = "marked as posted" + (month ? " this month" : week ? " in the last 7 days" : "");
+    } else if (has("tomorrow", "kal")) { const d = addDaysISO(t, 1); set = openPosts().filter(p => p.date === d); label = "for tomorrow"; }
     else if (has("week", "hafta", "haftay", "hafte")) { set = openPosts().filter(p => p.date >= t && p.date <= addDaysISO(t, 7)); label = "for the next 7 days"; }
     else if (has("overdue", "late", "missed")) { set = openPosts().filter(isOverduePost); label = "overdue"; filter = "overdue"; }
     else if (has("draft", "drafts")) { set = posts.filter(p => p.status === "draft"); label = "in drafts"; filter = "draft"; }
     else if (has("review", "approval", "approve")) { set = posts.filter(p => p.status === "review"); label = "in review"; filter = "review"; }
     else if (has("ready")) { set = posts.filter(p => p.status === "ready"); label = "ready to publish"; filter = "ready"; }
-    else if (has("posted", "published", "done")) { set = posts.filter(p => p.status === "posted"); label = "posted"; filter = "posted"; }
+    else if (has("done")) { set = posts.filter(p => p.status === "posted"); label = "marked as posted"; filter = "posted"; }
     else if (has("scheduled", "upcoming", "next", "planned")) { set = openPosts().filter(p => p.date >= t); label = "with a coming date"; }
     if (want) set = set.filter(p => samePlatform(p.platform, want));
     const where = (want ? " on " + want : "") + (label ? " " + label : "");
@@ -205,7 +217,7 @@
     const goTo = only === "comment" ? page("comments") : only === "wa" ? page("whatsapp") : page("inbox");
     if (!rows.length) return { text: only ? "No " + name + " are waiting for a reply." : "Nobody is waiting for a reply. Messages, Comments and WhatsApp are clear.", links: [{ l: "Open " + (only === "comment" ? "Comments" : only === "wa" ? "WhatsApp" : "Messages"), go: goTo }] };
     const n = k => rows.filter(r => r.kind === k).length;
-    return { text: plural(rows.length, "person is", "people are") + " waiting for a reply: " + [n("dm") && plural(n("dm"), "message", "messages"), n("comment") && plural(n("comment"), "comment", "comments"), n("wa") && plural(n("wa"), "WhatsApp chat", "WhatsApp chats")].filter(Boolean).join(", ") + ". Unread ones are first.",
+    return { text: plural(rows.length, "person is", "people are") + " waiting for a reply: " + [n("dm") && plural(n("dm"), "message", "messages"), n("comment") && plural(n("comment"), "comment", "comments"), n("wa") && plural(n("wa"), "WhatsApp chat", "WhatsApp chats")].filter(Boolean).join(", ") + "." + (rows.some(r => !r.n) ? " " + plural(rows.filter(r => !r.n).length, "is", "are") + " unread and listed first." : ""),
       rows: rows.slice(0, 6).map(strip), links: [n("dm") && { l: "Open Messages", go: page("inbox") }, n("comment") && { l: "Open Comments", go: page("comments") }, n("wa") && { l: "Open WhatsApp", go: page("whatsapp") }].filter(Boolean) };
   }
 
@@ -229,7 +241,7 @@
     if (!all.length) return { text: "No contacts are saved yet. Add one by hand, or save one from a message.", links: [{ l: "Open Contacts", go: page("contacts") }] };
     const w = words(q), pick = STAGE.find(([, l]) => w.some(x => x === l.toLowerCase() || x === l.toLowerCase() + "s"));
     const n = s => all.filter(c => c.stage === s), money = cs => cs.reduce((s, c) => s + (Number(c.dealValue) || 0), 0);
-    if (pick) { const cs = n(pick[0]); return { text: plural(cs.length, "contact is", "contacts are") + " in " + pick[1] + (money(cs) ? ", worth " + fmtNum(money(cs)) + " in open deals" : "") + ".",
+    if (pick) { const cs = n(pick[0]); return { text: plural(cs.length, "contact is", "contacts are") + " in " + pick[1] + (money(cs) ? ", worth " + fmtNum(money(cs)) + (pick[0] === "customer" ? " in deals" : " in open deals") : "") + ".",
       rows: cs.slice(0, 6).map(c => ({ t: c.name || c.handle || c.phone, s: [c.channel, Number(c.dealValue) ? "deal " + fmtNum(c.dealValue) : ""].filter(Boolean).join(" · "), go: { to: "contact", id: c.id } })), links: [{ l: "Open " + pick[1], go: { to: "stage", id: pick[0] } }] }; }
     const live = all.filter(c => ["lead", "qualified", "proposal"].includes(c.stage));
     return { text: plural(all.length, "contact", "contacts") + " saved." + (money(live) ? " Open deals add up to " + fmtNum(money(live)) + "." : ""),
@@ -237,9 +249,9 @@
   }
 
   function accountsAnswer() {
-    const live = !!(backend && backend.token), on = PLATFORMS.filter(p => isConnectedAccount(basePlatform(p.name), p.user));
+    const live = !!(backend && backend.token), is = want => PLATFORMS.filter(p => connState({ platform: basePlatform(p.name), handle: p.user }) === want), marked = is("marked"), on = live ? is("connected") : marked;
     const real = PLATFORMS.filter(p => !isPlaceholderHandle(p.user));
-    return { text: plural(real.length, "account has", "accounts have") + " a handle saved, and " + (live ? plural(on.length, "is", "are") + " connected through your login." : on.length ? plural(on.length, "is", "are") + " marked as used. Marked is a note for you: nothing is connected until you log in to the server." : "none is connected. Without a server login you can still save handles, plan posts and publish them by hand."),
+    return { text: plural(real.length, "account has", "accounts have") + " a handle saved, and " + (live ? plural(on.length, "is", "are") + " connected through your login." + (marked.length ? " " + plural(marked.length, "more is", "more are") + " only marked as used." : "") : on.length ? plural(on.length, "is", "are") + " marked as used. Marked is a note for you: nothing is connected until you log in to the server." : "none is connected. Without a server login you can still save handles, plan posts and publish them by hand."),
       rows: (on.length ? on : real).slice(0, 6).map(p => ({ t: basePlatform(p.name), s: p.user, go: { to: "account", id: p.name + "|" + p.user } })), links: [{ l: "Open Accounts", go: page("accounts") }, { l: "Connect an account", go: { to: "act", id: "connect" } }] };
   }
   function competitorsAnswer() {
@@ -252,10 +264,18 @@
     return { text: all.length ? plural(all.length, "site or funnel", "sites and funnels") + " saved." : "No site or funnel is saved yet. Start with a template and change the words.",
       rows: all.slice(0, 6).map(p => ({ t: p.name, s: p.kind === "funnel" ? "Funnel" : "Website", go: { to: "site", id: p.id } })), links: [{ l: "Open Sites & Funnels", go: page("sites") }] };
   }
+  const CAMP_STATUS = { draft: "Draft", pending_approval: "Waiting for approval", approved: "Ready to launch", running: "Running", paused: "Paused", finished: "Finished" };
+  const campaignStatus = s => CAMP_STATUS[s] || "";
+  /* The same sums as on Ads & Campaigns: every entry, plus the one total that older campaigns have */
+  function campaignSums(c) {
+    const log = [...(Array.isArray(c.log) ? c.log : []), c], sum = k => { const n = log.map(r => r[k]).filter(v => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))); return n.length ? n.reduce((a, v) => a + Number(v), 0) : null; };
+    const spend = sum("spend"), leads = sum("leads");
+    return [spend !== null && (c.currency || "USD") + " " + spend.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(spend) ? 0 : 2, maximumFractionDigits: 2 }) + " spent", leads !== null && plural(leads, "lead", "leads")].filter(Boolean).join(", ");
+  }
   function campaignsAnswer() {
     const all = list("sm-campaigns");
-    return { text: all.length ? plural(all.length, "campaign", "campaigns") + " saved in Campaigns & ads." : "No campaign is saved yet. Plan one with a goal, a budget and dates.",
-      rows: all.slice(0, 6).map(c => ({ t: c.name || "Campaign", s: [c.platform, c.status].filter(Boolean).join(" · "), go: page("campaigns") })), links: [{ l: "Open Campaigns & ads", go: page("campaigns") }] };
+    return { text: all.length ? plural(all.length, "campaign", "campaigns") + " saved in Ads & Campaigns." : "No campaign is saved yet. Plan one with a goal, a budget and dates.",
+      rows: all.slice(0, 6).map(c => ({ t: c.name || "Campaign", s: [c.platform, campaignStatus(c.status), campaignSums(c)].filter(Boolean).join(" · "), go: { to: "campaign", id: c.id } })), links: [{ l: "Open Ads & Campaigns", go: page("campaigns") }] };
   }
   function results() {
     if (anUseSample()) return { text: "No numbers are saved yet, so I cannot say how things are going. Add followers, reach and engagement for one account, once a week is enough.", links: [{ l: "Add a record", go: { to: "act", id: "stat" } }] };
@@ -280,39 +300,40 @@
   /* ---------- Help with the app ---------- */
   /* [question, words that point to it, answer, button, place] */
   const HELP = [
-    ["Add a photo or video to a post", "photo image picture video media file upload attach add gallery tasveer post", "Open Write a post and use the media part to choose photos or a video from this device. You can also paste a link to a file that is already online.", "Go to media", page("composer", "add media")],
+    ["Add a photo or video to a post", "photo image picture video media file upload attach add gallery tasveer post", "Open Write a post and press Add photo or video to choose a file from this device. Paste a link is for a file that is already online.", "Go to media", page("composer", "Add photo or video")],
     ["Schedule a post", "schedule date time later plan automatic post publish set", "In Write a post, write the caption, pick the date and time, then press Add to queue. Without a server login the app reminds you and you publish by hand. With a login and a connected account it can publish for you.", "Write a post", page("composer", "Date")],
     ["Publish a post now", "publish now go live share posting manually copy", "Open the queue, choose the post and copy it to the platform, then mark it as posted. With a server login and a connected account you can publish from here.", "Open the queue", { to: "queue", id: "ready" }],
     ["Connect an account", "connect account link instagram facebook login platform add social youtube tiktok", "Open Accounts and press Connect account. Without a server login you can save the handle, mark the account as used and open the platform. A server login adds real publishing, live numbers and messages.", "Connect an account", { to: "act", id: "connect" }],
     ["Change or remove an account", "edit rename change remove delete account handle username", "Open Accounts, choose the account and press Edit. You can change the name and handle, add a note, or remove it. Remove can be undone.", "Open Accounts", page("accounts")],
     ["Send a DM when someone comments", "comment dm automatic auto reply keyword trigger message commenter comments anything", "Turn on Comment to DM on a post: choose the keyword, or any comment, and write the message. It works while you write a new post and on posts that are already posted. Sending by itself needs a server login and a connected account.", "Set it on a post", page("composer", "comment to dm")],
-    ["Delete or copy a post", "delete remove duplicate copy edit post trash undo", "Open Posts and use the menu on the post: edit, copy or delete it. After a delete, press Undo in the small message at the bottom.", "Open Posts", page("queue")],
-    ["Make a funnel", "funnel make create build landing step sales page lead", "Open Sites & Funnels, press New funnel, choose a template and change the words on each step. The Flow tab shows how people move through it.", "Open Sites & Funnels", page("sites", "New funnel")],
-    ["Make a website", "website site make create build page web domain", "Open Sites & Funnels, press New website, then edit each page. You can preview it and download it.", "Open Sites & Funnels", page("sites", "New website")],
-    ["Make a backup", "backup export save data download copy file safe", "Open Settings, Data backup, and press Export. You get one file with everything in this browser. Do it weekly, because the data lives only here until you log in.", "Export now", { to: "act", id: "backup" }],
-    ["Bring back a backup", "import restore backup load file data another computer device move transfer", "Open Settings, Data backup, press Import and choose your backup file. It shows what will change before it saves.", "Open Data backup", { to: "setting", id: "backup-anchor" }],
-    ["Switch workspace", "workspace switch multi client multiple brand change separate", "Use the workspace menu at the top of the side bar to switch, or to add a new workspace. Each workspace keeps its own posts, contacts and messages.", "Open Settings", page("settings", "workspace")],
+    ["Delete or copy a post", "delete remove duplicate copy edit post trash undo", "Open the queue and use the menu on the post: edit, copy or delete it. After a delete, press Undo in the small message at the bottom.", "Open the queue", page("queue")],
+    ["Make a funnel", "funnel make create build landing step sales page lead", "Open Sites & Funnels, press New project, then New funnel, choose a template and change the words on each step. The Flow tab shows how people move through it.", "Open Sites & Funnels", page("sites", "New funnel")],
+    ["Make a website", "website site make create build page web domain", "Open Sites & Funnels, press New project, then New website, then edit each page. You can preview it and download it.", "Open Sites & Funnels", page("sites", "New website")],
+    ["Make a backup", "backup export save data download copy file safe", "Open Settings, Backup, and press Export. You get one file with everything in this browser. Do it weekly, because the data lives only here until you log in.", "Export now", { to: "act", id: "backup" }],
+    ["Bring back a backup", "import restore bring back backup load file data another computer device move transfer", "Open Settings, Backup, press Import and choose your backup file. It shows what will change before it saves.", "Open Backup", { to: "setting", id: "backup-anchor" }],
+    ["Switch workspace", "workspace switch multi client multiple brand change separate", "Use the workspace menu at the top of the side bar to switch, or to add a new workspace. Each workspace keeps its own posts, contacts and messages.", "Open My team", page("team", "Manage workspaces")],
     ["Use dark or light mode", "dark light mode theme colour color night appearance", "Press the sun or moon button at the top, or choose the theme in Settings, Appearance.", "Switch theme", { to: "act", id: "theme" }],
-    ["Set my daily posting times", "queue times slots daily posting slot hours", "Open Settings, Queue times, and save up to five times. Next free slot in Write a post then uses them.", "Open Queue times", { to: "setting", id: "queue-times-anchor" }],
-    ["Turn on notifications", "notification notifications alert bell reminder remind mute", "Open Settings, Notifications, and press Turn on notifications. Below it you choose what the bell shows.", "Open Notifications", { to: "setting", id: "notifications-anchor" }],
-    ["Log in to the server", "login log sign signin server backend register account password online sync", "Open Settings, Backend login, enter your server address, email and password. The app works without it, but publishing by itself, live messages and team work need it.", "Open Backend login", { to: "setting", id: "backend-anchor" }],
+    ["Set my daily posting times", "queue times slots daily posting slot hours", "Open Settings, Queue times, and add the times you post at. Use next queue slot in Write a post then picks the first free one.", "Open Queue times", { to: "setting", id: "queue-times-anchor" }],
+    ["Turn on notifications", "notification notifications alert bell reminder remind mute", "Open Settings, Notifications, and press Turn on alerts. Below it you choose what the bell shows.", "Open Notifications", { to: "setting", id: "notifications-anchor" }],
+    ["Log in to the server", "login log sign signin server backend register account password online sync", "Open Settings, Server login, enter your server address, email and password. The app works without it, but publishing by itself, live messages and team work need it.", "Open Server login", { to: "setting", id: "backend-anchor" }],
     ["Reply to a message with AI", "reply ai suggest answer message whatsapp dm draft write", "Open the chat and press Reply with AI. It writes a reply you can edit, and nothing is sent until you send it yourself.", "Open Messages", page("inbox")],
-    ["Set up a local AI model", "ollama local model ai llm setup own llama", "If you run Ollama on this computer, choose it in Campaigns & ads, AI replies. Captions and replies are then written by your own model. Nothing leaves your computer.", "Open AI replies", { to: "page", s: "campaigns", tab: "aidm" }],
+    ["Set up a local AI model", "ollama local model ai llm setup own llama", "If you run Ollama on this computer, choose it in Settings, AI replies. Captions and replies are then written by your own model. Nothing leaves your computer.", "Open AI replies", { to: "setting", id: "st-panel-ai" }],
     ["Log followers and reach", "log record analytics followers number add enter reach stats manual", "Open Analytics and add a record: platform, date, followers, reach and engagement. Two records are enough to see a change.", "Add a record", { to: "act", id: "stat" }],
     ["Add results to a post", "result results reach saves clicks post add performance", "In the queue, open the menu on a posted post and choose Add results. Reach, saves and clicks then count in Analytics.", "Open posted posts", { to: "queue", id: "posted" }],
-    ["Plan an ad campaign", "campaign ads advert budget meta google plan spend", "Open Campaigns & ads, add a campaign with a goal, budget and dates, and link it to a funnel. The app plans and tracks it; you start the ad in the ads manager of the platform.", "Open Campaigns & ads", page("campaigns")],
+    ["Plan an ad campaign", "campaign ads advert budget meta google plan spend", "Open Ads & Campaigns, press New campaign, give it a goal, budget and dates, and link it to a funnel. The app plans and tracks it; you start the ad in the ads manager of the platform.", "Open Ads & Campaigns", page("campaigns")],
     ["Add a contact", "contact lead customer crm add save person new", "Open Contacts and press Add contact, or use Save contact inside a chat. Move the stage as the talk goes on.", "Open Contacts", page("contacts")],
     ["Track a brand I messaged", "brand outreach dm track follow pitch client add", "Open Brand outreach and add the brand on the day you send the DM. You get a reminder on day 3 and day 7.", "Open Brand outreach", page("outreach")],
     ["Watch a competitor", "competitor rival add track compare spy", "Open Competitors, add the name, handle and platform, then log their followers and posts now and then. The card shows the trend next to your own account.", "Open Competitors", page("competitors")],
-    ["Save hashtags or a prompt", "hashtag hashtags set save prompt library reuse template", "Open Library, Create your own set, and save it with a name. In Write a post you can add it to the first comment.", "Open Library", { to: "lib", tab: "sets" }],
+    ["Save hashtags or a prompt", "hashtag hashtags set save prompt library reuse template", "Open Library, Hashtags, press New hashtag set and save it with a name. Prompts have their own tab. In Write a post you can add it to the first comment.", "Open Library", { to: "lib", tab: "sets" }],
     ["Make a link in bio list", "bio link links page linkinbio", "Open Library, Link in bio, and add each link. Copy the full list, or make a page from it in Sites & Funnels.", "Open Link in bio", { to: "lib", tab: "bio" }],
-    ["Add a team member", "team member add invite staff employee assign role", "Open My team and add the person. You can then assign posts to them. Shared logins need the server.", "Open My team", page("team")],
+    ["Add a team member", "team member add invite staff employee assign role", "Open My team and press Add team member. You can then assign posts to them. Shared logins need the server.", "Open My team", page("team")],
     ["See everything on a calendar", "calendar month week view plan drag move", "Open Calendar for the month or week view. Drag a post to another day to move it.", "Open Calendar", page("calendar")],
     ["Repeat a post", "repeat recycle again evergreen repost", "In Write a post, More options, choose Repeat and how many days later it should come back.", "Go to Repeat", page("composer", "Repeat")],
-    ["Import posts from a spreadsheet", "csv excel spreadsheet import bulk sheet many posts", "Open Library, CSV, and choose the file. Lines that cannot be read are skipped and counted.", "Open CSV", { to: "lib", tab: "csv" }],
+    ["Import posts from a spreadsheet", "csv excel spreadsheet import bulk sheet many posts", "Open Library, Import & export, and choose the file. Lines that cannot be read are skipped and counted.", "Open Import & export", { to: "lib", tab: "csv" }],
     ["Set up WhatsApp", "whatsapp setup number connect business quick replies rules", "Open WhatsApp. Chats, automation and tools work from here, and Setup shows how to add your business number.", "Open WhatsApp", page("whatsapp")],
     ["Find anything fast", "search find shortcut keyboard ctrl quick", "Press Ctrl K, or the search box at the top, and type a name, a word from a post or a setting. Enter opens it.", "Open search", { to: "cmd" }],
-    ["Clear all data", "clear reset delete everything erase wipe data", "Export a backup first. Then open Settings, Data backup, and press Clear all data. It asks before it deletes.", "Open Data backup", { to: "setting", id: "backup-anchor" }]
+    ["Get help or report a problem", "support guide problem bug report broken version email", "Open Settings, Help and version. The guides, the contact address and what is new are there.", "Open Help and version", { to: "setting", id: "st-panel-help" }],
+    ["Clear all data", "clear reset delete everything erase wipe data", "Export a backup first. Then open Settings, Privacy and data, and press Clear all data. It asks before it deletes.", "Open Privacy and data", { to: "setting", id: "reset-data-btn" }]
   ];
   const STOP = new Set("how do i to a an the my me can you is are in on of for it and or with what where when which who please tell show want need this that your does did have has from at be will would should could about get use into help app omnisocial kaise kese kaisay karun karoon karna karu krna kro karo hai hain ka ki ke kay ko se say mein main mai ma aur or ya kya kahan kidhar please plz".split(" "));
   const stem = w => w.length > 4 ? w.replace(/(ies)$/, "y").replace(/(ing|ed|s)$/, "") : w;
@@ -520,7 +541,7 @@
     ["followUps", /\bfollow[- ]?ups?\b|\boutreach due\b|\bbrands? due\b/, 6], ["replies", /\b(repl(y|ies)|unread|unanswered|waiting|inbox|messages?|dms?|comments?|jawab)\b/, 3],
     ["best", /\b(best|top|most|highest)\b.*\b(posts?|reels?|videos?|reach|saves?|content)\b|\b(posts?|reels?|content)\b.*\b(best|perform\w*|did well|worked)\b|\bwhat works\b/, 6],
     ["when", /\b(best|right|good) times?\b|\bwhen (should|do) (i|we) post\b|\bkis waqt\b|\bkab post\b|\bwhat time\b/, 7],
-    ["posts", /\b(posts?|queue|drafts?|scheduled|overdue|ready|in review|calendar|upcoming)\b/, 3], ["contacts", /\b(contacts?|leads?|customers?|pipeline|deals?|crm|qualified|proposals?)\b/, 4],
+    ["posts", /\b(posts?|queue|drafts?|scheduled|planned|tomorrow|overdue|ready|in review|calendar|upcoming)\b/, 3], ["contacts", /\b(contacts?|leads?|customers?|pipeline|deals?|crm|qualified|proposals?)\b/, 4],
     ["brands", /\b(brands?|outreach)\b/, 4], ["accounts", /\b(accounts?|connected|connections?)\b/, 3], ["competitors", /\b(competitors?|rivals?)\b/, 5], ["sites", /\b(sites?|websites?|funnels?|landing pages?)\b/, 4],
     ["campaigns", /\b(campaigns?|ads?|budget)\b/, 4], ["results", /\b(reach|engagement|growth|growing|analytics|performance|numbers|stats)\b/, 4]
   ];
@@ -533,8 +554,8 @@
   /* The chat reads and drafts. It never changes anything, and says so when asked to. */
   function cannotDo(f) {
     const to = /\bbrand|outreach/.test(f) ? ["Open Brand outreach", page("outreach")] : /\bcontact|lead/.test(f) ? ["Open Contacts", page("contacts")] : /\bcomment/.test(f) ? ["Open Comments", page("comments")]
-      : /\bwhatsapp/.test(f) ? ["Open WhatsApp", page("whatsapp")] : /\bmessage|repl|dm\b/.test(f) ? ["Open Messages", page("inbox")] : /\bdata|everything\b/.test(f) ? ["Open Data backup", { to: "setting", id: "backup-anchor" }]
-      : /\baccount/.test(f) ? ["Open Accounts", page("accounts")] : ["Open Posts", page("queue")];
+      : /\bwhatsapp/.test(f) ? ["Open WhatsApp", page("whatsapp")] : /\bmessage|repl|dm\b/.test(f) ? ["Open Messages", page("inbox")] : /\bdata|everything\b/.test(f) ? ["Open Privacy and data", { to: "setting", id: "reset-data-btn" }]
+      : /\baccount/.test(f) ? ["Open Accounts", page("accounts")] : ["Open the queue", page("queue")];
     return { text: "I only read your data and write drafts, so nothing was changed. You can do this on the page itself.", links: [{ l: to[0], go: to[1] }] };
   }
   function dontKnow(q) {
@@ -543,12 +564,13 @@
     return { text: "I do not have an answer for that. I can read your posts, messages, contacts and numbers, write caption drafts, and explain this app. Try one of these:", asks, miss: true };
   }
   function answer(q, ctx) {
-    const raw = String(q || "").trim(), f = " " + searchFold(raw).replace(/[’']/g, " ").replace(/\s+/g, " ").trim() + " ";
+    const typed = String(q || "").trim(), raw = mend(typed), f = " " + searchFold(raw).replace(/[’']/g, " ").replace(/\s+/g, " ").trim() + " ";
     if (!raw) return dontKnow("");
     if (/^ (hi|hello|hey|salam|assalam ?o? ?alaikum|aoa|good (morning|evening)|thanks?|thank you|shukriya|ok|okay) ?[.!]* $/.test(f)) return { text: /thank|shukr|ok/.test(f) ? "You are welcome. What next?" : "Hello. Ask about your work, or tell me what to write.", asks: ["What is due today?", "Who is waiting for a reply?", "Write a caption for a wedding reel"] };
     if (/\b(what can (you|u) do|what do you do|who are you|help me|kya kar sakt[aei])\b|^ (help|madad) $/.test(f)) return { text: "I read what is saved in this app and answer from it: followers, posts, messages, contacts, brands, competitors and accounts. I also write caption drafts in English or Roman Urdu, and explain how things work here. I do not send, delete or change anything.",
       asks: ["What is due today?", "How many followers do I have?", "Write a caption for a wedding reel", "How do I make a backup?"] };
-    const how = HOW.test(f), wantsCaption = CAPTION.test(f);
+    if (/\b(contact|call|email|reach|need|get|talk to|ask)( the| your| some| omnisocial| customer)* (support|help)[ ?.!]*$/.test(f)) return helpAnswer("report a problem", 0);
+    const how = HOW.test(f) || /^ (please )?(add|invite|connect|log|import|export) /.test(f), wantsCaption = CAPTION.test(f);
     if (wantsCaption && !(how && !/\b(can|could) (you|i get|i have)\b/.test(f))) {
       if (/\b(best|top|which|how many)\b/.test(f) && !/\bwrite|likh|for a|for my|for our\b/.test(f)) return bestPosts();
       const changed = refine(raw, ctx && ctx.last), spec = parseCaption(raw); if (changed && !spec.topic) return changed;
@@ -559,7 +581,7 @@
     if (how && !/\bhow many\b/.test(f)) { const h = helpAnswer(raw, 1.1); if (h) return h; }
     if (/\b(plan|schedule)\b.*\bposts?\b/.test(f) && !COUNT.test(f)) { const h = helpAnswer(raw, 1); if (h) return h; }
     const scored = ASKS.map(([k, re, v]) => ({ k, s: re.test(f) ? v : 0 })).filter(x => x.s).sort((a, b) => b.s - a.s);
-    const named = lookUp(raw);
+    const named = lookUp(typed);
     if (named && (!scored.length || !COUNT.test(f) || scored[0].s < 4)) return named;
     if (scored.length) return RUN[scored[0].k](raw);
     if (named) return named;
@@ -607,6 +629,6 @@
     return r && { text: r.text, by: r.model };
   }
 
-  window.OmniAnswers = Object.freeze({ answer, plain, open, writeCaption, captionReply, modelCaption, modelAnswer, modelName: () => modelSetup()?.model || "",
+  window.OmniAnswers = Object.freeze({ answer, plain, open, campaignStatus, writeCaption, captionReply, modelCaption, modelAnswer, modelName: () => modelSetup()?.model || "",
     helpTopics: () => HELP.map(h => ({ title: h[0], words: h[1], go: h[4] })) });
 })();
