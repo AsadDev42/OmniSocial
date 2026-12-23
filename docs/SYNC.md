@@ -101,7 +101,7 @@ One line in `KINDS` in `sync-records.js` and one in `KINDS` in `backend/src/sync
 | `sm-outreach-drafts` | `brand-draft` | Own | |
 | `sm-accounts-list` | `account` | Own | |
 | `sm-team` | `team-work` | Own | |
-| `sm-prefs` | `prefs` | Own | Role, photo, look, clock, muted notices, reminders, quiet hours, last settings tab |
+| `sm-prefs` | `prefs` | Own | Role, photo, look, clock, muted notices, reminders, quiet hours, last settings tab, queue times by weekday and for single accounts |
 | `sm-queue-slots` | `queue-times` | Own | |
 | `sm-tz` | `time-zone` | Own | |
 | `sm-streak-goal` | `goal` | Own | |

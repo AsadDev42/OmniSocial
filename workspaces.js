@@ -215,6 +215,7 @@
     const obj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {}, own = obj(json(raw(cur, "sm-prefs"), {})), like = from ? obj(json(raw(from, "sm-prefs"), {})) : {}, keep = {};
     ME_KEYS.forEach(k => { if (own[k] !== undefined) keep[k] = own[k]; });
     ["queue", "inbox", "outreach", "crm", "ai", "money", "backup"].forEach(k => { if (like[k] !== undefined) keep[k] = like[k]; });
+    if (keep.queue) { const { accounts, ...general } = obj(keep.queue); keep.queue = general; } // times of single accounts belong to that client
     if (like.post) { const { comment, link, accounts, assignee, campaign, ...how } = obj(like.post); keep.post = how; }
     if (Object.keys(keep).length) out["sm-prefs"] = JSON.stringify(keep);
     if (ZONES.includes(o.zone)) out["sm-tz"] = JSON.stringify(o.zone);

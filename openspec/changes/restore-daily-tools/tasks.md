@@ -1,0 +1,8 @@
+- [x] 1. Compare the list of lost features with v110
+- [x] 2. Last day of a repeat: composer, Queue, details, CSV, sync
+- [x] 3. Stop one repeat, and the next draft of a team post
+- [x] 4. Old YouTube title in the sync of personal posts
+- [x] 5. Queue times of one account: settings, composer, Queue, Calendar, assistant
+- [x] 6. Tests with the real app code and the real server code
+- [x] 7. Browser check: phone and desktop, light and dark
+- [x] 8. Join the Topics work of v110, full server tests, workflow gate

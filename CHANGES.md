@@ -97,6 +97,31 @@ Commit `64a4794` (Dec 19) removed these by accident. The server still had them. 
 - Browser: Queue, both dialogs, My team and Brand outreach on phone and desktop, in light and dark, on a temporary local server with made-up people.
 - No real platform, brand or team member was contacted.
 
+## Dec 23 — GSD v110 Lost features, daily tools: last day of a repeat, times for one account
+
+The rest of the list was checked against v110. Most of it is back. These two were still missing, and one fault turned up on the way.
+
+### A repeat can end by itself
+- **Where (`app.js`, `omni-media.js`, `index.html`)**: Write a post, Type, team and repeat. Under Repeat there is now **Last day (optional)**, and a line that says how many copies still fit. Queue shows "Repeats every 7 days until Wed 20 Jan 2027".
+- A copy may fall on the last day. After it no copy is made, and the app says that this was the last repeat.
+- **Stop repeating** is in the menu of each repeating post, with Undo. Before, only "Stop all series" existed, and for a team post it changed this browser only, so the server brought the repeat back.
+- A repeating team post that you mark as posted by hand now gives the team its next draft. Before, nothing followed.
+- CSV files can have a `recycle_until` column.
+
+### An account can have its own queue times
+- **Where (`settings-tabs.js`, `app.js`)**: Settings, Queue times, **Times for**. Choose an account and turn on "Own times for this account". They start as a copy of the general times and can differ by weekday.
+- Next free time in Write a post, Queue, the Calendar and the assistant uses the times of the account of that post. A new account name keeps its times. A new workspace does not take them from another client.
+
+### Personal posts save online again
+- The server refuses the whole list when one personal post has a last day, or a YouTube title from the old title field, that the app does not send back. The old title was tried on the app before this change: after that nothing personal was saved on the server any more.
+- **Where (`app.js`, `sync-records.js`)**: both are now read, shown and sent back. An old title appears in the Title field of the post. A browser that never got them loads the server's posts first, so nothing is overwritten.
+
+### Verification
+- `backend/test/repeat-end-app.test.js` and `backend/test/account-queue-times.test.js`: twenty-one tests with the real app code, four of them against the real server code in memory.
+- Backend suite with v110 part 39 merged in: 1212 tests, 1212 pass. The speed test in `phase2-agentic-trust.test.js` ran after the others: on a busy computer it can go just over its 50 ms limit (50.85 ms in one earlier run). Workflow gate 7 of 7.
+- Browser: Write a post, Queue and Settings on phone and desktop, in light and dark, and a sign-in to a temporary local server with made-up people.
+- Not tried: a real platform, the hosted server, or a real old YouTube title of the owner.
+
 ## Dec 23 — GSD v109 Full audit: funnel, WhatsApp, connections and layout
 
 ### Sites & Funnels follows a person from source to customer
