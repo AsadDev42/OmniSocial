@@ -376,7 +376,7 @@
   const text = (value, max) => String(value ?? "").slice(0, max);
   const oneOf = (value, list, fallback) => list.includes(value) ? value : fallback;
   const picId = value => PIC_ID.test(String(value || "")) ? String(value) : "";
-  const cleanTo = value => /^(form$|page:|url:|file:im[0-9a-f]{16}$)/.test(String(value || "")) ? String(value).slice(0, 1000) : "";
+  const cleanTo = value => /^(form$|popup$|page:|url:|file:im[0-9a-f]{16}$)/.test(String(value || "")) ? String(value).slice(0, 1000) : "";
   const isoDate = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : "";
   const FORM_FIELDS = { name: "Name", email: "Email", phone: "Phone or WhatsApp", contact: "Email or WhatsApp", message: "Message", text: "Your question", choice: "Choose one", date: "Date", number: "How many", consent: "I agree to be contacted about my request." };
 
@@ -387,6 +387,7 @@
       if (raw[key] !== undefined && raw[key] !== null) item[key] = text(raw[key], max);
     if (picId(raw.image)) item.image = picId(raw.image);
     if (raw.best === true) item.best = true;
+    if (type === "pricing") globalThis.OmniPageExtras?.cleanItem(raw, item);
     return Object.keys(item).length ? item : null;
   }
 
@@ -421,9 +422,10 @@
     if (type === "form" && Array.isArray(raw.fields)) {
       const fields = raw.fields.slice(0, MAX_FIELDS).filter(f => f && typeof f === "object" && Object.hasOwn(FORM_FIELDS, f.type))
         .map(f => ({ type: f.type, label: text(f.label ?? FORM_FIELDS[f.type], 300), required: f.required !== false,
-          ...(f.type === "choice" ? { options: (Array.isArray(f.options) ? f.options : []).slice(0, 12).map(o => text(o, 120)) } : {}) }));
+          ...(f.type === "choice" ? { options: (Array.isArray(f.options) ? f.options : []).slice(0, 12).map(o => text(o, 120)), ...globalThis.OmniPageExtras?.cleanPoints(f.points) } : {}) }));
       if (fields.length) block.fields = fields;
     }
+    if (type === "form") globalThis.OmniPageExtras?.cleanForm(raw, block);
     if (type === "form" && raw.tested && typeof raw.tested === "object" && isoDate(raw.tested.at)) block.tested = { to: text(raw.tested.to, 1000), at: isoDate(raw.tested.at) };
     return block;
   }
@@ -478,6 +480,7 @@
     };
     if (raw.seoTitle) pg.seoTitle = text(raw.seoTitle, 200);
     if (Object.hasOwn(ROLES, raw.role)) pg.role = raw.role;
+    Object.assign(pg, globalThis.OmniPageExtras?.cleanPage(raw)); // popup and bar
     // Where a funnel step leads: "" follows the order, "none", "step:<page id>" or "url:<address>".
     if (typeof raw.next === "string" && /^(none$|step:|url:)/.test(raw.next)) pg.next = raw.next.slice(0, 1000);
     if (raw.ab && typeof raw.ab === "object" && !Array.isArray(raw.ab)) {
@@ -752,6 +755,7 @@
     // The server knows a form by its block id. On the server itself the address is relative.
     const serverForm = b => kit?.server ? "form/" + b.id : proj.host ? `${proj.host.url}/p/${proj.host.slug}/form/${b.id}` : "";
     const canUseForm = b => b.type === "form" && formTarget(b.formAction).kind !== "disabled" && (formTarget(b.formAction).kind !== "omni" || Boolean(serverForm(b)));
+    const more = globalThis.OmniPageExtras, popupHere = more?.popupReady(pg, blocks.some(forExport ? canUseForm : b => b.type === "form"));
     const formAt = forExport ? blocks.findIndex(canUseForm) : blocks.findIndex(b => b.type === "form");
 
     const tick = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 4.8"/></svg>';
@@ -788,7 +792,7 @@
         const file = kit?.file?.(to.file);
         href = file?.src || "";
         extra = file ? ` download="${escH(file.name)}"` : "";
-      }
+      } else if (to.popup && popupHere) { href = "#page-popup"; extra = " data-popup"; }
       return href ? `<a class="s-btn" href="${escH(href)}"${extra}>${before}${escH(label)}</a>` : "";
     };
 
@@ -813,22 +817,24 @@
       return `<div class="s-field"><label class="s-field-lbl" for="${id}">${escH(label)}${star}</label>${kind.long ? `<textarea ${attrs} rows="4"></textarea>` : `<input ${attrs} type="${kind.type}"${kind.extra || ""}>`}</div>`;
     };
 
-    const formHtml = (b, i) => {
-      const wrap = heroForm === b ? ["<div", "</div>", ""] : ["<section", "</section>", ` class="s-sec${tone(b)}"`];
+    // "pre" is set for the second copy of a form, inside the popup.
+    const formHtml = (b, i, pre = "") => {
+      const wrap = pre || heroForm === b ? ["<div", "</div>", ""] : ["<section", "</section>", ` class="s-sec${tone(b)}"`];
       const to = formTarget(b.formAction), works = forExport ? canUseForm(b) : to.kind !== "disabled";
-      const prefix = "lf-" + String(b.id || i).replace(/[^a-z0-9_-]/gi, "");
-      const anchor = i === formAt ? ' id="lead-form"' : "", names = new Set();
-      const fields = (b.fields || LEGACY_FIELDS).map((f, n) => fieldHtml(f, prefix, n, names)).join("");
-      const head = `${title(b)}${b.body ? `<p>${escH(b.body)}</p>` : ""}`;
+      const prefix = "lf-" + pre + String(b.id || i).replace(/[^a-z0-9_-]/gi, "");
+      const anchor = i === formAt && !pre ? ' id="lead-form"' : "", names = new Set(more?.reserved(b)), way = to.kind === "web" ? to.service : to.kind;
+      const list = more?.order(b) || b.fields || LEGACY_FIELDS, parts = list.map((f, n) => fieldHtml(f, prefix, n, names)), fields = parts.join("");
+      const flow = more?.form(b, { drawn: parts, list, forExport, way, live: kit?.live === true, next, nextHref, button, pic });
+      const head = `${pre ? "" : title(b)}${b.body && !(pre && pg.popup.text.trim()) ? `<p>${escH(b.body)}</p>` : ""}`;
       const send = escH(b.cta || "Send");
       if (!forExport) {
         const go = next?.page ? "page:" + next.page.id : "";
         const say = !works ? "Set where this form sends entries first. Until then the button is off."
           : next?.page ? `In the downloaded page this sends the form, then opens ${next.page.title || "the next step"}.` : "In the downloaded page this sends the form.";
-        return `${wrap[0]}${wrap[2]}${anchor}${mark(b)}><div class="s-form" role="region" aria-label="Lead form preview">${head}${fields}<button type="button" data-go="${escH(go)}" data-say="${escH(say)}">${send}</button>${works ? "" : "<small>This form is off until you choose where entries go.</small>"}</div>${wrap[1]}`;
+        const press = `<button type="button" data-go="${escH(go)}" data-say="${escH(say)}">${send}</button>`;
+        return `${wrap[0]}${wrap[2]}${anchor}${pre ? "" : mark(b)}><div class="s-form" role="region" aria-label="Lead form preview">${flow?.bare ? "" : head}${flow ? flow.intro + flow.preview(press) : fields + press}${works ? "" : "<small>This form is off until you choose where entries go.</small>"}</div>${wrap[1]}`;
       }
       if (!works) return `${wrap[0]}${wrap[2]}${anchor}><div class="s-form" role="region" aria-label="Form not available">${head}<small>This form is not accepting entries.</small></div>${wrap[1]}`;
-      const way = to.kind === "web" ? to.service : to.kind;
       const pagePath = next?.page && nextHref ? "/" + nextHref : "/";
       const attrs = way === "whatsapp" ? ` action="${escH(to.url)}" method="GET" target="_blank"`
         : way === "email" ? ` action="${escH(to.url)}" method="POST" enctype="text/plain"`
@@ -848,10 +854,10 @@
         way === "other" ? "" : `<div class="s-hp" aria-hidden="true"><label>Leave this empty <input type="text" name="${way === "formsubmit" ? "_honey" : "_gotcha"}" tabindex="-1" autocomplete="off"></label></div>`
       ].join("");
       const after = way === "other" ? "" : ` data-way="${way}" data-title="${escH(b.heading || proj.name)}" data-done="${escH(b.done || DONE_TEXT)}"${nextHref ? ` data-next="${escH(nextHref)}"${next.page ? " data-next-step" : ""}` : ""}`;
-      const more = (way === "whatsapp" || way === "email") && nextHref ? `<a class="s-next" href="${escH(nextHref)}"${next.page ? " data-step" : ""}>Sent it? Continue</a>` : "";
+      const onward = (way === "whatsapp" || way === "email") && nextHref ? `<a class="s-next" href="${escH(nextHref)}"${next.page ? " data-step" : ""}>Sent it? Continue</a>` : "";
       const note = way === "whatsapp" ? "Opens WhatsApp with your answers. Press send there."
         : way === "email" ? "Opens your email app. Press send there." : "";
-      return `${wrap[0]}${wrap[2]}${anchor}><form class="s-form"${attrs}${after}>${head}${hidden}${fields}<button type="submit">${send}</button>${way === "other" ? "" : '<p class="s-status" role="status"></p>'}${note ? `<small>${note}</small>` : ""}${more}</form>${wrap[1]}`;
+      return `${wrap[0]}${wrap[2]}${anchor}><form class="s-form"${attrs}${after}${flow?.attrs || ""}>${head}${flow?.intro || ""}${hidden}${flow ? flow.fields : fields}<button type="submit">${send}</button>${way === "other" ? "" : '<p class="s-status" role="status"></p>'}${note ? `<small>${note}</small>` : ""}${onward}${flow?.end || ""}</form>${wrap[1]}`;
     };
     // A headline can hold the first form of the page beside its text.
     const heroForm = blocks.some(b => b.type === "hero" && b.side === "form") ? blocks.find(b => b.type === "form") || null : null;
@@ -940,7 +946,7 @@
         const plans = items.map(x => {
           const perks = String(x.text || "").split("\n").map(p => p.trim()).filter(Boolean);
           const name = one ? title(b) : x.title ? `<h3>${escH(x.title)}</h3>` : "";
-          return `<div class="s-price${x.best && items.length > 1 ? " is-best" : ""}">${x.best && items.length > 1 ? '<span class="s-tag">Most chosen</span>' : ""}${name}${x.price ? `<p class="s-amount">${escH(x.price)}${x.note ? `<small>${escH(x.note)}</small>` : ""}</p>` : ""}${perks.length ? `<ul>${perks.map(p => `<li>${tick}<span>${escH(p)}</span></li>`).join("")}</ul>` : ""}${button(x.cta || b.cta, x.url ? { ...b, to: "url:" + x.url } : b)}</div>`;
+          return `<div class="s-price${x.best && items.length > 1 ? " is-best" : ""}">${x.best && items.length > 1 ? '<span class="s-tag">Most chosen</span>' : ""}${name}${x.price ? `<p class="s-amount">${escH(x.price)}${x.note ? `<small>${escH(x.note)}</small>` : ""}</p>` : ""}${perks.length ? `<ul>${perks.map(p => `<li>${tick}<span>${escH(p)}</span></li>`).join("")}</ul>` : ""}${more?.payButton(x, b, { forExport, button }) ?? button(x.cta || b.cta, x.url ? { ...b, to: "url:" + x.url } : b)}</div>`;
         }).join("");
         return `<section class="s-sec${items.length > 1 ? " is-wide" : ""}${tone(b)}"${at}>${one ? "" : title(b)}${lead(b)}<div class="s-plans">${plans}</div></section>`;
       }
@@ -1007,7 +1013,8 @@
     const footHtml = look.footer || footLinks.length || look.address ? `<footer class="s-foot${rich ? " is-rich" : ""}">${rich ? `<div class="s-foot-name">${escH(brandOf(proj))}</div>` : ""}${look.address ? `<div>${escH(look.address)}</div>` : ""}${footLinks.length ? `<nav aria-label="More">${footLinks.join("")}</nav>` : ""}${look.footer ? `<div>${escH(look.footer)}</div>` : ""}</footer>` : "";
     const spoken = blocks.some(b => b.type === "hero" || b.type === "bio-profile") ? "" : `<h1 class="s-hp">${escH(pg.title || brandOf(proj))}</h1>`;
     const empty = drawn.length || forExport ? "" : '<div class="s-empty-preview">This page is empty. Add a block to start.</div>';
-    const bodyHtml = `${navHtml}<main>${spoken}${drawn.join("")}${empty}</main>${footHtml}`;
+    const extra = more?.pageParts(pg, { blocks, forExport, live: kit?.live === true, button, formHtml, canUseForm }) || { top: "", end: "" };
+    const bodyHtml = `${extra.top}${navHtml}<main>${spoken}${drawn.join("")}${empty}</main>${footHtml}${extra.end}`;
     const bodyClass = [isBio ? "s-page-bio" : "", look.style ? "st-" + look.style : "", look.theme === "dark" ? "s-dark" : ""].filter(Boolean).join(" ");
     const words = blocks.map(b => b.heading + " " + b.body).join(" ");
     const rtl = (words.match(/[\u0600-\u06ff]/g) || []).length > (words.match(/[a-z]/gi) || []).length;
@@ -1027,12 +1034,13 @@
         icon ? `<link rel="icon" type="image/png" href="${escH(icon.src)}"><link rel="apple-touch-icon" href="${escH(icon.src)}">` : ""
       ].join("");
       const look1 = pageLook(proj);
-      const css = (kit?.css || "") + `:root{${Object.entries(look1).map(([key, value]) => `${key}:${value}`).join(";")}}`;
+      const css = (kit?.css || "") + (more?.styled(bodyHtml) ? kit?.more || "" : "") + `:root{${Object.entries(look1).map(([key, value]) => `${key}:${value}`).join(";")}}`;
       const asText = run => run.toString().replace(/^\s+/gm, "").replace(/^\/\/.*\n/gm, "");
       const script = (/ data-(?:utm|step|way|until|embed)\b/.test(bodyHtml) ? `<script>(${asText(pageScript)})();<\/script>` : "")
-        + (tracked ? `<script>(${asText(trackScript)})(${JSON.stringify(goodTrack(proj))},${JSON.stringify(privacyLink("Privacy policy")).replace(/</g, "\\u003c")});<\/script>` : "");
+        + (tracked ? `<script>(${asText(trackScript)})(${JSON.stringify(goodTrack(proj))},${JSON.stringify(privacyLink("Privacy policy")).replace(/</g, "\\u003c")});<\/script>` : "")
+        + (more?.script(bodyHtml) ? `<script>(${asText(more.pageRun)})(${kit?.server ? '"seen/"' : '""'});<\/script>` : "");
       const split = kit?.splitTo ? `<script>(${asText(splitScript)})(${JSON.stringify(kit.splitTo)},${JSON.stringify(pg.id)});<\/script>` : "";
-      return `<!DOCTYPE html>${root}<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pageTitle)}</title>${split}${meta}<style>${css}</style></head>${bodyTag}${bodyHtml}${script}</body></html>`;
+      return `<!DOCTYPE html>${root}<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pageTitle)}</title>${split}${meta}<style>${css}</style>${more?.headFor(bodyHtml) || ""}</head>${bodyTag}${bodyHtml}${script}</body></html>`;
     }
     return `<!DOCTYPE html>${root}<head><meta charset="UTF-8">${previewCsp}<meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pageTitle)}</title><link rel="stylesheet" href="${escH(cssHref)}"></head>${bodyTag}${bodyHtml}</body></html>`;
   }
@@ -1073,10 +1081,10 @@
 
   // The fields of a form with the names they get in the page. The server checks an entry against this list.
   function namedFields(b) {
-    const used = new Set();
-    return (b.fields || LEGACY_FIELDS).map(f => {
+    const more = globalThis.OmniPageExtras, used = new Set(more?.reserved(b));
+    return (more?.order(b) || b.fields || LEGACY_FIELDS).map(f => {
       const label = String(f.label || "").trim() || FIELD_KINDS[f.type]?.label || "Question", options = (f.options || []).map(o => o.trim()).filter(Boolean);
-      return { type: f.type, label, required: f.required !== false, name: f.type === "consent" ? "consent" : FIELD_KINDS[f.type]?.name || askName(label, used), ...(f.type === "choice" ? { options } : {}) };
+      return { type: f.type, label, required: f.required !== false, name: f.type === "consent" ? "consent" : FIELD_KINDS[f.type]?.name || askName(label, used), ...(f.type === "choice" ? { options } : {}), ...more?.pointsOf(b, f) };
     }).filter(f => f.type !== "choice" || f.options.length);
   }
 
@@ -1150,6 +1158,8 @@
       return href ? { href, go: "", say: `Opens ${hostLabel(href)}.` } : { broken: true, say: "This button needs a working web address." };
     };
     if (to.startsWith("url:")) return web(to.slice(4));
+    if (to === "popup") return globalThis.OmniPageExtras?.popupReady(pg, usable(pg)) ? { popup: true, go: "px:pop", say: "Opens the popup of this page." }
+      : { broken: true, waiting: pg.popup?.on === true && pg.popup.inside === "form" && shownBlocks(proj, pg).some(x => x.type === "form"), go: "px:pop", say: pg.popup?.on ? "The popup opens once the form is connected." : "Switch the popup on first, under Page." };
     if (to.startsWith("file:")) return { file: to.slice(5), go: "", say: `Downloads ${b.toName || "your file"}.` };
     if (to.startsWith("page:")) {
       const page = pages.find(x => x.id === to.slice(5));
@@ -1374,7 +1384,7 @@
     const proj = currentProject(), pg = currentPage();
     if (!frame || !proj || !pg) return;
     $("s-sites").querySelectorAll("[data-site-vp]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.siteVp === viewport)));
-    const html = compilePageHtml(proj, pg, false, null, previewKit);
+    const html = compilePageHtml(proj, pg, false, null, { ...previewKit, live: true });
     const live = pg.mode !== "code";
     if (live && frameReady === frame && frame.dataset.live === "yes") {
       const doc = frame.contentDocument;
@@ -1459,6 +1469,7 @@
         openInEditor(go.closest("[data-b]")?.dataset.b || "");
         return $("site-editor-pane").querySelector(".site-blk.is-open [data-blk-to]")?.focus();
       }
+      if (to.startsWith("px:")) return window.OmniPageExtras?.preview(to.slice(3));
       if (to === "form") return scrollPreviewTo("form");
       if (to.startsWith("page:")) return choosePage(to.slice(5));
       return;
@@ -1740,7 +1751,7 @@
       if (page.mode === "code") { codePages++; return; }
       const blocks = getEditableBlocks(proj, page), shown = blocks.filter(b => !b.hidden);
       const hasForm = shown.some(b => b.type === "form");
-      const hasButton = shown.some(b => String(b.cta || "").trim() && !["form", "whatsapp"].includes(b.type) || itemsOf(b).some(x => x.cta));
+      const hasButton = shown.some(b => String(b.cta || "").trim() && !["form", "whatsapp"].includes(b.type) || itemsOf(b).some(x => x.cta || x.pay));
       let plainAlt = 0, altAt = null;
       blocks.forEach((b, i) => {
         if (b.hidden) return;
@@ -1767,7 +1778,7 @@
         if (b.type === "booking" && !/^https?:/.test(safeExternalUrl(b.url))) links.push(at(`${name}: the booking button needs the link of your calendar`, field("url"), "Add link", b));
         if (b.type === "map" && !b.body.trim()) links.push(at(`${name}: the map needs your address`, field("body"), "Add address", b));
         if (b.type === "countdown" && Date.parse(b.until) < Date.now()) links.push(at(`${name}: the countdown date has passed`, field("until"), "Change date", b));
-        if (!["form", "whatsapp", "booking", "bio-links", "bio-posts", "bio-profile"].includes(b.type) && !(b.type === "hero" && b.side === "form" && shown.some(x => x.type === "form")) && (String(b.cta || "").trim() || own.some(x => x.cta && !x.url))) {
+        if (!["form", "whatsapp", "booking", "bio-links", "bio-posts", "bio-profile"].includes(b.type) && !(b.type === "hero" && b.side === "form" && shown.some(x => x.type === "form")) && (String(b.cta || "").trim() || own.some(x => x.cta && !x.url && !x.pay)) && !window.OmniPageExtras?.paysItself(b, own)) {
           const to = buttonTarget(proj, page, b);
           const gone = to.file && picsMissing.has(to.file);
           if ((to.broken && !to.waiting) || gone) links.push(at(`${name}: “${b.cta || own.find(x => x.cta)?.cta}” ${gone ? "has lost its file" : "does not lead anywhere yet"}`, `[data-blk-to="${i}"]`, "Choose where it goes", b));
@@ -1779,6 +1790,7 @@
         if (plain) { plainAlt += plain; altAt ||= at("", `[data-blk="${i}"] [data-alt]`, "Describe it", b); }
       });
       if (plainAlt) photos.push({ ...altAt, text: `${name}: ${plainAlt} picture${word(plainAlt)} without a description for people who can’t see ${plainAlt === 1 ? "it" : "them"}` });
+      window.OmniPageExtras?.checks(proj, page, blocks, at, { forms, links, photos });
       if (!funnel || isLegal(page)) return;
       const next = nextStep(proj, page);
       if (next?.missing) links.push(at(`${name} leads to a step that was removed`, "#se-next-type", "Choose next step"));
@@ -1837,6 +1849,7 @@
       panel.hidden = !on;
       if (on && focusTab) tab.focus();
     }
+    if (window.OmniPageExtras?.leaves(editTab)) paintPreview();
     const doc = frameReady?.dataset.live === "yes" && frameReady.contentDocument;
     if (doc?.body && currentProject()) dressFrame(doc, currentProject());
   }
@@ -1925,7 +1938,7 @@
   }
 
   /* ---- Files that go online ---- */
-  let pageCssText = "";
+  let pageCssText = "", moreCssText = ""; // the second one is only for pages with a popup, bar, step form, quiz or payment details
   async function pageCss() {
     if (pageCssText) return pageCssText;
     let css = "";
@@ -1937,7 +1950,9 @@
       const sheet = frameReady?.contentDocument?.styleSheets?.[0];
       try { css = [...(sheet?.cssRules || [])].map(rule => rule.cssText).join("\n"); } catch {}
     }
-    css = css.split("/* preview only")[0].replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/ ?([{};,>]) ?/g, "$1").replace(/;}/g, "}").trim();
+    const small = part => part.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/ ?([{};,>]) ?/g, "$1").replace(/;}/g, "}").trim();
+    moreCssText = small((css.split("/* page extras")[1] || "").replace(/^[^*]*\*\//, ""));
+    css = small(css.split("/* preview only")[0]);
     if (!css.includes(".s-hero")) throw new Error("The page styles could not be read");
     return pageCssText = css;
   }
@@ -1959,7 +1974,7 @@
       files.push({ path, blob: p.blob });
     }
     const find = id => paths.get(id) || null;
-    return { css, single, img: find, file: find, files };
+    return { css, more: moreCssText, single, img: find, file: find, files };
   }
 
   // A short mark of how the project looks now, to notice changes made after a download.
@@ -2034,7 +2049,7 @@
       const next = nextStep(proj, pg), to = next?.page ? names.get(next.page.id) || "" : safeExternalUrl(next?.url);
       for (const b of splitOn(proj, pg) ? [...pg.blocks, ...pg.ab.variantB] : getEditableBlocks(proj, pg))
         if (b.type === "form" && !b.hidden && formTarget(b.formAction).kind === "omni")
-          forms.push({ id: b.id, page: pg.id, title: b.heading || pg.title, fields: namedFields(b), done: b.done || DONE_TEXT, next: /^https?:|\.html$/.test(to) ? to : "" });
+          forms.push({ id: b.id, page: pg.id, title: b.heading || pg.title, fields: namedFields(b), done: b.done || DONE_TEXT, next: /^https?:|\.html$/.test(to) ? to : "", ...window.OmniPageExtras?.serverQuiz(b) });
     }
     return forms;
   }
@@ -2154,9 +2169,10 @@
   function leadContact(proj, lead) {
     const get = type => lead.fields.find(f => f.type === type)?.value || "", either = get("contact"), mail = get("email") || (either.includes("@") ? either : ""), phone = get("phone") || (either && !either.includes("@") ? either : "");
     const page = exactItem(proj.pages, lead.page), rest = lead.fields.filter(f => !["name", "email", "phone", "contact"].includes(f.type));
+    const result = rest.find(f => f.type === "result")?.value; // of a quiz
     const words = rest.map(f => f.type === "consent" ? "Agreed: " + f.label : f.label + ": " + f.value);
     return { name: get("name") || mail || phone || "Website lead", email: mail, phone, channel: "Website / Funnel", source: proj.name + (page ? " › " + page.title : ""),
-      note: ["Sent the form" + (page ? " on " + page.title : "") + ", " + shortDate(lead.at), ...words].join("\n"), utmSource: lead.source, utmCampaign: lead.campaign, funnelId: proj.id, funnelName: proj.name, tags: ["website"], stage: "lead" };
+      note: ["Sent the form" + (page ? " on " + page.title : "") + ", " + shortDate(lead.at), ...words].join("\n"), utmSource: lead.source, utmCampaign: lead.campaign, funnelId: proj.id, funnelName: proj.name, tags: result ? ["website", result] : ["website"], stage: "lead" };
   }
   async function pullLeads(force) {
     const at = server(), crm = window.OmniContacts;
@@ -2736,6 +2752,7 @@
     trash: '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
     photo: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5.5-5.5 4 4 2.5-2.5 4 4"/>',
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    save: '<path d="M6 4h12v16l-6-4-6 4Z"/>',
     more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'
   };
   // One small drawing for each kind of block.
@@ -2785,6 +2802,7 @@
     const auto1 = auto.broken && !auto.waiting ? "Automatic (nothing to open yet)" : auto.go === "form" ? "Automatic: the form on this page" : auto.page ? "Automatic: " + (auto.page.title || "Untitled") : "Automatic: " + (auto.href ? hostLabel(auto.href) : "a connected form");
     const list = [["", auto1], ...(hasForm ? [["form", "The lead form"]] : []), ...others.map(x => ["page:" + x.id, (proj.kind === "funnel" ? "Step: " : "Page: ") + (x.title || "Untitled")]),
       ["url", "A web address"], ["whatsapp", "A WhatsApp chat with you"], ["file", "A file to download"]];
+    if (pg.popup?.on || to === "popup") list.push(["popup", "The popup of this page"]);
     if (now.broken && to.startsWith("page:")) list.push([to, "Removed page"]);
     const say = kind === "file" && !to.startsWith("file:") ? "Choose the file people get. It goes into the ZIP." : now.say;
     return `<div class="site-target">${pickRow("se-to-" + idx, "This button opens", `data-blk-to="${idx}"`, kind, list, say)}
@@ -2804,7 +2822,7 @@
         : b.type === "proof" ? f("text", "What they said", { rows: 3 }) + `<div class="site-pair">${f("name", "Name")}${f("role", "Company or role (optional)")}</div>` + picField(`item:${b.id}:${n}`, x.image, "Photo (optional)")
         : b.type === "gallery" ? picField(`item:${b.id}:${n}`, x.image, "Picture " + (n + 1)) + fieldRow(id + "alt", "What is in the picture", at(n, "alt") + " data-alt", x.alt, { place: "Two editors at a desk" })
         : `<div class="site-pair">${f("title", "Plan name", { place: "Starter" })}${f("price", "Price", { place: "$450" })}</div>${f("note", "Small text by the price", { place: "per month" })}${f("text", "What is included, one per line", { rows: 4 })}
-          <div class="site-pair">${f("cta", "Own button text (optional)")}${f("url", "Own button link (optional)", { place: "https://" })}</div>
+          ${window.OmniPageExtras?.payFields(b, idx, n, x) ?? `<div class="site-pair">${f("cta", "Own button text (optional)")}${f("url", "Own button link (optional)", { place: "https://" })}</div>`}
           <label class="site-check-line"><input type="checkbox" ${at(n, "best")}${x.best ? " checked" : ""}> Mark as “Most chosen”</label>`;
       return `<div class="site-sub" role="group" aria-label="${one} ${n + 1}"><div class="site-sub-head"><b>${one} ${n + 1}</b><span>
         ${iconBtn("up", `Move ${one.toLowerCase()} ${n + 1} up`, `data-item-act="up" data-at="${idx}:${n}"`, !n)}${iconBtn("down", `Move ${one.toLowerCase()} ${n + 1} down`, `data-item-act="down" data-at="${idx}:${n}"`, n === items.length - 1)}${iconBtn("trash", `Remove ${one.toLowerCase()} ${n + 1}`, `data-item-act="del" data-at="${idx}:${n}"`)}</span></div>${body}</div>`;
@@ -2874,6 +2892,7 @@
         <div class="site-f"><label class="flabel" for="se-field-add-${idx}">Add a field</label><select id="se-field-add-${idx}" data-field-add="${idx}"${fields.length >= MAX_FIELDS ? " disabled" : ""}><option value="">Choose what to ask</option>
           ${asks.filter(([key]) => OWN_FIELDS.includes(key) || !have.has(key)).map(([key, name]) => `<option value="${key}">${name}</option>`).join("")}</select></div>
       </fieldset>
+      ${window.OmniPageExtras?.formPanel(b, idx, proj, pg) || ""}
       ${next?.page || next?.url ? `<p class="hintline">After sending, visitors go to ${escH(next.page ? next.page.title || "the next step" : hostLabel(safeExternalUrl(next.url)) || "your link")}. <button type="button" class="plain small" data-site-fix="edit" data-fix-page="${escH(pg.id)}" data-fix-focus="#se-next-type">Change</button></p>`
         : fieldRow("se-done-" + idx, "Message after sending", `data-blk-idx="${idx}" data-blk-field="done"`, b.done || "", { place: DONE_TEXT })}`;
   }
@@ -2899,7 +2918,7 @@
         + f("heading", "Title (optional)") + f("intro", "Text below it (optional)", { rows: 2 }) + one(["Cover picture (optional)"]),
       features: () => f("heading", "Title") + f("intro", "Text below it (optional)", { rows: 2 }) + itemsField(b, idx) + p("layout", "Show as", [["", "Cards"], ["list", "Simple list"]]),
       proof: () => f("heading", "Title") + itemsField(b, idx) + '<p class="hintline">Use real words from real people, with their permission.</p>',
-      pricing: () => f("heading", "Title") + f("intro", "Text below it (optional)", { rows: 2 }) + itemsField(b, idx) + cta(),
+      pricing: () => f("heading", "Title") + f("intro", "Text below it (optional)", { rows: 2 }) + itemsField(b, idx) + (window.OmniPageExtras?.payBack(b, proj, pg, itemsOf(b)) || "") + cta(),
       faq: () => f("heading", "Title") + itemsField(b, idx),
       steps: () => f("heading", "Title") + f("intro", "Text below it (optional)", { rows: 2 }) + itemsField(b, idx),
       booking: () => f("url", "Link of your booking calendar", { attrs: url, place: "https://calendly.com/your-name", hint: "Calendly, Cal.com, Google Calendar booking pages and others work. Make the calendar there and paste its link." })
@@ -2937,7 +2956,7 @@
       <div class="site-blk-body"${on ? "" : " hidden"}>
         <div class="site-blk-acts" role="group" aria-label="${escH(label)} block">
           ${iconBtn("up", `Move ${label} up`, `data-blk-move="${idx}:-1"`, !idx)}${iconBtn("down", `Move ${label} down`, `data-blk-move="${idx}:1"`, idx === all.length - 1)}
-          ${iconBtn("copy", `Duplicate ${label}`, `data-blk-copy="${idx}"`)}${iconBtn(b.hidden ? "eye" : "off", (b.hidden ? "Show " : "Hide ") + label, `data-blk-hide="${idx}"`)}${iconBtn("trash", `Remove ${label}`, `data-blk-del="${idx}"`)}</div>
+          ${iconBtn("copy", `Duplicate ${label}`, `data-blk-copy="${idx}"`)}${window.OmniPageExtras ? iconBtn("save", `Save ${label} to use again`, `data-px-act="save-block" data-at="${idx}"`) : ""}${iconBtn(b.hidden ? "eye" : "off", (b.hidden ? "Show " : "Hide ") + label, `data-blk-hide="${idx}"`)}${iconBtn("trash", `Remove ${label}`, `data-blk-del="${idx}"`)}</div>
         ${blockFields(b, idx, proj, pg)}</div></div>`;
   }
 
@@ -3010,7 +3029,8 @@
       <fieldset class="site-set"><legend>Search and shared links</legend>
         ${fieldRow("se-seo-title", "Title", 'maxlength="200"', pg.seoTitle, { place: [pg.title, brandOf(proj)].filter(Boolean).join(" | ") })}
         ${fieldRow("se-seo-desc", "Search description", 'maxlength="400"', pg.seoDesc, { rows: 2, place: "What people get on this page, in one or two sentences" })}
-        <div class="site-search-card" id="se-search-card" aria-label="How the page can look in search">${searchCard(proj, pg)}</div></fieldset>`;
+        <div class="site-search-card" id="se-search-card" aria-label="How the page can look in search">${searchCard(proj, pg)}</div></fieldset>
+      ${window.OmniPageExtras?.pagePanel(proj, pg) || ""}`;
   }
 
   function abPanel(proj, pg) {
@@ -3070,6 +3090,7 @@
       <div class="site-blks" id="site-blks">${blocks.map((b, i) => blockCard(b, i, blocks, proj, pg, problems)).join("") || '<div class="empty"><b>This page is empty.</b> Add a headline first, then a form or a button.</div>'}</div>
       <details class="site-add"${blocks.length ? "" : " open"}><summary class="ghost">Add a block</summary>
         <div class="site-add-grid">${types.map(k => `<button type="button" data-add-block="${k}"${full ? " disabled" : ""} title="${escH(BLOCK_HINTS[k])}">${ico(k, BLOCK_ICONS)}<span>${escH(BLOCK_LABELS[k])}</span></button>`).join("")}</div>
+        ${window.OmniPageExtras ? '<button type="button" class="ghost small px-use" data-px-act="use-saved">Use a saved block</button>' : ""}
         ${full ? `<p class="hintline">This page has ${MAX_BLOCKS} blocks. Remove one to add another.</p>` : ""}</details>`;
     const panels = { blocks: blocksPanel, look: lookPanel(proj), page: pagePanel(proj, pg), advanced: abPanel(proj, pg) + codePanel(proj, pg) };
     $("site-editor-pane").innerHTML = `<h2 class="sr-only">${proj.kind === "funnel" ? "Funnel step editor" : proj.kind === "bio" ? "Link in Bio editor" : "Page editor"}</h2>
@@ -3127,6 +3148,7 @@
       const hit = everyBlock(id);
       if (!hit) return false;
       if (where === "block") { hit.block.image = saved[0]; return; }
+      if (where === "result") { if (!hit.block.results?.[n]) return false; hit.block.results[n].image = saved[0]; return; }
       const items = listFor(hit.block);
       if (where === "gallery") items.push(...saved.slice(0, MAX_ITEMS - items.length).map(image => ({ image, alt: "" })));
       else if (items[n]) items[n].image = saved[0];
@@ -3142,7 +3164,7 @@
     const [where, id, n] = ref.split(":"), projId = currentProject()?.id;
     let old = "";
     const swap = value => () => {
-      const holder = where === "look" ? exactItem(projects, projId)?.look : where === "item" ? listFor(everyBlock(id)?.block || {})[n] : everyBlock(id)?.block;
+      const holder = where === "look" ? exactItem(projects, projId)?.look : where === "item" ? listFor(everyBlock(id)?.block || {})[n] : where === "result" ? everyBlock(id)?.block.results?.[n] : everyBlock(id)?.block;
       if (!holder) return false;
       const key = where === "look" ? id : "image";
       old ||= holder[key];
@@ -3166,6 +3188,16 @@
     if (ok) toast(`${file.name} added, ${fileSize(file.size)}`);
   }
 
+  // Shows a block that was just added.
+  function showNew(id) {
+    openBlock = id; editTab = "blocks";
+    render();
+    scrollPreviewTo(id);
+    const card = $("site-editor-pane").querySelector(`.site-blk[data-id="${CSS.escape(id)}"]`);
+    card?.querySelector(".site-blk-body :is(input, textarea, select)")?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: "start" });
+  }
+
   // The list of a block, ready to be changed. Old projects get their list from the text first.
   function listFor(b) {
     if (!Array.isArray(b.items)) b.items = itemsOf(b).map(x => ({ ...x }));
@@ -3179,7 +3211,7 @@
     const to = b && testable(b);
     if (!to) return toast("Connect the form first.");
     const box = $("site-form-test-" + idx), button = box.querySelector("button"), status = box.querySelector("[role=status]");
-    const data = new FormData(), blockId = b.id, address = String(b.formAction).trim(), used = new Set();
+    const data = new FormData(), blockId = b.id, address = String(b.formAction).trim(), used = new Set(window.OmniPageExtras?.reserved(b));
     for (const f of b.fields || LEGACY_FIELDS) {
       if (f.type === "consent") data.set("consent", "Yes");
       else data.set(FIELD_KINDS[f.type].name || askName(f.label, used), { name: "Test entry", email: "test@example.com", contact: "test@example.com", phone: "+10000000000", date: new Date().toISOString().slice(0, 10), number: "1", choice: (f.options || []).find(o => o.trim()) }[f.type] || "This is a test from OmniSocial");
@@ -3554,6 +3586,7 @@
       const fresh = blocks => cloneBlocks(blocks).map(b => { if (b.to) b.to = point(b.to); delete b.tested; return b; });
       copy.pages.forEach(pg => {
         pg.id = ids.get(pg.id); pg.leads = 0; pg.blocks = fresh(pg.blocks);
+        window.OmniPageExtras?.repoint(pg, point);
         if (pg.next) pg.next = point(pg.next);
         if (pg.ab) { pg.ab.leads = { A: 0, B: 0 }; if (pg.ab.variantB) pg.ab.variantB = fresh(pg.ab.variantB); }
       });
@@ -3952,6 +3985,8 @@
       }
       const opener = e.target.closest("[data-blk-open]");
       if (opener) return showBlock(opener.dataset.blkOpen === openBlock ? "" : opener.dataset.blkOpen);
+      const more = e.target.closest("[data-px-act]");
+      if (more) return window.OmniPageExtras.click(more);
       const addBlk = e.target.closest("[data-add-block]");
       if (addBlk) {
         const factory = Object.hasOwn(BLOCK_DEFAULTS, addBlk.dataset.addBlock) && BLOCK_DEFAULTS[addBlk.dataset.addBlock], now = here();
@@ -3959,13 +3994,7 @@
         if (now.blocks.length >= MAX_BLOCKS) return toast(`This page can hold ${MAX_BLOCKS} blocks. Remove a block to add another.`);
         const block = factory();
         if (!change(() => { getEditableBlocks(currentProject(), currentPage()).push(block); }, "Could not add the block. Browser storage is unavailable or full.")) return;
-        openBlock = block.id; editTab = "blocks";
-        render();
-        scrollPreviewTo(block.id);
-        const card = $("site-editor-pane").querySelector(`.site-blk[data-id="${CSS.escape(block.id)}"]`);
-        card?.querySelector(".site-blk-body :is(input, textarea, select)")?.focus({ preventScroll: true });
-        card?.scrollIntoView({ block: "start" });
-        return;
+        return showNew(block.id);
       }
       const mvBlk = e.target.closest("[data-blk-move]");
       if (mvBlk) {
@@ -4171,7 +4200,9 @@
       } else if (d.ffOptions) {
         const [i, n] = d.ffOptions.split(":").map(Number), field = blocks[i]?.fields?.[n];
         if (!field) return;
+        const before = field.options || [];
         field.options = t.value.split("\n").slice(0, 12).map(o => o.slice(0, 120));
+        window.OmniPageExtras?.keepPoints(field, before);
       } else if (d.fieldAdd !== undefined) {
         const b = blocks[Number(d.fieldAdd)], type = t.value;
         if (!b || !Object.hasOwn(FIELD_KINDS, type)) return;
@@ -4222,6 +4253,9 @@
         else if (["tone", "side", "layout"].includes(key) && !t.value) delete b[key];
         else b[key] = t.value;
         if (["cta", "heading", "body"].includes(key)) updateAbSummaryInPlace(proj, pg);
+      } else if (d.px) {
+        redraw = window.OmniPageExtras?.input(t, now) ?? null;
+        if (redraw === null) return;
       } else return;
 
       typing = t.matches('textarea, input:not([type="checkbox"])');
@@ -4235,11 +4269,12 @@
       if (redraw && saved) {
         render();
         const el = pane.querySelector(redraw);
-        if (el) { reveal(el); el.focus({ preventScroll: true }); }
+        if (el) { reveal(el); el.focus({ preventScroll: true }); if (el.id === t.id && t.type === "text") el.setSelectionRange(t.selectionStart, t.selectionEnd); }
         return;
       }
       const card = t.closest(".site-blk"), b = card && blocks[Number(card.dataset.blk)];
       if (b) card.querySelector(".site-blk-name span").textContent = String(b.heading || b.cta || b.body || BLOCK_HINTS[b.type]).split("\n")[0].slice(0, 90);
+      window.OmniPageExtras?.typed(t, now);
       if (t.closest("#se-panel-page")) $("se-search-card").innerHTML = searchCard(proj, pg);
       if (t.id === "se-next-type" || t.id === "se-next-url" || d.blkField === "formAction") paintNextHint(proj, pg);
       paintPreview();
@@ -4538,6 +4573,11 @@
     thumb: thumbHtml, paintThumbs, addStep: after => chooseStep(after), duplicate: id => duplicatePage(id),
     unsaved: () => unsaved(), changed: proj => Boolean(proj.host?.online && proj.host.sig !== markOf(proj))
   };
+
+  window.OmniPageExtras?.connect({
+    BLOCK_LABELS, LEGACY_FIELDS, MAX_BLOCKS, picsMissing, cleanTo, picId, uid, safeUrl: safeExternalUrl, chatLink, formTarget, namedFields, shownBlocks, buttonTarget, nextStep, cloneBlocks, sanitizeSiteBlock,
+    fieldRow, pickRow, picField, iconBtn, listFor, fileNames, hostUrl, getEditableBlocks, everyBlock, currentProject, currentPage, unsaved, change, toastUndo, render, reveal, showEditTab, paintPreview, showNew, drawDraft
+  });
 
   window.OmniSites = {
     load,

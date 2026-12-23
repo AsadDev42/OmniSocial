@@ -142,6 +142,8 @@
           bust("vendor/gsap.min.js" + q),
           bust("funnel-flow.css" + q),
           bust("funnel-flow.js" + q),
+          bust("page-extras.css" + q),
+          bust("page-extras.js" + q),
           bust("sites-funnels.js" + q),
           bust("brand.js" + q),
           bust("reviews.js" + q),

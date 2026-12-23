@@ -76,6 +76,7 @@ One line in `KINDS` in `sync-records.js` and one in `KINDS` in `backend/src/sync
 | `sm-sites` | `site` (pages, funnels, leads) | Team | |
 | `sm-campaigns` | `campaign` (with ads) | Team | |
 | `sm-ad-templates` | `ad-template` | Team | |
+| `sm-site-blocks` | `site-block` | Team | |
 | `sm-competitors` | `competitor` | Team | |
 | `sm-competitors-meta` | `competitor-setup` | Team | |
 | `sm-ai-dm` | `voice` | Team | `llm` (which AI is connected) |

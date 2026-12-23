@@ -35,6 +35,14 @@ const httpUrl = value => {
 };
 const today = () => new Date().toISOString().slice(0, 10);
 
+// A quiz has 2 to 5 results, each shown from a number of points.
+const isPoint = n => Number.isSafeInteger(n) && n >= 0 && n <= 1200;
+function readQuiz(raw) {
+  if (!Array.isArray(raw)) return null;
+  const list = raw.slice(0, 5).filter(r => r && isPoint(r.from) && plain(r.title, 120)).map(r => ({ title: plain(r.title, 120), text: plain(r.text, 1000, true), from: r.from }));
+  return list.length > 1 ? list.sort((a, b) => a.from - b.from) : null;
+}
+
 function readForms(raw, paths) {
   if (!Array.isArray(raw) || raw.length > MAX_FORMS) return null;
   const seen = new Set(), forms = [];
@@ -49,12 +57,13 @@ function readForms(raw, paths) {
       if (x.type === 'choice') {
         if (!Array.isArray(x.options) || !x.options.length || x.options.length > 20) return null;
         field.options = x.options.map(o => plain(o, 200)).filter(Boolean);
+        if (Array.isArray(x.points) && x.points.length === field.options.length && x.points.every(isPoint)) field.points = x.points;
       }
       fields.push(field);
     }
-    const next = typeof f.next === 'string' ? f.next : '';
+    const next = typeof f.next === 'string' ? f.next : '', quiz = readQuiz(f.quiz);
     forms.push({ id: f.id, page: isId(f.page) ? f.page : '', title: plain(f.title, 160), fields,
-      done: plain(f.done, 300), next: paths.has(next) ? next : httpUrl(next) });
+      done: plain(f.done, 300), next: paths.has(next) ? next : httpUrl(next), ...(quiz ? { quiz } : {}) });
   }
   return forms;
 }
@@ -163,11 +172,10 @@ module.exports = function installFunnelPages(app, db, auth, rateLimit) {
   const salt = randomBytes(16);
   let seen = new Set(), seenDay = today();
   const markOf = req => createHash('sha256').update(salt).update(String(req.ip)).update(String(req.headers['user-agent'] || '')).digest('hex').slice(0, 20);
+  const freshDay = () => { const day = today(); if (day !== seenDay || seen.size > 100000) { seen = new Set(); seenDay = day; } return day; };
   function countVisit(site, page, variant, req) {
     if (req.method !== 'GET' || 'preview' in req.query || ROBOTS.test(req.headers['user-agent'] || 'bot') || /prefetch|preview/i.test(String(req.headers['sec-purpose'] || req.headers.purpose || ''))) return;
-    const day = today();
-    if (day !== seenDay || seen.size > 100000) { seen = new Set(); seenDay = day; }
-    const mark = site.id + ':' + page + ':' + markOf(req);
+    const day = freshDay(), mark = site.id + ':' + page + ':' + markOf(req);
     if (seen.has(mark)) return;
     seen.add(mark);
     let source = sourceOf(req.query.utm_source);
@@ -211,6 +219,18 @@ module.exports = function installFunnelPages(app, db, auth, rateLimit) {
     res.send(Buffer.from(file.body));
   });
 
+  // A page here has no storage of its own, so this remembers for the day that someone saw its popup or closed its bar.
+  app.all('/p/:slug/seen/:what', rateLimit('funnel-seen', 120, 60000), (req, res) => {
+    if (!['GET', 'POST'].includes(req.method)) return res.status(405).end();
+    res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+    const site = bySlug.get(req.params.slug), page = /^(?:popup|bar)-([A-Za-z0-9_-]{1,64})$/.exec(req.params.what)?.[1];
+    if (!site?.online || !page || !db.prepare('SELECT 1 FROM funnel_files WHERE site_id=? AND page=? LIMIT 1').get(site.id, page)) return res.status(404).json({ error: 'There is nothing to remember here.' });
+    freshDay();
+    const mark = site.id + ':' + req.params.what + ':' + markOf(req), had = seen.has(mark);
+    if (req.method === 'POST') seen.add(mark);
+    res.json({ seen: had || req.method === 'POST' });
+  });
+
   // Forms work for pages on this server and on any other host.
   app.post('/p/:slug/form/:form', rateLimit('funnel-form', 30, 10 * 60000), express.urlencoded({ extended: false, limit: '40kb', parameterLimit: 60 }), (req, res) => {
     res.set('Access-Control-Allow-Origin', '*');
@@ -218,8 +238,13 @@ module.exports = function installFunnelPages(app, db, auth, rateLimit) {
     const site = bySlug.get(req.params.slug), form = site && JSON.parse(site.forms).find(f => f.id === req.params.form);
     const bad = (status, text) => asJson ? res.status(status).json({ error: text }) : words(res, status, 'That did not send', text + ' Go back and try again.');
     if (!form) return bad(404, 'This form is no longer open.');
+    let result = null;
     const done = () => {
       if (asJson) return res.json({ ok: true });
+      if (result) {
+        const next = !form.next || !/^https?:/.test(form.next) && !site.online ? '' : /^https?:/.test(form.next) ? form.next : '../' + form.next;
+        return words(res, 200, result.title, result.text, next ? `<p><a href="${escape(next)}">Continue</a></p>` : '');
+      }
       if (form.next && !/^https?:/.test(form.next) && !site.online) form.next = '';
       return form.next ? res.redirect(303, /^https?:/.test(form.next) ? form.next : '../' + form.next) : words(res, 200, 'Thank you', form.done || 'We have your details and will reply soon.');
     };
@@ -235,6 +260,11 @@ module.exports = function installFunnelPages(app, db, auth, rateLimit) {
       if (value) fields.push({ name: f.name, type: f.type, label: f.label, value });
     }
     if (!fields.some(f => f.type !== 'consent')) return bad(400, 'The form is empty.');
+    if (form.quiz) {
+      const points = form.fields.reduce((n, f) => n + (f.points?.[f.options.indexOf(String(body[f.name] ?? '').trim())] || 0), 0);
+      result = form.quiz.filter(r => r.from <= points).pop() || form.quiz[0];
+      fields.push({ name: 'quiz_result', type: 'result', label: `Quiz result (${points} point${points === 1 ? '' : 's'})`, value: result.title });
+    }
     const saved = JSON.stringify(fields), now = Date.now();
     const twin = db.prepare('SELECT 1 FROM funnel_leads WHERE site_id=? AND form=? AND fields=? AND created_at>?').get(site.id, form.id, saved, new Date(now - 10 * 60000).toISOString());
     if (twin) return done();

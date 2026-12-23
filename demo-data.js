@@ -215,7 +215,7 @@
   if (be && (be.url || be.email)) return; /* signed in to a server: show that workspace, not starter data */
   try { if (window.sessionStorage.getItem("sm-backend-token")) return; } catch (e) {}
   var EMPTY = ["sm-posts", "sm-outreach", "sm-stats", "sm-inbox", "sm-competitors", "sm-assignees", "sm-bio", "sm-contacts",
-    "sm-campaigns", "sm-sites", "sm-wa-local-threads", "sm-custom", "sm-media"];
+    "sm-campaigns", "sm-sites", "sm-wa-local-threads", "sm-custom", "sm-media", "sm-site-blocks"];
   if (q !== "1") {
     var own = get("sm-reviews", null), look = get("sm-brand", null);
     if ((own && own.items && own.items.length) || (look && ((look.colors && look.colors.length) || (look.logo && (look.logo.light || look.logo.dark))))) return;

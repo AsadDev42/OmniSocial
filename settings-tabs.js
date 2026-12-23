@@ -786,7 +786,7 @@
   const PARTS = [
     ["Posts and drafts", ["sm-posts", "sm-composer-draft", "sm-composer-draft-v2", "sm-composer-workspace", "sm-bulk-text"]], ["Messages and comments", ["sm-inbox"]],
     ["WhatsApp chats and tools", k => /^sm-wa-/.test(k)], ["Contacts", ["sm-contacts"]], ["Brand and reviews", ["sm-brand", "sm-reviews"]], ["Brand outreach", ["sm-outreach", "sm-outreach-templates", "sm-outreach-opt-outs", "sm-outreach-drafts"]],
-    ["Analytics and competitors", ["sm-stats", "sm-competitors", "sm-competitors-meta"]], ["Sites & Funnels", k => /^sm-sites/.test(k)],
+    ["Analytics and competitors", ["sm-stats", "sm-competitors", "sm-competitors-meta"]], ["Sites & Funnels", k => /^sm-site/.test(k)],
     ["Campaigns and AI replies", ["sm-campaigns", "sm-ad-templates", "sm-ai-dm"]], ["Library", ["sm-bio", "sm-custom", "sm-media", "sm-media-library", "sm-signatures", "sm-ideas", "sm-links"]],
     ["Team members", ["sm-assignees", "sm-employees"]], ["AI assistant chats", ["sm-ai-chats"]]
   ].map(([name, own]) => ({ name, own: Array.isArray(own) ? k => own.includes(k) : own }));

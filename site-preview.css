@@ -510,3 +510,54 @@ body.s-page-bio{padding:16px 0 0}
 .custom-hero{padding:48px 24px;text-align:center;background:#171717;color:#ededed;border-radius:16px;margin:24px}
 .custom-hero h1{margin-bottom:12px;font-size:clamp(24px,4vw,32px);letter-spacing:-.02em}
 .custom-hero p{color:#c4c4c9}
+
+/* page extras: goes into a made page only when the page has a popup, a bar, a step form, a quiz or payment details */
+.s-x{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}
+.s-x:focus-visible,.s-pay summary:focus-visible{outline:3px solid currentColor;outline-offset:-3px}
+.s-bar{position:sticky;z-index:8;display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 12px 8px 20px;background:var(--ac);color:var(--on)}
+.s-bar[hidden]{display:none}
+:root:has(.s-bar.is-top:not([hidden])){scroll-padding-top:80px}
+.s-bar.is-top{top:0}
+.s-bar.is-bottom{bottom:0;margin-top:auto}
+.s-bar p{margin:0;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.s-bar .s-btn{flex:none;max-width:50%;width:auto;min-height:44px;margin:0;padding:8px 18px;background:var(--on);color:var(--ac);box-shadow:none}
+.s-bar .s-x{margin-inline-start:auto}
+.s-pop{width:min(480px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);margin:auto;padding:0;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+.s-pop::backdrop{background:rgba(12,10,20,.55)}
+.s-pop-box{position:relative;display:grid;gap:16px;padding:28px}
+.s-pop-box>.s-x{position:absolute;top:8px;inset-inline-end:8px;color:var(--sub)}
+.s-pop-box>h2{padding-inline-end:36px;font-size:24px;line-height:1.25;overflow-wrap:anywhere}
+.s-pop-box>.s-x+p{padding-inline-end:36px}
+.s-pop-box>p{color:var(--sub);white-space:pre-line}
+.s-pop-box .s-btn{width:100%}
+.s-pop-box .s-form{max-width:none;padding:0;border:0;background:none;box-shadow:none}
+.s-pop.is-shown{position:fixed;inset:0;z-index:10;display:grid;place-items:center;width:100%;max-height:none;margin:0;padding:16px;border:0;border-radius:0;background:rgba(12,10,20,.55)}
+.s-pop.is-shown .s-pop-box{width:min(480px,100%);max-height:100%;overflow:auto;border-radius:var(--r);background:var(--card)}
+.s-part{display:grid;gap:16px;min-width:0}
+.s-form :is(.s-part,button,small,.s-next)[hidden],.s-form .is-off,.s-result[hidden]{display:none}
+.s-prog{display:grid;gap:8px;color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums}
+.s-prog progress{appearance:none;display:block;width:100%;height:6px;border:0;border-radius:3px;background:var(--tint);overflow:hidden}
+.s-prog progress::-webkit-progress-bar{background:var(--tint)}
+.s-prog progress::-webkit-progress-value{background:var(--link)}
+.s-prog progress::-moz-progress-bar{background:var(--link)}
+.s-flow-acts{display:flex;gap:12px}
+.s-form .s-flow-acts button{flex:1 1 auto;width:auto}
+.s-form .s-flow-acts .s-back{flex:0 1 auto;border:1px solid var(--field);background:none;color:var(--ink)}
+.s-form .s-quiz-note{font-size:14px}
+.s-result{display:grid;gap:14px;text-align:start}
+.s-result:focus{outline:0}
+.s-result h3{font-size:26px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.s-form .s-result .s-result-top{font-size:14px;font-weight:600}
+.s-result img{width:100%;height:auto;max-height:320px;object-fit:cover;border-radius:calc(var(--r) * .7)}
+.s-result .s-btn{width:100%}
+.s-pay{width:100%;margin-top:auto}
+.s-pay summary{width:100%;cursor:pointer;list-style:none}
+.s-pay summary::-webkit-details-marker{display:none}
+.s-pay>div{display:grid;gap:6px;margin-top:12px;padding:16px;border:1px solid var(--line);border-radius:var(--rb);background:var(--bg);color:var(--ink);font-size:15px}
+.s-pay>div p{white-space:pre-line;overflow-wrap:anywhere;user-select:all}
+@media(max-width:480px){.s-pop-box{padding:24px 18px}.s-bar{padding-inline-start:16px}.s-bar .s-btn{padding-inline:14px}}
+@media(prefers-reduced-motion:no-preference){
+.s-pop[open],.s-bar:not([hidden]){animation:s-in .2s cubic-bezier(.22,1,.36,1)}
+.s-bar.is-top:not([hidden]){--from:-12px}
+@keyframes s-in{from{opacity:0;transform:translateY(var(--from,12px))}}
+}

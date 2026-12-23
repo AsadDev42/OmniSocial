@@ -20,6 +20,7 @@
   const KINDS = [
     { kind: "contact", key: "sm-contacts", one: "contact", page: "contacts" },
     { kind: "site", key: "sm-sites", one: "site", page: "sites" },
+    { kind: "site-block", key: "sm-site-blocks", one: "saved block", page: "sites" },
     { kind: "campaign", key: "sm-campaigns", one: "campaign", page: "campaigns" },
     { kind: "ad-template", key: "sm-ad-templates", one: "ad template", page: "campaigns" },
     { kind: "competitor", key: "sm-competitors", one: "competitor", page: "competitors" },
@@ -539,7 +540,7 @@
     const out = new Map(), sample = sampleTest("sm-posts");
     (parse(read("sm-posts"), []) || []).forEach(p => { if (p && !sample(p) && (p.workspace_id ? p.workspace_id === state.ws : !state.shared)) (Array.isArray(p.files) ? p.files : []).forEach(f => f?.id && out.set(f.id, "media")); });
     (parse(read("sm-media-files"), []) || []).forEach(f => f?.id && out.set(f.id, "media"));
-    const sites = here(BY_KIND.get("site")); if (sites) (canon([...sites.values()]).match(/\bim[0-9a-f]{16}\b/g) || []).forEach(id => out.set(id, "site"));
+    for (const kind of ["site", "site-block"]) { const rows = here(BY_KIND.get(kind)); if (rows) (canon([...rows.values()]).match(/\bim[0-9a-f]{16}\b/g) || []).forEach(id => out.set(id, "site")); }
     return out;
   }
   async function files(mark) {
