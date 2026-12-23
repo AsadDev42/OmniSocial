@@ -4086,3 +4086,31 @@ button.wa-word{cursor:pointer}
 .platform-row .badge::before{display:none}
 .platform-dd-panel>.hintline{max-inline-size:none;padding:var(--space-3);text-wrap:pretty}
 @media(max-width:760px){.platform-row-main .row-account{min-height:44px;font-size:16px}}
+
+/* Results: where the numbers of a post come from, and what a post still needs before they can be read. */
+.an-src{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);min-height:40px;margin-block-end:var(--space-2)}
+.an-src p{margin:0;font-size:13px;line-height:1.45;color:var(--color-text-muted);text-wrap:pretty}
+.an-src button{flex:none}
+.an-grp{display:flex;align-items:center;justify-content:space-between;gap:0 var(--space-3);margin-block:var(--space-2) 0}
+.an-grp p{margin:0;font-size:13px;line-height:1.45;color:var(--color-text-muted);text-wrap:pretty}
+.an-grp button.plain,button.res-step{flex:none;color:var(--color-accent-hover);font-weight:600}
+.an-posts+.an-grp{margin-block-start:var(--space-3);padding-block-start:var(--space-3);border-block-start:1px solid var(--an-line)}
+.an-src+.an-grp{margin-block-start:0}
+.an-post-a{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-1)}
+.an-post-b b small{margin-inline-start:4px;font-size:12px;font-weight:400;color:var(--color-text-muted)}
+.an-res-n{grid-column:1/-1;margin:0;font-size:13px;line-height:1.45;color:var(--color-text-muted)}
+.res-src{color:var(--color-text-muted)}
+.res-src::before{content:"";display:inline-block;inline-size:4px;block-size:4px;margin-inline:6px 8px;border-radius:50%;background:currentColor;vertical-align:middle}
+.an-fold>span{min-width:0;white-space:normal;text-wrap:pretty}
+.res-why{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2)}
+@media(max-width:760px){
+  .an-src{min-height:44px}
+  .an-src button,.an-grp .plain,.res-step{min-height:44px}
+  .an-grp{flex-wrap:wrap}
+  .res-src{display:block}
+  .res-src::before{content:none}
+  .an-grp .plain{padding-inline:0}
+  .an-post>.an-post-a{grid-column:3;grid-row:1}
+  #an-rest .an-post>.an-post-a:has(.res-step){grid-column:2/-1;grid-row:2;justify-content:flex-start}
+  #an-rest .res-step{padding-inline-start:0}
+}

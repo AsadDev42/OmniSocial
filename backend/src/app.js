@@ -1116,6 +1116,8 @@ function createApp(db, options = {}) {
         [/^\/api\/analytics\/github\/repos\/[^/]+\/sync$/, ['POST']],
         [/^\/api\/analytics\/github\/repos\/[^/]+\/trend$/, ['GET']],
         [/^\/api\/analytics\/live\/channels\/[1-9]\d{0,9}\/sync$/, ['POST']],
+        [/^\/api\/analytics\/live\/(?:posts|accounts)\/refresh$/, ['POST']],
+        [/^\/api\/analytics\/live\/posts\/results$/, ['GET']],
         [/^\/api\/comments\/youtube$/, ['GET']],
         [/^\/api\/media$/, ['GET', 'POST']],
         [/^\/api\/media\/storage-config$/, ['GET']],

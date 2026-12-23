@@ -703,12 +703,13 @@ async function fetchAccountAnalytics(ctx, days = 30) {
   const until = Math.floor(now.getTime() / 1000);
   const since = until - clampedDays * 86400;
 
-  const [insRes, pageRes] = await Promise.all([
+  // Meta switched page_impressions and page_impressions_unique off in November 2025.
+  const [insRes, pageRes, weekRes] = await Promise.all([
     safeFbRequest(ctx, {
       method: 'GET',
       path: `/${pageCheck.value}/insights`,
       query: {
-        metric: 'page_impressions,page_impressions_unique,page_post_engagements,page_views_total',
+        metric: 'page_media_view,page_total_media_view_unique,page_post_engagements,page_views_total',
         period: 'day',
         since,
         until,
@@ -719,6 +720,12 @@ async function fetchAccountAnalytics(ctx, days = 30) {
       path: `/${pageCheck.value}`,
       query: { fields: 'fan_count,followers_count' },
     }),
+    // One person can be counted on several days, so the reach of a week is its own number.
+    clampedDays === 7 ? safeFbRequest(ctx, {
+      method: 'GET',
+      path: `/${pageCheck.value}/insights`,
+      query: { metric: 'page_total_media_view_unique', period: 'week' },
+    }) : null,
   ]);
   if (!insRes.ok) return { ok: false, code: insRes.code, status: insRes.status, error: insRes.error };
 
@@ -740,8 +747,12 @@ async function fetchAccountAnalytics(ctx, days = 30) {
       ? Number(pageRes.data.followers_count)
       : (Number.isFinite(Number(pageRes.data.fan_count)) ? Number(pageRes.data.fan_count) : null))
     : null;
-  const impressions = byName.has('page_impressions') ? byName.get('page_impressions') : null;
-  const reach = byName.has('page_impressions_unique') ? byName.get('page_impressions_unique') : null;
+  const impressions = byName.get('page_media_view') ?? byName.get('page_impressions') ?? null;
+  const week = weekRes && weekRes.ok && Array.isArray(weekRes.data.data)
+    ? weekRes.data.data.find((row) => row.name === 'page_total_media_view_unique' && row.period !== 'day') : null;
+  const weekReach = week && Array.isArray(week.values) && week.values.length ? week.values[week.values.length - 1].value : null;
+  const reach = clampedDays === 7 ? (typeof weekReach === 'number' ? weekReach : null)
+    : byName.get('page_total_media_view_unique') ?? byName.get('page_impressions_unique') ?? null;
   const engagements = byName.has('page_post_engagements') ? byName.get('page_post_engagements') : null;
   const profileViews = byName.has('page_views_total') ? byName.get('page_views_total') : null;
 
@@ -780,7 +791,8 @@ async function fetchPostAnalytics(ctx, releaseId) {
     safeFbRequest(ctx, {
       method: 'GET',
       path: `/${idCheck.value}/insights`,
-      query: { metric: 'post_impressions,post_impressions_unique,post_clicks' },
+      // Meta switched post_impressions and post_impressions_unique off in 2025.
+      query: { metric: 'post_media_view,post_total_media_view_unique,post_clicks', period: 'lifetime' },
     }),
   ]);
   if (!postRes.ok && !insRes.ok) {
@@ -801,8 +813,8 @@ async function fetchPostAnalytics(ctx, releaseId) {
   const shares = postRes.ok && postRes.data.shares && Number.isFinite(Number(postRes.data.shares.count))
     ? Number(postRes.data.shares.count)
     : null;
-  const impressions = byName.has('post_impressions') ? byName.get('post_impressions') : null;
-  const reach = byName.has('post_impressions_unique') ? byName.get('post_impressions_unique') : null;
+  const impressions = byName.get('post_media_view') ?? byName.get('post_impressions') ?? null;
+  const reach = byName.get('post_total_media_view_unique') ?? byName.get('post_impressions_unique') ?? null;
   const clicks = byName.has('post_clicks') ? byName.get('post_clicks') : null;
   const totalEng = [likes, comments, shares, clicks].every((v) => v === null)
     ? null
@@ -812,6 +824,7 @@ async function fetchPostAnalytics(ctx, releaseId) {
     ok: true,
     platform: 'facebook_page',
     releaseId: idCheck.value,
+    ...(insRes.ok ? {} : { insights: { code: insRes.code, status: insRes.status, error: insRes.error } }),
     metrics: {
       impressions,
       reach,

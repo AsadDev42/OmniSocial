@@ -950,33 +950,41 @@ async function fetchAccountAnalytics(ctx, days = 30) {
   };
 }
 
+// LinkedIn answers one number per question. The entity is written into the address as it is:
+// a second encoding of the brackets is refused.
+const POST_QUERY_TYPES = Object.freeze(['IMPRESSION', 'MEMBERS_REACHED', 'REACTION', 'COMMENT', 'RESHARE', 'POST_SAVE', 'LINK_CLICKS']);
+
 async function fetchPostAnalytics(ctx, releaseId) {
   const urnRes = normalizePostUrn(releaseId);
   if (!urnRes.ok) return { ok: false, code: 'invalid_post', error: urnRes.error };
 
-  const res = await safeLinkedInRequest(ctx, {
-    method: 'GET',
-    path: '/rest/memberCreatorPostAnalytics',
-    query: {
-      q: 'entity',
-      entity: `(share:${encodeURIComponent(urnRes.urn)})`,
-      queryType: 'IMPRESSION',
-    },
-  });
-  if (!res.ok) return { ok: false, code: res.code, status: res.status, error: res.error };
-
-  const elements = Array.isArray(res.data.elements) ? res.data.elements : [];
+  const kind = urnRes.urn.startsWith('urn:li:ugcPost:') ? 'ugc' : 'share';
+  const entity = `(${kind}:${encodeURIComponent(urnRes.urn)})`;
   const byType = new Map();
-  for (const el of elements) {
-    if (typeof el.count === 'number' && Number.isFinite(el.count)) {
-      byType.set(String(el.metricType || 'IMPRESSION').toUpperCase(), el.count);
+  for (const queryType of POST_QUERY_TYPES) {
+    const res = await safeLinkedInRequest(ctx, {
+      method: 'GET',
+      path: `/rest/memberCreatorPostAnalytics?q=entity&entity=${entity}&queryType=${queryType}&aggregation=TOTAL`,
+    });
+    if (!res.ok) {
+      if (queryType === 'IMPRESSION') return { ok: false, code: res.code, status: res.status, error: res.error };
+      if (res.code === 'rate_limited') break;
+      continue;
+    }
+    for (const el of (Array.isArray(res.data.elements) ? res.data.elements : [])) {
+      if (typeof el.count !== 'number' || !Number.isFinite(el.count)) continue;
+      const named = el.metricType && typeof el.metricType === 'object' ? Object.values(el.metricType)[0] : el.metricType;
+      byType.set(String(named || queryType).toUpperCase(), el.count);
     }
   }
-  const impressions = byType.has('IMPRESSION') ? byType.get('IMPRESSION') : null;
-  const reach = byType.has('MEMBERS_REACHED') ? byType.get('MEMBERS_REACHED') : null;
-  const likes = byType.has('REACTION') ? byType.get('REACTION') : null;
-  const comments = byType.has('COMMENT') ? byType.get('COMMENT') : null;
-  const shares = byType.has('RESHARE') ? byType.get('RESHARE') : null;
+  const pick = (name) => (byType.has(name) ? byType.get(name) : null);
+  const impressions = pick('IMPRESSION');
+  const reach = pick('MEMBERS_REACHED');
+  const likes = pick('REACTION');
+  const comments = pick('COMMENT');
+  const shares = pick('RESHARE');
+  const saves = pick('POST_SAVE');
+  const clicks = pick('LINK_CLICKS');
   const totalEng = [likes, comments, shares].every((v) => v === null)
     ? null
     : (likes || 0) + (comments || 0) + (shares || 0);
@@ -992,8 +1000,8 @@ async function fetchPostAnalytics(ctx, releaseId) {
       likes,
       comments,
       shares,
-      saves: null,
-      clicks: null,
+      saves,
+      clicks,
       engagementRate: totalEng !== null && impressions > 0 ? Number(((totalEng / impressions) * 100).toFixed(2)) : null,
     },
   };

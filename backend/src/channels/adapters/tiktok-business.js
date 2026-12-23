@@ -774,6 +774,9 @@ async function fetchAccountAnalytics(ctx, days = 30) {
   };
 }
 
+// A number the platform left out stays empty. Number(null) would make it 0.
+const givenNumber = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
 async function fetchPostAnalytics(ctx, releaseId) {
   const bizCheck = sanitizeIdSegment(resolveBusinessId(ctx), 'TikTok business_id');
   if (!bizCheck.ok) return { ok: false, code: 'invalid_config', error: bizCheck.error };
@@ -792,11 +795,11 @@ async function fetchPostAnalytics(ctx, releaseId) {
   if (!res.ok) return { ok: false, code: res.code, status: res.status, error: res.error };
 
   const v = Array.isArray(res.data.videos) && res.data.videos[0] ? res.data.videos[0] : {};
-  const views = Number.isFinite(Number(v.video_views)) ? Number(v.video_views) : null;
-  const reach = Number.isFinite(Number(v.reach)) ? Number(v.reach) : null;
-  const likes = Number.isFinite(Number(v.likes)) ? Number(v.likes) : null;
-  const comments = Number.isFinite(Number(v.comments)) ? Number(v.comments) : null;
-  const shares = Number.isFinite(Number(v.shares)) ? Number(v.shares) : null;
+  const views = givenNumber(v.video_views);
+  const reach = givenNumber(v.reach);
+  const likes = givenNumber(v.likes);
+  const comments = givenNumber(v.comments);
+  const shares = givenNumber(v.shares);
   const totalEng = [likes, comments, shares].every((x) => x === null)
     ? null
     : (likes || 0) + (comments || 0) + (shares || 0);

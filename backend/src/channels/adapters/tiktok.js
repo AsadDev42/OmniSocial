@@ -639,6 +639,9 @@ async function fetchAccountAnalytics(ctx, days = 30) {
   };
 }
 
+// A number the platform left out stays empty. Number(null) would make it 0.
+const givenNumber = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
 async function fetchPostAnalytics(ctx, releaseId) {
   const idCheck = sanitizeIdSegment(releaseId, 'TikTok video releaseId');
   if (!idCheck.ok) return { ok: false, code: 'invalid_post', error: idCheck.error };
@@ -652,10 +655,10 @@ async function fetchPostAnalytics(ctx, releaseId) {
   if (!res.ok) return { ok: false, code: res.code, status: res.status, error: res.error };
 
   const v = Array.isArray(res.data.videos) && res.data.videos[0] ? res.data.videos[0] : {};
-  const views = Number.isFinite(Number(v.view_count)) ? Number(v.view_count) : null;
-  const likes = Number.isFinite(Number(v.like_count)) ? Number(v.like_count) : null;
-  const comments = Number.isFinite(Number(v.comment_count)) ? Number(v.comment_count) : null;
-  const shares = Number.isFinite(Number(v.share_count)) ? Number(v.share_count) : null;
+  const views = givenNumber(v.view_count);
+  const likes = givenNumber(v.like_count);
+  const comments = givenNumber(v.comment_count);
+  const shares = givenNumber(v.share_count);
   const totalEng = [likes, comments, shares].every((x) => x === null)
     ? null
     : (likes || 0) + (comments || 0) + (shares || 0);

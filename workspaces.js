@@ -324,7 +324,7 @@
     const mine = rows(to, "sm-accounts-list"), acc = mine.some(a => a && String(a.name || "").split(" — ")[0] === p.platform && bare(a.user) === bare(p.account)) ? p.account : "";
     const c = JSON.parse(JSON.stringify(p));
     /* A copy never carries the link to the server, a teammate, a result or a site of this client */
-    ["server_id", "job_id", "publish_id", "published_at", "published_url", "permalink", "error", "last_error"].forEach(k => delete c[k]);
+    ["server_id", "job_id", "publish_id", "published_at", "published_url", "permalink", "error", "last_error", "live_url", "result_info"].forEach(k => delete c[k]);
     if (c.dm && typeof c.dm === "object") delete c.dm.siteId;
     return { ...c, id: uid(), status: "draft", account: acc, assignee: "", workspace_id: null, workspace_name: "", server_id: null, recycle: 0, result_reach: 0, result_saves: 0, result_clicks: 0,
       history: [{ at: karachiDate(), what: "Came from the workspace " + find(cur).name }] };
