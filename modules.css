@@ -3729,11 +3729,6 @@ details.out-box>.flabel+*{margin-block-start:0}
   :is(.crm-deal-card,.crm-col){transition:none}
 }
 #outreach-opt-outs{margin-block-start:var(--space-3)}
-/* On a phone the row is a column, so the text must not keep its wide-screen width as height. */
-@media (max-width:760px){
-  #outreach-list .out-row>.main{flex:0 1 auto}
-  #s-outreach .toolbar{position:static}
-}
 /* ---- Sites & Funnels: page editor, preview and publishing ---- */
 #s-sites .site-icon-btn{display:inline-grid;place-items:center;inline-size:36px;block-size:36px;min-block-size:36px;padding:0;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--color-text-secondary);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1),color 140ms cubic-bezier(.22,1,.36,1)}
 #s-sites .site-icon-btn:hover:not(:disabled){background:var(--color-surface-raised);color:var(--color-text)}
@@ -4874,3 +4869,275 @@ body #s-competitors .rv-topic-list .btn{min-height:36px;padding-inline:12px;bord
   .comp-log li>span:nth-of-type(2){display:none}
 }
 @media(prefers-reduced-motion:reduce){#s-competitors button.rv-row{transition:none}}
+/* ===== Phone layout =====
+   What every page shares on a phone (to 760 px) and at the widths without a side bar (761 to 899 px).
+   Older phone rules in other files use !important, so some rules here need it too. */
+:root{
+  --bar-h:56px;--tabs-h:64px;--kb:0px;--edge:16px;
+  --sa-t:env(safe-area-inset-top,0px);--sa-r:env(safe-area-inset-right,0px);--sa-b:env(safe-area-inset-bottom,0px);--sa-l:env(safe-area-inset-left,0px);
+}
+#cmd-open>.cmd-ico{display:none;flex:none;inline-size:20px;block-size:20px}
+
+/* Top bar: one row. Workspace on the left; search, bell and profile on the right. */
+@media(max-width:760px){
+  html[lang]{scroll-padding-block:calc(var(--bar-h) + var(--sa-t) + 12px) calc(var(--tabs-h) + var(--sa-b) + 12px)}
+  html[lang] body>aside{
+    position:fixed;inset:0 0 auto;z-index:41;display:flex;align-items:center;gap:0;margin:0;
+    block-size:calc(var(--bar-h) + var(--sa-t));height:calc(var(--bar-h) + var(--sa-t))!important;
+    padding:var(--sa-t) calc(148px + var(--sa-r)) 0 calc(8px + var(--sa-l));
+    border:0;border-block-end:1px solid transparent;background:var(--color-bg);overflow:visible;
+    transition:transform var(--motion-panel,200ms) cubic-bezier(.22,1,.36,1),border-color 140ms;
+  }
+  html[lang] body>aside .logo{display:none}
+  html[lang] body>aside #ws-switch{flex:0 1 auto;min-inline-size:0;margin:0}
+  html[lang] body>aside .ws-open{max-inline-size:100%;padding:6px 8px;border-color:transparent;background:none}
+  html[lang] body>aside .ws-open:is(:hover,[aria-expanded=true]){background:var(--color-surface-raised)}
+  html[lang] body>aside .ws-open .ws-tile{inline-size:32px;block-size:32px;font-size:12px}
+  html[lang] body>.topbar,html[lang] #main>.topbar,html[lang] .topbar{
+    position:fixed;inset:0 0 auto auto;z-index:42;inline-size:auto;block-size:calc(var(--bar-h) + var(--sa-t));margin:0;gap:0;
+    padding:var(--sa-t) calc(8px + var(--sa-r)) 0 0;border:0;background:none;box-shadow:none;
+    transition:transform var(--motion-panel,200ms) cubic-bezier(.22,1,.36,1);
+  }
+  html[lang] .topbar #cmd-open{flex:0 0 44px!important;inline-size:44px!important;width:44px!important;justify-content:center;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;color:var(--color-text)}
+  html[lang] #cmd-open>.cmd-ico{display:block}
+  html[lang] #cmd-open>.cmd-label{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+  html[lang] .topbar .topbar-right{gap:0}
+  html[lang] .topbar #theme-toggle{display:none}
+  html.bar-line[lang] body>aside{border-block-end-color:var(--color-border)}
+  html.bar-away[lang] :is(body>aside,.topbar){transform:translateY(-101%)}
+  html[lang] #main{padding:calc(var(--bar-h) + var(--sa-t) + 12px) calc(var(--edge) + var(--sa-r)) calc(var(--tabs-h) + var(--sa-b) + 24px) calc(var(--edge) + var(--sa-l))!important}
+  html[lang] #app-notice{inset-block-start:calc(var(--bar-h) + var(--sa-t) + 8px)}
+}
+
+/* Bottom bar: flat, five equal places, Write always filled */
+@media(max-width:899px){
+  html[lang]:not(.phone-shell) #bottomnav{
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));justify-content:center;gap:0;
+    padding:4px calc(4px + var(--sa-r)) calc(4px + var(--sa-b)) calc(4px + var(--sa-l))!important;
+    border:0;border-block-start:1px solid var(--color-border);border-radius:0!important;
+    background:var(--color-surface)!important;box-shadow:none!important;
+  }
+  html[lang]:not(.phone-shell) #bottomnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;background:none;box-shadow:none;cursor:pointer;gap:2px;min-block-size:56px;min-height:56px;padding:4px 0;border-radius:10px;font-size:12px;font-weight:500;line-height:16px;color:var(--color-text-secondary)}
+  html[lang]:not(.phone-shell) #bottomnav .bn-label{font-size:12px;white-space:nowrap}
+  html[lang]:not(.phone-shell) #bottomnav button svg{box-sizing:content-box;inline-size:22px;block-size:22px;padding:4px 14px;border-radius:10px}
+  html[lang]:not(.phone-shell) #bottomnav button.active svg{background:var(--bu-violet-bg)}
+  html[lang]:not(.phone-shell) #bottomnav .bn{display:none}
+  html[lang]:not(.phone-shell) #bottomnav button.active{font-weight:600;color:var(--color-accent-hover)}
+  html[lang]:not(.phone-shell) #bottomnav button[data-s="composer"] svg{background:var(--vz-violet,var(--color-accent));color:var(--color-on-accent,#fff)}
+}
+@media(min-width:761px) and (max-width:899px){html[lang]:not(.phone-shell) #bottomnav{grid-template-columns:repeat(5,minmax(0,120px))}}
+
+/* More sheet: the side bar's groups, full width, from the bottom edge */
+@media(max-width:899px){
+  html[lang] dialog#more-sheet{
+    inline-size:100%;width:100%;max-inline-size:560px;max-width:560px;max-block-size:calc(100dvh - var(--sa-t) - 24px);max-height:calc(100dvh - var(--sa-t) - 24px);
+    margin:auto auto 0;padding:0 0 var(--sa-b);border:0;border-radius:16px 16px 0 0;background:var(--color-surface);
+  }
+  html[lang] dialog#more-sheet::before{content:"";flex:none;align-self:center;inline-size:36px;block-size:4px;margin-block:8px 0;border-radius:2px;background:var(--color-border-strong)}
+  html[lang] #more-sheet .sheet-head{flex:none;display:flex;align-items:center;gap:0;padding:4px 8px 4px 16px}
+  html[lang] #more-sheet .sheet-head .logo-lockup{margin-inline-end:auto}
+  html[lang] #more-sheet .sheet-head .iconbtn{inline-size:44px;block-size:44px;border:0;background:none;box-shadow:none}
+  html[lang] #more-list{overflow-y:auto;overscroll-behavior:contain;padding:0 8px 16px}
+  html[lang] #more-list .more-group{padding-block:8px;border-block-start:1px solid var(--color-border)}
+  html[lang] #more-list .more-group p{margin:4px 8px;font-size:13px;color:var(--color-text-muted)}
+  html[lang] #more-list .more-rows{gap:0 8px}
+  html[lang] #more-list .cmd-item{min-block-size:48px;min-height:48px;gap:12px;padding:8px;border-radius:10px;font-size:14px}
+  html[lang] #more-list .cmd-item>span:not(.more-count){min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+
+/* A sheet follows the finger while it is pulled down */
+dialog.is-pulled{transition:none!important}
+@media(max-width:760px){html[lang] dialog{translate:0 var(--pull,0px)}}
+
+/* Menus stay between the bars and scroll inside when they are long */
+@media(max-width:899px){
+  html[lang] .more-menu{max-block-size:var(--menu-max,60dvh);overflow-y:auto;overscroll-behavior:contain}
+  html[lang] .more-menu.opens-end{inset-inline:0 auto}
+}
+
+/* Bell: flat like search, its number inside the bar */
+@media(max-width:899px){
+  html[lang] .topbar #notif-btn{border:0;background:none;box-shadow:none}
+  html[lang] .topbar #notif-btn:is(:hover,[aria-expanded=true]){background:var(--color-surface-raised)}
+  html[lang] .topbar .notif-badge{inset:2px 0 auto auto;block-size:18px;min-inline-size:18px;padding:0 4px;font-size:12px;line-height:18px}
+}
+.pp-theme{display:none!important}
+@media(max-width:760px){
+  .pp-theme{display:flex!important}
+  html[lang] .profile-pop button,html[lang] .profile-pop a{min-block-size:44px}
+}
+
+/* Dialogs: a sheet at the bottom edge with its buttons always in reach. Search takes the whole screen. */
+@media(max-width:760px){
+  html[lang] body dialog:is(.ask,.cmd,.acc-pop,.employee-dialog,#shortcuts):not(#more-sheet,#cmd,.wa-photo-dialog){
+    inset:0;inline-size:100%;width:100%;max-inline-size:none;max-width:none;
+    max-block-size:calc(100dvh - var(--sa-t) - var(--kb) - 12px);max-height:calc(100dvh - var(--sa-t) - var(--kb) - 12px);
+    margin:auto 0 var(--kb);border:0;border-radius:16px 16px 0 0;box-sizing:border-box;
+  }
+  html[lang] dialog.ask>.ask-pad{padding:20px 16px 0}
+  html[lang] dialog .ask-actions{position:sticky;inset-block-end:0;z-index:2;flex-wrap:nowrap;gap:8px;margin:8px 0 0;padding:12px 0 calc(12px + var(--sa-b));border-block-start:1px solid var(--color-border);background:var(--color-surface)}
+  html[lang] dialog .ask-actions:has(>:nth-child(4)){flex-wrap:wrap}
+  html[lang] dialog .ask-actions>button{flex:1 1 auto;min-block-size:44px;min-inline-size:0}
+  html[lang] dialog.acc-pop .acc-pop-f2{padding-block-end:calc(12px + var(--sa-b))}
+  html[lang] body dialog.cmd#cmd{inset:0;inline-size:100%;width:100%;max-inline-size:none;max-width:none;block-size:calc(100dvh - var(--kb));max-block-size:none;max-height:none;margin:0;padding-block:var(--sa-t) var(--sa-b);border:0;border-radius:0;box-sizing:border-box}
+  html[lang] body dialog.cmd#cmd #cmd-list{flex:1 1 auto;max-block-size:none;max-height:none}
+}
+@media(max-width:899px){html[lang] dialog::backdrop{backdrop-filter:none}}
+
+/* Toast: just above the bottom bar. While the keyboard is open it moves to the top. */
+@media(max-width:899px){
+  html[lang] body #toast{inset:auto 12px calc(var(--tabs-h) + var(--sa-b) + 12px);inline-size:auto;max-inline-size:560px;margin-inline:auto;padding:12px 16px;text-align:start;transform:none}
+  html[lang] body #toast:not(.show){transform:translateY(8px)}
+  html.kb-open[lang] body #toast{inset-block:calc(var(--sa-t) + 8px) auto}
+}
+
+/* Pages: small title, one short line under it */
+@media(max-width:760px){
+  html[lang] #main .section :is(.pagetitle,#dash-title){font-size:20px;line-height:28px;font-weight:600;margin-block:0 2px;overflow-wrap:anywhere}
+  html[lang] #main .section :is(.pagetitle,#dash-title)~.sub:not(:has(button,a,input,select)){margin-block:0 16px;font-size:14px;line-height:20px;text-wrap:pretty}
+  /* These stuck to the top edge, where the bar is now */
+  html[lang] .section :is(.toolbar,.an-range){position:relative;inset:auto;backdrop-filter:none}
+  html[lang] .section .wt-setnav{inset-block-start:calc(var(--bar-h) + var(--sa-t))}
+  html.bar-away[lang] .section .wt-setnav{inset-block-start:var(--sa-t)}
+}
+
+/* A row of chips that scrolls sideways in one line and fades at the edge */
+@media(max-width:760px){
+  html[lang] #main :is(.ai-chips,.out-tools,.phone-row){display:flex;flex-wrap:nowrap!important;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-inline:calc(-1*var(--edge));padding-inline:var(--edge) 32px;mask-image:linear-gradient(90deg,transparent,#000 var(--edge),#000 calc(100% - 32px),transparent)}
+  html[lang] #main :is(.ai-chips,.out-tools,.phone-row)>*{flex:none}
+  html[lang] #main :is(.ai-chips,.out-tools,.phone-row)[hidden]{display:none}
+}
+
+/* Fields: 16 px, or the phone zooms the page when one is tapped */
+@media(max-width:899px){
+  html[lang] body :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){font-size:16px!important}
+}
+
+.phone-only{display:none!important}
+@media(max-width:760px){
+  .wide-only{display:none!important}
+  .phone-only{display:inline-flex!important}
+}
+
+/* Today on phones: one calm column. Each part is one surface with thin lines, not boxes in a box. */
+@media(max-width:760px){
+  html[lang] #s-dashboard #dash-live{margin:0 0 12px;padding:0;border-radius:0;background:none;font-size:13px;font-weight:500}
+  html[lang] #s-dashboard #dash-sub{margin-block-end:4px}
+  html[lang] #s-dashboard .ai-assistant{margin:0 0 16px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+  html[lang] #s-dashboard .ai-assistant .ai-head{display:none}
+  html[lang] #s-dashboard .ai-row{display:flex;flex-wrap:nowrap;gap:8px;margin:0 0 8px}
+  html[lang] #s-dashboard .ai-row input{flex:1 1 auto;min-inline-size:0;inline-size:auto}
+  html[lang] #s-dashboard .ai-row .btn{flex:none;inline-size:auto}
+  html[lang] #s-dashboard .ai-chips{margin-block:0}
+
+  html[lang] #s-dashboard :is(.onboard,#dash-stats,#dash-next:has(>.item),#dash-due:has(>.item),#dash-outreach:has(>.item),#dash-chart .chart){
+    border:1px solid var(--color-border)!important;border-radius:14px;background:var(--color-surface);box-shadow:none}
+  html[lang] #s-dashboard .onboard{position:relative;margin:0 0 12px;padding:0 16px}
+  html[lang] #s-dashboard .onboard h2{display:block;margin:0;padding-block:12px 8px;font-size:14px;font-weight:600}
+  html[lang] #s-dashboard .onboard ol{display:block;margin:0}
+  html[lang] #s-dashboard .onboard li{display:flex;flex-flow:row nowrap;align-items:center;gap:12px;min-block-size:44px;margin:0;padding:4px 0;border:0;border-block-start:1px solid var(--color-border);border-radius:0;background:none;opacity:1}
+  html[lang] #s-dashboard .onboard li .stepnum{flex:none;inline-size:24px;block-size:24px;font-size:12px}
+  html[lang] #s-dashboard .onboard li .step{flex:1 1 0;min-inline-size:0}
+  html[lang] #s-dashboard .onboard li.done .step b::before{content:none}
+  html[lang] #s-dashboard .onboard .row{position:absolute;inset:0 4px auto auto;margin:0}
+
+  html[lang] #s-dashboard #dash-stats{display:flex!important;flex-wrap:nowrap!important;gap:0;margin:0 0 24px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  html[lang] #s-dashboard #dash-stats>div{flex:0 0 104px;min-inline-size:0;padding:12px;border:0!important;border-inline-start:1px solid var(--color-border)!important;border-radius:0;background:none;box-shadow:none}
+  html[lang] #s-dashboard #dash-stats>div:first-child{border-inline-start:0!important}
+  html[lang] #s-dashboard #dash-stats>div:last-child{flex-basis:136px}
+  html[lang] #s-dashboard #dash-stats>div>.sup{display:none}
+  html[lang] #s-dashboard #dash-stats .n{padding:0;font-size:20px;line-height:24px;font-weight:600;letter-spacing:0}
+  html[lang] #s-dashboard #dash-stats .l{margin:2px 0 0;padding:0;font-size:12px;line-height:16px}
+
+  html[lang] #s-dashboard .sectitle{margin:24px 0 8px;font-size:16px;line-height:24px;font-weight:600}
+  html[lang] #s-dashboard .dash>div:first-child>.sectitle:first-child{margin-block-start:0}
+  html[lang] #s-dashboard :is(#dash-next,#dash-due,#dash-outreach):has(>.item){display:block}
+  html[lang] #s-dashboard .list>.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 12px;margin:0;padding:12px 8px 12px 16px;border:0;border-block-start:1px solid var(--color-border);border-radius:0;background:none;box-shadow:none;overflow:visible}
+  html[lang] #s-dashboard .list>.item:first-child{border-block-start:0}
+  html[lang] #s-dashboard .list>.item>.main{min-inline-size:0}
+  html[lang] #s-dashboard .list>.item>.acts{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;inline-size:auto;margin:0;padding:0}
+  /* Picking several posts stays in the Queue; the handle to drag stays here too */
+  html[lang] #s-dashboard #dash-next>.item>.pick{display:none}
+  html[lang] #s-dashboard #dash-next>.item{gap:8px 4px;padding-inline-start:4px}
+  html[lang] #s-dashboard #dash-next>.item>.draghandle{grid-column:1;grid-row:1;align-self:stretch;display:grid;place-items:center;min-inline-size:36px;min-block-size:44px;margin:0;padding:0}
+  html[lang] #s-dashboard #dash-next>.item>.main{grid-column:2}
+  html[lang] #s-dashboard #dash-next .text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;line-height:20px}
+  html[lang] #s-dashboard #dash-next .acts>button:not([role=menuitem]){min-inline-size:44px;border-color:transparent;background:none}
+
+  html[lang] #s-dashboard :is(#dash-due,#dash-outreach)>.item{align-items:start;padding-inline-end:16px}
+  html[lang] #s-dashboard :is(#dash-due,#dash-outreach)>.item>.main{grid-column:2/-1;display:flex;flex-direction:column;gap:4px}
+  html[lang] #s-dashboard :is(#dash-due,#dash-outreach)>.item>.main>.text{order:-1;font-size:14px;line-height:20px}
+  html[lang] #s-dashboard :is(#dash-due,#dash-outreach)>.item>.acts{grid-column:2/-1;gap:8px}
+
+  html[lang] #s-dashboard #dash-chart .chart{display:block;padding:0 16px}
+  html[lang] #s-dashboard #dash-chart .chart .col{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;min-block-size:0;min-height:0;padding:12px 0;border:0;border-block-start:1px solid var(--color-border);border-radius:0;background:none}
+  html[lang] #s-dashboard #dash-chart .chart .col:first-child{border-block-start:0}
+  html[lang] #s-dashboard #dash-chart .chart .k{order:1;font-size:13px;font-weight:400;line-height:18px}
+  html[lang] #s-dashboard #dash-chart .chart .v{order:2;font-size:16px;font-weight:600;letter-spacing:0}
+  html[lang] #s-dashboard #dash-chart .chart .v::after{content:"since last record";display:block;font-size:12px;font-weight:400;color:var(--color-text-muted)}
+  html[lang] #s-dashboard #dash-chart .chart .v{text-align:end}
+  html[lang] #s-dashboard #dash-chart :is(.chart .col i,.hintline){display:none}
+}
+
+/* Brand outreach on phones: the list first, the form when asked for */
+@media(max-width:760px){
+  html[lang] #s-outreach #o-add-open{margin:0 0 12px;inline-size:100%;justify-content:center}
+  html[lang] #s-outreach #o-form:not(.is-open),html[lang] #s-outreach #o-form:not(.is-open)~#o-more{display:none}
+  html[lang] #s-outreach #o-form{margin-block:0 12px;padding:16px}
+  html[lang] #s-outreach #o-form .row>div{flex:1 1 100%;min-inline-size:0}
+  html[lang] #s-outreach #o-form :is(input,select,.btn){inline-size:100%}
+  html[lang] #s-outreach .toolbar{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:8px;margin:0 0 12px;padding:0;border:0;background:none;box-shadow:none}
+  html[lang] #s-outreach .toolbar>:is(#o-search,#o-count){grid-column:1/-1;inline-size:100%;margin:0}
+  html[lang] #s-outreach .toolbar select{inline-size:100%;min-inline-size:0;margin:0;padding-inline:12px 32px!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  html[lang] #s-outreach .out-tools{margin-block:0 12px}
+  html[lang] #s-outreach .out-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:12px;padding:12px 16px}
+  html[lang] #s-outreach .out-row>.main{min-inline-size:0;padding:0}
+  html[lang] #s-outreach .out-row>.acts{grid-column:1/-1;display:flex;flex-wrap:nowrap;gap:8px;inline-size:100%;margin:0;padding:0}
+  html[lang] #s-outreach .out-row>.acts>:is(.btn,.ghost:not(.icon-more)){flex:1 1 0;justify-content:center;white-space:nowrap}
+  html[lang] #s-outreach .out-row>.acts>select{flex:1 1 0;min-inline-size:0;margin:0;padding-inline:12px 32px!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+
+/* 761 to 899 px, also a phone on its side: search, bell and profile share the row of the logo */
+@media(min-width:761px) and (max-width:899px){
+  html[lang]:not(.phone-shell) .topbar{position:fixed;inset:0 0 auto auto;z-index:42;inline-size:auto;block-size:72px;margin:0;gap:4px;padding:0 calc(14px + var(--sa-r)) 0 0;border:0;background:none;box-shadow:none}
+  html[lang]:not(.phone-shell) .topbar #cmd-open{flex:0 0 44px!important;inline-size:44px!important;width:44px!important;justify-content:center;padding:0;border:0;background:none;box-shadow:none;color:var(--color-text)}
+  html[lang]:not(.phone-shell){scroll-padding-block:84px calc(var(--tabs-h) + var(--sa-b) + 12px)}
+  html[lang]:not(.phone-shell) #cmd-open>.cmd-ico{display:block}
+  html[lang]:not(.phone-shell) #cmd-open>.cmd-label{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+  html[lang]:not(.phone-shell) #cmd-open>.cmd-keys{display:none}
+  html[lang]:not(.phone-shell) .topbar :is(#theme-toggle,#notif-btn){border:0;background:none;box-shadow:none}
+  html[lang]:not(.phone-shell) #main{padding:16px calc(16px + var(--sa-r)) calc(var(--tabs-h) + var(--sa-b) + 24px) calc(16px + var(--sa-l))!important}
+}
+/* On its side a phone has little height: the bottom bar puts icon and name on one line */
+@media(max-width:899px) and (max-height:480px){
+  :root{--tabs-h:52px}
+  html[lang]:not(.phone-shell) #bottomnav button{flex-direction:row;gap:6px;min-block-size:44px;min-height:44px;padding:0}
+  html[lang]:not(.phone-shell) #bottomnav button svg{padding:4px 8px}
+  html[lang]:not(.phone-shell) #bottomnav{grid-template-columns:repeat(5,minmax(0,140px))}
+}
+@media(min-width:761px) and (max-width:899px) and (max-height:480px){html[lang]:not(.phone-shell) #bottomnav #more-open.has-new::after{inset-block-start:4px;inset-inline-start:calc(50% - 14px)}}
+
+/* The message field of the assistant rests on the bottom bar, or on the keyboard while that is open */
+@media(max-width:899px){
+  html[lang] #s-assistant .chat-main.has-chat .chat-input-row{inset-block-end:calc(var(--tabs-h) + var(--sa-b))}
+  html.kb-open[lang] #s-assistant .chat-main.has-chat .chat-input-row{inset-block-end:var(--kb)}
+}
+
+/* The account sheet kept the offset it comes in with, so its last buttons were below the screen */
+@media(max-width:760px){
+  html[lang] dialog.acc-pop[open]{transform:none}
+  @starting-style{html[lang] dialog.acc-pop[open]{transform:translateY(40px)}}
+  html[lang] dialog.employee-dialog>.ask-pad{gap:4px}
+}
+/* An open conversation fills the space between the two bars, and what the keyboard leaves of it */
+@media(max-width:760px){
+  html[lang] #main .section :is(.inbox-workspace[data-thread-open="true"],.wa-inbox[data-thread-view="open"] .wa-inbox-grid),
+  html[lang] #main #s-whatsapp[data-wa-thread-open="true"] .wa-inbox-grid{
+    --conv-h:calc(100dvh - var(--bar-h) - var(--sa-t) - var(--tabs-h) - var(--sa-b) - 24px);
+    height:var(--conv-h)!important;min-height:0!important;max-height:var(--conv-h)!important;
+  }
+  html.kb-open[lang] #main .section :is(.inbox-workspace[data-thread-open="true"],.wa-inbox[data-thread-view="open"] .wa-inbox-grid),
+  html.kb-open[lang] #main #s-whatsapp[data-wa-thread-open="true"] .wa-inbox-grid{--conv-h:calc(100dvh - var(--bar-h) - var(--sa-t) - var(--kb) - 24px)}
+}
+@media(max-width:899px){html[lang] body select:not([multiple],[size]){white-space:nowrap;text-overflow:ellipsis}}
+@media(max-width:899px){html[lang] body .sup-ava{font-size:12px}}

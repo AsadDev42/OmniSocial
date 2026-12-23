@@ -3029,27 +3029,7 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .plat-pill.pop{animation:checkPop .32s var(--spring,ease)}
 [data-theme="dark"] .live-next{background:rgb(139 92 246/.18);color:#ddd6fe}
 
-/* Phones: one clean header and a floating tab bar */
 .live-next{border-radius:16px;line-height:1.35}
-@media(max-width:760px){
-  aside{background:#f4f1fb;border-bottom:0}
-  [data-theme="dark"] aside{background:var(--color-bg)}
-  .topbar{background:#f4f1fb;border-bottom:0}
-  [data-theme="dark"] .topbar{background:var(--color-bg)}
-  main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
-  #toast{bottom:calc(100px + env(safe-area-inset-bottom))}
-  #bottomnav{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:6px;gap:2px;border:1px solid rgb(46 16 101/.08);border-radius:26px;background:var(--color-surface,#fff);box-shadow:0 12px 32px rgb(46 16 101/.18)}
-  [data-theme="dark"] #bottomnav{border-color:rgb(255 255 255/.1);box-shadow:0 12px 32px rgb(0 0 0/.5)}
-  #bottomnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:4px 0;border-radius:20px;background:none;box-shadow:none;color:var(--color-text-muted);font-size:11px;font-weight:600}
-  #bottomnav button svg{box-sizing:content-box;width:20px;height:20px;padding:4px 16px;border-radius:999px;transition:background-color .2s ease,color .2s ease,transform .2s var(--spring,ease)}
-  #bottomnav button.active,#bottomnav button.active:hover{background:none;box-shadow:none;color:var(--bu-violet-tx,#5b21b6)}
-  #bottomnav button.active svg{background:var(--bu-violet-bg,#ede9fe)}
-  #bottomnav button:active svg{transform:scale(.9)}
-  #bottomnav button[data-s="composer"] svg{background:var(--vz-violet,#6d28d9);color:var(--color-on-accent,#fff)}
-  #bottomnav button[data-s="composer"].active svg{background:#5b21b6}
-  [data-theme="dark"] #bottomnav button.active{color:#ddd6fe}
-  [data-theme="dark"] #bottomnav button.active svg{background:rgb(139 92 246/.22)}
-}
 
 /* Composer action row: wrap on phones so the character count keeps a full line */
 .composer-actions{flex-wrap:wrap;align-items:center;row-gap:8px}

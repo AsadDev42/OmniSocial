@@ -1420,11 +1420,11 @@ function renderDash(){
   const due=dueCount();
   /* Cycle 23 (614): dashboard ki tareekh Karachi par hai */
   const dateStr=new Date(karachiDate()+"T12:00:00Z").toLocaleString("en",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
-  document.getElementById("dash-sub").textContent=dateStr+" — "+(
+  document.getElementById("dash-sub").innerHTML=esc(dateStr)+'<span class="wide-only"> — '+(
     counts.ready?plural(counts.ready,"post ready","posts ready")+" to publish or copy-paste.":
     posts.length>counts.posted?plural(posts.length-counts.posted,"post","posts")+" waiting in the queue, none Ready yet.":
     posts.length?"All "+plural(posts.length,"post is","posts are")+" marked Posted. Write the next one.":
-    "No posts yet. Write the first one.");
+    "No posts yet. Write the first one.")+"</span>";
   const connDone=backend.token?connections.filter(c=>c.status==="connected").length:connectedAccountCount();
   /* Asad 2026-12-19: purane Today cards wapas — bara number,
      label neeche, supporting ring/bars right-top, rang wali top
@@ -4129,7 +4129,7 @@ function outChange(id,fn,msg){
 function paintOutreachTools(){
   const sec=document.getElementById("s-outreach");if(!sec||document.getElementById("o-tools"))return;
   const row=document.getElementById("o-brand").closest(".row"),dateBox=document.getElementById("o-date").closest(".row > div");
-  sec.querySelector(".sub").insertAdjacentHTML("afterend",`<div class="row out-tools" id="o-tools">
+  sec.querySelector("#o-add-open").insertAdjacentHTML("afterend",`<div class="row out-tools" id="o-tools">
     <button type="button" class="ghost small" data-fkey="out-templates" data-act="openOutreachTemplates" data-ev="click">Message templates</button>
     <label class="ghost small importlabel filelabel">Import CSV<input type="file" accept=".csv" class="sr-file" aria-label="Import brands from a CSV file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>
     <button type="button" class="ghost small" data-act="exportCSV" data-ev="click" data-args='["outreach"]'>Export CSV</button></div>`);
@@ -4286,7 +4286,11 @@ function renderOutreach(){
   paintOutreachStops();
   renderInbox();
 }
-function focusOutreachForm(){const el=document.getElementById("o-brand");el.scrollIntoView({block:"center"});el.focus();}
+/* Phones: the add form is folded, so the list comes first */
+function foldOutreachForm(open){const b=document.getElementById("o-add-open");
+  document.getElementById("o-form").classList.toggle("is-open",open);b.setAttribute("aria-expanded",String(open));b.textContent=open?"Close form":"Add a brand";}
+document.getElementById("o-add-open").addEventListener("click",e=>{const open=e.currentTarget.getAttribute("aria-expanded")!=="true";foldOutreachForm(open);if(open)document.getElementById("o-brand").focus();});
+function focusOutreachForm(){foldOutreachForm(true);const el=document.getElementById("o-brand");el.scrollIntoView({block:"center"});el.focus();}
 function paintOutreachStops(){
   const box=document.getElementById("outreach-opt-outs"),rows=outStopRows();if(!box)return;
   box.hidden=!rows.length;if(!rows.length){box.innerHTML="";return;}
@@ -7805,6 +7809,8 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
     ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>'
     :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
   themeBtn.setAttribute("aria-pressed",String(light));
+  const pt=document.querySelector(".pp-theme span");if(pt)pt.textContent=themeBtn.title;
+  const mt=document.getElementById("more-theme");if(mt&&ti){mt.innerHTML=ti.innerHTML;mt.setAttribute("aria-label",themeBtn.title);}
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute("content",light?"#f7f7f5":"#141415");
   // Issue 6: favicon aur manifest bhi theme ke saath badaltay hain
@@ -7888,6 +7894,7 @@ new MutationObserver(()=>{if(EMPTY_STEPS[currentSection]&&!stepTick)stepTick=req
     full=Math.max(full,vv.height);
     const f=field(),open=!!f&&vv.scale<1.05&&innerWidth<900&&full-vv.height>150;
     root.classList.toggle("kb-open",open);
+    root.style.setProperty("--kb",(open?Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)):0)+"px"); /* what the keyboard covers of the page */
     if(!open)return;
     const r=f.getBoundingClientRect(),low=vv.offsetTop+vv.height;
     if(r.bottom>low-12||r.top<vv.offsetTop)f.scrollIntoView({block:r.height>vv.height*.6?"start":"center",behavior:"instant"});};
@@ -8852,9 +8859,13 @@ function toggleMore(btn,id){
   const open=!menu.hidden;
   closeMoreMenus();
   menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));
-  if(!open){menu.classList.remove("opens-up");
-    const low=window.innerHeight-(window.innerWidth<=760?76:8),box=menu.getBoundingClientRect(),top=btn.getBoundingClientRect().top;
-    if(box.bottom>low&&top-box.height>64)menu.classList.add("opens-up"); /* near the bottom of the window it opens upwards */
+  if(!open){menu.classList.remove("opens-up","opens-end");menu.style.removeProperty("--menu-max");
+    /* It stays between the top bar and the tab bar: upwards near the bottom edge, and it scrolls inside when neither side has room */
+    const tabs=document.getElementById("bottomnav").getBoundingClientRect(),b=btn.getBoundingClientRect(),box=menu.getBoundingClientRect();
+    const down=(tabs.height?tabs.top:window.innerHeight)-b.bottom-12,up=b.top-(tabs.height?(window.innerWidth>760?84:68):12);
+    if(menu.scrollHeight>down&&up>down)menu.classList.add("opens-up");
+    menu.style.setProperty("--menu-max",Math.max(96,Math.floor(menu.classList.contains("opens-up")?up:down))+"px");
+    if(box.left<8)menu.classList.add("opens-end");
     const first=menu.querySelector("button");if(first)first.focus({preventScroll:menu.classList.contains("opens-up")});}
 }
 document.addEventListener("click",e=>{
@@ -8999,27 +9010,78 @@ document.querySelectorAll("#bottomnav button[data-s]").forEach(b=>
 const moreSheet=document.getElementById("more-sheet");
 /* The sidebar count each row repeats. */
 const MORE_COUNT_IDS={inbox:"nav-inbox-count",comments:"nav-comments-count",whatsapp:"nav-whatsapp",outreach:"nav-outreach"};
-const MORE_GROUPS=[["Talk to people",["inbox","comments","whatsapp","contacts","outreach"]],["Plan",["calendar","library"]],
-  ["Grow",["sites","campaigns","analytics","competitors"]],["Set up",["accounts","connect","team","settings"]]];
 const moreIcon=s=>document.querySelector('#nav button[data-s="'+s+'"] .navicon')?.outerHTML||"";
 const moreRow=([s,l,id=MORE_COUNT_IDS[s]])=>
   `<button type="button" class="cmd-item" data-more="${s}" data-act="closeAndOpen" data-ev="click" data-args='["more-sheet","${escArg(s)}"]'>${moreIcon(s)}<span>${l.replace("&","&amp;")}</span>${id?`<span class="more-count" data-more-count="${id}" hidden></span>`:""}</button>`;
-const moreGroup=(title,rows)=>rows?`<div class="more-group" role="group" aria-label="${title}"><p>${title}</p><div class="more-rows">${rows}</div></div>`:"";
-/* Every page of the side bar that has no tab of its own is listed, also one that is added later */
-(()=>{
-  const pages=[...MORE_SECTIONS],known=new Set(pages.map(x=>x[0]));
-  document.querySelectorAll("#nav button[data-s]").forEach(b=>{
-    if(!known.has(b.dataset.s)&&!document.querySelector('#bottomnav button[data-s="'+b.dataset.s+'"]'))pages.push([b.dataset.s,pageLabel(b.dataset.s)]);});
-  const grouped=new Set(MORE_GROUPS.flatMap(g=>g[1]));
-  document.getElementById("more-list").innerHTML=MORE_GROUPS.map(([title,ids])=>moreGroup(title,ids.map(id=>pages.find(x=>x[0]===id)).filter(Boolean).map(moreRow).join(""))).join("")
-    +moreGroup("Other pages",pages.filter(x=>!grouped.has(x[0])).map(moreRow).join(""))
-    +moreGroup("Tools",`<button type="button" class="cmd-item" data-act="closeAndCmd" data-ev="click" data-args='["more-sheet"]'>${document.querySelector('#nav button[data-s="outreach"] .navicon')?.outerHTML||""}<span>Search</span></button>
-   <button type="button" class="cmd-item" data-act="closeAndTheme" data-ev="click" data-args='["more-sheet"]'><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span>Switch theme</span></button>`);
-})();
-document.getElementById("more-open").addEventListener("click",()=>{paintMoreCounts();
-  document.querySelectorAll("#more-list [data-more]").forEach(b=>{b.hidden=!document.getElementById("s-"+b.dataset.more);});
+/* The sheet is read from the side bar: the same pages, order and groups, without the pages that have their own tab.
+   A group gets a heading when the side bar names it: text in .navgroup, or data-title on .navsep. */
+let moreBuilt="";
+function buildMore(){
+  const names=new Map(MORE_SECTIONS),groups=[{title:"",rows:[]}];
+  document.querySelectorAll("#nav :is(button[data-s],.navsep,.navgroup)").forEach(el=>{
+    if(!el.matches("button")){const title=(el.dataset.title||el.textContent).trim();
+      if(groups.at(-1).rows.length)groups.push({title,rows:[]});else if(title)groups.at(-1).title=title;return;}
+    const s=el.dataset.s;
+    if(!el.hidden&&document.getElementById("s-"+s)&&!document.querySelector('#bottomnav button[data-s="'+s+'"]'))groups.at(-1).rows.push([s,names.get(s)||pageLabel(s)]);});
+  const html=groups.filter(g=>g.rows.length).map(g=>`<div class="more-group" role="group"${g.title?` aria-label="${esc(g.title)}"`:""}>${g.title?`<p>${esc(g.title)}</p>`:""}<div class="more-rows">${g.rows.map(moreRow).join("")}</div></div>`).join("");
+  if(html!==moreBuilt)document.getElementById("more-list").innerHTML=moreBuilt=html;
+}
+buildMore();addEventListener("load",()=>{buildMore();syncBottom(currentSection);});
+document.getElementById("more-open").addEventListener("click",()=>{buildMore();syncBottom(currentSection);
   moreSheet.showModal();const l=document.getElementById("more-list");if(l)l.scrollTop=0;moreSheet.scrollTop=0;});
 moreSheet.addEventListener("click",e=>{if(e.target===moreSheet)moreSheet.close();});
+/* A tap does not focus a button in Safari, so the way back is set here */
+moreSheet.addEventListener("close",()=>{if(document.activeElement===document.body)document.getElementById("more-open").focus({preventScroll:true});});
+
+/* Phones: the top bar leaves while the page scrolls down and is back on the first move up. */
+(()=>{
+  const root=document.documentElement,bar=document.querySelector(".topbar"),side=document.querySelector("body>aside"),small=matchMedia("(max-width:899px)");
+  let last=window.scrollY||0,run=0,away=false;
+  const show=v=>{if(v===away)return;away=v;root.classList.toggle("bar-away",v);};
+  const busy=()=>document.querySelector("#notif-panel:not([hidden]),#profile-pop:not([hidden]),#ws-menu:not([hidden])")||bar.contains(document.activeElement)&&document.activeElement.matches(":focus-visible");
+  addEventListener("scroll",()=>{
+    const y=Math.max(0,Math.min(scrollY,root.scrollHeight-innerHeight)),d=y-last;last=y;
+    root.classList.toggle("bar-line",y>4);
+    if(!small.matches||y<64)return show(false);
+    if(!d||Math.abs(d)>innerHeight)return; /* a jump to another place is not a scroll by hand */
+    run=(d>0)===(run>0)?run+d:d;
+    if(run<-8)show(false);else if(run>24&&side.offsetHeight<120&&!busy())show(true);
+  },{passive:true});
+  bar.addEventListener("focusin",()=>show(false));side.addEventListener("focusin",()=>show(false));
+})();
+
+/* Phones: a dialog is a sheet at the bottom edge. Pull it down to close it; Back closes it too. */
+(()=>{
+  const phone=matchMedia("(max-width:760px)");let s=null;
+  /* On the first page there is no earlier entry, so Back would leave the app instead of closing the sheet */
+  new MutationObserver(list=>{if(pageReady&&pageIndex===0&&innerWidth<900&&list.some(r=>r.target.matches("dialog[open]")))
+    history.pushState({page:currentSection,i:++pageIndex,y:Math.round(scrollY)},"",location.href);}).observe(document.body,{attributes:true,attributeFilter:["open"],subtree:true});
+  const free=e=>{ /* nothing between the finger and the sheet can still scroll up, or sideways */
+    for(let n=e.target;n;n=n.parentElement){
+      if(n.scrollTop>0&&n!==document.documentElement)return false;
+      if(n.scrollWidth>n.clientWidth+4&&/auto|scroll/.test(getComputedStyle(n).overflowX)&&!n.matches("dialog"))return false;
+      if(n.matches("dialog"))return true;}
+    return false;};
+  addEventListener("touchstart",e=>{
+    s=null;const d=e.target.closest?.("dialog[open]");
+    if(!d||!phone.matches||e.touches.length>1||e.target===d||e.target.closest('input,textarea,select,canvas,video,[contenteditable=true],.draghandle,[draggable="true"]')||!free(e))return;
+    s={d,x:e.touches[0].clientX,y:e.touches[0].clientY,at:e.timeStamp,by:0,on:false};
+  },{passive:true});
+  addEventListener("touchmove",e=>{
+    if(!s)return;const t=e.touches[0],by=t.clientY-s.y,x=Math.abs(t.clientX-s.x);
+    if(!s.on){if(by<-4||x>10&&x>by){s=null;return;}if(by<8)return;s.on=true;s.y=t.clientY;s.d.classList.add("is-pulled");return;}
+    s.by=Math.max(0,by);if(e.cancelable)e.preventDefault();s.d.style.setProperty("--pull",s.by+"px");
+  },{passive:false});
+  const drop=e=>{
+    if(!s)return;const {d,by,on,at}=s;s=null;if(!on)return;
+    const shut=e.type==="touchend"&&(by>110||by>36&&by/(e.timeStamp-at)>.5);
+    d.classList.remove("is-pulled");
+    if(shut&&d.dispatchEvent(new Event("cancel",{cancelable:true}))&&d.open)d.close(); /* a dialog with unsaved text asks first */
+    if(d.open)d.style.setProperty("--pull","0px");
+  };
+  addEventListener("touchend",drop);addEventListener("touchcancel",drop);
+  document.addEventListener("close",e=>setTimeout(()=>e.target.style?.removeProperty("--pull"),260),true); /* it leaves from where the finger left it */
+})();
 syncBottom((location.hash||"#dashboard").slice(1).split("/")[0]||"dashboard");
 
 // Command palette Ctrl+K
@@ -9465,7 +9527,7 @@ window.addEventListener("storage",e=>{
 });
 (function(){
   const btn=document.getElementById("profile-btn"),pop=document.getElementById("profile-pop");if(!btn||!pop)return;
-  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Server login</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
+  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Server login</span></button><button type="button" role="menuitem" class="pp-theme" data-pgo="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span>${esc(themeBtn.title)}</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
   const initials=n=>(n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"Me").toUpperCase();
   function paint(){const name=store.get("sm-profile-name","")||"";
     document.getElementById("pp-name").textContent=name||"Add your name";
@@ -9477,7 +9539,7 @@ window.addEventListener("storage",e=>{
   pop.addEventListener("click",e=>e.stopPropagation());
   document.addEventListener("click",()=>toggle(false));
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!pop.hidden){toggle(false);btn.focus();}});
-  pop.addEventListener("click",async e=>{const b=e.target.closest("[data-pgo]");if(!b)return;const k=b.dataset.pgo;toggle(false);
+  pop.addEventListener("click",async e=>{const b=e.target.closest("[data-pgo]");if(!b)return;const k=b.dataset.pgo;toggle(false);if(k==="theme"){themeBtn.click();return;}
     if(k==="rename"){const v=await askPrompt("Your name, shown on your profile.",store.get("sm-profile-name","")||"");
       if(v===null||v===undefined)return;const t=String(v).trim().slice(0,60);store.set("sm-profile-name",t);paint();toast(t?"Name saved":"Name cleared");return;}
     if(k==="shortcuts"){shortcutsDlg.showModal();return;}
