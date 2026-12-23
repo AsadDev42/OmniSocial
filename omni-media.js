@@ -1262,7 +1262,7 @@
     const c = $("p-comment").value.trim(), plats = selectedPlatforms(), sel = id => $(id).selectedOptions[0]?.textContent || "";
     setText($("cx-comment-val"), c ? c.replace(/\s+/g, " ") : "A link or hashtags under the post"); $("cx-comment-val").classList.toggle("set", !!c);
     setText($("cx-comment-on"), plats.length ? "For " + names(plats) + "." + (allAuto() ? "" : " Where you post yourself, you also add this yourself.") : "");
-    const more = [$("p-type").value !== "post" ? sel("p-type") : "", $("p-recycle").value !== "0" ? sel("p-recycle") : "", $("p-workspace").value ? sel("p-workspace").replace(/ \([^)]*\)$/, "") : "", $("p-assignee").value ? sel("p-assignee") : ""].filter(Boolean).join(", ");
+    const more = [$("p-type").value !== "post" ? sel("p-type") : "", $("p-recycle").value !== "0" ? sel("p-recycle") + (validDate($("p-recycle-until").value) ? " until " + repeatDay($("p-recycle-until").value) : "") : "", $("p-workspace").value ? sel("p-workspace").replace(/ \([^)]*\)$/, "") : "", $("p-assignee").value ? sel("p-assignee") : ""].filter(Boolean).join(", ");
     setText($("cx-more-val"), more || "Post, once only, personal"); $("cx-more-val").classList.toggle("set", !!more);
     const ws = +$("p-workspace").value, who = $("p-assignee").value;
     setText($("p-assignee-hint"), ws ? (who && !serverAssignee(who, ws) ? "This person has no login in this team, so only you see it." : "Everyone in this team sees who has the post.") : window.OmniSync?.on?.() ? "" : "For your own posts this stays in this browser.");
@@ -1277,7 +1277,7 @@
   function paintWhen() {
     const w = when(); slot = w === "slot" ? nextFreeSlot() : null;
     page.querySelectorAll("[data-when]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.when === w)));
-    $("cx-when-f").hidden = w !== "date"; $("slot-hint").hidden = w !== "slot";
+    $("cx-when-f").hidden = w !== "date"; $("slot-hint").hidden = w !== "slot"; window.__renderSlotHint?.(); // the account may have times of its own
     setText($("cx-when-say"), w === "slot" ? (slot ? whenLine() : noSlotText() + ".") : w === "now" ? (allAuto() ? "Goes out as soon as it is saved." : "Saved first, then the text and files are ready for you to post.") : "");
     $("cx-when-say").hidden = !["slot", "now"].includes(w);
   }
@@ -1318,7 +1318,7 @@
   split.querySelector("summary").addEventListener("click", paintMenu); split.addEventListener("toggle", () => { if (split.open && !$("cx-menu").children.length) paintMenu(); });
   $("cx-menu").addEventListener("click", e => { const b = e.target.closest("[data-as]"); if (b) { split.open = false; addPost(b.dataset.as); } });
   $("cx-draft").addEventListener("click", () => addPost("draft"));
-  ["p-status", "p-workspace", "p-tz", "p-recycle", "p-assignee", "p-account"].forEach(id => $(id).addEventListener("change", () => renderPreview()));
+  ["p-status", "p-workspace", "p-tz", "p-recycle", "p-recycle-until", "p-assignee", "p-account"].forEach(id => $(id).addEventListener("change", () => renderPreview()));
   $("p-type").addEventListener("change", () => redraw(selectedPlatforms().filter(p => fieldOf(p, "as"))));
   $("p-comment").addEventListener("input", () => renderPreview());
 

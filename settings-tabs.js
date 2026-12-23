@@ -476,11 +476,35 @@
 
   /* ---------- queue times ---------- */
   $("h2", panels.queue).insertAdjacentHTML("afterend", `<p class="sub">Next free time in Write a post and in the calendar picks the first free time from here.</p>
+    <div id="st-qwho">${row("Times for", '<select id="st-qfor"></select>', "", "st-qfor", "account own queue times")}${toggle("st-qown", "Own times for this account", "Off means it uses the times of all accounts.")}</div>
     ${toggle("st-byday", "Different times on each weekday", "Leave a day empty if you do not post on it.")}<div id="st-days"></div>`);
-  const baseTimes = () => cleanSlots29(store.get("sm-queue-slots", null));
-  const queuePrefs = () => { const v = appPrefs().queue; return v && typeof v === "object" ? v : {}; };
+  /* The same editor serves all accounts together and one account. qFor: "" or the account whose own times are open. */
+  let qFor = "";
+  const allQueue = () => { const v = appPrefs().queue; return v && typeof v === "object" ? v : {}; };
+  const ownQueue = key => { const v = allQueue().accounts?.[key]; return v && typeof v === "object" && !Array.isArray(v) ? v : null; };
+  const queuePrefs = () => (qFor ? ownQueue(qFor) : allQueue()) || {};
+  const everyDay = () => cleanSlots29(store.get("sm-queue-slots", null));
+  const baseTimes = () => qFor && ownQueue(qFor) ? (Array.isArray(ownQueue(qFor).times) ? ownQueue(qFor).times.filter(validTime) : everyDay()) : everyDay();
   const dayTimes = d => { const own = queuePrefs().days?.[d]; return Array.isArray(own) ? own.filter(validTime) : baseTimes(); };
+  /* own: the new times of an account, null = it has none of its own any more */
+  function withOwn(key, own) {
+    const accounts = { ...allQueue().accounts }; if (own) accounts[key] = own; else delete accounts[key];
+    return { queue: { ...allQueue(), accounts: Object.keys(accounts).length ? accounts : undefined } };
+  }
+  const queuePatch = patch => qFor ? withOwn(qFor, { ...ownQueue(qFor), ...patch }) : { queue: { ...allQueue(), ...patch } };
+  function queueAccounts() {
+    const out = new Map();
+    for (const d of PLATFORM_DEFS) for (const h of accountsForPlatform(d.name)) if (knownAccount(d.name, h)) out.set(connKey(d.name, h), h + ", " + d.name);
+    for (const key of Object.keys(allQueue().accounts || {})) if (!out.has(key)) out.set(key, "@" + key.split("|").slice(1).join("|") + ", " + key.split("|")[0]); // no longer in Accounts, its times can still be removed
+    return out;
+  }
   function paintQueue() {
+    const list = queueAccounts(), pick = $("#st-qfor"); if (!list.has(qFor)) qFor = "";
+    pick.innerHTML = [["", "All accounts"], ...list].map(([k, name]) => `<option value="${esc(k)}">${esc(name)}${k && ownQueue(k) ? " (own times)" : ""}</option>`).join(""); pick.value = qFor;
+    $("#st-qwho").hidden = !list.size;
+    const own = !qFor || !!ownQueue(qFor), off = $("#st-qown").closest(".st-toggle");
+    off.hidden = !qFor; $("#st-qown").checked = !!qFor && own;
+    $("#st-byday").closest(".st-toggle").hidden = !own; $("#st-days").hidden = !own;
     const by = !!queuePrefs().byDay, order = weekOrder([1, 2, 3, 4, 5, 6, 0]);
     $("#st-byday").checked = by;
     const group = (key, title, times) => `<div class="st-day" data-day="${key}"><b>${title}</b><div class="st-times">${times.map((t, i) => `<span class="st-time"><input type="time" value="${esc(t)}" aria-label="${title}, time ${i + 1}"><button type="button" class="plain" data-time-del aria-label="Remove ${esc(clockText(t))}, ${title}">&times;</button></span>`).join("")
@@ -491,13 +515,23 @@
   PAINT.queue = paintQueue; AFTER.queue = paintQueue;
   const readDay = box => [...new Set($$("input", box).map(i => i.value).filter(validTime))].sort();
   function saveDay(key, times, words) {
-    const ok = key === "all" ? store.set("sm-queue-slots", times) : setPrefs({ queue: { ...queuePrefs(), days: { ...queuePrefs().days, [key]: times } } });
+    const ok = key === "all" ? qFor ? setPrefs(queuePatch({ times })) : store.set("sm-queue-slots", times) : setPrefs(queuePatch({ days: { ...queuePrefs().days, [key]: times } }));
     return saved(ok, words);
   }
+  /* Undo goes to the account the change was made for, also when another one is open by now. */
+  const undoDay = (key, times) => { const who = qFor; return () => { const open = qFor; qFor = who; saveDay(key, times); qFor = open; paintQueue(); }; };
+  $("#st-qfor").addEventListener("change", e => { qFor = e.target.value; paintQueue(); });
+  /* Own times start as a copy of the times it used until now, so nothing moves until one is changed. */
+  $("#st-qown").addEventListener("change", e => {
+    const key = qFor, before = ownQueue(key), general = allQueue();
+    if (e.target.checked) save(withOwn(key, { times: everyDay(), byDay: !!general.byDay, ...(general.days ? { days: { ...general.days } } : {}) }));
+    else if (setPrefs(withOwn(key, null))) toast("This account uses the times of all accounts again", () => { setPrefs(withOwn(key, before)); paintQueue(); });
+    paintQueue();
+  });
   $("#st-byday").addEventListener("change", e => {
     const q = queuePrefs(), days = { ...q.days };
     if (e.target.checked) for (let d = 0; d < 7; d++) if (!Array.isArray(days[d])) days[d] = baseTimes();
-    save({ queue: { byDay: e.target.checked, days } }); paintQueue();
+    save(queuePatch({ byDay: e.target.checked, days })); paintQueue();
   });
   $("#st-days").addEventListener("change", e => {
     const box = e.target.closest(".st-day"); if (!box) return;
@@ -518,10 +552,10 @@
     } else if (e.target.closest("[data-time-del]")) {
       const gone = $("input", e.target.closest(".st-time")).value;
       if (key === "all" && times.length < 2) return toast("Keep at least one time. To skip some days, turn on different times on each weekday");
-      if (saveDay(key, times.filter(t => t !== gone))) { paintQueue(); toast(clockText(gone) + " removed", () => { saveDay(key, times); paintQueue(); }); }
+      if (saveDay(key, times.filter(t => t !== gone))) { paintQueue(); toast(clockText(gone) + " removed", undoDay(key, times)); }
     } else if (e.target.closest("[data-time-copy]")) {
-      const before = queuePrefs();
-      if (setPrefs({ queue: { byDay: true, days: Object.fromEntries(DAYS.map((_, d) => [d, times])) } })) { paintQueue(); toast(DAYS[key] + " copied to every day", () => { setPrefs({ queue: before }); paintQueue(); }); }
+      const before = appPrefs().queue;
+      if (setPrefs(queuePatch({ byDay: true, days: Object.fromEntries(DAYS.map((_, d) => [d, times])) }))) { paintQueue(); toast(DAYS[key] + " copied to every day", () => { setPrefs({ queue: before }); paintQueue(); }); }
     }
   });
 

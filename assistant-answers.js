@@ -132,7 +132,7 @@
     const zone = p.timezone || store.get("sm-tz", "Asia/Karachi"), first = todayInTz(zone), start = validDate(from) && from > first ? from : first;
     for (let d = 0; d <= 14; d++) {
       const date = addDaysISO(start, d);
-      for (const time of slotsFor(date)) {
+      for (const time of slotsFor(date, p)) {
         if (taken.includes(date + time) || postDueMs({ date, time, timezone: zone }) <= Date.now() + 3e5) continue;
         if (!posts.some(x => x.id !== p.id && x.date === date && x.time === time && x.platform === p.platform && (x.account || "") === (p.account || ""))) return { date, time };
       }
