@@ -1,6 +1,6 @@
 // Funnel map: where people come from, the steps they see, and where each lead ends up.
 // Reads this browser's own data to list people and links. Nobody is added to a funnel until the owner
-// picks them. Visits are only what the owner typed in, and follow-ups are reminders: nothing is sent from here.
+// picks them. Visits come from the owner's server, or are numbers the owner typed in. Follow-ups are reminders: nothing is sent from here.
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -186,7 +186,7 @@
   /* ---- Time ---- */
   const dayStart = t => new Date(t).setHours(0, 0, 0, 0);
   const daysTo = t => Math.round((dayStart(t) - dayStart(Date.now())) / DAY);
-  const shortDate = t => new Date(t).toLocaleDateString("en", { day: "numeric", month: "short" });
+  const shortDate = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const dueWord = t => { const n = daysTo(t); return n === 0 ? "today" : n === 1 ? "tomorrow" : n === -1 ? "yesterday" : n < 0 ? -n + " days ago" : "on " + shortDate(t); };
   const parseDay = v => Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v + "T12:00" : v || "") || 0;
   const newest = (c, test) => Math.max(0, ...(c.timeline || []).filter(t => test(norm(t?.text))).map(t => Date.parse(t.at || "") || 0));
@@ -237,7 +237,7 @@
   const isMine = x => !!x && typeof x === "object" && String(x.id || "").startsWith("ff_") && x.funnelId;
   const waTools = () => localStorage.getItem(WA) ? obj(WA) : obj("wt-wa-tools-v1");
   const reminders = () => { const list = waTools().scheduled; return (Array.isArray(list) ? list : []).filter(isMine); };
-  let flowApi = null, typed = {}; // typed: a web address that is not saved yet, with its project
+  let flowApi = null;
   function syncReminders() {
     const crm = window.OmniContacts;
     if (!crm?.funnelContacts) return;
@@ -282,88 +282,117 @@
     return [plural(list.length, "post"), posted && posted + " posted", clicks && plural(clicks, "click") + " noted"].filter(Boolean).join(", ");
   };
 
-  function sourceRow({ ico, label, text, acts }) {
-    return `<li class="ff-row"><span class="ff-row-ico">${icon(ico)}</span><div class="ff-row-main"><b>${escH(label)}</b><span>${escH(text)}</span></div><div class="ff-row-acts">${acts}</div></li>`;
-  }
+  const item = (attr, text, danger = false) => `<button type="button" class="plain${danger ? " danger-text" : ""}" ${attr}>${escH(text)}</button>`;
+  const menu = (label, items) => `<details class="site-menu ff-menu"><summary class="ghost v-quiet" aria-label="${escH(label)}">${icon("ellipsis")}</summary><div class="site-menu-list">${items}</div></details>`;
+  const quiet = (attr, text, label = "") => `<button type="button" class="ghost small v-quiet" ${attr}${label ? ` aria-label="${escH(label)}"` : ""}>${escH(text)}</button>`;
   const small = (attr, text, label = "") => `<button type="button" class="ghost small" ${attr}${label ? ` aria-label="${escH(label)}"` : ""}>${escH(text)}</button>`;
-  const quiet = (attr, text, label = "") => `<button type="button" class="plain" ${attr}${label ? ` aria-label="${escH(label)}"` : ""}>${escH(text)}</button>`;
 
-  function sourcesHtml(v) {
-    const { proj, people, waiting, data, kindWord } = v;
+  // Every place people can come from: whether it is in use, its number and what a click does.
+  function places(v) {
+    const { proj, people, waiting, data, known } = v;
     const count = id => people.filter(c => originOf(c) === id).length;
     // A lead from the tracked link of a campaign says "meta" or "google", with the tag of that campaign.
     const tags = new Set(data.ads.map(c => norm(c.tag)).filter(Boolean));
     const fromAd = c => norm(c.utmSource) === "ads" || (tags.has(norm(c.utmCampaign)) && !LINKS.some(l => l.id === norm(c.utmSource)));
-    const leads = id => people.filter(c => originOf(c) === "form" && (id === "ads" ? fromAd(c) : norm(c.utmSource) === id)).length;
-    const withLeads = (text, id) => [text, leads(id) && plural(leads(id), "form lead")].filter(Boolean).join(", ");
-    const other = count("other"), hasAds = !!$("s-campaigns"), group = (title, list) => `<h3 class="ff-group">${title}</h3><ul class="ff-list">${list.join("")}</ul>`;
+    const counted = id => known?.sources.find(s => norm(s.source) === id);
+    const leads = id => counted(id)?.leads || people.filter(c => originOf(c) === "form" && (id === "ads" ? fromAd(c) : norm(c.utmSource) === id)).length;
+    const facts = (id, other) => [counted(id)?.visits && plural(counted(id).visits, "visit"), leads(id) && plural(leads(id), "lead")].filter(Boolean).join(", ") || other;
     const shared = [
-      sourceRow({ ico: "square-pen", label: "Posts", text: withLeads(data.links.length ? postFacts(data.links) : "No post with your link yet", "post"),
-        acts: (data.links.length ? quiet('data-ff-posts="links"', "See", "See the posts with your link") : "") + small('data-ff-use="post"', "New post", "New post with the link to " + proj.name) }),
-      sourceRow({ ico: "message-circle", label: "Comment to DM", text: withLeads(data.dm.length ? postFacts(data.dm) : "Nobody can comment a word for the link yet", "comment-dm"),
-        acts: (data.dm.length ? quiet('data-ff-posts="dm"', "See", "See the posts with Comment to DM") : "") + small('data-ff-use="dm"', "New post", "New post with Comment to DM for " + proj.name) }),
-      sourceRow({ ico: "library-big", label: "Link in bio", text: withLeads(data.bio.length ? "In your bio links" : "Not in your bio links yet", "bio-link"),
-        acts: data.bio.length ? quiet("data-ff-bio", "Open", "Open your bio links") : small('data-ff-use="bio"', "Add", "Add " + proj.name + " to your bio links") }),
-      hasAds || data.ads.length ? sourceRow({ ico: "megaphone", label: "Ads", text: withLeads(data.ads.length
-        ? [plural(data.ads.length, "campaign"), total(data.ads, "clicks") && plural(total(data.ads, "clicks"), "click"), total(data.ads, "leads") && plural(total(data.ads, "leads"), "lead") + " noted"].filter(Boolean).join(", ") : "No campaign for this " + kindWord, "ads"),
-        acts: !hasAds ? "" : (data.ads.length ? quiet('data-ff-ads="open"', "Open", "Open Ads & Campaigns") : "") + small('data-ff-ads="new"', "New ad", "New ad: a campaign for " + proj.name) }) : ""
-    ];
-    const wrote = waiting.map(({ source, people: list }) => sourceRow({ ico: source.icon, label: source.label,
-      text: count(source.id) ? plural(count(source.id), "person", "people") + " in this " + kindWord : "Nobody added yet",
-      acts: list.length ? small(`data-ff-add="${source.id}"`, "Add " + (list.length > 99 ? "99+" : list.length), "Add " + (list.length > 99 ? "99+" : list.length) + ": review people from " + source.label)
-        : quiet(`data-ff-open="${source.section}"`, "Open", "Open " + source.label) }));
-    const saved = [
-      `<li class="ff-row"><span class="ff-row-ico">${icon("globe")}</span><div class="ff-row-main"><b>Lead form</b><span>${count("form") ? plural(count("form"), "lead") + " saved" : "No leads imported yet"}</span></div>
-        <div class="ff-row-acts"><button type="button" class="ghost small" id="ff-import">Import leads</button></div><input type="file" id="ff-import-file" accept=".csv,text/csv" hidden aria-label="CSV file from your form service"></li>`,
-      sourceRow({ ico: "user-check", label: "Added by hand", text: other ? plural(other, "person", "people") + " in this " + kindWord : "For people you meet or call", acts: small('data-ff-new-person=""', "Add", "Add a person by hand") })
-    ];
-    return group("Links you share", shared) + group("People who wrote to you", wrote) + group("Leads you saved", saved);
+      { id: "post", ico: "square-pen", label: "Posts", used: data.links.length, num: facts("post", plural(data.links.length, "post")), say: postFacts(data.links), see: 'data-ff-posts="links"', start: 'data-ff-use="post"', word: "Write a post" },
+      { id: "comment-dm", ico: "message-circle", label: "Comment to DM", used: data.dm.length, num: facts("comment-dm", plural(data.dm.length, "post")), say: postFacts(data.dm), see: 'data-ff-posts="dm"', start: 'data-ff-use="dm"', word: "Write a post" },
+      { id: "bio-link", ico: "library-big", label: "Link in bio", used: data.bio.length, num: facts("bio-link", "In your links"), say: "In your bio links", see: "data-ff-bio", start: 'data-ff-use="bio"', word: "Add the link" },
+      { id: "ads", ico: "megaphone", label: "Ads", used: data.ads.length, num: facts("ads", plural(data.ads.length, "campaign")), say: plural(data.ads.length, "campaign"), see: 'data-ff-ads="open"' }
+    ].filter(p => p.id !== "ads" || (p.used && $("s-campaigns")));
+    const wrote = waiting.map(({ source, people: list }) => {
+      const n = count(source.id);
+      return { id: source.id, ico: source.icon, label: source.label, used: n || list.length, num: n ? plural(n, "person", "people") : "", say: plural(n, "person", "people") + " added", see: `data-ff-open="${source.section}"`,
+        add: list.length ? quiet(`data-ff-add="${source.id}"`, "Add " + (list.length > 99 ? "99+ people" : plural(list.length, "person", "people")), "Choose people from " + source.label + ", " + list.length + " not in any funnel yet") : "", start: `data-ff-open="${source.section}"`, word: "Open" };
+    });
+    const form = count("form"), hand = count("other"), own = proj.host?.online;
+    return [...shared, ...wrote,
+      { id: "form", ico: "globe", label: "Lead form", used: form, num: plural(form, "lead"), say: plural(form, "lead") + " in Contacts", see: 'data-ff-stage=""', add: own ? "" : quiet('id="ff-import" data-ff-import', "Import", "Import leads from a CSV file"), start: "data-ff-import", word: "Import leads" },
+      { id: "hand", ico: "user-check", label: "Added by hand", used: hand, num: plural(hand, "person", "people"), say: plural(hand, "person", "people"), see: 'data-ff-stage=""' }
+    ].filter(p => p.used || p.start);
+  }
+
+  function sourcesHtml(v) {
+    const { list } = v, on = list.filter(p => p.used), off = list.filter(p => !p.used), ico = p => `<span class="ff-row-ico">${icon(p.ico)}</span>`;
+    return `<h2 id="ff-in-title" tabindex="-1">People come in</h2>
+      ${on.length ? `<ul class="ff-list">${on.map(p => `<li class="ff-row"><button type="button" class="ff-row-open" ${p.see} aria-label="${escH(p.label + ", " + p.say)}">${ico(p)}<b>${escH(p.label)}</b><span class="ff-row-num">${escH(p.num)}</span></button>${p.add || ""}</li>`).join("")}</ul>` : '<p class="ff-none">No post, chat or form brings people here yet.</p>'}
+      ${off.length ? `<details class="ff-fold" id="ff-more-sources"${v.sourcesOpen ? " open" : ""}><summary>Add a source</summary><ul class="ff-list">${off.map(p => `<li class="ff-row"><span class="ff-row-open">${ico(p)}<b>${escH(p.label)}</b></span>${quiet(p.start, p.word, p.word + ", " + p.label)}</li>`).join("")}</ul></details>` : ""}`;
   }
 
   /* ---- Steps ---- */
   const formLeads = (v, page) => v.people.filter(c => originOf(c) === "form" && norm(String(c.source || "").split("›")[1]) === norm(page.title)).length;
   const visitsOf = (v, page) => Number(v.plan.visits[page.id]) > 0 ? Number(v.plan.visits[page.id]) : 0;
+  // The owner's server counts its own pages. Without it, visits are the numbers someone typed in.
+  const countOf = (v, page) => v.known ? { visits: v.known.visits(page.id), leads: v.known.leads(page.id) } : { visits: visitsOf(v, page), leads: formLeads(v, page) };
   const share = (part, whole) => whole && part <= whole ? Math.round(part / whole * 100) + "%" : "";
 
   // A step that talks about WhatsApp but has no number yet.
   const wantsChat = page => /^url:\s*$/.test(page?.next || "") && /whatsapp/i.test([page.title, ...(page.blocks || []).map(b => b?.cta)].join(" "));
 
-  function stepCard(v, page, i, api) {
-    const { proj } = v, funnel = proj.kind === "funnel", bio = proj.kind === "bio", next = api.nextStep(proj, page), title = page.title || "Untitled";
-    const code = page.mode === "code", blocks = code ? [] : api.blocks(proj, page);
-    const form = blocks.find(b => b.type === "form"), dest = form && api.formDestination(form.formAction);
-    const variantB = funnel && Array.isArray(page.ab?.variantB), ordered = proj.pages[i + 1];
-    const facts = [
-      code ? '<span class="mod-badge">Custom code</span>'
-        : form ? `<span class="mod-badge ${dest.kind === "disabled" ? "warn" : "ok"}">${dest.kind === "disabled" ? "Form not connected" : dest.kind === "email" ? "Form opens an email" : "Form connected"}</span>` : "",
-      variantB ? `<span class="mod-badge">Variant ${page.ab.active === "B" ? "B" : "A"} in use</span>` : ""
-    ].join("");
-    const visits = visitsOf(v, page), leads = formLeads(v, page), after = ordered && visitsOf(v, ordered);
-    const numbers = [visits && plural(visits, "visit"), leads && plural(leads, "lead") + " from this form" + (share(leads, visits) ? " (" + share(leads, visits) + ")" : "")].filter(Boolean).join(", ");
-    const broken = v.checks.find(c => c.id === "links")?.problems.some(p => p.page === page.id);
-    const leadsTo = !funnel ? "" : !next ? (broken ? "Button goes nowhere" : "Ends here") : next.missing ? "Leads to a removed step" : next.page ? "Opens " + (next.page.title || "Untitled") : /^https:\/\/wa\.me\//.test(next.url) ? "Opens WhatsApp" : api.safeUrl(next.url) ? "Opens " + (api.safeUrl(next.url).replace(/^https?:\/\//, "").split(/[/?#]/)[0]) : (wantsChat(page) ? "Needs your WhatsApp number" : "Needs a web address");
-    const going = visits && after && next?.page === ordered ? share(after, visits) : "";
-    return `<li class="ff-step" data-ff-step="${escH(page.id)}">
-      <div class="ff-step-top">${bio || proj.pages.length < 2 ? "" : `<button type="button" class="ff-grip" data-ff-grip="${escH(page.id)}" aria-label="Move ${escH(title)}, ${i + 1} of ${proj.pages.length}. Drag, or press the up and down arrow keys."></button>`}
-        <span class="ff-num" aria-hidden="true">${i + 1}</span>
-        <div class="ff-step-name"><b>${escH(title)}</b><span>/${escH(page.slug || "")}</span></div>
-        <button type="button" class="ghost small" data-ff-go="edit" data-page="${escH(page.id)}" data-focus="#se-page-title" aria-label="Edit ${escH(title)}">Edit</button></div>
-      ${facts ? `<div class="ff-facts">${facts}</div>` : ""}
-      ${numbers ? `<p class="ff-numbers">${escH(numbers)}</p>` : ""}
-      ${bio ? "" : `<div class="ff-step-acts">${funnel ? quiet(`data-ff-step-set="${escH(page.id)}" data-field="next"${broken ? ' data-warn=""' : ""}`, leadsTo, title + ": " + leadsTo + ". Change where it leads.") : ""}
-        <span>${quiet(`data-ff-step-set="${escH(page.id)}" data-field="title"`, "Rename", "Rename " + title)}${proj.pages.length > 1 ? quiet(`data-ff-step-del="${escH(page.id)}"`, "Remove", "Remove " + title) : ""}</span></div>`}
-      ${funnel && i && !proj.pages.some(p => p !== page && api.nextStep(proj, p)?.page === page) ? '<p class="ff-going">No step leads here. People need the link to this page.</p>' : ""}
-      ${going ? `<p class="ff-going">${escH(going + " of visitors went on to " + (ordered.title || "the next step"))}</p>` : ""}
-    </li>`;
+  function stepParts(v, page, i, api) {
+    const { proj, steps } = v, funnel = proj.kind === "funnel", next = api.nextStep(proj, page), title = page.title || "Untitled", id = escH(page.id);
+    const code = page.mode === "code", form = !code && api.blocks(proj, page).find(b => b.type === "form" && !b.hidden), dest = form && api.formDestination(form.formAction);
+    const ordered = steps[i + 1], now = countOf(v, page), after = ordered && countOf(v, ordered).visits;
+    const broken = v.checks.find(c => c.id === "links")?.problems.some(p => p.page === page.id), fix = (words, attr) => `<button type="button" class="plain ff-fix" ${attr}><span class="v-status late">${escH(words)}</span></button>`;
+    const where = `data-ff-step-set="${id}" data-field="next"`, host = next?.url ? api.safeUrl(next.url) : "";
+    const lost = funnel && i > 0 && !steps.some(p => p !== page && api.nextStep(proj, p)?.page === page);
+    const state = dest?.kind === "disabled" ? fix("Form not connected", `data-ff-go="edit" data-page="${id}" data-focus="[data-dest]"`)
+      : next?.missing ? fix("Leads to a removed step", where)
+      : next && !next.page && !host ? fix(wantsChat(page) ? "Needs your WhatsApp number" : "Needs a web address", where)
+      : broken ? fix("Button goes nowhere", where)
+      : lost ? '<span class="v-status draft">No step leads here</span>'
+      : now.visits || now.leads ? `<span class="v-meta">${escH([now.visits && plural(now.visits, "visit"), now.leads && plural(now.leads, "lead")].filter(Boolean).join(", "))}</span>`
+      : code ? '<span class="v-meta">Your own code</span>' : form ? '<span class="v-meta">Form connected</span>' : "";
+    const goes = !funnel || !next || next.missing ? (funnel && !next && ordered && !broken ? "Ends here" : "") : next.page ? (next.page === ordered ? "" : "Opens " + (next.page.title || "Untitled")) : /^https:\/\/wa\.me\//.test(host) ? "Opens WhatsApp" : host ? "Opens " + host.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : "";
+    const linked = !funnel || next?.page === ordered, two = Array.isArray(page.ab?.variantB) ? (page.ab.split ? "Two versions run" : page.ab.active === "B" ? "Version B in use" : "") : "";
+    const pic = `<button type="button" class="ff-page" data-ff-go="edit" data-page="${id}" aria-label="Edit ${escH(title)}">${api.thumb(proj, page)}</button>
+      ${steps.length > 1 ? `<button type="button" class="ff-grip" data-ff-grip="${id}" aria-label="Move ${escH(title)}, ${i + 1} of ${steps.length}. Drag, or press the arrow keys." title="Drag to move"></button>` : ""}`;
+    const text = `<div class="ff-step-head"><b class="ff-step-name">${escH(title)}</b>${proj.kind === "bio" ? "" : menu("More for " + title,
+        item(`data-ff-go="edit" data-page="${id}"`, "Edit the page") + item(`data-ff-step-set="${id}" data-field="title"`, "Rename") + (funnel ? item(where, "Where it leads") : "") + item(`data-ff-step-copy="${id}"`, "Duplicate")
+        + (i ? item(`data-ff-step-move="${id}" data-to="${i - 1}"`, "Move earlier") : "") + (ordered ? item(`data-ff-step-move="${id}" data-to="${i + 1}"`, "Move later") : "") + (steps.length > 1 ? item(`data-ff-step-del="${id}"`, "Remove", true) : ""))}</div>
+      ${state}${goes ? `<span class="v-meta">${escH(goes)}</span>` : ""}${two ? `<span class="v-meta">${two}</span>` : ""}
+      ${ordered ? `<div class="ff-gap${linked ? "" : " is-cut"}"><small>${linked && funnel ? share(after, now.visits) : ""}</small>${proj.kind === "bio" ? "" : `<button type="button" class="ff-plus" data-ff-add-after="${id}" aria-label="Add a ${funnel ? "step" : "page"} after ${escH(title)}" title="Add here"></button>`}</div>` : ""}`;
+    return { pic, text };
   }
 
-  function stepsHtml(v, api) {
-    const { proj, plan } = v, funnel = proj.kind === "funnel", known = proj.pages.some(p => visitsOf(v, p));
-    return `<ol class="ff-steps${funnel ? " is-linked" : ""}" id="ff-steps">${proj.pages.map((page, i) => stepCard(v, page, i, api)).join("")}</ol>
-      ${proj.kind === "bio" ? "" : `<button type="button" class="ghost small ff-add-step" id="ff-add-step">+ Add ${funnel ? "step" : "page"}</button>`}
-      <div class="ff-visits"><p class="hintline">${known ? "Visits are the numbers you typed in" + (plan.visitsAt ? " on " + escH(shortDate(plan.visitsAt)) : "") + ". Leads come from Contacts."
-        : "To see where people leave, add the visits of each " + (funnel ? "step" : "page") + ". Your website host counts them, this app does not."}</p>
-        ${quiet("data-ff-visits", known ? "Update visits" : "Add visits")}</div>`;
+  // The pictures are small live pages, so a step is only drawn again when it really changed.
+  const drawn = new WeakMap();
+  function fill(box, html) {
+    if (!box || drawn.get(box) === html) return false;
+    box.innerHTML = html;
+    drawn.set(box, html);
+    return true;
+  }
+  function paintSteps(host, v, api) {
+    const { proj, steps, list, live } = v, funnel = proj.kind === "funnel", bio = proj.kind === "bio", on = list.filter(p => p.used), box = part(host, "steps"), word = funnel ? "step" : "page";
+    if (!box.querySelector("#ff-steps")) box.innerHTML = `<h2 class="sr-only" id="ff-steps-title">The way through</h2><div class="ff-line-row"><button type="button" class="ff-end ff-from" data-ff-focus="ff-in-title"></button><ol class="ff-steps" id="ff-steps"></ol><button type="button" class="ff-add-step" id="ff-add-step"></button><button type="button" class="ff-end ff-to" data-ff-focus="ff-board-title"></button></div><div class="ff-line-foot"></div>`;
+    const from = box.querySelector(".ff-from"), to = box.querySelector(".ff-to"), add = $("ff-add-step"), ol = $("ff-steps"), old = new Map([...ol.children].map(li => [li.dataset.ffStep, li]));
+    from.hidden = !on.length;
+    fill(from, `<span class="ff-end-pics">${on.slice(0, 4).map(p => icon(p.ico)).join("")}</span><b>${plural(on.length, "source")}</b>`);
+    from.setAttribute("aria-label", "People come from " + plural(on.length, "place") + ". Show them");
+    steps.forEach((page, i) => {
+      const li = old.get(page.id) || Object.assign(document.createElement("li"), { className: "ff-step", innerHTML: '<div class="ff-step-pic"></div><div class="ff-step-text"></div>' });
+      li.dataset.ffStep = page.id;
+      const { pic, text } = stepParts(v, page, i, api);
+      fill(li.children[0], pic);
+      fill(li.children[1], text);
+      if (ol.children[i] !== li) ol.insertBefore(li, ol.children[i] || null);
+    });
+    while (ol.children.length > steps.length) ol.lastChild.remove();
+    ol.classList.toggle("is-linked", funnel);
+    add.hidden = bio;
+    fill(add, `<i aria-hidden="true"></i><span>Add a ${word}</span>`);
+    to.hidden = !live.length;
+    fill(to, `<span class="ff-end-pics">${live.slice(0, 3).map(c => faceChip(c.name, "", "s")).join("")}</span><b>${plural(live.length, "person", "people")}</b>`);
+    to.setAttribute("aria-label", plural(live.length, "person", "people") + " in this " + v.kindWord + ". Show them");
+    const legal = proj.pages.filter(api.isLegal), typedIn = !v.known && steps.some(p => visitsOf(v, p)), foot = [];
+    if (legal.length) foot.push(`<span>On every page:</span>${legal.map(p => quiet(`data-ff-go="edit" data-page="${escH(p.id)}"`, p.title || "Untitled", "Edit " + (p.title || "Untitled"))).join("")}`);
+    if (v.known?.counted) foot.push("<span>Counted by your server, last 30 days</span>");
+    else if (v.link) foot.push(`${typedIn ? `<span>Visits you typed in${v.plan.visitsAt ? " on " + escH(shortDate(v.plan.visitsAt)) : ""}</span>` : ""}${quiet("data-ff-visits", typedIn ? "Update" : "Add visit numbers", "Type in the visits your web host counted")}`);
+    fill(box.querySelector(".ff-line-foot"), foot.map(x => `<p>${x}</p>`).join(""));
   }
 
   /* ---- Next thing to do ---- */
@@ -391,10 +420,11 @@
     const urgent = ["forms", "links", "sample"].map(id => checks.find(c => c.id === id)?.problems[0]).find(p => p && !((chat || proj.kind === "bio") && /^No lead form yet/.test(p.text)));
     if (urgent && wantsChat(proj.pages.find(p => p.id === urgent.page)) && /^(?:#se-next|\[data-blk-to)/.test(urgent.focus || "")) return { title: "Add your WhatsApp number.", text: "The button in “" + (proj.pages.find(p => p.id === urgent.page).title || "Untitled") + "” opens a chat with you after that.", button: "Add number", attr: `data-ff-step-set="${escH(urgent.page)}" data-field="next"` };
     if (urgent && /^#se-next/.test(urgent.focus || "")) return { title: urgent.text + ".", text: "Fix this first, or people stop there.", button: urgent.fix, attr: `data-ff-step-set="${escH(urgent.page)}" data-field="next"` };
-    if (urgent) return { title: urgent.text + ".", text: funnel ? "Fix this first, or the funnel can’t bring in leads." : "Fix this before the page goes online.", button: urgent.fix, attr: `data-ff-go="edit" data-page="${escH(urgent.page || "")}" data-focus="${escH(urgent.focus || "")}"` };
+    if (urgent) return { title: urgent.text + ".", text: funnel ? "Fix this first, or the funnel can’t bring in leads." : "Fix this before the page goes online.", button: urgent.fix, attr: `data-ff-go="${escH(urgent.view || "edit")}" data-page="${escH(urgent.page || "")}" data-focus="${escH(urgent.focus || "")}"` };
     const words = openWords(proj, api);
     if (words) return { title: "Fill in the words in [brackets].", text: "Start with " + (words.page.title || "the first page") + ". The preview shows the page as you type.", button: "Edit text", attr: `data-ff-go="edit" data-page="${escH(words.page.id)}" data-focus="${escH(`[data-blk-idx="${words.i}"][data-blk-field="${words.field}"]`)}"` };
-    if (!api.safeUrl(proj.domain)) return { title: "Put it online, then add its web address.", text: "Download the files, upload them to your host, and come back with the address to get share links.", button: "Open Publish", attr: 'data-ff-go="publish"' };
+    if (!api.safeUrl(proj.domain)) return { title: "Ready to go online.", text: "Choose where it goes. After that every post, chat and ad gets its own link.", button: "Publish", attr: 'data-ff-go="publish"' };
+    if (api.changed(proj)) return { title: "Your last changes are not online yet.", text: "People still see the version you published before.", button: "Update the pages", attr: 'data-ff-go="publish"' };
     const connected = data.links.length || data.dm.length || data.bio.length || data.ads.length;
     if (!connected && !people.length) return funnel
       ? { title: "Nothing sends people here yet.", text: "Write a post where people comment a word and get the link in a message.", button: "New post with Comment to DM", attr: 'data-ff-use="dm"' }
@@ -417,134 +447,154 @@
     const days = -daysTo(stageSince(c)), wait = talk?.waiting ? Math.max(0, -daysTo(talk.at)) : -1, id = escH(c.id), from = originOf(c);
     const place = from === "form" ? "Lead form" : SOURCES.find(s => s.id === from)?.label || c.source || "Contacts";
     const value = c.dealValue === null || c.dealValue === undefined ? "" : usd(Number(c.dealValue));
-    return `<li class="ff-card" data-ff-card="${id}"><span class="ff-grip" data-ff-drag="${id}" aria-hidden="true"></span><div class="ff-card-main">
-      <div class="ff-card-top"><button type="button" class="plain ff-name" data-ff-person="${id}" aria-label="Open ${escH(c.name)} in Contacts">${escH(c.name)}</button>
-        <button type="button" class="plain ff-value" data-ff-value="${id}" aria-label="${value ? value + ". Change the value of " + escH(c.name) : "Add value for " + escH(c.name)}">${value || "Add value"}</button></div>
-      <p>${escH(place)}, ${days > 0 ? plural(days, "day") + " in " + stageLabel(c.stage) : "in " + stageLabel(c.stage) + " since today"}</p>
-      ${wait >= 0 ? `<p class="ff-wait"><span class="mod-badge ${wait > 1 ? "danger" : "warn"}">${wait ? "No answer for " + plural(wait, "day") : "Wrote today"}</span>${quiet(`data-ff-talk="${id}"`, "Answer", "Answer " + c.name)}</p>` : ""}
-      <div class="ff-card-acts">${next ? small(`data-ff-move="${id}" data-to="${next[0]}"`, "Move to " + next[1], "Move to " + next[1] + ": " + c.name) : ""}${back ? quiet(`data-ff-move="${id}" data-to="${back[0]}"`, "Back", "Back to " + back[1] + ": " + c.name) : ""}</div></div></li>`;
+    return `<li class="ff-card" data-ff-card="${id}">${faceChip(c.name, c.channel && c.channel !== "Website / Funnel" ? c.channel : "", "s")}<div class="ff-card-main">
+      <button type="button" class="ff-name" data-ff-person="${id}" aria-label="Open ${escH(c.name)} in Contacts">${escH(c.name)}</button>
+      <span class="v-meta">${escH(place)}, ${days > 0 ? plural(days, "day") : "today"}</span>
+      ${wait >= 0 ? `<button type="button" class="plain ff-fix" data-ff-talk="${id}" aria-label="${escH("Answer " + c.name)}"><span class="v-status ${wait > 1 ? "late" : "draft"}">${wait ? "Waits " + plural(wait, "day") : "Wrote today"}</span></button>` : ""}</div>
+      <span class="ff-value">${value}</span>${menu("More for " + c.name,
+        (next ? item(`data-ff-move="${id}" data-to="${next[0]}"`, "Move to " + next[1]) : "") + (back ? item(`data-ff-move="${id}" data-to="${back[0]}"`, "Back to " + back[1]) : "")
+        + item(`data-ff-talk="${id}"`, wait >= 0 ? "Answer" : "Write to them") + item(`data-ff-value="${id}"`, value ? "Change the value" : "Add a value") + item(`data-ff-person="${id}"`, "Open in Contacts"))}</li>`;
   }
 
   function boardHtml(v) {
-    const { live, plan, proj, waiting, talk } = v;
+    const { live, people, plan, proj, waiting, talk } = v, sum = list => list.reduce((n, c) => n + (Number(c.dealValue) || 0), 0);
     const by = id => live.filter(c => c.stage === id).sort((a, b) => (talk.map.get(b.id)?.waiting ? 1 : 0) - (talk.map.get(a.id)?.waiting ? 1 : 0) || stageSince(a) - stageSince(b));
     if (!STAGES.some(s => s[0] === phoneStage)) phoneStage = STAGES.find(s => by(s[0]).length)?.[0] || "lead";
-    const hasWaiting = waiting.find(w => w.people.length);
-    const body = !live.length ? `<div class="empty"><b>Nobody is in this ${v.kindWord} yet.</b> Add people who wrote to you, import the leads of your form, or add one person by hand.
-        <div class="emptyact">${hasWaiting ? small(`data-ff-add="${hasWaiting.source.id}"`, "Add from " + hasWaiting.source.label) : small("data-ff-import", "Import leads")}</div></div>`
+    const hasWaiting = waiting.find(w => w.people.length), won = sum(by("customer")), open = sum(live) - won, customers = by("customer").length, out = people.length - live.length;
+    const facts = [won && usd(won) + " won", open && usd(open) + " still open", customers && customers + " of " + live.length + " became " + (customers === 1 ? "a customer" : "customers"), out && plural(out, "person", "people") + " opted out"].filter(Boolean).join(", ");
+    const body = !live.length ? `<div class="empty"><b>Nobody is in this ${v.kindWord} yet.</b> Leads of your form come here, and you can add people who already wrote to you.
+        <div class="emptyact">${hasWaiting ? small(`data-ff-add="${hasWaiting.source.id}"`, "Add from " + hasWaiting.source.label) : small('data-ff-new-person=""', "Add a person")}</div></div>`
       : `<div class="ff-tabs" role="group" aria-label="Stage to show">${STAGES.map(([id, label]) => `<button type="button" data-ff-tab="${id}" data-ff-drop="${id}" aria-pressed="${id === phoneStage}"><span>${label}</span><b>${by(id).length}</b></button>`).join("")}</div>
         <div class="ff-board">${STAGES.map(([id, label]) => {
-        const list = by(id), open = openStages.has(proj.id + id), sum = list.reduce((n, c) => n + (Number(c.dealValue) || 0), 0), note = plan.stages[id];
-        const longest = id === "customer" ? 0 : Math.max(0, ...list.map(c => -daysTo(stageSince(c))));
+        const list = by(id), all = openStages.has(proj.id + id), worth = sum(list), note = plan.stages[id];
         return `<section class="ff-stagecol" data-ff-drop="${id}"${id === phoneStage ? " data-on" : ""} aria-label="${label}, ${plural(list.length, "person", "people")}">
-          <div class="ff-stage-head"><h3>${label} <span>${list.length}</span></h3><b>${sum ? usd(sum) : ""}</b></div>
-          <p class="hintline">${escH([note, longest > 1 && "Longest " + longest + " days"].filter(Boolean).join(". "))}</p>
-          ${list.length ? `<ul class="ff-cards">${(open ? list : list.slice(0, SHOWN)).map(c => personCard(v, c)).join("")}</ul>${list.length > SHOWN ? quiet(`data-ff-more="${id}" aria-expanded="${open}"`, open ? "Show fewer" : "Show all " + list.length) : ""}`
-            : `<p class="ff-none">${id === "customer" ? "The first customer shows up here." : "Nobody here now."}</p>`}</section>`;
+          <div class="ff-stage-head"><h3${note ? ` title="${escH(note)}"` : ""}>${label} <span>${list.length}</span></h3><span class="ff-worth">${worth ? usd(worth) : ""}</span></div>
+          ${list.length ? `<ul class="ff-cards">${(all ? list : list.slice(0, SHOWN)).map(c => personCard(v, c)).join("")}</ul>${list.length > SHOWN ? quiet(`data-ff-more="${id}" aria-expanded="${all}"`, all ? "Show fewer" : "Show all " + list.length) : ""}`
+            : `<p class="ff-none">${id === "customer" ? "No customer yet" : "Nobody here"}</p>`}</section>`;
       }).join("")}</div>`;
-    return `<section class="ff-people" aria-labelledby="ff-board-title"><div class="ff-sec-head"><div><h2 id="ff-board-title" tabindex="-1">People in this ${v.kindWord}</h2>
-      ${live.length ? '<p class="hintline">Drag a card to another stage, or use its button.</p>' : ""}</div>${small('data-ff-new-person=""', "Add a person")}</div>${body}</section>`;
+    return `<div class="ff-sec-head"><div><h2 id="ff-board-title" tabindex="-1">People</h2>${facts ? `<p class="v-meta">${escH(facts)}</p>` : ""}</div>
+      ${live.length ? quiet('data-ff-new-person=""', "Add a person") : ""}</div>${body}`;
   }
 
   /* ---- Follow-up section ---- */
   function followHtml(v) {
     const { plan, due, live, proj } = v, now = due.filter(f => f.at <= Date.now()), later = due.filter(f => f.at > Date.now()), link = v.link;
-    const row = f => `<li class="ff-due" data-ff-due="${escH(f.c.id)}"><div class="ff-due-main"><b>${escH(f.c.name)}</b> <span>${stageLabel(f.step.stage)}, day ${f.step.day}. Due ${dueWord(f.at)}.</span><p>${escH(fillText(f.step.text, f.c, link))}</p>${/\[[^\]\n]{2,}\]/.test(fillText(f.step.text, f.c, link)) ? `<p class="ff-open-words">Fill in the words in [brackets] first. ${link || !/\{link\}/i.test(f.step.text) ? quiet(`data-ff-msg="${escH(f.step.id)}"`, "Edit text", "Edit this message in the plan") : quiet('data-ff-focus="ff-domain"', "Add address", "Add the web address of this funnel")}</p>` : ""}</div>
-      <div class="ff-due-acts">${small(`data-ff-talk="${escH(f.c.id)}"`, "Open chat", "Open the chat with " + f.c.name + " and the text")}${small(`data-ff-text="${escH(f.c.id)}"`, "Copy text", "Copy the text for " + f.c.name)}${quiet(`data-ff-done="${escH(f.c.id)}"`, "Done", "Mark the follow-up for " + f.c.name + " as done")}</div></li>`;
-    const open = planOpen === null ? !live.length && plan.steps.length > 0 : planOpen;
-    const plans = `<details class="ff-plan" id="ff-plan"${open ? " open" : ""}><summary>${plan.steps.length ? "Message plan, " + plural(plan.steps.length, "message") : "Write your own message plan"}</summary>
-      <p class="hintline">Day 1 means one day after a person reaches the stage. {name} becomes their first name and {link} your share link.</p>
+    const gaps = f => /\[[^\]\n]{2,}\]/.test(fillText(f.step.text, f.c, link));
+    const row = f => `<li class="ff-due" data-ff-due="${escH(f.c.id)}">${faceChip(f.c.name, "", "s")}<div class="ff-due-main"><b>${escH(f.c.name)}</b> <span class="v-meta">${stageLabel(f.step.stage)}, due ${dueWord(f.at)}</span><p>${escH(fillText(f.step.text, f.c, link))}</p>
+        ${gaps(f) ? `<span class="v-status draft">${!link && /\{link\}/i.test(f.step.text) ? "Needs the address of this " + v.kindWord : "Fill in the words in [brackets]"}</span>` : ""}</div>
+      <div class="ff-due-acts">${small(`data-ff-talk="${escH(f.c.id)}"`, "Open chat", "Open the chat with " + f.c.name + " and the text")}${menu("More for " + f.c.name,
+        item(`data-ff-done="${escH(f.c.id)}"`, "Mark as done") + item(`data-ff-text="${escH(f.c.id)}"`, "Copy the text") + item(`data-ff-msg="${escH(f.step.id)}"`, "Change this message"))}</div></li>`;
+    const open = planOpen === null ? false : planOpen;
+    const plans = `<details class="ff-fold ff-plan" id="ff-plan"${open ? " open" : ""}><summary>${plan.steps.length ? "Message plan, " + plural(plan.steps.length, "message") : "Write your own messages"}</summary>
+      <p class="hintline">Day 1 is one day after a person reaches the stage. {name} becomes their first name, {link} your share link.</p>
       <div class="ff-plan-grid">${STAGES.map(([id, label]) => { const list = plan.steps.filter(s => s.stage === id); return `<section aria-label="${label} messages">
         <div class="ff-plan-head"><h3>${label}</h3>${quiet(`data-ff-meaning="${id}"`, plan.stages[id] ? String(plan.stages[id]).slice(0, 60) : "What does it mean?", (plan.stages[id] ? String(plan.stages[id]).slice(0, 60) : "What does it mean?") + " Describe the stage " + label)}</div>
-        ${list.length ? `<ul>${list.map(s => `<li><b>Day ${s.day}</b><p>${escH(s.text)}</p><div>${quiet(`data-ff-msg="${escH(s.id)}"`, "Edit", "Edit the day " + s.day + " message for " + label)}${quiet(`data-ff-msg-del="${escH(s.id)}"`, "Remove", "Remove the day " + s.day + " message for " + label)}</div></li>`).join("")}</ul>` : '<p class="ff-none">No message here.</p>'}
-        ${small(`data-ff-msg="" data-stage="${id}"`, "+ Add message", "Add message for " + label)}</section>`; }).join("")}</div></details>`;
-    const state = !plan.steps.length ? `<div class="empty"><b>No follow-up plan yet.</b> The starter plan has a first message and a reminder for each stage. You can change every word.<div class="emptyact">${small("data-ff-plan-start", "Use the starter plan")}</div></div>`
-      : !plan.on ? '<p class="ff-none">Reminders are off. Turn them on and the bell tells you who to write to.</p>'
+        ${list.length ? `<ul>${list.map(s => `<li><b>Day ${s.day}</b><p>${escH(s.text)}</p>${menu("More for day " + s.day + ", " + label, item(`data-ff-msg="${escH(s.id)}"`, "Edit") + item(`data-ff-msg-del="${escH(s.id)}"`, "Remove", true))}</li>`).join("")}</ul>` : '<p class="ff-none">No message</p>'}
+        ${quiet(`data-ff-msg="" data-stage="${id}"`, "Add a message", "Add message for " + label)}</section>`; }).join("")}</div></details>`;
+    const onOff = plan.steps.length ? `<label class="ff-switch"><input type="checkbox" role="switch" id="ff-plan-on"${plan.on ? " checked" : ""}><span>Remind me</span></label>` : "";
+    const state = !plan.steps.length ? `<p class="ff-none">A first message and a reminder for each stage. You read each one and send it yourself.</p>${small("data-ff-plan-start", "Use the starter plan")}`
+      : !plan.on ? '<p class="ff-none">Reminders are off.</p>'
       : now.length ? `<ul class="ff-dues">${now.slice(0, 10).map(row).join("")}</ul>${now.length > 10 ? `<p class="hintline">And ${now.length - 10} more. They show up as you finish these.</p>` : ""}`
-      : `<p class="ff-none">${live.length ? "Nothing is due now." : "Reminders start when the first person is in this " + v.kindWord + "."}</p>`;
-    return `<section class="ff-follow" aria-labelledby="ff-follow-title"><div class="ff-sec-head"><div><h2 id="ff-follow-title" tabindex="-1">Follow-up</h2>
-      <p class="hintline">Due messages show here and in the bell. You send them yourself.</p></div>
-      ${plan.steps.length ? `<label class="ff-switch"><input type="checkbox" role="switch" id="ff-plan-on"${plan.on ? " checked" : ""}><span>Reminders</span></label>` : ""}</div>
-      ${state}${plan.on && later.length ? `<p class="ff-later"><b>Coming up:</b> ${later.slice(0, 3).map(f => escH(f.c.name + " " + dueWord(f.at))).join(", ")}${later.length > 3 ? " and " + (later.length - 3) + " more" : ""}.</p>` : ""}${plans}</section>`;
+      : `<p class="ff-none">${live.length ? "Nothing is due now." : "Starts with the first person."}</p>`;
+    const inside = `${state}${plan.on && later.length ? `<p class="ff-later">Next: ${later.slice(0, 3).map(f => escH(f.c.name + " " + dueWord(f.at))).join(", ")}${later.length > 3 ? " and " + (later.length - 3) + " more" : ""}</p>` : ""}${plans}`;
+    // Nobody to write to yet: one quiet line that opens.
+    if (!live.length) return `<details class="ff-fold" id="ff-follow-fold"${v.followOpen ? " open" : ""}><summary id="ff-follow-title" tabindex="0">Follow-up</summary><div class="ff-fold-in">${onOff}${inside}</div></details>`;
+    return `<div class="ff-sec-head"><h2 id="ff-follow-title" tabindex="-1">Follow-up</h2>${onOff}</div>${inside}`;
+  }
+
+  /* ---- What to improve next: only from facts of these pages and numbers that are known ---- */
+  function better(v, api) {
+    const { proj, steps, known, people, live, plan } = v, out = [], first = steps[0], say = (title, why, word, attr) => out.push({ title, why, word, attr });
+    if (!first || proj.kind === "bio") return out;
+    const blocks = first.mode === "code" ? [] : api.blocks(proj, first), at = type => blocks.findIndex(b => b.type === type && !b.hidden), edit = (page, focus = "") => `data-ff-go="edit" data-page="${escH(page.id)}"${focus ? ` data-focus="${escH(focus)}"` : ""}`;
+    for (const page of steps) {
+      const result = page.ab?.split && api.verdict(proj, page);
+      if (result?.win) say(`Version ${result.win} of “${page.title}” brings more leads`, "The difference is large enough to trust.", "See the numbers", edit(page));
+    }
+    const now = countOf(v, first), formPage = steps.find(p => p.mode !== "code" && api.blocks(proj, p).some(b => b.type === "form" && !b.hidden)), form = formPage && api.blocks(proj, formPage).find(b => b.type === "form" && !b.hidden);
+    const asked = form ? (form.fields || []).filter(f => f.required && f.type !== "consent").length : 0;
+    if (formPage) {
+      const seen = countOf(v, formPage), rate = seen.visits ? seen.leads / seen.visits : 0;
+      if (seen.visits >= 100 && rate < .05) say(`${plural(seen.leads, "lead")} from ${plural(seen.visits, "visit")} on “${formPage.title}”`, asked > 3 ? `The form asks for ${asked} things. Try with fewer.` : "Try a second version with another first line.", "Edit the page", edit(formPage));
+      else if (asked > 4) say(`The form asks for ${asked} things`, "Ask only for what you need to answer. The rest can wait for the chat.", "Shorten it", edit(formPage));
+    }
+    for (const [i, page] of steps.entries()) {
+      const a = countOf(v, page).visits, b = steps[i + 1] && countOf(v, steps[i + 1]).visits;
+      if (a >= 100 && steps[i + 1] && b / a < .1 && page !== formPage) say(`Few people go on from “${page.title}”`, `${b.toLocaleString("en")} of ${a.toLocaleString("en")} opened the next step.`, "Edit the page", edit(page));
+    }
+    if (blocks.length) {
+      const hero = blocks[at("hero")];
+      if (hero && !hero.image && !blocks.some(b => ["image", "gallery", "video"].includes(b.type) && !b.hidden)) say("The first page has no picture", "Show the result, the place or the person behind it.", "Add one", edit(first, `[data-blk-idx="${at("hero")}"]`));
+      if (at("proof") < 0) say("Nobody speaks for you yet", "One real sentence from a customer answers doubts better than your own words.", "Add a quote", edit(first, "[data-add-block], .site-add>summary"));
+    }
+    if (formPage && steps.indexOf(formPage) === steps.length - 1 && proj.kind === "funnel") say("The form is the last step", "Add a thank you page that says what happens next.", "Add it", 'data-ff-add-after=""');
+    const best = Object.entries(live.reduce((n, c) => { const from = originOf(c); n[from] = (n[from] || 0) + 1; return n; }, {})).sort((a, b) => b[1] - a[1])[0];
+    if (best && live.length >= 5 && best[1] / live.length > .5 && v.link) { const where = SOURCES.find(s => s.id === best[0])?.label; if (where) say(`${where} brings ${best[1]} of ${live.length} people`, "Do more of what works before you try something new.", "New post", 'data-ff-use="post"'); }
+    return out;
+  }
+  function betterHtml(v, api) {
+    const list = better(v, api);
+    return !list.length ? "" : `<h2 id="ff-better-title">What to improve next</h2><ul class="ff-list">${list.slice(0, 3).map(x => `<li class="ff-row"><div class="v-row-main"><b>${escH(x.title)}</b><span class="v-meta">${escH(x.why)}</span></div>${quiet(x.attr, x.word, x.word + ": " + x.title)}</li>`).join("")}</ul>`;
+  }
+
+  function shareHtml(v, api) {
+    const { data, proj } = v, posts = n => n && "In " + plural(n, "post");
+    const placed = { post: posts(data.links.length), "comment-dm": posts(data.dm.length), "bio-link": data.bio.length && "In your bio links", ads: data.ads.length && "In " + plural(data.ads.length, "campaign") };
+    // The usual places and the ones in use come first, the rest is behind "More links".
+    const first = link => ["bio-link", "post", "comment-dm"].includes(link.id) || Boolean(placed[link.id]);
+    const row = link => `<li class="ff-row"><div class="v-row-main"><b>${escH(link.label)}</b>${placed[link.id] ? `<span class="v-meta">${escH(placed[link.id])}</span>` : ""}</div>${quiet(`data-ff-copy="${link.id}"`, "Copy", "Copy the link for " + link.label)}</li>`;
+    return `<h2 id="ff-share-title" tabindex="-1">Share links</h2>${!v.link ? `<p class="ff-none">Each place gets its own link once this ${v.kindWord} has an address.</p>${quiet('data-ff-go="publish" data-focus="#site-domain"', "I have an address")}`
+      : `<ul class="ff-list">${LINKS.filter(first).map(row).join("")}</ul><details class="ff-fold" id="ff-more-links"${v.linksOpen ? " open" : ""}><summary>More links</summary><ul class="ff-list">${LINKS.filter(link => !first(link)).map(row).join("")}</ul></details>`}`;
   }
 
   /* ---- The whole tab ---- */
   function view(proj, api) {
     const crm = window.OmniContacts, people = crm?.funnelContacts ? crm.funnelContacts({ id: proj.id, name: proj.name }) : [], live = people.filter(c => !c.optedOut), plan = planOf(proj.id);
-    return { proj, people, live, plan, talk: people.length ? talkIndex() : { map: new Map(), chats: new Map() }, due: followUps(live, plan, proj.name), checks: api.checks(proj), data: sourceData(proj, api),
+    return { proj, people, live, plan, steps: api.stepsOf(proj), known: api.results(proj), talk: people.length ? talkIndex() : { map: new Map(), chats: new Map() }, due: followUps(live, plan, proj.name), checks: api.checks(proj), data: sourceData(proj, api),
       waiting: SOURCES.map(source => ({ source, people: waitingPeople(source) })), link: shareLink(proj, api, "dm"), kindWord: proj.kind === "funnel" ? "funnel" : proj.kind === "bio" ? "page" : "site" };
   }
 
-  // The tab is drawn again after every change, so the pressed button gets its focus back.
+  // A part is drawn again after a change, so the pressed button gets its focus back.
   const focusKey = el => {
     if (!el) return "";
     if (el.id) return "#" + CSS.escape(el.id);
-    const d = [...el.attributes].filter(a => a.name.startsWith("data-ff-") || a.name === "data-field" || a.name === "data-to");
-    return d.length ? d.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join("") : "";
+    const d = [...el.attributes].filter(a => a.name.startsWith("data-ff-") || ["data-field", "data-to", "data-page", "data-stage"].includes(a.name));
+    return d.length ? el.tagName.toLowerCase() + d.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join("") : "";
   };
+  const part = (host, name) => host.querySelector(`[data-part="${name}"]`);
 
   function render(host, proj, api) {
     if (!host || !proj) return;
     flowApi = api;
     syncReminders();
-    const v = view(proj, api), { people, live, kindWord } = v, funnel = proj.kind === "funnel";
-    const action = nextAction(v, api), customers = live.filter(c => c.stage === "customer");
-    const sum = list => list.reduce((n, c) => n + (Number(c.dealValue) || 0), 0);
-    const won = sum(customers), open = sum(live.filter(c => c.stage !== "customer"));
-    const most = Math.max(1, ...STAGES.map(([id]) => live.filter(c => c.stage === id).length));
-    const optedOut = people.length - live.length, domain = api.safeUrl(proj.domain);
-    const placed = { post: v.data.links.length && "In " + plural(v.data.links.length, "post"), "bio-link": v.data.bio.length && "In your bio links", "comment-dm": v.data.dm.length && "In " + plural(v.data.dm.length, "post"), ads: v.data.ads.length && plural(v.data.ads.length, "campaign") };
-    const fresh = [null, "[]"].includes(localStorage.getItem(SITES)) && !people.length;
-    const back = host.contains(document.activeElement) ? focusKey(document.activeElement) : "";
-
-    host.innerHTML = `
-      ${fresh ? window.OmniFunnelTemplates?.offer?.() || "" : ""}
-      <section class="ff-next${action.calm ? " is-calm" : ""}" aria-label="Next thing to do for this ${kindWord}">
-        <div><b>${escH(action.title)}</b><p>${escH(action.text)}</p></div>
-        <button type="button" class="${action.calm ? "ghost" : "btn"}" ${action.attr}>${escH(action.button)}</button></section>
-      <div class="ff-map">
-        <section class="ff-col" aria-labelledby="ff-in-title">
-          <h2 id="ff-in-title">People come in</h2>
-          ${sourcesHtml(v)}
-        </section>
-        <section class="ff-col" aria-labelledby="ff-steps-title">
-          <h2 id="ff-steps-title">${funnel ? "They follow the steps" : "They see your " + (proj.pages.length > 1 ? "pages" : "page")}</h2>
-          ${stepsHtml(v, api)}
-        </section>
-        <section class="ff-col" aria-labelledby="ff-out-title">
-          <h2 id="ff-out-title">Leads become customers</h2>
-          <ul class="ff-list ff-stages">
-            ${STAGES.map(([id, label]) => {
-              const list = live.filter(c => c.stage === id), n = list.length, worth = sum(list);
-              return `<li><button type="button" class="ff-stage" data-ff-jump="${id}"${n ? "" : " disabled"} aria-label="${label}: ${plural(n, "person", "people")}${worth ? ", " + usd(worth) : ""}. Show them below">
-                <span class="ff-stage-name">${label}</span><span class="ff-bar" aria-hidden="true"><i data-dyn="width:${Math.round(n / most * 100)}%"></i></span><b>${n.toLocaleString("en")}</b><small>${worth ? usd(worth) : ""}</small></button></li>`;
-            }).join("")}
-          </ul>
-          <dl class="ff-money"><div><dt>Won</dt><dd>${usd(won)}</dd></div><div><dt>Still open</dt><dd>${usd(open)}</dd></div>
-            <div><dt>Became customers</dt><dd>${live.length ? Math.round(customers.length / live.length * 100) + "%" : "0%"}</dd></div></dl>
-          ${optedOut ? `<p class="hintline">${plural(optedOut, "person", "people")} opted out and ${optedOut === 1 ? "isn’t" : "aren’t"} counted.</p>` : ""}
-          <button type="button" class="ghost small" data-ff-stage="">Open ${people.length ? plural(people.length, "person", "people") : "Contacts"}${people.length ? " in Contacts" : ""}</button>
-        </section>
-      </div>
-      ${boardHtml(v)}
-      ${followHtml(v)}
-      <section class="ff-share" aria-labelledby="ff-share-title">
-        <div class="ff-share-head"><div><h2 id="ff-share-title" tabindex="-1">Share links</h2>
-          <p class="hintline">One link per place. When a form lead comes back, you see which link brought it. Visits and clicks aren’t measured.</p></div></div>
-        <form class="ff-domain" id="ff-domain-form" novalidate>
-          <label class="flabel" for="ff-domain">Web address of this ${kindWord}</label>
-          <div class="ff-domain-row"><input id="ff-domain" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="${escH(typed.id === proj.id ? typed.text : proj.domain || "")}" placeholder="offers.yourdomain.com" aria-describedby="ff-domain-hint">
-            <button type="submit" class="ghost">${proj.domain ? "Update" : "Save address"}</button></div>
-          <p class="hintline" id="ff-domain-hint" role="status">${proj.domain && !domain ? "This doesn’t look like a web address. Try offers.yourdomain.com." : domain ? "" : "Add the address where you uploaded the files."}</p>
-        </form>
-        ${domain ? `<ul class="ff-links">${LINKS.map(link => {
-          const leads = people.filter(c => originOf(c) === "form" && norm(c.utmSource) === link.id).length;
-          return `<li class="ff-link"><div class="ff-link-main"><b>${escH(link.label)}</b><span>${escH([placed[link.id] || link.hint, leads && plural(leads, "form lead")].filter(Boolean).join(" · "))}</span></div>
-            <div class="ff-link-acts">${link.button && !(link.action === "bio" && v.data.bio.length) ? `<button type="button" class="ghost small" data-ff-use="${link.action}">${escH(link.button)}</button>` : ""}
-            <button type="button" class="ghost small" data-ff-copy="${link.id}" aria-label="Copy the ${escH(link.label)} link">Copy</button></div></li>`;
-        }).join("")}</ul>` : ""}
-      </section>`;
-    if (back && !host.contains(document.activeElement)) { try { host.querySelector(back)?.focus({ preventScroll: true }); } catch { /* the pressed control is gone */ } }
+    const v = view(proj, api), fresh = [null, "[]"].includes(localStorage.getItem(SITES)) && !v.people.length, held = host.contains(document.activeElement) ? document.activeElement : null, back = focusKey(held);
+    // A field of the parts below is never drawn while someone is choosing in an open menu.
+    if (host.dataset.ffFor !== proj.id || !part(host, "steps")) {
+      host.dataset.ffFor = proj.id;
+      host.innerHTML = `<div data-part="offer"></div><section class="ff-line" data-part="steps" aria-labelledby="ff-steps-title"></section><section class="ff-next" data-part="next" aria-label="Next thing to do"></section>
+        <section class="ff-people" data-part="people" aria-labelledby="ff-board-title"></section><section class="ff-follow" data-part="follow" aria-labelledby="ff-follow-title"></section>
+        <div class="ff-two"><section class="ff-in" data-part="in" aria-labelledby="ff-in-title"></section><section class="ff-share" data-part="share" aria-labelledby="ff-share-title"></section></div>
+        <section class="ff-better" data-part="better"></section><input type="file" id="ff-import-file" accept=".csv,text/csv" hidden aria-label="CSV file from your form service">`;
+    }
+    v.list = places(v);
+    v.sourcesOpen = $("ff-more-sources")?.open;
+    v.linksOpen = $("ff-more-links")?.open;
+    v.followOpen = $("ff-follow-fold")?.open;
+    const action = nextAction(v, api), tips = betterHtml(v, api);
+    fill(part(host, "offer"), fresh ? window.OmniFunnelTemplates?.offer?.() || "" : "");
+    paintSteps(host, v, api);
+    part(host, "next").classList.toggle("is-calm", Boolean(action.calm));
+    part(host, "next").hidden = fresh;
+    fill(part(host, "next"), `<div><b>${escH(action.title)}</b><p>${escH(action.text)}</p></div><button type="button" class="${action.calm ? "ghost" : "btn"}" ${action.attr}>${escH(action.button)}</button>`);
+    fill(part(host, "people"), boardHtml(v));
+    fill(part(host, "follow"), followHtml(v));
+    fill(part(host, "in"), sourcesHtml(v));
+    fill(part(host, "share"), shareHtml(v, api));
+    fill(part(host, "better"), tips);
+    part(host, "better").hidden = !tips;
+    host.querySelector("[data-camp-funnel]")?.remove(); // Ads & Campaigns adds its part again with today's numbers.
+    api.paintThumbs(host);
+    if (back && !(held.isConnected && document.activeElement === held)) { try { host.querySelector(back)?.focus({ preventScroll: true }); } catch { /* the pressed control is gone */ } }
   }
 
   /* ---- Add people ---- */
@@ -801,30 +851,22 @@
     for (let n = 2; pages.some(p => p !== own && p.slug === slug); n++) slug = base + "-" + n;
     return slug;
   };
-  const KINDS = [["form", "Collect details with a form"], ["offer", "Show an offer with a button"], ["thanks", "Say thank you"], ["blank", "Start with one heading"]];
-  const blockId = () => "b-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  function blocksFor(kind, title) {
-    const b = (type, heading, body, cta = "") => ({ id: blockId(), type, heading, body, cta, ...(type === "form" ? { formAction: "" } : {}) });
-    if (kind === "form") return [b("hero", title, "[One line about what people get here]", "Send my details"), b("form", "Your details", "Leave your name and your email or WhatsApp. We write back within one working day.", "Send my details")];
-    if (kind === "offer") return [b("hero", title, "[One line about your offer]"), b("features", "What you get", "[First point] | [Second point] | [Third point]"), b("cta", "Ready to start?", "[What happens after the button]", "Continue")];
-    if (kind === "thanks") return [b("hero", title, "We have your details and write back within one working day.")];
-    return [b("hero", title, "[Write your text here]")];
-  }
+  // Steps keep their order, the legal pages stay behind them.
+  const arrange = (p, steps) => { p.pages = [...steps, ...p.pages.filter(flowApi.isLegal)]; };
 
   function stepForm(proj, pageId, focus) {
-    const page = proj.pages.find(p => p.id === pageId), funnel = proj.kind === "funnel", word = funnel ? "step" : "page";
-    if (!page && proj.pages.length >= MAX_PAGES) return toast("This project has 30 pages, which is the most it can hold.");
-    const at = page ? proj.pages.indexOf(page) : proj.pages.length, count = proj.pages.length + (page ? 0 : 1);
+    const steps = flowApi.stepsOf(proj), page = steps.find(p => p.id === pageId), funnel = proj.kind === "funnel", word = funnel ? "step" : "page";
+    if (!page) return;
+    const at = steps.indexOf(page), count = steps.length;
     const raw = String(page?.next || ""), url = raw.startsWith("url:") ? raw.slice(4).trim() : "", chat = /^https:\/\/wa\.me\/(\d+)/.exec(url)?.[1] || "";
     const mode = raw.startsWith("url:") ? (chat || wantsChat(page) ? "chat" : "url") : raw;
     const known = window.OmniWhatsAppHub?.link?.() || "";
     form({
-      title: page ? "Change this " + word : "Add a " + word, focus: focus !== "next" ? "title" : mode === "url" ? "url" : mode === "chat" ? "phone" : "next", ok: page ? "Save" : "Add " + word,
-      body: field("title", "Name", input("title", page?.title || "", 'maxlength="80" placeholder="Special offer"'))
-        + (page ? field("slug", "Address part", input("slug", page.slug || "", 'maxlength="60" autocapitalize="off" spellcheck="false"'), "The end of its web address, for example /offer.")
-          : field("kind", "What is it for?", select("kind", KINDS, "offer")))
+      title: "Change this " + word, focus: focus !== "next" ? "title" : mode === "url" ? "url" : mode === "chat" ? "phone" : "next",
+      body: field("title", "Name", input("title", page.title || "", 'maxlength="80" placeholder="Special offer"'))
+        + field("slug", "Address part", input("slug", page.slug || "", 'maxlength="60" autocapitalize="off" spellcheck="false"'), "The end of its web address, for example /offer.")
         + (count > 1 ? field("place", "Place", select("place", Array.from({ length: count }, (_, i) => [String(i), i === count - 1 ? "Last" : i === 0 ? "First" : "Number " + (i + 1)]), String(at))) : "")
-        + (funnel ? field("next", "Then people go to", select("next", [["", "The step below it"], ...proj.pages.filter(p => p !== page).map(p => ["step:" + p.id, p.title || "Untitled"]), ["chat", "A WhatsApp chat with you"], ["url", "Another web address"], ["none", "Nowhere, this is the end"]], mode))
+        + (funnel ? field("next", "Then people go to", select("next", [["", at < count - 1 ? "The step after it" : "Nowhere, this is the last step"], ...steps.filter(p => p !== page).map(p => ["step:" + p.id, p.title || "Untitled"]), ["chat", "A WhatsApp chat with you"], ["url", "Another web address"], ...(at < count - 1 || mode === "none" ? [["none", "Nowhere, people stay here"]] : [])], mode))
           + field("url", "Web address", input("url", chat ? "" : url, 'inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://cal.com/yourname"'), "For example your calendar, shop or payment page.")
           + field("phone", "Your WhatsApp number", input("phone", chat ? "+" + chat : known ? "+" + (/wa\.me\/(\d+)/.exec(known)?.[1] || "") : "", 'inputmode="tel" placeholder="+971 50 123 4567"'), "With the country code.") : ""),
       submit(x, fail) {
@@ -843,17 +885,17 @@
         }
         const undo = saveProject(proj.id, p => {
           const own = p.pages.find(y => y.id === pageId);
-          if (page && !own) return false;
-          const item = own || { id: blockId().replace(/^b/, "pg"), title, slug: "", seoDesc: "", mode: "visual", leads: 0, blocks: blocksFor(x.kind, title), customHtml: "", customCss: "", customJs: "" };
-          item.title = title;
-          item.slug = slugOf(own ? x.slug || title : title, p.pages, own);
-          if (funnel) item.next = next;
-          p.pages = p.pages.filter(y => y !== own);
-          p.pages.splice(x.place === undefined ? p.pages.length : Number(x.place), 0, item);
+          if (!own) return false;
+          own.title = title;
+          own.slug = slugOf(x.slug || title, p.pages, own);
+          if (funnel) own.next = next;
+          const rest = flowApi.stepsOf(p).filter(y => y !== own);
+          rest.splice(x.place === undefined ? at : Number(x.place), 0, own);
+          arrange(p, rest);
         });
         if (!undo) return false;
         refresh();
-        toast(page ? "Saved" : title + " added. Press Edit to change its text.", undo);
+        toast("Saved", undo);
       }
     });
     const sync = () => { const now = $("ff-f-next")?.value; for (const [name, on] of [["url", now === "url"], ["phone", now === "chat"]]) { const box = document.querySelector(`#ff-form-fields [data-field-box="${name}"]`); if (box) box.hidden = !on; } };
@@ -862,10 +904,10 @@
   }
 
   function movePage(proj, id, to) {
-    const from = proj.pages.findIndex(p => p.id === id);
-    if (from < 0 || to < 0 || to >= proj.pages.length || to === from) return;
-    const title = proj.pages[from].title || "Untitled";
-    const undo = saveProject(proj.id, p => { const [item] = p.pages.splice(p.pages.findIndex(x => x.id === id), 1); p.pages.splice(to, 0, item); });
+    const steps = flowApi.stepsOf(proj), from = steps.findIndex(p => p.id === id);
+    if (from < 0 || to < 0 || to >= steps.length || to === from) return;
+    const title = steps[from].title || "Untitled";
+    const undo = saveProject(proj.id, p => { const list = flowApi.stepsOf(p), [moved] = list.splice(list.findIndex(x => x.id === id), 1); list.splice(to, 0, moved); arrange(p, list); });
     if (!undo) return;
     refresh();
     toast(title + " is now number " + (to + 1), undo);
@@ -873,9 +915,9 @@
   }
 
   function removePage(proj, id) {
-    const at = proj.pages.findIndex(p => p.id === id), page = proj.pages[at];
-    if (!page || proj.pages.length < 2) return;
-    const active = $("site-page-select")?.value === id, other = proj.pages[at + 1] || proj.pages[at - 1], below = proj.pages[at + 1];
+    const steps = flowApi.stepsOf(proj), at = steps.findIndex(p => p.id === id), page = steps[at];
+    if (!page || steps.length < 2) return;
+    const active = $("site-page-select")?.value === id, other = steps[at + 1] || steps[at - 1], below = steps[at + 1];
     const undo = saveProject(proj.id, p => {
       const gone = p.pages.find(x => x.id === id);
       p.pages = p.pages.filter(x => x !== gone);
@@ -892,10 +934,10 @@
     const plan = planOf(proj.id);
     form({
       title: "Visits per " + (proj.kind === "funnel" ? "step" : "page"), sub: "Copy the numbers from your website host’s statistics. Use one time range for all of them.",
-      body: proj.pages.map((p, i) => field("v" + i, p.title || "Untitled", input("v" + i, plan.visits[p.id] || "", 'inputmode="numeric" placeholder="0"'))).join(""),
+      body: flowApi.stepsOf(proj).map((p, i) => field("v" + i, p.title || "Untitled", input("v" + i, plan.visits[p.id] || "", 'inputmode="numeric" placeholder="0"'))).join(""),
       submit(x, fail) {
         const visits = {};
-        for (const [i, p] of proj.pages.entries()) {
+        for (const [i, p] of flowApi.stepsOf(proj).entries()) {
           const t = String(x["v" + i] || "").replace(/[,\s]/g, "");
           if (!/^\d{0,9}$/.test(t)) return fail("Write whole numbers only.", "v" + i);
           if (Number(t)) visits[p.id] = Number(t);
@@ -907,8 +949,7 @@
 
   /* ---- Posts, bio links and ads ---- */
   function needAddress() {
-    $("ff-domain")?.scrollIntoView({ block: "center" });
-    $("ff-domain")?.focus({ preventScroll: true });
+    flowApi.goTo("publish", "", "#site-domain");
     toast("Add the web address first, so the post can carry your link.");
   }
 
@@ -974,7 +1015,8 @@
     box.focus({ preventScroll: true });
   }
 
-  /* ---- Drag: steps up and down, people between stages. Mouse, pen and touch. ---- */
+  /* ---- Drag: steps along the row, people between stages. Mouse, pen and touch. ---- */
+  let dragged = false; // the click that ends a drag must not open anything
   function drag(e, { start, move, end }) {
     const x0 = e.clientX, y0 = e.clientY, scroll0 = window.scrollY;
     let x = x0, y = y0, on = false, raf = 0;
@@ -995,26 +1037,35 @@
       if (ev.type === "keydown" && ev.key !== "Escape") return;
       cancelAnimationFrame(raf);
       for (const [name, fn] of [["pointermove", onMove], ["pointerup", stop], ["pointercancel", stop], ["keydown", stop]]) window.removeEventListener(name, fn, true);
-      if (on) end(ev.type === "pointerup");
+      if (!on) return;
+      dragged = true;
+      setTimeout(() => { dragged = false; });
+      end(ev.type === "pointerup");
     };
     for (const [name, fn] of [["pointermove", onMove], ["pointerup", stop], ["pointercancel", stop], ["keydown", stop]]) window.addEventListener(name, fn, true);
   }
 
-  function dragStep(e, proj, grip) {
-    const card = grip.closest(".ff-step"), list = [...card.parentElement.children], me = list.indexOf(card);
-    let home, target = me;
+  // The steps stand side by side on a wide screen and below each other on a phone.
+  function dragStep(e, proj, card) {
+    const list = [...card.parentElement.children], me = list.indexOf(card), row = card.closest(".ff-line-row"), scroll0 = row.scrollLeft;
+    let home, across = true, target = me;
+    const shift = by => across ? `translateX(${by}px)` : `translateY(${by}px)`;
     drag(e, {
       start() {
-        home = list.map(el => { const r = el.getBoundingClientRect(); return { el, top: r.top, h: r.height }; });
+        const at = list.map(el => el.getBoundingClientRect());
+        across = at.length < 2 || Math.abs(at[1].left - at[0].left) > Math.abs(at[1].top - at[0].top);
+        home = at.map((r, i) => ({ el: list[i], from: across ? r.left : r.top, size: across ? r.width : r.height }));
         card.parentElement.classList.add("is-sorting");
         card.classList.add("is-drag");
       },
-      move(dx, dy) {
-        card.style.setProperty("transform", `translateY(${dy}px)`);
-        const top = home[me].top + dy, bottom = top + home[me].h, gap = home.length > 1 ? home[1].top - home[0].top - home[0].h : 0, shift = home[me].h + gap;
+      move(dx, dy, x) {
+        const edge = row.getBoundingClientRect();
+        if (across && x > edge.right - 60) row.scrollLeft += 10; else if (across && x < edge.left + 60) row.scrollLeft -= 10;
+        const by = across ? dx + row.scrollLeft - scroll0 : dy, start = home[me].from + by, stop = start + home[me].size, gap = home.length > 1 ? home[1].from - home[0].from - home[0].size : 0, room = home[me].size + gap;
+        card.style.setProperty("transform", shift(by));
         target = me;
-        home.forEach((x, i) => { const mid = x.top + x.h / 2; if (i < me && top < mid) target = Math.min(target, i); if (i > me && bottom > mid) target = i; });
-        home.forEach((x, i) => { if (i !== me) x.el.style.setProperty("transform", i > me && i <= target ? `translateY(${-shift}px)` : i < me && i >= target ? `translateY(${shift}px)` : ""); });
+        home.forEach((h, i) => { const mid = h.from + h.size / 2; if (i < me && start < mid) target = Math.min(target, i); if (i > me && stop > mid) target = i; });
+        home.forEach((h, i) => { if (i !== me) h.el.style.setProperty("transform", i > me && i <= target ? shift(-room) : i < me && i >= target ? shift(room) : ""); });
       },
       end(drop) {
         card.parentElement.classList.remove("is-sorting");
@@ -1060,6 +1111,7 @@
     flowApi = api;
     window.OmniFunnelTemplates?.mountMenu?.();
     host.addEventListener("click", e => {
+      if (dragged) return;
       if (e.target.closest("#ff-plan>summary")) { planOpen = !$("ff-plan").open; return; }
       const proj = current(), b = e.target.closest("button");
       if (!b || !proj) return;
@@ -1068,7 +1120,7 @@
       if (has("ffAdd")) return addPeople(d.ffAdd, proj);
       if (has("ffOpen")) return openSection(d.ffOpen);
       if (has("ffStage")) return window.OmniContacts.showFunnel(proj.id, d.ffStage);
-      if (has("ffFocus")) { $(d.ffFocus)?.scrollIntoView({ block: "center" }); return $(d.ffFocus)?.focus({ preventScroll: true }); }
+      if (has("ffFocus")) { const to = $(d.ffFocus), fold = to?.closest("details"); if (fold) fold.open = true; to?.scrollIntoView({ block: "center" }); return to?.focus({ preventScroll: true }); }
       if (has("ffJump") || has("ffTab")) {
         phoneStage = d.ffJump || d.ffTab;
         host.querySelectorAll(".ff-stagecol").forEach(x => x.toggleAttribute("data-on", x.dataset.ffDrop === phoneStage));
@@ -1083,6 +1135,9 @@
       if (has("ffMove")) return movePerson(proj, d.ffMove, d.to);
       if (has("ffTalk")) return talkTo(proj, d.ffTalk);
       if (has("ffNewPerson")) return newPerson(proj);
+      if (has("ffStepMove")) return movePage(proj, d.ffStepMove, Number(d.to));
+      if (has("ffStepCopy")) { const copy = api.duplicate(d.ffStepCopy); if (copy) host.querySelector(`[data-ff-step="${CSS.escape(copy)}"] button`)?.focus(); return; }
+      if (has("ffAddAfter") || b.id === "ff-add-step") return api.addStep(d.ffAddAfter || "");
       if (has("ffStepSet")) return stepForm(proj, d.ffStepSet, d.field);
       if (has("ffStepDel")) return removePage(proj, d.ffStepDel);
       if (has("ffVisits")) return visitsForm(proj);
@@ -1107,7 +1162,6 @@
       if (has("ffPosts")) return postsForm(proj, d.ffPosts);
       if (has("ffAds")) return openAds(proj, d.ffAds === "new");
       if (has("ffBio")) return openBio();
-      if (b.id === "ff-add-step") return stepForm(proj);
       if (b.id === "ff-import" || has("ffImport")) return $("ff-import-file").click();
       if (has("ffCopy")) return copyText(shareLink(proj, api, d.ffCopy), "Link copied");
       if (d.ffUse === "post" || d.ffUse === "dm") return newPost(proj, d.ffUse === "dm");
@@ -1119,40 +1173,20 @@
     });
     host.addEventListener("pointerdown", e => {
       if (e.button || !(e.target instanceof Element)) return;
-      const proj = current(), grip = e.target.closest("[data-ff-grip]"), card = e.target.closest("[data-ff-card]");
-      if (grip && proj) return dragStep(e, proj, grip);
-      if (!card || !proj || e.target.closest("button,a,input,select")) return;
-      if (e.pointerType !== "mouse" && !e.target.closest("[data-ff-drag]")) return;
+      const proj = current(), mouse = e.pointerType === "mouse", grip = e.target.closest(mouse ? "[data-ff-grip],.ff-page" : "[data-ff-grip]"), card = e.target.closest("[data-ff-card]");
+      if (grip && proj) return grip.closest("#ff-steps").children.length > 1 && dragStep(e, proj, grip.closest(".ff-step"));
+      // On a touch screen the page scrolls here, and the menu of a person moves them.
+      if (!card || !proj || !mouse || e.target.closest("summary,.site-menu-list,a,input,select,.ff-fix")) return;
       e.preventDefault();
       dragPerson(e, proj, card);
     });
     host.addEventListener("keydown", e => {
-      const grip = e.target instanceof Element && e.target.closest("[data-ff-grip]"), by = { ArrowUp: -1, ArrowDown: 1 }[e.key], proj = current();
+      const grip = e.target instanceof Element && e.target.closest("[data-ff-grip]"), by = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key], proj = current();
       if (!grip || !by || !proj) return;
       e.preventDefault();
-      movePage(proj, grip.dataset.ffGrip, proj.pages.findIndex(p => p.id === grip.dataset.ffGrip) + by);
+      movePage(proj, grip.dataset.ffGrip, api.stepsOf(proj).findIndex(p => p.id === grip.dataset.ffGrip) + by);
     });
-    host.addEventListener("submit", e => {
-      if (e.target.id !== "ff-domain-form") return;
-      e.preventDefault();
-      const value = $("ff-domain").value.trim();
-      if (value && !/^https?:/.test(api.safeUrl(value))) {
-        $("ff-domain-hint").textContent = "This doesn’t look like a web address. Try offers.yourdomain.com.";
-        return $("ff-domain").focus();
-      }
-      typed = {};
-      if (api.saveDomain(value)) { toast(value ? "Web address saved" : "Web address removed"); $("ff-domain")?.focus({ preventScroll: true }); }
-    });
-    host.addEventListener("input", e => { if (e.target.id === "ff-domain") typed = { id: current()?.id, text: e.target.value }; });
     host.addEventListener("change", async e => {
-      // Leaving the field keeps the address too. It waits a moment, so the button you pressed is still there.
-      if (e.target.id === "ff-domain") return void setTimeout(() => {
-        const proj = current(), value = String(typed.text || "").trim();
-        if (!proj || typed.id !== proj.id) return;
-        if (!value) typed = {};
-        else if (/^https?:/.test(api.safeUrl(value))) { typed = {}; if (value !== proj.domain && api.saveDomain(value)) toast("Web address saved"); }
-        else if ($("ff-domain-hint")) $("ff-domain-hint").textContent = "This doesn’t look like a web address. Try offers.yourdomain.com.";
-      }, 300);
       if (e.target.id === "ff-plan-on") {
         const on = e.target.checked, proj = current();
         if (proj) changePlan(proj, plan => { plan.on = on; if (on) plan.since = Date.now(); }, on ? "Reminders are on. Nothing is sent by itself." : "Reminders are off");

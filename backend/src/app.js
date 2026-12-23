@@ -1128,6 +1128,8 @@ function createApp(db, options = {}) {
         [/^\/api\/support\/(?:staff\/)?tickets\/[0-9a-f-]{36}$/i, ['GET']],
         [/^\/api\/caption-check$/, ['POST']],
         [/^\/api\/public-bio$/, ['GET','PUT','DELETE']],
+        [/^\/api\/funnel-sites\/[A-Za-z0-9_-]{1,64}$/, ['GET','PUT','DELETE']],
+        [/^\/api\/funnel-sites\/[A-Za-z0-9_-]{1,64}\/leads$/, ['GET']],
         [/^\/api\/support\/tickets\/[0-9a-f-]{36}\/(?:replies|reopen)$/i, ['POST']],
         [/^\/api\/support\/staff\/tickets\/[0-9a-f-]{36}\/(?:replies|close)$/i, ['POST']],
         [/^\/api\/media\/med_[a-f0-9]{18}$/, ['GET', 'PATCH', 'DELETE']],
@@ -1295,7 +1297,7 @@ function createApp(db, options = {}) {
     const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     if (ct === 'application/json' || /^application\/[a-z0-9.+-]+\+json$/.test(ct)) return next();
     if (ct === 'application/x-www-form-urlencoded'
-        && (/^\/integrations\/connect(?:\/[A-Za-z0-9_-]{1,120}\/start|-choose)$/.test(req.path) || /^\/api\/oauth\/(?:token|revoke)$/.test(req.path) || /^\/api\/auth\/sso\/[^/]+\/callback$/.test(req.path))) return next();
+        && (/^\/integrations\/connect(?:\/[A-Za-z0-9_-]{1,120}\/start|-choose)$/.test(req.path) || /^\/api\/oauth\/(?:token|revoke)$/.test(req.path) || /^\/api\/auth\/sso\/[^/]+\/callback$/.test(req.path) || /^\/p\/[^/]+\/form\/[^/]+$/.test(req.path))) return next();
     if ((ct === 'multipart/form-data' || ct.startsWith('image/') || ct.startsWith('video/') || ct === 'application/octet-stream')
         && /^\/api\/media(?:\/[^/]+\/thumbnail)?$/.test(req.path)) return next();
     return res.status(415).json({ error: 'Send the data as JSON with Content-Type application/json' });
@@ -1310,6 +1312,8 @@ function createApp(db, options = {}) {
   app.put('/api/posts/:id/carousel-references', express.json({
     limit: '3mb', inflate: false, type: ['application/json', 'application/*+json'],
   }));
+  // Pages with their pictures, up to 10 MB before encoding.
+  app.put('/api/funnel-sites/:project', express.json({ limit: '15mb', type: ['application/json', 'application/*+json'] }));
   app.post('/api/media', express.json({
     limit: '16mb',
     type: ['application/json', 'application/*+json'],
@@ -1839,6 +1843,9 @@ function createApp(db, options = {}) {
       library: q('SELECT * FROM library_items WHERE user_id = ? ORDER BY id'),
       bio: q('SELECT * FROM bio_links WHERE user_id = ? ORDER BY id'),
       publicBio: q('SELECT page_id, content, clicks FROM public_bio WHERE user_id = ?'),
+      funnelSites: q('SELECT project_id, name, slug, online, updated_at FROM funnel_sites WHERE user_id = ?'),
+      funnelLeads: q(`SELECT l.id, s.project_id, l.page, l.fields, l.source, l.medium, l.campaign, l.variant, l.created_at
+        FROM funnel_leads l JOIN funnel_sites s ON s.id = l.site_id WHERE s.user_id = ? ORDER BY l.id`),
       // Cycle 18 (477): sirf invite hua workspace export mein nahi ata,
       // join kiye baghair us ki maloomat us bande ki nahi hai
       workspaces: q(`SELECT w.id, w.name, w.owner_id, m.role FROM workspaces w
@@ -5862,6 +5869,7 @@ function createApp(db, options = {}) {
   });
 
   require('./public-bio')(app, db, requireAuth, rateLimit('public-bio', 180, 60000));
+  require('./funnel-pages')(app, db, requireAuth, rateLimit);
 
   // 10. Shortlinks CRUD + Stats + Public /r/:slug Redirector (/api/short-links, /r/:slug)
   app.get('/api/short-links', requireAuth, (req, res) => {

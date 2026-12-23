@@ -153,8 +153,12 @@ test('Platform UI templates obey strict CSP (zero inline style=/onclick= violati
 
   const compileSrc = extractFunction(sitesCode, 'function compilePageHtml(', 'function paintPreview(');
   const actionSrc = extractFunction(sitesCode, 'function safeFormActionUrl(', 'function readSavedBioLinks(');
+  // The page builder also reads the steps, the name on the pages and the tracking numbers.
+  const partsSrc = ['const isLegal =', 'const stepsOf =', 'const brandOf =', 'const TRACKERS =', 'const goodTrack =']
+    .map((name) => extractFunction(sitesCode, name, ';\n')).join(';\n');
   const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const { compilePageHtml } = new Function('escH', 'location', `${actionSrc}
+  const { compilePageHtml } = new Function('escH', 'location', `${partsSrc};
+${actionSrc}
 ${compileSrc}; return { compilePageHtml };`)(
     escH,
     { href: 'http://localhost:4173/' }

@@ -2068,6 +2068,52 @@ const MIGRATIONS = [
       UPDATE posts SET required_review_version = NULL WHERE id = NEW.id AND required_review_version IS NOT NULL;
     END;
   `,
+  // Funnel pages published on this server, their forms and their results.
+  `
+  CREATE TABLE IF NOT EXISTS funnel_sites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    project_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    version TEXT NOT NULL,
+    online INTEGER NOT NULL DEFAULT 0 CHECK (online IN (0, 1)),
+    forms TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL,
+    UNIQUE (user_id, project_id)
+  );
+  CREATE TABLE IF NOT EXISTS funnel_files (
+    site_id INTEGER NOT NULL REFERENCES funnel_sites(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    variant TEXT NOT NULL DEFAULT 'A' CHECK (variant IN ('A', 'B')),
+    type TEXT NOT NULL,
+    page TEXT NOT NULL DEFAULT '',
+    body BLOB NOT NULL,
+    PRIMARY KEY (site_id, path, variant)
+  );
+  CREATE TABLE IF NOT EXISTS funnel_visits (
+    site_id INTEGER NOT NULL REFERENCES funnel_sites(id) ON DELETE CASCADE,
+    page TEXT NOT NULL,
+    variant TEXT NOT NULL DEFAULT 'A',
+    day TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    n INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (site_id, page, variant, day, source)
+  );
+  CREATE TABLE IF NOT EXISTS funnel_leads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL REFERENCES funnel_sites(id) ON DELETE CASCADE,
+    page TEXT NOT NULL DEFAULT '',
+    form TEXT NOT NULL,
+    fields TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    medium TEXT NOT NULL DEFAULT '',
+    campaign TEXT NOT NULL DEFAULT '',
+    variant TEXT NOT NULL DEFAULT 'A',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_funnel_leads_site ON funnel_leads(site_id, id);
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));

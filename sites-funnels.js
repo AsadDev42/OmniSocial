@@ -17,17 +17,27 @@
   const BLOCK_LABELS = {
     hero: "Headline", text: "Text", image: "Picture", gallery: "Gallery", video: "Video",
     features: "Benefits", proof: "Testimonials", pricing: "Prices", faq: "Questions",
-    form: "Lead form", button: "Button", whatsapp: "WhatsApp button", cta: "Banner", countdown: "Countdown",
+    steps: "How it works", form: "Lead form", booking: "Booking", button: "Button", whatsapp: "WhatsApp button", cta: "Banner", countdown: "Countdown", map: "Map",
     divider: "Space or line", "bio-profile": "Bio header", "bio-links": "Bio links", "bio-posts": "Recent posts"
   };
   const BLOCK_HINTS = {
     hero: "Big title, text, picture, button", text: "Title and paragraphs", image: "One picture with a caption", gallery: "Several pictures in a grid",
     video: "YouTube or Vimeo", features: "What people get", proof: "What clients say", pricing: "Plans side by side", faq: "Answers that open",
-    form: "Collect names and emails", button: "Goes where you choose", whatsapp: "Opens a chat with you", cta: "Strong ending with a button", countdown: "Time left until a date",
+    steps: "Numbered steps", booking: "Opens your calendar", map: "Your address on a map", form: "Collect names and emails", button: "Goes where you choose", whatsapp: "Opens a chat with you", cta: "Strong ending with a button", countdown: "Time left until a date",
     divider: "Room between blocks", "bio-profile": "Name, handle and photo", "bio-links": "List of links", "bio-posts": "Your latest posts"
   };
-  const STANDARD_BLOCK_TYPES = ["hero", "text", "image", "gallery", "video", "features", "proof", "pricing", "faq", "form", "button", "whatsapp", "cta", "countdown", "divider"];
-  const BIO_BLOCK_TYPES = ["bio-profile", "bio-links", "bio-posts", "text", "image", "gallery", "video", "form", "button", "whatsapp", "proof", "cta", "divider"];
+  const STANDARD_BLOCK_TYPES = ["hero", "text", "image", "gallery", "video", "features", "steps", "proof", "pricing", "faq", "form", "booking", "button", "whatsapp", "cta", "countdown", "map", "divider"];
+  const BIO_BLOCK_TYPES = ["bio-profile", "bio-links", "bio-posts", "text", "image", "gallery", "video", "form", "booking", "button", "whatsapp", "proof", "cta", "map", "divider"];
+
+  // What a step is for. Legal pages stay outside the order of the steps and are linked at the bottom of every page.
+  const ROLES = { form: "Page with a form", thanks: "Thank you page", booking: "Booking", offer: "Offer", upsell: "Extra offer", legal: "Legal page" };
+  // A style changes the layout, the type and the shapes of every page. Colours stay the owner's choice.
+  const STYLES = { "": "Simple", studio: "Studio", ink: "Night", paper: "Letter", bold: "Poster", soft: "Soft" };
+  const STYLE_SETS = { "": {}, studio: { corners: "square" }, ink: { theme: "dark", corners: "square" }, paper: { font: "bookish", corners: "square" }, bold: { corners: "square" }, soft: { corners: "round" } };
+  const isLegal = pg => pg?.role === "legal";
+  const stepsOf = proj => (proj.pages || []).filter(pg => !isLegal(pg));
+  // The name visitors see. The project name is only for the owner.
+  const brandOf = proj => proj.look?.brand || proj.name;
 
   const inDays = n => { const d = new Date(Date.now() + n * 864e5); d.setHours(23, 59, 0, 0); return d.toISOString(); };
   const listed = block => ({ ...block, body: itemsText(block.type, block.items) });
@@ -48,6 +58,10 @@
     faq: () => listed({ id: uid("b"), type: "faq", heading: "Common questions", items: [
       { title: "How fast do I get my videos?", text: "Most edits are ready in 48 hours." },
       { title: "Do I approve before posting?", text: "Always. Nothing goes out without your yes." }] }),
+    steps: () => listed({ id: uid("b"), type: "steps", heading: "How it works", items: [
+      { title: "Tell us what you need", text: "It takes about a minute." }, { title: "We send you a plan", text: "Clear steps and a clear price." }, { title: "We start", text: "On the day you choose." }] }),
+    booking: () => ({ id: uid("b"), type: "booking", heading: "Choose a time that suits you", body: "The calendar shows every open time in your own time zone.", cta: "Open the calendar", url: "" }),
+    map: () => ({ id: uid("b"), type: "map", heading: "Where to find us", body: "", intro: "" }),
     form: () => ({ id: uid("b"), type: "form", heading: "Ask for a free review", body: "Tell us where to reach you. We reply within one business day.", cta: "Send request", formAction: "",
       fields: [{ type: "name", label: "Name", required: true }, { type: "email", label: "Email", required: true }] }),
     button: () => ({ id: uid("b"), type: "button", heading: "", body: "", cta: "Book a call", to: "" }),
@@ -102,6 +116,7 @@
   // What a saved form destination means: which service it is, and whether the page can confirm a sent form.
   function formTarget(raw) {
     if (String(raw || "").trim() === "netlify") return { kind: "netlify", url: "", post: "/" };
+    if (String(raw || "").trim() === "omni") return { kind: "omni", url: "" };
     const url = safeFormActionUrl(raw);
     if (!url) return { kind: "disabled", url: "" };
     if (url.startsWith("mailto:")) return { kind: "email", url };
@@ -247,7 +262,7 @@
   let selectionRead = false, selectionPinned = false;
   let viewport = "mobile"; // desktop | tablet | mobile
   let abCompare = false;
-  let openBlock = "", openNew = "", editTab = "blocks", hostTab = "netlify", destPick = null, previewNote = "";
+  let openBlock = "", openNew = "", editTab = "blocks", destPick = null, previewNote = "";
   const VIEW_KEY = "sm-sites-view-v1", VIEWS = ["flow", "edit", "publish"];
   let view = "flow";
   try { const saved = sessionStorage.getItem(VIEW_KEY); if (VIEWS.includes(saved)) view = saved; } catch {}
@@ -363,7 +378,7 @@
   const picId = value => PIC_ID.test(String(value || "")) ? String(value) : "";
   const cleanTo = value => /^(form$|page:|url:|file:im[0-9a-f]{16}$)/.test(String(value || "")) ? String(value).slice(0, 1000) : "";
   const isoDate = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : "";
-  const FORM_FIELDS = { name: "Name", email: "Email", phone: "Phone or WhatsApp", contact: "Email or WhatsApp", message: "Message", text: "Your question", consent: "I agree to be contacted about my request." };
+  const FORM_FIELDS = { name: "Name", email: "Email", phone: "Phone or WhatsApp", contact: "Email or WhatsApp", message: "Message", text: "Your question", choice: "Choose one", date: "Date", number: "How many", consent: "I agree to be contacted about my request." };
 
   function sanitizeItem(type, raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -395,7 +410,7 @@
     for (const [key, max] of [["alt", 300], ["intro", 1000], ["url", 1000], ["phone", 40], ["message", 500], ["done", 300], ["toName", 200]])
       if (raw[key]) block[key] = text(raw[key], max);
     if (type === "image" || type === "divider") block.size = oneOf(raw.size, ["small", "medium", "large"], type === "image" ? "large" : "medium");
-    if (type === "hero" && ["left", "below"].includes(raw.side)) block.side = raw.side;
+    if (type === "hero" && ["left", "below", "form"].includes(raw.side)) block.side = raw.side;
     if (type === "features" && raw.layout === "list") block.layout = "list";
     if (type === "countdown") block.until = isoDate(raw.until) || inDays(7);
     if (Array.isArray(raw.items)) {
@@ -405,7 +420,8 @@
     }
     if (type === "form" && Array.isArray(raw.fields)) {
       const fields = raw.fields.slice(0, MAX_FIELDS).filter(f => f && typeof f === "object" && Object.hasOwn(FORM_FIELDS, f.type))
-        .map(f => ({ type: f.type, label: text(f.label ?? FORM_FIELDS[f.type], 300), required: f.required !== false }));
+        .map(f => ({ type: f.type, label: text(f.label ?? FORM_FIELDS[f.type], 300), required: f.required !== false,
+          ...(f.type === "choice" ? { options: (Array.isArray(f.options) ? f.options : []).slice(0, 12).map(o => text(o, 120)) } : {}) }));
       if (fields.length) block.fields = fields;
     }
     if (type === "form" && raw.tested && typeof raw.tested === "object" && isoDate(raw.tested.at)) block.tested = { to: text(raw.tested.to, 1000), at: isoDate(raw.tested.at) };
@@ -421,7 +437,26 @@
     if (src.footer) look.footer = text(src.footer, 500);
     if (src.privacy) look.privacy = text(src.privacy, 500);
     if (src.steps === false) look.steps = false;
+    if (Object.hasOwn(STYLES, src.style) && src.style) look.style = src.style;
+    for (const [key, max] of [["brand", 120], ["address", 300], ["phone", 40], ["email", 160], ["social", 1500]]) if (src[key]) look[key] = text(src[key], max);
     return look;
+  }
+
+  // Tracking numbers go into a script tag address, so only the exact shapes are kept.
+  const TRACKERS = { meta: /^\d{8,20}$/, google: /^(?:G|GT|AW)-[A-Z0-9]{4,20}$/, tiktok: /^[A-Z0-9]{15,30}$/ };
+  function sanitizeTrack(raw) {
+    const track = {};
+    for (const key of Object.keys(TRACKERS)) if (raw && typeof raw === "object" && raw[key]) track[key] = text(raw[key], 40).trim();
+    return track;
+  }
+  const goodTrack = proj => Object.fromEntries(Object.entries(proj.track || {}).filter(([key, value]) => TRACKERS[key]?.test(value)));
+
+  // Where the project is published on the owner's server, and the last entry that already reached Contacts.
+  function sanitizeHost(raw) {
+    if (!raw || typeof raw !== "object" || !/^https?:\/\//.test(safeExternalUrl(raw.url)) || !/^[a-z0-9-]{3,80}$/.test(raw.slug || "")) return null;
+    const lead = Number(raw.lead);
+    return { url: safeExternalUrl(raw.url).replace(/\/+$/, ""), slug: raw.slug, version: text(raw.version, 64), online: raw.online === true,
+      lead: Number.isSafeInteger(lead) && lead > 0 ? lead : 0, sig: text(raw.sig, 40), forms: text(raw.forms, 40), at: isoDate(raw.at) };
   }
 
   function sanitizeSitePage(raw, idx) {
@@ -441,6 +476,7 @@
       customJs: String(raw.customJs ?? "").slice(0, 30000)
     };
     if (raw.seoTitle) pg.seoTitle = text(raw.seoTitle, 200);
+    if (Object.hasOwn(ROLES, raw.role)) pg.role = raw.role;
     // Where a funnel step leads: "" follows the order, "none", "step:<page id>" or "url:<address>".
     if (typeof raw.next === "string" && /^(none$|step:|url:)/.test(raw.next)) pg.next = raw.next.slice(0, 1000);
     if (raw.ab && typeof raw.ab === "object" && !Array.isArray(raw.ab)) {
@@ -451,6 +487,7 @@
           A: String(raw.ab.notes?.A ?? "").slice(0, 500),
           B: String(raw.ab.notes?.B ?? "").slice(0, 500)
         },
+        ...(raw.ab.split === true ? { split: true } : {}),
         leads: {
           A: siteTestCount(Number(raw.ab.leads?.A ?? leads)),
           B: siteTestCount(Number(raw.ab.leads?.B ?? 0))
@@ -494,7 +531,10 @@
 
   function sanitizeSiteProject(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-    const pages = Array.isArray(raw.pages) ? raw.pages.slice(0, MAX_PAGES).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean) : [];
+    const found = Array.isArray(raw.pages) ? raw.pages.slice(0, MAX_PAGES).map((p, i) => sanitizeSitePage(p, i)).filter(Boolean) : [];
+    // Legal pages stay behind the steps, and one of them never opens first.
+    const pages = [...found.filter(p => !isLegal(p)), ...found.filter(isLegal)];
+    if (isLegal(pages[0])) delete pages[0].role;
     const versions = Array.isArray(raw.versions) ? raw.versions.slice(0, 50).map((v, i) => sanitizeSiteVersion(v, i)).filter(Boolean) : [];
     const proj = {
       id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 64) : uid("site"),
@@ -509,6 +549,24 @@
     // When this project was last downloaded, and what it looked like then.
     if (raw.exported && typeof raw.exported === "object" && isoDate(raw.exported.at))
       proj.exported = { at: isoDate(raw.exported.at), sig: text(raw.exported.sig, 40) };
+    const track = sanitizeTrack(raw.track), host = sanitizeHost(raw.host);
+    if (Object.keys(track).length) proj.track = track;
+    if (host) proj.host = host;
+    if (raw.archived === true) proj.archived = true;
+    if (raw.goal) proj.goal = text(raw.goal, 24);
+    // The answers given when the project was made. New steps use them for their first text.
+    if (raw.brief && typeof raw.brief === "object") {
+      const brief = Object.fromEntries(["offer", "who", "gets", "contact", "price", "when", "place"].filter(key => raw.brief[key]).map(key => [key, text(raw.brief[key], 300)]));
+      if (Object.keys(brief).length) proj.brief = brief;
+    }
+    // Which way of publishing is chosen, which of its steps are ticked, and when the address last answered.
+    if (raw.publish && typeof raw.publish === "object") {
+      proj.publish = { way: text(raw.publish.way, 24), done: {} };
+      for (const [key, list] of Object.entries(raw.publish.done || {}).slice(0, 12))
+        if (Array.isArray(list) && /^[a-z]{2,20}$/.test(key)) proj.publish.done[key] = [...new Set(list.map(Number))].filter(n => Number.isSafeInteger(n) && n >= 0 && n < 20);
+      if (isoDate(raw.publish.seen)) { proj.publish.seen = isoDate(raw.publish.seen); proj.publish.at = text(raw.publish.at, 200); }
+      if (raw.publish.own) proj.publish.own = text(raw.publish.own, 200);
+    }
     return proj;
   }
 
@@ -538,7 +596,7 @@
       } catch { /* No readable selection prefs cannot interfere with project data. */ }
     }
     if (!selectionPinned) {
-      if (!projects.some(p => p.id === activeProjId)) activeProjId = projects[0]?.id || "";
+      if (!projects.some(p => p.id === activeProjId)) activeProjId = (active()[0] || projects[0])?.id || "";
       const proj = currentProject();
       if (proj && !proj.pages.some(pg => pg.id === activePageId)) activePageId = proj.pages[0]?.id || "";
     }
@@ -554,16 +612,55 @@
       }
       localStorage.setItem(KEY, json);
       siteSnapshot = json;
+      remember();
       if (typeof window.recordBackupBaselineKey === "function") window.recordBackupBaselineKey(KEY, json);
       else window.recordBackupBaseline?.(KEY, json);
       return true;
     } catch { return false; }
   }
+  /* ---- Undo and redo: name, look and pages of the open project. Kept until the app is closed or reloaded. ---- */
+  const past = { id: "", now: "", back: [], ahead: [], at: 0, typed: false };
+  let typing = false;
+  const shotOf = proj => { const p = sanitizeSiteProject(proj); return JSON.stringify({ name: p.name, accent: p.accent, look: p.look, pages: p.pages }); };
+  function remember() {
+    const proj = currentProject();
+    if (!proj) return;
+    const shot = shotOf(proj);
+    if (past.id !== proj.id) Object.assign(past, { id: proj.id, now: shot, back: [], ahead: [], at: 0, typed: false });
+    else if (shot !== past.now) {
+      // Letters typed in one go are one step back.
+      if (!(typing && past.typed && Date.now() - past.at < 900 && past.back.length)) past.back.push(past.now);
+      Object.assign(past, { now: shot, ahead: [], at: Date.now(), typed: typing });
+      while (past.back.length > 60 || past.back.length > 1 && past.back.reduce((n, x) => n + x.length, 0) > 4e6) past.back.shift();
+    }
+    paintPast();
+  }
+  function paintPast() {
+    if ($("site-undo")) $("site-undo").disabled = !past.back.length;
+    if ($("site-redo")) $("site-redo").disabled = !past.ahead.length;
+  }
+  function stepPast(redo) {
+    if (unsaved()) return toast("Your last edits are not saved yet. Free up browser storage first.");
+    const from = redo ? past.ahead : past.back, to = redo ? past.back : past.ahead, proj = currentProject();
+    if (!proj || past.id !== proj.id || !from.length) return;
+    const shot = from.pop(), was = past.now, then = JSON.parse(shot), before = JSON.parse(was);
+    past.now = shot;
+    if (!change(() => { Object.assign(currentProject(), then); }, "Could not go back. Browser storage is unavailable or full.")) { past.now = was; from.push(shot); return paintPast(); }
+    to.push(was); past.typed = false;
+    if (then.name !== before.name) window.OmniContacts?.renameFunnel?.({ id: proj.id, name: then.name }, before.name);
+    // Show the page that changed.
+    const moved = then.pages.find(pg => JSON.stringify(pg) !== JSON.stringify(before.pages.find(x => x.id === pg.id)));
+    if (moved) activePageId = moved.id;
+    if (!then.pages.some(pg => pg.id === activePageId)) activePageId = then.pages[0].id;
+    rememberSelection(); render();
+    const button = $(redo ? "site-redo" : "site-undo"), other = $(redo ? "site-undo" : "site-redo");
+    (button.disabled ? other : button).focus({ preventScroll: true });
+  }
   function siteSaveError(fallback) {
     return staleSave ? "Sites changed in another tab. Copy any unsaved edits, then reload before editing." : fallback;
   }
   function rememberSelection() {
-    selectionPinned = true;
+    selectionPinned = true; atHome = false;
     try { sessionStorage.setItem(SELECTION_KEY, JSON.stringify([activeProjId, activePageId])); }
     catch {
       // Do not leave a previous selection to be mistaken for this one after reload.
@@ -571,7 +668,7 @@
     }
   }
   function resetSelection() {
-    activeProjId = ""; activePageId = ""; selectionPinned = false; selectionRead = true;
+    activeProjId = ""; activePageId = ""; selectionPinned = false; selectionRead = true; atHome = null;
     try { sessionStorage.removeItem(SELECTION_KEY); } catch {}
     if ($("s-sites")?.classList.contains("active")) render();
   }
@@ -580,7 +677,7 @@
     return matches.length === 1 ? matches[0] : null;
   }
   function currentProject() {
-    return exactItem(projects, activeProjId) || (selectionPinned ? null : projects[0] || null);
+    return exactItem(projects, activeProjId) || (selectionPinned ? null : active()[0] || projects[0] || null);
   }
   function currentPage() {
     const p = currentProject();
@@ -650,7 +747,10 @@
     const blocks = shownBlocks(proj, pg);
     const next = nextStep(proj, pg);
     const nextHref = next?.page ? (exportPaths ? exportPaths.get(next.page.id) : "") : safeHref(next?.url);
-    const canUseForm = b => b.type === "form" && formTarget(b.formAction).kind !== "disabled";
+    const steps = stepsOf(proj), legal = pages.filter(isLegal);
+    // The server knows a form by its block id. On the server itself the address is relative.
+    const serverForm = b => kit?.server ? "form/" + b.id : proj.host ? `${proj.host.url}/p/${proj.host.slug}/form/${b.id}` : "";
+    const canUseForm = b => b.type === "form" && formTarget(b.formAction).kind !== "disabled" && (formTarget(b.formAction).kind !== "omni" || Boolean(serverForm(b)));
     const formAt = forExport ? blocks.findIndex(canUseForm) : blocks.findIndex(b => b.type === "form");
 
     const tick = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 4.8"/></svg>';
@@ -664,6 +764,14 @@
     const tone = b => b.tone === "soft" ? " s-tone is-soft" : "";
     const title = (b, tag = "h2") => b.heading ? `<${tag}>${escH(b.heading)}</${tag}>` : "";
     const lead = b => b.intro ? `<p class="s-lead">${escH(b.intro)}</p>` : "";
+    const privacyPage = legal.find(x => /privacy/i.test(x.slug + " " + x.title)) || null;
+    const privacyLink = words => {
+      const url = safeHref(look.privacy);
+      if (url) return `<a ${forExport ? `href="${escH(url)}" target="_blank" rel="noopener"` : ""}>${words}</a>`;
+      if (!privacyPage || privacyPage === pg) return "";
+      if (!forExport) return `<a data-go="page:${escH(privacyPage.id)}" data-say="Opens your privacy page.">${words}</a>`;
+      return exportPaths?.get(privacyPage.id) ? `<a href="${escH(exportPaths.get(privacyPage.id))}" target="_blank" rel="noopener">${words}</a>` : "";
+    };
     const missing = words => forExport ? "" : `<div class="s-missing">${escH(words)}</div>`;
 
     const button = (label, b, before = "") => {
@@ -689,18 +797,24 @@
       // In the preview the fields can be seen but not filled in.
       const live = forExport ? need : ' readonly tabindex="-1"';
       if (f.type === "consent") {
-        const url = safeHref(look.privacy);
-        const more = url ? ` <a ${forExport ? `href="${escH(url)}" target="_blank" rel="noopener"` : ""}>Privacy policy</a>` : "";
+        const link = privacyLink("Privacy policy"), more = link ? " " + link : "";
         return `<label class="s-check" for="${id}"><input id="${id}" type="checkbox" name="consent" value="Yes"${forExport ? need : " disabled"}><span>${escH(label)}${more}</span></label>`;
       }
       const kind = FIELD_KINDS[f.type] || FIELD_KINDS.text;
       const name = kind.name || askName(label, names);
+      if (f.type === "choice") {
+        const options = (f.options || []).map(o => o.trim()).filter(Boolean);
+        if (!options.length) return missing(`Add choices for “${label}”.`);
+        if (options.length > 5) return `<div class="s-field"><label class="s-field-lbl" for="${id}">${escH(label)}${star}</label><select id="${id}" name="${escH(name)}" data-ask data-label="${escH(label)}"${forExport ? need : " disabled"}><option value="">Choose</option>${options.map(o => `<option>${escH(o)}</option>`).join("")}</select></div>`;
+        return `<fieldset class="s-choices"><legend>${escH(label)}${star}</legend>${options.map((o, n) => `<label><input type="radio" name="${escH(name)}" value="${escH(o)}" data-ask data-label="${escH(label)}"${forExport ? need : " disabled"}${n ? "" : ` id="${id}"`}><span>${escH(o)}</span></label>`).join("")}</fieldset>`;
+      }
       const attrs = `id="${id}" name="${escH(name)}"${kind.name ? "" : " data-ask"} data-label="${escH(label)}" maxlength="${kind.long ? 2000 : 300}"${kind.hint ? ` placeholder="${kind.hint}"` : ""}${kind.fill ? ` autocomplete="${kind.fill}"` : ""}${live}`;
       return `<div class="s-field"><label class="s-field-lbl" for="${id}">${escH(label)}${star}</label>${kind.long ? `<textarea ${attrs} rows="4"></textarea>` : `<input ${attrs} type="${kind.type}"${kind.extra || ""}>`}</div>`;
     };
 
     const formHtml = (b, i) => {
-      const to = formTarget(b.formAction), works = to.kind !== "disabled";
+      const wrap = heroForm === b ? ["<div", "</div>", ""] : ["<section", "</section>", ` class="s-sec${tone(b)}"`];
+      const to = formTarget(b.formAction), works = forExport ? canUseForm(b) : to.kind !== "disabled";
       const prefix = "lf-" + String(b.id || i).replace(/[^a-z0-9_-]/gi, "");
       const anchor = i === formAt ? ' id="lead-form"' : "", names = new Set();
       const fields = (b.fields || LEGACY_FIELDS).map((f, n) => fieldHtml(f, prefix, n, names)).join("");
@@ -710,24 +824,25 @@
         const go = next?.page ? "page:" + next.page.id : "";
         const say = !works ? "Set where this form sends entries first. Until then the button is off."
           : next?.page ? `In the downloaded page this sends the form, then opens ${next.page.title || "the next step"}.` : "In the downloaded page this sends the form.";
-        return `<section class="s-sec${tone(b)}"${anchor}${mark(b)}><div class="s-form" role="region" aria-label="Lead form preview">${head}${fields}<button type="button" data-go="${escH(go)}" data-say="${escH(say)}">${send}</button>${works ? "" : "<small>This form is off until you choose where entries go.</small>"}</div></section>`;
+        return `${wrap[0]}${wrap[2]}${anchor}${mark(b)}><div class="s-form" role="region" aria-label="Lead form preview">${head}${fields}<button type="button" data-go="${escH(go)}" data-say="${escH(say)}">${send}</button>${works ? "" : "<small>This form is off until you choose where entries go.</small>"}</div>${wrap[1]}`;
       }
-      if (!works) return `<section class="s-sec${tone(b)}"${anchor}><div class="s-form" role="region" aria-label="Form not available">${head}<small>This form is not accepting entries.</small></div></section>`;
+      if (!works) return `${wrap[0]}${wrap[2]}${anchor}><div class="s-form" role="region" aria-label="Form not available">${head}<small>This form is not accepting entries.</small></div>${wrap[1]}`;
       const way = to.kind === "web" ? to.service : to.kind;
       const pagePath = next?.page && nextHref ? "/" + nextHref : "/";
       const attrs = way === "whatsapp" ? ` action="${escH(to.url)}" method="GET" target="_blank"`
         : way === "email" ? ` action="${escH(to.url)}" method="POST" enctype="text/plain"`
         : way === "netlify" ? ` name="${escH(netlifyName(proj, pg, i))}" action="${escH(pagePath)}" method="POST" data-netlify="true" netlify-honeypot="_gotcha"`
+        : way === "omni" ? ` action="${escH(serverForm(b))}" method="POST"`
         : ` action="${escH(to.url)}" method="POST"${way === "formsubmit" ? ` data-post="${escH(to.post)}"` : ""}`;
       const base = safeHref(proj.domain);
       const hidden = way === "whatsapp" || way === "email" ? "" : [
         way === "netlify" ? `<input type="hidden" name="form-name" value="${escH(netlifyName(proj, pg, i))}">` : "",
         way === "formsubmit" ? `<input type="hidden" name="_subject" value="${escH("New lead: " + (proj.name || "your page"))}"><input type="hidden" name="_template" value="table">` : "",
         way === "formsubmit" && next && nextHref && (!next.page || base) ? `<input type="hidden" name="_next" value="${escH(next.page ? new URL(nextHref, base.replace(/\/?$/, "/")).href : nextHref)}">` : "",
-        `<input type="hidden" name="source_project" value="${escH(proj.name)}"><input type="hidden" name="source_page" value="${escH(pg.title)}">`,
+        way === "omni" ? '<input type="hidden" name="utm_medium" data-utm>' : `<input type="hidden" name="source_project" value="${escH(proj.name)}"><input type="hidden" name="source_page" value="${escH(pg.title)}">`,
         hasVariantB ? `<input type="hidden" name="variant" value="${escH(activeVariant)}">` : "",
         '<input type="hidden" name="utm_source" data-utm><input type="hidden" name="utm_campaign" data-utm>',
-        (b.fields || []).some(f => f.type === "text") && !(b.fields || []).some(f => f.type === "message") ? '<input type="hidden" name="note">' : "",
+        way !== "omni" && (b.fields || []).some(f => OWN_FIELDS.includes(f.type)) && !(b.fields || []).some(f => f.type === "message") ? '<input type="hidden" name="note">' : "",
         // A box people never see. Only robots fill it in.
         way === "other" ? "" : `<div class="s-hp" aria-hidden="true"><label>Leave this empty <input type="text" name="${way === "formsubmit" ? "_honey" : "_gotcha"}" tabindex="-1" autocomplete="off"></label></div>`
       ].join("");
@@ -735,11 +850,14 @@
       const more = (way === "whatsapp" || way === "email") && nextHref ? `<a class="s-next" href="${escH(nextHref)}"${next.page ? " data-step" : ""}>Sent it? Continue</a>` : "";
       const note = way === "whatsapp" ? "Opens WhatsApp with your answers. Press send there."
         : way === "email" ? "Opens your email app. Press send there." : "";
-      return `<section class="s-sec${tone(b)}"${anchor}><form class="s-form"${attrs}${after}>${head}${hidden}${fields}<button type="submit">${send}</button>${way === "other" ? "" : '<p class="s-status" role="status"></p>'}${note ? `<small>${note}</small>` : ""}${more}</form></section>`;
+      return `${wrap[0]}${wrap[2]}${anchor}><form class="s-form"${attrs}${after}>${head}${hidden}${fields}<button type="submit">${send}</button>${way === "other" ? "" : '<p class="s-status" role="status"></p>'}${note ? `<small>${note}</small>` : ""}${more}</form>${wrap[1]}`;
     };
+    // A headline can hold the first form of the page beside its text.
+    const heroForm = blocks.some(b => b.type === "hero" && b.side === "form") ? blocks.find(b => b.type === "form") || null : null;
 
     const drawn = blocks.map((b, i) => {
       const at = mark(b), items = itemsOf(b);
+      if (b === heroForm) return "";
       if (b.type === "bio-profile") {
         const displayName = String(b.heading || proj.name || "Your Studio").trim();
         const handle = String(b.handle || "").trim();
@@ -774,9 +892,12 @@
         return `<section class="s-sec"${at}>${title(b)}${rows.length ? `<div class="s-bio-posts">${rows.map(it => `<article class="s-bio-post-card">${it.img ? `<img class="s-bio-post-img" src="${escH(it.img)}" alt="" loading="lazy">` : ""}<div class="s-bio-post-meta"><span class="s-bio-post-plat">${escH(it.platform)}</span>${it.date ? `<span>${escH(it.date)}</span>` : ""}</div><p class="s-bio-post-text">${escH(it.words)}</p></article>`).join("")}</div>` : missing("No recent posts added yet.")}</section>`;
       }
       if (b.type === "hero") {
+        const withForm = b.side === "form" && heroForm && blocks.find(x => x.type === "hero" && x.side === "form") === b;
+        const kicker = b.intro ? `<p class="s-kicker">${escH(b.intro)}</p>` : "";
+        if (withForm) return `<section class="s-hero has-form"${at}><div>${kicker}<h1>${escH(b.heading)}</h1>${b.body ? `<p>${escH(b.body)}</p>` : ""}${b.image ? `<div class="s-hero-pic">${pic(b.image, b.alt, "", true)}</div>` : ""}</div>${formHtml(heroForm, blocks.indexOf(heroForm))}</section>`;
         const art = b.image ? pic(b.image, b.alt, "", true) || missing("This picture is no longer in this browser.") : "";
-        const words = `<div><h1>${escH(b.heading)}</h1>${b.body ? `<p>${escH(b.body)}</p>` : ""}${button(b.cta, b)}</div>`;
-        return `<section class="s-hero${art ? " has-pic" + (b.side ? " pic-" + b.side : "") : ""}"${at}>${words}${art ? `<div class="s-hero-pic">${art}</div>` : ""}</section>`;
+        const words = `<div>${kicker}<h1>${escH(b.heading)}</h1>${b.body ? `<p>${escH(b.body)}</p>` : ""}${button(b.cta, b)}</div>`;
+        return `<section class="s-hero${art ? " has-pic" + (b.side && b.side !== "form" ? " pic-" + b.side : "") : ""}"${at}>${words}${art ? `<div class="s-hero-pic">${art}</div>` : ""}</section>`;
       }
       if (b.type === "text") return `<section class="s-sec s-text${tone(b)}"${at}>${title(b)}${String(b.body || "").split(/\n{2,}/).filter(x => x.trim()).map(x => `<p>${escH(x.trim())}</p>`).join("")}</section>`;
       if (b.type === "image") {
@@ -822,6 +943,25 @@
         }).join("");
         return `<section class="s-sec${items.length > 1 ? " is-wide" : ""}${tone(b)}"${at}>${one ? "" : title(b)}${lead(b)}<div class="s-plans">${plans}</div></section>`;
       }
+      if (b.type === "steps") return `<section class="s-sec is-wide${tone(b)}"${at}>${title(b)}${lead(b)}<ol class="s-steps">${items.filter(x => x.title || x.text).map(x => `<li><b>${escH(x.title)}</b>${x.text ? `<p>${escH(x.text)}</p>` : ""}</li>`).join("")}</ol></section>`;
+      if (b.type === "booking") {
+        const url = safeHref(b.url), works = /^https?:/.test(url), words = b.cta || "Open the calendar";
+        if (!works && forExport) return "";
+        const link = forExport ? `<a class="s-btn" href="${escH(url)}" target="_blank" rel="noopener">${escH(words)}</a>`
+          : `<span class="s-btn" data-go="" data-say="${escH(works ? `Opens ${hostLabel(url)}.` : "Add the link of your calendar to turn this button on.")}">${escH(words)}</span>`;
+        // A quiet picture of a month. The real times are in the calendar behind the button.
+        const days = Array.from({ length: 28 }, (_, n) => `<i${n % 7 > 4 ? ' class="is-off"' : [9, 17].includes(n) ? ' class="is-on"' : ""}></i>`).join("");
+        return `<section class="s-sec is-wide${tone(b)}"${at}><div class="s-book"><div>${title(b)}${b.body ? `<p>${escH(b.body)}</p>` : ""}${link}</div><div class="s-month" aria-hidden="true">${days}</div></div></section>`;
+      }
+      if (b.type === "map") {
+        const place = String(b.body || "").trim(), q = encodeURIComponent(place.replace(/\s+/g, " "));
+        if (!place) return forExport ? "" : `<section class="s-sec"${at}>${title(b)}${missing("Add your address in the editor.")}</section>`;
+        const pin = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11.500a7 7 0 1 0-14 0C5 14.900 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/></svg>';
+        const open = "https://www.google.com/maps/search/?api=1&query=" + q;
+        return `<section class="s-sec is-wide${tone(b)}"${at}>${title(b)}<div class="s-place"><div><address>${escH(place)}</address>${b.intro ? `<p>${escH(b.intro)}</p>` : ""}</div>${forExport
+          ? `<a class="s-map" href="${escH(open)}" data-embed="https://www.google.com/maps?q=${escH(q)}&amp;output=embed" data-title="Map" data-box="s-map" target="_blank" rel="noopener"><span>${pin}Show the map</span></a>`
+          : `<div class="s-map" data-go="" data-say="Loads the map from Google when a visitor presses it."><span>${pin}Show the map</span></div>`}</div></section>`;
+      }
       if (b.type === "form") return formHtml(b, i);
       if (b.type === "button") {
         const link = button(b.cta, b);
@@ -837,33 +977,41 @@
         const end = new Date(b.until), left = Math.max(0, Math.floor((end - Date.now()) / 1000));
         const parts = [["Days", Math.floor(left / 86400)], ["Hours", Math.floor(left / 3600) % 24], ["Minutes", Math.floor(left / 60) % 60], ["Seconds", left % 60]];
         const over = !left && !forExport;
-        return `<section class="s-sec s-mid${tone(b)}"${at}>${title(b)}${b.body ? `<p class="s-lead">${escH(b.body)}</p>` : ""}${over ? `<p><b>${escH(b.done || "This offer has ended.")}</b></p>` : `<div class="s-count" role="timer"${forExport ? ` data-until="${escH(b.until)}" data-done="${escH(b.done || "This offer has ended.")}"` : ""}>${parts.map(([name, n]) => `<div><b>${n}</b><span>${name}</span></div>`).join("")}</div><p class="s-when">Ends <time datetime="${escH(b.until)}">${escH(isNaN(end) ? "" : end.toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" }))}</time></p>${button(b.cta, b)}`}</section>`;
+        return `<section class="s-sec s-mid${tone(b)}"${at}>${title(b)}${b.body ? `<p class="s-lead">${escH(b.body)}</p>` : ""}${over ? `<p><b>${escH(b.done || "This offer has ended.")}</b></p>` : `<div class="s-count" role="timer"${forExport ? ` data-until="${escH(b.until)}" data-done="${escH(b.done || "This offer has ended.")}"` : ""}>${parts.map(([name, n]) => `<div><b>${n}</b><span>${name}</span></div>`).join("")}</div><p class="s-when"><time datetime="${escH(b.until)}">${escH(isNaN(end) ? "" : end.toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" }))}</time></p>${button(b.cta, b)}`}</section>`;
       }
       if (b.type === "divider") return `<div class="s-gap is-${b.size || "medium"}${b.line ? " has-line" : ""}"${at}>${b.line ? "<hr>" : ""}</div>`;
       return `<section class="s-cta"${at}><h2>${escH(b.heading)}</h2>${b.body ? `<p>${escH(b.body)}</p>` : ""}${button(b.cta, b)}</section>`;
     }).filter(Boolean);
 
     // A funnel has no page menu: a visitor could skip the form and open the last step.
-    const showNavigation = proj.kind === "website" && pages.length > 1 && (exportPaths || !forExport);
-    const brand = pic(look.logo, proj.name, "s-logo", true) || `<strong>${escH(proj.name)}</strong>`;
-    const stepWord = isFunnel && pages.length > 1 && look.steps !== false ? `<span class="s-step">Step ${pages.indexOf(pg) + 1} of ${pages.length}</span>` : "";
+    const showNavigation = proj.kind === "website" && steps.length > 1 && (exportPaths || !forExport);
+    const brand = pic(look.logo, brandOf(proj), "s-logo", true) || `<strong>${escH(brandOf(proj))}</strong>`;
+    const stepWord = isFunnel && steps.length > 1 && !isLegal(pg) && look.steps !== false ? `<span class="s-step">Step ${steps.indexOf(pg) + 1} of ${steps.length}</span>` : "";
     const navHtml = isBio ? ""
-      : showNavigation ? `<nav class="s-nav" aria-label="Pages">${brand}<div>${pages.map(x => {
+      : showNavigation ? `<nav class="s-nav" aria-label="Pages">${brand}<div>${steps.map(x => {
         const on = x.id === pg.id ? ' class="on" aria-current="page"' : "";
         return forExport ? `<a href="${escH(exportPaths.get(x.id))}"${on}>${escH(x.title)}</a>` : `<span${on} data-go="page:${escH(x.id)}">${escH(x.title)}</span>`;
       }).join("")}</div></nav>`
       : `<header class="s-nav">${brand}${stepWord}</header>`;
 
-    const privacy = safeHref(look.privacy);
-    const footHtml = look.footer || privacy ? `<footer class="s-foot">${escH(look.footer || "")}${look.footer && privacy ? " · " : ""}${privacy ? `<a ${forExport ? `href="${escH(privacy)}"` : ""}>Privacy policy</a>` : ""}</footer>` : "";
-    const spoken = blocks.some(b => b.type === "hero" || b.type === "bio-profile") ? "" : `<h1 class="s-hp">${escH(pg.title || proj.name)}</h1>`;
+    const tracked = Object.keys(goodTrack(proj)).length > 0 && kit?.server !== true;
+    const phone = safeHref(look.phone).startsWith("tel:") ? safeHref(look.phone) : "", mailTo = safeHref(look.email).startsWith("mailto:") ? safeHref(look.email) : "";
+    const outside = (url, words) => `<a ${forExport ? `href="${escH(url)}"${/^https?:/.test(url) ? ' target="_blank" rel="noopener"' : ""}` : `data-go="" data-say="${escH("Opens " + hostLabel(url) + ".")}"`}>${escH(words)}</a>`;
+    const social = String(look.social || "").split(/\r?\n/).map(line => { const cut = line.indexOf("|"), url = safeHref(cut < 0 ? line : line.slice(cut + 1)); return url && { url, words: cut < 0 ? hostLabel(url) : line.slice(0, cut).trim() || hostLabel(url) }; }).filter(Boolean).slice(0, 8);
+    const legalLinks = legal.filter(x => x !== pg && (!forExport || exportPaths?.get(x.id)))
+      .map(x => forExport ? `<a href="${escH(exportPaths.get(x.id))}">${escH(x.title)}</a>` : `<a data-go="page:${escH(x.id)}" data-say="${escH("Opens " + x.title + ".")}">${escH(x.title)}</a>`);
+    const footLinks = [phone && outside(phone, look.phone), mailTo && outside(mailTo, look.email), ...social.map(x => outside(x.url, x.words)), ...legalLinks, safeHref(look.privacy) && privacyLink("Privacy policy"),
+      tracked && forExport ? '<button type="button" data-ask-again>Cookie choice</button>' : ""].filter(Boolean);
+    const rich = Boolean(look.address || phone || mailTo || social.length || legalLinks.length);
+    const footHtml = look.footer || footLinks.length || look.address ? `<footer class="s-foot${rich ? " is-rich" : ""}">${rich ? `<div class="s-foot-name">${escH(brandOf(proj))}</div>` : ""}${look.address ? `<div>${escH(look.address)}</div>` : ""}${footLinks.length ? `<nav aria-label="More">${footLinks.join("")}</nav>` : ""}${look.footer ? `<div>${escH(look.footer)}</div>` : ""}</footer>` : "";
+    const spoken = blocks.some(b => b.type === "hero" || b.type === "bio-profile") ? "" : `<h1 class="s-hp">${escH(pg.title || brandOf(proj))}</h1>`;
     const empty = drawn.length || forExport ? "" : '<div class="s-empty-preview">This page is empty. Add a block to start.</div>';
     const bodyHtml = `${navHtml}<main>${spoken}${drawn.join("")}${empty}</main>${footHtml}`;
-    const bodyClass = [isBio ? "s-page-bio" : "", look.theme === "dark" ? "s-dark" : ""].filter(Boolean).join(" ");
+    const bodyClass = [isBio ? "s-page-bio" : "", look.style ? "st-" + look.style : "", look.theme === "dark" ? "s-dark" : ""].filter(Boolean).join(" ");
     const words = blocks.map(b => b.heading + " " + b.body).join(" ");
     const rtl = (words.match(/[\u0600-\u06ff]/g) || []).length > (words.match(/[a-z]/gi) || []).length;
     const root = `<html lang="${!rtl ? "en" : /[ٹڈڑںےگچپ]/.test(words) ? "ur" : "ar"}"${rtl ? ' dir="rtl"' : ""}>`;
-    const pageTitle = pg.seoTitle || [pg.title, proj.name].filter(Boolean).join(" | ");
+    const pageTitle = pg.seoTitle || [pg.title, brandOf(proj)].filter(Boolean).join(" | ");
     const bodyTag = bodyClass ? `<body class="${bodyClass}">` : "<body>";
 
     if (forExport) {
@@ -874,13 +1022,16 @@
         `<meta property="og:type" content="website"><meta property="og:title" content="${escH(pageTitle)}"><meta property="og:description" content="${escH(pg.seoDesc || "")}">`,
         shareUrl ? `<meta property="og:image" content="${escH(shareUrl)}"><meta name="twitter:card" content="summary_large_image">` : "",
         // Search engines should send people to the first step, not to the thank-you page.
-        isFunnel && pages.indexOf(pg) > 0 ? '<meta name="robots" content="noindex">' : "",
+        isFunnel && pages.indexOf(pg) > 0 || kit?.second ? '<meta name="robots" content="noindex">' : "",
         icon ? `<link rel="icon" type="image/png" href="${escH(icon.src)}"><link rel="apple-touch-icon" href="${escH(icon.src)}">` : ""
       ].join("");
       const look1 = pageLook(proj);
       const css = (kit?.css || "") + `:root{${Object.entries(look1).map(([key, value]) => `${key}:${value}`).join(";")}}`;
-      const script = / data-(?:utm|step|way|until|embed)\b/.test(bodyHtml) ? `<script>(${pageScript.toString().replace(/^\s+/gm, "").replace(/^\/\/.*\n/gm, "")})();<\/script>` : "";
-      return `<!DOCTYPE html>${root}<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pageTitle)}</title>${meta}<style>${css}</style></head>${bodyTag}${bodyHtml}${script}</body></html>`;
+      const asText = run => run.toString().replace(/^\s+/gm, "").replace(/^\/\/.*\n/gm, "");
+      const script = (/ data-(?:utm|step|way|until|embed)\b/.test(bodyHtml) ? `<script>(${asText(pageScript)})();<\/script>` : "")
+        + (tracked ? `<script>(${asText(trackScript)})(${JSON.stringify(goodTrack(proj))},${JSON.stringify(privacyLink("Privacy policy")).replace(/</g, "\\u003c")});<\/script>` : "");
+      const split = kit?.splitTo ? `<script>(${asText(splitScript)})(${JSON.stringify(kit.splitTo)},${JSON.stringify(pg.id)});<\/script>` : "";
+      return `<!DOCTYPE html>${root}<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pageTitle)}</title>${split}${meta}<style>${css}</style></head>${bodyTag}${bodyHtml}${script}</body></html>`;
     }
     return `<!DOCTYPE html>${root}<head><meta charset="UTF-8">${previewCsp}<meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(pageTitle)}</title><link rel="stylesheet" href="${escH(cssHref)}"></head>${bodyTag}${bodyHtml}</body></html>`;
   }
@@ -901,8 +1052,12 @@
     contact: { label: "Email or WhatsApp", name: "contact", type: "text", fill: "email" },
     message: { label: "Message", name: "note", long: true },
     text: { label: "Your question", type: "text" },
+    choice: { label: "Choose one" },
+    date: { label: "Date", type: "date" },
+    number: { label: "How many", type: "number", extra: ' step="any"' },
     consent: { label: "I agree to be contacted about my request." }
   };
+  const OWN_FIELDS = ["text", "choice", "date", "number"];
   const LEGACY_FIELDS = [{ type: "name", label: "Name", required: true }, { type: "contact", label: "Email or WhatsApp", required: true }];
 
   // A readable column name for a question of your own.
@@ -913,6 +1068,15 @@
     for (let n = 2; used.has(name); n++) name = (base || "question") + "_" + n;
     used.add(name);
     return name;
+  }
+
+  // The fields of a form with the names they get in the page. The server checks an entry against this list.
+  function namedFields(b) {
+    const used = new Set();
+    return (b.fields || LEGACY_FIELDS).map(f => {
+      const label = String(f.label || "").trim() || FIELD_KINDS[f.type]?.label || "Question", options = (f.options || []).map(o => o.trim()).filter(Boolean);
+      return { type: f.type, label, required: f.required !== false, name: f.type === "consent" ? "consent" : FIELD_KINDS[f.type]?.name || askName(label, used), ...(f.type === "choice" ? { options } : {}) };
+    }).filter(f => f.type !== "choice" || f.options.length);
   }
 
   function netlifyName(proj, pg, i) {
@@ -1005,8 +1169,8 @@
 
   // Where a funnel step leads. Null means the journey ends here.
   function nextStep(proj, pg) {
-    if (proj.kind !== "funnel") return null;
-    const pages = proj.pages || [], raw = String(pg.next || "");
+    if (proj.kind !== "funnel" || isLegal(pg)) return null;
+    const pages = stepsOf(proj), raw = String(pg.next || "");
     if (raw === "none") return null;
     if (raw.startsWith("url:")) return { url: raw.slice(4).trim() };
     if (raw.startsWith("step:")) {
@@ -1036,7 +1200,7 @@
     const accent = /^#[0-9a-f]{6}$/i.test(proj.accent || "") ? proj.accent.toLowerCase() : "#6d28d9";
     const white = contrast(accent, "#ffffff"), black = contrast(accent, "#111113");
     const tint = dark ? mixHex(accent, "#17171a", .84) : mixHex(accent, "#ffffff", .92);
-    const behind = dark ? ["#111113", "#1b1b1e", tint] : ["#ffffff", "#fafafa", tint];
+    const behind = dark ? ["#111113", "#24201b", tint] : ["#ffffff", look.style === "paper" ? "#f7f2e8" : "#fafafa", tint];
     let link = accent;
     for (let step = .1; step <= 1 && behind.some(bg => contrast(link, bg) < 4.5); step += .1) link = mixHex(accent, dark ? "#ffffff" : "#000000", step);
     return {
@@ -1069,7 +1233,7 @@
         event.preventDefault();
         if (button.disabled) return;
         const data = new FormData(form);
-        const answers = [...form.querySelectorAll("[data-label]")].filter(f => f.value.trim()).map(f => ({ own: "ask" in f.dataset, line: f.dataset.label + ": " + f.value.trim() }));
+        const answers = [...form.querySelectorAll("[data-label]")].filter(f => f.value.trim() && (f.type !== "radio" || f.checked)).map(f => ({ own: "ask" in f.dataset, line: f.dataset.label + ": " + f.value.trim() }));
         if (way === "whatsapp" || way === "email") {
           const text = answers.map(a => a.line).join("\n"), to = form.getAttribute("action");
           if (way === "email") location.href = to + "?subject=" + encodeURIComponent(form.dataset.title) + "&body=" + encodeURIComponent(text);
@@ -1086,13 +1250,17 @@
         if (own.length) data.set("note", [data.get("note"), ...own].filter(Boolean).join("\n"));
         const options = { method: "POST", headers: { Accept: "application/json" }, body: data };
         if (way === "netlify") { options.headers = { "Content-Type": "application/x-www-form-urlencoded" }; options.body = new URLSearchParams(data).toString(); }
+        if (way === "omni") options.body = new URLSearchParams(data);
         button.disabled = true;
         say("Sending…");
         fetch(way === "netlify" ? "/" : form.dataset.post || form.getAttribute("action"), options).then(async answer => {
+          if (way === "omni" && answer.status === 400) { const why = await answer.json(); button.disabled = false; return say(why.error, true); }
           if (!answer.ok) throw new Error("refused");
           if (way === "netlify" && !answer.headers.get("x-nf-request-id") && !/netlify/i.test(answer.headers.get("server") || "")) throw new Error("not on Netlify");
           if (way === "formsubmit" && String((await answer.json()).success) === "false") throw new Error("refused");
-          finish();
+          document.dispatchEvent(new CustomEvent("lead"));
+          // Leaves the tracking tags a moment to report before the page changes.
+          setTimeout(finish, window.omniTags ? 400 : 0);
         }).catch(() => { button.disabled = false; say("That did not send. Check your details and connection, then try again.", true); });
       });
     });
@@ -1119,10 +1287,10 @@
 
     // The video loads only after a click, so the page stays fast and private.
     document.querySelectorAll("a[data-embed]").forEach(a => a.addEventListener("click", event => {
-      if (location.protocol === "file:" || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (location.protocol === "file:" || window.origin === "null" || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
       const box = document.createElement("div"), frame = document.createElement("iframe");
-      box.className = "s-video";
+      box.className = a.dataset.box || "s-video";
       frame.title = a.dataset.title;
       frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
       frame.allowFullscreen = true;
@@ -1130,6 +1298,64 @@
       frame.src = a.dataset.embed;
       box.append(frame); a.replaceWith(box); frame.focus();
     }));
+  }
+
+  // Half of the visitors see the second version of a page. The browser remembers which one.
+  function splitScript(other, key) {
+    if (/[?&](?:version|preview)=/.test(location.search)) return;
+    let pick = "";
+    try { pick = localStorage.getItem("version-" + key) || (Math.random() < .5 ? "A" : "B"); localStorage.setItem("version-" + key, pick); } catch { pick = Math.random() < .5 ? "A" : "B"; }
+    if (pick === "B") location.replace(other + location.search + location.hash);
+  }
+
+  // Loads the owner's tracking tags, but only after the visitor agreed. Written into downloaded pages like pageScript.
+  function trackScript(ids, privacy) {
+    const KEY = "cookie-choice", box = document.createElement("div");
+    const read = () => { try { return localStorage.getItem(KEY); } catch { return ""; } };
+    const tag = src => { const s = document.createElement("script"); s.async = true; s.src = src; document.head.append(s); };
+    const start = () => {
+      if (window.omniTags) return;
+      window.omniTags = true;
+      if (ids.google) {
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        window.gtag("js", new Date()); window.gtag("config", ids.google);
+        tag("https://www.googletagmanager.com/gtag/js?id=" + ids.google);
+      }
+      if (ids.meta) {
+        const f = window.fbq = function () { if (f.callMethod) f.callMethod.apply(f, arguments); else f.queue.push(arguments); };
+        f.push = f; f.loaded = true; f.version = "2.0"; f.queue = []; window._fbq = f;
+        window.fbq("init", ids.meta); window.fbq("track", "PageView");
+        tag("https://connect.facebook.net/en_US/fbevents.js");
+      }
+      if (ids.tiktok) {
+        const q = window.ttq = window.ttq || [];
+        window.TiktokAnalyticsObject = "ttq";
+        const calls = ["page", "track", "identify", "instances", "debug", "on", "off", "once", "ready", "alias", "group", "enableCookie", "disableCookie"];
+        calls.forEach(name => { q[name] = function () { q.push([name].concat([].slice.call(arguments))); }; });
+        q._i = {}; q._i[ids.tiktok] = []; q._t = {}; q._t[ids.tiktok] = Date.now(); q._o = {}; q._o[ids.tiktok] = {};
+        tag("https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=" + ids.tiktok + "&lib=ttq");
+        q.page();
+      }
+    };
+    const report = (meta, google, tiktok) => {
+      if (!window.omniTags) return;
+      if (ids.meta) window.fbq("track", meta);
+      if (ids.google) window.gtag("event", google);
+      if (ids.tiktok) window.ttq.track(tiktok);
+    };
+    document.addEventListener("lead", () => report("Lead", "generate_lead", "SubmitForm"));
+    document.addEventListener("click", event => { if (event.target.closest && event.target.closest('a[href^="https://wa.me/"]')) report("Contact", "contact", "Contact"); });
+    const ask = () => {
+      box.className = "s-ask"; box.setAttribute("role", "region"); box.setAttribute("aria-label", "Cookies");
+      box.innerHTML = '<p>May we use cookies to see which ads and posts bring people here? ' + privacy + '</p><button type="button">No</button><button type="button" class="is-yes">Yes, allow</button>';
+      const buttons = box.querySelectorAll("button");
+      const choose = value => { try { localStorage.setItem(KEY, value); } catch {} box.remove(); if (value === "yes") start(); else if (window.omniTags) location.reload(); };
+      buttons[0].onclick = () => choose("no"); buttons[1].onclick = () => choose("yes");
+      document.body.append(box);
+    };
+    document.querySelectorAll("[data-ask-again]").forEach(b => { b.onclick = () => { ask(); box.querySelector("button").focus(); }; });
+    if (read() === "yes") start(); else if (read() !== "no") ask();
   }
 
   /* ---- Preview ---- */
@@ -1445,6 +1671,7 @@
       : { kind: "disabled", label: "No destination", hint: "The form stays off until you choose where entries go." };
     if (to.kind === "email") return { kind: "email", label: "Email draft", hint: "Opens the visitor’s email app with their answers. They still have to press send." };
     if (to.kind === "whatsapp") return { kind: "whatsapp", label: "Your WhatsApp", hint: "Opens WhatsApp with the answers written out. The visitor still has to press send." };
+    if (to.kind === "omni") return { kind: "omni", label: "Contacts in this app", hint: "Your OmniSocial server receives each entry. This app then puts the person in Contacts." };
     if (to.kind === "netlify") return { kind: "netlify", label: "Netlify Forms", hint: "Works only on Netlify, with form detection turned on there." };
     if (to.service === "formspree") return { kind: "web", label: "Formspree", hint: "Entries arrive in your Formspree account and by email." };
     if (to.service === "formsubmit") return { kind: "web", label: "FormSubmit", hint: "Entries arrive in your email. The first one asks you to confirm the address." };
@@ -1456,7 +1683,7 @@
   const wasTested = b => Boolean(b.tested && b.tested.to === String(b.formAction || "").trim());
 
   function reviewSiteForms(proj) {
-    const counts = { disabled: 0, email: 0, web: 0, custom: 0, whatsapp: 0, netlify: 0 };
+    const counts = { disabled: 0, omni: 0, email: 0, web: 0, custom: 0, whatsapp: 0, netlify: 0 };
     const rows = [];
     proj.pages.forEach((page, pageIndex) => {
       const title = (proj.kind === "funnel" ? "Step " : "Page ") + (pageIndex + 1) + ": " + (page.title || "Untitled");
@@ -1486,6 +1713,7 @@
     review.hidden = !rows.length;
     const summary = [
       counts.disabled && counts.disabled + " off",
+      counts.omni && counts.omni + " to Contacts",
       counts.web && counts.web + " to a form service",
       counts.netlify && counts.netlify + " to Netlify",
       counts.whatsapp && counts.whatsapp + " to WhatsApp",
@@ -1500,7 +1728,7 @@
   function projectChecks(proj) {
     const funnel = proj.kind === "funnel";
     const forms = [], links = [], sample = [], seo = [], photos = [], trials = [];
-    let formCount = 0, codePages = 0, trialCount = 0;
+    let formCount = 0, codePages = 0, trialCount = 0, collects = Object.keys(goodTrack(proj)).length > 0;
     proj.pages.forEach(page => {
       const name = page.title || "Untitled";
       const at = (text, focus, fix, block) => ({ text, fix, page: page.id, focus, block: block?.id });
@@ -1520,14 +1748,22 @@
           if (to.kind === "disabled") forms.push(at(`${name}: the form has nowhere to send leads`, `[data-dest="${i}"]`, "Set destination", b));
           else {
             if (!(b.fields || LEGACY_FIELDS).some(f => ["email", "phone", "contact"].includes(f.type))) forms.push(at(`${name}: the form does not ask for an email or phone number`, `[data-field-add="${i}"]`, "Add a field", b));
+            (b.fields || []).forEach((x, n) => { if (x.type === "choice" && !(x.options || []).some(o => o.trim())) forms.push(at(`${name}: “${x.label}” has no answers to choose from`, `[data-ff-options="${i}:${n}"]`, "Add answers", b)); });
+            if (["web", "netlify", "omni"].includes(to.kind)) collects = true;
+            if (to.kind === "omni") {
+              if (!server() && !proj.host) forms.push({ ...at(`${name}: you are not signed in to the server that receives this form`, "", "Sign in", b), view: "server" });
+              else if (proj.host) { trialCount++; if (!proj.host.lead) trials.push({ ...at(`${name}: no entry from the live page yet`, "", "Open the page", b), view: "live" }); }
+            }
             if (testable(b)) { trialCount++; if (!wasTested(b)) trials.push(at(`${name}: no test entry sent yet`, `[data-form-test="${i}"]`, "Send a test", b)); }
           }
         }
         if (isSample(b)) sample.push(at(`${name}: ${label} still has sample text`, Array.isArray(b.items) || !b.type.startsWith("bio") ? `[data-item="${i}:0"]` : field("body"), "Edit text", b));
         if (b.type === "whatsapp" && !chatLink(b.phone, "")) links.push(at(`${name}: the WhatsApp button has no working number`, field("phone"), "Add number", b));
         if (b.type === "video" && !videoOf(b.url)) links.push(at(`${name}: the video needs a YouTube or Vimeo link`, field("url"), "Add link", b));
+        if (b.type === "booking" && !/^https?:/.test(safeExternalUrl(b.url))) links.push(at(`${name}: the booking button needs the link of your calendar`, field("url"), "Add link", b));
+        if (b.type === "map" && !b.body.trim()) links.push(at(`${name}: the map needs your address`, field("body"), "Add address", b));
         if (b.type === "countdown" && Date.parse(b.until) < Date.now()) links.push(at(`${name}: the countdown date has passed`, field("until"), "Change date", b));
-        if (!["form", "whatsapp", "bio-links", "bio-posts", "bio-profile"].includes(b.type) && (String(b.cta || "").trim() || own.some(x => x.cta && !x.url))) {
+        if (!["form", "whatsapp", "booking", "bio-links", "bio-posts", "bio-profile"].includes(b.type) && !(b.type === "hero" && b.side === "form" && shown.some(x => x.type === "form")) && (String(b.cta || "").trim() || own.some(x => x.cta && !x.url))) {
           const to = buttonTarget(proj, page, b);
           const gone = to.file && picsMissing.has(to.file);
           if ((to.broken && !to.waiting) || gone) links.push(at(`${name}: “${b.cta || own.find(x => x.cta)?.cta}” ${gone ? "has lost its file" : "does not lead anywhere yet"}`, `[data-blk-to="${i}"]`, "Choose where it goes", b));
@@ -1539,7 +1775,7 @@
         if (plain) { plainAlt += plain; altAt ||= at("", `[data-blk="${i}"] [data-alt]`, "Describe it", b); }
       });
       if (plainAlt) photos.push({ ...altAt, text: `${name}: ${plainAlt} picture${word(plainAlt)} without a description for people who can’t see ${plainAlt === 1 ? "it" : "them"}` });
-      if (!funnel) return;
+      if (!funnel || isLegal(page)) return;
       const next = nextStep(proj, page);
       if (next?.missing) links.push(at(`${name} leads to a step that was removed`, "#se-next-type", "Choose next step"));
       else if (next && !next.page && !safeExternalUrl(next.url)) links.push(at(`${name} needs a working web address to lead to`, "#se-next-url", "Add address"));
@@ -1555,12 +1791,15 @@
     }), noForm = !formCount && (toChat || proj.kind === "bio");
     if (!formCount && !codePages && !noForm) forms.push({ text: "No lead form yet, so this project can’t collect leads", fix: "Add a form", page: proj.pages[0]?.id, focus: '[data-add-block="form"]' });
     const checks = [{ id: "forms", label: "Lead form", done: noForm && !codePages ? toChat ? "Not needed, people write to you in WhatsApp" : "Not needed on a bio page" : codePages && !formCount ? "Pages with your own code aren’t checked" : "Every form knows where to send leads", problems: forms }];
-    if (trialCount) checks.push({ id: "trial", label: "Form tested", done: "The form service accepted a test entry", problems: trials });
+    if (trialCount) checks.push({ id: "trial", label: "Form tested", done: "Entries from the form arrive", problems: trials });
     checks.push({ id: "links", label: funnel ? "Steps connect" : "Buttons and links", done: funnel ? "Every step leads somewhere" : "Every button leads somewhere", problems: links });
     checks.push({ id: "sample", label: "Your own words", done: "No sample prices, quotes or links left", problems: sample });
     checks.push({ id: "photos", label: "Pictures", done: "Pictures are in place and described", problems: photos });
+    if (collects) checks.push({ id: "privacy", label: "Privacy page", done: "Linked at the bottom of every page", problems: safeExternalUrl(proj.look?.privacy) || proj.pages.some(p => isLegal(p) && /privacy/i.test(p.slug + " " + p.title)) ? []
+      : [{ text: "People leave their details here, so tell them what you do with them", fix: "Make one", view: "privacy" }] });
     checks.push({ id: "seo", label: "Search description", done: "Every page has one", problems: seo });
-    checks.push({ id: "domain", label: "Web address", done: proj.domain,
+    // The own server gives the address when the pages are published.
+    if (proj.domain || wayOf(proj) !== "server") checks.push({ id: "domain", label: "Web address", done: proj.domain,
       problems: safeExternalUrl(proj.domain) ? [] : [{ text: proj.domain ? "This web address doesn’t look right" : "Add it after you upload, to get share links", fix: "Add address", view: "publish", focus: "#site-domain" }] });
     return checks;
   }
@@ -1569,6 +1808,7 @@
     if (VIEWS.includes(next)) view = next;
     try { sessionStorage.setItem(VIEW_KEY, view); } catch {}
     const ready = Boolean(currentProject() && currentPage());
+    if (atHome) { VIEWS.forEach(id => { $("site-view-" + id).hidden = true; }); return; }
     for (const id of VIEWS) {
       const tab = $("site-tab-" + id), on = id === view;
       tab.setAttribute("aria-selected", String(on));
@@ -1631,6 +1871,10 @@
 
   // Opens the exact field a check or a funnel card talks about.
   function goTo(next, pageId, focus) {
+    if (next === "server") return askLogin();
+    if (next === "privacy") return makePrivacy();
+    if (next === "live") { const url = currentProject() && safeExternalUrl(hostUrl(currentProject())); if (url && currentProject().host.online) window.open(url, "_blank", "noopener"); else goTo("publish"); return; }
+    atHome = false;
     if (pageId && pageId !== activePageId) {
       if ($("site-form-review").dataset.unsaved) return toast("Copy your unsaved changes before switching pages.");
       if (!exactItem(currentProject()?.pages || [], pageId)) return;
@@ -1653,6 +1897,7 @@
     if (typeof openSection === "function") openSection("sites");
     const proj = exactItem(projects, id);
     if (!proj) return false;
+    if (proj.archived && !change(() => { delete exactItem(projects, id).archived; })) return false;
     if (proj.id !== activeProjId) {
       activeProjId = proj.id; activePageId = proj.pages[0]?.id || ""; abCompare = false; openBlock = "";
       rememberSelection();
@@ -1675,12 +1920,6 @@
     return true;
   }
 
-  const flowApi = {
-    checks: projectChecks, nextStep, goTo, saveDomain, formDestination, addProject,
-    blocks: getEditableBlocks, safeUrl: safeExternalUrl, slug: exportBase,
-    addStep: () => { $("site-add-page").click(); }
-  };
-
   /* ---- Files that go online ---- */
   let pageCssText = "";
   async function pageCss() {
@@ -1701,7 +1940,7 @@
 
   // Everything a downloaded page needs beside its text. In a single file the pictures are built in.
   async function exportKit(proj, pages, single) {
-    const ids = picIds([proj.look, pages.map(page => shownBlocks(proj, page))]);
+    const ids = picIds([proj.look, pages.map(page => splitOn(proj, page) ? [page.blocks, page.ab.variantB] : shownBlocks(proj, page))]);
     await loadPics(ids);
     const css = await pageCss(), paths = new Map(), files = [], used = new Set();
     for (const id of ids) {
@@ -1735,24 +1974,412 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
-  const shortDate = value => new Date(value).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
+  /* ---- All files of a project, for a ZIP or for the server ---- */
+  const splitOn = (proj, pg) => proj.kind === "funnel" && pg.mode !== "code" && pg.ab?.split === true && Array.isArray(pg.ab.variantB);
+  const asVersion = (proj, key) => ({ ...proj, pages: proj.pages.map(pg => splitOn(proj, pg) ? { ...pg, ab: { ...pg.ab, active: key } } : pg) });
+
+  // File names by page id. A second version of a page gets a name of its own in the ZIP.
+  function fileNames(proj) {
+    const names = new Map(), second = new Map(), used = new Set(["index.html"]);
+    const free = base => { let name = base + ".html"; for (let n = 2; used.has(name); n++) name = base + "-" + n + ".html"; used.add(name); return name; };
+    proj.pages.forEach((pg, index) => {
+      let base = exportBase(pg.slug || pg.title, "page");
+      if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(base)) base = "page-" + base;
+      names.set(pg.id, index ? free(base) : "index.html");
+    });
+    proj.pages.forEach(pg => { if (splitOn(proj, pg)) second.set(pg.id, free(names.get(pg.id).replace(/\.html$/, "") + "-b")); });
+    return { names, second };
+  }
+
+  async function siteFiles(proj, server) {
+    const { names, second } = fileNames(proj), kit = await exportKit(proj, proj.pages, false), encoder = new TextEncoder(), files = [];
+    const add = (key, id, path, extra, more) => {
+      const now = asVersion(proj, key);
+      files.push({ path, page: id, ...more, blob: new Blob([encoder.encode(compilePageHtml(now, exactItem(now.pages, id), true, names, { ...kit, server, ...extra }))]) });
+    };
+    for (const { id } of proj.pages) {
+      const other = second.get(id);
+      add("A", id, names.get(id), other && !server ? { splitTo: other } : {});
+      if (other) add("B", id, server ? names.get(id) : other, server ? {} : { second: true }, server ? { variant: "B" } : {});
+    }
+    files.push(...kit.files);
+    return { names, files, bytes: files.reduce((n, f) => n + f.blob.size, 0) };
+  }
+
+  /* ---- The owner's own OmniSocial server: pages, forms, leads and numbers ---- */
+  const live = new Map(), hostBusy = new Map(), hostError = new Map(); // by project id: last answer, what runs now, last problem
+  function server() { const b = window.OmniAppHooks?.getBackend?.(); return b?.token && b.url ? { url: String(b.url).trim().replace(/\/+$/, ""), key: b.url + "|" + (b.email || "") } : null; }
+  const isLocal = url => /^https?:\/\/(?:localhost|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(url);
+  const hostUrl = proj => proj.host ? `${proj.host.url}/p/${proj.host.slug}/` : "";
+  const usesServerForm = proj => proj.pages.some(pg => (splitOn(proj, pg) ? [...pg.blocks, ...pg.ab.variantB] : shownBlocks(proj, pg)).some(b => b.type === "form" && !b.hidden && formTarget(b.formAction).kind === "omni"));
+  const unsaved = () => Boolean($("site-form-review")?.dataset.unsaved);
+  const hostCall = (id, path = "", options = { quietRead: true }) => window.OmniAppHooks.beFetch("/api/funnel-sites/" + encodeURIComponent(id) + path, options);
+  const hostWords = e => e.status === 404 ? "This server cannot host pages yet. Update OmniSocial on it, or use another way below." : e.message || "The server did not answer. Try again.";
+  const hostSave = (id, edit) => { load(); return change(() => { const p = exactItem(projects, id); if (!p) return false; return edit(p); }, "The server has the change, but this browser could not save it. Free up browser storage."); };
+  async function hostPut(id, body) {
+    const answer = await hostCall(id, "", { method: "PUT", body: JSON.stringify(body) });
+    if (!answer?.site?.slug) throw new Error("The server did not answer as expected. Try again.");
+    live.set(id, { ...(live.get(id) || { visits: [], leads: [] }), key: server()?.key, at: Date.now(), site: answer.site });
+    return answer.site;
+  }
+
+  function serverForms(proj, names) {
+    const forms = [];
+    for (const pg of proj.pages) {
+      if (pg.mode === "code") continue;
+      const next = nextStep(proj, pg), to = next?.page ? names.get(next.page.id) || "" : safeExternalUrl(next?.url);
+      for (const b of splitOn(proj, pg) ? [...pg.blocks, ...pg.ab.variantB] : getEditableBlocks(proj, pg))
+        if (b.type === "form" && !b.hidden && formTarget(b.formAction).kind === "omni")
+          forms.push({ id: b.id, page: pg.id, title: b.heading || pg.title, fields: namedFields(b), done: b.done || DONE_TEXT, next: /^https?:|\.html$/.test(to) ? to : "" });
+    }
+    return forms;
+  }
+  const shortMark = value => { let mark = 2166136261; for (const c of JSON.stringify(value)) mark = Math.imul(mark ^ c.charCodeAt(0), 16777619); return (mark >>> 0).toString(36); };
+  const formsMark = proj => shortMark(serverForms(proj, fileNames(proj).names));
+
+  // Asks what the server has for this project: its address, visits and leads of the last 30 days.
+  const asking = new Map();
+  function askServer(id, force) {
+    if (!asking.has(id)) asking.set(id, askNow(id, force).finally(() => asking.delete(id)));
+    return asking.get(id);
+  }
+  async function askNow(id, force) {
+    const at = server(), had = live.get(id), proj = exactItem(projects, id);
+    if (!at || !proj || (proj.host && proj.host.url !== at.url)) return null;
+    if (!force && had?.key === at.key && Date.now() - had.at < 60000) return had;
+    let now;
+    try {
+      const d = await hostCall(id);
+      now = { key: at.key, at: Date.now(), site: d.site || null, since: d.since, visits: d.visits || [], leads: d.leads || [] };
+      const p = exactItem(projects, id);
+      if (d.site && p && !unsaved() && (p.host?.slug !== d.site.slug || p.host.online !== d.site.online))
+        hostSave(id, x => { x.host = sanitizeHost({ ...x.host, url: at.url, slug: d.site.slug, version: x.host?.version || "", online: d.site.online }); });
+    } catch (e) { now = { key: at.key, at: Date.now(), visits: [], leads: [], error: hostWords(e) }; }
+    live.set(id, now);
+    if (currentProject()?.id === id || atHome) paintAround();
+    return now;
+  }
+
+  // What is known about visits and leads. Null when the server has no pages of this project.
+  function results(proj) {
+    const now = live.get(proj.id);
+    if (!proj.host || !now?.site) return null;
+    const sum = (list, page, variant) => list.reduce((n, x) => n + ((!page || x.page === page) && (!variant || x.variant === variant) ? Number(x.n) || 0 : 0), 0);
+    const from = new Map();
+    for (const kind of ["visits", "leads"]) for (const x of now[kind]) { const row = from.get(x.source || "") || { source: x.source || "", visits: 0, leads: 0 }; row[kind] += Number(x.n) || 0; from.set(row.source, row); }
+    return { since: now.since, counted: now.site.online || now.visits.length > 0, visits: (page, variant) => sum(now.visits, page, variant), leads: (page, variant) => sum(now.leads, page, variant),
+      sources: [...from.values()].sort((a, b) => b.leads - a.leads || b.visits - a.visits) };
+  }
+
+  async function publishServer() {
+    const proj = currentProject(), at = server();
+    if (!proj) return;
+    if (!at) return askLogin();
+    if (unsaved()) return toast("Your last edits are not saved yet. Free up browser storage first.");
+    const id = proj.id, first = !proj.host?.online;
+    if (hostBusy.has(id)) return;
+    const say = words => { hostBusy.set(id, words); hostError.delete(id); paintLive(); };
+    say("Asking your server…");
+    try {
+      const now = await askServer(id, true);
+      if (now?.error) throw new Error(now.error);
+      if (now?.site?.online && now.site.version !== proj.host?.version
+        && !(await askConfirm(`These pages were last published from another browser, on ${shortDate(now.site.updated_at)}. Replace them with the ones here?`, { okLabel: "Replace them", safeDefault: true }))) return;
+      // The first call only reserves the address, so the pages already know it when they are made.
+      const kept = now?.site || await hostPut(id, { name: proj.name || "Page", version: null, online: false, forms: [] });
+      hostSave(id, p => {
+        const old = hostUrl(p);
+        p.host = sanitizeHost({ ...p.host, url: at.url, slug: kept.slug, version: kept.version, online: kept.online });
+        if (!p.domain.trim() || p.domain === old) p.domain = hostUrl(p);
+      });
+      const shot = JSON.parse(JSON.stringify(exactItem(projects, id)));
+      say("Making the pages…");
+      const { names, files, bytes } = await siteFiles(shot, true);
+      if (bytes > 10 * 1048576) throw new Error(`The pages, pictures and files are ${fileSize(bytes)}. Your server takes 10 MB. Use smaller files, or link to large ones.`);
+      say("Sending them to your server…");
+      const data = await Promise.all(files.map(async f => ({ path: f.path, ...(f.page ? { page: f.page } : {}), ...(f.variant ? { variant: f.variant } : {}), data: (await dataUrl(f.blob)).split(",")[1] || "" })));
+      const site = await hostPut(id, { name: shot.name || "Page", version: kept.version, online: true, forms: serverForms(shot, names), files: data });
+      hostSave(id, p => { p.host = sanitizeHost({ ...p.host, slug: site.slug, version: site.version, online: true, at: new Date().toISOString(), sig: markOf(shot), forms: formsMark(shot) }); });
+      toast(first ? "Your pages are online" : "The online pages are updated");
+    } catch (e) {
+      hostError.set(id, e.status === 409 ? "The online pages were changed from another browser. Press the button again to replace them." : hostWords(e));
+      if (e.status === 409) live.delete(id);
+    } finally {
+      hostBusy.delete(id);
+      render();
+      if (view === "publish") $("site-live-title")?.focus({ preventScroll: true });
+    }
+  }
+
+  // Tells the server which fields a form has, for pages that are hosted somewhere else.
+  async function registerForms(id) {
+    const proj = exactItem(projects, id), at = server();
+    if (!proj || !usesServerForm(proj) || proj.host && proj.host.forms === formsMark(proj)) return "";
+    if (!at) return proj.host ? "Sign in to your server and download again, because the form changed." : "The form is off, because you are not signed in to your OmniSocial server.";
+    try {
+      const now = await askServer(id, true);
+      if (now?.error) return now.error;
+      const { names } = fileNames(proj);
+      const site = await hostPut(id, { name: proj.name || "Page", version: now?.site?.version ?? null, online: now?.site?.online === true, forms: serverForms(proj, names) });
+      hostSave(id, p => { p.host = sanitizeHost({ ...p.host, url: at.url, slug: site.slug, version: site.version, online: site.online, forms: formsMark(p) }); });
+      return "";
+    } catch (e) { return hostWords(e); }
+  }
+
+  async function setOnline(id, remove) {
+    const proj = exactItem(projects, id), at = server();
+    if (!proj?.host) return true;
+    if (!at || at.url !== proj.host.url) { toast("Sign in to " + hostLabel(proj.host.url) + " first."); return false; }
+    hostBusy.set(id, "Taking it offline…"); hostError.delete(id); paintLive();
+    try {
+      const now = await askServer(id, true);
+      if (now?.error) throw new Error(now.error);
+      if (now?.site && remove) { await hostCall(id, "", { method: "DELETE", body: JSON.stringify({ version: now.site.version }) }); live.delete(id); }
+      else if (now?.site?.online) await hostPut(id, { name: proj.name || "Page", version: now.site.version, online: false, forms: serverForms(proj, fileNames(proj).names) });
+      hostSave(id, p => {
+        if (p.domain === hostUrl(p)) p.domain = "";
+        if (remove) delete p.host; else p.host = sanitizeHost({ ...p.host, version: live.get(id)?.site?.version || p.host.version, online: false });
+      });
+      return true;
+    } catch (e) { hostError.set(id, hostWords(e)); toast(hostWords(e)); return false; }
+    finally { hostBusy.delete(id); }
+  }
+
+  /* ---- Leads from the server go into Contacts, each one once ---- */
+  let leadsAt = 0, leadsBusy = false, leadsSay = "";
+  function leadContact(proj, lead) {
+    const get = type => lead.fields.find(f => f.type === type)?.value || "", either = get("contact"), mail = get("email") || (either.includes("@") ? either : ""), phone = get("phone") || (either && !either.includes("@") ? either : "");
+    const page = exactItem(proj.pages, lead.page), rest = lead.fields.filter(f => !["name", "email", "phone", "contact"].includes(f.type));
+    const words = rest.map(f => f.type === "consent" ? "Agreed: " + f.label : f.label + ": " + f.value);
+    return { name: get("name") || mail || phone || "Website lead", email: mail, phone, channel: "Website / Funnel", source: proj.name + (page ? " › " + page.title : ""),
+      note: ["Sent the form" + (page ? " on " + page.title : "") + ", " + shortDate(lead.at), ...words].join("\n"), utmSource: lead.source, utmCampaign: lead.campaign, funnelId: proj.id, funnelName: proj.name, tags: ["website"], stage: "lead" };
+  }
+  async function pullLeads(force) {
+    const at = server(), crm = window.OmniContacts;
+    if (!at || !crm?.upsert || leadsBusy || unsaved() || !force && Date.now() - leadsAt < 60000) return 0;
+    leadsBusy = true; leadsAt = Date.now();
+    let total = 0, problem = "";
+    const from = new Set();
+    try {
+      load();
+      for (const { id } of projects.filter(p => p.host?.url === at.url)) {
+        for (let more = true, round = 0; more && round < 20; round++) {
+          const proj = exactItem(projects, id);
+          if (!proj?.host) break;
+          const d = await hostCall(id, "/leads?after=" + proj.host.lead);
+          let last = proj.host.lead;
+          for (const lead of d.leads || []) {
+            if (!crm.upsert(leadContact(proj, lead), { dedupeTimeline: true })) { problem = "Contacts is full or not saved, so new leads wait on your server."; break; }
+            last = lead.id; total++; from.add(proj.name);
+          }
+          if (last !== proj.host.lead && !hostSave(id, p => { p.host.lead = last; })) problem = "stop";
+          more = d.more === true && !problem;
+        }
+        if (problem) break;
+      }
+    } catch (e) { problem = e.status === 404 ? "" : hostWords(e); }
+    leadsBusy = false;
+    if (force) leadsSay = problem && problem !== "stop" ? problem : total ? "" : "No new leads. Checked just now.";
+    if (total) {
+      window.OmniFunnelFlow?.syncReminders?.();
+      toast(`${total} new lead${word(total)} from ${from.size === 1 ? [...from][0] : from.size + " funnels"} ${total === 1 ? "is" : "are"} in Contacts`);
+    }
+    if ((total || force) && $("s-sites")?.classList.contains("active") && !unsaved()) paintAround();
+    return total;
+  }
+  // Other browser tabs wait, so two open tabs do not add the same person twice.
+  const syncLeads = force => navigator.locks?.request ? navigator.locks.request("omni-funnel-leads", { ifAvailable: true }, lock => lock ? pullLeads(force) : 0) : pullLeads(force);
+
+  const askLogin = () => { toast("Sign in to your OmniSocial server, then come back here."); if (typeof openSettings === "function") openSettings(true); };
+
+  // Whether the saved address answers. The browser hides what the page says, so this only proves that something is there.
+  async function checkAddress() {
+    const proj = currentProject(), url = proj && safeExternalUrl(proj.domain);
+    if (!url) return;
+    const id = proj.id;
+    hostBusy.set(id, "Checking the address…"); hostError.delete(id); paintLive();
+    let ok = false;
+    try { await fetch(url, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(12000) }); ok = true; }
+    catch { hostError.set(id, url.startsWith("http:") && !isLocal(url) ? "This browser can only check addresses that start with https. Open it yourself." : "No answer from this address. A new address can need a few minutes, a new domain up to 48 hours."); }
+    hostBusy.delete(id);
+    if (ok) { load(); change(() => { const p = exactItem(projects, id); if (!p) return false; p.publish = { done: {}, ...p.publish, seen: new Date().toISOString(), at: p.domain }; }); }
+    if (currentProject()?.id === id) renderPublish(currentProject(), currentPage());
+  }
+
+  /* ---- QR code: bytes, error level M, up to version 13 ---- */
+  const QR_ROOM = [null, [10, [16]], [16, [28]], [26, [44]], [18, [32, 32]], [24, [43, 43]], [16, [27, 27, 27, 27]], [18, [31, 31, 31, 31]], [22, [38, 38, 39, 39]], [22, [36, 36, 36, 37, 37]],
+    [26, [43, 43, 43, 43, 44]], [30, [50, 51, 51, 51, 51]], [22, [36, 36, 36, 36, 36, 36, 37, 37]], [22, [37, 37, 37, 37, 37, 37, 37, 37, 38]]];
+  const QR_SPOTS = [, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50], [6, 30, 54], [6, 32, 58], [6, 34, 62]];
+  function qrCells(words) {
+    const bytes = [...new TextEncoder().encode(words)], sum = list => list.reduce((a, b) => a + b, 0);
+    const v = QR_ROOM.findIndex((x, i) => x && sum(x[1]) >= bytes.length + (i > 9 ? 3 : 2));
+    if (v < 1) return null;
+    const [extra, blocks] = QR_ROOM[v], room = sum(blocks), size = 17 + 4 * v, bin = (n, width) => n.toString(2).padStart(width, "0");
+    let bits = "0100" + bin(bytes.length, v > 9 ? 16 : 8) + bytes.map(b => bin(b, 8)).join("");
+    bits += "0".repeat(Math.min(4, room * 8 - bits.length));
+    bits += "0".repeat((8 - bits.length % 8) % 8);
+    const data = bits.match(/.{8}/g).map(x => parseInt(x, 2));
+    for (let i = 0; data.length < room; i++) data.push(i % 2 ? 17 : 236);
+    // Reed-Solomon over GF(256).
+    const exp = [1], log = [];
+    for (let i = 0; i < 255; i++) { log[exp[i]] = i; const n = exp[i] << 1; exp.push(n > 255 ? n ^ 285 : n); }
+    const times = (a, b) => a && b ? exp[(log[a] + log[b]) % 255] : 0;
+    let poly = [1];
+    for (let i = 0; i < extra; i++) { const was = poly; poly = [...was, 0].map((c, k) => c ^ times(was[k - 1] || 0, exp[i])); }
+    const rest = block => { const out = [...block, ...Array(extra).fill(0)]; block.forEach((_, i) => { const f = out[i]; if (f) poly.forEach((c, k) => { out[i + k] ^= times(c, f); }); }); return out.slice(block.length); };
+    let from = 0;
+    const parts = blocks.map(n => data.slice(from, from += n)), ends = parts.map(rest), stream = [];
+    for (let i = 0; i < Math.max(...blocks); i++) parts.forEach(p => { if (i < p.length) stream.push(p[i]); });
+    for (let i = 0; i < extra; i++) ends.forEach(p => stream.push(p[i]));
+    const flow = stream.map(b => bin(b, 8)).join("");
+
+    const fixed = Array.from({ length: size }, () => Array(size).fill(null));
+    const put = (r, c, on) => { if (r >= 0 && c >= 0 && r < size && c < size) fixed[r][c] = on ? 1 : 0; };
+    for (const [r0, c0] of [[0, 0], [0, size - 7], [size - 7, 0]]) for (let r = -1; r < 8; r++) for (let c = -1; c < 8; c++) put(r0 + r, c0 + c, ![2, 4].includes(Math.max(Math.abs(r - 3), Math.abs(c - 3))));
+    for (let i = 8; i < size - 8; i++) { put(6, i, i % 2 === 0); put(i, 6, i % 2 === 0); }
+    const far = size - 10;
+    for (const r of QR_SPOTS[v]) for (const c of QR_SPOTS[v]) if (!(r < 9 && c < 9 || r < 9 && c > far || r > far && c < 9))
+      for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) put(r + y, c + x, Math.max(Math.abs(y), Math.abs(x)) !== 1);
+    if (v > 6) {
+      let n = v << 12;
+      for (let b = 5; b >= 0; b--) if (n >> (b + 12) & 1) n ^= 0x1f25 << b;
+      const info = v << 12 | n;
+      for (let i = 0; i < 18; i++) { put(size - 11 + i % 3, Math.floor(i / 3), info >> i & 1); put(Math.floor(i / 3), size - 11 + i % 3, info >> i & 1); }
+    }
+    const format = (set, info) => {
+      const bit = i => info >> i & 1;
+      for (let i = 0; i < 6; i++) set(i, 8, bit(i));
+      set(7, 8, bit(6)); set(8, 8, bit(7)); set(8, 7, bit(8));
+      for (let i = 9; i < 15; i++) set(8, 14 - i, bit(i));
+      for (let i = 0; i < 8; i++) set(8, size - 1 - i, bit(i));
+      for (let i = 8; i < 15; i++) set(size - 15 + i, 8, bit(i));
+      set(size - 8, 8, 1);
+    };
+    format(put, 0);
+    const masks = [(r, c) => (r + c) % 2, r => r % 2, (r, c) => c % 3, (r, c) => (r + c) % 3, (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2, (r, c) => r * c % 2 + r * c % 3, (r, c) => (r * c % 2 + r * c % 3) % 2, (r, c) => ((r + c) % 2 + r * c % 3) % 2];
+    let best = null, least = Infinity;
+    masks.forEach((mask, m) => {
+      const g = fixed.map(row => [...row]);
+      let i = 0, up = true;
+      for (let right = size - 1; right > 0; right -= 2, up = !up) {
+        if (right === 6) right = 5;
+        for (let k = 0; k < size; k++) { const r = up ? size - 1 - k : k; for (const c of [right, right - 1]) if (g[r][c] === null) g[r][c] = (flow[i++] === "1") !== (mask(r, c) === 0) ? 1 : 0; }
+      }
+      let n = m << 10;
+      for (let b = 4; b >= 0; b--) if (n >> (b + 10) & 1) n ^= 0x537 << b;
+      format((r, c, on) => { g[r][c] = on; }, (m << 10 | n) ^ 0x5412);
+      let bad = 0;
+      for (const line of [...g.map(r => r.join("")), ...g.map((_, c) => g.map(r => r[c]).join(""))]) {
+        (line.match(/0{5,}|1{5,}/g) || []).forEach(run => { bad += run.length - 2; });
+        for (const p of ["10111010000", "00001011101"]) for (let k = line.indexOf(p); k >= 0; k = line.indexOf(p, k + 1)) bad += 40;
+      }
+      for (let r = 1; r < size; r++) for (let c = 1; c < size; c++) if (g[r][c] === g[r - 1][c] && g[r][c] === g[r][c - 1] && g[r][c] === g[r - 1][c - 1]) bad += 3;
+      bad += Math.floor(Math.abs(sum(g.flat()) * 20 - size * size * 10) / (size * size)) * 10;
+      if (bad < least) { least = bad; best = g; }
+    });
+    return best;
+  }
+  function qrSvg(url) {
+    const cells = qrCells(url);
+    if (!cells) return "";
+    const n = cells.length + 8;
+    return `<svg viewBox="0 0 ${n} ${n}" role="img" aria-label="QR code that opens your page" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${n}v${n}H0z"/><path fill="#111" d="${cells.map((row, r) => row.map((on, c) => on ? `M${c + 4} ${r + 4}h1v1h-1z` : "").join("")).join("")}"/></svg>`;
+  }
+  function saveQr(url, name) {
+    const cells = qrCells(url);
+    if (!cells) return toast("This address is too long for a QR code.");
+    const n = cells.length + 8, dot = Math.ceil(1000 / n), canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
+    canvas.width = canvas.height = n * dot;
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, n * dot, n * dot); ctx.fillStyle = "#111";
+    cells.forEach((row, r) => row.forEach((on, c) => { if (on) ctx.fillRect((c + 4) * dot, (r + 4) * dot, dot, dot); }));
+    canvas.toBlob(blob => { if (!blob) return toast("The picture could not be made. Try again."); saveFile(blob, exportBase(name, "page") + "-qr.png"); toast("QR code saved as a picture"); }, "image/png");
+  }
+  // A link to the page with a mark for the place it is used, so a lead shows where it came from.
+  function markedLink(proj, source, medium = "social") {
+    const url = safeExternalUrl(proj.domain);
+    if (!/^https?:/.test(url)) return "";
+    const link = new URL(url);
+    link.searchParams.set("utm_source", source); link.searchParams.set("utm_medium", medium); link.searchParams.set("utm_campaign", exportBase(proj.name, "funnel"));
+    return link.href;
+  }
+
+
+  const shortDate = value => { const d = new Date(value); return d.toLocaleString("en-GB", { day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }) + ", " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); };
+  const out = (url, words) => `<a href="${url}" target="_blank" rel="noopener">${words}</a>`;
+
+  // Every way to go live: name, one line, then the steps with a tick for each.
   const HOSTS = {
-    netlify: ["Netlify Drop", "Free and fastest", [
-      "Download the ZIP and unpack it, so you have a normal folder.",
-      'Open <a href="https://app.netlify.com/drop" target="_blank" rel="noopener">app.netlify.com/drop</a> and drag that folder onto the page.',
-      "Create a free Netlify account when it asks, or the page is removed again after a short time.",
-      "Copy the address Netlify gives you and save it below."]],
-    cpanel: ["cPanel", "Hosting you already pay for", [
-      "Download the ZIP. Leave it packed.",
+    server: ["Your OmniSocial server", "One press, and leads arrive here by themselves", []],
+    netlify: ["Netlify Drop", "Free, drag a folder into the browser", [
+      "Press Download ZIP, then unpack it, so you have a normal folder.",
+      `Open ${out("https://app.netlify.com/drop", "app.netlify.com/drop")} and drag that folder onto the page.`,
+      "Make a free Netlify account when it asks. Without one the page is removed again after a short time.",
+      "Copy the address Netlify shows and save it below."]],
+    github: ["GitHub Pages", "Free, for people who already use GitHub", [
+      "Press Download ZIP, then unpack it.",
+      `Make a new public repository at ${out("https://github.com/new", "github.com/new")}.`,
+      "Press “uploading an existing file”, drag in everything from inside the folder, and press “Commit changes”.",
+      "Open Settings, then Pages. Under “Deploy from a branch” choose main and / (root), and press Save.",
+      "After about a minute the address stands at the top of that page. Save it below."]],
+    cpanel: ["Your web host", "Hosting you already pay for, with cPanel", [
+      "Press Download ZIP. Leave it packed.",
       "Log in to cPanel and open File Manager, then the folder public_html. For a page beside your main site, make a new folder in it, such as offer.",
       "Press Upload and choose the ZIP. Then select it in the list and press Extract.",
       "Check that index.html sits directly in that folder, then save the address below. A folder called offer gives yourdomain.com/offer."]],
-    other: ["Another host", "FTP, WordPress hosting or a developer", [
-      "Download the ZIP and unpack it.",
+    other: ["Another host", "FTP or a developer", [
+      "Press Download ZIP, then unpack it.",
       "Upload everything inside the folder, with the images folder, to the web folder of your site. It is often called public_html, www or htdocs.",
       "Do not replace an index.html you still need. Put the page in a new folder instead.",
-      "Open the address in a private window to check it, then save it below."]]
+      "Open the address in a private window to check it, then save it below."]],
+    embed: ["Inside a website you have", "WordPress, Wix, Squarespace or Shopify", [
+      "Put the page online first, in one of the ways above, and save its address.",
+      "Copy the code below.",
+      "Open the page of your website in its editor and add a block for your own code. WordPress calls it Custom HTML, Wix calls it Embed HTML, Squarespace calls it Code, Shopify calls it Custom Liquid.",
+      "Paste the code, save, and look at the page on a phone. If the frame scrolls on its own, raise the number after height."]]
   };
+  const wayOf = proj => Object.hasOwn(HOSTS, proj.publish?.way) ? proj.publish.way : proj.host || server() ? "server" : "netlify";
+
+  // What to type at the company that sold the domain.
+  function dnsRows(way, value, proj) {
+    const url = safeExternalUrl(value), host = /^https?:/.test(url) ? new URL(url).hostname : "";
+    if (!host || !host.includes(".") || /^[\d.]+$/.test(host)) return null;
+    const parts = host.split("."), two = parts.length > 2 && /^[a-z]{2}$/.test(parts[parts.length - 1]) && /^(?:com|net|org|co|gov|edu|ac|or|ne|gob|web|info)$/.test(parts[parts.length - 2]);
+    const base = parts.slice(two ? -3 : -2).join("."), sub = host === base ? "" : host.slice(0, -base.length - 1), now = hostLabel(addressOf(proj));
+    const free = way === "github" ? (/\.github\.io$/.test(now) ? now : "your-name.github.io") : /\.netlify\.app$/.test(now) ? now : "your-site.netlify.app";
+    const rows = !["netlify", "github"].includes(way) ? [["A", sub || "@", "The IP address of your host"], ...(sub ? [] : [["CNAME", "www", base]])]
+      : sub ? [["CNAME", sub, free]]
+      : way === "github" ? [...[108, 109, 110, 111].map(n => ["A", "@", `185.199.${n}.153`]), ["CNAME", "www", free]] : [["A", "@", "75.2.60.5"], ["CNAME", "www", free]];
+    return { host, base, rows };
+  }
+  function domainHtml(proj, way) {
+    if (["server", "embed"].includes(way)) return `<p class="hintline">${way === "embed" ? "The page keeps the address of your website." : "Pages on your own server keep the server’s address. For a domain of their own, choose Netlify, GitHub Pages or your web host."}</p>`;
+    const own = proj.publish?.own || "", dns = own && dnsRows(way, own, proj);
+    const first = { netlify: "In Netlify open Domain management, press “Add a domain” and type it.", github: "In your repository open Settings, then Pages. Type the domain under “Custom domain” and press Save.", cpanel: "In cPanel open Domains and add it to the folder your page is in.", other: "Ask your host to add the domain to the folder your page is in." }[way];
+    return `<div class="site-f"><label class="flabel" for="site-own-domain">Your domain</label><input id="site-own-domain" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="offers.yourdomain.com" value="${escH(own)}"></div>
+      ${own && !dns ? '<p class="hintline site-warn">This does not look like a domain. Try offers.yourdomain.com.</p>' : ""}
+      ${dns ? `<ol><li>${first}</li><li>Log in where you bought ${escH(dns.base)}, open its DNS settings and add ${dns.rows.length === 1 ? "this record" : "these records"}:
+        <div class="site-dns"><table class="v-table"><thead><tr><th scope="col">Type</th><th scope="col">Name</th><th scope="col">Value</th><th scope="col"><span class="sr-only">Copy</span></th></tr></thead><tbody>${dns.rows.map(([type, name, to]) => `<tr><td>${type}</td><td>${escH(name)}</td><td>${escH(to)}</td><td><button type="button" class="ghost small v-quiet" data-copy="${escH(to)}" aria-label="${escH(`Copy the value of ${type} ${name}`)}">Copy</button></td></tr>`).join("")}</tbody></table></div></li>
+        <li>Wait. It can take a few minutes, and up to 48 hours.</li><li>Save https://${escH(dns.host)} as the address below.</li></ol>` : ""}`;
+  }
+  function embedHtml(proj) {
+    const url = addressOf(proj);
+    if (!url) return "";
+    const link = markedLink(proj, "website"), code = `<iframe src="${escH(link)}" title="${escH(proj.name)}" loading="lazy" width="100%" height="900" frameborder="0"></iframe>`;
+    return `<div class="site-f"><label class="flabel" for="site-embed-code">Code for the page in a frame</label><textarea id="site-embed-code" rows="3" readonly spellcheck="false">${escH(code)}</textarea></div>
+      <div class="row"><button type="button" class="ghost small" data-copy-from="site-embed-code">Copy code</button><button type="button" class="ghost small v-quiet" data-copy="${escH(link)}">Copy a link for a button instead</button></div>`;
+  }
+
+  function wayHtml(proj, way) {
+    const ticked = new Set(proj.publish?.done?.[way] || []), at = server();
+    if (way === "server") return !at
+      ? `<p>Your OmniSocial server keeps the pages, receives the forms and counts visits. Sign in to it first.</p><div class="row"><button type="button" class="ghost" data-live="login">Sign in to your server</button></div>
+        <p class="hintline">No server yet? The other ways below work without one.</p>`
+      : `<p>Pages, pictures and forms go to ${escH(hostLabel(at.url) || at.url)}. Leads come back into Contacts here.</p>
+        ${isLocal(at.url) ? '<p class="hintline site-warn">This server runs on your own computer or home network, so other people can’t open the pages. For real visitors, put the server on a host with a public address.</p>' : ""}
+        ${Object.keys(goodTrack(proj)).length ? '<p class="hintline">Your tracking numbers are left out here. The server counts visits by itself.</p>' : ""}
+        ${proj.pages.some(pg => pg.mode === "code") ? '<p class="hintline">Pages with your own code run closed off from the rest of the server.</p>' : ""}`;
+    return `<ol class="site-ways-steps">${HOSTS[way][2].map((x, n) => `<li><label class="site-check-line"><input type="checkbox" data-way-step="${way}:${n}"${ticked.has(n) ? " checked" : ""}><span>${x}</span></label></li>`).join("")}</ol>${way === "embed" ? embedHtml(proj) : ""}`;
+  }
 
   function leadSteps(proj) {
     const kinds = new Set(proj.pages.flatMap(page => shownBlocks(proj, page)).filter(b => b.type === "form").map(b => { const to = formTarget(b.formAction); return to.service || to.kind; }));
@@ -1764,42 +2391,406 @@
     if (kinds.has("whatsapp")) rows.push("WhatsApp: the answers arrive as a chat message. Add the person from there.");
     if (kinds.has("email")) rows.push("Email: the answers arrive as a normal email. Add the person in Contacts.");
     if (["formspree", "netlify", "other", "formsubmit"].some(kind => kinds.has(kind))) rows.push(`Import the CSV file here. People land in Contacts, in this ${proj.kind === "funnel" ? "funnel" : "project"}.`);
-    return rows;
+    return { rows, own: kinds.has("omni") };
+  }
+
+  // The strip on top: is it online, since when, and the one thing to do now.
+  function paintLive() {
+    const proj = currentProject(), box = $("site-live");
+    if (!proj || !box) return;
+    const way = wayOf(proj), at = server(), [state, words] = onlineState(proj), url = addressOf(proj), busy = hostBusy.get(proj.id), wrong = hostError.get(proj.id), mark = markOf(proj);
+    const own = proj.host && url === safeExternalUrl(hostUrl(proj)), elsewhere = own && at && at.url !== proj.host.url, onServer = way === "server";
+    const changed = onServer ? proj.host?.online && proj.host.sig !== mark : proj.exported && proj.exported.sig !== mark;
+    const say = busy || (elsewhere ? `Published on ${hostLabel(proj.host.url)}. Sign in there to change it.`
+      : onServer && proj.host?.online ? (changed ? `Published ${shortDate(proj.host.at)}. You changed the pages since then.` : `Published ${proj.host.at ? shortDate(proj.host.at) : "from another browser"}. Nothing changed since then.`)
+      : onServer ? at ? "Everything is ready to go online with one press." : "Sign in to your server, or choose another way below."
+      : proj.exported ? `Downloaded ${shortDate(proj.exported.at)}. ` + (changed ? "You changed the pages since then, so download and upload them again." : "Nothing changed since then.") : "Download the files, then follow the steps below.");
+    $("site-live-state").className = "v-status " + state;
+    $("site-live-state").textContent = words;
+    $("site-live-title").textContent = url ? hostLabel(url) + new URL(url).pathname.replace(/\/$/, "") : "Put it online";
+    $("site-download-state").textContent = say;
+    $("site-live-problem").textContent = wrong || "";
+    const publish = $("site-publish-server"), zip = $("site-download-project");
+    publish.hidden = !onServer; zip.hidden = onServer;
+    publish.disabled = Boolean(busy) || Boolean(elsewhere);
+    publish.textContent = !at ? "Sign in" : !proj.host?.online ? "Publish" : changed ? "Publish changes" : "Publish again";
+    publish.className = zip.className = "btn";
+    if (onServer ? proj.host?.online && !changed && at : proj.exported && !changed) (onServer ? publish : zip).className = "ghost";
+    $("site-open-live").hidden = !url;
+    if (url) $("site-open-live").href = own ? url + "?preview=1" : url;
+    $("site-live").setAttribute("aria-busy", String(Boolean(busy)));
+    for (const [act, on] of [["check", url && !own], ["off", proj.host?.online], ["remove", proj.host]]) box.querySelector(`[data-live="${act}"]`).hidden = !on;
+  }
+
+  function trackHtml(proj) {
+    const row = (key, label, place, where) => { const v = proj.track?.[key] || "", bad = v && !TRACKERS[key].test(v); return fieldRow("site-track-" + key, label, `data-track="${key}" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"`, v, { place, hint: bad ? `<span class="site-warn">This does not look right. It should look like ${place}.</span>` : where }); };
+    return row("meta", "Meta Pixel", "123456789012345", "Events Manager, Data sources, your pixel, the number under its name") + row("google", "Google tag", "G-AB12CD34EF", "Google Analytics, Admin, Data streams, Measurement ID. For ads it starts with AW-")
+      + row("tiktok", "TikTok Pixel", "C1AB2CD3EF4GH5IJ6KL7", "TikTok Ads Manager, Tools, Events, your web pixel") + '<p class="hintline">They load only after a visitor says yes to cookies on your page.</p>';
+  }
+
+  // Writes a part of the page only when it changed, so the pressed control keeps its focus.
+  function put(id, html) {
+    const box = $(id), mark = shortMark(html);
+    if (!box || box.dataset.html === mark) return;
+    const at = box.contains(document.activeElement) ? document.activeElement : null, key = at && (at.id ? "#" + CSS.escape(at.id) : [...at.attributes].filter(a => a.name.startsWith("data-")).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join(""));
+    box.dataset.html = mark;
+    box.innerHTML = html;
+    if (key) { try { box.querySelector(key)?.focus({ preventScroll: true }); } catch { /* the control is gone */ } }
   }
 
   function renderPublish(proj, pg) {
-    const checks = projectChecks(proj), left = checks.filter(c => c.problems.length).length;
-    $("site-check-count").textContent = left ? left + " left" : "All done";
-    $("site-check-count").className = "mod-badge " + (left ? "warn" : "ok");
-    $("site-checklist").innerHTML = checks.map(c => `<li class="site-check${c.problems.length ? "" : " is-done"}">
-      <span class="site-check-mark" aria-hidden="true"></span>
-      <div><b>${escH(c.label)}</b><span class="sr-only">${c.problems.length ? "Not done" : "Done"}</span>
-        ${c.problems.length ? c.problems.slice(0, 6).map(x => `<div class="site-check-row"><span>${escH(x.text)}</span>
-          <button type="button" class="plain" data-site-fix="${escH(x.view || "edit")}" data-fix-page="${escH(x.page || "")}" data-fix-focus="${escH(x.focus || "")}" aria-label="${escH(x.fix + ": " + x.text)}">${escH(x.fix)}</button></div>`).join("")
-          + (c.problems.length > 6 ? `<p class="hintline">And ${c.problems.length - 6} more.</p>` : "")
-          : `<p class="hintline">${escH(c.done)}</p>`}
-      </div></li>`).join("");
-    const many = proj.pages.length > 1;
-    $("site-download-scope").textContent = (many
-      ? `The ZIP has ${proj.pages.length === 2 ? "both" : "all " + proj.pages.length} ${proj.kind === "funnel" ? "steps" : "pages"}, linked together, with pictures and files. `
-      : "The ZIP has your page with its pictures and files. ")
-      + `“Only this page” saves “${pg.title || "Untitled"}” as one file with the pictures built in.`;
-    const done = proj.exported, changed = done && done.sig !== markOf(proj);
-    $("site-download-state").textContent = !done ? "" : changed
-      ? `Last downloaded ${shortDate(done.at)}. You changed the project since then, so download it again and upload the new files.`
-      : `Last downloaded ${shortDate(done.at)}. Nothing changed since then.`;
-    $("site-download-state").classList.toggle("is-warn", Boolean(changed));
-    $("site-host-tabs").querySelectorAll("[data-host]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.host === hostTab)));
-    $("site-host-steps").innerHTML = `<p class="hintline">${escH(HOSTS[hostTab][1])}</p><ol>${HOSTS[hostTab][2].map(x => `<li>${x}</li>`).join("")}</ol>`;
-    const input = $("site-domain"), url = safeExternalUrl(proj.domain), online = /^https?:/.test(url);
+    const checks = projectChecks(proj), left = checks.filter(c => c.problems.length), done = checks.filter(c => !c.problems.length), way = wayOf(proj);
+    $("site-check-count").textContent = left.length ? left.length + " left" : "All done";
+    const line = x => `<div class="site-check-row"><span>${escH(x.text)}</span><button type="button" class="plain" data-site-fix="${escH(x.view || "edit")}" data-fix-page="${escH(x.page || "")}" data-fix-focus="${escH(x.focus || "")}" aria-label="${escH(x.fix + ": " + x.text)}">${escH(x.fix)}</button></div>`;
+    put("site-checklist", left.map(c => `<li class="site-check"><span class="site-check-mark" aria-hidden="true"></span><div><b>${escH(c.label)}</b><span class="sr-only">Not done</span>${c.problems.slice(0, 6).map(line).join("")}${c.problems.length > 6 ? `<p class="hintline">And ${c.problems.length - 6} more.</p>` : ""}</div></li>`).join("")
+      + done.map(c => `<li class="site-check is-done"><span class="site-check-mark" aria-hidden="true"></span><div><b>${escH(c.label)}</b><span class="sr-only">Done</span></div></li>`).join(""));
+    $("site-download-btn").setAttribute("aria-label", `Download “${pg.title || "Untitled"}” as one file`);
+    put("site-host-tabs", Object.entries(HOSTS).map(([key, x]) => `<li class="site-way${key === way ? " is-on" : ""}"><button type="button" data-host="${key}" aria-expanded="${key === way}"${key === way ? ' aria-controls="site-host-steps"' : ""}><span class="site-way-dot" aria-hidden="true"></span><span class="v-row-main"><span class="v-title">${x[0]}</span><span class="v-meta">${x[1]}</span></span></button>
+      ${key === way ? `<div class="site-guide" id="site-host-steps">${wayHtml(proj, key)}</div>` : ""}</li>`).join(""));
+    const input = $("site-domain"), url = addressOf(proj), online = Boolean(url);
     if (document.activeElement !== input) input.value = proj.domain || "";
+    $("site-domain-hint").textContent = online ? (url.startsWith("http:") && !isLocal(url) ? "Turn on HTTPS at your host if you can. Browsers warn people about plain http pages." : "")
+      : proj.domain ? "This does not look like a web address. Try offers.yourdomain.com." : way === "server" ? "Fills in by itself when you publish." : "Paste the address your host gave you.";
+    put("site-own-steps", domainHtml(proj, way));
+    $("site-own").hidden = ["server", "embed"].includes(way);
     $("site-address-acts").hidden = !online;
-    $("site-domain-hint").textContent = online ? (url.startsWith("http:") ? "Turn on HTTPS at your host if you can. Browsers warn people about plain http pages." : "Used for share links, bio links and posts.")
-      : proj.domain ? "This does not look like a web address. Try offers.yourdomain.com." : "Paste the address your host gave you.";
-    if (online) $("site-open-live").href = url;
-    const rows = leadSteps(proj);
-    $("site-lead-steps").innerHTML = rows.length ? `<ol>${rows.map(x => `<li>${escH(x)}</li>`).join("")}</ol>`
-      : '<p class="hintline">Connect a form first. Then this shows how each lead gets into Contacts.</p>';
+    if (online) put("site-qr", qrSvg(markedLink(proj, "qr", "offline")) || "");
+    put("site-track-fields", trackHtml(proj));
+    const leads = leadSteps(proj), at = server();
+    put("site-lead-steps", (leads.own ? `<p>${!at ? "Sign in to your server and new entries come into Contacts by themselves." : proj.host ? "New entries come into Contacts by themselves while this app is open." : "After you publish, entries come into Contacts by themselves."}</p>${at && proj.host ? `<div class="row"><button type="button" class="ghost small" id="site-lead-check">Check for new leads</button><span class="hintline" role="status">${escH(leadsSay)}</span></div>` : ""}` : "")
+      + (leads.rows.length ? `<ul>${leads.rows.map(x => `<li>${escH(x)}</li>`).join("")}</ul>` : leads.own ? "" : '<p class="hintline">Connect a form first. Then this shows how each lead gets into Contacts.</p>'));
+    $("site-lead-import").hidden = !leads.rows.length;
+    paintLive();
+  }
+
+  // Remembers one answer of the publish guide.
+  function guide(edit) {
+    return change(() => { const p = currentProject(); p.publish = { done: {}, ...p.publish }; edit(p.publish); });
+  }
+
+  /* ---- Small pictures of real pages, drawn when they come into view ---- */
+  let thumbWatch = null;
+  const styledLook = (look, style) => {
+    const next = { ...look };
+    ["theme", "corners", "font", "style"].forEach(key => delete next[key]);
+    return { ...next, ...STYLE_SETS[style], ...(style ? { style } : {}) };
+  };
+  // The mark changes with the page, so a list knows which picture is out of date.
+  const thumbHtml = (proj, pg, { cls = "", wide = false, style } = {}) => !pg ? "" : `<span class="site-thumb${cls ? " " + cls : ""}" data-thumb="${escH(proj.id)}" data-thumb-page="${escH(pg.id)}" data-thumb-w="${wide ? 1200 : 390}"${style === undefined ? "" : ` data-thumb-face="${style}"`} data-thumb-mark="${shortMark([proj.name, proj.accent, proj.look, pg, proj.pages.map(x => x.title)])}" aria-hidden="true"></span>`;
+  function paintThumbs(root) {
+    if (!root) return;
+    thumbWatch ||= new IntersectionObserver(list => list.forEach(x => { if (x.isIntersecting) { thumbWatch.unobserve(x.target); drawThumb(x.target); } }), { rootMargin: "120px" });
+    root.querySelectorAll("[data-thumb]:not([data-drawn])").forEach(box => thumbWatch.observe(box));
+  }
+  async function drawThumb(box) {
+    const d = box.dataset, found = exactItem(projects, d.thumb) || drafts.get(d.thumb), pg = found && exactItem(found.pages, d.thumbPage);
+    if (!pg || "drawn" in d) return;
+    d.drawn = "";
+    const proj = d.thumbFace === undefined ? found : { ...found, look: styledLook(found.look, d.thumbFace) };
+    await loadPics(picIds([proj.look, shownBlocks(proj, pg)]));
+    if (!box.isConnected) { delete d.drawn; return; }
+    const frame = document.createElement("iframe"), width = Number(d.thumbW) || 390, own = pg.mode === "code";
+    frame.tabIndex = -1;
+    frame.setAttribute("aria-hidden", "true");
+    frame.setAttribute("sandbox", own ? "" : "allow-same-origin");
+    frame.srcdoc = compilePageHtml(proj, pg, false, null, previewKit);
+    const fit = () => { frame.style.setProperty("--tw", width + "px"); frame.style.setProperty("--ts", (box.clientWidth / width || .3).toFixed(4)); };
+    fit();
+    frame.addEventListener("load", () => {
+      const doc = !own && frame.contentDocument;
+      if (doc?.documentElement) Object.entries(pageLook(proj)).forEach(([key, value]) => doc.documentElement.style.setProperty(key, value));
+      fit();
+      frame.classList.add("is-in");
+    });
+    box.replaceChildren(frame);
+  }
+  window.addEventListener("resize", () => document.querySelectorAll(".site-thumb iframe").forEach(frame => { const box = frame.parentElement; if (box.clientWidth) frame.style.setProperty("--ts", (box.clientWidth / (Number(box.dataset.thumbW) || 390)).toFixed(4)); }));
+  // Pages that are not saved yet, shown while someone chooses a style.
+  const drafts = new Map();
+  function drawDraft(box, raw, key, style) {
+    const proj = sanitizeSiteProject({ ...raw, id: "draft-" + key });
+    if (!proj?.pages.length) return;
+    drafts.set(proj.id, proj);
+    box.innerHTML = thumbHtml(proj, proj.pages[0], { style });
+    paintThumbs(box);
+  }
+
+  /* ---- Kinds of steps, each with a first text ---- */
+  const STEP_KINDS = [
+    ["form", "Page with a form", "Asks for a name and a way to reach them"], ["thanks", "Thank you page", "What people see after the form"],
+    ["booking", "Booking", "Opens your calendar"], ["offer", "Offer", "Price and what is included"], ["upsell", "Extra offer", "One more thing, easy to refuse"],
+    ["blank", "Empty page", "You choose every block"], ["legal", "Privacy page", "What you do with people’s details"], ["terms", "Terms page", "Payment, delivery and changes"]
+  ];
+  const STEP_NAMES = { form: "Leave your details", thanks: "Thank you", booking: "Book a time", offer: "Offer", upsell: "One more thing", blank: "New step", legal: "Privacy", terms: "Terms" };
+  const mk = (type, more) => { const b = { id: uid("b"), type, heading: "", body: "", ...more }; if (b.items) b.body = itemsText(type, b.items); return b; };
+
+  // A new form sends its entries where the other forms of the project send them.
+  function usualDest(proj) {
+    const known = proj.pages.flatMap(pg => pg.blocks).find(b => b.type === "form" && formTarget(b.formAction).kind !== "disabled");
+    return known ? known.formAction : server() ? "omni" : "";
+  }
+  const reachLine = proj => [proj.look?.email, proj.look?.phone, proj.look?.address].filter(Boolean).join(", ") || proj.brief?.contact || "";
+
+  // Starting text for a privacy page, made from what the project really does. The owner has to check it.
+  function privacyBlocks(proj) {
+    const forms = proj.pages.flatMap(pg => pg.mode === "code" ? [] : getEditableBlocks(proj, pg)).filter(b => b.type === "form" && !b.hidden), asked = [...new Set(forms.flatMap(b => (b.fields || LEGACY_FIELDS).filter(f => f.type !== "consent").map(f => (f.label || FIELD_KINDS[f.type].label).toLowerCase())))];
+    const kinds = new Set(forms.map(b => { const to = formTarget(b.formAction); return to.service || to.kind; })), reach = reachLine(proj), name = brandOf(proj) || "We";
+    const by = [kinds.has("formspree") && "the form service Formspree", kinds.has("formsubmit") && "the form service FormSubmit", kinds.has("netlify") && "our web host Netlify", kinds.has("whatsapp") && "WhatsApp"].filter(Boolean);
+    const ads = Object.keys(goodTrack(proj)).map(key => ({ meta: "Meta (Facebook and Instagram)", google: "Google", tiktok: "TikTok" }[key]));
+    return [
+      mk("text", { heading: "Privacy", body: `This page says what ${name} does with the details you leave here.${reach ? "\n\nYou can reach us here: " + reach : ""}` }),
+      mk("text", { heading: "What we receive", body: `${asked.length ? "When you send a form we receive what you fill in: " + asked.join(", ") + "." : "When you write to us we receive your message and how to reach you."} We also see which link or post brought you to this page.` }),
+      mk("text", { heading: "What we do with it", body: `We use your details to answer you and to give you what you asked for.${by.length ? " They reach us through " + by.join(" and ") + "." : ""}` }),
+      ...(ads.length ? [mk("text", { heading: "Cookies", body: `If you agree, ${ads.join(" and ")} can see that you opened this page. It helps us see which ads bring people here. You can change your choice at the bottom of each page.` })] : []),
+      mk("text", { heading: "Your choices", body: `Ask us at any time what we have about you, or ask us to correct or delete it.${reach ? " Write to " + reach + "." : ""}` })
+    ];
+  }
+
+  function stepBlocks(kind, proj) {
+    const b = proj.brief || {}, offer = b.offer || "", chat = /wa\.me\/(\d+)/.exec(proj.pages.map(pg => pg.next || "").join(" ") + " " + (window.OmniWhatsAppHub?.link?.() || ""))?.[1], reach = reachLine(proj);
+    if (kind === "form") return [
+      mk("hero", { heading: offer || "What people get here", body: b.gets || "Say in one or two sentences what they get and why it helps them.", cta: "", side: "form" }),
+      mk("form", { heading: "Where can we reach you?", cta: "Send", formAction: usualDest(proj), fields: [{ type: "name", label: "Name", required: true }, { type: "email", label: "Email", required: true }, { type: "phone", label: "Phone or WhatsApp", required: false }] })];
+    if (kind === "thanks") return [
+      mk("hero", { heading: "Thank you, we have your details", body: "We read every message ourselves and answer within one working day.", cta: "" }),
+      mk("steps", { heading: "What happens next", items: [{ title: "We read your answers", text: "" }, { title: "We write to you", text: "By email or on WhatsApp." }, { title: "You decide", text: "Without pressure." }] }),
+      ...(chat ? [mk("whatsapp", { heading: "Want to talk sooner?", cta: "Chat on WhatsApp", phone: "+" + chat, message: "Hi, I just sent the form on your page." })] : [])];
+    if (kind === "booking") return [mk("booking", { heading: "Choose a time that suits you", body: "The calendar shows every open time in your own time zone.", cta: "Open the calendar", url: "" }),
+      mk("faq", { heading: "Before we talk", items: [{ title: "How long does it take?", text: b.when || "Write how long the call takes." }, { title: "What should I prepare?", text: "Write what helps you most, for example a link or two photos." }] })];
+    if (kind === "offer" || kind === "upsell") return [
+      mk("hero", { heading: kind === "upsell" ? "One more thing before you go" : offer || "What you offer", body: kind === "upsell" ? "Say what you add and why it fits what they just asked for." : b.gets || "Say what people get, in plain words.", cta: "" }),
+      mk("pricing", { heading: "", cta: kind === "upsell" ? "Yes, add it" : "I want this", ...(chat ? { to: "url:https://wa.me/" + chat } : {}), items: [{ title: offer || "Name of the offer", price: b.price || "", note: "", text: "What is included\nWhen it starts\nWhat happens after" }] }),
+      ...(kind === "upsell" ? [mk("button", { cta: "No, thank you" })] : [mk("faq", { heading: "Common questions", items: [{ title: "How do I pay?", text: "Write how people pay you." }, { title: "When do we start?", text: "Write how soon you can start." }] })])];
+    if (kind === "legal") return privacyBlocks(proj);
+    if (kind === "terms") return [
+      mk("text", { heading: "Terms", body: `These terms are for what you buy from ${brandOf(proj)}.${reach ? "\n\nYou can reach us here: " + reach : ""}` }),
+      mk("text", { heading: "Price and payment", body: "Write the price, what it includes, and when and how people pay." }),
+      mk("text", { heading: "Delivery", body: "Write what you deliver, how, and by when." }),
+      mk("text", { heading: "Changes and refunds", body: "Write how someone can change or cancel an order, and when you give money back." })];
+    return [mk("hero", { heading: "New step", body: "", cta: "" })];
+  }
+
+  // Adds a page of one kind. In a funnel the new step takes over the place its neighbour led to.
+  function addStep(kind, afterId) {
+    const proj = currentProject();
+    if (!proj || !STEP_NAMES[kind]) return null;
+    if (unsaved()) { toast("Copy your unsaved edits before adding a page."); return null; }
+    if (proj.pages.length >= MAX_PAGES) { toast(`This project can hold ${MAX_PAGES} pages or steps. Start another project to add more.`); return null; }
+    const legal = ["legal", "terms"].includes(kind), names = new Set(proj.pages.map(pg => pg.title.trim().toLowerCase())), slugs = new Set(proj.pages.map(pg => exportBase(pg.slug || pg.title, "page")));
+    const first = kind === "blank" && proj.kind !== "funnel" ? "New page" : STEP_NAMES[kind];
+    let title = first, slug = exportBase(first, "page");
+    for (let n = 2; names.has(title.toLowerCase()); n++) title = first + " " + n;
+    for (let n = 2, base = slug; slugs.has(slug); n++) slug = base + "-" + n;
+    const seo = { legal: `What ${brandOf(proj)} does with the details you leave.`, terms: `Terms for what you buy from ${brandOf(proj)}.`, thanks: "What happens next.", booking: "Choose a time in our calendar." }[kind] || "";
+    const page = newPage(title, slug, seo.slice(0, 400), stepBlocks(kind, proj), kind === "blank" ? {} : { role: legal ? "legal" : kind });
+    if (!change(() => {
+      const p = currentProject(), steps = stepsOf(p), after = steps.find(pg => pg.id === afterId) || steps[steps.length - 1];
+      if (legal || !after) { p.pages.push(page); return; }
+      const at = p.pages.indexOf(after) + 1;
+      if (p.kind === "funnel" && after.next) {
+        if (after.next !== "none" || steps.indexOf(after) < steps.length - 1) page.next = after.next;
+        after.next = "";
+      }
+      p.pages.splice(at, 0, page);
+    }, "The page was not added. Browser storage is unavailable or full.")) return null;
+    return page.id;
+  }
+
+  function duplicatePage(id) {
+    const proj = currentProject(), source = proj && exactItem(proj.pages, id);
+    if (!proj || !source || proj.pages.length >= MAX_PAGES) return "";
+    const kind = proj.kind === "funnel" ? "step" : "page";
+    if (unsaved()) { toast(`Copy your unsaved edits before duplicating this ${kind}.`); return ""; }
+    const used = new Set(proj.pages.map(page => exportBase(page.slug || page.title, "page")));
+    const base = exportBase(source.slug || source.title, kind).slice(0, 52);
+    let slug = base + "-copy";
+    for (let n = 2; used.has(slug); n++) slug = base + "-copy-" + n;
+    const freshId = prefix => prefix + Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(16).padStart(8, "0")).join("");
+    const copyBlocks = blocks => JSON.parse(JSON.stringify(blocks)).map(({ tested, ...rest }) => ({ ...rest, id: freshId("b") }));
+    const copy = { ...source, id: freshId("pg"), title: (source.title || "Untitled").slice(0, 153) + " (copy)", slug, leads: 0, blocks: copyBlocks(source.blocks) };
+    if (source.ab) copy.ab = { ...source.ab, notes: { ...source.ab.notes }, variantB: Array.isArray(source.ab.variantB) ? copyBlocks(source.ab.variantB) : null, leads: { A: 0, B: 0 } };
+    const pos = proj.pages.indexOf(source) + 1;
+    if (!change(() => { proj.pages.splice(pos, 0, copy); activePageId = copy.id; }, `Could not duplicate this ${kind}. Browser storage is unavailable or full.`)) return "";
+    abCompare = false; openBlock = "";
+    rememberSelection();
+    render();
+    const hasForms = [copy.blocks, copy.ab?.variantB || []].some(blocks => blocks.some(b => b.type === "form" && b.formAction));
+    toast((kind === "step" ? "Step" : "Page") + " duplicated." + (copy.mode === "code" ? " Review your own links and forms before publishing." : hasForms ? " Its form sends to the same place." : ""));
+    return copy.id;
+  }
+
+  // The fix behind "Privacy page" on the check list.
+  function makePrivacy() {
+    const id = addStep("legal");
+    if (!id) return;
+    activePageId = id; view = "edit"; editTab = "blocks"; openBlock = "";
+    rememberSelection(); render();
+    $("site-editor-pane").focus({ preventScroll: true });
+    toast("Privacy page added. Read it and correct what does not fit you. It is a starting text, not legal advice.");
+  }
+
+  // Asks which kind of step to add. Every choice shows the page it makes, in the look of this project.
+  function chooseStep(afterId = "") {
+    const proj = currentProject(), opener = document.activeElement;
+    if (!proj) return;
+    if (proj.pages.length >= MAX_PAGES) return toast(`This project can hold ${MAX_PAGES} pages or steps. Start another project to add more.`);
+    const box = document.createElement("dialog"), step = proj.kind === "funnel" ? "step" : "page", after = exactItem(stepsOf(proj), afterId), stay = view === "flow";
+    box.className = "ff-dialog site-kinds";
+    box.setAttribute("aria-labelledby", "site-kinds-title");
+    box.innerHTML = `<div class="ff-dialog-head"><h2 id="site-kinds-title">Add a ${step}${after ? " after " + escH(after.title || "Untitled") : ""}</h2><button type="button" class="ghost v-quiet" data-close>Close</button></div>
+      <ul>${STEP_KINDS.map(([key, name, about]) => `<li><button type="button" data-step-kind="${key}"><span class="site-kind-pic" data-kind-pic="${key}"></span><span><b>${name}</b><span>${about}</span></span></button></li>`).join("")}</ul>`;
+    document.body.append(box);
+    let added = "";
+    box.addEventListener("click", e => {
+      if (e.target === box || e.target.closest("[data-close]")) return box.close();
+      const kind = e.target.closest("[data-step-kind]")?.dataset.stepKind;
+      if (!kind) return;
+      added = addStep(kind, afterId) || "";
+      box.close();
+    });
+    box.addEventListener("close", () => {
+      box.remove();
+      if (!added) return opener?.focus?.({ preventScroll: true });
+      const id = added, title = exactItem(currentProject().pages, id)?.title;
+      activePageId = id; editTab = "blocks"; openBlock = "";
+      if (!stay) view = "edit";
+      rememberSelection(); render();
+      toast(`${title} added`);
+      const card = stay && $("site-view-flow").querySelector(`[data-ff-step="${CSS.escape(id)}"] button`);
+      (card || (stay ? $("site-tab-flow") : $("site-page-select"))).focus({ preventScroll: Boolean(!card) });
+    });
+    box.showModal();
+    STEP_KINDS.forEach(([key]) => { if (key !== "blank") drawDraft(box.querySelector(`[data-kind-pic="${key}"]`), { ...proj, domain: "", versions: [], host: null, pages: [newPage(STEP_NAMES[key], key, "", stepBlocks(key, proj))] }, "kind-" + key); });
+  }
+
+  /* ---- All projects ---- */
+  let atHome = null; // null until the first drawing decides it
+  const active = () => projects.filter(p => !p.archived);
+  const addressOf = proj => { const url = safeExternalUrl(proj.domain); return /^https?:/.test(url) ? url : ""; };
+  // Online means: on the owner's server, or the saved address answered when it was checked.
+  function onlineState(proj) {
+    const url = addressOf(proj);
+    if (proj.host?.online && url === safeExternalUrl(hostUrl(proj))) return ["posted", "Online"];
+    if (url && proj.publish?.seen && proj.publish.at === proj.domain) return ["posted", "Online"];
+    return url ? ["ready", "Address saved"] : ["draft", "Not online yet"];
+  }
+  const peopleOf = proj => window.OmniContacts?.funnelContacts?.({ id: proj.id, name: proj.name })?.length || 0;
+  function tile(proj) {
+    const [state, words] = onlineState(proj), people = peopleOf(proj), steps = stepsOf(proj).length, kind = proj.kind === "funnel" ? "step" : "page";
+    return `<li class="v-tile site-tile"><button type="button" class="site-tile-open" data-open-project="${escH(proj.id)}"><span class="v-pic wide">${thumbHtml(proj, proj.pages[0], { wide: true })}</span>
+      <span class="v-title">${escH(proj.name || "Untitled")}</span><span class="v-meta">${escH([projectKindLabel(proj.kind), steps + " " + kind + word(steps), people && people + (people === 1 ? " person" : " people")].filter(Boolean).join(", "))}</span></button>
+      <span class="v-status ${state}">${words}</span></li>`;
+  }
+  function renderHome() {
+    const list = active(), old = projects.filter(p => p.archived), box = $("site-home");
+    if (!box) return;
+    const html = (list.length ? `<ul class="v-tiles site-tiles">${list.map(tile).join("")}</ul>` : "")
+      + (old.length ? `<details class="site-archived" id="site-archived"${list.length ? "" : " open"}><summary>Archived, ${old.length}</summary><ul class="v-rows">${old.map(p => `<li class="v-row"><div class="v-row-main"><span class="v-title">${escH(p.name || "Untitled")}</span><span class="v-meta">${escH(projectKindLabel(p.kind))}${p.host?.online ? ", still online" : ""}</span></div>
+        <div class="acts"><button type="button" class="ghost" data-unarchive="${escH(p.id)}" aria-label="${escH("Bring back " + p.name)}">Bring back</button></div></li>`).join("")}</ul></details>` : "");
+    if (box.dataset.html === shortMark(html)) return;
+    const open = $("site-archived")?.open;
+    box.dataset.html = shortMark(html);
+    box.innerHTML = html;
+    if (open) $("site-archived").open = true;
+    paintThumbs(box);
+  }
+  function showHome(on) {
+    atHome = on;
+    $("sites-mounted").classList.toggle("is-home", on);
+    $("site-home").hidden = !on;
+    if (on) renderHome();
+  }
+  function setArchived(id, on) {
+    if (unsaved()) return toast("Copy your unsaved edits first.");
+    load();
+    if (!change(() => { const p = exactItem(projects, id); if (!p) return false; if (on) p.archived = true; else delete p.archived; })) return;
+    const proj = exactItem(projects, id);
+    if (on) { atHome = active().length > 0; activeProjId = active()[0]?.id || ""; activePageId = active()[0]?.pages[0]?.id || ""; selectionPinned = false; try { sessionStorage.removeItem(SELECTION_KEY); } catch {} }
+    render();
+    const put = () => { const p = exactItem(projects, id); if (!p) return false; if (on) delete p.archived; else p.archived = true; };
+    toastUndo(on ? `“${proj.name}” archived.${proj.host?.online ? " Its pages stay online." : ""}` : `“${proj.name}” is back.`, put);
+  }
+
+  // Draws what surrounds the editor again. A field someone is typing in stays as it is.
+  function paintAround() {
+    if (!$("sites-mounted")) return;
+    if (atHome) return renderHome();
+    const proj = currentProject(), pg = currentPage(), at = document.activeElement;
+    if (!proj || !pg) return;
+    const busy = host => host?.contains(at) && at.matches("input:not([type=checkbox]), textarea, select");
+    if (!busy($("site-view-publish"))) renderPublish(proj, pg); else paintLive();
+    if (!busy($("site-view-flow"))) window.OmniFunnelFlow?.render($("site-view-flow"), proj, flowApi);
+  }
+
+  /* ---- Two versions of a step: which one brings more leads ---- */
+  function splitVerdict(proj, pg) {
+    const now = results(proj);
+    if (!now) return null;
+    const [va, vb, la, lb] = [now.visits(pg.id, "A"), now.visits(pg.id, "B"), now.leads(pg.id, "A"), now.leads(pg.id, "B")];
+    if (!vb) return { rows: [["A", va, la], ["B", vb, lb]], say: "No visits to version B yet.", win: "" };
+    const a = la / (va || 1), b = lb / vb, all = (la + lb) / (va + vb), spread = Math.sqrt(all * (1 - all) * (1 / (va || 1) + 1 / vb)), z = spread ? (b - a) / spread : 0;
+    const sure = Math.min(va, vb) >= 50 && la + lb >= 10 && Math.abs(z) >= 1.96;
+    return { rows: [["A", va, la], ["B", vb, lb]], win: sure ? z > 0 ? "B" : "A" : "",
+      say: sure ? `Version ${z > 0 ? "B" : "A"} brings more leads. The difference is large enough to trust.` : Math.min(va, vb) < 50 || la + lb < 10 ? "Too early to say. Wait for at least 50 visits to each version and 10 leads." : "No clear difference so far. Both work about equally well." };
+  }
+
+  /* ---- Pictures that are already in the Library ---- */
+  function libraryRecord(id) {
+    return new Promise((done, fail) => {
+      const req = indexedDB.open("omnisocial-media-v1");
+      // Nothing was ever saved there: leave no empty database behind.
+      req.onupgradeneeded = () => req.transaction.abort();
+      req.onerror = () => fail(req.error || new Error("No library"));
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains("blobs")) { db.close(); return fail(new Error("No library")); }
+        const get = db.transaction("blobs").objectStore("blobs").get(id);
+        get.onsuccess = () => { db.close(); done(get.result || null); };
+        get.onerror = () => { db.close(); fail(get.error); };
+      };
+    });
+  }
+  async function pickFromLibrary(ref, opener) {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem("sm-media-files") || "[]"); } catch { /* an unreadable list counts as empty */ }
+    list = (Array.isArray(list) ? list : []).filter(x => x && x.id && x.kind !== "video").slice(0, 60);
+    const box = document.createElement("dialog"), many = ref.startsWith("gallery:"), links = [];
+    box.className = "ff-dialog site-library";
+    box.setAttribute("aria-labelledby", "site-library-title");
+    box.innerHTML = `<div class="ff-dialog-head"><h2 id="site-library-title">${many ? "Choose pictures" : "Choose a picture"}</h2><button type="button" class="ghost" data-close>Close</button></div>
+      ${list.length ? `<ul class="v-tiles">${list.map((x, i) => `<li><button type="button" data-lib-pic="${i}" aria-pressed="false" aria-label="${escH(x.name || "Picture " + (i + 1))}"><span class="v-pic"></span></button></li>`).join("")}</ul>` : '<div class="empty"><b>No pictures in the Library.</b> Photos you add to a post are kept there.</div>'}
+      ${many && list.length ? '<div class="row"><button type="button" class="btn" data-use disabled>Add pictures</button></div>' : ""}`;
+    document.body.append(box);
+    const picked = new Set();
+    const use = async ids => {
+      const files = [];
+      for (const i of ids) { const rec = await libraryRecord(list[i].id).catch(() => null); if (rec?.blob) files.push(new File([rec.blob], rec.name || list[i].name || "picture", { type: rec.mime || rec.blob.type })); }
+      box.close();
+      if (files.length) addPictures(ref, files); else toast("This picture is no longer in this browser. Choose it from your computer.");
+    };
+    box.addEventListener("click", e => {
+      if (e.target === box || e.target.closest("[data-close]")) return box.close();
+      if (e.target.closest("[data-use]")) return void use([...picked]);
+      const b = e.target.closest("[data-lib-pic]"), i = b && Number(b.dataset.libPic);
+      if (!b) return;
+      if (!many) return void use([i]);
+      if (picked.has(i)) picked.delete(i); else picked.add(i);
+      b.setAttribute("aria-pressed", String(picked.has(i)));
+      const add = box.querySelector("[data-use]");
+      add.disabled = !picked.size;
+      add.textContent = picked.size ? `Add ${picked.size} picture${word(picked.size)}` : "Add pictures";
+    });
+    box.addEventListener("close", () => { links.forEach(URL.revokeObjectURL); box.remove(); const again = $("site-editor-pane")?.querySelector(`[data-pic-lib="${CSS.escape(ref)}"]`); (again || opener)?.focus?.({ preventScroll: true }); });
+    box.showModal();
+    for (const [i, x] of list.entries()) {
+      if (!box.isConnected) return;
+      const rec = await libraryRecord(x.id).catch(() => null), blob = rec?.thumb || rec?.blob, spot = box.querySelector(`[data-lib-pic="${i}"]`);
+      if (!spot) return;
+      if (!blob) { spot.closest("li").remove(); continue; }
+      const img = new Image();
+      img.alt = ""; img.src = URL.createObjectURL(blob); links.push(img.src);
+      spot.querySelector(".v-pic").append(img);
+    }
   }
 
   /* ---- Editor ---- */
@@ -1810,9 +2801,23 @@
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
     off: '<path d="M4 4l16 16M9.9 5.700A9.6 9.6 0 0 1 12 5.500c6 0 9.5 6.5 9.5 6.500a16 16 0 0 1-3 3.700M6.3 7.300C3.8 9.2 2.5 12 2.5 12S6 18.5 12 18.500a9.4 9.4 0 0 0 4.1-.9"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
-    photo: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5.5-5.5 4 4 2.5-2.5 4 4"/>'
+    photo: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5.5-5.5 4 4 2.5-2.5 4 4"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'
   };
-  const ico = name => `<svg class="site-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  // One small drawing for each kind of block.
+  const BLOCK_ICONS = {
+    hero: '<path d="M4 6h16M4 10h10"/><rect x="4" y="15" width="7" height="4" rx="1.5"/>', text: '<path d="M4 6h16M4 10h16M4 14h16M4 18h9"/>', image: ICONS.photo,
+    gallery: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
+    video: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>', features: '<path d="m4 7 1.500 1.500L8 6M4 13l1.500 1.500L8 12M4 19l1.500 1.500L8 18M12 7.500h8M12 13.500h8M12 19.500h8"/>',
+    steps: '<circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><path d="M5 8v8M11 6h9M11 18h9"/>', proof: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/>',
+    pricing: '<rect x="3" y="5" width="8" height="14" rx="1.5"/><rect x="13" y="5" width="8" height="14" rx="1.5"/><path d="M5.500 9h3M15.500 9h3"/>', faq: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.500v.01"/>',
+    form: '<rect x="4" y="4" width="16" height="4" rx="1"/><rect x="4" y="10" width="16" height="4" rx="1"/><rect x="4" y="16" width="8" height="4" rx="1"/>', booking: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+    button: '<rect x="3" y="8" width="18" height="8" rx="2.500"/><path d="M8 12h8"/>', whatsapp: '<path d="M4 20l1.200-4A8 8 0 1 1 8 18.800L4 20Z"/>', cta: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 10.500h8M10 14h4"/>',
+    countdown: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 1.500M9 2h6"/>', map: '<path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.500"/>', divider: '<path d="M3 12h18"/>',
+    "bio-profile": '<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>', "bio-links": '<rect x="4" y="5" width="16" height="5" rx="2"/><rect x="4" y="14" width="16" height="5" rx="2"/>', "bio-posts": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 14h16"/>'
+  };
+  const ico = (name, from = ICONS) => `<svg class="site-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${from[name]}</svg>`;
   const iconBtn = (name, label, attrs, off) => `<button type="button" class="site-icon-btn" ${attrs} aria-label="${escH(label)}" title="${escH(label.split(" of ")[0])}"${off ? " disabled" : ""}>${ico(name)}</button>`;
   const picSpecs = new Map();
   let filePick = "";
@@ -1835,6 +2840,7 @@
       <span class="site-pic-box">${p ? `<img src="${escH(p.src)}" alt="">` : ico("photo")}</span>
       <div><span class="flabel">${escH(label)}</span>
         <div class="row"><label class="ghost small site-pick"><span>${p ? "Change" : many ? "Add pictures" : "Choose picture"}</span><input type="file" class="sr-only" data-pic-input="${escH(ref)}"${mark ? ` data-pic-focus="${escH(mark)}"` : ""} accept="image/*"${many ? " multiple" : ""} aria-label="${escH(label)}: choose from this device"></label>
+        <button type="button" class="ghost small v-quiet" data-pic-lib="${escH(ref)}" aria-label="${escH(label)}: choose from the Library">From Library</button>
         ${id ? `<button type="button" class="plain small" data-pic-clear="${escH(ref)}" aria-label="Remove ${escH(label.toLowerCase())}">Remove</button>` : ""}</div>
         ${gone ? '<p class="hintline site-warn">This picture is no longer in this browser. Choose it again.</p>' : hint ? `<p class="hintline">${escH(hint)}</p>` : ""}</div></div>`;
   }
@@ -1854,13 +2860,13 @@
         <span class="site-file-name">${escH(b.toName || (to.startsWith("file:") ? "Your file" : "PDF, ZIP, Word, Excel or audio, up to 15 MB"))}</span></div></div>` : ""}</div>`;
   }
 
-  const ITEM_WORDS = { features: ["Benefit", "Add a benefit"], proof: ["Quote", "Add a quote"], pricing: ["Plan", "Add a plan"], faq: ["Question", "Add a question"], gallery: ["Picture", ""] };
+  const ITEM_WORDS = { features: ["Benefit", "Add a benefit"], proof: ["Quote", "Add a quote"], pricing: ["Plan", "Add a plan"], faq: ["Question", "Add a question"], steps: ["Step", "Add a step"], gallery: ["Picture", ""] };
   function itemsField(b, idx) {
     const items = itemsOf(b), [one, add] = ITEM_WORDS[b.type];
     const at = (n, key) => `data-item="${idx}:${n}" data-key="${key}"`;
     const rows = items.map((x, n) => {
       const id = `se-i-${idx}-${n}-`, f = (key, label, more) => fieldRow(id + key, label, at(n, key), x[key], more);
-      const body = b.type === "features" ? f("title", "Title") + f("text", "Explanation (optional)", { rows: 2 })
+      const body = ["features", "steps"].includes(b.type) ? f("title", "Title") + f("text", "Explanation (optional)", { rows: 2 })
         : b.type === "faq" ? f("title", "Question") + f("text", "Answer", { rows: 3 })
         : b.type === "proof" ? f("text", "What they said", { rows: 3 }) + `<div class="site-pair">${f("name", "Name")}${f("role", "Company or role (optional)")}</div>` + picField(`item:${b.id}:${n}`, x.image, "Photo (optional)")
         : b.type === "gallery" ? picField(`item:${b.id}:${n}`, x.image, "Picture " + (n + 1)) + fieldRow(id + "alt", "What is in the picture", at(n, "alt") + " data-alt", x.alt, { place: "Two editors at a desk" })
@@ -1875,6 +2881,7 @@
   }
 
   const DEST = {
+    omni: ["Contacts in this app", "", "", "Your own OmniSocial server takes each entry, and this app adds the person to Contacts with the page they came from."],
     formspree: ["Your email, through Formspree", "Formspree form address", "https://formspree.io/f/your-id", 'Make a free form at <a href="https://formspree.io" target="_blank" rel="noopener">formspree.io</a> and copy its address here. Entries go to your email and stay in a list you can export.'],
     formsubmit: ["Your email, through FormSubmit", "Your email address", "you@yourdomain.com", "No account needed. FormSubmit sends one email first: press the activation link in it, then entries arrive. Your address can be read in the page code."],
     whatsapp: ["Your WhatsApp", "WhatsApp number with country code", "+92 300 1234567", "The answers open as a WhatsApp message to you. The visitor presses send."],
@@ -1896,8 +2903,8 @@
   }
   function destValue(kind, typed) {
     const v = String(typed || "").trim();
+    if (kind === "netlify" || kind === "omni") return kind;
     if (!v || kind === "") return "";
-    if (kind === "netlify") return "netlify";
     if (kind === "whatsapp") return chatLink(v, "") || v;
     if (kind === "formsubmit") return /^https?:/i.test(v) ? v : /^[^\s@/]+@[^\s@/]+\.[A-Za-z]{2,}$/.test(v) || /^[a-z0-9]{16,64}$/i.test(v) ? "https://formsubmit.co/" + v : v;
     return v;
@@ -1909,13 +2916,14 @@
 
   function destHint(b, kind) {
     const raw = String(b.formAction || "").trim();
+    if (kind === "omni") return server() ? "" : "Sign in to your OmniSocial server under Settings. Until then this form stays off.";
     if (raw && formTarget(raw).kind === "disabled") return kind === "whatsapp" ? "Start with the country code, such as +92, and leave out the first 0." : ["email", "formsubmit"].includes(kind) ? "This email address does not look right yet." : formDestination(raw).hint;
     return kind ? "" : "The form stays off until you choose where entries go.";
   }
 
   function formEditor(b, idx, proj, pg) {
     const kind = destKind(b), spec = DEST[kind], fields = b.fields || LEGACY_FIELDS, next = nextStep(proj, pg);
-    const have = new Set(fields.map(f => f.type));
+    const have = new Set(fields.map(f => f.type)), asks = [["name", "Name"], ["email", "Email"], ["phone", "Phone or WhatsApp"], ["contact", "Email or WhatsApp in one field"], ["message", "Message box"], ["text", "Your own question"], ["choice", "Choices to pick from"], ["date", "A date"], ["number", "A number"], ["consent", "Agreement to tick"]];
     return `<fieldset class="site-set"><legend>Where entries go</legend>
         ${pickRow("se-dest-" + idx, "Send entries to", `data-dest="${idx}"`, kind, [["", "Not connected yet"], ...Object.entries(DEST).map(([key, x]) => [key, x[0]])])}
         <div class="site-f"${spec?.[1] ? "" : " hidden"}><label class="flabel" for="se-form-action-${idx}">${escH(spec?.[1] || "Form address")}</label>
@@ -1928,10 +2936,10 @@
         <div class="site-asks">${fields.map((f, n) => `<div class="site-ask">
           <input data-ff="${idx}:${n}" data-key="label" value="${escH(f.label)}" aria-label="${escH((FIELD_KINDS[f.type].label || "Field") + " field, words shown")}" placeholder="${escH(FIELD_KINDS[f.type].label)}">
           <label class="site-check-line"><input type="checkbox" data-ff="${idx}:${n}" data-key="required"${f.required ? " checked" : ""}> Must fill in</label>
-          <span>${iconBtn("up", `Move ${f.label} up`, `data-ff-act="up" data-at="${idx}:${n}"`, !n)}${iconBtn("down", `Move ${f.label} down`, `data-ff-act="down" data-at="${idx}:${n}"`, n === fields.length - 1)}${iconBtn("trash", `Remove ${f.label}`, `data-ff-act="del" data-at="${idx}:${n}"`, fields.length < 2)}</span></div>`).join("")}</div>
+          <span>${iconBtn("up", `Move ${f.label} up`, `data-ff-act="up" data-at="${idx}:${n}"`, !n)}${iconBtn("down", `Move ${f.label} down`, `data-ff-act="down" data-at="${idx}:${n}"`, n === fields.length - 1)}${iconBtn("trash", `Remove ${f.label}`, `data-ff-act="del" data-at="${idx}:${n}"`, fields.length < 2)}</span>${f.type === "choice"
+            ? `<textarea rows="3" data-ff-options="${idx}:${n}" aria-label="${escH("Answers for " + (f.label || "this question") + ", one per line")}" placeholder="One answer per line">${escH((f.options || []).join("\n"))}</textarea>` : ""}</div>`).join("")}</div>
         <div class="site-f"><label class="flabel" for="se-field-add-${idx}">Add a field</label><select id="se-field-add-${idx}" data-field-add="${idx}"${fields.length >= MAX_FIELDS ? " disabled" : ""}><option value="">Choose what to ask</option>
-          ${[["name", "Name"], ["email", "Email"], ["phone", "Phone or WhatsApp"], ["message", "Message box"], ["text", "Your own question"], ["consent", "Agreement to tick"]].filter(([key]) => key === "text" || !have.has(key)).map(([key, name]) => `<option value="${key}">${name}</option>`).join("")}</select></div>
-        <p class="hintline">Short forms get more answers. A name and one way to reach people is often enough.</p>
+          ${asks.filter(([key]) => OWN_FIELDS.includes(key) || !have.has(key)).map(([key, name]) => `<option value="${key}">${name}</option>`).join("")}</select></div>
       </fieldset>
       ${next?.page || next?.url ? `<p class="hintline">After sending, visitors go to ${escH(next.page ? next.page.title || "the next step" : hostLabel(safeExternalUrl(next.url)) || "your link")}. <button type="button" class="plain small" data-site-fix="edit" data-fix-page="${escH(pg.id)}" data-fix-focus="#se-next-type">Change</button></p>`
         : fieldRow("se-done-" + idx, "Message after sending", `data-blk-idx="${idx}" data-blk-field="done"`, b.done || "", { place: DONE_TEXT })}`;
@@ -1945,10 +2953,11 @@
     const url = 'inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"';
     const cta = () => f("cta", "Button text", { place: "Leave empty for no button" }) + targetField(b, idx, proj, pg);
     const alt = () => b.image ? f("alt", "What is in the picture", { attrs: "data-alt", place: "Phone showing a content calendar", hint: "Read aloud to people who can’t see it." }) : "";
+    const ownForm = shownBlocks(proj, pg).some(x => x.type === "form");
     const one = pic => picField("block:" + b.id, b.image, pic[0], pic[1] || "", String(idx));
     const parts = {
-      hero: () => f("heading", "Headline", { rows: 2 }) + f("body", "Text below it", { rows: 3 }) + cta() + one(["Picture (optional)"]) + alt()
-        + (b.image ? p("side", "Picture place", [["", "Right of the text"], ["left", "Left of the text"], ["below", "Below the text"]], "On a phone the picture always comes below the text.") : ""),
+      hero: () => f("intro", "Small line above (optional)", { place: "For studio owners" }) + f("heading", "Headline", { rows: 2 }) + f("body", "Text below it", { rows: 3 }) + (b.side === "form" && ownForm ? "" : cta()) + one(["Picture (optional)"]) + alt()
+        + (b.image || ownForm ? p("side", b.image ? "Picture place" : "Beside the text", [["", b.image ? "Right of the text" : "Nothing"], ...(b.image ? [["left", "Left of the text"], ["below", "Below the text"]] : []), ...(ownForm ? [["form", "The form of this page"]] : [])]) : ""),
       text: () => f("heading", "Title (optional)") + f("body", "Text", { rows: 6, hint: "An empty line starts a new paragraph." }),
       image: () => one(["Picture", "JPG, PNG or WebP. Large photos are made smaller for you."]) + alt() + f("body", "Caption (optional)") + f("heading", "Title (optional)")
         + p("size", "Size", [["large", "Full width"], ["medium", "Medium"], ["small", "Small"]]),
@@ -1959,6 +2968,10 @@
       proof: () => f("heading", "Title") + itemsField(b, idx) + '<p class="hintline">Use real words from real people, with their permission.</p>',
       pricing: () => f("heading", "Title") + f("intro", "Text below it (optional)", { rows: 2 }) + itemsField(b, idx) + cta(),
       faq: () => f("heading", "Title") + itemsField(b, idx),
+      steps: () => f("heading", "Title") + f("intro", "Text below it (optional)", { rows: 2 }) + itemsField(b, idx),
+      booking: () => f("url", "Link of your booking calendar", { attrs: url, place: "https://calendly.com/your-name", hint: "Calendly, Cal.com, Google Calendar booking pages and others work. Make the calendar there and paste its link." })
+        + f("heading", "Title") + f("body", "Text below it (optional)", { rows: 2 }) + f("cta", "Button text", { place: "Open the calendar" }),
+      map: () => f("body", "Address", { rows: 2, place: "12 Main Boulevard, Lahore" }) + f("heading", "Title (optional)") + f("intro", "Opening hours or how to find you (optional)", { rows: 2 }),
       form: () => f("heading", "Title") + f("body", "Text below it (optional)", { rows: 2 }) + f("cta", "Button text", { place: "Send" }) + formEditor(b, idx, proj, pg),
       button: () => f("cta", "Button text") + targetField(b, idx, proj, pg) + f("body", "Small text below it (optional)") + f("heading", "Title above it (optional)"),
       whatsapp: () => f("phone", "WhatsApp number with country code", { attrs: 'inputmode="tel" autocomplete="off"', place: "+92 300 1234567", hint: b.phone && !chatLink(b.phone, "") ? '<span class="site-warn">Start with the country code, such as +92, and leave out the first 0.</span>' : "" })
@@ -1978,7 +2991,7 @@
   const pageProblems = (proj, pg) => projectChecks(proj).flatMap(c => c.problems).filter(x => x.page === pg.id && x.block);
   function blockBadge(b, problems) {
     const warn = !b.hidden && problems.find(x => x.block === b.id);
-    return b.hidden ? '<span class="mod-badge">Hidden</span>' : warn ? `<span class="mod-badge warn">${escH(warn.fix)}</span>` : "";
+    return b.hidden ? '<span class="v-status site-blk-flag">Hidden</span>' : warn ? `<span class="v-status draft site-blk-flag">${escH(warn.fix)}</span>` : "";
   }
 
   function blockCard(b, idx, all, proj, pg, problems) {
@@ -1986,7 +2999,7 @@
     const about = (b.heading || (b.type === "divider" ? "" : b.cta || b.body || first?.title || first?.text) || BLOCK_HINTS[b.type]).split("\n")[0].slice(0, 90);
     return `<div class="site-blk${on ? " is-open" : ""}${b.hidden ? " is-hidden" : ""}" data-blk="${idx}" data-id="${escH(b.id)}">
       <div class="site-blk-head"><button type="button" class="site-icon-btn site-grip" data-blk-grip="${idx}" aria-label="Move ${escH(label)}, block ${idx + 1} of ${all.length}. Drag it, or press the up and down arrow keys." title="Drag to move">${ico("grip")}</button>
-        <button type="button" class="site-blk-name" data-blk-open="${escH(b.id)}" aria-expanded="${on}"><b>${escH(label)}</b><span>${escH(about)}</span></button>
+        <button type="button" class="site-blk-name" data-blk-open="${escH(b.id)}" aria-expanded="${on}">${ico(b.type, BLOCK_ICONS)}<b>${escH(label)}</b><span>${escH(about)}</span></button>
         ${blockBadge(b, problems)}</div>
       <div class="site-blk-body"${on ? "" : " hidden"}>
         <div class="site-blk-acts" role="group" aria-label="${escH(label)} block">
@@ -2004,8 +3017,11 @@
     const look = proj.look || {}, others = projects.filter(p => p !== proj);
     const radio = (name, list, now) => `<div class="mod-tabs nomargin" role="group" aria-label="${name}">${list.map(([key, label]) => `<button type="button" data-look="${list.key}" data-value="${key}" aria-pressed="${(now || "") === key}">${label}</button>`).join("")}</div>`;
     const theme = Object.assign([["", "Light"], ["dark", "Dark"]], { key: "theme" }), corners = Object.assign([["square", "Square"], ["", "Soft"], ["round", "Round"]], { key: "corners" });
-    return `<p class="hintline">The look counts for every ${proj.kind === "funnel" ? "step" : "page"} of this project.</p>
-      ${picField("look:logo", look.logo, "Logo", "Shown at the top of each page. Without one, the project name shows.", "logo")}
+    const show = proj.pages.find(pg => pg.mode !== "code") || proj.pages[0];
+    return `<div class="site-f"><span class="flabel" id="se-style-label">Style</span>
+        <div class="site-styles" role="group" aria-labelledby="se-style-label">${Object.entries(STYLES).map(([key, name]) => `<button type="button" data-style-pick="${key}" aria-pressed="${(look.style || "") === key}">${thumbHtml(proj, show, { style: key })}<span>${name}</span></button>`).join("")}</div></div>
+      ${fieldRow("se-brand", "Name on the pages", 'data-look-text="brand" maxlength="120"', look.brand, { place: proj.name })}
+      ${picField("look:logo", look.logo, "Logo", "Shown in place of the name", "logo")}
       <div class="site-f"><label class="flabel" for="se-accent">Main colour</label>
         <div class="site-colours"><input type="color" id="se-accent" value="${escH(proj.accent)}" aria-describedby="se-accent-hint"><input id="se-accent-hex" value="${escH(proj.accent)}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Main colour as a code">
           ${SWATCHES.map(([hex, name]) => `<button type="button" class="site-swatch" data-accent="${hex}" aria-label="${name}" title="${name}" aria-pressed="${proj.accent.toLowerCase() === hex}"></button>`).join("")}</div>
@@ -2013,30 +3029,35 @@
       <div class="site-f"><span class="flabel">Page</span>${radio("Page", theme, look.theme)}</div>
       <div class="site-f"><span class="flabel">Corners</span>${radio("Corners", corners, look.corners)}</div>
       <div class="site-f"><span class="flabel" id="se-font-label">Font</span><div class="site-fonts" role="group" aria-labelledby="se-font-label">${Object.entries(FONTS).map(([key, x]) => `<button type="button" data-look="font" data-value="${key}" aria-pressed="${(look.font || "clean") === key}"><b>Aa</b><span>${x[0]}</span></button>`).join("")}</div>
-        <p class="hintline">These fonts are already on phones and computers, so pages open fast.</p></div>
-      ${picField("look:icon", look.icon, "Small icon", "Shown on the browser tab. A square picture works best.", "icon")}
-      ${picField("look:share", look.share, "Picture for shared links", "Shown when the link is shared in WhatsApp or on Facebook. It needs your web address, so download again after you save it.", "share")}
-      ${fieldRow("se-footer", "Text at the bottom", 'data-look-text="footer"', look.footer, { rows: 2, place: "© 2026 Your Studio" })}
-      ${fieldRow("se-privacy", "Privacy policy link", 'data-look-text="privacy" inputmode="url" autocapitalize="off" spellcheck="false"', look.privacy, { place: "https://yourdomain.com/privacy", hint: "Shown at the bottom and next to an agreement in your form." })}
-      ${proj.kind === "funnel" ? `<label class="site-check-line"><input type="checkbox" id="se-steps"${look.steps === false ? "" : " checked"}> Show “Step 1 of ${proj.pages.length}” at the top</label>` : ""}
+      </div>
+      ${picField("look:icon", look.icon, "Small icon", "Square, shown on the browser tab", "icon")}
+      ${picField("look:share", look.share, "Picture for shared links", "Shown in WhatsApp and on Facebook once the page has its address", "share")}
+      <fieldset class="site-set"><legend>Bottom of every page</legend>
+        ${fieldRow("se-foot-address", "Address (optional)", 'data-look-text="address" maxlength="300"', look.address, { place: "12 Main Boulevard, Lahore" })}
+        <div class="site-pair">${fieldRow("se-foot-phone", "Phone (optional)", 'data-look-text="phone" inputmode="tel" maxlength="40"', look.phone, { place: "+92 300 1234567" })}
+        ${fieldRow("se-foot-email", "Email (optional)", 'data-look-text="email" inputmode="email" autocapitalize="off" maxlength="160"', look.email, { place: "you@studio.com" })}</div>
+        ${fieldRow("se-foot-social", "Your accounts, one per line (optional)", 'data-look-text="social" autocapitalize="off" spellcheck="false" maxlength="1500"', look.social, { rows: 3, place: "Instagram | https://instagram.com/yourstudio" })}
+        ${fieldRow("se-footer", "Last line", 'data-look-text="footer"', look.footer, { place: "© 2026 Your Studio" })}
+        ${fieldRow("se-privacy", "Privacy page somewhere else (optional)", 'data-look-text="privacy" inputmode="url" autocapitalize="off" spellcheck="false"', look.privacy, { place: "https://yourdomain.com/privacy" })}</fieldset>
+      ${proj.kind === "funnel" ? `<label class="site-check-line"><input type="checkbox" id="se-steps"${look.steps === false ? "" : " checked"}> Show “Step 1 of ${stepsOf(proj).length}” at the top</label>` : ""}
       ${others.length ? pickRow("se-look-from", "Use the look of another project", 'data-look-from', "", [["", "Choose a project"], ...others.map(p => [p.id, p.name])]) : ""}`;
   }
 
   function searchCard(proj, pg) {
     const url = safeExternalUrl(proj.domain), host = url ? hostLabel(url) : "yourdomain.com", at = proj.pages.indexOf(pg);
-    return `<span>${escH(host + (at > 0 ? " › " + exportBase(pg.slug || pg.title, "page") : ""))}</span><b>${escH(pg.seoTitle || [pg.title, proj.name].filter(Boolean).join(" | "))}</b><p>${escH(pg.seoDesc || "Add a description, so people know what they get when they open this page.")}</p>`;
+    return `<span>${escH(host + (at > 0 ? " › " + exportBase(pg.slug || pg.title, "page") : ""))}</span><b>${escH(pg.seoTitle || [pg.title, brandOf(proj)].filter(Boolean).join(" | "))}</b><p>${escH(pg.seoDesc || "Add a description, so people know what they get when they open this page.")}</p>`;
   }
 
   function pagePanel(proj, pg) {
     const position = proj.pages.indexOf(pg), step = proj.kind === "funnel";
     const nextRaw = String(pg.next || ""), nextIsUrl = nextRaw.startsWith("url:");
-    const ordered = proj.pages[position + 1];
-    const nextHtml = !step ? "" : `
+    const steps = stepsOf(proj), ordered = steps[steps.indexOf(pg) + 1];
+    const nextHtml = !step || isLegal(pg) ? "" : `
       <div class="site-next-step">
         <div><label class="flabel" for="se-next-type">After this step</label>
           <select id="se-next-type" aria-describedby="se-next-hint">
             <option value=""${nextRaw ? "" : " selected"}>${ordered ? "Next in order: " + escH(ordered.title || "Untitled") : "End of the funnel"}</option>
-            ${proj.pages.filter(x => x !== pg).map(x => `<option value="step:${escH(x.id)}"${nextRaw === "step:" + x.id ? " selected" : ""}>${escH(x.title || "Untitled")}</option>`).join("")}
+            ${steps.filter(x => x !== pg).map(x => `<option value="step:${escH(x.id)}"${nextRaw === "step:" + x.id ? " selected" : ""}>${escH(x.title || "Untitled")}</option>`).join("")}
             <option value="url"${nextIsUrl ? " selected" : ""}>A web link (booking, checkout)</option>
             <option value="whatsapp">WhatsApp chat with you</option>
             ${ordered ? `<option value="none"${nextRaw === "none" ? " selected" : ""}>End here</option>` : ""}
@@ -2048,13 +3069,13 @@
       </div>`;
     return `<div class="mod-form-grid mb4">
         <div><label class="flabel" for="se-proj-name">Project name</label><input id="se-proj-name" maxlength="160" value="${escH(proj.name)}"></div>
-        <div><label class="flabel" for="se-page-title">${step ? "Step" : "Page"} name</label><input id="se-page-title" maxlength="160" value="${escH(pg.title)}"></div>
+        <div><label class="flabel" for="se-page-title">${step && !isLegal(pg) ? "Step" : "Page"} name</label><input id="se-page-title" maxlength="160" value="${escH(pg.title)}"></div>
         <div><label class="flabel" for="se-page-slug">Ending of its address</label><input id="se-page-slug" maxlength="120" autocapitalize="off" spellcheck="false" value="${escH(pg.slug)}" aria-describedby="se-slug-hint"><p class="hintline" id="se-slug-hint">${position ? "Becomes " + escH(exportBase(pg.slug || pg.title, "page")) + ".html" : "The first " + (step ? "step" : "page") + " is always index.html"}</p></div>
         <div><label class="flabel" for="se-domain">Web address of the project</label><input id="se-domain" inputmode="url" autocapitalize="off" spellcheck="false" value="${escH(proj.domain || "")}" placeholder="offers.yourdomain.com"></div>
       </div>
       ${nextHtml}
       <fieldset class="site-set"><legend>Search and shared links</legend>
-        ${fieldRow("se-seo-title", "Title", 'maxlength="200"', pg.seoTitle, { place: [pg.title, proj.name].filter(Boolean).join(" | ") })}
+        ${fieldRow("se-seo-title", "Title", 'maxlength="200"', pg.seoTitle, { place: [pg.title, brandOf(proj)].filter(Boolean).join(" | ") })}
         ${fieldRow("se-seo-desc", "Search description", 'maxlength="400"', pg.seoDesc, { rows: 2, place: "What people get on this page, in one or two sentences" })}
         <div class="site-search-card" id="se-search-card" aria-label="How the page can look in search">${searchCard(proj, pg)}</div></fieldset>`;
   }
@@ -2065,19 +3086,25 @@
     const card = (key, blocks) => {
       const sum = summarizeVariant(blocks), note = pg.ab?.notes?.[key] || "";
       const count = siteTestCount(Number(pg.ab?.leads?.[key] ?? (key === "A" ? pg.leads : 0)));
-      return `<div class="site-block-item"><div class="site-block-head"><span class="mod-badge${activeVar === key ? " accent" : ""}">Version ${key}${activeVar === key ? " · in use" : ""}</span><span class="meta-text">${count} practice lead${word(count)}</span></div>
+      return `<div class="site-block-item"><div class="site-block-head"><b>Version ${key}${activeVar === key ? ", in use" : ""}</b><span class="meta-text">${count} practice lead${word(count)}</span></div>
         <div class="desc"><b>Headline:</b> <span id="ab-sum-heading-${key}">${escH(sum.heading)}</span></div>
         <div class="desc"><b>Button:</b> <span id="ab-sum-cta-${key}">${escH(sum.cta)}</span></div>
         <div class="desc"><b>Offer:</b> <span id="ab-sum-offer-${key}">${escH(sum.offer)}</span></div>
         <div><label class="flabel" for="se-ab-note-${key.toLowerCase()}">Your notes</label><input id="se-ab-note-${key.toLowerCase()}" data-ab-note="${key}" value="${escH(note)}" placeholder="14 clicks, 3 replies from Instagram"></div>
         <div class="row">${activeVar !== key ? `<button type="button" class="ghost small" data-ab-select="${key}">Use and edit version ${key}</button>` : ""}${key === "B" ? '<button type="button" class="ghost small" data-ab-promote>Keep B, replace A</button>' : ""}</div></div>`;
     };
+    const split = pg.ab?.split === true, now = hasB && splitVerdict(proj, pg);
     return `<fieldset class="site-set"><legend>Try two versions of this step</legend>
-      <p class="hintline">Version A is the normal one. Make version B, change its headline or offer, and share each version for a few days to see which brings more leads. The download contains the version that is in use. It does not split visitors by itself.</p>
+      <p class="hintline">${hasB ? "Change one thing in version B, such as the headline, so you know what made the difference." : "Make a second version with another headline or offer, and see which one brings more leads."}</p>
       <div class="row" id="site-ab-bar"><div class="mod-tabs nomargin" role="group" aria-label="Version of this step">
         <button type="button" data-ab-select="A" aria-pressed="${activeVar === "A"}">Version A</button>
         <button type="button" data-ab-select="B" aria-pressed="${activeVar === "B"}">${hasB ? "Version B" : "Make version B"}</button></div>
-        ${hasB ? `<button type="button" class="plain small" data-ab-clone>Start B again from A</button><button type="button" class="plain small" data-ab-compare aria-pressed="${abCompare}">${abCompare ? "Hide comparison" : "Compare"}</button>` : ""}</div>
+        ${hasB ? `<button type="button" class="ghost small v-quiet" data-ab-clone>Start B again from A</button><button type="button" class="ghost small v-quiet" data-ab-compare aria-pressed="${abCompare}">${abCompare ? "Hide comparison" : "Compare"}</button>` : ""}</div>
+      ${hasB ? `<label class="site-check-line"><input type="checkbox" data-ab-split${split ? " checked" : ""}> <span>Show each version to half of the visitors</span></label>
+        <p class="hintline">${split ? "Each visitor keeps the version they saw first. It starts when you publish or download again." : `Visitors see version ${activeVar} only.`}</p>` : ""}
+      ${split && now ? `<table class="v-table site-ab-table"><thead><tr><th scope="col">Version</th><th scope="col" class="v-num">Visits</th><th scope="col" class="v-num">Leads</th><th scope="col" class="v-num">Of 100 visitors</th></tr></thead>
+          <tbody>${now.rows.map(([key, visits, leads]) => `<tr><th scope="row">${key}</th><td class="v-num">${visits}</td><td class="v-num">${leads}</td><td class="v-num">${visits ? (leads / visits * 100).toFixed(1) : "none"}</td></tr>`).join("")}</tbody></table>
+        <p role="status">${escH(now.say)}</p>` : split ? '<p class="hintline">Visits and leads of each version show here when the pages are on your OmniSocial server. On another host, look at the leads: each one says which version it came from.</p>' : ""}
       ${abCompare && hasB ? `<div class="mod-grid-2" id="site-ab-compare">${card("A", pg.blocks)}${card("B", pg.ab.variantB)}</div>`
         : hasB ? fieldRow("se-ab-note-active", `Your notes on version ${activeVar}`, `data-ab-note="${activeVar}"`, pg.ab?.notes?.[activeVar], { place: "What worked, and where you shared it" }) : ""}</fieldset>`;
   }
@@ -2108,8 +3135,8 @@
     const blocksPanel = code ? `<div class="empty"><b>This ${proj.kind === "funnel" ? "step" : "page"} uses your own code.</b> Its blocks are kept but not shown. <button type="button" class="ghost small" data-se-tab="advanced">Edit the code</button></div>` : `
       ${variant === "B" ? '<div class="mod-notice">You are editing version B. Version A stays as it was. <button type="button" class="plain small" data-ab-select="A">Back to version A</button></div>' : ""}
       <div class="site-blks" id="site-blks">${blocks.map((b, i) => blockCard(b, i, blocks, proj, pg, problems)).join("") || '<div class="empty"><b>This page is empty.</b> Add a headline first, then a form or a button.</div>'}</div>
-      <details class="site-add"${blocks.length ? "" : " open"}><summary class="ghost">+ Add a block</summary>
-        <div class="site-add-grid">${types.map(k => `<button type="button" data-add-block="${k}"${full ? " disabled" : ""}><b>${escH(BLOCK_LABELS[k])}</b><span>${escH(BLOCK_HINTS[k])}</span></button>`).join("")}</div>
+      <details class="site-add"${blocks.length ? "" : " open"}><summary class="ghost">Add a block</summary>
+        <div class="site-add-grid">${types.map(k => `<button type="button" data-add-block="${k}"${full ? " disabled" : ""} title="${escH(BLOCK_HINTS[k])}">${ico(k, BLOCK_ICONS)}<span>${escH(BLOCK_LABELS[k])}</span></button>`).join("")}</div>
         ${full ? `<p class="hintline">This page has ${MAX_BLOCKS} blocks. Remove one to add another.</p>` : ""}</details>`;
     const panels = { blocks: blocksPanel, look: lookPanel(proj), page: pagePanel(proj, pg), advanced: abPanel(proj, pg) + codePanel(proj, pg) };
     $("site-editor-pane").innerHTML = `<h2 class="sr-only">${proj.kind === "funnel" ? "Funnel step editor" : proj.kind === "bio" ? "Link in Bio editor" : "Page editor"}</h2>
@@ -2219,10 +3246,10 @@
     const to = b && testable(b);
     if (!to) return toast("Connect the form first.");
     const box = $("site-form-test-" + idx), button = box.querySelector("button"), status = box.querySelector("[role=status]");
-    const data = new FormData(), blockId = b.id, address = String(b.formAction).trim();
+    const data = new FormData(), blockId = b.id, address = String(b.formAction).trim(), used = new Set();
     for (const f of b.fields || LEGACY_FIELDS) {
       if (f.type === "consent") data.set("consent", "Yes");
-      else data.set(FIELD_KINDS[f.type].name || askName(f.label, new Set()), { name: "Test entry", email: "test@example.com", contact: "test@example.com", phone: "+10000000000" }[f.type] || "This is a test from OmniSocial");
+      else data.set(FIELD_KINDS[f.type].name || askName(f.label, used), { name: "Test entry", email: "test@example.com", contact: "test@example.com", phone: "+10000000000", date: new Date().toISOString().slice(0, 10), number: "1", choice: (f.options || []).find(o => o.trim()) }[f.type] || "This is a test from OmniSocial");
     }
     data.set("source_project", proj.name);
     data.set("source_page", pg.title);
@@ -2291,72 +3318,76 @@
         <div class="pagehead site-head">
           <div>
             <h1 class="pagetitle">Sites & Funnels</h1>
-            <p class="sub">Bring people in, guide them step by step, and follow each lead into Contacts.</p>
+            <p class="sub" id="site-head-line"></p>
           </div>
           <details id="site-new-project">
             <summary class="btn">New project</summary>
             <div class="site-project-choices">
-              <div><button type="button" class="plain" id="site-new-funnel">+ New funnel</button>
-                <p class="hintline">Opt-in, Offer and Thank You, already linked.</p></div>
-              <div><button type="button" class="plain" id="site-new-website">+ New website</button>
-                <p class="hintline">Start with Home, Services and Contact.</p></div>
+              <div><button type="button" class="plain" id="site-new-funnel">Empty funnel</button>
+                <p class="hintline">Opt-in, Offer and Thank You, already linked</p></div>
+              <div><button type="button" class="plain" id="site-new-website">Empty website</button>
+                <p class="hintline">Home, Services and Contact</p></div>
               <div id="site-bio-gen-bar"><button type="button" class="plain" id="site-gen-bio-btn">Build Link in Bio</button>
-                <p class="hintline" id="site-bio-gen-meta">Use saved links and recent posts on one mobile page.</p>
+                <p class="hintline" id="site-bio-gen-meta">One mobile page with your links</p>
                 <button type="button" class="plain" id="site-open-bio-lib">Edit bio links in Library</button></div>
-              <div><label class="plain site-pick" id="site-open-copy"><span>Open a saved project file</span><input type="file" class="sr-only" id="site-open-copy-file" accept=".json,application/json"></label>
-                <p class="hintline">A copy you saved with “Save as a file”.</p></div>
+              <div><label class="plain site-pick" id="site-open-copy"><span>Open a saved project file</span><input type="file" class="sr-only" id="site-open-copy-file" accept=".json,application/json"></label></div>
             </div>
           </details>
         </div>
-        <div class="site-project-toolbar">
+        <div class="site-project-toolbar" id="site-project-bar">
+          <button type="button" class="ghost v-quiet" id="site-all-projects">All projects</button>
           <div class="site-project-picker">
-            <label for="site-project-select">Project</label>
+            <label class="sr-only" for="site-project-select">Project</label>
             <select id="site-project-select" aria-label="Select site or funnel"></select>
           </div>
           <details id="site-project-menu" class="site-menu">
-            <summary class="ghost">Manage</summary>
+            <summary class="ghost v-quiet">Manage</summary>
             <div class="site-menu-list">
               <button type="button" class="plain" id="site-rename-proj">Rename</button>
               <button type="button" class="plain" id="site-duplicate-proj">Duplicate</button>
               <button type="button" class="plain" id="site-show-versions">Saved versions</button>
-              <div><button type="button" class="plain" id="site-save-copy">Save as a file</button>
+              <div><button type="button" class="plain" id="site-save-copy">Save as a file with its pictures</button>
+              <button type="button" class="plain" id="site-archive-proj">Archive</button>
                 <p class="hintline">With its pictures. The backup in Settings does not hold them.</p></div>
               <button type="button" class="plain danger-text" id="site-delete-proj">Delete project</button>
             </div>
           </details>
-          <div class="mod-tabs nomargin site-views" role="tablist" aria-label="Project views">
-            <button type="button" role="tab" id="site-tab-flow" data-site-view="flow" aria-controls="site-view-flow">Flow</button>
-            <button type="button" role="tab" id="site-tab-edit" data-site-view="edit" aria-controls="site-view-edit">Edit</button>
-            <button type="button" role="tab" id="site-tab-publish" data-site-view="publish" aria-controls="site-view-publish">Publish</button>
-          </div>
+        </div>
+        <div class="v-tabs site-views" id="site-views" role="tablist" aria-label="Project views">
+          <button type="button" role="tab" id="site-tab-flow" data-site-view="flow" aria-controls="site-view-flow">Flow</button>
+          <button type="button" role="tab" id="site-tab-edit" data-site-view="edit" aria-controls="site-view-edit">Edit</button>
+          <button type="button" role="tab" id="site-tab-publish" data-site-view="publish" aria-controls="site-view-publish">Publish</button>
         </div>
         <p class="mod-notice" id="site-selection-notice" role="status" hidden></p>
-        <div class="empty" id="site-empty" hidden><b>No projects yet.</b> Make a funnel to collect leads, a small website, or one page for the link in your bio.
-          <div class="row"><button type="button" class="btn" data-site-start="site-new-funnel">New funnel</button><button type="button" class="ghost" data-site-start="site-new-website">New website</button><button type="button" class="ghost" data-site-start="site-gen-bio-btn">Link in Bio</button></div></div>
+        <div class="empty" id="site-empty" hidden><b>No projects yet.</b> Choose what you want from visitors and get finished pages to adjust.
+          <div class="emptyact"><button type="button" class="btn" data-ft-open>Choose a goal</button><button type="button" class="ghost" data-site-start="site-gen-bio-btn">Link in Bio</button></div></div>
         <div class="mod-notice" id="site-error-banner" role="alert" hidden></div>
+        <div id="site-home" hidden></div>
         <div id="site-view-flow" role="tabpanel" aria-labelledby="site-tab-flow"></div>
         <div id="site-view-edit" role="tabpanel" aria-labelledby="site-tab-edit" hidden>
           <div class="site-page-bar">
             <div class="site-project-picker">
-              <label for="site-page-select">Page or step</label>
+              <label class="sr-only" for="site-page-select">Page or step</label>
               <select id="site-page-select" aria-label="Select page or funnel step"></select>
             </div>
-            <div class="row site-page-actions" role="group" aria-label="Page actions">
-              <button type="button" class="ghost small" id="site-add-page">+ Add page / step</button>
-              <details class="site-menu" id="site-page-menu"><summary class="ghost small">More</summary>
-                <div class="site-menu-list">
-                  <button type="button" class="plain" id="site-duplicate-page" disabled>Duplicate page</button>
-                  <div id="site-page-order" hidden>
-                    <button type="button" class="plain" id="site-move-earlier">Move earlier</button>
-                    <button type="button" class="plain" id="site-move-later">Move later</button>
-                  </div>
-                  <button type="button" class="plain danger-text" id="site-remove-page" disabled>Remove page</button>
-                  <p class="hintline" id="site-page-position" role="status"></p>
-                </div></details>
+            <button type="button" class="ghost small" id="site-add-page">Add page</button>
+            <details class="site-menu" id="site-page-menu"><summary class="ghost small v-quiet">More</summary>
+              <div class="site-menu-list">
+                <button type="button" class="plain" id="site-duplicate-page" disabled>Duplicate page</button>
+                <div id="site-page-order" hidden>
+                  <button type="button" class="plain" id="site-move-earlier">Move earlier</button>
+                  <button type="button" class="plain" id="site-move-later">Move later</button>
+                </div>
+                <button type="button" class="plain danger-text" id="site-remove-page" disabled>Remove page</button>
+                <p class="hintline" id="site-page-position" role="status"></p>
+              </div></details>
+            <div class="site-history" role="group" aria-label="Undo and redo">
+              <button type="button" class="site-icon-btn" id="site-undo" aria-label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled>${ico("undo")}</button>
+              <button type="button" class="site-icon-btn" id="site-redo" aria-label="Redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y" disabled>${ico("redo")}</button>
             </div>
           </div>
           <div id="site-selected-editor"><a class="plain site-to-preview" href="#site-preview-shell" data-in-page="site-preview-shell">See the preview</a><div class="mod-split">
-            <div class="mod-card" id="site-editor-pane" tabindex="-1"></div>
+            <div class="site-editor" id="site-editor-pane" tabindex="-1"></div>
             <div class="site-preview-shell" id="site-preview-shell" tabindex="-1">
               <div class="site-preview-bar">
                 <a class="plain site-back-editor" href="#site-editor-pane" data-in-page="site-editor-pane">Back to editor</a>
@@ -2365,8 +3396,8 @@
                   <button type="button" data-site-vp="tablet" aria-pressed="false">Tablet</button>
                   <button type="button" data-site-vp="desktop" aria-pressed="false">Desktop</button>
                 </div>
-                <span class="mod-badge" id="site-mode-badge" hidden></span>
-                <button type="button" class="ghost small" id="site-preview-wide" aria-pressed="false">Large preview</button>
+                <span class="v-status review" id="site-mode-badge" hidden></span>
+                <button type="button" class="ghost small v-quiet" id="site-preview-wide" aria-pressed="false">Large preview</button>
               </div>
               <div class="site-steps" id="site-preview-steps" role="group" aria-label="Show in the preview"></div>
               <div class="site-preview-stage">
@@ -2378,53 +3409,74 @@
           </div></div>
         </div>
         <div id="site-view-publish" role="tabpanel" aria-labelledby="site-tab-publish" hidden>
-          <div class="site-publish-grid">
-            <section class="mod-card" aria-labelledby="site-check-title">
-              <div class="mod-card-head"><h2 id="site-check-title">Is it ready?</h2><span class="mod-badge" id="site-check-count"></span></div>
-              <ul class="site-checks" id="site-checklist"></ul>
-            </section>
-            <section class="mod-card site-online" aria-labelledby="site-download-title">
-              <div class="mod-card-head"><h2 id="site-download-title">Put it online</h2></div>
-              <p class="hintline">OmniSocial makes the files. They go online at a web host, in three steps.</p>
-              <h3>1. Download the files</h3>
-              <div class="row site-file-actions" role="group" aria-label="Download">
-                <button type="button" class="btn" id="site-download-project">Download project ZIP</button>
-                <button type="button" class="ghost" id="site-download-btn">Only this page</button>
-              </div>
-              <p class="hintline" id="site-download-scope"></p>
+          <section class="site-live" id="site-live" aria-labelledby="site-live-title">
+            <div class="site-live-text">
+              <span class="v-status draft" id="site-live-state"></span>
+              <h2 id="site-live-title" tabindex="-1"></h2>
               <p class="hintline" id="site-download-state" role="status"></p>
-              <h3>2. Upload them to a host</h3>
-              <div class="mod-tabs nomargin" id="site-host-tabs" role="group" aria-label="Where you upload">${Object.entries(HOSTS).map(([key, x]) => `<button type="button" data-host="${key}" aria-pressed="false">${x[0]}</button>`).join("")}</div>
-              <div class="site-guide" id="site-host-steps"></div>
-              <h3>3. Save the web address</h3>
-              <form id="site-domain-form" novalidate><label class="flabel" for="site-domain">Web address of your page</label>
-                <div class="site-inline"><input id="site-domain" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="offers.yourdomain.com" aria-describedby="site-domain-hint"><button type="submit" class="btn">Save</button></div>
-                <p class="hintline" id="site-domain-hint" role="status"></p></form>
-              <div class="row" id="site-address-acts" hidden>
-                <a class="ghost small" id="site-open-live" target="_blank" rel="noopener">Open</a>
-                <button type="button" class="ghost small" data-address="copy">Copy</button>
-                <button type="button" class="ghost small" data-address="bio">Add to bio links</button>
-                <button type="button" class="ghost small" data-address="post">Use in a post</button>
+              <p class="hintline site-warn" id="site-live-problem" role="alert"></p>
+            </div>
+            <div class="site-live-acts">
+              <a class="ghost" id="site-open-live" target="_blank" rel="noopener" hidden>Open page</a>
+              <button type="button" class="btn" id="site-publish-server">Publish</button>
+              <button type="button" class="btn" id="site-download-project">Download ZIP</button>
+              <details class="site-menu" id="site-live-menu"><summary class="ghost v-quiet" aria-label="More ways to use these pages">${ico("more")}</summary>
+                <div class="site-menu-list">
+                  <button type="button" class="plain" data-live="check" hidden>Check that the address answers</button>
+                  <button type="button" class="plain" id="site-download-btn">Download only this page</button>
+                  <p class="hintline" id="site-download-scope">One file with its pictures built in</p>
+                  <button type="button" class="plain" data-live="off" hidden>Take offline</button>
+                  <button type="button" class="plain danger-text" data-live="remove" hidden>Remove from your server</button>
+                </div></details>
+            </div>
+          </section>
+          <div class="v-split site-publish-grid">
+            <div class="site-publish-main">
+              <section aria-labelledby="site-download-title">
+                <h2 id="site-download-title">Where it goes online</h2>
+                <ul class="site-ways" id="site-host-tabs"></ul>
+              </section>
+              <section aria-labelledby="site-address-title">
+                <h2 id="site-address-title">Address</h2>
+                <form id="site-domain-form" novalidate><label class="sr-only" for="site-domain">Web address of your page</label>
+                  <div class="site-inline"><input id="site-domain" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="offers.yourdomain.com" aria-describedby="site-domain-hint"><button type="submit" class="ghost">Save</button></div>
+                  <p class="hintline" id="site-domain-hint" role="status"></p></form>
+                <div class="site-share" id="site-address-acts" hidden>
+                  <div class="site-qr" id="site-qr"></div>
+                  <div><h3>QR code for print</h3>
+                    <p class="hintline">Leads who scan it are marked with “qr” as their source.</p>
+                    <div class="row"><button type="button" class="ghost small" id="site-qr-save">Save as picture</button>
+                      <details class="site-menu" id="site-use-menu"><summary class="ghost small v-quiet">Use the link</summary>
+                        <div class="site-menu-list"><button type="button" class="plain" data-address="copy">Copy it</button><button type="button" class="plain" data-address="post">In a post</button><button type="button" class="plain" data-address="bio">In your bio links</button></div></details></div></div>
+                </div>
+              </section>
+              <div class="site-folds">
+                <details id="site-own"><summary>Use your own domain</summary><div class="site-guide" id="site-own-steps"></div></details>
+                <details id="site-track"><summary>Tracking for Meta, Google and TikTok</summary><div class="v-form" id="site-track-fields"></div></details>
               </div>
-            </section>
-            <section class="mod-card" aria-labelledby="site-leads-title">
-              <div class="mod-card-head"><h2 id="site-leads-title">Leads into Contacts</h2></div>
-              <div class="site-guide" id="site-lead-steps"></div>
-              <div class="row"><button type="button" class="ghost" id="site-lead-import">Import leads from CSV</button><button type="button" class="plain" id="site-lead-open">Open Contacts</button></div>
-            </section>
-            <div class="mod-card" id="site-versions-card"></div>
+            </div>
+            <div class="v-side site-publish-side">
+              <section aria-labelledby="site-check-title">
+                <div class="site-side-head"><h2 id="site-check-title">Is it ready?</h2><span class="site-count" id="site-check-count"></span></div>
+                <ul class="site-checks" id="site-checklist"></ul>
+              </section>
+              <section aria-labelledby="site-leads-title">
+                <h2 id="site-leads-title">Leads into Contacts</h2>
+                <div class="site-guide" id="site-lead-steps"></div>
+                <div class="row"><button type="button" class="ghost small" id="site-lead-import">Import leads from CSV</button><button type="button" class="ghost small v-quiet" id="site-lead-open">Open Contacts</button></div>
+              </section>
+              <section id="site-versions-card"></section>
+            </div>
           </div>
-          <details class="composer-tools" id="site-form-review" hidden>
+          <div class="site-folds">
+          <details id="site-form-review" hidden>
             <summary></summary>
             <p class="hintline">Checks the addresses only. Send a test entry from the form’s own settings to be sure it arrives.</p>
             <ul class="mod-timeline"></ul>
           </details>
-          <details class="composer-tools" id="site-practice"><summary>Practice lead count</summary>
+          <details id="site-practice"><summary>Practice lead count</summary>
             <form id="site-test-lead-form" novalidate>
-              <div class="mod-card-head">
-                <p class="hintline">Counts a sample entry for this page, to see how numbers look for each version. Nothing is sent and no contact is saved.</p>
-                <span class="mod-badge accent" id="site-lead-count">0 tests</span>
-              </div>
+              <p class="hintline">Counts a sample entry for this page. Nothing is sent and no contact is saved. So far: <span id="site-lead-count">0 tests</span></p>
               <div class="mod-form-grid">
                 <div><label class="flabel" for="sl-name">Lead name (optional)</label><input id="sl-name" placeholder="Sample name"></div>
                 <div><label class="flabel" for="sl-email">Email</label><input id="sl-email" type="email" placeholder="sara@brand.example"></div>
@@ -2437,6 +3489,7 @@
               </div>
               <p class="hintline" id="sl-status" role="status" aria-live="polite"></p>
             </form></details>
+          </div>
         </div>
       </div>
     `;
@@ -2449,20 +3502,31 @@
       showEditTab("page");
       $("se-proj-name")?.select();
     };
-    const menus = [creation, $("site-project-menu"), $("site-page-menu")];
-    document.addEventListener("click", event => {
-      menus.forEach(menu => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+    // Small menus open over everything, also over a row that scrolls sideways. One is open at a time.
+    const openMenus = but => sec.querySelectorAll("#site-new-project[open], .site-menu[open]").forEach(menu => { if (menu !== but) menu.open = false; });
+    const placeMenu = menu => {
+      const list = menu.querySelector(".site-menu-list, .site-project-choices"), at = menu.querySelector("summary").getBoundingClientRect();
+      const w = list.offsetWidth, h = list.offsetHeight, left = Math.max(8, Math.min(at.right > innerWidth * .6 ? at.right - w : at.left, innerWidth - w - 8));
+      const top = at.bottom + 4 + h > innerHeight - 8 && at.top - h > 8 ? at.top - h - 4 : at.bottom + 4;
+      list.style.setProperty("--mx", left + "px"); list.style.setProperty("--my", top + "px");
+    };
+    sec.addEventListener("toggle", event => { if (event.target.matches("#site-new-project, .site-menu") && event.target.open) { openMenus(event.target); placeMenu(event.target); } }, true);
+    document.addEventListener("click", event => openMenus(event.target instanceof Element ? event.target.closest("#site-new-project, .site-menu") : null));
+    window.addEventListener("scroll", event => { if (!(event.target instanceof Element && event.target.closest(".site-menu-list, .site-project-choices"))) openMenus(); }, { capture: true, passive: true });
+    window.addEventListener("resize", () => openMenus());
+    sec.addEventListener("keydown", event => {
+      const menu = event.key === "Escape" && event.target.closest("#site-new-project[open], .site-menu[open]");
+      if (!menu) return;
+      event.preventDefault();
+      event.stopPropagation();
+      menu.open = false;
+      menu.querySelector("summary").focus();
     });
-    menus.forEach(menu => {
-      menu.addEventListener("keydown", event => {
-        if (event.key !== "Escape" || !menu.open) return;
-        event.preventDefault();
-        event.stopPropagation();
-        menu.open = false;
-        menu.querySelector("summary")?.focus();
-      });
-      if (menu !== creation) menu.addEventListener("click", event => { if (event.target.closest(".site-menu-list button")) menu.open = false; });
-    });
+    // Before the choice runs, so it can put the focus where it belongs.
+    sec.addEventListener("click", event => {
+      const menu = event.target.closest(".site-menu-list button, .site-project-choices [data-ft-open]")?.closest("#site-new-project, .site-menu");
+      if (menu?.open) { menu.open = false; menu.querySelector("summary").focus({ preventScroll: true }); }
+    }, true);
     const arrowTabs = (event, list, now, go) => {
       const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key], at = list.indexOf(now);
       const next = step ? (at + step + list.length) % list.length : event.key === "Home" ? 0 : event.key === "End" ? list.length - 1 : -1;
@@ -2561,7 +3625,7 @@
         if (pg.ab) { pg.ab.leads = { A: 0, B: 0 }; if (pg.ab.variantB) pg.ab.variantB = fresh(pg.ab.variantB); }
       });
       const forms = copy.pages.some(pg => pg.blocks.some(b => b.type === "form" && b.formAction));
-      addProject({ ...copy, name: proj.name.slice(0, 150) + " (copy)", domain: "", versions: [], exported: null }, {
+      addProject({ ...copy, name: proj.name.slice(0, 150) + " (copy)", domain: "", versions: [], exported: null, host: null, publish: null, archived: false }, {
         message: "Project duplicated." + (forms ? " Its forms send to the same place. Change that if this is for someone else." : "") });
     });
 
@@ -2576,18 +3640,19 @@
       if (!proj) return;
       const id = proj.id, openedOn = siteSnapshot;
       const ok = typeof askConfirm === "function"
-        ? await askConfirm(`Delete "${proj.name || "this project"}" and its saved versions? You can undo this right after.`, { safeDefault: true, okLabel: "Delete project" })
+        ? await askConfirm(`Delete "${proj.name || "this project"}" and its saved versions?${proj.host?.online ? " Its pages stay online on your server. Take them offline first if they should go too." : ""} You can undo this right after.`, { safeDefault: true, okLabel: "Delete project" })
         : true;
       if (!ok || currentProject()?.id !== id) return;
       if (openedOn !== siteSnapshot) return toast("This project changed while you were deciding. Check it before deleting.");
       const at = projects.findIndex(p => p.id === id), kept = JSON.parse(JSON.stringify(projects[at])), page = activePageId;
       if (!change(() => {
         projects.splice(at, 1);
-        const next = projects[Math.min(at, projects.length - 1)];
+        const next = active()[0];
         activeProjId = next?.id || ""; activePageId = next?.pages[0]?.id || "";
       }, "Project was not deleted. Browser storage is unavailable or full.")) return;
       abCompare = false; openBlock = "";
-      if (projects.length) rememberSelection(); else { selectionPinned = false; try { sessionStorage.removeItem(SELECTION_KEY); } catch {} }
+      if (active().length) rememberSelection(); else { selectionPinned = false; try { sessionStorage.removeItem(SELECTION_KEY); } catch {} }
+      atHome = projects.length > 0;
       render();
       toastUndo(`“${kept.name}” deleted.`, () => {
         if (exactItem(projects, kept.id) || projects.length >= MAX_PROJECTS) return false;
@@ -2631,61 +3696,21 @@
         } catch { failed++; }
       }
       load();
-      addProject(JSON.parse(textual), { view: "edit", message: "Project opened" + (failed ? `. ${failed} picture${word(failed)} could not be read.` : "") }) || toast("This project file could not be opened.");
+      addProject({ ...JSON.parse(textual), exported: null, host: null, publish: null, archived: false }, { view: "edit", message: "Project opened" + (failed ? `. ${failed} picture${word(failed)} could not be read.` : "") }) || toast("This project file could not be opened.");
     });
 
     /* ---- Page actions ---- */
     $("site-add-page").addEventListener("click", () => {
-      const proj = currentProject();
-      if (!proj) return;
-      if (proj.pages.length >= MAX_PAGES) return toast(`This project can hold ${MAX_PAGES} pages or steps. Start another project to add more.`);
-      let n = proj.pages.length + 1;
-      const prefix = proj.kind === "funnel" ? "step-" : "page-";
-      const usedSlugs = new Set(proj.pages.map(page => String(page.slug || "").trim().toLowerCase()));
-      while (usedSlugs.has(prefix + n)) n++;
-      const pg = newPage((proj.kind === "funnel" ? "Step " : "Page ") + n, prefix + n, "", [BLOCK_DEFAULTS.hero()]);
-      const prevPageId = activePageId;
-      proj.pages.push(pg); activePageId = pg.id;
-      if (!save()) {
-        proj.pages.pop();
-        activePageId = prevPageId;
-        return toast(siteSaveError("Could not save the new page. Browser storage is unavailable or full."));
-      }
-      view = "edit"; editTab = "page"; openBlock = "";
-      rememberSelection(); render(); toast("Added " + pg.title);
-      $("se-page-title")?.select();
+      chooseStep(isLegal(currentPage()) ? "" : activePageId);
     });
 
     $("site-duplicate-page").addEventListener("click", () => {
-      const proj = currentProject(), source = currentPage();
-      if (!proj || !source || proj.pages.length >= MAX_PAGES) return;
-      const kind = proj.kind === "funnel" ? "step" : "page";
-      if ($("site-form-review").dataset.unsaved) return toast(`Copy your unsaved edits before duplicating this ${kind}.`);
-      const used = new Set(proj.pages.map(page => exportBase(page.slug || page.title, "page")));
-      const base = exportBase(source.slug || source.title, kind).slice(0, 52);
-      let slug = base + "-copy";
-      for (let n = 2; used.has(slug); n++) slug = base + "-copy-" + n;
-      const freshId = prefix => prefix + Array.from(crypto.getRandomValues(new Uint32Array(3)),
-        n => n.toString(16).padStart(8, "0")).join("");
-      const copyBlocks = blocks => JSON.parse(JSON.stringify(blocks)).map(({ tested, ...block }) => ({ ...block, id: freshId("b") }));
-      const copy = { ...source, id: freshId("pg"), title: (source.title || "Untitled").slice(0,153) + " (copy)",
-        slug, leads: 0, blocks: copyBlocks(source.blocks) };
-      if (source.ab) copy.ab = { ...source.ab, notes: { ...source.ab.notes },
-        variantB: Array.isArray(source.ab.variantB) ? copyBlocks(source.ab.variantB) : null, leads: { A: 0, B: 0 } };
-      const pos = proj.pages.indexOf(source) + 1;
-      if (!change(() => { proj.pages.splice(pos, 0, copy); activePageId = copy.id; }, `Could not duplicate this ${kind}. Browser storage is unavailable or full.`)) return;
-      abCompare = false; openBlock = "";
-      rememberSelection();
-      render();
-      $("site-page-select").focus({preventScroll:true});
-      const hasForms = [copy.blocks,copy.ab?.variantB || []].some(blocks => blocks.some(block => block.type === "form" && block.formAction));
-      toast((kind === "step" ? "Step" : "Page") + " duplicated." +
-        (copy.mode === "code" ? " Review your own links and forms before downloading." : hasForms ? " Its form sends to the same place." : ""));
+      if (duplicatePage(activePageId)) $("site-page-select").focus({ preventScroll: true });
     });
 
     $("site-remove-page").addEventListener("click", () => {
       const proj = currentProject(), pg = currentPage();
-      if (!proj || !pg || proj.pages.length < 2) return;
+      if (!proj || !pg || proj.pages.length < 2 || !isLegal(pg) && stepsOf(proj).length < 2) return;
       const kind = proj.kind === "funnel" ? "step" : "page";
       if ($("site-form-review").dataset.unsaved) return toast("Copy your unsaved edits before removing this " + kind + ".");
       const projId = proj.id, index = proj.pages.indexOf(pg), kept = JSON.parse(JSON.stringify(pg));
@@ -2707,7 +3732,7 @@
       const proj = currentProject(), pg = currentPage();
       if (!proj || !pg || $("site-form-review").dataset.unsaved) return toast("Copy unsaved edits before changing the page order.");
       const index = proj.pages.indexOf(pg), next = index + offset;
-      if (index < 0 || next < 0 || next >= proj.pages.length) return;
+      if (index < 0 || next < 0 || isLegal(pg) || next >= stepsOf(proj).length) return;
       const swap = () => { const p = exactItem(projects, proj.id); if (!p) return false; [p.pages[index], p.pages[next]] = [p.pages[next], p.pages[index]]; };
       if (!change(swap, "Could not save the page order. Browser storage is unavailable or full.")) return;
       rememberSelection(); render();
@@ -2761,8 +3786,10 @@
       if (!proj || !pg) return;
       showSiteErr("");
       try {
+        const trouble = await registerForms(proj.id);
+        if (trouble) showSiteErr("Your form is not ready: " + trouble);
         const kit = await exportKit(proj, [pg], true);
-        const html = compilePageHtml(proj, pg, true, null, kit);
+        const html = compilePageHtml(exactItem(projects, proj.id) || proj, pg, true, null, kit);
         const filename = exportBase(pg.slug || pg.title, "page") + (getActiveVariant(proj, pg) === "B" ? "-version-b" : "") + ".html";
         saveFile(new Blob([html], { type: "text/html;charset=utf-8" }), filename);
         toast("Downloaded " + filename);
@@ -2783,47 +3810,31 @@
       const rootEl = $("sites-mounted");
       rootEl?.setAttribute("aria-busy", "true");
       try {
-        const filenames = new Map(), used = new Set(["index.html"]);
-        proj.pages.forEach((pg, index) => {
-          if (!index) return filenames.set(pg.id, "index.html");
-          let base = exportBase(pg.slug || pg.title, "page");
-          if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(base)) base = "page-" + base;
-          let name = base + ".html";
-          for (let suffix = 2; used.has(name); suffix++) name = base + "-" + suffix + ".html";
-          used.add(name);
-          filenames.set(pg.id, name);
-        });
-        const kit = await exportKit(proj, proj.pages, false), encoder = new TextEncoder(), entries = Object.create(null);
-        let bytes = 0;
-        for (const pg of proj.pages) {
-          const data = encoder.encode(compilePageHtml(proj, pg, true, filenames, kit));
-          bytes += data.byteLength;
-          entries[filenames.get(pg.id)] = [data, { level: 6 }];
-        }
-        for (const f of kit.files) {
-          const data = new Uint8Array(await f.blob.arrayBuffer());
-          bytes += data.byteLength;
-          entries[f.path] = [data, { level: 0 }];
-        }
+        // The server has to know the fields of a form before a page that is hosted elsewhere can send to it.
+        const formTrouble = await registerForms(projId);
+        const now = exactItem(projects, projId), { names: filenames, files, bytes } = await siteFiles(now, false);
+        const encoder = new TextEncoder(), entries = Object.create(null);
+        for (const f of files) entries[f.path] = [new Uint8Array(await f.blob.arrayBuffer()), { level: f.page ? 6 : 0 }];
         if (bytes > 80 * 1048576) return showSiteErr(`This project is ${fileSize(bytes)}, and a ZIP can hold 80 MB. Use smaller files, or link to large ones.`);
         entries["README.txt"] = [encoder.encode([
           proj.name, "",
           "1. Unpack this ZIP. Keep all files and folders together.",
           "2. Open index.html on your computer to look at the first page.",
-          "3. Upload everything to your web host. The Publish tab in OmniSocial has the steps for Netlify, cPanel and other hosts.",
+          "3. Upload everything to your web host. The Publish tab in OmniSocial has the steps for Netlify, GitHub Pages, cPanel and other hosts.",
           "4. Open the live address and send the form once yourself, to see that the entry arrives.",
           "", "Good to know",
           "- Links shared from OmniSocial carry utm_source and utm_campaign. The pages pass them on from step to step and send them with the form.",
-          "- Each step is the version that was in use when you downloaded it.",
-          "- To bring leads into Contacts, export a CSV from your form service and import it in the Publish or Flow tab.",
+          "- A step with two versions shows each one to half of the visitors. A file that ends in -b.html is the second version.",
+          "- To bring leads into Contacts, export a CSV from your form service and import it in the Publish or Flow tab. Forms that go to your OmniSocial server arrive by themselves.",
           "", "Pages", ...proj.pages.map(pg => filenames.get(pg.id) + ": " + pg.title)
         ].join("\r\n")), { level: 6 }];
         const zip = window.fflate.zipSync(entries);
         saveFile(new Blob([zip], { type: "application/zip" }), exportBase(proj.name, "site") + ".zip");
-        const mark = markOf(proj);
+        const mark = markOf(now);
         change(() => { const p = exactItem(projects, projId); if (!p) return false; p.exported = { at: new Date().toISOString(), sig: mark }; });
         renderPublish(currentProject(), currentPage());
-        const open = projectChecks(currentProject()).filter(c => c.problems.length && !["domain", "seo"].includes(c.id)).map(c => c.label.toLowerCase());
+        const open = projectChecks(currentProject()).filter(c => c.problems.length && !["domain", "seo", "trial"].includes(c.id)).map(c => c.label.toLowerCase());
+        if (formTrouble) showSiteErr("Your form is not ready: " + formTrouble);
         toast("Project ZIP downloaded." + (open.length ? ` Still open on the list: ${open.join(", ")}.` : " Unpack it and start with index.html."));
       } catch {
         showSiteErr("The project ZIP couldn’t be created. Your drafts weren’t changed.");
@@ -2834,13 +3845,73 @@
 
     $("site-host-tabs").addEventListener("click", e => {
       const b = e.target.closest("[data-host]");
+      if (b && guide(p => { p.way = b.dataset.host; })) renderPublish(currentProject(), currentPage());
+    });
+    $("site-host-tabs").addEventListener("change", e => {
+      const [way, n] = String(e.target.dataset.wayStep || "").split(":"), on = e.target.checked;
+      if (way) guide(p => { const had = (p.done[way] || []).filter(x => x !== Number(n)); p.done[way] = on ? [...had, Number(n)] : had; });
+    });
+    $("site-publish-server").addEventListener("click", publishServer);
+    sec.addEventListener("click", async e => {
+      const act = e.target.closest("[data-live]")?.dataset.live, proj = currentProject();
+      const copy = e.target.closest("[data-copy]"), from = e.target.closest("[data-copy-from]");
+      if (copy) return copyText(copy.dataset.copy, "Copied");
+      if (from) return copyText($(from.dataset.copyFrom).value, "Copied");
+      if (!act || !proj) return;
+      if (act === "login") return askLogin();
+      if (act === "check") return checkAddress();
+      if (act === "remove" && !(await askConfirm(`Remove the pages of “${proj.name}” from your server? Links to them stop working. Leads that are not in Contacts yet are deleted there too.`, { okLabel: "Remove", safeDefault: true }))) return;
+      if (act === "remove") await syncLeads(true);
+      if (await setOnline(proj.id, act === "remove")) toast(act === "remove" ? "Removed from your server" : "Offline. Your pages and their address are kept, so you can publish again.");
+      render();
+    });
+    $("site-own").addEventListener("input", e => { if (e.target.id === "site-own-domain") guide(p => { p.own = e.target.value.trim(); }); });
+    $("site-own").addEventListener("change", () => renderPublish(currentProject(), currentPage()));
+    $("site-track").addEventListener("input", e => {
+      const key = e.target.dataset.track;
+      if (key) change(() => { const p = currentProject(), v = e.target.value.trim(); p.track = { ...p.track }; if (v) p.track[key] = key === "meta" ? v : v.toUpperCase(); else delete p.track[key]; });
+    });
+    $("site-track").addEventListener("change", () => renderPublish(currentProject(), currentPage()));
+    $("site-qr-save").addEventListener("click", () => { const proj = currentProject(); if (proj) saveQr(markedLink(proj, "qr", "offline"), proj.name); });
+    $("site-lead-steps").addEventListener("click", async e => {
+      const b = e.target.closest("#site-lead-check");
       if (!b) return;
-      hostTab = b.dataset.host;
+      b.disabled = true; leadsSay = "Checking…"; b.nextElementSibling.textContent = leadsSay;
+      await syncLeads(true);
       renderPublish(currentProject(), currentPage());
     });
+
+    /* ---- All projects ---- */
+    $("site-all-projects").addEventListener("click", () => {
+      if (unsaved()) return toast("Copy your unsaved edits first.");
+      showHome(true); render();
+      $("site-home").querySelector(`[data-open-project="${CSS.escape(activeProjId)}"], [data-open-project]`)?.focus({ preventScroll: true });
+      scrollTo({ top: 0, behavior: "instant" });
+    });
+    $("site-home").addEventListener("click", e => {
+      const open = e.target.closest("[data-open-project]"), back = e.target.closest("[data-unarchive]");
+      if (open) { atHome = false; openProject(open.dataset.openProject); }
+      else if (back) setArchived(back.dataset.unarchive, false);
+    });
+    $("site-archive-proj").addEventListener("click", () => { const proj = currentProject(); if (proj) setArchived(proj.id, !proj.archived); });
+
+    /* ---- Undo and redo ---- */
+    $("site-undo").addEventListener("click", () => stepPast(false));
+    $("site-redo").addEventListener("click", () => stepPast(true));
+    document.addEventListener("keydown", e => {
+      const key = e.key.toLowerCase();
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || !["z", "y"].includes(key) || !sec.classList.contains("active") || atHome || view !== "edit") return;
+      // Inside a text field the keys belong to the field.
+      if (document.querySelector("dialog[open]") || document.activeElement?.matches?.("textarea, select, input:not([type=checkbox], [type=color], [type=file])")) return;
+      e.preventDefault();
+      stepPast(key === "y" || e.shiftKey);
+    });
+
+    // Kept while it is typed, so closing the app too early does not lose it.
+    $("site-domain").addEventListener("input", e => { const value = e.target.value.trim().slice(0, 200); if (!value || /^https?:/.test(safeExternalUrl(value))) change(() => { currentProject().domain = value; }); });
     $("site-domain").addEventListener("change", e => {
       const value = e.target.value.trim();
-      if (/^https?:/.test(safeExternalUrl(value)) && value !== currentProject()?.domain && saveDomain(value)) toast("Web address saved");
+      if (/^https?:/.test(safeExternalUrl(value))) saveDomain(value);
     });
     $("site-domain-form").addEventListener("submit", e => {
       e.preventDefault();
@@ -2849,18 +3920,16 @@
         $("site-domain-hint").textContent = "This does not look like a web address. Try offers.yourdomain.com.";
         return input.focus();
       }
-      if (saveDomain(value)) toast(value ? "Web address saved" : "Web address removed");
+      if (!saveDomain(value)) return;
+      toast(value ? "Web address saved" : "Web address removed");
+      if (value && safeExternalUrl(value) !== safeExternalUrl(hostUrl(currentProject()))) checkAddress();
     });
     $("site-address-acts").addEventListener("click", e => {
       const act = e.target.closest("[data-address]")?.dataset.address, proj = currentProject(), url = proj && safeExternalUrl(proj.domain);
       if (!act || !url) return;
       if (act === "copy") return copyText(url, "Address copied");
       // Same tags as the share links in Flow, so both count as one link.
-      const link = new URL(url);
-      link.searchParams.set("utm_source", act === "bio" ? "bio-link" : "post");
-      link.searchParams.set("utm_medium", "social");
-      link.searchParams.set("utm_campaign", exportBase(proj.name, "funnel"));
-      if (act === "post") addLinkToPost(link.href); else addBioLink(proj.name, link.href);
+      if (act === "post") addLinkToPost(markedLink(proj, "post")); else addBioLink(proj.name, markedLink(proj, "bio-link"));
     });
     $("site-lead-import").addEventListener("click", () => { const input = $("ff-import-file"); if (input) input.click(); else { view = "flow"; render(); } });
     $("site-lead-open").addEventListener("click", () => {
@@ -3008,7 +4077,7 @@
       if (itemAct) {
         const act = itemAct.dataset.itemAct, [i, n] = itemAct.dataset.at.split(":").map(Number), now = here(), b = now?.blocks[i];
         if (!b) return;
-        const blank = { features: { title: "" }, faq: { title: "", text: "" }, proof: { text: "", name: "", role: "" }, pricing: { title: "", price: "", note: "per month", text: "" } }[b.type];
+        const blank = { features: { title: "" }, faq: { title: "", text: "" }, steps: { title: "", text: "" }, proof: { text: "", name: "", role: "" }, pricing: { title: "", price: "", note: "per month", text: "" } }[b.type];
         const old = JSON.parse(JSON.stringify(itemsOf(b))), blockId = b.id;
         const to = act === "up" ? n - 1 : act === "down" ? n + 1 : n;
         const focus = act === "del" ? `[data-item="${i}:${Math.max(0, n - 1)}"], [data-item-act="add"][data-at^="${i}:"]` : act === "add" ? `[data-item="${i}:${n}"]` : `[data-item-act="${act}"][data-at="${i}:${to}"]:not(:disabled), [data-item="${i}:${to}"]`;
@@ -3035,6 +4104,10 @@
         if (act === "del") toastUndo(`“${old[n].label}” removed from the form`, () => { const hit = everyBlock(blockId); if (!hit) return false; hit.block.fields = old; });
         return;
       }
+      const lib = e.target.closest("[data-pic-lib]");
+      if (lib) return void pickFromLibrary(lib.dataset.picLib, lib);
+      const style = e.target.closest("[data-style-pick]");
+      if (style) return setLook(p => { p.look = styledLook(p.look, style.dataset.stylePick); }, `[data-style-pick="${style.dataset.stylePick}"]`);
       const test = e.target.closest("[data-form-test]");
       if (test) return void sendTest(Number(test.dataset.formTest));
       const clear = e.target.closest("[data-pic-clear]");
@@ -3126,6 +4199,7 @@
         pg.next = t.value === "url" ? "url:" + $("se-next-url").value.trim() : t.value;
         $("se-next-url-field").hidden = t.value !== "url";
       } else if (t.id === "se-next-url") pg.next = "url:" + t.value.trim();
+      else if ("abSplit" in d) { const ab = ensureAb(pg); if (t.checked) ab.split = true; else delete ab.split; redraw = "[data-ab-split]"; }
       else if (t.id === "se-seo-title") { if (t.value.trim()) pg.seoTitle = t.value; else delete pg.seoTitle; }
       else if (t.id === "se-seo-desc") pg.seoDesc = t.value;
       else if (t.id === "se-custom-html") pg.customHtml = t.value;
@@ -3161,11 +4235,15 @@
         if (!b.fields) b.fields = LEGACY_FIELDS.map(f => ({ ...f }));
         if (!b.fields[n]) return;
         if (d.key === "required") b.fields[n].required = t.checked; else b.fields[n].label = t.value;
+      } else if (d.ffOptions) {
+        const [i, n] = d.ffOptions.split(":").map(Number), field = blocks[i]?.fields?.[n];
+        if (!field) return;
+        field.options = t.value.split("\n").slice(0, 12).map(o => o.slice(0, 120));
       } else if (d.fieldAdd !== undefined) {
         const b = blocks[Number(d.fieldAdd)], type = t.value;
         if (!b || !Object.hasOwn(FIELD_KINDS, type)) return;
         const list = (b.fields || LEGACY_FIELDS).map(f => ({ ...f })), at = type === "consent" ? list.length : list.findIndex(f => f.type === "consent");
-        const add = { type, label: type === "text" ? "" : type === "consent" && String(appPrefs().sites?.consent || "").trim() || FIELD_KINDS[type].label, required: type !== "message" && type !== "text" };
+        const add = { type, label: OWN_FIELDS.includes(type) ? "" : type === "consent" && String(appPrefs().sites?.consent || "").trim() || FIELD_KINDS[type].label, required: type !== "message" && !OWN_FIELDS.includes(type), ...(type === "choice" ? { options: [] } : {}) };
         const where = at < 0 ? list.length : at;
         list.splice(where, 0, add);
         b.fields = list;
@@ -3177,8 +4255,8 @@
         destPick = { id: b.id, kind };
         // An email address or number already typed is kept when it also fits the new choice.
         const keep = kind === "whatsapp" ? (chatLink(shown, "") ? shown : (/wa\.me\/(\d+)/.exec(window.OmniWhatsAppHub?.link?.() || "") || [])[1] || "") : ["email", "formsubmit"].includes(kind) && /@/.test(shown) ? shown : "";
-        b.formAction = kind === "netlify" ? "netlify" : destValue(kind, keep && kind === "whatsapp" && !keep.startsWith("+") ? "+" + keep : keep);
-        redraw = ["", "netlify"].includes(kind) ? `[data-dest="${d.dest}"]` : "#se-form-action-" + d.dest;
+        b.formAction = ["netlify", "omni"].includes(kind) ? kind : destValue(kind, keep && kind === "whatsapp" && !keep.startsWith("+") ? "+" + keep : keep);
+        redraw = ["", "netlify", "omni"].includes(kind) ? `[data-dest="${d.dest}"]` : "#se-form-action-" + d.dest;
       } else if (d.blkTo !== undefined) {
         const b = blocks[Number(d.blkTo)];
         if (!b) return;
@@ -3213,7 +4291,9 @@
         if (["cta", "heading", "body"].includes(key)) updateAbSummaryInPlace(proj, pg);
       } else return;
 
+      typing = t.matches('textarea, input:not([type="checkbox"])');
       const saved = save();
+      typing = false;
       const review = $("site-form-review");
       if (!saved) {
         if (!review.dataset.unsaved) toast(siteSaveError("Edits not saved. Free up browser storage and edit again before leaving."));
@@ -3365,7 +4445,7 @@
     getEditableBlocks(proj, pg).forEach((b, i) => {
       const head = $("site-editor-pane").querySelector(`[data-blk="${i}"] .site-blk-head`);
       if (!head) return;
-      head.querySelector(".mod-badge")?.remove();
+      head.querySelector(".site-blk-flag")?.remove();
       head.insertAdjacentHTML("beforeend", blockBadge(b, problems));
     });
     reviewSiteForms(proj);
@@ -3379,19 +4459,19 @@
   function renderVersions(proj) {
     const vers = proj.versions || [];
     $("site-versions-card").innerHTML = `
-      <div class="mod-card-head"><h2>Saved versions</h2></div>
-      <p class="hintline">Keep a copy before a big change, and go back to it if you need to. The last 20 are kept in this browser.</p>
+      <h2>Saved versions</h2>
       <form class="site-inline" id="site-version-form"><input id="site-version-note" maxlength="200" aria-label="Name of this version (optional)" placeholder="Before the new offer"><button type="submit" class="ghost" id="site-publish-btn">Save version</button></form>
       ${vers.length
-        ? `<div class="list">${vers.map((v, i) => { const vNum = Number.isSafeInteger(Number(v.num)) && Number(v.num) > 0 ? Number(v.num) : (i + 1); return `<div class="item"><div class="main"><div class="meta"><b>v${escH(vNum)}</b><span>${escH(shortDate(v.at))}</span></div><div class="desc">${escH(v.note)}</div></div><div class="acts"><button type="button" class="ghost small" data-ver-restore="${escH(v.id)}" aria-label="Go back to version ${escH(vNum)}">Go back to this</button><button type="button" class="plain small danger-text" data-ver-del="${escH(v.id)}" aria-label="Remove version ${escH(vNum)}">Remove</button></div></div>`; }).join("")}</div>`
-        : '<p class="hintline">No saved versions yet.</p>'}`;
+        ? `<ul class="site-versions">${vers.map((v, i) => { const vNum = Number.isSafeInteger(Number(v.num)) && Number(v.num) > 0 ? Number(v.num) : (i + 1); return `<li><div><span class="v-title">${escH(v.note || "Version " + vNum)}</span><span class="v-meta">v${escH(vNum)}, ${escH(shortDate(v.at))}</span></div><button type="button" class="ghost small v-quiet" data-ver-restore="${escH(v.id)}" aria-label="Go back to version ${escH(vNum)}">Go back</button><button type="button" class="site-icon-btn" data-ver-del="${escH(v.id)}" aria-label="Remove version ${escH(vNum)}" title="Remove">${ico("trash")}</button></li>`; }).join("")}</ul>`
+        : '<p class="hintline">Keep a copy before a big change. The last 20 stay in this browser.</p>'}`;
   }
 
   function render() {
     mount();
     load();
     const navCount = $("nav-sites");
-    if (navCount) navCount.textContent = (siteSnapshot && projects.length) ? String(projects.length) : "";
+    if (navCount) navCount.textContent = (siteSnapshot && active().length) ? String(active().length) : "";
+    if (atHome === null) atHome = !selectionPinned && active().length > 1;
     const proj = currentProject(), pg = currentPage();
     if (!$("site-editor-pane")) return;
 
@@ -3399,11 +4479,23 @@
     const recentPostCount = readRecentPosts().length;
     $("site-gen-bio-btn").textContent = projects.some(p => p.kind === "bio") ? "Update Link in Bio" : "Build Link in Bio";
     $("site-bio-gen-meta").textContent = savedBioCount || recentPostCount
-      ? savedBioCount + " saved bio link" + word(savedBioCount) + " · " + recentPostCount + " recent post" + word(recentPostCount) + " ready to use"
-      : "One mobile page with your links. You can edit it.";
+      ? savedBioCount + " saved bio link" + word(savedBioCount) + " and " + recentPostCount + " recent post" + word(recentPostCount) + " are ready to use"
+      : "One mobile page with your links";
 
-    const none = !projects.length, missing = !proj || !pg;
+    if (!active().length && (!proj || proj.archived)) atHome = projects.length > 0;
+    const none = !active().length && (!proj || Boolean(atHome)), missing = !proj || !pg, home = Boolean(atHome);
     $("site-empty").hidden = !none;
+    showHome(home);
+    $("site-project-bar").hidden = $("site-views").hidden = home || none;
+    $("site-head-line").textContent = home && !none ? "Pages that turn visitors into leads" : "";
+    $("site-head-line").hidden = !home || none;
+    $("site-new-project").querySelector("summary").className = home && !none ? "btn" : "ghost";
+    if (home) {
+      showView(view);
+      $("site-selection-notice").hidden = true;
+      active().filter(p => p.host).forEach(p => askServer(p.id));
+      return;
+    }
     $("sites-mounted").classList.toggle("is-empty", none);
     const notice = $("site-selection-notice");
     notice.hidden = !missing || none;
@@ -3413,27 +4505,29 @@
     $("site-selected-editor").hidden = missing;
     showView(view);
     const position = !missing ? proj.pages.indexOf(pg) : -1, step = proj?.kind === "funnel" ? "step" : "page";
-    $("site-page-order").hidden = position < 0 || proj.pages.length < 2;
-    $("site-page-position").textContent = position < 0 ? "" :
-      `${proj.kind === "funnel" ? "Step" : "Page"} ${position + 1} of ${proj.pages.length}. The first one opens first.`;
+    const steps = proj ? stepsOf(proj) : [], legal = isLegal(pg);
+    $("site-page-order").hidden = position < 0 || legal || steps.length < 2;
+    $("site-page-position").textContent = position < 0 ? "" : legal ? "Linked at the bottom of every page" :
+      `${proj.kind === "funnel" ? "Step" : "Page"} ${position + 1} of ${steps.length}. The first one opens first.`;
     $("site-move-earlier").disabled = position <= 0;
-    $("site-move-later").disabled = position < 0 || position >= proj.pages.length - 1;
-    const duplicatePage = $("site-duplicate-page");
-    duplicatePage.textContent = "Duplicate " + step;
-    duplicatePage.disabled = missing || proj.pages.length >= MAX_PAGES;
-    duplicatePage.title = !missing && duplicatePage.disabled ? `This project already has ${MAX_PAGES} pages or steps` : "";
+    $("site-move-later").disabled = position < 0 || position >= steps.length - 1;
+    const duplicateButton = $("site-duplicate-page");
+    duplicateButton.textContent = "Duplicate " + step;
+    duplicateButton.disabled = missing || proj.pages.length >= MAX_PAGES;
+    duplicateButton.title = !missing && duplicateButton.disabled ? `This project already has ${MAX_PAGES} pages or steps` : "";
     const removePage = $("site-remove-page");
     removePage.textContent = "Remove " + step;
-    removePage.disabled = missing || proj.pages.length < 2;
+    removePage.disabled = missing || proj.pages.length < 2 || !legal && steps.length < 2;
     removePage.title = !missing && removePage.disabled ? "Keep at least one page or step in the project" : "";
-    $("site-add-page").textContent = "+ Add " + step;
-    for (const id of ["site-add-page", "site-download-btn", "site-download-project", "site-delete-proj", "site-rename-proj", "site-duplicate-proj", "site-show-versions", "site-save-copy"])
+    $("site-add-page").textContent = "Add " + step;
+    $("site-archive-proj").textContent = proj?.archived ? "Bring back" : "Archive";
+    for (const id of ["site-add-page", "site-download-btn", "site-download-project", "site-delete-proj", "site-rename-proj", "site-duplicate-proj", "site-show-versions", "site-save-copy", "site-archive-proj", "site-publish-server"])
       $(id).disabled = missing;
     $("site-project-select").innerHTML = (!proj ? `<option value="">${none ? "No projects yet" : "Choose a project"}</option>` : "")
-      + projects.map(p => `<option value="${escH(p.id)}"${p === proj ? " selected" : ""}>${escH(p.name)} (${projectKindLabel(p.kind)})</option>`).join("");
+      + projects.filter(p => !p.archived || p === proj).map(p => `<option value="${escH(p.id)}"${p === proj ? " selected" : ""}>${escH(p.name)} (${projectKindLabel(p.kind)})</option>`).join("");
     $("site-project-select").disabled = none;
     $("site-page-select").innerHTML = (!pg ? '<option value="">Choose a page or step</option>' : "")
-      + (proj?.pages || []).map((x, i) => `<option value="${escH(x.id)}"${x === pg ? " selected" : ""}>${proj.kind === "funnel" ? i + 1 + ". " : ""}${escH(x.title || "Untitled")}</option>`).join("");
+      + (proj?.pages || []).map((x, i) => `<option value="${escH(x.id)}"${x === pg ? " selected" : ""}>${proj.kind === "funnel" && !isLegal(x) ? i + 1 + ". " : ""}${escH(x.title || "Untitled")}</option>`).join("");
     $("site-page-select").disabled = !proj;
     if (missing) {
       $("site-form-review").hidden = true;
@@ -3455,8 +4549,9 @@
     const badge = $("site-mode-badge");
     badge.textContent = pg.mode === "code" ? "Your own code" : "Version B";
     badge.hidden = pg.mode !== "code" && activeVar !== "B";
+    remember();
     $("site-preview-steps").hidden = proj.pages.length < 2;
-    $("site-preview-steps").innerHTML = proj.pages.map((x, i) => `<button type="button" data-preview-page="${escH(x.id)}"${x === pg ? ' class="is-on" aria-current="true"' : ""}>${proj.kind === "funnel" ? `<i>${i + 1}</i>` : ""}<span>${escH(x.title || "Untitled")}</span></button>`).join("");
+    $("site-preview-steps").innerHTML = proj.pages.map((x, i) => `<button type="button" data-preview-page="${escH(x.id)}"${x === pg ? ' class="is-on" aria-current="true"' : ""}>${proj.kind === "funnel" && !isLegal(x) ? `<i>${i + 1}</i>` : ""}<span>${escH(x.title || "Untitled")}</span></button>`).join("");
     delete $("site-form-review").dataset.unsaved;
     const tests = siteTestCount(pg.leads);
     $("site-lead-count").textContent = tests + " test" + word(tests);
@@ -3471,6 +4566,8 @@
     sayPreview("");
     mountLibrarySitesHandoff();
     window.OmniOverviewGrowth?.refresh();
+    paintThumbs($("site-editor-pane"));
+    if (proj.host && $("s-sites").classList.contains("active")) { askServer(proj.id); syncLeads(); }
 
     const projId = proj.id;
     loadPics(picIds([proj.look, proj.pages])).then(changed => {
@@ -3501,6 +4598,14 @@
     copyBioBtn.after(btn);
   }
 
+  const flowApi = {
+    checks: projectChecks, nextStep, goTo, saveDomain, formDestination, addProject,
+    blocks: getEditableBlocks, safeUrl: safeExternalUrl, slug: exportBase,
+    stepsOf, isLegal, results, server, verdict: splitVerdict, online: proj => onlineState(proj), address: proj => addressOf(proj), link: markedLink,
+    thumb: thumbHtml, paintThumbs, addStep: after => chooseStep(after), duplicate: id => duplicatePage(id),
+    unsaved: () => unsaved(), changed: proj => Boolean(proj.host?.online && proj.host.sig !== markOf(proj))
+  };
+
   window.OmniSites = {
     load,
     render,
@@ -3511,11 +4616,23 @@
     purgeImages,
     /* for the backup with files */
     fileStore: { all: () => picStore("readonly", store => store.getAll()), put: rec => picStore("readwrite", store => store.put(rec)).then(() => { picsMissing.delete(rec.id); }) },
+    savePicture: async (blob, name, w, h) => savePic({ blob, type: blob.type, kind: "image", name, w, h }),
+    dropPicture: id => { pics.delete(id); return picStore("readwrite", store => store.delete(id)).catch(() => {}); },
+    // The look settings behind a style name, and a privacy page for a project that is not saved yet.
+    styleLook: style => styledLook({}, style),
+    privacyPage: raw => { const proj = sanitizeSiteProject(raw); return newPage(STEP_NAMES.legal, "privacy", `What ${brandOf(proj)} does with the details you leave.`, privacyBlocks(proj), { role: "legal" }); },
+    drawDraft, server,
     listProjects: () => {
       try {
-        return readSiteProjects(localStorage.getItem(KEY)).map(({ id, name, kind }) => ({ id, name, kind }));
+        return readSiteProjects(localStorage.getItem(KEY)).map(({ id, name, kind, archived }) => ({ id, name, kind, ...(archived ? { archived } : {}) }));
       } catch { return []; }
     }
   };
   render();
+
+  // Leads that arrived on the owner's server come in while the app is open and in front.
+  const lookForLeads = () => { if (document.visibilityState === "visible") syncLeads(); };
+  setTimeout(lookForLeads, 5000);
+  setInterval(lookForLeads, 180000);
+  document.addEventListener("visibilitychange", lookForLeads);
 })();

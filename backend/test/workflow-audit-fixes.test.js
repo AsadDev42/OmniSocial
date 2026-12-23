@@ -404,7 +404,9 @@ test('WA-08: Frontend workflow safety invariants and SW cache asset integrity', 
   assert.match(sitesJs, /snapshot:\s*\{\s*name:\s*proj\.name\s*\|\|\s*"",\s*domain:\s*proj\.domain\s*\|\|\s*"",\s*pages:\s*JSON\.parse\(JSON\.stringify\(proj\.pages\)\)/);
   assert.match(sitesJs, /snap && snap\.pages\.length \? \{ snapshot: snap \} : \{\}/);
   assert.match(sitesJs, /const snapPages = Array\.isArray\(ver\.snapshot\) \? ver\.snapshot : ver\.snapshot\?\.pages;/);
-  assert.match(sitesJs, /if \(!save\(\)\) \{\s*proj\.pages\.pop\(\);/);
+  // A step that could not be saved is taken back: change() restores every project when save() fails.
+  assert.match(sitesJs, /function change\(edit, failed\) \{\s*const before = JSON\.stringify\(projects\)[\s\S]*?if \(save\(\)\) return true;\s*projects = JSON\.parse\(before\);/);
+  assert.match(sitesJs, /change\([^]*?p\.pages\.splice\(at, 0, page\);/);
 
   const chromeJs = read('shell-chrome.js');
   assert.match(chromeJs, /function isPostOverdueSafe\(p\)[\s\S]*?p\.status !== "ready"[\s\S]*?typeof isOverdueReadyPost === "function"[\s\S]*?p\.platform === "WhatsApp Business"/);
