@@ -2,6 +2,13 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 24 — Ready to put the server online
+- **`render.yaml`, `docs/SERVER-ONLINE.md`**: one page on Render with every setting filled in and the secrets made there.
+- **`Dockerfile`**: uploaded photos and videos are now kept on the disk. Before, they were inside the container and every new deploy lost them.
+- **`backend/src/start-container.js`**: takes over a disk that belongs to root, drops root before the server starts, and learns the public address from the host.
+- **`backend/src/registration.js`**: `ALLOW_REGISTRATION=first` lets only the first person create an account. The company sign-in now follows the same setting; before, it ignored `false`, `no` and `off`.
+- **Still open**: no server is online yet. The owner has to open the hosting account.
+
 ## Dec 23 — GSD v110 Complete platform: every task from start to finish
 
 ### Write a post takes photos and videos
