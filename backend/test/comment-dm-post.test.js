@@ -636,3 +636,12 @@ test('a Facebook Page link is compared with the posts of that page only', async 
   assert.match((await ask('https://www.facebook.com/share/p/AbCdEf/', rows)).reason, /does not show which post/);
   assert.match((await ask('https://www.facebook.com/brand/posts/555555555', rows)).reason, /not found/);
 });
+
+test('saving rules has its own limit, reading them does not use it up', async (t) => {
+  const f = await fixture(t);
+  const statuses = [];
+  for (let i = 0; i < 31; i++) statuses.push((await f.call('POST', '/api/automations', {})).status);
+  assert.equal(statuses.slice(0, 30).includes(429), false);
+  assert.equal(statuses[30], 429);
+  assert.equal((await f.call('GET', '/api/automations?workspace_id=1')).status, 200);
+});

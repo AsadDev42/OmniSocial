@@ -67,6 +67,14 @@ test('C1: CORS OPTIONS preflight passes (204) for opt-outs, review-decision, rep
     ['/api/workspaces/1/billing', 'GET'],
     ['/api/workspaces/1/billing/checkout', 'POST'],
     ['/api/workspaces/1/billing/portal', 'POST'],
+    ['/api/automations', 'GET'],
+    ['/api/automations', 'POST'],
+    ['/api/automations/auto_1', 'PATCH'],
+    ['/api/automations/opt-outs', 'POST'],
+    ['/api/integrations/connect-link', 'POST'],
+    ['/api/media/med_0123456789abcdef01', 'DELETE'],
+    ['/api/notifications/prefs', 'PUT'],
+    ['/api/copilot/threads/1/messages', 'POST'],
   ];
   for (const [p, method] of allowed) {
     const r = await preflight(p, method);

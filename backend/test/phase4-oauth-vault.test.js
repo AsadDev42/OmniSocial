@@ -695,6 +695,15 @@ test('1-Hr Client Shareable Connect Links (PZ-039) allow passwordless client OAu
     assert.equal(expiredInspect.status, 410);
     assert.equal(expiredInspect.json.code, 'LINK_EXPIRED');
 
+    // Behind a proxy the client is sent back to the address the owner registered at the platform
+    serverEnv.OMNI_OAUTH_REDIRECT_BASE = 'https://api.example.com';
+    const proxied = await httpJson(base, 'POST', '/api/integrations/connect-link', {
+      workspace_id: agency.workspaceId, provider: 'instagram' }, agency.authHeader);
+    const proxiedStart = await httpJson(base, 'POST', `/api/integrations/connect/${encodeURIComponent(proxied.json.token)}/start`, {});
+    assert.equal(new URL(proxiedStart.json.oauth.authorization_url).searchParams.get('redirect_uri'),
+      'https://api.example.com/api/oauth/connect/instagram/callback');
+    delete serverEnv.OMNI_OAUTH_REDIRECT_BASE;
+
     // Revoking an active link blocks client access with 410 LINK_REVOKED
     const freshLink = await httpJson(base, 'POST', '/api/integrations/connect-link', {
       workspace_id: agency.workspaceId,

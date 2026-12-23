@@ -297,10 +297,11 @@ function createOAuthChannelsRouter(db, deps = {}) {
     if (typeof b.client_connect_token === 'string' && b.client_connect_token.trim()) {
       try {
         const provider = normalizeOAuthProvider(req.params.provider);
-        const defaultRedirect = `${baseOriginOf(req)}/api/oauth/connect/${provider || req.params.provider}/callback`;
+        const defaultRedirectUri = callbackAddress(req, provider || req.params.provider, env);
         const redeemed = redeemClientConnectLink(db, b.client_connect_token.trim(), {
           provider: req.params.provider,
-          redirectUri: b.redirect_uri || defaultRedirect,
+          redirectUri: b.redirect_uri || '',
+          defaultRedirectUri,
           startOAuth: true,
           encryptionKey: encKey,
           env,
@@ -683,10 +684,11 @@ function createOAuthChannelsRouter(db, deps = {}) {
           return res.status(inspected.status).json({ ok: false, code: inspected.code, error: inspected.error });
         }
         const effectiveProv = normalizeOAuthProvider(provider) || inspected.provider || '';
-        const defaultRedirect = `${baseOriginOf(req)}/api/oauth/connect/${effectiveProv || 'oauth'}/callback`;
+        const defaultRedirectUri = callbackAddress(req, effectiveProv || 'oauth', env);
         const redeemed = redeemClientConnectLink(db, token, {
           provider: effectiveProv,
-          redirectUri: typeof req.query.redirect_uri === 'string' && req.query.redirect_uri ? req.query.redirect_uri : defaultRedirect,
+          redirectUri: typeof req.query.redirect_uri === 'string' ? req.query.redirect_uri : '',
+          defaultRedirectUri,
           startOAuth: true,
           encryptionKey: encKey,
           env,
@@ -717,10 +719,11 @@ function createOAuthChannelsRouter(db, deps = {}) {
         return res.status(inspected.status).json({ ok: false, code: inspected.code, error: inspected.error });
       }
       const effectiveProv = normalizeOAuthProvider(b.provider || '') || inspected.provider || '';
-      const defaultRedirect = `${baseOriginOf(req)}/api/oauth/connect/${effectiveProv || 'oauth'}/callback`;
+      const defaultRedirectUri = callbackAddress(req, effectiveProv || 'oauth', env);
       const redeemed = redeemClientConnectLink(db, req.params.token, {
         provider: effectiveProv,
-        redirectUri: b.redirect_uri || defaultRedirect,
+        redirectUri: b.redirect_uri || '',
+        defaultRedirectUri,
         startOAuth: true,
         encryptionKey: encKey,
         env,
