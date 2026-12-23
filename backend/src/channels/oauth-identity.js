@@ -99,4 +99,4 @@ async function fetchOAuthAccounts(provider, { accessToken, clientId = '', accoun
   return uniqueHandles([...new Map(list.map((a) => [a.id, a])).values()].slice(0, 100));
 }
 
-module.exports = { fetchOAuthAccounts, canIdentify };
+module.exports = { fetchOAuthAccounts, canIdentify, linkedinVersion };

@@ -799,13 +799,15 @@ function createMediaRouter(db, deps = {}) {
       variant = (req.query && typeof req.query.variant === 'string') ? req.query.variant.trim() : '';
     }
 
-    if (variant && variant !== 'thumb') {
+    // jpg: the copy that is made when a platform takes JPEG photos only. It opens with a signed address only.
+    if (variant && variant !== 'thumb' && !(variant === 'jpg' && signed.present)) {
       return res.status(400).json({ ok: false, code: 'INVALID_VARIANT', error: 'Unsupported blob variant.' });
     }
 
     const isThumb = variant === 'thumb';
-    const targetKey = isThumb ? row.thumbnail_key : row.object_key;
-    const targetMime = isThumb ? (row.thumbnail_mime || 'image/jpeg') : row.mime_type;
+    const isJpg = variant === 'jpg';
+    const targetKey = isThumb ? row.thumbnail_key : isJpg ? `${row.object_key}.jpg` : row.object_key;
+    const targetMime = isThumb ? (row.thumbnail_mime || 'image/jpeg') : isJpg ? 'image/jpeg' : row.mime_type;
     if (!targetKey) {
       return res.status(404).json({ ok: false, code: 'THUMBNAIL_NOT_FOUND', error: 'Thumbnail not available for this asset.' });
     }
@@ -1084,6 +1086,7 @@ function createMediaRouter(db, deps = {}) {
 
     db.prepare('DELETE FROM media_assets WHERE id = ?').run(row.id);
     await driver.delete(row.object_key).catch(() => {});
+    if (row.media_kind === 'image') await driver.delete(`${row.object_key}.jpg`).catch(() => {});
     if (row.thumbnail_key) {
       await driver.delete(row.thumbnail_key).catch(() => {});
     }

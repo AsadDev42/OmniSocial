@@ -808,6 +808,26 @@
     addKeeper: fn => { keepers.push(fn); },
     filesIn: list => list.flatMap(p => (p.files || []).map(f => f.id)),
     afterImport(oldIds) { release(oldIds); forgetMissing(); paintLibrary(); migrate(); },
+    /* Copies the files of these posts to the media library of the server, so it has them when a post is due. Every file goes up once.
+       at(post): which server and team. Resolves to the number of files that are still only here. */
+    async toServer(list, at) {
+      const done = new Map(); let left = 0;
+      for (const p of list) for (const f of Array.isArray(p.files) ? p.files : []) {
+        const place = at(p), key = f.id + "|" + place;
+        if (f.asset && f.asset_at === place) continue;
+        try {
+          if (!done.has(key)) {
+            const blob = await blobOf(await getRec(f.id)); if (!blob) throw new Error("This file is not on this device");
+            const fd = new FormData(), ws = serverId(p.workspace_id); fd.append("file", new File([blob], f.name, { type: f.mime || blob.type })); if (f.alt) fd.append("alt_text", f.alt);
+            const res = await fetch(backend.url.trim().replace(/\/$/, "") + "/api/media" + (ws ? "?workspace_id=" + ws : ""), { method: "POST", headers: { Authorization: "Bearer " + backend.token }, body: fd });
+            const d = await res.json().catch(() => ({})); if (!res.ok || !d.item) throw new Error(d.error || "The upload failed");
+            done.set(key, d.item.id);
+          }
+          Object.assign(f, { asset: done.get(key), asset_at: place });
+        } catch (e) { left++; console.warn("A file was not sent to the server", e); }
+      }
+      return left;
+    },
     /* After "Clear all data": deletes every file that the data still left in this browser does not mention. */
     async clearAll() { try { const use = await usage(false), gone = (await allRecs()).map(r => r.id).filter(id => !use(id)); if (gone.length) await drop(gone); } catch (e) { console.warn("Media files were not cleared", e); } }
   };
@@ -1282,7 +1302,7 @@
   function bar() {
     const all = pickedAccounts(), n = all.length, st = intent(), w = when(), auto = all.filter(t => autoPosts(t.platform, t.account)).length, at = whenLine();
     setText($("add-post-btn"), st === "ready" && w === "now" ? (auto ? "Post now" : "Save and post it yourself") : editId ? "Update post" : st === "review" ? "Save for review" : st === "posted" ? "Save as posted" : n && auto === n ? "Schedule" : "Add to queue");
-    const how = auto === n ? "Goes out on its own" : auto ? auto + " of " + n + " go out on their own, you post the rest" : "You post it yourself";
+    const how = auto === n ? "Goes out on its own" : auto ? auto + " of " + n + " go out on their own, you post the rest" : "You post it yourself" + (n === 1 && isConnectedAccount(all[0].platform, all[0].account) && autoState(all[0].platform, all[0].account).step ? ". To change that: " + autoState(all[0].platform, all[0].account).step : "");
     setText($("cx-says"), !n ? "No account chosen" : st === "review" ? "Waits in Queue for approval" : st === "posted" ? "Kept in Queue as already posted" : st === "draft" ? "Draft" + (at ? ", " + at : "") : w === "now" ? how : at ? at + ". " + how : "Choose a date");
     $("cx-draft").hidden = !!editId;
   }

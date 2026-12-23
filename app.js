@@ -787,14 +787,22 @@ function cleanResultInfo(v){
 }
 /* The server stores the Comment to DM rule as text in comment_dm. Only a rule that is switched on is sent. */
 /* An older server does not know the field and would refuse the whole request, so ask first (the answer is kept for ten minutes). */
-let dmServer={url:"",at:0,ok:false,silent:false};
+let dmServer={url:"",at:0,ok:false,silent:false,files:false};
 async function dmOnServer(){
   if(dmServer.url===backend.url&&Date.now()-dmServer.at<600000)return dmServer.ok;
-  try{const h=await beFetch("/health",{quietRead:true});dmServer={url:backend.url,at:Date.now(),ok:h.post_comment_dm_schema===1,silent:h.post_silent_schema===1};}catch(e){return false;}
+  try{const h=await beFetch("/health",{quietRead:true});dmServer={url:backend.url,at:Date.now(),ok:h.post_comment_dm_schema===1,silent:h.post_silent_schema===1,files:h.post_media_files_schema===1};}catch(e){return false;}
   return dmServer.ok;}
 const dmForServer=p=>p.dm&&p.dm.on!==false&&OmniPostParts.DM_PLATFORMS.includes(p.platform)?JSON.stringify(p.dm):"";
 /* The choices for the platform (Reel, privacy, title and so on), in the server's own names. undefined = nothing to say. */
 const metaForServer=p=>{if(!p.opts)return undefined;const m=OmniPostParts.optMeta(p.platform,OmniPostParts.optsOf(p));if(!dmServer.silent)delete m.suppress_notifications;return Object.keys(m).length?JSON.stringify(m):"";};
+/* The photos and videos of a post for the server field media_files. A file that was not uploaded has no asset_id, so the server can say what is missing. */
+const filesPlace=p=>(backend.url||"")+"|"+(serverId(p.workspace_id)||0);
+const filesForServer=p=>Array.isArray(p.files)&&p.files.length?JSON.stringify(p.files.map(f=>({asset_id:f.asset&&f.asset_at===filesPlace(p)?f.asset:null,kind:f.kind,name:f.name,alt:f.alt||""}))):"";
+/* Uploads the files of posts that go out on their own. {ok: the server knows the field, left: files that are still only here} */
+async function sendFiles(list){
+  await dmOnServer();if(dmServer.url!==backend.url||!dmServer.files)return{ok:false,left:0};
+  const go=list.filter(p=>p.status!=="posted"&&p.files&&p.files.length&&autoPosts(p.platform,p.account));
+  return{ok:true,left:go.length&&window.OmniMedia&&OmniMedia.toServer?await OmniMedia.toServer(go,filesPlace):0};}
 /* What this browser knows about a post and the server copy does not say. */
 const keepLocalParts=(x,old)=>{const mine=old&&old.dm,dm=x.comment_dm===undefined?mine:OmniPostParts.cleanDm(x.comment_dm)||(mine&&(mine.on===false||!OmniPostParts.DM_PLATFORMS.includes(old.platform))?mine:undefined);
   /* A number the platform gave stays when the server copy of a personal post is older */
@@ -802,7 +810,7 @@ const keepLocalParts=(x,old)=>{const mine=old&&old.dm,dm=x.comment_dm===undefine
   return{...(dm?{dm}:mine?{dm:undefined}:{}),...(old&&old.live_url?{live_url:old.live_url}:{}),...(info?{result_info:info}:{}),...Object.fromEntries(got.map(k=>["result_"+k,info.got[k]])),...(old&&old.files?{files:old.files}:{}),...(old&&old.assignee?{assignee:old.assignee}:{}),
     ...(old&&!x.media&&/^data:/.test(old.media||"")?{media:old.media}:{}),...keepOpts(x,old)};};
 const keepOpts=(x,old)=>{const plat=resolvePlatform(x.platform),mine=old&&old.platform===plat&&old.opts,from=mine||x.platform_meta!==undefined?OmniPostParts.optsMerged(plat,x.platform_meta,mine):null;return from?{opts:from}:{};};
-function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({...OmniPostParts.clean(x),...(liveUrl(x)?{live_url:liveUrl(x)}:{}),...(cleanResultInfo(x.result_info)?{result_info:cleanResultInfo(x.result_info)}:{}),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,assignee:_str(x.assignee,40).replace(/[^A-Za-z0-9_-]/g,""),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?sliceChars(_clean(val),LIMITS[k]):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
+function sanitizePosts(v){const rows=dedupeIds(_arr(v).slice(0,50000) /* Cycle 34 (842): pehle valid 5,000, kharab rows asal ko nahi kaat-tin */.filter(x=>x&&typeof x==="object"&&resolvePlatform(x.platform)&&hasVisible(_str(x.text,70000))) /* Cycle 30 (753) */.map(x=>({...OmniPostParts.clean(x),...(x.files_gone===true?{files_gone:true}:{}),...(liveUrl(x)?{live_url:liveUrl(x)}:{}),...(cleanResultInfo(x.result_info)?{result_info:cleanResultInfo(x.result_info)}:{}),id:numId(x.id),platform:resolvePlatform(x.platform), /* Cycle 19 (520): anjaan platform Instagram nahi banta, khali post nahi rehti */text:_str(x.text,70000),comment:hasVisible(_str(x.comment,5000))?_str(x.comment,5000):"" /* Cycle 31 (773) */,media:dataMediaOk(x.media)?x.media.trim():(safeUrl(x.media).length<=500?safeUrl(x.media):"") /* Cycle 22 (573): 500 se lamba link sync gira deta tha */,date:normDate39(x.date) /* Cycle 15 (405) + Cycle 39 (937) */,time:normTime(x.time),status:normEnum38(x.status,Object.keys(STATUS_LABEL),"draft") /* Cycle 38 (922/931) */ /* Cycle 25 (654) */,recycle:normRecycle39(x.recycle) /* Cycle 39 (945) */,assignee:_str(x.assignee,40).replace(/[^A-Za-z0-9_-]/g,""),order:Number.isFinite(_num(x.order??x.sort_order))?Math.min(100000000,Math.max(0,Math.round(_num(x.order??x.sort_order)))):0 /* Cycle 23 (613) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */workspace_id:serverId(x.workspace_id)||null,workspace_name:_str(x.workspace_name,120).trim() /* Cycle 32 (808) */,server_id:serverId(x.server_id)||null,post_type:normEnum38(x.post_type,["post","reel","story","carousel","video","text"],"post"),timezone:normTz38(x.timezone) /* Cycle 38 (920/931) */, /* Cycle 15 (399) */result_reach:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_reach)||0))),result_saves:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_saves)||0))),result_clicks:Math.min(1000000000000,Math.max(0,Math.floor(_num(x.result_clicks)||0))),history:(()=>{let h=x.history;if(typeof h==="string"){try{h=JSON.parse(h)}catch(e){h=[]}}return Array.isArray(h)?h.slice(-30).map(e=>e&&typeof e==="object"?{...e,at:normDate39(e.at)}:e).filter(e=>e&&validDate(e.at)&&e.at<=karachiDate() /* Cycle 39 (937) */&&hasVisible(_str(e.what,120))&&typeof e.what==="string"&&e.what.length<=1920).map(e=>({at:e.at,what:_str(e.what,120)})) /* Cycle 33 (821) */:[] /* Cycle 25 (668) + Cycle 30 (763) */})(),variants:(()=>{let v=x.variants;if(typeof v==="string"){try{v=JSON.parse(v)}catch(e){v={}}}return (v&&typeof v==="object"&&!Array.isArray(v))?Object.fromEntries(Object.entries(v).map(([k,val])=>[resolvePlatform(k),val]).filter(([k],i,arr)=>k&&Object.hasOwn(LIMITS,k)&&arr.findIndex(x=>x[0]===k)===i) /* Cycle 25 (654) + Cycle 39 (953): ig wali variant key bhi asal platform hai, pehli jeet-ti hai */.slice(0,19).map(([k,val])=>[k,(typeof val==="string"&&val.length<=LIMITS[k]*16&&hasVisible(_clean(val)))?sliceChars(_clean(val),LIMITS[k]):""]) /* Cycle 33 (821) */ /* Cycle 31 (773): na-dikhne wali variant saaf */ /* Cycle 27 (703): variant mein control/bidi nahi rehta, warna sync girta tha */ /* Cycle 18 (480) */) /* Cycle 15 (404): Facebook wali lambi variant 3000 par nahi kat-ti */:{}})() /* Cycle 12 (340): string wali history/variants bhi utni hi saaf hoti hai jitni object wali */})));
   /* Cycle 13 (369): wahi server_id do posts par ho to doosri ka
      server link toot jata hai, warna share/edit ghalat post par jata tha */
   const seenServer=new Set();rows.forEach(x=>{if(x.server_id){if(seenServer.has(x.server_id))x.server_id=null;else seenServer.add(x.server_id);}});
@@ -1482,6 +1490,7 @@ function sendWords(p){
   if(p.status==="posted")return null;
   if(!goesOutByItself(p))return {auto:false,text:"You post this by hand"};
   if(p.status!=="ready")return {auto:true,text:"Goes out by itself once it is Ready"};
+  const w=p.server_id&&autoWaits.get(p.server_id);if(w)return {auto:true,text:"Being sent. "+(w.reason||"It goes on by itself.")};
   return isOverduePost(p)?{auto:true,late:true,text:"Should have gone out by itself"}:{auto:true,text:"Goes out by itself"};}
 const sendHTML=p=>{const w=sendWords(p);return w?`<span class="q-send${w.late?" is-late":""}">${w.auto?Q_ICON.auto:Q_ICON.hand}${w.text}</span>`:"";};
 const stateHTML=p=>`<span class="q-state is-${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span>`;
@@ -2386,7 +2395,7 @@ async function addPostInner(){
   }else if(vl){variants["LinkedIn Profile"]=vl;variants["LinkedIn Page"]=vl;}
   else{delete variants["LinkedIn Profile"];delete variants["LinkedIn Page"];} /* Cycle 21 (560) */
   const parts=OmniPostParts.clean(OmniPostParts.read()),allOpts=parts.opts||{};
-  const data={dm:undefined,files:undefined,...parts,opts:optsForSave(allOpts,plat,editingPost),platform:plat,account:accountVal,date:dateVal,time:timeVal,status:statusVal,
+  const data={dm:undefined,files:undefined,files_gone:!parts.files&&editingPost&&(editingPost.files||editingPost.files_gone)?true:undefined,...parts,opts:optsForSave(allOpts,plat,editingPost),platform:plat,account:accountVal,date:dateVal,time:timeVal,status:statusVal,
     text:text,media:dataMediaOk(mediaEl.value.trim())?mediaEl.value.trim():safeUrl(mediaEl.value.trim()), /* Cycle 37 (904): link asal href shakl mein save hota hai, phone photo waisi hi */comment:preserveText(commentEl.value), /* Cycle 32 (796) */recycle:+document.getElementById("p-recycle").value,assignee:(document.getElementById("p-assignee")||{}).value||"",
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:OmniPostParts.typeFor(plat,allOpts[plat],(document.getElementById("p-type")||{}).value),timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
     history:editingPost&&Array.isArray(editingPost.history)?editingPost.history.slice():[]};
@@ -2414,6 +2423,7 @@ async function addPostInner(){
       const payload=teamBody(data);
       const mate=serverAssignee(data.assignee,wsId),mateWas=editingPost?serverAssignee(editingPost.assignee,wsId):null;
       if(mate!==mateWas)payload.assignee_member_id=mate; /* only people with a login in this team are known to the server */
+      if(data.files||(editingPost&&editingPost.files)){const up=await sendFiles([data]);if(up.ok)payload.media_files=filesForServer(data)||null;}
       // Slow internet par timeout ke baad dobara dabao to server wahi
       // post wapis karega, duplicate nahi banegi. Caption badal jaye to
       // nayi key banti hai.
@@ -2442,7 +2452,9 @@ async function addPostInner(){
       const left=[];let why="";
       if(!editingPost)for(const t of targets.slice(1)){
         const extra=postForAccount(data,t,text,allOpts);
-        try{const s=await beFetch("/api/posts",{method:"POST",body:JSON.stringify(teamBody(extra)),headers:{"Idempotency-Key":postIdem.key||(crypto.randomUUID?crypto.randomUUID():"k"+Date.now()+"-"+Math.random().toString(36).slice(2))}});
+        try{const body=teamBody(extra);
+          if(extra.files){const up=await sendFiles([extra]);if(up.ok)body.media_files=filesForServer(extra)||null;}
+          const s=await beFetch("/api/posts",{method:"POST",body:JSON.stringify(body),headers:{"Idempotency-Key":postIdem.key||(crypto.randomUUID?crypto.randomUUID():"k"+Date.now()+"-"+Math.random().toString(36).slice(2))}});
           posts.push(Object.assign({id:uid(),order:nextOrder()},extra,{server_id:s.id,workspace_id:s.workspace_id||null,workspace_name:wsObj?wsObj.name:""}));}
         catch(e){left.push([t.platform,t.account]);why=e.message;}
       }
@@ -2701,9 +2713,35 @@ const POST_AT={"Instagram":"https://www.instagram.com/","Facebook Page":"https:/
   "Snapchat":"https://web.snapchat.com/","WhatsApp Business":"https://web.whatsapp.com/","Telegram Channel":"https://web.telegram.org/","Discord":"https://discord.com/app","Reddit":"https://www.reddit.com/submit","Google Business Profile":"https://business.google.com/",
   "Bluesky":"https://bsky.app/","Mastodon":"https://mastodon.social/","Tumblr":"https://www.tumblr.com/new/text","Medium":"https://medium.com/new-story","Dev.to":"https://dev.to/new","Hashnode":"https://hashnode.com/","WordPress":"https://wordpress.com/post",
   "Slack":"https://app.slack.com/","Instagram Standalone":"https://www.instagram.com/","Twitch":"https://dashboard.twitch.tv/","Kick":"https://kick.com/","Dribbble":"https://dribbble.com/uploads/new","VK":"https://vk.com/feed","MeWe":"https://mewe.com/","Whop":"https://whop.com/","Farcaster":"https://farcaster.xyz/"};
-/* True when the server will send this post by itself */
-function autoPosts(platform,account){return !!backend.token&&connections.some(c=>c.status==="connected"&&c.publishing_queue&&!c.publishing_queue.paused&&basePlatform(c.platform)===platform&&(!account||sameAccount(c.handle,account)));}
-const goesOutByItself=p=>autoPosts(p.platform,p.account);
+/* What the server says about every connected account and every Ready post, from GET /api/auto-publish. null: an older server. */
+let autoInfo=null,autoWaits=new Map(); /* posts the server is preparing or tries again */
+async function loadAuto(){const epoch=authEpoch;let d=null;if(backend.token)try{d=await beFetch("/api/auto-publish",{quietRead:true});}catch(e){}
+  if(epoch===authEpoch)autoInfo=d&&d.auto_publish_schema===1&&Array.isArray(d.accounts)?d:null;}
+/* Does a post for this account go out on its own? {can, step}: step is the one thing that is missing, in plain English.
+   With a post (p) its text, files and settings count too, and a personal post has to be on the server as it is here. */
+function autoState(platform,account,p){
+  const no=step=>({can:false,step});
+  if(!backend.token)return no("Log in to your server in Settings.");
+  const ws=p&&serverId(p.workspace_id);
+  const all=autoInfo?autoInfo.accounts:connections.map(c=>({can_publish:c.status==="connected"&&!!c.publishing_queue&&!c.publishing_queue.paused,step:"",...(c.auto_publish||{}),platform:c.platform,account:c.handle,workspace_id:c.workspace_id}));
+  const rows=all.filter(a=>basePlatform(a.platform)===platform&&(!account||sameAccount(a.account,account))&&(!ws||!a.workspace_id||a.workspace_id===ws));
+  if(!rows.length)return no("Connect this "+platform+" account in Accounts.");
+  if(!rows.some(a=>a.can_publish))return no(rows[0].step||"");
+  if(!p)return{can:true,step:""};
+  if(autoInfo&&!ws&&!onServerAsIs(p))return no("Send it to your server: Settings, Send data to server.");
+  const own=autoInfo&&p.server_id&&autoInfo.posts&&autoInfo.posts[p.server_id];
+  return own&&!own.can_publish?no(own.step||""):{can:true,step:""};
+}
+const autoPosts=(platform,account)=>autoState(platform,account).can;
+const goesOutByItself=p=>autoState(p.platform,p.account,p).can;
+/* The scheduler's answer comes back to the posts here: posted, with the link. A post that was changed here since stays as it is. */
+function takeResults(rows){let n=0;
+  rows.forEach(q=>{
+    if(q.reason&&!q.verification_required)q.detail=[q.reason,q.help].filter(Boolean).join(" ");
+    const p=q.state==="published"&&q.post_status==="posted"&&posts.find(x=>x.server_id&&x.server_id===serverId(q.post_id));if(!p)return;
+    if(p.status==="ready"&&onServerAsIs(p)){p.status="posted";addHistory(p,"Published by OmniSocial");keepSyncMark(p);n++;}
+    if(p.status==="posted"&&!p.live_url&&liveUrl(q)){p.live_url=liveUrl(q);n++;}});
+  if(n&&store.set("sm-posts",posts))refreshPostViews();}
 const needsHandPost=p=>p.status==="ready"&&isOverduePost(p)&&!goesOutByItself(p);
 /* Posting by hand in one place: caption, media, platform, then the link of the live post. */
 function postNow(id){
@@ -2714,7 +2752,7 @@ function postNow(id){
   const mediaStep=[files.length?(saver?`<button type="button" class="ghost" data-now-files>Download ${plural(files.length,"file","files")}</button>`:`<button type="button" class="ghost" data-now-edit>Open the post to get its ${plural(files.length,"file","files")}</button>`):"",
     /^data:image\//.test(media)?`<a class="ghost" href="${esc(media)}" download="post-${numId(p.id)}">Download photo</a>`:safeUrl(media)?`<a class="ghost" href="${esc(safeUrl(media))}" target="_blank" rel="noopener noreferrer">Open media</a>`:""].join("");
   postDialog({id,title:"Post now",okLabel:"Mark as posted",
-    body:postLine(p)+`<p class="sub">${goesOutByItself(p)?"This account is connected, so OmniSocial sends this post by itself. Posting it by hand too can show it twice.":"You post this one yourself. OmniSocial does not send it."}</p>
+    body:postLine(p)+`<p class="sub">${goesOutByItself(p)?"This account is connected, so OmniSocial sends this post by itself. Posting it by hand too can show it twice.":"You post this one yourself. OmniSocial does not send it."+(isConnectedAccount(p.platform,p.account)&&autoState(p.platform,p.account,p).step?" To change that: "+autoState(p.platform,p.account,p).step:"")}</p>
       <ol class="now-steps">
         <li><label class="flabel" for="now-caption">Copy the caption</label><textarea id="now-caption" readonly rows="4">${esc(effectiveVariant(p))}</textarea>
           <div class="row"><button type="button" class="ghost" data-now-copy>Copy caption</button>${p.comment?'<button type="button" class="ghost" data-now-comment>Copy first comment</button>':""}</div></li>
@@ -2907,7 +2945,7 @@ const STATUS_HELP={draft:"Still being written",review:"Waiting for a check",read
 function cycleStatus(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   postDialog({id,title:"Change status",
-    body:postLine(p)+`<div class="status-picks" role="group" aria-label="Status">${Object.keys(STATUS_LABEL).map(s=>`<button type="button" data-status="${s}" aria-pressed="${p.status===s}"><span class="badge ${s}">${STATUS_LABEL[s]}</span><span>${s==="ready"&&goesOutByItself(p)?"Goes out on its own at its date and time":STATUS_HELP[s]}${p.status===s?". This is the status now":""}</span></button>`).join("")}</div>`,
+    body:postLine(p)+`<div class="status-picks" role="group" aria-label="Status">${Object.keys(STATUS_LABEL).map(s=>`<button type="button" data-status="${s}" aria-pressed="${p.status===s}"><span class="badge ${s}">${STATUS_LABEL[s]}</span><span>${s==="ready"&&(p.workspace_id||p.status==="ready"?goesOutByItself(p):autoPosts(p.platform,p.account))?(p.workspace_id||p.status==="ready"?"Goes out on its own at its date and time":"Goes out on its own once you send it to your server in Settings"):STATUS_HELP[s]}${p.status===s?". This is the status now":""}</span></button>`).join("")}</div>`,
     wire:dlg=>dlg.querySelectorAll("[data-status]").forEach(b=>b.addEventListener("click",()=>{dlg.close();if(b.dataset.status!==p.status)setPostStatus(id,b.dataset.status);}))})
     .querySelector('[aria-pressed="true"]')?.focus();
 }
@@ -3716,7 +3754,7 @@ function accSyncHtml(r,big){
 function accRowHtml(r,groups){
   const {p,i,plat,ph,st,c,extra}=r,{title,rest,sub}=accNames(r),manual=connManual(plat),mine=extra?[]:groups.filter(g=>g.accounts.includes(accGroupId(p))).map(g=>g.name),note=extra?"":String(notes[i]||"");
   const more=[sub,...mine,note].filter(Boolean).join(" · "),short=[rest||plat,...mine,note].filter(Boolean).join(" · "),who=esc(plat+" "+p.user),key=extra?"c"+numId(c.id):i;
-  const how=st==="connected"?(c&&c.publishing_queue?"Posts go out on their own":"You post by hand"):st==="demo"?"Not connected":(st==="marked"||st==="disconnected")&&!ph?"You post by hand":"";
+  const how=st==="connected"?(connAuto(c).can?"Posts go out on their own":"You post by hand"):st==="demo"?"Not connected":(st==="marked"||st==="disconnected")&&!ph?"You post by hand":"";
   const act=(label,fn,args)=>`<button type="button" class="ghost small" data-act="${fn}" data-ev="click" data-args='${args}' aria-label="${label}: ${who}">${label}</button>`;
   const quick=extra?act("Add to my list","addConnToList",`[${numId(c.id)}]`):ph?act("Add handle","editAccount",`[${i}]`)
     :st==="disconnected"||st==="demo"?manual?act("Mark as used","markAccount",`[${i},true]`):act("Connect","connectAccount",`[${i}]`):"";
@@ -3984,7 +4022,7 @@ function paintAccPop(){
       <div class="acc-pop-a"><button type="submit" class="btn">Save</button>${go("closeAccPop","","Cancel")}</div></form>`;
   }else{
     const c=r.c,live=accLive(),manual=connManual(plat),off=!c&&r.st!=="marked",url=profileUrl(p),home=accHome(p,plat),mine=accGroups().filter(g=>g.accounts.includes(accGroupId(p))).map(g=>g.name),note=String(notes[st.i]||"");
-    const facts=[["Status",accStatus(r.st)+`<small>${c?r.bad?"Posts for it wait until you renew the login":c.publishing_queue?"Posts go out on their own":"You post by hand":r.st==="demo"?"The Demo label is only an example. This account is not connected.":r.st==="loading"||r.st==="failed"?"":"You post by hand"}</small>`],["Type",accType(r)],
+    const facts=[["Status",accStatus(r.st)+`<small>${c?r.bad?"Posts for it wait until you renew the login":connAuto(c).can?"Posts go out on their own":["You post by hand",connAuto(c).step].filter(Boolean).join(". "):r.st==="demo"?"The Demo label is only an example. This account is not connected.":r.st==="loading"||r.st==="failed"?"":"You post by hand"}</small>`],["Type",accType(r)],
       c?["Login",accLoginHtml(r)+(c.connected_at?`<small>Since ${srvDay(c.connected_at)}</small>`:"")]:null,c?["Posts and numbers",accSyncHtml(r,true)]:null,
       mine.length?["Groups",esc(mine.join(", "))]:null,note?["Note",esc(note)]:null].filter(Boolean);
     const acts=c?(accMayConnect()?go("disconnectAccount",numId(c.id),"Disconnect"):"")
@@ -4047,7 +4085,7 @@ async function loadConnections(){
     if(!workspaceId)await loadWorkspaces();
     if(seq!==loadSeq.connections)return;
     const askedWs=workspaceId;
-    const [d]=await Promise.all([beFetch("/api/connections"+(askedWs?"?workspace_id="+askedWs:"")),loadConnOptions().catch(()=>null)]);
+    const [d]=await Promise.all([beFetch("/api/connections"+(askedWs?"?workspace_id="+askedWs:"")),loadConnOptions().catch(()=>null),loadAuto()]);
     /* Cycle 13 (356): jawab anay tak workspace badal gaya ho to
        purana jawab naye workspace par nahi lagta */
     if(seq!==loadSeq.connections||workspaceId!==askedWs)return;
@@ -4119,7 +4157,9 @@ function connListAccount(name,handle){
   if(connSaveAccounts()){refreshAccountDropdowns();return true;}
   PLATFORMS.pop();return false;
 }
-const connHowPosts=(c,many)=>c&&c.publishing_queue?"Scheduled posts for "+(many?"them":"it")+" go out on their own.":"You still publish "+(many?"their":"its")+" posts by hand from the queue.";
+/* The server's answer for one connection. An older server only says that the account has a publishing queue. */
+const connAuto=c=>c&&c.auto_publish?{can:c.auto_publish.can_publish,step:c.auto_publish.step||""}:{can:!!(c&&c.publishing_queue),step:""};
+const connHowPosts=(c,many)=>connAuto(c).can?"Scheduled posts for "+(many?"them":"it")+" go out on their own.":"You still publish "+(many?"their":"its")+" posts by hand from the queue."+(connAuto(c).step?" To change that: "+connAuto(c).step:"");
 
 /* ---- Coming back from the platform's own approval screen ---- */
 const CONN_ERRORS={
@@ -4265,7 +4305,7 @@ function connBody(st){
     return [(st.conn?"Reconnect ":"Connect ")+n,`${connSteps(["You go to "+name+" and log in there. Your password never enters OmniSocial.",st.conn?"Approve access for "+st.handle+", the same account as before.":"Approve access for the account you want to add.","You come back to this page and see the result."])}
     ${s.account?`<p class="sub">You need: ${esc(s.account)}</p>`:""}${canWords(name)}
     ${have.length&&!st.conn?`<p>Already connected: ${esc(have.join(", "))}. To add another account, first switch to it on ${n}.</p>`:""}
-    <p class="sub">${esc(s.review)}</p><p class="sub">This login is used for numbers and replies where ${n} allows them. You still publish posts for it by hand from the queue.</p>`,
+    <p class="sub">${esc(s.review)}</p><p class="sub">This login is used for posts, numbers and replies where ${n} allows them. After connecting, Accounts says whether its posts go out on their own or what is missing.</p>`,
     btn("Continue to "+name,side(opt.source==="workspace"?"Change app ID or secret":"Use another app","connEditApp"))];}
   if(st.step==="pick")return ["Choose "+n+" accounts",st.pages?`<p class="sub">Your login can manage these. ${st.one?"Choose the one to reconnect.":"Choose one or more."}</p><div class="acc-pop-list">${st.pages.map((p,i)=>`<label class="acc-pop-row"><span class="acc-t"><b>${esc(p.name||p.handle)}</b><span>${esc([p.handle!==p.name?p.handle:"",p.page_name?"Page: "+p.page_name:""].filter(Boolean).join(" · "))}</span></span><input type="${st.one?"radio":"checkbox"}" name="cf-page" value="${i}"${st.pages.length===1?" checked":""}></label>`).join("")}</div>`
     :`<p class="sub" role="status">${st.failed?"":"Loading the accounts."}</p>`,st.pages?btn("Connect"):st.failed?btn("Start again"):""];
@@ -4693,6 +4733,7 @@ async function loadPublishQueue(){
     const check=window.OmniDeliveryCheck,rows=check?check.read(d):d.queue||[];
     const lastPub=rows.find(q=>q.state==="published");
     window._lastPublish=lastPub?String(lastPub.processed_at||lastPub.due_at||"").slice(0,16):"";
+    autoWaits=new Map((Array.isArray(d.waiting)?d.waiting:[]).map(w=>[serverId(w.post_id),w]));takeResults(rows);void loadAuto().then(()=>{if(currentSection==="queue")refreshPostViews();});
     /* Newest record first: a post is failed only when its last try failed */
     const last=new Set();publishFailed=rows.filter(q=>!last.has(q.post_id)&&last.add(q.post_id)&&(q.state==="failed"||q.verification_required)&&q.post_status!=="posted");paintNotifBadge();
     const label={published:"Published",copy_paste:"Copy-paste",failed:"Failed",queued:"Queued"};
@@ -9381,7 +9422,7 @@ function setBackendUrlFromInput(){
 }
 /* Changes on every sign-in, sign-out or server change, so a slow answer for the previous account is never shown to the next one. */
 let authEpoch=0;
-function endWorkspaceSession(){authEpoch++;connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];publishFailed=[];teamInfo={};}
+function endWorkspaceSession(){authEpoch++;connections=[];autoInfo=null;autoWaits=new Map();myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];publishFailed=[];teamInfo={};}
 function personalSyncScope(){return backend.url+"|"+backend.email+"|"+backend.token;}
 /* Why this browser's own inbox can't be mixed with the signed-in workspace: another tab changed the login, or the records belong to someone else. */
 function manualInboxBlock(){
@@ -9594,7 +9635,7 @@ async function verifyEmailFlow(btn){
 const SYNC_ROWS={
   posts:{one:"post",many:"posts",rows:()=>posts.filter(p=>!p.workspace_id),key:p=>p.server_id?"s"+p.server_id:"new"+p.id,
     sig:p=>[p.platform,p.account||"",p.text,p.comment||"",/^data:/.test(p.media||"")?"":p.media||"",p.date||"",p.time||"",p.status,+p.recycle||0,p.post_type||"post",p.timezone||"",
-      +p.result_reach||0,+p.result_saves||0,+p.result_clicks||0,Object.entries(p.variants||{}).filter(e=>e[1]).sort(),dmForServer(p)]},
+      +p.result_reach||0,+p.result_saves||0,+p.result_clicks||0,Object.entries(p.variants||{}).filter(e=>e[1]).sort(),dmForServer(p),...(filesForServer(p)||p.files_gone?[filesForServer(p)]:[])]},
   outreach:{one:"brand",many:"brands",rows:()=>outreach,key:o=>normSearch(o.brand),sig:o=>[o.from||"",o.date||"",o.status,o.note||"",o.website_issue||"",o.reply||"",o.next_action||""]},
   inbox:{one:"message",many:"messages",rows:()=>inbox,key:x=>normSearch([x.platform,x.account,x.sender,x.message].join("\n")),sig:x=>[x.reply||"",x.status]},
   library:{one:"saved set",many:"saved sets",rows:()=>customItems,key:x=>x.kind+"\n"+normSearch(x.name),sig:x=>[x.content]},
@@ -9609,6 +9650,12 @@ const toMarks=(list,pairs)=>Object.fromEntries(pairs.map(([x,m])=>[syncMark(SYNC
 const syncScope=()=>(backend.url||"")+"|"+(backend.email||"");
 function readSyncMarks(){const v=store.get("sm-sync-rows",null);return v&&v.scope===syncScope()&&v.rows&&typeof v.rows==="object"?v.rows:{};}
 function saveSyncMarks(rows){try{localStorage.setItem("sm-sync-rows",JSON.stringify({scope:syncScope(),rows}))}catch(e){try{localStorage.removeItem("sm-sync-rows")}catch(x){}}}
+/* Is this post on the server exactly as it is here? */
+let marksRead={raw:null,rows:{}};
+function onServerAsIs(p){const raw=localStorage.getItem("sm-sync-rows")+syncScope(),d=SYNC_ROWS.posts;if(marksRead.raw!==raw)marksRead={raw,rows:readSyncMarks().posts||{}};
+  return !!p.server_id&&(!!p.workspace_id||marksRead.rows[syncMark(d.key(p))]===syncMark(d.sig(p)));}
+/* The server made the same change itself, so there is nothing to send. */
+function keepSyncMark(p){const marks=readSyncMarks(),d=SYNC_ROWS.posts;if(!p.workspace_id&&marks.posts){marks.posts[syncMark(d.key(p))]=syncMark(d.sig(p));saveSyncMarks(marks);}}
 /* Ids of another account's server mean nothing on this one */
 const forgetServerIds=()=>posts.forEach(p=>{if(!p.workspace_id)p.server_id=null;});
 /* Finds the post here for every post on the server: by server id, else by platform, date and text. A post found by its text gets the id,
@@ -9649,6 +9696,8 @@ async function backendPushInner(){
     const personalPosts=posts.filter(p=>!p.workspace_id);
     const teamCount=posts.length-personalPosts.length;
     const hasDm=personalPosts.some(dmForServer),dmOk=(hasDm||personalPosts.some(p=>p.opts))&&await dmOnServer();
+    const hasFiles=personalPosts.some(p=>p.files||p.files_gone),sentFiles=hasFiles?await sendFiles(personalPosts):{ok:false,left:0};
+    if(sentFiles.ok)store.set("sm-posts",posts);
     const chunks={
       posts:personalPosts.map(p=>{const row=Object.assign({},p,{server_id:p.server_id||null,sort_order:Math.min(100000000,Math.max(0,Math.round(+p.order||0))), /* Cycle 36 (881) */
         /* Cycle 15 (405): phone wali photo server par nahi jati, us
@@ -9657,7 +9706,8 @@ async function backendPushInner(){
         history:JSON.stringify(p.history||[]),variants:JSON.stringify(p.variants||{})});
         delete row.id;delete row.order;delete row.workspace_name;
         delete row.dm;delete row.files;delete row.live_url;delete row.result_info;delete row.assignee; /* the team list is only in this browser, the server refuses the field */if(dmOk&&dmForServer(p))row.comment_dm=dmForServer(p);
-        delete row.opts;const meta=metaForServer(p);if(dmOk&&meta!==undefined)row.platform_meta=meta;return row;}),
+        delete row.opts;const meta=metaForServer(p);if(dmOk&&meta!==undefined)row.platform_meta=meta;
+        delete row.files_gone;if(sentFiles.ok&&(p.files||p.files_gone))row.media_files=filesForServer(p)||null;return row;}),
       outreach:outreach.filter(o=>o.status!=="todo").map(o=>({brand:o.brand,from_account:o.from||"",date:o.date||"",status:o.status,
         status_date:o.statusDate||o.date||"",status_dates:o.statusDates||{},
         note:o.note||"",website_issue:o.website_issue||"",reply:o.reply||"",next_action:o.next_action||""})),
@@ -9734,10 +9784,11 @@ async function backendPushInner(){
     beStatus("Saved to server: "+plural(counts.posts||0,"personal post","personal posts")+", "+plural(counts.outreach||0,"outreach brand","outreach brands")+", "+plural(counts.bio||0,"bio link","bio links")+", "+plural(counts.library||0,"saved set","saved sets")
       +(skipped?". "+plural(skipped,"unchanged section was","unchanged sections were")+" not resent":"")
       +(hasDm&&!dmOk?". Comment to DM stays in this browser until your server is updated":"")
+      +(sentFiles.left?". "+plural(sentFiles.left,"photo or video","photos or videos")+" could not be sent and stay in this browser. Their posts do not go out on their own":"")
       +(teamCount?". "+plural(teamCount,"team post","team posts")+" were not synced; they are already in the server approval flow":"")
       +(personalPosts.some(p=>/^data:/.test(p.media||""))?". Photos added from your phone were not sent to the server; they stay in this browser":"")
       +". Theme is not synced to the server; it is included in backups."); /* Cycle 15 (405) */
-    setLocalOwner();paintSyncBanner(true);
+    setLocalOwner();paintSyncBanner(true);void loadAuto().then(refreshPostViews);
     toast("Data sent to the server");
   }catch(e){
     if(e.code==="sync_conflict"||e.code==="base_version_required")

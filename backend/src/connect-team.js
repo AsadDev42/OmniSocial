@@ -274,7 +274,8 @@ const expiryState = (row) => {
   return 'ok';
 };
 
-const publishingEligible = row => ((row.provider === 'bulkpublish' && !!bulkpublishPlatform(row.platform))
+const { loginReady } = require('./channels/auto-publish');
+const publishingEligible = row => loginReady(row) || ((row.provider === 'bulkpublish' && !!bulkpublishPlatform(row.platform))
   || (row.provider === 'direct' && !!directPublishPlatform(row.platform) && !!row.access_token_enc))
   && row.status === 'connected' && !row.disabled && (!row.token_expires_at || parseExpiry(row.token_expires_at) > new Date());
 const connectionWithPolicy = `SELECT c.*, COALESCE(q.paused,0) AS paused, COALESCE(q.revision,0) AS revision,
@@ -978,7 +979,7 @@ async function telegramChannelProblem(cfg, fetchImpl) {
   return null;
 }
 
-function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl, wsFactory, transport, allowDirectToken } = {}) {
+function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl, wsFactory, transport, allowDirectToken, autoState } = {}) {
   const workspaceFor = (req, res, minRole = 'viewer') => {
     // Cycle 6 (206): rasta wala id pehle, body/query usay badal nahi sakte
     // Cycle 8 (233): ghalat id (abc/0) par chup chaap personal workspace
@@ -1023,7 +1024,8 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
       .get(ctx.ws.id).c;
     const rows = db.prepare(connectionWithPolicy + ' WHERE c.workspace_id = ? ORDER BY c.platform, c.handle, c.id LIMIT ? OFFSET ?')
       .all(ctx.ws.id, Number(rawLimit), Number(rawOffset))
-      .map((r) => withSync(markExpired(db, r)));
+      .map((r) => markExpired(db, r))
+      .map((r) => ({ ...withSync(r), ...(autoState ? { auto_publish: autoState(r) } : {}) }));
     res.json({ workspace_id: ctx.ws.id, role: ctx.role, connections: rows,
       total, limit: Number(rawLimit), offset: Number(rawOffset) });
   });

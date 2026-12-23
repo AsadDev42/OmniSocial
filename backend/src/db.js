@@ -2117,6 +2117,66 @@ const MIGRATIONS = [
   `,
   // Name, colour and logo of the business on a client review link. JSON text, NULL = none.
   `ALTER TABLE share_links ADD COLUMN brand TEXT;`,
+  // Posts of accounts connected by the platform's own login go out by themselves.
+  // media_files: the files of a post in their order, as files of the media library.
+  // auto_publish_runs: how far the sending of one post is, so a restart goes on and never sends twice.
+  // publish_results: what the platform answered, in words the pages can show.
+  `
+  ALTER TABLE posts ADD COLUMN media_files TEXT;
+  CREATE TABLE IF NOT EXISTS auto_publish_runs (
+    post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+    queue_id INTEGER,
+    connection_id INTEGER REFERENCES social_connections(id) ON DELETE SET NULL,
+    provider TEXT NOT NULL,
+    revision TEXT NOT NULL,
+    stage TEXT NOT NULL CHECK (stage IN ('preparing','waiting','retry','sending','confirming','held','stopped','done')),
+    progress_enc TEXT,
+    tries INTEGER NOT NULL DEFAULT 0,
+    polls INTEGER NOT NULL DEFAULT 0,
+    next_try_at TEXT,
+    lease_until TEXT,
+    code TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    help TEXT NOT NULL DEFAULT '',
+    started_at TEXT NOT NULL,
+    sent_at TEXT,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_auto_publish_runs_stage ON auto_publish_runs(stage, next_try_at);
+  CREATE TABLE IF NOT EXISTS publish_results (
+    queue_id INTEGER PRIMARY KEY REFERENCES publish_queue(id) ON DELETE CASCADE,
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    connection_id INTEGER REFERENCES social_connections(id) ON DELETE SET NULL,
+    provider TEXT NOT NULL DEFAULT '',
+    code TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    help TEXT NOT NULL DEFAULT '',
+    live_url TEXT NOT NULL DEFAULT '',
+    provider_post_id TEXT NOT NULL DEFAULT '',
+    published_at TEXT,
+    comment_state TEXT NOT NULL DEFAULT 'none' CHECK (comment_state IN ('none','waiting','sending','posted','failed','unknown','by_hand')),
+    comment_text TEXT NOT NULL DEFAULT '',
+    comment_id TEXT NOT NULL DEFAULT '',
+    comment_reason TEXT NOT NULL DEFAULT '',
+    comment_tries INTEGER NOT NULL DEFAULT 0,
+    comment_next_at TEXT,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_publish_results_post ON publish_results(post_id);
+  CREATE INDEX IF NOT EXISTS idx_publish_results_day ON publish_results(connection_id, published_at);
+  CREATE INDEX IF NOT EXISTS idx_publish_results_comment ON publish_results(comment_state) WHERE comment_state IN ('waiting','sending');
+  CREATE TRIGGER IF NOT EXISTS team_required_media_files_guard BEFORE UPDATE OF media_files ON posts
+    WHEN NEW.status = 'ready' AND NEW.media_files IS NOT OLD.media_files
+      AND EXISTS (SELECT 1 FROM workspaces WHERE id IN (OLD.workspace_id, NEW.workspace_id) AND requires_two_reviewers = 1)
+    BEGIN SELECT RAISE(ABORT, 'omni_team_review_locked'); END;
+  CREATE TRIGGER IF NOT EXISTS team_required_media_files_receipt AFTER UPDATE OF media_files ON posts
+    WHEN NEW.status IN ('draft', 'review') AND NEW.media_files IS NOT OLD.media_files
+      AND EXISTS (SELECT 1 FROM workspaces WHERE id = NEW.workspace_id AND requires_two_reviewers = 1)
+    BEGIN
+      DELETE FROM team_review_opinions WHERE post_id = NEW.id AND formal = 1;
+      UPDATE posts SET required_review_version = NULL WHERE id = NEW.id AND required_review_version IS NOT NULL;
+    END;
+  `,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));
@@ -2155,6 +2215,9 @@ const SHARE_BRAND_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('
 const COMMENT_DM_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN comment_dm'));
 const COMMENT_DM_REST_SQL = MIGRATIONS[COMMENT_DM_MIGRATION_INDEX]
   .slice(MIGRATIONS[COMMENT_DM_MIGRATION_INDEX].indexOf('CREATE TABLE'));
+const MEDIA_FILES_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN media_files'));
+const MEDIA_FILES_REST_SQL = MIGRATIONS[MEDIA_FILES_MIGRATION_INDEX]
+  .slice(MIGRATIONS[MEDIA_FILES_MIGRATION_INDEX].indexOf('CREATE TABLE'));
 
 function addMissingColumns(db, tableName, columns) {
   const existingCols = new Set(db.prepare(`PRAGMA table_info(${tableName})`).all().map((col) => col.name));
@@ -2233,6 +2296,9 @@ function migrate(db) {
         db.exec(COMMENT_DM_REST_SQL);
       } else if (i === SHARE_BRAND_MIGRATION_INDEX) {
         addMissingColumns(db, 'share_links', [['brand', 'TEXT']]);
+      } else if (i === MEDIA_FILES_MIGRATION_INDEX) {
+        addMissingColumns(db, 'posts', [['media_files', 'TEXT']]);
+        db.exec(MEDIA_FILES_REST_SQL);
       } else {
         db.exec(MIGRATIONS[i]);
       }

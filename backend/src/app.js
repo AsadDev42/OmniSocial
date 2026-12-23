@@ -1,6 +1,6 @@
 const { saveRepeatDraft, validRepeatEnd } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
-const { readinessIssue, automatedDeliveryIssue } = require("../vendor/post-media");
+const { readinessIssue } = require("../vendor/post-media");
 const { parseTweet } = require('../vendor/x-text.js');
 // OmniSocial REST API (Express)
 // Security: headers, CORS allowlist, rate limit, sakht validation (type coercion nahi),
@@ -51,6 +51,8 @@ const { registerTeamReviewOpinions, supportsOpinion } = require('./team-review-o
 const { rollbackIfActive } = require('./sqlite-transactions');
 const { deliveryRevisionDigest } = require('./publish-delivery-receipts');
 const { cleanCommentDm, stampCommentDm, switchedOffCommentDm, takeOverCommentDm, recordPostRelease, syncPostRule, postRuleChanged } = require('./comment-dm');
+const autoPublish = require('./channels/auto-publish');
+const { registerAutoPublish } = require('./auto-publish-routes');
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 const PLATFORMS = PLATFORM_NAMES;
@@ -92,6 +94,7 @@ function outreachBlocked(db,userId,brand){
 const PERSONAL_POST_TITLE_SCHEMA = 1;
 const PERSONAL_REPEAT_SCHEMA = 1;
 const POST_COMMENT_DM_SCHEMA = 1;
+const POST_MEDIA_FILES_SCHEMA = 1;
 const RESOURCES = {
   posts: {
     table: 'posts',
@@ -116,6 +119,7 @@ const RESOURCES = {
       repeat_every_days: ['int', 30],
       thread_delay_minutes: ['int', 120],
       comment_dm: ['commentDm'],
+      media_files: ['mediaFiles'],
       result_reach: ['int', 1000000000000], result_saves: ['int', 1000000000000],
       result_clicks: ['int', 1000000000000],
     },
@@ -522,6 +526,12 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       out[field] = rule.value;
       continue;
     }
+    if (resourceName === 'posts' && field === 'media_files') {
+      const files = autoPublish.cleanMediaFiles(body[field]);
+      if (files.error) return { error: files.error };
+      out[field] = files.value;
+      continue;
+    }
     if (resourceName === 'posts' && field === 'youtube_title') {
       const title = body[field];
       if (title === null || title === '') { out[field] = null; continue; }
@@ -617,7 +627,7 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
     return { error: 'WhatsApp Business uses messages and templates. Use WhatsApp Automation instead of scheduling a feed post.' };
   }
   if (resourceName === 'posts' && merged.status === 'ready') {
-    const issue = readinessIssue(merged);
+    const issue = autoPublish.hasVideoFile(merged.media_files) ? '' : readinessIssue(merged);
     if (issue) return { error: issue };
   }
   if (resourceName === 'posts' && merged.status === 'ready' && !merged.date) {
@@ -1152,6 +1162,8 @@ function createApp(db, options = {}) {
         [/^\/api\/posts\/[^/]+\/carousel-references\/[^/]+\/original$/, ['GET']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)\/[^/]+$/, ['PUT', 'DELETE']],
         [/^\/api\/queue$/, ['GET']],
+        [/^\/api\/auto-publish$/, ['GET']],
+        [/^\/api\/auto-publish\/check$/, ['POST']],
         [/^\/api\/queue\/[^/]+\/retry$/, ['POST']],
         [/^\/api\/queue\/[1-9]\d{0,14}\/resolve-hold$/, ['POST']],
         [/^\/api\/sync$/, ['GET', 'POST']],
@@ -1508,7 +1520,7 @@ function createApp(db, options = {}) {
       const s = getSchedulerState();
       const scheduler = { mode: options.schedulerMode ?? 'not_managed_here', running: s.running, started_at: s.started_at,
         last_run_at: s.last_run_at, last_results: s.last_results, has_error: Boolean(s.last_error) };
-      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, post_repeat_schema: PERSONAL_REPEAT_SCHEMA, post_comment_dm_schema: POST_COMMENT_DM_SCHEMA, post_silent_schema: 1, scheduler });
+      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, post_repeat_schema: PERSONAL_REPEAT_SCHEMA, post_comment_dm_schema: POST_COMMENT_DM_SCHEMA, post_silent_schema: 1, post_media_files_schema: POST_MEDIA_FILES_SCHEMA, scheduler });
     } catch {
       res.status(503).json({ ok: false, service: 'omnisocial-backend', db: false });
     }
@@ -2981,7 +2993,7 @@ function createApp(db, options = {}) {
             }
             const postedFields = ['platform', 'account', 'text', 'comment', 'media',
               'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
-              'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm',
+              'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm', 'media_files',
               'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks'];
             if (postedFields.some((f) => data[f] !== undefined && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
               return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
@@ -3026,7 +3038,7 @@ function createApp(db, options = {}) {
             || (existing.approved_by && existing.approved_by !== req.userId))) { // Cycle 19 (506): nayi team ki approval alag hai
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
           'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
-          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm',
+          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm', 'media_files',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         if (contentFields.some((f) => data[f] !== undefined
             && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
@@ -3064,7 +3076,7 @@ function createApp(db, options = {}) {
           && existing.status === 'ready') {
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
           'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
-          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm',
+          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm', 'media_files',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         const changed = contentFields.some((f) => data[f] !== undefined
           && String(data[f] ?? '') !== String(existing[f] ?? ''));
@@ -3099,7 +3111,7 @@ function createApp(db, options = {}) {
           const wsId = data.workspace_id !== undefined ? data.workspace_id : existing.workspace_id;
           const approverRole = wsId ? memberRole(db, wsId, req.userId) : null;
           if (wsId && ['admin', 'owner'].includes(approverRole) && data.status === 'ready' && (existing.status !== 'ready' || !existing.approved_by ||
-              cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','platform_meta','thread_items','alt_texts','post_type','workspace_id','signature_id','customer_id','repeat_every_days','thread_delay_minutes','comment_dm']
+              cols.some(key => key !== 'status' && ['platform','account','text','comment','media','date','time','timezone','variants','platform_meta','thread_items','alt_texts','post_type','workspace_id','signature_id','customer_id','repeat_every_days','thread_delay_minutes','comment_dm','media_files']
                 .includes(key) && String(data[key] ?? '') !== String(existing[key] ?? '')))) { // Cycle 14 (375): changed content may be approved again.
             db.prepare('UPDATE posts SET approved_by = ? WHERE id = ?').run(req.userId, existing.id);
             audit(db, wsId, req.userId, 'post.approved', `post ${existing.id}`);
@@ -3550,6 +3562,10 @@ function createApp(db, options = {}) {
     if (!receipt) return 'missing';
     return post?.status === 'ready' && receipt.revision_sha256 === deliveryRevisionDigest(post) ? 'matched' : 'changed';
   }
+  // The rules of the platform's own login differ from those of accounts connected with a key.
+  const deliveryIssue = (post) => autoPublish.deliveryIssue(db, post, options.env || process.env, { key: encKey });
+  const autoState = () => ({ env: options.env || process.env, key: encKey, mediaStorage: app.locals.mediaStorage, schedulerMode: options.schedulerMode });
+  registerAutoPublish(app, db, { requireAuth, state: autoState, normPlatform });
   app.get('/api/queue', requireAuth, (req, res) => {
     if (unknownQuery(req, ['limit', 'offset', 'post_id'])) return res.status(400).json({ error: 'Unknown publishing-status filter.' });
     const postId = req.query.post_id === undefined ? null : strictId(req.query.post_id);
@@ -3568,8 +3584,12 @@ function createApp(db, options = {}) {
       WHERE ${where} AND q.state IN ('queued','failed') AND q.detail LIKE ? GROUP BY q.post_id`)
       .all(...args, VERIFY_DELIVERY_PREFIX + '%');
     const holdCounts = new Map(activeHolds.map(r=>[r.post_id,r.count]));
-    const delivery_holds = [...holdCounts.keys()];
-    const held = new Set(delivery_holds);
+    const held = new Set(holdCounts.keys());
+    // The platform has these posts and is still working on them. That is not an unclear delivery.
+    const working = new Map(db.prepare(`SELECT a.queue_id, a.post_id, a.code, a.reason, a.help FROM auto_publish_runs a JOIN posts p ON p.id = a.post_id
+      WHERE ${where} AND a.stage = 'confirming'`).all(...args).map((r) => [r.queue_id, r]));
+    const working_posts = new Set([...working.values()].map((r) => r.post_id));
+    const delivery_holds = [...holdCounts.keys()].filter((id) => !working_posts.has(id));
     // Include Ready posts even when the worker has never attempted them.
     // Return only authorized records, not provider references or credentials.
     const channelHold = publishingHoldLookup(db);
@@ -3585,6 +3605,10 @@ function createApp(db, options = {}) {
       const { user_id, id, ...slot } = post;
       channel_holds.push({ post_id: id, reason, ...slot });
     }
+    const readResult = db.prepare('SELECT * FROM publish_results WHERE queue_id = ?');
+    // Posts between two tries have no row in the list: a slow video, a limit, or a platform that was down.
+    const waiting = db.prepare(`SELECT a.post_id, p.platform, p.account, p.workspace_id, a.stage, a.code, a.reason, a.help, a.tries, a.next_try_at
+      FROM auto_publish_runs a JOIN posts p ON p.id = a.post_id WHERE ${where} AND p.status = 'ready' AND a.stage IN ('waiting','retry') ORDER BY a.updated_at DESC LIMIT 200`).all(...args);
     const rows = db.prepare(
       `SELECT q.*, (q.state = 'failed' OR q.created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')) AS hold_settled,
          p.platform, p.account, p.workspace_id, p.status AS post_status, p.date, p.time, p.timezone,
@@ -3592,7 +3616,8 @@ function createApp(db, options = {}) {
        WHERE ${where} ORDER BY q.id DESC LIMIT ? OFFSET ?`
     ).all(...args, limit, offset)
       .map((r) => {
-        const verification_required = ['queued','failed'].includes(r.state) && needsDeliveryVerification(r.detail);
+        const busy = r.state === 'queued' && working.get(r.id);
+        const verification_required = !busy && ['queued','failed'].includes(r.state) && needsDeliveryVerification(r.detail);
         const canManageQueue = !r.workspace_id || ['owner','admin'].includes(memberRole(db, r.workspace_id, req.userId));
         const can_resolve_hold = verification_required && Boolean(r.hold_settled) && canManageQueue && holdCounts.get(r.post_id)===1;
         // Only the exact review may advertise confirmation. Never expose the archived fingerprint.
@@ -3602,16 +3627,18 @@ function createApp(db, options = {}) {
         const operator_retry_required = r.state==='failed' && needsOperatorRetry(r.detail);
         let can_retry = false;
         if (r.state === 'failed' && r.post_status === 'ready' && !held.has(r.post_id) && !operatorRetryAuthorized(r.detail)
-            && !automatedDeliveryIssue(r)
+            && !deliveryIssue({ ...r, id: r.post_id })
             && canManageQueue) {
           const attempt = retryAttempts(db, { ...r, id:r.post_id });
           can_retry = attempt.latest?.id === r.id && !attempt.queued && !attempt.alreadyPublished;
         }
         const eff = effectiveText(r);
+        const detail = busy ? busy.reason : queueDetailInEnglish(r.detail), result = readResult.get(r.id);
+        const words = busy ? { code: busy.code, reason: busy.reason, help: busy.help } : autoPublish.rowWords({ ...r, held: verification_required }, result, detail);
         const { variants, date, time, timezone, post_type, media, hold_settled, ...rest } = r;
-        return { ...rest, detail: queueDetailInEnglish(r.detail), verification_required, can_resolve_hold, ...(postId ? { can_confirm_published } : {}), can_retry, operator_retry_required, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
+        return { ...rest, detail, ...words, ...autoPublish.publicResult(r, result), verification_required, can_resolve_hold, ...(postId ? { can_confirm_published } : {}), can_retry, operator_retry_required, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
       });
-    res.json({ queue: rows, total, limit, offset, delivery_holds, channel_holds, hold_resolution_schema:1 });
+    res.json({ queue: rows, total, limit, offset, delivery_holds, channel_holds, waiting, hold_resolution_schema:1 });
   });
 
   // Cycle 4 (179): fail hui post ko dobara line mein lagana. Failed record
@@ -3631,7 +3658,7 @@ function createApp(db, options = {}) {
       return res.status(404).json({ error: 'Post not found' });
     }
     if (post.status !== 'ready') return res.status(400).json({ error: 'Only Ready posts can be queued for another publishing attempt.' });
-    const mediaIssue = automatedDeliveryIssue(post);
+    const mediaIssue = deliveryIssue(post);
     if (mediaIssue) return res.status(400).json({ error: mediaIssue });
     let queued, latest, alreadyPublished, info;
     db.exec('BEGIN IMMEDIATE');
@@ -3645,7 +3672,7 @@ function createApp(db, options = {}) {
         rollbackIfActive(db);
         return res.status(freshPost.workspace_id ? 403 : 404).json({error:'You cannot retry this post.'});
       }
-      const freshMediaIssue = automatedDeliveryIssue(freshPost);
+      const freshMediaIssue = deliveryIssue(freshPost);
       if (freshMediaIssue) {
         rollbackIfActive(db);
         return res.status(400).json({error:freshMediaIssue});
@@ -3835,7 +3862,7 @@ function createApp(db, options = {}) {
         if (freshPost.workspace_id) {
           audit(db, freshPost.workspace_id, req.userId, 'queue.hold_resolved_not_published', `post ${freshPost.id}`, sliceGraphemes(detail, 240));
         }
-        if (finalPostStatus === 'ready' && !automatedDeliveryIssue(freshPost) && !publishingHoldLookup(db)(freshPost)) {
+        if (finalPostStatus === 'ready' && !deliveryIssue(freshPost) && !publishingHoldLookup(db)(freshPost)) {
           const attempt = retryAttempts(db, freshPost);
           canRetry = !attempt.queued && !attempt.alreadyPublished && attempt.latest?.state === 'failed';
         }
@@ -3942,7 +3969,7 @@ function createApp(db, options = {}) {
       });
       const ver = syncVersion(req.userId);
       db.exec('COMMIT');
-      res.end(`,"sync_version":${ver},"post_title_schema":${PERSONAL_POST_TITLE_SCHEMA},"post_repeat_schema":${PERSONAL_REPEAT_SCHEMA},"post_comment_dm_schema":${POST_COMMENT_DM_SCHEMA}}`);
+      res.end(`,"sync_version":${ver},"post_title_schema":${PERSONAL_POST_TITLE_SCHEMA},"post_repeat_schema":${PERSONAL_REPEAT_SCHEMA},"post_comment_dm_schema":${POST_COMMENT_DM_SCHEMA},"post_media_files_schema":${POST_MEDIA_FILES_SCHEMA}}`);
     } catch (e) {
       rollbackIfActive(db);
       throw e;
@@ -4267,7 +4294,7 @@ function createApp(db, options = {}) {
             // Nullable analytics metrics (reach, engagement, posts_count) stay NULL when unrecorded.
             for (const [field, rule] of Object.entries(resource.fields)) {
               if (data[field] !== undefined) continue;
-              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','team_video_asset_id','platform_meta','creation_method','thread_items','alt_texts','post_group_id','comment_dm','release_id'].includes(field)) continue;
+              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','team_video_asset_id','platform_meta','creation_method','thread_items','alt_texts','post_group_id','comment_dm','media_files','release_id'].includes(field)) continue;
               data[field] = resourceName === 'analytics' && ['reach', 'engagement', 'posts_count'].includes(field) ? null
                 : field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
@@ -4360,7 +4387,7 @@ function createApp(db, options = {}) {
       FROM post_carousel_references WHERE post_id = ?`).get(row.id) : null;
     return crypto.createHash('sha256').update(JSON.stringify([
       ...(reviewPolicy(db,row.workspace_id)
-        ? ['required-approval-v1', Object.entries(row).filter(([key,value])=>key!=='required_review_version'&&!(key==='comment_dm'&&value===null)).sort(([a],[b])=>a.localeCompare(b))]
+        ? ['required-approval-v1', Object.entries(row).filter(([key,value])=>key!=='required_review_version'&&!(['comment_dm','media_files'].includes(key)&&value===null)).sort(([a],[b])=>a.localeCompare(b))]
         : []),
       'team-review-v1', row.id, row.status, row.updated_at, row.history,
       row.youtube_title || '', reviewBinding({ ...row, ...carousel }),
@@ -5509,6 +5536,7 @@ function createApp(db, options = {}) {
     wsFactory: options.wsFactory,
     transport: options.transport,
     allowDirectToken: options.allowDirectToken,
+    autoState: (row) => autoPublish.accountState(db, row, autoState()),
   });
 
   // =========================================================================
@@ -6056,6 +6084,7 @@ function createApp(db, options = {}) {
     now: options.now,
     env: envSnapshot,
   });
+  app.locals.mediaStorage = mediaStorage; // the scheduler reads the files of a post from the same place
   const llmRouter = options.llmRouter || createLlmRouter({
     env: envSnapshot,
     fetchImpl: options.fetchImpl,

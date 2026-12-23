@@ -5,6 +5,8 @@ const { createHash } = require('node:crypto');
 // Comment to DM starts after the post is live. It is never part of what is sent,
 // so editing it must not make a finished delivery look unverified.
 const NOT_SENT = 'comment_dm';
+// A post without files of the media library reads the same as before that field existed.
+const says = (post, key) => key !== NOT_SENT && !(key === 'media_files' && post[key] === null);
 
 // Hash a canonical SQLite post row, not a client version, mutable queue
 // detail, or an inference from wall-clock ordering. Including all persisted
@@ -12,7 +14,7 @@ const NOT_SENT = 'comment_dm';
 function deliveryRevisionDigest(post) {
   return createHash('sha256')
     .update('omnisocial-post-revision-v1\0')
-    .update(JSON.stringify(Object.keys(post).filter(key => key !== NOT_SENT).sort().map(key => [key, post[key]])))
+    .update(JSON.stringify(Object.keys(post).filter(key => says(post, key)).sort().map(key => [key, post[key]])))
     .digest('hex');
 }
 
@@ -30,4 +32,11 @@ function sameDeliveryRevision(submitted, current) {
   return expected.length === actual.length && expected.every(key => Object.hasOwn(current, key) && submitted[key] === current[key]);
 }
 
-module.exports = { deliveryRevisionDigest, sameDeliveryRevision };
+// The same rule as one value: two rows with the same value would send the same post.
+function contentRevision(post) {
+  return createHash('sha256').update('omnisocial-post-content-v1\0')
+    .update(JSON.stringify(Object.keys(post).filter(key => !NON_DELIVERY_KEYS.has(key)).sort().map(key => [key, post[key]])))
+    .digest('hex');
+}
+
+module.exports = { deliveryRevisionDigest, sameDeliveryRevision, contentRevision };

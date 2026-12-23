@@ -398,6 +398,7 @@ function duePosts(db, env = process.env, now = new Date(), opts = {}) {
        WHERE (state = 'queued'
               AND NOT (created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')))
           OR (state = 'published' AND COALESCE(processed_at, created_at) >= posts.updated_at)
+          OR (state = 'queued' AND detail LIKE '${VERIFY_DELIVERY_PREFIX}%')
           OR (state = 'failed' AND (detail LIKE '${VERIFY_DELIVERY_PREFIX}%' OR ${OPERATOR_RETRY_REQUIRED_SQL}))
      )
      AND id NOT IN (
@@ -425,6 +426,7 @@ function duePosts(db, env = process.env, now = new Date(), opts = {}) {
     if (postClock.problem(post.date, post.time, post.timezone || TIME_ZONE)) continue;
     if (postDueKarachi(post) > karachiNowString(now)) continue; // Cycle 15 (399)
     if (channelHold(post) || !validDispatchApproval(db, post)) continue; // do not consume the available worker slots
+    if (autoPublish.notYet(db, post, now)) continue; // a login account that waits for its next try
     const cp = db.prepare(
       `SELECT detail, created_at FROM publish_queue
        WHERE post_id = ? AND state = 'copy_paste' ORDER BY id DESC LIMIT 1`).get(post.id);
@@ -458,7 +460,8 @@ function recoverStuckQueued(db) {
          detail = CASE WHEN detail LIKE '${VERIFY_DELIVERY_PREFIX}%' THEN detail
            ELSE 'stuck-queued-recovered: ${STUCK_QUEUED_MINUTES} minutes stuck in queued, will retry' END,
          processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
-     WHERE state = 'queued' AND created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')`
+     WHERE state = 'queued' AND created_at <= datetime('now', '-${STUCK_QUEUED_MINUTES} minutes')
+       AND id NOT IN (SELECT queue_id FROM auto_publish_runs WHERE stage = 'confirming' AND queue_id IS NOT NULL)` // the platform has it and is still working
   ).run().changes;
 }
 
@@ -1161,8 +1164,16 @@ async function publishDirectConnectionPost(post, connection, env = process.env, 
 // post ka workspace (ya owner ke workspace) mein usi platform/account ki
 // connection connected honi chahiye, warna publish nahi hota.
 const { validDispatchApproval, REVIEW_REQUIRED } = require('./team-review-policy');
+const autoPublish = require('./channels/auto-publish');
+// An account connected by the platform's own login comes first. Without one that works, the other ways are asked as before.
 function publishGuard(db, post, env, opts = {}) {
-  if (!validDispatchApproval(db,post)) return {ok:false,detail:REVIEW_REQUIRED};
+  if (!validDispatchApproval(db,post)) return {ok:false,code:'approval',detail:REVIEW_REQUIRED};
+  const login = autoPublish.resolveLoginConnection(db, post, env, opts);
+  if (login && (login.ok || login.hold)) return login;
+  const other = keyGuard(db, post, env, opts);
+  return other.ok || !login ? other : login;
+}
+function keyGuard(db, post, env, opts = {}) {
   if (post.youtube_title || (post.id && db.prepare('SELECT youtube_title FROM posts WHERE id=?').get(post.id)?.youtube_title))
     return { ok: false, detail: MANUAL_YOUTUBE_TITLE };
   const direct = resolveDirectConnection(db, post, env, opts);
@@ -1235,12 +1246,119 @@ function publishGuard(db, post, env, opts = {}) {
   return { ok: true, connection: candidates[0] };
 }
 
+/* A post is live: write it down once, for the round that sent it and for a later round that only got the answer.
+   sameRevision: the caller knows that the live post is the saved one. onlyHeld: leave it alone when a person settled it first. */
+function recordPublished(db, post, queueId, outcome, { connection, env, now, opts = {}, sameRevision, onlyHeld = false }) {
+  let moved = { changes: 0 };
+  let successDetail = outcome.detail;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    // Cycle 10 (277): successful delivery is a historical fact about
+    // the submitted revision, not about the current mutable post.
+    const current = db.prepare('SELECT * FROM posts WHERE id = ?').get(post.id);
+    const receipt = db.prepare('SELECT revision_sha256 FROM publish_delivery_receipts WHERE queue_id = ?').get(queueId);
+    const receiptMatches = sameRevision ?? receipt?.revision_sha256 === deliveryRevisionDigest(post);
+    const matches = current?.status === 'ready' && receiptMatches && sameDeliveryRevision(post, current);
+    if (!matches) successDetail += receiptMatches
+      ? ' An earlier revision was published. The current version was not marked Posted; no repeat draft or follow-up was created.'
+      : ' The submitted revision could not be verified. The current version was not marked Posted; no repeat draft or follow-up was created.';
+    const written = db.prepare(`UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?
+      ${onlyHeld ? `AND state IN ('queued','failed') AND detail LIKE '${VERIFY_DELIVERY_PREFIX}%'` : ''}`)
+      .run(outcome.state, successDetail, queueId);
+    if (onlyHeld && !written.changes) { db.exec('ROLLBACK'); return { moved: 0, lost: true }; }
+    if (matches) {
+      moved = db.prepare(`UPDATE posts SET status = 'posted', updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+        WHERE id = ? AND status = 'ready'`).run(post.id);
+    }
+    if (!moved.changes) {
+      try { db.prepare("UPDATE posts SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now', '+1 second') WHERE id = ? AND status = 'ready'").run(post.id); } catch { /* purani DB */ }
+    } else if (!post.workspace_id) {
+      try { db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(post.user_id); } catch { /* purani DB */ }
+    }
+    db.exec('COMMIT');
+  } catch (txErr) {
+    rollbackIfActive(db);
+    throw txErr;
+  }
+  try {
+    if (connection && connection.provider) autoPublish.saveResult(db, queueId, post, outcome, connection, now);
+  } catch (saveErr) { console.error('Published, but its link could not be saved:', saveErr.message); }
+  try {
+    require('./comment-dm').recordPostRelease(db, post.id, {
+      platform: post.platform, account: post.account, connectionId: connection ? connection.id : null,
+      providerPostId: outcome.provider_post_id, brokerPostId: outcome.broker_post_id, now,
+    });
+  } catch (dmErr) {
+    console.error('Published, but the Comment to DM rule could not be saved:', dmErr.message);
+  }
+  if (!moved.changes) return { moved: 0, detail: successDetail };
+  // Generate a draft, never schedule a new send. Scope and dedup are
+  // identical to the explicit repeat action.
+  if ([7,14,30].includes(post.recycle)) {
+    try { saveRepeatDraft(db, post, { today:zonedToday(post.timezone, now), days:post.recycle }); }
+    catch (error) { console.error('Published, but repeat draft could not be saved:',error.message); }
+  }
+  // Phase 1 ADR-001: enqueue delayed thread follow-ups and recurring requeue jobs via JobStore
+  try {
+    enqueuePostPublishWorkflowJobs(db, post, outcome, now);
+  } catch (wfErr) {
+    console.error('Published, but workflow follow-up job could not be enqueued:', wfErr.message);
+  }
+  // Phase 2: enqueue post.published outbound webhook & record immutable evidence ledger receipt
+  if (post.workspace_id) {
+    try {
+      const { enqueueWebhookEvent } = require('./webhooks-dispatcher');
+      enqueueWebhookEvent(db, {
+        workspaceId: post.workspace_id,
+        eventType: 'post.published',
+        idempotencySuffix: `post:${post.id}:${queueId}`,
+        now,
+        payload: {
+          post_id: post.id,
+          platform: post.platform,
+          account: post.account || '',
+          provider_post_id: outcome.provider_post_id || null,
+          provider_post_url: outcome.provider_post_url || null,
+          creation_method: post.creation_method || 'ui',
+        },
+      });
+    } catch { /* non-fatal on pre-v33 DB */ }
+    try {
+      if (hasEvidenceLedgerTable(db)) {
+        const { createEvidenceLedger } = require('./evidence-ledger');
+        const { sha256Hex } = require('./crypto-signer');
+        const ledger = createEvidenceLedger(db, null, { encryptionKey: resolveTokenKey(env, opts), jwtSecret: env && env.JWT_SECRET });
+        ledger.appendRecord({
+          chainScope: `ws:${post.workspace_id}`,
+          traceId: `sched_${post.id}_${queueId}`,
+          agentId: `scheduler:${post.creation_method || 'ui'}`,
+          actionType: 'scheduler.publish.outcome',
+          intent: { post_id: post.id, platform: post.platform, account: post.account || '' },
+          authorizationProofHash: sha256Hex(`sched:${post.workspace_id}:${post.id}:${queueId}`),
+          decision: 'SUCCEEDED',
+          outcome: {
+            provider_post_id: outcome.provider_post_id || null,
+            provider_post_url: outcome.provider_post_url || null,
+          },
+        });
+      }
+    } catch { /* non-fatal on pre-v33 or custom signer DB */ }
+  }
+  return { moved: 1, detail: successDetail };
+}
+
 async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
   recoverStuckQueued(db);
+  const results = [];
+  try {
+    // First ask about posts that were handed over without an answer, so they are finished and not sent again.
+    results.push(...await autoPublish.settleSent(db, { ...opts, env, now },
+      (d, post, queueId, outcome, how) => recordPublished(d, post, queueId, outcome, { ...how, env, now, opts })));
+    await autoPublish.sendComments(db, { ...opts, env, now });
+  } catch (e) { console.error('Could not finish sent posts:', e.message); }
   const posts = duePosts(db, env, now, opts);
   const channelHold = publishingHoldLookup(db);
   const readPost = db.prepare('SELECT * FROM posts WHERE id = ?');
-  const results = [];
   for (const post of posts) {
     // Per-post try/catch: aik post ka masla baqi posts ko nahi rokta
     let queueId = null;
@@ -1285,6 +1403,11 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
         throw e;
       }
       queueId = Number(info.lastInsertRowid);
+      // Another worker may have given this post back a moment ago, to wait for its next try.
+      if (autoPublish.notYet(db, post, now)) {
+        db.prepare("DELETE FROM publish_queue WHERE id=? AND state='queued' AND COALESCE(detail,'')=''").run(queueId);
+        continue;
+      }
       // Issue 54: bohat purani ready post (7 din se zyada) key lagtay hi khud
       // publish nahi hogi; copy-paste mein rahegi taake banda pehle dekh le.
       const staleDays = Math.floor((new Date(karachiToday(now) + 'T00:00:00Z')
@@ -1313,7 +1436,9 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
         }
         return current;
       };
-      const mediaIssue = automatedDeliveryIssue(post);
+      // A login account checks its own rules. The other ways take one public link, so files of our library are given as one.
+      const sending = guard.ok && guard.mode !== 'login' ? autoPublish.withMedia(db, post, { ...opts, env, now }) : { post };
+      const mediaIssue = guard.mode === 'login' ? '' : automatedDeliveryIssue(sending.post);
       const onDeliveryAttempt = (detail) => {
         // Serialize pause with the last reversible point. A dispatch
         // already handed off cannot be recalled or assumed cancelled.
@@ -1330,115 +1455,42 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
         } catch (e) { rollbackIfActive(db); throw e; }
       };
       const outcome = guard.hold ? { state: 'skipped', detail: guard.detail }
+        : sending.problem ? { state: 'copy_paste', detail: `${sending.problem.reason} ${sending.problem.help}` }
         : mediaIssue ? { state: "failed", detail: mediaIssue + " No post was sent." }
         : guard.ok
-        ? (guard.mode === 'direct'
-            ? await publishDirectConnectionPost(post, guard.connection, env, { ...opts, now, beforeProviderStep, onDeliveryAttempt })
-            : await publishPost(post, env, { connection: guard.connection, now, beforeProviderStep, onDeliveryAttempt }))
-        : { state: 'copy_paste', detail: guard.detail };
+        ? (guard.mode === 'login'
+            ? await autoPublish.publishLogin(db, post, guard.connection, { ...opts, env, now, queueId, beforeProviderStep, onDeliveryAttempt })
+            : guard.mode === 'direct'
+            ? await publishDirectConnectionPost(sending.post, guard.connection, env, { ...opts, now, beforeProviderStep, onDeliveryAttempt })
+            : await publishPost(sending.post, env, { connection: guard.connection, now, beforeProviderStep, onDeliveryAttempt }))
+        : { state: 'copy_paste', detail: guard.detail, code: guard.code, reason: guard.reason, help: guard.help };
+      if (outcome.state === 'waiting') {
+        // Give the claim back until the next try. A marked claim goes only when the platform clearly refused the post.
+        db.prepare(`DELETE FROM publish_queue WHERE id=? AND state='queued' AND (COALESCE(detail,'')=''${outcome.refused ? ` OR detail LIKE '${VERIFY_DELIVERY_PREFIX}%'` : ''})`).run(queueId);
+        results.push({ postId: post.id, ...outcome });
+        continue;
+      }
+      if (outcome.state === 'sent') { // accepted, the platform is still working. settleSent asks how it ended.
+        results.push({ postId: post.id, ...outcome });
+        continue;
+      }
       if (outcome.state === 'skipped') {
         // Release only this unsubmitted claim; never remove a delivery marker.
         db.prepare("DELETE FROM publish_queue WHERE id=? AND state='queued' AND COALESCE(detail,'')=''").run(queueId);
         results.push({ postId: post.id, ...outcome });
         continue;
       }
-      let moved = { changes: 0 };
       if (outcome.state === 'published') {
-        let successDetail = outcome.detail;
-        db.exec('BEGIN IMMEDIATE');
-        try {
-          // Cycle 10 (277): successful delivery is a historical fact about
-          // the submitted revision, not about the current mutable post.
-          const current = readPost.get(post.id);
-          const receipt = db.prepare('SELECT revision_sha256 FROM publish_delivery_receipts WHERE queue_id = ?').get(queueId);
-          const receiptMatches = receipt?.revision_sha256 === deliveryRevisionDigest(post);
-          const matches = current?.status === 'ready' && receiptMatches && sameDeliveryRevision(post, current);
-          if (!matches) successDetail += receiptMatches
-            ? ' An earlier revision was published. The current version was not marked Posted; no repeat draft or follow-up was created.'
-            : ' The submitted revision could not be verified. The current version was not marked Posted; no repeat draft or follow-up was created.';
-          db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
-            .run(outcome.state, successDetail, queueId);
-          if (matches) {
-            moved = db.prepare(`UPDATE posts SET status = 'posted', updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
-              WHERE id = ? AND status = 'ready'`).run(post.id);
-          }
-          if (!moved.changes) {
-            try { db.prepare("UPDATE posts SET updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now', '+1 second') WHERE id = ? AND status = 'ready'").run(post.id); } catch { /* purani DB */ }
-          } else if (!post.workspace_id) {
-            try { db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(post.user_id); } catch { /* purani DB */ }
-          }
-          db.exec('COMMIT');
-        } catch (txErr) {
-          rollbackIfActive(db);
-          throw txErr;
-        }
-        try {
-          require('./comment-dm').recordPostRelease(db, post.id, {
-            platform: post.platform, account: post.account, connectionId: guard.connection.id,
-            providerPostId: outcome.provider_post_id, brokerPostId: outcome.broker_post_id, now,
-          });
-        } catch (dmErr) {
-          console.error('Published, but the Comment to DM rule could not be saved:', dmErr.message);
-        }
-        if (!moved.changes) {
-          results.push({ postId: post.id, state: 'published', detail: successDetail });
+        const kept = recordPublished(db, post, queueId, outcome, { connection: guard.connection, env, now, opts });
+        if (guard.mode === 'login') await autoPublish.sendComments(db, { ...opts, env, now }, queueId);
+        if (!kept.moved) {
+          results.push({ postId: post.id, state: 'published', detail: kept.detail });
           continue;
-        }
-        // Generate a draft, never schedule a new send. Scope and dedup are
-        // identical to the explicit repeat action.
-        if ([7,14,30].includes(post.recycle)) {
-          try { saveRepeatDraft(db, post, { today:zonedToday(post.timezone, now), days:post.recycle }); }
-          catch (error) { console.error('Published, but repeat draft could not be saved:',error.message); }
-        }
-        // Phase 1 ADR-001: enqueue delayed thread follow-ups and recurring requeue jobs via JobStore
-        try {
-          enqueuePostPublishWorkflowJobs(db, post, outcome, now);
-        } catch (wfErr) {
-          console.error('Published, but workflow follow-up job could not be enqueued:', wfErr.message);
-        }
-        // Phase 2: enqueue post.published outbound webhook & record immutable evidence ledger receipt
-        if (post.workspace_id) {
-          try {
-            const { enqueueWebhookEvent } = require('./webhooks-dispatcher');
-            enqueueWebhookEvent(db, {
-              workspaceId: post.workspace_id,
-              eventType: 'post.published',
-              idempotencySuffix: `post:${post.id}:${queueId}`,
-              now,
-              payload: {
-                post_id: post.id,
-                platform: post.platform,
-                account: post.account || '',
-                provider_post_id: outcome.provider_post_id || null,
-                provider_post_url: outcome.provider_post_url || null,
-                creation_method: post.creation_method || 'ui',
-              },
-            });
-          } catch { /* non-fatal on pre-v33 DB */ }
-          try {
-            if (hasEvidenceLedgerTable(db)) {
-              const { createEvidenceLedger } = require('./evidence-ledger');
-              const { sha256Hex } = require('./crypto-signer');
-              const ledger = createEvidenceLedger(db, null, { encryptionKey: resolveTokenKey(env, opts), jwtSecret: env && env.JWT_SECRET });
-              ledger.appendRecord({
-                chainScope: `ws:${post.workspace_id}`,
-                traceId: `sched_${post.id}_${queueId}`,
-                agentId: `scheduler:${post.creation_method || 'ui'}`,
-                actionType: 'scheduler.publish.outcome',
-                intent: { post_id: post.id, platform: post.platform, account: post.account || '' },
-                authorizationProofHash: sha256Hex(`sched:${post.workspace_id}:${post.id}:${queueId}`),
-                decision: 'SUCCEEDED',
-                outcome: {
-                  provider_post_id: outcome.provider_post_id || null,
-                  provider_post_url: outcome.provider_post_url || null,
-                },
-              });
-            }
-          } catch { /* non-fatal on pre-v33 or custom signer DB */ }
         }
       } else {
         db.prepare("UPDATE publish_queue SET state = ?, detail = ?, processed_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
           .run(outcome.state, outcome.detail, queueId);
+        if (outcome.code) autoPublish.saveResult(db, queueId, post, outcome, guard.connection || null, now);
         if (outcome.state === 'failed' && post.workspace_id) {
           try {
             const { enqueueWebhookEvent } = require('./webhooks-dispatcher');
@@ -1942,8 +1994,8 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
                user_id, platform, account, text, comment, media, date, time, status,
                recycle, recycle_until, workspace_id, author_id, sort_order, history, variants,
                post_type, timezone, platform_meta, creation_method, thread_items, alt_texts,
-               post_group_id, signature_id, customer_id, repeat_every_days, thread_delay_minutes, comment_dm
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+               post_group_id, signature_id, customer_id, repeat_every_days, thread_delay_minutes, comment_dm, media_files
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(
             source.user_id, source.platform, source.account || '', source.text,
             source.comment || '', source.media || '', nextSlot.date, nextSlot.time || '09:00',
@@ -1952,7 +2004,7 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
             source.post_type || 'post', nextSlot.timezone || tz, source.platform_meta || '{}',
             'automation', source.thread_items || '[]', source.alt_texts || '[]',
             source.post_group_id ?? null, source.signature_id ?? null, source.customer_id ?? null,
-            repeatDays, source.thread_delay_minutes || 0, source.comment_dm || null
+            repeatDays, source.thread_delay_minutes || 0, source.comment_dm || null, source.media_files || null
           );
           clonedId = Number(ins.lastInsertRowid);
           if (!ws) db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(source.user_id);
@@ -2082,6 +2134,7 @@ function startScheduler(db, intervalMs = 60 * 1000, tokenOpts = null) {
           skipped: results.filter((r) => r.state === 'skipped').length, // Cycle 26 (689): skip hui post ginati mein bhi aye
         };
         if (results.length) console.log(`[scheduler] ${schedulerState.last_run_at} published=${schedulerState.last_results.published} copy_paste=${schedulerState.last_results.copy_paste} failed=${schedulerState.last_results.failed}`);
+        if (tokenOpts && !stopped) await autoPublish.renewLongLogins(db, tokenOpts);
         // Social tokens expiry se pehle refresh, fail ho to sirf wohi account reconnect mangay ga
         if (tokenOpts && !stopped) await require('./connect-team').refreshDueConnections(db, tokenOpts);
         readAdAccounts();

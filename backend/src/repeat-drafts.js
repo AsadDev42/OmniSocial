@@ -70,12 +70,12 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate, expect
       if (stats.n >= 5000) result = { reason:'full' };
       else {
         const inserted = db.prepare(`INSERT INTO posts (user_id,platform,account,text,comment,media,date,time,status,recycle,
-          workspace_id,author_id,sort_order,history,variants,post_type,timezone,youtube_title,recycle_until,comment_dm)
-          VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?,?,?,?,?,?,?,?)`).run(
+          workspace_id,author_id,sort_order,history,variants,post_type,timezone,youtube_title,recycle_until,comment_dm,media_files)
+          VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?,?,?,?,?,?,?,?,?)`).run(
           current.user_id,current.platform,current.account||'',current.text,current.comment||'',current.media||'',
           date,current.time||'',current.recycle||0,freshWorkspace,author||current.author_id||current.user_id,
           Math.min(100000000,stats.last+1),JSON.stringify([{at:today,what:'Repeat draft created'}]),
-          current.variants||'{}',current.post_type||'post',current.timezone||'Asia/Karachi',current.youtube_title??null,cutoff,current.comment_dm||null);
+          current.variants||'{}',current.post_type||'post',current.timezone||'Asia/Karachi',current.youtube_title??null,cutoff,current.comment_dm||null,current.media_files||null);
         if (!freshWorkspace) db.prepare('UPDATE users SET sync_version = sync_version+1 WHERE id = ?').run(current.user_id);
         result = { post:db.prepare('SELECT * FROM posts WHERE id = ?').get(inserted.lastInsertRowid), created:true };
       }

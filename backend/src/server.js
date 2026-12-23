@@ -30,7 +30,7 @@ const tokenKey = loadKey(null, process.env.JWT_SECRET);
 // raha ho, port busy ho to publish round pehle nahi chal jata
 let schedulerTimer = null;
 const server = app.listen(port, host, () => {
-  if (schedulerMode === 'active') schedulerTimer = startScheduler(db, 60 * 1000, { key: tokenKey });
+  if (schedulerMode === 'active') schedulerTimer = startScheduler(db, 60 * 1000, { key: tokenKey, mediaStorage: app.locals.mediaStorage });
   console.log(`OmniSocial backend is running: http://${host}:${port}`);
 });
 // Cycle 11 (313): port pehle se istemal mein ho to lamba stack nahi,
