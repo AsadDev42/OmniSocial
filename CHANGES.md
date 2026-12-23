@@ -33,6 +33,17 @@ Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md
 ### The same data on every device
 - **`sync-records.js`, `backend/src/sync-records.js`, `docs/SYNC.md`**: after signing in, contacts, funnels, campaigns, chats, settings and the rest travel by themselves. Changes from two devices are joined field by field. What could not be joined is listed in Settings, Server login. Passwords and keys never travel.
 
+### Topics, client approval and best time
+- **`topics.js`, `topics.css`**: a topic holds posts, accounts, days and times, and fills the queue 14 days ahead while the app is open. Up to five texts for one post, stop at the end or start again. Queue, Topics.
+- **`client-approval.js`, `backend/src/share-sets.js`**: one link for many posts. The client approves or asks for a change without a login, with an optional password. An approved post with a date is ready; an account that posts by itself then sends it.
+- **Best time** uses the results of that account. Without enough results it says that it is a general estimate.
+
+### Ads: posts, people and lead forms
+- **`ad-extras.js`, `ad-extras.css`**: run a posted post as an ad, lists of people who agreed to ads, questions for a form inside the ad platform, leads from a CSV file, and own templates. Lists and forms are carried to the platform by hand.
+
+### Pages: popup, bar, quiz and payment
+- **`page-extras.js`, `page-extras.css`**: a popup, a bar at the top or bottom, a form with one question at a time, a quiz with results, where a price plan is paid, and saved blocks.
+
 ### Links, brand, reviews and e-mail
 - **`links.js`, `qr.js`**: short links that count presses, QR codes, saved words and news feeds in the Library.
 - **`brand.js`, `reviews.js`**: name, logo, colours, fonts and tone in one place, used by pages, AI and review links. Ask for reviews and answer them under Contacts.
