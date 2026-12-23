@@ -54,7 +54,8 @@ async function main() {
   const port = socket.address().port;
   await new Promise(resolve => socket.close(resolve));
   const origin = 'http://127.0.0.1:'+port;
-  server = spawn(process.execPath, ['backend/src/server.js'], {
+  const entry = JSON.parse(runtime.match(/^CMD (\[.*\])$/m)[1])[1];
+  server = spawn(process.execPath, [entry], {
     cwd: temp, env: {PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT,
       NODE_ENV: 'production', NODE_USE_ENV_PROXY:'0', HOST:'127.0.0.1', PORT:String(port),
       DATABASE_PATH: path.join(temp,'fixture.sqlite'), OMNI_HOSTED_UI:'1', OMNI_SCHEDULER_MODE:'off',

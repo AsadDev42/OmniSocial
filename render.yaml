@@ -1,0 +1,28 @@
+# One click on Render: https://render.com/deploy?repo=https://github.com/AsadDev42/OmniSocial
+# A paid instance is needed: the free one has no disk and loses all data on every restart.
+services:
+  - type: web
+    name: omnisocial
+    runtime: docker
+    plan: 0.5c-512mb
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health
+    disk:
+      name: omnisocial-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: OMNI_HOSTED_UI
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"
+      # Only the first account can sign up. Set to 1 while a teammate joins, then back to first.
+      - key: ALLOW_REGISTRATION
+        value: first
+      - key: JWT_SECRET
+        generateValue: true
+      # Keep a private copy. Without it, connected accounts cannot be read again.
+      - key: TOKEN_ENCRYPTION_KEY
+        generateValue: true

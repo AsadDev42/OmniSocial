@@ -41,7 +41,15 @@ boot() {
   docker logs "$name" >&2
   return 1
 }
-boot 1 "$volume"
+# Hosts mount a disk that belongs to root. The container must take it over and then drop root.
+docker run --rm --network none --mount "type=volume,source=$volume,target=/data" "$image" \
+  sh -c "mkdir /data/lost+found && chown -R 0:0 /data && chmod 700 /data/lost+found"
+boot first "$volume"
+server_uid="$(docker exec "$name" sh -c "awk '/^Uid:/{print \$2, \$3}' /proc/1/status")"
+if [[ "$server_uid" != "1000 1000" ]]; then
+  echo "The server must not run as root (uid $server_uid)." >&2
+  exit 1
+fi
 docker exec -i "$name" node - create <scripts/qa_docker_volume_fixture.cjs >"$fixture/state.json"
 docker stop --time 15 "$name" >/dev/null
 docker rm "$name" >/dev/null

@@ -17,6 +17,7 @@ const { publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState,
 const { PLATFORM_NAMES, PLATFORM_LIMITS, CREATION_METHODS, normalizePlatformName, validatePlatformMeta, getAdapter, getAdaptersMap } = require('./channels/registry');
 const { createJobStore, VALID_STATES: WORKFLOW_JOB_STATES } = require('./job-store');
 const { loadKey } = require('./crypto-box');
+const { registrationOpen } = require('./registration');
 const { createAgentTrustEngine } = require('./agent-trust');
 const { createMcpEngine } = require('./mcp-core');
 const { registerOAuthProvider } = require('./oauth-provider');
@@ -1639,9 +1640,9 @@ function createApp(db, options = {}) {
     // Issue 87: live backend par register band karna ho to ALLOW_REGISTRATION=0
     // (ya createApp option registrationOpen:false). Invite se team join phir
     // bhi un bandon ke liye hai jin ka account pehle se hai.
-    const regOpen = options.registrationOpen !== undefined
-      ? options.registrationOpen : !['0', 'false', 'no', 'off'].includes(String(process.env.ALLOW_REGISTRATION || '').trim().toLowerCase()); // Cycle 19 (517)
-    if (!regOpen) return res.status(403).json({ code: 'registration_closed', error: 'Account creation is disabled on this server. Sign in with an existing account or contact the workspace administrator.' });
+    const closed = () => !(options.registrationOpen !== undefined ? options.registrationOpen : registrationOpen(db)); // Cycle 19 (517)
+    const refuse = () => res.status(403).json({ code: 'registration_closed', error: 'Account creation is disabled on this server. Sign in with an existing account or contact the workspace administrator.' });
+    if (closed()) return refuse();
     const parsed = parseCredentials(req.body, { withName: true });
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     const { email, password, name } = parsed;
@@ -1649,6 +1650,7 @@ function createApp(db, options = {}) {
     if (pwCount(password) < 8 || !newPwOk(password)) return res.status(400).json({ error: 'Password must be at least 8 characters and not only spaces' }); // Cycle 25 (665)
     try {
       const passwordHash = await hashPasswordAsync(password);
+      if (closed()) return refuse(); // two people at once: only one can be the first
       // Cycle 6 (211): user + personal workspace aik saath, adhoora account nahi
       db.exec('SAVEPOINT register_user');
       let user;

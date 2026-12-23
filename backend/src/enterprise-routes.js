@@ -11,6 +11,7 @@ const express = require('express');
 const dns = require('node:dns');
 const { verifyToken } = require('./auth');
 const { loadKey } = require('./crypto-box');
+const registration = require('./registration');
 const { ensureWorkspace, memberRole } = require('./connect-team');
 
 const {
@@ -344,7 +345,7 @@ function createEnterpriseRouter(db, deps = {}) {
     const env = getEnv();
     const registrationOpen = deps.registrationOpen !== undefined
       ? Boolean(deps.registrationOpen)
-      : env.ALLOW_REGISTRATION !== '0';
+      : registration.registrationOpen(db, env);
     const result = await completeSsoCallback(db, {
       provider: req.params.provider,
       code: src.code,
