@@ -71,10 +71,10 @@
 .section:not(#s-dashboard) .pagehead.inbox-pagehead{margin-bottom:8px!important}
 .section:not(#s-dashboard) :is(#crm-mounted,#sites-mounted,#camp-mounted)>.pagehead{margin-bottom:4px!important}
 #s-whatsapp .wa-hub-head{align-items:flex-start;margin-bottom:8px}
-/* Accounts and Brand outreach: the page buttons go up beside the title, like on every other page */
+/* Accounts: the page buttons go up beside the title, like on every other page */
 @media(min-width:1000px){
-  :is(#s-accounts,#s-outreach).section{position:relative}
-  #s-accounts>.sub+.row,#s-outreach>.sub+.out-tools{position:absolute;inset:-4px 0 auto auto;margin:0}
+  #s-accounts.section{position:relative}
+  #s-accounts>.sub+.row{position:absolute;inset:-4px 0 auto auto;margin:0}
 }
 #s-sites .site-project-toolbar{margin-bottom:0}
 .section:not(#s-dashboard) :is(.flabel,.wt-field>span){font-size:13px;line-height:20px;font-weight:600}
@@ -189,19 +189,18 @@ body .notif-tabs .chipbtn[data-notif-tab][aria-pressed="true"]{color:var(--color
 .section:not(#s-dashboard) .chat-hist-item>.chat-hist-del{min-height:44px}
 
 /* Things that fold out: one arrow, one kind of heading. Menus and cards with their own arrow stay as they are. */
-.section:not(#s-dashboard) :is(.more-fields,.listening,.meta-inbox-reader,.yt-comments,.accept-invite,.composer-tools,.wa-guide:not(.wa-hub-card),.lib-cols,.ad-data,.acc-more,.out-more,.out-box,.an-recs,.dm-over,.ff-plan)>summary{
+.section:not(#s-dashboard) :is(.more-fields,.listening,.meta-inbox-reader,.yt-comments,.accept-invite,.composer-tools,.wa-guide:not(.wa-hub-card),.lib-cols,.ad-data,.acc-more,.an-recs,.dm-over,.ff-plan)>summary{
   display:flex;align-items:center;gap:8px;min-height:44px;margin:0;padding-block:0;list-style:none;cursor:pointer;font-size:14px;line-height:20px;font-weight:600;color:var(--color-text);
 }
 .section:not(#s-dashboard) details>summary::-webkit-details-marker{display:none}
-.section:not(#s-dashboard) :is(.more-fields,.listening,.meta-inbox-reader,.yt-comments,.accept-invite,.composer-tools,.wa-guide:not(.wa-hub-card),.lib-cols,.ad-data,.acc-more,.out-more,.out-box,.an-recs,.dm-over,.ff-plan)>summary::before{
+.section:not(#s-dashboard) :is(.more-fields,.listening,.meta-inbox-reader,.yt-comments,.accept-invite,.composer-tools,.wa-guide:not(.wa-hub-card),.lib-cols,.ad-data,.acc-more,.an-recs,.dm-over,.ff-plan)>summary::before{
   content:"";flex:none;box-sizing:border-box;width:7px;height:7px;margin:0 4px 0 3px;border:solid var(--color-text-muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform var(--m-small) var(--m-ease);
 }
-.section:not(#s-dashboard) :is(.more-fields,.listening,.meta-inbox-reader,.yt-comments,.accept-invite,.composer-tools,.wa-guide,.lib-cols,.ad-data,.acc-more,.out-more,.out-box,.an-recs,.dm-over,.ff-plan)[open]>summary::before{transform:rotate(45deg)}
+.section:not(#s-dashboard) :is(.more-fields,.listening,.meta-inbox-reader,.yt-comments,.accept-invite,.composer-tools,.wa-guide,.lib-cols,.ad-data,.acc-more,.an-recs,.dm-over,.ff-plan)[open]>summary::before{transform:rotate(45deg)}
 .section:not(#s-dashboard) .more-fields{padding:6px 16px;margin-block:16px}
 .section:not(#s-dashboard) details.panel{padding-block:6px}
 .section:not(#s-dashboard) details.panel[open]{padding-bottom:20px}
 #s-composer .cdm-form+.field{margin-top:16px}
-#s-outreach .formcard .out-more{margin:8px 0 -12px}
 
 /* Badges: the dot has the colour of its own words */
 .section:not(#s-dashboard) .badge::before,.notif-panel .badge::before{background:currentColor;width:6px;height:6px;margin-inline-end:6px}

@@ -21,7 +21,7 @@
     { id: "inbox", label: "Messages", desc: "Unread chats, ready-made replies, phone numbers", icon: '<path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/>' },
     { id: "ai", label: "AI replies", desc: "Model, tone, language and your own answers", icon: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v5M9.5 10.5h5"/>' },
     { id: "contacts", label: "Contacts", desc: "Stage names and the usual channel", icon: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5"/>' },
-    { id: "outreach", label: "Outreach", desc: "Follow-up days, daily limit, message templates", icon: '<path d="M21 4 3 11l7 3 3 7z"/><path d="m10 14 4-4"/>' },
+    { id: "outreach", label: "Outreach", desc: "Messages, follow-up days, daily limit", icon: '<path d="M21 4 3 11l7 3 3 7z"/><path d="m10 14 4-4"/>' },
     { id: "sites", label: "Sites & Funnels", desc: "Consent text, privacy link and footer of new projects", icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/>' },
     { id: "connections", label: "Connections", desc: "Accounts, WhatsApp, AI apps", icon: '<path d="M9 15 15 9"/><path d="M11 6l2-2a4 4 0 0 1 6 6l-2 2M13 18l-2 2a4 4 0 0 1-6-6l2-2"/>' },
     { id: "login", label: "Server login", desc: "Optional, for online teams", icon: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>' },
@@ -728,16 +728,11 @@
   AFTER.crm = () => { paintStages(); paintChannel(); window.OmniContacts?.render(); };
 
   /* ---------- outreach ---------- */
-  const dayList = list => list.map(n => [String(n), plural(n, "day", "days")]);
-  panels.outreach.insertAdjacentHTML("beforeend", `<p class="sub">You send every message yourself. These decide when you are reminded.</p>
-    ${row("First follow-up", choose("st-first", "outreach.first", dayList([1, 2, 3, 4, 5, 7, 10, 14]), "3", " data-num"), "After the first message", "st-first", "reminder day 3")}
-    ${row("Second follow-up", choose("st-second", "outreach.second", dayList([1, 2, 3, 4, 5, 7, 10, 14]), "4", " data-num"), "After the first follow-up", "st-second", "reminder day 7")}
+  panels.outreach.insertAdjacentHTML("beforeend", `<p class="sub">You send every message yourself.</p>
     ${row("First messages a day", choose("st-limit", "outreach.limit", [["", "No limit"], ...[5, 10, 15, 20, 30, 50].map(n => [String(n), "Up to " + n])], "", " data-num"), "The app asks before it counts one more. Platforms may limit accounts that write to many new people.", "st-limit", "daily limit dm")}
-    ${linkRow("Message templates", "The three texts that fill each message", 'id="st-templates" aria-haspopup="dialog"', "dm text follow up")}`);
+    ${linkRow("Messages and follow-up days", "The texts of each message set and the days between them", 'id="st-templates" aria-haspopup="dialog"', "dm text template follow up reminder day")}`);
   $("#st-templates").addEventListener("click", () => { openSection("outreach"); openOutreachTemplates(); });
-  const daysText = [...document.querySelectorAll("#s-outreach>.sub,#s-dashboard b")].filter(el => /day 3\b/i.test(el.textContent)).map(el => [el, el.textContent]);
-  function paintDays() { const [a, b] = followDays(); daysText.forEach(([el, was]) => { el.textContent = was.replace(/day 3\b/i, m => m.slice(0, 4) + a).replace(/day 7\b/i, m => m.slice(0, 4) + (a + b)); }); }
-  AFTER.outreach = () => { paintDays(); renderOutreach(); renderNavCounts(); paintNotifBadge(); };
+  AFTER.outreach = () => { renderOutreach(); renderNavCounts(); paintNotifBadge(); };
 
   /* ---------- sites and funnels ---------- */
   panels.sites.insertAdjacentHTML("beforeend", `<p class="sub">A new website or funnel starts with these. Projects you already have stay as they are.</p>
@@ -789,7 +784,7 @@
   /* ---------- privacy and data ---------- */
   const PARTS = [
     ["Posts and drafts", ["sm-posts", "sm-composer-draft", "sm-composer-draft-v2", "sm-composer-workspace", "sm-bulk-text"]], ["Messages and comments", ["sm-inbox"]],
-    ["WhatsApp chats and tools", k => /^sm-wa-/.test(k)], ["Contacts", ["sm-contacts"]], ["Brand outreach", ["sm-outreach"]],
+    ["WhatsApp chats and tools", k => /^sm-wa-/.test(k)], ["Contacts", ["sm-contacts"]], ["Brand outreach", ["sm-outreach", "sm-outreach-templates", "sm-outreach-opt-outs", "sm-outreach-drafts"]],
     ["Analytics and competitors", ["sm-stats", "sm-competitors", "sm-competitors-meta"]], ["Sites & Funnels", k => /^sm-sites/.test(k)],
     ["Campaigns and AI replies", ["sm-campaigns", "sm-ai-dm"]], ["Library", ["sm-bio", "sm-custom", "sm-media", "sm-media-library", "sm-signatures", "sm-ideas"]],
     ["Team members", ["sm-assignees", "sm-employees"]], ["AI assistant chats", ["sm-ai-chats"]]
@@ -926,7 +921,7 @@
 
   /* ---------- start ---------- */
   const active = () => sec.classList.contains("active");
-  function apply() { applyLook(); paintPhoto(); paintEndings(); checkWords(); paintStages(); paintChannel(); paintDays(); AFTER.money(); document.dispatchEvent(new Event("sm-profile-change")); window.__renderSlotHint?.(); if (active()) paint(current); }
+  function apply() { applyLook(); paintPhoto(); paintEndings(); checkWords(); paintStages(); paintChannel(); AFTER.money(); document.dispatchEvent(new Event("sm-profile-change")); window.__renderSlotHint?.(); if (active()) paint(current); }
   window.OmniSettings = {
     tabs: TABS.map(({ id, label, desc }) => ({ id, label, desc })), saved, apply, fillNewPost,
     postDefaults: () => ({ type: postPrefs().type || "post", comment: postPrefs().comment || "", status: postPrefs().status || "" }),

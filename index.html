@@ -365,27 +365,18 @@
   </section>
 
   <section id="s-outreach" class="section">
-    <h2 class="pagetitle">Brand outreach</h2>
-    <p class="sub">Write to brands and track replies.<span class="wide-only"> You send each message yourself. Reminders come on day 3 and day 7.</span></p>
-    <button type="button" class="btn phone-only" id="o-add-open" aria-expanded="false" aria-controls="o-form">Add a brand</button>
-    <div class="panel formcard" id="o-form"><div class="row row-end mb0">
-      <div class="grow200"><label class="flabel" for="o-brand">Brand</label>
-      <input id="o-brand" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="@username, name or profile link"></div>
-      <div><label class="flabel" for="o-date">DM date</label>
-      <input id="o-date" type="date" aria-label="DM date" class="wauto"></div>
-      <div><label class="flabel" for="o-from">Sent from</label>
-      <select id="o-from" aria-label="Sent from" class="wauto"><option>@pixel_2tech</option><option>@asadf_creations</option></select></div>
-      <div class="flex1"><label class="flabel" for="o-issue">Main website issue</label>
-      <input id="o-issue" autocomplete="off" aria-label="Brand website issue" placeholder="E.g. menu page loads slowly"></div>
-      <button type="button" class="btn" data-act="addOutreach" data-ev="click">Add</button>
-    </div></div>
+    <div class="out-head"><h2 class="pagetitle">Brand outreach</h2>
+      <div class="acts"><button type="button" class="btn" id="o-add" data-fkey="o-add" data-act="openOutreachAdd" data-ev="click">Add brand</button><div id="o-menu"></div></div></div>
+    <p class="sub">Write to brands and follow up until they answer. You send each message yourself, from your own email or phone.</p>
+    <dl class="v-stats" id="o-stats" hidden></dl>
     <div class="toolbar">
       <input id="o-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search brands" placeholder="Search brands" data-act="debouncedRender" data-ev="input" data-args='["renderOutreach"]'>
-      <select id="o-filter" aria-label="Filter by status" data-act="renderOutreach" data-ev="change"><option value="">All statuses</option><option value="due">Follow-up due only</option><option value="sent">DM sent</option><option value="followup">Follow-up 1</option><option value="followup2">Follow-up 2</option><option value="replied">Replied</option><option value="closed">Closed</option></select>
-      <select id="o-sort" aria-label="Sort" data-act="renderOutreach" data-ev="change"><option value="due">Follow-up due first</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="brand">By brand name</option></select>
+      <button type="button" class="ghost out-filter-btn" aria-expanded="false" aria-controls="o-filters" data-act="toggleOutreachFilters" data-ev="click" data-args='["$this"]'>Filter</button>
+      <div class="out-filters" id="o-filters"><select id="o-filter" aria-label="Filter by state" data-act="renderOutreach" data-ev="change"><option value="">All brands</option></select>
+      <select id="o-sort" aria-label="Sort" data-act="renderOutreach" data-ev="change"><option value="due">Next step first</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="brand">By brand name</option><option value="value">By value</option></select></div>
       <span class="resultcount" id="o-count" role="status"></span>
     </div>
-    <div class="list" id="outreach-list"></div>
+    <div id="outreach-list"></div>
   </section>
 
 

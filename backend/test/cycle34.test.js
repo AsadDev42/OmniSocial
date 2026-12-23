@@ -126,7 +126,7 @@ test('Cycle34 842-845/853/854: tool sanitize, queue, bulk, comment, list cap, CS
   assert.ok(appJs.includes('const bulkKey='), 'bulk duplicate date/account dekhta hai');
   assert.ok(appJs.includes('queue is at the 5,000-post limit. Delete some posts first'), 'bulk add stops at the queue limit');
   assert.ok(appJs.includes('First comment is over 5,000 characters and will not save on the server. Shorten it.'), 'draft comment limit is enforced');
-  assert.ok(appJs.includes('const shownOut=list.slice(0,200)'), 'outreach list cap hai');
+  assert.ok(appJs.includes('let room=200; /* Cycle 34 (853)'), 'outreach list cap hai');
   assert.ok(appJs.includes('const shownIn=list.slice(0,200); /* Cycle 34 (853)'),
     'Inbox renders no more than 200 results');
 });

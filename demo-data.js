@@ -346,21 +346,44 @@
       own: r[0] === PACKAGES ? [{ id: nid(), text: "The full list of packages is on our website. Ask here and we answer the same day.", at: ago(90), account: r[2], sent: false }] : [] };
   }));
 
-  /* ---- brand outreach ---- */
+  /* ---- brand outreach: one brand in every step, from "to write" to won ---- */
+  var OUT_TEXT = {
+    sent: "Hello {name},\n\nI was looking at {brand} and noticed one thing: {issue}.\n\nI can send you a short example of how to fix it. Would that be useful?",
+    followup: "Hello {name},\n\nA quick follow-up on my message about {brand}. What I noticed: {issue}.\n\nShall I send the example here?",
+    followup2: "Hello {name},\n\nThis is my last message about {brand}. If now is not the right time, that is fine.\n\nIf you want the example later, just reply here."
+  };
+  /* brand, account, person, days of [sent, followup, followup2, replied, closed], what was noticed, reply, the rest */
   var O = [
-    ["Kolachi Coffee Roasters", "@pixel_2tech", -9, "closed", "Reels are 40 seconds long and have no captions.", "Signed a 3 month retainer."],
-    ["Zameen Fitness", "@pixel_2tech", -6, "replied", "Feed has no video after October.", "Asked for a sample reel and pricing."],
-    ["Lahore Bridal House", "@asadf_creations", -5, "followup", "Highlights are uploaded as one 8 minute video.", ""],
-    ["Gulberg Dental", "@pixel_2tech", -4, "followup2", "No reels or Shorts on any channel.", ""],
-    ["Bake & Co", "@candybra.store", -3, "sent", "Story highlights are out of date.", ""],
-    ["Fresh Mart", "@pixel_2tech", -1, "sent", "Product videos have no sound design.", ""],
-    ["Iqra Academy", "@asadf_creations", 0, "sent", "Course promo is a static image only.", ""]
+    ["Kolachi Coffee Roasters", "@pixel_2tech", "Sara", [-24, -21, null, -20, -9], "reels are 40 seconds long and have no captions", "Looks good, let us start with three reels a week.",
+      { stage: "won", outcome: "interested", dealValue: 2400, currency: "USD", call_on: isoDay(-17), proposal_on: isoDay(-15), email: "hello@kolachicoffee.pk", phone: "+92 300 8889900", profile_url: "https://www.instagram.com/kolachicoffee/", contact_id: "c-kolachi-coffee", note: "Signed a 3 month retainer." }],
+    ["Zameen Fitness", "@pixel_2tech", "Hamza", [-13, -10, null, -9, null], "the feed has no video after October", "Send me a sample reel and your prices.",
+      { stage: "proposal", outcome: "interested", dealValue: 1200, currency: "USD", call_on: isoDay(-7), proposal_on: isoDay(-5), email: "team@zameenfit.pk", profile_url: "https://www.instagram.com/zameenfitness/", contact_id: "c-zameen-fitness" }],
+    ["Lahore Bridal House", "@asadf_creations", "", [-5, -2, null, null, null], "highlights are uploaded as one 8 minute video", "", { profile_url: "https://www.instagram.com/lahorebridalhouse/" }],
+    ["Gulberg Dental", "@pixel_2tech", "Dr. Amna", [-12, -9, -5, null, null], "there are no reels or Shorts on any channel", "", { email: "front.desk@gulbergdental.example", via: { sent: "email", followup: "email", followup2: "email" } }],
+    ["Bake & Co", "@candybra.store", "Mina", [-3, null, null, null, null], "story highlights are out of date", "", { phone: "+92 321 5550142", via: { sent: "whatsapp" } }],
+    ["Fresh Mart", "@pixel_2tech", "", [-1, null, null, null, null], "product videos have no sound", "", { email: "marketing@freshmart.example", via: { sent: "email" } }],
+    ["Iqra Academy", "@asadf_creations", "", [0, null, null, null, null], "the course promo is a still picture", "", { email: "admin@iqra.example", phone: "+92 345 1112233" }],
+    ["Nova Skin Clinic", "@pixel_2tech", "Hira", [-6, -3, null, -1, null], "before and after pictures are cut off on phones", "Can we talk on the phone tomorrow?",
+      { stage: "call", outcome: "interested", call_on: isoDay(1), call_time: "15:00", phone: "+92 333 5550117", profile_url: "https://www.instagram.com/novaskinclinic/" }],
+    ["Karachi Book Club", "@asadf_creations", "Bilal", [-4, null, null, 0, null], "event posts go up after the event", "Interesting. What would this cost for one event?", { profile_url: "https://www.facebook.com/karachibookclub" }],
+    ["Noor Jewellers", "@candybra.store", "Zara", [-15, -12, null, -10, null], "prices are asked in every comment and nobody answers", "Busy with the wedding season, write again next month.", { outcome: "not_now", revisit: isoDay(21), next_action: "send the reply example" }],
+    ["Summit Travels", "@pixel_2tech", "", [-20, -17, null, -14, -12], "tour videos start with a 6 second logo", "We have an agency already.", { stage: "lost", lost_why: "Works with someone else" }],
+    ["Green Leaf Cafe", "@pixel_2tech", "Sana", null, "the menu link opens a blurry photo", "", { email: "sana@greenleaf.example", profile_url: "https://www.instagram.com/greenleafcafe/" }],
+    ["Urban Threads", "@asadf_creations", "", null, "", "", { profile_url: "https://www.tiktok.com/@urbanthreads" }]
   ];
   seed("sm-outreach", O.map(function (o) {
-    var d = isoDay(o[2]), sd = { sent: d }, order = ["sent", "followup", "followup2", "replied", "closed"], at = order.indexOf(o[3]);
-    for (var k = 1; k <= at; k++) sd[order[k]] = isoDay(Math.min(0, o[2] + k * 2));
-    return { id: nid(), brand: o[0], from: o[1], date: d, status: o[3], statusDate: sd[o[3]] || d, statusDates: sd,
+    var order = ["sent", "followup", "followup2", "replied", "closed"], sd = {}, m = {}, status = "todo";
+    order.forEach(function (k, n) {
+      if (!o[3] || o[3][n] === null) return;
+      sd[k] = isoDay(o[3][n]); status = k;
+      if (OUT_TEXT[k]) m[k] = OUT_TEXT[k].replace(/ ?\{name\}/, o[2] ? " " + o[2] : "").replace("{brand}", o[0]).replace("{issue}", o[4]);
+    });
+    var row = { id: nid(), brand: o[0], from: o[1], date: sd.sent || isoDay(0), status: status, statusDate: sd[status] || isoDay(0), statusDates: sd,
       website_issue: o[4], note: "", reply: o[5], next_action: "" };
+    if (o[2]) row.person = o[2];
+    if (o[3]) row.messages = m;
+    Object.keys(o[6]).forEach(function (k) { row[k] = o[6][k]; });
+    return row;
   }));
 
   /* ---- link in bio and library ---- */

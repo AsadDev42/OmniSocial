@@ -193,10 +193,6 @@ body:has(#s-entry.active) aside.app-sidebar:is(:hover,:focus-within){opacity:1}
   #s-composer .composer-review-jump{display:none}
 }
 #s-outreach .task-links{margin-bottom:12px}
-#s-outreach .workspace-context-links{margin-block:0 16px;gap:8px}
-@media(min-width:761px) and (pointer:fine){
-  #s-outreach .workspace-context-links .ghost{min-height:36px;font-size:13.5px;padding-inline:12px}
-}
 /* Accounts & secondary cards crisp hover elevation */
 #s-accounts .item,#s-connect .item{transition:border-color 140ms var(--ease),background-color 140ms var(--ease)}
 #s-accounts .item:hover,#s-connect .item:hover{border-color:var(--color-border-strong)}
@@ -213,7 +209,7 @@ body #toast button{color:var(--color-accent-hover)}
 @media(min-width:761px){
   aside.app-sidebar #nav{padding-bottom:20px}
 }
-#s-queue .item,#s-outreach .item,#s-accounts .item{border-radius:12px}
+#s-queue .item,#s-accounts .item{border-radius:12px}
 #s-analytics .an-card{border-radius:12px;box-shadow:var(--ui-shadow)}
 #s-analytics .an-card[aria-pressed=true]{border-color:var(--color-accent);background:var(--ui-tint)}
 body th{font-weight:550;color:var(--color-text-secondary);background:var(--color-surface-deep)}

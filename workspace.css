@@ -283,37 +283,22 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 #s-outreach .task-links button{border:0;background:none;padding-inline:0;min-block-size:var(--control-touch);color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:.2em}
 #s-outreach .task-links button:hover{color:var(--color-text)}
 #s-outreach .task-links button:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-#s-outreach > .workspace-form-band{background:none;border:0;border-radius:0;padding:0 0 var(--space-4);box-shadow:none;border-block-end:1px solid var(--color-border)}
-#s-outreach > .toolbar{background:none;border:0;padding:0;margin-block:var(--space-4) var(--space-2)}
-#s-outreach #outreach-list .item{background:none;border:0;border-radius:0;border-block-end:1px solid var(--color-border);padding-inline:0;box-shadow:none}
-#s-outreach #outreach-opt-outs{background:none;border:0;border-radius:0;padding-inline:0;border-block-end:1px solid var(--color-border)}
-
-/* Clean top-aligned grid forms for Brand outreach, Manual inbox, and Record metrics
+/* Clean top-aligned grid forms for Manual inbox and Record metrics
    so inline helper links/hints never push an input column out of alignment. */
-#s-outreach .workspace-form-band > .row.row-end,
 #s-inbox > .row.row-end{
   display:grid;
   grid-template-columns:repeat(6,minmax(0,1fr));
   gap:var(--space-4) var(--space-3);
   align-items:start;
 }
-#s-outreach .workspace-form-band > .row.row-end > *,
 #s-inbox > .row.row-end > *{
   min-inline-size:0;
   width:100%;
 }
-#s-outreach .workspace-form-band > .row.row-end :is(input,select),
 #s-inbox > .row.row-end :is(input,select){
   width:100%;
   max-width:100%;
 }
-#s-outreach .workspace-form-band > .row.row-end{margin-block-end:0}
-#s-outreach .workspace-form-band > .row.row-end > div:nth-child(1),
-#s-outreach .workspace-form-band > .row.row-end > div:nth-child(2),
-#s-outreach .workspace-form-band > .row.row-end > div:nth-child(3){grid-column:span 2}
-#s-outreach .workspace-form-band > .row.row-end > div:nth-child(4){grid-column:span 4}
-#s-outreach .workspace-form-band > .row.row-end > button.btn{grid-column:span 2;align-self:end;width:100%}
-
 #s-inbox > .row.row-end > div:nth-child(1),
 #s-inbox > .row.row-end > div:nth-child(2),
 #s-inbox > .row.row-end > div:nth-child(3){grid-column:span 2}
@@ -321,25 +306,9 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 #s-inbox > .row.row-end > div:nth-child(5){grid-column:span 4}
 #s-inbox > .row.row-end > div:nth-child(6){grid-column:span 4}
 #s-inbox > .row.row-end > button.btn{grid-column:span 2;align-self:end;width:100%}
-:is(#s-outreach,#s-inbox) .toolbar select{flex:0 1 180px;min-inline-size:min(100%,152px)}
-#outreach-list .item{min-inline-size:0}
-#outreach-list .main{min-inline-size:0;overflow-wrap:anywhere}
-#outreach-list .acts{align-items:center;flex:0 1 auto;max-inline-size:100%}
-@media(max-width:760px){
-  /* Stack row actions explicitly. A wrapping column can place them off-screen
-     and widen the mobile viewport used to center the note dialog. */
-  #outreach-list .item{display:grid;grid-template-columns:minmax(0,1fr)}
-  #outreach-list .acts{justify-content:flex-start}
-}
+#s-inbox .toolbar select{flex:0 1 180px;min-inline-size:min(100%,152px)}
 .badge.blocked::before{background:var(--color-danger)}
-#outreach-opt-outs{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--card-radius);padding:var(--space-3) var(--space-4);margin-block-start:var(--space-4)}
-#outreach-opt-outs > summary{cursor:pointer;display:flex;align-items:center;min-block-size:var(--nav-row-height);font-weight:var(--weight-medium);font-variant-numeric:tabular-nums}
-#outreach-opt-outs .sub{margin-block:var(--space-2) var(--space-3)}
-#outreach-opt-outs .opt-out-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2);padding-block:var(--space-2);border-block-start:1px solid var(--color-border)}
-#outreach-opt-outs .opt-out-row:first-of-type{margin-block-start:var(--space-3)}
-
-#s-inbox .inbox-manage-accounts,
-#s-outreach #o-open-accounts{
+#s-inbox .inbox-manage-accounts{
   display:inline-flex;
   align-items:center;
   margin-top:var(--space-2);
@@ -351,17 +320,10 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 }
 @media(pointer:coarse){
   #s-inbox a.plain,
-  #s-inbox .inbox-manage-accounts,
-  #s-outreach #o-open-accounts{min-height:var(--control-touch)}
+  #s-inbox .inbox-manage-accounts{min-height:var(--control-touch)}
 }
 @media(max-width:720px){
-  #s-outreach .workspace-form-band > .row.row-end,
   #s-inbox > .row.row-end{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #s-outreach .workspace-form-band > .row.row-end > div:nth-child(1),
-  #s-outreach .workspace-form-band > .row.row-end > div:nth-child(2),
-  #s-outreach .workspace-form-band > .row.row-end > div:nth-child(3),
-  #s-outreach .workspace-form-band > .row.row-end > div:nth-child(4),
-  #s-outreach .workspace-form-band > .row.row-end > button.btn,
   #s-inbox > .row.row-end > div:nth-child(1),
   #s-inbox > .row.row-end > div:nth-child(2),
   #s-inbox > .row.row-end > div:nth-child(3),
@@ -372,8 +334,8 @@ body select:disabled:not([multiple]):not([size]:not([size="1"])){
 }
 
 @media(max-width:520px){
-  :is(#s-outreach,#s-inbox) .toolbar{display:grid;grid-template-columns:minmax(0,1fr)}
-  :is(#s-outreach,#s-inbox) .toolbar :is(input,select){inline-size:100%;max-inline-size:100%}
+  #s-inbox .toolbar{display:grid;grid-template-columns:minmax(0,1fr)}
+  #s-inbox .toolbar :is(input,select){inline-size:100%;max-inline-size:100%}
 }
 
 /* Analytics Record metrics: keep all labels and controls aligned on the same baseline */

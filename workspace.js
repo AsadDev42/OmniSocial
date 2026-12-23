@@ -108,7 +108,7 @@ window.OmniTasks = (() => {
     ],
     outreach: [
       ["Find brand", "#o-search", "Find a brand"],
-      ["Log message", "#o-brand", "Record a sent message"]
+      ["Add brand", "#o-add", "Record a sent message"]
     ]
   };
   const searchOnly = {

@@ -180,7 +180,7 @@
     for (const o of getLiveOutreach()) {
       if (!isOutreachDueSafe(o)) continue;
       const dueDate = typeof outreachDueDate === "function" ? outreachDueDate(o) : "";
-      const stepLabel = o.status === "followup" ? "Second follow-up due" : "First follow-up due";
+      const stepLabel = typeof outDueLabel === "function" && outDueLabel(o) || "Follow-up due";
       items.push({
         id: `outreach-due:${o.id || o.brand}:${o.status || ""}:${dueDate}`,
         priority: 3,

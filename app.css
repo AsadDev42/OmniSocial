@@ -675,8 +675,6 @@ body {
 
 #p-add-employee[hidden], #p-team-members[hidden] { display: none; }
 
-#outreach-list .item { scroll-margin-top: 5rem; }
-
 #manual-inbox-title { scroll-margin-top: 5rem; }
 #inbox-list .item { min-width: 0; }
 #inbox-list .main { min-width: 0; overflow-wrap: anywhere; }
