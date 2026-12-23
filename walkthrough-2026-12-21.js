@@ -863,25 +863,6 @@ function settingsExtra(){
   window.OmniSettings?.apply();
 }
 
-/* AI chat history collapsible, GPT style */
-function chatCollapse(){
-  const shell=$(".chat-shell"),side=$(".chat-side");if(!shell||!side||$("#wt-chat-toggle"))return;
-  const b=document.createElement("button");b.type="button";b.id="wt-chat-toggle";b.className="wt-btn wt-collapse";
-  const paint=()=>{
-    const c=shell.classList.contains("wt-collapsed");
-    b.textContent=c?"› History":"‹ Collapse history";
-    b.setAttribute("aria-expanded",String(!c));
-  };
-  b.onclick=()=>{
-    shell.classList.toggle("wt-collapsed");
-    store.set("sm-chat-collapsed",shell.classList.contains("wt-collapsed"));
-    paint();
-  };
-  side.prepend(b);
-  if(store.get("sm-chat-collapsed",store.get("wt-chat-collapsed",false)))shell.classList.add("wt-collapsed");
-  paint();
-}
-
 /* Fast non-blocking splash loader with instant tap-to-dismiss */
 function splash(){
   const d=document.getElementById("wt-splash");if(!d)return;
@@ -893,7 +874,7 @@ function splash(){
 
 function init(){
   splash();navCounts();
-  whatsappExtra();teamExtra();settingsExtra();chatCollapse();
+  whatsappExtra();teamExtra();settingsExtra();
   let t;
   new MutationObserver(()=>{
     clearTimeout(t);

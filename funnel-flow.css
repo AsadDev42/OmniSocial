@@ -376,8 +376,6 @@ h2+.ff-group{margin-block-start:0;padding-block-start:0;border-block-start:0}
 [data-theme="dark"] #s-sites #site-new-project>summary{background:var(--vz-violet,#6d28d9);color:#fff}
 .ad-acc>span:first-child{min-inline-size:0}
 .ad-acc>span:first-child *{min-inline-size:0;overflow:hidden;text-overflow:ellipsis}
-.chat-hist-item .chat-hist-open{padding-inline-end:6px;overflow:hidden!important;text-overflow:ellipsis!important}
-.chat-hist-item .chat-hist-del{flex:none}
 body:not(.qfilter-open) #s-queue #q-toolbar>:is(select:not(.sr-only,#q-sort),#q-recycle-btn){display:none}
 @media(max-width:1279px){.chat-head{flex-wrap:wrap!important}.chat-head-acts{flex:1 1 100%;justify-content:flex-start}.chat-head-acts .chat-act-del{margin-inline-start:auto}}
 .inbox-pagehead .inbox-head-actions{margin-inline:auto 0}

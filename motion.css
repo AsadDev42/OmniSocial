@@ -89,7 +89,7 @@ dialog.acc-pop{margin:auto;inset:0}
 /* Older layers animated the same things a second time, bounced, or ran on every page change */
 #cmd-list.cmd-in .cmd-item,#cmd-list.cmd-in .cmd-group,
 #accounts.acc-anim .acc-row,#accounts.acc-anim>.conn-group,#acc-dash .ad-kpi,
-.acc-pop-b.fresh .acc-pick,.chat-msg,
+.acc-pop-b.fresh .acc-pick,
 input[type="checkbox"]:checked,input[type="radio"]:checked,
 .iconbtn:hover svg,.notif-btn .dot,.notif-badge{animation:none!important}
 .plat-pill.pop{animation:mSoft var(--m-small) var(--m-ease)}
@@ -98,11 +98,10 @@ nav button .count.bump{animation:mSoft var(--m-panel) var(--m-ease)}
 @keyframes mSoft{from{opacity:.35}}
 @keyframes mStep{from{opacity:0;transform:translateX(12px)}}
 @media(hover:hover){
-  .item:hover .sup,.an-card:hover .sup,.item:hover .sup-ava,.notif-item:hover .sup-ava,.profilebtn:hover .sup-ava,
-  .chat-empty:hover .sup-ava,.iconbtn:hover svg,.themebtn:hover svg{transform:none}
+  .item:hover .sup,.an-card:hover .sup,.item:hover .sup-ava,.notif-item:hover .sup-ava,.profilebtn:hover .sup-ava,.iconbtn:hover svg,.themebtn:hover svg{transform:none}
 }
 
-.panel,.item,.an-card,.previewbox,.chat-shell,.chat-empty,:is(.item,.an-card,.panel,.chat-empty) .sup,.chat-plat-row .sup-plat{transition-timing-function:var(--m-ease)}
+.panel,.item,.an-card,.previewbox,:is(.item,.an-card,.panel) .sup{transition-timing-function:var(--m-ease)}
 
 /* A card that is picked up */
 .crm-deal-card.is-dragging{transition:box-shadow var(--m-small) var(--m-ease)}

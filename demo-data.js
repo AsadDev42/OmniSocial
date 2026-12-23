@@ -404,11 +404,16 @@
   ]);
 
   /* ---- AI assistant history ---- */
-  var chat = function (n, title, q1, a1) { return { id: 7770000100 + n, title: title, msgs: [{ role: "user", text: q1 }, { role: "ai", text: a1 }] }; };
+  /* No numbers in these answers: they would be out of date the next day. */
+  var chat = function (n, title, ago, q1, a1) { a1.role = "ai"; a1.at = Date.now() - ago * DAY; return { id: 7770000100 + n, title: title, at: a1.at, msgs: [{ role: "user", text: q1, at: a1.at }, a1] }; };
+  var draft = function (topic, platform, text) { return { topic: topic, platform: platform, tone: "", lang: "en", n: 0, text: text, note: "", by: "" }; };
   seed("sm-ai-chats", [
-    chat(3, "What is due today?", "What is due today?", "2 posts are ready: the Instagram reel at 19:00 and the LinkedIn post waiting for review."),
-    chat(2, "Plan my day", "Plan my day", "Start with the overdue Instagram reel, then review the LinkedIn post, then answer the 3 new messages."),
-    chat(1, "Caption ideas for a wedding reel", "Caption ideas for a wedding reel", "Try: 6 minutes became 90 seconds. Here is what we kept, and what we cut.")
+    chat(3, "Caption for a wedding reel", 1, "Write an Instagram caption for a wedding reel", { text: "Here is a draft. Change it into your own words.",
+      cap: draft("wedding", "Instagram", "The photos show how it looked. The film shows how it felt.\n\nWe kept the small moments in: the nervous laugh, the long hug, the song everyone knew.\n\nSave this for your own wedding list.\n\n#wedding #weddingfilm #weddingreel #bridal #weddingday") }),
+    chat(2, "Make a backup", 3, "How do I make a backup?", { text: "Open Settings, Data backup, and press Export. You get one file with everything in this browser. Do it weekly, because the data lives only here until you log in.",
+      links: [{ l: "Export now", go: { to: "act", id: "backup" } }], asks: ["How do I bring back a backup?"] }),
+    chat(1, "Behind the scenes on LinkedIn", 9, "Write a LinkedIn post about our editing process", { text: "Here is a draft. Change it into your own words.",
+      cap: draft("our editing process", "LinkedIn Profile", "This is the part you usually do not see.\n\nWe plan for one hour so the work itself goes smoothly.\n\nAsk us anything about how it is made.\n\n#behindthescenes #bts #process") })
   ]);
 
   /* ---- WhatsApp inbox ---- */

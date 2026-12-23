@@ -8214,7 +8214,7 @@ function validateBackupPreferences(extra){
         next.ab=ab;}
       return next;});
     return proj;}).filter(Boolean);
-  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":30,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500,"sm-saved-replies":200,"sm-comment-posts":400};
+  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":60,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500,"sm-saved-replies":200,"sm-comment-posts":400};
   const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-notif-state":500,"sm-outreach-templates":8,"sm-outreach-drafts":500,"sm-whatsapp":8,"sm-prefs":48,"sm-me":24,"sm-team":8};
   const out={};
   for(const [k,saved] of Object.entries(isObj(extra)?extra:{})){
@@ -10871,6 +10871,7 @@ const TAB_DATA={
     if(rows.length){PLATFORMS.splice(0,PLATFORMS.length,...rows.slice(0,100).map(a=>({name:a.name,user:a.user,url:safeUrl(a.url)||"",color:/^#[0-9a-f]{6}$/i.test(a.color||"")?a.color:"#888"})));refreshAccountDropdowns();}},
   "sm-contacts":()=>{window.OmniContacts?.load?.();},
   "sm-wa-local-threads":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-thread-meta":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-saved-replies":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-saved-replies":()=>{},"sm-comment-posts":()=>{},
+  "sm-ai-chats":()=>reloadAiChats(),
   "sm-sites":()=>{if(currentSection!=="sites")window.OmniSites?.load?.();},"sm-campaigns":()=>{if(currentSection!=="campaigns")window.OmniCampaigns?.load?.();}
 };
 let tabTimer=0,lastTyped=0;
@@ -10937,82 +10938,10 @@ document.getElementById("ai-ask")?.addEventListener("click",()=>askAI(document.g
 document.getElementById("ai-input")?.addEventListener("keydown",e=>{if(e.key==="Enter")askAI(e.target.value);});
 document.querySelectorAll("[data-ai-q]").forEach(b=>b.addEventListener("click",()=>{
   const inp=document.getElementById("ai-input");if(inp)inp.value=b.dataset.aiQ;askAI(b.dataset.aiQ);}));
-/* AI assistant page: chats are kept in this browser and are part of the backup. */
-const CHAT_MAX=30,CHAT_MSGS=200;
-function loadAiChats(){const v=store.get("sm-ai-chats",[]);return Array.isArray(v)?v.filter(c=>c&&typeof c==="object"&&Array.isArray(c.msgs)).map(c=>({...c,id:numId(c.id)||uid(),msgs:c.msgs.filter(m=>m&&typeof m==="object"&&!m.wait)})):[];}
-let aiChats=loadAiChats();
-let aiChatId=aiChats.length?aiChats[0].id:null;
-function saveAiChats(){return store.set("sm-ai-chats",aiChats.slice(0,CHAT_MAX).map(c=>({...c,msgs:c.msgs.filter(m=>!m.wait).slice(-CHAT_MSGS)})));}
-function reloadAiChats(){aiChats=loadAiChats();aiChatId=aiChats.length?aiChats[0].id:null;renderAssistant();}
-function currentChat(){return aiChats.find(c=>c.id===aiChatId)||null;}
-function chatMsgHTML(m,i){
-  if(m.role==="user")return `<div class="chat-msg user"><span class="sup sup-ava" aria-hidden="true">You</span><div class="chat-bubble">${esc(m.text)}</div></div>`;
-  const rows=Array.isArray(m.rows)?m.rows:[],links=Array.isArray(m.links)?m.links:[],asks=Array.isArray(m.asks)?m.asks:[],c=m.cap&&typeof m.cap==="object"?m.cap:null;
-  const row=(r,k)=>{const tx=`<b>${esc(r.t)}</b>${r.s?`<span>${esc(r.s)}</span>`:""}`;
-    return r.go?`<button type="button" class="as-row" data-as-row="${i}:${k}">${tx}</button>`:`<div class="as-row">${tx}</div>`;};
-  const by=m.by||(c&&c.by),about=c?[c.platform,c.lang==="ur"?"Roman Urdu":"English"].filter(Boolean).join(" · "):"";
-  return `<div class="chat-msg ai${m.wait?" wait":""}"><span class="sup sup-ava" aria-hidden="true">AI</span><div class="chat-bubble">
-    <p class="as-text">${esc(m.text)}</p>
-    ${rows.length?`<div class="as-rows">${rows.map(row).join("")}</div>`:""}
-    ${c?`<div class="as-cap"><label class="flabel" for="as-cap-${i}">Caption draft${about?" · "+esc(about):""}</label><textarea id="as-cap-${i}" data-as-cap="${i}" rows="6" spellcheck="true">${esc(c.text)}</textarea>
-      ${c.note?`<p class="as-by">${esc(c.note)}</p>`:""}
-      <div class="as-acts"><button type="button" class="btn" data-as-use="${i}">Use in a post</button><button type="button" class="ghost" data-as-again="${i}">Another version</button><button type="button" class="ghost" data-as-copy="${i}">Copy</button></div></div>`:""}
-    ${links.length?`<div class="as-acts">${links.map((l,k)=>`<button type="button" class="${k?"ghost":"btn"}" data-as-link="${i}:${k}">${esc(l.l)}</button>`).join("")}</div>`:""}
-    ${asks.length?`<div class="as-asks">${asks.map((a,k)=>`<button type="button" class="chipbtn" data-as-ask="${i}:${k}">${esc(a)}</button>`).join("")}</div>`:""}
-    ${by?`<p class="as-by">Written by ${esc(by)} on this computer. Check it before you use it.</p>`:c?'<p class="as-by">Built from writing patterns, not by an AI model.</p>':""}
-  </div></div>`;
-}
-function renderAssistant(){
-  try{void aiChats;}catch(e){return;} /* hash se seedha khule to init ke baad render hoga */
-  const hist=document.getElementById("chat-history"),box=document.getElementById("chat-messages");
-  if(!hist||!box)return;
-  hist.innerHTML=aiChats.length?aiChats.map(c=>
-    `<div class="chat-hist-item${c.id===aiChatId?" active":""}" role="listitem">
-       <button type="button" class="chat-hist-open" data-chat-open="${numId(c.id)}"${c.id===aiChatId?' aria-current="true"':""}>${esc(c.title||"New chat")}</button>
-       <button type="button" class="chat-hist-del chat-hist-name" data-chat-name="${numId(c.id)}" title="Rename" aria-label="Rename chat ${esc(c.title||"")}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg></button>
-       <button type="button" class="chat-hist-del" data-chat-del="${numId(c.id)}" title="Delete" aria-label="Delete chat ${esc(c.title||"")}">×</button>
-     </div>`).join("")
-    :'<div class="chat-hist-empty">No chats yet. Ask your first question.</div>';
-  const chat=currentChat(),busy=!!(chat&&chat.msgs.length);
-  box.innerHTML=busy?chat.msgs.map(chatMsgHTML).join("")
-    :`<div class="chat-empty"><span class="sup sup-ava" aria-hidden="true">AI</span>
-       <b>How can I help with today's work?</b>
-       <span>Ask about your posts, followers and messages, get a caption, or ask how something works.</span>
-       <span class="chat-plat-row" aria-hidden="true">${["Instagram","Facebook","LinkedIn","YouTube","TikTok"].map(n=>platChip(n)).join("")}</span></div>`;
-  document.querySelector("#s-assistant .chat-main")?.classList.toggle("has-chat",busy);
-  const model=window.OmniAnswers?.modelName?.()||"",note=document.querySelector("#s-assistant .chat-note");
-  if(note)note.textContent="Answers come from your work on this device. "+(model?"Captions are written by "+model+" on this computer.":"Captions are built from writing patterns, not by an AI model.");
-  box.querySelectorAll("textarea").forEach(growField);
-  box.scrollTop=box.scrollHeight;
-}
-function growField(t){t.style.setProperty("height","auto");t.style.setProperty("height",Math.min(t.scrollHeight+2,t.id==="chat-input"?160:420)+"px");}
-/* On a phone the page scrolls, not the message list, so the new answer is brought into view. */
-function showLastMsg(){const box=document.getElementById("chat-messages"),last=box&&box.lastElementChild;
-  if(last&&box.scrollHeight<=box.clientHeight+2){const q=last.previousElementSibling||last;q.scrollIntoView({block:"start",behavior:"instant"});}}
-function lastCaption(chat){for(let i=chat.msgs.length-1;i>=0;i--)if(chat.msgs[i].cap)return chat.msgs[i].cap;return null;}
-async function addAnswer(chat,reply,ask){
-  const live=window.OmniAnswers?.modelName?.();
-  if(!live||!(reply.cap||reply.miss)){chat.msgs.push({role:"ai",...reply});return;}
-  const wait={role:"ai",text:"Writing with "+live+" on this computer. This can take a while.",wait:true};
-  chat.msgs.push(wait);renderAssistant();showLastMsg();
-  const r=reply.cap?await window.OmniAnswers.modelCaption(reply.cap):await window.OmniAnswers.modelAnswer(ask);
-  const at=chat.msgs.indexOf(wait),done=!r?{...reply,text:reply.cap?live+" did not answer, so this draft is built from writing patterns.":reply.text}
-    :reply.cap?{...reply,cap:{...reply.cap,text:r.text,note:"",by:r.by}}:{text:r.text,by:r.by};
-  if(at>=0)chat.msgs[at]={role:"ai",...done};
-}
-async function sendChat(q){
-  const text=String(q||"").trim().slice(0,4000);if(!text)return;
-  let chat=currentChat();
-  if(!chat){chat={id:Date.now(),title:sliceChars(text,42),msgs:[]};aiChats.unshift(chat);aiChatId=chat.id;}
-  if(!chat.msgs.length&&!chat.named)chat.title=sliceChars(text,42);
-  const last=lastCaption(chat);
-  chat.msgs.push({role:"user",text});
-  aiChats=[chat,...aiChats.filter(c=>c.id!==chat.id)].slice(0,CHAT_MAX);
-  const inp=document.getElementById("chat-input");if(inp){inp.value="";growField(inp);}
-  await addAnswer(chat,window.OmniAnswers?window.OmniAnswers.answer(text,{last}):{text:aiAnswer(text)},text);
-  saveAiChats();renderAssistant();showLastMsg();
-  if(inp&&!matchMedia("(pointer: coarse)").matches)inp.focus({preventScroll:true});
-}
+/* The AI assistant page is in assistant-answers.js. The page list, the import and the search box use these names. */
+function renderAssistant(){window.OmniAssistant?.render();}
+function reloadAiChats(){window.OmniAssistant?.reload();}
+function sendChat(q){return window.OmniAssistant?.send(q);}
 /* Puts a draft into Write a post. A draft or an edit that is already open there is only replaced after a yes. */
 async function useInPost(d,msg){
   if(editId){if(!(await askConfirm("You are editing a post. Stop editing it and start a new one with this text?",{okLabel:"Start new"})))return false;await cancelEdit();}
@@ -11023,46 +10952,6 @@ async function useInPost(d,msg){
   const t=document.getElementById("p-text");t.focus({preventScroll:true});t.setSelectionRange(0,0);
   toast(msg||"Added to Write a post. Check it, then add it to the queue");return true;
 }
-(function chatWire(){
-  const old=document.getElementById("chat-input"),box=document.getElementById("chat-messages"),hist=document.getElementById("chat-history");if(!old||!box||!hist)return;
-  let inp=old;
-  if(old.tagName!=="TEXTAREA"){inp=document.createElement("textarea");inp.id="chat-input";inp.rows=1;inp.maxLength=4000;
-    inp.placeholder=innerWidth<=760?"Ask, or get a caption":"Ask about your work, or ask for a caption";inp.setAttribute("aria-label","Message the AI assistant");inp.setAttribute("enterkeyhint","send");old.replaceWith(inp);}
-  inp.addEventListener("input",()=>growField(inp));
-  inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendChat(inp.value);}});
-  document.getElementById("chat-send")?.addEventListener("click",()=>{if(inp.value.trim())sendChat(inp.value);else inp.focus();});
-  document.getElementById("chat-new")?.addEventListener("click",()=>{aiChatId=null;renderAssistant();inp.focus();});
-  const sug=document.getElementById("chat-suggest");
-  if(sug)sug.insertAdjacentHTML("beforeend",["Who is waiting for a reply?","How many followers do I have?"].map(q=>`<button type="button" class="chipbtn" data-chat-q="${esc(q)}">${esc(q)}</button>`).join(""));
-  sug?.addEventListener("click",e=>{const b=e.target.closest("[data-chat-q]");if(b)sendChat(b.dataset.chatQ);});
-  hist.addEventListener("click",async e=>{
-    const open=e.target.closest("[data-chat-open]"),del=e.target.closest("[data-chat-del]"),name=e.target.closest("[data-chat-name]");
-    if(open){aiChatId=+open.dataset.chatOpen;renderAssistant();return;}
-    if(name){const c=aiChats.find(x=>x.id===+name.dataset.chatName);if(!c)return;
-      const v=await askPrompt("Name of this chat.",c.title||"");if(v===null||v===undefined||!String(v).trim())return;
-      c.title=sliceChars(String(v).trim(),60);c.named=true;if(saveAiChats())toast("Chat renamed");renderAssistant();return;}
-    if(del){const id=+del.dataset.chatDel,at=aiChats.findIndex(x=>x.id===id);if(at<0)return;
-      const gone=aiChats[at],was=aiChatId;aiChats.splice(at,1);if(aiChatId===id)aiChatId=aiChats.length?aiChats[0].id:null;
-      saveAiChats();renderAssistant();
-      toast("Chat deleted",()=>{if(!aiChats.some(x=>x.id===id))aiChats.splice(Math.min(at,aiChats.length),0,gone);aiChatId=was;saveAiChats();renderAssistant();});}
-  });
-  const at=(el,k)=>{const [i,j]=el.dataset[k].split(":").map(Number),m=currentChat()?.msgs[i];return {m,i,j};};
-  box.addEventListener("click",async e=>{
-    const b=e.target.closest("button");if(!b)return;const chat=currentChat();if(!chat)return;
-    if(b.dataset.asRow){const x=at(b,"asRow");window.OmniAnswers?.open(x.m?.rows?.[x.j]?.go);}
-    else if(b.dataset.asLink){const x=at(b,"asLink");window.OmniAnswers?.open(x.m?.links?.[x.j]?.go);}
-    else if(b.dataset.asAsk){const x=at(b,"asAsk");sendChat(x.m?.asks?.[x.j]);}
-    else if(b.dataset.asCopy){copyText(at(b,"asCopy").m.cap.text,"Caption copied");}
-    else if(b.dataset.asUse){const c=at(b,"asUse").m.cap;useInPost({text:c.text,platform:c.platform});}
-    else if(b.dataset.asAgain){const c=at(b,"asAgain").m.cap,spec={...c,n:(c.n|0)+1};["text","note","by"].forEach(k=>delete spec[k]);
-      await addAnswer(chat,window.OmniAnswers.captionReply(spec,"Another version of the same caption."),"");saveAiChats();renderAssistant();showLastMsg();}
-  });
-  let t=0;
-  box.addEventListener("input",e=>{const a=e.target.closest("[data-as-cap]");if(!a)return;const m=currentChat()?.msgs[+a.dataset.asCap];
-    if(m&&m.cap){m.cap.text=a.value.slice(0,8000);growField(a);clearTimeout(t);t=setTimeout(saveAiChats,400);}});
-})();
-renderAssistant();
-document.addEventListener("DOMContentLoaded",()=>renderAssistant()); /* once more when the answers file is there, for the line under the box */
 
 cmdInput.addEventListener("input",()=>{cmdActive=0;renderCmd();});
 cmdInput.addEventListener("keydown",e=>{

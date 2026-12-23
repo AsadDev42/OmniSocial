@@ -135,13 +135,7 @@ aside{position:sticky;z-index:2;overflow-x:visible}
 #dash-chart .chart .col i{order:3;width:100%;max-width:none;height:10px!important;min-height:10px;border-radius:99px;margin-top:auto}
 
 /* AI chat collapsible + resize no cut */
-.chat-shell{grid-template-columns:260px minmax(0,1fr);max-width:100%}
-.chat-shell.wt-collapsed{grid-template-columns:56px minmax(0,1fr)}
-.chat-shell.wt-collapsed .chat-history,.chat-shell.wt-collapsed .chat-history-label,.chat-shell.wt-collapsed .chat-new{display:none}
-.chat-main,.chat-side{min-width:0;overflow-wrap:anywhere}
 .wt-collapse{width:100%;margin-bottom:10px}
-.chat-hist-item{min-width:0}
-.chat-hist-open{min-width:0}
 
 /* Generic walkthrough components — full light + dark theme tokens */
 .wt-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
@@ -773,10 +767,9 @@ aside{position:sticky;z-index:2;overflow-x:visible}
   .notif-panel{right:0!important;width:min(380px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px);box-sizing:border-box}
 
   /* Single-column grids */
-  .wt-grid,.dash,#s-composer .composer,.composer,.an-grid,.mod-split,.ad-main,.ad-two,.wt-wa,
-  #s-assistant .chat-shell,.chat-shell,.chat-shell.wt-collapsed{grid-template-columns:minmax(0,1fr)!important;max-width:100%}
+  .wt-grid,.dash,#s-composer .composer,.composer,.an-grid,.mod-split,.ad-main,.ad-two,.wt-wa{grid-template-columns:minmax(0,1fr)!important;max-width:100%}
   .wt-wa-list{border-right:0;border-bottom:1px solid var(--wt-line)}
-  #s-composer .composer>*,#s-composer .side,#s-composer .previewbox,#s-assistant .chat-shell>*,.mod-split>*{min-width:0;max-width:100%;box-sizing:border-box}
+  #s-composer .composer>*,#s-composer .side,#s-composer .previewbox,.mod-split>*{min-width:0;max-width:100%;box-sizing:border-box}
   #s-composer .field input,#s-composer .field select,#s-composer .field textarea{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
 
   /* Composer action bar: NEVER float sticky over textarea#p-text */
@@ -840,12 +833,6 @@ aside{position:sticky;z-index:2;overflow-x:visible}
   #inbox-list{max-height:none!important;overflow-y:visible!important}
 
   /* AI chat mobile: readable history items + >=44px delete button */
-  .chat-side{position:static!important;max-height:none!important;flex-wrap:wrap;width:100%;box-sizing:border-box}
-  .chat-new{flex:1 1 140px}
-  .chat-history{flex:1 1 100%;order:3;padding-bottom:6px;gap:8px}
-  .chat-hist-item{max-width:min(280px,82vw)!important}
-  .chat-hist-open{max-width:none!important;overflow:visible!important;text-overflow:clip!important;white-space:nowrap}
-  .chat-hist-del{min-width:44px!important;width:44px!important;min-height:44px!important}
 
   /* Toolbars, tabs, chips, tables, KPIs */
   .toolbar,.inbox-pane .toolbar{flex-wrap:wrap;row-gap:8px;max-width:100%}
@@ -855,7 +842,7 @@ aside{position:sticky;z-index:2;overflow-x:visible}
   .set-jump{display:flex!important;flex-wrap:wrap;max-width:100%;border-radius:20px;gap:4px}
   .set-jump .chipbtn,.seg .chipbtn,.notif-tabs .chipbtn,.an-range .chipbtn{min-height:44px!important;flex:0 0 auto;white-space:nowrap}
   .an-range,.notif-tabs{display:flex;overflow-x:auto;max-width:100%;scrollbar-width:none;gap:6px}
-  .ai-chips,.chat-suggest{flex-wrap:wrap!important;overflow:visible}
+  .ai-chips{flex-wrap:wrap!important;overflow:visible}
   .an-kpis,.ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .an-kpis>*,.ad-kpis>*{min-width:0;overflow:hidden;box-sizing:border-box}
   .an-kpis small,.ad-kpis small{display:block;max-width:100%;overflow-wrap:anywhere;white-space:normal}
@@ -923,10 +910,9 @@ html.phone-shell #cmd-open .cmd-keys{display:none}
 html.phone-shell .topbar-right{flex:0 0 auto;display:flex;align-items:center;gap:6px}
 html.phone-shell h1,html.phone-shell .pagetitle{font-size:24px}
 html.phone-shell .dash,html.phone-shell #s-composer .composer,html.phone-shell .composer,
-html.phone-shell #s-assistant .chat-shell,html.phone-shell .chat-shell,html.phone-shell .chat-shell.wt-collapsed,
 html.phone-shell .wt-wa,html.phone-shell .wt-grid,html.phone-shell .mod-split,
 html.phone-shell .an-grid,html.phone-shell .ad-main,html.phone-shell .ad-two{grid-template-columns:minmax(0,1fr)!important;max-width:100%}
-html.phone-shell #s-composer .composer>*,html.phone-shell #s-assistant .chat-shell>*,
+html.phone-shell #s-composer .composer>*,
 html.phone-shell .mod-split>*,html.phone-shell .ad-main>*,html.phone-shell .ad-two>*{min-width:0;max-width:100%;box-sizing:border-box}
 html.phone-shell #s-composer .side,html.phone-shell #s-composer .composer-main,html.phone-shell #s-composer .previewbox{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
 html.phone-shell #s-composer .field,html.phone-shell #s-composer .field input,html.phone-shell #s-composer .field select,
@@ -939,9 +925,6 @@ html.phone-shell #s-composer .more-actions{position:relative}
 html.phone-shell #s-composer .more-actions-menu,html.phone-shell .more-actions-menu{left:0!important;right:auto!important;width:min(320px,calc(100vw - 32px));max-width:calc(100vw - 32px);z-index:20;box-sizing:border-box}
 html.phone-shell #s-composer .pv-head{flex-wrap:wrap}
 html.phone-shell #s-composer .pv-head select{max-width:100%;min-width:0}
-html.phone-shell .chat-side{position:static!important;max-height:none!important;flex-direction:row!important;flex-wrap:wrap;align-items:center;width:100%;box-sizing:border-box}
-html.phone-shell .chat-history{flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;flex:1 1 100%;order:3;min-width:0}
-html.phone-shell .chat-main{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
 html.phone-shell .item{flex-direction:column;gap:8px}
 html.phone-shell .acc-row{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"id st" "note note" "acts acts"}
 html.phone-shell .acc-row .acc-id{grid-area:id;min-width:0}
@@ -993,7 +976,7 @@ html.phone-shell #inbox-list{max-height:none!important;overflow-y:visible!import
 /* Phone-shell settings tabs + chips + toolbars */
 html.phone-shell .set-jump{display:flex;flex-wrap:wrap;max-width:100%;border-radius:20px;gap:4px}
 html.phone-shell .set-jump .chipbtn{flex:0 0 auto;white-space:nowrap;min-height:44px}
-html.phone-shell .ai-chips,html.phone-shell .chat-suggest{flex-wrap:wrap;overflow:visible}
+html.phone-shell .ai-chips{flex-wrap:wrap;overflow:visible}
 html.phone-shell .toolbar{flex-wrap:wrap;row-gap:8px}
 html.phone-shell .toolbar input[type="search"]{flex:1 1 100%;min-width:0}
 
