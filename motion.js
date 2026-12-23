@@ -15,7 +15,7 @@
   const BUBBLE = '.bubble,.bubble-group,.chat-msg,[class*="wa-msg"]';
   const GHOST = "m-ghost";
 
-  const still = () => root.dataset.motion === "reduce" || document.hidden || !Element.prototype.animate
+  const still = () => /^(?:reduce|less|off)$/.test(root.dataset.motion || "") || document.hidden || !Element.prototype.animate
     || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const seen = el => el.getClientRects().length > 0;
   const near = r => r.bottom > -80 && r.top < innerHeight + 80;
@@ -113,7 +113,9 @@
   }
 
   /* ---- After the app has redrawn ---- */
-  /* A removed row fades out over its old place, as a copy that cannot be pressed or read */
+  /* A removed row folds up over its old place, as a copy that cannot be pressed or read. A row that comes back
+     from Undo unfolds the same way. The margin of 24 keeps its shadow. */
+  const OPEN = "inset(-24px -24px -24px -24px)", FOLDED = "inset(-24px -24px 100% -24px)";
   function ghosts(list, box, gone) {
     if (!gone.length || list.tagName === "TBODY" || boardOf(list)) return;
     const home = getComputedStyle(list).position === "static" ? list.offsetParent || document.body : list, h = home.getBoundingClientRect();
@@ -127,7 +129,7 @@
     for (const [k, v] of [["width", old.w], ["height", old.h], ["left", left], ["top", top]]) g.style.setProperty(k, v + "px");
     list.append(g);
     const end = () => g.remove();
-    play(g, [{ opacity: 0.8 }, { opacity: 0 }], 100, { fill: "forwards" }).finished.then(end, end);
+    play(g, [{ opacity: 0.9, clipPath: OPEN }, { opacity: 0.6, clipPath: "inset(-24px -24px 50% -24px)", offset: 0.5 }, { opacity: 0, clipPath: FOLDED }], PANEL, { fill: "forwards" }).finished.then(end, end);
     setTimeout(end, 400);
   }
   const clearGhosts = () => document.querySelectorAll("." + GHOST).forEach(g => g.remove());
@@ -188,7 +190,8 @@
         badges(from.el, r);
       } else if (to.on) {
         const lift = bubbles ? fromReply(r) : -8;
-        move(key + "|" + n, r, [{ opacity: 0, transform: `translateY(${lift}px)` }, { opacity: 1, transform: "none" }]);
+        const fold = !bubbles && !boardOf(el) && r.tagName !== "TR" && added.length < 4;
+        move(key + "|" + n, r, [{ opacity: 0, transform: `translateY(${lift}px)`, ...fold && { clipPath: FOLDED } }, { opacity: 1, transform: "none", ...fold && { clipPath: OPEN } }]);
       }
     });
     leaving.push(() => ghosts(el, box, removed.length > 4 ? [] : removed.map(n => old.rows.get(n)).filter(o => o.on && !o.el.isConnected && !o.el.matches(BUBBLE))));
@@ -352,7 +355,7 @@
   on("click", e => { openDetails(e); before(e); });
   on("submit", before);
   on("drop", before);
-  on("change", e => { before(e); if (e.target.matches?.("input[type=checkbox],input[type=radio]") && !still()) play(e.target, [{ transform: "scale(.88)" }, { transform: "none" }], SMALL); });
+  on("change", e => { before(e); if (!window.gsap && e.target.matches?.("input[type=checkbox],input[type=radio]") && !still()) play(e.target, [{ transform: "scale(.88)" }, { transform: "none" }], SMALL); });
   on("keydown", e => {
     const inText = e.target.closest?.("input,textarea,[contenteditable=true]");
     if (e.key === "Enter" || !inText && /^(?: |Delete|Backspace|Arrow.*)$/.test(e.key)) before(e);

@@ -120,6 +120,7 @@
           bust("motion.js" + q),
           bust("sidebar.js" + q),
           bust("sidebar.css" + q),
+          bust("alive.js" + q),
           bust("settings-tabs.js" + q),
           bust("sync-records.js" + q),
           bust("comment-dm.css" + q),

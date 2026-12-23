@@ -11,6 +11,12 @@ try {
   var side = localStorage.getItem("sm-sidebar");
   if (side ? side === "compact" : matchMedia("(max-width:1000px)").matches) document.documentElement.dataset.sidebar = "compact";
 } catch {}
+/* "Less movement" from Settings, before anything is drawn. settings-tabs.js takes over once it has loaded. */
+try {
+  const read = k => JSON.parse(localStorage.getItem(k) || "{}").look, look = read("sm-me") || read("sm-prefs") || {};
+  const how = /^(?:less|off)$/.test(look.motion) ? look.motion : look.calm && look.motion !== "full" ? "less" : "";
+  if (how) document.documentElement.dataset.motion = how;
+} catch {}
 /* Watch every save. When one fails, app.js shows a notice (event "omni-storage"), whichever file tried to save.
    state: "" = fine, "blocked" = this browser allows no storage, "full" = the last change did not fit. */
 (function () {

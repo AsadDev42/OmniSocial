@@ -91,9 +91,10 @@ dialog.acc-pop{margin:auto;inset:0}
 #accounts.acc-anim .acc-row,#accounts.acc-anim>.conn-group,#acc-dash .ad-kpi,
 .acc-pop-b.fresh .acc-pick,
 input[type="checkbox"]:checked,input[type="radio"]:checked,
-.iconbtn:hover svg,.notif-btn .dot,.notif-badge{animation:none!important}
+.iconbtn:hover svg,.notif-btn .dot,.notif-badge{animation:none!important} /* the bell and its number move in alive.js */
 .plat-pill.pop{animation:mSoft var(--m-small) var(--m-ease)}
 nav button .count.bump{animation:mSoft var(--m-panel) var(--m-ease)}
+.gsap-on nav button .count.bump{animation:none} /* alive.js pops it */
 .acc-pop-b.fresh{animation:mStep var(--m-panel) var(--m-ease)}
 @keyframes mSoft{from{opacity:.35}}
 @keyframes mStep{from{opacity:0;transform:translateX(12px)}}
@@ -111,12 +112,45 @@ nav button .count.bump{animation:mSoft var(--m-panel) var(--m-ease)}
 .wt-loader i{animation-name:mBreathe}
 @keyframes mBreathe{from{opacity:.35}to{opacity:1}}
 
-/* Settings can switch movement off for this app only */
-html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-motion="reduce"] *::after,html[data-motion="reduce"] ::backdrop,html[data-motion="reduce"] details::details-content{
+/* Buttons go down at once and spring back */
+@supports (transition-timing-function:linear(0,1)){
+  :root{--m-spring:linear(0,.32 11%,.84 25%,1.08 39%,1.1 47%,1.03 62%,.99 77%,1)}
+  :is(button,a):is(.btn,.ghost),.chipbtn,.iconbtn{
+    transition:transform 260ms var(--m-spring),background-color 150ms ease,border-color 150ms ease,color 150ms ease;
+  }
+  :is(button,a):is(.btn,.ghost):active,.chipbtn:active,.iconbtn:active{transition-duration:70ms,150ms,150ms,150ms}
+}
+/* A button that waits keeps its size. A short line runs along its lower edge. */
+:where(button[aria-busy="true"],.btn.loading){position:relative}
+button[aria-busy="true"]::after,.btn.loading::after{
+  display:block;position:absolute;inset:auto auto 0 0;width:40%;height:3px;margin:0;border:0;border-radius:2px;background:currentColor;opacity:.8;
+  animation:mWait 700ms cubic-bezier(.45,0,.55,1) infinite alternate;
+}
+@keyframes mWait{from{transform:none}to{transform:translateX(150%)}}
+
+/* What alive.js lays over the page for a moment. It takes no presses. */
+#alive-layer{
+  position:fixed;inset:0;z-index:2147483000;width:auto;height:auto;margin:0;padding:0;border:0;background:none;color:inherit;
+  overflow:clip;pointer-events:none;contain:layout style;
+}
+/* Three dots while an answer is being written */
+.al-dots{display:inline-flex;gap:3px;margin-inline-start:6px;vertical-align:middle}
+.al-dots i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.4;animation:mDot 1.1s ease-in-out infinite}
+.al-dots i:nth-child(2){animation-delay:.14s}
+.al-dots i:nth-child(3){animation-delay:.28s}
+@keyframes mDot{0%,60%,100%{transform:none;opacity:.4}30%{transform:translateY(-3px);opacity:1}}
+
+/* Settings, for this app only. "off" and "reduce": nothing moves. "less": things may fade for a moment, nothing travels or repeats. */
+html:is([data-motion="reduce"],[data-motion="less"],[data-motion="off"]) *,html:is([data-motion="reduce"],[data-motion="less"],[data-motion="off"]) *::before,html:is([data-motion="reduce"],[data-motion="less"],[data-motion="off"]) *::after,html:is([data-motion="reduce"],[data-motion="less"],[data-motion="off"]) ::backdrop{
   animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important;
+}
+html[data-motion="less"] *,html[data-motion="less"] *::before,html[data-motion="less"] *::after,html[data-motion="less"] ::backdrop{transition:opacity 120ms linear!important}
+@supports selector(::details-content){
+  html:is([data-motion="reduce"],[data-motion="less"],[data-motion="off"]) details::details-content{transition:none!important}
 }
 @media(prefers-reduced-motion:reduce){
   ::backdrop,details::details-content{transition:none!important}
+  .al-dots i,button[aria-busy="true"]::after,.btn.loading::after{animation:none!important}
 }
 
 /* The WhatsApp heading keeps one height, so its tabs do not jump when the button next to it goes away */
