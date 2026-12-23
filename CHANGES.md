@@ -2,7 +2,7 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
-## Dec 24 — GSD Short texts everywhere
+## Dec 24 — GSD v111 Short texts everywhere
 
 The question about the main owner was five sentences long. The owner asked for no such text anywhere in the app.
 
@@ -12,7 +12,7 @@ The question about the main owner was five sentences long. The owner asked for n
 - **Cancel is the first choice again** where a mistake costs work: Enter now closes such a question. The callers asked for this all along, but the window had lost it in `64a4794`.
 - **It stays this way**: `scripts/long-texts.cjs` reads every text of the app, and `backend/test/short-texts.test.js` fails when a page text has more than 24 words or a question more than 22.
 
-## Dec 24 — GSD Lost features: main owner of a team, and Install app
+## Dec 24 — GSD v111 Lost features: main owner of a team, and Install app
 
 Two small things from the list of lost features. The server already knew both sides of the first one; only the screen was missing.
 
