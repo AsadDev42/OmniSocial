@@ -4,4 +4,4 @@
 - [x] 4. Do-not-contact list with the server
 - [x] 5. Tests against the real server code
 - [x] 6. Browser check: phone and desktop, light and dark, owner, admin, editor and viewer
-- [ ] 7. Full server tests compared with the v110 baseline, workflow gate
+- [x] 7. Full server tests compared with the v110 baseline, workflow gate
