@@ -29,6 +29,7 @@ body.s-dark{
   --band:#232327; --bandink:#f4f4f5; --bandsub:#c9c9cf; --lift:none;
   color-scheme:dark;
 }
+h1,h2,h3{font-family:var(--font-h,var(--font))}
 body>*{width:100%}
 img{max-width:100%}
 a{color:var(--link)}

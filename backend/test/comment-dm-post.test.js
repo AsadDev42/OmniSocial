@@ -566,7 +566,7 @@ test('an old database keeps its rules, posts and matching after the update', () 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omni-comment-dm-'));
   try {
     const file = path.join(dir, 'old.sqlite');
-    const old = historicalDb(file, MIGRATIONS.length - 1);
+    const old = historicalDb(file, MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN comment_dm')));
     old.exec(`INSERT INTO users (id, email, password_hash) VALUES (1, 'a@old.test', 'x');
       INSERT INTO workspaces (id, name, owner_id) VALUES (1, 'Old', 1);
       INSERT INTO posts (id, user_id, platform, text, status) VALUES (7, 1, 'Instagram', 'Kept', 'draft');

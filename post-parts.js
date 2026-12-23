@@ -59,7 +59,8 @@
     if (typeof v === "string") { try { v = JSON.parse(v); } catch { return []; } }
     const num = n => Number.isFinite(+n) && +n > 0 ? Math.round(+n) : 0;
     return (Array.isArray(v) ? v : []).filter(f => f && typeof f === "object" && /^[A-Za-z0-9_-]{6,80}$/.test(f.id || "")).slice(0, 10)
-      .map(f => ({ id: f.id, name: line(f.name, 160) || "File", kind: f.kind === "video" ? "video" : "image", mime: line(f.mime, 80), size: num(f.size), w: num(f.w), h: num(f.h), ...(line(f.alt, 1000) ? { alt: line(f.alt, 1000) } : {}), ...(f.kind === "video" && +f.cover > 0 && +f.cover < 36000 ? { cover: Math.round(+f.cover * 10) / 10 } : {}) }));
+      .map(f => ({ id: f.id, name: line(f.name, 160) || "File", kind: f.kind === "video" ? "video" : "image", mime: line(f.mime, 80), size: num(f.size), w: num(f.w), h: num(f.h), ...(line(f.alt, 1000) ? { alt: line(f.alt, 1000) } : {}), ...(f.kind === "video" && +f.cover > 0 && +f.cover < 36000 ? { cover: Math.round(+f.cover * 10) / 10 } : {}),
+        ...(typeof f.from === "string" && f.from !== f.id && /^[A-Za-z0-9_-]{6,80}$/.test(f.from) ? { from: f.from } : {}) })); /* from: the photo as it was before the logo was put on it */
   }
 
   /* What each platform lets a person choose for one post, kept in post.opts[platform].

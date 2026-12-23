@@ -299,6 +299,23 @@
     if (toLibrary) toast([added.length ? nouns(added) + " added to the library" : "", problems.join(" ")].filter(Boolean).join(". "));
     return added;
   }
+  /* For "Add my logo": an edited copy takes the place of a photo, and "from" names the first file so that it is kept and can come back. */
+  function exchange(id, next) {
+    const mine = session, i = cur.findIndex(f => f.id === id); if (i < 0) return null;
+    const old = cur[i]; cur[i] = next; changed(); release([old.id]);
+    return { back() { const at = mine === session ? cur.findIndex(f => f.id === next.id) : -1; if (at < 0) return false; cur[at] = old; release([next.id]); return true; } };
+  }
+  const edit = {
+    list: () => cur.slice(),
+    read: async id => { const r = await getRec(id), blob = r && await blobOf(r); return blob ? { ...r, blob } : null; },
+    async copy(id, file, from) {
+      const mine = session, rec = await store1(file, file.name), old = cur.find(f => f.id === id);
+      if (mine !== session || !old) { release([rec.id]); return null; }
+      return exchange(id, clean([{ ...old, ...describe(rec), from }])[0]);
+    },
+    back(id, rec) { const old = cur.find(f => f.id === id); if (!old) return null; const { from, ...kept } = old; return exchange(id, { ...kept, ...describe(rec) }); },
+    undo(list) { const all = list.map(x => x.back()); if (list.length) changed(); return all.every(Boolean); }
+  };
   function move(id, to) {
     const i = cur.findIndex(f => f.id === id); if (i < 0 || to < 0 || to >= cur.length) return;
     cur.splice(to, 0, cur.splice(i, 1)[0]); changed(); say(cur[to].name + " is now number " + (to + 1) + " of " + cur.length);
@@ -786,7 +803,7 @@
     /* A picture kept for a choice, such as the thumbnail for YouTube. */
     async savePicture(file) { const r = await store1(file, String(file.name || "Picture")); if (r.kind !== "image") { release([r.id]); throw new Error("Choose a JPG or PNG picture."); } return { id: r.id, name: r.name, size: r.size, mime: r.mime }; },
     download: p => download([...clean(p.files), ...OmniPostParts.optFiles(p)]),
-    okToSave, renderLibrary: paintLibrary, backup, isPack, openPack, migrate, release,
+    edit, addFiles, okToSave, renderLibrary: paintLibrary, backup, isPack, openPack, migrate, release,
     /* fn() returns (or resolves to) saved data kept outside localStorage; a file named in it is never deleted. */
     addKeeper: fn => { keepers.push(fn); },
     filesIn: list => list.flatMap(p => (p.files || []).map(f => f.id)),

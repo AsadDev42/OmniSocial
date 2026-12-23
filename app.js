@@ -485,8 +485,8 @@ const nameStages=list=>list.map(s=>{const arr=Array.isArray(s),out=arr?[...s]:{.
   (arr?[1]:["label","colLabel"]).forEach(k=>Object.defineProperty(out,k,{enumerable:true,get:()=>stageName(id,s[k])}));return out;});
 /* With "Check before Ready" on, a draft goes to In review first. */
 const needsReview=(p,next)=>next==="ready"&&!!appPrefs().post?.review&&(!p||!p.status||p.status==="draft");
-/* What Settings, Workspace says about the business, as lines for an AI model. "" when nothing is filled in. */
-const brandNote=()=>{const p=appPrefs(),b=p.brand||{},t=(v,n)=>typeof v==="string"?sliceChars(v.replace(/\s+/g," ").trim(),n):"";
+/* What Settings, Brand says about the business, as lines for an AI model. "" when nothing is filled in. */
+const brandNote=()=>{if(window.OmniBrand)return OmniBrand.note();const p=appPrefs(),b=p.brand||{},t=(v,n)=>typeof v==="string"?sliceChars(v.replace(/\s+/g," ").trim(),n):"";
   return [["The business is called ",p.reportBrand,80],["What it does: ",b.about,500],["Its customers: ",b.audience,200],["Never use these words: ",b.avoid,200]]
     .map(([w,v,n])=>{const x=t(v,n);return x?w+x+(/[.!?]$/.test(x)?"":"."):"";}).filter(Boolean).join(" ");};
 /* The page that opens when the address names none. */
@@ -1262,14 +1262,14 @@ document.getElementById("nav").addEventListener("click",e=>{
   requestAnimationFrame(()=>{animateSection(document.getElementById("s-"+b.dataset.s));if(b.dataset.s==="library"&&window.moveLibInd)moveLibInd(false);});
 });
 var settingsWant=""; /* the tab named in an address such as #settings/backup */
-function openSection(name){let sub="";[name,sub=""]=String(name||"").split("/");const b=[...document.querySelectorAll("nav button[data-s]")].find(x=>x.dataset.s===name);if(!b)return;if(name==="settings")settingsWant=sub;b.click();} /* Cycle 12 (339): ghalat hash selector gira nahi sakta */
+function openSection(name){let sub="";[name,sub=""]=String(name||"").split("/");const b=[...document.querySelectorAll("nav button[data-s]")].find(x=>x.dataset.s===name);if(!b)return;if(name==="settings")settingsWant=sub;b.click();if(name==="contacts")window.OmniReviews?.show(sub==="reviews");} /* Cycle 12 (339): ghalat hash selector gira nahi sakta */
 /* Every page opened gets its own browser history entry {page, i: place in the list, y: scroll}. Back and Forward then move
    between pages, and return to the spot the user left. */
 let pageIndex=0,pageReady=false,pageY=null,pageTyped=false;
 const pageState=()=>{const s=history.state;return s&&typeof s==="object"&&typeof s.page==="string"?s:null;};
-/* Settings has an address per tab, such as #settings/backup: keep the tab when only the entry changes */
-const settingsTab=()=>(/^#settings\/([\w-]+)$/.exec(location.hash)||["",""])[1];
-const setPageState=(st,push)=>{const tab=!push&&st.page==="settings"?settingsTab():"";try{history[push?"pushState":"replaceState"](st,"","#"+st.page+(tab?"/"+tab:""));}catch(e){}};
+/* Settings and Contacts have an address per tab, such as #settings/backup or #contacts/reviews: keep the tab when only the entry changes */
+const pageTab=p=>{const m=/^#(settings|contacts)\/([\w-]+)$/.exec(location.hash);return m&&m[1]===p?m[2]:"";},settingsTab=()=>pageTab("settings");
+const setPageState=(st,push)=>{const tab=push?"":pageTab(st.page);try{history[push?"pushState":"replaceState"](st,"","#"+st.page+(tab?"/"+tab:""));}catch(e){}};
 function keepScroll(){const s=pageState();if(pageReady&&s&&s.page===currentSection)setPageState({...s,y:Math.round(scrollY)});}
 const pageLabel=name=>{const b=document.querySelector('#nav button[data-s="'+name+'"]');
   return b?([...b.childNodes].find(n=>n.nodeType===3&&n.data.trim())||{data:b.title}).data.trim():"Today";};
@@ -1283,6 +1283,7 @@ function enterPage(b,pressed){
   else if(was&&was.page===name)setPageState({page:name,i:pageIndex,y:0});
   else setPageState({page:name,i:++pageIndex,y:0},true);
   paintTitle(name);
+  if(name==="contacts")window.OmniReviews?.show(pageTab(name)==="reviews");
   /* A page opened by a shortcut or a link may sit outside a short side bar. A pressed row never moves it. */
   const bar=pressed?null:b.closest("aside");
   if(bar&&bar.scrollHeight>bar.clientHeight){const r=b.getBoundingClientRect(),box=bar.getBoundingClientRect();
@@ -1312,7 +1313,7 @@ window.addEventListener("popstate",e=>{
   if(step&&closeTopLayer()){history.go(step);return;}
   pageIndex=+st.i||0;
   if(st.page===currentSection){window.scrollTo({top:+st.y||0,behavior:"instant"});return;}
-  pageY=+st.y||0;openSection(st.page==="settings"&&settingsTab()?"settings/"+settingsTab():st.page);pageY=null;
+  pageY=+st.y||0;openSection(pageTab(st.page)?st.page+"/"+pageTab(st.page):st.page);pageY=null;
 });
 const PAGE_NAMES={today:"dashboard",home:"dashboard",write:"composer",post:"composer",messages:"inbox",ai:"assistant",ads:"campaigns",funnels:"sites"};
 /* Opens the page an address asks for. Anything unknown says so and leaves the user on a real page. */
@@ -1320,7 +1321,7 @@ function openAddress(hash){
   let raw=hash.slice(1);try{raw=decodeURIComponent(raw);}catch(e){}
   let name=raw.split(/[?&/]/)[0].trim().toLowerCase();name=PAGE_NAMES[name]||name;
   if(document.querySelector('#nav button[data-s="'+CSS.escape(name)+'"]')&&document.getElementById("s-"+name)
-    &&(name!==currentSection||!pageReady||(name==="settings"&&settingsTab())))return openSection(name==="settings"&&settingsTab()?"settings/"+settingsTab():name);
+    &&(name!==currentSection||!pageReady||pageTab(name)))return openSection(pageTab(name)?name+"/"+pageTab(name):name);
   setPageState({page:currentSection,i:pageTyped?++pageIndex:pageIndex,y:Math.round(scrollY)});
   paintTitle();
   if(raw&&name!==currentSection&&!document.getElementById(raw)) /* an id is a jump inside the open page */
@@ -2686,7 +2687,8 @@ async function sharePostLink(id){
           copyText("For your review: "+p.platform+(p.date?", "+whenText(p):"")+"\n\n"+effectiveVariant(p)+(p.comment?"\n\nFirst comment: "+p.comment:"")+(safeUrl(p.media)?"\n\nMedia: "+safeUrl(p.media):""),"Text copied. Paste it in a message to the client");});
         dlg.querySelector("[data-share-settings]").addEventListener("click",()=>{dlg.close();openSettings(true);});}});
   try{
-    const d=await beFetch("/api/posts/"+serverId+"/share",{method:"POST",body:"{}"});
+    const ask=body=>beFetch("/api/posts/"+serverId+"/share",{method:"POST",body:JSON.stringify(body)}),brand=await window.OmniBrand?.forClient().catch(()=>null);
+    const d=brand?await ask({brand}).catch(e=>{if(e.status!==400)throw e;return ask({});}):await ask({}); /* an older server does not know the brand */
     const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)
       +"&be="+encodeURIComponent(backend.url);
     copyText(link,"Share link copied. It is valid until "+String(d.expires_at||"").slice(0,10)+". The client can comment or approve");
@@ -8142,7 +8144,7 @@ function copyBioOnline(){const u=bioOnlineUrl();if(u)copyText(u,"Address copied"
 /* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz","sm-profile-name","sm-signatures","sm-queue-sort","sm-bulk-text",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-media-files","sm-wa-local-threads",
-  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-outreach-drafts","sm-ideas","sm-whatsapp","sm-me","sm-comment-posts","sm-saved-replies","sm-team","sm-links"];
+  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-outreach-drafts","sm-ideas","sm-whatsapp","sm-me","sm-comment-posts","sm-saved-replies","sm-team","sm-links","sm-brand","sm-reviews"];
 const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
 const restoreObserved=new Map();
 function recordBackupBaseline(key,raw){
@@ -8228,6 +8230,8 @@ function validateBackupPreferences(extra){
     }else if(Object.hasOwn(mapCaps,k)){
       if(!isObj(value)||Object.keys(value).length>mapCaps[k])continue;
       out[k]=clean(value,0,"")||{};
+    }else if(k==="sm-brand"||k==="sm-reviews"){ /* brand.js and reviews.js know their own data */
+      const safe=typeof window!=="undefined"&&(k==="sm-brand"?window.OmniBrand:window.OmniReviews)?.clean(value);if(safe)out[k]=safe;
     }else if(k==="sm-bulk-text"&&typeof value==="string"&&value)out[k]=sliceChars(value,200000);
   }
   return out;
@@ -8329,7 +8333,7 @@ function importData(input){
     if(modulePrefs["sm-ai-chats"])reloadAiChats();
     window.OmniSettings?.apply();
     if(modulePrefs["sm-team"])window.OmniTeam?.load();
-    if(Object.keys(modulePrefs).length){window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniSites?.load?.();window.OmniLinks?.load();window.OmniWhatsAppInbox?.refresh?.();
+    if(Object.keys(modulePrefs).length){window.OmniBrand?.reload();window.OmniReviews?.reload();window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniSites?.load?.();window.OmniLinks?.load();window.OmniWhatsAppInbox?.refresh?.();
       window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();window.OmniSites?.render?.();}
     resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
     clearComposerDraftStorage();paintDraftState();
@@ -10874,6 +10878,7 @@ const TAB_DATA={
   "sm-contacts":()=>{window.OmniContacts?.load?.();},"sm-links":()=>{window.OmniLinks?.load();},
   "sm-wa-local-threads":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-thread-meta":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-saved-replies":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-saved-replies":()=>{},"sm-comment-posts":()=>{},
   "sm-ai-chats":()=>reloadAiChats(),
+  "sm-brand":()=>{if(currentSection==="settings")window.OmniBrand?.reload();},"sm-reviews":()=>{if(currentSection==="contacts"&&!document.querySelector("dialog[open]"))window.OmniReviews?.reload();},
   "sm-sites":()=>{if(currentSection!=="sites")window.OmniSites?.load?.();},"sm-campaigns":()=>{if(currentSection!=="campaigns")window.OmniCampaigns?.load?.();}
 };
 let tabTimer=0,lastTyped=0;
@@ -10995,6 +11000,7 @@ async function openShareView(){
       +(p.comment?`<div class="desc mt2">First comment: ${esc(p.comment)}</div>`:"")
       +(safeUrl(p.media)?`<div class="desc mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:"")
       +`</div>`;
+    window.OmniBrand?.paintClient(dlg,d.brand);
     const dec={approve:"Approved",changes:"Changes requested",comment:"Comment"};
     document.getElementById("share-comments").innerHTML=(d.comments||[]).map(c=>
       `<div class="item"><div class="main"><div class="meta"><span>${esc(c.name||"Client")}</span><span>${esc(dec[c.decision]||c.decision)}</span></div>`
@@ -11624,13 +11630,15 @@ function exportAnalyticsReport(){
   a.download="omnisocial-analytics-report.md";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Report saved as Markdown");
 }
 /* The active brand gives the name; a typed name is remembered in sm-prefs */
-function anBrand(){const all=store.get("sm-brands",[]),on=(Array.isArray(all)?all:[]).find(b=>b&&b.active),prefs=store.get("sm-prefs",{})||{};const ws=window.OmniWorkspaces?.current?.()||{};return String((on&&on.name)||prefs.reportBrand||(ws.name==="My workspace"?"":ws.name)||"").trim();}
+function anBrand(){const all=store.get("sm-brands",[]),on=(Array.isArray(all)?all:[]).find(b=>b&&b.active),prefs=store.get("sm-prefs",{})||{};const ws=window.OmniWorkspaces?.current?.()||{};return String(prefs.reportBrand||(on&&on.name)||(ws.name==="My workspace"?"":ws.name)||"").trim();}
+/* The logo from Settings > Brand, in the place of the initials. Another name typed for this report keeps the initials. */
+function anLogo(brand){const l=brand===anBrand()&&window.OmniBrand?.logoFor("#ffffff");return l?`<span class="an-paper-l${l.plate?" has-plate":""}"><img src="${esc(l.src)}" alt=""></span>`:"";}
 function anPaper(brand,note){
   const c=anContext(true),kpi=(l,v,s)=>`<div><span>${l}</span><b>${v}</b><small>${s}</small></div>`,ago=c.own?anDay(c.before):c.days?c.days+" days ago":"the first record";
   const d=(x,unit)=>x.cur===null?"":x.diff===null?"Nothing to compare yet":x.diff?(x.diff>0?"+":"-")+(unit?Math.abs(x.diff)+" "+unit:fmtNum(Math.abs(x.diff)))+(x.pct?" ("+x.pct+"%)":"")+" vs "+ago:"No change vs "+ago;
   const pts=c.groups.length?anSeries(c.groups,"followers",c.start,c.today):[],own=pts.filter(p=>!p.edge),top=anTopPosts(c),by=anByPlatform(c),max=by.length?by[0][1]:1;
   const table=(head,rows)=>`<table><thead><tr>${head.map((h,i)=>`<th scope="col"${i?' class="num"':""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>"<tr>"+r.map((v,i)=>i?`<td class="num">${v}</td>`:`<th scope="row">${v}</th>`).join("")+"</tr>").join("")}</tbody></table>`;
-  return `<header>${brand?`<span class="ws-tile an-paper-m" data-color="${esc((window.OmniWorkspaces?.current?.()||{}).color||"violet")}" aria-hidden="true">${esc(anInitials(brand))}</span>`:""}<div><h1>${esc(brand||"Social media report")}</h1><p>${brand?"Social media report, ":""}${c.period}${c.scope?", "+esc(anScopeNames(c.scope)):""}</p>${c.days?`<p>Compared with ${anSpan(c.prevFrom,c.before)}</p>`:""}</div></header>
+  return `<header>${brand?anLogo(brand)||`<span class="ws-tile an-paper-m" data-color="${esc((window.OmniWorkspaces?.current?.()||{}).color||"violet")}" aria-hidden="true">${esc(anInitials(brand))}</span>`:""}<div><h1>${esc(brand||"Social media report")}</h1><p>${brand?"Social media report, ":""}${c.period}${c.scope?", "+esc(anScopeNames(c.scope)):""}</p>${c.days?`<p>Compared with ${anSpan(c.prevFrom,c.before)}</p>`:""}</div></header>
     <p class="an-paper-s">${esc(anSentence(c))}</p>${note?`<p class="an-paper-n">${esc(note)}</p>`:""}
     <div class="an-paper-k">${kpi("Posts published",fmtNum(c.done.length),c.days?c.prevDone+" in the "+c.days+" days before":"All time")}${c.groups.length?kpi("Followers",fmtNum(c.fol.cur),d(c.fol))+(c.reach.cur===null?"":kpi("Weekly reach",fmtNum(c.reach.cur),d(c.reach))+kpi("Engagement rate",c.rate.cur+"%",d(c.rate,"points"))):""}${c.dm===null?"":kpi("Comment to DM requests",fmtNum(c.dm),"From saved comments")}</div>
     ${own.length>1?`<section><h2>Followers</h2>${anLineSVG({pts,label:"Followers",field:"followers",groups:c.groups,from:c.days?c.start:own[0].d,to:c.days?c.today:own[own.length-1].d},680,200,true)}</section>`:""}

@@ -4396,9 +4396,19 @@ function createApp(db, options = {}) {
     if (!row || !row.review_scope || row.revoked || row.expires_at <= nowIso()) return null;
     return row;
   };
+  // What a client may see of the brand on a review link: a name, one colour and two small PNG logos.
+  const shareBrand = (v) => {
+    const text = (k, max, ok) => v[k] === undefined || v[k] === '' || (typeof v[k] === 'string' && v[k].length <= max && ok.test(v[k]));
+    const logo = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+    if (!isPlainObject(v) || unknownBody(v, ['name', 'color', 'light', 'dark']) || !text('name', 80, /^[^\p{Cc}]*$/u)
+      || !text('color', 7, /^#[0-9a-f]{6}$/i) || !text('light', 40000, logo) || !text('dark', 40000, logo)) return null;
+    return JSON.stringify({ name: v.name || '', color: v.color || '', light: v.light || '', dark: v.dark || '' });
+  };
   app.post('/api/posts/:id/share', requireAuth, (req, res) => {
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query contains an unknown filter, use a valid name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, ['days', 'feedback_only'])) return res.status(400).json({ error: 'Use days and feedback_only for a review link.' });
+    if (unknownBody(req.body, ['days', 'feedback_only', 'brand'])) return res.status(400).json({ error: 'Use days, feedback_only and brand for a review link.' });
+    const brand = req.body?.brand === undefined ? null : shareBrand(req.body.brand);
+    if (req.body?.brand !== undefined && !brand) return res.status(400).json({ error: 'brand can hold a name, a colour like #1f3a5f, and light and dark logos as small PNG pictures.' });
     if (req.body?.feedback_only !== undefined && typeof req.body.feedback_only !== 'boolean') return res.status(400).json({ error: 'feedback_only must be true or false.' }); // Cycle 25 (662)
     const sharePostId = strictId(req.params.id);
     const post = sharePostId ? db.prepare(`SELECT p.*, ${reviewCarousel}
@@ -4446,8 +4456,8 @@ function createApp(db, options = {}) {
     const feedbackOnly = req.body?.feedback_only === true;
     const binding = feedbackOnly ? reviewBinding(post) : null;
     const info = db.prepare(
-      'INSERT INTO share_links (post_id, user_id, token_hash, expires_at, feedback_only, review_binding, review_scope) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(post.id, req.userId, tokenHash(raw), expiresAt, feedbackOnly ? 1 : 0, binding, reviewScopeFor(post));
+      'INSERT INTO share_links (post_id, user_id, token_hash, expires_at, feedback_only, review_binding, review_scope, brand) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(post.id, req.userId, tokenHash(raw), expiresAt, feedbackOnly ? 1 : 0, binding, reviewScopeFor(post), brand);
     if (post.workspace_id) {
       audit(db, post.workspace_id, req.userId, 'post.shared', `post ${post.id}`);
     }
@@ -4480,7 +4490,7 @@ function createApp(db, options = {}) {
        WHERE share_id = ? ORDER BY id`).all(row.id);
     res.json({ post: sharePostView(row), expires_at: row.expires_at, comments, review_version: version,
       ...(row.workspace_id && row.post_type === 'carousel' ? { carousel_slides_private: true } : {}),
-      may_change_status: shareMayChangePost(row),
+      may_change_status: shareMayChangePost(row), ...(row.brand ? { brand: JSON.parse(row.brand) } : {}),
       approval_due_now: Boolean(row.date && postDueKarachi(row) <= karachiNowString()) });
   });
   app.post('/api/share/:token/comment', (req, res) => {

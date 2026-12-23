@@ -230,6 +230,11 @@
     if (more.length) out["sm-saved-replies"] = JSON.stringify(more);
     const ai = json(raw(from, "sm-ai-dm"), null); // only how it writes; questions and flows hold facts about the other client
     if (ai && typeof ai === "object" && !Array.isArray(ai)) { const keep = {}; ["tone", "llm"].forEach(k => { if (ai[k] !== undefined) keep[k] = ai[k]; }); if (Object.keys(keep).length) out["sm-ai-dm"] = JSON.stringify(keep); }
+    if (o.brand) { // logo, colours, fonts and words, only after a yes. The business name is the name of the new workspace.
+      const look = raw(from, "sm-brand"), words = (json(raw(from, "sm-prefs"), {}) || {}).brand;
+      if (look !== null && look !== (json(raw(from, "sm-demo"), {}) || {}).brand) out["sm-brand"] = look;
+      if (words && typeof words === "object") out["sm-prefs"] = JSON.stringify({ ...json(out["sm-prefs"] || "{}", {}), brand: words });
+    }
     if (o.team) { const people = rows(from, "sm-assignees").filter(x => x && typeof x === "object").filter(notDemo("sm-assignees", x => x.id)); if (people.length) out["sm-assignees"] = JSON.stringify(people); }
     return out;
   }
@@ -451,7 +456,8 @@
         <label><input type="radio" name="ws-n-start" value="copy"${pre.from ? " checked" : ""}><span>The settings of another workspace</span></label>
         <div id="ws-n-copy" class="ws-copy"${pre.from ? "" : " hidden"}><label class="flabel" for="ws-n-from">Copy from</label><select id="ws-n-from">${list.items.map(x => `<option value="${x.id}"${x.id === src ? " selected" : ""}>${h(x.name)}</option>`).join("")}</select>
         <p class="hintline">Copies queue times, your own hashtags, templates and prompts, saved replies and the reply tone. Posts, contacts, messages, accounts and sign-ins are never copied.</p>
-        <label class="ws-check"><input type="checkbox" id="ws-n-team"><span>Copy the team members too</span></label></div></fieldset>
+        <label class="ws-check"><input type="checkbox" id="ws-n-team"><span>Copy the team members too</span></label>
+        <label class="ws-check"><input type="checkbox" id="ws-n-brand"><span>Copy the brand too: logo, colours, fonts and words</span></label></div></fieldset>
       ${newAccounts.length ? `<p class="hintline">These accounts are added: ${h(newAccounts.map(a => a.user).join(", "))}.</p>` : ""}
       <p class="ws-err" id="ws-n-err" role="alert"></p>
       <div class="ws-acts"><button type="submit" class="btn">Create and open</button><button type="button" class="ghost" data-ws-act="close">Cancel</button></div></form>`);
@@ -461,7 +467,7 @@
     const pick = n => (form.querySelector(`input[name="${n}"]:checked`) || {}).value, err = $("#ws-n-err", form), name = cleanName($("#ws-n-name", form).value), copy = pick("ws-n-start") === "copy";
     const wrong = nameError(name); if (wrong) { err.textContent = wrong; return $("#ws-n-name", form).focus(); }
     if (!(await readyToLeave())) return;
-    const r = create({ name, color: pick("ws-n-color"), handle: $("#ws-n-handle", form).value, zone: $("#ws-n-zone", form).value, from: copy ? $("#ws-n-from", form).value : "", team: copy && $("#ws-n-team", form).checked, accounts: newAccounts });
+    const r = create({ name, color: pick("ws-n-color"), handle: $("#ws-n-handle", form).value, zone: $("#ws-n-zone", form).value, from: copy ? $("#ws-n-from", form).value : "", team: copy && $("#ws-n-team", form).checked, brand: copy && $("#ws-n-brand", form).checked, accounts: newAccounts });
     if (r.error) { err.textContent = r.error; return; }
     try { rset(S, FRESH, r.id); } catch { /* only the welcome is skipped */ }
     reopen(r.id);

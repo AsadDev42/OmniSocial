@@ -16,6 +16,7 @@
     { id: "notifications", label: "Notifications", desc: "The bell, alerts, sounds, quiet hours", icon: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/>' },
     { id: "shortcuts", label: "Shortcuts", desc: "Keys that open pages", icon: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>' },
     { id: "workspace", group: "workspace", label: "Workspace", desc: "Name, colour, business details, currency", icon: '<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>' },
+    { id: "brand", label: "Brand", desc: "Business name, logo, colours, fonts, words, tone", icon: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.3-1.5-1.3-2.7 0-1 .8-1.6 1.9-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.500" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>' },
     { id: "posts", label: "Posting", desc: "What a new post starts with, endings, links", icon: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18 3l3 3-8 8H10v-3z"/>' },
     { id: "queue", label: "Queue times", desc: "When posts go out each day", icon: '<path d="M4 6h10M4 12h7M4 18h6"/><circle cx="17" cy="15" r="4.5"/><path d="M17 13v2l1.2 1"/>' },
     { id: "inbox", label: "Messages", desc: "Unread chats, ready-made replies, phone numbers", icon: '<path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/>' },
@@ -111,7 +112,7 @@
     try { draw(box); } catch (err) { console.error(err); }
   }
   /* What "Reset" puts back on each page. Texts people wrote as a list, such as endings and answers, stay. */
-  const RESET = { appearance: ["look", "home"], time: ["time"], notifications: ["mute", "quiet", "alerts", "reminders"], workspace: ["brand", "reportBrand", "money"], posts: ["post"], queue: ["queue"],
+  const RESET = { appearance: ["look", "home"], time: ["time"], notifications: ["mute", "quiet", "alerts", "reminders"], workspace: ["money"], posts: ["post"], queue: ["queue"],
     inbox: ["inbox"], ai: ["ai"], contacts: ["crm"], outreach: ["outreach"], sites: ["sites"], backup: ["backup"] };
   function resetTab(id) {
     const keys = RESET[id], old = Object.fromEntries(keys.map(k => [k, appPrefs()[k]])), theme = document.documentElement.dataset.theme, empty = blankPost();
@@ -655,14 +656,14 @@
       + row("Handle", '<input id="st-ws-handle" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@brand">', "", "st-ws-handle", "username")
       + row("Colour", '<div id="st-ws-colors"></div>', "", "", "color logo") : ""}
     ${row("Currency", choose("st-money", "money", CURRENCIES.map(c => [c, c + ", " + new Intl.DisplayNames("en", { type: "currency" }).of(c)]), "USD"), "Changes the sign on deals and new campaigns. Amounts are not converted.", "st-money", "money dollar rupee pound euro dirham")}
-    <h3>About the business</h3><p class="hintline">The AI model reads this before it writes. The name is also on your reports.</p>
-    ${textRow("Business name", "st-brand-name", "reportBrand", "", { max: 60, hold: "Bright Cafe", words: "company report brand" })}
-    ${textRow("What it does", "st-brand-about", "brand.about", "", { area: true, max: 500, hold: "Coffee and breakfast, two shops in Lahore, delivery until 22:00", words: "brand voice description" })}
-    ${textRow("Who it is for", "st-brand-for", "brand.audience", "", { max: 200, hold: "Office teams and students nearby", words: "customers audience" })}
-    ${textRow("Words to avoid", "st-brand-avoid", "brand.avoid", "Write a post tells you when a caption has one", { max: 200, hold: "cheap, guaranteed", words: "brand voice banned forbidden" })}
     <h3>People and workspaces</h3>
     ${linkRow("My team", '<span id="st-team-n"></span>', 'data-go="team"', "roles members employees permission invite")}
     ${WS ? linkRow("All workspaces", "Add, order, archive or back up a workspace", 'id="st-ws-manage" aria-haspopup="dialog"', "client brand new switch") : ""}`);
+  /* brand.js draws the name, logo, colours, fonts, words and tone. These two are only for the AI model. */
+  panels.brand.insertAdjacentHTML("beforeend", `<div id="st-brand-more"><h3>About the business</h3><p class="hintline">AI texts and reply drafts know this before they write.</p>
+    ${textRow("What it does", "st-brand-about", "brand.about", "", { area: true, max: 500, hold: "Coffee and breakfast, two shops in Lahore, delivery until 22:00", words: "brand voice description" })}
+    ${textRow("Who it is for", "st-brand-for", "brand.audience", "", { max: 200, hold: "Office teams and students nearby", words: "customers audience" })}</div>`);
+  PAINT.brand = () => { window.OmniBrand?.draw(panels.brand); const more = $("#st-brand-more"); if (panels.brand.lastElementChild !== more) panels.brand.append(more); };
   PAINT.workspace = () => {
     $("#st-team-n").textContent = members.length ? plural(members.length, "person", "people") + ", with their role" : "Add people and give them posts";
     if (!WS) return;
@@ -784,7 +785,7 @@
   /* ---------- privacy and data ---------- */
   const PARTS = [
     ["Posts and drafts", ["sm-posts", "sm-composer-draft", "sm-composer-draft-v2", "sm-composer-workspace", "sm-bulk-text"]], ["Messages and comments", ["sm-inbox"]],
-    ["WhatsApp chats and tools", k => /^sm-wa-/.test(k)], ["Contacts", ["sm-contacts"]], ["Brand outreach", ["sm-outreach", "sm-outreach-templates", "sm-outreach-opt-outs", "sm-outreach-drafts"]],
+    ["WhatsApp chats and tools", k => /^sm-wa-/.test(k)], ["Contacts", ["sm-contacts"]], ["Brand and reviews", ["sm-brand", "sm-reviews"]], ["Brand outreach", ["sm-outreach", "sm-outreach-templates", "sm-outreach-opt-outs", "sm-outreach-drafts"]],
     ["Analytics and competitors", ["sm-stats", "sm-competitors", "sm-competitors-meta"]], ["Sites & Funnels", k => /^sm-sites/.test(k)],
     ["Campaigns and AI replies", ["sm-campaigns", "sm-ai-dm"]], ["Library", ["sm-bio", "sm-custom", "sm-media", "sm-media-library", "sm-signatures", "sm-ideas", "sm-links"]],
     ["Team members", ["sm-assignees", "sm-employees"]], ["AI assistant chats", ["sm-ai-chats"]]

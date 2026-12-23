@@ -3452,6 +3452,7 @@
 
   function render() {
     mount();
+    window.OmniReviews?.mount();
     // A repaint must not take the keyboard away from the control that was just used.
     const host = $("crm-mounted"), focused = host?.contains?.(document.activeElement) ? document.activeElement : null;
     const focusSel = !focused ? "" : focused.dataset?.fkey ? `[data-fkey="${CSS.escape(focused.dataset.fkey)}"]` : focused.id ? "#" + CSS.escape(focused.id) : "";

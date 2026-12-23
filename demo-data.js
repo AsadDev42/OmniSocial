@@ -39,7 +39,8 @@
     "sm-signatures": function (x) { return String(x.id); },
     "sm-media-library": function (x) { return String(x.id); },
     "sm-comment-posts": function (x) { return String(x.id); },
-    "sm-links": function (x) { return String(x.id); }
+    "sm-links": function (x) { return String(x.id); },
+    "sm-reviews": function (x) { return String(x.id); }
   };
 
   /* The words a person would change to make a sample record their own. A record whose words changed is theirs and stays. */
@@ -58,6 +59,7 @@
     "sm-custom": function (x) { return txt(x.content); },
     "sm-comment-posts": function (x) { return (Array.isArray(x.own) ? x.own : []).map(function (o) { return txt(o.text); }).join("|"); },
     "sm-links": function (x) { return txt(x.name) + "|" + txt(x.target); },
+    "sm-reviews": function (x) { return txt(x.name) + "|" + txt(x.text); },
     "sm-sites": function (x) {
       return txt(x.name) + "|" + (Array.isArray(x.pages) ? x.pages : []).map(function (p) {
         return txt(p.title) + ":" + (Array.isArray(p.blocks) ? p.blocks : []).map(function (b) { return [txt(b.heading), txt(b.body), txt(b.cta)].join("~"); }).join("^");
@@ -70,6 +72,7 @@
   function eachSample(m, visit) {
     Object.keys(m.ids).forEach(function (k) {
       var list = get(k, null), mine = {}, sig = (m.sig && m.sig[k]) || {};
+      if (k === "sm-reviews") list = list && list.items; /* the only list that sits inside an object */
       if (!Array.isArray(list) || !ID[k]) return;
       m.ids[k].forEach(function (i) { mine[k === "sm-custom" ? String(i).replace(/^[^|]*/, customKind) : i] = 1; });
       visit(k, list, function (x) {
@@ -81,6 +84,14 @@
     });
   }
 
+  function clearReviews(keep, m) {
+    var v = get("sm-reviews", null), people = m.ids["sm-contacts"] || [];
+    v.items = keep;
+    v.places = (Array.isArray(v.places) ? v.places : []).filter(function (p) { return p && !(p.id === "pl-demo" && p.url === DEMO_PLACE); });
+    if (v.asked) people.forEach(function (id) { delete v.asked[id]; });
+    if (keep.length || v.places.length || Object.keys(v.asked || {}).length || (v.ask && v.ask.text)) put("sm-reviews", v); else ls.removeItem("sm-reviews");
+  }
+  var DEMO_PLACE = "https://pixel2tech.example.com/review";
   function clearDemo() {
     var m = get(MANIFEST, null);
     if (!m || !m.ids) return 0;
@@ -88,8 +99,10 @@
     eachSample(m, function (k, list, kind) {
       var keep = list.filter(function (x) { return kind(x) !== "sample"; });
       removed += list.length - keep.length;
+      if (k === "sm-reviews") return clearReviews(keep, m);
       if (keep.length) put(k, keep); else ls.removeItem(k);
     });
+    if (m.brand && ls.getItem("sm-brand") === m.brand) ls.removeItem("sm-brand"); /* a brand the user changed stays */
     /* What the app noted about the sample conversations goes too; notes on the user's own conversations stay */
     var meta = get("sm-wa-thread-meta", null), wa = m.ids["sm-wa-local-threads"] || [];
     if (meta && typeof meta === "object" && !Array.isArray(meta)) {
@@ -116,7 +129,7 @@
   var NICHE = "Creative & Video Agency";
   var NAMES = { "sm-posts": ["post", "posts"], "sm-inbox": ["message or comment", "messages and comments"], "sm-wa-local-threads": ["WhatsApp chat", "WhatsApp chats"],
     "sm-contacts": ["contact", "contacts"], "sm-outreach": ["brand", "brands"], "sm-stats": ["analytics record", "analytics records"], "sm-sites": ["site", "sites"],
-    "sm-campaigns": ["campaign", "campaigns"], "sm-competitors": ["competitor", "competitors"], "sm-assignees": ["team member", "team members"], "sm-links": ["short link", "short links"] };
+    "sm-campaigns": ["campaign", "campaigns"], "sm-competitors": ["competitor", "competitors"], "sm-reviews": ["review", "reviews"], "sm-assignees": ["team member", "team members"], "sm-links": ["short link", "short links"] };
   /* What is sample data right now, in words, and how many sample records the user has made their own */
   function summary() {
     var m = get(MANIFEST, null), parts = [], other = 0, edited = 0, total = 0;
@@ -191,6 +204,8 @@
   var EMPTY = ["sm-posts", "sm-outreach", "sm-stats", "sm-inbox", "sm-competitors", "sm-assignees", "sm-bio", "sm-contacts",
     "sm-campaigns", "sm-sites", "sm-wa-local-threads", "sm-custom", "sm-media"];
   if (q !== "1") {
+    var own = get("sm-reviews", null), look = get("sm-brand", null);
+    if ((own && own.items && own.items.length) || (look && ((look.colors && look.colors.length) || (look.logo && (look.logo.light || look.logo.dark))))) return;
     for (var i = 0; i < EMPTY.length; i++) { var v = get(EMPTY[i], null); if (Array.isArray(v) ? v.length : v) return; }
   }
 
@@ -476,6 +491,24 @@
     C("c-noor-fatima", "Noor Fatima", "noor@example.com", "", "", "Website / Funnel", "Lead Magnet Funnel", "opted_out", null, [], "", 12, [["Manual", "Replied STOP"]], "q1-lead-offer")
   ]);
 
+  /* ---- reviews and brand: kept in objects, so they are only added when there is nothing yet ---- */
+  if (!get("sm-reviews", null)) {
+    var R = function (id, name, stars, text, source, daysAgo, allowed) { return { id: id, name: name, stars: stars, text: text, source: source, url: "", date: isoDay(-daysAgo), allowed: allowed, used: {} }; };
+    var reviews = [
+      R("rv-demo-1", "Kolachi Coffee Roasters", 5, "The reels finally look like our cafe. We get messages from people who saw them the same evening, and we did not have to film anything twice.", "google", 9, true),
+      R("rv-demo-2", "Bilal Traders", 4, "Good work and clear prices. The first cut came one day late, but they told us before and the second one was on time.", "whatsapp", 16, true),
+      R("rv-demo-3", "ندا قریشی", 5, "شادی کی ویڈیو بہت اچھی بنی۔ سب گھر والوں نے بار بار دیکھی، اور ہر بات وقت پر ہوئی۔", "whatsapp", 25, true),
+      R("rv-demo-4", "Sara Ahmed", 5, "Thank you, the final video looks great.", "whatsapp", 4, false)
+    ];
+    ids["sm-reviews"] = reviews.map(ID["sm-reviews"]); sig["sm-reviews"] = {}; reviews.forEach(function (x) { sig["sm-reviews"][x.id] = hash(WORDS["sm-reviews"](x)); });
+    put("sm-reviews", { v: 1, places: [{ id: "pl-demo", kind: "other", name: "Our review page", url: DEMO_PLACE }], ask: { text: "", place: "" }, card: { title: "", line: "", place: "" }, items: reviews, asked: { "c-bilal-traders": isoDay(-20) } });
+  }
+  var demoBrand = "";
+  if (!get("sm-brand", null)) {
+    put("sm-brand", { v: 1, logo: { light: null, dark: null }, colors: ["#1f3a5f", "#f2b134", "#e8eef6"], fonts: { head: "modern", text: "clean" }, mark: { corner: "br", size: 20, strength: 90 } });
+    demoBrand = ls.getItem("sm-brand") || "";
+  }
+
   /* ---- campaigns ---- */
   /* Two sample ads, drawn here so that no picture file is needed: a contact sheet of 12 reels, and a month with ideas in it. */
   var poster = function (paper, ink, title, under, cells) {
@@ -641,7 +674,7 @@
   }
 
   try { ls.removeItem(OFF); } catch (e) {}
-  put(MANIFEST, { at: new Date(now).toISOString(), ids: ids, sig: sig });
+  put(MANIFEST, { at: new Date(now).toISOString(), ids: ids, sig: sig, brand: demoBrand });
   try { ls.setItem("sm-demo-toast", "1"); } catch (e) {}
   try { if (q === "1" && history.replaceState) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
 })();

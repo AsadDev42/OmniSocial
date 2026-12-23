@@ -141,6 +141,9 @@
           bust("funnel-flow.css" + q),
           bust("funnel-flow.js" + q),
           bust("sites-funnels.js" + q),
+          bust("brand.js" + q),
+          bust("reviews.js" + q),
+          bust("brand.css" + q),
           bust("meta-inbox.js" + q),
           bust("yt-comments.js" + q),
           bust("listening.js" + q)

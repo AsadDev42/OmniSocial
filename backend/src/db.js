@@ -2115,6 +2115,8 @@ const MIGRATIONS = [
   );
   CREATE INDEX IF NOT EXISTS idx_funnel_leads_site ON funnel_leads(site_id, id);
   `,
+  // Name, colour and logo of the business on a client review link. JSON text, NULL = none.
+  `ALTER TABLE share_links ADD COLUMN brand TEXT;`,
 ];
 const THREAD_META_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('whatsapp_thread_meta'));
 const PHASE0_POST_COLS_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN platform_meta'));
@@ -2149,6 +2151,7 @@ const POST_RULE_COLUMNS = Object.freeze([
   ['blocked_reason', "TEXT NOT NULL DEFAULT ''"],
   ['target_post_link', "TEXT NOT NULL DEFAULT ''"],
 ]);
+const SHARE_BRAND_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('share_links ADD COLUMN brand'));
 const COMMENT_DM_MIGRATION_INDEX = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN comment_dm'));
 const COMMENT_DM_REST_SQL = MIGRATIONS[COMMENT_DM_MIGRATION_INDEX]
   .slice(MIGRATIONS[COMMENT_DM_MIGRATION_INDEX].indexOf('CREATE TABLE'));
@@ -2228,6 +2231,8 @@ function migrate(db) {
         addMissingColumns(db, 'posts', [['comment_dm', 'TEXT']]);
         addMissingColumns(db, 'automations', POST_RULE_COLUMNS);
         db.exec(COMMENT_DM_REST_SQL);
+      } else if (i === SHARE_BRAND_MIGRATION_INDEX) {
+        addMissingColumns(db, 'share_links', [['brand', 'TEXT']]);
       } else {
         db.exec(MIGRATIONS[i]);
       }
