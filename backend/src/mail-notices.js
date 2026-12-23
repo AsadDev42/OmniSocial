@@ -275,6 +275,7 @@ function collect(db, ws, set, nowMs) {
   if (set.kinds.review) {
     const answers = [['s', "SELECT c.id AS c_id, c.name AS who, c.body, c.decision, c.created_at AS said, p.* FROM share_comments c JOIN share_links s ON s.id = c.share_id JOIN posts p ON p.id = s.post_id"]];
     if (hasTable(db, 'post_inline_comments')) answers.push(['i', "SELECT c.id AS c_id, c.author_name AS who, c.body, 'comment' AS decision, c.created_at AS said, p.* FROM post_inline_comments c JOIN posts p ON p.id = c.post_id"]);
+    if (hasTable(db, 'share_set_answers')) answers.push(['m', "SELECT c.id AS c_id, c.name AS who, c.body, c.decision, c.created_at AS said, p.* FROM share_set_answers c JOIN posts p ON p.id = c.post_id"]);
     for (const [mark, sql] of answers) {
       for (const c of db.prepare(`${sql} WHERE ${after('c.created_at')} AND ${mine} ORDER BY c.id`).all(since('review'), ...own)) {
         put('review', `${mark}${c.c_id}`, { name: plain(c.who, 60), decision: c.decision, words: plain(c.body, 200), post: words(c), platform: c.platform, account: c.account, at: c.said });

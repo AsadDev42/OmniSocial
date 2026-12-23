@@ -41,7 +41,7 @@ test('Explicit support operators can reply and close privately; only requester c
     {category:'publishing',subject:'Fictional test help',message:'A synthetic report for this local fixture only.'},randomUUID());
 
   await open([]);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version,47);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version,48);
   const actor=await account('fixture-support-customer'),operator=await account('fixture-support-operator'),
     admin=await account('fixture-support-workspace-admin'),separate=await account('fixture-support-unrelated');
   const ws=(await req('GET','/api/workspaces',actor.token)).data.workspaces[0].id;
@@ -176,7 +176,7 @@ test('Staff IDs must exist at startup; environment opt-in survives an actual v39
       'Previously recorded synthetic text','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');
   await close();
   await open({OMNI_SUPPORT_OPERATOR_IDS:'1'});
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version,47);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version,48);
   const privateHistory=await req('GET','/api/support/tickets/'+key,customer.data.token);
   assert.equal(privateHistory.status,200);
   assert.equal(privateHistory.data.ticket.status,'recorded');

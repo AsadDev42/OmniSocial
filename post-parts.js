@@ -215,7 +215,7 @@
     DM_PLATFORMS, cleanDm, matches, dmText, wordList, replyList, cleanFiles,
     OPTIONS, POLL_DAYS, cleanOpts, optShown, optsOf, optLines, optText, optShort, optMissing, optMeta, optsFromMeta, optsMerged, optFiles, typeFor,
     /* what app.js calls */
-    clean: x => { const dm = cleanDm(x.dm), files = cleanFiles(x.files), opts = cleanOpts(x.opts); return { ...(dm ? { dm } : {}), ...(files.length ? { files } : {}), ...(opts ? { opts } : isEmpty(x.opts) ? { opts: {} } : {}) }; },
+    clean: x => { const dm = cleanDm(x.dm), files = cleanFiles(x.files), opts = cleanOpts(x.opts), topic = /^[\w-]{3,80}$/.test(x.topicId || "") ? { topicId: x.topicId, topicSlot: line(x.topicSlot, 16), topicItem: line(x.topicItem, 80) } : {}; return { ...topic, ...(dm ? { dm } : {}), ...(files.length ? { files } : {}), ...(opts ? { opts } : isEmpty(x.opts) ? { opts: {} } : {}) }; },
     read: () => Object.fromEntries(each(p => [p.key, p.read() || null], ["", null]).filter(e => e[0])),
     write: source => { each(p => p.write((source && source[p.key]) || null)); },
     check: platforms => each(p => p.check ? p.check(platforms) : "", "").find(Boolean) || "",

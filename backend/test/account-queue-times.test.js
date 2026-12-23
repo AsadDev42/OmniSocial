@@ -60,6 +60,16 @@ test('a backup file keeps the own times', () => {
   assert.match(JSON.stringify(kept), /"Instagram\|studio":\{"times":\["07:15"\],"byDay":true,"days":\{"4":\["18:00"\]\}\}/);
 });
 
+test('a new workspace made from another one takes the general times, not those of a single account', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'workspaces.js'), 'utf8');
+  const line = src.match(/if \(keep\.queue\) \{[^\n]*?keep\.queue = general; \}/);
+  assert.ok(line, 'the copy leaves the accounts out');
+  const keep = { queue: { byDay: true, days: { 1: ['08:20'] }, accounts: own } };
+  new Function('keep', 'obj', line[0])(keep, (v) => v || {});
+  assert.deepEqual(keep.queue, { byDay: true, days: { 1: ['08:20'] } });
+  assert.ok(src.indexOf('["queue", "inbox"') < src.indexOf(line[0]) && src.indexOf(line[0]) < src.indexOf('out["sm-prefs"] = JSON.stringify(keep)'), 'after the copy and before it is saved');
+});
+
 test('every place that picks a time for a post passes the post on', () => {
   const root = path.join(__dirname, '..', '..');
   const calls = ['app.js', 'assistant-answers.js'].flatMap((f) => [...fs.readFileSync(path.join(root, f), 'utf8').matchAll(/(?<!function )slotsFor\(((?:[^()]|\([^()]*(?:\([^()]*\))?[^()]*\))*)\)/g)].map((m) => f + ': ' + m[1]));

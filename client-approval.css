@@ -1,0 +1,87 @@
+/* One link for a client to approve many posts (client-approval.js) */
+
+/* The window that makes the link */
+.ca-make .ca-accs{margin:0 0 var(--space-4);padding:0;border:0;min-width:0;max-block-size:264px;overflow-y:auto}
+.ca-make .ca-accs legend{padding:0}
+.ca-acc{display:flex;align-items:center;gap:var(--space-3);min-block-size:52px;padding-block:var(--space-2);border-block-end:1px solid var(--color-border);cursor:pointer}
+.ca-acc:last-child{border-block-end:0}
+.ca-acc input[type="checkbox"]{flex:none;inline-size:18px;block-size:18px;margin:0}
+.ca-acc>span:not(.sup){min-width:0;display:grid}
+.ca-acc b{font-size:var(--text-base);font-weight:600;overflow-wrap:anywhere}
+.ca-acc small{font-size:var(--text-sm);color:var(--color-text-secondary);overflow-wrap:anywhere}
+.ca-acc .ca-n{margin-inline-start:auto;flex:none;font-size:var(--text-sm);color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
+.ca-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--space-4)}
+.ca-make .row{gap:var(--space-2);flex-wrap:wrap;margin-block:var(--space-2) var(--space-3)}
+.ca-make a.btnlink{display:inline-flex;align-items:center;min-block-size:40px;padding-inline:14px;border-radius:var(--radius-control);font-size:var(--text-base);font-weight:500;color:var(--color-text);text-decoration:underline;text-underline-offset:3px}
+
+/* The links in Queue */
+.ca-h{margin:0 0 var(--space-2);font-size:var(--text-md);line-height:22px;font-weight:600}
+#share-sets-list>.list{margin-block-end:var(--space-6)}
+.ca-line{display:flex;flex-wrap:wrap;gap:2px var(--space-3);margin:var(--space-2) 0;font-size:var(--text-base);line-height:20px;font-variant-numeric:tabular-nums}
+.ca-line b{font-weight:600}
+.ca-line span{color:var(--color-text-secondary)}
+.ca-bar{display:block;block-size:6px;max-inline-size:320px;border-radius:3px;background:var(--color-surface-raised);overflow:hidden}
+.ca-bar>i{display:block;block-size:100%;inline-size:var(--ca-w,0%);border-radius:3px;background:var(--color-success)}
+.ca-asked{list-style:none;margin:var(--space-3) 0 0;padding:0}
+.ca-asked li{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3);padding-block:var(--space-3);border-block-start:1px solid var(--color-border);font-size:var(--text-base);line-height:20px}
+.ca-asked li>div{min-width:0}
+.ca-asked span{color:var(--color-text-secondary)}
+.ca-asked p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ca-asked button{flex:none}
+
+/* The page of the client covers the whole window */
+dialog.ca-page{position:fixed;inset:0;inline-size:100%;max-inline-size:none;block-size:100%;max-block-size:none;margin:0;padding:0;border:0;border-radius:0;background:var(--color-bg);color:var(--color-text);overflow:hidden}
+.ca-page::backdrop{background:var(--color-bg)}
+.ca-in{block-size:100%;overflow-y:auto;overscroll-behavior:contain;outline:0;padding:var(--space-8) max(var(--space-4),calc(50% - 320px)) 0;scroll-padding-block:var(--space-4) 96px}
+.ca-head h1,.ca-end h1{margin:0 0 var(--space-2);font-size:var(--text-2xl);line-height:1.2;font-weight:650;letter-spacing:-.02em;overflow-wrap:anywhere}
+.ca-head>p,.ca-end>p{margin:0 0 var(--space-4);font-size:var(--text-read);line-height:24px;color:var(--color-text-secondary)}
+.ca-head>.ca-line{margin-block:0 var(--space-2);color:var(--color-text)}
+.ca-head .ca-bar{max-inline-size:none;margin-block-end:var(--space-6)}
+.ca-page input{max-inline-size:320px;min-block-size:44px;font-size:16px}
+.ca-page textarea{font-size:16px;line-height:24px}
+.ca-month{margin:var(--space-8) 0 0;font-size:var(--text-xl);line-height:28px;font-weight:650;letter-spacing:-.01em}
+.ca-day{margin:var(--space-6) 0 var(--space-3);font-size:var(--text-md);line-height:22px;font-weight:600;color:var(--color-text-secondary)}
+.ca-post{margin-block-end:var(--space-4);padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);outline:0}
+.ca-post:focus-visible{box-shadow:var(--focus-ring)}
+.ca-post>header{display:flex;align-items:center;gap:var(--space-3);margin-block-end:var(--space-3)}
+.ca-post>header>div{min-width:0;flex:1 1 auto;display:grid}
+.ca-post>header b{font-size:var(--text-md);line-height:20px;font-weight:600}
+.ca-post>header div span{font-size:var(--text-sm);line-height:18px;color:var(--color-text-secondary);overflow-wrap:anywhere}
+.ca-post>header .badge{flex:none;white-space:normal;text-align:end;max-inline-size:45%}
+.ca-post .badge.due{background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));color:var(--color-warning)}
+.ca-pics{margin-block-end:var(--space-3)}
+.ca-pics.many{display:flex;gap:var(--space-2);overflow-x:auto;scroll-snap-type:x mandatory;border-radius:var(--radius-md)}
+.ca-pics.many:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.ca-pics figure{margin:0;min-width:0}
+.ca-pics.many figure{flex:0 0 86%;scroll-snap-align:start}
+.ca-pics :is(img,video){display:block;inline-size:100%;min-block-size:160px;max-block-size:560px;object-fit:contain;border-radius:var(--radius-md);background:var(--color-surface-raised)}
+.ca-pics figcaption{margin-block-start:4px;font-size:var(--text-sm);color:var(--color-text-secondary)}
+.ca-nofile{display:grid;place-content:center;gap:4px;min-block-size:160px;padding:var(--space-4);border-radius:var(--radius-md);background:var(--color-surface-raised);text-align:center;font-size:var(--text-sm);color:var(--color-text-secondary);overflow-wrap:anywhere}
+.ca-nofile b{color:var(--color-text);font-size:var(--text-base)}
+.ca-page .ca-text{margin:0 0 var(--space-3);max-inline-size:none;font-size:var(--text-read);line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ca-comment,.ca-media{margin:0 0 var(--space-3);font-size:var(--text-base);line-height:20px;color:var(--color-text-secondary);overflow-wrap:anywhere}
+.ca-comment b{color:var(--color-text);font-weight:600}
+.ca-comment span{white-space:pre-wrap}
+.ca-acts{display:flex;gap:var(--space-2);flex-wrap:wrap}
+.ca-page button{min-block-size:44px}
+.ca-say textarea{margin-block-end:var(--space-1)!important}
+.ca-foot{position:sticky;inset-block-end:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);flex-wrap:wrap;margin-inline:calc(-1*var(--space-4));margin-block-start:var(--space-6);padding:var(--space-3) var(--space-4) max(var(--space-3),env(safe-area-inset-bottom));border-block-start:1px solid var(--color-border);background:var(--color-bg);font-size:var(--text-md);font-weight:500}
+.ca-end{padding-block:12vh var(--space-8);max-inline-size:420px;margin-inline:auto}
+.ca-wait{padding-block:20vh;text-align:center;color:var(--color-text-secondary)}
+.ca-page.is-busy button{pointer-events:none}
+.ca-tell{position:fixed;inset-inline:var(--space-4);inset-block-end:88px;z-index:3;inline-size:fit-content;max-inline-size:min(420px,calc(100% - 32px));margin-inline:auto;padding:10px 14px;border-radius:var(--radius-md);background:var(--color-text);color:var(--color-bg);font-size:var(--text-base);line-height:20px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity 200ms var(--ease),transform 200ms var(--ease)}
+.ca-tell.on{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.ca-tell{transition:none}}
+:root:is([data-motion="less"],[data-motion="off"],[data-motion="reduce"]) .ca-tell{transition:none}
+
+@media(max-width:760px){
+  .ca-in{padding-block-start:var(--space-6)}
+  .ca-page input{max-inline-size:none}
+  .ca-post .ca-acts>button{flex:1 1 auto}
+  .ca-make a.btnlink{min-block-size:44px}
+  .ca-asked li{flex-direction:column}
+  .ca-foot>.btn{flex:1 1 auto}
+}
+@media(max-width:400px){.ca-two{grid-template-columns:minmax(0,1fr)}}
+/* With links for many posts and none for one post, the empty list says nothing new */
+#share-links-list.ca-has-sets:has(>.empty),#share-sets-list:has(+.ca-has-sets>.empty)>.ca-h:last-child{display:none}

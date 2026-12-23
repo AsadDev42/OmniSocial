@@ -178,7 +178,8 @@
     const box = document.createElement("div"); box.className = "bd-client";
     if (light || dark) box.innerHTML = `<span class="bd-client-l${light && dark ? " both" : light ? " on-light" : " on-dark"}">${light ? `<img class="is-light" src="${esc(light)}" alt="">` : ""}${dark ? `<img class="is-dark" src="${esc(dark)}" alt="">` : ""}</span>`;
     if (name) { const b = document.createElement("b"); b.dir = "auto"; b.textContent = name; box.append(b); }
-    dialog.querySelector("#share-body")?.before(box);
+    const at = dialog.querySelector("#share-body"), top = dialog.querySelector("[data-client-top]");
+    if (at) at.before(box); else top?.prepend(box);
   }
 
   /* ---------- the logo on a picture ---------- */

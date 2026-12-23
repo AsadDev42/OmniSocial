@@ -811,7 +811,7 @@ async function sendFiles(list){
 const keepLocalParts=(x,old)=>{const mine=old&&old.dm,dm=x.comment_dm===undefined?mine:OmniPostParts.cleanDm(x.comment_dm)||(mine&&(mine.on===false||!OmniPostParts.DM_PLATFORMS.includes(old.platform))?mine:undefined);
   /* A number the platform gave stays when the server copy of a personal post is older */
   const info=old&&old.result_info,got=info&&!old.workspace_id?RESULT_KEYS.filter(k=>info.got&&info.got[k]!==undefined&&info.got[k]===old["result_"+k]):[];
-  return{...(dm?{dm}:mine?{dm:undefined}:{}),...(old&&old.live_url?{live_url:old.live_url}:{}),...(info?{result_info:info}:{}),...Object.fromEntries(got.map(k=>["result_"+k,info.got[k]])),...(old&&old.files?{files:old.files}:{}),...(old&&old.assignee?{assignee:old.assignee}:{}),
+  return{...(dm?{dm}:mine?{dm:undefined}:{}),...(old&&old.live_url?{live_url:old.live_url}:{}),...(info?{result_info:info}:{}),...Object.fromEntries(got.map(k=>["result_"+k,info.got[k]])),...(old&&old.files?{files:old.files}:{}),...(old&&old.assignee?{assignee:old.assignee}:{}),...(old&&old.topicId?{topicId:old.topicId,topicSlot:old.topicSlot,topicItem:old.topicItem}:{}),
     ...(old&&!x.media&&/^data:/.test(old.media||"")?{media:old.media}:{}),...withOldTitle(x,keepOpts(x,old))};};
 /* A YouTube title from before the Title field of today has its own place on the server (youtube_title). It is shown in Title. */
 const withOldTitle=(x,parts)=>{if(typeof x.youtube_title!=="string"||!x.youtube_title)return parts;const o=(parts.opts||{}).YouTube||{};
@@ -1075,7 +1075,7 @@ let mediaLinks=sanitizeMedia(store.get("sm-media",[]));
 /* Cycle 13 (353): duplicate/recycle copy purani post ka result
    (reach/saves/clicks) saath le jati thi, nayi draft par purana
    number dikhta tha. Copy hamesha khali result se shuru hoti hai. */
-const clonePost=p=>Object.assign({},p,{
+const clonePost=p=>Object.assign({},p,{topicId:undefined,topicSlot:undefined,topicItem:undefined,
   result_reach:0,result_saves:0,result_clicks:0,result_info:null,
   history:Array.isArray(p.history)?JSON.parse(JSON.stringify(p.history)):[],live_url:"",
   variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{}});
@@ -1224,7 +1224,7 @@ function renderNavCounts(){
   const freshInbox=inbox.filter(x=>x.status==="new").length;
   /* The number beside Queue is what waits for the person: posts whose time has passed and new client replies */
   const late=posts.filter(p=>p.status!=="posted"&&p.date&&postDueMs(p)<Date.now()).length;
-  const news=typeof shareNewsCount!=="undefined"&&shareNewsCount||0;
+  const news=(typeof shareNewsCount!=="undefined"&&shareNewsCount||0)+(window.OmniClientApproval?.count()||0);
   setCount("nav-queue",[late&&late+" overdue",news&&plural(news,"new client reply","new client replies")].filter(Boolean).join(", ")||(posts.length?plural(posts.length,"post","posts"):""));
   const due=outreach.filter(o=>outGroup(o)==="due").length; /* the same number as "Due now" on the page */
   setCount("nav-outreach",due?due+" due":(outreach.length?plural(outreach.length,"brand","brands"):""));
@@ -1581,10 +1581,10 @@ function markPosted(id){
       setTimeout(()=>setPostStatus(id,"posted",{now:true,link}),0);return true;}});
 }
 /* The next free queue time for a post. taken: times given to other posts in the same go. */
-function nextQueueSlot(p,taken){
+function nextQueueSlot(p,taken,good){ /* good(time): on the first day with free times, this kind of time goes first */
   const today=todayInTz(p.timezone||store.get("sm-tz","Asia/Karachi"));
   for(let n=0;n<=60;n++){const date=addDaysISO(today,n);
-    for(const time of slotsFor(date,p)){
+    for(const time of good?[...slotsFor(date,p)].sort((a,b)=>good(b)-good(a)||a.localeCompare(b)):slotsFor(date,p)){
       const key=[date,time,p.platform,p.account||""].join("|");
       if(postDueMs({date,time,timezone:p.timezone})<=Date.now()||(taken&&taken.has(key))||posts.some(x=>x.id!==p.id&&x.date===date&&x.time===time&&x.platform===p.platform&&(x.account||"")===(p.account||"")))continue;
       if(taken)taken.add(key);return {date,time};}}
@@ -1603,10 +1603,10 @@ function reschedulePosts(ids){
   if(!can.length)return toast(all.some(isHeldPost)?"Check first if this post went out. Then you can give it a new time":all.some(p=>p.workspace_id)?"Change a team post date in Edit so it goes through the approval flow":"A posted post keeps its date");
   const passed="This time has passed. Pick a later one",stays=p=>p.status==="ready"?"":". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished";
   if(all.length===1){
-    const p=can[0],free=nextQueueSlot(p),same=validTime(p.time)?p.time:BEST[p.platform]||"19:00",next={date:addDaysISO(todayInTz(p.timezone),1),time:same};
+    const p=can[0],free=nextQueueSlot(p),own=ownBestTime(q=>sameTarget(p,q)),same=validTime(p.time)?p.time:own?own.time:BEST[p.platform]||"19:00",next={date:addDaysISO(todayInTz(p.timezone),1),time:same};
     const pick=(s,label)=>s?`<button type="button" class="ghost" data-day="${s.date}" data-time="${s.time}">${label}<small>${esc(dayShort(s.date)+" "+clockText(s.time))}</small></button>`:"";
     return postDialog({id:p.id,title:p.date?"Reschedule":"Set a date",okLabel:"Save",
-      body:postLine(p)+`<div class="q-picks">${pick(free,"Next free queue time")}${free&&free.date===next.date&&free.time===next.time?"":pick(next,"Tomorrow")}</div>
+      body:postLine(p)+`<div class="q-picks">${pick(free,"Next free queue time")}${free&&free.date===next.date&&free.time===next.time?"":pick(next,"Tomorrow")}</div>${validTime(p.time)?"":`<p class="hintline">${own?"The time is a good one for this account. "+bestWhy(own.from):"The time is a suggestion. "+bestWhy(0)}.</p>`}
         <div class="post-dialog-grid q-two"><div><label class="flabel" for="rs-date">Date</label><input id="rs-date" type="date" value="${esc(p.date||"")}"></div><div><label class="flabel" for="rs-time">Time</label><input id="rs-time" type="time" value="${esc(validTime(p.time)?p.time:same)}"></div></div>`,
       wire:dlg=>dlg.querySelector(".q-picks").addEventListener("click",e=>{const b=e.target.closest("[data-day]");if(!b)return;
         dlg.querySelector("#rs-date").value=b.dataset.day;dlg.querySelector("#rs-time").value=b.dataset.time;dlg.querySelectorAll("[data-day]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));dlg.querySelector(".field-error").textContent="";}),
@@ -1629,7 +1629,7 @@ function reschedulePosts(ids){
       if(how==="shift"&&!(Number.isInteger(days)&&days>=1&&days<=365)){dlg.querySelector("#rs-days").focus();return "Enter 1 to 365 days";}
       if(how==="day"&&!validDate(day)){dlg.querySelector("#rs-day").focus();return "Pick a day";}
       let past=0;
-      for(const p of can){const time=validTime(p.time)?p.time:BEST[p.platform]||"19:00";
+      for(const p of can){const time=validTime(p.time)?p.time:ownBestTime(q=>sameTarget(p,q))?.time||BEST[p.platform]||"19:00";
         const s=how==="next"?nextQueueSlot(p,taken):{date:how==="day"?day:p.date?addDaysISO(p.date,days):tomorrow,time};
         if(!s)return "There are not enough free queue times in the next 60 days. Add times in Settings, Queue times";
         if(postDueMs({...s,timezone:p.timezone})<=Date.now())past++;changes.set(p,s);}
@@ -1986,7 +1986,7 @@ function renderBulkBar(){
     bar.classList.toggle("show",n>0);
     if(bar.id==="bulkbar"){bar.innerHTML=n?`<span class="n">${plural(n,"post selected","posts selected")}${hidden?", "+hidden+" not shown here":""}</span>${hidden?act("pruneSelection","Remove hidden from selection"):all?"":act("selectAllShown","Select all shown")}
       <span class="acts">${act("bulkStatus","Mark ready","ready")}${act("bulkReschedule","Reschedule")}<button type="button" class="ghost small danger" data-act="bulkDelete" data-ev="click">Delete</button>${
-        kebabMenu("More actions for the selected posts",[["Copy captions","bulkCopy","[]"],["Mark in review","bulkStatus",'["review"]'],["Mark draft","bulkStatus",'["draft"]'],["Mark posted","bulkStatus",'["posted"]'],...(members&&members.length?[["Assign to a person","bulkAssign","[]"]]:[])])}</span>
+        kebabMenu("More actions for the selected posts",[["Send to client","sendToClient",'["selected"]'],["Copy captions","bulkCopy","[]"],["Mark in review","bulkStatus",'["review"]'],["Mark draft","bulkStatus",'["draft"]'],["Mark posted","bulkStatus",'["posted"]'],...(members&&members.length?[["Assign to a person","bulkAssign","[]"]]:[])])}</span>
       <button type="button" class="ghost small icon-more" data-act="clearSelect" data-ev="click" aria-label="Clear selection" title="Clear selection"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`:"";return;}
     bar.innerHTML=n?`<span class="n">${plural(n,"post selected","posts selected")}${hidden?", "+hidden+" of them not shown here; the action will still apply to them":""}</span>
     ${hidden?act("pruneSelection","Remove hidden from selection"):""}${all?"":act("selectAllShown","Select all shown")}
@@ -2845,6 +2845,7 @@ async function copyInDialog(dlg,txt,sel){
   b.textContent=ok?"Copied":"Select the text above and copy it";b.toggleAttribute("data-alive-done",ok);setTimeout(()=>{b.textContent=was;b.removeAttribute("data-alive-done");},2500);}
 let shareNewsCount=0,publishFailed=[]; /* posts the server could not publish, for the bell */
 async function loadShareLinks(){
+  void window.OmniClientApproval?.load();
   const el=document.getElementById("share-links-list");if(!el)return;
   if(!backend.token){
     el.innerHTML='<div class="empty"><b>Backend login required.</b> Share links are created by the backend. Log in, then your links and client replies will appear here.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in to backend</button></div></div>';
@@ -3113,10 +3114,14 @@ function bestSlot(plat,tz,day){
   const hit=days.find(d=>day?wallAt(at(d),tz).date===day:at(d)>Date.now());
   return wallAt(at(hit||from),tz);
 }
+/* The best time from the person's own results, or null when there are too few. part: the part of the day it belongs to. */
+function ownBestTime(which){const bt=anBestTime({mine:posts.filter(which)});if(!bt.time)return null;
+  const top=bt.use.filter(p=>bt.part(p)===bt.time.k).sort((a,b)=>bt.lift(b)-bt.lift(a))[0];
+  return{time:top.time,day:bt.day?bt.day.k:-1,from:bt.use.length,good:t=>bt.part({time:t})===bt.time.k};}
+const bestWhy=n=>n?"From your last "+n+" posts":"A general estimate";
 /* The time to suggest for the main account of Write a post: from the results of its own posts first, the general table second. */
 function suggestedTime(){
-  const main=mainTarget(),bt=anBestTime({mine:posts.filter(p=>sameTarget(main,p))});
-  if(bt.time){const top=bt.use.filter(p=>bt.part(p)===bt.time.k).sort((a,b)=>bt.lift(b)-bt.lift(a))[0];return{time:top.time,day:bt.day?bt.day.k:-1,from:bt.use.length};}
+  const main=mainTarget(),own=ownBestTime(p=>sameTarget(main,p));if(own)return own;
   return{time:bestSlot(main.platform,(document.getElementById("p-tz")||{}).value||"Asia/Karachi",(document.getElementById("p-date")||{}).value).time,day:-1,from:0};}
 function bestTime(){const plat=document.getElementById("p-platform").value,sug=suggestedTime(),dateEl=document.getElementById("p-date");
   if(!sug.from){const slot=bestSlot(plat,(document.getElementById("p-tz")||{}).value||"Asia/Karachi",dateEl.value);
@@ -3344,7 +3349,7 @@ function ensureCalendarControls(){
   Object.keys(CAL_VIEWS).forEach(v=>press(get("cal-view-"+v),"pickCalView",[v]));
   const filter=press(make("button","cal-filter-btn","ghost"),"toggleCalFilters");filter.setAttribute("aria-expanded","false");filter.setAttribute("aria-controls","cal-filters");
   const share=make("span","","acts cal-share",`<button type="button" class="ghost" id="cal-share" aria-haspopup="menu" aria-expanded="false" aria-label="Share plan" data-act="toggleMore" data-ev="click" data-args='["$this",0]'>${Q_ICON.share}<span>Share plan</span></button>
-    <div class="more-menu" role="menu" hidden>${[["Copy as text","copyCalPlan"],["Print or save as PDF","printCalPlan"],["Download for another calendar","exportCalendarICS"]].map(i=>`<button type="button" role="menuitem" data-act="${i[1]}" data-ev="click"${i[1]==="exportCalendarICS"?' id="cal-export-ics"':""}>${i[0]}</button>`).join("")}</div>`);
+    <div class="more-menu" role="menu" hidden><button type="button" role="menuitem" data-act="sendToClient" data-ev="click" data-args='["calendar"]'>Send to client to approve</button>${[["Copy as text","copyCalPlan"],["Print or save as PDF","printCalPlan"],["Download for another calendar","exportCalendarICS"]].map(i=>`<button type="button" role="menuitem" data-act="${i[1]}" data-ev="click"${i[1]==="exportCalendarICS"?' id="cal-export-ics"':""}>${i[0]}</button>`).join("")}</div>`);
   const sum=make("div","cal-summary","cal-summary");sum.setAttribute("role","status");title.before(sum);
   row.append(prev,now,next,title,views,filter,share);
   const pf=make("select","cal-platform","",'<option value="">All platforms</option>'+PLATFORM_DEFS.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join(""));pf.setAttribute("aria-label","Filter calendar by platform");
@@ -3368,25 +3373,31 @@ function clearCalFilters(){
   const wf=document.getElementById("cal-workspace");if(wf)wf.value="";
   renderCal();
 }
+let calOwn={name:"",at:0,best:null};
 function calBestHintFor(ds){
   if(!calBestTimes||ds<karachiDate())return null;
   const chosen=(document.getElementById("cal-platform")||{}).value||"Instagram";
   const def=PLATFORM_DEFS.find(p=>p.name===chosen)||PLATFORM_DEFS[0];
   if(!def||!def.best||def.name==="WhatsApp Business")return null;
+  if(calOwn.name!==def.name||Date.now()-calOwn.at>1000){ /* one reading for the whole month: the account of this platform with the most results */
+    const n=new Map();posts.forEach(p=>{if(p.platform===def.name&&p.status==="posted"&&p.result_reach>0&&p.account)n.set(p.account,(n.get(p.account)||0)+1);});
+    const account=([...n].sort((a,b)=>b[1]-a[1])[0]||[])[0],best=account?ownBestTime(p=>sameTarget({platform:def.name,account},p)):null;calOwn={name:def.name,at:Date.now(),best:best&&{...best,account}};}
+  const own=calOwn.best;if(own)return {platform:def.name,time:own.time,own:own.account,why:bestWhy(own.from)+" on "+own.account,label:def.name.replace(" Profile","").replace(" Page","").replace(" (Twitter)","")+" "+clockText(own.time)};
   const dow=new Date(ds+"T12:00:00Z").getUTCDay();
   if(def.name.startsWith("LinkedIn ")&&![2,3,4].includes(dow))return null;
   const shortName=def.name.replace(" Profile","").replace(" Page","").replace(" (Twitter)","");
-  return {platform:def.name,time:def.best,label:shortName+" "+clockText(def.best)};
+  return {platform:def.name,time:def.best,why:bestWhy(0),label:shortName+" "+clockText(def.best)};
 }
-async function calBestDay(ds,platform,time){
+async function calBestDay(ds,platform,time,own){
   await calDay(ds,time);
   if(!postPageOpen("composer"))return; /* the question before it was answered with no */
   if(platform&&PLATFORM_DEFS.some(p=>p.name===platform)){
     const sel=document.getElementById("p-platform");
     if(sel&&sel.value!==platform){sel.value=platform;if(typeof renderAccountSelect==="function")renderAccountSelect();updateCount();}
   }
+  const acc=document.getElementById("p-account");if(own&&acc&&[...acc.options].some(o=>o.value===own)){acc.value=own;updateCount();}
   const timeEl=document.getElementById("p-time");
-  if(timeEl&&time)timeEl.value=bestSlot(platform,(document.getElementById("p-tz")||{}).value||"Asia/Karachi",ds).time;
+  if(timeEl&&time)timeEl.value=own?time:bestSlot(platform,(document.getElementById("p-tz")||{}).value||"Asia/Karachi",ds).time;
   renderPreview();saveComposerDraft();
 }
 function icsEscape(v){
@@ -3464,9 +3475,9 @@ function setNextSlot(quiet){
 function scheduleCalDraftNextSlot(id){
   const p=posts.find(x=>x.id===id);
   if(!canDragCalendarPost(p)||p.date)return;
-  const slot=nextQueueSlot(p);
+  const own=ownBestTime(q=>sameTarget(p,q)),slot=nextQueueSlot(p,null,own&&own.good);
   if(!slot)return toast("No free queue time in the next 60 days. Add times in Settings, Queue times");
-  giveTimes(new Map([[p,slot]]),()=>p.platform+" is now "+whenText(p)+(p.status==="ready"?"":". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished"));
+  giveTimes(new Map([[p,slot]]),()=>p.platform+" is now "+whenText(p)+(own&&own.good(slot.time)?", a good time "+bestWhy(own.from).replace("From","from"):"")+(p.status==="ready"?"":". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished"));
 }
 function renderCalMeta(visibleDates){
   calDates=visibleDates||[];
@@ -3503,7 +3514,7 @@ function calPostHTML(p,big){
 }
 function calCell(ds,d){
   const list=calPosts(ds),today=ds===karachiDate(),max=calView==="week"?8:3,best=calBestHintFor(ds); /* Cycle 23 (614) */
-  return `<div class="day${today?" today":""}${ds<karachiDate()?" past":""}${list.length?" has-posts":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${esc(dayShort(ds))}, ${plural(list.length,"post","posts")}. Write a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${d}</span><span class="dow">${esc(dayShort(ds).slice(0,3))}</span><span class="cal-add">${Q_ICON.plus}</span></button>${list.length?`<span class="cal-dots" aria-hidden="true">${list.slice(0,4).map(p=>`<i class="cal-state-${esc(p.status||"draft")}"></i>`).join("")}</span>`:""}${best?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(best.platform)}","${escArg(best.time)}"]'>${esc(best.label)}</button>`:""}${list.slice(0,max).map(p=>calPostHTML(p)).join("")}${list.length>max?`<button type="button" class="cal-more" data-act="openCalDay" data-ev="click" data-args='["${escArg(ds)}"]'>${list.length-max} more</button>`:""}</div>`;
+  return `<div class="day${today?" today":""}${ds<karachiDate()?" past":""}${list.length?" has-posts":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${esc(dayShort(ds))}, ${plural(list.length,"post","posts")}. Write a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${d}</span><span class="dow">${esc(dayShort(ds).slice(0,3))}</span><span class="cal-add">${Q_ICON.plus}</span></button>${list.length?`<span class="cal-dots" aria-hidden="true">${list.slice(0,4).map(p=>`<i class="cal-state-${esc(p.status||"draft")}"></i>`).join("")}</span>`:""}${best?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(best.platform)}","${escArg(best.time)}","${escArg(best.own||"")}"]' title="${esc(best.why)}" aria-label="${esc("Good time for "+best.label+". "+best.why+". Write a post")}">${esc(best.label)}</button>`:""}${list.slice(0,max).map(p=>calPostHTML(p)).join("")}${list.length>max?`<button type="button" class="cal-more" data-act="openCalDay" data-ev="click" data-args='["${escArg(ds)}"]'>${list.length-max} more</button>`:""}</div>`;
 }
 const calWeekStart=ds=>addDaysISO(ds,-((new Date(ds+"T12:00:00Z").getUTCDay()-weekStartDay()+7)%7));
 /* One day by the hour, with the week above it: press an hour to write a post for it, or drop a post on an hour or on another day */
@@ -3513,7 +3524,7 @@ function calDayHTML(ds){
   const strip=[...Array(7)].map((_,i)=>{const day=addDaysISO(first,i),n=calPosts(day).length;
     return `<button type="button" class="cal-strip-day${day===karachiDate()?" today":""}" data-date="${day}" aria-pressed="${day===ds}" aria-label="${esc(dayShort(day))}, ${plural(n,"post","posts")}" data-act="openCalDay" data-ev="click" data-args='["${day}"]'><span>${esc(dayShort(day).slice(0,3))}</span><b>${+day.slice(8)}</b><i>${n||""}</i></button>`;}).join("");
   const best=calBestHintFor(ds),row=h=>{const hh=String(h).padStart(2,"0"),good=best&&hour(best.time)===h&&best,slot=slots.find(s=>hour(s)===h),free=slot&&!timed.some(p=>p.time===slot)&&postDueMs({date:ds,time:slot,timezone:store.get("sm-tz","Asia/Karachi")})>Date.now(),at=slot||(good?good.time:hh+":00"),isNow=ds===now.date&&hour(now.time)===h;
-    return `<div class="cal-hour${isNow?" is-now":""}${free||good?" is-free":""}"${isNow?` data-dyn="--now:${Math.round(+now.time.slice(3)/0.6)}%"`:""} data-date="${ds}" data-time="${at}"><button type="button" class="cal-hour-btn" aria-label="Write a post for ${esc(whenShort({date:ds,time:at}))}" data-act="${good?"calBestDay":"calDay"}" data-ev="click" data-args='["${ds}","${good?escArg(good.platform)+'","'+escArg(good.time):at}"]'><span>${esc(clockText(hh+":00"))}</span>${good?`<em>Good time for ${esc(good.label)}. Write a post</em>`:free?`<em>Free queue time ${esc(clockText(slot))}. Write a post</em>`:""}<span class="cal-add">${Q_ICON.plus}</span></button>${timed.filter(p=>hour(p.time)===h).map(p=>calPostHTML(p,true)).join("")}</div>`;};
+    return `<div class="cal-hour${isNow?" is-now":""}${free||good?" is-free":""}"${isNow?` data-dyn="--now:${Math.round(+now.time.slice(3)/0.6)}%"`:""} data-date="${ds}" data-time="${at}"><button type="button" class="cal-hour-btn" aria-label="Write a post for ${esc(whenShort({date:ds,time:at}))}" data-act="${good?"calBestDay":"calDay"}" data-ev="click" data-args='["${ds}","${good?escArg(good.platform)+'","'+escArg(good.time):at}"${good?',"'+escArg(good.own||"")+'"':""}]'><span>${esc(clockText(hh+":00"))}</span>${good?`<em>Good time for ${esc(good.label)}. ${esc(good.why)}</em>`:free?`<em>Free queue time ${esc(clockText(slot))}. Write a post</em>`:""}<span class="cal-add">${Q_ICON.plus}</span></button>${timed.filter(p=>hour(p.time)===h).map(p=>calPostHTML(p,true)).join("")}</div>`;};
   return `<div class="cal-strip" role="group" aria-label="Days of this week">${strip}</div><div class="cal-hours">${loose.length?`<div class="cal-hour is-loose" data-date="${ds}"><span class="cal-hour-btn"><span>No time</span></span>${loose.map(p=>calPostHTML(p,true)).join("")}</div>`:""}${[...Array(to-from+1)].map((_,i)=>row(from+i)).join("")}</div>`;
 }
 /* The month as a list: only the days that have posts */
@@ -8277,7 +8288,7 @@ function copyBioOnline(){const u=bioOnlineUrl();if(u)copyText(u,"Address copied"
 /* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
 const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz","sm-profile-name","sm-signatures","sm-queue-sort","sm-bulk-text",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-media-files","sm-wa-local-threads",
-  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-outreach-drafts","sm-ideas","sm-whatsapp","sm-me","sm-comment-posts","sm-saved-replies","sm-team","sm-links","sm-brand","sm-reviews","sm-ad-templates","sm-site-blocks"];
+  "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-outreach-drafts","sm-ideas","sm-whatsapp","sm-me","sm-comment-posts","sm-saved-replies","sm-team","sm-topics","sm-links","sm-brand","sm-reviews","sm-ad-templates","sm-site-blocks"];
 const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
 const restoreObserved=new Map();
 function recordBackupBaseline(key,raw){
@@ -8351,7 +8362,7 @@ function validateBackupPreferences(extra){
         next.ab=ab;}
       return next;});
     return proj;}).filter(Boolean);
-  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":60,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500,"sm-saved-replies":200,"sm-comment-posts":400,"sm-links":500,"sm-ad-templates":60,"sm-site-blocks":40};
+  const listCaps={"sm-contacts":2000,"sm-competitors":200,"sm-sites":100,"sm-campaigns":200,"sm-media-library":40,"sm-media-files":500,"sm-wa-local-threads":200,"sm-wa-saved-replies":100,"sm-brands":50,"sm-ai-chats":60,"sm-signatures":30,"sm-outreach-opt-outs":5000,"sm-ideas":500,"sm-saved-replies":200,"sm-comment-posts":400,"sm-links":500,"sm-ad-templates":60,"sm-site-blocks":40,"sm-topics":50};
   const mapCaps={"sm-competitors-meta":64,"sm-ai-dm":64,"sm-wa-thread-meta":500,"sm-wa-tools":8,"sm-wa-local-rule-drafts":8,"sm-notif-state":500,"sm-outreach-templates":8,"sm-outreach-drafts":500,"sm-whatsapp":8,"sm-prefs":48,"sm-me":24,"sm-team":8};
   const out={};
   for(const [k,saved] of Object.entries(isObj(extra)?extra:{})){
@@ -8466,7 +8477,7 @@ function importData(input){
     if(modulePrefs["sm-ai-chats"])reloadAiChats();
     window.OmniSettings?.apply();
     if(modulePrefs["sm-team"])window.OmniTeam?.load();
-    if(Object.keys(modulePrefs).length){window.OmniBrand?.reload();window.OmniReviews?.reload();window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniSites?.load?.();window.OmniLinks?.load();window.OmniWhatsAppInbox?.refresh?.();
+    if(Object.keys(modulePrefs).length){window.OmniBrand?.reload();window.OmniReviews?.reload();window.OmniContacts?.load?.();window.OmniCampaigns?.load?.();window.OmniSites?.load?.();window.OmniLinks?.load();window.OmniTopics?.load();window.OmniWhatsAppInbox?.refresh?.();
       window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();window.OmniSites?.render?.();}
     resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
     clearComposerDraftStorage();paintDraftState();
@@ -8970,9 +8981,11 @@ function readPostLine(get,getRaw,seen,line){
   if(["ready","posted"].includes(status)&&charCount(comment)>Math.min(5000,limit))return{why:"The first comment is too long for "+plat+"."};
   if(status==="ready"&&!date)notes.push("No date, so it comes in as a draft");
   if(!handle)notes.push("No account given, so "+account+" is used");
+  const topicName=_clean(get("topic")).trim();if(topicName&&(!hasVisible(topicName)||charCount(topicName)>60))return{why:"The topic name can have up to 60 characters."};
+  if(topicName){notes.length=0;notes.push("Goes into the topic "+topicName+(date?". The topic has its own times, so the date is not used":""));}
   seen.set(key,line); /* Cycle 24 (650) */
   return{note:notes.join(". "),item:{platform:plat,account,date,time,status:status==="ready"&&!date?"draft":status,text,comment,media,recycle:normRecycle39(get("recycle")),...(until?{recycle_until:until}:{}),post_type:type,timezone:zone,...results,
-    workspace_id:null,workspace_name:"",server_id:null,history:[{at:karachiDate(),what:"Imported from CSV"}],variants,...(dm?{dm}:{})}}; /* Cycle 15 (411) */
+    workspace_id:null,workspace_name:"",server_id:null,history:[{at:karachiDate(),what:"Imported from CSV"}],variants,...(dm?{dm}:{}),...(topicName?{topicName}:{})}}; /* Cycle 15 (411) */
 }
 /* Brand files from other tools use many column names. A website column with real links is a link, otherwise it is the noticed issue. */
 function outreachCsvHead(rows,head){
@@ -9049,7 +9062,7 @@ function planCSV(text,kind,file){
     if(got.item)room--;
     return{line:r.line,cells:r,label:sliceChars(label.trim().replace(/\s+/g," "),140),...got};
   });
-  return{kind,file,head:rows[0],lines,unused:rows[0].filter((h,i)=>String(h).trim()&&head[i]!=="problem"&&!CSV_HEAD[kind].includes(head[i]))};
+  return{kind,file,head:rows[0],lines,unused:rows[0].filter((h,i)=>String(h).trim()&&head[i]!=="problem"&&!CSV_HEAD[kind].includes(head[i])&&!(isPosts&&head[i]==="topic"))};
 }
 async function readCsvFile(file){
   const buf=new Uint8Array(await file.arrayBuffer());
@@ -9078,23 +9091,25 @@ function confirmCSV(){
   /* The list can have changed since the file was checked, also in another tab */
   const key=x=>isPosts?csvPostKey(x):normSearch(x.brand),have=new Set(before.map(key));
   const good=plan.lines.filter(l=>l.item&&!have.has(key(l.item))).slice(0,Math.max(0,5000-before.length));
-  good.forEach(l=>{const id=uid();ids.push(id);
+  const forTopics=good.filter(l=>l.item.topicName).map(l=>l.item);
+  good.forEach(l=>{if(l.item.topicName)return;const id=uid();ids.push(id);
     if(isPosts)posts.push({id,order:nextOrder(),...l.item});else outreach.push({id,...l.item});});
   if(!isPosts)outLinkContacts(outreach.filter(o=>ids.includes(o.id))); /* someone who is in Contacts already is the same person */
   if(!store.set(isPosts?"sm-posts":"sm-outreach",isPosts?posts:outreach)){if(isPosts)posts=before;else outreach=before;return;}
   const done={kind:plan.kind,ids,left:plan.lines.length-good.length,undone:false};csvPlan=null;csvDone=done;
+  const inTopics=forTopics.length&&window.OmniTopics?.fromCSV(forTopics);if(inTopics)Object.assign(done,{topics:inTopics,topicItems:forTopics});
   afterCsvChange(isPosts);document.getElementById("csv-review").focus({preventScroll:true});
-  toast(plural(ids.length,isPosts?"post":"brand",isPosts?"posts":"brands")+" added",()=>undoCSV(done));
+  toast([ids.length||!inTopics?plural(ids.length,isPosts?"post":"brand",isPosts?"posts":"brands")+" added":"",inTopics?plural(inTopics.n,"post","posts")+" added to topics":""].filter(Boolean).join(", "),()=>undoCSV(done));
 }
 function undoCSV(which){
   const done=which?.ids?which:csvDone;if(!done||done.undone)return;
   const isPosts=done.kind==="posts",gone=new Set(done.ids),before=isPosts?posts:outreach,rest=before.filter(x=>!gone.has(x.id));
   const put=list=>{if(isPosts)posts=list;else outreach=list;return store.set(isPosts?"sm-posts":"sm-outreach",list);};
   if(!put(rest)){if(isPosts)posts=before;else outreach=before;return;}
-  done.undone=true;done.count=before.length-rest.length;csvDone=done;afterCsvChange(isPosts);
+  done.undone=true;done.count=before.length-rest.length+(done.topics?done.topics.n:0);done.topics?.undo();csvDone=done;afterCsvChange(isPosts);
   document.getElementById("csv-review")?.focus({preventScroll:true});
   toast("Import undone",()=>{const now=isPosts?posts:outreach,back=before.filter(x=>gone.has(x.id)&&!now.some(y=>y.id===x.id));
-    if(put([...now,...back])){done.undone=false;csvDone=done;}else if(isPosts)posts=now;else outreach=now;
+    if(put([...now,...back])){done.undone=false;if(done.topicItems)done.topics=window.OmniTopics?.fromCSV(done.topicItems);csvDone=done;}else if(isPosts)posts=now;else outreach=now;
     afterCsvChange(isPosts);});
 }
 function afterCsvChange(isPosts){if(isPosts)renderPosts();else renderOutreach();renderDash();renderNavCounts();renderCsvTools();}
@@ -9123,13 +9138,13 @@ function renderCsvTools(){
       ${good.length?`<h4>Will be added (${good.length})</h4><ul class="lib-lines">${good.slice(0,50).map(row).join("")}</ul>${good.length>50?`<p class="hintline">Showing the first 50 of ${good.length}.</p>`:""}`:""}</div>`;
   }else if(csvDone){
     const isPosts=csvDone.kind==="posts",one=isPosts?"post":"brand",many=one+"s";
-    review=`<div class="lib-review"><h3 class="lib-sub">${csvDone.undone?"Import undone":plural(csvDone.ids.length,one,many)+" added"}</h3><p class="hintline" role="status">${csvDone.undone?plural(csvDone.count,"imported "+one+" was","imported "+many+" were")+" taken out again. Everything else is as before."
+    review=`<div class="lib-review"><h3 class="lib-sub">${csvDone.undone?"Import undone":plural(csvDone.ids.length+(csvDone.topics?.n||0),one,many)+" added"+(csvDone.topics?", "+(csvDone.ids.length?csvDone.topics.n+" of them":"all")+" to topics":"")}</h3><p class="hintline" role="status">${csvDone.undone?plural(csvDone.count,"imported "+one+" was","imported "+many+" were")+" taken out again. Everything else is as before."
       :(csvDone.left?plural(csvDone.left,"line was","lines were")+" left out. ":"")+"Not what you wanted? You can still undo the whole import."}</p><div class="lib-acts">${csvDone.undone?"":`<button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["${isPosts?"queue":"outreach"}"]'>${isPosts?"Open the Queue":"See the brands"}</button><button type="button" class="ghost" data-act="undoCSV" data-ev="click">Undo this import</button>`}<button type="button" class="ghost" data-act="cancelCSV" data-ev="click">Close</button></div></div>`;
   }
   box.innerHTML=`<div class="lib-csv">${card("posts","Posts","Plan many posts in a spreadsheet, or keep a copy of all your posts.")}${card("outreach","Brands","The brands you write to, with status and notes.")}</div>
     <div id="csv-review" tabindex="-1" aria-label="Import result">${review}</div>
     <details class="lib-cols"><summary>Which columns can the file have?</summary><dl>
-      <dt>Posts</dt><dd>text and platform are needed. You can add date (2026-12-25), time (18:30), account, status (draft, review, ready or posted), comment, media (a web address), post_type, recycle, recycle_until (the last day of the repeat) and timezone.</dd>
+      <dt>Posts</dt><dd>text and platform are needed. You can add date (2026-12-25), time (18:30), account, status (draft, review, ready or posted), comment, media (a web address), post_type, recycle, recycle_until (the last day of the repeat) and timezone. With a topic, the text goes into that topic in Queue and uses its days and times.</dd>
       <dt>Brands</dt><dd>brand is needed. You can add from_account, date, status (todo, sent, followup, followup2, replied or closed), person, email, phone, profile_link, website_link, website_issue, note, reply, next_action, deal_value and currency. The status can also be call, proposal or won. A line without a date and status is added as a message to write.</dd>
       <dt>In Excel</dt><dd>Choose Save as and pick CSV UTF-8, so Urdu and other letters stay correct.</dd></dl></details>`;
 }
@@ -9808,7 +9823,7 @@ function syncChunks(sendAs,dmOk,more,sentFiles){
         media:/^data:/.test(p.media||"")?"":(p.media||""),
         history:JSON.stringify(p.history||[]),variants:JSON.stringify(p.variants||{})});
         delete row.id;delete row.order;delete row.workspace_name;
-        delete row.dm;delete row.files;delete row.live_url;delete row.result_info;delete row.assignee; /* these travel as records (sync-records.js), the server refuses them here */if(dmOk&&dmForServer(p))row.comment_dm=dmForServer(p);
+        delete row.dm;delete row.files;delete row.live_url;delete row.result_info;delete row.assignee;delete row.topicId;delete row.topicSlot;delete row.topicItem; /* these travel as records (sync-records.js), the server refuses them here */if(dmOk&&dmForServer(p))row.comment_dm=dmForServer(p);
         delete row.opts;const meta=metaForServer(p);if(dmOk&&meta!==undefined)row.platform_meta=meta;
         if(repeatOnServer()&&p.recycle_until!==undefined)row.recycle_until=repeatEnd(p);else delete row.recycle_until;
         if(p.youtube_title&&titleOnServer())row.youtube_title=oldTitleRow(p,dmOk);else delete row.youtube_title;
@@ -10908,6 +10923,7 @@ function notifItems(){
       tag:x.follow_up<today?"Overdue":"Due today",cls:x.follow_up<today?"bad":"due",go:"comments",ref:x.id,remind:{at:nine,title,body:sub}});});
   if(typeof shareNewsCount!=="undefined"&&shareNewsCount)add(needs,{id:"share-"+today+"-"+shareNewsCount,kind:"posts",icon:"Client",rank:3,t:now,title:plural(shareNewsCount,"new client reply","new client replies"),
     sub:"On the posts you shared for approval",when:"",tag:"Reply",cls:"info",go:"share"});
+  (window.OmniClientApproval?.news()||[]).forEach(n=>add(needs,n)); /* one link for many posts */
   /* Same rule as the note in Settings: as old as Settings, Backup allows, or never. A browser that holds only starter data needs no backup. */
   let last="";try{last=localStorage.getItem("sm-last-backup")||"";}catch(e){}
   const starter=store.get("sm-demo",null)?.ids||{},own=(list,k)=>{const m=new Set(starter[k]||[]);return list.some(x=>!m.has(String(x.id)));};
@@ -11101,7 +11117,7 @@ const TAB_DATA={
   "sm-competitors":()=>{competitors=loadCompetitors();},
   "sm-accounts-list":v=>{const rows=(Array.isArray(v)?v:[]).filter(a=>a&&typeof a.name==="string"&&typeof a.user==="string"&&resolvePlatform(basePlatform(a.name)));
     if(rows.length){PLATFORMS.splice(0,PLATFORMS.length,...rows.slice(0,100).map(a=>({name:a.name,user:a.user,url:safeUrl(a.url)||"",color:/^#[0-9a-f]{6}$/i.test(a.color||"")?a.color:"#888"})));refreshAccountDropdowns();}},
-  "sm-contacts":()=>{window.OmniContacts?.load?.();},"sm-links":()=>{window.OmniLinks?.load();},
+  "sm-contacts":()=>{window.OmniContacts?.load?.();},"sm-links":()=>{window.OmniLinks?.load();},"sm-topics":()=>{window.OmniTopics?.load();},
   "sm-wa-local-threads":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-thread-meta":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-wa-saved-replies":()=>{window.OmniWhatsAppInbox?.refresh?.();},"sm-saved-replies":()=>{},"sm-comment-posts":()=>{},
   "sm-ai-chats":()=>reloadAiChats(),
   "sm-brand":()=>{if(currentSection==="settings")window.OmniBrand?.reload();},"sm-reviews":()=>{if(currentSection==="contacts"&&!document.querySelector("dialog[open]"))window.OmniReviews?.reload();},
@@ -12035,7 +12051,9 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");const ok=store.set("sm-tz",e.target.value);window.OmniSettings?.saved(ok);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={stopRepeat,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,toggleAnalyticsSample,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
+/* One link for many posts, see client-approval.js */
+const sendToClient=from=>{closeMoreMenus();window.OmniClientApproval?.start(from);};
+const ACTIONS={stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,toggleAnalyticsSample,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
   openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
   writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){

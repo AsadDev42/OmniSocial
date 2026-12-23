@@ -27,6 +27,7 @@ const {
 } = require('./channels/registry');
 const { testNostrConnection, decodeNsec } = require('./channels/adapters/nostr');
 const { syncInfo, syncSupported } = require('./connection-sync');
+const { closeShareSets } = require('./share-sets');
 
 const PLATFORMS = PLATFORM_NAMES;
 // Cycle 39 (940): @instagram / instagram.com platform hai aur
@@ -1950,6 +1951,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
       db.prepare(`UPDATE share_links SET revoked=1 WHERE review_scope=?
         OR (review_scope IS NULL AND post_id IN (SELECT id FROM posts WHERE workspace_id=?))`)
         .run(`w:${ctx.ws.id}`,ctx.ws.id);
+      closeShareSets(db, ctx.ws.id);
       // Cycle 18 (497): team posts ki publish line bhi saath jati hai
       db.prepare(`DELETE FROM publish_queue WHERE post_id IN
         (SELECT id FROM posts WHERE workspace_id = ?)`).run(ctx.ws.id);
@@ -1970,9 +1972,9 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
     res.json({ ok: true, deleted: true });
   });
 
-  const revokeIssuedWorkspaceShares = (userId, workspaceId) => db.prepare(`UPDATE share_links SET revoked=1
+  const revokeIssuedWorkspaceShares = (userId, workspaceId) => { closeShareSets(db, workspaceId, userId); return db.prepare(`UPDATE share_links SET revoked=1
     WHERE user_id=? AND (review_scope=? OR (review_scope IS NULL AND post_id IN
-      (SELECT id FROM posts WHERE workspace_id=?)))`).run(userId,`w:${workspaceId}`,workspaceId);
+      (SELECT id FROM posts WHERE workspace_id=?)))`).run(userId,`w:${workspaceId}`,workspaceId); };
 
   app.post('/api/workspaces/:id/leave', requireAuth, (req, res) => {
     if (!queryKeysOk(req, []) || unknownBody(req.body, [])) return badQuery(res); // Cycle 27 (698)

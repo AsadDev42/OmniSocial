@@ -18,7 +18,7 @@ const KINDS = {
   'saved-reply': TEAM, 'signature': TEAM, 'person': TEAM, 'group': TEAM, 'look': TEAM, 'reviews': TEAM, 'short-link': TEAM, 'comment-post': TEAM, 'library-file': TEAM, 'file': TEAM, 'team-post-more': TEAM,
   'wa-chat': CHATS, 'wa-chat-note': CHATS, 'wa-reply': CHATS, 'wa-tools': CHATS, 'wa-rules': CHATS, 'wa-setup': CHATS,
   'post-more': OWN, 'brand-more': OWN, 'brand-draft': OWN, 'message-more': OWN, 'saved-set-more': OWN, 'link-more': OWN, 'account': OWN, 'team-work': OWN,
-  'prefs': OWN, 'queue-times': OWN, 'time-zone': OWN, 'goal': OWN, 'seen': OWN, 'assistant-chat': OWN,
+  'prefs': OWN, 'queue-times': OWN, 'time-zone': OWN, 'goal': OWN, 'topic': OWN, 'seen': OWN, 'assistant-chat': OWN,
 };
 
 const LIMITS = { push: 200, page: 500, pageBytes: 6e6, recordBytes: 2e6, records: 20000, bytes: 60e6, tombstones: 20000 };
