@@ -1101,7 +1101,7 @@
     const x = talkOf(r.id, r.kind); if (!x || !window.OmniReplyAI) return { ...r, text: "", note: "This conversation could not be read." };
     const kind = r.kind, wa = kind === "wa";
     try {
-      const out = await window.OmniReplyAI.suggest({ messages: wa ? [{ direction: "inbound", body: x.inbound?.[x.inbound.length - 1] || "" }] : inboxTalk(x, kind), name: (wa ? x.name : x.sender) || "", savedReplies: savedRepliesFor(wa ? "whatsapp" : kind), channel: wa ? "WhatsApp" : x.platform, isPublic: kind === "comment", own: wa ? null : commentDm(kind)?.publicReply(x) || null });
+      const out = await window.OmniReplyAI.suggest({ messages: wa ? [{ direction: "inbound", body: x.inbound?.[x.inbound.length - 1] || "" }] : inboxTalk(x, kind), name: (wa ? x.name : x.sender) || "", savedReplies: savedRepliesFor(wa ? "whatsapp" : kind === "comment" ? "comment" : "dm"), channel: wa ? "WhatsApp" : x.platform, isPublic: kind === "comment", own: wa ? null : commentDm(kind)?.publicReply(x) || null });
       return { ...r, text: String(out.text || "").slice(0, 2000), note: String(out.note || "").replace(/save\.$/, "use it.") };
     } catch (e) { return { ...r, text: "", note: "The reply could not be written. Open the chat and answer there." }; }
   }

@@ -1137,6 +1137,12 @@ function toast(msg,undoFn){
   const hide=()=>{if(el.matches(":hover,:focus-within")){toastTimer=setTimeout(hide,3000);return;} /* it waits while someone is on it */
     el.classList.remove("show","action");};
   clearTimeout(toastTimer);toastTimer=setTimeout(hide,undoFn?15000:2200);
+  /* On a phone a pop-up reaches the bottom edge: the message moves to the top when it would sit on more buttons below. */
+  el.classList.remove("at-top");
+  if(innerWidth<=760&&el.parentNode!==document.body){
+    const on=()=>{const t=el.getBoundingClientRect();return [...el.parentNode.querySelectorAll("button,a[href],input,select,textarea")].filter(b=>{if(el.contains(b)||!b.getClientRects().length)return false;
+      const r=b.getBoundingClientRect();return r.left<t.right&&r.right>t.left&&r.top<t.bottom+8&&r.bottom>t.top-8;}).length;};
+    const low=on();if(low){el.classList.add("at-top");if(on()>=low)el.classList.remove("at-top");}}
 }
 /* Undo sits at the end of the page, too many Tab presses away for 15 seconds. Ctrl Z presses it, except while typing. */
 document.addEventListener("keydown",e=>{
@@ -1310,6 +1316,7 @@ function enterPage(b,pressed){
   else if(was&&was.page===name)setPageState({page:name,i:pageIndex,y:0});
   else setPageState({page:name,i:++pageIndex,y:0},true);
   paintTitle(name);
+  if(sidePanel&&sidePanel.page!==name)closeSidePanel(true); /* a panel belongs to the page that opened it */
   if(name==="contacts")window.OmniReviews?.show(pageTab(name)==="reviews");
   /* A page opened by a shortcut or a link may sit outside a short side bar. A pressed row never moves it. */
   const bar=pressed?null:b.closest("aside");
@@ -1326,11 +1333,13 @@ function enterPage(b,pressed){
 }
 let scrollTimer;
 addEventListener("scroll",()=>{clearTimeout(scrollTimer);scrollTimer=setTimeout(keepScroll,150);},{passive:true});
-/* Back closes what lies on top first: a dialog, or an open conversation on a phone. */
+function holdBack(){if(pageReady&&pageIndex===0&&innerWidth<900)history.pushState({page:currentSection,i:++pageIndex,y:Math.round(scrollY)},"",location.href);}
+/* Back closes what lies on top first: a dialog, a side panel, or an open conversation on a phone. */
 function closeTopLayer(){
   const dlg=[...document.querySelectorAll("dialog[open]")].pop();
   if(dlg){if(dlg.dispatchEvent(new Event("cancel",{cancelable:true}))&&dlg.open)dlg.close();return true;}
-  const list=[...document.querySelectorAll(".section.active :is(.chat-back,.wa-back-to-list)")].find(x=>x.getClientRects().length);
+  if(sidePanel){closeSidePanel();return true;}
+  const list=[...document.querySelectorAll(".section.active :is(.chat-back,.wa-back-to-list,#crm-back)")].find(x=>x.getClientRects().length);
   if(list){list.click();return true;}
   return false;
 }
@@ -4991,12 +5000,13 @@ function openSidePanel(title,html,opts={}){
     wrap.addEventListener("click",e=>{if(e.target.closest("[data-side-close]"))closeSidePanel();});
     wrap.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();e.stopPropagation();closeSidePanel();}});
     wrap.addEventListener("input",()=>{if(sidePanel)sidePanel.touched=true;});
-    sidePanel={wrap,held,from,hash:location.hash,fkey:from&&from.dataset?from.dataset.fkey||"":""};
+    sidePanel={wrap,held,from,page:currentSection,fkey:from&&from.dataset?from.dataset.fkey||"":""};
   }
   sidePanel.key=opts.key||"";sidePanel.isDirty=opts.isDirty||null;sidePanel.touched=false;
   document.getElementById("side-title").textContent=title;
   const body=document.getElementById("side-body");body.innerHTML=html;
   if(!opts.keepScroll)body.scrollTop=0;
+  if(!again)holdBack();
   if(!again||document.activeElement===document.body)sidePanel.wrap.querySelector(".side-panel").focus({preventScroll:true});
   return body;
 }
@@ -5009,7 +5019,6 @@ async function closeSidePanel(force){
   if(back)back.focus({preventScroll:true});
   return true;
 }
-window.addEventListener("hashchange",()=>{if(sidePanel&&sidePanel.hash!==location.hash)closeSidePanel(true);});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sidePanel&&document.activeElement===document.body&&!document.querySelector("dialog[open]"))closeSidePanel();});
 
 /* ---- Brand outreach: one path for each brand, from the first message to a deal. The person sends every message by hand.
@@ -5269,7 +5278,7 @@ async function outLimitOk(day,ids){
   const most=wholeDays(appPrefs().outreach?.limit,0,500);if(!most)return true;
   const went=outreach.filter(x=>!ids.includes(x.id)&&(x.statusDates?.sent||(x.status==="sent"?x.date:""))===day).length;
   if(went+ids.length<=most)return true;
-  return askConfirm((went?plural(went,"first message","first messages")+" already went out on "+outDay(day)+". ":"")+"Your daily limit is "+most+". Mark "+(ids.length===1?"this one":"these "+ids.length)+" as sent too?",{okLabel:"Mark as sent"});
+  return askConfirm((went?plural(went,"first message","first messages")+" already went out on "+outShort(day)+". ":"")+"Your daily limit is "+most+". Mark "+(ids.length===1?"this one":"these "+ids.length)+" as sent too?",{okLabel:"Mark as sent"});
 }
 /* ---- Several brands at once ---- */
 function pickOutreach(id,on){if(on)outPicked.add(id);else outPicked.delete(id);
@@ -8319,8 +8328,8 @@ function exportData(){
 function renderBackupNote(){const el=document.getElementById("backup-note");if(!el)return;
   let last="";try{last=localStorage.getItem("sm-last-backup")||""}catch(e){}
   el.textContent=!last?"No backup yet. Export one today.":
-    daysSince(last)>=backupEvery()?"Last backup was on "+outDay(last)+". Export again.":
-    "Last backup taken on "+outDay(last)+".";}
+    daysSince(last)>=backupEvery()?"Last backup was on "+outShort(last)+". Export again.":
+    "Last backup taken on "+outShort(last)+".";}
 /* Module data from a backup file: known keys only, right shape, size caps, no script URLs or prototype keys. Self-contained on purpose. */
 function validateBackupPreferences(extra){
   const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
@@ -10673,8 +10682,7 @@ moreSheet.addEventListener("close",()=>{if(document.activeElement===document.bod
 (()=>{
   const phone=matchMedia("(max-width:760px)");let s=null;
   /* On the first page there is no earlier entry, so Back would leave the app instead of closing the sheet */
-  new MutationObserver(list=>{if(pageReady&&pageIndex===0&&innerWidth<900&&list.some(r=>r.target.matches("dialog[open]")))
-    history.pushState({page:currentSection,i:++pageIndex,y:Math.round(scrollY)},"",location.href);}).observe(document.body,{attributes:true,attributeFilter:["open"],subtree:true});
+  new MutationObserver(list=>{if(list.some(r=>r.target.matches("dialog[open]")))holdBack();}).observe(document.body,{attributes:true,attributeFilter:["open"],subtree:true});
   const free=e=>{ /* nothing between the finger and the sheet can still scroll up, or sideways */
     for(let n=e.target;n;n=n.parentElement){
       if(n.scrollTop>0&&n!==document.documentElement)return false;
