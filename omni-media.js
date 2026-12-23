@@ -1305,7 +1305,7 @@
   }
   function bar() {
     const all = pickedAccounts(), n = all.length, st = intent(), w = when(), auto = all.filter(t => autoPosts(t.platform, t.account)).length, at = whenLine();
-    setText($("add-post-btn"), st === "ready" && w === "now" ? (auto ? "Post now" : "Save and post it yourself") : editId ? "Update post" : st === "review" ? "Save for review" : st === "posted" ? "Save as posted" : n && auto === n ? "Schedule" : "Add to queue");
+    setText($("add-post-btn"), st === "ready" && w === "now" ? (auto ? "Post now" : "Save and post it yourself") : editId ? (n > 1 ? "Update and add " + (n - 1) + " more" : "Update post") : st === "review" ? "Save for review" : st === "posted" ? "Save as posted" : n && auto === n ? "Schedule" : "Add to queue");
     const how = auto === n ? "Goes out on its own" : auto ? auto + " of " + n + " go out on their own, you post the rest" : "You post it yourself" + (n === 1 && isConnectedAccount(all[0].platform, all[0].account) && autoState(all[0].platform, all[0].account).step ? ". To change that: " + autoState(all[0].platform, all[0].account).step : "");
     setText($("cx-says"), !n ? "No account chosen" : st === "review" ? "Waits in Queue for approval" : st === "posted" ? "Kept in Queue as already posted" : st === "draft" ? "Draft" + (at ? ", " + at : "") : w === "now" ? how : at ? at + ". " + how : "Choose a date");
     $("cx-draft").hidden = !!editId;

@@ -27,3 +27,22 @@
   .px-saved-list li{grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start}
   .px-saved-pic{height:96px}
 }
+
+/* Today: one weight for headings (700), one for titles and values (600), plain text for the rest; one gap of 32 above a heading and 12 below. */
+html[lang] #s-dashboard :is(#dash-title,.sectitle,.onboard h2,#ai-assistant .fwmed){font-weight:700}
+html[lang] #s-dashboard :is(.item .text,.badge,.times b,#dash-chart .k b){font-weight:600}
+html[lang] #s-dashboard :is(.item .meta,.item .meta>span:not(.badge,.sup),#dash-chart .k){font-weight:400}
+@media(min-width:761px){
+  html[lang] #s-dashboard :is(.sectitle,.onboard h2,#ai-assistant .fwmed){font-size:17px;line-height:24px}
+  html[lang] #s-dashboard .dash .sectitle{margin:32px 0 12px}
+  html[lang] #s-dashboard .dash>div>.sectitle:first-child{margin-block-start:4px}
+  html[lang] #s-dashboard .rail .times{padding:8px 20px}
+  html[lang] #s-dashboard .rail .times>div{align-items:center;gap:12px}
+  html[lang] #s-dashboard .rail .plat-name{white-space:nowrap}
+  html[lang] #s-dashboard #dash-chart .chart{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));padding:0}
+  html[lang] #s-dashboard #dash-chart .chart .col{min-height:0;padding:16px;gap:8px;border-radius:14px;border-color:var(--color-border);background:var(--color-surface)}
+  html[lang] #s-dashboard #dash-chart .chart .v{font-size:24px;line-height:32px;font-weight:700}
+  html[lang] #s-dashboard #dash-chart .chart .k{color:var(--color-text-secondary);line-height:20px}
+  html[lang] #s-dashboard #dash-chart .chart .k b{color:var(--color-text)}
+  html[lang] #s-dashboard #dash-chart .chart .col i{inline-size:var(--share,4%);height:6px!important;min-height:6px;border-radius:3px!important}
+}

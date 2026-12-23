@@ -2,6 +2,13 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 24 — GSD v112 Several accounts while editing, Today, folded side bar
+
+- **Several accounts while editing (`app.js`, `omni-media.js`)**: with a saved post open, every tick in Post to replaced the one before. Now the open post keeps the first account and each other account gets a new post on save. The button says it: "Update and add 2 more". Select all, Clear and account groups work here too. Undo takes the new posts back.
+- **Today (`page-extras.css`)**: headings have one weight (700), titles and values one (600), the rest is plain. Every section has 32 above its heading and 12 below, and both columns start on one line. Follower cards share one background, and their bars now show the real share of the growth; before, every bar was full.
+- **Folded side bar (`sidebar.css`)**: one column of equal tiles, larger icons, and only Create post is filled. The open page is clearly tinted, also in the wide side bar, where an old rule hid the tint. In a low window the list now scrolls; before, its rows were squeezed to 15 high.
+- Tests: `backend/test/edit-more-accounts.test.js`. Checked in the browser at 1440, 1280 and 390 wide, light and dark. Saving to a team server was tested with a stand-in server, not on a live one.
+
 ## Dec 24 — GSD v111 Short texts everywhere
 
 The question about the main owner was five sentences long. The owner asked for no such text anywhere in the app.

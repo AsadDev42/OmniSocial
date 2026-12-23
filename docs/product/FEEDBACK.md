@@ -222,3 +222,7 @@ Record each new OmniSocial prompt here in the owner's words, omitting credential
   - “please contniue and compelte” (Dec 24: the change of the main owner and the Install app button)
 - **Dec 24 owner prompt (short texts), with two screenshots of the question about the main owner:**
   - “please aplease please agre ksi jaga asay anay va bohat azyda text kia hua to to please avoide kro pelasea and make sure kay asy issue sray plform ma ni ho please”
+- **Dec 24 owner prompts (v112), with screenshots of Post to, Today and the folded side bar:**
+  - “is ma multi account ni select kr parh ahu please is fix kro”
+  - “thora issue ha kay spscing ka aur thora issue ha kay font ki heaidng subheading bold hoga ya ni thiora in consistent sa ha pleas ios ko be fix krn ah a”
+  - “collaps ma side bar acha ni lagta pleas eis ko be sai kro p”

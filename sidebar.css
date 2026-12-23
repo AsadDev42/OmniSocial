@@ -3,7 +3,7 @@
 #side-toggle,.side-tip{display:none}
 @media (min-width:900px){
   html:not(.phone-shell){--side-w:248px;--side-row:36px}
-  html:not(.phone-shell)[data-sidebar=compact]{--side-w:64px}
+  html:not(.phone-shell)[data-sidebar=compact]{--side-w:72px}
   html:not(.phone-shell) body,html:not(.phone-shell)[data-sidebar=compact] body{grid-template-columns:var(--side-w) minmax(0,1fr)}
   html:not(.phone-shell) body>aside{display:flex;flex-direction:column;box-sizing:border-box;inline-size:var(--side-w);block-size:100dvh;padding:16px 12px 0;overflow:hidden}
   html:not(.phone-shell) body>aside>*{flex:none}
@@ -25,9 +25,10 @@
   #nav[data-more~=up]{mask-image:linear-gradient(transparent,#000 24px)}
   #nav[data-more="up down"]{mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 32px),transparent)}
   html:not(.phone-shell) #nav button:not([hidden]){display:flex;block-size:var(--side-row);min-block-size:0;margin:0 0 2px;padding:0 8px 0 12px;gap:12px;border-radius:8px;font-size:14px;line-height:20px;box-shadow:none}
+  html:not(.phone-shell) #nav>*{flex:none} /* a low window scrolls the list, it never squeezes the rows */
   html:not(.phone-shell) #nav .navsep{margin:8px 12px}
-  html:not(.phone-shell) #nav button[aria-current=page]{background:rgb(109 40 217/.12);color:var(--bu-violet-tx,#5b21b6)}
-  [data-theme=dark]:not(.phone-shell) #nav button[aria-current=page]{background:rgb(139 92 246/.22);color:#ddd6fe}
+  html:not(.phone-shell) #nav button[aria-current=page]{background:rgb(109 40 217/.12)!important;color:var(--bu-violet-tx,#5b21b6)}
+  [data-theme=dark]:not(.phone-shell) #nav button[aria-current=page]{background:rgb(139 92 246/.22)!important;color:#ddd6fe}
   html:not(.phone-shell) #nav button[aria-current=page]::before{content:none}
   html:not(.phone-shell) #nav button .count{inline-size:auto!important;block-size:20px!important;min-inline-size:20px;min-block-size:0;margin-inline-start:auto;padding:0 6px;border-radius:10px;font-size:12px;font-weight:600;line-height:20px!important}
   html:not(.phone-shell) #nav button .count:not(.alert){display:none!important}
@@ -45,6 +46,19 @@
   [data-sidebar=compact]:not(.phone-shell) #nav button:not([hidden]){position:relative;inline-size:40px;padding:0;gap:0;justify-content:center;font-size:0}
   [data-sidebar=compact]:not(.phone-shell) #nav .navsep{margin-inline:8px}
   [data-sidebar=compact]:not(.phone-shell) #nav button .count.alert{position:absolute;inset-block-start:6px;inset-inline-end:6px;inline-size:8px!important;block-size:8px!important;min-inline-size:0!important;padding:0!important;font-size:0!important;border-radius:50%!important;box-shadow:0 0 0 2px var(--color-surface-deep)}
+  /* One column of 40 wide tiles: only Create post is filled, the open page is clearly tinted */
+  [data-sidebar=compact]:not(.phone-shell) body>aside{padding-inline:16px 15px}
+  [data-sidebar=compact]:not(.phone-shell) body>aside .logo{margin-block-end:8px}
+  [data-sidebar=compact]:not(.phone-shell) #side-toggle{margin-block-end:12px}
+  [data-sidebar=compact]:not(.phone-shell) .ws-open{block-size:40px;padding:0}
+  [data-sidebar=compact]:not(.phone-shell) .ws-open .ws-tile{inline-size:40px;block-size:40px;border-radius:10px;background:var(--color-surface);color:var(--bu-violet-tx,#5b21b6);box-shadow:inset 0 0 0 1px var(--color-border-strong)}
+  [data-sidebar=compact]:not(.phone-shell) body>aside #create-post{border-radius:10px;margin-block-end:16px}
+  [data-sidebar=compact]:not(.phone-shell) #create-post svg,[data-sidebar=compact]:not(.phone-shell) #side-toggle svg,[data-sidebar=compact]:not(.phone-shell) #nav .navicon{inline-size:20px;block-size:20px}
+  [data-sidebar=compact]:not(.phone-shell) #nav{margin-inline:-16px -15px;padding-inline:16px 15px}
+  [data-sidebar=compact]:not(.phone-shell) #nav button:not([hidden]){border-radius:10px}
+  [data-sidebar=compact]:not(.phone-shell) #nav button:not([hidden])[aria-current=page]{background:rgb(109 40 217/.16)!important}
+  [data-sidebar=compact][data-theme=dark]:not(.phone-shell) #nav button:not([hidden])[aria-current=page]{background:rgb(139 92 246/.3)!important}
+  [data-sidebar=compact][data-theme=dark]:not(.phone-shell) .ws-open .ws-tile{color:#ddd6fe}
   .side-tip:not([hidden]){position:fixed;z-index:90;display:flex;align-items:center;gap:8px;block-size:32px;padding:0 10px;border-radius:8px;background:var(--color-text);color:var(--color-bg);font-size:13px;font-weight:500;white-space:nowrap;pointer-events:none;translate:0 -50%;animation:sideTip .14s cubic-bezier(.22,1,.36,1)}
   .side-tip small{font-size:12px;opacity:.75}
 }

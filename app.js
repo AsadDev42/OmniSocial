@@ -1938,7 +1938,7 @@ function renderChart(elId){
     return prev?x.followers-prev.followers:null;});
   const max=Math.max.apply(null,growth.map(g=>Math.abs(g||0)).concat([1]));
   el.innerHTML='<div class="chart" role="img" aria-label="Followers growth chart: '+rows.map((x,i)=>esc(x.platform)+" "+Number(x.followers).toLocaleString("en")+(growth[i]===null?", add another record to see growth":", vs previous record "+growth[i])).join(", ")+'">'+
-    rows.map((x,i)=>'<div class="col"><span class="v">'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</span><i data-dyn="height:'+Math.max(3,Math.round(Math.abs(growth[i]||0)/max*88))+'px'+(growth[i]<0?';background:var(--color-danger)':'')+'"></i><span class="k">'+esc(x.platform)+(x.account?'<br>'+esc(x.account):'')+'<br>'+Number(x.followers).toLocaleString("en")+' followers</span></div>').join("")+"</div>"
+    rows.map((x,i)=>'<div class="col"><span class="v">'+(growth[i]===null?"—":(growth[i]>0?"+":"")+Number(growth[i]).toLocaleString("en"))+'</span><i data-dyn="height:'+Math.max(3,Math.round(Math.abs(growth[i]||0)/max*88))+'px'+(growth[i]<0?';background:var(--color-danger)':'')+';--share:'+Math.max(4,Math.round(Math.abs(growth[i]||0)/max*100))+'%"></i><span class="k"><b>'+esc(x.platform)+'</b>'+(x.account?'<br>'+esc(x.account):'')+'<br>'+Number(x.followers).toLocaleString("en")+' followers</span></div>').join("")+"</div>"
     +'<p class="hintline">Bars show change from the previous record; total followers are listed below.</p>'
     +'<details class="chartdata"><summary>View chart numbers as a list</summary><table><thead><tr><th>Platform</th><th>Followers</th><th>Growth</th><th>Date</th></tr></thead><tbody>'
     +rows.map((x,i)=>'<tr><td>'+platChip(x.platform)+esc(x.platform)+'</td><td>'+Number(x.followers).toLocaleString("en")+'</td><td>'+(growth[i]===null?"—":growth[i])+'</td><td>'+esc(x.date||"")+'</td></tr>').join("")
@@ -2534,20 +2534,22 @@ async function addPostInner(){
         return;}
       /* The other chosen accounts, one post each. What the server refuses stays open here. */
       const left=[];let why="";
-      if(!editingPost)for(const t of targets.slice(1)){
+      for(const t of targets.slice(1)){
         const extra=postForAccount(data,t,text,allOpts);
-        try{const body=teamBody(extra);
+        try{const body=teamBody(extra);if(editingPost)body.sort_order=nextOrder();
           if(extra.files){const up=await sendFiles([extra]);if(up.ok)body.media_files=filesForServer(extra)||null;}
           const s=await beFetch("/api/posts",{method:"POST",body:JSON.stringify(body),headers:{"Idempotency-Key":postIdem.key||(crypto.randomUUID?crypto.randomUUID():"k"+Date.now()+"-"+Math.random().toString(36).slice(2))}});
           posts.push(Object.assign({id:uid(),order:nextOrder()},extra,{server_id:s.id,workspace_id:s.workspace_id||null,workspace_name:wsObj?wsObj.name:""}));}
-        catch(e){left.push([t.platform,t.account]);why=e.message;}
+        catch(e){left.push([t.platform,t.account]);why=e.message; /* after an edit the editor closes, so the text waits in Queue */
+          if(editingPost)posts.push(Object.assign({id:uid(),order:nextOrder()},extra,{status:"draft",server_id:null,workspace_id:null,workspace_name:""}));}
       }
       if(targets.length>1)store.set("sm-posts",posts);
       const teamStash=preEditDraft;resetEditUI();
-      const teamRestored=restoreStashOrClear(left.length?{...before,platform:left[0][0],account:left[0][1],accounts:left.slice(1),cross:[]}:teamStash);
+      const teamRestored=restoreStashOrClear(left.length&&!editingPost?{...before,platform:left[0][0],account:left[0][1],accounts:left.slice(1),cross:[]}:teamStash);
       renderPosts();renderDash();
-      if(left.length)fieldError("Saved for the team, but not for "+left.map(x=>x[0]).join(", ")+": "+why+" The rest is still open here.");
-      else toast((wsId?(targets.length>1&&!editingPost?targets.length+" team posts":"Team post")+" saved ("+STATUS_LABEL[data.status]+")":"Post is now personal")
+      if(left.length&&editingPost)toast("Post updated. Not saved for the team: "+left.map(x=>x[0]).join(", ")+". Kept as your own draft in Queue. "+why);
+      else if(left.length)fieldError("Saved for the team, but not for "+left.map(x=>x[0]).join(", ")+": "+why+" The rest is still open here.");
+      else toast((wsId?(targets.length>1?targets.length+" team posts":"Team post")+" saved ("+STATUS_LABEL[data.status]+")":"Post is now personal")
         +(teamRestored?". Your previous draft has been restored":""));
       if(editingPost)leaveEditor(editingPost.id);
       btn.disabled=false;
@@ -2560,7 +2562,10 @@ async function addPostInner(){
   const wasPosted=editId?(posts.find(x=>x.id===editId)||{}).status==="posted":false;
   let msg;
   if(editId){const cur=posts.find(x=>x.id===editId);
-    if(cur){Object.assign(cur,data);msg="Post updated";}else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));msg="That post was no longer in the queue, so a new one was created";}}
+    if(cur){Object.assign(cur,data);msg="Post updated";}else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));msg="That post was no longer in the queue, so a new one was created";}
+    const made=postTo.length?window.__crossPost(data,text,allOpts):{n:0,note:""};
+    if(made.n)msg+=". "+made.n+(made.n>1?" new posts":" new post")+(data.status==="posted"?" saved as "+(made.n>1?"drafts":"a draft"):" added to Queue");
+    if(made.note)msg+=". "+made.note;}
   else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));
     const made=postTo.length?window.__crossPost(data,text,allOpts):{n:0,note:""};
     msg=(data.status==="draft"?(made.n?made.n+1+" drafts saved":"Draft saved"):(made.n?made.n+1+" posts added":"Added")+" to Queue")+(made.note?". "+made.note:"");}
@@ -2573,7 +2578,7 @@ async function addPostInner(){
       posts.push(Object.assign(clonePost(data),{id:uid(),order:nextOrder(),status:"draft",date:target}));
     else if(target&&posts.length>=5000)msg=msg+". The queue is at the 5,000 limit, so no repeat copy was created";
   }
-  if(!store.set("sm-posts",posts)){posts=snapshot;editId=prevEdit;renderPosts();renderDash();return;}
+  if(!store.set("sm-posts",posts)){posts=snapshot;editId=prevEdit;setPostTo(before.accounts);renderPosts();renderDash();return;}
   const had=new Set(snapshot.map(x=>x.id)),fresh=posts.filter(x=>!had.has(x.id)).map(x=>x.id),older=prevEdit&&snapshot.find(x=>x.id===prevEdit);
   resetEditUI();
   const restoredDraft=restoreStashOrClear(stash);
@@ -2613,9 +2618,9 @@ function setPostTo(list,none){
 function chooseAccounts(list){
   if(list.length){postToNone=false;setMainAccount(list[0]);setPostTo(list.slice(1).map(t=>[t.platform,t.account]));}else setPostTo([],true);
   postToChanged();}
-/* A saved post has one account, so while it is edited a new choice replaces the old one. */
+/* While a saved post is edited it keeps the first account; every other one gets a new post when it is saved. */
 function toggleAccount(t){
-  if(editId||postToNone)return chooseAccounts([t]);
+  if(postToNone)return chooseAccounts([t]);
   const now=pickedAccounts(),on=now.some(x=>sameTarget(x,t));
   chooseAccounts(on?now.filter(x=>!sameTarget(x,t)):[...now,t]);}
 function postToChanged(){
@@ -2633,8 +2638,13 @@ function optsForSave(all,plat,old){const o=all[plat];return o?{[plat]:o}:old&&ol
 /* The same post for another account: its own text, its own choices and its own type. */
 function postForAccount(data,t,text,allOpts){
   const variants={...data.variants},own=ownText(t.platform);delete variants[t.platform];
-  return Object.assign(clonePost(data),{platform:t.platform,account:t.account,text:own||text,variants,opts:optsForSave(allOpts,t.platform),
+  const copy=Object.assign(clonePost(data),{platform:t.platform,account:t.account,text:own||text,variants,opts:optsForSave(allOpts,t.platform),
     post_type:OmniPostParts.typeFor(t.platform,allOpts[t.platform],(document.getElementById("p-type")||{}).value)});
+  if(editId){ /* new next to a saved post: its own history, the check before Ready, and never "posted" where nothing went out */
+    copy.files_gone=undefined;copy.history=[];
+    if(data.status==="posted")Object.assign(copy,{status:"draft",date:"",time:""});else if(needsReview(null,data.status))copy.status="review";
+    addHistory(copy,"Post created ("+STATUS_LABEL[copy.status]+")");}
+  return copy;
 }
 /* After "Update post" or "Cancel edit" the user is back on the page where Edit was pressed, at the same post. */
 let editFrom="";
@@ -12158,9 +12168,9 @@ async function applyTryIt(){
     if(had&&had.cross)[...box.querySelectorAll("[data-cross]")].find(x=>x.dataset.cross===had.cross&&x.dataset.acc===had.acc)?.focus({preventScroll:true});
     const g=document.getElementById("cx-groups"),list=groupsOf();
     if(g&&!naming)g.innerHTML=list.map((x,i)=>`<span class="cx-group"><button type="button" class="chipbtn" data-group="${i}" aria-pressed="${sameSet(x.accounts,picked)}">${esc(x.name)} <span class="cx-n">${x.accounts.length}</span></button><button type="button" class="cx-x" data-group-del="${i}" aria-label="Delete the group ${esc(x.name)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>`).join("")
-      +(picked.length>1&&!editId&&!list.some(x=>sameSet(x.accounts,picked))&&list.length<20?'<button type="button" class="plain cx-group-new" data-group-new>Save these as a group</button>':"");
+      +(picked.length>1&&!list.some(x=>sameSet(x.accounts,picked))&&list.length<20?'<button type="button" class="plain cx-group-new" data-group-new>Save these as a group</button>':"");
     const all=document.getElementById("cx-all"),none=document.getElementById("cx-clear");
-    if(all)all.hidden=!!editId||!yours.length;if(none)none.disabled=!picked.length||!!editId;
+    if(all)all.hidden=!yours.length;if(none)none.disabled=!picked.length;
     renderPlatformChips();
   }
   document.getElementById("platform-list").addEventListener("change",e=>{const b=e.target.closest("[data-cross]");if(b)toggleAccount({platform:b.dataset.cross,account:b.dataset.acc});});
@@ -12169,7 +12179,7 @@ async function applyTryIt(){
   document.getElementById("cx-connect").addEventListener("click",()=>{togglePlatformDropdown(false);openSection("connect");});
   document.getElementById("cx-groups").addEventListener("click",e=>{
     const g=e.target.closest("[data-group]"),del=e.target.closest("[data-group-del]"),box=e.currentTarget;
-    if(g){const x=groupsOf()[+g.dataset.group];if(x)chooseAccounts(editId?x.accounts.slice(0,1):x.accounts);box.querySelector('[data-group="'+g.dataset.group+'"]')?.focus();}
+    if(g){const x=groupsOf()[+g.dataset.group];if(x){const main=mainTarget(),own=x.accounts.filter(a=>sameTarget(a,main));chooseAccounts([...own,...x.accounts.filter(a=>!own.includes(a))]);} /* the open post stays where it is */box.querySelector('[data-group="'+g.dataset.group+'"]')?.focus();}
     else if(del){const list=groupsOf(),gone=list.splice(+del.dataset.groupDel,1)[0];if(!gone||!saveGroups(list))return;renderCross();document.getElementById("platform-search").focus();
       toast("Group "+gone.name+" deleted",()=>{const now=groupsOf();now.splice(+del.dataset.groupDel,0,gone);if(saveGroups(now))renderCross();});}
     else if(e.target.closest("[data-group-new]")){naming=true;box.innerHTML='<form class="cx-name" novalidate><label class="sr-only" for="cx-gname">Name of the group</label><input id="cx-gname" maxlength="40" autocomplete="off" placeholder="Name of the group"><button type="submit" class="ghost">Save</button><button type="button" class="ghost v-quiet" data-group-stop>Cancel</button></form>';box.querySelector("input").focus();}

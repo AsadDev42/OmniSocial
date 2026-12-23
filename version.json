@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v111",
- "notes": "v111: Shorter texts everywhere, Install app in Settings, and handing over the main owner of a team.",
+ "cache": "omnisocial-v112",
+ "notes": "v112: Choose several accounts while editing a post, a tidier Today page, and a clearer folded side bar.",
  "released": "2026-12-24",
- "version": "111"
+ "version": "112"
 }
