@@ -107,7 +107,7 @@ The rest of the list was checked against v110. Most of it is back. These two wer
 
 ### Verification
 - `backend/test/repeat-end-app.test.js` and `backend/test/account-queue-times.test.js`: twenty-one tests with the real app code, four of them against the real server code in memory.
-- Backend suite with v110 part 38 merged in: 1212 tests. Two failed in the full run and passed three times on their own: `cycle37.test.js` (its fixed file in the shared temp folder was in use by another program) and the 50 ms speed limit in `phase2-agentic-trust.test.js` (50.85 ms on a busy computer). Workflow gate 7 of 7.
+- Backend suite with v110 part 39 merged in: 1212 tests, 1212 pass. The speed test in `phase2-agentic-trust.test.js` ran after the others: on a busy computer it can go just over its 50 ms limit (50.85 ms in one earlier run). Workflow gate 7 of 7.
 - Browser: Write a post, Queue and Settings on phone and desktop, in light and dark, and a sign-in to a temporary local server with made-up people.
 - Not tried: a real platform, the hosted server, or a real old YouTube title of the owner.
 
