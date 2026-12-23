@@ -1154,30 +1154,7 @@
       const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null");
       if (Array.isArray(saved)) return saved;
     } catch {}
-    return [
-      {
-        id: "local-demo-1",
-        displayName: "Sample inquiry (Brand lead)",
-        phone: "+92 300 0000000",
-        assignee: "",
-        humanTakeover: false,
-        resolved: false,
-        unreadCount: 1,
-        lastMessageAt: new Date().toISOString(),
-        whisperNotes: [],
-        messages: [
-          {
-            id: "lm1",
-            conversationId: "local-demo-1",
-            direction: "inbound",
-            kind: "text",
-            body: "Hi, saw your reel. Can you share pricing for monthly content management?",
-            status: "received",
-            timestamp: new Date(Date.now() - 1800000).toISOString()
-          }
-        ]
-      }
-    ];
+    return [];
   }
   function saveLocalThreads(items) {
     try {

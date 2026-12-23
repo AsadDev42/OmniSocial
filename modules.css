@@ -3206,7 +3206,7 @@ body .section:not(#s-dashboard,#s-analytics) .v-rows .acts .icon-more{width:36px
 /* Page tabs: words with a line under the chosen one. Track (.seg) = another view of the same thing. Chips = filters. */
 .v-tabs{position:relative;display:flex;gap:24px;border-bottom:1px solid var(--color-border);overflow-x:auto;scrollbar-width:none}
 .v-tabs::-webkit-scrollbar{display:none}
-body .section:not(#s-dashboard,#s-analytics) .v-tabs>button{flex:none;min-height:44px;margin:0 0 -1px;padding:0 2px;border:0;border-bottom:2px solid transparent;border-radius:0!important;background:none;color:var(--color-text-secondary);font-size:14px;font-weight:600}
+body .section:not(#s-dashboard,#s-analytics) .v-tabs>button{flex:none;min-height:44px;font-family:inherit;margin:0 0 -1px;padding:0 2px;border:0;border-bottom:2px solid transparent;border-radius:0!important;background:none;color:var(--color-text-secondary);font-size:14px;font-weight:600}
 body .section:not(#s-dashboard,#s-analytics) .v-tabs>button:hover{color:var(--color-text)}
 body .section:not(#s-dashboard,#s-analytics) .v-tabs>button:is([aria-pressed="true"],[aria-selected="true"]){border-bottom-color:var(--color-accent);color:var(--color-text)!important}
 
@@ -3441,6 +3441,28 @@ body :is(#s-inbox,#s-comments):has(.inbox-workspace .empty .btn)>.inbox-rail{dis
   body .section:is(#s-inbox,#s-comments) .chat .chat-send-btn{grid-area:5/1/6/-1;min-height:44px!important;margin:4px 8px 8px}
 }
 @media(prefers-reduced-motion:reduce){body :is(#s-inbox,#s-comments) .chat-compose-wrap::before{transition:none}}
+/* Messages: the same rows, search field and edges as WhatsApp */
+body .section#s-inbox .inbox-list-toolbar{padding:12px 12px 4px!important}
+body .section#s-inbox .inbox-list-toolbar input[type="search"]{border-radius:20px!important}
+body .section#s-inbox .inbox-list-toolbar select{border-color:transparent!important;background-color:transparent}
+body .section#s-inbox .inbox-list-toolbar .resultcount{order:3;flex:1 0 100%;padding:0 10px 4px}
+body #s-inbox #inbox-list{padding:0 8px 8px!important}
+body #s-inbox .inbox-item{align-items:center;padding:8px 10px!important}
+body #s-inbox .inbox-item-sender b{font-size:14px;line-height:20px}
+body #s-inbox .inbox-item-text{display:block;white-space:nowrap;text-overflow:ellipsis}
+body #s-inbox .inbox-item-meta{margin-top:0}
+body #s-inbox .chat-head{padding-inline:16px!important}
+body #s-inbox .chat-body{padding:16px!important}
+body #s-inbox .chat-compose-wrap{padding-inline:16px;container-type:inline-size}
+/* In a narrow chat the site name after "Save and open" does not fit beside the other two buttons */
+@container (max-width:540px){#s-inbox .chat-open-site{display:none}}
+body .section:not(#s-dashboard):is(#s-inbox,#s-contacts) .empty>:is(.inbox-empty-acts,.emptyact){justify-content:center}
+@media(max-width:760px){
+  body .section#s-inbox .chat-head .chat-back{min-width:44px;margin-inline:-8px -4px;padding-inline:0;justify-content:center;font-size:0!important}
+  body .section#s-inbox .chat-head .chat-back svg{width:20px;height:20px}
+  body .section#s-inbox .chat-sub{flex-wrap:nowrap;white-space:nowrap}
+}
+@media(min-width:961px){html:not(.phone-shell) body .section#s-inbox .inbox-workspace{height:clamp(520px,calc(100dvh - 264px),920px)}}
 
 /* ---------- Visual: Library ----------
    The thing itself is large: the picture, the text, the phone page. Its name and buttons are small. */
@@ -4015,6 +4037,9 @@ dialog.is-pulled{transition:none!important}
   html[lang] body #toast{inset:auto 12px calc(var(--tabs-h) + var(--sa-b) + 12px);inline-size:auto;max-inline-size:560px;margin-inline:auto;padding:12px 16px;text-align:start;transform:none}
   html[lang] body #toast:not(.show){transform:translateY(8px)}
   html.kb-open[lang] body #toast{inset-block:calc(var(--sa-t) + 8px) auto}
+  html[lang] body #toast.at-top{inset-block:calc(var(--sa-t) + 8px) auto}
+  /* Room to scroll the last buttons of a side panel clear of the message */
+  html[lang] body:has(#toast.show) #side-body{padding-bottom:168px}
 }
 
 /* Pages: small title, one short line under it */
@@ -5088,6 +5113,9 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 #s-contacts #crm-mounted .crm-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #s-contacts #crm-mounted .crm-bulk select{inline-size:auto;min-block-size:36px}
 #s-contacts #crm-mounted .crm-bulk .plain{margin-inline-start:8px}
+@media(max-width:760px){#s-contacts #crm-mounted .crm-bulk{position:relative}
+  #s-contacts #crm-mounted .crm-bulk .ad-menu{position:static}
+  #s-contacts #crm-mounted .crm-bulk .ad-menu-list{inset-inline:0 auto}}
 
 /* List */
 #s-contacts #crm-mounted #crm-workspace{min-inline-size:0;margin:0}
@@ -5638,7 +5666,7 @@ body #s-whatsapp>.v-tabs{margin:0}
 #s-whatsapp :is(.wa-inbox-head,#wa-inbox-status,#wa-meter-wrap,#wa-inbox-list-title){display:none}
 #s-whatsapp #wa-inbox{margin:0;padding:0;border:0}
 body .section:not(#s-dashboard) .chat-empty-more{margin:16px 0 0;font-size:13px}
-body .section:not(#s-dashboard) #wa-inbox-empty .sub{margin:4px 0 0;font-size:14px}
+body .section:not(#s-dashboard) #wa-inbox-empty .sub{margin:4px auto 0!important;font-size:14px}
 body .section:not(#s-dashboard) #wa-inbox-empty .emptyact{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
 body .section:not(#s-dashboard) #wa-inbox-empty .emptyact .chat-quiet{min-height:44px}
 

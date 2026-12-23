@@ -855,7 +855,7 @@
   async function readVersion() { const r = await fetch("version.json?check=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error(); return r.json(); }
   PAINT.help = () => {
     $("#st-ver").textContent = window.OMNISOCIAL_VERSION || "";
-    readVersion().then(v => { $("#st-news").innerHTML = `<b>${esc(outDay(v.released) || v.released || "")}</b><p>${esc(String(v.notes || "").replace(/^v\d+:\s*/, ""))}</p>`; }).catch(() => { $("#st-news").innerHTML = '<p class="hintline">You seem to be offline. Open this page again when you are connected.</p>'; });
+    readVersion().then(v => { $("#st-news").innerHTML = `<b>${esc(outShort(v.released) || v.released || "")}</b><p>${esc(String(v.notes || "").replace(/^v\d+:\s*/, ""))}</p>`; }).catch(() => { $("#st-news").innerHTML = '<p class="hintline">You seem to be offline. Open this page again when you are connected.</p>'; });
   };
   $("#st-update").addEventListener("click", async () => {
     const out = $("#st-update-out"); out.textContent = "Checking…";
