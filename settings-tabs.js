@@ -798,23 +798,23 @@
       + line("Server", on ? "Signed in as " + (backend.email || "your account") : "Not signed in. Everything stays in this browser.", on, "login");
     $("#wt-mcp-url").value = on ? String(backend.url).replace(/\/+$/, "") + "/api/mcp" : "";
     $("#wt-mcp-copy").hidden = !on;
-    $("#wt-mcp-note").textContent = on ? "Paste the setup text into your AI app and put your server API key in place of YOUR_API_KEY." : "An AI app such as Claude can read your queue and write drafts through your server. It needs a server login first.";
+    $("#wt-mcp-note").textContent = on ? "Paste the setup text into your AI app and put your server API key in place of YOUR_API_KEY." : "An AI app such as Claude can read your queue and write drafts. It needs a server login.";
   };
   $("#wt-mcp-copy").addEventListener("click", () => copyText(JSON.stringify({ mcpServers: { omnisocial: { type: "streamable-http", url: $("#wt-mcp-url").value, headers: { Authorization: "Bearer YOUR_API_KEY" } } } }, null, 2), "Setup text copied"));
 
   /* ---------- backup ---------- */
   panels.backup.insertAdjacentHTML("beforeend", `${row("Remind me", choose("st-backup-every", "backup.every", [["3", "Every 3 days"], ["7", "Every week"], ["14", "Every 2 weeks"], ["30", "Every month"]], "7", " data-num"), "When the last export is older than this", "st-backup-every", "backup reminder export")}
-    <p class="hintline" id="st-site-pics">Pictures and files on your Sites &amp; Funnels pages are not in this backup. To keep them, open each project there and choose Manage, then Save as a file.</p>`);
+    <p class="hintline" id="st-site-pics">Pictures on Sites &amp; Funnels pages are not included. Save each project there under Manage, Save as a file.</p>`);
 
   $(".sub", panels.backup).firstChild.textContent = "Your work lives in this browser. Keep a copy somewhere safe. ";
   AFTER.backup = () => { renderBackupNote(); paintNotifBadge(); };
 
   /* ---------- server login ---------- */
-  $("h2", panels.login).insertAdjacentHTML("afterend", `<div class="team-off"><p class="sub"><b>You do not need this to use OmniSocial.</b> There is no public OmniSocial server today. Log in only if you or your company run one.</p>
+  $("h2", panels.login).insertAdjacentHTML("afterend", `<div class="team-off"><p class="sub"><b>You do not need this to use OmniSocial.</b> Log in only if you or your company run a server.</p>
     <div class="st-two"><div><h3>Works without a login</h3><ul><li>Writing, queue and calendar</li><li>Messages, comments and contacts you add</li><li>Funnels, analytics you type in, backups</li></ul></div>
     <div><h3>A server login adds</h3><ul><li>Posts, outreach, messages, numbers and links on more than one device</li><li>Team members with their own login</li><li>Account connections, if the server has them set up</li></ul></div></div></div>
     <p class="team-on sub" id="st-who"></p><p class="team-on hintline"><span id="st-travels"></span> Use <button type="button" class="plain st-inline" data-go="backup">Backup</button> to move those.</p>`);
-  PAINT.login = () => { $("#st-travels").textContent = window.OmniSync?.on() ? "What you add travels by itself. Passwords, API keys, theme and unfinished drafts stay in this browser." : "Posts, outreach, messages, comments, numbers, links and account notes can be sent and brought back. Contacts, funnels, WhatsApp chats, team members and settings stay in this browser."; $("#st-who").textContent = backend.token ? "Signed in as " + (backend.email || "your account") + " on " + String(backend.url || "").replace(/^https?:\/\//, "") + "." : ""; };
+  PAINT.login = () => { $("#st-travels").textContent = window.OmniSync?.on() ? "What you add travels by itself. Passwords, API keys, theme and unfinished drafts stay in this browser." : "Contacts, funnels, WhatsApp chats, team members and settings stay in this browser. The rest can be sent and brought back."; $("#st-who").textContent = backend.token ? "Signed in as " + (backend.email || "your account") + " on " + String(backend.url || "").replace(/^https?:\/\//, "") + "." : ""; };
 
   /* ---------- privacy and data ---------- */
   const PARTS = [
@@ -829,10 +829,10 @@
   const keySize = k => k.length + (localStorage.getItem(k) || "").length;
   const countIn = k => { const v = store.get(k, null); return Array.isArray(v) ? v.length : 0; };
   const clearAll = $("#reset-data-btn");
-  $("h2", panels.data).insertAdjacentHTML("afterend", `<p class="sub">Everything you add is saved in this browser. OmniSocial has no tracking, and nothing leaves this device unless you log in to a server, connect an account or copy it out. <a href="privacy.html">Read the privacy policy</a>.</p>
+  $("h2", panels.data).insertAdjacentHTML("afterend", `<p class="sub">Your work stays in this browser, without tracking, until you log in or connect an account. <a href="privacy.html">Read the privacy policy</a>.</p>
     <div class="st-meter"><div class="st-bar" role="img" id="st-bar"><i></i></div><p class="hintline" id="st-used"></p></div><h3>Saved here</h3><div id="st-parts"></div>
     <div class="st-danger"><h3>Delete</h3>${WS ? row("Delete this workspace", '<button type="button" class="ghost danger" id="st-ws-delete">Delete workspace</button>', "Its posts, chats, contacts and settings. Your other workspaces stay.", "", "remove client") : ""}
-      ${row("Clear everything", "", "Removes all of the above, your settings and saved files from this browser. A server copy, if you have one, stays.", "", "reset erase wipe")}</div>`);
+      ${row("Clear everything", "", "Removes all of the above, settings and files from this browser. A server copy stays.", "", "reset erase wipe")}</div>`);
   $$(".st-danger .st-ctl", panels.data).pop().append(clearAll);
   $("#st-ws-delete")?.addEventListener("click", () => WS.remove());
   PAINT.data = () => {
@@ -853,7 +853,7 @@
     const part = PARTS[+b.dataset.clear], keys = appKeys().filter(part.own);
     if (!await askConfirm("Clear " + part.name + " from this browser?" + (backend.token ? " The copy on your server stays." : " Export a backup first if you may need it."), { okLabel: "Clear" })) return;
     try { sessionStorage.setItem(UNDO, JSON.stringify({ name: part.name, data: Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)])) })); }
-    catch { if (!await askConfirm("This part is too big to undo afterwards. Clear it anyway?", { okLabel: "Clear" })) return; }
+    catch { if (!await askConfirm("Clear it anyway? It is too big to undo afterwards.", { okLabel: "Clear" })) return; }
     keys.forEach(k => localStorage.removeItem(k));
     location.reload(); // every page holds its own copy in memory
   });
@@ -866,13 +866,13 @@
   /* ---------- plan ---------- */
   const mail = (subject, body = "") => "mailto:sales@pixel2tech.com?subject=" + encodeURIComponent(subject) + (body ? "&body=" + encodeURIComponent(body) : "");
   const card = (name, price, per, note, items, action, cls = "") => `<article class="plan-app ${cls}"><h3>${name}</h3><div class="plan-app-price${per ? "" : " contact"}">${price}${per ? "<span>/month</span>" : ""}</div>${note ? `<p class="meta-text">${note}</p>` : ""}<ul>${items.map(x => `<li>${x}</li>`).join("")}</ul>${action}</article>`;
-  panels.plan.insertAdjacentHTML("beforeend", `<div class="st-now"><b>You are on Free</b><p>Everything you can open in OmniSocial today works without paying. No limits are switched on and no card is saved. Paid plans are not on sale yet.</p></div>
+  panels.plan.insertAdjacentHTML("beforeend", `<div class="st-now"><b>You are on Free</b><p>Everything in OmniSocial works without paying today. Paid plans are not on sale yet.</p></div>
     <h3>Planned prices</h3><div class="plans-app">
     ${card("Free", "$0", true, "", ["3 accounts, 30 posts a month", "Queue, calendar, basic analytics", "No team seats"], '<span class="plan-app-here">Your plan</span>', "current")}
     ${card("Starter", "$15", true, "$12/month billed yearly", ["10 accounts, 300 posts a month", "Inbox, live analytics, AI assistant", "2 team seats"], `<a class="btn" href="${mail("OmniSocial Starter plan", "Please tell me when the Starter plan opens.")}">Ask about Starter</a>`)}
     ${card("Pro", "$39", true, "$32/month billed yearly", ["25 accounts, unlimited posts", "Competitors, listening, MCP", "Unlimited team seats"], `<a class="btn" href="${mail("OmniSocial Pro plan", "Please tell me when the Pro plan opens.")}">Ask about Pro</a>`)}
     ${card("Enterprise", "Contact us", false, "", ["Custom accounts and seats", "Dedicated support and SLA", "Security review"], `<a class="ghost" href="${mail("OmniSocial Enterprise")}">Contact sales</a>`)}</div>
-    <p class="hintline">WhatsApp add-on, planned: $19/month per number on paid plans. The buttons open an email to our sales team. Nothing is charged. <a href="website/index.html#pricing">Compare plans on the website</a>.</p>`);
+    <p class="hintline">WhatsApp add-on, planned: $19/month per number. The buttons only open an email. Nothing is charged. <a href="website/index.html#pricing">Compare plans on the website</a>.</p>`);
 
   /* ---------- shortcuts ---------- */
   const keyList = $$("#shortcuts tr").map(r => [r.cells[0].textContent.trim(), r.cells[1].textContent.trim()]);
@@ -883,7 +883,7 @@
   $("#st-keys").addEventListener("change", e => { shortcutsOff.checked = !e.target.checked; shortcutsOff.dispatchEvent(new Event("change")); saved(); });
 
   /* ---------- help and version ---------- */
-  panels.help.insertAdjacentHTML("beforeend", `<h3>Contact</h3><p class="hintline">Tell us what you pressed and what happened. The details button copies your app version, browser and screen size. It does not copy your posts or messages.</p>
+  panels.help.insertAdjacentHTML("beforeend", `<h3>Contact</h3><p class="hintline">Tell us what you pressed and what happened. Copy details adds your version and browser, never your posts.</p>
     <div class="row"><a class="ghost" href="${mail("OmniSocial help")}">Email us</a><button type="button" class="ghost" id="st-details">Copy details</button></div>
     <h3 id="st-inst-h" data-words="download home screen phone desktop icon">Install the app</h3><p class="hintline" id="st-inst-say" role="status" tabindex="-1"></p><div class="row" id="st-inst-row"><button type="button" class="btn" id="st-inst">Install app</button>${go("backup", "Open Backup")}</div>
     <h3>Version <span id="st-ver"></span></h3><div class="row"><button type="button" class="ghost" id="st-update">Check for updates</button><span class="meta-text" id="st-update-out" role="status"></span></div><h3>What is new</h3><div id="st-news"><p class="hintline">Loading…</p></div>`);
@@ -905,14 +905,14 @@
      and there the installed app keeps its data apart from the browser, so it starts empty. */
   let offer = null, installed = false;
   function installWay() {
-    const ua = navigator.userAgent, mac = /Macintosh/.test(ua), phone = /iPhone|iPad|iPod/.test(ua) || (mac && navigator.maxTouchPoints > 1), empty = " The app starts empty, because Apple keeps it apart from the browser. Save a backup here first, then import it in the app.";
+    const ua = navigator.userAgent, mac = /Macintosh/.test(ua), phone = /iPhone|iPad|iPod/.test(ua) || (mac && navigator.maxTouchPoints > 1), empty = " It starts empty, so save a backup here first and import it there.";
     if (navigator.standalone === true || ["standalone", "minimal-ui", "window-controls-overlay"].some(m => matchMedia("(display-mode:" + m + ")").matches)) return { say: "You are using the installed app." };
     if (installed) return { say: "OmniSocial is installed. Open it from your home screen or your list of apps." };
     if (offer) return { say: "OmniSocial then has its own icon and window. It shows the same work as this browser.", ask: true };
     if (!window.isSecureContext || !/^https?:$/.test(location.protocol)) return { say: "Open OmniSocial at its https web address to install it. It cannot be installed from here." };
     if (phone) return { say: "In Safari, press Share, then Add to Home Screen." + empty, backup: true };
     if (mac && /Safari\//.test(ua) && !/Chrom|Edg|Firefox/.test(ua)) return { say: "In Safari, choose File, then Add to Dock." + empty, backup: true };
-    return { say: "Look in the menu of your browser for Install app or Add to Home screen. Chrome and Edge have it. If it is not there, OmniSocial may be installed already." };
+    return { say: "Look for Install app in the menu of Chrome or Edge. It is not there if OmniSocial is installed already." };
   }
   function paintInstall() {
     const w = installWay(), say = $("#st-inst-say"); if (say.textContent !== w.say) say.textContent = w.say;

@@ -76,7 +76,7 @@
   function place() {
     if (!backend.token) return "Saved in this browser only.";
     if (!account()) return "Saved in this browser only. Your other data here is not linked to this sign-in yet (Settings, Server login).";
-    return problem ? "Saved in this browser. The server copy is not up to date yet, it is tried again when you open this page." : "Saved in this browser and with your sign-in, so your other devices use it too.";
+    return problem ? "Saved in this browser. The server copy is not up to date yet." : "Saved in this browser and with your sign-in, so your other devices use it too.";
   }
 
   window.OmniOutreachStops = Object.freeze({ changed, sync, place });

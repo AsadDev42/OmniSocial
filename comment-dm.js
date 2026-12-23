@@ -153,7 +153,7 @@
       el("div", { class: "cdm-fields" }, match, wordsField,
         field("message", "Message they get", message, "{{username}} turns into the person's name.", nameBtn),
         field("link", "Link to send", link, "", null), pages,
-        field("reply", "Public answer under their comment (optional)", reply, "Everyone can see it. Write up to 5, one on each line, and one is picked by chance for each comment.")),
+        field("reply", "Public answer under their comment (optional)", reply, "Everyone can see it. Write up to 5, one on each line, and they take turns by chance.")),
       el("div", { class: "cdm-side" }, preview, el("div", { class: "cdm-line" }, el("span", { class: "flabel" }, "Tell people what to comment"), lineText, lineBtn, lineNote)),
       title ? foot : null);
     const root = el("section", { class: "cdm-form", "aria-labelledby": id("title") },
@@ -297,16 +297,16 @@
       state.hidden = !platforms.length;
       if (!platforms.length) return;
       if (!session(p && p.workspace_id))
-        return showState("Not automatic yet. This is saved with the post, and the Comments page shows who to message, with the text ready to copy.", "Connect an account", () => leave(() => openSection("connect")));
+        return showState("Not automatic yet. The Comments page shows who to message, with the text ready to copy.", "Connect an account", () => leave(() => openSection("connect")));
       if (!seen.data || seen.key !== session(p && p.workspace_id)) showState("Checking your connected accounts.");
       await askServer(p && p.workspace_id);
       if (mine !== serial) return;
       if (seen.state !== "ok") return showState("Could not check your connected accounts. The rule is still saved with the post.", "Try again", async () => { await askServer(p && p.workspace_id, true); paint(); });
       const able = platforms.filter(n => canSend(n).length);
       if (!able.length)
-        return showState("No connected " + names(platforms) + " account can send messages yet. Until then, the Comments page shows who to message, with the text ready to copy.", "Connect an account", () => leave(() => openSection("connect")));
+        return showState("No connected " + names(platforms) + " account can send messages yet. The Comments page shows who to message.", "Connect an account", () => leave(() => openSection("connect")));
       if (!p || !isPosted(p))
-        return showState(names([...new Set(able.flatMap(n => canSend(n).map(c => c.label)))].slice(0, 3)) + " can send messages. It is not running yet. It can start only for a post that OmniSocial itself publishes. For a post you publish by hand, the Comments page shows who to message.");
+        return showState(names([...new Set(able.flatMap(n => canSend(n).map(c => c.label)))].slice(0, 3)) + " can send messages. It is not running yet. It starts only on posts that OmniSocial publishes.");
       const target = await findTarget(p);
       if (mine !== serial) return;
       const a = serverRule(p);
@@ -314,7 +314,7 @@
       const link = !a && !target && !!livePostLink(p.live_url) && await dmOnServer();
       if (mine !== serial) return;
       if (!a && !target && !link)
-        return showState("OmniSocial did not publish this post, so it cannot tell which comments belong to it. The Comments page shows who to message, with the text ready to copy.", "Open Comments", () => leave(() => openSection("comments")));
+        return showState("OmniSocial did not publish this post, so nothing is sent by itself. The Comments page shows who to message.", "Open Comments", () => leave(() => openSection("comments")));
       if (!seen.data.can) return showState("Not running yet. Ask an owner or admin of the workspace to switch it on.");
       const c = pickConnection(p);
       if (!c) return showState("Not running. " + (p.account || "This account") + " is not connected with permission to send messages.", "Connect an account", () => leave(() => openSection("connect")));
@@ -523,7 +523,7 @@
     const d = el("dialog", { class: "ask cdm-dialog cdm-dialog-small", "aria-labelledby": "cdm-live-title" },
       el("form", { class: "ask-pad", noValidate: true, on: { submit: save } },
         el("header", { class: "cdm-dialog-head" }, el("h2", { id: "cdm-live-title", class: "sheet-title" }, "Add a live post"),
-          el("p", { class: "hintline" }, "For a post you published in the Instagram or Facebook app. It is added to your Queue as posted, then you set up Comment to DM.")),
+          el("p", { class: "hintline" }, "For a post you published yourself. It goes into Queue as posted, then you set up Comment to DM.")),
         el("div", { class: "cdm-dialog-body" },
           field("Post link", link, "In the app, open the post, then Share, then Copy link.", "cdm-live-hint"), field("Account", account),
           field("First line of the caption", text, "So you can find the post, and match its comments.", "cdm-live-text-hint"), el("div", { class: "cdm-when" }, field("Posted on", date), field("Time (optional)", time))), error,
@@ -532,7 +532,7 @@
       e.preventDefault();
       const url = livePostLink(link.value), [platform, handle] = account.value.split("\n"), words = preserveText(text.value).trim();
       if (!link.value.trim()) return bad(link, "Paste the link of the post.");
-      if (!url) return bad(link, "This is not a link to an Instagram or Facebook post. Open the post in the app and copy its link.");
+      if (!url) return bad(link, "This is not an Instagram or Facebook post. Open the post and copy its link.");
       const same = u => String(u || "").replace(/\/(?:reel|tv)\//, "/p/"); // Instagram opens a reel under both addresses
       const twin = posts.find(p => same(p.live_url) === same(url));
       if (twin) { d.close(); toast("This post is already in your Queue"); return openDialog(twin.id, $("cdm-live-btn")); }

@@ -50,11 +50,11 @@
     const text = String(q.text || "");
     postDialog({
       id: local ? local.id : 0, title: "Did this post go out?", okLabel: "Save",
-      body: `<p>OmniSocial sent this post to ${esc(where)} but got no clear answer. Open the account, look for the post, then record what you found. Nothing is sent from here.</p>
+      body: `<p>OmniSocial sent this post to ${esc(where)} but got no clear answer. Look for it on the account.</p>
         <div class="ta-text" tabindex="0" role="group" aria-label="Caption">${esc(charCount(text) > 600 ? sliceChars(text, 600) + "…" : text)}</div>
         <p class="hintline ta-extra">Due ${esc(local ? whenText(local) : (q.due_at || "at an unknown time") + (q.due_at ? " (Pakistan time)" : ""))}. ${esc(detail(q))}</p>
         <fieldset class="ta-picks"><legend class="flabel">What did you find?</legend>
-          <label class="ta-pick"><input type="radio" name="dc-found" value="yes"${live ? "" : " disabled"}><span><b>The post is there</b><span class="hintline">${live ? "It becomes Posted" : "This cannot be recorded, because the saved post is not the one that was sent. If you see the post on the account, close this and leave it on hold"}</span></span></label>
+          <label class="ta-pick"><input type="radio" name="dc-found" value="yes"${live ? "" : " disabled"}><span><b>The post is there</b><span class="hintline">${live ? "It becomes Posted" : "The saved post is not the one that was sent. If you see it, leave it on hold"}</span></span></label>
           <label class="ta-pick"><input type="radio" name="dc-found" value="no"><span><b>The post is not there</b><span class="hintline">The hold ends. You can then send it again yourself</span></span></label></fieldset>
         <div id="dc-link-box" hidden><label class="flabel" for="dc-link">Link to the post (optional)</label><input id="dc-link" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="https://"></div>`,
       wire: dlg => dlg.querySelectorAll('[name="dc-found"]').forEach(r => r.addEventListener("change", () => { dlg.querySelector("#dc-link-box").hidden = r.value !== "yes" || !r.checked; })),
@@ -70,7 +70,7 @@
   }
   function why(q) {
     const role = q.workspace_id ? (workspaces.find(w => w.id === q.workspace_id) || {}).role : "owner";
-    return ["owner", "admin"].includes(role) ? "This attempt is still running, or there is more than one. Wait a few minutes and try again." : "Only an owner or admin of this team can record what happened to this post.";
+    return ["owner", "admin"].includes(role) ? "This attempt is still running. Try again in a few minutes." : "Only an owner or admin of this team can do this.";
   }
   const CHANGED = ["DELIVERY_HOLD_CHANGED", "NO_DELIVERY_HOLD"];
   async function save(id, hold, published, link, local) {

@@ -213,7 +213,7 @@ test('Cycle10 283-287/290-294: tool walay fix mojood hain', () => {
   assert.ok(appJs.includes('mustaqbil ka ya be-had bara record'), 'analytics sanitize');
   assert.ok(appJs.includes('are the latest records logged for each account.'), 'the report says what the totals are');
   assert.ok(appJs.includes('Intl.Segmenter'), 'emoji aik character');
-  assert.ok(appJs.includes('Only the sections in the backup will change; other data stays as is.'), 'import absent hisa nahi urata');
+  assert.ok(appJs.includes('Import this backup? It replaces the same kind of data here.'), 'import absent hisa nahi urata');
   assert.ok(fs.readFileSync(path.join(root, 'composer-media.js'), 'utf8').includes('parsed.searchParams.set("utm_source"'), 'the one Compose link builder sets query parameters before the fragment');
   assert.ok(appJs.includes('Bulk status: '), 'bulk history');
   assert.ok(appJs.includes('delete row.id'), 'sync par local id server record nahi pakarta');
@@ -236,7 +236,7 @@ test('Cycle10 286: a post saved on the server but not in the browser is updated 
   app.storage.setItem = (k, v) => { if (k.startsWith('sm-posts')) throw new Error('storage full'); write(k, v); };
   await app.run('addPost()');
   assert.deepStrictEqual(sent, [['POST', '/api/posts']]);
-  assert.ok(app.toasts.some((t) => t.includes('Saving again will update this same post')), app.toasts.join(' / '));
+  assert.ok(app.toasts.some((t) => t.includes('You can safely save again')), app.toasts.join(' / '));
   app.storage.setItem = write;
   await app.run('addPost()');
   assert.deepStrictEqual(sent[1], ['PUT', '/api/posts/77']);

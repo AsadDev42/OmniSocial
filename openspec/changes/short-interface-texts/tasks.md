@@ -1,0 +1,6 @@
+- [x] 1. List every text of the app by length
+- [x] 2. Rewrite the question windows and split question and detail
+- [x] 3. Rewrite the long texts on pages, in hints, errors and assistant answers
+- [x] 4. Checker and test for new long texts
+- [x] 5. Browser check: phone and desktop, light and dark, with and without data
+- [x] 6. Full server tests and workflow gate

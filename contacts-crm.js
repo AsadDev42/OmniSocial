@@ -1406,7 +1406,7 @@
   function openPaste() {
     if (typeof openSidePanel !== "function") return;
     openSidePanel("Paste a list", `
-      <p class="sub">One person on each line. A name, a phone number, an email, an @handle or a profile link is enough. Rows copied from a sheet work too.</p>
+      <p class="sub">One person on each line: a name, phone, email, @handle or profile link. Rows from a sheet work too.</p>
       <label class="flabel" for="crm-paste-text">Your list</label>
       <textarea id="crm-paste-text" rows="10" placeholder="Amina Khan, +92 300 5550192&#10;@kolachicoffee&#10;hello@brightcafe.pk"></textarea>
       <div><label class="flabel" for="crm-paste-channel">Names with @ belong to</label><select id="crm-paste-channel">${CHANNELS.filter(x => !/whatsapp|website|email/i.test(x)).map(x => `<option>${escH(x)}</option>`).join("")}</select></div>
@@ -1447,7 +1447,7 @@
     if (id === "paste") return openPaste();
     if (id === "file" || (id === "funnel" && savedFunnels().length)) { importTo = id === "funnel" ? savedFunnels()[0].id : null; return $("crm-import-file")?.click(); }
     const people = way?.people ? waitingIn(id) : [];
-    if (people.length) return openPicker({ title: "Add from " + way.label, intro: "These people are in " + way.label + " but not in Contacts yet. Their last message, its day and a link back come along.", people, page: id });
+    if (people.length) return openPicker({ title: "Add from " + way.label, intro: "These people are in " + way.label + " but not in Contacts yet. Their last message comes along.", people, page: id });
     if (way?.page && typeof openSection === "function") openSection(way.page);
   }
   // Shows only the people who came one way.
@@ -1483,7 +1483,7 @@
           <div class="crm-way-acts"><button type="button" class="plain" data-crm-way="${w.id}" data-fkey="crm-way-${w.id}"${w.id === "file" && !contacts.length ? ' id="crm-empty-import"' : ""}>${escH(act)}</button>${w.id === "file" && phonePicker() ? '<button type="button" class="plain" data-crm-way="phone">Choose from this phone</button>' : ""}
           ${n ? `<button type="button" class="plain crm-way-n" data-crm-from="${w.id}" data-fkey="crm-from-${w.id}" aria-label="Show ${escH(count(n, "contact", "contacts"))} from ${escH(w.label)}">${escH(count(n, "contact", "contacts"))}</button>` : contacts.length ? '<span class="crm-way-n">None yet</span>' : ""}</div></div></li>`;
       }).join("")}</ul>
-      <p class="hintline">A person is saved once. When the phone number, email or handle matches, the new details join the contact you already have.${found.other ? ` <button type="button" class="plain" data-crm-from="other">${escH(count(found.other, "contact", "contacts"))} from another place</button>` : ""} Contacts are kept in this browser, and a backup in Settings includes them.</p>`;
+      <p class="hintline">A person is saved once. Matching details join the contact you already have.${found.other ? ` <button type="button" class="plain" data-crm-from="other">${escH(count(found.other, "contact", "contacts"))} from another place</button>` : ""}</p>`;
   }
 
   function stageInfo(id) {
@@ -1556,7 +1556,7 @@
     const c = get(id);
     if (!c || c.stage === stage) return false;
     if (c.optedOut && stage !== "opted_out" && typeof askConfirm === "function"
-      && !(await askConfirm(c.name + " asked not to be contacted. Did they agree to hear from you again?", { okLabel: "Yes, allow contact" }))) {
+      && !(await askConfirm("Did " + c.name + " agree to hear from you again? They asked you to stop.", { okLabel: "Yes, allow contact" }))) {
       render();
       return false;
     }
@@ -2721,7 +2721,7 @@
     const stopped = a.optedOut || b.optedOut, show = (k, c) => k === "dealValue" ? dealText(c) : mergeText(k, c[k]);
     const differ = MERGE_FIELDS.filter(([k]) => !(/^followUp/.test(k) && (a.followUpDone || b.followUpDone)) && filled(a[k]) && filled(b[k]) && show(k, a).trim() !== show(k, b).trim() && !(k === "stage" && stopped));
     openSidePanel("Merge two contacts", `
-      <p class="sub">${escH(a.name)} and ${escH(b.name)} become one contact. Tags, notes, history and sources of both are kept. An email, phone or handle you do not pick is still recognised as this person.</p>
+      <p class="sub">${escH(a.name)} and ${escH(b.name)} become one contact. Tags, notes and history of both are kept.</p>
       ${stopped ? '<p class="out-warn">One of them is opted out, so the merged contact stays opted out.</p>' : ""}
       ${differ.map(([k, label]) => `<fieldset class="crm-merge-field"><legend>${label}</legend>${[["a", a], ["b", b]].map(([side, c]) =>
         `<label class="out-pick"><input type="radio" name="crm-merge-${k}" value="${side}"${side === first(k) ? " checked" : ""}><span>${escH(show(k, c))}</span></label>`).join("")}</fieldset>`).join("")
@@ -2879,7 +2879,7 @@
         </div>
         <div id="crm-pipeline-wrap" hidden>
           <div id="crm-pipeline-empty" hidden></div>
-          <p class="sr-only" id="crm-board-help">Drag a card to another place or stage. With the keyboard, go to its handle and use the arrow keys. Press Enter for the list of stages.</p>
+          <p class="sr-only" id="crm-board-help">Drag a card to another stage. With the keyboard, use the arrow keys on its handle.</p>
           <div class="crm-kanban" id="crm-kanban" role="region" aria-label="Contact pipeline"></div>
         </div>
         <div class="mod-split" id="crm-workspace">

@@ -8,7 +8,7 @@
   panel.className = "workspace-surface listening";
   panel.innerHTML = `
     <summary>Social listening</summary>
-    <p class="sub">Load public comments below or paste one mention per line. Only this sample is analyzed. English tone estimates can miss context or sarcasm.</p>
+    <p class="sub">Load public comments or paste one mention per line. The tone is an estimate and can be wrong.</p>
     <label>Brand or keywords, separated by commas
       <input type="search" maxlength="240" placeholder="Brand name, product, hashtag">
     </label>

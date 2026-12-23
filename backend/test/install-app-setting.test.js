@@ -30,11 +30,11 @@ function page({ ua = UA.chrome, touch = 0, mode = '', secure = true, protocol = 
 
 test('the button comes with the offer of the browser and asks once', async () => {
   const p = page();
-  assert.equal(p.button(), false); assert.equal(p.row(), false); assert.match(p.say(), /menu of your browser/);
+  assert.equal(p.button(), false); assert.equal(p.row(), false); assert.match(p.say(), /in the menu of Chrome or Edge/);
   const e = p.offer();
   assert.equal(e.stopped, 1); assert.equal(p.button(), true); assert.match(p.say(), /same work as this browser/);
   await p.press();
-  assert.equal(e.asked, 1); assert.equal(p.button(), false); assert.match(p.say(), /menu of your browser/); assert.equal(p.el['#st-inst-say'].focused, 1);
+  assert.equal(e.asked, 1); assert.equal(p.button(), false); assert.match(p.say(), /in the menu of Chrome or Edge/); assert.equal(p.el['#st-inst-say'].focused, 1);
   await p.press(); assert.equal(e.asked, 1, 'an offer that was used is not used again');
   p.offer(); assert.equal(p.button(), true, 'a new offer brings the button back');
 });
@@ -43,13 +43,13 @@ test('it says installed only after the browser said so', async () => {
   const p = page(); p.offer('accepted'); await p.press();
   assert.doesNotMatch(p.say(), /is installed\./);
   p.done(); assert.match(p.say(), /^OmniSocial is installed\./); assert.equal(p.button(), false);
-  const broken = page(); broken.offer('accepted', true); await broken.press(); assert.match(broken.say(), /menu of your browser/);
+  const broken = page(); broken.offer('accepted', true); await broken.press(); assert.match(broken.say(), /in the menu of Chrome or Edge/);
 });
 
 test('iPhone, iPad and Safari on a Mac get their own steps and the warning about the empty start', () => {
-  for (const p of [page({ ua: UA.iphone, touch: 5 }), page({ ua: UA.macSafari, touch: 5 })]) { assert.match(p.say(), /Add to Home Screen\. The app starts empty/); assert.equal(p.backup(), true); assert.equal(p.button(), false); }
-  const mac = page({ ua: UA.macSafari }); assert.match(mac.say(), /Add to Dock\. The app starts empty/); assert.equal(mac.backup(), true);
-  const chrome = page({ ua: UA.macChrome }); assert.match(chrome.say(), /menu of your browser/); assert.equal(chrome.backup(), false);
+  for (const p of [page({ ua: UA.iphone, touch: 5 }), page({ ua: UA.macSafari, touch: 5 })]) { assert.match(p.say(), /Add to Home Screen\. It starts empty, so save a backup here first/); assert.equal(p.backup(), true); assert.equal(p.button(), false); }
+  const mac = page({ ua: UA.macSafari }); assert.match(mac.say(), /Add to Dock\. It starts empty, so save a backup here first/); assert.equal(mac.backup(), true);
+  const chrome = page({ ua: UA.macChrome }); assert.match(chrome.say(), /in the menu of Chrome or Edge/); assert.equal(chrome.backup(), false);
 });
 
 test('the installed app and an address that cannot be installed say so', () => {

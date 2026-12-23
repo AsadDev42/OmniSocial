@@ -426,6 +426,7 @@
   dialog.ask::backdrop{background:var(--color-backdrop);backdrop-filter:blur(4px)}
   .ask-pad{padding:var(--space-6)}
   .ask-msg{font-size:var(--text-md);font-weight:var(--weight-semibold);line-height:1.45;white-space:pre-line;margin-bottom:var(--space-4)}
+  .ask-more{display:block;margin-top:var(--space-1);font-size:var(--text-sm);font-weight:var(--weight-regular,400);color:var(--color-text-secondary)}
   .ask-pad :is(input,textarea,select){width:100%;margin-bottom:var(--space-5)}
   #ask-link:not([hidden]){display:inline-block;margin-bottom:var(--space-4);color:var(--color-accent-hover);text-decoration:underline;text-underline-offset:3px}
   .ask-actions{display:flex;gap:var(--space-3);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--space-1)}

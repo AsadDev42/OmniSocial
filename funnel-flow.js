@@ -464,7 +464,7 @@
     if (!cols.some(s => s[0] === phoneStage)) phoneStage = STAGES.find(s => by(s[0]).length)?.[0] || "lead";
     const hasWaiting = waiting.find(w => w.people.length), won = worthOfAll(by("customer")), open = worthOfAll(live.filter(isOpen)), customers = by("customer").length, out = people.length - live.length;
     const facts = [won && won + " won", open && open + " still open", customers && customers + " of " + live.length + " became " + (customers === 1 ? "a customer" : "customers"), out && plural(out, "person", "people") + " opted out"].filter(Boolean).join(", ");
-    const body = !live.length ? `<div class="empty"><b>Nobody is in this ${v.kindWord} yet.</b> Leads of your form come here, and you can add people who already wrote to you.
+    const body = !live.length ? `<div class="empty"><b>Nobody is in this ${v.kindWord} yet.</b> Leads of your form come here, or add people yourself.
         <div class="emptyact">${hasWaiting ? small(`data-ff-add="${hasWaiting.source.id}"`, "Add from " + hasWaiting.source.label) : small('data-ff-new-person=""', "Add a person")}</div></div>`
       : `<div class="ff-tabs" role="group" aria-label="Stage to show">${cols.map(([id, label]) => `<button type="button" data-ff-tab="${id}" data-ff-drop="${id}" aria-pressed="${id === phoneStage}"><span>${label}</span><b>${by(id).length}</b></button>`).join("")}</div>
         <div class="ff-board">${cols.map(([id, label]) => {
@@ -962,7 +962,7 @@
     if (editId) { openSection("composer"); return toast("Finish or cancel the post you are editing first. Nothing was changed."); }
     const current = collectComposerDraft();
     if (draftHasContent({ ...current, workspace: "" })) {
-      const ok = await askConfirm("Replace your current draft with a post for “" + proj.name + "”? Posts in the queue do not change.", { safeDefault: true, okLabel: "Replace draft" });
+      const ok = await askConfirm("Replace your current draft? The new post is for “" + proj.name + "”.", { safeDefault: true, okLabel: "Replace draft" });
       if (!ok) return;
     }
     const idea = planOf(proj.id).post || {}, word = String(idea.words || "INFO").slice(0, 40), allowed = window.OmniPostParts?.DM_PLATFORMS || ["Instagram"];

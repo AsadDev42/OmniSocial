@@ -64,7 +64,7 @@
       space = (async () => { try { const e = await navigator.storage.estimate(); return e && e.quota ? Math.max(0, e.quota - (e.usage || 0)) : Infinity; } catch { return Infinity; } })(); }
     return space;
   }
-  const fullText = free => "There is not enough space left in this browser" + (Number.isFinite(free) ? " (" + size(free) + " free)" : "") + ". Delete files you no longer need in Library, Media, or paste a link instead.";
+  const fullText = free => "There is not enough space left in this browser" + (Number.isFinite(free) ? " (" + size(free) + " free)" : "") + ". Delete files in Library, Media, or paste a link instead.";
 
   /* ---------- reading a file ---------- */
   async function sniff(blob) {
@@ -143,7 +143,7 @@
     const rec = { id: id || newId(), name: name.slice(0, 160), kind, mime, size: info.blob.size, width: info.w, height: info.h, duration: info.duration,
       blob: new Blob([info.blob], { type: mime }), thumb: info.thumb, storage: "idb", createdAt: Date.now(), bornAt: Date.now() };
     try { await run("readwrite", s => { s.put(rec); }); }
-    catch (e) { no(/quota/i.test(String(e && e.name)) ? "was not added. " + fullText(await freeSpace(true)) : "was not added. This browser does not allow saving files here, which is usual in a private window. Paste a link instead."); }
+    catch (e) { no(/quota/i.test(String(e && e.name)) ? "was not added. " + fullText(await freeSpace(true)) : "was not added. This browser does not allow saving files. Paste a link instead."); }
     remember(rec);
     if (!store1.asked && navigator.storage && navigator.storage.persist) { store1.asked = true; navigator.storage.persist().catch(() => {}); }
     return rec;
@@ -351,11 +351,11 @@
   async function okToSave({ status, team }) {
     const link = linkInput.value.trim(), need = status === "ready" ? lacking(targets(), link) : [];
     if (cur.length && team && !link) {
-      if (status === "ready") { linkOpen = true; paintLink(); fieldError("The server cannot use a photo or video that is only on this device. Paste a public link to it, or save the post as a draft.", linkInput); return false; }
-      if (!(await askConfirm("Your team and the server cannot see photos and videos from this device. They stay with your own copy of the post. Save it without them for the team?", { okLabel: "Save" }))) return false;
+      if (status === "ready") { linkOpen = true; paintLink(); fieldError("This photo or video is only on this device. Paste a public link, or save as a draft.", linkInput); return false; }
+      if (!(await askConfirm("Save without the photos for your team? They stay only in your copy on this device.", { okLabel: "Save" }))) return false;
     }
     if (!need.length) return true;
-    if (await askConfirm(join(need) + (need.length === 1 ? " needs " + NEEDS[need[0]] : " need a photo or video") + ", and this post has none" + (cur.length ? " that fits" : "") + ". Save it as Ready anyway?", { okLabel: "Save as Ready" })) return true;
+    if (await askConfirm("Save as Ready anyway? " + join(need) + (need.length === 1 ? " needs " + NEEDS[need[0]] : " need a photo or video") + (cur.length ? " that fits" : "") + ".", { okLabel: "Save as Ready" })) return true;
     area.scrollIntoView({ block: "center" }); fileInput.focus({ preventScroll: true });
     return false;
   }
@@ -448,7 +448,7 @@
     ["down", "keep", "share"].forEach(a => { d.querySelector(`[data-om="${a}"]`).hidden = !blob; });
     d.querySelector('[data-om="downall"]').hidden = edit || list.length < 2;
     d.querySelector('[data-om="keep"]').hidden = !blob || library().some(x => x.id === f.id);
-    if (!blob) { stage.innerHTML = '<div class="empty"><b>' + esc(window.OmniSync?.fileText(f.id) || "The file is on the device where you added it.") + '</b> If the browser data was cleared there, add it again from Edit, or import a backup that has the files.</div>'; return; }
+    if (!blob) { stage.innerHTML = '<div class="empty"><b>' + esc(window.OmniSync?.fileText(f.id) || "The file is on the device where you added it.") + '</b> Add it again from Edit, or import a backup that has the files.</div>'; return; }
     let canShare = false; try { canShare = matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [new File([blob], f.name, { type: f.mime })] }); } catch { /* not supported */ }
     d.querySelector('[data-om="share"]').hidden = edit || !canShare;
     mine.url = playUrl(rec, blob);
@@ -513,7 +513,7 @@
         <div class="om-cap"><div><div class="om-name" title="${esc(r.f.name)}">${esc(r.f.name)}</div><div class="om-meta">${[r.f.size ? size(r.f.size) : "", n ? "in " + plus(n, "post", "posts") : ""].filter(Boolean).join(", ") || (r.f.kind === "video" ? "Video" : "Picture")}</div></div>
         <div class="acts">${kebabMenu("More actions for " + r.f.name, (r.saved ? [["Rename", "omLibrary", `["rename","${escArg(r.key)}"]`]] : [["Save to library", "omLibrary", `["keep","${escArg(r.key)}"]`]]).concat([["Download", "omLibrary", `["down","${escArg(r.key)}"]`]], r.saved ? [["Delete", "omLibrary", `["del","${escArg(r.key)}"]`, true]] : []))}</div></div></div>`; }).join("")
       + (rows.length > 200 ? `<div class="empty">Showing the first 200 of ${rows.length} files. Search to find the rest.</div>` : "")
-      : q ? '<div class="empty"><b>No files match that search.</b></div>' : '<div class="empty"><b>No photos or videos yet.</b> Add the files you use often, such as a logo or a cover, and pick them in Write a post.</div>';
+      : q ? '<div class="empty"><b>No files match that search.</b></div>' : '<div class="empty"><b>No photos or videos yet.</b> Add the files you use often and pick them in Write a post.</div>';
     $("om-lib-sub").textContent = "Files you use again. They are saved in this browser on this device.";
     const total = [...new Map(rows.map(r => [r.f.id || r.key, r.f.size])).values()].reduce((a, b) => a + b, 0);
     $("om-lib-tip").textContent = total ? plus(rows.length, "file", "files") + ", " + size(total) : "";
@@ -569,7 +569,7 @@
       d.setAttribute("aria-labelledby", "om-pick-t"); d.addEventListener("change", pickCount); }
     const rows = libraryRows("").filter(r => !r.f.id || !cur.some(c => c.id === r.f.id)).slice(0, 200), links = mediaLinks.slice(0, 50);
     $("om-pick-list").innerHTML = (rows.length ? rows.map(r => `<label class="om-opt"><input type="checkbox" value="${esc(r.key)}"><span class="om-box">${rowThumb(r)}</span><span class="om-name">${esc(r.f.name)}</span></label>`).join("")
-      : '<div class="empty"><b>No files in the library yet.</b> Use “Add photo or video” in the post. Files from your posts and from Library, Media show up here.</div>')
+      : '<div class="empty"><b>No files in the library yet.</b> Use “Add photo or video” in the post.</div>')
       + (links.length ? `<h3 class="om-links-t">Saved links</h3>${links.map(l => `<div class="om-linkopt"><span><b>${esc(l.name)}</b><span class="om-meta">${esc(l.url)}</span></span><button type="button" class="ghost small" data-om="uselink" data-om-v="${esc(l.url)}" aria-label="Use link: ${esc(l.name)}">Use link</button></div>`).join("")}` : "");
     pickCount(); d.showModal(); hydrateSoon();
   }
@@ -657,7 +657,7 @@
     if (!recs.length && !more.length) return plain();
     const total = recs.reduce((a, r) => a + (+r.size || 0), 0) + more.reduce((a, f) => a + f.rec.blob.size, 0), tooBig = total > 3.9e9;
     let d = $("om-backup"); if (d) d.remove();
-    d = dialog("om-backup", `${head("om-backup-t", "Export a backup")}<p class="sub">This workspace uses ${esc(fileCount(recs, more))} (${size(total)}). ${tooBig ? "That is too much for one file. Download the large videos one by one from Library, Media." : "With them, the backup is a ZIP file that also works on another device. Without them, your posts, sites and chats come back but their pictures and files do not."}</p>
+    d = dialog("om-backup", `${head("om-backup-t", "Export a backup")}<p class="sub">This workspace uses ${esc(fileCount(recs, more))} (${size(total)}). ${tooBig ? "That is too much for one file. Download the large videos one by one from Library, Media." : "With them the backup is a ZIP file. Without them your pictures and files do not come back."}</p>
       <div class="om-dlg-foot"><button type="button" class="ghost" data-om-close>Cancel</button><button type="button" class="ghost" data-v="plain">Without files</button>${tooBig ? "" : `<button type="button" class="btn" data-v="files">With files, ${size(total)}</button>`}</div>`);
     d.setAttribute("aria-labelledby", "om-backup-t"); d.showModal();
     d.addEventListener("click", async e => {

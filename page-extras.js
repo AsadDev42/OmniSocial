@@ -590,7 +590,7 @@
       box.innerHTML = `<div class="ff-dialog-head"><h2 id="px-saved-title">Saved blocks</h2><button type="button" class="ghost" data-close>Close</button></div>
         <div class="px-saved-list">${list.length ? `<ul>${list.map(x => `<li data-id="${esc(x.id)}"><span class="px-saved-pic" data-pic></span><div><b>${esc(x.name)}</b><small>${esc(labelOf(x.block))}</small>
           <div class="row"><button type="button" class="btn" data-use aria-label="${esc("Use " + x.name)}">Use</button><button type="button" class="ghost" data-rename aria-label="${esc("Rename " + x.name)}">Rename</button><button type="button" class="ghost px-del" data-del aria-label="${esc("Remove " + x.name)}">Remove</button></div></div></li>`).join("")}</ul>`
-          : '<div class="empty"><b>No saved blocks yet.</b> Open a block on a page and press the bookmark. It then waits here for every page and project.</div>'}</div>`;
+          : '<div class="empty"><b>No saved blocks yet.</b> Open a block on a page and press the bookmark.</div>'}</div>`;
       list.forEach(x => { const row = box.querySelector(`[data-id="${CSS.escape(x.id)}"] [data-pic]`);
         if (row) T.drawDraft(row, { name: proj?.name || "Page", kind: "website", accent: proj?.accent, look: proj?.look, pages: [{ id: "one", title: " ", slug: "one", blocks: [x.block] }] }, "px-" + x.id); });
       if (focus) (box.querySelector(focus) || box.querySelector("[data-use]") || box.querySelector("[data-close]")).focus();

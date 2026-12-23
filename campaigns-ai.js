@@ -415,7 +415,7 @@
         assignee: who,
         badge: "Handoff preview",
         badgeCls: "warn",
-        reason: `Matched escalation word "${escHit}". The simulation pauses replies and shows ${who} as the assignee. Nobody was notified and no model was called.`,
+        reason: `Matched escalation word "${escHit}". The simulation pauses replies and shows ${who} as the assignee. Nobody was notified.`,
         reply: "Thanks for flagging this. I've passed your message to our team so a person can review it and reply shortly."
       };
     }
@@ -742,7 +742,7 @@
   const PLATFORMS = {
     meta: { label: "Meta", sub: "Facebook and Instagram", icon: "Facebook", channel: "Meta Ads (IG & FB)", manager: "Meta Ads Manager",
       url: "https://adsmanager.facebook.com/", copy: 150, headline: 27, words: ["Primary text", "Headline", "Button"], good: "Good for shops, services and anything you can show in a picture.",
-      most: "On one day Meta may spend up to 75% more than the daily budget, but never more than 7 times it in a week.", mostUrl: "https://www.facebook.com/business/help/190490051321426", over: 1.75,
+      most: "Meta may spend 75% more on one day, but never more than 7 daily budgets in a week.", mostUrl: "https://www.facebook.com/business/help/190490051321426", over: 1.75,
       learn: 50, learnText: "Meta says an ad set usually needs about 50 results in a week to finish learning.", learnUrl: "https://www.facebook.com/business/help/112167992830700",
       review: "Meta reviews most ads within 24 hours.", rate: .01, idName: "Campaign ID or link" },
     tiktok: { label: "TikTok", sub: "TikTok feed", icon: "TikTok", channel: "TikTok Ads", manager: "TikTok Ads Manager",
@@ -751,7 +751,7 @@
       review: "TikTok reviews most ads within 24 hours.", rate: .01, idName: "Campaign ID or link" },
     google: { label: "Google", sub: "Search results", icon: "Google", channel: "Google Search Ads", manager: "Google Ads",
       url: "https://ads.google.com/", copy: 90, headline: 30, words: ["Description", "Headline", ""], good: "Good when people already search for what you sell. Text only, no picture.",
-      most: "On one day Google may spend up to twice the daily budget, but never more than 30.4 times it in a month.", mostUrl: "https://support.google.com/google-ads/answer/2375454", over: 2,
+      most: "Google may spend double on one day, but never more than 30.4 daily budgets in a month.", mostUrl: "https://support.google.com/google-ads/answer/2375454", over: 2,
       learn: 0, learnText: "Google says learning takes no more than 7 days.", learnUrl: "https://support.google.com/google-ads/answer/13020501", review: "Google reviews most ads within one business day.", rate: .03, idName: "Campaign ID or link" },
     linkedin: { label: "LinkedIn", sub: "LinkedIn feed", icon: "LinkedIn", channel: "LinkedIn Ads", manager: "LinkedIn Campaign Manager",
       url: "https://www.linkedin.com/campaignmanager/", copy: 150, headline: 70, words: ["Introductory text", "Headline", "Button"], good: "Good for reaching people by job title or company.", floor: 10,
@@ -806,7 +806,7 @@
     { id: "audience", label: "Audience", ask: "Who should see it, and where?", why: "Think of one kind of customer. The clearer you see them, the easier the ad is to write.", after: "Say who should see it." },
     { id: "budget", label: "Budget", ask: "How much, and for how long?", why: "Start with an amount you can afford to lose. The first week shows you what works.", after: "Set a safe amount and the dates." },
     { id: "ad", label: "Ad", ask: "What will people see?", why: "The picture stops them, the text gives a reason, the button says what to do.", after: "Make the picture and the text." },
-    { id: "landing", label: "Landing", ask: "Where do people go when they tap?", why: "It has to say the same as the ad. Each lead carries a tag, so it finds its way back to this campaign.", after: "Choose what opens after a tap." },
+    { id: "landing", label: "Landing", ask: "Where do people go when they tap?", why: "It has to say the same as the ad. Leads are tagged for this campaign.", after: "Choose what opens after a tap." },
     { id: "check", label: "Check", ask: "Is everything ready?", why: "Fix it now. A change after launch can make the platform learn from the start again.", after: "Look at everything once more and approve the budget." },
     { id: "launch", label: "Launch", ask: "Put it live in the ad platform", why: "OmniSocial does not launch ads or spend money. Follow the platform's own screens and copy each field.", after: "Copy the plan into the ad platform." },
     { id: "results", label: "Results", ask: "What did it bring?", why: "Add the numbers every two or three days. The rest is worked out for you.", after: "Bring the numbers back here." },
@@ -1131,7 +1131,7 @@
 
   let making = "", makeError = "";
   // Some plans can only be made by hand. The words say why.
-  const createStop = (c, p) => landing(c).type === "form" ? "The app cannot make the form inside the platform yet. Create this campaign by hand below, every field is ready to copy." : X.postTrouble(c, p);
+  const createStop = (c, p) => landing(c).type === "form" ? "The app cannot make the form yet. Create this campaign by hand below, with every field ready to copy." : X.postTrouble(c, p);
   async function createThere(id, p) {
     flush();
     const c = get(id), a = c && accountFor(c, p), d = PLATFORMS[p];
@@ -1165,7 +1165,7 @@
   }
   async function pauseThere(id) {
     const r = remote.list.find(x => x.id === id);
-    if (r && await askConfirm(`Switch off "${r.name}" in ${PLATFORMS[r.platform].label}?\n\nIt stops showing. You can only switch it on again in ${PLATFORMS[r.platform].manager}.`, { safeDefault: true, okLabel: "Switch off" })) pauseLinked("", [r]);
+    if (r && await askConfirm(`Switch off "${r.name}" in ${PLATFORMS[r.platform].label}?\n\nYou can only switch it on again in ${PLATFORMS[r.platform].manager}.`, { safeDefault: true, okLabel: "Switch off" })) pauseLinked("", [r]);
   }
   // A campaign made in the platform gets a place here, so its days and the advice can be read.
   function adopt(id) {
@@ -1262,7 +1262,7 @@
     if ((text.match(/\b[A-Z]{4,}\b/g) || []).length > 1) out.push("Several words are in capitals. Google does not allow that for emphasis.");
     if (/[!?]{2,}/.test(text) || (text.match(/!/g) || []).length > 2) out.push("Fewer exclamation marks read better and pass the review more easily.");
     if (/\b(guaranteed?|100 ?%|miracle|risk[- ]free|get rich|instant results|double your (money|income))\b/i.test(text)) out.push("A promise like “guaranteed” can get the ad refused. Say what you really do.");
-    if (/\b(are|do|is|have) (you|your)\b[^.?!\n]{0,40}\b(overweight|fat|depress\w*|anxious|anxiety|diabet\w*|cancer|sick|ill|disabled|bankrupt|broke|in debt|jobless|gay|lesbian|christian|muslim|hindu|jewish|divorced|pregnant)\b/i.test(text)) out.push("Meta does not allow text that says something personal about the reader, such as health, faith or money trouble. Write about your offer.");
+    if (/\b(are|do|is|have) (you|your)\b[^.?!\n]{0,40}\b(overweight|fat|depress\w*|anxious|anxiety|diabet\w*|cancer|sick|ill|disabled|bankrupt|broke|in debt|jobless|gay|lesbian|christian|muslim|hindu|jewish|divorced|pregnant)\b/i.test(text)) out.push("Meta does not allow personal claims about the reader, such as health or faith. Write about your offer.");
     if (c.platforms.includes("google") && /\+?\d[\d\s().-]{7,}\d/.test(text)) out.push("Google does not allow a phone number in the ad text.");
     return out;
   }
@@ -1362,7 +1362,7 @@
 
     const lose = adScores(c).find(x => x.id === "loser");
     if (lose) return say("cut_ad", "change", `Turn off “${lose.ad.name}”`, `${lose.cost === null ? `It spent ${cur(lose.t.spend)} without a ${g.one}` : `It costs ${cur(lose.cost)} for one ${g.one}`}. “${lose.best.ad.name}” costs ${cur(lose.best.cost)}. The money does more there.`,
-      `We call an ad weaker when it costs ${RULE.loser} times as much as the best one and has spent enough to be sure.`, [act("Mark it as off", "ad-off", lose.ad.id), version(lose.best.ad.id)]);
+      `An ad is weaker when it costs ${RULE.loser} times as much as the best one and has spent enough to be sure.`, [act("Mark it as off", "ad-off", lose.ad.id), version(lose.best.ad.id)]);
     if (n === 0) return leaks ? say("page", "change", "Fix the page, not the ad", `${many(t.clicks, "person", "people")} clicked and nobody became a ${g.one}. The ad does its work, the page does not.`, `We look at the page when 50 people clicked and fewer than ${share(RULE.turn[c.goal])} of them became a ${g.one}.`, [page, keep])
       : weak ? say("ad", "change", "Change the ad", `Only ${share(t.rate)} of the people who saw it clicked, and there is no ${g.one} yet.`, `Below ${share(limit)} we call a click rate weak.`, [version(), act("Pause it", "pause", c.id)])
       : say("audience", "change", "Try another audience", `${cur(t.spend || 0)} is spent without a ${g.one}. The ad gets clicks, but from the wrong people.`, `We say this when ${RULE.spend} times your target cost is spent without a ${g.one}.`, [act("Plan a test with a new audience", "next-test", c.id, { change: "audience" }), act("Pause it", "pause", c.id)]);
@@ -1479,7 +1479,7 @@
     const c = get(id);
     if (!c) return;
     if (!(c.budget > 0)) { openCampaign(id, "budget", "cm-budget"); return toast("Add a budget first, then approve it."); }
-    if (!await askConfirm(`Approve ${budgetShort(c)} for "${c.name}"?${plan(c).perDay && plan(c).total ? `\n${plan(c).text}` : ""}\n\nThis only records the yes. No money is spent from here.`, { safeDefault: true, okLabel: "Approve budget" })) return;
+    if (!await askConfirm(`Approve ${budgetShort(c)} for "${c.name}"?${plan(c).perDay && plan(c).total ? `\n${plan(c).text}` : ""}\n\nNo money is spent from here.`, { safeDefault: true, okLabel: "Approve budget" })) return;
     setStatus(id, "approved", { approvedAt: new Date().toISOString() }, "Budget approved.");
   }
 
@@ -1490,7 +1490,7 @@
     for (const p of c.platforms) if ($("camp-live-link-" + p)) links[p] = $("camp-live-link-" + p).value.trim().slice(0, 500);
     if (date > today()) { $("camp-live-date").focus(); return toast("Choose today or an earlier date."); }
     const open = checks(c).filter(x => !x.done);
-    if (open.length && !await askConfirm(`${many(open.length, "thing is", "things are")} still open: ${open.map(x => x.label.toLowerCase()).join(", ")}.\n\nIs the campaign already running in the ad platform?`, { safeDefault: true, okLabel: "Yes, mark as running" })) return;
+    if (open.length && !await askConfirm(`Is this campaign already running?\n\nStill open: ${open.slice(0, 4).map(x => x.label.toLowerCase()).join(", ")}${open.length > 4 ? ` and ${open.length - 4} more` : ""}.`, { safeDefault: true, okLabel: "Yes, mark as running" })) return;
     openView = "results";
     setStatus(id, "running", { launchedAt: date, startDate: c.startDate || date, links }, "Marked as running. Come back tomorrow with the first numbers.");
     window.scrollTo({ top: 0 });
@@ -1657,7 +1657,7 @@
     const road = [["Plan it here", "Goal, audience, budget, ad and page.", "leads"], ready ? ["Create it from here", "It arrives in the ad platform switched off. You switch it on there.", "go"] : ["Launch it in the ad platform", "Every field is ready to copy, screen by screen.", "go"], ["Read the results", ready ? "The numbers load by themselves." : "Type them in or import the file.", "ask"], ["Decide", "Wait, keep, change, stop or raise, with the reason.", "check"]];
     return `<section class="camp-start" aria-labelledby="camp-start-title">
       <div class="camp-start-text"><h2 id="camp-start-title">${ask ? state === "expired" ? "Connect your ad account again" : "Do you have an ad account?" : "Plan your first ad"}</h2>
-        <p>${ask ? "Connect it. Then your campaigns and their numbers load here, and an ad you plan can be created for you, switched off." : "You answer a few questions. Then you know what to launch, what it costs and how to judge it."}</p>
+        <p>${ask ? "Connect it to see your campaigns and numbers here, and to create planned ads, switched off." : "You answer a few questions. Then you know what to launch, what it costs and how to judge it."}</p>
         ${ask ? '<div id="camp-connect"></div>' : ""}
         <div class="camp-start-acts"><button type="button" class="${ask && state !== "no_server" && state !== "not_configured" ? "ghost" : "btn"}" data-camp-do="new" data-id="">${ask ? "No, plan an ad without one" : "Start a campaign"}</button></div>
         <p class="hintline">Planning costs nothing. This app never switches an ad on and never raises a budget by itself.</p></div>
@@ -1885,10 +1885,10 @@
 
   function testHTML(c) {
     const t = testPlan(c), g = GOALS[c.goal], goalNoun = c.goal === "awareness" ? "10,000 views" : count(g.enough) + " " + g.more;
-    if (!t) return `<p class="hintline">You do not know it yet? That is normal. Leave it empty, start small for 7 days, and this page shows the real cost.</p>`;
+    if (!t) return `<p class="hintline">Not known yet? Leave it empty and start small. After 7 days you see the real cost.</p>`;
     const same = c.budgetType === "daily" && c.budget === t.day && plan(c).days === t.days;
     return `<div class="camp-test"><p><b>A small first test</b></p><p class="camp-test-sum"><strong>${escH(money(c.currency, t.day))}</strong> a day for ${t.days} days <span>${escH(money(c.currency, t.total))} in total</span></p>
-      <p class="hintline">That pays for about ${goalNoun}, if ${c.goal === "awareness" ? "1,000 views really cost" : "one " + g.one + " really costs"} ${escH(money(c.currency, c.target))}. This is an estimate from your own number. Fewer than that tells you little.</p>
+      <p class="hintline">That pays for about ${goalNoun}, if ${c.goal === "awareness" ? "1,000 views really cost" : "one " + g.one + " really costs"} ${escH(money(c.currency, c.target))}. Fewer than that tells you little.</p>
       ${same ? '<p class="camp-inuse">In use</p>' : button("ghost", "use-test", c.id, "Use this test budget")}
       ${t.learn.map(x => `<p class="hintline">${PLATFORMS[x.p].learnText} At your cost that is about ${escH(money(c.currency, x.day))} a day. You can grow to that later. ${outside(PLATFORMS[x.p].learnUrl, "Read it at " + PLATFORMS[x.p].label)}</p>`).join("")}</div>`;
   }
@@ -2120,7 +2120,7 @@
     const tag = `<div class="field"><label class="flabel" for="cm-tag">Campaign tag</label><input id="cm-tag" maxlength="60" data-camp-field="utmCampaign" value="${escH(c.utmCampaign)}" autocomplete="off" spellcheck="false">
       <p class="hintline">People saved in Contacts with this tag show up in the results. Keep it the same after launch.</p></div>`;
     if (c.goal === "messages") return `<ul class="camp-links">${copyRow(drawn("messages"), "First message", firstMessage(c))}${wa ? copyRow(typeof platIcon === "function" ? platIcon("WhatsApp Business") : "", "WhatsApp link", wa) : ""}</ul>
-      <p class="hintline">${wa ? "Use the link in your bio, in posts and on your page. In the ad itself the platform opens the chat for you." : "Paste the first message in the ad platform. It is asked for in the launch steps."}</p>${tag}`;
+      <p class="hintline">${wa ? "Use the link in your bio, posts and page. The ad opens the chat by itself." : "Paste the first message in the ad platform. It is asked for in the launch steps."}</p>${tag}`;
     if (land.type === "form") return `<p class="hintline">There is no link to share. The leads you bring in from the form get this tag.</p>${tag}`;
     if (!land.url) return `<p class="hintline">Choose a page with a web address. The link for each platform appears here.</p>${tag}`;
     return `<p class="hintline">The launch steps use these links. You can see later which platform brought each person.</p>
@@ -2196,7 +2196,7 @@
         { id: "campaign", t: "Campaign", lines: [put("Campaign name", c.name), pick("Budget", "Ad set budget"), pick("A/B test", "Off"), special, tell("Press Next.")] },
         { id: "set", t: "Ad set", lines: [
           ...(chat ? [pick("Conversion location", "Message destinations"), pick("Message destination", c.chatApp), pick("Performance goal", "Conversations")]
-            : c.goal === "awareness" ? [pick("Performance goal", "Reach")] : form ? [pick("Conversion location", "Instant forms"), pick("Performance goal", "Leads")] : [pick("Conversion location", "Website"), pick("Performance goal", c.goal === "traffic" || !tracked ? "Link clicks" : "Conversions"), ...(!tracked && c.goal !== "traffic" ? [tell("You have not ticked the Meta Pixel, so Meta cannot look for " + GOALS[c.goal].more + " yet. If Meta asks for a dataset, set up the Pixel first or choose the Traffic objective.")] : [])]),
+            : c.goal === "awareness" ? [pick("Performance goal", "Reach")] : form ? [pick("Conversion location", "Instant forms"), pick("Performance goal", "Leads")] : [pick("Conversion location", "Website"), pick("Performance goal", c.goal === "traffic" || !tracked ? "Link clicks" : "Conversions"), ...(!tracked && c.goal !== "traffic" ? [tell("You have not ticked the Meta Pixel, so Meta cannot look for " + GOALS[c.goal].more + " yet. Set up the Pixel, or choose Traffic.")] : [])]),
           budget, start, end, ...people, pick("Placements", "Leave the suggestion on"), tell("Press Next.")] },
         ...live.map(a => ({ id: "ad:" + a.id, t: a.name, lines: [put("Ad name", a.name), pick("Identity", "Your Facebook Page and Instagram account"), ...(X.usesPost(a, p) ? X.postLines(a, p) : [pick("Ad setup", `Create ad, ${a.kind === "video" ? "single video" : "single image"}`), file(a), put("Primary text", a.copy), put("Headline", a.headline)]), pick("Call to action", a.cta),
           ...(chat ? [put("Greeting in the message template", flow ? [flow.dmMessage, flow.captureLead ? flow.leadPrompt : ""].filter(Boolean).join("\n\n") : "", "No first reply chosen"), put("Ready message for the customer", firstMessage(c))] : form ? [pick("Destination", "Instant form")] : [put("Website URL", url(a)), tell("This link already has your campaign tag, so leave URL parameters empty.")])] })),
@@ -2217,7 +2217,7 @@
         { id: "publish", t: "Submit", lines: [tell("Look at the preview, then press Submit. " + d.review)] }],
       linkedin: () => [
         { id: "start", t: "Start", lines: [tell("Press Create, then Campaign."), put("Campaign name", c.name), pick("Objective", goal), pick("Budget optimization", "Off")] },
-        { id: "set", t: "Audience and budget", lines: [put("Location", c.places), put("Audience", c.audience), ...X.audienceLines(c, p), tell("Turn your audience into job titles, industries or company sizes. LinkedIn needs at least 300 people and suggests 50,000 or more."), pick("Ad format", "Single image"), pick("Placement", "LinkedIn"), budget, start, end, pick("Bidding", "Maximum delivery")] },
+        { id: "set", t: "Audience and budget", lines: [put("Location", c.places), put("Audience", c.audience), ...X.audienceLines(c, p), tell("Choose job titles, industries or company sizes. LinkedIn needs 300 people and suggests 50,000."), pick("Ad format", "Single image"), pick("Placement", "LinkedIn"), budget, start, end, pick("Bidding", "Maximum delivery")] },
         ...live.map(a => ({ id: "ad:" + a.id, t: a.name, lines: [put("Ad name", a.name), ...(X.usesPost(a, p) ? X.postLines(a, p) : [file(a), put("Introductory text", a.copy), put("Headline", a.headline)]), put("Destination URL", url(a)), pick("Call to action", a.cta)] })),
         { id: "publish", t: "Review and launch", lines: [tell("Read the overview, add your payment method if LinkedIn asks for it, then launch. " + d.review)] }]
     }[p]();
@@ -2459,7 +2459,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     return `<section class="mod-card" aria-labelledby="cr-people"><h3 id="cr-people">People from this campaign</h3>
       ${total ? "" : c.goal === "messages" ? `<p class="hintline">No chat carries the code <b>${escH(refOf(c))}</b> yet. It comes in when people send the ready message.</p>`
         : land.type === "form" ? `<p class="hintline">No leads yet. They wait in the ad platform until you bring them in.</p>`
-        : `<p class="hintline">Nobody in Contacts carries the tag <b>${escH(c.utmCampaign)}</b> yet. The tag comes in with the leads when the ad uses the link from the Landing step.</p>`}
+        : `<p class="hintline">Nobody in Contacts carries the tag <b>${escH(c.utmCampaign)}</b> yet. Leads get it when the ad uses the link from the Landing step.</p>`}
       ${tagged.length ? `<p class="hintline">${many(tagged.length, "person", "people")} in Contacts, ${many(won, "customer")}.</p><ul class="camp-people">${tagged.slice(0, 5).map(row).join("")}</ul>${tagged.length > 5 ? `<button type="button" class="ghost small" data-camp-do="people-tag" data-id="${escH(c.utmCampaign)}">See all in Contacts</button>` : ""}` : ""}
       ${land.type === "form" ? `<div class="row"><button type="button" class="${total ? "ghost" : "btn"} small" id="adx-leads" data-adx="leads">Bring in the leads</button></div>` : ""}
       ${group(chats, chats.length === 1 ? "chat with your code" : "chats with your code", "go", chats.every(x => x.where === "whatsapp") ? "whatsapp" : "inbox", "Open")}
@@ -2495,7 +2495,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
   const withoutRead = (log, rows) => log.filter(r => r.src !== "account" || !rows.some(n => n.date === r.date && (!n.platform || n.platform === r.platform)));
 
   async function shrinkLog(c) {
-    if (!await askConfirm(`This campaign has ${LOG_LIMIT} entries, the most it can keep. Add up the 100 oldest?\n\nTheir totals stay, split by ad and platform. Their single dates go.`, { safeDefault: true, okLabel: "Add them up" })) return;
+    if (!await askConfirm(`Add up the 100 oldest entries?\n\nThe list is full. Totals stay, single dates go.`, { safeDefault: true, okLabel: "Add them up" })) return;
     const sorted = [...c.log].sort((a, b) => String(a.date).localeCompare(String(b.date))), oldest = sorted.slice(0, 100);
     const lines = groups(oldest, r => (r.adId || "") + "|" + (r.platform || "")).map(([, list]) => { const t = tally(list), last = list.at(-1);
       return { id: uid("res"), from: asDay(list[0].from) || list[0].date, date: last.date, adId: last.adId || "", platform: last.platform || "", note: many(list.length, "entry", "entries") + " added up", ...Object.fromEntries(METRICS.map(k => [k, t[k]])) }; });
@@ -2607,7 +2607,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     if (file.size > 5e6) return fail("This file is larger than 5 MB. Export fewer days or one campaign.");
     try {
       const table = readTable(await readText(file), c.goal);
-      if (!table || table.n < 2) return fail("No known columns found. Choose the CSV that you exported from the ads manager. It needs a column for the money spent.");
+      if (!table || table.n < 2) return fail("No known columns found. Choose the CSV from the ads manager, with a column for the money spent.");
       const { map, head, rows, above, by } = table, keys = head.map(colKey), at = (r, k) => map[k] === undefined ? "" : r[map[k]] || "";
       // A line without a name, or one that says total, adds up the others.
       const real = rows.filter(r => !r.some(x => /^total\b/i.test(x)) && (map.campaign !== undefined ? at(r, "campaign") : map.ad !== undefined ? at(r, "ad") : map.date !== undefined ? at(r, "date") : true));
@@ -2652,21 +2652,21 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
   function importHTML(c) {
     const where = c.platforms.length ? c.platforms : ["meta"];
     const drop = `<div class="camp-drop camp-csv" id="camp-csv-drop"><div><b>Drop the CSV file here</b><span>From ${escH(where.map(p => PLATFORMS[p].manager).join(" or "))}</span><span class="row"><label class="ghost small camp-file" for="camp-csv">Choose file</label><input type="file" id="camp-csv" accept=".csv,.txt,.tsv,text/csv" aria-label="Results file"></span></div></div>`;
-    const how = `<details class="camp-more" data-dm-box="how"${dmOpen.how ? " open" : ""}><summary><span><b>How to get the file</b></span></summary><ul class="camp-how">${where.map(p => `<li><b>${PLATFORMS[p].label}</b><span>${HOW_EXPORT[p]}</span></li>`).join("")}</ul><p class="hintline">Set the language of the ads manager to English, so we know the column names. The file stays on this device.</p></details>`;
+    const how = `<details class="camp-more" data-dm-box="how"${dmOpen.how ? " open" : ""}><summary><span><b>How to get the file</b></span></summary><ul class="camp-how">${where.map(p => `<li><b>${PLATFORMS[p].label}</b><span>${HOW_EXPORT[p]}</span></li>`).join("")}</ul><p class="hintline">Set the ads manager to English first. The file stays on this device.</p></details>`;
     if (!imp) return drop + how;
     if (imp.error) return `<p class="field-error" role="alert">${escH(imp.error)}</p>${drop}${how}`;
     const { map, head } = imp, unit = imp.unit && imp.unit !== c.currency, lost = ["spend", "impressions", "clicks", "leads"].filter(k => map[k] === undefined), p = map.spend === undefined ? null : importPlan(c);
     const pickName = imp.names.length > 1 || (imp.names.length === 1 && imp.campaign !== imp.names[0]), named = imp.names.length === 1 && imp.campaign && !sameName(imp.campaign, c.name);
     const top = `<div class="camp-csv-top"><span><b>${escH(imp.name)}</b><small>${many(imp.rows.length, "line")}${imp.totals ? `, ${many(imp.totals, "total line")} left out` : ""}</small></span><button type="button" class="plain" data-camp-do="csv-reset">Choose another</button></div>`;
-    if (!p) return `${top}<p class="field-error" role="alert">There is no column for the money spent. We look for ${escH(COLUMNS.spend.slice(0, 3).map(cap).join(", "))}. This file has: ${escH(head.filter(Boolean).slice(0, 12).join(", "))}. Add the column in the ads manager and export again.</p>${how}`;
+    if (!p) return `${top}<p class="field-error" role="alert">No column for the money spent. We look for ${escH(COLUMNS.spend.slice(0, 3).map(cap).join(", "))}. This file has: ${escH(head.filter(Boolean).slice(0, 12).join(", "))}. Add the column and export again.</p>${how}`;
     if (unit) return `${top}<p class="field-error" role="alert">The file is in ${escH(imp.unit)}, this campaign is in ${escH(c.currency)}. We do not convert money.</p><div class="row">${c.log.length || c.spend ? button("ghost small", "open", c.id, "Change the currency", { view: "budget", focus: "cm-currency" }) : button("ghost small", "csv-currency", imp.unit, `Use ${imp.unit} for this campaign`)}</div>`;
     const ask = `${pickName ? `<div class="field"><label class="flabel" for="camp-csv-name">Which campaign in the file is this?</label><select id="camp-csv-name"><option value="">Choose</option>${options(imp.names.map(n => [n, n]), imp.campaign)}<option value="*"${imp.campaign === "*" ? " selected" : ""}>All of them together</option></select></div>` : ""}
       ${c.platforms.length > 1 ? `<div class="field"><label class="flabel" for="camp-csv-platform">Platform</label><select id="camp-csv-platform">${options(c.platforms.map(x => [x, PLATFORMS[x].label]), imp.platform)}</select></div>` : ""}
       ${imp.slash && !imp.order ? `<div class="field"><label class="flabel" for="camp-csv-order">The first date is written ${escH(imp.rows[0][map.date] || "")}. What comes first?</label><select id="camp-csv-order"><option value="">Choose</option><option value="month">The month</option><option value="day">The day</option></select></div>` : ""}
-      ${map.date === undefined ? `<div class="mod-form-grid"><div><label class="flabel" for="camp-csv-from">Numbers from</label><input id="camp-csv-from" type="date" max="${today()}" value="${imp.from}"></div><div><label class="flabel" for="camp-csv-to">until</label><input id="camp-csv-to" type="date" max="${today()}" value="${imp.to}"></div></div><p class="hintline">The file has no day column, so it counts as one period. With days in it you also see a chart.</p>` : ""}`;
+      ${map.date === undefined ? `<div class="mod-form-grid"><div><label class="flabel" for="camp-csv-from">Numbers from</label><input id="camp-csv-from" type="date" max="${today()}" value="${imp.from}"></div><div><label class="flabel" for="camp-csv-to">until</label><input id="camp-csv-to" type="date" max="${today()}" value="${imp.to}"></div></div><p class="hintline">No day column, so it counts as one period. With days you also see a chart.</p>` : ""}`;
     const wait = pickName && !imp.campaign || imp.slash && !imp.order, notes = [
       named && `In the file the campaign is called “${imp.campaign}”.`, lost.length && `The file has no column for ${lost.map(k => COL_NAMES[k]).join(" and ")}. The rest is imported.`, p.badDates && `${many(p.badDates, "line has", "lines have")} no date we can read and ${p.badDates === 1 ? "is" : "are"} left out.`,
-      p.unknown.length && c.ads.length > 1 && `No ad here is called ${p.unknown.slice(0, 3).map(n => "“" + n + "”").join(", ")}. The numbers count for the campaign, not for one ad. Give the ad the same name and import again to split them.`, p.weekly && "There are many days, so we add them up per week."].filter(Boolean);
+      p.unknown.length && c.ads.length > 1 && `No ad here is called ${p.unknown.slice(0, 3).map(n => "“" + n + "”").join(", ")}. The numbers count for the whole campaign. Use the same ad name to split them.`, p.weekly && "There are many days, so we add them up per week."].filter(Boolean);
     const shown = p.list.slice(-4).reverse(), n = p.fresh.length + p.changed.length;
     return `${top}${ask}${wait ? "" : `<p class="camp-csv-sum"><b>${p.fresh.length}</b> new, <b>${p.changed.length}</b> with new numbers, <b>${p.here.length}</b> already here</p>
       ${p.list.length ? `<div class="mod-table-wrap camp-csv-table"><table class="mod-table"><thead><tr><th scope="col">Date</th>${c.ads.length > 1 ? '<th scope="col">Ad</th>' : ""}${["spend", "impressions", "clicks", "leads"].filter(k => map[k] !== undefined).map(k => `<th scope="col" class="num" title="${escH(head[map[k]])}">${k === "spend" ? "Spent" : k === "impressions" ? "Shown" : k === "clicks" ? "Clicks" : cap(GOALS[c.goal].key === "leads" ? GOALS[c.goal].more : "leads")}</th>`).join("")}</tr></thead><tbody>${shown.map(r => `<tr><th scope="row">${r.from ? showDay(r.from) + " to " : ""}${showDay(r.date)}</th>${c.ads.length > 1 ? `<td>${escH(c.ads.find(a => a.id === r.adId)?.name || "Not split")}</td>` : ""}${["spend", "impressions", "clicks", "leads"].filter(k => map[k] !== undefined).map(k => `<td class="num">${k === "spend" ? escH(money(c.currency, num(r[k]))) : count(num(r[k]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="hintline">${p.list.length > 4 ? "The last 4 lines. " : ""}We read ${["spend", "impressions", "clicks", "leads"].filter(k => map[k] !== undefined).map(k => "“" + escH(head[map[k]]) + "”").join(", ")}.</p>` : '<p class="field-error" role="alert">There is no line with numbers for this campaign in the file.</p>'}
@@ -2699,7 +2699,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
         ${v.rule ? `<p class="camp-rule"><b>The rule</b> ${escH(v.rule)}</p>` : ""}
         ${fresh ? `<p class="camp-inuse">${escH(`${showDay(fresh.at)}: ${fresh.did}. Look again on ${showDay(fresh.next)}, or when you add new numbers.`)}</p>` : ""}
         <div class="row">${v.acts.map((a, i) => button(i || fresh ? "ghost" : "btn", a.does, a.id, a.label, a.extra)).join("")}</div></div></section>
-        <p class="hintline">These are rules of thumb of this app, worked out from the numbers above. They are not a promise and not advice from the ad platform.</p>
+        <p class="hintline">Rules of thumb from the numbers above, not a promise.</p>
         ${hist.length ? `<section class="mod-card" aria-labelledby="cd-hist"><h3 id="cd-hist">What you decided</h3><ol class="camp-hist">${hist.slice(0, 8).map(d => `<li><time datetime="${escH(d.at)}">${showDay(d.at)}</time><span><b>${escH(d.did)}</b><small>${escH(d.title)}</small></span></li>`).join("")}</ol></section>` : ""}</div>
       <div class="camp-stack">${scores.length ? `<section class="mod-card" aria-labelledby="cd-ads"><h3 id="cd-ads">Ad by ad</h3><ul class="camp-scores">${scores.map(x => `<li class="is-${x.id}"><span class="camp-thumb">${x.ad.src ? `<img src="${escH(x.ad.src)}" alt="">` : ico("megaphone")}</span><span class="camp-link-text"><b>${escH(x.ad.name)}</b><span>${escH([money(c.currency, x.t.spend), x.n === null ? "" : results(c, x.n), x.cost === null ? "" : money(c.currency, Math.round(x.cost * 100) / 100) + " each"].filter(Boolean).join(" · "))}</span></span><em>${escH(x.say)}</em></li>`).join("")}</ul></section>` : ""}
         <section class="mod-card" aria-labelledby="cd-all"><h3 id="cd-all">All the answers you can get here</h3><ul class="camp-legend">${[["wait", "Wait", "Too few numbers to be sure"], ["go", "Keep or raise", "One result costs less than your limit"], ["change", "Change one thing", "The ad, the page or the audience, whichever is weakest"], ["stop", "Stop", "Far above your limit, or two changes did not help"]].map(([i, t, d]) => `<li class="is-${i}">${drawn(i, 18)}<span><b>${t}</b><small>${d}</small></span></li>`).join("")}</ul></section></div></div>`;
@@ -3303,7 +3303,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     if (!flowSim.events.length) {
       const flow = getActiveFlow();
       const firstKey = splitList(flow.keywords)[0]?.toUpperCase() || "PRICE";
-      threadEl.innerHTML = `<li class="desc"><b>No turns tested yet.</b> Try the 3-step sequence above (trigger "${escH(firstKey)}", share an email or phone, then test STOP or escalation), or type any message below. Nothing is sent to a social account or saved to Contacts.</li>`;
+      threadEl.innerHTML = `<li class="desc"><b>No turns tested yet.</b> Try the 3 steps above (trigger "${escH(firstKey)}", an email, then STOP) or type any message. Nothing is sent or saved.</li>`;
       return;
     }
 
@@ -3394,7 +3394,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       <p class="hintline" id="dm-save-status" role="status" aria-live="polite"></p>
       <div class="camp-two camp-dm">
         <section class="mod-card" aria-labelledby="ans-title">
-          <div class="mod-card-head"><div><h2 id="ans-title">Your answers</h2><p class="hintline">When a message has one of the words, Reply with AI writes your answer in the reply box. You read it before it goes out.</p></div>
+          <div class="mod-card-head"><div><h2 id="ans-title">Your answers</h2><p class="hintline">When a message has one of the words, Reply with AI writes your answer. You read it first.</p></div>
             ${editAnswer === "new" ? "" : '<button type="button" class="ghost small" id="ans-add" data-camp-do="ans-add">+ Add answer</button>'}</div>
           ${answersHTML()}
         </section>
@@ -3568,7 +3568,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     });
 
     $("flow-reset-starters")?.addEventListener("click", async () => {
-      if (!await askConfirm("Restore the starter flows? This replaces all saved and custom flow drafts on this device.", {
+      if (!await askConfirm("Restore the starter flows? All your own flows on this device are replaced.", {
         safeDefault: true, okLabel: "Restore starters"
       })) return;
       if (!changeAiConfig(() => {
@@ -4069,7 +4069,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
           <div class="mod-card-head">
             <div>
               <h2>Set up your AI app</h2>
-              <p class="hintline">Choose your app, copy its setup and paste it there. It works with the OmniSocial server that runs on your own computer.</p>
+              <p class="hintline">Choose your app, copy its setup and paste it there. It needs the OmniSocial server on your computer.</p>
             </div>
           </div>
 
@@ -4096,7 +4096,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
         <div class="mod-card mt4">
           <details class="mcp-tools-details">
             <summary>What an AI app can do here (${MCP_TOOLS.length} tools)</summary>
-            <p class="hintline mt2 mb3">Your role still counts: an editor can only save drafts and posts for review. Account passwords and tokens are never shared.</p>
+            <p class="hintline mt2 mb3">Your role still counts. Account passwords and tokens are never shared.</p>
             <div class="mcp-tool-list">
               ${MCP_TOOLS.map(t => `
                 <div class="mcp-tool-row">

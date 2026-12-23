@@ -219,7 +219,7 @@
     d.addEventListener("close", () => d.remove());
     d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-bd-close]")) d.close(); });
     if (!b.logo.light && !b.logo.dark) {
-      d.innerHTML = `<h2 class="sheet-title" id="bd-mark-t">Add your logo first</h2><p class="sub">Your logo is kept in Settings, under Brand. Add it there once, then put it on any photo here. Your post stays as it is.</p>
+      d.innerHTML = `<h2 class="sheet-title" id="bd-mark-t">Add your logo first</h2><p class="sub">Add your logo once in Settings, Brand. Then you can put it on any photo here.</p>
         <div class="bd-foot"><button type="button" class="ghost" data-bd-close>Cancel</button><button type="button" class="btn" data-bd-go>Open Brand settings</button></div>`;
       d.querySelector("[data-bd-go]").addEventListener("click", () => { d.close(); openSection("settings/brand"); });
       return d.showModal();
@@ -323,7 +323,7 @@
       pic.innerHTML = l ? `<img src="${esc(l.src)}" alt="Your logo for ${side} backgrounds">` : `<span>On ${side}</span>`;
       box.querySelector(".bd-file span").textContent = l ? "Replace" : "Add logo"; box.querySelector('[data-bd-act="unlogo"]').hidden = !l;
     }
-    if (logo.light && apart(logo.light.lum, 1) < 1.9) say.push("The logo for light is almost white, so it cannot be seen on a white page. Use it for dark instead.");
+    if (logo.light && apart(logo.light.lum, 1) < 1.9) say.push("The logo for light is almost white. Use it for dark instead.");
     if (logo.dark && apart(logo.dark.lum, lightOf(rgb("#1b1b1e"))) < 1.9) say.push("The logo for dark is almost black, so it cannot be seen there. Use a white one.");
     if (logo.light && !logo.dark && apart(logo.light.lum, 0) < 5) say.push("Your logo is dark. Add a white one too, for dark pages and photos.");
     root.querySelector("#bd-logo-note").textContent = say.join(" ");

@@ -15,7 +15,7 @@
   const LIMIT = 5 * 1024 * 1024, MAX = 100, NAME_MAX = 60;
   const COLORS = ["violet", "blue", "teal", "green", "amber", "red", "pink", "indigo", "slate", "brown"];
   const ZONES = ["Asia/Karachi", "Asia/Dubai", "Europe/London", "America/New_York", "America/Los_Angeles", "UTC"];
-  const FULL = "This browser's storage is full, so nothing was changed. Download a backup, then delete old posts or a workspace you no longer need.";
+  const FULL = "This browser is full, so nothing was changed. Download a backup, then delete old posts or a workspace.";
 
   /* The same in every workspace, because they belong to the person or the device. Every key not named here belongs to
      one workspace: a new key is separate until someone decides otherwise, which is the safe way to be wrong.
@@ -403,11 +403,11 @@
   async function readyToLeave() {
     let editing = false; try { editing = !!editId; } catch { /* the app is not loaded */ }
     const box = $("#p-text"), text = box ? box.value : "", photo = /^data:/.test(($("#p-media") || {}).value || "");
-    if (editing) return askConfirm("You are changing a post. What you changed since the last save will be lost. Switch anyway?", { okLabel: "Switch" });
+    if (editing) return askConfirm("Switch without saving this post? Your last changes will be lost.", { okLabel: "Switch" });
     if (!text.trim() && !photo) return true;
     window.__saveComposerDraft?.();
-    if (text.trim() && (json(localStorage.getItem("sm-composer-draft-v2"), {}) || {}).text !== text) return askConfirm("The post you are writing could not be saved, because this browser's storage is full. Switch anyway and lose it?", { okLabel: "Switch" });
-    return photo ? askConfirm("The text you are writing is saved, but the photo in it is not kept. Switch anyway?", { okLabel: "Switch" }) : true;
+    if (text.trim() && (json(localStorage.getItem("sm-composer-draft-v2"), {}) || {}).text !== text) return askConfirm("Switch and lose this post? Browser storage is full, so it could not be saved.", { okLabel: "Switch" });
+    return photo ? askConfirm("Switch workspace? Your text is saved, but its photo is not.", { okLabel: "Switch" }) : true;
   }
   function address(id) {
     const u = new URL(location.href); ["ws", "demo", "omni-updated"].forEach(k => u.searchParams.delete(k));
@@ -494,7 +494,7 @@
         <label><input type="radio" name="ws-n-start" value="empty"${pre.from ? "" : " checked"}><span>Empty</span></label>
         <label><input type="radio" name="ws-n-start" value="copy"${pre.from ? " checked" : ""}><span>The settings of another workspace</span></label>
         <div id="ws-n-copy" class="ws-copy"${pre.from ? "" : " hidden"}><label class="flabel" for="ws-n-from">Copy from</label><select id="ws-n-from">${list.items.map(x => `<option value="${x.id}"${x.id === src ? " selected" : ""}>${h(x.name)}</option>`).join("")}</select>
-        <p class="hintline">Copies queue times, your own hashtags, templates and prompts, saved replies and the reply tone. Posts, contacts, messages, accounts and sign-ins are never copied. Tick below what else comes along.</p>
+        <p class="hintline">Copies queue times, hashtags, templates, prompts and saved replies. Posts, contacts, messages and accounts are never copied.</p>
         <label class="ws-check"><input type="checkbox" id="ws-n-team"><span>Copy the team members too</span></label>
         <label class="ws-check"><input type="checkbox" id="ws-n-brand"><span>Copy the brand too: logo, colours, fonts and words</span></label>
         <label class="ws-check"><input type="checkbox" id="ws-n-sites"><span>Copy sites and funnel plans too. They start offline, without leads, results, web address and form address</span></label>
@@ -563,7 +563,7 @@
   let lostShown = false;
   function showLost() {
     if (lostShown || leaving || !document.body) return; lostShown = true;
-    const d = dialog("ws-lost", "This workspace was deleted", `<p>It was deleted in another tab, so nothing you do here is saved any more. Open another one to go on.</p><div class="ws-rows">${open().map(x => `<button type="button" class="ws-row" data-ws-to="${x.id}">${tile(x)}<span class="ws-name">${h(x.name)}</span></button>`).join("")}</div>`);
+    const d = dialog("ws-lost", "This workspace was deleted", `<p>It was deleted in another tab. Open another one to go on.</p><div class="ws-rows">${open().map(x => `<button type="button" class="ws-row" data-ws-to="${x.id}">${tile(x)}<span class="ws-name">${h(x.name)}</span></button>`).join("")}</div>`);
     $('[data-ws-act="close"]', d)?.remove(); d.addEventListener("cancel", e => e.preventDefault());
   }
 
@@ -588,7 +588,7 @@
     list = readList(); const to = others(), one = kind === "post" ? "post" : "contact"; if (!to.length) return openNew();
     dialog("ws-send", "Copy or move this " + one, `<form data-ws-send="${kind}" data-ws-ref="${h(id)}" novalidate><label class="flabel" for="ws-s-to">To</label><select id="ws-s-to">${to.map(x => `<option value="${x.id}">${h(x.name)}</option>`).join("")}</select>
       <fieldset class="ws-start"><legend>What to do</legend><label><input type="radio" name="ws-s-how" value="copy" checked><span>Copy it, and keep it here</span></label><label><input type="radio" name="ws-s-how" value="move"><span>Move it, and take it out of ${h(active().name)}</span></label></fieldset>
-      <p class="hintline">${kind === "post" ? "It arrives as a draft. The account is left empty unless the other workspace has the same one, so it cannot go out for the wrong client." : "Notes, tags and the opt-out come along. The link to a funnel and the owner do not."}</p>
+      <p class="hintline">${kind === "post" ? "It arrives as a draft. Without the same account there, the account is left empty." : "Notes, tags and the opt-out come along. The link to a funnel and the owner do not."}</p>
       <p class="ws-err" role="alert"></p><div class="ws-acts"><button type="submit" class="btn">Copy ${one}</button><button type="button" class="ghost" data-ws-act="close">Cancel</button></div></form>`);
     $("#ws-s-to").focus();
   }

@@ -1175,11 +1175,13 @@ function askDialog(msg,withInput,def,type,opts){
   return new Promise(resolve=>{
     const dlg=document.getElementById("ask-dialog");
     const input=document.getElementById("ask-input");
-    document.getElementById("ask-msg").textContent=msg;
+    const say=document.getElementById("ask-msg"),two=/^([^\n]*?\?)(\s+)(\S[\s\S]*)$/.exec(msg); /* the question in bold, what it means below it */
+    say.textContent=two?two[1]+two[2]:msg;
+    if(two){const more=document.createElement("span");more.className="ask-more";more.textContent=two[3];say.append(more);}
     const link=document.getElementById("ask-link"),okBtn=document.getElementById("ask-ok");
     link.hidden=!(opts&&opts.href);if(opts&&opts.href){link.href=opts.href;link.textContent="Open platform screen";}
     /* The button says what happens, and it is red when something goes away */
-    const goes=/^(Delete|Remove|Erase|Discard|Disconnect)\b/.exec(!withInput&&msg||"");
+    const goes=/^(Delete|Remove|Erase|Discard|Disconnect|Clear|Revoke|Leave|Replace|Stop|Send)\b/.exec(!withInput&&msg||"");
     okBtn.textContent=(opts&&opts.okLabel)||(goes?goes[1]:"OK");
     okBtn.classList.toggle("ask-danger",/^(Delete|Remove|Erase|Discard|Disconnect|Reset|Clear)\b/.test(okBtn.textContent));
     input.hidden=!withInput;
@@ -1187,7 +1189,7 @@ function askDialog(msg,withInput,def,type,opts){
     input.value=def||"";
     askResolve=resolve;
     if(!dlg.open)dlg.showModal();
-    (withInput?input:document.getElementById("ask-ok")).focus();
+    (withInput?input:document.getElementById(opts&&opts.safeDefault?"ask-cancel":"ask-ok")).focus(); /* where a mistake costs work, Enter means Cancel */
     if(withInput)input.select();
   });
 }
@@ -1394,9 +1396,9 @@ function applyInviteHash(){
     /* Cycle 24 (638): invite wala backend chup chaap nahi lagta,
        khali field ho tab bhi server ka naam saaf dikhta hai */
     if(beEl&&!beEl.value){beEl.value=be;
-      beStatus("The invite link set the backend address to "+be+". Before logging in, check this is the right server. Only enter your password on a server you trust.");}
+      beStatus("The invite link set the backend address to "+be+". Log in only if you trust this server.");}
     else if(beEl&&beEl.value.replace(/\/+$/,"")!==be.replace(/\/+$/,""))
-      beStatus("The invite link contains the backend address "+be+". Before logging in, check this is the right server, then update the address in Settings and log in.");}
+      beStatus("The invite link contains the backend address "+be+". If you trust it, change the address in Settings and log in.");}
   setPageState({page:"team",i:pageIndex,y:0});
   window.OmniTeam?.render();
   return true;
@@ -1640,7 +1642,7 @@ function reschedulePosts(ids){
         <label><input type="radio" name="how" value="next" checked><span><b>Next free queue times</b><small>One after another, in the order they are planned now</small></span></label>
         <label><input type="radio" name="how" value="shift"><span><b>Move by days</b><small>Each post keeps its time</small></span><input type="number" id="rs-days" min="1" max="365" value="1" aria-label="Days to move"></label>
         <label><input type="radio" name="how" value="day"><span><b>All on one day</b><small>Each post keeps its time</small></span><input type="date" id="rs-day" value="${tomorrow}" aria-label="Day for all posts"></label></fieldset>
-      ${skipped?`<p class="hintline">${plural(skipped,"post","posts")} cannot move here: posted posts keep their date, team posts change in Edit, and a post that may be live already must be checked first.</p>`:""}`,
+      ${skipped?`<p class="hintline">${plural(skipped,"post","posts")} cannot move here: posted posts, team posts, or posts that must be checked first.</p>`:""}`,
     wire:dlg=>dlg.querySelectorAll("#rs-days,#rs-day").forEach(f=>["focus","input","change"].forEach(n=>f.addEventListener(n,()=>{f.closest("label").querySelector("[name=how]").checked=true;}))),
     onOk:dlg=>{const how=dlg.querySelector("[name=how]:checked").value,days=+dlg.querySelector("#rs-days").value,day=dlg.querySelector("#rs-day").value,taken=new Set(),changes=new Map();
       if(how==="shift"&&!(Number.isInteger(days)&&days>=1&&days<=365)){dlg.querySelector("#rs-days").focus();return "Enter 1 to 365 days";}
@@ -2122,7 +2124,7 @@ async function stopRepeat(id){
   toast("This post no longer repeats. Copies that are already in Queue stay",r.undo);}
 async function stopAllRecycle(){
   const list=posts.filter(p=>p.recycle);if(!list.length)return toast("No recurring posts");
-  if(!(await askConfirm("Stop "+list.length+" recurring post series? The posts will stay; only recycling will stop.")))return;
+  if(!(await askConfirm("Stop "+plural(list.length,"repeating post","repeating posts")+"? The posts stay.")))return;
   const r=await stopRepeats(list);if(!r)return;
   toast((r.done?r.failed.length?plural(r.done,"series was","series were")+" stopped":"All recurring series stopped":"No series was stopped")+(r.failed.length?". "+plural(r.failed.length,"team post","team posts")+" could not be changed: "+r.failed[0]:""),r.undo);}
 /* The chosen Queue sort is remembered, so an order made by hand is still there after a reload */
@@ -2397,7 +2399,7 @@ async function addPostInner(){
       return fieldError("Too long for "+long.map(x=>x.n+" ("+x.over.toLocaleString("en")+" over)").join(", ")+". Shorten it, write own text for "+(long.length>1?"them":"it")+", or save it as a draft.",long[0].own?document.getElementById("cx-own-text"):textEl);}
   }
   const mediaEl=document.getElementById("p-media");
-  if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Media link must start with http or https, or be a valid photo/video from your phone. Corrupt or oversized files will not save.",mediaEl); /* Cycle 23 (617) */
+  if(mediaEl.value.trim()&&!safeUrl(mediaEl.value.trim())&&!dataMediaOk(mediaEl.value.trim()))return fieldError("Use a link that starts with http or https, or a photo or video from your device.",mediaEl); /* Cycle 23 (617) */
   /* Cycle 22 (573): 500 se lamba media link server sync gira deta tha */
   if(safeUrl(mediaEl.value.trim()).length>500)return fieldError("Keep the media link under 500 characters; longer links will not save on the server.",mediaEl); /* Cycle 28 (725): asal href ki lambai hai */
   const commentEl=document.getElementById("p-comment");
@@ -2434,7 +2436,7 @@ async function addPostInner(){
      hai, calendar ki tarah yahan bhi pehle poochha jata hai */
   if(statusVal==="ready"&&dateVal&&validDate(dateVal)
     &&postDueMs({date:dateVal,time:timeVal,timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi"})<=Date.now()&&!composerNow
-    &&!(await askConfirm("This time has already passed, so the post is due at once. Add it anyway?")))return;
+    &&!(await askConfirm("Add it anyway? This time has passed, so the post is due now.")))return;
   if(dateVal&&!validDate(dateVal))return fieldError("That date is not valid.",document.getElementById("p-date"));
   if(timeVal&&!validTime(timeVal))return fieldError("That time is not valid. Use hour 00-23 and minutes 00-59.",document.getElementById("p-time"));
   if(window.OmniMedia&&!(await window.OmniMedia.okToSave({status:statusVal,team:document.getElementById("p-workspace").value})))return;
@@ -2446,7 +2448,7 @@ async function addPostInner(){
   const before=collectComposerDraft();
   const accountVal=document.getElementById("p-account").value||defaultAccountFor(plat);
   /* Cycle 30 (756): wahi caption doosray account par duplicate nahi hai */
-  if(!editId&&posts.some(x=>x.text===(ownVariant||text)&&x.platform===plat&&sameAccount(x.account,accountVal))&&!(await askConfirm("This caption is already in the queue for this account. Add it anyway?")))return;
+  if(!editId&&posts.some(x=>x.text===(ownVariant||text)&&x.platform===plat&&sameAccount(x.account,accountVal))&&!(await askConfirm("Add it again? This caption is already in the queue for this account.")))return;
   const wsVal=document.getElementById("p-workspace").value;
   const wsId=wsVal?+wsVal:null;
   const wsObj=workspaces.find(w=>w.id===wsId);
@@ -2528,7 +2530,7 @@ async function addPostInner(){
         // dobara save PUT hoga, duplicate POST nahi.
         editId=localPost.id;document.getElementById("cancel-edit").hidden=false;
         btn.disabled=false;
-        toast("Post saved on the server, but not in this browser. Saving again will update this same post, not create a new one");
+        toast("Saved on the server, but not in this browser. You can safely save again");
         return;}
       /* The other chosen accounts, one post each. What the server refuses stays open here. */
       const left=[];let why="";
@@ -2655,7 +2657,7 @@ function resumeEdit(saved){
 async function editPost(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   const curText=document.getElementById("p-text").value;
-  if(editId&&editId!==id&&curText.trim()&&!(await askConfirm("You are editing another post. Discard that edit and open this one?")))return;
+  if(editId&&editId!==id&&curText.trim()&&!(await askConfirm("Open this post? Your other edit is not saved yet and will be lost.")))return;
   const cameFrom=(document.querySelector("section.section.active")||{id:""}).id.replace(/^s-/,"");
   if(cameFrom!=="composer")editFrom=cameFrom;else if(!editId)editFrom="";
   fillEditor(p);
@@ -2865,7 +2867,7 @@ async function loadShareLinks(){
   void window.OmniClientApproval?.load();
   const el=document.getElementById("share-links-list");if(!el)return;
   if(!backend.token){
-    el.innerHTML='<div class="empty"><b>Backend login required.</b> Share links are created by the backend. Log in, then your links and client replies will appear here.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in to backend</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Log in to your server first.</b> Your links and client replies then show here.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in to backend</button></div></div>';
     return;
   }
   try{
@@ -2916,16 +2918,16 @@ async function loadShareLinks(){
         ${link&&!revoked&&!expired?`<button type="button" class="plain" data-act="copyText" data-ev="click" data-args='["${escArg(link)}","Share link copied"]'>Copy link</button>`:""}
         ${!revoked&&r.id?`<button type="button" class="plain" data-act="revokeShareLink" data-ev="click" data-args='[${serverId(r.id)},"$this"]'>Revoke</button>`:""}
       </div></div>`;}).join("")
-      :'<div class="empty"><b>No share links yet.</b> Open a post More menu and choose Share with client. The link, comments and approval will be listed here.</div>';
+      :'<div class="empty"><b>No share links yet.</b> Open the menu of a post and choose Share with client.</div>';
     renderNavCounts();
   }catch(e){
     el.innerHTML='<div class="empty"><b>Share links could not be loaded from the backend.</b> '+esc(e.message)
-      +' You can still create links. The list and client replies will appear here after the backend update.'
+      +' You can still make new links.'
       +'<div class="emptyact"><button type="button" class="ghost" data-act="loadShareLinks" data-ev="click">Reload</button></div></div>';
   }
 }
 async function revokeShareLink(id,btn){
-  if(!(await askConfirm("Revoke this share link? The client will no longer be able to view the post.")))return;
+  if(!(await askConfirm("Revoke this share link? Your client can no longer open the post.")))return;
   return withBusy(btn,async()=>{
     try{
       await beFetch("/api/share/"+id,{method:"DELETE"}); /* Cycle 20 (525): asal revoke rasta yehi hai */
@@ -3039,15 +3041,15 @@ async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(
   if(needsReview(p,next)&&!(p.workspace_id&&p.server_id)){next="review";opts={...opts,asked:true};}
   const label=STATUS_LABEL[next],team=p.workspace_id&&p.server_id;
   if(team&&window.OmniTeamApproval?.take(id,next))return; /* the review dialog asks and saves */
-  const fixInEdit=async why=>{if(await askConfirm(why+" Open the post to fix it?",{okLabel:"Open the post"}))editPost(id);return false;};
+  const fixInEdit=async why=>{if(await askConfirm("Open the post to fix it? "+why,{okLabel:"Open the post"}))editPost(id);return false;};
   if(next==="ready"&&!p.date)return fixInEdit("Add a date before marking this post Ready.");
   if(["ready","posted"].includes(next)&&charCount(effectiveVariant(p))>(LIMITS[p.platform]||70000))return fixInEdit("The caption is over the "+p.platform+" limit, so it cannot be "+label+"."); /* Cycle 29 (740) */
   if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return fixInEdit("The first comment is over the "+p.platform+" limit, so this post cannot be "+label+"."); /* Cycle 28 (722) */
   if(next==="ready"&&goesOutByItself(p)){const miss=OmniPostParts.optMissing(p.platform,OmniPostParts.optsOf(p))[0];if(miss)return fixInEdit(miss[1]);}
-  if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("This post time has passed. Marking it Ready will make it due immediately. Mark Ready anyway?")))return; /* Cycle 25 (660) */
+  if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("Mark as Ready anyway? Its time has passed, so the post is due now.",{okLabel:"Mark as Ready"})))return; /* Cycle 25 (660) */
   const ahead=next==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now())); /* Cycle 15 (399) + Cycle 27 (692) */
   if(ahead&&team)return toast("This post is scheduled for the future and cannot be marked posted yet");
-  if(ahead&&!opts.now&&!(await askConfirm("This post is planned for "+whenText(p)+". If it is already live, its date changes to now. Mark it as posted?",{okLabel:"Mark as posted"})))return;
+  if(ahead&&!opts.now&&!(await askConfirm("Is this post already live? It was planned for "+whenText(p)+". Its date changes to now.",{okLabel:"Mark as posted"})))return;
   if(team){
     if(!backend.token)return toast("Log in to the backend to change a team post status");
     try{
@@ -3112,7 +3114,7 @@ function recyclePost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Th
   const days=+p.recycle||14;
   /* Cycle 22 (588): copy ki tareekh post ke timezone ki aaj se hai */
   const {date:target,ended}=nextRepeat(p,days); /* Cycle 33 (832) */
-  if(ended)return toast("This post repeats until "+repeatDay(repeatEnd(p))+" and the next copy would come after it. Change the last day in Edit to go on");
+  if(ended)return toast("This post repeats until "+repeatDay(repeatEnd(p))+". Change the last day in Edit to go on");
   if(!target)return toast("The copy date is out of range, so no copy was created");
   if(posts.some(x=>x.id!==p.id&&x.status==="draft"&&x.platform===p.platform&&x.text===p.text&&x.date===target&&sameAccount(x.account,p.account) /* Cycle 30 (756) */))
     return toast("This copy already exists as a draft for "+target+", so it was not created again");
@@ -3287,7 +3289,7 @@ async function delPostNow(id){
   const removed=posts.find(x=>x.id===id);if(!removed)return;
   if(removed.workspace_id&&removed.server_id){
     if(!backend.token)return toast("Log in to the backend to delete a team post");
-    if(!(await askConfirm("This team post will also be deleted from the server. Continue?")))return;
+    if(!(await askConfirm("Delete this team post? It is deleted for the whole team.")))return;
     try{await beFetch("/api/posts/"+removed.server_id,{method:"DELETE"});}
     catch(e){return toast("Could not delete: "+e.message);}
   }
@@ -3331,11 +3333,11 @@ async function calDay(ds,time){
   const calEl=document.getElementById("cal");
   if(calEl&&calView==="month"&&calEl.clientWidth<=720&&!editId&&posts.some(p=>p.date===ds&&calVisible(p)))return openCalDay(ds);
   if(editId){
-    if(!(await askConfirm("You are editing a post. Cancel that edit and write a new post for "+dayShort(ds)+"? The original post will stay unchanged and your draft will be restored.")))return;
+    if(!(await askConfirm("Write a new post for "+dayShort(ds)+"? The edit you have open is cancelled.")))return;
     cancelEdit();
   }
   /* Cycle 22 (590): guzri date composer ke timezone se hai */
-  if(ds<todayInTz((document.getElementById("p-tz")||{}).value||"Asia/Karachi")&&!(await askConfirm(dayShort(ds)+" has passed. Write a post for it anyway? If you mark it Ready, it is due at once.",{okLabel:"Write a post"})))return;
+  if(ds<todayInTz((document.getElementById("p-tz")||{}).value||"Asia/Karachi")&&!(await askConfirm("Write a post for "+dayShort(ds)+"? That day has passed.",{okLabel:"Write a post"})))return;
   document.querySelector('[data-s="composer"]').click();
   document.getElementById("p-date").value=ds;
   // Issue 60: pehle se lagi time khud nahi badalti; khali ho tab best time
@@ -3481,7 +3483,7 @@ function nextFreeSlot(){
     const time=slotsFor(ds,main).find(t=>!taken.has(t)&&(dayOff>0||t>now));if(time)return{date:ds,time};
   }
   return null;}
-const noSlotText=()=>[0,1,2,3,4,5,6].some(n=>slotsFor(addDaysISO(localDate(),n),mainTarget()).length)?"Every queue time of the next two weeks already has a post. Add another time in Settings, Queue times, or choose the date and time yourself":"Your queue has no times. Add one in Settings, Queue times, or choose the date and time yourself";
+const noSlotText=()=>[0,1,2,3,4,5,6].some(n=>slotsFor(addDaysISO(localDate(),n),mainTarget()).length)?"All queue times of the next two weeks are taken. Add one in Settings, or choose the time yourself":"Your queue has no times. Add one in Settings, Queue times, or choose the date and time yourself";
 const composerWhen=()=>whenText({date:document.getElementById("p-date").value,time:document.getElementById("p-time").value,timezone:document.getElementById("p-tz").value});
 function setNextSlot(quiet){
   const s=nextFreeSlot();if(!s){toast(noSlotText());return false;}
@@ -3609,7 +3611,7 @@ async function moveCalPost(id,ds,time){
   if(p.status==="posted"){toast("A posted post keeps its date");return false;}
   const to=calPlace(p,ds,time); /* Cycle 28 (730) + Cycle 24 (649): a time that has passed today is never used silently */
   if(to.date===p.date&&to.time===p.time)return false;
-  if(to.past&&!(await askConfirm(p.status==="ready"?"This time has passed. Moving a Ready post here will make it due immediately. Change the date anyway?":"This time has passed. Move the post here anyway?",{okLabel:"Move here"})))return false;
+  if(to.past&&!(await askConfirm("Move it here anyway? This time has passed"+(p.status==="ready"?", so the post is due now.":"."),{okLabel:"Move here"})))return false;
   const undated=!p.date;
   return giveTimes(new Map([[p,{date:to.date,time:to.time}]]),()=>p.platform+" is now "+whenText(p)+(to.passed?". "+clockText(to.passed)+" has already passed today":"")+(undated&&p.status!=="ready"?". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished":""));
 }
@@ -4026,7 +4028,7 @@ const CONNECT_KEY_HELP={
  "WordPress":["Site address, user and an application password",["In WordPress, open Users, Profile, Application Passwords.","Create one for OmniSocial and copy it.","Enter the site address, your user name and that password below."]],
  "Dev.to":["A Dev.to API key",["On Dev.to, open Settings, Extensions.","Generate a DEV Community API key and copy it.","Paste it below."]],
  "Hashnode":["A personal access token and the publication ID",["In Hashnode, open Account settings, Developer, and create a personal access token.","Copy your publication ID as well.","Enter both below."]],
- "WhatsApp Business":["A QR scan, or the Meta API phone number ID and token",["Open the WhatsApp page of OmniSocial.","Scan the QR code from the WhatsApp Business app, or use the phone number ID and token from your Meta developer app."]]};
+ "WhatsApp Business":["A QR scan, or the Meta API phone number ID and token",["Open the WhatsApp page of OmniSocial.","Scan the QR code from WhatsApp Business, or use your phone number ID and token."]]};
 function connHow(name){
   const def=PLATFORM_DEFS.find(x=>x.name===name)||{},row=CONNECT_HOW[name];
   let auth,pub=0,dm=0,an=0,note="";
@@ -4039,7 +4041,7 @@ function connHow(name){
   const need=kind==="login"?["An account you can log in to on "+name+"."]:kind==="manual"?["Nothing to connect. OmniSocial plans and reminds you."]:[help?help[0]:"The key or token from "+name+"."];
   const steps=kind==="login"?["Press Connect. If the workspace has no app for "+name+" yet, OmniSocial shows what to set up first.","Log in on "+name+" and approve access. Your password never enters OmniSocial.","You come back here on your own. It shows Connected only after "+name+" confirms it."]
     :kind==="manual"?["Write and schedule the post in OmniSocial as usual.","When it is due, use Copy post and paste it into "+name+".","Mark the account here so it appears in your lists. The mark stays on this device."]
-    :[...(help?help[1].slice(0,2):["Create the key or token in "+name+"'s developer or account settings."]),"Press Connect and enter it. Your server checks it with "+name+" and stores it encrypted. It shows Connected only after "+name+" accepts it."];
+    :[...(help?help[1].slice(0,2):["Create the key or token in the settings of "+name+"."]),"Press Connect and enter it. Your server checks it with "+name+" and stores it encrypted."];
   return {kind,label,badge,need,steps,can:[["Publish",pub],["Messages",dm],["Analytics",an]],note,def};
 }
 /* ---- The window of one account: details, edit, note, groups ---- */
@@ -4406,10 +4408,10 @@ function connBody(st){
   if(st.step==="whatsapp")return ["Connect "+n,"<p>WhatsApp has its own page, with a QR code or the official Meta API.</p>",'<button type="button" class="btn" data-act="connGoWhatsApp" data-ev="click">Open WhatsApp</button>'+byHand];
   if(st.step==="ask")return ["Connect "+n,`<p>Only an owner or admin of this workspace can connect accounts. You are ${esc(({editor:"an editor",viewer:"a viewer"})[connOpts()?.role]||"a member")}.</p><p class="sub">Send them a short message with what to do.</p>`,side("Copy the message","connCopyAsk")+byHand];
   if(st.step==="key")return [(st.conn?"Reconnect ":"Connect ")+n,`${CONNECT_KEY_HELP[name]?connSteps(CONNECT_KEY_HELP[name][1]):""}${name==="Bluesky"?handleIn.replace("@brand","@brand.bsky.social"):handleIn}${connKeyFields(connFields(name,opt))}
-    <p class="sub">Your server asks ${n} if this works and saves it encrypted. It is never shown again. Scheduled posts then go out on their own.</p>`,btn("Check and connect",st.conn?"":byHand)];
-  if(st.step==="setup"){const s=opt.setup;return ["Set up "+n,`<p>Before anyone can log in with ${n}, the owner of this workspace needs an app at ${esc(s.consoleName)}. This is done once.</p>
+    <p class="sub">Your server checks it with ${n} and saves it encrypted. Planned posts then go out by themselves.</p>`,btn("Check and connect",st.conn?"":byHand)];
+  if(st.step==="setup"){const s=opt.setup;return ["Set up "+n,`<p>To log in with ${n}, the owner of this workspace needs an app at ${esc(s.consoleName)}. This is done once.</p>
     ${s.account?`<p class="sub">You also need: ${esc(s.account)}</p>`:""}
-    ${opt.needs_public_https?`<p role="note"><b>Your server is not on a public https address yet.</b> ${esc(s.consoleName)} may refuse the return address below. If it does, put the server on a public https address and open this window again.</p>`:""}
+    ${opt.needs_public_https?`<p role="note"><b>Your server is not on a public https address yet.</b> ${esc(s.consoleName)} may refuse the address below until it is.</p>`:""}
     <p><a class="ghost" href="${esc(safeUrl(s.consoleUrl)||"")}" target="_blank" rel="noopener noreferrer">Open ${esc(s.consoleName)}</a></p>
     ${connSteps(s.steps)}
     <div><label class="flabel" for="cf-return">Return address</label><div class="acc-pop-new"><input id="cf-return" readonly value="${esc(opt.redirect_uri)}">${side("Copy","connCopyReturn")}</div></div>
@@ -4420,7 +4422,7 @@ function connBody(st){
     return [(st.conn?"Reconnect ":"Connect ")+n,`${connSteps(["You go to "+name+" and log in there. Your password never enters OmniSocial.",st.conn?"Approve access for "+st.handle+", the same account as before.":"Approve access for the account you want to add.","You come back to this page and see the result."])}
     ${s.account?`<p class="sub">You need: ${esc(s.account)}</p>`:""}${canWords(name)}
     ${have.length&&!st.conn?`<p>Already connected: ${esc(have.join(", "))}. To add another account, first switch to it on ${n}.</p>`:""}
-    <p class="sub">${esc(s.review)}</p><p class="sub">This login is used for posts, numbers and replies where ${n} allows them. After connecting, Accounts says whether its posts go out on their own or what is missing.</p>`,
+    <p class="sub">${esc(s.review)}</p><p class="sub">Used for posts, numbers and replies where ${n} allows them. Accounts then says if anything is missing.</p>`,
     btn("Continue to "+name,side(opt.source==="workspace"?"Change app ID or secret":"Use another app","connEditApp"))];}
   if(st.step==="pick")return ["Choose "+n+" accounts",st.pages?`<p class="sub">Your login can manage these. ${st.one?"Choose the one to reconnect.":"Choose one or more."}</p><div class="acc-pop-list">${st.pages.map((p,i)=>`<label class="acc-pop-row"><span class="acc-t"><b>${esc(p.name||p.handle)}</b><span>${esc([p.handle!==p.name?p.handle:"",p.page_name?"Page: "+p.page_name:""].filter(Boolean).join(" · "))}</span></span><input type="${st.one?"radio":"checkbox"}" name="cf-page" value="${i}"${st.pages.length===1?" checked":""}></label>`).join("")}</div>`
     :`<p class="sub" role="status">${st.failed?"":"Loading the accounts."}</p>`,st.pages?btn("Connect"):st.failed?btn("Start again"):""];
@@ -4537,7 +4539,7 @@ async function connGo(st){
   if(!url)throw new Error("Your server did not send a valid address for "+st.name+".");
   /* What was asked, and the login, are handed to the page that opens on the way back. It takes both out of localStorage again. */
   if(!store.set("sm-connect-return",{provider:opt.provider,handle:isPlaceholderHandle(st.handle)?"":st.handle,id:st.conn?st.conn.id:null})||!store.set("sm-backend",backend))
-    throw new Error("This browser is out of storage space, so the result could not be shown afterwards. Free some space and try again.");
+    throw new Error("This browser is out of storage space. Free some space and try again.");
   location.assign(url);
 }
 async function connLoadPages(){
@@ -4569,14 +4571,14 @@ function connCopySteps(){
 function connCopyAsk(){if(connPop)copyText("Please connect "+connPop.name+(connPop.handle&&!isPlaceholderHandle(connPop.handle)?" "+connPop.handle:"")+" in OmniSocial. Open Accounts, press Connect account and choose "+connPop.name+".","Message copied");}
 async function connRemoveApp(){
   const st=connPop,o=st&&connOpt(st.name);if(!o)return;
-  if(!(await askConfirm("Remove the saved app ID and secret for "+st.name+"? Connected accounts keep working until their login ends. After that they need the app again.")))return;
+  if(!(await askConfirm("Remove the saved app for "+st.name+"? Accounts keep working until their login ends.")))return;
   try{await beFetch("/api/oauth-apps/byok/"+o.provider+(workspaceId?"?workspace_id="+workspaceId:""),{method:"DELETE"});
     await loadConnOptions();renderConnect();toast("Saved app removed");connStep(st,connFirstStep(st.name));}
   catch(e){if(connPop===st)connErr(connSay(e,st.name));syncIdle();}
 }
 async function disconnectPlatform(name,handle,btn,skipConfirm){
   if(connState({platform:name,handle})==="marked")return setMarked(name,handle,false); /* only a note on this device, with Undo */
-  if(!skipConfirm&&!(await askConfirm("Disconnect "+name+" "+handle+"? Its saved login is deleted from your server now. Other accounts keep working. To take back the permission on "+name+" too, remove OmniSocial in its own settings.")))return;
+  if(!skipConfirm&&!(await askConfirm("Disconnect "+name+" "+handle+"? Its login is deleted from your server.")))return;
   if(btn)btn.disabled=true;
   try{
     const c=connFor(name,handle);
@@ -4640,7 +4642,7 @@ function invBody(st){
     const m=st.made,close=invPrivate(m.url);
     return ["The link is ready",`<div><label class="flabel" for="inv-url">Link for ${esc(m.label||"your client")}</label><input id="inv-url" readonly value="${esc(m.url)}"></div>
       <p>It works once, until ${srvDay(m.expires_at,true)}. Your client logs in on ${esc(m.name)} and sees only the name of this workspace.</p>
-      ${close?'<p class="v-soft" role="note"><b>Your client cannot open this link yet.</b> Your server runs on this computer or in your own network. Give it a public https address, then make the link again.</p>':""}
+      ${close?'<p class="v-soft" role="note"><b>Your client cannot open this link yet.</b> Your server needs a public https address first. Then make a new link.</p>':""}
       <p class="sub">Copy it now. OmniSocial does not keep a copy of the link.</p>`,b("Copy link","invCopy","btn")+b("Copy a message with it","invCopyMessage")+b("Manage invite links","openInvites","ghost v-quiet")];
   }
   if(st.view==="new"){
@@ -4699,7 +4701,7 @@ function invCopyMessage(){
 const invCopyOld=id=>invWrite(invUrls[id],"Link copied");
 async function invRenew(id){
   const st=inv,l=st&&st.links.find(x=>x.id===id);if(!l||st.busy)return;
-  if(l.state==="open"&&!(await askConfirm("OmniSocial does not keep a copy of a link, so it makes a new one. The link you sent before stops working.",{okLabel:"Make a new link"})))return;
+  if(l.state==="open"&&!(await askConfirm("Make a new link? The link you sent before stops working.",{okLabel:"Make a new link"})))return;
   st.busy=true;invErr("");
   try{
     const d=await beFetch("/api/integrations/connect-link/"+encodeURIComponent(id)+"/renew",{method:"POST",body:JSON.stringify({workspace_id:workspaceId||undefined})});
@@ -4711,7 +4713,7 @@ async function invRenew(id){
 }
 async function invCancel(id){
   const st=inv,l=st&&st.links.find(x=>x.id===id);if(!l||st.busy)return;
-  if(!(await askConfirm("Cancel the link"+(l.label?" for "+l.label:"")+"? It stops working now. You can make a new one at any time.",{okLabel:"Cancel the link"})))return;
+  if(!(await askConfirm("Cancel the link"+(l.label?" for "+l.label:"")+"? It stops working now.",{okLabel:"Cancel the link"})))return;
   st.busy=true;invErr("");
   try{
     await beFetch("/api/integrations/connect-link/"+encodeURIComponent(id)+(workspaceId?"?workspace_id="+workspaceId:""),{method:"DELETE"});
@@ -4839,7 +4841,7 @@ async function loadPublishQueue(){
   const seq=++loadSeq.queue;
   const el=document.getElementById("publish-queue");if(!el)return;
   if(!backend.token){window.OmniDeliveryCheck?.clear();
-    el.innerHTML='<div class="empty"><b>Log in to see publishing status.</b> Until an account connection is confirmed, posts go out by copy-paste and there is no scheduler record to show.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in to backend</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Log in to see what went out.</b> Until then you post by hand.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in to backend</button></div></div>';
     return;
   }
   try{
@@ -4858,7 +4860,7 @@ async function loadPublishQueue(){
       <div class="text">${esc(sliceChars(String(q.text||""),120))}</div>
       ${q.detail?`<div class="desc">${esc(check?check.detail(q):q.detail)}</div>`:""}</div>
       ${q.verification_required?`<div class="acts">${check?check.rowButton(q):""}</div>`:check?.canRetry(q)?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Requeue</button></div>`:q.state==="copy_paste"&&handPost(q)?`<div class="acts"><button type="button" class="ghost" data-act="postNow" data-ev="click" data-args='[${handPost(q)}]'>Post now</button></div>`:""}</div>`).join("")
-      :'<div class="empty"><b>Nothing has reached the scheduler yet.</b> When a Ready post comes due on a confirmed account, its result will be recorded here.</div>';
+      :'<div class="empty"><b>Nothing has gone out by itself yet.</b> The result of each post shows here.</div>';
   }catch(e){
     if(seq!==loadSeq.queue)return;
     el.innerHTML=errorRow("Publishing status could not be loaded.",e.message,"loadPublishQueue");
@@ -4969,7 +4971,7 @@ async function acceptInviteInner(){
 async function changeRole(memberId,role,el){
   const m=teamMembers.find(x=>x.id===memberId);if(!m||m.role===role)return;
   const who=m.name||m.email;
-  if(role==="owner"&&!(await askConfirm("Make "+who+" an owner? Owners can do everything, also remove you. You stay an owner too.",{okLabel:"Make owner"}))){
+  if(role==="owner"&&!(await askConfirm("Make "+who+" an owner? Owners can do everything, also remove you.",{okLabel:"Make owner"}))){
     window.OmniTeam?.render();return;}
   if(m.role==="owner"&&!(await askConfirm("Change "+who+" from owner to "+role+"?",{okLabel:"Change role"}))){
     window.OmniTeam?.render();return;}
@@ -5274,7 +5276,7 @@ function renderOutreach(){
   const all=outreach.filter(OUT_FILTERS[0][2]).length,total=fEl.value==="archived"?outreach.length:all;
   document.getElementById("o-count").textContent=!outreach.length?"":(outShown.length<total?outShown.length+" of ":"")+plural(total,"brand","brands")+(list.length>outShown.length?". Search or filter to see the rest":"");
   el.innerHTML=html||(outreach.length?'<div class="empty"><b>'+(q||fEl.value?"No brand matches this search or filter":"Every brand is archived")+'</b>'+(q||fEl.value?"":"No reminders come from archived brands.")+'<div class="emptyact"><button type="button" class="ghost" data-act="clearOutreachFilters" data-ev="click" data-args=\''+(q||fEl.value?'[]':'["archived"]')+'\'>Show '+(q||fEl.value?"all brands":"archived")+'</button></div></div>':
-    '<div class="empty"><b>No brands yet</b>Add a brand you want to work with. You get the message text, the day to follow up, and a place for the reply and the deal.<div class="emptyact"><button type="button" class="btn" data-act="openOutreachAdd" data-ev="click">Add a brand</button></div></div>');
+    '<div class="empty"><b>No brands yet</b>Add a brand you want to work with. You get the message and the day to follow up.<div class="emptyact"><button type="button" class="btn" data-act="openOutreachAdd" data-ev="click">Add a brand</button></div></div>');
   el.classList.toggle("is-picking",outPicked.size>0);
   document.getElementById("s-outreach").classList.toggle("is-empty",!outreach.length);
   outNumbers();paintOutreachBulk();paintOutreachStops();
@@ -5286,7 +5288,7 @@ async function outLimitOk(day,ids){
   const most=wholeDays(appPrefs().outreach?.limit,0,500);if(!most)return true;
   const went=outreach.filter(x=>!ids.includes(x.id)&&(x.statusDates?.sent||(x.status==="sent"?x.date:""))===day).length;
   if(went+ids.length<=most)return true;
-  return askConfirm((went?plural(went,"first message","first messages")+" already went out on "+outShort(day)+". ":"")+"Your daily limit is "+most+". Mark "+(ids.length===1?"this one":"these "+ids.length)+" as sent too?",{okLabel:"Mark as sent"});
+  return askConfirm("Mark "+(ids.length===1?"this one":"these "+ids.length)+" as sent too? Your daily limit is "+most+(went?", and "+went+" went out on "+outShort(day):"")+".",{okLabel:"Mark as sent"});
 }
 /* ---- Several brands at once ---- */
 function pickOutreach(id,on){if(on)outPicked.add(id);else outPicked.delete(id);
@@ -5486,7 +5488,7 @@ function paintOutreachVia(){
   const link=outProfile(o),sub=document.getElementById("out-subject-box");
   go.textContent=outVia==="email"?"Open in my email app":outVia==="whatsapp"?"Open in WhatsApp":link?"Copy and open profile":"Copy message";
   document.getElementById("out-copy").hidden=outVia==="dm"&&!link;
-  document.getElementById("out-way-note").textContent=outVia==="email"?"Opens your own email app with the text filled in. You press send there.":outVia==="whatsapp"?"Opens WhatsApp with the text filled in. You press send there.":link?"Copies the text and opens their profile. Paste it into a message there.":"Copies the text. Add a profile link, an email or a phone number in Brand details to open the right app from here.";
+  document.getElementById("out-way-note").textContent=outVia==="email"?"Opens your own email app with the text filled in. You press send there.":outVia==="whatsapp"?"Opens WhatsApp with the text filled in. You press send there.":link?"Copies the text and opens their profile. Paste it into a message there.":"Copies the text. Add a profile link, email or phone to open the right app from here.";
   if(sub)sub.hidden=outVia!=="email";
   paintOutreachMsg();
 }
@@ -5664,7 +5666,7 @@ function pauseOutreach(id){const o=outById(id);if(!o)return;const on=!o.paused;
 /* Text over the limit is refused with a message, never cut */
 function outTextFits(issue,note,reply,next){
   if(charCount(preserveText(issue))>1000||charCount(preserveText(note))>1000||charCount(preserveText(reply))>1000||charCount(preserveText(next))>500)
-    return toast("Keep what you noticed, the note and the reply within 1,000 characters and the next action within 500. Nothing was saved.");
+    return toast("Not saved. A text is too long: 1,000 characters at most, 500 for the next action.");
   return true;
 }
 async function saveOutreachReply(id){
@@ -5774,7 +5776,7 @@ async function setOutreachStatus(id,status){
   if(["call","proposal","won"].includes(status)){openOutreach(id,status==="won"?"result":status,true);return;}
   if(!OUT_ORDER.includes(status)){renderOutreach();return;}
   if(o.status==="closed"&&status==="sent"
-    &&!(await askConfirm(o.brand+" was closed. Did you send a new message today? Dates will start again from today.",{okLabel:"Yes, start again"}))){
+    &&!(await askConfirm("Did you write to "+o.brand+" today? It was closed. Its dates start again from today.",{okLabel:"Yes, start again"}))){
     renderOutreach();if(sidePanel?.key==="brand:"+id)openOutreach(id,"",true);return;}
   const was=o.status,today=karachiDate(); /* Cycle 21 (562) */
   outCommit(id,o=>{
@@ -5813,7 +5815,7 @@ async function stopOutreach(id){
 }
 async function allowOutreach(id){const o=outById(id);if(o)await allowOutreachBrand(o.brand);}
 async function allowOutreachBrand(brand,sure){
-  if(!sure&&!(await askConfirm("Did "+brand+" agree to be contacted again? Reminders and message text will come back.",{okLabel:"Allow contact"})))return;
+  if(!sure&&!(await askConfirm("Did "+brand+" agree to be contacted again? Reminders come back.",{okLabel:"Allow contact"})))return;
   if(!setOutreachStop(brand,false))return;
   const o=outreach.find(x=>normSearch(x.brand)===normSearch(brand));
   if(o)outChange(o.id,()=>{});else renderOutreach();
@@ -5963,7 +5965,7 @@ async function addOutreach(){
   if(!validDate(day)||day>karachiDate())return toast("Enter a date of today or earlier"); /* Cycle 21 (562) */
   if(outreach.length>=5000)return toast("Brands are at the 5,000 limit. Delete some old ones first"); /* Cycle 34 (853) */
   if(outStopped(brand)){
-    if(!(await askConfirm(brand+" is on your do not contact list. Take it off that list and add it?",{okLabel:"Add it"})))return;
+    if(!(await askConfirm("Add "+brand+" anyway? It is on your do not contact list and comes off it.",{okLabel:"Add it"})))return;
     if(!setOutreachStop(brand,false))return;}
   const o=outNewRow(brand,{from,date:day,status:sent?"sent":"todo",statusDate:day,statusDates:sent?{sent:day}:{},website_issue:issue,...outExtras(extra)}); /* Cycle 32 (799) */
   const due=sent?outreachDueDate(o):"";
@@ -6007,7 +6009,7 @@ function readOutreachPaste(text){
 }
 function outAddPasteHTML(){
   return `<div class="out-form"><div><label class="flabel" for="o-paste">One brand on each line</label><textarea id="o-paste" rows="8" spellcheck="false" autocapitalize="off" placeholder="Green Leaf Cafe, Sana, sana@greenleaf.pk&#10;@citybakery&#10;https://instagram.com/urbanfit"></textarea>
-    <p class="hintline">A name or @username is enough. A person, an email, a phone number and links on the same line are read too, with commas between them.</p></div>
+    <p class="hintline">A name or @username is enough. Add a person, email, phone or links after it, with commas.</p></div>
     <div id="o-paste-out" role="status"></div></div>`;
 }
 function paintOutreachPaste(){
@@ -6056,7 +6058,7 @@ function addOutreachPeople(){
   outAddPicks.clear();outAddFind="";closeSidePanel(true);
 }
 function outAddCsvHTML(){
-  return `<div class="out-form"><p class="hintline">A table saved as CSV from Excel or Google Sheets. It needs a column named brand. Every line is checked first, and nothing is added before you confirm.</p>
+  return `<div class="out-form"><p class="hintline">A CSV from Excel or Google Sheets with a column named brand. You confirm before anything is added.</p>
     <div class="out-links"><label class="btn importlabel filelabel">Choose a CSV file<input type="file" accept=".csv" class="sr-file" aria-label="Import brands from a CSV file" data-act="importCSV" data-ev="change" data-args='["$this","outreach"]'></label>
     <button type="button" class="ghost" data-act="exampleCSV" data-ev="click" data-args='["outreach"]'>Example file</button></div></div>`;
 }
@@ -6074,14 +6076,14 @@ function openOutreachTemplates(id){
 }
 function paintOutreachTemplates(keep,focus){
   const {plans,at,brand}=outTpl,p=plans[at],used=outreach.filter(o=>outPlan(o).id===p.id&&["todo","sent","followup","followup2"].includes(o.status)&&!o.archived).length;
-  openSidePanel("Messages and follow-ups",`<p class="hintline">A brand gets these messages one after the other until it answers. You send each one yourself, and you get a reminder on the day.</p>
+  openSidePanel("Messages and follow-ups",`<p class="hintline">A brand gets these one after the other until it answers. You are reminded, and send each one yourself.</p>
     <div class="out-tabs" role="group" aria-label="Sets of messages">${plans.map((x,i)=>`<button type="button" aria-pressed="${i===at}" data-act="pickOutreachTemplate" data-ev="click" data-args="[${i}]">${esc(x.name||"No name")}</button>`).join("")}${plans.length<8?'<button type="button" class="out-tab-add" data-act="addOutreachTemplate" data-ev="click">New set</button>':""}</div>
     <div class="out-form"><div><label class="flabel" for="out-plan-name">Name</label><input id="out-plan-name" autocomplete="off" maxlength="40" value="${esc(p.name)}"><p class="hintline">${at?"":"New brands start with this set. "}${used?plural(used,"brand uses","brands use")+" it now.":"No brand uses it now."}</p></div>
     <ol class="out-steps">${p.steps.map((s,i)=>`<li><div class="out-step-head"><label class="flabel" for="out-tpl-${i}">${OUT_STEPS[OUT_KEYS[i]]}</label>${i?`<span class="out-days"><input id="out-days-${i}" type="number" inputmode="numeric" min="1" max="60" value="${esc(s.days)}" aria-label="Days before ${OUT_STEPS[OUT_KEYS[i]].toLowerCase()}"> days after the message before</span>`:""}</div>
       <textarea id="out-tpl-${i}" rows="6" maxlength="2000">${esc(s.text)}</textarea>
       <div class="out-links out-other">${OUT_PLANS.find(x=>x.id===p.id)?.steps[i]?`<button type="button" class="plain" id="out-orig-${i}" data-act="resetOutreachTemplate" data-ev="click" data-args="[${i}]">Put back the original text</button>`:""}${i&&i===p.steps.length-1?`<button type="button" class="plain" data-act="dropOutreachStep" data-ev="click">Remove this follow-up</button>`:""}</div></li>`).join("")}</ol>
     ${p.steps.length<OUT_KEYS.length?'<div class="out-links"><button type="button" class="ghost" data-act="addOutreachStep" data-ev="click">Add a follow-up</button></div>':""}
-    <p class="hintline">{name}, {brand} and {issue} are filled in for each brand. A message you already changed for one brand stays as it is.</p>
+    <p class="hintline">{name}, {brand} and {issue} are filled in for each brand.</p>
     <div class="out-links"><button type="button" class="btn" data-act="saveOutreachTemplates" data-ev="click">Save messages</button>${brand?`<button type="button" class="ghost" data-act="openOutreach" data-ev="click" data-args='[${brand},"msg"]'>Back to brand</button>`:""}</div>
     ${at||plans.length>1?`<div class="out-foot">${at?'<button type="button" class="ghost small" data-act="firstOutreachTemplate" data-ev="click">Use for new brands</button>':""}${plans.length>1?'<button type="button" class="ghost small danger" data-act="delOutreachTemplate" data-ev="click">Delete this set</button>':""}</div>`:""}</div>`,
     {key:"templates",keepScroll:keep,isDirty:()=>{outTplRead();return JSON.stringify(outTpl.plans.map(x=>({...x,steps:x.steps.map(s=>({days:Number(s.days),text:s.text}))})))!==outTpl.was;}});
@@ -6785,7 +6787,7 @@ function cycleInbox(id){
 }
 async function replyInbox(id){
   const x=inbox.find(y=>y.id===id);if(!x)return;
-  const reply=await askPrompt("Write your reply. It is saved and copied. Send it on "+x.platform+".",x.reply||"");
+  const reply=await askPrompt("Your reply. It is copied, then you send it on "+x.platform+".",x.reply||"");
   if(reply===null)return;
   if(charCount(preserveText(reply))>5000) /* Cycle 32 (799) */ /* Cycle 18 (490) */return toast("Keep the reply within 5,000 characters. Nothing was saved."); /* Cycle 15 (416) */
   if(hasBadChars(reply))return toast("The reply contains hidden control characters. Paste plain text. Nothing was saved."); /* Cycle 36 (878) */
@@ -7127,7 +7129,7 @@ function anRhythm(c){
     :'<p class="ad-none">Posts with a date and a time show their rhythm here.</p>';
   const more=bt.need-bt.use.length,up=x=>Math.round((x.x-1)*100)+"% above your usual reach";
   const best=bt.time||bt.day?`<b>${esc([bt.day?AN_DOW[bt.day.k]:"",bt.time?AN_PARTS[bt.time.k][0].toLowerCase():""].filter(Boolean).join(" and ").replace(/^./,x=>x.toUpperCase()))}</b><span>${[bt.day?AN_DOW[bt.day.k]+" posts get "+up(bt.day):"",bt.time?AN_PARTS[bt.time.k][0].toLowerCase()+" posts get "+up(bt.time):""].filter(Boolean).join(", ").replace(/^./,x=>x.toUpperCase())}. Based on ${bt.use.length} posts with results.</span>`
-    :bt.enough?`<b>No time stands out yet</b><span>Your ${bt.use.length} posts with results reach about the same at every time. Try one new time slot and compare.</span>`
+    :bt.enough?`<b>No time stands out yet</b><span>Your ${bt.use.length} posts with results do about the same at every time. Try a new one.</span>`
     :`<b>Not enough data yet</b><span>Add the reach of ${plural(more,"more posted post","more posted posts")}, at least two on the same platform, and your best time shows here.</span><span class="an-meter" role="img" aria-label="${bt.use.length} of ${bt.need} posts ready"><i data-dyn="width:${bt.use.length/bt.need*100}%"></i></span><small>${bt.use.length} of ${bt.need} posts ready</small>`;
   return `<section class="panel an-rhythm"><div class="an-h"><div><h3 class="ad-ct">When you post</h3><p class="ad-cs">${byRes?"Average reach of posted posts, all time":"Posted, planned and late posts"+(c.days?" in this view":"")}</p></div>${bt.cells.length?`<div class="an-seg" role="group" aria-label="Colour the grid by"><button type="button" aria-pressed="${!byRes}" data-an="heat" data-v="posts" data-fkey="an-heat-p">Posts</button><button type="button" aria-pressed="${byRes}" data-an="heat" data-v="results" data-fkey="an-heat-r">Reach</button></div>`:""}</div>${grid}<div class="an-time"><h4>Best time to post</h4>${best}</div></section>`;
 }
@@ -7244,7 +7246,7 @@ function anPlatforms(c){
   const some=k=>rows.some(r=>["reach","likes","comments"].some(x=>r[x][k]!==null)),noOld=c.days>0&&some("now")&&!some("diff"); /* nothing to compare with: said once under the table, not in every cell */
   const cell=(x,k)=>x.now===null?`<span class="an-nil">${k==="fol"?"Not logged":"No numbers"}</span>`:`<b>${anBig(x.now)}</b>${x.views?" <small>views</small>":""}${!c.days?"":x.diff===null?noOld?"":'<span class="an-delta">No earlier numbers</span>':x.diff?`<span class="an-delta ${x.diff>0?"up":"down"}"><b>${anArrow(x.diff>0)}${x.diff>0?"+":"-"}${anBig(Math.abs(x.diff))}</b></span>`:'<span class="an-delta">No change</span>'}`;
   const on=n=>n?!!c.scope&&(c.scope.parts||[c.scope]).some(s=>s.platform===n):!c.scope,known=rows.some(r=>r.likes.now!==null||r.comments.now!==null);
-  const notes=[noOld?"No earlier reach, likes or comments from "+anSpan(c.prevFrom,c.before)+" to compare with.":"",views.length?views.join(" and ")+(views.length===1?" gives":" give")+" views instead of reach. Views are not added to the total.":"",known?"":"Likes and comments come in with the numbers of a connected account."].filter(Boolean).join(" ");
+  const notes=[noOld?"No earlier numbers from "+anSpan(c.prevFrom,c.before)+".":"",views.length?views.join(" and ")+(views.length===1?" gives":" give")+" views, which are not added to the reach.":"",known?"":"Likes and comments come from connected accounts."].filter(Boolean).join(" ");
   return `<section class="panel an-pf"><div class="an-h"><div><h3 class="ad-ct">Results by platform</h3><p class="ad-cs">Reach, likes and comments of the posts in this period. Press a row to see only that platform.</p></div></div>${rows.length?`<div class="an-pfw"><table class="an-table an-cmp an-pft"><thead><tr><th scope="col">Platform</th>${cols.map(([,l])=>`<th scope="col" class="num">${l}</th>`).join("")}<th scope="col">Where the numbers come from</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.name&&on(r.name)?"sel":""}" data-an="scope" data-v="${r.name?esc(r.name)+"|*":""}"><th scope="row"><button type="button" class="an-cmp-a" aria-pressed="${on(r.name)}" data-an="scope" data-v="${r.name?esc(r.name)+"|*":""}" data-fkey="an-pf-${esc(r.name)}">${r.name?anChip(r.name,"pl"):""}<span>${esc(r.name||"All platforms")}</span></button></th>${cols.map(([k,l])=>`<td class="num" data-l="${l}">${cell(r[k],k)}</td>`).join("")}<td class="an-pf-s"${r.from.length?' data-l="Where the numbers come from"':""}>${r.from.map(t=>`<small>${esc(t)}</small>`).join("")}</td></tr>`).join("")}</tbody></table></div>${notes?`<p class="an-note">${esc(notes)}</p>`:""}`:'<p class="ad-none">A platform shows here once one of its posts is marked Posted or its followers are logged.</p>'}</section>`;
 }
 /* The posts of the period with every number that is known. An empty cell means the platform did not give it. */
@@ -7397,7 +7399,7 @@ function renderAnalyticsDash(){
   /* ---- Accounts ---- */
   const ranked=c.all.filter(g=>anAsOf(g,c.today)).map(g=>{const end=anAsOf(g,c.today);return {g,end,ch:anChange([g],"followers",c.today,c.before)};}).sort((a,b)=>b.end.followers-a.end.followers),maxF=Math.max(1,...ranked.map(r=>r.end.followers));
   const accs=`<section class="panel an-accs"><h3 class="ad-ct">Accounts</h3><p class="ad-cs">${anyStats?"Followers, and the change "+(days?"in "+days+" days":"since the first record"):"No account numbers yet"}</p>${anyStats?ranked.slice(0,6).map(({g,end,ch})=>{const on=!!scope&&(scope.parts||groups.length===1)&&groups.includes(g),rr=anAsOf(g,c.today,"reach");return `<button type="button" class="an-acc" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(g.raw)}"]' data-fkey="an-acc-${esc(g.key)}" ${anTipAttr((g.account?g.account+", ":"")+g.platform,[[fmtNum(end.followers),"followers"],...(rr?[[fmtNum(rr.reach),"weekly reach"],[Math.round(rr.engagement/rr.reach*1000)/10+"%","engagement rate"]]:[])],"Last logged "+anDay(end.date)+". Press to see only this account.")}>${anChip(g.platform,"pl")}<span class="an-acc-n">${esc(g.account||g.platform)}${g.account?`<small>${esc(g.platform)}</small>`:""}</span><span class="an-acc-v"><b>${anBig(end.followers)}</b>${ch.diff?`<small class="an-delta ${ch.diff>0?"up":"down"}">${ch.diff>0?"+":"-"}${anBig(Math.abs(ch.diff))}</small>`:`<small class="an-delta">${ch.diff===0?"No change":ch.logged?"First record":"No new record"}</small>`}</span><span class="an-bar"><i class="posted" data-dyn="width:${end.followers/maxF*100}%"></i></span></button>`;}).join("")+(ranked.length>6?`<p class="an-note">6 largest of ${ranked.length}. All of them are under Compare accounts.</p>`:"")+(ranked.length?"":'<p class="an-note">No numbers were logged up to these dates.</p>'):'<p class="an-note">Log followers for an account to see it here.</p><div class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div>'}${backend.token?anRead.accounts.filter(a=>a.step).slice(0,2).map(a=>`<div class="an-grp"><p>${esc(a.reason)}</p><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect the account</button></div>`).join(""):""}</section>`;
-  const sample=c.sample?'<div class="ad-sample"><span><b>Demo numbers.</b> The follower, reach and engagement numbers are not yours and nothing is saved. Log your own and they replace this preview.</span><button type="button" class="btn small" data-act="openLog" data-ev="click">Log my numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Exit preview</button></div>':"";
+  const sample=c.sample?'<div class="ad-sample"><span><b>Demo numbers.</b> These are not yours. Add your own and they replace this preview.</span><button type="button" class="btn small" data-act="openLog" data-ev="click">Log my numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Exit preview</button></div>':"";
   const icon={up:anArrow(true),warn:"!",info:""},notes=anNotes(c),clear=scope?`<button type="button" class="ghost small" data-act="clearAnalyticsPlatform" data-ev="click">Show all accounts</button>`:"";
   const sum=`<section class="panel an-sum"><div class="an-sum-h"><p class="an-sum-t" role="status">${esc(anSentence(c))}</p>${clear}</div>${notes.length?`<ul class="an-notes">${notes.map(([t,s,a,v,l])=>`<li class="${t}"><i aria-hidden="true">${icon[t]}</i><span>${esc(s)}</span>${a?`<button type="button" class="plain" data-an="${a==="log"?"logpick":a}" data-v="${esc(v)}" data-n="1">${esc(l)}</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
   box.classList.toggle("an-grow",anGrow);anGrow=false;
@@ -7801,7 +7803,7 @@ function renderAnalytics(){
   if(chosen&&chosen.latest&&chosen.stale){
     detEl.innerHTML=`<div class="panel an-detail">
       <div class="title an-title">${esc(chosen.def.name)}${chosen.account?" — "+esc(chosen.account):""} details</div>
-      <p class="sub an-sub">This is an older record from ${esc(chosen.latest.date)}, before this range, with ${fmtNum(chosen.latest.followers)} followers at the time. Add new numbers to update growth and the chart.</p>
+      <p class="sub an-sub">Last record: ${fmtNum(chosen.latest.followers)} followers on ${esc(chosen.latest.date)}, before this range. Add new numbers to update the chart.</p>
       <div class="emptyact"><button type="button" class="btn" data-act="focusStatForm" data-ev="click" data-args='["${escArg(chosen.def.name)}"]'>Add new record</button></div></div>`;
   }else if(chosen&&chosen.latest){
     const detailSeries=chosen.series.slice(-60); /* Cycle 30 (771): hazaaron column nahi bantay */
@@ -7849,7 +7851,7 @@ function exportAnalyticsCSV(){
 async function refreshLiveAnalytics(btn){return withBusy(btn,()=>refreshLiveAnalyticsInner());}
 async function refreshLiveAnalyticsInner(){
   if(!backend.token){
-    if(await askConfirm("Reading numbers from an account needs a sign in and a connected account. Until then, type the numbers in here.",{okLabel:"Open sign in"}))openSettings(true);
+    if(await askConfirm("Sign in first? Numbers can only be read from a connected account.",{okLabel:"Open sign in"}))openSettings(true);
     return;}
   try{
     const got=await readAccounts();
@@ -7858,7 +7860,7 @@ async function refreshLiveAnalyticsInner(){
     /* A server can also have one source of its own for all accounts */
     const data=await beFetch("/api/analytics/refresh",{method:"POST",body:"{}"});
     if(applyAccountRows((data.records||[]).map(r=>r&&r.row))){anRepaint();return toast("Numbers received for "+(data.saved||[]).join(", "));}
-    if(await askConfirm("No connected account can give followers and reach yet. Connect one, or type the numbers in here.",{okLabel:"Connect an account"}))openSection("connect");
+    if(await askConfirm("Connect an account? None of yours can give these numbers yet.",{okLabel:"Connect an account"}))openSection("connect");
   }catch(e){toast(e.message);}
 }
 
@@ -8020,7 +8022,7 @@ function renderBio(){
     <button type="button" class="ghost" data-act="editBio" data-ev="click" data-args='[${i}]' aria-label="Edit ${esc(b.name)}">Edit</button>
     ${kebabMenu("More actions for "+b.name,[["Copy link","copyBioLink","["+i+"]"],["Use in a post","bioToPost","["+i+"]"],[b.hidden?"Show on my page":"Hide from my page","toggleBio","["+i+"]"]]
       .concat(i>0?[["Move up","moveBio","["+i+",-1]"]]:[],i<bio.length-1?[["Move down","moveBio","["+i+",1]"]]:[],[["Delete","delBio","["+i+"]",true]]))}</div></div>`;}).join(""):
-    q?"":'<div class="empty"><b>No links yet.</b> Add the link people ask for most, such as your portfolio or your booking page, then the rest.</div>')
+    q?"":'<div class="empty"><b>No links yet.</b> Add the one people ask for most, such as your portfolio or booking page.</div>')
     +(rows.length>200?'<div class="empty">Showing the first 200 of '+rows.length+' links. Use the search to find the others.</div>':"");
   renderBioPage();
 }
@@ -8235,7 +8237,7 @@ function renderBioPage(){
     <div class="v-form"><div><label class="flabel" for="bio-page-title">Page title</label><input id="bio-page-title" autocomplete="off" dir="auto" maxlength="80" data-act="saveBioPage" data-ev="input" data-args='["title","$value"]'></div>
     <div><label class="flabel" for="bio-page-about">A short line about you (optional)</label><textarea id="bio-page-about" rows="2" dir="auto" maxlength="200" placeholder="What you do and who it is for" data-act="saveBioPage" data-ev="input" data-args='["about","$value"]'></textarea></div></div>
     <h3 class="sectitle">Put it in your profile</h3>
-    <p class="sub">Download the page as one file, link-in-bio.html. Upload it to any web hosting, then put its address in your Instagram or TikTok profile.</p>
+    <p class="sub">Download the page as one file, link-in-bio.html. Upload it to your web host, then put its address in your profile.</p>
     <button type="button" class="ghost" data-act="downloadBioPage" data-ev="click">Download the page</button>
     <div class="lib-online" id="bio-online"></div>`;
   if(!box.firstElementChild)box.innerHTML=`<div class="lib-page-head"><h3 class="lib-sub">What visitors see</h3>
@@ -8298,7 +8300,7 @@ async function publishBioPage(){
     toast(first?"Your bio page is online. Copy its address into your profile":"The online page is updated");
 }
 async function unpublishBioPage(){
-  if(!bioOnline.page||!(await askConfirm("Take your bio page offline? Its address stops working and its click count is lost. Your links stay here.",{okLabel:"Take it offline"})))return;
+  if(!bioOnline.page||!(await askConfirm("Take your bio page offline? Its address and click count are lost. Your links stay.",{okLabel:"Take it offline"})))return;
   if(await bioOnlineCall("DELETE",{version:bioOnline.page.version}))toast("Your bio page is offline");
 }
 function copyBioOnline(){const u=bioOnlineUrl();if(u)copyText(u,"Address copied");}
@@ -8419,16 +8421,9 @@ function importData(input){
        aur connected nishaan bhi, warna import andazay se hota tha */
     const newInbox=sanitizeInbox(d.inbox);
     const noteCount=o=>o&&typeof o==="object"&&!Array.isArray(o)?Object.keys(o).length:0;
-    const counts="Backup: "+plural(newPosts.length,"post","posts")+", "+plural(newOutreach.length,"brand","brands")+
-      ", "+plural(newStats.length,"analytics record","analytics records")+", "+plural(newBio.length,"bio link","bio links")+
-      ", "+plural(newCustom.length,"custom set","custom sets")+", "+plural(newMedia.length,"media link","media links")+
-      ", "+plural(newInbox.length,"inbox message","inbox messages")+", "+plural(noteCount(newNotes),"note","notes")+
-      ", "+plural(Object.keys(newConnected).length,"connected marker","connected markers")+".\nCurrently here: "+
-      plural(posts.length,"post","posts")+", "+plural(outreach.length,"brand","brands")+
-      ", "+plural(stats.length,"analytics record","analytics records")+", "+plural(bio.length,"bio link","bio links")+
-      ", "+plural(customItems.length,"custom set","custom sets")+", "+plural(mediaLinks.length,"media link","media links")+
-      ", "+plural(inbox.length,"inbox message","inbox messages")+", "+plural(noteCount(notes),"note","notes")+
-      ", "+plural(Object.keys(connected).length,"connected marker","connected markers")+"."
+    const counts=[[newPosts.length,"post","posts"],[newOutreach.length,"brand","brands"],[newStats.length,"analytics record","analytics records"],[newBio.length,"bio link","bio links"],
+      [newCustom.length,"custom set","custom sets"],[newMedia.length,"media link","media links"],[newInbox.length,"inbox message","inbox messages"],[noteCount(newNotes),"note","notes"]]
+      .filter(x=>x[0]).map(x=>plural(...x)).map((x,i,all)=>i<3?x:i===3?(all.length-3)+" more":"").filter(Boolean).join(", ");
     const rawCount=(v)=>Array.isArray(v)?v.length:0;
     const dropped=(rawCount(d.posts)-newPosts.length)+(rawCount(d.outreach)-newOutreach.length)
       +(rawCount(d.stats)-newStats.length)+(rawCount(d.bio)-newBio.length)
@@ -8437,8 +8432,8 @@ function importData(input){
       +(d.notes&&typeof d.notes==="object"&&!Array.isArray(d.notes)?Math.max(0,noteCount(d.notes)-noteCount(newNotes)):0)
       +(d.connected&&typeof d.connected==="object"&&!Array.isArray(d.connected)?Math.max(0,noteCount(d.connected)-Object.keys(newConnected).length):0); /* Cycle 31 (778) */
     const here=window.OmniWorkspaces?.several()?window.OmniWorkspaces.current().name:"",from=d.workspace&&typeof d.workspace==="object"?String(d.workspace.name||"").slice(0,60):"";
-    const where=!here?"":from&&from!==here?"This file is from the workspace \""+from+"\", but \""+here+"\" is open. Its data will be replaced by the file.\n":"Goes into the workspace \""+here+"\" only.\n";
-    if(!(await askConfirm(where+counts+"."+(pack&&pack.note?" "+pack.note:"")+(dropped?" "+plural(dropped,"record","records")+" will be skipped as invalid or duplicate.":"")+" Only the sections in the backup will change; other data stays as is. Exporting from Settings first is recommended. Import now?")))return;
+    const where=!here?"":from&&from!==here?"Careful: the file is from \""+from+"\", but \""+here+"\" is open.\n":"";
+    if(!(await askConfirm("Import this backup? It replaces the same kind of data here.\n"+where+(counts?"In the file: "+counts+".":"")+(pack&&pack.note?" "+pack.note:"")+(dropped?" "+plural(dropped,"record is","records are")+" skipped.":""),{okLabel:"Import"})))return;
     const fileNote=pack?await pack.restore():"",oldFiles=window.OmniMedia?window.OmniMedia.filesIn(posts):[];
     const snapshot=snapshotAll();
     // Cycle 10 (292): jo hisa backup mein hai hi nahi, wo yahan ka
@@ -8742,7 +8737,7 @@ function delCustomItem(i){const removed=customItems[i];if(!removed)return;
 
 /* The head of each list: its title, what it is for, and the button that adds to it. */
 [["tags","Hashtag sets",'<button type="button" class="btn lib-new" data-act="newLibItem" data-ev="click" data-args=\'["hashtag"]\'>New hashtag set</button>',
-   '<p class="sub mb3 lib-tool">One post can have 5 hashtags on Instagram (it was 30 until December 2025), 1 topic on Threads and 60 on YouTube. Elsewhere they only count as text.</p>'],
+   '<p class="sub mb3 lib-tool">One post can have 5 hashtags on Instagram, 1 topic on Threads and 60 on YouTube.</p>'],
  ["lib-captions","Captions, hooks and calls to action",'<button type="button" class="ghost" data-act="pickPostedPost" data-ev="click">Save from a post</button><button type="button" class="btn lib-new" data-act="newLibItem" data-ev="click" data-args=\'["caption"]\'>New</button>',
    '<p class="sub mb3 lib-tool">Texts you use again. A hook is the first line, a call to action is the last.</p><div class="chips lib-tool lib-types" id="lib-types" role="group" aria-label="What to show"></div>'],
  ["prompts","AI prompts",'<button type="button" class="btn lib-new" data-act="newLibItem" data-ev="click" data-args=\'["prompt"]\'>New prompt</button>',
@@ -8772,9 +8767,9 @@ function renderLibList(id,types,empty){
   return own.length+ready.length;
 }
 function renderCustomItems(){
-  libHits.sets=renderLibList("tags",["hashtag"],"<b>No hashtag sets of your own yet.</b> Save the hashtags you use most, then add them to any post in one press.");
-  libHits.captions=renderLibList("lib-captions",["caption","hook","cta"],libType?"<b>No "+LIB_TYPES[libType].many+" yet.</b> Press New to save the first one.":"<b>No saved captions yet.</b> Save a caption, a hook or a call to action, or take one from a post that worked.");
-  libHits.prompts=renderLibList("prompts",["prompt","note","media"],"<b>No prompts of your own yet.</b> Save the instructions you give to AI tools, so you do not have to type them again.");
+  libHits.sets=renderLibList("tags",["hashtag"],"<b>No hashtag sets of your own yet.</b> Save the ones you use most and add them in one press.");
+  libHits.captions=renderLibList("lib-captions",["caption","hook","cta"],libType?"<b>No "+LIB_TYPES[libType].many+" yet.</b> Press New to save the first one.":"<b>No saved captions yet.</b> Save one, or take it from a post that worked.");
+  libHits.prompts=renderLibList("prompts",["prompt","note","media"],"<b>No prompts of your own yet.</b> Save what you tell AI tools, so you type it only once.");
   const sug=document.getElementById("tag-suggest");
   if(sug)sug.innerHTML=[...customItems.filter(x=>x.kind==="hashtag").slice(0,200) /* Cycle 34 (853) */.map(x=>[x.name,x.content]),...TAGSETS]
     .map(([n,t])=>`<button type="button" class="chipbtn" data-act="addTagSet" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">${esc(n)}</button>`).join("");
@@ -8797,7 +8792,7 @@ function pickPostedPost(){
   if(draft.trim())libPosts.unshift({text:draft,meta:"The draft you are writing now"});
   libWindow("Save a post as a caption",libPosts.length?`<p class="sub">Choose a post that worked. You can change the text before you save it.</p><ul class="lib-pick">${libPosts.map((p,i)=>
       `<li><div><b dir="auto">${esc(sliceChars(p.text.trim(),160))}</b><span>${esc(p.meta)}</span></div><button type="button" class="ghost" data-act="savePostedPost" data-ev="click" data-args='[${i}]' aria-label="Choose post ${i+1}">Choose</button></li>`).join("")}</ul>`
-    :'<p class="sub">You have no posted posts yet. When a post is out, mark it as posted in the Queue. It then shows up here.</p><div class="row mb4"><button type="button" class="btn" data-act="closeAndOpen" data-ev="click" data-args=\'["lib-dialog","queue"]\'>Open the Queue</button></div>');
+    :'<p class="sub">You have no posted posts yet. Mark a post as posted in Queue and it shows up here.</p><div class="row mb4"><button type="button" class="btn" data-act="closeAndOpen" data-ev="click" data-args=\'["lib-dialog","queue"]\'>Open the Queue</button></div>');
 }
 function savePostedPost(i){
   const p=libPosts[i];if(!p)return;closeDialog("lib-dialog");
@@ -8807,7 +8802,7 @@ function savePostedPost(i){
 }
 async function renameLibFolder(){
   const old=libFolders().find(f=>normSearch(f)===libFolder);if(!old)return;
-  const name=await askPrompt("New name for the folder "+old+". Leave it empty to remove the folder; the items in it stay.",old);if(name===null)return;
+  const name=await askPrompt("New name for "+old+"? Leave it empty to remove only the folder.",old);if(name===null)return;
   const next=sliceChars(_clean(name).trim(),40).trim(),before=customItems.slice();
   customItems=customItems.map(x=>{if(normSearch(x.folder||"")!==normSearch(old))return x;const {folder,...rest}=x;return next?{...rest,folder:next}:rest;});
   if(!store.set("sm-custom",customItems)){customItems=before;return;}
@@ -8860,7 +8855,7 @@ function renderMediaLinks(q=libQuery()){
 async function useMediaInComposer(url){
   const el=document.getElementById("p-media");
   if(el.value.trim()&&el.value.trim()!==url
-    &&!(await askConfirm("This post already has a link. Replace it with this one?")))return;
+    &&!(await askConfirm("Replace the link? This post already has one.")))return;
   el.value=url;
   openSection("composer");renderPreview();saveComposerDraft();
   toast("Media link added to the composer");
@@ -9058,7 +9053,7 @@ function readBrandLine(get,getRaw,seen,line){
 /* Reads the whole file. Returns {error} or a plan. Nothing is saved here. */
 function planCSV(text,kind,file){
   const rows=parseCSV(text),isPosts=kind==="posts";
-  if(!rows)return{error:"The quotes in this file do not close properly, so it cannot be read safely. Open it in Excel or Google Sheets, save it as CSV again, then try again."}; /* Cycle 37 (911) + Cycle 38 (930) */
+  if(!rows)return{error:"The quotes in this file do not close. Open it in Excel or Google Sheets and save it as CSV again."}; /* Cycle 37 (911) + Cycle 38 (930) */
   if(rows.length<2)return{error:"There are no lines under the column names. Download the example to see how the file should look."};
   const head=rows[0].map(h=>{const k=String(h).trim().toLowerCase().replace(/[\s-]+/g,"_");return CSV_ALIASES[k]||k;}); /* Cycle 38 (928) */
   if(!isPosts)outreachCsvHead(rows,head);
@@ -9083,10 +9078,10 @@ function planCSV(text,kind,file){
 }
 async function readCsvFile(file){
   const buf=new Uint8Array(await file.arrayBuffer());
-  if(buf[0]===0x50&&buf[1]===0x4B)return{error:"This is an Excel file, not a CSV. In Excel choose Save as, pick CSV UTF-8, then choose the new file here."};
+  if(buf[0]===0x50&&buf[1]===0x4B)return{error:"This is an Excel file, not a CSV. In Excel choose Save as, CSV UTF-8, and use that file."};
   if((buf[0]===0xFF&&buf[1]===0xFE)||(buf[0]===0xFE&&buf[1]===0xFF))return{text:new TextDecoder(buf[0]===0xFF?"utf-16le":"utf-16be").decode(buf)};
   try{return{text:new TextDecoder("utf-8",{fatal:true}).decode(buf)};}
-  catch(e){return{error:"Some letters in this file would come in damaged. In Excel choose Save as and pick CSV UTF-8, then try again. Nothing was added."};}
+  catch(e){return{error:"Some letters in this file are damaged. In Excel choose Save as, CSV UTF-8, then try again."};}
 }
 async function importCSV(input,kind){
   const file=input.files[0];input.value="";if(!file)return;
@@ -9161,8 +9156,8 @@ function renderCsvTools(){
   box.innerHTML=`<div class="lib-csv">${card("posts","Posts","Plan many posts in a spreadsheet, or keep a copy of all your posts.")}${card("outreach","Brands","The brands you write to, with status and notes.")}</div>
     <div id="csv-review" tabindex="-1" aria-label="Import result">${review}</div>
     <details class="lib-cols"><summary>Which columns can the file have?</summary><dl>
-      <dt>Posts</dt><dd>text and platform are needed. You can add date (2026-12-25), time (18:30), account, status (draft, review, ready or posted), comment, media (a web address), post_type, recycle, recycle_until (the last day of the repeat) and timezone. With a topic, the text goes into that topic in Queue and uses its days and times.</dd>
-      <dt>Brands</dt><dd>brand is needed. You can add from_account, date, status (todo, sent, followup, followup2, replied or closed), person, email, phone, profile_link, website_link, website_issue, note, reply, next_action, deal_value and currency. The status can also be call, proposal or won. A line without a date and status is added as a message to write.</dd>
+      <dt>Posts</dt><dd>Needed: text, platform.</dd><dd>Optional: date (2026-12-25), time (18:30), account, status, comment, media (a link), post_type, recycle, recycle_until, timezone, topic.</dd><dd>Status: draft, review, ready or posted.</dd>
+      <dt>Brands</dt><dd>Needed: brand.</dd><dd>Optional: from_account, date, status, person, email, phone, profile_link, website_link, website_issue, note, reply, next_action, deal_value, currency.</dd><dd>Status: todo, sent, followup, followup2, replied, call, proposal, won or closed.</dd>
       <dt>In Excel</dt><dd>Choose Save as and pick CSV UTF-8, so Urdu and other letters stay correct.</dd></dl></details>`;
 }
 renderCsvTools();
@@ -9363,15 +9358,15 @@ function paintAppNotice(){
   if(!box){box=document.createElement("div");box.id="app-notice";document.querySelector(".topbar").after(box);}
   box.dataset.kind=kind;box.setAttribute("role",kind==="offline"?"status":"alert");
   const btn=(go,label,cls)=>'<button type="button" class="'+cls+' small" data-notice="'+go+'">'+esc(label)+"</button>";
-  if(kind==="blocked")box.innerHTML="<p><b>Nothing you do here is being saved.</b> This browser blocks storage for OmniSocial, so your work is lost when this tab closes or reloads. Allow cookies and site data for this site, or open it in a normal window.</p><div>"
+  if(kind==="blocked")box.innerHTML="<p><b>Nothing you do here is being saved.</b> This browser blocks storage. Allow site data, or use a normal window.</p><div>"
     +btn("backup","Download a backup","btn")+btn("retry","Try again","ghost")+"</div>";
   else if(kind==="full"){
     const top=Object.keys(BIG_KEYS).map(k=>{let n=0;try{n=(localStorage.getItem(k)||"").length;}catch(e){}return [n,k];}).sort((a,b)=>b[0]-a[0])[0];
     const [label,page]=BIG_KEYS[top[1]];
-    box.innerHTML="<p><b>Your last change was not saved.</b> The storage of this browser is full. Download a backup, then delete something you no longer need."
+    box.innerHTML="<p><b>Your last change was not saved.</b> This browser is full. Download a backup, then delete something."
       +(top[0]>200000?" "+esc(label)+" take the most space ("+(top[0]/1048576).toFixed(1)+" MB).":"")+"</p><div>"
       +btn("backup","Download a backup","btn")+btn("open:"+page,"Open "+pageLabel(page),"ghost")+"</div>";
-  }else box.innerHTML="<p><b>You are offline.</b> Keep working: posts, notes and replies are saved on this device. Sending and connected accounts wait for the internet.</p><div>"+btn("close","OK","ghost")+"</div>";
+  }else box.innerHTML="<p><b>You are offline.</b> Your work is saved on this device. Sending waits for the internet.</p><div>"+btn("close","OK","ghost")+"</div>";
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-notice]");if(!b)return;
@@ -9468,19 +9463,16 @@ function paintSyncBanner(hide){
   box.hidden=false;
   if(total>0&&owner&&owner!==scope){
     const prevEmail=owner.split("|").slice(1).join("|")||"a previous user";
-    txt.textContent="Note: this browser contains local data for "+prevEmail+" ("
-      +plural(total,"item","items")+"). This data will not be sent to the server for "+(backend.email||"the new user")
-      +" automatically; push is paused. Get data from server moves it to a workspace of its own first. You can also clear it and start fresh, or confirm below if this data is yours.";
+    txt.textContent="This browser has "+plural(total,"item","items")+" of "+prevEmail+". Nothing is sent to "+(backend.email||"the new user")+" until you clear them or say that they are yours.";
     if(clearBtn)clearBtn.hidden=false;
     if(mineBtn)mineBtn.hidden=false;
   }else if(total>0&&!owner){
-    txt.textContent="You are logged in, but the data in this browser may be out of date and may not belong to this account ("
-      +plural(total,"item","items")+"). Pull the server data and check it before sending anything. You will be asked before pushing.";
+    txt.textContent="The "+plural(total,"item","items")+" in this browser may belong to someone else. Get the data from the server first.";
     if(clearBtn)clearBtn.hidden=false;
     if(mineBtn)mineBtn.hidden=false;
   }else if(window.OmniSync?.on())box.hidden=true;
   else{
-    txt.textContent="You are logged in. The data in this browser may be out of date. Pull the latest server data from here.";
+    txt.textContent="You are logged in. Get the latest data from the server here.";
     if(clearBtn)clearBtn.hidden=true;
     if(mineBtn)mineBtn.hidden=true;
   }
@@ -9493,7 +9485,7 @@ async function clearSavedFiles(){
 }
 async function clearLocalForNewUser(){
   const total=localDataTotal();
-  if(!(await askConfirm("Clear the old local data in this browser ("+total+" items: posts, brands, analytics, links, inbox)? You will stay logged in to the backend. Exporting first is recommended. The page will reload after clearing.")))return;
+  if(!(await askConfirm("Clear the data in this browser? "+plural(total,"item is","items are")+" deleted. Save a backup first if you may need them.")))return;
   window.OmniSync?.stop();
   const keep=new Set(["sm-backend","sm-backend-host","sm-theme","sm-tz"]);
   (window.OmniWorkspaces?.ownKeys()||Object.keys(localStorage)).filter(k=>/^(sm|wt)-/.test(k)&&!keep.has(k))
@@ -9504,7 +9496,7 @@ async function clearLocalForNewUser(){
   setTimeout(()=>location.reload(),700);
 }
 async function claimLocalData(){
-  if(!(await askConfirm("Confirm this local data belongs to this account ("+(backend.email||"")+")? Push will then run without being paused.")))return;
+  if(!(await askConfirm("Is this data yours? It is then sent to "+(backend.email||"this account")+".",{okLabel:"Yes, it is mine"})))return;
   if(localOwnerScope()&&localOwnerScope()!==syncScope()){forgetServerIds();store.set("sm-posts",posts);}
   setLocalOwner();paintSyncBanner();
   toast("Confirmed. This data will be treated as belonging to this account");
@@ -9659,7 +9651,7 @@ async function confirmBackendHost(what){
   let host="";try{host=new URL(backend.url).host}catch(e){toast("Invalid backend address. Start it with https://");return false;}
   let confirmed="";try{confirmed=localStorage.getItem("sm-backend-host")||""}catch(e){}
   if(confirmed===host)return true;
-  if(!(await askConfirm(what+" will be sent to this server:\n"+host+"\n\nIs this the server you set up yourself? If someone else gave you this address, cancel.")))return false;
+  if(!(await askConfirm("Is this your own server?\n"+host+"\n"+what+" will be sent to it. Cancel if someone else gave you this address.",{okLabel:"Yes, it is mine"})))return false;
   try{localStorage.setItem("sm-backend-host",host)}catch(e){}
   return true;
 }
@@ -9671,13 +9663,13 @@ async function backendAuthInner(mode){
   if(!backend.url||!backend.email||!pass){["be-url","be-email","be-pass"].map(id=>document.getElementById(id)).find(i=>!i.value.trim())?.focus();return toast("Enter the address, email, and password");}
   /* The server keeps queue, links and team posts per sign-in, so the same one in two workspaces would mix two clients */
   const taken=window.OmniWorkspaces?.signedInElsewhere(backend.url,backend.email);
-  if(taken){const text="This sign-in already keeps the data of \""+taken+"\". Use another email for this workspace, or open \""+taken+"\" from the workspace name at the top.";beStatus(text);return toast(text);}
+  if(taken){const text="This sign-in already keeps the data of \""+taken+"\". Use another email, or open \""+taken+"\" from the workspace name at the top.";beStatus(text);return toast(text);}
   if(!(await confirmBackendHost("Your email and password")))return; /* Cycle 21 (557) */
   try{
     const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass,...(mode==="register"&&myName()?{name:myName()}:{})})});
     backend.token=data.token;const beSaved=beSave();document.getElementById("be-pass").value="";syncDone("Backend login completed");
     if(!beSaved)toast("Logged in, but it could not be saved in this browser. You will need to log in again after refreshing");
-    beStatus("Logged in: "+backend.email+" ("+backend.url+"). The data in this browser may be out of date. Use Get data from server below to bring in the server copy.");
+    beStatus("Logged in: "+backend.email+" ("+backend.url+").");
     {const scope=backend.url+"|"+backend.email,owner=localOwnerScope();
      if(localDataTotal()===0||owner===scope)setLocalOwner();}
     paintSyncBanner();
@@ -9744,7 +9736,7 @@ async function resetWithToken(btn){
 async function verifyEmailFlow(btn){
   setBackendUrlFromInput();
   if(!backend.url)return toast("Enter the backend address first");
-  const token=await askPrompt("Enter the verification token from your email. If it has not arrived, leave this blank and tap OK to send a new one (login required)");
+  const token=await askPrompt("Code from your email. Leave it empty to get a new one.");
   if(token===null)return;
   if(token.trim()&&!(await confirmBackendHost("Your verification token")))return; /* Cycle 21 (557) */
   return withBusy(btn,async()=>{
@@ -9886,10 +9878,7 @@ async function backendPushInner(auto){
   if(!auto){const scope=(backend.url||"")+"|"+(backend.email||""),owner=localOwnerScope(),total=localDataTotal();
    if(total>0&&owner!==scope){
      const prevEmail=owner?owner.split("|").slice(1).join("|"):"unknown";
-     if(!(await askConfirm("The local data in this browser ("+plural(total,"item","items")+") "
-       +(owner?"appears to belong to "+prevEmail+", not "+(backend.email||"this account")
-              :"may not belong to this account")
-       +". Send this data to this account's server? Sending it to the wrong account will overwrite that account's data. Pulling and checking first is recommended."))){
+     if(!(await askConfirm("Send "+plural(total,"item","items")+" to "+(backend.email||"this account")+"? They may belong to "+(owner?prevEmail:"someone else")+" and replace what is on the server."))){
        paintSyncBanner();return toast("Push paused. Resolve this in the banner below first");}
      if(owner)forgetServerIds();
      setLocalOwner();
@@ -9972,7 +9961,7 @@ async function backendPushInner(auto){
       try{const v=JSON.parse(localStorage.getItem("sm-sync-hashes")||"{}");localStorage.setItem("sm-sync-hashes",JSON.stringify({...v,version:null}));}catch(x){}}
     if(auto)throw e;
     if(e.code==="sync_conflict"||e.code==="base_version_required")
-      e.message="The server has newer data than this browser, so it was not overwritten. Choose Get data from server first. It shows what changes here before anything is replaced. Then send again.";
+      e.message="The server has newer data, so nothing was sent. Choose Get data from server first, then send again.";
     /* Cycle 24 (633): aadha sync save ho gaya ho to sach wahi hai,
        poora fail nahi likha jata */
     if(syncDoneChunks.length){
@@ -10001,7 +9990,7 @@ async function backendPullInner(auto){
     /* Data of another account is never mixed with this one: it moves to a workspace of its own */
     if(foreign){
       const who=owner.split("|").slice(1).join("|")||"a previous user";
-      if(!(await askConfirm("This browser still has the data of "+who+" ("+plural(localDataTotal(),"item","items")+"). It moves to its own workspace, and the data of "+(backend.email||"this account")+" opens here. Nothing is deleted. The page reloads.",{okLabel:"Move it and continue"})))return;
+      if(!(await askConfirm("Open the data of "+(backend.email||"this account")+"? The data of "+who+" moves to its own workspace. Nothing is deleted.",{okLabel:"Move it and continue"})))return;
       window.OmniSync?.stop();
       const moved=window.OmniWorkspaces?.setAside?.(who,{url:owner.split("|")[0],email:who==="a previous user"?"":who})||{error:"This browser does not allow separate workspaces."};
       if(moved.error){window.OmniSync?.start();beStatus(moved.error+" Nothing was changed.");return toast(moved.error);}
@@ -10011,21 +10000,15 @@ async function backendPullInner(auto){
     const setBack=Number.isInteger(last.version)&&(+d.sync_version||0)<last.version;if(setBack)marks={};
     const base=setBack?{}:await window.OmniSync?.agreed(Object.keys(SYNC_ROWS)),live=!!auto;
     if(!auto&&!d.sync_version&&localDataTotal()&&[d.posts,d.outreach,d.stats,d.bio,d.library,d.inbox,d.accounts].every(v=>!_arr(v).length)){
-      beStatus("The server has no data for this account yet, so nothing was changed here. Choose Send data to server to copy the data of this browser to it.");
+      beStatus("The server has no data for this account yet. Choose Send data to server to copy yours.");
       return toast("Nothing on the server yet. Your data is unchanged");}
     const serverPosts=_arr(d.posts).filter(x=>x&&!x.workspace_id),mine=foreign?new Map():matchServerPosts(serverPosts);
     let newPersonal=sanitizePosts(serverPosts.map(x=>{const old=mine.get(x.id);return Object.assign({},x,keepLocalParts(x,old),{id:old?old.id:uid(),server_id:x.id});}));
     const newOutreach=sanitizeOutreach(_arr(d.outreach).map(o=>Object.assign({},o,{from:o.from_account||o.from||""})));
     const newStats=sanitizeStats(d.stats);
     const newBio=sanitizeBio(d.bio);
-    const counts="On the server: "+plural(newPersonal.length,"personal post","personal posts")+", "
-      +plural(newOutreach.length,"outreach brand","outreach brands")+", "
-      +plural(newStats.length,"analytics record","analytics records")+", "
-      +plural(newBio.length,"bio link","bio links")+".\n"
-      +"In this browser: "+plural(posts.filter(p=>!p.workspace_id).length,"personal post","personal posts")+", "
-      +plural(outreach.length,"outreach brand","outreach brands")+", "
-      +plural(stats.length,"analytics record","analytics records")+", "
-      +plural(bio.length,"bio link","bio links")+".";
+    const counts=[[newPersonal.length,"personal post","personal posts"],[newOutreach.length,"brand","brands"],[newStats.length,"analytics record","analytics records"],[newBio.length,"bio link","bio links"]]
+      .filter(x=>x[0]).map(x=>plural(...x)).join(", ");
     const newInbox=foreign?sanitizeInbox(d.inbox):keepInboxExtras(sanitizeInbox(d.inbox));
     let newNotes=notes,newConnected=connected,skippedNotes=0;const more=[];
     if(Array.isArray(d.accounts)){
@@ -10054,12 +10037,10 @@ async function backendPullInner(auto){
     const merged=Object.fromEntries(Object.entries(fresh).map(([k,rows])=>[k,mergeSynced(k,rows,marks,foreign,base,live)]));
     const list=pick=>Object.entries(merged).map(([k,m])=>[pick(m),SYNC_ROWS[k]]).filter(x=>x[0]).map(([n,w])=>plural(n,w.one,w.many)).join(", ");
     const kept=list(m=>m.kept),both=list(m=>m.both.length),lost=list(m=>m.lost);
-    if(!auto&&!(await askConfirm(counts+"\nServer data will replace the personal data in this browser."
-      +(teamPosts.length?" Team posts will be kept.":"")
-      +(kept?"\nStays, because it was added or changed here and is not on the server yet: "+kept+".":"")
-      +(both?"\nChanged here and on the server: "+both+". The server version is used"+(merged.posts?.both.length?", and your version of a post is kept as a draft":"")+".":"")
-      +(lost?"\nWarning: not on the server, so it will be removed here: "+lost+".":"")
-      +"\nContinue?")))return;
+    if(!auto&&!(await askConfirm("Get your data from the server? It replaces your personal data here."+(counts?"\nOn the server: "+counts+".":"")
+      +(kept?"\nStays, because it is only here: "+kept+".":"")
+      +(both?"\nServer version is used: "+both+"."+(merged.posts?.both.length?" Yours is kept as a draft.":""):"")
+      +(lost?"\nRemoved here, because the server does not have it: "+lost+".":""),{okLabel:"Get data"})))return;
     const undo=["sm-sync-rows","sm-sync-hashes","sm-local-owner"].map(k=>[k,localStorage.getItem(k)]),snapshot=snapshotAll();
     if(hasPosts){
       if(!foreign)merged.posts.own.forEach(p=>{p.server_id=null;});
@@ -10112,7 +10093,7 @@ async function backendPullInner(auto){
   const u=document.getElementById("be-url"),e=document.getElementById("be-email");
   if(u&&backend.url)u.value=backend.url;
   if(e&&backend.email)e.value=backend.email;
-  if(backend.token){beStatus("Backend login saved: "+(backend.email||"")+" ("+backend.url+"). The data in this browser may be out of date. Use Get data from server below to bring in the server copy.");
+  if(backend.token){beStatus("Logged in: "+(backend.email||"")+" ("+backend.url+").");
     paintSyncBanner();loadConnections();loadTeam();loadPublishQueue();}
   syncIdle();
   let healthBusy=false;
@@ -10158,11 +10139,11 @@ function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_
     +'<li><code>npm install</code>, then <code>npm run build</code></li>'
     +'<li>Copy <code>apps/api/.env.example</code> to <code>apps/api/.env</code> and set <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code> and <code>JWT_SECRET</code> in that file</li>'
     +'<li><code>npm start</code>. The dashboard opens at <code>http://localhost:4000</code>.</li>'
-    +'<li>Ask the OmniSocial server administrator to bind the companion installation to the selected workspace. Keep the service key on the server, never in the browser.</li>'
+    +'<li>Ask the person who runs your server to link the companion to this workspace.</li>'
     +'<li>In the companion dashboard, connect and verify your WhatsApp Business number through Meta Cloud API before using live messaging.</li></ol>'
     +'<div id="wa-manual-action"><a class="ghost" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a></div></details>'
     +'<details class="wa-guide"><summary>What the companion inbox can do</summary><div class="list">'
-    +card("Owner inbox","Once the workspace is set up, authorized teammates can read and reply above. Use the companion dashboard for orders and automation settings.")
+    +card("Owner inbox","Your team reads and replies above. Orders and automation are in the companion.")
     +card("Reply drafts","In draft mode, approve replies before they are sent.")
     +card("Shopping in chat","Customers can browse products and build a cart in WhatsApp. Orders need your confirmation.")
     +card("Payment review","Compare the payment screenshot against the order amount and time. Orders need approval.")
@@ -10440,9 +10421,8 @@ async function bulkDelete(){
   if(!personalIds.size)return toast("Team posts cannot be deleted in bulk. Delete them one by one through the approval flow");
   const hiddenCount=[...personalIds].filter(id=>!lastVisiblePostIds.has(id)).length;
   if(!(await askConfirm("Delete "+plural(personalIds.size,"post","posts")+"?"
-    +(hiddenCount?" "+hiddenCount+" of them are hidden by the current filter and will also be deleted.":"")
-    +(teamIds.size?" "+plural(teamIds.size,"team post","team posts")+" will not be deleted; they are on the server.":"")
-    +" Undo will be available briefly after deletion.")))return;
+    +(hiddenCount?" "+hiddenCount+" of them are hidden by your filter.":"")
+    +(teamIds.size?" "+plural(teamIds.size,"team post","team posts")+" will stay.":""))))return;
   const snap=JSON.parse(JSON.stringify(posts));
   const removedPosts=posts.filter(p=>personalIds.has(p.id));
   posts=posts.filter(p=>!personalIds.has(p.id));
@@ -11209,8 +11189,8 @@ function reloadAiChats(){window.OmniAssistant?.reload();}
 function sendChat(q){return window.OmniAssistant?.send(q);}
 /* Puts a draft into Write a post. A draft or an edit that is already open there is only replaced after a yes. */
 async function useInPost(d,msg){
-  if(editId){if(!(await askConfirm("You are editing a post. Stop editing it and start a new one with this text?",{okLabel:"Start new"})))return false;await cancelEdit();}
-  if(draftHasContent(collectComposerDraft())&&!(await askConfirm("Write a post already has a draft. Replace it with this one?",{okLabel:"Replace"}))){openSection("composer");return false;}
+  if(editId){if(!(await askConfirm("Start a new post with this text? The edit you have open is cancelled.",{okLabel:"Start new"})))return false;await cancelEdit();}
+  if(draftHasContent(collectComposerDraft())&&!(await askConfirm("Replace your draft? Write a post already has one.",{okLabel:"Replace"}))){openSection("composer");return false;}
   applyComposerDraft({text:d.text,platform:LIMITS[d.platform]?d.platform:document.getElementById("p-platform").value,type:d.type||"post"});
   if(window.__renderCross)window.__renderCross();
   openSection("composer");saveComposerDraft();
@@ -11446,7 +11426,7 @@ function renderCompetitors(){
   });
   const view=document.getElementById("comp-view");if(view?.open){const c=compById(view.dataset.id);if(c)compPaintView(c);else view.close();}
 }
-const compStartHTML=()=>`<div class="empty"><b>See who grows faster than you</b> Add three to five accounts you compete with. Once a week, write down their followers and save the posts that do well.<div class="emptyact">${compAct("openCompetitorAI","[]","Add several at once","ghost v-quiet")}</div></div>`;
+const compStartHTML=()=>`<div class="empty"><b>See who grows faster than you</b> Add three to five competitors. Once a week, note their followers and best posts.<div class="emptyact">${compAct("openCompetitorAI","[]","Add several at once","ghost v-quiet")}</div></div>`;
 function showCompTab(k,focus){compUi.adding=false;compUi.tab=["numbers","posts","gaps"].includes(k)?k:"numbers";renderCompetitors();if(focus)document.getElementById("comp-tab-"+compUi.tab)?.focus();}
 document.getElementById("comp-band")?.addEventListener("keydown",e=>{
   if(!e.target.closest("[role=tab]"))return;const list=["numbers","posts","gaps"],at=list.indexOf(compUi.tab),to={ArrowRight:(at+1)%3,ArrowLeft:(at+2)%3,Home:0,End:2}[e.key];
@@ -11569,7 +11549,7 @@ function compLogOwn(platform){openSection("analytics");focusStatForm(platform);}
 /* ---- Posts that work ---- */
 function compBoardHTML(){
   const ui=compUi,all=competitors.flatMap(c=>c.ideas.map(x=>({c,x}))).sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||"")||b.x.id-a.x.id);
-  if(!all.length)return `<div class="empty"><b>No posts saved yet</b> When a post does well for a competitor, save a screenshot and what it is about. Then make your own version.<div class="emptyact">${compAct("openCompForm",'["idea",0]',"Save the first post","ghost")}</div></div>`;
+  if(!all.length)return `<div class="empty"><b>No posts saved yet</b> Save a competitor post that does well, then make your own version.<div class="emptyact">${compAct("openCompForm",'["idea",0]',"Save the first post","ghost")}</div></div>`;
   const fmts=COMP_FORMATS.filter(f=>all.some(({x})=>x.format===f)),who=competitors.filter(c=>c.ideas.length),topics=[...new Map(all.flatMap(({x})=>x.topics).map(t=>[normSearch(t),t]))].sort((a,b)=>a[1].localeCompare(b[1]));
   const shown=all.filter(({c,x})=>(!ui.fmt||x.format===ui.fmt)&&(!ui.who||c.id===ui.who)&&compHasTopic(x.topics,ui.ptopic)),ids=competitors.every(compIsSample)?new Set():compSampleIds();
   const chip=(v,l)=>`<button type="button" class="chipbtn" aria-pressed="${ui.fmt===v}" data-act="setCompUi" data-ev="click" data-args='["fmt","${v}"]' data-fkey="comp-fmt-${v}">${l}</button>`;
@@ -11607,7 +11587,7 @@ function compGapsHTML(){
   const mix=COMP_FORMATS.map(f=>[f,share(theirs,f),share(ours,f)]).filter(x=>x[1]||x[2]).sort((a,b)=>b[1]-a[1]),maxMix=Math.max(1,...mix.flatMap(x=>[x[1],x[2]])),lead=mix.slice().sort((a,b)=>(b[1]-b[2])-(a[1]-a[2]))[0];
   const pace=compPlatforms().map(([side])=>{const top=competitors.filter(c=>compSide(c.platform)===side&&compWeekly(c)!==null).sort((a,b)=>compWeekly(b)-compWeekly(a))[0];return top&&{side,top,n:compWeekly(top),mine:compOwnWeek(side)};}).filter(Boolean),maxPace=Math.max(1,...pace.flatMap(p=>[p.n,p.mine]));
   return `<div class="v-split rv-split rv-gaps"><section><div class="rv-say"><p>${!gaps.length?"Which subjects do they post about?":open.length?`They cover ${plural(open.length,"topic","topics")} you did not post about in the last 90 days.`:"You covered all of their topics in the last 90 days."}</p></div>
-      ${gaps.length?`<ul class="v-rows rv-topic-list">${shown.map(row).join("")}</ul>${gaps.length>8?compAct("setCompUi",`["more",${!compUi.more}]`,compUi.more?"Show fewer":"Show all "+gaps.length,"ghost v-quiet",' data-fkey="comp-more"'):""}`:`<div class="empty"><b>No topics yet</b> Add a few words to a competitor or a saved post, such as pricing or behind the scenes. Here you then see what you have not written about.<div class="emptyact">${compAct("openCompForm",`["edit",${numId((compById(compUi.sel)||competitors[0]).id)}]`,"Add topics")}</div></div>`}</section>
+      ${gaps.length?`<ul class="v-rows rv-topic-list">${shown.map(row).join("")}</ul>${gaps.length>8?compAct("setCompUi",`["more",${!compUi.more}]`,compUi.more?"Show fewer":"Show all "+gaps.length,"ghost v-quiet",' data-fkey="comp-more"'):""}`:`<div class="empty"><b>No topics yet</b> Add words such as pricing to a competitor. Here you see what you have not covered.<div class="emptyact">${compAct("openCompForm",`["edit",${numId((compById(compUi.sel)||competitors[0]).id)}]`,"Add topics")}</div></div>`}</section>
     <div class="v-side v-sheet rv-mix"><section><h3>Formats</h3>${theirs.length>=3?`<p class="v-meta">${!ours.length?"You have no dated posts from the last 90 days to compare with.":lead&&lead[1]-lead[2]>=10?`They make more ${COMP_MANY[lead[0]]} than you do.`:"Your mix is close to theirs."}</p><ul class="rv-pairs">${mix.map(([f,a,b])=>pair(f,a,b,maxMix,v=>v+"%",compFmtIcon(f))).join("")}</ul><p class="rv-note">Theirs: ${plural(theirs.length,"saved post","saved posts")}. Yours: ${plural(ours.length,"post","posts")} of the last 90 days.</p>`
       :`<p class="v-meta">Save three or more of their posts to compare formats. You have ${theirs.length}.</p>`}</section>
     <section><h3>Posts a week</h3>${pace.length?`<ul class="rv-pairs">${pace.map(p=>pair(p.side,p.n,p.mine,maxPace,compWeek,platIcon(p.top.platform),p.top.name)).join("")}</ul><p class="rv-note">Theirs is what you logged. Yours is the average of the last four weeks, counted from posts marked Posted.</p>`
@@ -11623,7 +11603,7 @@ function compAddHint(text,bad){const el=document.getElementById("comp-add-hint")
 function compReadLink(){
   const el=document.getElementById("comp-handle"),v=el.value.trim(),x=compFromLink(v),sel=document.getElementById("comp-platform"),name=document.getElementById("comp-name");
   if(x){sel.value=x.platform;paintPlatSelect("comp-platform","comp-platform-ico");if(x.handle&&!x.post&&(!name.value.trim()||name.dataset.auto===name.value)){name.value=compNameOf(x.handle);name.dataset.auto=name.value;}}
-  compAddHint(!v?"":x?.post?"This is the link of one post. Paste the link of the profile, or save the post under Posts that work.":x?`Found: ${esc(x.platform)}${x.handle?", "+esc(x.handle):". Write their name too."}`:/^https?:|\.[a-z]{2,}\//i.test(v)?"This address is not one we recognise. Choose the platform and write the name.":"",x?.post);
+  compAddHint(!v?"":x?.post?"This is a post. Paste the profile link, or save it under Posts that work.":x?`Found: ${esc(x.platform)}${x.handle?", "+esc(x.handle):". Write their name too."}`:/^https?:|\.[a-z]{2,}\//i.test(v)?"This address is not one we recognise. Choose the platform and write the name.":"",x?.post);
 }
 (function compAddWire(){
   const box=document.getElementById("comp-add"),h=document.getElementById("comp-handle");if(!box||!h)return;
@@ -12129,7 +12109,7 @@ async function applyTryIt(){
   if(!text.trim()&&!media&&!cleanComment)return; /* Cycle 31 (791) */
   const cur=document.getElementById("p-text").value;
   if(cur.trim()&&cur.trim()!==text.trim()
-    &&!(await askConfirm("There is already a draft in the composer. Applying the caption from the website will replace it. Apply it?"))){
+    &&!(await askConfirm("Replace your draft? The caption from the website takes its place."))){
     openSection("composer");return;}
   if(plat)document.getElementById("p-platform").value=plat;
   renderAccountSelect();renderPlatformChips();
@@ -12281,7 +12261,7 @@ async function applyTryIt(){
   window.__removeAccount=async i=>{
     const p=PLATFORMS[i];if(!p)return;
       const plat=basePlatform(p.name),conn=backend.token?connFor(plat,p.user):null,may=!!conn&&accMayConnect();
-      if(conn&&!(await askConfirm(may?"Remove "+p.user+"? It is connected, so its saved login is deleted from your server too, and scheduled posts for it no longer go out on their own. To use it again, connect it again.":p.user+" stays connected on the server, because only an owner or admin can disconnect it. Take it off your list here?",{okLabel:"Remove"})))return;
+      if(conn&&!(await askConfirm(may?"Remove "+p.user+"? Its login is deleted, and its planned posts no longer go out by themselves.":"Remove "+p.user+" from your list? It stays connected. Only an owner or admin can disconnect it.",{okLabel:"Remove"})))return;
       closeAccPop();
       if(may){
         try{await beFetch("/api/connections/"+conn.id,{method:"DELETE"});}
@@ -12339,7 +12319,7 @@ async function applyTryIt(){
     if(e.target.id==="nav-inbox"){goInbox();return;}
     if(e.target.id==="reset-data-btn"){
       const many=!!window.OmniWorkspaces?.several(),wsName=many?window.OmniWorkspaces.current().name:"";
-      const typed=await askPrompt((many?"This removes everything in the workspace \""+wsName+"\": posts, messages, contacts, analytics, files and settings. Your other workspaces stay as they are.":"This removes everything OmniSocial saved in this browser: posts, messages, contacts, analytics, files and settings.")+" It cannot be undone, so export a backup first. Type DELETE to go on.");
+      const typed=await askPrompt((many?"Delete everything in the workspace \""+wsName+"\"?":"Delete everything OmniSocial saved in this browser?")+" This cannot be undone, so save a backup first. Type DELETE to go on.");
       if(typed===null)return;
       if(typed.trim().toUpperCase()!=="DELETE")return toast("Nothing was cleared. Type DELETE to confirm.");
       window.OmniSync?.stop();
@@ -12355,7 +12335,7 @@ async function applyTryIt(){
       try{
         if(e.target.id==="delete-account-btn"){
           const pass=await askPrompt("Enter your password to delete your account","","password"); /* Cycle 16 (432) */if(pass===null)return;
-          if(!(await askConfirm("Your backend account and server data will be permanently deleted. Are you sure?")))return;
+          if(!(await askConfirm("Delete your account and all its data on the server? This cannot be undone.")))return;
           await beFetch("/api/auth/me",{method:"DELETE",body:JSON.stringify({password:pass})});
           backendLogout();toast("Account deleted");return;
         }
@@ -12366,11 +12346,11 @@ async function applyTryIt(){
           await beFetch("/api/workspaces/"+workspaceId,{method:"PUT",body:JSON.stringify({name:name.trim()})});
           toast("Name updated");
         }else if(e.target.id==="ws-leave-btn"){
-          if(!(await askConfirm("Leave this team? You will not be able to return without a new invite.")))return;
+          if(!(await askConfirm("Leave this team? You need a new invite to come back.")))return;
           await beFetch("/api/workspaces/"+workspaceId+"/leave",{method:"POST",body:"{}"});
           toast("You left the team");
         }else{
-          if(!(await askConfirm("The online team will be deleted, its members will lose access, and the accounts connected to it will be disconnected. Posts will become personal, ready posts will become drafts, and share links will stop working. Are you sure?")))return; /* Cycle 15 (400/423) */
+          if(!(await askConfirm("Delete this online team? Everyone loses access, its accounts are disconnected and ready posts become drafts.")))return; /* Cycle 15 (400/423) */
           await beFetch("/api/workspaces/"+workspaceId,{method:"DELETE"});
           toast("Online team deleted");
         }

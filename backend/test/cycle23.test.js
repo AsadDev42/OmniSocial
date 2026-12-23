@@ -296,7 +296,7 @@ test('Cycle23 tool fixes: 621-624 sync, team page, CSV, queue slot', () => {
     assert.ok(app.includes(`Cycle 23 (${n})`), 'app.js Cycle 23 (' + n + ')');
   }
   assert.ok(app.includes('offset="+offset'), 'team posts pages se ati hain');
-  assert.ok(app.includes('Every queue time of the next two weeks already has a post'),
+  assert.ok(app.includes('All queue times of the next two weeks are taken'),
     'bhara queue waqt chup chaap nahi lagta');
 });
 

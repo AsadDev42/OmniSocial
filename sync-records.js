@@ -658,7 +658,7 @@
     }
     const stay = refused(), list = (title, items) => { if (!items.length) return; out.push(el("h4", "", title)); const ul = el("ul", "sync-list"); items.forEach(i => ul.append(i)); out.push(ul); };
     const row = (title, words, ...acts) => { const li = el("li"), d = el("div"); d.append(el("b", "", cap(title)), el("p", "", words)); li.append(d); const a = el("div", "sync-acts"); a.append(...acts); if (acts.length) li.append(a); return li; };
-    if (waitingPosts) out.push(el("p", "hintline", many(waitingPosts, "post") + " marked Ready " + (waitingPosts === 1 ? "is" : "are") + " past the planned time. The server keeps " + (waitingPosts === 1 ? "it" : "them") + " as a draft, so nothing goes out late. Choose a new time to plan " + (waitingPosts === 1 ? "it" : "them") + " again."));
+    if (waitingPosts) out.push(el("p", "hintline", many(waitingPosts, "post") + " marked Ready " + (waitingPosts === 1 ? "is" : "are") + " too late. The server keeps " + (waitingPosts === 1 ? "it" : "them") + " as a draft. Choose a new time to plan " + (waitingPosts === 1 ? "it" : "them") + " again."));
     list("Changed on two devices", keptList.filter(x => x.type === "clash").map(x => row(x.title, (x.here ? "The newer version is used. Yours from this browser said, in " : (x.by || "The other device") + " wrote, in ") + x.fields.map(f => fieldName(f.path) + ": “" + String(f.value).replace(/\s+/g, " ").slice(0, 200) + "”").join(" "),
       ...(x.list === "notes" ? [] : [button("Use this version", "ghost small", () => useOther(x))]), button("Dismiss", "plain small", () => unkeep(x)))));
     list("Removed on another device", keptList.filter(x => x.type === "removed").map(x => row(x.title, "Removed " + day(x.at) + (x.by ? " by " + x.by : "") + ".", ...(x.item ? [button("Bring back", "ghost small", () => bringBack(x))] : []), button("Dismiss", "plain small", () => unkeep(x)))));
@@ -703,7 +703,7 @@
   async function changeTeam(id) {
     const to = (workspaces || []).find(w => w.id === id); if (!to || id === state.ws) return;
     const has = localTeamItems();
-    if (has && !(await askConfirm("Open the data of “" + to.name + "” in this workspace? Contacts, sites, campaigns and chats of “" + state.name + "” leave this browser. They stay on the server, and come back when you choose “" + state.name + "” again.", { okLabel: "Change team" }))) return;
+    if (has && !(await askConfirm("Open the data of “" + to.name + "” here? The data of “" + state.name + "” leaves this browser and stays on the server.", { okLabel: "Change team" }))) return;
     await run(); loadState();
     if (lastError || changes().length || refused().some(r => !BY_KIND.get(r.kind).own) || (has && role === "viewer" && unsaved()) || state.private)
       return toast("Not changed. Some items of “" + state.name + "” are not on the server yet. See the list under Sync.");

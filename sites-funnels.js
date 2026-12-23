@@ -2103,7 +2103,7 @@
       const now = await askServer(id, true);
       if (now?.error) throw new Error(now.error);
       if (now?.site?.online && now.site.version !== proj.host?.version
-        && !(await askConfirm(`These pages were last published from another browser, on ${shortDate(now.site.updated_at)}. Replace them with the ones here?`, { okLabel: "Replace them", safeDefault: true }))) return;
+        && !(await askConfirm(`Replace the published pages? They came from another browser on ${shortDate(now.site.updated_at)}.`, { okLabel: "Replace them", safeDefault: true }))) return;
       // The first call only reserves the address, so the pages already know it when they are made.
       const kept = now?.site || await hostPut(id, { name: proj.name || "Page", version: null, online: false, forms: [] });
       hostSave(id, p => {
@@ -2272,19 +2272,19 @@
       "After about a minute the address stands at the top of that page. Save it below."]],
     cpanel: ["Your web host", "Hosting you already pay for, with cPanel", [
       "Press Download ZIP. Leave it packed.",
-      "Log in to cPanel and open File Manager, then the folder public_html. For a page beside your main site, make a new folder in it, such as offer.",
+      "In cPanel open File Manager, then public_html. For a page beside your main site, make a new folder there.",
       "Press Upload and choose the ZIP. Then select it in the list and press Extract.",
       "Check that index.html sits directly in that folder, then save the address below. A folder called offer gives yourdomain.com/offer."]],
     other: ["Another host", "FTP or a developer", [
       "Press Download ZIP, then unpack it.",
-      "Upload everything inside the folder, with the images folder, to the web folder of your site. It is often called public_html, www or htdocs.",
+      "Upload everything, with the images folder, to your web folder. It is often called public_html, www or htdocs.",
       "Do not replace an index.html you still need. Put the page in a new folder instead.",
       "Open the address in a private window to check it, then save it below."]],
     embed: ["Inside a website you have", "WordPress, Wix, Squarespace or Shopify", [
       "Put the page online first, in one of the ways above, and save its address.",
       "Copy the code below.",
-      "Open the page of your website in its editor and add a block for your own code. WordPress calls it Custom HTML, Wix calls it Embed HTML, Squarespace calls it Code, Shopify calls it Custom Liquid.",
-      "Paste the code, save, and look at the page on a phone. If the frame scrolls on its own, raise the number after height."]]
+      "Add a code block to your page. WordPress: Custom HTML. Wix: Embed HTML. Squarespace: Code. Shopify: Custom Liquid.",
+      "Paste the code and save. If the frame scrolls on its own, raise the number after height."]]
   };
   const wayOf = proj => Object.hasOwn(HOSTS, proj.publish?.way) ? proj.publish.way : proj.host || server() ? "server" : "netlify";
 
@@ -2301,7 +2301,7 @@
     return { host, base, rows };
   }
   function domainHtml(proj, way) {
-    if (["server", "embed"].includes(way)) return `<p class="hintline">${way === "embed" ? "The page keeps the address of your website." : "Pages on your own server keep the server’s address. For a domain of their own, choose Netlify, GitHub Pages or your web host."}</p>`;
+    if (["server", "embed"].includes(way)) return `<p class="hintline">${way === "embed" ? "The page keeps the address of your website." : "These pages keep the server’s address. For your own domain choose Netlify, GitHub Pages or your web host."}</p>`;
     const own = proj.publish?.own || "", dns = own && dnsRows(way, own, proj);
     const first = { netlify: "In Netlify open Domain management, press “Add a domain” and type it.", github: "In your repository open Settings, then Pages. Type the domain under “Custom domain” and press Save.", cpanel: "In cPanel open Domains and add it to the folder your page is in.", other: "Ask your host to add the domain to the folder your page is in." }[way];
     return `<div class="site-f"><label class="flabel" for="site-own-domain">Your domain</label><input id="site-own-domain" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="offers.yourdomain.com" value="${escH(own)}"></div>
@@ -2324,7 +2324,7 @@
       ? `<p>Your OmniSocial server keeps the pages, receives the forms and counts visits. Sign in to it first.</p><div class="row"><button type="button" class="ghost" data-live="login">Sign in to your server</button></div>
         <p class="hintline">No server yet? The other ways below work without one.</p>`
       : `<p>Pages, pictures and forms go to ${escH(hostLabel(at.url) || at.url)}. Leads come back into Contacts here.</p>
-        ${isLocal(at.url) ? '<p class="hintline site-warn">This server runs on your own computer or home network, so other people can’t open the pages. For real visitors, put the server on a host with a public address.</p>' : ""}
+        ${isLocal(at.url) ? '<p class="hintline site-warn">This server runs on your own computer or network, so other people can’t open the pages.</p>' : ""}
         ${Object.keys(goodTrack(proj)).length ? '<p class="hintline">Your tracking numbers are left out here. The server counts visits by itself.</p>' : ""}
         ${proj.pages.some(pg => pg.mode === "code") ? '<p class="hintline">Pages with your own code run closed off from the rest of the server.</p>' : ""}`;
     return `<ol class="site-ways-steps">${HOSTS[way][2].map((x, n) => `<li><label class="site-check-line"><input type="checkbox" data-way-step="${way}:${n}"${ticked.has(n) ? " checked" : ""}><span>${x}</span></label></li>`).join("")}</ol>${way === "embed" ? embedHtml(proj) : ""}`;
@@ -2832,11 +2832,11 @@
   }
 
   const DEST = {
-    omni: ["Contacts in this app", "", "", "Your own OmniSocial server takes each entry, and this app adds the person to Contacts with the page they came from."],
-    formspree: ["Your email, through Formspree", "Formspree form address", "https://formspree.io/f/your-id", 'Make a free form at <a href="https://formspree.io" target="_blank" rel="noopener">formspree.io</a> and copy its address here. Entries go to your email and stay in a list you can export.'],
-    formsubmit: ["Your email, through FormSubmit", "Your email address", "you@yourdomain.com", "No account needed. FormSubmit sends one email first: press the activation link in it, then entries arrive. Your address can be read in the page code."],
+    omni: ["Contacts in this app", "", "", "Your OmniSocial server takes each entry and this app adds the person to Contacts."],
+    formspree: ["Your email, through Formspree", "Formspree form address", "https://formspree.io/f/your-id", 'Make a free form at <a href="https://formspree.io" target="_blank" rel="noopener">formspree.io</a> and copy its address here. Entries go to your email.'],
+    formsubmit: ["Your email, through FormSubmit", "Your email address", "you@yourdomain.com", "No account needed. Press the link in the first email. Your address can be read in the page code."],
     whatsapp: ["Your WhatsApp", "WhatsApp number with country code", "+92 300 1234567", "The answers open as a WhatsApp message to you. The visitor presses send."],
-    netlify: ["Netlify Forms", "", "", "Only if you put the page on Netlify. There, open Forms, turn on form detection, then upload the page once more. Entries show up under Forms."],
+    netlify: ["Netlify Forms", "", "", "Only for pages on Netlify. Turn on form detection there, then upload the page once more."],
     email: ["The visitor’s email app", "Your email address", "you@yourdomain.com", "Opens a ready email to you. The visitor still has to send it, so some people drop off."],
     other: ["Another form service or webhook", "Form address", "https://", "Paste the address your service gives you for the form. Visitors see that service’s own page after sending."]
   };
@@ -3057,7 +3057,7 @@
         <p class="hintline">${split ? "Each visitor keeps the version they saw first. It starts when you publish or download again." : `Visitors see version ${activeVar} only.`}</p>` : ""}
       ${split && now ? `<table class="v-table site-ab-table"><thead><tr><th scope="col">Version</th><th scope="col" class="v-num">Visits</th><th scope="col" class="v-num">Leads</th><th scope="col" class="v-num">Of 100 visitors</th></tr></thead>
           <tbody>${now.rows.map(([key, visits, leads]) => `<tr><th scope="row">${key}</th><td class="v-num" data-alive="count" data-alive-key="ab-visits-${key}">${visits}</td><td class="v-num" data-alive="count" data-alive-key="ab-leads-${key}">${leads}</td><td class="v-num">${visits ? (leads / visits * 100).toFixed(1) : "none"}</td></tr>`).join("")}</tbody></table>
-        <p role="status">${escH(now.say)}</p>` : split ? '<p class="hintline">Visits and leads of each version show here when the pages are on your OmniSocial server. On another host, look at the leads: each one says which version it came from.</p>' : ""}
+        <p role="status">${escH(now.say)}</p>` : split ? '<p class="hintline">Results show here for pages on your OmniSocial server. On another host, each lead says its version.</p>' : ""}
       ${abCompare && hasB ? `<div class="mod-grid-2" id="site-ab-compare">${card("A", pg.blocks)}${card("B", pg.ab.variantB)}</div>`
         : hasB ? fieldRow("se-ab-note-active", `Your notes on version ${activeVar}`, `data-ab-note="${activeVar}"`, pg.ab?.notes?.[activeVar], { place: "What worked, and where you shared it" }) : ""}</fieldset>`;
   }
@@ -3229,7 +3229,7 @@
       const why = String(reply?.message || reply?.error || reply?.errors?.[0]?.message || "").slice(0, 160);
       words = ok ? "" : /activat/i.test(why) ? "FormSubmit sent you an activation email. Press the link in it, then test again."
         : `The service did not take it (${answer.status})${why ? ": " + why : "."}`;
-    } catch { words = to.service === "other" ? "This service does not answer this app, so the result is unknown. Send one entry from the live page to check." : "No answer. Check the address and your connection."; }
+    } catch { words = to.service === "other" ? "This service does not answer the app. Send one entry from the live page to check." : "No answer. Check the address and your connection."; }
     if (ok) { load(); change(() => { const hit = everyBlock(blockId); if (!hit) return false; hit.block.tested = { to: address, at: new Date().toISOString() }; }); render(); }
     const now = $("site-form-test-" + idx);
     if (!now) return;
@@ -3606,7 +3606,7 @@
       if (!proj) return;
       const id = proj.id, openedOn = siteSnapshot;
       const ok = typeof askConfirm === "function"
-        ? await askConfirm(`Delete "${proj.name || "this project"}" and its saved versions?${proj.host?.online ? " Its pages stay online on your server. Take them offline first if they should go too." : ""} You can undo this right after.`, { safeDefault: true, okLabel: "Delete project" })
+        ? await askConfirm(`Delete "${proj.name || "this project"}" and its saved versions?${proj.host?.online ? " Its pages stay online." : ""}`, { safeDefault: true, okLabel: "Delete project" })
         : true;
       if (!ok || currentProject()?.id !== id) return;
       if (openedOn !== siteSnapshot) return toast("This project changed while you were deciding. Check it before deleting.");
@@ -3826,7 +3826,7 @@
       if (!act || !proj) return;
       if (act === "login") return askLogin();
       if (act === "check") return checkAddress();
-      if (act === "remove" && !(await askConfirm(`Remove the pages of “${proj.name}” from your server? Links to them stop working. Leads that are not in Contacts yet are deleted there too.`, { okLabel: "Remove", safeDefault: true }))) return;
+      if (act === "remove" && !(await askConfirm(`Remove the pages of “${proj.name}” from your server? Their links stop working. Leads not yet in Contacts are deleted.`, { okLabel: "Remove", safeDefault: true }))) return;
       if (act === "remove") await syncLeads(true);
       if (await setOnline(proj.id, act === "remove")) toast(act === "remove" ? "Removed from your server" : "Offline. Your pages and their address are kept, so you can publish again.");
       render();

@@ -74,7 +74,7 @@
     const t = String(text || ""), out = [];
     if (/\b(gifts?|discounts?|coupons?|vouchers?|rewards?|prizes?|cash ?back|giveaway|lucky draw|tohfa|riayat|muft|inaam)\b|\bfree (?!to\b)[a-z]+|\d\s?%|تحفہ|تحفے|رعایت|ڈسکاؤنٹ|مفت|انعام|کوپن/i.test(t)) out.push({ stop: true, text: "Take out the gift, discount or prize. Google does not allow anything in return for a review." });
     if (/\b(five|5)[\s-]*stars?\b|\b(good|great|positive|nice|excellent|best|achi|acha|achha)\s+(reviews?|ratings?|feedback|words|rai)\b|پانچ ستار|۵ ستار|5 ستار|اچھی رائے|اچھا ریویو/i.test(t)) out.push({ stop: true, text: "Ask for honest words, not for a good review." });
-    if (/\bif you(?:'re| are| were|r)? (?:happy|satisfied|pleased)|\bif you (?:really )?(?:liked|loved|enjoyed|like|love)\b|\bagar aap (?:khush|mutmain)|اگر آپ (?:خوش|مطمئن)/i.test(t)) out.push({ stop: true, text: "Ask everyone in the same way. Words such as “if you were happy” pick only some people, and Google does not allow that." });
+    if (/\bif you(?:'re| are| were|r)? (?:happy|satisfied|pleased)|\bif you (?:really )?(?:liked|loved|enjoyed|like|love)\b|\bagar aap (?:khush|mutmain)|اگر آپ (?:خوش|مطمئن)/i.test(t)) out.push({ stop: true, text: "Ask everyone in the same way. Google does not allow words such as “if you were happy”." });
     if (t.trim() && !t.includes("{link}")) out.push({ stop: false, text: "Put {link} where the address of your review page should be." });
     return out;
   }
@@ -214,7 +214,7 @@
 
   function paintKept(d) {
     const rows = d.items, shown = rows.slice(0, 30 + showAll), may = rows.filter(x => x.allowed).length, rated = rows.filter(x => x.stars);
-    if (!rows.length) return empty("No reviews saved yet.", "Paste one you got on Google, on WhatsApp or in person. Then use it in a post or on a page.");
+    if (!rows.length) return empty("No reviews saved yet.", "Paste one you got, then use it in a post or on a page.");
     return `<p class="rw-line">${plural(rows.length, "review", "reviews")}, ${may} with permission${rated.length ? ". Average " + (rated.reduce((a, x) => a + x.stars, 0) / rated.length).toFixed(1) + " of 5" : ""}</p>
       <div class="v-rows rw-rows">${shown.map(x => `<article class="v-row rw-item" data-id="${esc(x.id)}" aria-label="Review${x.name ? " by " + esc(x.name) : ""}"><div class="v-row-main">
         <div class="rw-top"><span class="v-title" dir="auto">${esc(x.name || "No name")}</span>${x.stars ? starsHtml(x.stars) : ""}<span class="v-status ${x.allowed ? "posted" : "draft"}">${x.allowed ? "May be shown" : "No permission yet"}</span></div>
@@ -256,7 +256,7 @@
     return `${d.places.length ? `<div class="v-rows rw-rows">${d.places.map(x => `<div class="v-row" data-id="${esc(x.id)}"><div class="v-row-main"><span class="v-title" dir="auto">${esc(placeName(x))}</span><span class="v-meta">${esc(x.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 90))}</span></div>
         <div class="acts"><a class="ghost small" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Open</a><button type="button" class="ghost small" data-rw="copy-link">Copy link</button><button type="button" class="ghost small" data-rw="edit-place" aria-label="Edit ${esc(placeName(x))}">Edit</button></div></div>`).join("")}</div>`
       : empty("Where can people review you?", "Add your Google, Facebook or Trustpilot address. Your messages and the QR card use it.", '<button type="button" class="btn" data-rw="add-place">Add a place</button>')}
-      <div class="rw-notes"><p>You can also ask on a page of your own. <button type="button" class="ghost small" data-rw="own-page">Make a “Tell us how it went” page</button></p><p class="hintline">OmniSocial cannot read or answer your Google reviews by itself yet. That needs access from Google. Until then, paste the ones you want to keep under Saved.</p></div>
+      <div class="rw-notes"><p>You can also ask on a page of your own. <button type="button" class="ghost small" data-rw="own-page">Make a “Tell us how it went” page</button></p><p class="hintline">OmniSocial cannot read Google reviews by itself yet. Paste the ones you want to keep under Saved.</p></div>
       ${p ? `<section class="v-sheet v-pad rw-card" aria-labelledby="rw-card-t"><div class="rw-card-pic"><canvas id="rw-card" role="img" aria-label="QR card with the text ${esc(d.card.title || "How did it go?")}"></canvas></div>
         <div class="rw-card-set"><h2 class="rw-h" id="rw-card-t">QR card to print</h2><p class="sub">Put it on the counter or in the box. People scan it with the camera of their phone.</p>
         <div><label class="flabel" for="rw-card-title">Title</label><input type="text" id="rw-card-title" maxlength="80" dir="auto" value="${esc(d.card.title)}" placeholder="How did it go?"></div>
@@ -333,7 +333,7 @@
     });
     d.querySelector("[data-rw-drop]")?.addEventListener("click", async () => {
       const at = read().items.findIndex(x => x.id === id), on = takeOff(siteList(), old.text);
-      if (on && !(await askConfirm("This review is on " + plural(on, "page", "pages") + " in Sites. Remove it there too?", { okLabel: "Remove" }))) return;
+      if (on && !(await askConfirm("Remove this review from your pages too? It is on " + plural(on, "page", "pages") + " in Sites.", { okLabel: "Remove" }))) return;
       if (on && !removeFromPages(old.text)) return; if (!save(x => { x.items.splice(at, 1); })) return;
       d.close(); paint(); toast("Review removed", () => { if (save(x => { x.items.splice(at, 0, { ...old, used: on ? {} : old.used }); })) paint(); });
     });

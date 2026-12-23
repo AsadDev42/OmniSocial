@@ -604,7 +604,7 @@
       if (typeof error?.code === "string" && Object.hasOwn(blocked, error.code)) draft.copy = blocked[error.code];
       else {
         draft.held = true;
-        draft.copy = "Send not confirmed. Check this chat in Messenger. This draft won’t be sent again here, and you can still copy the text.";
+        draft.copy = "Send not confirmed. Check this chat in Messenger. You can still copy the text.";
       }
     } finally {
       draft.pending = false;

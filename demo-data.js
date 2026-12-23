@@ -450,7 +450,7 @@
   seed("sm-ai-chats", [
     chat(3, "Caption for a wedding reel", 1, "Write an Instagram caption for a wedding reel", { text: "Here is a draft. Change it into your own words.",
       cap: draft("wedding", "Instagram", "The photos show how it looked. The film shows how it felt.\n\nWe kept the small moments in: the nervous laugh, the long hug, the song everyone knew.\n\nSave this for your own wedding list.\n\n#wedding #weddingfilm #weddingreel #bridal #weddingday") }),
-    chat(2, "Make a backup", 3, "How do I make a backup?", { text: "Open Settings, Data backup, and press Export. You get one file with everything in this browser. Do it weekly, because the data lives only here until you log in.",
+    chat(2, "Make a backup", 3, "How do I make a backup?", { text: "Open Settings, Backup, and press Export. You get one file with everything in this browser. Do it weekly.",
       links: [{ l: "Export now", go: { to: "act", id: "backup" } }], asks: ["How do I bring back a backup?"] }),
     chat(1, "Behind the scenes on LinkedIn", 9, "Write a LinkedIn post about our editing process", { text: "Here is a draft. Change it into your own words.",
       cap: draft("our editing process", "LinkedIn Profile", "This is the part you usually do not see.\n\nWe plan for one hour so the work itself goes smoothly.\n\nAsk us anything about how it is made.\n\n#behindthescenes #bts #process") })
@@ -701,8 +701,7 @@
   function load() { D.restore(); location.search = "?demo=1"; }
   function remove() {
     var s = D.summary();
-    var msg = "This workspace shows sample data so you can look around: " + (s.text || "nothing is left of it") + ". Remove it? Anything you added yourself stays"
-      + (s.edited ? ", and so " + (s.edited === 1 ? "does the 1 sample you rewrote." : "do the " + s.edited + " samples you rewrote.") : ".");
+    var msg = "Remove the sample data? What you added" + (s.edited ? " or rewrote" : "") + " stays.";
     askConfirm(msg, { okLabel: "Remove sample data" }).then(function (yes) {
       if (!yes) return;
       D.clear();
@@ -719,9 +718,9 @@
     var h = document.createElement("h3"); h.textContent = "Sample data";
     var p = document.createElement("p"); p.className = "hintline";
     p.textContent = on
-      ? "This workspace shows sample data so no page opens empty: " + D.summary().text + ". Remove it when you are ready to use your own. Anything you added yourself stays."
+      ? "This workspace shows sample data so no page opens empty: " + D.summary().text + ". What you added yourself stays."
       : signedIn() ? "Sample data is off while you are connected to a server, so it never mixes with your team's work."
-      : "Sample data is off. Load it to see every page filled in. It is added next to your own work and can be removed again.";
+      : "Sample data is off. Load it to see every page filled in. You can remove it again.";
     card.appendChild(h); card.appendChild(p);
     if (on || !signedIn()) {
       var b = document.createElement("button"); b.type = "button"; b.className = on ? "ghost" : "btn"; b.id = "starter-data-btn";

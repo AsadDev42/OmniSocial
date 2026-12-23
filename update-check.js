@@ -28,8 +28,8 @@
       '<div class="omni-update-card">' +
       '<span class="omni-update-badge">Update available</span>' +
       '<h1 id="omni-update-title">A new version of OmniSocial is ready.</h1>' +
-      "<p>Your app is on an old version, so it is paused here. " +
-      "Update now to keep working. Your data on this device stays as it is.</p>" +
+      "<p>This is an old version, so it is paused. " +
+      "Update now. Your data on this device stays.</p>" +
       '<p class="omni-update-versions">This app: v' + APP_VERSION +
       " &nbsp;&rarr;&nbsp; Latest: " +
       (/^\d+$/.test(serverVersion) ? "v" + serverVersion : "new version") +

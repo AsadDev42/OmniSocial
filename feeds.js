@@ -24,7 +24,7 @@
 
   function open() {
     if (!backend.token || !backend.url) {
-      const d = libWindow("From a website feed", `<p class="lnk-say">Your server looks at a website's news feed and writes a draft for each new article. You check every draft yourself, nothing is posted.</p><p class="lnk-say">${backend.url ? "Log in to your server to use it." : "It needs a server, because this app can only look while it is open. No server address is set."}</p>`, { ok: "Open server login", save: () => { d.close(); openSettings(true); }, focus: '[type="submit"]' });
+      const d = libWindow("From a website feed", `<p class="lnk-say">Your server writes a draft for each new article of a website. Nothing is posted by itself.</p><p class="lnk-say">${backend.url ? "Log in to your server to use it." : "It needs a server, because this app can only look while it is open. No server address is set."}</p>`, { ok: "Open server login", save: () => { d.close(); openSettings(true); }, focus: '[type="submit"]' });
       return;
     }
     show('<p class="hintline" role="status">Loading the feeds…</p>'); load();
@@ -72,7 +72,7 @@
       return;
     }
     if (act === "delete") {
-      if (!(await askConfirm("Delete the feed " + f.name + "? The drafts it made stay in your queue. This cannot be undone.", { okLabel: "Delete feed" }))) return;
+      if (!(await askConfirm("Delete the feed " + f.name + "? This cannot be undone. Its drafts stay in your queue.", { okLabel: "Delete feed" }))) return;
       try { await call("/" + f.id, "DELETE"); feeds = feeds.filter(x => x.id !== f.id); if (box()) list(f.name + " is deleted."); } catch (err) { toast(err.message); }
     }
   }

@@ -345,7 +345,7 @@
     const f = state(), box = (title, text, acts) => `<div class="empty"><b>${title}</b>${text}<div class="cm-empty-acts">${acts}</div></div>`;
     if (!list.length) return box("No comments yet", "Load them from Instagram, Facebook or YouTube, or log one by hand", '<button type="button" class="btn small" data-cm="load" data-ref="" data-k="load:">Load comments</button>');
     if (f === "dm") return rulePosts().some(r => r.rule.on) ? box("Nobody waits for a DM", "A person who comments the word of a post appears here", press("clear", "", "Show all comments", "ghost small"))
-      : box("Comment to DM is off", "People comment a word on your Instagram or Facebook post, and their DM waits here for you. Turn it on while you write a post", '<button type="button" class="btn small" data-dm-act="write">Write a post</button><button type="button" class="ghost small" data-dm-act="queue">Open Queue</button>');
+      : box("Comment to DM is off", "People comment a word on your post, and their DM waits here. Turn it on while you write a post", '<button type="button" class="btn small" data-dm-act="write">Write a post</button><button type="button" class="ghost small" data-dm-act="queue">Open Queue</button>');
     if (quick === "open" && !f && !words()) return box("Every comment is answered", "A new comment appears here until you answer it or mark it as done", press("clear", "", "Show all comments", "ghost small"));
     if (quick === "mine" && !f && !words()) return box("Nothing is given to you", "Open the menu of a comment and choose Assign to a person", press("clear", "", "Show all comments", "ghost small") + (members.length ? press("i-am", "", "I have another name in the team", "ghost small") : ""));
     return box(onlyPost && !f && !words() ? "No comments on this post yet" : "No comment matches", "Change the filters or show everything", press("clear", "", "Show all comments", "ghost small"));
@@ -500,7 +500,7 @@
   }
   async function askDelete(x) {
     const site = siteName(x.platform); if (!canDo(x, "delete")) return remove(x, "Comment deleted from this list");
-    if (!(await askConfirm("Delete this comment on " + site + "? Nobody can bring it back.", { okLabel: "Delete on " + site }))) return;
+    if (!(await askConfirm("Delete this comment on " + site + "? This cannot be undone.", { okLabel: "Delete on " + site }))) return;
     there(x, "delete", y => { remove(y, "Deleted on " + site); return false; });
   }
 

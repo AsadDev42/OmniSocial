@@ -267,7 +267,7 @@ test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
     'Cycle 24 (645)', 'Cycle 24 (646)']) {
     assert.ok(app.includes(marker), marker + ' tool mein hai');
   }
-  assert.ok(app.includes('Before logging in, check this is the right server.') && app.includes('Only enter your password on a server you trust.'), 'invite server is disclosed before choosing it');
+  assert.ok(app.includes('The invite link set the backend address to ') && app.includes('Log in only if you trust this server.'), 'invite server is disclosed before choosing it');
   assert.ok(app.includes('Object.create(null)'), 'notes __proto__ mehfooz hai');
   assert.ok(app.includes('mediaDropped'), 'draft photo ka sach rehta hai');
   assert.ok(app.includes('charCount(name)>120'), 'bio naam had 120 hai');

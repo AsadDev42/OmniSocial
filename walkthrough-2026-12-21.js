@@ -168,7 +168,7 @@ function whatsappExtra(){
       <label class="wa-check"><input type="checkbox" id="wa-try-away"> It arrives outside working hours</label>
       <label class="wa-check"><input type="checkbox" id="wa-try-taken"> A person has taken over the chat</label></form>
       <div class="wa-try-out" id="wa-try-out" role="status"></div></section>
-    <section class="wa-sec"><h3>Words that stop messages</h3><p>Adding a message with one of these words marks the chat and its contact as opted out. “Start” takes it back.</p>
+    <section class="wa-sec"><h3>Words that stop messages</h3><p>A message with one of these words marks the contact as opted out. “Start” takes it back.</p>
       <div class="wa-words" id="wa-stop-list"></div>
       <form id="wa-stop-form" class="wa-inline"><label class="wt-field">Your own word<input id="wa-stop-word" maxlength="40" autocomplete="off" placeholder="no more"></label><button type="submit" class="ghost">Add</button></form></section>
     <section class="wa-sec"><h3>Turn chats into leads</h3><p>Finds chats that mention a word, so you can add those people to Contacts.</p>
@@ -183,7 +183,7 @@ function whatsappExtra(){
   const TOOLS=[["followups","Follow-ups","bell"],["broadcast","Broadcast list","send"],["link","Link and QR code","qr"],["services","Services and prices","tag"],["numbers","Numbers","chart"],["profile","Business profile","shop"],["move","Import and export","save"]];
   const RULES=[["Write only to people who gave you their number and agreed to get messages from your business.","WhatsApp Business Messaging Policy, 1 Jan 2026","https://whatsappbusiness.com/policy/"],
     ["Tell them how to stop, and stop when anyone asks, in WhatsApp or anywhere else.","WhatsApp Business Messaging Policy, 1 Jan 2026","https://whatsappbusiness.com/policy/"],
-    ["A yes counts when they knew it was for your business. A form, a call, a chat, in person and paper are all fine.","Meta for Developers, 16 Jun 2026","https://developers.facebook.com/documentation/business-messaging/whatsapp/getting-opt-in"],
+    ["A yes counts when they knew it was for your business. Form, call, chat or paper are all fine.","Meta for Developers, 16 Jun 2026","https://developers.facebook.com/documentation/business-messaging/whatsapp/getting-opt-in"],
     ["A broadcast list inside WhatsApp holds up to 256 people.","WhatsApp Help Center","https://faq.whatsapp.com/861663048350950"]];
   const tool=(id,title,text,html,act="")=>`<section class="wa-tool" data-wa-tool="${id}" aria-labelledby="wa-tool-${id}" hidden>
       <button type="button" class="chat-quiet wa-tool-back" data-wa-tool-back>${ico("back")}All tools</button>
@@ -235,7 +235,7 @@ function whatsappExtra(){
   setupStack.innerHTML=`<section class="wa-sec"><div class="wa-ways-wrap" tabindex="0" role="region" aria-label="The two ways to work"><table class="v-table wa-ways"><thead><tr><td></td><th scope="col" id="wa-setup-now">On this device</th><th scope="col" id="wa-setup-later">With the official connection</th></tr></thead>
     <tbody>${ways.map(([a,b,c])=>`<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join("")}</tbody></table></div></section>
     <section class="wa-sec" id="wa-setup-steps"><h3>Connect the official number</h3><ol class="wa-steps">
-      <li><div><b>Choose a number</b><p>It must be able to get a text message or a call. If the WhatsApp app uses it now, Meta may ask you to remove it there first. The other person has to write first, or you need a message template that Meta approved.</p></div></li>
+      <li><div><b>Choose a number</b><p>It must be able to get a text or a call. Remove it from the WhatsApp app first if Meta asks.</p></div></li>
       <li><div><b>Add WhatsApp to your business at Meta</b><p>Create a business account and an app with WhatsApp in it. Meta shows each step.</p></div><a class="ghost small" href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noopener noreferrer">Open Meta’s guide</a></li>
       <li><div><b>Start the WhatsApp service</b><p>The person who runs your server does this once. The commands are below.</p><p class="wa-step-state" id="wa-step-service" role="status"></p></div><span class="wt-row"><button type="button" class="ghost small" id="wa-step-check">Check it</button><button type="button" class="ghost small" id="wa-step-how">See the commands</button></span></li>
       <li><div><b>Link the number to your workspace</b><p>Add the number in the service dashboard. Then ask your server owner to link the service to your OmniSocial workspace.</p></div></li>

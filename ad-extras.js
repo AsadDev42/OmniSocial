@@ -127,7 +127,7 @@
       ${box("engaged", x => days(x) + `<p class="hintline">Meta and TikTok know them already. There is nothing to upload.</p>` + cannot("engaged"))}
       ${box("similar", x => { const rest = list.filter(y => y.kind !== "similar"); return (rest.length ? `<label class="adx-days">Like <select id="adx-from" data-adx-from>${options(rest.map(y => [y.kind, KINDS[y.kind][0].replace(/^./, m => m.toLowerCase())]), sourceOf(c)?.kind)}</select></label><p class="hintline">First make that list in the ad platform. Meta wants at least 100 people in it from one country.</p>` : `<p class="adx-warn">This needs a first list. Tick your customers, visitors or people who wrote above.</p>`) + (c.category ? '<p class="hintline">Meta does not allow it for a special ad category.</p>' : "") + cannot("similar"); })}
       </div>
-      <p class="hintline">${list.length ? "You choose these in the ad platform. The launch steps show where. Uploading a list from here needs an extra approval by each platform, so for now you upload the file yourself." : "Leave this closed for a first ad to new people."}</p></details>`;
+      <p class="hintline">${list.length ? "You choose these in the ad platform and upload the file there. The launch steps show where." : "Leave this closed for a first ad to new people."}</p></details>`;
   }
 
   function customersHTML(c, x, all) {
@@ -155,14 +155,14 @@
     return list.flatMap(x => [{ k: field, v: audienceName(c, x.kind) }, { t: {
       list: "Upload the customer list first. You download it in the Audience step.",
       visitors: `Make it from your website visitors of the last ${x.days} days. It needs the pixel or tag on your page.`,
-      engaged: p === "meta" ? `Make it under Custom audience from your Page and Instagram account: people who wrote, reacted or watched in the last ${x.days} days.` : `Make it from people who watched, liked or commented in the last ${x.days} days.`,
+      engaged: p === "meta" ? `Make it under Custom audience: people who wrote, reacted or watched in the last ${x.days} days.` : `Make it from people who watched, liked or commented in the last ${x.days} days.`,
       similar: `Make it as a lookalike audience from “${src ? audienceName(c, src.kind) : ""}”. Start with the narrowest size.` }[x.kind] }]);
   }
-  const byHandNote = (c, p) => { const n = audienceLines(c, p).filter(l => l.k); return n.length ? `Choose ${n.map(l => `“${l.v}”`).join(" and ")} in ${LISTS[p].name} before you switch it on. The app cannot do that yet, so without it the ad goes to everyone in your places and ages.` : ""; };
+  const byHandNote = (c, p) => { const n = audienceLines(c, p).filter(l => l.k); return n.length ? `Choose ${n.map(l => `“${l.v}”`).join(" and ")} in ${LISTS[p].name} before you switch it on. Without it the ad goes to everyone in your places and ages.` : ""; };
 
   function whoDialog() {
     const c = C()?.current?.(), x = audiencesOf(c).find(a => a.kind === "list"), list = people().filter(p => inFilter(p, x?.filter || {}) && !stopped(p)).slice(0, 2000);
-    const dlg = dialog("adx-who-dialog", "Who agreed to ads?", `<p class="sub">Tick only people who said yes to ads from your business. A yes to WhatsApp messages is not a yes to ads.</p>
+    const dlg = dialog("adx-who-dialog", "Who agreed to ads?", `<p class="sub">Tick only people who said yes to ads. A yes to WhatsApp messages is not enough.</p>
       ${list.length ? `<input type="search" id="adx-find" aria-label="Search people" placeholder="Search" autocomplete="off"${list.length < 8 ? " hidden" : ""}>
       <ul class="wa-agree adx-people">${list.map(p => `<li><label><input type="checkbox" value="${h(p.id)}"${agreed(p) ? " checked" : ""}><span>${h(p.name)}<small>${h(consentText(p) || p.email || p.phone || "No email or phone")}</small></span></label></li>`).join("")}</ul>
       <label class="flabel" for="adx-how">The people you tick now said yes</label><select id="adx-how">${options([["", "Not noted"], ...HOW], "")}</select>` : "<p>Nobody has this stage and tag, or everyone in it opted out.</p>"}
@@ -212,7 +212,7 @@
       <div class="field"><label class="flabel" for="adx-privacy">Address of your privacy page</label><input id="adx-privacy" type="url" inputmode="url" maxlength="500" autocomplete="off" spellcheck="false" data-adx-form="privacy" value="${h(f.privacy)}" placeholder="https://example.com/privacy"${bad ? ' aria-invalid="true" aria-describedby="adx-privacy-error"' : ""}>${bad ? '<p class="field-error" id="adx-privacy-error" role="alert">Use a full address that starts with https://</p>' : ""}</div>
       <div class="field"><label class="flabel" for="adx-thanks">What they read after sending</label><input id="adx-thanks" maxlength="200" autocomplete="off" data-adx-form="thanks" value="${h(f.thanks)}" placeholder="Thank you. We call you today."></div>
       <fieldset class="camp-set"><legend class="flabel">What matters more</legend><div class="camp-picks">${[["more", "More leads", "They send it with one tap."], ["better", "Better leads", "They check their answers once before they send."]].map(([v, t, s]) => `<label class="camp-pick"><input type="radio" name="adx-kind-of-form" id="adx-form-${v}" value="${v}" data-adx-form="kind"${f.kind === v ? " checked" : ""}><span><b>${t}</b><small>${s}</small></span></label>`).join("")}</div></fieldset>
-      <p class="hintline">You make the form in the ad platform. The launch steps have every field ready to copy, and in Results you bring in the leads as a file. Doing both from here needs an extra approval by Meta, called leads_retrieval, that this app does not have yet.</p>`;
+      <p class="hintline">You make the form in the ad platform. The launch steps have its fields. Add the leads in Results.</p>`;
   }
   const formMock = c => { const f = formOf(c); return `<div class="camp-phone is-page"><span class="camp-phone-tag">The form</span><div class="camp-page-top"><b>${h(currentHead(c) || "Your headline")}</b></div><ul class="adx-mock">${[...ASK.filter(a => f.ask.includes(a[0])).map(a => a[1]), ...ownAsks(f)].map(t => `<li>${h(t)}</li>`).join("")}</ul><small>${web(f.privacy) ? "Links to your privacy page" : "No privacy page yet"}</small></div>`; };
   const currentHead = c => arr(c.ads).find(a => !a.off && a.headline?.trim())?.headline.trim() || "";
@@ -243,7 +243,7 @@
     if (rows.length < 2) throw new Error("There are no leads in this file.");
     const head = rows[0].map(x => String(x).trim()), known = api.columns(head);
     const cols = head.map((name, i) => { const k = flat(name); return OWN_COLUMNS.has(k) ? "skip" : FIXED[k] || (["name", "firstName", "lastName", "email", "email2", "phone", "phone2", "handle", "contact", "person", "website", "tags"].includes(known[i]) || known[i].startsWith("own:") ? known[i] : k ? "answer" : "skip"); });
-    if (!cols.some(x => ["name", "firstName", "email", "phone", "contact"].includes(x))) throw new Error("This file has no name, email or phone. Choose the file with leads, not the one with numbers of the ad.");
+    if (!cols.some(x => ["name", "firstName", "email", "phone", "contact"].includes(x))) throw new Error("This file has no name, email or phone. Choose the file with the leads.");
     const at = cols.indexOf("campaign"), body = rows.slice(1).filter(r => r.some(x => String(x).trim()) && !r.some(x => /^<?test lead:/i.test(String(x).trim())));
     if (!body.length) throw new Error("This file only has test leads.");
     return { head, cols, rows: body, tests: rows.length - 1 - body.length, campaigns: at < 0 ? [] : [...new Set(body.map(r => String(r[at] || "").trim()).filter(Boolean))] };
@@ -363,7 +363,7 @@
       linkedin: [{ t: `Press Browse existing content and choose the post ${quote(a)}${when}.` }, ...link] }[p] || link;
   }
   // Can the server use this post itself? Only a Facebook post whose address shows its number.
-  const postTrouble = (c, p) => c.ads.some(a => !a.off && usesPost(a, p) && !(p === "meta" && storyId(a.postUrl))) ? "The app cannot find this post in your ad account by its address. Create the campaign by hand below, or make a new ad from the post in the Ads step." : "";
+  const postTrouble = (c, p) => c.ads.some(a => !a.off && usesPost(a, p) && !(p === "meta" && storyId(a.postUrl))) ? "This post is not in your ad account. Create the campaign by hand below, or make a new ad." : "";
 
   /* ---------- Own templates ----------
      [{ id, name, at, campaign }]. The campaign has no dates, no money, no results and no ad account. */

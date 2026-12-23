@@ -71,7 +71,7 @@
     if (!a.ready) {
       const only = a.missing.length === 1 && a.missing[0] === "OMNI_PUBLIC_ORIGIN";
       return pick() + say(only ? "Your server does not know its own address yet" : "Your server has no mail account yet",
-        only ? "The confirm and stop links in each mail need it. Add this key to the .env file of your server, for example https://social.example.com, then start the server again." : "Nothing is sent until these keys are in the .env file of your server. Use the mail account of your own domain, then start the server again.",
+        only ? "Add this key to the .env file, for example https://social.example.com. Then start the server again." : "Nothing is sent until these keys are in the .env file of your server. Then start it again.",
         `<ul class="ml-keys">${a.missing.map(k => `<li><code>${esc(k)}</code></li>`).join("")}</ul>${button("again", "Check again")}`);
     }
     return pick() + account() + kinds() + report() + people() + recent();
@@ -140,7 +140,7 @@
       });
     }
     d.innerHTML = `<div class="an-rep-h"><h2 class="sheet-title" id="ml-preview-t">${r.cadence === "monthly" ? "Monthly" : "Weekly"} report</h2><div class="ml-end">${r.on ? "" : button("on", r.cadence === "monthly" ? "Turn on monthly report" : "Turn on weekly report", "btn")}<button type="button" class="ghost" data-ml="close">Close</button></div></div>
-      <p class="hintline">Subject: ${esc(got.subject)}</p>${got.empty ? '<p class="hintline">There is nothing to report yet, and an empty report is not sent. It starts with your first posted post or your first numbers.</p>' : ""}
+      <p class="hintline">Subject: ${esc(got.subject)}</p>${got.empty ? '<p class="hintline">Nothing to report yet. It starts with your first posted post or numbers.</p>' : ""}
       <div class="an-rep-p" tabindex="0" role="region" aria-label="Report preview"><article class="an-paper">${paper(got)}</article></div>`;
     d.showModal();
   }

@@ -17,7 +17,7 @@
     const all = month ? posts.filter(p => ids.has(p.date) && calVisible(p)) : posts.filter(p => selectedPosts.has(p.id));
     const list = all.filter(p => p.status !== "posted").sort((a, b) => (postDueMs(a) - postDueMs(b)) || a.id - b.id);
     if (!list.length) return toast(all.length ? "These posts are already posted. There is nothing left to approve" : month ? "There are no posts here to send" : "Select the posts first");
-    if (!backend.token) return postDialog({ title: "Send to client", body: `<p class="sub">Your client gets one link and can approve ${list.length === 1 ? "this post" : "these " + list.length + " posts"} on a phone, without a login. The link is made by your OmniSocial server, so sign in first.</p>
+    if (!backend.token) return postDialog({ title: "Send to client", body: `<p class="sub">Your client gets one link and can approve ${list.length === 1 ? "this post" : "these " + list.length + " posts"} without a login. Sign in to your server first.</p>
         <p class="sub">Without a server you can send the plan as text.</p>
         <div class="row"><button type="button" class="btn" data-ca="login">Sign in</button><button type="button" class="ghost" data-ca="text">Copy the plan as text</button></div>`,
       wire: dlg => dlg.addEventListener("click", e => { const b = e.target.closest("[data-ca]"); if (!b) return; dlg.close(); if (b.dataset.ca === "login") openSettings(true);
@@ -28,7 +28,7 @@
     const names = new Set(list.map(whoKey)).size, ticked = !month || names === 1, first = list.find(p => p.date), title = month ? $("#cal-title").textContent.trim() : first ? monthOf(first.date) : "";
     const row = (g, i) => `<label class="ca-acc"><input type="checkbox" data-ca-group="${i}"${ticked ? " checked" : ""}>${platChip(g[0].platform)}<span><b dir="auto">${esc(g[0].account || g[0].platform)}</b><small>${esc(g[0].account ? g[0].platform : "No account name")}${g[0].workspace_id ? ", team " + esc(g[0].workspace_name || "") : ""}</small></span><span class="ca-n">${plural(g.length, "post", "posts")}</span></label>`;
     postDialog({ title: "Send to client", okLabel: "Make the link",
-      body: `<p class="sub">One link for all of these posts. Your client can approve each post or ask for a change, on a phone and without a login. An approved post with a date is ready to go: it is sent by itself at its time where the account posts by itself, and waits for you in Queue where it does not.</p>
+      body: `<p class="sub">Your client approves each post or asks for a change, without a login. An approved post with a date becomes Ready.</p>
         <fieldset class="ca-accs"><legend class="flabel">${groups.length > 1 ? "Posts of these accounts" : "Posts"}</legend>${ticked || groups.length < 2 ? "" : '<p class="hintline">Tick only the accounts of this client.</p>'}${groups.map(row).join("")}</fieldset>
         <label class="flabel" for="ca-name">Name your client sees</label><input id="ca-name" autocomplete="off" dir="auto" value="${esc(title ? title + " posts" : "Posts to approve")}">
         <div class="ca-two"><div><label class="flabel" for="ca-days">Works for</label><select id="ca-days">${DAYS.map(d => `<option value="${d}"${d === 14 ? " selected" : ""}>${d} days</option>`).join("")}</select></div>

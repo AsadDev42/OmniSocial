@@ -172,7 +172,7 @@ test('Cycle25 654/657/660/664/670: tool sanitize, ready confirm, CSV, chart', ()
   const wide = sandbox.call('planCSV', 'text,platform\nOne, two,Instagram', 'posts', 'a.csv');
   assert.match(wide.lines[0].why, /more cells/, 'a line with too many cells is not read shifted');
   assert.ok(app.includes('seriesByKey'), 'chart series map se banti hai');
-  assert.match(app, /Marking it Ready will make (?:it|the post) due immediately/, 'a past time asks for confirmation before Ready');
+  assert.match(app, /askConfirm\("Mark as Ready anyway\? Its time has passed, so the post is due now\."/, 'a past time asks for confirmation before Ready');
 });
 
 test('Cycle25 659/669: website comment had platform wali, review rang alag', () => {

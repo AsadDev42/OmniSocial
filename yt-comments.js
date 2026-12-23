@@ -8,7 +8,7 @@
   details.className = "yt-comments";
   details.innerHTML = `
     <summary>Public YouTube video comments</summary>
-    <p class="hintline">Load public top-level comments for a video allowed by your server. Reply counts may be shown, but replies aren't loaded. Press Add to the list to keep one. Nothing can be sent from here.</p>
+    <p class="hintline">Load the public comments of a video and press Add to the list to keep one. Nothing is sent from here.</p>
     <p id="yt-comments-access" class="hintline" hidden><span></span> <a href="#settings">Open Settings</a></p>
     <form id="yt-comments-form" hidden>
       <div><label for="yt-comments-video" class="flabel">YouTube video link or ID</label><input id="yt-comments-video" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="500" required></div>

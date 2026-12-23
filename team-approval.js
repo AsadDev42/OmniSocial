@@ -26,7 +26,7 @@
   function note(p) {
     if (!p.workspace_id) return "";
     if (p.status === "review" && known(p) && needsTwo(p)) return '<div class="desc mt2">Needs two approvals before it can be Ready</div>';
-    if (p.status === "ready" && p.required_approval_held) return '<div class="desc mt2 ta-warn">On hold. The two approvals no longer count for this post, so it will not go out. Return it to review.</div>';
+    if (p.status === "ready" && p.required_approval_held) return '<div class="desc mt2 ta-warn">On hold. The two approvals no longer count for this post. Return it to review.</div>';
     const last = p.status === "draft" && Array.isArray(p.history) ? p.history[p.history.length - 1] : null;
     return last && String(last.what || "").startsWith(ASKED) ? `<div class="desc mt2 ta-warn">Changes asked for: ${esc(last.what.slice(ASKED.length))}</div>` : "";
   }
@@ -141,11 +141,11 @@
       const missing = [p.account ? "" : "an account", p.date ? "" : "a date", p.time ? "" : "a time"].filter(Boolean);
       if (missing.length || charCount(effectiveVariant(p)) > (LIMITS[p.platform] || 70000)) {
         const why = missing.length ? "Add " + missing.join(" and ") + " before you approve this post." : "The caption is over the " + p.platform + " limit, so it cannot be approved.";
-        if (await askConfirm(why + " Open the post to fix it?", { okLabel: "Open the post" })) { dlg.close(); editPost(id); }
+        if (await askConfirm("Open the post to fix it? " + why, { okLabel: "Open the post" })) { dlg.close(); editPost(id); }
         return;
       }
       const past = postDueMs(p) <= Date.now();
-      if (past && !(await askConfirm("The time of this post has passed. If you approve it, it is due right away. Approve anyway?", { okLabel: "Approve" }))) return;
+      if (past && !(await askConfirm("Approve anyway? The time of this post has passed, so it is due now.", { okLabel: "Approve" }))) return;
       return decideNow({ decision: "approve", confirm_due: past });
     };
     const askChanges = () => {
@@ -164,7 +164,7 @@
     const p = posts.find(x => x.id === id);
     if (!known(p) || p.status !== "ready") return;
     const epoch = authEpoch;
-    if (!(await askConfirm("Return this post to review? It will not go out until two people approve it again.", { okLabel: "Return to review" })) || epoch !== authEpoch) return;
+    if (!(await askConfirm("Return this post to review? Two people must then approve it again.", { okLabel: "Return to review" })) || epoch !== authEpoch) return;
     return oncePerPost(id, async () => {
       try {
         const r = await beFetch("/api/posts/" + p.server_id + "/review-decision", { method: "POST", body: JSON.stringify({ decision: "reopen", review_decision_version: p.review_decision_version }) });
@@ -199,7 +199,7 @@
     if (!was || was.on === on) return;
     input.disabled = true;
     const back = text => { if (asked !== was) return; input.checked = was.on; input.disabled = false; $("team-rule-error").textContent = text || ""; };
-    if (!(await askConfirm(on ? "Two people other than the author must then approve every post of this team before it can be Ready. A team needs at least three people for this." : "One owner or admin can then approve a post again. Approvals given so far are cleared.",
+    if (!(await askConfirm(on ? "Ask for two approvals on every post? The writer does not count, so you need three people." : "Go back to one approval? Approvals given so far are cleared.",
       { okLabel: on ? "Turn on" : "Turn off" }))) return back();
     try {
       const r = await beFetch("/api/workspaces/" + was.ws + "/two-person-approval", { method: "PUT", body: JSON.stringify({ enabled: on }) });

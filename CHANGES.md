@@ -2,13 +2,23 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 24 — GSD Short texts everywhere
+
+The question about the main owner was five sentences long. The owner asked for no such text anywhere in the app.
+
+- **Question windows (`app.js`, `app.css`)**: one short question in bold, and below it at most one short line in normal type. All 117 question windows of the app were read, and the long ones rewritten. A button says what it does ("Get data", "Import") instead of OK.
+- **Pages**: hints, empty pages, notes and errors are at most 24 words long, most are under 20. The AI assistant answers in one or two sentences.
+- **What stayed**: what is lost, what cannot be undone and who sees something is still said. Messages to clients, the instructions for AI models, the consent text of LinkedIn and the texts on published pages did not change.
+- **Cancel is the first choice again** where a mistake costs work: Enter now closes such a question. The callers asked for this all along, but the window had lost it in `64a4794`.
+- **It stays this way**: `scripts/long-texts.cjs` reads every text of the app, and `backend/test/short-texts.test.js` fails when a page text has more than 24 words or a question more than 22.
+
 ## Dec 24 — GSD Lost features: main owner of a team, and Install app
 
 Two small things from the list of lost features. The server already knew both sides of the first one; only the screen was missing.
 
 ### The main owner of a team can hand over
 - **Where (`team.js`)**: My team, People, the menu of another owner, **Make main owner**. Only the main owner sees it. A person who is not an owner yet gets the role Owner first.
-- A question comes first. It says what changes: only the main owner can delete the team, set its e-mail reports and pass this on. When the team has direct accounts or BulkPublish, it also says which posts no longer go out by themselves.
+- A short question comes first: only the new main owner can give it back. When the team has direct accounts or BulkPublish, one more line says which posts stop.
 - Both stay owners. The list shows **Main owner** when a team has more than one owner, and Activity says "now the main owner".
 - "Change role" no longer appears for the main owner in the menu of a second owner. The server always refused it.
 

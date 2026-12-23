@@ -180,10 +180,10 @@ else (() => {
   function hints(t) {
     const out = [], once = t.targets.filter(x => R.ONCE.test(x.platform)), hand = t.targets.filter(x => !autoPosts(x.platform, x.account)), needs = [...new Set(t.targets.filter(x => t.items.some(i => missingMedia({ platform: x.platform, files: i.files, status: "ready" }))).map(x => x.platform))];
     if (needs.length) out.push(["warn", `${andList(needs)} ${needs.length === 1 ? "needs" : "need"} a photo or a video, and some posts here have none.`]);
-    if (doubles(t.items)) out.push(["warn", "The same text is here more than once. Platforms show repeated posts to fewer people, so give each post its own words."]);
+    if (doubles(t.items)) out.push(["warn", "The same text is here more than once. Repeated posts reach fewer people."]);
     const long = t.targets.filter(x => t.items.some(i => i.texts.some(s => charCount(s) > (LIMITS[x.platform] || 70000)))).map(x => x.platform);
     if (long.length) out.push(["warn", `Some texts are too long for ${andList([...new Set(long)])}. They are left out there.`]);
-    if (once.length) out.push(["", `${andList([...new Set(once.map(x => x.platform))])}: the same text is not planned again within 30 days. With more texts for each post it goes on without a gap.`]);
+    if (once.length) out.push(["", `${andList([...new Set(once.map(x => x.platform))])}: the same text waits 30 days. Add more texts to avoid a gap.`]);
     if (!t.paused) { const l = R.fill(t, env(t)).left; if (l.busy) out.push(["", `${plural(l.busy, "time is", "times are")} taken by another post of the same account, so nothing is planned there.`]); if (l.repeat) out.push(["", `${plural(l.repeat, "time stays", "times stay")} empty, because the same text would come too soon.`]); }
     if (hand.length) out.push(["", hand.length === t.targets.length ? "These accounts are not connected. The posts wait in Queue and you post them by hand." : `${andList(hand.map(accName))} ${hand.length === 1 ? "is" : "are"} not connected. Those posts wait in Queue and you post them by hand.`]);
     return out;
@@ -208,15 +208,15 @@ else (() => {
   }
   const backBtn = (act, label) => `<button type="button" class="plain tp-back" data-tp="${act}">${ICON.back}${label}</button>`;
   function listPage() {
-    return `${backBtn("close", "Queue")}<div class="tp-head"><div><h2 class="tp-title">Topics</h2><p class="sub">A topic is a list of posts with its own days and times, such as Tips on Monday or Offers on Friday.</p></div>${topics.length ? '<button type="button" class="btn" data-tp="new" data-fk="new">New topic</button>' : ""}</div>
+    return `${backBtn("close", "Queue")}<div class="tp-head"><div><h2 class="tp-title">Topics</h2><p class="sub">A list of posts with its own days and times, such as Tips on Monday.</p></div>${topics.length ? '<button type="button" class="btn" data-tp="new" data-fk="new">New topic</button>' : ""}</div>
       ${topics.length ? `<div class="list">${topics.map(t => { const [cls, word] = stateOf(t), next = ahead(t.id)[0], id = esc(t.id);
         return `<div class="item tp-card"><button type="button" class="tp-open" data-tp="open" data-id="${id}" data-fk="open-${id}"><span class="tp-name">${colorDot(t.color)}<b dir="auto">${esc(t.name)}</b><span class="badge ${cls || "closed"}">${word}</span></span>
           <span class="tp-sum">${esc([plural(t.items.length, "post", "posts"), daysText(t) || "No times yet", next ? "Next: " + whenShort(next) : ""].filter(Boolean).join(". "))}</span></button>
           <div class="acts">${finished(t) ? "" : `<button type="button" class="ghost" data-tp="${t.paused ? "start" : "pause"}" data-id="${id}" data-fk="run-${id}" aria-label="${t.paused ? "Start" : "Pause"} ${esc(t.name)}">${t.paused ? "Start" : "Pause"}</button>`}</div></div>`; }).join("")}</div>`
-      : `<div class="empty"><b>No topics yet</b><span>Make one, choose its days and times, and add posts. OmniSocial then plans them for the next 14 days and goes on from there.</span><button type="button" class="btn" data-tp="new" data-fk="new">New topic</button></div>`}
+      : `<div class="empty"><b>No topics yet</b><span>Make one, choose its days and times, and add posts. They are then planned for you.</span><button type="button" class="btn" data-tp="new" data-fk="new">New topic</button></div>`}
       <p class="hintline tp-honest">${honest()}</p>`;
   }
-  const honest = () => "Topics are planned 14 days ahead, each time you open OmniSocial. If you stay away longer than that, nothing new is planned until you are back.";
+  const honest = () => "Topics are planned 14 days ahead, each time you open OmniSocial.";
   const timeRows = t => { const all = new Map(); Object.entries(t.slots).forEach(([d, l]) => l.forEach(x => all.set(x, [...(all.get(x) || []), +d]))); extraTimes.forEach(x => all.has(x) || all.set(x, [])); return [...all].sort((a, b) => a[0].localeCompare(b[0])); };
   function onePage(t) {
     const id = esc(t.id), [cls, word] = stateOf(t), plans = ahead(t.id), gaps = missing(t), next = R.nextUp(t)[0], end = finished(t);

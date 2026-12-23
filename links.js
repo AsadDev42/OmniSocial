@@ -52,7 +52,7 @@
     const no = (why, title, text) => ({ ok: false, why, title, text });
     if (!u) return no("server", "Counting clicks needs a server", "A short link opens your server first, and the server counts it. No server address is set in this app.");
     if (!backend.token) return no("login", "Log in to count clicks", "Your server keeps the short links and counts how often they are opened. Log in to it first.");
-    if (u.protocol !== "https:" || PRIVATE.test(u.hostname)) return no("local", "Your server is not on the internet", "It runs at " + u.host + ", which other people cannot open. Put it online with an https address, and short links work for everyone.");
+    if (u.protocol !== "https:" || PRIVATE.test(u.hostname)) return no("local", "Your server is not on the internet", "It runs at " + u.host + ", which other people cannot open. Short links need a public https address.");
     if (typeof myRole === "string" && myRole === "viewer") return no("viewer", "You can look, not change", "An editor of this workspace can make short links.");
     return { ok: true, why: "", title: "", text: "" };
   }
@@ -317,7 +317,7 @@
   }
   async function remove(x) {
     const used = x.kind === "counted" && !isSample(x) ? uses(x) : [];
-    if (used.length && !(await askConfirm("This link is still used in " + many(used.length, "place", "places") + ": " + used.slice(0, 3).map(u => u.text).join("; ") + ". After deleting, everyone who opens it gets a page that says the link no longer works.", { okLabel: "Delete link" }))) return;
+    if (used.length && !(await askConfirm("Delete this link? It stops working in " + many(used.length, "place", "places") + ": " + used.slice(0, 2).map(u => u.text).join("; ") + (used.length > 2 ? " and more" : "") + ".", { okLabel: "Delete link" }))) return;
     const server = x.kind === "counted" && !isSample(x), at = items.indexOf(x);
     if (server) try { if (busy) await busy; await send("DELETE", "/" + x.id); } catch (e) { return toast("The link was not deleted. " + e.message); }
     if (!save(items.filter(i => i.id !== x.id))) return;
@@ -346,7 +346,7 @@
     const body = field("lnk-target", "Address to open", WEB + ' placeholder="https://"') + '<p class="hintline over" id="lnk-problem" role="alert" hidden></p>' + field("lnk-name", "Name", 'dir="auto" maxlength="120" placeholder="Such as Price list"')
       + (counted ? `<details class="lnk-more"${x && (x.contact || !x.auto) ? " open" : ""}><summary>More details</summary>
         <label class="flabel" for="lnk-slug">Own ending (optional)</label><div class="lnk-ending"><span dir="ltr">${esc(cut(bare(sample ? x.url.replace(SHORT, "") : base()), 28))}/r/</span><input id="lnk-slug" maxlength="48" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="price-list"></div>
-        ${folk.length || c ? field("lnk-person", "Only for one person (optional)", 'list="lnk-people" placeholder="Name of a contact"') + `<datalist id="lnk-people">${folk.slice(0, 2000).map(p => `<option value="${esc(personLine(p))}">`).join("")}</datalist><div id="lnk-person-note" hidden><p class="hintline">When this link is opened, that goes into the person's history in Contacts. Send it to this person only, and say so in your privacy text.</p><button type="button" class="ghost v-quiet" data-lnk-privacy>Copy a sentence for your privacy text</button></div>` : ""}
+        ${folk.length || c ? field("lnk-person", "Only for one person (optional)", 'list="lnk-people" placeholder="Name of a contact"') + `<datalist id="lnk-people">${folk.slice(0, 2000).map(p => `<option value="${esc(personLine(p))}">`).join("")}</datalist><div id="lnk-person-note" hidden><p class="hintline">Opening it is noted in Contacts. Send it to this person only, and say so in your privacy text.</p><button type="button" class="ghost v-quiet" data-lnk-privacy>Copy a sentence for your privacy text</button></div>` : ""}
         ${x ? "" : wordFields(false)}</details>` : x ? "" : wordFields(true) + '<p class="hintline">Your website\'s own statistics, such as Google Analytics, read these words. Clicks are not counted here.</p>');
     const d = libWindow(x ? "Edit link" : counted ? "New link" : "Add tracking words", body, { save: () => submit(), ok: x ? "Save" : counted ? "Make link" : "Save link" });
     const set = (id, v) => { const el = d.querySelector("#" + id); if (el) el.value = v; };
@@ -374,7 +374,7 @@
       if (x && !counted) { if (save(items.map(i => i === x ? clean({ ...x, name, url: target, target }) : i))) { d.close(); renderLibrary(); toast("Link saved"); } return; }
       if (sample) { d.close(); return toast("This is a sample link. Make your own to change its address."); }
       const moved = x && t.url !== x.target, renamed = x && slug && slug !== x.slug;
-      if (used.length && (moved || renamed) && !(await askConfirm(renamed ? "This link is used in " + many(used.length, "place", "places") + ". The old address stops working there. Change the ending?" : "Everyone who opens this link from now on goes to the new address, also from posts that are out. Change it?", { okLabel: "Change it" }))) return;
+      if (used.length && (moved || renamed) && !(await askConfirm(renamed ? "Change the ending? The old address stops working in " + many(used.length, "place", "places") + "." : "Change where this link goes? It also changes in posts that are out.", { okLabel: "Change it" }))) return;
       working = true; const ok = d.querySelector('[type="submit"]'); ok.disabled = true; ok.setAttribute("aria-busy", "true");
       try {
         if (!x) { const made = await make({ target, name, slug: slug.toLowerCase(), contact: person ? String(person.id) : "" }); d.close(); renderLibrary(); copyText(made.url, "Link made and copied"); return; }
@@ -423,7 +423,7 @@
         ${got.sources.length ? `<h3>Where people came from</h3><ul class="lnk-from">${got.sources.map(s => `<li><span>${esc(s.site)}</span><b>${fmtNum(s.clicks)}</b></li>`).join("")}${got.link.clicks > known ? `<li><span>Not known</span><b>${fmtNum(got.link.clicks - known)}</b></li>` : ""}</ul>` : ""}
         ${used.length ? `<h3>Where you use it</h3><ul class="lnk-from">${used.slice(0, 6).map(u => `<li><span>${esc(u.text)}</span></li>`).join("")}</ul>${used.filter(u => /^Post/.test(u.text)).length > 1 ? '<p class="hintline">Several posts share this address, so their clicks cannot be told apart.</p>' : ""}` : ""}
         ${sum ? `<details class="lnk-more"><summary>Clicks per day as a table</summary><table class="v-table lnk-t"><thead><tr><th scope="col">Day</th><th scope="col" class="v-num">Clicks</th></tr></thead><tbody>${days.filter(r => r[1]).reverse().map(([k, v]) => `<tr><td>${esc(dayWords(k))}</td><td class="v-num">${fmtNum(v)}</td></tr>`).join("")}</tbody></table></details>` : ""}
-        <p class="hintline">One person pressing twice within ten seconds counts once. Programs that only read the link for a preview are left out as far as they say who they are.</p>`;
+        <p class="hintline">Two presses within ten seconds count once. Link previews are left out where possible.</p>`;
       el.querySelectorAll(".lnk-ch-p>i").forEach((bar, i) => { bar.firstChild.style.height = days[i][1] / high * 100 + "%"; });
       el.querySelectorAll("[data-span]").forEach(b => b.addEventListener("click", () => { paint(+b.dataset.span); here().querySelector(`[data-span="${b.dataset.span}"]`).focus(); }));
       const plot = el.querySelector(".lnk-ch-p"), tip = el.querySelector(".lnk-tip");
@@ -442,7 +442,7 @@
   /* Says what is missing and offers the tracking words instead */
   function need(target) {
     const r = ready();
-    libWindow(r.title, `<p class="lnk-say">${esc(r.text)}</p>${target ? '<p class="lnk-say">You can add tracking words now. Your website\'s own statistics, such as Google Analytics, then show which post the visitors came from.</p>' : ""}${r.why === "viewer" ? "" : '<button type="button" class="ghost v-quiet" data-lnk-login>Open server login</button>'}`,
+    libWindow(r.title, `<p class="lnk-say">${esc(r.text)}</p>${target ? '<p class="lnk-say">Add tracking words, and your website statistics show which post visitors came from.</p>' : ""}${r.why === "viewer" ? "" : '<button type="button" class="ghost v-quiet" data-lnk-login>Open server login</button>'}`,
       target ? { ok: "Add tracking words", save: () => wordsFor(target), focus: '[type="submit"]' } : { focus: "button" })
       .querySelector("[data-lnk-login]")?.addEventListener("click", () => { $("lib-dialog").close(); openSettings(true); });
   }

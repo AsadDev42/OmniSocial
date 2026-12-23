@@ -255,7 +255,7 @@
     const list = people(), others = list.length > 1, free = itemsOf("post").filter(x => !x.who).length;
     sec.classList.toggle("tm-alone", !others); sec.classList.toggle("tm-look", looks()); sec.classList.toggle("tm-called", !!savedInvite());
     $("#emp-count").textContent = others ? plural(list.length, "person", "people") + " in the team" : "";
-    $("#emp-list").innerHTML = others ? list.map(rowHTML).join("") : online() ? empty("Only you so far.", "Invite the people you work with. Each one gets a login of their own and sees the posts of this team.", `<button type="button" class="btn" data-tm="invite">Invite someone</button><button type="button" class="ghost v-quiet" data-act="openEmployee" data-ev="click" data-args='[""]'>Add a name without a login</button>`) : empty("Nobody here yet.", "Add the people you work with. Then give them posts, chats and follow-ups, and see here what each one has left to do.", `<button type="button" class="btn" data-act="openEmployee" data-ev="click" data-args='[""]'>Add the first person</button>`);
+    $("#emp-list").innerHTML = others ? list.map(rowHTML).join("") : online() ? empty("Only you so far.", "Invite the people you work with. Each one gets a login of their own.", `<button type="button" class="btn" data-tm="invite">Invite someone</button><button type="button" class="ghost v-quiet" data-act="openEmployee" data-ev="click" data-args='[""]'>Add a name without a login</button>`) : empty("Nobody here yet.", "Add the people you work with, then give them posts, chats and follow-ups.", `<button type="button" class="btn" data-act="openEmployee" data-ev="click" data-args='[""]'>Add the first person</button>`);
     $("#team-list").innerHTML = invitesHTML();
     $("#tm-free").innerHTML = others && free ? `${plural(free, "post has", "posts have")} nobody on ${free === 1 ? "it" : "them"}. <button type="button" class="tm-link" data-tm="free">Show in Queue</button>` : "";
     paintRoles(); paintBar();
@@ -270,7 +270,7 @@
     $("#tm-bar-menu").innerHTML = menu("More for the online team", [{ t: "Load again", do: "reload" }, { t: "New online team", do: "new-team" }, { t: "Join a team", do: "join" }, canManage() && { t: "Rename team", id: "ws-rename-btn" },
       on && (last ? { t: "Leave team", do: "last" } : { t: "Leave team", id: "ws-leave-btn" }), iAmMain() && workspaces.length > 1 && { t: "Delete team", id: "ws-delete-btn", bad: 1 }], "tm-bar-more");
   }
-  $("#team-offline").innerHTML = `<div><b>Give everyone their own login</b><p>Each person then works on their own device, and roles are kept to. It needs an OmniSocial server that you or your company run.</p></div>
+  $("#team-offline").innerHTML = `<div><b>Give everyone their own login</b><p>Each person works on their own device. It needs an OmniSocial server that you run.</p></div>
     <div class="row"><button type="button" class="ghost" data-tm="how">How it works</button><button type="button" class="ghost v-quiet" data-tm="join">I have an invite</button></div>`;
 
   /* ---------- one person, in the side panel ---------- */
@@ -415,7 +415,7 @@
     $("#tm-reviews").innerHTML = `${ruleHTML()}${here ? `<div class="tm-filter"><label class="flabel" for="tm-reviewer">New reviews go to</label><select id="tm-reviewer">${deciders().map(p => asOption(p, person(reviewer) ? reviewer : "me")).join("")}</select></div>` : ""}
       ${wait.length ? `<h3 class="tm-h">Waiting for a decision <span>${wait.length}</span></h3><div class="v-rows">${wait.map(p => reviewRow(p, `${facts1(p, "by")}<span class="v-meta">${esc(waitsFor(p))}${isOverduePost(p) ? '. <span class="tm-late">The post time has passed</span>' : ""}</span>`,
         `<button type="button" class="ghost" data-tm="${takesPart(p) ? "review" : "to-queue"}" data-fkey="tm-rev-${p.id}">${takesPart(p) ? "Review" : "Show in Queue"}</button>`)).join("")}</div>`
-      : back.length || held.length ? "" : empty("No post waits for a review.", "Set a post to Review when it is written. It then waits here until someone approves it or sends it back.", '<button type="button" class="ghost" data-tm="write">Write a post</button>')}
+      : back.length || held.length ? "" : empty("No post waits for a review.", "Set a post to Review and it waits here for a yes.", '<button type="button" class="ghost" data-tm="write">Write a post</button>')}
       ${held.length ? `<h3 class="tm-h">On hold <span>${held.length}</span></h3><div class="v-rows">${held.map(p => reviewRow(p, `${facts1(p, "by")}<span class="tm-note">The two approvals no longer count for this post, so it will not go out.</span>`, window.OmniTeamApproval?.button(p) || "")).join("")}</div>` : ""}
       ${back.length ? `<h3 class="tm-h">Sent back to the writer <span>${back.length}</span></h3><div class="v-rows">${back.map(p => { const b = postSentBack(p), by = b.by || sentBy(p);
         return reviewRow(p, `${facts1(p, "for")}<span class="tm-note">${by ? `<b>${esc(by)}:</b> ` : ""}${esc(b.note)}</span>`, !takesPart(p) ? "" : `<button type="button" class="ghost" data-tm="fix">Fix it</button>${menu("More for this post", [{ t: "Send for review again", do: "again" }, { t: "Show in Queue", do: "to-queue" }], "tm-back-" + p.id)}`); }).join("")}</div>` : ""}`;
@@ -528,9 +528,8 @@
     const p = person(id), l = p && p.login, ws = workspaceId;
     if (!l || l.role !== "owner" || isMain(l) || !iAmMain()) return;
     const via = kind => connections.some(c => c.provider === kind);
-    if (!await askConfirm("Make " + p.name + " the main owner of " + teamInfo.name + "? Only the main owner can delete the team, set its e-mail reports and pass this on. You stay an owner, but only " + p.name + " can give it back."
-      + (via("direct") ? " Your personal posts no longer go out by themselves through accounts of this team. Team posts still do." : "")
-      + (via("bulkpublish") ? " Accounts on BulkPublish stop posting by themselves, unless the BulkPublish key of the server belongs to " + p.name + "." : ""), { okLabel: "Make main owner" })) return;
+    if (!await askConfirm("Make " + p.name + " the main owner? Only they can give it back."
+      + (via("bulkpublish") ? " Some accounts may stop posting by themselves." : via("direct") ? " Your personal posts stop going out from this team's accounts." : ""), { okLabel: "Make main owner" })) return;
     if (ws !== workspaceId || !iAmMain()) return toast("The team changed in the meantime. Look at it again first");
     try {
       const r = await beFetch("/api/workspaces/" + ws + "/members/" + l.id, { method: "PUT", body: JSON.stringify({ role: "owner", primary: true, from_role: "owner" }) });
@@ -703,7 +702,7 @@
   async function changeRule(box) {
     const ws = workspaceId, on = box.checked, no = text => { box.checked = !on; box.disabled = false; if (text) toast(text); };
     box.disabled = true;
-    if (!await askConfirm(on ? "Two people other than the writer must then approve every post of this team before it can be Ready. A team needs at least three people for this." : "One owner or admin can then approve a post again. Approvals given so far are cleared.", { okLabel: on ? "Turn on" : "Turn off" })) return no();
+    if (!await askConfirm(on ? "Ask for two approvals on every post? The writer does not count, so you need three people." : "Go back to one approval? Approvals given so far are cleared.", { okLabel: on ? "Turn on" : "Turn off" })) return no();
     try {
       const r = await beFetch("/api/workspaces/" + ws + "/two-person-approval", { method: "PUT", body: JSON.stringify({ enabled: on }) });
       if (r.workspace_id !== ws || r.required_approvals !== (on ? 2 : 0)) return no("The server did not confirm the change. Load the team again and check");

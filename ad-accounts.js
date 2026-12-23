@@ -204,7 +204,7 @@
   const failed = id => e => { if (id) faults[id] = e.message; toast(e.message); paint(); };
   async function remove(id) {
     const m = PLACES[id], names = of(id).map(a => a.name);
-    if (!(await askConfirm(`Disconnect ${m.name}?\n\n${names.length ? `${names.length > 3 ? names.length + " ad accounts" : names.join(", ")} and the numbers read from ${names.length > 1 ? "them" : "it"}` : "The login"} will be deleted here. Nothing changes at ${m.name}: ads that run there keep running.`, { okLabel: "Disconnect", safeDefault: true }))) return;
+    if (!(await askConfirm(`Disconnect ${m.name}?\n\nThe login${names.length ? " and its numbers are" : " is"} deleted here. Your ads keep running.`, { okLabel: "Disconnect", safeDefault: true }))) return;
     for (const l of data.logins.filter(x => x.platform === id)) await send("DELETE", `/api/ads/logins/${l.id}`);
     await load(true);
     for (const a of of(id)) await send("DELETE", `/api/ads/accounts/${a.id}`);

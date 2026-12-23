@@ -482,7 +482,7 @@
       <div id="tm-invite-form" class="v-form">
         <div class="field"><label class="flabel" for="team-email">Their email</label><input id="team-email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>
         <div class="field"><label class="flabel" for="team-role">Role</label><select id="team-role"><option value="editor">Editor</option><option value="admin">Admin</option><option value="viewer">Viewer</option></select><p class="hintline" id="team-role-help"></p></div>
-        <p class="hintline">You get a link to send yourself. No email goes out. The link works for 7 days, once, and only with this email.</p>
+        <p class="hintline">You send the link yourself. It works once, for 7 days, only with this email.</p>
         <div class="ask-actions"><button type="button" class="ghost" data-tm="close">Cancel</button><button type="button" class="btn" data-act="inviteMember" data-ev="click" data-args='["$this"]'>Make invite link</button></div>
       </div>
       <div id="team-invite-out" class="v-form" role="status" hidden></div>
@@ -494,7 +494,7 @@
     </div></dialog>
     <dialog class="ask" id="tm-join-dlg" aria-labelledby="tm-join-title"><div class="ask-pad v-form">
       <h2 class="sheet-title" id="tm-join-title">Join a team</h2>
-      <p class="hintline">Opening the invite link fills this in for you. Use these fields when you only got the number and the code.</p>
+      <p class="hintline">The invite link fills this in. Use it only when you got a number and a code.</p>
       <div class="field"><label class="flabel" for="team-accept-ws">Team number</label><input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required></div>
       <div class="field"><label class="flabel" for="team-accept-token">Invite code</label><input id="team-accept-token" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>
       <div class="ask-actions"><button type="button" class="ghost" data-tm="close">Cancel</button><button type="button" class="btn" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join team</button></div>

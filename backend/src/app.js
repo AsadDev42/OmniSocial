@@ -1670,7 +1670,7 @@ function createApp(db, options = {}) {
           ? { configured: true, status: 'sending',
               message: 'The verify token is being sent by email/webhook. If it does not arrive, the email service may have a problem, contact the owner.' }
           : { configured: false, status: 'not_configured',
-              message: 'No email service is set up, so the verify email will not be sent. The account will work, and email verification will be possible once the owner sets up an email service.' } });
+              message: 'No email service is set up, so no verify email is sent. The account works without it.' } });
     } catch (e) {
       // Issue 80: jawab aam rakho, email pehle se hai ya nahi ye pata na chale
       if (String(e.message).includes('UNIQUE')) return res.status(409).json({ error: 'Account could not be created. If you already have an account, log in, otherwise try again shortly.' });

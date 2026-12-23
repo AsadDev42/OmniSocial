@@ -72,7 +72,7 @@ test('handing over asks first, keeps both as owners and turns the menu around', 
 
   const sara = await browser(s, 'sara');
   await sara.handOver('omar');
-  assert.match(sara.asked[0][0], /^Make omar the main owner of Studio\? .*only omar can give it back\.$/); assert.equal(sara.asked[0][1], 'Make main owner');
+  assert.match(sara.asked[0][0], /^Make omar the main owner\? Only they can give it back\.$/); assert.equal(sara.asked[0][1], 'Make main owner');
   assert.deepEqual(sara.sent, [['PUT', '/api/workspaces/1/members/12', { role: 'owner', primary: true, from_role: 'owner' }]]);
   assert.equal(s.main(), 2); assert.equal(s.role('sara'), 'owner'); assert.equal(s.role('omar'), 'owner');
   assert.deepEqual(sara.toasts, ['omar is now the main owner. You are still an owner']);
@@ -84,10 +84,10 @@ test('handing over asks first, keeps both as owners and turns the menu around', 
 
 test('the question names what stops going out by itself, only when it applies', async t => {
   const s = await studio(t), ask = async connections => { const b = await browser(s, 'sara', { answer: false, connections }); await b.handOver('omar'); return b.asked[0][0]; };
-  assert.doesNotMatch(await ask([{ provider: 'manual' }]), /personal posts|BulkPublish/);
+  assert.doesNotMatch(await ask([{ provider: 'manual' }]), /personal posts|stop/);
   const direct = await ask([{ provider: 'direct' }]);
-  assert.match(direct, /personal posts no longer go out by themselves/); assert.doesNotMatch(direct, /BulkPublish/);
-  assert.match(await ask([{ provider: 'bulkpublish' }]), /BulkPublish stop posting/);
+  assert.match(direct, /Your personal posts stop going out from this team's accounts\.$/); assert.doesNotMatch(direct, /Some accounts/);
+  assert.match(await ask([{ provider: 'bulkpublish' }]), /Some accounts may stop posting by themselves\.$/);
 });
 
 test('nothing is handed over when the team changed while the question was open', async t => {

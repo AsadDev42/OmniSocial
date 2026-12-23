@@ -1089,7 +1089,7 @@
   ruleDiscard.addEventListener("click", async () => {
     if (!canEditRule() || workspaceRuleScope?.busy || !ruleHasChanges() || typeof askConfirm !== "function") return;
     const request = { epoch, kind: editingRule, value: ruleValue(), view: workspaceRuleScope, local: localMode };
-    const confirmed = await askConfirm("Discard the unsaved rule changes? Keep the last saved draft shown in this tab.",
+    const confirmed = await askConfirm("Discard your rule changes? The last saved draft stays.",
       { safeDefault: true, okLabel: "Discard changes" });
     if (request.epoch !== epoch || request.kind !== editingRule || request.value !== ruleValue() ||
         request.view !== workspaceRuleScope || request.local !== localMode || !canEditRule() || workspaceRuleScope?.busy) return;
@@ -1984,7 +1984,7 @@
       const dirtyReply = replyText.value.trim() !== (saved?.body || "") ||
         (Boolean(replyText.value.trim()) && tplSel.value !== (saved?.templateName || ""));
       if (dirtyReply || whisperInput.value.trim() || logText.value.trim() || logFiles.length) {
-        const discard = await askConfirm("Switch conversations and discard the unsaved text? Copy it first if you want to keep it.",
+        const discard = await askConfirm("Switch to the other chat? The text you did not save is lost.",
           { safeDefault: true, okLabel: "Discard and switch" });
         if (!discard || visit !== epoch || selected !== prior || !readerActive() ||
             (!localMode && !authorized(ctx)) || !rows.includes(row)) return;
@@ -2323,7 +2323,7 @@
         updateNavBadge(); // the count from this device doesn't belong to the workspace
         if (error?.status === 503 && error.code === "whatsapp_unavailable") {
           if (canReviewWorkspaceSetup()) {
-            setInboxError("This workspace has no WhatsApp number yet. Your server owner links one in the companion, then chats appear here. Chats saved on this device come back when you log out.", "setup");
+            setInboxError("This workspace has no WhatsApp number yet. The person who runs your server links one in the companion.", "setup");
           } else {
             setInboxError("Ask a workspace owner to set up the shared inbox for this workspace.", "");
           }
@@ -3169,7 +3169,7 @@
 
   // The app cannot send. It opens the chat in WhatsApp with the text filled in, and the person presses Send there.
   async function openWhatsApp(row, text = "") {
-    if (isOptedOut(row) && !await askConfirm(name(row) + " asked you to stop writing. Open the chat anyway?", { safeDefault: true, okLabel: "Open chat" })) return false;
+    if (isOptedOut(row) && !await askConfirm("Open the chat anyway? " + name(row) + " asked you to stop writing.", { safeDefault: true, okLabel: "Open chat" })) return false;
     if (!fullNumber(row.phone) && !await editPerson(row, "WhatsApp needs the full number with its country code.")) return false;
     const full = fullNumber(row.phone);
     if (!full) return false;
@@ -4119,7 +4119,7 @@
       const key = noteKey(opened);
       if (pendingNotes.has(key)) return;
       const id = Number(noteId), target = opened.notes?.find(n => n.id === id && n.canRemove);
-      if (!target || !await askConfirm("Remove this internal note? The customer’s conversation will not change.",
+      if (!target || !await askConfirm("Remove this internal note? The chat itself does not change.",
         { safeDefault: true, okLabel: "Remove note" })) return;
       if (!noteThreadOpen(opened) || pendingNotes.has(key) || !opened.notes.includes(target)) return;
       const op = { opened };
