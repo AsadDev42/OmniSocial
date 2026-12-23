@@ -526,7 +526,7 @@
     const rows = libraryRows("").filter(r => !r.f.id || !cur.some(c => c.id === r.f.id)).slice(0, 200), links = mediaLinks.slice(0, 50);
     $("om-pick-list").innerHTML = (rows.length ? rows.map(r => `<label class="om-opt"><input type="checkbox" value="${esc(r.key)}"><span class="om-box">${rowThumb(r)}</span><span class="om-name">${esc(r.f.name)}</span></label>`).join("")
       : '<div class="empty"><b>No files in the library yet.</b> Use “Add photo or video” in the post. Files from your posts and from Library, Media show up here.</div>')
-      + (links.length ? `<h3 class="om-links-t">Saved links</h3>${links.map(l => `<div class="om-linkopt"><span><b>${esc(l.name)}</b><span class="om-meta">${esc(l.url)}</span></span><button type="button" class="ghost small" data-om="uselink" data-om-v="${esc(l.url)}">Use link</button></div>`).join("")}` : "");
+      + (links.length ? `<h3 class="om-links-t">Saved links</h3>${links.map(l => `<div class="om-linkopt"><span><b>${esc(l.name)}</b><span class="om-meta">${esc(l.url)}</span></span><button type="button" class="ghost small" data-om="uselink" data-om-v="${esc(l.url)}" aria-label="Use link: ${esc(l.name)}">Use link</button></div>`).join("")}` : "");
     pickCount(); d.showModal(); hydrateSoon();
   }
   const picked = () => [...document.querySelectorAll("#om-pick-list input:checked")].map(i => i.value);

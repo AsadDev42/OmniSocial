@@ -306,11 +306,11 @@
         acts: data.bio.length ? quiet("data-ff-bio", "Open", "Open your bio links") : small('data-ff-use="bio"', "Add", "Add " + proj.name + " to your bio links") }),
       hasAds || data.ads.length ? sourceRow({ ico: "megaphone", label: "Ads", text: withLeads(data.ads.length
         ? [plural(data.ads.length, "campaign"), total(data.ads, "clicks") && plural(total(data.ads, "clicks"), "click"), total(data.ads, "leads") && plural(total(data.ads, "leads"), "lead") + " noted"].filter(Boolean).join(", ") : "No campaign for this " + kindWord, "ads"),
-        acts: !hasAds ? "" : (data.ads.length ? quiet('data-ff-ads="open"', "Open", "Open Ads & Campaigns") : "") + small('data-ff-ads="new"', "New ad", "New campaign for " + proj.name) }) : ""
+        acts: !hasAds ? "" : (data.ads.length ? quiet('data-ff-ads="open"', "Open", "Open Ads & Campaigns") : "") + small('data-ff-ads="new"', "New ad", "New ad: a campaign for " + proj.name) }) : ""
     ];
     const wrote = waiting.map(({ source, people: list }) => sourceRow({ ico: source.icon, label: source.label,
       text: count(source.id) ? plural(count(source.id), "person", "people") + " in this " + kindWord : "Nobody added yet",
-      acts: list.length ? small(`data-ff-add="${source.id}"`, "Add " + (list.length > 99 ? "99+" : list.length), "Review " + plural(list.length, "person", "people") + " from " + source.label)
+      acts: list.length ? small(`data-ff-add="${source.id}"`, "Add " + (list.length > 99 ? "99+" : list.length), "Add " + (list.length > 99 ? "99+" : list.length) + ": review people from " + source.label)
         : quiet(`data-ff-open="${source.section}"`, "Open", "Open " + source.label) }));
     const saved = [
       `<li class="ff-row"><span class="ff-row-ico">${icon("globe")}</span><div class="ff-row-main"><b>Lead form</b><span>${count("form") ? plural(count("form"), "lead") + " saved" : "No leads imported yet"}</span></div>
@@ -419,10 +419,10 @@
     const value = c.dealValue === null || c.dealValue === undefined ? "" : usd(Number(c.dealValue));
     return `<li class="ff-card" data-ff-card="${id}"><span class="ff-grip" data-ff-drag="${id}" aria-hidden="true"></span><div class="ff-card-main">
       <div class="ff-card-top"><button type="button" class="plain ff-name" data-ff-person="${id}" aria-label="Open ${escH(c.name)} in Contacts">${escH(c.name)}</button>
-        <button type="button" class="plain ff-value" data-ff-value="${id}" aria-label="${value ? "Change the value of " + escH(c.name) + ", now " + value : "Add a value for " + escH(c.name)}">${value || "Add value"}</button></div>
+        <button type="button" class="plain ff-value" data-ff-value="${id}" aria-label="${value ? value + ". Change the value of " + escH(c.name) : "Add value for " + escH(c.name)}">${value || "Add value"}</button></div>
       <p>${escH(place)}, ${days > 0 ? plural(days, "day") + " in " + stageLabel(c.stage) : "in " + stageLabel(c.stage) + " since today"}</p>
       ${wait >= 0 ? `<p class="ff-wait"><span class="mod-badge ${wait > 1 ? "danger" : "warn"}">${wait ? "No answer for " + plural(wait, "day") : "Wrote today"}</span>${quiet(`data-ff-talk="${id}"`, "Answer", "Answer " + c.name)}</p>` : ""}
-      <div class="ff-card-acts">${next ? small(`data-ff-move="${id}" data-to="${next[0]}"`, "Move to " + next[1], "Move " + c.name + " to " + next[1]) : ""}${back ? quiet(`data-ff-move="${id}" data-to="${back[0]}"`, "Back", "Move " + c.name + " back to " + back[1]) : ""}</div></div></li>`;
+      <div class="ff-card-acts">${next ? small(`data-ff-move="${id}" data-to="${next[0]}"`, "Move to " + next[1], "Move to " + next[1] + ": " + c.name) : ""}${back ? quiet(`data-ff-move="${id}" data-to="${back[0]}"`, "Back", "Back to " + back[1] + ": " + c.name) : ""}</div></div></li>`;
   }
 
   function boardHtml(v) {
@@ -455,9 +455,9 @@
     const plans = `<details class="ff-plan" id="ff-plan"${open ? " open" : ""}><summary>${plan.steps.length ? "Message plan, " + plural(plan.steps.length, "message") : "Write your own message plan"}</summary>
       <p class="hintline">Day 1 means one day after a person reaches the stage. {name} becomes their first name and {link} your share link.</p>
       <div class="ff-plan-grid">${STAGES.map(([id, label]) => { const list = plan.steps.filter(s => s.stage === id); return `<section aria-label="${label} messages">
-        <div class="ff-plan-head"><h3>${label}</h3>${quiet(`data-ff-meaning="${id}"`, plan.stages[id] ? String(plan.stages[id]).slice(0, 60) : "What does it mean?", "Describe the stage " + label)}</div>
+        <div class="ff-plan-head"><h3>${label}</h3>${quiet(`data-ff-meaning="${id}"`, plan.stages[id] ? String(plan.stages[id]).slice(0, 60) : "What does it mean?", (plan.stages[id] ? String(plan.stages[id]).slice(0, 60) : "What does it mean?") + " Describe the stage " + label)}</div>
         ${list.length ? `<ul>${list.map(s => `<li><b>Day ${s.day}</b><p>${escH(s.text)}</p><div>${quiet(`data-ff-msg="${escH(s.id)}"`, "Edit", "Edit the day " + s.day + " message for " + label)}${quiet(`data-ff-msg-del="${escH(s.id)}"`, "Remove", "Remove the day " + s.day + " message for " + label)}</div></li>`).join("")}</ul>` : '<p class="ff-none">No message here.</p>'}
-        ${small(`data-ff-msg="" data-stage="${id}"`, "+ Add message", "Add a message for " + label)}</section>`; }).join("")}</div></details>`;
+        ${small(`data-ff-msg="" data-stage="${id}"`, "+ Add message", "Add message for " + label)}</section>`; }).join("")}</div></details>`;
     const state = !plan.steps.length ? `<div class="empty"><b>No follow-up plan yet.</b> The starter plan has a first message and a reminder for each stage. You can change every word.<div class="emptyact">${small("data-ff-plan-start", "Use the starter plan")}</div></div>`
       : !plan.on ? '<p class="ff-none">Reminders are off. Turn them on and the bell tells you who to write to.</p>'
       : now.length ? `<ul class="ff-dues">${now.slice(0, 10).map(row).join("")}</ul>${now.length > 10 ? `<p class="hintline">And ${now.length - 10} more. They show up as you finish these.</p>` : ""}`

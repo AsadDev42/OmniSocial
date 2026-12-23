@@ -385,7 +385,7 @@
   const active = () => find(cur) || cleanItem({ id: cur });
   function paintSwitcher() {
     const box = $("#ws-switch"), x = active(); if (!box) return;
-    if (!box.firstChild) box.innerHTML = '<button type="button" id="ws-open" class="ws-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="ws-menu"></button>';
+    if (!box.firstChild) box.innerHTML = '<button type="button" id="ws-open" class="ws-open" aria-haspopup="dialog" aria-expanded="false"></button>';
     const b = $("#ws-open"); b.title = x.name; b.setAttribute("aria-label", "Workspace: " + x.name + ". Switch workspace");
     b.innerHTML = tile(x) + `<span class="ws-open-text"><span class="ws-name">${h(x.name)}</span>${x.handle ? `<small>${h(x.handle)}</small>` : ""}</span>` + IC.pick;
   }
@@ -396,7 +396,13 @@
   }
   function openMenu(from) {
     let m = $("#ws-menu"); menuFrom = from || $("#ws-open"); list = readList();
-    if (!m) { m = document.createElement("div"); m.id = "ws-menu"; m.className = "ws-menu"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Workspaces"); document.body.appendChild(m); }
+    if (!m) { m = document.createElement("div"); m.id = "ws-menu"; m.className = "ws-menu"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Workspaces"); document.body.appendChild(m); $("#ws-open")?.setAttribute("aria-controls", "ws-menu");
+      m.addEventListener("focusout", e => { if (e.relatedTarget && !m.contains(e.relatedTarget)) closeMenu(); });
+      /* The menu sits at the end of the page, so Tab past its ends goes back to the button that opened it. */
+      m.addEventListener("keydown", e => {
+        const all = [...m.querySelectorAll("button,input")], end = e.shiftKey ? all[0] : all[all.length - 1];
+        if (e.key === "Tab" && document.activeElement === end) { e.preventDefault(); closeMenu(true); }
+      }); }
     m.innerHTML = `${open().length > 7 ? '<input type="search" id="ws-find" class="ws-find" autocomplete="off" placeholder="Find a workspace" aria-label="Find a workspace">' : ""}
       <div class="ws-rows" id="ws-rows">${menuRows("")}</div>
       <div class="ws-foot">${isolated ? `<button type="button" class="ws-row" data-ws-act="new">${IC.plus}<span>New workspace</span></button>` : '<p class="ws-none">This browser does not allow separate workspaces, so only the first one is open.</p>'}

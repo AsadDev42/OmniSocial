@@ -2716,6 +2716,7 @@ button.an-day:hover,button.an-day.on{background:color-mix(in srgb,var(--an-mark)
 .an-day.out .an-stack::before{display:none}
 .an-day.now{background:color-mix(in srgb,var(--an-mark) 12%,transparent)}
 .an-day.now .an-dn{color:var(--an-mark);font-weight:700}
+[data-theme="dark"] #s-analytics .an-day.now .an-dn{color:var(--color-accent)}
 .an-day.now .an-dn::after{content:" Today";font-weight:600}
 button.an-day:hover,button.an-day.on{background:var(--color-surface-raised)}
 .an-plus{font-size:12px;color:var(--color-text)}

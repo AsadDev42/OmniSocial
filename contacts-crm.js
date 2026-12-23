@@ -2330,7 +2330,7 @@
           ${colItems.length ? colItems.slice(0, 100).map(c => {
             const isSel = c.id === selectedId, id = escH(c.id);
             const identity = [c.handle, c.phone, c.email].filter(Boolean).slice(0, 2).join(" · ") || c.channel;
-            const step = (delta, label) => { const to = stepStage(c, delta); return `<button type="button" class="ghost small" data-fkey="crm-step${delta}-${id}" data-crm-step="${id}:${delta}" aria-label="${to ? "Move " + escH(c.name) + " to " + escH(to.label) : "No " + (delta < 0 ? "earlier" : "later") + " stage"}"${to ? "" : " disabled"}>${label}</button>`; };
+            const step = (delta, label) => { const to = stepStage(c, delta); return `<button type="button" class="ghost small" data-fkey="crm-step${delta}-${id}" data-crm-step="${id}:${delta}" aria-label="${label}: ${to ? "move " + escH(c.name) + " to " + escH(to.label) : "no " + (delta < 0 ? "earlier" : "later") + " stage"}"${to ? "" : " disabled"}>${label}</button>`; };
             return `
               <article class="crm-deal-card${isSel ? " is-selected" : ""}" draggable="true" data-crm-card="${id}" data-crm-stage="${escH(c.stage)}">
                 <div class="crm-card-top">

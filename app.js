@@ -939,13 +939,30 @@ function copyText(txt,msg){
   try{document.execCommand("copy")?done():fail()}catch(e){fail()}
   ta.remove();
 }
+/* The message goes into the open pop-up. Outside it, the pop-up covers it, blocks its Undo button and hides it from screen readers. */
+let toastBox=null;
+function placeToast(){const open=[...document.querySelectorAll("dialog:modal")],a=document.activeElement,at=open.find(d=>d.contains(a))||open.pop()||document.body;
+  toastBox=toastBox||document.getElementById("toast");if(toastBox.parentNode===at)return false;at.append(toastBox);return true;}
+document.addEventListener("close",e=>{if(toastBox&&e.target.contains(toastBox))placeToast();},true);
 function toast(msg,undoFn){
-  const el=document.getElementById("toast");
+  const moved=placeToast(),el=toastBox;
   el.textContent=msg;el.classList.add("show");el.classList.toggle("action",!!undoFn);
+  /* A status box that has just moved is often not read out, so its text is set once more. */
+  if(moved)setTimeout(()=>{if(el.firstChild&&el.firstChild.data===String(msg))el.firstChild.replaceWith(String(msg));},150);
   if(undoFn){const b=document.createElement("button");b.type="button";b.textContent="Undo";
-    b.onclick=()=>{undoFn();el.classList.remove("show","action")};el.appendChild(b);}
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show","action"),undoFn?15000:2200);
+    /* Hidden first, so a message from the undo itself (such as a failed save) stays on screen. */
+    b.onclick=()=>{el.classList.remove("show","action");Promise.resolve(undoFn()).then(ok=>{if(ok!==false&&!el.classList.contains("show"))toast("Undone");});};el.appendChild(b);}
+  const hide=()=>{if(el.matches(":hover,:focus-within")){toastTimer=setTimeout(hide,3000);return;} /* it waits while someone is on it */
+    el.classList.remove("show","action");};
+  clearTimeout(toastTimer);toastTimer=setTimeout(hide,undoFn?15000:2200);
 }
+/* Undo sits at the end of the page, too many Tab presses away for 15 seconds. Ctrl Z presses it, except while typing. */
+document.addEventListener("keydown",e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.defaultPrevented||e.key.toLowerCase()!=="z")return;
+  const b=document.querySelector("#toast.show button"),a=document.activeElement;
+  if(!b||(a&&a.matches("input:not([type=checkbox],[type=radio]),textarea,[contenteditable='true']")))return;
+  e.preventDefault();b.click();
+});
 /* Cycle 7 (42): browser confirm/prompt ki jagah apna dialog.
    Esc ya bahar click = Cancel. Password wala prompt type=password. */
 let askResolve=null;const askQueue=[];
@@ -1201,7 +1218,8 @@ function postHTML(p,selectable,inQueue){
   const effText=effectiveVariant(p); /* Cycle 32 (810): card wahi dikhata hai jo publish hogi */
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (full caption in Edit or Copy)":effText;
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
-  return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select ${esc(p.platform)} post" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" role="button" tabindex="0" title="Drag to move" aria-label="Move ${esc(p.platform)} post. Use the up and down arrow keys" data-fkey="post-drag-${numId(p.id)}">⠿</span><div class="main">
+  const tag=esc(p.platform+" post"+(effText.trim()?": "+sliceChars(effText.trim().replace(/\s+/g," "),40):"")); /* tells rows apart when a screen reader lists the buttons */
+  return `<div class="item${selectable&&selectedPosts.has(p.id)?" selected":""}" data-post-id="${numId(p.id)}">${selectable?`<input type="checkbox" class="pick" aria-label="Select ${tag}" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${numId(p.id)},"$checked"]'>`:""}<span class="draghandle" role="button" tabindex="0" title="Drag to move" aria-label="Move ${esc(p.platform)} post. Use the up and down arrow keys" data-fkey="post-drag-${numId(p.id)}">⠿</span><div class="main">
     <div class="meta">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" — "+esc(p.account):""}</span>${p.workspace_id?`<span class="badge review">Team: ${esc(p.workspace_name||("workspace "+p.workspace_id))}</span>`:""}<span>${esc({post:"Post",reel:"Reel/Short",story:"Story",carousel:"Carousel",video:"Video",text:"Text"}[p.post_type]||"Post")}</span><span>${inQueue&&p.date?esc(whenText(p)):esc(p.date||"no date set")+(p.time?" "+esc(clockText(p.time)):"")}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span>${isOverduePost(p)?'<span class="badge due">Overdue</span>':""}<span class="badge ${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span></div>
     <div class="text">${esc(shownText)}</div>
     ${OmniPostParts.media(p)}${OmniPostParts.badges(p)}
@@ -1215,9 +1233,9 @@ function postHTML(p,selectable,inQueue){
     ${safeUrl(p.media)?`<div class="meta mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
   </div><div class="acts">
     ${inQueue?(window.OmniTeamApproval?.button(p)||"")+(window.OmniDeliveryCheck?.button(p)||""):""}
-    ${inQueue&&needsHandPost(p)&&!window.OmniDeliveryCheck?.isHeld(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post now</button>`:""}
-    <button type="button" class="ghost" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]'>Edit</button>
-    <button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for this post" title="More actions" data-fkey="post-more-${numId(p.id)}" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
+    ${inQueue&&needsHandPost(p)&&!window.OmniDeliveryCheck?.isHeld(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Post now: ${tag}">Post now</button>`:""}
+    <button type="button" class="ghost" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Edit ${tag}">Edit</button>
+    <button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for this post: ${tag}" title="More actions" data-fkey="post-more-${numId(p.id)}" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
     <div class="more-menu" role="menu" hidden>
       ${p.status!=="posted"?`<button type="button" role="menuitem" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post now by hand</button>`:""}
       <button type="button" role="menuitem" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>Copy caption</button>
@@ -1372,7 +1390,7 @@ function reorderPost(id,to,opts){
   if(opts.byKey){
     const now=moveContext(id),at=now.list.findIndex(x=>x.id===id)+1;
     sayMove(msg+". Place "+at+" of "+now.shown);
-    const t=document.getElementById("toast");t.setAttribute("aria-live","off");toast(msg,undo);setTimeout(()=>t.setAttribute("aria-live","polite"),400);
+    const t=toastBox||document.getElementById("toast");t.setAttribute("aria-live","off");toast(msg,undo);setTimeout(()=>t.setAttribute("aria-live","polite"),400);
   }else toast(msg,undo);
   return true;
 }
@@ -2110,14 +2128,14 @@ function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This p
 function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment?"\n\nFirst comment: "+p.comment:""),"Caption copied");}
 /* One small form in its own dialog. onOk(dialog) may return an error text to show, or false to stay open. Focus goes back to the post's menu button. */
 function postDialog({title,body,okLabel,id,onOk,wire}){
-  closeMoreMenus();
+  const from=document.activeElement;closeMoreMenus();
   const dlg=document.createElement("dialog"),name="post-dialog-title";dlg.className="ask post-dialog";dlg.setAttribute("aria-labelledby",name);
   dlg.innerHTML=`<form class="ask-pad" novalidate><h2 class="sheet-title" id="${name}">${esc(title)}</h2>${body}<p class="field-error" role="alert"></p>
     <div class="ask-actions"><button type="button" class="ghost" data-close>${okLabel?"Cancel":"Close"}</button>${okLabel?`<button type="submit" class="btn">${esc(okLabel)}</button>`:""}</div></form>`;
   document.body.appendChild(dlg);
   const err=dlg.querySelector(".field-error");
   dlg.addEventListener("close",()=>{dlg.remove();
-    const back=[...document.querySelectorAll('[data-fkey="post-more-'+id+'"]')].find(x=>x.getClientRects().length);if(back)back.focus({preventScroll:true});});
+    const back=from&&from!==document.body&&from.getClientRects().length?from:[...document.querySelectorAll('[data-fkey="post-more-'+id+'"]')].find(x=>x.getClientRects().length);if(back)back.focus({preventScroll:true});});
   dlg.addEventListener("click",e=>{if(e.target===dlg||e.target.closest("[data-close]"))dlg.close();});
   dlg.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();err.textContent="";
     const ok=dlg.querySelector('[type="submit"]');if(!ok||ok.disabled)return;ok.disabled=true;
@@ -3124,8 +3142,8 @@ function renderAccounts(){
   const order=["connected","reconnect_needed","marked","demo","disconnected"],title={connected:"Connected",reconnect_needed:"Needs reconnecting",marked:"Marked as used",demo:"Demo, not connected",disconnected:"Not connected"};
   const rowHtml=r=>{const {p,i,plat,ph,st}=r;
     const [cls,txt]=ST_UI[st]||ST_UI.disconnected;
-    const act=st==="connected"||st==="marked"?`<button type="button" class="ghost small" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>Manage</button>`
-      :`<button type="button" class="ghost small go" data-act="openAccountPop" data-ev="click" data-args='[${i}]'>${ph?"Add handle":st==="reconnect_needed"?"Reconnect":accLive()?"Connect":"Set up"}</button>`;
+    const does=st==="connected"||st==="marked"?"Manage":ph?"Add handle":st==="reconnect_needed"?"Reconnect":accLive()?"Connect":"Set up";
+    const act=`<button type="button" class="ghost small${does==="Manage"?"":" go"}" data-act="openAccountPop" data-ev="click" data-args='[${i}]' aria-label="${does}: ${esc(p.name)}">${does}</button>`;
     return `<div class="acc-row" id="acc-row-${i}">
    <button type="button" class="acc-id" data-act="openAccountPop" data-ev="click" data-args='[${i}]' aria-label="Open ${esc(p.name)}">${platChip(plat)}<span class="acc-t"><b>${esc(p.name)}</b><span class="${ph?"ph":""}">${ph?"Add the real handle":esc(p.user)}</span></span></button>
    <div class="acc-st">${stDot(cls,txt)}</div>
@@ -4075,7 +4093,7 @@ function openSidePanel(title,html,opts={}){
   document.getElementById("side-title").textContent=title;
   const body=document.getElementById("side-body");body.innerHTML=html;
   if(!opts.keepScroll)body.scrollTop=0;
-  if(!again)sidePanel.wrap.querySelector(".side-panel").focus({preventScroll:true});
+  if(!again||document.activeElement===document.body)sidePanel.wrap.querySelector(".side-panel").focus({preventScroll:true});
   return body;
 }
 async function closeSidePanel(force){
@@ -4088,6 +4106,7 @@ async function closeSidePanel(force){
   return true;
 }
 window.addEventListener("hashchange",()=>{if(sidePanel&&sidePanel.hash!==location.hash)closeSidePanel(true);});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sidePanel&&document.activeElement===document.body&&!document.querySelector("dialog[open]"))closeSidePanel();});
 
 /* ---- Brand outreach. The person sends every message by hand. This page keeps the text, the dates and the reminders. ---- */
 const OUT_TEMPLATES={
@@ -4249,7 +4268,7 @@ function outreachRowHTML(o){
     ${o.outcome?`<span class="badge">${OUT_OUTCOMES[o.outcome]}</span>`:""}${stopped?'<span class="badge blocked">Do not contact</span>':""}${due?`<span class="badge due">${due}</span>`:""}</div>
     <div class="desc mt2">${esc(when)}${!due&&dueOn?", next reminder "+esc(outDay(dueOn)):""}${o.from?". From "+esc(o.from):""}${o.person?". Person: "+esc(o.person):""}</div>
     ${line("Website issue",o.website_issue)}${line("Reply",o.reply)}${line("Next action",o.next_action)}${line("Note",o.note)}</div>
-  <div class="acts">${next?`<button type="button" class="${next[3]?"btn":"ghost"} small" data-fkey="out-next-${id}" data-act="${next[1]}" data-ev="click" data-args='[${id}${next[2]?","+next[2]:""}]'>${esc(next[0])}</button>`:""}
+  <div class="acts">${next?`<button type="button" class="${next[3]?"btn":"ghost"} small" data-fkey="out-next-${id}" data-act="${next[1]}" data-ev="click" data-args='[${id}${next[2]?","+next[2]:""}]' aria-label="${esc(next[0]+": "+o.brand)}">${esc(next[0])}</button>`:""}
     ${link?`<a class="ghost small" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(o.brand)} profile">Profile</a>`:""}
     ${outStatusSelect(o)}
     ${kebabMenu(o.brand+": more actions",[["Edit details","openOutreach","["+id+',"details"]'],...(o.status==="todo"?[]:[["Change DM date","editOutreachDate","["+id+"]"]]),
@@ -4824,7 +4843,7 @@ function inboxRowHTML(x,kind,isActive,dm){
   return `<button type="button" class="inbox-item${x.status==="new"?" unread":""}${isActive?" active":""}" data-id="${numId(x.id)}" data-act="openInboxChat" data-ev="click" data-args='[${numId(x.id)},"${kind}"]'${isActive?' aria-current="true"':""} aria-label="Open conversation with ${esc(x.sender||x.platform)}">
     <span class="inbox-item-ava">${avaChip(x.sender||x.platform)}<span class="inbox-item-plat-badge" aria-hidden="true">${platChip(x.platform)}</span></span>
     <span class="inbox-item-main">
-      <span class="inbox-item-top"><span class="inbox-item-sender"><b>${esc(x.sender||"Unknown sender")}</b>${x.status==="new"?'<span class="inbox-unread-dot" aria-label="Unread"></span>':""}</span><span class="inbox-item-when">${esc(inboxWhen(x.received_at))}</span></span>
+      <span class="inbox-item-top"><span class="inbox-item-sender"><b>${esc(x.sender||"Unknown sender")}</b>${x.status==="new"?'<span class="inbox-unread-dot" role="img" aria-label="Unread"></span>':""}</span><span class="inbox-item-when">${esc(inboxWhen(x.received_at))}</span></span>
       ${inboxPostName(x)?`<span class="inbox-item-post">${esc(inboxPostName(x))}</span>`:""}
       <span class="inbox-item-text">${esc(x.message)}</span>
       ${x.draft&&x.draft!==x.reply?`<span class="inbox-item-reply inbox-item-draft"><b>Draft:</b> ${esc(x.draft)}</span>`:x.reply?`<span class="inbox-item-reply"><b>You:</b> ${esc(x.reply)}</span>`:""}
@@ -4887,7 +4906,7 @@ function inboxChatHTML(x,kind,dm){
       ${history.map(h=>`<div class="bubble in past"><p>${esc(h.message)}</p><span class="bubble-meta">${esc(h.sender||"Them")} · ${esc(inboxWhen(h.received_at))}</span></div>`
         +[..._arr(h.earlier),...(h.reply?[{text:h.reply,at:h.reply_at}]:[])].map(r=>inboxMine(r,true)).join("")).join("")}
       <div class="bubble-group in">
-        <div class="bubble in"><p>${esc(x.message)}</p><span class="bubble-meta">${esc(x.sender||"Unknown sender")} · ${esc(inboxWhen(x.received_at))}${activeEmoji?` <span class="bubble-react-pill" aria-label="Reacted">${esc(activeEmoji)}</span>`:""}</span></div>
+        <div class="bubble in"><p>${esc(x.message)}</p><span class="bubble-meta">${esc(x.sender||"Unknown sender")} · ${esc(inboxWhen(x.received_at))}${activeEmoji?` <span class="bubble-react-pill" role="img" aria-label="Reacted ${esc(activeEmoji)}">${esc(activeEmoji)}</span>`:""}</span></div>
         ${reacts.length?`<div class="chat-react" role="group" aria-label="React to this ${kind==="comment"?"comment":"message"}">${reacts.map(r=>`<button type="button" class="chat-react-btn" aria-pressed="${x.reaction===r[0]}" data-act="setInboxReaction" data-ev="click" data-args='[${id},"${r[0]}"]' title="${esc(r[1])}" aria-label="${esc(r[1])}"><span aria-hidden="true">${REACTION_EMOJI[r[0]]||""}</span>${kind==="comment"?`<span>${esc(r[1])}</span>`:""}</button>`).join("")}</div>`:""}
       </div>
       ${dm?dm.card(x):""}
@@ -4912,7 +4931,7 @@ ${esc(x.draft||"")}</textarea>
       <p class="meta-text chat-state" id="chat-state-${kind}" role="status"></p>
       <div class="chat-compose-foot">
         <button type="button" class="ghost small chat-ai-btn" id="chat-ai-${kind}" data-act="writeInboxReplyAi" data-ev="click" data-args='[${id},"${kind}"]'>${aiIco}<span>Reply with AI</span></button>
-        ${link?`<button type="button" class="ghost small chat-open-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",true]' aria-label="Save, copy and open ${esc(site)}">Save and open<span class="chat-open-site"> ${esc(site)}</span></button>`:""}
+        ${link?`<button type="button" class="ghost small chat-open-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",true]' aria-label="Save and open ${esc(site)}. The reply is copied too">Save and open<span class="chat-open-site"> ${esc(site)}</span></button>`:""}
         ${comment?`<button type="button" class="plain small chat-dm-handoff" data-act="copyCommentForDM" data-ev="click" data-args='[${id}]'>Copy for DM</button>`:""}
         <span class="hintline">Paste it on ${esc(site)}${x.account?" ("+esc(x.account)+")":""} to ${comment?"post":"send"} it. Enter saves.</span>
       </div>
@@ -5837,7 +5856,7 @@ function renderAnalyticsDash(){
       anTipAttr(label,x.cur===null?[]:[[fmtNum(x.cur),"latest record of "+plural(groups.length,"account","accounts")],...(vals.length>1?[[fmtNum(Math.max(...vals)),"highest"],[fmtNum(Math.round(Math.min(...vals))),"lowest"]]:[])],(field==="followers"?"":"Numbers of the last 7 days before each record. ")+(days?"Compared with the last record up to "+anDay(c.before)+". ":"")+(x.late&&days?plural(x.late,"account is","accounts are")+" compared with a first record inside this period.":"")));};
   const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">'+(backend.token&&connections.some(x=>x.status==="connected")?"Followers and reach come in by themselves for connected accounts whose platform gives them. Log the others once a week.":(backend.token?"Connect":"Sign in and connect")+" an account, and OmniSocial reads the numbers its platform gives. Or log them once a week.")+' This page then draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Preview with sample numbers</button></span></div>';
   const diffPosts=done.length-c.prevDone,postKpi=card("posts","Posts published",fmtNum(done.length),days?anDelta(diffPosts,null,"vs the "+days+" days before"):flat("Since "+anDay(c.first)),"",anTipAttr("Posts published",[[fmtNum(done.length),"marked Posted"],...(days?[[fmtNum(c.prevDone),"in the "+days+" days before"]]:[])],"Counted from the OmniSocial queue."+(days?" Compared with "+anSpan(c.prevFrom,c.before)+".":"")));
-  const dmKpi=c.dm===null?"":`<div class="an-kpi" tabindex="0" role="group" ${anTipAttr("Comment to DM requests",[[fmtNum(c.dm),c.dm===1?"person asked for the message":"people asked for the message"]],"From the comments saved in OmniSocial. Each person counts once per post.")}><span class="an-kl">Comment to DM requests</span><b class="an-kv">${fmtNum(c.dm)}</b>${days?anDelta(c.dm-c.dmPrev,null,"vs the "+days+" days before"):flat("All saved comments")}</div>`;
+  const dmKpi=c.dm===null?"":`<div class="an-kpi" tabindex="0" role="group" aria-label="Comment to DM requests" ${anTipAttr("Comment to DM requests",[[fmtNum(c.dm),c.dm===1?"person asked for the message":"people asked for the message"]],"From the comments saved in OmniSocial. Each person counts once per post.")}><span class="an-kl">Comment to DM requests</span><b class="an-kv">${fmtNum(c.dm)}</b>${days?anDelta(c.dm-c.dmPrev,null,"vs the "+days+" days before"):flat("All saved comments")}</div>`;
   const rate=c.rate,kpis=`<div class="an-kpis2${dmKpi&&anyStats?" five":""}">`+(anyStats?num("Followers","followers",c.fol)+num("Weekly reach","reach",c.reach)+
     card("engagement","Engagement rate",rate.cur===null?"Not logged":rate.cur+"%",rate.cur===null?flat("Needs reach and engagement"):rate.diff===null?flat(rate.logged?"First record, nothing to compare yet":"No new record in this period"):anDelta(rate.diff,null,ago(c.reach),"points"),"",anTipAttr("Engagement rate",rate.cur===null?[]:[[rate.cur+"%","of the people reached"]],"Likes and comments divided by reach, from the latest records."))+postKpi+dmKpi:postKpi+dmKpi+start)+"</div>";
   /* ---- Main chart ---- */
@@ -6360,7 +6379,7 @@ function renderStats(){
     <div class="meta"><span>${esc(anDay(s.date,true))}</span><span class="plat-name">${platChip(s.platform)}${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(["bulkpublish","upload-post","postfast"].includes(s.source)?"imported":s.source)}</span>`:""}</div>
     <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, ${s.reach?"reach "+fmtNum(s.reach)+", engagement "+fmtNum(s.engagement):s.engagement?"engagement "+fmtNum(s.engagement):"reach not logged"}${s.posts_count?", posts "+fmtNum(s.posts_count):""}${growth}</div>
     <div class="an-bar an-rec-bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i class="posted" data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
-  </div><div class="acts"><button type="button" class="plain" data-fkey="stat-edit-${idx}" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit</button><button type="button" class="plain danger" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]'>Delete</button></div></div>`;}).join(""):
+  </div><div class="acts"><button type="button" class="plain" data-fkey="stat-edit-${idx}" data-act="editStat" data-ev="click" data-args='[${idx}]' aria-label="Edit ${esc((s.account||s.platform)+", "+s.date)}">Edit</button><button type="button" class="plain danger" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]' aria-label="Delete ${esc((s.account||s.platform)+", "+s.date)}">Delete</button></div></div>`;}).join(""):
     '<div class="empty"><b>No record matches.</b> Change the search or platform filter to see the rest.</div>';
   renderNavCounts();
 }
@@ -6634,7 +6653,7 @@ function pickBioSite(){
       const have=p.url&&bio.some(b=>{const k=bioKey(b.url),mine=bioKey(p.url);return k===mine||k.startsWith(mine+"?")||k.startsWith(mine+"/?");});
       return `<li><div><b dir="auto">${esc(p.name)}</b><span>${esc(p.kind)}. ${p.url?esc(p.url):"No web address yet. Publish it and save its address first."}</span></div>${have?'<span class="mod-badge ok">In your list</span>'
         :p.url?`<button type="button" class="ghost" data-act="addBioSite" data-ev="click" data-args='[${i}]' aria-label="Add ${esc(p.name)}">Add</button>`
-        :`<button type="button" class="ghost" data-act="openBioSite" data-ev="click" data-args='[${i}]' aria-label="Open ${esc(p.name)} in Sites and Funnels">Open it</button>`}</li>`;}).join("")}</ul>`
+        :`<button type="button" class="ghost" data-act="openBioSite" data-ev="click" data-args='[${i}]' aria-label="Open it: ${esc(p.name)} in Sites and Funnels">Open it</button>`}</li>`;}).join("")}</ul>`
     :'<p class="sub">You have no pages in Sites &amp; Funnels yet. Make one there, save its web address, then choose it here.</p><div class="row mb4"><button type="button" class="btn" data-act="closeAndOpen" data-ev="click" data-args=\'["lib-dialog","sites"]\'>Go to Sites &amp; Funnels</button></div>');
 }
 function addBioSite(i){const p=bioSites()[i];if(p&&addBioLink(p.name,p.url))closeDialog("lib-dialog");}
@@ -8859,6 +8878,7 @@ function toggleMore(btn,id){
   const open=!menu.hidden;
   closeMoreMenus();
   menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));
+  if(!menu.hasAttribute("aria-label"))menu.setAttribute("aria-label",btn.getAttribute("aria-label")||"More actions");
   if(!open){menu.classList.remove("opens-up","opens-end");menu.style.removeProperty("--menu-max");
     /* It stays between the top bar and the tab bar: upwards near the bottom edge, and it scrolls inside when neither side has room */
     const tabs=document.getElementById("bottomnav").getBoundingClientRect(),b=btn.getBoundingClientRect(),box=menu.getBoundingClientRect();
@@ -8884,6 +8904,37 @@ document.addEventListener("keydown",e=>{
   else if(e.key==="ArrowUp"){e.preventDefault();items[(i-1+items.length)%items.length].focus();}
   else if(e.key==="Tab"){closeMoreMenus();}
 });
+/* A list draws itself again after an action, and the button that was just pressed goes away with the old rows. The
+   keyboard would then start again at the top of the page. This puts it back on the same button in the new rows, else
+   on the one that took its place, else on the page title. */
+(()=>{
+  const USE="button,a[href],input:not([type=hidden]),select,textarea,summary,[tabindex]",NEXT="button,a[href],summary,select";
+  const seen=e=>e.isConnected&&!e.disabled&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden"&&!e.closest("[inert]");
+  const same=e=>e.tagName+JSON.stringify(e.dataset)+(e.getAttribute("aria-label")||e.textContent||"").replace(/[\d\s]+/g," ").trim().slice(0,60);
+  const layer=()=>[...document.querySelectorAll("dialog[open]")].pop()||null;
+  let onPage=null,inDialog=null;
+  document.addEventListener("focusin",e=>{const el=e.target;if(!el.matches||!el.matches(USE)||el.closest("#toast"))return;
+    const rec={el,id:el.id,fkey:el.dataset.fkey||"",same:same(el),up:[],box:el.closest("dialog,.section")};
+    for(let a=el.parentElement;a&&a!==document.body;a=a.parentElement){rec.up.push([a,[...a.querySelectorAll(NEXT)].indexOf(el)]);if(a===rec.box)break;}
+    if(el.closest("dialog"))inDialog=rec;else onPage=rec;});
+  document.addEventListener("pointerdown",e=>{if(!e.target.closest||!e.target.closest(USE+",label"))onPage=inDialog=null;});
+  function back(){
+    const a=document.activeElement;if(a&&a!==document.body&&a!==document.documentElement)return;
+    const top=layer(),rec=top?inDialog:onPage,root=top||document.querySelector(".section.active");
+    if(!rec||!root||(top&&rec.box!==top))return;
+    if(rec.el.isConnected&&rec.el.disabled)return; /* it is saving; looked at again when it is ready */
+    const all=[...(rec.box?root:document).querySelectorAll(USE)].filter(seen);
+    let to=seen(rec.el)?rec.el:(rec.id&&all.find(x=>x.id===rec.id))||(rec.fkey&&all.find(x=>x.dataset.fkey===rec.fkey))||all.find(x=>same(x)===rec.same);
+    if(!to&&(top||rec.box===root)){const near=rec.up.find(([x,i])=>x.isConnected&&i>=0&&[...x.querySelectorAll(NEXT)].some(seen));
+      if(near){const left=[...near[0].querySelectorAll(NEXT)];to=left.slice(near[1]).find(seen)||left.slice(0,near[1]).reverse().find(seen);}}
+    if(!to){to=root.querySelector(":is(h1,h2,h3,.pagetitle)");if(to&&!to.hasAttribute("tabindex"))to.tabIndex=-1;}
+    if(to)to.focus({preventScroll:true});
+  }
+  let timers=[];const soon=()=>{timers.forEach(clearTimeout);timers=[0,300,1200].map(ms=>setTimeout(back,ms));};
+  ["click","change","close"].forEach(t=>document.addEventListener(t,soon,true));
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Delete")soon();},true);
+  new MutationObserver(()=>{if((onPage||inDialog)&&document.activeElement===document.body)back();}).observe(document.body,{childList:true,subtree:true});
+})();
 function skeletonRows(){return '<div class="skel" aria-hidden="true"><i></i><i></i></div>'.repeat(3)+
   '<p class="sr-only" role="status">Loading</p>';}
 function errorRow(title,msg,retry){
@@ -8949,7 +9000,9 @@ function togglePlatformDropdown(force){
 document.getElementById("platform-dd-btn")?.addEventListener("click",e=>{e.stopPropagation();togglePlatformDropdown();});
 document.getElementById("platform-dd-panel")?.addEventListener("click",e=>e.stopPropagation());
 document.addEventListener("click",()=>togglePlatformDropdown(false));
-document.addEventListener("keydown",e=>{if(e.key==="Escape")togglePlatformDropdown(false);});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const panel=document.getElementById("platform-dd-panel"),inside=panel&&panel.contains(document.activeElement);
+  togglePlatformDropdown(false);if(inside)document.getElementById("platform-dd-btn")?.focus();});
+document.getElementById("platform-dd-panel")?.addEventListener("focusout",e=>{const to=e.relatedTarget;if(to&&!to.closest("#platform-dd-panel,#platform-dd-btn"))togglePlatformDropdown(false);});
 document.getElementById("platform-search")?.addEventListener("input",()=>{
   if(window.__renderCross)window.__renderCross();});
 function pickPlatform(name){
@@ -9527,7 +9580,7 @@ window.addEventListener("storage",e=>{
 });
 (function(){
   const btn=document.getElementById("profile-btn"),pop=document.getElementById("profile-pop");if(!btn||!pop)return;
-  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Server login</span></button><button type="button" role="menuitem" class="pp-theme" data-pgo="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span>${esc(themeBtn.title)}</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
+  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" role="menuitem" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Server login</span></button><button type="button" role="menuitem" class="pp-theme" data-pgo="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span>${esc(themeBtn.title)}</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
   const initials=n=>(n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"Me").toUpperCase();
   function paint(){const name=store.get("sm-profile-name","")||"";
     document.getElementById("pp-name").textContent=name||"Add your name";
@@ -9539,6 +9592,9 @@ window.addEventListener("storage",e=>{
   pop.addEventListener("click",e=>e.stopPropagation());
   document.addEventListener("click",()=>toggle(false));
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!pop.hidden){toggle(false);btn.focus();}});
+  pop.addEventListener("focusout",e=>{const to=e.relatedTarget;if(to&&to!==btn&&!pop.contains(to))toggle(false);});
+  pop.addEventListener("keydown",e=>{const items=[...pop.querySelectorAll("[role=menuitem]")],i=items.indexOf(document.activeElement),n=items.length;
+    const to={ArrowDown:(i+1)%n,ArrowUp:(i-1+n)%n,Home:0,End:n-1}[e.key];if(i<0||to===undefined)return;e.preventDefault();items[to].focus();});
   pop.addEventListener("click",async e=>{const b=e.target.closest("[data-pgo]");if(!b)return;const k=b.dataset.pgo;toggle(false);if(k==="theme"){themeBtn.click();return;}
     if(k==="rename"){const v=await askPrompt("Your name, shown on your profile.",store.get("sm-profile-name","")||"");
       if(v===null||v===undefined)return;const t=String(v).trim().slice(0,60);store.set("sm-profile-name",t);paint();toast(t?"Name saved":"Name cleared");return;}
@@ -10285,15 +10341,15 @@ function paintQueueAssignee(){const w=document.getElementById("q-workspace");if(
 /* A WhatsApp chat link only when the number carries its country code (+ or 00), so no country is ever guessed */
 function waLink(phone){const p=String(phone||"").trim();if(!/^(\+|00)/.test(p))return"";
   const d=p.replace(/\D/g,"").replace(/^00/,"");if(d.length<8||d.length>15)return"";
-  return '<a class="ghost small" href="https://wa.me/'+d+'" target="_blank" rel="noopener noreferrer" aria-label="Message on WhatsApp">WhatsApp</a>';}
+  return '<a class="ghost small" href="https://wa.me/'+d+'" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp '+esc(p)+'">WhatsApp</a>';}
 function renderEmployees(){const box=document.getElementById("emp-list");if(!box||!members)return;
   const used=id=>posts.filter(p=>p.assignee===id).length;
   document.getElementById("emp-count").textContent=members.length?plural(members.length,"member","members"):"No members yet";
   box.innerHTML=members.length?members.map(m=>`<div class="item" data-emp="${esc(m.id)}"><div class="main"><div class="meta"><span class="sup sup-ava" aria-hidden="true">${esc((m.name.split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase())}</span><b>${esc(m.name)}</b><span class="badge">${esc(m.role||"editor")}</span></div>
     <div class="desc">${[m.job,m.email,m.phone].filter(Boolean).map(esc).join(" · ")||"No contact details"}</div>
     ${window.OmniSettings?.memberWork(m)||`<div class="desc">${plural(used(m.id),"post","posts")} assigned</div>`}</div>
-    <div class="acts">${waLink(m.phone)}<button type="button" class="ghost small" data-act="openEmployee" data-ev="click" data-args='["${esc(m.id)}"]'>Edit</button>
-    <button type="button" class="ghost small danger" data-act="removeEmployee" data-ev="click" data-args='["${esc(m.id)}"]'>Remove</button></div></div>`).join("")
+    <div class="acts">${waLink(m.phone)}<button type="button" class="ghost small" data-act="openEmployee" data-ev="click" data-args='["${esc(m.id)}"]' aria-label="Edit ${esc(m.name)}">Edit</button>
+    <button type="button" class="ghost small danger" data-act="removeEmployee" data-ev="click" data-args='["${esc(m.id)}"]' aria-label="Remove ${esc(m.name)}">Remove</button></div></div>`).join("")
     :'<div class="empty">Nobody here yet. Add a team member, then give them posts from here or in Write a post under More options.</div>';
   window.OmniSettings?.paintFree();paintAssigneeSelect();}
 let empEditId="";renderEmployees();
@@ -10472,7 +10528,7 @@ function parseCompetitorLines(text,defPlat){
   let pop=null,input=null,view=null,focus=null;
   const todayObj=()=>parse(karachiDate())||{y:new Date().getFullYear(),m:new Date().getMonth(),d:new Date().getDate()};
   const svg='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
-  function close(restore){if(!pop)return;pop.hidden=true;if(restore&&input)input.focus();input=null;}
+  function close(restore){if(!pop)return;pop.hidden=true;if(restore&&input)(input.parentNode.querySelector(".dp-open")||input).focus();input=null;}
   function inRange(o){const v=iso(o.y,o.m,o.d);return !(input.min&&v<input.min)&&!(input.max&&v>input.max);}
   function pick(o){if(!inRange(o))return;input.value=iso(o.y,o.m,o.d);
     input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));close(true);}
@@ -10484,9 +10540,9 @@ function parseCompetitorLines(text,defPlat){
     pop.innerHTML=`<div class="dp-head"><button type="button" class="dp-nav" data-dp="prev" aria-label="Previous month"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
       <b class="dp-title" aria-live="polite">${MONTHS[view.m]} ${view.y}</b>
       <button type="button" class="dp-nav" data-dp="next" aria-label="Next month"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
-      <div class="dp-grid" role="grid" aria-label="${MONTHS[view.m]} ${view.y}">${weekOrder(DOW).map(d=>`<span class="dp-dow" role="columnheader">${d}</span>`).join("")}${cells.map(o=>{
+      <div class="dp-grid" role="grid" aria-label="${MONTHS[view.m]} ${view.y}"><div class="dp-row" role="row">${weekOrder(DOW).map(d=>`<span class="dp-dow" role="columnheader">${d}</span>`).join("")}</div>${cells.map((o,i)=>{
         const out=o.m!==view.m,cls=["dp-day",out?"out":"",same(o,t)?"today":"",same(o,sel)?"sel":"",same(o,focus)?"focus":""].filter(Boolean).join(" ");
-        return `<button type="button" role="gridcell" class="${cls}" tabindex="${same(o,focus)?0:-1}" data-d="${iso(o.y,o.m,o.d)}" aria-label="${fmtLong(o.y,o.m,o.d)}" aria-selected="${same(o,sel)}"${inRange(o)?"":" disabled"}>${o.d}</button>`;}).join("")}</div>
+        return `${i%7?"":'<div class="dp-row" role="row">'}<button type="button" role="gridcell" class="${cls}" tabindex="${same(o,focus)?0:-1}" data-d="${iso(o.y,o.m,o.d)}" aria-label="${fmtLong(o.y,o.m,o.d)}" aria-selected="${same(o,sel)}"${inRange(o)?"":" disabled"}>${o.d}</button>${i%7===6?"</div>":""}`;}).join("")}</div>
       <div class="dp-foot"><button type="button" class="dp-quick" data-dp="today">Today</button><button type="button" class="dp-quick" data-dp="tomorrow">Tomorrow</button><button type="button" class="dp-quick" data-dp="week">In a week</button>${input.required?"":'<button type="button" class="dp-quick dp-clear" data-dp="clear">Clear</button>'}</div>`;
   }
   function place(){const r=input.getBoundingClientRect(),w=Math.min(300,innerWidth-16);
@@ -10495,7 +10551,7 @@ function parseCompetitorLines(text,defPlat){
     const h=pop.offsetHeight||330;let top=r.bottom+6;if(top+h>innerHeight-8&&r.top-h-6>8)top=r.top-h-6;
     pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+"px";pop.style.top=Math.max(8,top)+"px";}
   function open(el){
-    if(!pop){pop=document.createElement("div");pop.id="dp-pop";pop.className="dp-pop";pop.setAttribute("role","dialog");pop.setAttribute("aria-label","Choose a date");pop.hidden=true;document.body.appendChild(pop);
+    if(!pop){pop=document.createElement("div");pop.id="dp-pop";pop.className="dp-pop";pop.setAttribute("role","dialog");pop.setAttribute("aria-modal","true");pop.setAttribute("aria-label","Choose a date");pop.hidden=true;document.body.appendChild(pop);
       pop.addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("button");if(!b)return;
         if(b.dataset.d){pick(parse(b.dataset.d));return;}
         const k=b.dataset.dp,t=todayObj();
@@ -10505,6 +10561,8 @@ function parseCompetitorLines(text,defPlat){
       pop.addEventListener("keydown",e=>{
         const f=focus||todayObj();let n=null;
         if(e.key==="Escape"){e.preventDefault();close(true);return;}
+        if(e.key==="Tab"){const f=[...pop.querySelectorAll("button:not([disabled])")].filter(b=>b.tabIndex>=0),i=f.indexOf(document.activeElement);e.preventDefault();(f[(i+(e.shiftKey?-1:1)+f.length)%f.length]||f[0]).focus();return;}
+        if(!e.target.closest(".dp-day"))return; /* the arrows, Home and End move between days only */
         if(e.key==="ArrowLeft")n=addDays(f,-1);else if(e.key==="ArrowRight")n=addDays(f,1);else if(e.key==="ArrowUp")n=addDays(f,-7);else if(e.key==="ArrowDown")n=addDays(f,7);
         else if(e.key==="PageUp")n=new Date(f.y,f.m-1,f.d);else if(e.key==="PageDown")n=new Date(f.y,f.m+1,f.d);
         else if(e.key==="Home")n=addDays(f,-((new Date(f.y,f.m,f.d).getDay()-weekStartDay()+7)%7));else if(e.key==="End")n=addDays(f,6-((new Date(f.y,f.m,f.d).getDay()-weekStartDay()+7)%7));

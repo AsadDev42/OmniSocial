@@ -618,7 +618,7 @@
     const mine = posts.filter(p => p.assignee === m.id), open = mine.filter(p => p.status !== "posted").sort(byDate), late = open.filter(isOverduePost).length, chats = chatsFor(m);
     return `<div class="tm-sum"><b>${open.length ? plural(open.length, "post", "posts") + " to do" : "Nothing to do"}</b>${late ? `<span class="badge due">${late} late</span>` : ""}${mine.length - open.length ? `<span>${mine.length - open.length} posted</span>` : ""}${chats ? `<button type="button" class="plain" data-tm-chats>${plural(chats, "WhatsApp chat", "WhatsApp chats")}</button>` : ""}</div>
       ${open.length ? `<ul class="tm-todo">${open.slice(0, 3).map(p => `<li><button type="button" class="plain" data-tm-post="${numId(p.id)}">${postLine(p)}</button></li>`).join("")}</ul>` : ""}
-      <div class="tm-acts">${mine.length ? `<button type="button" class="ghost small" data-tm-open="${esc(m.id)}">Open ${mine.length === 1 ? "their post" : "all " + mine.length + " posts"}</button>` : ""}<button type="button" class="ghost small" data-tm-give="${esc(m.id)}">Give posts</button></div>`;
+      <div class="tm-acts">${mine.length ? `<button type="button" class="ghost small" data-tm-open="${esc(m.id)}">Open ${mine.length === 1 ? "their post" : "all " + mine.length + " posts"}</button>` : ""}<button type="button" class="ghost small" data-tm-give="${esc(m.id)}" aria-label="Give posts to ${esc(m.name)}">Give posts</button></div>`;
   }
   const freePosts = () => posts.filter(p => !p.assignee && p.status !== "posted").sort(byDate);
   function paintFree() {

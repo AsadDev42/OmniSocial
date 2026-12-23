@@ -2491,7 +2491,7 @@ button.btn,a.btn,button.ghost,a.ghost,.chipbtn,.pvtab,nav button,#bottomnav butt
    Micro 100-150ms, transition 200-300ms, reduced-motion.
    ============================================================ */
 :root{--role-growth:#65a30d;--role-attention:#ea580c;--role-info:#0891b2;
-  --role-ai:#db2777;--role-brand:#6d28d9;--role-danger:#dc2626;
+  --role-ai:#db2777;--role-brand:#6d28d9;--role-danger:#c81e1e;
   --role-danger-bg:#fef2f2;--motion-micro:120ms;--motion-ui:240ms;
   --ease-sig:cubic-bezier(.22,1,.36,1)}
 [data-theme="dark"]{--role-danger:#f87171;--role-danger-bg:#450a0a}
@@ -2670,7 +2670,9 @@ nav button.active .count{background:var(--vz-violet);color:var(--color-on-accent
   border:1px solid #e3e0ee;border-radius:14px;padding:16px}
 .stepnum{flex:none;width:30px;height:30px;border-radius:50%;background:var(--role-brand);
   color:white;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
-.onboard li.done .stepnum{background:#65a30d}
+.onboard li.done .stepnum{background:var(--color-success)}
+:root[data-theme="dark"] .onboard li.done .stepnum{background:var(--bu-green-bg);color:var(--bu-green-tx)}
+.onboard li.done .done-mark{color:var(--color-text-secondary)} /* the step is shown at 75%, green would fall under 4.5:1 */
 .slot-empty{opacity:.75;border-style:dashed!important}
 
 /* Chips scroll cue (fade) */
@@ -3156,7 +3158,8 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .dp-dow{font-size:11px;font-weight:600;color:var(--color-text-muted);text-align:center;padding:4px 0}
 .dp-day{aspect-ratio:1;min-height:34px;border:0;border-radius:8px;background:transparent;color:var(--color-text);font:inherit;font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color .12s ease}
 .dp-day:hover{background:var(--ui-tint,rgba(109,40,217,.1))}
-.dp-day.out{color:var(--color-text-muted);opacity:.55}
+.dp-row{display:contents}
+.dp-day.out{color:var(--color-text-muted);opacity:.8}
 .dp-day.today{box-shadow:inset 0 0 0 1.5px var(--color-accent)}
 .dp-day.sel{background:var(--color-accent);color:var(--color-on-accent,#fff);font-weight:600;opacity:1}
 .dp-day:focus-visible{outline:2px solid var(--color-accent);outline-offset:1px}

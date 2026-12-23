@@ -137,6 +137,19 @@
 .section:not(#s-dashboard) input:placeholder-shown{text-overflow:ellipsis}
 .section:not(#s-dashboard) .wt-field :is(input,select,textarea){font-size:14px;font-weight:400}
 
+/* The line around a field stands out 3:1 from the page, so the field can be found with weak sight */
+:root[data-theme="light"]{--color-border-control:#8a80b0}
+:root[data-theme="dark"]{--color-border-control:#7a6eb0}
+:is(.section,dialog,.dp-wrap,#main#main) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea):not(:focus,[aria-invalid="true"],.chat-account),
+.cdm-switch:not(:checked),
+:is(.pick,.copy-pick,#shortcuts-off):not(:checked)::before{border-color:var(--color-border-control)}
+input:is(.pick,.copy-pick){width:28px;margin-inline:-4px} /* a wider place to press; the drawn box and the row stay where they are */
+
+/* Windows contrast themes drop the fill, so the chosen button gets a second line */
+@media(forced-colors:active){
+  :is(button,a):is([aria-pressed="true"],[aria-selected="true"],[aria-current]:not([aria-current="false"])):not(:focus-visible){outline:2px solid ButtonText;outline-offset:-5px}
+}
+
 /* The same focus ring everywhere */
 .section:not(#s-dashboard) :is(button,a,summary,[tabindex]):focus-visible,
 dialog :is(button,a,summary):focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
@@ -323,7 +336,6 @@ dialog.acc-pop .acc-pick .acc-badge{inset:auto}
   .section:not(#s-dashboard) :is(#crm-mounted,#sites-mounted,#camp-mounted)>.pagehead .sub{display:block;grid-row:2;grid-column:1/-1}
   .section:not(#s-dashboard) .pagehead.inbox-pagehead{margin-bottom:4px!important;padding:0!important}
   .section:not(#s-dashboard) .inbox-head-actions{width:100%}
-  .section:not(#s-dashboard) .inbox-head-actions>*{flex:1 1 auto}
   #s-whatsapp .wa-hub-head{margin-bottom:4px}
   #s-connect .conn-links .row .ghost{min-height:44px}
   .section:not(#s-dashboard) .more-menu button{min-height:44px}
@@ -335,6 +347,9 @@ dialog.acc-pop .acc-pick .acc-badge{inset:auto}
   #s-sites .site-project-picker select{text-overflow:ellipsis;white-space:nowrap}
   #s-accounts .ad-kpis>*{padding:12px 14px}
   #crm-data-tools>summary{padding-inline:12px}
+  /* Bigger text wraps inside these buttons instead of being cut */
+  .section:not(#s-dashboard) :is(#cal-prev,#cal-now,#cal-next,#p-media-area .ghost,.pagehead .btn,.pagehead .ghost,.row-end>button,[data-act=pickBioSite]){white-space:normal;line-height:1.2;height:auto;min-width:min-content}
+  .section:not(#s-dashboard) .inbox-head-actions>*{flex:1 1 auto;min-width:min-content;align-self:stretch;white-space:normal;line-height:1.2;padding-inline:8px!important}
   .section:not(#s-dashboard) .row-end:has(>button)>div{flex-basis:100%}
   .section:not(#s-dashboard) .row-end>button{flex:1 1 40%}
   .section:not(#s-dashboard) .an-range>.chipbtn{flex:1 1 20%}

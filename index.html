@@ -174,11 +174,11 @@
       <div>
         <span class="flabel" id="platform-label">Post to</span>
         <div class="platform-dd">
-          <button type="button" id="platform-dd-btn" aria-labelledby="platform-label platform-dd-label" aria-haspopup="listbox" aria-expanded="false" aria-controls="platform-dd-panel">
+          <button type="button" id="platform-dd-btn" aria-labelledby="platform-label platform-dd-label" aria-haspopup="dialog" aria-expanded="false" aria-controls="platform-dd-panel">
             <span id="platform-dd-label">Choose platforms</span><span class="platform-dd-count" id="platform-dd-count"></span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
-          <div class="platform-dd-panel" id="platform-dd-panel" hidden>
+          <div class="platform-dd-panel" id="platform-dd-panel" role="dialog" aria-labelledby="platform-label" hidden>
             <input id="platform-search" type="search" placeholder="Search platforms" aria-label="Search platforms" autocomplete="off">
             <div class="platform-list" id="platform-list" role="listbox" aria-multiselectable="true" aria-label="Accounts to post to"></div>
             <p class="hintline">Tick every account this post should go to. The first one is the main platform.</p>
@@ -196,7 +196,7 @@
           <label class="flabel" for="p-media">Link to a photo or video</label>
           <input id="p-media" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Media link" placeholder="https://... a public link"></div>
         <div class="field"><label class="flabel" for="p-comment">First comment (hashtags here)</label>
-          <input id="p-comment" autocapitalize="off" spellcheck="false" aria-label="First comment, hashtags" placeholder="#videoeditor #reels"><div class="chips" id="tag-suggest" aria-label="Hashtag sets"></div></div>
+          <input id="p-comment" autocapitalize="off" spellcheck="false" aria-label="First comment, hashtags" placeholder="#videoeditor #reels"><div class="chips" id="tag-suggest" role="group" aria-label="Hashtag sets"></div></div>
         <div class="om-when">
         <div class="field"><label class="flabel" for="p-type">Post type</label>
           <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Video (long)</option><option value="text">Text only</option></select></div>
@@ -226,7 +226,7 @@
       </div>
       <div class="side">
         <div id="pv-slot-side">
-        <div class="previewbox" aria-label="Post preview">
+        <div class="previewbox" role="group" aria-label="Post preview">
           <div class="pv-head"><span class="who" id="pv-who">Preview</span>
             <label class="sr-only" for="pv-select">Preview platform</label><select id="pv-select" aria-label="Preview platform" class="sel-auto"></select>
           </div>
@@ -732,6 +732,7 @@
     <tr><td>a</td><td>Analytics</td></tr>
     <tr><td>l</td><td>Library</td></tr>
     <tr><td>t</td><td>Toggle theme</td></tr>
+    <tr><td>Ctrl Z</td><td>Undo, while the message with Undo is on screen</td></tr>
     <tr><td>?</td><td>Open or close this list</td></tr>
     <tr><td>Esc</td><td>Close</td></tr>
   </table>

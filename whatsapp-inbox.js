@@ -1577,6 +1577,7 @@
     if (composerTabs) {
       for (const b of composerTabs.querySelectorAll("[data-wa-cmode]")) {
         b.setAttribute("aria-selected", String(b.dataset.waCmode === m));
+        b.tabIndex = b.dataset.waCmode === m ? 0 : -1;
       }
     }
     const noteDet = $("wa-note-tools"), replyDet = $("wa-reply-tools");
@@ -1591,6 +1592,15 @@
   composerTabs?.addEventListener("click", e => {
     const b = e.target instanceof Element ? e.target.closest("[data-wa-cmode]") : null;
     if (b) setComposerMode(b.dataset.waCmode);
+  });
+  /* Arrow keys show another tool and stay on the tabs; Enter also moves to its text field. */
+  composerTabs?.addEventListener("keydown", e => {
+    const tabs = [...composerTabs.querySelectorAll("[data-wa-cmode]")].filter(b => b.getClientRects().length), i = tabs.indexOf(document.activeElement), n = tabs.length;
+    const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+    if (i < 0 || to === undefined) return;
+    e.preventDefault();
+    setComposerMode(tabs[to].dataset.waCmode, true);
+    tabs[to].focus();
   });
   function syncWaThreadAttr() {
     const isOpen = reader.dataset.threadView === "open";
