@@ -24,7 +24,7 @@ Commit `64a4794` (Dec 19) removed these by accident. The server still had them. 
 
 ### Verification
 - `backend/test/team-decisions.test.js`: ten tests run the real screens' code against the real server code in memory, as owner, admin, two editors, viewer and an outsider.
-- Backend suite with v110 part 5 merged in: one older text check fails (`cycle16.test.js`, a comment it looks for), and it fails without this change too.
+- Backend suite with v110 part 5 merged in: 1002 of 1003 tests pass. The one that fails (`cycle16.test.js`) looks for an exact line in `omni-media.js` and fails on v110 without this change too.
 - Browser: Queue, both dialogs, My team and Brand outreach on phone and desktop, in light and dark, on a temporary local server with made-up people.
 - No real platform, brand or team member was contacted.
 
