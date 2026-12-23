@@ -1779,7 +1779,7 @@
           <p class="hintline mt2" id="crm-add-error" role="alert" hidden></p>
         </form>
         <details class="crm-data-tools" id="crm-data-tools">
-          <summary>Import, export &amp; sync</summary>
+          <summary class="ghost">Import, export &amp; sync</summary>
           <div class="row">
             <button type="button" class="ghost" id="crm-sync-btn">Sync Outreach, Messages &amp; Comments</button>
             <button type="button" class="ghost" id="crm-import-btn" aria-describedby="crm-import-status">Import CSV</button>
@@ -1796,7 +1796,7 @@
           <button type="button" id="crm-view-pipeline" data-crm-view="pipeline" aria-pressed="false">Pipeline</button>
         </div>
         <div class="toolbar" id="crm-toolbar">
-          <input id="crm-search" type="search" placeholder="Search names, phones, notes or tags" aria-label="Search contacts">
+          <input id="crm-search" type="search" placeholder="Search contacts" aria-label="Search contacts">
           <select id="crm-stage-filter" aria-label="Filter contacts by stage">
             <option value="">All stages</option>
             ${stageOptions("")}
@@ -1831,6 +1831,9 @@
     $("crm-sync-btn").addEventListener("click", syncFromWorkspace);
     $("crm-export-btn").addEventListener("click", exportMatchingContacts);
     $("crm-import-btn").addEventListener("click", () => $("crm-import-file")?.click());
+    const tools = $("crm-data-tools");
+    document.addEventListener("click", e => { if (tools.open && (!tools.contains(e.target) || e.target.closest("button"))) tools.open = false; });
+    tools.addEventListener("keydown", e => { if (e.key === "Escape" && tools.open) { tools.open = false; tools.querySelector("summary").focus(); } });
     $("crm-import-file").addEventListener("change", e => {
       const file = e.target.files?.[0];
       e.target.value = "";
@@ -2493,7 +2496,7 @@
         <h3>Notes</h3>
         <div class="crm-note-fields"><div><label class="flabel" for="crm-note-kind">Type</label><select id="crm-note-kind">${NOTE_KINDS.map(k => `<option>${k}</option>`).join("")}</select></div>
           <div><label class="flabel" for="crm-note-input">What happened</label><textarea id="crm-note-input" rows="2" maxlength="2000" placeholder="A call note, a reply or the next step"></textarea></div></div>
-        <div class="crm-actions"><button type="submit" class="btn small">Add note</button></div>
+        <div class="crm-actions"><button type="submit" class="ghost small">Add note</button></div>
       </form>
       <div class="crm-origins"><h3>Where they came from</h3>
         <ul>${originRows(active).map(([where, what, button]) => `<li><span><b>${escH(where)}</b>${what ? " " + escH(what) : ""}</span>${button}</li>`).join("")}</ul>
