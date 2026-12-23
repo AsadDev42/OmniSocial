@@ -403,6 +403,7 @@ body:not(.qfilter-open) #s-queue #q-toolbar>:is(select:not(.sr-only,#q-sort),#q-
 .inbox-pagehead>.inbox-head-actions{flex:0 0 auto;min-inline-size:0}
 [data-theme="dark"] .topbar{background:inherit}
 :root[data-theme="dark"] body #toast button{color:#5b21b6}
+:root:not([data-theme="dark"]) body #toast button{color:#c4b5fd}
 @media(max-width:760px){[data-theme="dark"] body,[data-theme="dark"] body>aside{background:#141417}}
 
 /* Brands and the bell's switches */

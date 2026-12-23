@@ -221,3 +221,6 @@ dialog.ask.rw-dialog.is-wide{width:min(720px,calc(100vw - 24px))}
 }
 .rw-lately summary::after{content:"";width:7px;height:7px;margin:-3px 0 0 10px;border:solid currentColor;border-width:0 1.5px 1.5px 0;rotate:45deg}
 .rw-lately[open] summary::after{margin-top:3px;rotate:225deg}
+
+#s-composer #bd-add-logo{display:block;margin:0 20px 8px}
+#s-composer #bd-add-logo[hidden]{display:none}

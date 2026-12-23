@@ -109,7 +109,7 @@
 .section:not(#s-dashboard) :is(.btn,.ghost):not(.small,.icon-more,.wa-conv-row,.wa-attach-btn){font-size:14px;padding-inline:16px}
 #s-sites #site-new-project>summary{font-size:14px;font-weight:600;padding-inline:16px}
 #s-assistant #chat-send{padding-inline:16px;background:var(--button-primary-bg)}
-.section:not(#s-dashboard) #site-new-project>summary{background:var(--button-primary-bg)}
+.section:not(#s-dashboard) #site-new-project>summary.btn{background:var(--button-primary-bg)}
 #s-whatsapp .wa-hub-head-acts #wa-inbox-new-local{font-size:14px;font-weight:600;padding-inline:16px}
 .section:not(#s-dashboard) .chat-send-btn{min-height:44px!important;border-radius:12px;font-size:14px}
 /* Words that work as a button look the same everywhere. Red ones stay red. */

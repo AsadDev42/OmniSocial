@@ -1106,9 +1106,28 @@ function copyText(txt,msg){
 }
 /* The message goes into the open pop-up. Outside it, the pop-up covers it, blocks its Undo button and hides it from screen readers. */
 let toastBox=null;
-function placeToast(){const open=[...document.querySelectorAll("dialog:modal")],a=document.activeElement,at=open.find(d=>d.contains(a))||open.pop()||document.body;
+function placeToast(){const open=[...document.querySelectorAll("dialog:modal,#platform-dd-panel:popover-open")],a=document.activeElement,at=open.find(d=>d.contains(a))||open.pop()||document.body;
   toastBox=toastBox||document.getElementById("toast");if(toastBox.parentNode===at)return false;at.append(toastBox);return true;}
-document.addEventListener("close",e=>{if(toastBox&&e.target.contains(toastBox))placeToast();},true);
+/* The message steps aside for buttons that cannot be scrolled out from under it: a bar that sticks to the edge, the buttons of a pop-up, the last row of a page. */
+function clearToast(){
+  const el=toastBox;if(!el)return;el.style.translate="";if(!el.classList.contains("show"))return;
+  const root=el.parentNode,page=root===document.body,vh=innerHeight,zoom=parseFloat(document.documentElement.style.zoom)||1;
+  const box=el.getBoundingClientRect(),up=box.top>vh/2;let top=box.top,bottom=box.bottom;
+  const held=(s,r)=>!up?r.top+s.scrollTop<box.bottom+4:r.bottom-(s.scrollHeight-s.clientHeight-s.scrollTop)>box.top-4;
+  const stays=(b,r)=>{for(let p=b;p&&p!==root;p=p.parentElement){const c=getComputedStyle(p);
+      if(c.position==="fixed"||c.position==="sticky")return true;
+      if(p!==b&&/auto|scroll/.test(c.overflowY)&&p.scrollHeight>p.clientHeight+1)return held(p,r);}
+    return held(page?document.scrollingElement:root,r);};
+  const hits=[...root.querySelectorAll("button,a[href],input,select,textarea")].filter(b=>!el.contains(b)&&b.checkVisibility({checkVisibilityCSS:true,checkOpacity:true}))
+    .map(b=>[b,b.getBoundingClientRect()]).filter(([b,r])=>r.width>2&&r.height>2&&r.right>box.left&&r.left<box.right&&r.bottom>0&&r.top<vh&&stays(b,r)).map(x=>x[1]);
+  for(let i=0;i<8;i++){
+    const r=hits.find(r=>r.bottom>top-4&&r.top<bottom+4);if(!r)break;
+    const d=up?r.top-10-bottom:r.bottom+10-top;top+=d;bottom+=d;}
+  if(top!==box.top&&Math.abs(top-box.top)<vh*.4&&top>8&&bottom<vh-8)el.style.translate="0 "+Math.round((top-box.top)/zoom)+"px";
+}
+let toastMove=0;
+["click","scroll"].forEach(t=>document.addEventListener(t,()=>{if(!toastBox||!toastBox.classList.contains("show"))return;clearTimeout(toastMove);toastMove=setTimeout(clearToast,200);},{capture:true,passive:true}));
+document.addEventListener("close",e=>{if(toastBox&&e.target.contains(toastBox)){placeToast();clearToast();}},true);
 function toast(msg,undoFn){
   const moved=placeToast(),el=toastBox;
   el.textContent=msg;el.classList.add("show");el.classList.toggle("action",!!undoFn);
@@ -1120,12 +1139,7 @@ function toast(msg,undoFn){
   const hide=()=>{if(el.matches(":hover,:focus-within")){toastTimer=setTimeout(hide,3000);return;} /* it waits while someone is on it */
     el.classList.remove("show","action");};
   clearTimeout(toastTimer);toastTimer=setTimeout(hide,undoFn?15000:2200);
-  /* On a phone a pop-up reaches the bottom edge: the message moves to the top when it would sit on more buttons below. */
-  el.classList.remove("at-top");
-  if(innerWidth<=760&&el.parentNode!==document.body){
-    const on=()=>{const t=el.getBoundingClientRect();return [...el.parentNode.querySelectorAll("button,a[href],input,select,textarea")].filter(b=>{if(el.contains(b)||!b.getClientRects().length)return false;
-      const r=b.getBoundingClientRect();return r.left<t.right&&r.right>t.left&&r.top<t.bottom+8&&r.bottom>t.top-8;}).length;};
-    const low=on();if(low){el.classList.add("at-top");if(on()>=low)el.classList.remove("at-top");}}
+  clearToast();
 }
 /* Undo sits at the end of the page, too many Tab presses away for 15 seconds. Ctrl Z presses it, except while typing. */
 document.addEventListener("keydown",e=>{
@@ -1236,12 +1250,6 @@ function renderNavCounts(){
   setCount("nav-composer",String(draft).trim()?"draft saved":"");
 }
 
-/* Contacts and Campaigns rows: built here so index.html stays under its byte budget. Icons come from the shared sprite. */
-[["whatsapp","contacts","Contacts","user-check"],["<analytics","campaigns","Ads & Campaigns","megaphone"],["<analytics","sites","Sites & Funnels","globe"]].forEach(([beside,id,label,icon])=>{
-  const where=beside[0]==="<"?"beforebegin":"afterend",after=beside.replace("<","");
-  const ref=document.querySelector('#nav button[data-s="'+after+'"]');if(!ref||document.getElementById("nav-"+id))return;
-  ref.insertAdjacentHTML(where,'<button type="button" data-s="'+id+'" title="'+label.replace("&","&amp;")+'"><svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="vendor/design/lucide-nav.svg#'+icon+'"/></svg>'+label.replace("&","&amp;")+'<span class="count" id="nav-'+id+'"></span></button>');
-});
 let currentSection="dashboard"; /* name of the open section; yt-comments.js, composer-media.js and others read it */
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
@@ -1317,12 +1325,12 @@ function enterPage(b,pressed){
 let scrollTimer;
 addEventListener("scroll",()=>{clearTimeout(scrollTimer);scrollTimer=setTimeout(keepScroll,150);},{passive:true});
 function holdBack(){if(pageReady&&pageIndex===0&&innerWidth<900)history.pushState({page:currentSection,i:++pageIndex,y:Math.round(scrollY)},"",location.href);}
-/* Back closes what lies on top first: a dialog, a side panel, or an open conversation on a phone. */
+/* Back closes what lies on top first: a dialog, a side panel, an open conversation or settings page on a phone, an open project or campaign. */
 function closeTopLayer(){
   const dlg=[...document.querySelectorAll("dialog[open]")].pop();
   if(dlg){if(dlg.dispatchEvent(new Event("cancel",{cancelable:true}))&&dlg.open)dlg.close();return true;}
   if(sidePanel){closeSidePanel();return true;}
-  const list=[...document.querySelectorAll(".section.active :is(.chat-back,.wa-back-to-list,#crm-back)")].find(x=>x.getClientRects().length);
+  const list=[...document.querySelectorAll(".section.active :is(.chat-back,.wa-back-to-list,#crm-back,.st-back,.camp-back,#site-all-projects)")].find(x=>x.getClientRects().length);
   if(list){list.click();return true;}
   return false;
 }
@@ -10478,14 +10486,14 @@ function togglePlatformDropdown(force){
   const panel=document.getElementById("platform-dd-panel"),btn=document.getElementById("platform-dd-btn");
   if(!panel||!btn)return;
   const open=force!==undefined?force:panel.hidden;
-  panel.hidden=!open;btn.setAttribute("aria-expanded",String(open));if(window.OmniDesk)window.OmniDesk.list(open);
+  panel.hidden=!open;btn.setAttribute("aria-expanded",String(open));if(window.OmniDesk)window.OmniDesk.list(open);if(!open&&toastBox&&panel.contains(toastBox))placeToast();
   if(open){const q=document.getElementById("platform-search");if(q)q.value="";
     if(window.__renderCross)window.__renderCross();
     if(q&&!matchMedia("(pointer: coarse)").matches)q.focus();}
 }
 document.getElementById("platform-dd-btn")?.addEventListener("click",e=>{e.stopPropagation();togglePlatformDropdown();});
 document.getElementById("platform-dd-panel")?.addEventListener("click",e=>e.stopPropagation());
-document.addEventListener("click",e=>{if(!e.target.closest("#toast"))togglePlatformDropdown(false);});
+document.addEventListener("click",e=>{if(e.target.isConnected&&!e.target.closest("#toast"))togglePlatformDropdown(false);}); /* a pressed Undo is already gone from the page */
 document.addEventListener("keydown",e=>{const panel=document.getElementById("platform-dd-panel");if(e.key!=="Escape"||!panel||panel.hidden)return;
   e.stopPropagation();togglePlatformDropdown(false);document.getElementById("platform-dd-btn").focus();},true);
 document.getElementById("platform-dd-panel")?.addEventListener("focusout",e=>{const to=e.relatedTarget;if(to&&!to.closest("#platform-dd-panel,#platform-dd-btn,#toast"))togglePlatformDropdown(false);});

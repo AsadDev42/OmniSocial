@@ -209,6 +209,8 @@ aside{position:sticky;z-index:2;overflow-x:visible}
 @keyframes wtDot{from{transform:translateY(0);opacity:.5}to{transform:translateY(-12px);opacity:1}}
 @keyframes wtLoaderHide{to{opacity:0;visibility:hidden;pointer-events:none}}
 @media(prefers-reduced-motion:reduce){.wt-loader i{animation:none}#wt-splash{animation-duration:.1s;animation-delay:.15s}}
+/* On a slow line the page is drawn half and then jumps, so the loader stays until splash() takes it away. The delay is only for scripts that never arrive. */
+.js #wt-splash{animation-delay:15s}
 
 /* ===== UNIFIED DM & COMMENTS UX (v107): Industry-standard Master-Detail Desktop + Native Mobile Drill-Down =====
    Strictly uses OmniSocial design tokens (Light & Dark), zero brand drift, zero feature removal. */

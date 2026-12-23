@@ -796,8 +796,9 @@
     if (/\bhashtags? (for|about|on|ke liye|ke liay)\b/.test(f) && !saved) return tagsAnswer(raw);
     if (/\btranslate\b|\btarjuma\b/.test(e)) return { text: "I cannot translate a text without a language model. I can write a new caption in English or Roman Urdu.", asks: ["Write a caption for a client result", "Client ke result ke liye caption likho"], miss: true };
     if (/^ (please |can you )?(make (it|this|that) |ise |isko |is ko )?(shorter|short|longer|chhota|chota|formal|funny|in urdu|in roman urdu|in english|another( version| one)?|again)\b.{0,12}$/.test(f)) return { text: "There is no draft in this chat yet. Attach a post, or ask for a caption first.", asks: ["Write a caption for a wedding reel", "Show my drafts"] };
-    if (MOVE.test(e) && !how && /\b(posts?|reels?|it|late|overdue|this)\b/.test(e)) return moveAnswer(e, ctx && ctx.lastPost);
+    if (MOVE.test(e) && !how && /\b(posts?|reels?|it|late|overdue|this)\b/.test(e)) return moveAnswer(e, /\b(late|overdue|missed)\b/.test(e) ? null : ctx && ctx.lastPost);
     if (ORDER.test(e) && !how) return cannotDo(e);
+    if (/\bcomments? to dms?\b/.test(e) && !COUNT.test(e)) { const h = helpAnswer("comment to dm keyword", 0); if (h) return h; }
     if (how && !/\bhow many\b/.test(e)) { const h = helpAnswer(e, 1.1); if (h) return h; }
     if (/\b(plan|schedule)\b.*\bposts?\b/.test(e) && !COUNT.test(e)) { const h = helpAnswer(e, 1); if (h) return h; }
     const scored = ASKS.map(([k, re, v]) => ({ k, s: re.test(e) ? v : 0 })).filter(x => x.s).sort((a, b) => b.s - a.s);

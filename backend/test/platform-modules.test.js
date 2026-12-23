@@ -234,11 +234,9 @@ test('vendor/design/lucide-nav.svg defines all 4 new nav icons and every sprite 
   const symbols = new Set([...svg.matchAll(/<symbol\s+id="([^"]+)"/g)].map((m) => m[1]));
 
   for (const { icon } of NEW_SECTIONS) assert.ok(symbols.has(icon), `lucide-nav.svg defines <symbol id="${icon}">`);
-  // index.html is at its byte budget, so app.js builds the wired nav rows from the sprite (see MODULE nav rows).
-  const appSrc = read('app.js');
-  assert.ok(appSrc.includes('vendor/design/lucide-nav.svg#'), 'app.js builds nav icons from the sprite');
-  for (const { id, icon, label } of WIRED_SECTIONS) {
-    assert.ok(appSrc.includes(`,"${id}","${label}","${icon}"]`), `app.js nav row for ${id} uses lucide-nav.svg#${icon}`);
+  // The wired nav rows are in index.html with their icon inline: from the sprite file they appeared late.
+  for (const { id, label } of WIRED_SECTIONS) {
+    assert.match(html, new RegExp(`<button type="button" data-s="${id}" title="${label.replace('&', '&amp;')}"><svg class="navicon"[^>]*><(?:path|circle)`), `nav row for ${id} has an inline icon`);
   }
 
   const referenced = [...html.matchAll(/vendor\/design\/lucide-nav\.svg#([a-z0-9-]+)/g)].map((m) => m[1])
@@ -259,12 +257,9 @@ test('the wired sections have nav buttons, mobile #more-sheet entries, and secti
   assert.ok(moreMatch, 'Mobile #more-sheet exists');
   assert.ok(mainMatch, 'Main #main container exists');
 
-  for (const { id, icon, label } of WIRED_SECTIONS) {
-    // The nav row (button, sprite icon, badge counter) and the #more-sheet entry are built by app.js.
-    assert.ok(
-      appSrc.includes(`,"${id}","${label}","${icon}"]`) && appSrc.includes('id="nav-\'+id+\'"') && appSrc.includes('data-s="\'+id+\'"'),
-      `app.js builds the sidebar #nav button, sprite icon, and badge counter for ${id}`
-    );
+  for (const { id, label } of WIRED_SECTIONS) {
+    // The nav row is in index.html; the #more-sheet entry is built by app.js.
+    assert.ok(navMatch[0].includes(`data-s="${id}"`) && navMatch[0].includes(`id="nav-${id}"`), `#nav has the button and badge counter for ${id}`);
     assert.ok(
       appSrc.includes(`["${id}","${label}"]`) && /const MORE_SECTIONS=\[/.test(appSrc) && appSrc.includes('data-act="closeAndOpen" data-ev="click" data-args=\'["more-sheet","${escArg(s)}"]\''),
       `Mobile #more-sheet has entry for ${id}`

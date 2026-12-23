@@ -268,12 +268,12 @@
     d.addEventListener("input", e => { if (e.target.id === "bd-mark-size") mark.size = +e.target.value; else if (e.target.id === "bd-mark-strength") mark.strength = +e.target.value; else return; paint(); });
     d.showModal(); paint();
   }
-  /* The button sits with the other photo tools of Write a post, and only when there is a photo. */
+  /* The button sits under the photos of Write a post, and only when there is a photo. */
   function wireComposer() {
     const area = $("p-media-area"); if (!area || !window.OmniMedia?.edit) return;
-    const button = document.createElement("button"); button.type = "button"; button.className = "ghost"; button.id = "bd-add-logo"; button.textContent = "Add my logo"; button.setAttribute("aria-haspopup", "dialog");
+    const button = document.createElement("button"); button.type = "button"; button.className = "plain small"; button.id = "bd-add-logo"; button.textContent = "Add my logo"; button.setAttribute("aria-haspopup", "dialog");
     button.addEventListener("click", openMark);
-    const place = () => { const bar = area.querySelector("#cx-tools,.om-bar"); if (bar && button.parentElement !== bar) bar.querySelector(".om-tip") ? bar.querySelector(".om-tip").before(button) : bar.append(button); const none = !window.OmniMedia.edit.list().some(canMark); if (button.hidden !== none) button.hidden = none; };
+    const place = () => { const tip = area.querySelector(".om-tip"); if (tip && tip.nextElementSibling !== button) tip.after(button); const none = !window.OmniMedia.edit.list().some(canMark); if (button.hidden !== none) button.hidden = none; };
     place(); new MutationObserver(place).observe(area, { childList: true, subtree: true });
   }
 
