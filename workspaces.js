@@ -659,7 +659,7 @@
     document.addEventListener("focusin", e => { const m = $("#ws-menu"); if (m && !m.hidden && !m.contains(e.target) && e.target !== menuFrom) closeMenu(); });
     window.addEventListener("resize", placeMenu);
     window.addEventListener("omni-post-part", e => { if (e.detail.action === "ws-send") openSend("post", e.detail.id); });
-    window.OmniPostParts?.add({ key: "", read: () => null, write() {}, menu: p => isolated && others().length && !p.workspace_id && !p.server_id ? [["Copy or move to workspace", "ws-send"]] : [] });
+    window.OmniPostParts?.add({ key: "", read: () => null, write() {}, menu: p => isolated && others().length && !p.workspace_id ? [["Copy or move to workspace", "ws-send"]] : [] });
     const contacts = $("#s-contacts"); if (contacts) new MutationObserver(paintContactButton).observe(contacts, { childList: true, subtree: true });
     paintAll(); try { if (open().length > 1) renderPosts(); } catch { /* it draws itself when opened */ }
     if (rget(S, FRESH) === cur) { rdel(S, FRESH); welcome(); }

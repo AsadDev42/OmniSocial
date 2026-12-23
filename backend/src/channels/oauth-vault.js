@@ -2744,6 +2744,7 @@ function inspectClientConnectLink(db, rawToken, { now, env = process.env, encryp
 function redeemClientConnectLink(db, rawToken, {
   provider = '',
   redirectUri = '',
+  defaultRedirectUri = '',
   startOAuth = true,
   encryptionKey,
   env = process.env,
@@ -2798,7 +2799,8 @@ function redeemClientConnectLink(db, rawToken, {
         workspaceId: inspected.workspace_id,
         userId: null, // Client authorizes without workspace login!
         provider: resolvedProvider,
-        redirectUri: redirectUri || inspected.redirect_url || '',
+        redirectUri: redirectUri || (defaultRedirectUri ? '' : inspected.redirect_url) || '',
+        defaultRedirectUri,
         clientConnectTokenId: inspected.id,
         customerId: inspected.customer_id,
         returnUrl: inspected.redirect_url || '',

@@ -1110,7 +1110,11 @@ function createApp(db, options = {}) {
         [/^\/api\/auth\/export$/, ['GET']],
         [/^\/api\/analytics\/(?:summary|export\.(?:csv|md|pptx|xlsx))$/, ['GET']],
         [/^\/api\/analytics\/refresh$/, ['POST']],
-        [/^\/api\/analytics\/(?:live\/channels|github\/repos)$/, ['GET']],
+        [/^\/api\/analytics\/live\/channels$/, ['GET']],
+        [/^\/api\/analytics\/github\/repos$/, ['GET', 'POST']],
+        [/^\/api\/analytics\/github\/repos\/[^/]+$/, ['DELETE']],
+        [/^\/api\/analytics\/github\/repos\/[^/]+\/sync$/, ['POST']],
+        [/^\/api\/analytics\/github\/repos\/[^/]+\/trend$/, ['GET']],
         [/^\/api\/analytics\/live\/channels\/[1-9]\d{0,9}\/sync$/, ['POST']],
         [/^\/api\/comments\/youtube$/, ['GET']],
         [/^\/api\/media$/, ['GET', 'POST']],
@@ -1122,7 +1126,9 @@ function createApp(db, options = {}) {
         [/^\/api\/public-bio$/, ['GET','PUT','DELETE']],
         [/^\/api\/support\/tickets\/[0-9a-f-]{36}\/(?:replies|reopen)$/i, ['POST']],
         [/^\/api\/support\/staff\/tickets\/[0-9a-f-]{36}\/(?:replies|close)$/i, ['POST']],
-        [/^\/api\/media\/med_[a-f0-9]{18}$/, ['GET']],
+        [/^\/api\/media\/med_[a-f0-9]{18}$/, ['GET', 'PATCH', 'DELETE']],
+        [/^\/api\/media\/med_[a-f0-9]{18}\/thumbnail$/, ['POST']],
+        [/^\/api\/media\/stock$/, ['GET']],
         [/^\/api\/media\/med_[a-f0-9]{18}\/blob$/, ['GET', 'HEAD']],
         [/^\/api\/(?:posts|accounts|outreach|analytics|library|inbox|bio-links)$/, ['GET', 'POST']],
         [/^\/api\/outreach\/opt-outs$/, ['GET', 'POST']],
@@ -1196,7 +1202,33 @@ function createApp(db, options = {}) {
         [/^\/api\/trust\/traces$/, ['GET']],
         [/^\/api\/v1\/.*$/, ['GET', 'POST', 'PATCH', 'DELETE']],
         [/^\/api\/connections\/(?:start|complete)$/, ['POST']],
-        [/^\/api\/connections\/[^/]+\/(?:refresh|publishing)$/, ['POST']],
+        [/^\/api\/connections\/[^/]+\/(?:refresh|publishing|migrate)$/, ['POST']],
+        [/^\/api\/connections\/[^/]+\/scope-check$/, ['GET']],
+        [/^\/api\/integrations\/connect-link$/, ['GET', 'POST']],
+        [/^\/api\/integrations\/connect-link\/[^/]+$/, ['DELETE']],
+        [/^\/api\/automations$/, ['GET', 'POST']],
+        [/^\/api\/automations\/opt-outs$/, ['GET', 'POST', 'DELETE']],
+        [/^\/api\/automations\/opt-outs\/[^/]+$/, ['DELETE']],
+        [/^\/api\/automations\/[^/]+$/, ['GET', 'PATCH', 'DELETE']],
+        [/^\/api\/automations\/[^/]+\/runs$/, ['GET']],
+        [/^\/api\/plugs$/, ['GET', 'POST']],
+        [/^\/api\/plugs\/executions$/, ['GET']],
+        [/^\/api\/plugs\/[^/]+$/, ['GET', 'PATCH', 'DELETE']],
+        [/^\/api\/notifications$/, ['GET']],
+        [/^\/api\/notifications\/prefs$/, ['GET', 'PUT']],
+        [/^\/api\/notifications\/(?:read-all|[^/]+\/read)$/, ['POST']],
+        [/^\/api\/announcements$/, ['GET', 'POST']],
+        [/^\/api\/announcements\/[^/]+$/, ['DELETE']],
+        [/^\/api\/copilot\/assistant$/, ['GET']],
+        [/^\/api\/copilot\/threads(?:\/[^/]+\/messages)?$/, ['GET', 'POST']],
+        [/^\/api\/hitl\/approvals$/, ['GET']],
+        [/^\/api\/hitl\/approvals\/[^/]+\/decide$/, ['POST']],
+        [/^\/api\/ai\/(?:clip-youtube|extract-url|generate-image|generate-slideshow|generate-video|research-to-post|split-thread)$/, ['POST']],
+        [/^\/api\/ai\/(?:connectors|runs(?:\/[^/]+)?)$/, ['GET']],
+        [/^\/api\/ai\/connectors\/[^/]+\/invoke$/, ['POST']],
+        [/^\/api\/enterprise\/branding$/, ['GET', 'PUT']],
+        [/^\/api\/enterprise\/embed\/token$/, ['POST']],
+        [/^\/api\/admin\/(?:overview|status|posts\/[^/]+\/debug)$/, ['GET']],
         [/^\/api\/connections\/[^/]+$/, ['DELETE']],
         [/^\/api\/workspaces$/, ['GET', 'POST']],
         [/^\/api\/workspaces\/[^/]+$/, ['PUT', 'DELETE']],
@@ -1388,6 +1420,9 @@ function createApp(db, options = {}) {
     ? rateLimit('auth-sensitive-delete', 10, 15 * 60 * 1000, tokenKey)(req, res, next) : next()));
   app.use('/api/share', rateLimit('share-public', 60, 15 * 60 * 1000, shareKey));
   app.use('/api/share', rateLimit('share-public-ip', 600, 15 * 60 * 1000));
+  // Saving a rule with a post link can ask Meta for ten pages of posts, so it has its own limit.
+  app.use('/api/automations', (req, res, next) => (req.method === 'POST' || req.method === 'PATCH'
+    ? rateLimit('automations-write', 30, 60 * 1000, tokenKey)(req, res, next) : next()));
   app.use('/api', rateLimit('api', 300, 60 * 1000, tokenKey));
   app.use('/api', rateLimit('api-ip', 6000, 60 * 1000));
 

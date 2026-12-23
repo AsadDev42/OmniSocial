@@ -93,9 +93,12 @@
     } catch { return ""; }
     return targets.get(post.id);
   }
+  /* A post made in the platform's own app is known only by its link. The server looks up which post that is. */
+  const sameLink = (a, b) => { const k = u => livePostLink(u).replace(/\/(?:reel|tv)\//, "/p/"); return !!k(a) && k(a) === k(b); };
   const serverRule = post => !seen.data ? null : seen.data.rules.find(a =>
     (post.server_id && Number(a.post_id) === Number(post.server_id)) ||
-    (targets.get(post.id) && String(a.target_post_id || "") === targets.get(post.id) && a.platform === post.platform)) || null;
+    (targets.get(post.id) && String(a.target_post_id || "") === targets.get(post.id) && a.platform === post.platform) ||
+    (a.platform === post.platform && sameLink(a.target_post_link, post.live_url))) || null;
   const canSend = platform => seen.data ? seen.data.connections.filter(c => c && c.can_dm === true && c.platform === platform) : [];
   const pickConnection = post => { const all = canSend(post.platform); return all.find(c => sameAccount(c.label, post.account)) || (all.length === 1 ? all[0] : null); };
   const labelOf = a => { const c = a && seen.data && seen.data.connections.find(x => String(x.id) === String(a.connection_id)); return c ? c.label : ""; };
@@ -293,7 +296,9 @@
       if (mine !== serial) return;
       const a = serverRule(p);
       if (isOn(a)) return showState("On for " + (labelOf(a) || p.account || p.platform) + ". New comments get the message by themselves.", "", null, true);
-      if (!a && !target)
+      const link = !a && !target && !!livePostLink(p.live_url) && await dmOnServer();
+      if (mine !== serial) return;
+      if (!a && !target && !link)
         return showState("OmniSocial did not publish this post, so it cannot tell which comments belong to it. The Comments page shows who to message, with the text ready to copy.", "Open Comments", () => leave(() => openSection("comments")));
       if (!seen.data.can) return showState("Not running yet. Ask an owner or admin of the workspace to switch it on.");
       const c = pickConnection(p);
@@ -378,11 +383,14 @@
     const ws = post.workspace_id; await askServer(ws, true);
     const target = await findTarget(post), c = pickConnection(post), a = serverRule(post);
     if (!c) throw new Error("No connected account can send these messages.");
-    if (!a && !target) throw new Error("OmniSocial cannot tell which published post this is.");
-    const body = { ...wsPart(ws), ...payload(rule), enabled: true };
-    if (a) await hooks().beFetch("/api/automations/" + encodeURIComponent(a.id), { method: "PATCH", body: JSON.stringify(body) });
-    else await hooks().beFetch("/api/automations", { method: "POST", body: JSON.stringify({ ...body, name: ("Comment to DM: " + shortWords(rule)).slice(0, 80), platform: post.platform, connection_id: c.id, target_post_id: target }) });
+    const link = target || (a && a.target_post_id) ? "" : livePostLink(post.live_url);
+    if (!a && !target && !(link && await dmOnServer())) throw new Error("OmniSocial cannot tell which published post this is.");
+    const body = { ...wsPart(ws), ...payload(rule), ...(link ? { target_post_link: link } : {}), enabled: true };
+    let d;
+    if (a) d = await hooks().beFetch("/api/automations/" + encodeURIComponent(a.id), { method: "PATCH", body: JSON.stringify(body) });
+    else d = await hooks().beFetch("/api/automations", { method: "POST", body: JSON.stringify({ ...body, ...(link && post.server_id ? { post_id: post.server_id } : {}), name: ("Comment to DM: " + shortWords(rule)).slice(0, 80), platform: post.platform, connection_id: c.id, target_post_id: target }) });
     await askServer(ws, true);
+    if (d && d.reason && !isOn(serverRule(post))) throw new Error(d.reason);
     return isOn(serverRule(post));
   }
 
