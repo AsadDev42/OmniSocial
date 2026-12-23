@@ -33,7 +33,7 @@
 
   /* ---------- people ---------- */
   const ROLE = {
-    owner: ["Owner", "Can do everything: approve posts, invite people, change roles and delete the team."],
+    owner: ["Owner", "Can do everything: approve posts, invite people and change roles. Only the main owner can delete the team."],
     admin: ["Admin", "Writes and approves posts, connects accounts and invites people."],
     editor: ["Editor", "Writes posts and sends them for review. Can say what they think of a post, but does not decide."],
     viewer: ["Viewer", "Looks at everything and changes nothing."]
@@ -206,7 +206,7 @@
     <div class="more-menu" role="menu" hidden>${items.filter(Boolean).map(i => `<button type="button" role="menuitem"${i.bad ? ' class="danger"' : ""}${i.id ? ` id="${i.id}"` : ""}${i.do ? ` data-tm="${i.do}"` : ""}>${esc(i.t)}</button>`).join("")}</div></span>`;
   const empty = (title, text, act = "") => `<div class="empty"><b>${title}</b> ${text}${act ? `<div class="emptyact">${act}</div>` : ""}</div>`;
   const pickRow = (type, name, value, on, pic, title, small) => `<label><input type="${type}"${name ? ` name="${name}"` : ""} value="${esc(value)}"${on ? " checked" : ""}>${pic}<span><b>${esc(title)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span></label>`;
-  const facts = p => [p.me && p.name !== "You" ? "You" : "", ROLE[p.role][0], p.job].filter(Boolean);
+  const facts = p => [p.me && p.name !== "You" ? "You" : "", teamInfo.owners > 1 && isMain(p.login) ? "Main owner" : ROLE[p.role][0], p.job].filter(Boolean);
 
   /* What someone has to do, in words. Each part opens the list behind it. */
   function sumHTML(w) {
@@ -219,7 +219,7 @@
   function personMenu(p) {
     const l = p.login, may = l && canManage() && l.role !== "owner" && !(myRole === "admin" && l.role === "admin");
     return p.me ? [{ t: "Edit your name and photo", do: "edit" }, { t: "Accounts you look after", do: "accounts" }]
-      : [{ t: "Edit", do: "edit" }, (!l || myRole === "owner") && { t: "Change role", do: "role" }, { t: "Accounts they look after", do: "accounts" }, p.phone && { t: "Message on WhatsApp", do: "wa" },
+      : [{ t: "Edit", do: "edit" }, (!l || (myRole === "owner" && !isMain(l))) && { t: "Change role", do: "role" }, l && l.role === "owner" && iAmMain() && { t: "Make main owner", do: "main" }, { t: "Accounts they look after", do: "accounts" }, p.phone && { t: "Message on WhatsApp", do: "wa" },
         p.email && { t: "Write an email", do: "mail" }, (!l || may) && { t: "Remove from the team", do: "remove", bad: 1 }];
   }
 
@@ -267,9 +267,8 @@
     sel.innerHTML = workspaces.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join("") || '<option value="">No team yet</option>';
     sel.value = workspaceId || ""; sel.hidden = workspaces.length < 2;
     $("#tm-invite-btn").hidden = !canManage() || sec.classList.contains("tm-alone");
-    const first = on && teamMembers.some(m => twin(m) === "me" && m.user_id === teamInfo.owner);
     $("#tm-bar-menu").innerHTML = menu("More for the online team", [{ t: "Load again", do: "reload" }, { t: "New online team", do: "new-team" }, { t: "Join a team", do: "join" }, canManage() && { t: "Rename team", id: "ws-rename-btn" },
-      on && (last ? { t: "Leave team", do: "last" } : { t: "Leave team", id: "ws-leave-btn" }), first && workspaces.length > 1 && { t: "Delete team", id: "ws-delete-btn", bad: 1 }], "tm-bar-more");
+      on && (last ? { t: "Leave team", do: "last" } : { t: "Leave team", id: "ws-leave-btn" }), iAmMain() && workspaces.length > 1 && { t: "Delete team", id: "ws-delete-btn", bad: 1 }], "tm-bar-more");
   }
   $("#team-offline").innerHTML = `<div><b>Give everyone their own login</b><p>Each person then works on their own device, and roles are kept to. It needs an OmniSocial server that you or your company run.</p></div>
     <div class="row"><button type="button" class="ghost" data-tm="how">How it works</button><button type="button" class="ghost v-quiet" data-tm="join">I have an invite</button></div>`;
@@ -485,7 +484,7 @@
     const t = Date.parse(String(a.created_at).replace(" ", "T") + "Z"), sid = /^post (\d+)$/.exec(a.target || ""), post = sid && posts.find(p => p.server_id === +sid[1]) || null;
     if (!Number.isFinite(t)) return null;
     const label = AUDIT_LABEL[a.action] || a.action.replace(/[._]/g, " ").replace(/^./, c => c.toUpperCase()), m = teamMembers.find(x => low(x.email) === low(a.actor_email));
-    const more = [post ? "" : a.target, ["team.role_changed", "post.changes_requested"].includes(a.action) ? a.detail : ""].filter(Boolean).join(", ");
+    const more = [post ? "" : a.target, ["team.role_changed", "post.changes_requested"].includes(a.action) ? (a.detail === "Made primary owner" ? "now the main owner" : a.detail) : ""].filter(Boolean).join(", ");
     return { day: localDate(new Date(t)), t, i: -i, text: label + (more ? ": " + more : ""), who: actor(a.actor_email), post, p: m ? twin(m) || "o" + m.id : "" };
   }
   function events() {
@@ -519,6 +518,27 @@
         const say = p.name + " is now " + ROLE[r][0].toLowerCase(); note(say, id); keep(); render();
         toast(say, () => { put(p.role); log.pop(); keep(); render(); });
       } });
+  }
+  /* ---------- main owner ---------- */
+  /* A team can have several owners. The server calls one of them primary (owner_id): only that one deletes the team, sets its e-mail reports
+     and passes this on, and the others cannot change or remove that one. */
+  const isMain = l => !!l && online() && l.status === "active" && !!l.user_id && l.user_id === teamInfo.owner;
+  const iAmMain = () => teamMembers.some(m => twin(m) === "me" && isMain(m));
+  async function handOver(id) {
+    const p = person(id), l = p && p.login, ws = workspaceId;
+    if (!l || l.role !== "owner" || isMain(l) || !iAmMain()) return;
+    const via = kind => connections.some(c => c.provider === kind);
+    if (!await askConfirm("Make " + p.name + " the main owner of " + teamInfo.name + "? Only the main owner can delete the team, set its e-mail reports and pass this on. You stay an owner, but only " + p.name + " can give it back."
+      + (via("direct") ? " Your personal posts no longer go out by themselves through accounts of this team. Team posts still do." : "")
+      + (via("bulkpublish") ? " Accounts on BulkPublish stop posting by themselves, unless the BulkPublish key of the server belongs to " + p.name + "." : ""), { okLabel: "Make main owner" })) return;
+    if (ws !== workspaceId || !iAmMain()) return toast("The team changed in the meantime. Look at it again first");
+    try {
+      const r = await beFetch("/api/workspaces/" + ws + "/members/" + l.id, { method: "PUT", body: JSON.stringify({ role: "owner", primary: true, from_role: "owner" }) });
+      if (ws !== workspaceId) return;
+      if (r.owner_id !== l.user_id) { await loadTeam(null, true); return toast("The server did not confirm the change. Load the team again and check"); }
+      teamInfo.owner = r.owner_id;
+      await loadTeam(null, true); toast(p.name + " is now the main owner. You are still an owner");
+    } catch (e) { toast("The main owner could not be changed: " + e.message); if (ws === workspaceId) await loadTeam(null, true); }
   }
   function edit(id) {
     if (id === "me") { closeSidePanel(true); return openSection("settings/profile"); }
@@ -693,7 +713,7 @@
   const postOf = b => +b.closest("[data-post]").dataset.post, itemOf = b => b.closest("[data-id]").dataset, inviteOf = b => teamMembers.find(m => m.id === +b.closest("[data-inv]").dataset.inv);
   const ACT = {
     close: b => b.closest("dialog").close(),
-    open: (b, id) => openPerson(id), see: (b, id) => openPerson(id, b.dataset.kind), give: (b, id) => openGive(id), edit: (b, id) => edit(id), role: (b, id) => changeRoleOf(id), accounts: (b, id) => chooseAccounts(id), remove: (b, id) => remove(id),
+    open: (b, id) => openPerson(id), see: (b, id) => openPerson(id, b.dataset.kind), give: (b, id) => openGive(id), edit: (b, id) => edit(id), role: (b, id) => changeRoleOf(id), main: (b, id) => handOver(id), accounts: (b, id) => chooseAccounts(id), remove: (b, id) => remove(id),
     wa: (b, id) => window.open(waLink(person(id).phone), "_blank", "noopener"), mail: (b, id) => { location.href = "mailto:" + encodeURIComponent(person(id).email); },
     free: () => toQueue("none"), queue: (b, id) => toQueue(id), log: (b, id) => { closeSidePanel(true); logFor = id; show("activity", true); }, all: b => { panelAll.add(b.dataset.kind); openPerson(panelFor); },
     item: b => { const x = itemOf(b); openItem(x.kind === "rev" ? "post" : x.kind, x.id); }, move: b => { const x = itemOf(b); choose(x.kind, x.id); }, off: b => { const x = itemOf(b); moveItem(x.kind, x.id, ""); },

@@ -2,6 +2,30 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 24 — GSD Lost features: main owner of a team, and Install app
+
+Two small things from the list of lost features. The server already knew both sides of the first one; only the screen was missing.
+
+### The main owner of a team can hand over
+- **Where (`team.js`)**: My team, People, the menu of another owner, **Make main owner**. Only the main owner sees it. A person who is not an owner yet gets the role Owner first.
+- A question comes first. It says what changes: only the main owner can delete the team, set its e-mail reports and pass this on. When the team has direct accounts or BulkPublish, it also says which posts no longer go out by themselves.
+- Both stay owners. The list shows **Main owner** when a team has more than one owner, and Activity says "now the main owner".
+- "Change role" no longer appears for the main owner in the menu of a second owner. The server always refused it.
+
+### Install app
+- **Where (`settings-tabs.js`)**: Settings, Help and version, **Install the app**. The search in Settings finds it with "install", "home screen" or "phone".
+- The button appears when the browser offers to install. Other browsers get the steps that work there: iPhone and iPad, Safari on a Mac, or the menu of the browser.
+- On an iPhone, an iPad and in Safari on a Mac the installed app starts empty, because it keeps its own data. The text says so and leads to Backup.
+- It says "installed" only after the browser has confirmed it.
+- The small install bar that Chrome can show by itself on Android no longer appears. This button takes its place, as in the old app.
+
+### Verification
+- `backend/test/main-owner-app.test.js` and `backend/test/install-app-setting.test.js`: eleven tests. The first six use the real server code in memory, and one of them runs the real scheduler before and after the change.
+- Backend suite on v110: 1223 tests, 1223 pass. Workflow gate 7 of 7.
+- Browser: My team and Settings on phone and desktop, in light and dark, with a temporary local server and made-up people. New controls are at least 44 px high on a phone.
+- Not tried: a real installation (the offer of the browser was made by hand in the test), a real iPhone or Mac, and the hosted server.
+- No change to the database, the API or `index.html`.
+
 ## Dec 23 — GSD v110 Complete platform: every task from start to finish
 
 ### Write a post takes photos and videos

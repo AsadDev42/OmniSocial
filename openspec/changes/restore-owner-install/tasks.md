@@ -1,0 +1,6 @@
+- [x] 1. Read the old code and the rules of the server for both
+- [x] 2. Change of the main owner: menu, question, label, Activity
+- [x] 3. Install the app: offer, steps by browser, link to Backup
+- [x] 4. Tests with the real app code, the real server code and the real scheduler
+- [x] 5. Browser check: phone and desktop, light and dark
+- [x] 6. Full server tests and workflow gate

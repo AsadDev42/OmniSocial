@@ -29,7 +29,7 @@
     { id: "backup", group: "App", label: "Backup", desc: "Save your work or bring it back", icon: '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
     { id: "data", label: "Privacy and data", desc: "What is saved, sample data, clearing it", icon: '<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/>' },
     { id: "plan", label: "Plan", desc: "What you have today", icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>' },
-    { id: "help", label: "Help and version", desc: "Guides, contact, what is new", icon: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>' }
+    { id: "help", label: "Help and version", desc: "Guides, contact, installing the app, what is new", icon: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>' }
   ];
   const wsName = () => window.OmniWorkspaces?.current().name || "This workspace";
   const initials = n => (n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("") || "Me").toUpperCase();
@@ -885,9 +885,11 @@
   /* ---------- help and version ---------- */
   panels.help.insertAdjacentHTML("beforeend", `<h3>Contact</h3><p class="hintline">Tell us what you pressed and what happened. The details button copies your app version, browser and screen size. It does not copy your posts or messages.</p>
     <div class="row"><a class="ghost" href="${mail("OmniSocial help")}">Email us</a><button type="button" class="ghost" id="st-details">Copy details</button></div>
+    <h3 id="st-inst-h" data-words="download home screen phone desktop icon">Install the app</h3><p class="hintline" id="st-inst-say" role="status" tabindex="-1"></p><div class="row" id="st-inst-row"><button type="button" class="btn" id="st-inst">Install app</button>${go("backup", "Open Backup")}</div>
     <h3>Version <span id="st-ver"></span></h3><div class="row"><button type="button" class="ghost" id="st-update">Check for updates</button><span class="meta-text" id="st-update-out" role="status"></span></div><h3>What is new</h3><div id="st-news"><p class="hintline">Loading…</p></div>`);
   async function readVersion() { const r = await fetch("version.json?check=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error(); return r.json(); }
   PAINT.help = () => {
+    paintInstall();
     $("#st-ver").textContent = window.OMNISOCIAL_VERSION || "";
     readVersion().then(v => { $("#st-news").innerHTML = `<b>${esc(outShort(v.released) || v.released || "")}</b><p>${esc(String(v.notes || "").replace(/^v\d+:\s*/, ""))}</p>`; }).catch(() => { $("#st-news").innerHTML = '<p class="hintline">You seem to be offline. Open this page again when you are connected.</p>'; });
   };
@@ -897,6 +899,33 @@
     catch { out.textContent = "Could not check. Look at your internet connection."; }
   });
   $("#st-details").addEventListener("click", () => copyText(["OmniSocial " + (window.OMNISOCIAL_VERSION || ""), navigator.userAgent, "Screen " + innerWidth + " x " + innerHeight, "Theme " + document.documentElement.dataset.theme, "Signed in to a server: " + (backend.token ? "yes" : "no")].join("\n"), "Details copied"));
+
+  /* ---------- install the app ---------- */
+  /* Chrome and Edge tell the page when they can install it (beforeinstallprompt) and allow one question per offer. Safari has only its own menu,
+     and there the installed app keeps its data apart from the browser, so it starts empty. */
+  let offer = null, installed = false;
+  function installWay() {
+    const ua = navigator.userAgent, mac = /Macintosh/.test(ua), phone = /iPhone|iPad|iPod/.test(ua) || (mac && navigator.maxTouchPoints > 1), empty = " The app starts empty, because Apple keeps it apart from the browser. Save a backup here first, then import it in the app.";
+    if (navigator.standalone === true || ["standalone", "minimal-ui", "window-controls-overlay"].some(m => matchMedia("(display-mode:" + m + ")").matches)) return { say: "You are using the installed app." };
+    if (installed) return { say: "OmniSocial is installed. Open it from your home screen or your list of apps." };
+    if (offer) return { say: "OmniSocial then has its own icon and window. It shows the same work as this browser.", ask: true };
+    if (!window.isSecureContext || !/^https?:$/.test(location.protocol)) return { say: "Open OmniSocial at its https web address to install it. It cannot be installed from here." };
+    if (phone) return { say: "In Safari, press Share, then Add to Home Screen." + empty, backup: true };
+    if (mac && /Safari\//.test(ua) && !/Chrom|Edg|Firefox/.test(ua)) return { say: "In Safari, choose File, then Add to Dock." + empty, backup: true };
+    return { say: "Look in the menu of your browser for Install app or Add to Home screen. Chrome and Edge have it. If it is not there, OmniSocial may be installed already." };
+  }
+  function paintInstall() {
+    const w = installWay(), say = $("#st-inst-say"); if (say.textContent !== w.say) say.textContent = w.say;
+    $("#st-inst").hidden = !w.ask; $("#st-inst-row [data-go]").hidden = !w.backup; $("#st-inst-row").hidden = !w.ask && !w.backup;
+  }
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); offer = e; paintInstall(); });
+  addEventListener("appinstalled", () => { offer = null; installed = true; paintInstall(); });
+  $("#st-inst").addEventListener("click", async () => {
+    const ask = offer; if (!ask) return;
+    offer = null;
+    try { await ask.prompt(); await ask.userChoice; } catch { /* the browser did not open its window: the text below says where to look */ }
+    paintInstall(); if ($("#st-inst").hidden) $("#st-inst-say").focus({ preventScroll: true });
+  });
 
   // A web address is checked and saved when you leave its box. A reload is leaving it too.
   addEventListener("pagehide", () => { const el = document.activeElement; if (el?.matches?.("#st-link,#st-llm-url")) el.dispatchEvent(new Event("change", { bubbles: true })); });
