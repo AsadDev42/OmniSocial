@@ -14,3 +14,7 @@ The Queue SHALL mark a post whose delivery is not confirmed and SHALL let a pers
 #### Scenario: The attempt changed
 - **WHEN** the attempt on the server is no longer the one shown
 - **THEN** nothing is recorded and the current record is loaded
+
+#### Scenario: The bell
+- **WHEN** a delivery is held and the bell lists what needs attention
+- **THEN** it asks the person to check the post and does not call it "not published"

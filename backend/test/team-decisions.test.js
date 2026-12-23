@@ -91,6 +91,7 @@ function browser(s, who, { storage = {}, network } = {}) {
     press: (action, id) => app.fire('omni-post-part', { detail: { action, id } }),
     stops: () => app.run('outStopRows().map(x=>x.brand)').sort() };
 }
+const bellTitles = (b) => b.run('notifItems().needs.map(x=>x.title)');
 const openReview = async (b, id) => { b.press('team-review', b.local(id).id); const d = await until(() => b.dialog(), 'the review dialog'); await until(() => d.querySelector('#ta-line').textContent, 'the opinions'); return d; };
 
 test('Review: an owner or admin approves, asks for changes, and the note shows on the post', async (t) => {
@@ -200,6 +201,9 @@ test('Delivery check: an unclear delivery is held, offers no resend, and records
   assert.equal((list().match(/Check delivery/g) || []).length, 2);
   assert.doesNotMatch(list(), /Requeue|delivery-verification-required/);
   assert.match(b.card(there), /Nobody knows yet if this post went out/);
+  const bell = () => bellTitles(b);
+  assert.equal(bell().filter((x) => /check if it went out/.test(x)).length, 2, 'the bell asks for a check too');
+  assert.ok(!bell().some((x) => /was not published/.test(x)), 'the bell never says "not published" while nobody knows');
 
   const find = async (id, found, link) => {
     b.press('delivery-check', id);
@@ -223,6 +227,8 @@ test('Delivery check: an unclear delivery is held, offers no resend, and records
   assert.equal(s.row(missing).status, 'ready');
   assert.match(list(), /Requeue/, 'only the post that is not there can be sent again');
   assert.doesNotMatch(b.card(missing), /Nobody knows yet/);
+  assert.ok(!bell().some((x) => /check if it went out/.test(x)));
+  assert.equal(bell().filter((x) => /was not published/.test(x)).length, 1, 'now it is known for one post');
   assert.deepEqual(s.sent, ['Post one', 'Post two'], 'recording never sends');
 });
 

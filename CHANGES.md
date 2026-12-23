@@ -14,6 +14,7 @@ Commit `64a4794` (Dec 19) removed these by accident. The server still had them. 
 
 ### Did this post go out?
 - **Where (`delivery-check.js`)**: when a platform gives no clear answer, the post is held. The Queue says so on the post and in Publishing status, with **Check delivery** in place of Requeue.
+- The bell says "check if it went out" for such a post, never "was not published".
 - Look at the account, then record that the post is there (it becomes Posted, with its link) or that it is not (you can then press Requeue). Recording sends nothing.
 
 ### Do not contact, on every device

@@ -550,7 +550,7 @@
         </button>
         <button type="button" class="shell-menu-item" role="menuitem" data-profile-act="export">
           ${ICONS.download}
-          <span class="shell-menu-item-label">Data backup</span>
+          <span class="shell-menu-item-label">Backup and data</span>
         </button>
       </div>
       <div class="shell-menu-links" aria-label="OmniSocial links">

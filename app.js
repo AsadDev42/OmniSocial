@@ -2237,7 +2237,7 @@ async function copyInDialog(dlg,txt,sel){
   try{await navigator.clipboard.writeText(txt);ok=true;}
   catch(e){const ta=document.createElement("textarea");ta.value=txt;ta.className="sr-only";dlg.appendChild(ta);ta.select();try{ok=document.execCommand("copy");}catch(x){}ta.remove();b.focus();}
   b.textContent=ok?"Copied":"Select the text above and copy it";setTimeout(()=>{b.textContent=was;},2500);}
-let shareNewsCount=0;
+let shareNewsCount=0,publishFailed=[]; /* posts the server could not publish, for the bell */
 async function loadShareLinks(){
   const el=document.getElementById("share-links-list");if(!el)return;
   if(!backend.token){
@@ -2833,7 +2833,7 @@ function renderCalMeta(visibleDates){
     inView.forEach(p=>{if(Object.hasOwn(counts,p.status))counts[p.status]++;});
     const undatedCount=posts.filter(p=>!p.date&&calVisible(p)).length,ahead=inView.filter(p=>p.status!=="posted"&&postDueMs(p)>=Date.now()).length;
     const hasFilter=Boolean((document.getElementById("cal-workspace")||{}).value||(document.getElementById("cal-platform")||{}).value||(document.getElementById("cal-status")||{}).value);
-    const parts=[
+    const parts=!posts.length?'<strong>No posts yet.</strong><span class="meta-text">Every post with a date shows up here, and you can drag it to another day.</span>':[
       `<strong>${plural(inView.length,"post","posts")} ${calView==="week"?"in this week":"in this month"}</strong>`,
       counts.ready?`<span class="cal-sum-pill cal-state-ready">${counts.ready} Ready</span>`:"",
       counts.review?`<span class="cal-sum-pill cal-state-review">${counts.review} In review</span>`:"",
@@ -2842,7 +2842,7 @@ function renderCalMeta(visibleDates){
       ahead?`<span class="meta-text">· ${ahead} still to come</span>`:"",
       undatedCount?`<span class="meta-text">· ${undatedCount} without a date</span>`:""
     ].filter(Boolean).join(" ");
-    sumEl.innerHTML=`<span class="cal-sum-items">${parts}</span>${hasFilter?'<button type="button" class="plain cal-sum-clear" data-act="clearCalFilters" data-ev="click">Clear filters</button>':""}${inView.length?"":'<span class="cal-sum-empty">'+(posts.some(p=>p.date&&dateSet.has(p.date))?"No post here matches the filters.":"Nothing is planned here. Select a day to write a post for it.")+"</span>"}`;
+    sumEl.innerHTML=`<span class="cal-sum-items">${parts}</span>${hasFilter?'<button type="button" class="plain cal-sum-clear" data-act="clearCalFilters" data-ev="click">Clear filters</button>':!posts.length?'<button type="button" class="btn small" data-act="openSection" data-ev="click" data-args=\'["composer"]\'>Write a post</button>':""}${inView.length?"":'<span class="cal-sum-empty">'+(posts.some(p=>p.date&&dateSet.has(p.date))?"No post here matches the filters.":"Nothing is planned here. Select a day to write a post for it.")+"</span>"}`;
   }
   const tray=document.getElementById("cal-unscheduled");
   if(tray){
@@ -3899,6 +3899,8 @@ async function loadPublishQueue(){
     const check=window.OmniDeliveryCheck,rows=check?check.read(d):d.queue||[];
     const lastPub=rows.find(q=>q.state==="published");
     window._lastPublish=lastPub?String(lastPub.processed_at||lastPub.due_at||"").slice(0,16):"";
+    /* Newest record first: a post is failed only when its last try failed */
+    const last=new Set();publishFailed=rows.filter(q=>!last.has(q.post_id)&&last.add(q.post_id)&&(q.state==="failed"||q.verification_required)&&q.post_status!=="posted");paintNotifBadge();
     const label={published:"Published",copy_paste:"Copy-paste",failed:"Failed",queued:"Queued"};
     el.innerHTML=rows.length?rows.slice(0,20).map(q=>`<div class="item"><div class="main">
       <div class="meta"><span>${esc(q.platform)}${q.account?" — "+esc(q.account):""}</span><span>${esc(q.due_at||"")}</span>
@@ -5489,10 +5491,10 @@ const anStateTile=st=>`<i class="an-tile ${st}" aria-hidden="true"></i>`;
 const anLegend=n=>`<ul class="an-legend">${AN_STATES.filter(s=>n[s[0]]||s[0]==="posted"||s[0]==="planned").map(s=>`<li>${anStateTile(s[0])}<b>${fmtNum(n[s[0]])}</b> ${s[1]}</li>`).join("")}</ul>`;
 function anColumns(list,from,to,width){
   const {unit,list:bs}=anBuckets(list,from,to),{ticks,label}=anTicks(0,Math.max(1,...bs.map(b=>b.posts.length))),top=ticks[ticks.length-1];
-  const every=Math.ceil(bs.length/Math.max(3,Math.floor((width||640)/(unit==="month"?46:30)))),caps=bs.length<=20;
+  const every=Math.ceil(bs.length/Math.max(3,Math.floor((width||640)/(unit==="month"?46:30)))),caps=bs.length<=20,at=bs.findIndex(b=>b.from<=anToday&&b.to>=anToday);
   const cols=bs.map((b,i)=>{const n=anCount(b.posts),t=b.posts.length,now=b.from<=anToday&&b.to>=anToday,title=unit==="day"?AN_DOW[anDow(b.from)]+", "+anDay(b.from):unit==="month"?AN_MON[+b.start.slice(5,7)-1]+" "+b.start.slice(0,4):unit==="year"?b.start.slice(0,4):anSpan(b.from,b.to);
     const rows=AN_STATES.filter(s=>n[s[0]]).map(s=>[n[s[0]],s[1],"",s[0]]);
-    return `<button type="button" class="an-col${now?" now":""}" tabindex="${now||(i===bs.length-1&&!bs.some(x=>x.from<=anToday&&x.to>=anToday))?0:-1}" data-an="${unit==="day"?"day":"cal"}" data-v="${b.from}" data-n="${t}" aria-label="${esc(title+(now?", now":"")+": "+(anSay(n)||"no posts"))}" ${anTipAttr(title,rows.length?rows:[["0","posts"]],unit==="day"?(t?"Press to open this day in the queue":""):"Press to open this month in the calendar")}><span class="an-col-p">${t?`<span class="an-col-s" data-dyn="height:${t/top*100}%">${caps?`<b>${t}</b>`:""}${["draft","planned","late","posted"].filter(s=>n[s]).map(s=>`<i class="${s}" data-dyn="flex-grow:${n[s]}"></i>`).join("")}</span>`:""}</span><span class="an-col-l">${i%every===0||now?`<b>${b.label}</b>${b.sub&&(unit==="day"||i===0||now||b.start.slice(5,7)!==bs[i-1].start.slice(5,7)||every>1)?b.sub:""}`:""}</span></button>`;}).join("");
+    return `<button type="button" class="an-col${now?" now":""}" tabindex="${now||(i===bs.length-1&&!bs.some(x=>x.from<=anToday&&x.to>=anToday))?0:-1}" data-an="${unit==="day"?"day":"cal"}" data-v="${b.from}" data-n="${t}" aria-label="${esc(title+(now?", now":"")+": "+(anSay(n)||"no posts"))}" ${anTipAttr(title,rows.length?rows:[["0","posts"]],unit==="day"?(t?"Press to open this day in the queue":""):"Press to open this month in the calendar")}><span class="an-col-p">${t?`<span class="an-col-s" data-dyn="height:${t/top*100}%">${caps?`<b>${t}</b>`:""}${["draft","planned","late","posted"].filter(s=>n[s]).map(s=>`<i class="${s}" data-dyn="flex-grow:${n[s]}"></i>`).join("")}</span>`:""}</span><span class="an-col-l">${now||(i%every===0&&(at<0||Math.abs(i-at)>=every))?`<b>${b.label}</b>${b.sub&&(unit==="day"||i===0||now||b.start.slice(5,7)!==bs[i-1].start.slice(5,7)||every>1)?b.sub:""}`:""}</span></button>`;}).join("");
   return `<div class="an-cols"><div class="an-cols-y" aria-hidden="true">${ticks.slice().reverse().map(t=>`<span>${label(t)}</span>`).join("")}</div><div class="an-cols-p" data-dyn="--n:${ticks.length-1}" role="group" aria-label="Posts per ${unit}" data-rove="1">${cols}</div></div>`+
     anListTable("View these numbers as a list",[unit.charAt(0).toUpperCase()+unit.slice(1),...AN_STATES.map(s=>s[1].split(",")[0])],bs.filter(b=>b.posts.length).map(b=>{const n=anCount(b.posts);return [unit==="day"?anDay(b.from):anSpan(b.from,b.to),...AN_STATES.map(s=>n[s[0]])];}));
 }
@@ -5578,13 +5580,13 @@ function anCompare(){
   const el=document.getElementById("an-compare");if(!el)return;
   const today=karachiDate(),before=analyticsRange?addDaysISO(today,-analyticsRange):"",shown=new Set(anGroups(true).map(g=>g.key));
   const rows=anAllGroups(true).map(g=>{const f=anAsOf(g,today),r=anAsOf(g,today,"reach"),ch=anChange([g],"followers",today,before);
-    return {g,end:f,followers:+f.followers||0,change:ch.diff,pct:ch.pct,reach:r?+r.reach:null,engagement:r?+r.engagement||0:null,rate:r?Math.round((+r.engagement||0)/r.reach*1000)/10:null,posts_count:+f.posts_count||0,date:f.date,old:!!before&&f.date<=before};});
+    return {g,end:f,followers:+f.followers||0,change:ch.diff,first:ch.logged,pct:ch.pct,reach:r?+r.reach:null,engagement:r?+r.engagement||0:null,rate:r?Math.round((+r.engagement||0)/r.reach*1000)/10:null,posts_count:+f.posts_count||0,date:f.date,old:!!before&&f.date<=before};});
   if(!rows.length){el.innerHTML='<div class="empty"><b>Comparison starts with your first record.</b></div>';return;}
   const cols=[["followers","Followers"],["change",analyticsRange?"Change, "+analyticsRange+" days":"Change since first"],["reach","Weekly reach"],["engagement","Engagement"],["rate","Engagement rate"],["posts_count","Posts a week"],["date","Last logged"]];
   const val=(r,k)=>r[k]===null?-Infinity:r[k];rows.sort((a,b)=>val(a,anCmpSort)<val(b,anCmpSort)?1:val(a,anCmpSort)>val(b,anCmpSort)?-1:b.followers-a.followers);
   const max=Math.max(1,...rows.map(r=>r.followers)),none='<span class="an-nil">Not logged</span>';
   el.innerHTML=`<label class="an-cmp-sort">Sort by <select data-an-sort aria-label="Sort accounts by">${cols.map(([k,l])=>`<option value="${k}"${k===anCmpSort?" selected":""}>${l}</option>`).join("")}</select></label><table class="an-table an-cmp"><thead><tr><th scope="col">Account</th>${cols.map(([k,l])=>`<th scope="col" class="num" aria-sort="${k===anCmpSort?"descending":"none"}"><button type="button" data-an="sort" data-v="${k}" data-fkey="an-sort-${k}">${l}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r=>{
-    const cells={followers:`<span class="an-cmp-f"><b>${anBig(r.followers)}</b><span class="an-bar"><i class="posted" data-dyn="width:${r.followers/max*100}%"></i></span></span>`,change:r.change===null?'<span class="an-nil">No new record</span>':r.change?`<span class="an-delta ${r.change>0?"up":"down"}"><b>${anArrow(r.change>0)}${r.change>0?"+":"-"}${anBig(Math.abs(r.change))}${r.pct?" ("+r.pct+"%)":""}</b></span>`:"0",
+    const cells={followers:`<span class="an-cmp-f"><b>${anBig(r.followers)}</b><span class="an-bar"><i class="posted" data-dyn="width:${r.followers/max*100}%"></i></span></span>`,change:r.change===null?'<span class="an-nil">'+(r.first?"First record":"No new record")+'</span>':r.change?`<span class="an-delta ${r.change>0?"up":"down"}"><b>${anArrow(r.change>0)}${r.change>0?"+":"-"}${anBig(Math.abs(r.change))}${r.pct?" ("+r.pct+"%)":""}</b></span>`:"0",
       reach:r.reach===null?none:anBig(r.reach),engagement:r.engagement===null?none:anBig(r.engagement),rate:r.rate===null?none:r.rate+"%",posts_count:fmtNum(r.posts_count),date:anDay(r.date)+(r.old?' <span class="an-nil">before this period</span>':"")};
     const on=analyticsPlatform===r.g.raw;
     return `<tr class="${on?"sel":""}"><th scope="row"><button type="button" class="an-cmp-a" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(r.g.raw)}"]'>${anChip(r.g.platform,"pl")}<span>${esc(r.g.account||r.g.platform)}<small>${esc(r.g.account?r.g.platform:"Whole platform")}${shown.has(r.g.key)?"":", not added to the totals"}</small></span></button></th>${cols.map(([k,l])=>`<td class="num" data-l="${l}">${cells[k]}</td>`).join("")}</tr>`;}).join("")}</tbody></table>`;
@@ -5724,11 +5726,11 @@ function renderAnalyticsDash(){
         (fresh.length?`<p class="an-note">The line steps up where ${esc(fresh.length<3?fresh.map(g=>(g.account||g.platform)+" was added on "+anDay(g.rows.find(AN_HAS[metric]).date)).join(" and "):plural(fresh.length,"account was","accounts were")+" added")}. The change above does not count that as growth.</p>`:"");
       list=anListTable("View these numbers as a list",["Date",label],own.slice().reverse().map(p=>[anDay(p.d,true),fmtNum(p.v)]));}
   }
-  const head=metric==="posts"?[fmtNum(done.length),days?anDelta(diffPosts,null,"vs the "+days+" days before"):""]:!x||x.cur===null?["",""]:[anBig(x.cur),x.diff===null?"":anDelta(x.diff,x.pct,ago(x))];
+  const head=metric==="posts"?[fmtNum(done.length),days?anDelta(diffPosts,null,"vs the "+days+" days before"):flat("Since "+anDay(c.first))]:!x||x.cur===null?["",""]:[anBig(x.cur),x.diff===null?flat(x.logged?"First record, nothing to compare yet":"No new record in this period"):anDelta(x.diff,x.pct,ago(x))];
   const main=`<section class="panel ad-chart"><div class="an-h"><div><h3 class="ad-ct">${label}</h3><p class="ad-cs">${esc(scope?scope.label:"All accounts")}, ${days?"last "+days+" days":"all time"}</p></div><div class="ad-cv"><b>${head[0]}</b>${head[1]}</div></div><div class="an-seg" role="group" aria-label="Chart shows">${AN_METRICS.map(([k,l])=>`<button type="button" aria-pressed="${k===metric}" data-act="setAnalyticsMetric" data-ev="click" data-args='["${k}"]' data-fkey="an-m-${k}">${l}</button>`).join("")}</div><div class="ad-plot">${chart}</div>${list}</section>`;
   /* ---- Accounts ---- */
   const ranked=c.all.map(g=>{const end=anAsOf(g,c.today);return {g,end,ch:anChange([g],"followers",c.today,c.before)};}).sort((a,b)=>b.end.followers-a.end.followers),maxF=Math.max(1,...ranked.map(r=>r.end.followers));
-  const accs=`<section class="panel an-accs"><h3 class="ad-ct">Accounts</h3><p class="ad-cs">${anyStats?"Followers, and the change "+(days?"in "+days+" days":"since the first record"):"No account numbers yet"}</p>${anyStats?ranked.slice(0,6).map(({g,end,ch})=>{const on=!!scope&&groups.length===1&&groups[0]===g,rr=anAsOf(g,c.today,"reach");return `<button type="button" class="an-acc" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(g.raw)}"]' data-fkey="an-acc-${esc(g.key)}" ${anTipAttr((g.account?g.account+", ":"")+g.platform,[[fmtNum(end.followers),"followers"],...(rr?[[fmtNum(rr.reach),"weekly reach"],[Math.round(rr.engagement/rr.reach*1000)/10+"%","engagement rate"]]:[])],"Last logged "+anDay(end.date)+". Press to see only this account.")}>${anChip(g.platform,"pl")}<span class="an-acc-n">${esc(g.account||g.platform)}${g.account?`<small>${esc(g.platform)}</small>`:""}</span><span class="an-acc-v"><b>${anBig(end.followers)}</b>${ch.diff?`<small class="an-delta ${ch.diff>0?"up":"down"}">${ch.diff>0?"+":"-"}${anBig(Math.abs(ch.diff))}</small>`:`<small class="an-delta">${ch.diff===0?"No change":"No new record"}</small>`}</span><span class="an-bar"><i class="posted" data-dyn="width:${end.followers/maxF*100}%"></i></span></button>`;}).join("")+(ranked.length>6?`<p class="an-note">6 largest of ${ranked.length}. All of them are under Compare accounts.</p>`:""):'<p class="an-note">Log followers for an account to see it here.</p><div class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div>'}${backend.token?anRead.accounts.filter(a=>a.step).slice(0,2).map(a=>`<div class="an-grp"><p>${esc(a.reason)}</p><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect the account</button></div>`).join(""):""}</section>`;
+  const accs=`<section class="panel an-accs"><h3 class="ad-ct">Accounts</h3><p class="ad-cs">${anyStats?"Followers, and the change "+(days?"in "+days+" days":"since the first record"):"No account numbers yet"}</p>${anyStats?ranked.slice(0,6).map(({g,end,ch})=>{const on=!!scope&&groups.length===1&&groups[0]===g,rr=anAsOf(g,c.today,"reach");return `<button type="button" class="an-acc" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(g.raw)}"]' data-fkey="an-acc-${esc(g.key)}" ${anTipAttr((g.account?g.account+", ":"")+g.platform,[[fmtNum(end.followers),"followers"],...(rr?[[fmtNum(rr.reach),"weekly reach"],[Math.round(rr.engagement/rr.reach*1000)/10+"%","engagement rate"]]:[])],"Last logged "+anDay(end.date)+". Press to see only this account.")}>${anChip(g.platform,"pl")}<span class="an-acc-n">${esc(g.account||g.platform)}${g.account?`<small>${esc(g.platform)}</small>`:""}</span><span class="an-acc-v"><b>${anBig(end.followers)}</b>${ch.diff?`<small class="an-delta ${ch.diff>0?"up":"down"}">${ch.diff>0?"+":"-"}${anBig(Math.abs(ch.diff))}</small>`:`<small class="an-delta">${ch.diff===0?"No change":ch.logged?"First record":"No new record"}</small>`}</span><span class="an-bar"><i class="posted" data-dyn="width:${end.followers/maxF*100}%"></i></span></button>`;}).join("")+(ranked.length>6?`<p class="an-note">6 largest of ${ranked.length}. All of them are under Compare accounts.</p>`:""):'<p class="an-note">Log followers for an account to see it here.</p><div class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div>'}${backend.token?anRead.accounts.filter(a=>a.step).slice(0,2).map(a=>`<div class="an-grp"><p>${esc(a.reason)}</p><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect the account</button></div>`).join(""):""}</section>`;
   const sample=c.sample?'<div class="ad-sample"><span><b>Demo numbers.</b> The follower, reach and engagement numbers are not yours and nothing is saved. Log your own and they replace this preview.</span><button type="button" class="btn small" data-act="openLog" data-ev="click">Log my numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Exit preview</button></div>':"";
   const icon={up:anArrow(true),warn:"!",info:""},notes=anNotes(c),clear=scope?`<button type="button" class="ghost small" data-act="clearAnalyticsPlatform" data-ev="click">Show all accounts</button>`:"";
   const sum=`<section class="panel an-sum"><div class="an-sum-h"><p class="an-sum-t" role="status">${esc(anSentence(c))}</p>${clear}</div>${notes.length?`<ul class="an-notes">${notes.map(([t,s,a,v,l])=>`<li class="${t}"><i aria-hidden="true">${icon[t]}</i><span>${esc(s)}</span>${a?`<button type="button" class="plain" data-an="${a==="log"?"logpick":a}" data-v="${esc(v)}" data-n="1">${esc(l)}</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
@@ -6207,7 +6209,7 @@ function renderStats(){
   let rows=stats.map((x,idx)=>({s:x,idx:idx})).filter(({s})=>(!f||s.platform===f)&&(!q||searchFold(s.platform) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||searchFold(String(s.account||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */||String(s.date).includes(q)||searchFold(String(s.source||"")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */ /* Cycle 18 (492) */));
   if(sort==="followers")rows.sort((a,b)=>(+b.s.followers||0)-(+a.s.followers||0));
   else if(sort==="reach")rows.sort((a,b)=>(+b.s.reach||0)-(+a.s.reach||0));
-  else rows.reverse();
+  else rows.sort((a,b)=>a.s.date<b.s.date?1:a.s.date>b.s.date?-1:b.idx-a.idx);
   /* Cycle 31 (792): record list pehlay 200, search/filter se baqi */
   const shownRows=rows.slice(0,200);
   setCount("a-count",shownRows.length+" / "+plural(stats.length,"record","records")+" shown"+(rows.length>shownRows.length?", use search or filters to find the rest":""));
@@ -6227,9 +6229,9 @@ function renderStats(){
     const diff=prev?(+s.followers)-(+prev.followers):null;
     const growth=diff===null?"":diff>0?`, <span class="ok">${diff.toLocaleString("en")} more</span> than last record`:diff<0?`, <span data-dyn="color:var(--color-danger)">${Math.abs(diff).toLocaleString("en")} less</span> than last record`:", same as last record";
     return `<div class="item"><div class="main">
-    <div class="meta"><span>${esc(s.date)}</span><span class="plat-name">${platChip(s.platform)}${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(["bulkpublish","upload-post","postfast"].includes(s.source)?"imported":s.source)}</span>`:""}</div>
+    <div class="meta"><span>${esc(anDay(s.date,true))}</span><span class="plat-name">${platChip(s.platform)}${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(["bulkpublish","upload-post","postfast"].includes(s.source)?"imported":s.source)}</span>`:""}</div>
     <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, ${s.reach?"reach "+fmtNum(s.reach)+", engagement "+fmtNum(s.engagement):s.engagement?"engagement "+fmtNum(s.engagement):"reach not logged"}${s.posts_count?", posts "+fmtNum(s.posts_count):""}${growth}</div>
-    <div class="bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
+    <div class="an-bar an-rec-bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i class="posted" data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
   </div><div class="acts"><button type="button" class="plain" data-fkey="stat-edit-${idx}" data-act="editStat" data-ev="click" data-args='[${idx}]'>Edit</button><button type="button" class="plain danger" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]'>Delete</button></div></div>`;}).join(""):
     '<div class="empty"><b>No record matches.</b> Change the search or platform filter to see the rest.</div>';
   renderNavCounts();
@@ -7890,7 +7892,7 @@ function setBackendUrlFromInput(){
 }
 /* Changes on every sign-in, sign-out or server change, so a slow answer for the previous account is never shown to the next one. */
 let authEpoch=0;
-function endWorkspaceSession(){authEpoch++;connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];}
+function endWorkspaceSession(){authEpoch++;connections=[];myRole="";workspaceId=null;teamMembers=[];workspaces=[];auditLog=[];publishFailed=[];}
 function personalSyncScope(){return backend.url+"|"+backend.email+"|"+backend.token;}
 /* Why this browser's own inbox can't be mixed with the signed-in workspace: another tab changed the login, or the records belong to someone else. */
 function manualInboxBlock(){
@@ -8019,7 +8021,7 @@ async function backendAuthInner(mode){
     paintSyncBanner();
     endWorkspaceSession();connected={};store.set("sm-connected",connected); /* Cycle 14 (387): puranay account ke nishaan naye par nahi */
     try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null}))}catch(e){}
-    loadConnections();loadTeam();window.OmniOutreachStops?.sync();
+    loadConnections();loadTeam();loadPublishQueue();window.OmniOutreachStops?.sync();
     toast(mode==="register"?"Account created and logged in":"Logged in");
   }catch(e){beStatus("Failed: "+e.message);toast(e.message);}
 }
@@ -8368,13 +8370,14 @@ async function backendPullInner(){
   if(u&&backend.url)u.value=backend.url;
   if(e&&backend.email)e.value=backend.email;
   if(backend.token){beStatus("Backend login saved: "+(backend.email||"")+" ("+backend.url+"). The data in this browser may be out of date. Use Get data from server below to bring in the server copy.");
-    paintSyncBanner();loadConnections();loadTeam();}
+    paintSyncBanner();loadConnections();loadTeam();loadPublishQueue();}
   syncIdle();
   let healthBusy=false;
   setInterval(()=>{if(backend.token&&backend.url&&!document.hidden&&!healthBusy){
     healthBusy=true;
     fetch(backend.url.trim().replace(/\/+$/,"")+"/health",{signal:AbortSignal.timeout(10000)}).then(r=>{
-      if(r.ok){const t=document.getElementById("sync-text");
+      if(r.ok){if(currentSection!=="queue")loadPublishQueue(); /* a post that failed meanwhile shows in the bell */
+        const t=document.getElementById("sync-text");
         if(t&&/not responding|could not reach/i.test(t.textContent))syncIdle();}
       else setSync("err","Backend is not responding");})
     .catch(()=>setSync("err","Could not reach the backend. Local data is safe"))
@@ -8906,6 +8909,14 @@ function cmdData(){
   act("Add or connect an account","handle login link",()=>{openSection("accounts");openConnectPop();});
   act("Add a follower record","analytics log reach stats",()=>{openSection("analytics");focusStatForm("");});
   act("Add a competitor","rival",()=>{openSection("competitors");focusCompetitorForm();});
+  const press=(s,id)=>()=>{openSection(s);document.getElementById(id)?.click();};
+  act("Log a message","dm inbox new message received",press("inbox","in-log-toggle"));
+  act("Add a contact","new lead customer person",press("contacts","crm-add-toggle"));
+  act("Add a brand","new outreach first dm pitch",()=>{openSection("outreach");document.getElementById("o-brand").focus();});
+  act("New campaign","ad ads add plan budget",()=>window.OmniCampaigns?.newCampaign());
+  act("New funnel","add make landing page",press("sites","site-new-funnel"));
+  act("New website","add make site page",press("sites","site-new-website"));
+  act("Add a team member","new invite staff employee",press("team","emp-add-btn"));
   act("Export backup","download save data",()=>exportData());
   act("Switch theme","dark light mode",()=>themeBtn.click());
   act("Keyboard shortcuts","keys help",()=>shortcutsDlg.showModal());
@@ -8924,7 +8935,7 @@ function cmdData(){
   outreach.forEach(o=>items.push({label:o.brand,sub:OUT_LABEL[o.status]+(isDue(o)?", follow-up due":""),words:(o.note||"")+" "+(o.from||""),
     group:"Brands",icon:avaChip(o.brand),run:go({to:"brand",id:o.brand})}));
   (window.OmniSites?.listProjects?.()||[]).forEach(p=>items.push({label:p.name,sub:p.kind==="funnel"?"Funnel":"Website",words:"site page",group:"Sites & Funnels",icon:CMD_BOLT,run:go({to:"site",id:p.id})}));
-  list("sm-campaigns").forEach(c=>items.push({label:String(c.name||"Campaign"),sub:[c.platform,c.status].filter(Boolean).join(", "),words:"ad ads",group:"Campaigns",icon:CMD_BOLT,run:go({to:"page",s:"campaigns"})}));
+  list("sm-campaigns").forEach(c=>items.push({label:String(c.name||"Campaign"),sub:[c.platform,window.OmniAnswers?.campaignStatus(c.status)].filter(Boolean).join(", "),words:"ad ads",group:"Campaigns",icon:CMD_BOLT,run:go({to:"campaign",id:c.id})}));
   competitors.forEach(c=>items.push({label:c.name,sub:[c.handle,c.platform].filter(Boolean).join(", "),words:c.note,group:"Competitors",icon:avaChip(c.name),run:go({to:"competitor",id:c.id})}));
   PLATFORMS.forEach((p,i)=>items.push({label:p.name,sub:isPlaceholderHandle(p.user)?"Needs a handle":p.user,words:notes[i]||"",group:"Accounts",icon:platChip(basePlatform(p.name)),
     run:()=>{openAccountRow(i);openAccountPop(i);}}));
@@ -9089,6 +9100,9 @@ function notifItems(){
     const title="Follow up with "+c.name,sub=cut(f.note,90)||(c.funnelName?"In the funnel "+c.funnelName:"From your contacts");
     add(needs,{id:"crm-"+c.id+"-"+f.ms,kind:"followups",icon:c.name,rank:3,t:f.ms,title,sub,when:dayName(f.day)+(c.funnelName&&f.note?" · "+c.funnelName:""),
       tag:f.day<dev?"Overdue":"Due today",cls:f.day<dev?"bad":"due",go:"contacts",ref:c.id,remind:{at:f.ms,title,body:sub}});});
+  publishFailed.forEach(q=>{const plat=basePlatform(q.platform),held=q.verification_required, /* held: nobody knows yet if it went out, so never call it "not published" */
+      title=plat.replace(/ Profile$| \(.*$/,"")+(held?" post: check if it went out":" post was not published"),sub=cut(q.text,90);
+    add(needs,{id:(held?"chk-":"pub-")+q.id,kind:"posts",plat,rank:0,t:0,title,sub,when:held?"The platform gave no clear answer":cut(q.detail,120)||"The server could not publish it",tag:held?"Check":"Failed",cls:held?"due":"bad",go:"publish",ref:q.post_id,remind:{at:0,title,body:sub}});});
   if(typeof shareNewsCount!=="undefined"&&shareNewsCount)add(needs,{id:"share-"+today+"-"+shareNewsCount,kind:"posts",icon:"Client",rank:3,t:now,title:plural(shareNewsCount,"new client reply","new client replies"),
     sub:"On the posts you shared for approval",when:"",tag:"Reply",cls:"info",go:"share"});
   /* Same rule as the note in Settings: a week old, or never. A browser that holds only starter data needs no backup. */
@@ -9151,6 +9165,7 @@ function snoozeNotif(n){const st=notifState(),d=new Date();d.setDate(d.getDate()
 /* Opening a notice goes to the item itself and shows where it is. */
 function showFound(el){
   if(!el)return false;
+  const shut=el.closest("details:not([open])");if(shut)shut.open=true;
   if(!el.matches("a,button,input,select,textarea"))el.tabIndex=-1;
   el.scrollIntoView({block:"center",behavior:"instant"});el.focus({preventScroll:true});
   el.classList.add("nt-found");setTimeout(()=>el.classList.remove("nt-found"),2400);return true;
@@ -9166,6 +9181,7 @@ function openNotif(n){
       if(!find()){queueShowLimit=posts.length;renderPosts();}
       showFound(find())||gone();},
     share(){openSection("queue");showFound(document.getElementById("share-links-list"));},
+    publish(){openSection("queue");showFound(document.getElementById("publish-queue"));},
     outreach(){const find=()=>document.querySelector('#outreach-list [data-fkey="out-status-'+numId(n.ref)+'"]')?.closest(".item");
       openSection("outreach");if(find())return showFound(find());
       document.getElementById("o-search").value="";document.getElementById("o-filter").value="";document.getElementById("o-sort").value="due";renderOutreach();
@@ -9301,7 +9317,9 @@ function refreshSection(){
   if(held&&!held.isConnected){const n=document.getElementById(held.id);if(n){n.focus({preventScroll:true});if(caret!==null)try{n.setSelectionRange(caret,caret);}catch(e){}}}
 }
 window.addEventListener("storage",e=>{
-  if(e.storageArea!==localStorage||e.key!==null&&(!e.key.startsWith("sm-")||e.key.endsWith("-tmp")))return;
+  /* localStorage is a view of one workspace here, the event names the real storage. No storageArea: passed on by workspaces.js */
+  const area=e.storageArea,ws=window.OmniWorkspaces;
+  if(area&&area!==localStorage&&!(ws&&ws.isLocal(area))||e.key!==null&&(!e.key.startsWith("sm-")||e.key.endsWith("-tmp")))return;
   const keys=e.key===null?Object.keys(TAB_DATA):[e.key];
   if(keys.some(k=>TAB_DATA[k])){
     keys.forEach(k=>{try{TAB_DATA[k](store.get(k,null));}catch(err){}});
@@ -9714,7 +9732,7 @@ function openCompForm(mode,id,said){
 }
 function saveCompForm(e){
   e.preventDefault();const d=document.getElementById("comp-dialog"),c=compById(d.dataset.id),mode=d.dataset.mode,v=k=>(document.getElementById("cf-"+k)?.value||"").trim();if(!c)return d.close();
-  const bad=(k,t)=>{document.getElementById("cf-error").textContent=t;document.getElementById("cf-"+k).focus();},before=JSON.stringify(c);
+  const bad=(k,t)=>{document.getElementById("cf-error").textContent=t;document.getElementById("cf-said").textContent="";document.getElementById("cf-"+k).focus();},before=JSON.stringify(c);
   if(mode==="edit"){if(!v("name"))return bad("name","Write a name.");if(v("url")&&!safeUrl(v("url")))return bad("url","This link does not look right. Start it with https://");
     Object.assign(c,{name:v("name"),handle:v("handle"),platform:v("platform"),url:safeUrl(v("url"))||"",note:v("note")});}
   else if(mode==="log"){const n=Number(v("followers"));if(!validDate(v("date")))return bad("date","Choose the date you read the number.");
