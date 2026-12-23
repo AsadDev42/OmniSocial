@@ -909,12 +909,10 @@
     } else c = upsert(payload, { silent: true, skipLoad: true });
     if (!c) return null;
     if (typeof outStopped === "function" && outStopped(brand) && !c.optedOut) { c.stageBefore = c.stage; c.stage = "opted_out"; c.optedOut = true; }
-    const ref = "outreach:" + o.id + ":", d = o.statusDates || {}, m = o.messages || {}, rows = [];
+    const ref = "outreach:" + o.id + ":", d = o.statusDates || {}, rows = [];
     const put = (key, day, text) => { if (day && text) rows.push({ at: day + "T07:00:00.000Z", day: true, source: "Brand outreach", text, ref: ref + key }); };
     if (o.website_issue) put("issue", o.date, "Website issue: " + o.website_issue);
-    for (const [key, label] of [["sent", "First DM"], ["followup", "Follow-up 1"], ["followup2", "Follow-up 2"]]) put(key, d[key], label + " sent" + (m[key] ? ": " + m[key] : ""));
-    put("reply", d.replied, o.reply ? "Replied: " + o.reply : "Replied");
-    put("closed", d.closed, "Outreach closed");
+    for (const [key, day, text] of outreachEvents(o)) put(key, day, text);
     if (o.note) put("note", o.statusDate || o.date, "Outreach note: " + o.note);
     if (o.next_action) put("next", d.replied || o.statusDate || o.date, "Next action: " + o.next_action);
     c.timeline = [...list(c.timeline).filter(t => !String(t?.ref || "").startsWith(ref) && !(!was && t?.text === "Added to Contacts")), ...rows]
@@ -936,6 +934,14 @@
     };
   }
 
+  // What happened with a brand in Outreach: every message with its day, the answer, and how it ended.
+  function outreachEvents(o) {
+    const d = o.statusDates || {}, m = o.messages || {}, more = o.more_dates || {}, worth = outMoney(o);
+    const rows = OUT_KEYS.map(key => [key, d[key] || more[key], OUT_STEPS[key] + " sent" + (m[key] ? ": " + m[key] : ""), true]);
+    rows.push(["reply", d.replied, o.reply ? "Replied: " + o.reply : "Replied"]);
+    rows.push(["closed", d.closed, o.stage === "won" ? "Won" + (worth ? ": " + worth : "") : (o.stage === "lost" ? "Lost" : "Closed without a deal") + (o.lost_why ? ": " + o.lost_why : "")]);
+    return rows.filter(r => r[1]);
+  }
   function outreachRowsFor(c) {
     const rows = typeof outreach !== "undefined" && Array.isArray(outreach) ? outreach : [];
     const key = c.handle ? plainBrand(c.handle) : "";
@@ -1034,6 +1040,9 @@
       if (k !== "stage" && (picks[k] === "b" || (picks[k] !== "a" && empty(a[k])))) a[k] = b[k];
       if (k === "stage" && picks[k] === "b") a.stage = b.stage;
     }
+    // A yes to WhatsApp broadcasts belongs to the number it was given for.
+    const agreed = [was, b].find(c => c.waConsent && c.phone && samePhone(phoneDigits(c.phone), phoneDigits(a.phone)));
+    if (agreed) a.waConsent = agreed.waConsent; else delete a.waConsent;
     a.lostReason = a.stage === "lost" ? a.lostReason || b.lostReason : "";
     // The amount and its currency always travel together.
     if (a.dealValue !== null && (a.dealValue !== was.dealValue || was.dealValue === null)) a.currency = currencyOf(b);
@@ -1219,7 +1228,7 @@
         if (!o?.brand || o.status === "todo") continue;
         const brand = String(o.brand);
         put("o" + o.id, { outreachId: o.id, name: brand, handle: brand.startsWith("@") ? brand : "", channel: "Instagram", email: o.email || "", phone: o.phone || "", source: "Brand outreach", tags: ["outreach"],
-          optedOut: typeof outStopped === "function" && outStopped(brand), note: o.reply ? "Replied: " + String(o.reply).slice(0, 180) : typeof OUT_LABEL !== "undefined" && OUT_LABEL[o.status] || "Message sent", noteAt: o.statusDate || o.date || "", linked: Boolean(o.contact_id && get(o.contact_id)) });
+          optedOut: typeof outStopped === "function" && outStopped(brand), note: o.reply ? "Replied: " + String(o.reply).slice(0, 180) : typeof outWord === "function" && outWord(o) || "Message sent", noteAt: o.statusDate || o.date || "", linked: Boolean(o.contact_id && get(o.contact_id)) });
       }
     }
     return [...map.values()].sort((a, b) => String(b.noteAt).localeCompare(String(a.noteAt)));
@@ -1754,6 +1763,24 @@
     if (value === "bare") return c => !c.email && !c.phone && !c.handle;
     if (value === "twins") { const twins = duplicateIndex(); return c => twins.has(c.id); }
     return null;
+  }
+
+  // "@Sara" and "sara" are one name: it is shown once.
+  const sameHandle = c => norm(c.handle).replace(/^@/, "") === norm(c.name).replace(/^@/, "");
+  // Who can look after a contact: nobody, you, the people of My team, and names that contacts already carry.
+  function ownerOptions(now) {
+    const team = window.OmniTeam?.people?.() || [], me = team.find(p => p.me), mine = new Set(["owner", "me", "you", norm(me?.name)].filter(Boolean)), cur = String(now || "").trim();
+    const names = new Map(team.filter(p => !p.me && p.name).map(p => [norm(p.name), p.name]));
+    for (const x of [cur, ...contacts.map(c => c.owner)]) if (x && !mine.has(norm(x)) && !names.has(norm(x))) names.set(norm(x), x);
+    const you = me?.name && !["you", "me", "owner"].includes(norm(me.name)) ? me.name + " (you)" : "You";
+    return [["", "Nobody"], ["Owner", you], ...[...names.values()].map(n => [n, n])].map(([v, t]) => `<option value="${escH(v)}"${(v === "Owner" ? mine.has(norm(cur)) : norm(v) === norm(cur)) ? " selected" : ""}>${escH(t)}</option>`).join("");
+  }
+
+  // The yes to WhatsApp broadcasts. A form on a site that says "contact me" is not this yes, so it is only shown when somebody recorded it.
+  function consentLine(c) {
+    const ways = window.OmniWhatsAppInbox?.consentWays, yes = c.waConsent;
+    if (!ways || !c.phone || c.optedOut) return "";
+    return `<label class="crm-why"><span>WhatsApp broadcasts</span><select id="crm-wa-consent"><option value="">${yes ? "Take back their yes" : "Not asked yet"}</option>${ways.map(([v, t]) => `<option value="${escH(v)}"${yes?.how === v ? " selected" : ""}>Agreed ${escH(t)}${yes?.how === v && yes.at ? ", " + escH(dayText(String(yes.at).slice(0, 10))) : ""}</option>`).join("")}</select></label>`;
   }
 
   function refreshMoreFilter(twins) {
@@ -2347,7 +2374,7 @@
     }
     for (const o of outreachRowsFor(c).slice(0, 3)) {
       covers(/outreach/i);
-      rows.push(["Brand outreach", typeof OUT_LABEL !== "undefined" && OUT_LABEL[o.status] || "", `<button type="button" class="plain" data-crm-brand="${escH(o.id)}" data-brand="${escH(o.brand)}">Open</button>`, o.date, "send"]);
+      rows.push(["Brand outreach", typeof outWord === "function" && outWord(o) || "", `<button type="button" class="plain" data-crm-brand="${escH(o.id)}" data-brand="${escH(o.brand)}">Open</button>`, o.date, "send"]);
     }
     const funnel = savedFunnels().find(p => belongsToFunnel(c, p));
     if (funnel) {
@@ -2386,15 +2413,13 @@
         put(m.timestamp, m.direction === "inbound" ? "WhatsApp" : "You, on WhatsApp", m.body, { icon: "whatsapp", open: `data-crm-thread="${escH(chat.id)}"`, own: m.direction === "outbound" });
       }
     }
-    const stored = list(c.timeline);
+    const stored = list(c.timeline), told = new Set();
     for (const o of outreachRowsFor(c).slice(0, 3)) {
-      if (stored.some(e => String(e?.ref || "").startsWith("outreach:" + o.id + ":"))) continue;
-      const d = o.statusDates || {}, m = o.messages || {}, open = `data-crm-brand="${escH(o.id)}" data-brand="${escH(o.brand)}"`;
-      for (const [key, label] of [["sent", "First DM"], ["followup", "Follow-up 1"], ["followup2", "Follow-up 2"]]) if (d[key]) put(d[key], "Brand outreach", label + " sent" + (m[key] ? ": " + m[key] : ""), { icon: "send", open, own: true });
-      if (d.replied) put(d.replied, "Brand outreach", o.reply ? "Replied: " + o.reply : "Replied", { icon: "send", open });
+      const open = `data-crm-brand="${escH(o.id)}" data-brand="${escH(o.brand)}"`;
+      for (const [key, day, text, own] of outreachEvents(o)) { told.add("outreach:" + o.id + ":" + key); put(day, "Brand outreach", text, { icon: "send", open, own }); }
     }
     stored.forEach((e, i) => {
-      if (!e || (live.has(e.ref) && /^(Comment|DM|WhatsApp): /.test(e.text)) || said.has(e.text)) return;
+      if (!e || told.has(e.ref) || (live.has(e.ref) && /^(Comment|DM|WhatsApp): /.test(e.text)) || said.has(e.text)) return;
       const way = wayOf(e.source, null), src = /^(pipeline|directory|details|compliance)/i.test(e.source) ? "" : way === "hand" ? (waysOf(c).has("hand") ? "By hand" : "") : e.source;
       put(e.day ? String(e.at).slice(0, 10) : e.at, src, e.text, { icon: EVENT_ICONS.find(([re]) => re.test(e.source))?.[1] || "arrive", del: NOTE_KINDS.includes(e.source) ? e.at + "|" + i : "" });
     });
@@ -2522,8 +2547,10 @@
       return;
     }
     if (kind === "owner") {
-      const owner = await askPrompt("Who looks after " + (ids.size === 1 ? "this contact" : "these " + who) + "? Leave it empty for nobody", "");
-      if (owner !== null) changeMany(ids, c => { c.owner = owner.trim().slice(0, 80); }, owner.trim() ? owner.trim() + " now looks after " + who : "Owner removed from " + who);
+      const now = [...new Set([...ids].map(id => get(id)?.owner || ""))], chosen = new Set(ids);
+      postDialog({ title: "Who looks after " + (ids.size === 1 ? "this contact" : "these " + who) + "?", okLabel: "Save", id: "crm-owner",
+        body: `<label class="flabel" for="crm-owner-pick">Owner</label><select id="crm-owner-pick">${ownerOptions(now.length === 1 ? now[0] : "")}</select><p class="hintline">Add people in My team.</p>`,
+        onOk: d => { const owner = d.querySelector("#crm-owner-pick").value; changeMany(chosen, c => { c.owner = owner; }, owner ? (owner === "Owner" ? "You now look" : owner + " now looks") + " after " + who : "Owner removed from " + who); } });
       return;
     }
     if (kind === "follow") {
@@ -2756,14 +2783,13 @@
               <div><label class="flabel" for="crm-person">Person or company</label><input id="crm-person" placeholder="Bright Cafe"></div>
               <div><label class="flabel" for="crm-website">Website</label><input id="crm-website" inputmode="url" placeholder="brand.com"></div>
               <div><label class="flabel" for="crm-profile">Profile link</label><input id="crm-profile" inputmode="url" placeholder="instagram.com/brand"></div>
-              <div><label class="flabel" for="crm-owner">Owner</label><input id="crm-owner" list="crm-owner-list" placeholder="Who looks after them"></div>
+              <div><label class="flabel" for="crm-owner">Owner</label><select id="crm-owner"></select></div>
               <div><label class="flabel" for="crm-utm-source">UTM source</label><input id="crm-utm-source" placeholder="instagram"></div>
               <div><label class="flabel" for="crm-utm-campaign">UTM campaign</label><input id="crm-utm-campaign" list="crm-campaign-list" placeholder="q1-launch"></div>
               <div><label class="flabel" for="crm-funnel">Funnel / site</label><input id="crm-funnel" list="crm-funnel-list" placeholder="Lead Magnet Funnel"></div>
             </div>
             <div class="mod-form-grid" id="crm-own-fields"></div>
           </details>
-          <datalist id="crm-owner-list"></datalist>
           <datalist id="crm-campaign-list"></datalist>
           <datalist id="crm-funnel-list"></datalist>
           <div class="row mt3">
@@ -2921,6 +2947,7 @@
 
     const toggleAddForm = (open, focus = true) => {
       $("crm-add-form").hidden = !open;
+      if (open) $("crm-owner").innerHTML = ownerOptions($("crm-owner").value);
       $("crm-add-toggle").setAttribute("aria-expanded", String(open));
       if (open) paintOwnFields();
       if (focus) $(open ? "crm-name" : "crm-add-toggle").focus();
@@ -3277,7 +3304,7 @@
 
     detail.addEventListener("input", e => {
       const el = e.target;
-      if (!el.id || !el.matches("input, textarea, select") || /^crm-(detail-stage|lost-why)$/.test(el.id) || !selectedId) return;
+      if (!el.id || !el.matches("input, textarea, select") || /^crm-(detail-stage|lost-why|wa-consent)$/.test(el.id) || !selectedId) return;
       const own = drafts.get(selectedId) || {};
       own[el.id] = el.value;
       drafts.set(selectedId, own);
@@ -3288,6 +3315,11 @@
       const c = get(selectedId);
       if (c && e.target.id === "crm-detail-stage") void askMove(c.id, e.target.value, "Pipeline");
       else if (c && e.target.id === "crm-lost-why") sayWhyLost(c.id, e.target.value);
+      else if (c && e.target.id === "crm-wa-consent") {
+        const how = e.target.value;
+        if (window.OmniWhatsAppInbox.setConsent([c.id], how)) notify(c.name + (how ? " can be on your broadcast list" : " is off your broadcast list"));
+        $("crm-wa-consent")?.focus();
+      }
     });
 
     detail.addEventListener("submit", e => {
@@ -3378,7 +3410,7 @@
       if (drafts.has(kept.selectedId)) selectedId = kept.selectedId;
       const add = new Map(list(kept.add));
       addFields().forEach(el => { if (add.has(el.id)) el.value = add.get(el.id); });
-      if (add.size && kept.open) { $("crm-add-form").hidden = false; $("crm-add-toggle").setAttribute("aria-expanded", "true"); }
+      if (add.size && kept.open) { $("crm-add-form").hidden = false; $("crm-owner").innerHTML = ownerOptions($("crm-owner").value); $("crm-add-toggle").setAttribute("aria-expanded", "true"); }
     } catch { /* Nothing to bring back. */ }
   }
 
@@ -3533,7 +3565,7 @@
     } else {
       $("crm-list").innerHTML = filtered.slice(0, listLimit).map(c => {
         const id = escH(c.id), isActive = c.id === selectedId;
-        const line = [escH([c.handle !== c.name && c.handle, c.email, c.phone].filter(Boolean)[0] || c.person || (c.handle ? c.channel : "No email, phone or handle")), followBadge(c), twins.has(c.id) ? "<span>Possible duplicate</span>" : ""].filter(Boolean).join('<i aria-hidden="true">·</i>');
+        const line = [escH([!sameHandle(c) && c.handle, c.email, c.phone].filter(Boolean)[0] || c.person || (c.handle ? c.channel : "No email, phone or handle")), followBadge(c), twins.has(c.id) ? "<span>Possible duplicate</span>" : ""].filter(Boolean).join('<i aria-hidden="true">·</i>');
         return `<div class="item crm-row${isActive ? " selected" : ""}">
           <label class="crm-face">${face(c.name, c.channel)}<input type="checkbox" data-crm-pick="${id}" data-fkey="crm-pick-${id}" aria-label="Pick ${escH(c.name)}"></label>
           <div class="v-row-main"><button type="button" class="crm-open" data-crm-select="${id}" data-fkey="crm-row-open-${id}" aria-pressed="${isActive}">${escH(c.name)}</button><span class="crm-row-line">${line}</span></div>
@@ -3589,7 +3621,7 @@
     const events = historyOf(active), shown = timelineAll ? events : events.slice(0, 12), fold = $("crm-details-box");
     const same = $("crm-detail").dataset.id === active.id, foldOpen = same && fold?.open || Object.keys(drafts.get(active.id) || {}).some(k => k.startsWith("crm-detail-"));
     const field = (id, label, value, attrs = "") => `<div><label class="flabel" for="crm-detail-${id}">${label}</label><input id="crm-detail-${id}" value="${escH(value)}"${attrs}></div>`;
-    const under = [active.person !== active.name && active.person, active.handle !== active.name && active.handle, active.email, active.phone].filter(Boolean).slice(0, 2);
+    const under = [active.person !== active.name && active.person, !sameHandle(active) && active.handle, active.email, active.phone].filter(Boolean).slice(0, 2);
     $("crm-detail").dataset.id = active.id;
     $("crm-detail").innerHTML = `
       <button type="button" id="crm-back" class="plain">${ico("back")}${activeView === "pipeline" ? "Back to pipeline" : "Back to contacts"}</button>
@@ -3602,7 +3634,8 @@
       ${active.stage === "lost" ? `<label class="crm-why"><span>Why it was lost</span><select id="crm-lost-why"><option value="">No reason yet</option>${(LOST.some(x => x[0] === active.lostReason) || !active.lostReason ? LOST : [...LOST, [active.lostReason, active.lostReason]]).map(([v, label]) => `<option value="${escH(v)}"${v === active.lostReason ? " selected" : ""}>${escH(label)}</option>`).join("")}</select></label>` : ""}
       ${stepsBox(active)}
       ${actionBar(active)}
-      ${twinsOf(active, twins).map(([c, why]) => `<div class="v-soft crm-note-box"><p><b>Possible duplicate:</b> ${escH([c.name, c.handle !== c.name && c.handle, c.phone || c.email].filter(Boolean).join(", "))}. ${why === "same name" ? "Only the name matches, so check that it is the same person." : "It has the " + escH(why) + "."}</p>
+      ${consentLine(active)}
+      ${twinsOf(active, twins).map(([c, why]) => `<div class="v-soft crm-note-box"><p><b>Possible duplicate:</b> ${escH([c.name, !sameHandle(c) && c.handle, c.phone || c.email].filter(Boolean).join(", "))}. ${why === "same name" ? "Only the name matches, so check that it is the same person." : "It has the " + escH(why) + "."}</p>
         <div class="crm-actions"><button type="button" class="ghost small" data-crm-twin="${escH(c.id)}">Compare and merge</button><button type="button" class="plain" data-crm-not-twin="${escH(c.id)}">Not the same person</button></div></div>`).join("")}
       <section class="crm-part" aria-labelledby="crm-from-title"><h3 id="crm-from-title">Came from</h3>
         <ul class="crm-from">${originRows(active).map(([where, what, button, at, way]) => `<li>${ico(WAYS.find(w => w.id === way)?.icon || (ICONS[way] ? way : "other"))}<span><b>${escH(where)}</b>${[what, shortDay(at)].filter(Boolean).map(x => ", " + escH(x)).join("")}</span>${button}</li>`).join("")}</ul></section>
@@ -3627,7 +3660,7 @@
           <div><label class="flabel" for="crm-detail-channel">Primary channel</label><select id="crm-detail-channel">${channelOptions(active.channel)}</select></div>
           <div><label class="flabel" for="crm-detail-deal">Deal value</label><div class="crm-money"><input id="crm-detail-deal" type="number" min="0" step="0.01" inputmode="decimal" value="${escH(valued(active) ? active.dealValue : "")}"><select id="crm-detail-currency" aria-label="Currency">${currencyOptions(valued(active) ? currencyOf(active) : crmPrefs().currency)}</select></div></div>
           ${field("tags", "Tags", (active.tags || []).join(", "), ' placeholder="agency, hot-lead"')}
-          ${field("owner", "Owner", active.owner, ' list="crm-owner-list"')}
+          <div><label class="flabel" for="crm-detail-owner">Owner</label><select id="crm-detail-owner">${ownerOptions(active.owner)}</select></div>
           ${field("website", "Website", active.website, ' inputmode="url" placeholder="brand.com"')}
           ${field("profile", "Profile link", active.profileUrl, ' inputmode="url"')}
           ${field("utm-source", "UTM source", active.utmSource)}
@@ -3645,6 +3678,9 @@
   }
 
   window.OmniContacts = {
+    dealText,
+    sumText,
+    currencyOf,
     load,
     upsert,
     saveManualSource,

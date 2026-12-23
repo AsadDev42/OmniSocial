@@ -116,7 +116,7 @@ function whatsappExtra(){
   let saved=readWaTools();
   const fresh=()=>{saved=readWaTools();return saved;}; /* An import or another tab may have changed the file since the last look. */
   const keep=()=>{if(store.set(WA_TOOLS_KEY,saved))return true;saved=readWaTools();toast("Browser storage is full or blocked. Nothing was saved.");return false;};
-  const STAGES=nameStages([["lead","Lead"],["qualified","Qualified"],["proposal","Proposal"],["customer","Customer"]]);
+  const STAGES=nameStages([["lead","Lead"],["qualified","Qualified"],["proposal","Proposal"],["customer","Customer"],["lost","Lost"]]);
   // Reads the file again before every change, so a funnel, an import or another tab never loses what it wrote.
   const change=fn=>{fresh();fn(saved);return keep();};
   const ico=(id,size=18)=>inboxApi()?.icon?.(id,size)||"";
@@ -173,7 +173,7 @@ function whatsappExtra(){
       <form id="wa-stop-form" class="wa-inline"><label class="wt-field">Your own word<input id="wa-stop-word" maxlength="40" autocomplete="off" placeholder="no more"></label><button type="submit" class="ghost">Add</button></form></section>
     <section class="wa-sec"><h3>Turn chats into leads</h3><p>Finds chats that mention a word, so you can add those people to Contacts.</p>
       <form id="wa-lead-form"><div class="wa-field-pair"><label class="wt-field">Message contains<input id="wt-wa-rule" maxlength="60" autocomplete="off" placeholder="price"></label>
-      <label class="wt-field">Add them as<select id="wt-wa-field">${options(STAGES,"lead")}</select></label></div>
+      <label class="wt-field">Add them as<select id="wt-wa-field">${options(STAGES.filter(s=>s[0]!=="lost"),"lead")}</select></label></div>
       <div class="wt-status" role="status"></div><button type="submit" class="ghost">Save rule</button></form>
       <ul class="v-rows" id="wt-wa-rules-list"></ul></section></div></div>`;
   // The editor stands under the list and shows while a reply is being written.
@@ -246,7 +246,7 @@ function whatsappExtra(){
   sec.prepend(head,tabBar,pChats,pAuto,pTools,pSetup);
 
   // 4. Painting
-  const when=at=>{const d=new Date(at);return d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})+", "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
+  const when=at=>{const d=new Date(at);return d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",...(d.getFullYear()===new Date().getFullYear()?{}:{year:"numeric"})})+", "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
   const row=(title,small,acts,badge="",face="")=>`<li class="v-row">${face}<span class="v-row-main"><b class="v-title">${title}${badge}</b><span class="v-meta">${small}</span></span><span class="wa-saved-acts">${acts}</span></li>`;
   const none=(title,text)=>`<li class="empty"><b>${title}</b> ${text}</li>`;
   const rowMenu=(label,items)=>items?`<details class="chat-more wa-row-more"><summary class="chat-ic" aria-label="${label}">${ico("more")}</summary><div class="chat-menu">${items}</div></details>`:"";

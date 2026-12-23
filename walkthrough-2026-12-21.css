@@ -839,8 +839,7 @@ aside{position:sticky;z-index:2;overflow-x:visible}
   .toolbar>*{min-width:0}
   .toolbar input[type="search"]{flex:1 1 100%;min-width:0}
   .toolbar select{flex:1 1 130px;min-width:0;min-height:44px}
-  .set-jump{display:flex!important;flex-wrap:wrap;max-width:100%;border-radius:20px;gap:4px}
-  .set-jump .chipbtn,.seg .chipbtn,.notif-tabs .chipbtn,.an-range .chipbtn{min-height:44px!important;flex:0 0 auto;white-space:nowrap}
+  .seg .chipbtn,.notif-tabs .chipbtn,.an-range .chipbtn{min-height:44px!important;flex:0 0 auto;white-space:nowrap}
   .an-range,.notif-tabs{display:flex;overflow-x:auto;max-width:100%;scrollbar-width:none;gap:6px}
   .ai-chips{flex-wrap:wrap!important;overflow:visible}
   .an-kpis,.ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
@@ -974,8 +973,6 @@ html.phone-shell #inbox-list{max-height:none!important;overflow-y:visible!import
 }
 
 /* Phone-shell settings tabs + chips + toolbars */
-html.phone-shell .set-jump{display:flex;flex-wrap:wrap;max-width:100%;border-radius:20px;gap:4px}
-html.phone-shell .set-jump .chipbtn{flex:0 0 auto;white-space:nowrap;min-height:44px}
 html.phone-shell .ai-chips{flex-wrap:wrap;overflow:visible}
 html.phone-shell .toolbar{flex-wrap:wrap;row-gap:8px}
 html.phone-shell .toolbar input[type="search"]{flex:1 1 100%;min-width:0}

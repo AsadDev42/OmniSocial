@@ -2779,7 +2779,6 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .list>.item{flex-wrap:wrap}
 .list>.item>.main{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
 .list>.item>.acts{flex:0 1 auto;max-width:100%;flex-wrap:wrap;justify-content:flex-start}
-.set-jump{max-width:100%;overflow-x:auto;scrollbar-width:none;margin:0 0 var(--space-4)}.set-jump::-webkit-scrollbar{display:none}
 .row-end.set-row{align-items:start}
 
 /* One tick-list dropdown for "Post to" */

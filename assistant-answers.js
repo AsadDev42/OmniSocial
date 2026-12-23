@@ -113,7 +113,8 @@
   const byTime = (a, b) => ((a.date || "9999") + (a.time || "")).localeCompare((b.date || "9999") + (b.time || ""));
   const openPosts = () => posts.filter(p => p.status !== "posted");
   const waThreads = () => waChats();
-  const dollars = n => moneyText(n, !Number.isInteger(n)); /* the currency chosen in Settings */
+  /* A deal keeps its own currency, and different currencies are never added up. Contacts knows both. */
+  const dealSum = cs => window.OmniContacts?.sumText?.(cs.filter(c => Number(c.dealValue) > 0)) || "";
   const spent = (cur, v) => cur + " " + Number(v).toLocaleString("en", v % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
   function waiting() {
     const rows = [];
@@ -140,7 +141,7 @@
   }
   /* The same follow-ups as in the notifications: brands, planned WhatsApp messages and contacts. */
   function dueFollows() {
-    const rows = outreach.filter(o => outGroup(o) === "due").map(o => ({ t: o.brand, s: (outDueLabel(o) || "Choose what comes next") + (o.status === "replied" ? "" : " · DM sent " + say(o.date)), day: outreachDueDate(o), go: { to: "outreach", id: o.id }, k: "brand", id: o.id }));
+    const rows = outreach.filter(o => outGroup(o) === "due").map(o => ({ t: o.brand, s: (outDueLabel(o) || "Choose what comes next") + (["todo", "replied"].includes(o.status) ? "" : " · First message on " + say(o.date)), day: outreachDueDate(o), go: { to: "outreach", id: o.id }, k: "brand", id: o.id }));
     const later = store.get("sm-wa-tools", null)?.scheduled;
     (Array.isArray(later) ? later : []).forEach(f => { const ms = Date.parse(f && f.at || ""); if (ms <= Date.now()) rows.push({ t: f.name || "WhatsApp chat", s: "WhatsApp: " + cut(f.msg, 60), day: localDate(new Date(ms)), go: { to: "wa", id: f.chat, draft: String(f.msg || "") }, k: "later", id: f.id }); });
     list("sm-contacts").forEach(c => { const f = contactFollowUp(c); if (f && f.day <= localDate()) rows.push({ t: c.name, s: cut(f.note, 60) || "Follow-up from Contacts", day: f.day, go: { to: "contact", id: c.id }, k: "contact", id: c.id }); });
@@ -267,7 +268,7 @@
     const top = done.sort((a, b) => b.result_reach - a.result_reach)[0];
     const defs = PLATFORM_DEFS.filter(d => want ? samePlatform(d.name, want) : ["Instagram", "TikTok", "LinkedIn Profile", "YouTube", "Facebook Page"].includes(d.name));
     return { text: (want ? "For " + want + ", the usual busy time is " + (defs[0]?.bestLabel || "the evening") + "." : "These are the usual busy times for each platform.")
-      + (top ? " Your own best result" + (want ? "" : " so far") + " went out at " + clockText(top.time) + " on " + top.platform + "." : " They are general times, not from your own results yet.") + " The Use suggested time button in Write a post fills it for you.",
+      + (top ? " Your own best result" + (want ? "" : " so far") + " went out at " + clockText(top.time) + " on " + top.platform + "." : " They are general times, not from your own results yet.") + " In Write a post, choose On a date and press Use suggested time to fill it.",
       rows: want ? (top ? [postRow(top)] : []) : defs.map(d => ({ t: d.name, s: d.bestLabel, go: null, k: "acc", p: d.name, l: d.name })), links: [{ l: "Set daily posting times", go: { to: "setting", id: "queue-times-anchor" } }], asks: ["Which time is free next?"] };
   }
   /* The next free times of one platform, by the saved queue times */
@@ -340,22 +341,22 @@
   }
   function brands() {
     if (!outreach.length) return followUps();
-    const n = s => outreach.filter(o => o.status === s).length, due = outreach.filter(o => outGroup(o) === "due").length;
-    return { text: plural(outreach.length, "brand", "brands") + " in Brand outreach: " + OUT_ORDER.filter(n).map(s => n(s) + " " + OUT_LABEL[s].toLowerCase().replace("dm", "DM")).join(", ") + ". " + (due ? plural(due, "follow-up is", "follow-ups are") + " due." : "No follow-up is due."),
-      rows: [...outreach.filter(isDue), ...outreach.filter(o => o.status === "replied" && !isDue(o))].slice(0, 5).map(o => ({ t: o.brand, s: isDue(o) ? outDueLabel(o) : "Reply received" + (o.next_action ? " · next: " + cut(o.next_action, 60) : ""), go: { to: "outreach", id: o.id }, k: "brand", id: o.id })), links: [{ l: "Open Brand outreach", go: page("outreach") }] };
+    const said = new Map(), due = outreach.filter(o => outGroup(o) === "due").length; outreach.filter(o => !o.archived).forEach(o => said.set(outWord(o), (said.get(outWord(o)) || 0) + 1));
+    return { text: plural(outreach.length, "brand", "brands") + " in Brand outreach: " + [...said].map(([w, k]) => k + " " + w.toLowerCase()).join(", ") + ". " + (due ? plural(due, "follow-up is", "follow-ups are") + " due." : "No follow-up is due."),
+      rows: [...outreach.filter(isDue), ...outreach.filter(o => o.status === "replied" && !isDue(o))].slice(0, 5).map(o => ({ t: o.brand, s: isDue(o) ? outDueLabel(o) : outWord(o) + (o.next_action ? " · next: " + cut(o.next_action, 60) : ""), go: { to: "outreach", id: o.id }, k: "brand", id: o.id })), links: [{ l: "Open Brand outreach", go: page("outreach") }] };
   }
 
-  const STAGE = [["lead", "Lead"], ["qualified", "Qualified"], ["proposal", "Proposal"], ["customer", "Customer"], ["opted_out", "Opted out"]];
-  const contactRow = c => ({ t: c.name || c.handle || c.phone || "Contact", s: [STAGE.find(s => s[0] === c.stage)?.[1] || "Lead", Number(c.dealValue) ? dollars(Number(c.dealValue)) : "", c.channel].filter(Boolean).join(" · "), go: { to: "contact", id: c.id }, k: "contact", id: c.id });
+  const STAGE = nameStages([["lead", "Lead"], ["qualified", "Qualified"], ["proposal", "Proposal"], ["customer", "Customer"], ["lost", "Lost"], ["opted_out", "Opted out"]]);
+  const contactRow = c => ({ t: c.name || c.handle || c.phone || "Contact", s: [STAGE.find(s => s[0] === c.stage)?.[1] || "Lead", dealSum([c]), c.channel].filter(Boolean).join(" · "), go: { to: "contact", id: c.id }, k: "contact", id: c.id });
   function contactsAnswer(q) {
     const all = list("sm-contacts");
     if (!all.length) return { text: "No contacts are saved yet. Add one by hand, or save one from a message.", links: [{ l: "Open Contacts", go: page("contacts") }] };
     const w = words(q), pick = STAGE.find(([, l]) => w.some(x => x === l.toLowerCase() || x === l.toLowerCase() + "s"));
-    const n = s => all.filter(c => c.stage === s), money = cs => cs.reduce((s, c) => s + (Number(c.dealValue) || 0), 0), rich = (a, b) => (Number(b.dealValue) || 0) - (Number(a.dealValue) || 0);
-    if (pick) { const cs = n(pick[0]).sort(rich); return { text: plural(cs.length, "contact is", "contacts are") + " in " + pick[1] + (money(cs) ? ", worth " + dollars(money(cs)) + (pick[0] === "customer" ? "" : " in open deals") : "") + ".",
+    const n = s => all.filter(c => c.stage === s), rich = (a, b) => (Number(b.dealValue) || 0) - (Number(a.dealValue) || 0);
+    if (pick) { const cs = n(pick[0]).sort(rich); return { text: plural(cs.length, "contact is", "contacts are") + " in " + pick[1] + (dealSum(cs) ? ", worth " + dealSum(cs) + (/^(lead|qualified|proposal)$/.test(pick[0]) ? " in open deals" : "") : "") + ".",
       rows: cs.slice(0, 6).map(contactRow), links: [{ l: "Open " + pick[1], go: { to: "stage", id: pick[0] } }] }; }
     const live = all.filter(c => ["lead", "qualified", "proposal"].includes(c.stage)).sort(rich);
-    return { text: plural(all.length, "contact", "contacts") + " saved: " + STAGE.filter(([s]) => n(s).length).map(([s, l]) => n(s).length + " " + l.toLowerCase() + (n(s).length > 1 && /^(lead|customer|proposal)$/.test(s) ? "s" : "")).join(", ") + "." + (money(live) ? " Open deals add up to " + dollars(money(live)) + ". The largest ones:" : ""),
+    return { text: plural(all.length, "contact", "contacts") + " saved: " + STAGE.filter(([s]) => n(s).length).map(([s, l]) => n(s).length + " " + l.toLowerCase() + (n(s).length > 1 && /^(lead|customer|proposal)$/.test(s) ? "s" : "")).join(", ") + "." + (dealSum(live) ? " Open deals add up to " + dealSum(live) + ". The largest ones:" : ""),
       rows: live.slice(0, 5).map(contactRow), links: [{ l: "Open Contacts", go: page("contacts") }], asks: ["Which follow-ups are due?"] };
   }
 
@@ -430,7 +431,7 @@
     list("sm-contacts").filter(c => hit(c.name)).forEach(c => rows.push({ ...contactRow(c), s: "Contact · " + contactRow(c).s }));
     inbox.filter(x => hit(x.sender)).slice(-4).forEach(x => { const kind = x.kind === "comment" ? "comment" : "dm"; rows.push({ t: x.sender + ": " + cut(x.message, 60), s: (kind === "comment" ? "Comment" : "Message") + " · " + x.platform + " · " + (INBOX_LABEL[x.status] || ""), go: { to: "chat", id: x.id, kind }, k: "person", id: x.id, kind }); });
     waThreads().filter(t => hit(t.name)).forEach(t => rows.push({ t: t.name + ": " + cut(t.inbound?.[t.inbound.length - 1] || "", 60), s: "WhatsApp" + (t.unread ? " · unread" : ""), go: { to: "wa", id: t.id }, k: "person", id: t.id, kind: "wa" }));
-    outreach.filter(o => hit(o.brand)).forEach(o => rows.push({ t: o.brand, s: "Brand · " + (outDueLabel(o) || OUT_LABEL[o.status]), go: { to: "outreach", id: o.id }, k: "brand", id: o.id }));
+    outreach.filter(o => hit(o.brand)).forEach(o => rows.push({ t: o.brand, s: "Brand · " + (outDueLabel(o) || outWord(o)), go: { to: "outreach", id: o.id }, k: "brand", id: o.id }));
     list("sm-campaigns").filter(c => hit(c.name)).forEach(c => rows.push(campRow(c)));
     members.filter(m => hit(m.name)).forEach(m => { const n = openPosts().filter(p => p.assignee === m.id).length; rows.push({ t: m.name, s: "Team" + (m.role ? " · " + cap(m.role) : "") + " · " + (n ? plural(n, "open post", "open posts") : "nothing assigned"), go: page("team"), k: "member", id: m.id }); });
     competitors.filter(c => hit(c.name)).forEach(c => rows.push({ t: c.name, s: "Competitor" + (c.platform ? " · " + c.platform : ""), go: { to: "competitor", id: c.id }, k: "acc", p: c.platform, l: c.name }));
@@ -441,8 +442,8 @@
   /* ---------- Help with the app ---------- */
   /* [question, words that point to it, answer, button, place] */
   const HELP = [
-    ["Add a photo or video to a post", "photo image picture video media file upload attach add gallery tasveer post", "Open Write a post and press Add photo or video to choose a file from this device. Paste a link is for a file that is already online.", "Go to media", page("composer", "Add photo or video")],
-    ["Schedule a post", "schedule date time later plan automatic post publish set", "In Write a post, write the caption, pick the date and time, then press Add to queue. Without a server login the app reminds you and you publish by hand. With a login and a connected account it can publish for you.", "Write a post", page("composer", "Date")],
+    ["Add a photo or video to a post", "photo image picture video media file upload attach add gallery tasveer post", "Open Write a post and press Photo or video to choose files from this device. You can also drop or paste photos into the text.", "Go to photos and videos", page("composer", "Photo or video")],
+    ["Schedule a post", "schedule date time later plan automatic post publish set", "In Write a post, write the caption. Under When, keep Next free time or press On a date to pick the day and time, then press Add to queue. Without a server login the app reminds you and you publish by hand. With a login and a connected account it can publish for you.", "Write a post", page("composer", "On a date")],
     ["Publish a post now", "publish now go live share posting manually copy", "Open the queue, choose the post and copy it to the platform, then mark it as posted. With a server login and a connected account you can publish from here.", "Open the queue", { to: "queue", id: "ready" }],
     ["Connect an account", "connect account link instagram facebook login platform add social youtube tiktok", "Open Accounts and press Connect account. Without a server login you can save the handle, mark the account as used and open the platform. A server login adds real publishing, live numbers and messages.", "Connect an account", { to: "act", id: "connect" }],
     ["Change or remove an account", "edit rename change remove delete account handle username", "Open Accounts, choose the account and press Edit. You can change the name and handle, add a note, or remove it. Remove can be undone.", "Open Accounts", page("accounts")],
@@ -454,7 +455,7 @@
     ["Bring back a backup", "import restore bring back backup load file data another computer device move transfer", "Open Settings, Backup, press Import and choose your backup file. It shows what will change before it saves.", "Open Backup", { to: "setting", id: "backup-anchor" }],
     ["Switch workspace", "workspace switch multi client multiple brand change separate", "Use the workspace menu at the top of the side bar to switch, or to add a new workspace. Each workspace keeps its own posts, contacts and messages.", "Open My team", page("team", "Manage workspaces")],
     ["Use dark or light mode", "dark light mode theme colour color night appearance", "Press the sun or moon button at the top, or choose the theme in Settings, Appearance.", "Switch theme", { to: "act", id: "theme" }],
-    ["Set my daily posting times", "queue times slots daily posting slot hours", "Open Settings, Queue times, and add the times you post at, for every day or for each weekday. Use next queue slot in Write a post then picks the first free one.", "Open Queue times", { to: "setting", id: "queue-times-anchor" }],
+    ["Set my daily posting times", "queue times slots daily posting slot hours", "Open Settings, Queue times, and add the times you post at, for every day or for each weekday. Next free time in Write a post then picks the first free one.", "Open Queue times", { to: "setting", id: "queue-times-anchor" }],
     ["Turn on notifications", "notification notifications alert bell reminder remind mute", "Open Settings, Notifications, and press Turn on alerts. For each kind of news you choose the bell, an alert or a sound.", "Open Notifications", { to: "setting", id: "notifications-anchor" }],
     ["Log in to the server", "login log sign signin server backend register account password online sync", "Open Settings, Server login, enter your server address, email and password. The app works without it, but publishing by itself, live messages and team work need it.", "Open Server login", { to: "setting", id: "backend-anchor" }],
     ["Reply to a message with AI", "reply ai suggest answer message whatsapp dm draft write", "Open the chat and press Reply with AI. It writes a reply you can edit, and nothing is sent until you send it yourself.", "Open Messages", page("inbox")],
@@ -463,13 +464,13 @@
     ["Add results to a post", "result results reach saves clicks post add performance", "In the queue, open the menu on a posted post and choose Add results. Reach, saves and clicks then count in Analytics.", "Open posted posts", { to: "queue", id: "posted" }],
     ["Plan an ad campaign", "campaign ads advert budget meta google plan spend", "Open Ads & Campaigns, press New campaign, give it a goal, budget and dates, and link it to a funnel. The app plans and tracks it; you start the ad in the ads manager of the platform.", "Open Ads & Campaigns", page("campaigns")],
     ["Add a contact", "contact lead customer crm add save person new", "Open Contacts and press Add contact, or use Save contact inside a chat. Move the stage as the talk goes on.", "Open Contacts", page("contacts")],
-    ["Track a brand I messaged", "brand outreach dm track follow pitch client add", "Open Brand outreach and add the brand on the day you send the DM. You get a reminder on the follow-up days chosen in Settings, day 3 and day 7 at first.", "Open Brand outreach", page("outreach")],
+    ["Track a brand I messaged", "brand outreach dm track follow pitch client add", "Open Brand outreach and add the brand. You write the first message there, send it yourself and press that you sent it. The plan then reminds you of each follow-up. The first plan asks on day 3 and day 7, and you can change the days.", "Open Brand outreach", page("outreach")],
     ["Watch a competitor", "competitor rival add track compare spy", "Open Competitors, add the name, handle and platform, then log their followers and posts now and then. The card shows the trend next to your own account.", "Open Competitors", page("competitors")],
     ["Save hashtags or a prompt", "hashtag hashtags set save prompt library reuse template", "Open Library, Hashtags, press New hashtag set and save it with a name. Prompts have their own tab. In Write a post you can add it to the first comment.", "Open Library", { to: "lib", tab: "sets" }],
     ["Make a link in bio list", "bio link links page linkinbio", "Open Library, Link in bio, and add each link. Copy the full list, or make a page from it in Sites & Funnels.", "Open Link in bio", { to: "lib", tab: "bio" }],
     ["Add a team member", "team member add invite staff employee assign role", "Open My team and press Add team member. You can then assign posts to them. Shared logins need the server.", "Open My team", page("team")],
     ["See everything on a calendar", "calendar month week view plan drag move", "Open Calendar for the month or week view. Drag a post to another day to move it.", "Open Calendar", page("calendar")],
-    ["Repeat a post", "repeat recycle again evergreen repost", "In Write a post, More options, choose Repeat and how many days later it should come back.", "Go to Repeat", page("composer", "Repeat")],
+    ["Repeat a post", "repeat recycle again evergreen repost", "In Write a post, open Type, team and repeat, then choose under Repeat how many days later it should come back.", "Go to Repeat", page("composer", "Repeat")],
     ["Import posts from a spreadsheet", "csv excel spreadsheet import bulk sheet many posts", "Open Library, Import & export, and choose the file. Lines that cannot be read are skipped and counted.", "Open Import & export", { to: "lib", tab: "csv" }],
     ["Set up WhatsApp", "whatsapp setup number connect business quick replies rules", "Open WhatsApp. Chats, automation and tools work from here, and Setup shows how to add your business number.", "Open WhatsApp", page("whatsapp")],
     ["Find anything fast", "search find shortcut keyboard ctrl quick", "Press Ctrl K, or the search box at the top, and type a name, a word from a post or a setting. Enter opens it.", "Open search", { to: "cmd" }],

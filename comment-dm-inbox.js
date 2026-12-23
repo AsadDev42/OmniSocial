@@ -202,18 +202,21 @@
     if (f === "new" || f === "replied") { if (x.status !== f) return false; }
     else if (f === "dm") { if (all.byRow.get(x.id)?.state !== "waiting") return false; }
     else if (f === "later" && !x.follow_up) return false;
-    if (quick === "open" && (x.reply || x.status === "closed") || quick === "mine" && x.assignee !== myId()) return false;
+    if (quick === "open" && (x.reply || x.status === "closed") || quick === "mine" && !isMine(x)) return false;
     if (inboxPlat.comment && x.platform !== inboxPlat.comment) return false;
     if (accounts.size && !accounts.has(accKey(x.platform, x.account))) return false;
     if (pick.from && x.received_at < pick.from || pick.to && x.received_at > pick.to) return false;
     if (onlyPost && key !== "p:" + onlyPost) return false;
     if (!q) return true;
-    const p = localPost(x), who = members.find(m => m.id === x.assignee);
-    return searchFold([x.platform, x.account, x.sender, x.message, x.reply, x.post || "", p ? postTitle(p) : "", x.note || "", who ? who.name : "", x.received_at || ""].join(" ")).includes(q);
+    const p = localPost(x), who = personOf(x);
+    return searchFold([x.platform, x.account, x.sender, x.message, x.reply, x.post || "", p ? postTitle(p) : "", x.note || "", who, x.received_at || ""].join(" ")).includes(q);
   }
   const mine = () => inbox.filter(x => x.kind === "comment");
-  /* Who "mine" is: the person with the signed-in e-mail, or the one chosen once (kept in sm-prefs.member). */
-  const myId = () => { const mail = String(backend.token && backend.email || "").toLowerCase(), id = (store.get("sm-prefs", null) || {}).member; return (mail && members.find(m => String(m.email || "").toLowerCase() === mail) || members.find(m => m.id === id))?.id || ""; };
+  /* My team knows who has a comment: "me", or somebody from the list. Its name for a row, "" when nobody has it. */
+  const hasIt = x => window.OmniTeam?.personOf("cm", x.id, x) || "", personOf = x => { const id = hasIt(x); return id && window.OmniTeam.nameOf(id); };
+  const isMine = x => { const id = hasIt(x); return !!id && (id === "me" || id === myId()); };
+  /* The name I also have in the list: the person with the signed-in e-mail, or the one chosen once. That choice belongs to the person (sm-me). */
+  const myId = () => { const mail = String(backend.token && backend.email || "").toLowerCase(), id = appPrefs().member; return (mail && members.find(m => String(m.email || "").toLowerCase() === mail) || members.find(m => m.id === id))?.id || ""; };
   const narrowed = () => !!(quick || state() || words() || inboxPlat.comment || accounts.size || pick.from || pick.to || onlyPost);
 
   /* ---------- Drawing ---------- */
@@ -246,7 +249,7 @@
   }
   const REACT_PAST = { like: "Liked", love: "Loved", heart: "Hearted", fav: "Favourited", up: "Upvoted", down: "Downvoted", dislike: "Disliked" };
   function commentHTML(x, all, card) {
-    const id = x.id, i = all.byRow.get(id), site = siteName(x.platform), person = members.find(m => m.id === x.assignee), today = karachiDate(), name = who2(x), draft = x.draft && x.editing === undefined && inboxOpen.comment !== id;
+    const id = x.id, i = all.byRow.get(id), site = siteName(x.platform), person = personOf(x), today = karachiDate(), name = who2(x), draft = x.draft && x.editing === undefined && inboxOpen.comment !== id;
     const reacted = reactionLabel(x.platform, x.reaction, "comment"), likeOn = !!x.reaction, first = (PLATFORM_REACTIONS[x.platform] || [["like", "Like"]])[0], likeName = likeOn ? REACT_PAST[x.reaction] || reacted : first[1];
     const likeHelp = canDo(x, "like") ? (likeOn ? "Take the like back on " : "Like it on ") + site : likeOn ? "Noted here. Press to remove" : "Notes it here. Like it on " + site + " yourself";
     const gone = hiddenHere(x), reach = canDo(x, "hide"), del = canDo(x, "delete");
@@ -257,7 +260,7 @@
       ...(x.remote?.hidden ? (reach ? [["unhide-there", "Show on " + site + " again"]] : []) : reach ? [["hide-there", "Hide on " + site]] : []), ...(x.remote?.hidden ? [] : [x.hidden ? ["unhide", "Show in this list"] : ["hide", "Hide from this list"]]),
       ["delete", del ? "Delete on " + siteName(x.platform) : "Delete from this list", 1]];
     const facts = [x.status === "closed" ? '<span class="cm-fact">Done</span>' : "", x.remote?.hidden ? `<span class="cm-fact">Hidden on ${esc(site)}</span>` : x.hidden ? '<span class="cm-fact">Hidden from this list</span>' : "",
-      person ? `<span class="cm-fact">For ${esc(person.name)}</span>` : "", x.follow_up ? `<span class="cm-fact${x.follow_up <= today ? " late" : ""}">Reminder ${esc(dayText(x.follow_up))}</span>` : "", draft ? `<span class="cm-fact">Draft: ${esc(sliceChars(x.draft.replace(/\s+/g, " "), 60))}</span>` : ""].filter(Boolean).join("");
+      person ? `<span class="cm-fact">For ${hasIt(x) === "me" ? "you" : esc(person)}</span>` : "", x.follow_up ? `<span class="cm-fact${x.follow_up <= today ? " late" : ""}">Reminder ${esc(dayText(x.follow_up))}</span>` : "", draft ? `<span class="cm-fact">Draft: ${esc(sliceChars(x.draft.replace(/\s+/g, " "), 60))}</span>` : ""].filter(Boolean).join("");
     return `<article class="cm-c${x.status === "new" ? " is-new" : ""}${gone ? " is-hidden" : ""}" data-id="${id}" tabindex="-1" aria-label="Comment by ${esc(name)}">${face(name, card.none ? x.platform : "", "s")}<div class="cm-c-main">
       <div class="cm-bub"><b>${esc(name)}</b>${x.status === "new" ? '<span class="cm-dot" role="img" aria-label="New"></span>' : ""}<p>${esc(x.message)}</p></div>
       <div class="cm-line">${when(x.at, x.received_at)}${press("like", id, esc(likeName) + (x.likes ? ` <span class="cm-n" data-alive="count" data-alive-key="cm-likes-${id}">${x.likes}</span>` : ""), "cm-act", ` aria-pressed="${likeOn}" title="${esc(likeHelp)}"`)}${press("reply", id, "Reply", "cm-act", ` aria-label="Reply to ${esc(name)}"`)}${card.none ? press("place", id, "Choose the post", "cm-act") : ""}${more({ ref: id, label: "the comment by " + name }, menu)}</div>
@@ -324,7 +327,7 @@
   const put = (el, html) => { if (el && el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } };
   function paintBar(list, shown) {
     const waits = list.filter(x => !hiddenHere(x) && !x.reply && x.status !== "closed").length;
-    $("cm-seg").querySelectorAll("button").forEach(b => { const v = b.dataset.ref; b.setAttribute("aria-pressed", String(quick === v)); b.hidden = v === "mine" && !members.length; if (v === "open") put(b, "Not answered" + (waits ? ` <span class="cm-n" data-alive="count" data-alive-key="cm-waits">${waits}</span>` : "")); });
+    $("cm-seg").querySelectorAll("button").forEach(b => { const v = b.dataset.ref; b.setAttribute("aria-pressed", String(quick === v)); b.hidden = v === "mine" && !members.length && quick !== "mine" && !list.some(isMine); if (v === "open") put(b, "Not answered" + (waits ? ` <span class="cm-n" data-alive="count" data-alive-key="cm-waits">${waits}</span>` : "")); });
     const f = $("cm-filter"), later = f.querySelector('[value="later"]'); later.hidden = later.disabled = f.value !== "later" && !list.some(x => x.follow_up);
     const d = $("cm-dates"), on = pick.from || pick.to; d.textContent = !on ? "Any date" : pick.from && pick.to ? (pick.from === pick.to ? big(dayText(pick.from)) : big(dayText(pick.from)) + " to " + dayText(pick.to)) : pick.from ? "From " + dayText(pick.from) : "Until " + dayText(pick.to);
     d.classList.toggle("on", !!on); $("cm-from").value = pick.from; $("cm-to").value = pick.to; $("cm-from").max = $("cm-to").max = karachiDate();
@@ -344,7 +347,7 @@
     if (f === "dm") return rulePosts().some(r => r.rule.on) ? box("Nobody waits for a DM", "A person who comments the word of a post appears here", press("clear", "", "Show all comments", "ghost small"))
       : box("Comment to DM is off", "People comment a word on your Instagram or Facebook post, and their DM waits here for you. Turn it on while you write a post", '<button type="button" class="btn small" data-dm-act="write">Write a post</button><button type="button" class="ghost small" data-dm-act="queue">Open Queue</button>');
     if (quick === "open" && !f && !words()) return box("Every comment is answered", "A new comment appears here until you answer it or mark it as done", press("clear", "", "Show all comments", "ghost small"));
-    if (quick === "mine" && !f && !words()) return box("Nothing is given to you", "Open the menu of a comment and choose Assign to a person", press("clear", "", "Show all comments", "ghost small"));
+    if (quick === "mine" && !f && !words()) return box("Nothing is given to you", "Open the menu of a comment and choose Assign to a person", press("clear", "", "Show all comments", "ghost small") + (members.length ? press("i-am", "", "I have another name in the team", "ghost small") : ""));
     return box(onlyPost && !f && !words() ? "No comments on this post yet" : "No comment matches", "Change the filters or show everything", press("clear", "", "Show all comments", "ghost small"));
   }
 
@@ -503,20 +506,18 @@
 
   /* ---------- Forms in a dialog ---------- */
   function personal(x, field) {
-    const people = members.map(m => `<option value="${esc(m.id)}"${m.id === x.assignee ? " selected" : ""}>${esc(m.name)}</option>`).join("");
-    const dlg = postDialog({ id: "cm", title: "Note, person and reminder", okLabel: "Save",
+    const dlg = postDialog({ id: "cm", title: "Note and reminder", okLabel: "Save",
       body: `<label class="flabel" for="cm-f-note">Note for your team</label><textarea id="cm-f-note" rows="3" maxlength="1000">${esc(x.note || "")}</textarea>
-        <label class="flabel" for="cm-f-assign">Person</label><select id="cm-f-assign"><option value="">Nobody</option>${people}</select>${people ? "" : '<p class="hintline">Add people in Team first</p>'}
         <label class="flabel" for="cm-f-remind">Remind me on</label><input id="cm-f-remind" type="date" min="${karachiDate()}" value="${esc(x.follow_up || "")}"><p class="hintline">The bell shows it on that day</p>`,
       onOk: d => {
-        const note = d.querySelector("#cm-f-note").value.trim(), to = d.querySelector("#cm-f-assign").value, day = d.querySelector("#cm-f-remind").value;
+        const note = d.querySelector("#cm-f-note").value.trim(), day = d.querySelector("#cm-f-remind").value;
         if (hasBadChars(note)) return "The note contains hidden control characters. Paste plain text";
         if (day && !validDate(day)) return "Choose a full date";
         if (day && day < karachiDate() && day !== x.follow_up) return "Choose today or a later day";
         wantFocus = `[data-k="more:${x.id}"]`;
-        return change(x, y => { [["note", note], ["assignee", to], ["follow_up", day]].forEach(([k, v]) => { if (v) y[k] = v; else delete y[k]; }); seen(y); }, "Saved") ? undefined : "This could not be saved";
+        return change(x, y => { [["note", note], ["follow_up", day]].forEach(([k, v]) => { if (v) y[k] = v; else delete y[k]; }); seen(y); }, "Saved") ? undefined : "This could not be saved";
       } });
-    dlg.querySelector({ note: "#cm-f-note", assign: "#cm-f-assign", remind: "#cm-f-remind" }[field]).focus();
+    dlg.querySelector({ note: "#cm-f-note", remind: "#cm-f-remind" }[field]).focus();
   }
   function place(x) {
     const accts = ["", ...accountsForPlatform(x.platform)]; if (x.account && !accts.includes(x.account)) accts.push(x.account);
@@ -641,7 +642,7 @@
     copyAndOpen(text, url, i ? "DM copied. Send it on " + site + ", then mark it here." : "Start of a DM copied. Paste it on " + site + "."); };
   function startReply(id, text) { openBox(id, true); const x = inbox.find(y => y.id === id), t = $("chat-reply-comment"); if (!t) return; const before = t.value; setInboxDraftText("comment", text); if (before.trim() && before !== text) setInboxState("comment", "Your earlier words were replaced.", () => setInboxDraftText("comment", before)); return x; }
   const ON_COMMENT = {
-    like, place, react, note: x => personal(x, "note"), assign: x => personal(x, "assign"), remind: x => personal(x, "remind"), delete: askDelete, contact: x => openInboxContact(x.id),
+    like, place, react, note: x => personal(x, "note"), assign: x => window.OmniTeam?.choose("cm", x.id), remind: x => personal(x, "remind"), delete: askDelete, contact: x => openInboxContact(x.id),
     reply: x => { if (inboxOpen.comment === x.id) closeBox(); else openBox(x.id, true); }, send: x => sendReply(x.id, true), ai: x => writeInboxReplyAi(x.id, "comment"),
     reminded: x => change(x, y => { delete y.follow_up; }, "Reminder done", true), done: x => change(x, y => { y.status = "closed"; }, "Marked as done", true), reopen: x => change(x, y => { y.status = y.reply ? "replied" : "read"; }, "Open again", true),
     read: x => change(x, y => { y.status = "read"; }, "Marked as read", true), unread: x => { if (inboxOpen.comment === x.id) inboxOpen.comment = null; change(x, y => { y.status = "new"; }, "Marked as new", true); },
@@ -655,7 +656,7 @@
   };
   function chooseMe() {
     postDialog({ id: "cm", title: "Which person are you", okLabel: "Save", body: `<label class="flabel" for="cm-f-me">Your name in the team</label><select id="cm-f-me">${members.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}</select><p class="hintline">Mine then shows the comments given to you</p>`,
-      onOk: d => { if (!store.set("sm-prefs", { ...(store.get("sm-prefs", null) || {}), member: d.querySelector("#cm-f-me").value })) return "This could not be saved"; quick = "mine"; render(); } });
+      onOk: d => { if (!setAppPrefs({ member: d.querySelector("#cm-f-me").value })) return "This could not be saved"; quick = "mine"; render(); } });
   }
   function readAll(rows) {
     if (!rows.length) return;
@@ -695,7 +696,7 @@
   }
 
   const ON_PAGE = {
-    quick(ref) { if (ref === "mine" && !myId()) return chooseMe(); quick = ref; cardsShown = CARDS; render(); }, "read-card"(ref) { readAll(freshShown(ref)); },
+    "i-am"() { chooseMe(); }, quick(ref) { quick = ref; cardsShown = CARDS; render(); }, "read-card"(ref) { readAll(freshShown(ref)); },
     "edit-saved"() { closePops(); editReplies(); }, "keep-saved"() { const t = box()?.value.trim(); closePops(); if (t) editReply(null, t); },
     platform(ref) { inboxPlat.comment = inboxPlat.comment === ref ? "" : ref; cardsShown = CARDS; render(); }, account(ref) { if (accounts.has(ref)) accounts.delete(ref); else accounts.add(ref); cardsShown = CARDS; render(); }, accounts() { allAccounts = !allAccounts; render(); },
     clear() { clearInboxFilters("comment"); }, load, more(ref) { const c = document.querySelector(`.cm-card[data-key="${CSS.escape(ref)}"]`), n = c ? c.querySelectorAll(".cm-c[data-id]").length : 0; openCards.add(ref); render(); document.querySelector(`.cm-card[data-key="${CSS.escape(ref)}"]`)?.querySelectorAll(".cm-c[data-id]")[n]?.focus({ preventScroll: true }); },

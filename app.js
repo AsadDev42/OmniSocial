@@ -461,7 +461,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e)
 /* Everything chosen in Settings: sm-prefs holds what belongs to this workspace, sm-me what belongs to the person
    (theme, clock, alerts) and is the same in every workspace. Both are read as one object. A personal choice that was
    only ever saved in sm-prefs keeps working from there. Read often, so it is parsed again only when it changed. */
-const ME_KEYS=["role","photo","look","time","home","reminders","mute","quiet","alerts"];
+const ME_KEYS=["role","photo","look","time","home","reminders","mute","quiet","alerts","member"];
 let appPrefsRaw=null,appMeRaw=null,appPrefsVal={};
 const prefsObj=raw=>{let v=null;try{v=JSON.parse(raw||"{}")}catch(e){}return v&&typeof v==="object"&&!Array.isArray(v)?v:{};};
 const appPrefs=()=>{let raw="",me="";try{raw=localStorage.getItem("sm-prefs")||"";me=localStorage.getItem("sm-me")||""}catch(e){}
@@ -523,7 +523,7 @@ const normPlatform=v=>resolvePlatform(v)||"Instagram";
 let uidLast=0;
 const uid=()=>{const now=Date.now()*1000;uidLast=now>uidLast?now:uidLast+1;return uidLast;};
 const STATUS_LABEL={draft:"Draft",review:"In review",ready:"Ready",posted:"Posted"};
-const OUT_LABEL={todo:"DM to send",sent:"DM sent",followup:"Follow-up 1",followup2:"Follow-up 2",replied:"Reply received",closed:"Closed"};
+const OUT_LABEL={todo:"To write",sent:"Message sent",followup:"Follow-up 1",followup2:"Follow-up 2",replied:"Replied",closed:"Closed"};
 const OUT_ORDER=["sent","followup","followup2","replied","closed"]; /* "todo" comes before these and stays on this device, the server does not know it */
 /* Every message a brand can get. The server knows the first three; later ones are kept in more_dates. */
 const OUT_STEPS={sent:"First message",followup:"Follow-up 1",followup2:"Follow-up 2",followup3:"Follow-up 3",followup4:"Follow-up 4",followup5:"Follow-up 5"};
@@ -734,12 +734,12 @@ Tumblr:'<path fill="currentColor" d="M14.6 21.5c-3.4 0-5.1-1.7-5.1-4.9v-5.4H6.8V
 const platIconKey=name=>{const n=String(name||"");for(const k of Object.keys(PLAT_ICONS))if(n.startsWith(k)||n.includes(k))return k;return "";};
 const platIcon=(name,cls)=>{const k=platIconKey(name);if(!k)return "";return `<svg class="plat-ico ${cls||""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-dyn="color:${esc(platColor(name))}">${PLAT_ICONS[k]}</svg>`;};
 const platChip=name=>`<span class="sup sup-plat" aria-hidden="true">${platIcon(name)||esc(String(name||"").slice(0,1)||"O")}</span>`;
-const avaChip=name=>{const t=String(name||"?").replace(/^@/,"").trim();const ini=(t.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("")||"?").toUpperCase();return `<span class="sup sup-ava" data-tint="${nameTint(t)}" aria-hidden="true">${esc(ini)}</span>`;};
+const avaChip=name=>{const t=String(name||"?").replace(/^@/,"").trim();const ini=((t.replace(/&(amp|lt|gt|quot|#39);/g," ").match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}'’]*/gu)||[]).slice(0,2).map(w=>[...w][0]).join("")||"?").toUpperCase();return `<span class="sup sup-ava" data-tint="${nameTint(t)}" aria-hidden="true">${esc(ini)}</span>`;};
 /* One of six quiet colours, always the same one for the same name. */
 const nameTint=name=>{let h=0;for(const c of String(name||"").toLowerCase())h=(h*31+c.codePointAt(0))>>>0;return h%6+1;};
 /* A face with the platform it came from in the corner. size: "s" 32, "" 40, "l" 64. */
 const faceChip=(name,platform,size)=>`<span class="v-ava ${size||""}">${avaChip(name)}${platform?platChip(platform):""}</span>`;
-const ringChip=(done,total,label)=>{const pct=total>0?Math.max(0,Math.min(100,Math.round(done/total*100))):0;const c=2*Math.PI*9;return `<span class="sup sup-ring" role="img" aria-label="${esc(label)}: ${done} of ${total}"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--color-border)" stroke-width="3"/><circle cx="13" cy="13" r="9" fill="none" stroke="var(--color-accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-pct/100)).toFixed(1)}" transform="rotate(-90 13 13)"/></svg><b>${pct}%</b></span>`;};
+const ringChip=(done,total,label)=>{const pct=total>0?Math.max(0,Math.min(100,Math.round(done/total*100))):0;const c=2*Math.PI*9;return `<span class="sup sup-ring" role="img" aria-label="${esc(label)}: ${done} of ${total}"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--color-border)" stroke-width="3"/><circle cx="13" cy="13" r="9" fill="none" stroke="var(--color-accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-pct/100)).toFixed(1)}" transform="rotate(-90 13 13)"/></svg><b>${done>0?pct+"%":""}</b></span>`;};
 const barsChip=(vals,label)=>{const v=(vals||[]).filter(n=>isFinite(n));if(!v.length)return "";const mx=Math.max.apply(null,v.concat([1]));return `<span class="sup sup-bars" role="img" aria-label="${esc(label)}">${v.map(n=>`<i data-dyn="height:${Math.max(18,Math.round(n/mx*100))}%"></i>`).join("")}</span>`;};
 const safeUrl=u=>{try{let raw=String(u||"").trim();const md40=/^\[[^\]]*\]\(([^\s)]+)\)$/.exec(raw)||/^<([^\s>]+)>$/.exec(raw)||/^["']([^\s"']+)["']$/.exec(raw);if(md40)raw=md40[1]; /* Cycle 40 (964) */const bare=raw.startsWith("//")?"https:"+raw:(! /^[A-Za-z][A-Za-z0-9+.-]*:(?!\d+(?:[/?#]|$))/.test(raw)&&/^(?:[A-Za-z0-9-]+\.)+(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]{2,})(?::\d+)?(?:[/?#].*)?$/.test(raw)?"https://"+raw:raw);const x=new URL(bare);return((x.protocol==="http:"||x.protocol==="https:")&&!x.username&&!x.password&&!raw.includes("\\"))?x.href:""}catch(e){return""}}; /* Cycle 38 (923) + Cycle 39 (942): //example.com/x, example.com:8080/x */ /* Cycle 12 (333): password wala link nahi chalta */
 const safeBioUrl=u=>{const raw=String(u||"").trim();const mail39=/^mailto:([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/i.exec(raw)||/^([^\s@]+@[^\s@]+\.[A-Za-z]{2,})$/.exec(raw);if(mail39)return"mailto:"+mail39[1].toLowerCase();const tel39=/^tel:(\+?[0-9][0-9\s-]{5,18}[0-9])$/i.exec(raw)||/^(\+[0-9][0-9\s-]{5,18}[0-9])$/.exec(raw);if(tel39)return"tel:"+tel39[1].replace(/[\s-]/g,"");return safeUrl(raw);}; /* Cycle 39 (943): bio mein email/phone bhi asal rabta hai */
@@ -1223,7 +1223,7 @@ function renderNavCounts(){
   setCount("nav-accounts",connectedAccountCount()?String(connectedAccountCount()):""); /* Connected only; saved placeholders are not accounts yet */
   setCount("nav-analytics",stats.length?plural(stats.length,"record","records"):"");
   setCount("nav-competitors",(()=>{const v=store.get("sm-competitors",[]);const n=Array.isArray(v)?v.length:0;return n?plural(n,"competitor","competitors"):"";})());
-  setCount("nav-library",plural(bio.length+TAGSETS.length+PROMPTS.length+customItems.length+mediaLinks.length,"item","items"));
+  const saved=bio.length+customItems.length+mediaLinks.length;setCount("nav-library",saved?plural(saved,"item","items"):""); /* what you saved, not the examples that come with the app */
   let draft="";try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
     draft=dv2&&typeof dv2==="object"?(dv2.text||""):(localStorage.getItem("sm-composer-draft")||"");}catch(e){}
   setCount("nav-composer",String(draft).trim()?"draft saved":"");
@@ -1846,9 +1846,11 @@ function renderDash(){
   document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups due. See them all in Outreach.</div>':""):
     '<div class="empty"><b>No follow-ups due.</b> Day-'+followDays()[0]+' and day-'+(followDays()[0]+followDays()[1])+' reminders land here.</div>';
   renderChart("dash-chart");
+  let day=0;const fu=outPlans()[0].steps.slice(1).map(s=>day+=Number(s.days)||0);
+  document.getElementById("dash-fu").textContent=fu.length?"Day "+fu.join(", then day "):"No follow-ups in the plan";
   const recent=outreach.filter(o=>!o.archived).sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
   document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
-    '<div class="empty"><b>No brands logged yet.</b> Add each brand you DM.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
+    '<div class="empty"><b>No brands logged yet.</b> Add each brand you write to.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
   renderOnboard();renderNavCounts();renderBulkBar();
   if(postPageOpen("dashboard")&&!quietStats)countUp(document.getElementById("dash-stats"));
   if(postPageOpen("calendar"))renderCal();else if(postPageOpen("analytics"))renderAnalytics();
@@ -3801,6 +3803,7 @@ function paintAccounts(){
   const waiting=all.some(r=>r.st==="loading"||r.st==="failed"),n=k=>all.filter(r=>r.st===k).length,on=n("connected"),bad=all.filter(r=>r.bad).length,ph=all.filter(r=>r.ph).length,need=all.filter(r=>r.needs).length;
   const sum=document.getElementById("acc-sum");
   if(sum)sum.textContent=!all.length?"Connect the accounts you post to, or list them and post by hand."
+    :!on&&!bad&&!waiting?"No accounts connected yet. The list has "+all.length+" to start from"+(ph?", "+ph+" of them without a handle.":".")
     :plural(all.length,"account","accounts")+" on "+plural(new Set(all.map(r=>accFamily(r.plat))).size,"platform","platforms")
       +[waiting?"":on?on+" connected":"none connected yet",bad?bad+" to log in again":"",ph?ph+" without a handle":""].filter(Boolean).map((t,k)=>(k?", ":": ")+t).join("")+"."
       +(window._lastPublish?" Last post went out "+srvDay(window._lastPublish,true)+".":"");
@@ -5094,7 +5097,7 @@ function outreachHTML(o){
   const due=outDueLabel(o);
   const badgeCls=outBadge(o),dm=((o.via||{}).sent||"dm")==="dm"; /* an email is not called a DM */
   const at=outAt(o),more=(o.more_dates||{})[at],on=o.stage==="call"?o.call_on:o.stage==="proposal"?o.proposal_on:o.status==="followup2"?more:"";
-  const word=OUT_STAGES[o.stage]||(on&&OUT_STEPS[at])||(!dm&&o.status==="sent"?"Message sent":OUT_LABEL[o.status])||o.status;
+  const word=OUT_STAGES[o.stage]||(on&&OUT_STEPS[at])||OUT_LABEL[o.status]||o.status;
   return `<div class="item">${avaChip(o.brand)}<div class="main">
     <div class="meta"><span>${o.from?esc(o.from)+(o.status==="todo"?"":" sent"):"account not set"}</span><span>${o.status==="todo"?"Added":dm?"DM":"Message"}: ${esc(o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
     <span class="badge ${badgeCls}">${esc(word)}</span>
@@ -5106,7 +5109,7 @@ function outreachHTML(o){
     ${o.reply?`<div class="desc mt2">Reply: ${esc(o.reply)}</div>`:""}
     ${o.next_action?`<div class="desc mt2">Next action: ${esc(o.next_action)}</div>`:""}</div>
   <div class="acts">${outStatusSelect(o)}
-    ${kebabMenu(o.brand+": more actions",[["Open brand","openOutreach","["+numId(o.id)+"]"],["Change DM date","editOutreachDate","["+numId(o.id)+"]"],["Add note","editOutreachNote","["+numId(o.id)+"]"],["Delete","delOutreach","["+numId(o.id)+"]",true]])}</div></div>`;
+    ${kebabMenu(o.brand+": more actions",[["Open brand","openOutreach","["+numId(o.id)+"]"],["Change the message date","editOutreachDate","["+numId(o.id)+"]"],["Add note","editOutreachNote","["+numId(o.id)+"]"],["Delete","delOutreach","["+numId(o.id)+"]",true]])}</div></div>`;
 }
 function outStatusSelect(o){
   return `<select aria-label="${esc(o.brand)} status" data-fkey="out-status-${numId(o.id)}" data-act="setOutreachStatus" data-ev="change" data-args='[${numId(o.id)},"$value"]' class="wauto">
@@ -5114,9 +5117,9 @@ function outStatusSelect(o){
     </select>`;}
 function outreachRowHTML(o,drafts){
   const id=numId(o.id),st=outState(o),next=outNextButton(o),due=outGroup(o)==="due",on=outreachDueDate(o),late=due&&!!on&&on<karachiDate(),money=outMoney(o),picked=outPicked.has(o.id);
-  const who=[o.person,o.from&&st!=="todo"?"from "+o.from:""].filter(Boolean).join(", ");
+  const who=[o.person,o.from&&st!=="todo"?"from "+o.from:"",withWhom("out",id)].filter(Boolean).join(", ");
   const menu=[...(st==="waiting"&&next[2]!=='"reply"'?[["They replied","openOutreach","["+id+',"reply"]']]:[]),...(["stopped","won","lost","replied"].includes(st)?[]:[["Move the date","moveOutreachDate","["+id+"]"]]),
-    ["Edit details","openOutreach","["+id+',"details"]'],...(outProfile(o)?[["Open profile","openOutreachProfile","["+id+"]"]]:[]),
+    ["Edit details","openOutreach","["+id+',"details"]'],["Give to someone","choosePerson",'["out",'+id+"]"],...(outProfile(o)?[["Open profile","openOutreachProfile","["+id+"]"]]:[]),
     ...(o.archived?[]:[["Archive","archiveOutreach","["+id+"]"]]),[st==="stopped"?"Allow contact again":"Do not contact",st==="stopped"?"allowOutreach":"stopOutreach","["+id+"]"],["Delete","delOutreach","["+id+"]",true]];
   return `<div class="item out-row${picked?" is-picked":""}" data-out-id="${id}">
     <label class="out-face">${faceChip(o.brand,outPlatform(o))}<input type="checkbox" aria-label="Select ${esc(o.brand)}" data-fkey="out-pick-${id}"${picked?" checked":""} data-act="pickOutreach" data-ev="change" data-args='[${id},"$checked"]'></label>
@@ -5268,7 +5271,7 @@ function openOutreach(id,focus,keep){
   const writing=outView==="write"||outView==="ask"; /* the message below has its own way to email and WhatsApp */
   const links=[link&&a(link,"Profile",1),!stopped&&!writing&&wa&&a(wa,"WhatsApp",1),!stopped&&!writing&&o.email&&a("mailto:"+encodeURIComponent(o.email).replace(/%40/g,"@"),"Email"),!stopped&&o.phone&&a("tel:"+o.phone.replace(/[^\d+]/g,""),"Call"),o.website&&a(safeUrl(o.website),"Website",1),
     outView==="won"?"":contact?`<button type="button" class="ghost small" data-act="openOutreachContact" data-ev="click" data-args='[${n}]'>Open contact</button>`:st!=="todo"&&!stopped&&st!=="won"?`<button type="button" class="ghost small" data-act="moveOutreachToContacts" data-ev="click" data-args='[${n}]'>Add to Contacts</button>`:""].filter(Boolean).join("");
-  const money=outMoney(o),who=[o.person,o.from&&st!=="todo"?"written from "+o.from:"",contact?"also in Contacts":""].filter(Boolean).join(", ");
+  const money=outMoney(o),who=[o.person,o.from&&st!=="todo"?"written from "+o.from:"",contact?"also in Contacts":"",withWhom("out",n)].filter(Boolean).join(", ");
   const acts=[st==="waiting"?[o.paused?"Start follow-ups again":"Stop follow-ups","pauseOutreach"]:null,[o.archived?"Bring back":"Archive","archiveOutreach"],stopped?null:["Do not contact","stopOutreach"],["Delete","delOutreach","danger"]].filter(Boolean);
   const body=openSidePanel(o.brand,`
     <div class="out-who">${faceChip(o.brand,outPlatform(o),"l")}<div><p class="out-now">${outStatusChip(o)}${money?`<span class="out-money">${esc(money)}</span>`:""}${o.archived?'<span class="v-meta">Archived</span>':""}</p>${who?`<p class="v-meta">${esc(who)}</p>`:""}</div></div>
@@ -5279,7 +5282,7 @@ function openOutreach(id,focus,keep){
     ${o.status!=="todo"&&!["reply","wait"].includes(outView)&&!stopped?`<details class="out-box" id="out-reply-box"><summary>${o.status==="replied"||o.status==="closed"?"Reply":"They replied"}</summary>${outReplyHTML(o)}</details>`:""}
     ${outHistoryHTML(o)}
     <details class="out-box" id="out-details"${focus==="details"||focus==="state"||wasOpen?" open":""}><summary>Brand details</summary>${outDetailsHTML(o)}</details>
-    <div class="out-foot">${acts.map(([label,act,cls])=>`<button type="button" class="ghost small ${cls||""}" data-act="${act}" data-ev="click" data-args='[${n}]'>${label}</button>`).join("")}</div>`,
+    <div class="out-foot">${acts.map(([label,act,cls])=>`<button type="button" class="ghost small ${cls||""}" data-act="${act}" data-ev="click" data-args='[${n}]'>${label}</button>`).join("")}<button type="button" class="ghost small" data-act="choosePerson" data-ev="click" data-args='["out",${n}]'>Give to someone</button></div>`,
     {key:"brand:"+id,keepScroll:keep,isDirty:()=>{if(outDirty(id)){toast("Your text is kept with "+o.brand);renderOutreach();}return false;}});
   const msg=document.getElementById("out-msg");
   if(msg){msg.addEventListener("change",()=>saveOutreachDraft(id));let wait=0;msg.addEventListener("input",()=>{paintOutreachMsg();clearTimeout(wait);wait=setTimeout(()=>{if(msg.isConnected)saveOutreachDraft(id);},400);});paintOutreachVia();}
@@ -5974,6 +5977,7 @@ function paintOutreachTemplates(keep,focus){
   /* Only a changed text can be put back */
   p.steps.forEach((s,i)=>{const el=document.getElementById("out-tpl-"+i),btn=document.getElementById("out-orig-"+i);if(!btn)return;
     const paint=()=>{btn.hidden=el.value===OUT_PLANS.find(x=>x.id===p.id).steps[i].text;};el.addEventListener("input",paint);paint();});
+  p.steps.forEach((s,i)=>{const el=document.getElementById("out-tpl-"+i);if(el)window.OmniLinks?.attach(el,{place:"outreach",name:()=>(p.name||"Outreach")+", "+OUT_STEPS[OUT_KEYS[i]]});});
   if(focus)document.getElementById(focus)?.focus();
 }
 function pickOutreachTemplate(i){outTplRead();outTpl.at=i;paintOutreachTemplates(true);document.querySelector('#side-body .out-tabs [aria-pressed="true"]')?.focus({preventScroll:true});}
@@ -6275,7 +6279,7 @@ function inboxChatHTML(x,kind,dm){
           <span class="inbox-item-ava">${avaChip(x.sender||x.platform)}<span class="inbox-item-plat-badge" aria-hidden="true">${platChip(x.platform)}</span></span>
           <div class="chat-who">
             <div class="chat-name"><h3 id="chat-title-${kind}" tabindex="-1">${esc(x.sender||"Unknown sender")}</h3>${inboxBadge(x)}</div>
-            <span class="chat-sub"><span>${esc(x.platform)}</span><span class="chat-sep" aria-hidden="true">·</span><select class="chat-account" aria-label="Account that received this" data-act="setInboxAccount" data-ev="change" data-args='[${id},"$this"]'>${accts.map(a=>`<option value="${esc(a)}"${a===x.account?" selected":""}>${a?esc(a):"Select account"}</option>`).join("")}</select></span>
+            <span class="chat-sub"><span>${esc(x.platform)}</span><span class="chat-sep" aria-hidden="true">·</span><select class="chat-account" aria-label="Account that received this" data-act="setInboxAccount" data-ev="change" data-args='[${id},"$this"]'>${accts.map(a=>`<option value="${esc(a)}"${a===x.account?" selected":""}>${a?esc(a):"Select account"}</option>`).join("")}</select>${comment||!(withWhom("dm",id)||(window.OmniTeam?.people()||[]).length>1)?"":`<span class="chat-sep" aria-hidden="true">·</span><button type="button" class="plain small chat-for" data-fkey="chat-for-${id}" data-act="choosePerson" data-ev="click" data-args='["dm",${id}]'>${esc(withWhom("dm",id).replace(/^w/,"W")||"Give to someone")}</button>`}</span>
           </div>
         </div>
       </div>
@@ -6326,6 +6330,10 @@ ${esc(x.draft||"")}</textarea>
     </div>
   </div>`;
 }
+/* Who takes care of a message or a brand. My team keeps the list. */
+const withWhom=(kind,id)=>window.OmniTeam?.withWhom(kind,id)||"";
+function choosePerson(kind,id){window.OmniTeam?.choose(kind,id);}
+document.addEventListener("omni-team-work",()=>{const key=String(sidePanel?.key||"");if(key.startsWith("brand:")){const o=outreach.find(x=>"brand:"+x.id===key);if(o)openOutreach(o.id,"",true);}});
 function inboxEmptyDetailHTML(kind,any){
   return `<div class="chat-empty-state">
     <div class="chat-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${kind==="comment"?"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z":"M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3.5 6.5L12 13l8.5-6.5"}"/></svg></div>
@@ -9201,7 +9209,7 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
     :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
   themeBtn.setAttribute("aria-pressed",String(light));
   const pt=document.querySelector(".pp-theme span");if(pt)pt.textContent=themeBtn.title;
-  const mt=document.getElementById("more-theme");if(mt&&ti){mt.innerHTML=ti.innerHTML;mt.setAttribute("aria-label",themeBtn.title);}
+  const mt=document.getElementById("more-theme");if(mt&&ti){mt.replaceChildren(...ti.cloneNode(true).childNodes);mt.setAttribute("aria-label",themeBtn.title);}
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute("content",light?"#f7f7f5":"#141415");
   // Issue 6: favicon aur manifest bhi theme ke saath badaltay hain
@@ -10629,7 +10637,7 @@ function cmdData(){
     group:k?"Comments":"Messages",icon:avaChip(x.sender||x.platform),run:go({to:"chat",id:x.id,kind:k?"comment":"dm"})});});
   (window.OmniWhatsAppInbox?.threads?.()||[]).forEach(t=>items.push({label:t.name+": "+text(t.inbound?.[t.inbound.length-1]||"No message yet",60),sub:[t.phone,t.unread?"unread":""].filter(Boolean).join(", "),words:String(t.phone||"").replace(/\D/g,"")+" "+(t.inbound||[]).slice(-20).join(" "),
     group:"WhatsApp",icon:platChip("WhatsApp Business"),run:go({to:"wa",id:t.id})}));
-  outreach.forEach(o=>items.push({label:o.brand,sub:OUT_LABEL[o.status]+(isDue(o)?", follow-up due":""),words:(o.note||"")+" "+(o.from||""),
+  outreach.forEach(o=>items.push({label:o.brand,sub:outWord(o)+(isDue(o)?", follow-up due":""),words:(o.note||"")+" "+(o.from||""),
     group:"Brands",icon:avaChip(o.brand),run:go({to:"brand",id:o.brand})}));
   (window.OmniSites?.listProjects?.()||[]).forEach(p=>items.push({label:p.name,sub:p.kind==="funnel"?"Funnel":"Website",words:"site page",group:"Sites & Funnels",icon:CMD_BOLT,run:go({to:"site",id:p.id})}));
   list("sm-campaigns").forEach(c=>items.push({label:String(c.name||"Campaign"),sub:window.OmniCampaigns?.stateOf?.(c.id)||"",words:"ad ads",group:"Campaigns",icon:CMD_BOLT,run:()=>{openSection("campaigns");window.OmniCampaigns?.openCampaign(c.id);}}));
@@ -11933,7 +11941,7 @@ function paintSettingsExtras(){syncThemeSeg();
 document.getElementById("set-tz")?.addEventListener("change",e=>{
   const src=document.getElementById("p-tz");const ok=store.set("sm-tz",e.target.value);window.OmniSettings?.saved(ok);
   if(src){src.value=e.target.value;src.dispatchEvent(new Event("change"));}});
-const ACTIONS={openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,toggleAnalyticsSample,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
+const ACTIONS={choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,toggleAnalyticsSample,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
   openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
   writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){

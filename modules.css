@@ -3470,7 +3470,7 @@ body .section:not(#s-dashboard)#s-library .lib-main>.sub{margin-block:4px 16px}
 #s-library .om-libbar{display:flex;align-items:center;gap:16px;margin:0;padding:0;border:0}
 #s-library .om-libbar .om-tip{flex:none}
 #s-library .om-libbar .om-tip:empty{display:none}
-#s-library .om-libbar .om-add{margin:0}
+#s-library .om-libbar .om-add{margin:0;padding:0;border:0;background:none}
 #s-library .om-libbar .filepick-btn{border-radius:12px;font-weight:600}
 #s-library .om-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:24px 16px;margin-top:20px}
 #s-library .om-card .v-pic{border-radius:14px}

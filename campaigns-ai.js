@@ -1584,7 +1584,7 @@
   }
 
   function menu(c) {
-    const items = [["open", "Edit plan", { view: "goal" }], ["report", "Client report"], ["duplicate", "Duplicate"]];
+    const items = [["open", "Edit plan", { view: "goal" }], ["report", "Client report"], ["duplicate", "Duplicate"], ["give", "Give to someone"]];
     if (c.status === "running") items.push(["pause", "Pause"]);
     if (["running", "paused"].includes(c.status)) items.push(["finish", "Mark as finished"]);
     if (c.status === "paused") items.push(["resume", "Resume"]);
@@ -1664,7 +1664,7 @@
     return `<li class="camp-row" data-camp-row="${escH(c.id)}">
       <button type="button" class="camp-row-open" data-gesture="campaigns" ${attrs("open", c.id)}>
         <span class="camp-thumb" data-plat="${c.platforms[0] || ""}">${pic ? `<img src="${escH(pic)}" alt="" loading="lazy">` : c.platforms.length ? brand(c.platforms[0]) : ico("megaphone")}</span>
-        <span class="camp-row-text"><b>${escH(c.name)}</b><span>${escH([platformsShort(c), datesShort(c), budgetShort(c)].join(", "))}</span></span>
+        <span class="camp-row-text"><b>${escH(c.name)}</b><span>${escH([platformsShort(c), datesShort(c), budgetShort(c), window.OmniTeam?.withWhom("cmp", c.id)].filter(Boolean).join(", "))}</span></span>
       </button>
       <span class="camp-row-state">${badge(c)}${late && !read ? `<small${quiet(c) ? ' class="is-warn"' : ""}>${escH(late)}</small>` : ""}</span>
       ${isLive(c) || t.spend !== null ? nums3(c.currency, t.spend, r.n, c.goal === "awareness" ? "times shown" : r.n === 1 ? g.one : g.more, r.cost) : `<span class="camp-row-steps">Step ${at + 1} of ${STEPS.length}: ${STEPS[at].label}</span>`}
@@ -1726,11 +1726,13 @@
   /* ---------- One campaign ---------- */
   const PANES = { goal: c => goalHTML(c), audience: c => audienceHTML(c), budget: c => budgetHTML(c), ad: c => adsHTML(c), landing: c => landingHTML(c), check: c => checkStepHTML(c), launch: c => launchHTML(c), results: c => resultsHTML(c), decide: c => decideHTML(c) };
 
+  const personText = id => (window.OmniTeam?.withWhom("cmp", id) || "").replace(/^w/, "W");
+  const paintPerson = () => { const el = $("camp-person"); if (el) el.textContent = personText(openId); };
   function detailHTML(c) {
     const step = STEPS.find(s => s.id === openView), next = nextStep(c), at = STEPS.indexOf(step), ns = STEPS.find(s => s.id === next.view), away = next.view !== openView && next.view !== STEPS[at + 1]?.id, [ask, why] = stepHead(c, step);
     return `<div class="camp-top"><button type="button" class="plain camp-back" data-camp-do="close">${arrow}All campaigns</button><span class="hintline camp-saved" id="campaign-save-status" role="status" aria-live="polite"></span></div>
       <div class="pagehead camp-head"><div><h1 class="pagetitle" id="camp-title" tabindex="-1">${escH(c.name)}</h1>
-        <p class="sub">${badge(c)}<span id="camp-sub">${escH(headLine(c))}</span></p></div>
+        <p class="sub">${badge(c)}<span id="camp-sub">${escH(headLine(c))}</span><span id="camp-person">${escH(personText(c.id))}</span></p></div>
         <div class="camp-head-acts">${away ? button("ghost", "open", c.id, "Next: " + ns.label, { view: next.view, focus: next.focus, ad: next.ad }) : ""}${menu(c)}</div></div>
       ${c.platforms.some(p => accountFor(c, p)?.status === "expired") ? alertHTML() : ""}${stepperHTML(c)}
       <section class="camp-stage" id="camp-view" aria-labelledby="camp-step-title">
@@ -2421,7 +2423,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
   }
 
   function peopleHTML(c, { tagged, funnel, chats, comments }) {
-    const land = landing(c), stages = { lead: "Lead", qualified: "Qualified", proposal: "Proposal", customer: "Customer", opted_out: "Opted out" };
+    const land = landing(c), stages = Object.fromEntries(nameStages([["lead", "Lead"], ["qualified", "Qualified"], ["proposal", "Proposal"], ["customer", "Customer"], ["lost", "Lost"], ["opted_out", "Opted out"]]));
     const row = p => `<li><button type="button" data-camp-do="person" data-id="${escH(p.id)}"><span class="camp-link-text"><b>${escH(p.name || p.handle || p.email || p.phone || "Contact")}</b><span>${escH([PLATFORMS[p.utmSource]?.label || p.utmSource, p.source].filter(Boolean).join(" · "))}</span></span><span class="mod-badge${p.stage === "customer" ? " ok" : ""}">${escH(stages[p.stage] || "Lead")}</span></button></li>`;
     const won = tagged.filter(p => p.stage === "customer").length, total = tagged.length + chats.length + comments.length;
     const group = (list, title, act, id, label) => list.length ? `<div class="camp-line"><span><b>${list.length}</b> ${title}<small>${escH(list.slice(0, 3).map(x => x.name).join(", "))}${list.length > 3 ? " and more" : ""}</small></span><button type="button" class="plain" data-camp-do="${act}" data-id="${escH(id)}">${label}</button></div>` : "";
@@ -2864,6 +2866,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
 
   const ACTIONS_HERE = {
     new: () => newCampaign(),
+    give: el => window.OmniTeam?.choose("cmp", el.dataset.id),
     "new-cancel": () => { showNew = false; newDraft = {}; paintAds(); ($("camp-new-btn")?.hidden ? document.querySelector('.camp-start [data-camp-do="new"]') : $("camp-new-btn"))?.focus(); },
     "clear-filter": () => { listFilter = ""; listQuery = ""; paintAds(); },
     "to-list": () => { openId = ""; selectTab("ads"); paintAds(); },
@@ -3135,6 +3138,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     const DROPS = { "camp-drop": addPicture, "camp-csv-drop": openImport }, dropOf = e => e.target.closest?.("#camp-drop, #camp-csv-drop");
     $("camp-tabs").addEventListener("keydown", arrowKeys);
     document.addEventListener("omni:ad-accounts", accountsChanged);
+    document.addEventListener("omni-team-work", () => { if (currentSection === "campaigns" && !openId) paintAds(); else if (openId) paintPerson(); });
     sec.addEventListener("input", onType);
     sec.addEventListener("change", onChange);
     sec.addEventListener("submit", onSubmit);

@@ -7,7 +7,8 @@
   const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = s => String(s ?? "").trim().toLowerCase();
   const plural = (n, one, many = one + "s") => n.toLocaleString("en") + " " + (n === 1 ? one : many);
-  const usd = n => moneyText(n, !Number.isInteger(n)); // in the currency of this workspace
+  // Each person keeps their own currency, so the words come from Contacts. Different currencies are never added up.
+  const worthOf = c => window.OmniContacts.dealText(c), worthOfAll = list => window.OmniContacts.sumText(list.filter(c => Number(c.dealValue) > 0));
   const rows = key => {
     try { const list = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(list) ? list.filter(x => x && typeof x === "object") : []; }
     catch { return []; }
@@ -74,7 +75,8 @@
     { id: "ads", label: "Ads", hint: "The address your ad opens" }
   ];
   const STAGES = nameStages([["lead", "Lead"], ["qualified", "Qualified"], ["proposal", "Proposal"], ["customer", "Customer"]]);
-  const stageLabel = id => STAGES.find(s => s[0] === id)?.[1] || "Lead";
+  const LOST = nameStages([["lost", "Lost"]])[0], isOpen = c => c.stage !== "customer" && c.stage !== "lost"; // no deal now: its own column, and no reminders
+  const stageLabel = id => [...STAGES, LOST].find(s => s[0] === id)?.[1] || "Lead";
   const SITES = "sm-sites", CRM = "sm-contacts", PREFS = "sm-prefs", WA = "sm-wa-tools", DAY = 864e5;
   const MAX_PAGES = 30, MAX_REMINDERS = 200, SHOWN = 6;
 
@@ -432,10 +434,10 @@
     const n = waiting.reduce((sum, w) => sum + w.people.length, 0);
     if (n) return { title: plural(n, "person has", "people have") + " talked to you but aren’t in any funnel.", text: "Pick the ones who fit this offer and follow them from lead to customer.", button: "Review people", attr: `data-ff-add="${waiting.find(w => w.people.length).source.id}"` };
     if (!people.length) return { title: "Share the link to bring in the first lead.", text: "Each place gets its own link, so you can see which one works.", button: "See share links", attr: 'data-ff-focus="ff-share-title"' };
-    if (!plan.on && live.some(c => c.stage !== "customer")) return { title: "Nobody reminds you to follow up yet.", text: "Turn on reminders and the bell tells you who to write to, with the text ready.", button: plan.steps.length ? "Turn on reminders" : "Use the starter plan", attr: "data-ff-plan-start" };
+    if (!plan.on && live.some(isOpen)) return { title: "Nobody reminds you to follow up yet.", text: "Turn on reminders and the bell tells you who to write to, with the text ready.", button: plan.steps.length ? "Turn on reminders" : "Use the starter plan", attr: "data-ff-plan-start" };
     const unpaid = live.find(c => c.stage === "customer" && c.dealValue === null);
     if (unpaid) return { title: "What did " + unpaid.name + " pay?", text: "Add the amount and this " + kindWord + " shows what it really brings in.", button: "Add the amount", attr: `data-ff-value="${escH(unpaid.id)}"` };
-    const slow = live.filter(c => c.stage !== "customer").map(c => ({ c, days: -daysTo(stageSince(c)) })).sort((a, b) => b.days - a.days)[0];
+    const slow = live.filter(isOpen).map(c => ({ c, days: -daysTo(stageSince(c)) })).sort((a, b) => b.days - a.days)[0];
     if (slow && slow.days >= 7) return { title: slow.c.name + " has been in " + stageLabel(slow.c.stage) + " for " + slow.days + " days.", text: "Write to them, move them on, or close it in Contacts.", button: "Write to them", attr: `data-ff-talk="${escH(slow.c.id)}"` };
     return { calm: true, title: "Nothing is waiting here.", text: due.length ? "Next follow-up: " + due[0].c.name + ", " + dueWord(due[0].at) + "." : "Bring in more people with a new post.", button: "New post", attr: 'data-ff-use="post"' };
   }
@@ -446,29 +448,29 @@
     const talk = v.talk.map.get(c.id), at = STAGES.findIndex(s => s[0] === c.stage), next = STAGES[at + 1], back = STAGES[at - 1];
     const days = -daysTo(stageSince(c)), wait = talk?.waiting ? Math.max(0, -daysTo(talk.at)) : -1, id = escH(c.id), from = originOf(c);
     const place = from === "form" ? "Lead form" : SOURCES.find(s => s.id === from)?.label || c.source || "Contacts";
-    const value = c.dealValue === null || c.dealValue === undefined ? "" : usd(Number(c.dealValue));
+    const value = worthOf(c);
     return `<li class="ff-card" data-ff-card="${id}">${faceChip(c.name, c.channel && c.channel !== "Website / Funnel" ? c.channel : "", "s")}<div class="ff-card-main">
       <button type="button" class="ff-name" data-ff-person="${id}" aria-label="Open ${escH(c.name)} in Contacts">${escH(c.name)}</button>
       <span class="v-meta">${escH(place)}, ${days > 0 ? plural(days, "day") : "today"}</span>
       ${wait >= 0 ? `<button type="button" class="plain ff-fix" data-ff-talk="${id}" aria-label="${escH("Answer " + c.name)}"><span class="v-status ${wait > 1 ? "late" : "draft"}">${wait ? "Waits " + plural(wait, "day") : "Wrote today"}</span></button>` : ""}</div>
       <span class="ff-value">${value}</span>${menu("More for " + c.name,
-        (next ? item(`data-ff-move="${id}" data-to="${next[0]}"`, "Move to " + next[1]) : "") + (back ? item(`data-ff-move="${id}" data-to="${back[0]}"`, "Back to " + back[1]) : "")
+        (next ? item(`data-ff-move="${id}" data-to="${next[0]}"`, "Move to " + next[1]) : "") + (back ? item(`data-ff-move="${id}" data-to="${back[0]}"`, "Back to " + back[1]) : "") + (isOpen(c) ? item(`data-ff-move="${id}" data-to="lost"`, "Move to " + LOST[1]) : "")
         + item(`data-ff-talk="${id}"`, wait >= 0 ? "Answer" : "Write to them") + item(`data-ff-value="${id}"`, value ? "Change the value" : "Add a value") + item(`data-ff-person="${id}"`, "Open in Contacts"))}</li>`;
   }
 
   function boardHtml(v) {
-    const { live, people, plan, proj, waiting, talk } = v, sum = list => list.reduce((n, c) => n + (Number(c.dealValue) || 0), 0);
+    const { live, people, plan, proj, waiting, talk } = v, cols = live.some(c => c.stage === "lost") ? [...STAGES, LOST] : STAGES;
     const by = id => live.filter(c => c.stage === id).sort((a, b) => (talk.map.get(b.id)?.waiting ? 1 : 0) - (talk.map.get(a.id)?.waiting ? 1 : 0) || stageSince(a) - stageSince(b));
-    if (!STAGES.some(s => s[0] === phoneStage)) phoneStage = STAGES.find(s => by(s[0]).length)?.[0] || "lead";
-    const hasWaiting = waiting.find(w => w.people.length), won = sum(by("customer")), open = sum(live) - won, customers = by("customer").length, out = people.length - live.length;
-    const facts = [won && usd(won) + " won", open && usd(open) + " still open", customers && customers + " of " + live.length + " became " + (customers === 1 ? "a customer" : "customers"), out && plural(out, "person", "people") + " opted out"].filter(Boolean).join(", ");
+    if (!cols.some(s => s[0] === phoneStage)) phoneStage = STAGES.find(s => by(s[0]).length)?.[0] || "lead";
+    const hasWaiting = waiting.find(w => w.people.length), won = worthOfAll(by("customer")), open = worthOfAll(live.filter(isOpen)), customers = by("customer").length, out = people.length - live.length;
+    const facts = [won && won + " won", open && open + " still open", customers && customers + " of " + live.length + " became " + (customers === 1 ? "a customer" : "customers"), out && plural(out, "person", "people") + " opted out"].filter(Boolean).join(", ");
     const body = !live.length ? `<div class="empty"><b>Nobody is in this ${v.kindWord} yet.</b> Leads of your form come here, and you can add people who already wrote to you.
         <div class="emptyact">${hasWaiting ? small(`data-ff-add="${hasWaiting.source.id}"`, "Add from " + hasWaiting.source.label) : small('data-ff-new-person=""', "Add a person")}</div></div>`
-      : `<div class="ff-tabs" role="group" aria-label="Stage to show">${STAGES.map(([id, label]) => `<button type="button" data-ff-tab="${id}" data-ff-drop="${id}" aria-pressed="${id === phoneStage}"><span>${label}</span><b>${by(id).length}</b></button>`).join("")}</div>
-        <div class="ff-board">${STAGES.map(([id, label]) => {
-        const list = by(id), all = openStages.has(proj.id + id), worth = sum(list), note = plan.stages[id];
+      : `<div class="ff-tabs" role="group" aria-label="Stage to show">${cols.map(([id, label]) => `<button type="button" data-ff-tab="${id}" data-ff-drop="${id}" aria-pressed="${id === phoneStage}"><span>${label}</span><b>${by(id).length}</b></button>`).join("")}</div>
+        <div class="ff-board">${cols.map(([id, label]) => {
+        const list = by(id), all = openStages.has(proj.id + id), worth = worthOfAll(list), note = plan.stages[id];
         return `<section class="ff-stagecol" data-ff-drop="${id}"${id === phoneStage ? " data-on" : ""} aria-label="${label}, ${plural(list.length, "person", "people")}">
-          <div class="ff-stage-head"><h3${note ? ` title="${escH(note)}"` : ""}>${label} <span>${list.length}</span></h3><span class="ff-worth">${worth ? usd(worth) : ""}</span></div>
+          <div class="ff-stage-head"><h3${note ? ` title="${escH(note)}"` : ""}>${label} <span>${list.length}</span></h3><span class="ff-worth">${escH(worth)}</span></div>
           ${list.length ? `<ul class="ff-cards">${(all ? list : list.slice(0, SHOWN)).map(c => personCard(v, c)).join("")}</ul>${list.length > SHOWN ? quiet(`data-ff-more="${id}" aria-expanded="${all}"`, all ? "Show fewer" : "Show all " + list.length) : ""}`
             : `<p class="ff-none">${id === "customer" ? "No customer yet" : "Nobody here"}</p>`}</section>`;
       }).join("")}</div>`;
@@ -701,7 +703,7 @@
   /* ---- People ---- */
   function movePerson(proj, id, to) {
     const crm = window.OmniContacts, before = localStorage.getItem(CRM), c = crm.load().find(x => x.id === id);
-    if (!c || c.stage === to || !STAGES.some(s => s[0] === to)) return;
+    if (!c || c.stage === to || ![...STAGES, LOST].some(s => s[0] === to)) return;
     const from = c.stage;
     if (!crm.moveStage(id, to, proj.name)) return toast("Could not move " + c.name + ". Try again.");
     const undo = undoOf(CRM, before, () => { phoneStage = from; crm.load(); crm.render(); refresh(); });
@@ -717,18 +719,19 @@
   function setValue(id, sold = false) {
     const c = window.OmniContacts.load().find(x => x.id === id);
     if (!c) return;
+    const code = window.OmniContacts.currencyOf(c);
     form({
       title: sold ? "What did " + c.name + " pay?" : "Value of " + c.name,
       sub: sold ? "They are a customer now. Leave it empty if you don’t know yet." : "What this sale is worth, or could be worth.",
-      body: field("amount", "Amount in US dollars", input("amount", c.dealValue ?? "", 'inputmode="decimal" placeholder="250"')),
+      body: field("amount", "Amount in " + code, input("amount", c.dealValue ?? "", 'inputmode="decimal" placeholder="250"')),
       submit({ amount }, fail) {
         const value = moneyOf(amount);
         if (value === undefined) return fail("Write a number, for example 250.", "amount");
         if (value === (c.dealValue ?? null)) return;
-        const undo = patchContact(id, x => { x.dealValue = value; }, value === null ? "Value removed" : "Value set to " + usd(value));
+        const undo = patchContact(id, x => { x.dealValue = value; x.currency = value === null ? "" : code; }, value === null ? "Value removed" : "Value set to " + worthOf({ dealValue: value, currency: code }));
         if (!undo) return false;
         refresh();
-        toast(value === null ? "Value removed" : c.name + ": " + usd(value), undo);
+        toast(value === null ? "Value removed" : c.name + ": " + worthOf({ dealValue: value, currency: code }), undo);
       }
     });
   }
@@ -741,7 +744,7 @@
         + field("reach", "Phone, email or @name", input("reach", "", 'maxlength="160" placeholder="+971 50 123 4567"'), "So you can write to them from here.")
         + field("channel", "Where you talk to them", select("channel", CHANNELS, "WhatsApp Business"))
         + field("stage", "Stage", select("stage", STAGES, "lead"))
-        + field("amount", "Value in US dollars, if you know it", input("amount", "", 'inputmode="decimal" placeholder="250"')),
+        + field("amount", "Value in " + window.OmniContacts.currencyOf(null) + ", if you know it", input("amount", "", 'inputmode="decimal" placeholder="250"')),
       submit(x, fail) {
         const name = x.name.trim(), reach = x.reach.trim(), value = moneyOf(x.amount);
         if (!name) return fail("Write a name first.", "name");

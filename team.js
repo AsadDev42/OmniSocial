@@ -62,6 +62,13 @@
   const asOption = (p, now) => `<option value="${esc(p.id)}"${p.id === now ? " selected" : ""}>${esc(p.me && p.name !== "You" ? p.name + " (you)" : p.name)}</option>`;
   const face = (p, size) => p.photo ? `<span class="v-ava ${size || ""}"><span class="sup sup-ava tm-pic" aria-hidden="true"><img src="${esc(p.photo)}" alt=""></span></span>` : faceChip(p.me && p.name === "You" ? "Me" : p.name, "", size);
   /* Chats and contacts keep a name. "Owner" is the word both pages use for the person who runs this browser. */
+  /* Whose item it is now. Comments given to someone before this page existed carry the person themselves. */
+  function whoHas(kind, id, row) {
+    id = String(id);
+    if (kind === "post") return real(posts.find(p => String(p.id) === id)?.assignee);
+    if (NAMED[kind]) return byWord(rows(NAMED[kind][0]).find(x => String(x.id) === id)?.[NAMED[kind][1]]);
+    return real(who.get(kind + ":" + id) || (kind === "cm" ? (row || inbox.find(x => String(x.id) === id))?.assignee : ""));
+  }
   const wordFor = id => !id ? "" : id === "me" ? "Owner" : nameOf(id);
   function byWord(word) {
     const n = low(word);
@@ -87,14 +94,14 @@
   }
   const talkKind = x => x.kind === "comment" ? "cm" : "dm";
   const talkList = kind => inbox.filter(x => talkKind(x) === kind && !x.reply && (x.status === "new" || x.status === "read"))
-    .map(x => ({ id: String(x.id), title: x.sender || x.platform, meta: short(x.message, 90), pic: faceChip(x.sender || x.platform, x.platform), state: x.status === "new" ? ["review", "New"] : null, who: real(who.get(kind + ":" + x.id)) }));
+    .map(x => ({ id: String(x.id), title: x.sender || x.platform, meta: short(x.message, 90), pic: faceChip(x.sender || x.platform, x.platform), state: x.status === "new" ? ["review", "New"] : null, who: real(who.get(kind + ":" + x.id) || x.assignee) }));
   const chatList = () => rows("sm-wa-local-threads").filter(t => t.id && !t.resolved && !t.archived).map(t => {
     const last = Array.isArray(t.messages) && t.messages.length ? t.messages[t.messages.length - 1]?.body : t.phone;
     return { id: String(t.id), title: t.displayName || t.phone || "Chat", meta: short(last, 90), pic: faceChip(t.displayName || "Chat", "WhatsApp"), state: t.unreadCount ? ["review", t.unreadCount + " new"] : null, who: byWord(t.assignee), word: t.assignee || "" };
   });
   const brandList = () => outreach.filter(o => o.status !== "closed").map(o => {
     const due = isDue(o);
-    return { id: String(o.id), title: o.brand, meta: due ? outDueLabel(o) : [OUT_LABEL[o.status], short(o.next_action, 60)].filter(Boolean).join(" · "), pic: faceChip(o.brand), due, state: due ? ["draft", "Due"] : null, who: real(who.get("out:" + o.id)) };
+    return { id: String(o.id), title: o.brand, meta: due ? outDueLabel(o) : [outWord(o), short(o.next_action, 60)].filter(Boolean).join(" · "), pic: faceChip(o.brand), due, state: due ? ["draft", "Due"] : null, who: real(who.get("out:" + o.id)) };
   });
   const contactList = () => rows("sm-contacts").filter(c => c.id && !c.optedOut).map(c => {
     const f = contactFollowUp(c), now = localDate(), due = !!f && f.day <= now;
@@ -171,8 +178,9 @@
     return put(x => { was.set(String(x.id), x[field] || ""); return wordFor(to); }) ? () => put(x => was.get(String(x.id)) ?? x[field]) : null;
   }
   function giveMapped(kind, ids, to) {
-    const was = [...ids].map(id => [kind + ":" + id, who.get(kind + ":" + id)]);
-    const back = () => { was.forEach(([k, v]) => { if (v) who.set(k, v); else who.delete(k); }); };
+    const was = [...ids].map(id => [kind + ":" + id, who.get(kind + ":" + id)]), old = kind === "cm" ? inbox.filter(x => x.assignee && ids.has(String(x.id))).map(x => [x, x.assignee]) : [];
+    const back = () => { was.forEach(([k, v]) => { if (v) who.set(k, v); else who.delete(k); }); old.forEach(([x, v]) => { x.assignee = v; }); if (old.length) store.set("sm-inbox", inbox); };
+    old.forEach(([x]) => { delete x.assignee; }); if (old.length) store.set("sm-inbox", inbox);
     was.forEach(([k]) => { if (to) who.set(k, to); else who.delete(k); });
     if (keep()) return () => { back(); keep(); };
     back(); return null;
@@ -186,7 +194,9 @@
     after();
     return async () => { await undo(); if (line) { log = log.filter(x => x !== line); keep(); } after(); };
   }
-  function after() { made = null; refreshSection(); renderNavCounts(); render(); }
+  /* The page behind the small window is painted again as soon as that window is closed */
+  function lookAgain() { const d = document.querySelector("dialog[open]"); lastTyped = 0; if (d) d.addEventListener("close", () => { lastTyped = 0; refreshSection(); }, { once: true }); else refreshSection(); }
+  function after() { made = null; lookAgain(); renderNavCounts(); render(); document.dispatchEvent(new Event("omni-team-work")); }
 
   /* ---------- small parts ---------- */
   const dot = s => s ? `<span class="v-status ${s[0]}">${esc(s[1])}</span>` : "";
@@ -358,7 +368,7 @@
   /* A small window to choose one person for one item */
   function choose(kind, id) {
     made = null;
-    const now = itemsOf(kind).find(x => x.id === String(id))?.who || "", list = [{ id: "", name: "Nobody" }, ...people().filter(canTake)];
+    const now = whoHas(kind, id), list = [{ id: "", name: "Nobody" }, ...people().filter(canTake)];
     postDialog({ title: "Who takes care of this?", okLabel: "Save", body: `<div class="tm-body"><div class="tm-pick" role="radiogroup" aria-label="Person">${list.map(p => pickRow("radio", "tm-who", p.id, p.id === now, p.id ? face(p, "s") : '<span class="tm-nobody"></span>', p.name, p.id ? facts(p).join(" · ") : "")).join("")}</div></div>`,
       onOk: d => { const i = $("input:checked", d); if (!i) return "Choose a person"; if (i.value !== now) moveItem(kind, String(id), i.value); } });
   }
@@ -727,7 +737,11 @@
   /* For app.js, and for other pages that want to show or change whose item something is.
      kind: post, dm (message), cm (comment), chat (WhatsApp), out (brand), crm (contact) or cmp (campaign) */
   window.OmniTeam = { load, render, remove, saved, invited, forgetInvite, keepRoster: keep, show, openPerson, give, choose, nameOf,
-    people: () => people().map(({ id, name, role, me }) => ({ id, name, role, me: !!me })), personOf: (kind, id) => KINDS[kind]?.list().find(x => x.id === String(id))?.who || "" };
+    people: () => people().map(({ id, name, role, me }) => ({ id, name, role, me: !!me })), personOf: whoHas,
+    /* "with Sara" for a row, "" when nobody has it */
+    withWhom: (kind, id) => { const p = whoHas(kind, id); return p ? "with " + (p === "me" ? "you" : nameOf(p)) : ""; } };
   try { tab = sessionStorage.getItem("sm-team-tab") || "people"; } catch { /* private window */ }
   load(); show(tab); paintAssigneeSelect(); paintEditorNote();
+  /* These pages can paint before this file has loaded. Their names of people need one more look. */
+  if (who.size && ["inbox", "comments", "outreach"].includes(currentSection)) refreshSection();
 })();

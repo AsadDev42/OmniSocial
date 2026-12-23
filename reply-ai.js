@@ -1,7 +1,8 @@
 /* Reply with AI: writes a suggested answer to the customer's last message, for WhatsApp, Messages and Comments.
    It only fills the reply box. A person reads it, edits it and sends it.
    Order: stop and hand-off words first, then the AI model set up on this computer, then the
-   team's own saved replies and keyword reply, then a short safe question. It never makes up a
+   team's own saved replies and keyword reply, then a short answer that uses what the message says and
+   asks only for what is missing, in the words and tone of the brand. It never makes up a
    price, a date or a promise. */
 (() => {
   "use strict";
@@ -34,6 +35,49 @@
     thanks: "Thank you, glad it helped.",
     hello: "Hello, thanks for stopping by."
   };
+  /* What the message already says, so a reply never asks for it again. */
+  const THINGS = "videos?|reels?|shorts?|posts?|photos?|pictures?|stories|carousels?|logos?|banners?|thumbnails?|websites?|landing pages?|podcasts?|ads?|campaigns?|captions?|designs?|flyers?|menus?|brochures?|edits?";
+  const NUMBER = "\\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|an?|teen|char|paanch|das";
+  const DAYS = "today|tonight|tomorrow|(?:this|next) (?:week|month|weekend)|(?:next |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \\d{1,2}(?:st|nd|rd|th)?|aaj|kal";
+  function facts(text) {
+    const one = re => clean(new RegExp("(?:^|[^a-z0-9])(" + re + ")(?=$|[^a-z0-9])", "i").exec(text)?.[1] || "");
+    const many = one("(?:" + NUMBER + ")(?: [a-z]{3,12})? (?:" + THINGS + ")"), day = one(DAYS);
+    return { many: many.toLowerCase(), what: (many || one(THINGS)).toLowerCase(), day: /^(aaj|kal|to|this|next)/i.test(day) ? day.toLowerCase() : day,
+      clock: one("\\d{1,2}(?::\\d{2})? ?(?:am|pm)|\\d{1,2}:\\d{2}") };
+  }
+  const FORMAL = /formal|professional|polite|respectful/i, SHORT = /short|brief|concise|to the point/i;
+  const brandNow = () => { try { return typeof appPrefs === "function" && appPrefs().ai?.brand === false ? {} : window.OmniBrand?.get?.() || {}; } catch { return {}; } };
+  const wordsOf = v => clean(v).split(/[,;\n]+/).map(clean).filter(w => w.length > 1);
+  /* The first wording without a word the brand avoids; one that has a word the brand likes comes before the others. */
+  function inVoice(options, b = brandNow()) {
+    const no = wordsOf(b.avoid), yes = wordsOf(b.use), has = (t, list) => list.some(w => says(t, escRe(w)));
+    const ok = options.filter(t => !has(t, no)), list = ok.length ? ok : options, best = list.find(t => has(t, yes)) || list[0];
+    return FORMAL.test(b.tone || "") ? best.replace(/^Thanks for/, "Thank you for").replace(/\bI'll\b/g, "I will").replace(/\bI'm\b/g, "I am") : best;
+  }
+  /* A private answer that repeats what they said and asks only for what is missing. It never gives a price, a date or a promise. */
+  function answerTo(id, text) {
+    const f = facts(text), b = brandNow(), brief = SHORT.test(b.tone || ""), so = (f.many || f.day) && [f.many || f.what, f.day && (/^(this|next|to|aaj|kal)/i.test(f.day) ? f.day : "for " + f.day)].filter(Boolean).join(" ") || "";
+    const many = f.many, need = [!many && (f.what ? "how many " + f.what.replace(/([^s])$/, "$1s") + " you need" : "what you need and how many"), !f.day && "when you need " + (f.what && !/^an? /.test(f.many) ? "them" : "it")].filter(Boolean);
+    const ask = need.length ? "Could you tell me " + need.join(", and ") + "?" : "", noted = !id && !many ? "" : f.what && so ? "I have noted " + so + "." : f.day ? "I have noted the day, " + f.day + "." : "";
+    const say = (...parts) => parts.filter(Boolean).join(" ");
+    if (id === "price") return inVoice([say(!brief && "Thanks for asking about the price.", noted, ask, ask ? "Then I can work out an exact quote." : "I'll check the details and come back to you with an exact quote."),
+      say(!brief && "Thanks for your question about the cost.", noted, ask, ask ? "Then I can work out an exact quote." : "I'll check the details and come back to you with an exact quote.")], b);
+    if (id === "call") return inVoice(f.day && f.clock ? [say("Yes, happy to talk.", "I'll check " + f.day + " at " + f.clock + " and confirm it here."), say("Yes, let's talk.", "I'll check " + f.day + " at " + f.clock + " and confirm it here.")]
+      : f.day || f.clock ? [say("Yes, happy to talk.", f.day ? "What time suits you " + (/^(this|next|to|aaj|kal)/i.test(f.day) ? "" : "on ") + f.day + "?" : "Which day suits you at " + f.clock + "?")] : ["Yes, happy to talk. Which day and time works for you?", "Yes, let's talk. Which day and time suits you?"], b);
+    if (id === "time") return inVoice([say(!brief && "Thanks for checking.", noted, f.what && f.day ? "I'll check the schedule and confirm here if it can be ready by then." : "Could you tell me " + [!f.what && "exactly what you need", !f.day && "your deadline"].filter(Boolean).join(" and ") + "? Then I can confirm if it can be ready by then.")], b);
+    if (id === "work") return inVoice([say(!brief && "Thanks for your message.", noted, ask || "Do you have an example of what you like? Then I can tell you the next step.", ask && "An example of what you like helps too.")], b);
+    const plain = INTENTS.find(i => i.id === id)?.reply;
+    if (id === "hello" && clean(b.name)) return inVoice(["Thanks for your message to " + clean(b.name) + ". How can I help you today?", plain], b);
+    if (plain) return inVoice([plain], b);
+    return inVoice([say(!brief && "Thanks for your message.", noted, "Could you tell me a little more about it? Then I can give you an exact answer.")], b);
+  }
+  /* A saved reply whose own words are in the message: two real words at least, the best one first. */
+  const COMMON = new Set("about,also,been,could,from,have,hello,here,just,like,more,much,need,please,some,tell,thank,thanks,that,them,then,there,they,this,want,what,when,which,will,with,would,your,message,know,name".split(","));
+  const bigWords = t => new Set(clean(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 3 && !COMMON.has(w)).map(w => w.replace(/s$/, "")));
+  function closest(saved, text) {
+    const mine = bigWords(text);
+    return saved.map(r => ({ r, n: [...bigWords((r.title || "") + " " + r.body)].filter(w => mine.has(w)).length })).filter(x => x.n > 1).sort((a, b) => b.n - a.n)[0]?.r;
+  }
   const PRAISE = "love|loved|amazing|awesome|great|beautiful|clean|nice|congratulations|congrats|well done|zabardast|kamaal|mashallah|🔥|❤️|😍|👏";
   const PUBLIC_MAX = 200;
   function shorten(text) {
@@ -69,10 +113,11 @@
     if (clean(answer?.text) && !tooLong(answer)) return { text: String(answer.text).trim(), from: answerFrom(answer) };
     const saved = (Array.isArray(savedReplies) ? savedReplies : [])
       .filter(r => r && clean(r.body) && clean(r.body).length <= PUBLIC_MAX && !STATUS_REPLY.test(r.title || ""))
-      .find(r => clean(r.title).split(/[^\p{L}\p{N}]+/u).some(w => w.length > 3 && says(text, escRe(w))));
+      .find(r => clean(r.title).split(/[^\p{L}\p{N}]+/u).some(w => w.length > 3 && says(text, escRe(w))))
+      || closest((Array.isArray(savedReplies) ? savedReplies : []).filter(r => r && clean(r.body) && clean(r.body).length <= PUBLIC_MAX && !STATUS_REPLY.test(r.title || "")), text);
     if (saved) return { text: saved.body.trim(), from: "your saved reply “" + clean(saved.title) + "”" };
     const intent = INTENTS.find(i => says(text, i.words));
-    if (intent) return { text: greet(name, PUBLIC[intent.id]), from: "" };
+    if (intent) return { text: greet(name, inVoice([PUBLIC[intent.id]])), from: "" };
     if (/\?/.test(text)) return { text: greet(name, "Good question. Please send us a message and we will go through it with you."), from: "" };
     return { text: greet(name, says(text, PRAISE) ? "Thank you, glad you like it." : "Thank you for your comment."), from: "" };
   }
@@ -88,7 +133,9 @@
     const intent = INTENTS.find(i => says(text, i.words));
     const own = intent?.saved && saved.find(r => intent.saved.test(r.title || ""));
     if (own) return { text: greet(name, own.body.trim()), from: "your saved reply “" + clean(own.title) + "”" };
-    return { text: greet(name, intent ? intent.reply : "Thanks for your message. Could you tell me a little more about what you need, and by when? Then I can give you an exact answer."), from: "" };
+    const near = closest(saved, text);
+    if (near) return { text: greet(name, near.body.trim()), from: "your saved reply “" + clean(near.title) + "”" };
+    return { text: greet(name, answerTo(intent?.id, text)), from: "" };
   }
 
   /* isPublic: a short answer under a comment. own: { text, from }, the owner's own words for exactly this case.

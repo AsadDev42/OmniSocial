@@ -3433,6 +3433,7 @@
     saveLocalThreadChange(row, { contactId: res.id });
     return savedContact(row);
   }
+  document.addEventListener("DOMContentLoaded", () => window.OmniLinks?.attach?.(srBody, { place: "reply", name: () => srTitle.value.trim() }), { once: true });
   consentSel.addEventListener("change", () => {
     const row = rows.find(r => r.id === selected), how = consentSel.value;
     if (!localMode || !row) return;

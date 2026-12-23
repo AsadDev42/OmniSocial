@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://asaddev42.github.io/OmniSocial/website/">
 <meta property="og:title" content="OmniSocial — Social Media Scheduler, Inbox and Analytics">
-<meta property="og:description" content="Queue posts, check the calendar, follow up brand DMs on day 3 and day 7, and log account numbers week by week.">
+<meta property="og:description" content="Queue posts, check the calendar, follow up with brands on day 3 and day 7, and log account numbers week by week.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="OmniSocial">
@@ -23,7 +23,7 @@
 <meta property="og:image:alt" content="OmniSocial social media scheduler">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="OmniSocial — Social Media Scheduler, Inbox and Analytics">
-<meta name="twitter:description" content="Queue posts, check the calendar, follow up brand DMs on day 3 and day 7, and log account numbers week by week.">
+<meta name="twitter:description" content="Queue posts, check the calendar, follow up with brands on day 3 and day 7, and log account numbers week by week.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial social media scheduler">
 <link rel="icon" id="favicon" type="image/svg+xml" href="favicon.svg">
@@ -132,7 +132,7 @@
         <div class="times" id="best-times"></div>
         <h2 class="sectitle">Remember</h2>
         <div class="times">
-          <div><span>Outreach follow-up</span><b>Day 3, then day 7</b></div>
+          <div><span>Outreach follow-up</span><b id="dash-fu">Day 3, then day 7</b></div>
           <div><span>Next post</span><b>Mark it Ready in the queue</b></div>
           <div><span>Backup</span><b>Export weekly in Settings</b></div>
         </div>
@@ -213,7 +213,7 @@
             <div class="field"><label class="flabel" for="p-workspace">Post for</label>
               <select id="p-workspace" aria-describedby="ws-hint"><option value="">Personal only</option></select>
               <p class="hintline" id="ws-hint">Team posts go through review. Needs backend login in Settings.</p></div>
-            <div class="field"><label class="flabel" for="p-assignee">Assigned to</label><select id="p-assignee"><option value="">Nobody</option></select><p class="hintline"><button type="button" class="plain" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button> Assignments stay in this browser.</p></div></div></details>
+            <div class="field"><label class="flabel" for="p-assignee">Assigned to</label><select id="p-assignee"><option value="">Nobody</option></select><p class="hintline"><button type="button" class="plain" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button> <span id="p-assignee-hint"></span></p></div></div></details>
         </div>
         <p class="field-error" id="p-error" role="alert"></p>
         <div class="cx-bar"><div class="composer-actions">

@@ -1264,6 +1264,8 @@
     setText($("cx-comment-on"), plats.length ? "For " + names(plats) + "." + (allAuto() ? "" : " Where you post yourself, you also add this yourself.") : "");
     const more = [$("p-type").value !== "post" ? sel("p-type") : "", $("p-recycle").value !== "0" ? sel("p-recycle") : "", $("p-workspace").value ? sel("p-workspace").replace(/ \([^)]*\)$/, "") : "", $("p-assignee").value ? sel("p-assignee") : ""].filter(Boolean).join(", ");
     setText($("cx-more-val"), more || "Post, once only, personal"); $("cx-more-val").classList.toggle("set", !!more);
+    const ws = +$("p-workspace").value, who = $("p-assignee").value;
+    setText($("p-assignee-hint"), ws ? (who && !serverAssignee(who, ws) ? "This person has no login in this team, so only you see it." : "Everyone in this team sees who has the post.") : window.OmniSync?.on?.() ? "" : "For your own posts this stays in this browser.");
   }
 
   /* ---------- when: the next free time, a date, or now ---------- */

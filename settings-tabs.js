@@ -475,7 +475,7 @@
   });
 
   /* ---------- queue times ---------- */
-  $("h2", panels.queue).insertAdjacentHTML("afterend", `<p class="sub">Next queue slot in Write a post and in the calendar picks the first free time from here.</p>
+  $("h2", panels.queue).insertAdjacentHTML("afterend", `<p class="sub">Next free time in Write a post and in the calendar picks the first free time from here.</p>
     ${toggle("st-byday", "Different times on each weekday", "Leave a day empty if you do not post on it.")}<div id="st-days"></div>`);
   const baseTimes = () => cleanSlots29(store.get("sm-queue-slots", null));
   const queuePrefs = () => { const v = appPrefs().queue; return v && typeof v === "object" ? v : {}; };
