@@ -779,8 +779,8 @@
   $("h2", panels.login).insertAdjacentHTML("afterend", `<div class="team-off"><p class="sub"><b>You do not need this to use OmniSocial.</b> There is no public OmniSocial server today. Log in only if you or your company run one.</p>
     <div class="st-two"><div><h3>Works without a login</h3><ul><li>Writing, queue and calendar</li><li>Messages, comments and contacts you add</li><li>Funnels, analytics you type in, backups</li></ul></div>
     <div><h3>A server login adds</h3><ul><li>Posts, outreach, messages, numbers and links on more than one device</li><li>Team members with their own login</li><li>Account connections, if the server has them set up</li></ul></div></div></div>
-    <p class="team-on sub" id="st-who"></p><p class="team-on hintline">Posts, outreach, messages, comments, numbers, links and account notes can be sent and brought back. Contacts, funnels, WhatsApp chats, team members and settings stay in this browser. Use <button type="button" class="plain st-inline" data-go="backup">Backup</button> to move those.</p>`);
-  PAINT.login = () => { $("#st-who").textContent = backend.token ? "Signed in as " + (backend.email || "your account") + " on " + String(backend.url || "").replace(/^https?:\/\//, "") + "." : ""; };
+    <p class="team-on sub" id="st-who"></p><p class="team-on hintline"><span id="st-travels"></span> Use <button type="button" class="plain st-inline" data-go="backup">Backup</button> to move those.</p>`);
+  PAINT.login = () => { $("#st-travels").textContent = window.OmniSync?.on() ? "What you add travels by itself. Passwords, API keys, theme and unfinished drafts stay in this browser." : "Posts, outreach, messages, comments, numbers, links and account notes can be sent and brought back. Contacts, funnels, WhatsApp chats, team members and settings stay in this browser."; $("#st-who").textContent = backend.token ? "Signed in as " + (backend.email || "your account") + " on " + String(backend.url || "").replace(/^https?:\/\//, "") + "." : ""; };
 
   /* ---------- privacy and data ---------- */
   const PARTS = [

@@ -46,6 +46,7 @@ const { registerCarouselReferences, hasCarouselReferences, CONFLICT: CAROUSEL_CO
 const { registerConnectTeam, ensureWorkspace, memberRole, audit, secretUrlOk } = require('./connect-team');
 const { requestLogger, logUnexpectedRequest } = require('./request-log');
 const { registerSupportTickets } = require('./support-tickets');
+const { registerSyncRecords, exportSyncRecords, RECORD_SYNC_SCHEMA } = require('./sync-records');
 const { REVIEW_REQUIRED, REVIEW_LOCKED, reviewPolicy, validDispatchApproval } = require('./team-review-policy');
 const { registerTeamReviewOpinions, supportsOpinion } = require('./team-review-opinions');
 const { rollbackIfActive } = require('./sqlite-transactions');
@@ -1255,6 +1256,7 @@ function createApp(db, options = {}) {
         [/^\/api\/integrations\/connect-link\/[A-Za-z0-9_-]{1,80}\/renew$/, ['POST']],
         [/^\/api\/connections\/[^/]+$/, ['DELETE']],
         [/^\/api\/workspaces$/, ['GET', 'POST']],
+        [/^\/api\/workspaces\/[1-9]\d{0,14}\/records$/, ['GET', 'POST']],
         [/^\/api\/workspaces\/[^/]+$/, ['PUT', 'DELETE']],
         [/^\/api\/workspaces\/[^/]+\/(?:leave|invite|accept)$/, ['POST']],
         [/^\/api\/workspaces\/[^/]+\/members$/, ['GET']],
@@ -1510,6 +1512,7 @@ function createApp(db, options = {}) {
 
   registerSupportTickets(app, db, { requireAuth, unknownBody, unknownQuery, badChars, hasVisible,
     operatorIds: options.supportOperatorIds ?? replyEnv.OMNI_SUPPORT_OPERATOR_IDS });
+  registerSyncRecords(app, db, { requireAuth, strictId, unknownQuery, unknownBody, memberRole, rateLimit, tokenKey, limits: options.syncRecordLimits });
 
   // /health asal rasta hai; /api/health puranay tool ke liye alias hai (issue 64)
   app.get(['/health', '/api/health'], (req, res) => {
@@ -1520,7 +1523,7 @@ function createApp(db, options = {}) {
       const s = getSchedulerState();
       const scheduler = { mode: options.schedulerMode ?? 'not_managed_here', running: s.running, started_at: s.started_at,
         last_run_at: s.last_run_at, last_results: s.last_results, has_error: Boolean(s.last_error) };
-      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, post_repeat_schema: PERSONAL_REPEAT_SCHEMA, post_comment_dm_schema: POST_COMMENT_DM_SCHEMA, post_silent_schema: 1, post_media_files_schema: POST_MEDIA_FILES_SCHEMA, scheduler });
+      res.json({ ok: true, service: 'omnisocial-backend', db: true, post_title_schema: PERSONAL_POST_TITLE_SCHEMA, post_repeat_schema: PERSONAL_REPEAT_SCHEMA, post_comment_dm_schema: POST_COMMENT_DM_SCHEMA, post_silent_schema: 1, post_media_files_schema: POST_MEDIA_FILES_SCHEMA, record_sync_schema: RECORD_SYNC_SCHEMA, scheduler });
     } catch {
       res.status(503).json({ ok: false, service: 'omnisocial-backend', db: false });
     }
@@ -1908,6 +1911,7 @@ function createApp(db, options = {}) {
         FROM whatsapp_thread_meta t JOIN workspace_members m ON m.workspace_id = t.workspace_id
         WHERE m.user_id = ? AND m.status = 'active' AND m.role IN ('owner', 'admin', 'editor')
         ORDER BY t.workspace_id, t.conversation_id`),
+      synced_records: exportSyncRecords(db, req.userId),
     });
   });
   app.delete('/api/auth/me', requireAuth, asyncRoute(async (req, res) => {

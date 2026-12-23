@@ -830,6 +830,8 @@ function teamExtra(){
   window.addEventListener("omni-workspaces-changed",()=>{if(!wrap.contains(document.activeElement)||!editing)paint();});
   // an import, or an account with a new handle, changed the saved groups
   window.addEventListener("omni-team-spaces",()=>{if(!editing){brands=readBrands();paint();}});
+  // the same when they changed on another device or in another tab, so an open page never saves an old list
+  window.addEventListener("storage",e=>{if(e.key!==BRANDS_KEY)return;brands=readBrands();if(!wrap.contains(document.activeElement)||!editing)paint();});
   wrap.addEventListener("click",e=>{
     if(e.target.closest("#wt-group-new"))return void newGroup();
     if(e.target.closest("#tm-ws-new"))return void window.OmniWorkspaces?.openNew({});

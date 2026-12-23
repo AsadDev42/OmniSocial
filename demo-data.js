@@ -184,6 +184,19 @@
     active: function () { return !!get(MANIFEST, null); },
     off: function () { try { return ls.getItem(OFF) === "1"; } catch (e) { return false; } },
     summary: summary,
+    /* For the sync: a test for untouched sample records under this key, or null when there are none. Sample data is never sent to a server. */
+    sample: function (key) {
+      var m = get(MANIFEST, null), test = null;
+      if (!m || !m.ids) return null;
+      if (key === "sm-competitors-meta") return function (x) { return !!x && x.niche === NICHE; };
+      if (key === "sm-wa-thread-meta") { var wa = m.ids["sm-wa-local-threads"] || []; return function (k) { return wa.some(function (id) { return k === id || String(k).slice(-id.length - 1) === ":" + id; }); }; }
+      if (key === "sm-brand") return function (x) { return !!m.brand && ls.getItem(key) === m.brand; };
+      if (key === "sm-reviews") return function (x) { var ids = m.ids[key] || []; return !!x && Array.isArray(x.items) && x.items.length > 0 && x.items.every(function (i) { return ids.indexOf(String(i && i.id)) >= 0; }); };
+      if (!m.ids[key]) return null;
+      var one = { ids: {}, sig: m.sig }; one.ids[key] = m.ids[key];
+      eachSample(one, function (k, list, kind) { test = function (x) { return kind(x) === "sample"; }; });
+      return test;
+    },
     clear: function () { var n = clearDemo(); turnOff(); return n; },
     restore: function () { try { ls.removeItem(OFF); } catch (e) {} return false; }
   };

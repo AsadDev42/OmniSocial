@@ -73,7 +73,7 @@
     try { writeList(items, list.gone); } catch { list.items = items; }
   }
 
-  let cur = MAIN, view = MAIN, reading = false, isolated = false, notice = "", leaving = false;
+  let cur = MAIN, view = MAIN, reading = false, frozen = false, isolated = false, notice = "", leaving = false;
   function choose() {
     let want = "";
     try { want = new URLSearchParams(location.search).get("ws") || ""; } catch { /* plain address */ }
@@ -103,8 +103,8 @@
     const api = {
       /* starter data is for the first workspace: another one counts as "turned off" until someone loads it there */
       getItem(k) { k = String(k); if (isHidden(k)) return null; const v = rget(raw, real(k)); return v === null && lasting && view !== MAIN && k === "sm-demo-off" ? "1" : v; },
-      setItem(k, v) { k = String(k); v = String(v); if (isHidden(k)) return; mayWrite(k); rset(raw, real(k), v); },
-      removeItem(k) { k = String(k); if (isHidden(k) || reading) return; rdel(raw, real(k)); },
+      setItem(k, v) { k = String(k); v = String(v); if (isHidden(k)) return; if (frozen) return; mayWrite(k); const same = lasting && rget(raw, real(k)) === v; rset(raw, real(k), v); if (lasting && !same) window.OmniSync?.touched(k); },
+      removeItem(k) { k = String(k); if (isHidden(k) || reading || frozen) return; rdel(raw, real(k)); if (lasting) window.OmniSync?.touched(k); },
       key(i) { return names()[Number(i) || 0] ?? null; },
       clear() { if (!reading) names().filter(k => !shared.has(k)).forEach(k => rdel(raw, real(k))); }
     };
@@ -250,6 +250,32 @@
       Object.entries(data).forEach(([k, v]) => rset(L, PRE + id + ":" + k, v));
     } catch { wipe(id); try { writeList(before.items, before.gone); } catch { list = readList(); } return { error: FULL }; }
     return { id };
+  }
+  /* Someone else signs in to the server here: everything of the earlier account moves to a workspace of its own, so nothing is lost and
+     nothing is mixed. The sign-in stays with the open workspace. The page must reload afterwards; until then nothing is saved. */
+  function setAside(who, login) {
+    const base = [...("Data of " + who)].slice(0, NAME_MAX - 5).join(""); let name = base; for (let n = 2; isolated && nameError(cleanName(name)); n++) name = base + " " + n;
+    const made = create({ name, color: "slate" }); if (made.error) return made;
+    const STAY = new Set(["sm-backend", "sm-backend-host", "sm-sync-hashes"]), moved = [], signedIn = json(rget(L, keyOf(cur, "sm-backend")), {}) || {}, prefs = rget(L, PRE + made.id + ":sm-prefs");
+    ownRaw(made.id).filter(k => k.startsWith(PRE)).forEach(k => rdel(L, k));
+    try {
+      for (const k of Object.keys(window.localStorage)) {
+        if (SHARED.has(k) || STAY.has(k)) continue;
+        const from = keyOf(cur, k), to = PRE + made.id + ":" + k, v = rget(L, from);
+        try { rset(L, to, v); rdel(L, from); } catch { rdel(L, from); moved.push([from, to, v]); rset(L, to, v); continue; } // too large to be there twice
+        moved.push([from, to, v]);
+      }
+      if (login && login.url) rset(L, PRE + made.id + ":sm-backend", JSON.stringify({ url: login.url, email: login.email || "" }));
+      rset(L, keyOf(cur, "sm-local-owner"), (signedIn.url || "") + "|" + (signedIn.email || ""));
+    } catch {
+      moved.forEach(([, to]) => rdel(L, to)); moved.forEach(([from, , v]) => { try { rset(L, from, v); } catch { /* it was there a moment ago, so it fits */ } });
+      wipe(made.id); list = readList(); try { writeList(list.items.filter(x => x.id !== made.id), [...list.gone, made.id]); } catch { list = readList(); }
+      return { error: FULL };
+    }
+    try { if (prefs) rset(L, keyOf(cur, "sm-prefs"), prefs); if (cur === MAIN) rset(L, "sm-demo-off", "1"); } catch { /* only comfort */ }
+    Object.keys(window.sessionStorage).filter(k => k !== "sm-backend-token" && !SHARED_TAB.has(k)).forEach(k => window.sessionStorage.removeItem(k));
+    frozen = true;
+    return { id: made.id, name: cleanName(name) };
   }
   function change(id, edit) {
     list = readList();
@@ -713,6 +739,7 @@
         .some(v => { const [u, m] = String(v || "").split("|"); return u && m && norm(u, m) === want; }));
       return hit ? hit.name : "";
     },
+    setAside,
     backupName: () => list.items.length > 1 ? slug(active().name) + "-" : "",
     commands: () => !L ? [] : [...open().filter(x => x.id !== cur).map(x => ({ label: "Open " + x.name, sub: "Workspace", group: "Workspaces", icon: tile(x), run: () => go(x.id) })),
       ...(isolated ? [{ label: "New workspace", group: "Actions", icon: IC.plus, run: () => openNew() }] : []), { label: "Manage workspaces", group: "Actions", icon: IC.list, run: () => { moreOpen = editing = ""; openManage(); } }]

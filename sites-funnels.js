@@ -4549,7 +4549,7 @@
     fonts: FONTS,
     purgeImages,
     /* for the backup with files */
-    fileStore: { all: () => picStore("readonly", store => store.getAll()), put: rec => picStore("readwrite", store => store.put(rec)).then(() => { picsMissing.delete(rec.id); }) },
+    fileStore: { get: id => picStore("readonly", store => store.get(id)), all: () => picStore("readonly", store => store.getAll()), put: rec => picStore("readwrite", store => store.put(rec)).then(() => { picsMissing.delete(rec.id); }) },
     savePicture: async (blob, name, w, h) => savePic({ blob, type: blob.type, kind: "image", name, w, h }),
     dropPicture: id => { pics.delete(id); return picStore("readwrite", store => store.delete(id)).catch(() => {}); },
     // The look settings behind a style name, and a privacy page for a project that is not saved yet.

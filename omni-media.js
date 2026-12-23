@@ -448,7 +448,7 @@
     ["down", "keep", "share"].forEach(a => { d.querySelector(`[data-om="${a}"]`).hidden = !blob; });
     d.querySelector('[data-om="downall"]').hidden = edit || list.length < 2;
     d.querySelector('[data-om="keep"]').hidden = !blob || library().some(x => x.id === f.id);
-    if (!blob) { stage.innerHTML = '<div class="empty"><b>This file is not on this device.</b> It was added in another browser, or the browser data was cleared. Add it again from Edit, or import a backup that has the files.</div>'; return; }
+    if (!blob) { stage.innerHTML = '<div class="empty"><b>' + esc(window.OmniSync?.fileText(f.id) || "The file is on the device where you added it.") + '</b> If the browser data was cleared there, add it again from Edit, or import a backup that has the files.</div>'; return; }
     let canShare = false; try { canShare = matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [new File([blob], f.name, { type: f.mime })] }); } catch { /* not supported */ }
     d.querySelector('[data-om="share"]').hidden = edit || !canShare;
     mine.url = playUrl(rec, blob);
@@ -473,7 +473,7 @@
   async function download(list) {
     const recs = await getMany(list.map(f => f.id)).catch(() => []); let n = 0;
     for (let i = 0; i < list.length; i++) { const blob = await blobOf(recs[i]); if (!blob) continue; if (n) await new Promise(ok => setTimeout(ok, 500)); saveBlob(blob, list[i].name); n++; }
-    toast(!n ? "These files are not on this device" : n === list.length ? plus(n, "file", "files") + " downloaded" : n + " of " + plus(list.length, "file", "files") + " downloaded");
+    toast(!n ? "The files are on the device where you added them" : n === list.length ? plus(n, "file", "files") + " downloaded" : n + " of " + plus(list.length, "file", "files") + " downloaded");
   }
 
   /* ---------- Library > Media ---------- */
@@ -549,7 +549,7 @@
   async function libraryAction(op, key) {
     const r = rowOf(key); if (!r) return toast("This file is no longer here");
     closeMoreMenus();
-    if (op === "down") { const f = await fileOf(r).catch(() => null); return f ? download([f]) : toast("This file is not on this device"); }
+    if (op === "down") { const f = await fileOf(r).catch(() => null); return f ? download([f]) : toast(window.OmniSync?.fileText(r.id) || "The file is on the device where you added it"); }
     if (op === "keep") { if (saveLibrary([{ ...r.f, at: Date.now() }, ...library()])) { paintLibrary(); toast("Saved to the library"); } return; }
     if (op === "rename") {
       const name = ((await askPrompt("File name", r.f.name)) || "").trim().slice(0, 160); if (!name || name === r.f.name) return;
@@ -807,6 +807,8 @@
     /* fn() returns (or resolves to) saved data kept outside localStorage; a file named in it is never deleted. */
     addKeeper: fn => { keepers.push(fn); },
     filesIn: list => list.flatMap(p => (p.files || []).map(f => f.id)),
+    /* for the sync: the saved file with this id, and a file that came from the server */
+    fileStore: { get: id => getRec(id), put: rec => run("readwrite", s => { s.put(rec); }).then(() => { thumbs.delete(rec.id); document.querySelectorAll("[data-om-th].on").forEach(el => { if (el.dataset.omTh === rec.id) el.classList.remove("on"); }); hydrateSoon(); }) },
     afterImport(oldIds) { release(oldIds); forgetMissing(); paintLibrary(); migrate(); },
     /* Copies the files of these posts to the media library of the server, so it has them when a post is due. Every file goes up once.
        at(post): which server and team. Resolves to the number of files that are still only here. */

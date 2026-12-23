@@ -121,6 +121,7 @@
           bust("sidebar.js" + q),
           bust("sidebar.css" + q),
           bust("settings-tabs.js" + q),
+          bust("sync-records.js" + q),
           bust("comment-dm.css" + q),
           bust("team-approval.css" + q),
           bust("omni-media.css" + q),
