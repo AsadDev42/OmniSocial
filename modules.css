@@ -6436,12 +6436,6 @@ dialog.ask:is(.tm-give,.tm-review){width:min(560px,calc(100vw - 24px));max-width
 .cx-faces:empty{display:none}
 .cx-faces{gap:4px}
 .cx-to .field-error,.cx-sheet>#cx-to-error{padding:8px 20px 0;margin:0}
-.cx-switch{flex:none;margin-inline-start:auto;display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:13px;color:var(--color-text-secondary);cursor:pointer}
-.cx-switch input[role="switch"]{appearance:none;position:relative;width:36px;height:22px;min-height:0;padding:0;border:0;border-radius:11px;background:var(--color-border-strong);cursor:pointer}
-.cx-switch input[role="switch"]::before{content:"";position:absolute;inset:3px auto auto 3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform 140ms var(--v-ease)}
-.cx-switch input[role="switch"]:checked{background:var(--color-accent)}
-.cx-switch input[role="switch"]:checked::before{transform:translateX(14px)}
-.cx-switch input:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 
 /* the list of accounts */
 #s-composer#s-composer .platform-dd-panel{width:min(420px,calc(100vw - 16px));max-width:none;max-height:var(--cx-h,80dvh);padding:8px;overflow:hidden;border-radius:14px}
@@ -6468,7 +6462,10 @@ dialog.ask:is(.tm-give,.tm-review){width:min(560px,calc(100vw - 24px));max-width
 #cx-connect{margin-inline-start:auto}
 
 /* text for each platform */
-.cx-tabs{display:flex;gap:4px;padding:8px 12px 0;overflow-x:auto;scrollbar-width:none}
+.cx-for{display:flex;align-items:center;gap:8px;padding:8px 12px 0 20px}
+.cx-for[hidden]{display:none}
+.cx-for>span{flex:none;font-size:13px;color:var(--color-text-secondary)}
+.cx-tabs{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
 .cx-tabs::-webkit-scrollbar{display:none}
 .cx-tabs button{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--color-text-secondary);font-size:13px;font-weight:500;cursor:pointer}
 .cx-tabs button:hover{color:var(--color-text)}
@@ -6750,6 +6747,7 @@ dialog.cx-dlg{width:min(640px,calc(100vw - 24px));max-width:none;max-height:calc
   .cx-to{flex-wrap:wrap;gap:0 4px;padding:4px 16px}
   #s-composer#s-composer .cx-sheet>textarea{padding:12px 16px 8px}
   .cx-note,#hook-panel{padding-inline:16px}
+  .cx-for{padding-inline-start:16px}
   #s-composer :is(.om-tip,.om-note,.om-link,.om-bad){padding-inline:16px}
   #s-composer .om-tiles{padding-inline:16px;gap:8px}
   #s-composer .om-tile,.om-plus{width:calc((100% - 16px)/3)}
@@ -6790,7 +6788,7 @@ dialog.cx-dlg{width:min(640px,calc(100vw - 24px));max-width:none;max-height:calc
   #s-composer#s-composer .cx-split>.btn{flex:1 1 auto}
 }
 @media(hover:none){#s-composer .om-ctl{opacity:1}}
-@media(prefers-reduced-motion:reduce){.cx-switch input::before,.cx-row>summary::after,.cx-tool,.om-ctl{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.cx-row>summary::after,.cx-tool,.om-ctl{transition:none!important}}
 /* Write a post, Post to: calm rows that grow with their content. The tick says what is chosen, so a soft fill is enough. */
 .platform-dd-panel #platform-search{min-height:44px;margin-block-end:var(--space-2);padding-inline:var(--space-3);border-radius:10px}
 .platform-list{gap:var(--space-1);padding-block:2px var(--space-2)}

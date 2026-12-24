@@ -144,13 +144,14 @@
     } catch { return []; }
   }
 
-  function readRecentPosts() {
+  // Only posts that are out. Drafts and posts in review stay private.
+  function readRecentPosts(all) {
     try {
       const raw = JSON.parse(localStorage.getItem("sm-posts") || "[]");
       if (!Array.isArray(raw)) return [];
       const rank = { posted: 0, ready: 1, review: 2, draft: 3 };
       return raw
-        .filter(p => p && typeof p === "object" && String(p.text || "").trim())
+        .filter(p => p && typeof p === "object" && (all || p.status === "posted") && String(p.text || "").trim())
         .slice()
         .sort((a, b) => {
           const da = String(a.date || ""), db = String(b.date || "");
@@ -1575,7 +1576,7 @@
     if (!existingBio && !hasProjectRoom()) return;
     const savedLinks = readSavedBioLinks();
     const recentPosts = readRecentPosts();
-    const firstHandle = recentPosts.map(p => p.account).find(isRealHandle) || "@yourstudio";
+    const firstHandle = readRecentPosts(true).map(p => p.account).find(isRealHandle) || "@yourstudio";
     const derivedName = firstHandle.startsWith("@")
       ? firstHandle.slice(1).replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase())
       : firstHandle;
@@ -1597,24 +1598,16 @@
     if (bioProj) {
       const pg = bioProj.pages[0] || { id: uid("pg"), title: "Bio Page", slug: "bio", seoDesc: "Links, recent posts, and quick contact", mode: "visual", leads: 0, blocks: [], customHtml: "", customCss: "", customJs: "" };
       if (!bioProj.pages.length) bioProj.pages.push(pg);
-      const existingProfile = (pg.blocks || []).find(b => b.type === "bio-profile");
-      const existingForm = (pg.blocks || []).find(b => b.type === "form");
-      const existingLinks = (pg.blocks || []).find(b => b.type === "bio-links");
-      const preservedCustomBlocks = (pg.blocks || []).filter(b =>
-        !["bio-profile", "bio-links", "bio-posts", "form"].includes(b.type)
-      );
-
-      const nextBlocks = [
-        existingProfile || { id: uid("b"), type: "bio-profile", heading: derivedName || "Your Studio", handle: firstHandle, body: "Short-form video, social content, and quick booking links." },
-        { id: existingLinks?.id || uid("b"), type: "bio-links", heading: existingLinks?.heading || "Links", body: savedLinks.length ? linksBody : (existingLinks?.body || linksBody) }
-      ];
-      if (postsBody) {
-        nextBlocks.push({ id: uid("b"), type: "bio-posts", heading: "Recent posts", body: postsBody });
-      }
-      if (preservedCustomBlocks.length) {
-        nextBlocks.push(...preservedCustomBlocks);
-      }
-      nextBlocks.push(existingForm || { id: uid("b"), type: "form", heading: "Stay in touch", body: "Drop your email or WhatsApp for collaborations or updates.", cta: "Send message", formAction: "" });
+      // Only the first list of links and the first list of posts are filled again. Every other block stays where it is.
+      const has = type => (pg.blocks || []).find(b => b.type === type), existingLinks = has("bio-links"), existingPosts = has("bio-posts");
+      const preservedCustomBlocks = (pg.blocks || []).filter(b => b !== existingPosts || postsBody);
+      const nextBlocks = preservedCustomBlocks.map(b => b === existingLinks ? { ...b, heading: b.heading || "Links", body: savedLinks.length ? linksBody : (b.body || linksBody) }
+        : b === existingPosts ? { ...b, body: postsBody } : b);
+      const after = type => nextBlocks.findIndex(b => b.type === type) + 1;
+      if (!has("bio-profile")) nextBlocks.unshift({ id: uid("b"), type: "bio-profile", heading: derivedName || "Your Studio", handle: firstHandle, body: "Short-form video, social content, and quick booking links." });
+      if (!existingLinks) nextBlocks.splice(after("bio-profile"), 0, { id: uid("b"), type: "bio-links", heading: "Links", body: linksBody });
+      if (postsBody && !existingPosts) nextBlocks.splice(after("bio-links"), 0, { id: uid("b"), type: "bio-posts", heading: "Recent posts", body: postsBody });
+      if (!has("form")) nextBlocks.push({ id: uid("b"), type: "form", heading: "Stay in touch", body: "Drop your email or WhatsApp for collaborations or updates.", cta: "Send message", formAction: "" });
       if (nextBlocks.length > MAX_BLOCKS) return toast(`This bio page can hold ${MAX_BLOCKS} blocks. Remove a block before updating the page.`);
 
       pg.mode = "visual";
@@ -2165,16 +2158,19 @@
   }
 
   /* ---- Leads from the server go into Contacts, each one once ---- */
-  let leadsAt = 0, leadsBusy = false, leadsSay = "";
+  let leadsAt = 0, leadsBusy = false, leadsSay = "", leadsClear = false; // leadsClear: the last look left nothing on the server
   function leadContact(proj, lead) {
     const get = type => lead.fields.find(f => f.type === type)?.value || "", either = get("contact"), mail = get("email") || (either.includes("@") ? either : ""), phone = get("phone") || (either && !either.includes("@") ? either : "");
     const page = exactItem(proj.pages, lead.page), rest = lead.fields.filter(f => !["name", "email", "phone", "contact"].includes(f.type));
     const result = rest.find(f => f.type === "result")?.value; // of a quiz
     const words = rest.map(f => f.type === "consent" ? "Agreed: " + f.label : f.label + ": " + f.value);
+    // Someone who is in Contacts already keeps the first campaign, so the tag of this one goes along too.
+    const ads = window.OmniCampaigns, ad = lead.campaign && ads?.byTag?.(lead.campaign), tag = ad && ads.resultsOf?.(ad)?.tag;
     return { name: get("name") || mail || phone || "Website lead", email: mail, phone, channel: "Website / Funnel", source: proj.name + (page ? " › " + page.title : ""),
-      note: ["Sent the form" + (page ? " on " + page.title : "") + ", " + shortDate(lead.at), ...words].join("\n"), utmSource: lead.source, utmCampaign: lead.campaign, funnelId: proj.id, funnelName: proj.name, tags: result ? ["website", result] : ["website"], stage: "lead" };
+      note: ["Sent the form" + (page ? " on " + page.title : "") + ", " + shortDate(lead.at), ...words].join("\n"), utmSource: lead.source, utmCampaign: lead.campaign, funnelId: proj.id, funnelName: proj.name, tags: ["website", result, tag].filter(Boolean), stage: "lead" };
   }
-  async function pullLeads(force) {
+  async function pullLeads(force, only) {
+    leadsClear = false;
     const at = server(), crm = window.OmniContacts;
     if (!at || !crm?.upsert || leadsBusy || unsaved() || !force && Date.now() - leadsAt < 60000) return 0;
     leadsBusy = true; leadsAt = Date.now();
@@ -2182,8 +2178,9 @@
     const from = new Set();
     try {
       load();
-      for (const { id } of projects.filter(p => p.host?.url === at.url)) {
-        for (let more = true, round = 0; more && round < 20; round++) {
+      for (const { id } of projects.filter(p => p.host?.url === at.url && (!only || p.id === only))) {
+        let more = true;
+        for (let round = 0; more && round < 20; round++) {
           const proj = exactItem(projects, id);
           if (!proj?.host) break;
           const d = await hostCall(id, "/leads?after=" + proj.host.lead);
@@ -2195,10 +2192,11 @@
           if (last !== proj.host.lead && !hostSave(id, p => { p.host.lead = last; })) problem = "stop";
           more = d.more === true && !problem;
         }
+        if (more && only) problem = "More leads wait on your server. Try again.";
         if (problem) break;
       }
     } catch (e) { problem = e.status === 404 ? "" : hostWords(e); }
-    leadsBusy = false;
+    leadsBusy = false; leadsClear = !problem;
     if (force) leadsSay = problem && problem !== "stop" ? problem : total ? "" : "No new leads. Checked just now.";
     if (total) {
       window.OmniFunnelFlow?.syncReminders?.();
@@ -2208,7 +2206,9 @@
     return total;
   }
   // Other browser tabs wait, so two open tabs do not add the same person twice.
-  const syncLeads = force => navigator.locks?.request ? navigator.locks.request("omni-funnel-leads", { ifAvailable: true }, lock => lock ? pullLeads(force) : 0) : pullLeads(force);
+  const syncLeads = (force, only) => navigator.locks?.request ? navigator.locks.request("omni-funnel-leads", { ifAvailable: true }, lock => lock ? pullLeads(force, only) : 0) : pullLeads(force, only);
+  // True only when every lead of this project is in Contacts.
+  async function leadsSaved(id) { leadsClear = false; await syncLeads(true, id); return leadsClear; }
 
   const askLogin = () => { toast("Sign in to your OmniSocial server, then come back here."); if (typeof openSettings === "function") openSettings(true); };
 
@@ -2559,12 +2559,14 @@
     const copy = { ...source, id: freshId("pg"), title: (source.title || "Untitled").slice(0, 153) + " (copy)", slug, leads: 0, blocks: copyBlocks(source.blocks) };
     if (source.ab) copy.ab = { ...source.ab, notes: { ...source.ab.notes }, variantB: Array.isArray(source.ab.variantB) ? copyBlocks(source.ab.variantB) : null, leads: { A: 0, B: 0 } };
     const pos = proj.pages.indexOf(source) + 1;
-    if (!change(() => { proj.pages.splice(pos, 0, copy); activePageId = copy.id; }, `Could not duplicate this ${kind}. Browser storage is unavailable or full.`)) return "";
+    // The step keeps leading where it led, so visitors do not land on the copy.
+    const leads = proj.kind === "funnel" && !source.next && !isLegal(source), next = leads && nextStep(proj, source);
+    if (!change(() => { if (leads) source.next = next ? "step:" + next.page.id : "none"; proj.pages.splice(pos, 0, copy); activePageId = copy.id; }, `Could not duplicate this ${kind}. Browser storage is unavailable or full.`)) return "";
     abCompare = false; openBlock = "";
     rememberSelection();
     render();
     const hasForms = [copy.blocks, copy.ab?.variantB || []].some(blocks => blocks.some(b => b.type === "form" && b.formAction));
-    toast((kind === "step" ? "Step" : "Page") + " duplicated." + (copy.mode === "code" ? " Review your own links and forms before publishing." : hasForms ? " Its form sends to the same place." : ""));
+    toast((kind === "step" ? "Step duplicated. No step leads to it yet." : "Page duplicated.") + (copy.mode === "code" ? " Review your own links and forms before publishing." : hasForms ? " Its form sends to the same place." : ""));
     return copy.id;
   }
 
@@ -2658,6 +2660,26 @@
     render();
     const put = () => { const p = exactItem(projects, id); if (!p) return false; if (on) delete p.archived; else p.archived = true; };
     toastUndo(on ? `“${proj.name}” archived.${proj.host?.online ? " Its pages stay online." : ""}` : `“${proj.name}” is back.`, put);
+  }
+
+  // Deleting a project that is online would leave its pages up without a way back to them. Gives "archive", "delete" or "".
+  function askOnline(proj) {
+    return new Promise(resolve => {
+      const box = document.createElement("dialog"), opener = document.activeElement;
+      let pick = "";
+      box.className = "ask";
+      box.setAttribute("aria-labelledby", "site-gone-msg");
+      box.innerHTML = `<div class="ask-pad"><p class="ask-msg" id="site-gone-msg">Delete “${escH(proj.name || "this project")}”?<span class="ask-more">Its pages are online. Archive keeps them.</span></p>
+        <div class="ask-actions"><button type="button" class="ghost" data-gone="">Cancel</button><button type="button" class="ghost danger-text" data-gone="delete">Take offline and delete</button><button type="button" class="btn" data-gone="archive">Archive</button></div></div>`;
+      document.body.append(box);
+      box.addEventListener("click", e => {
+        const b = e.target.closest("[data-gone]");
+        if (b) { pick = b.dataset.gone; box.close(); }
+      });
+      box.addEventListener("close", () => { box.remove(); opener?.focus?.({ preventScroll: true }); resolve(pick); });
+      box.showModal();
+      box.querySelector("[data-gone]").focus();
+    });
   }
 
   // Draws what surrounds the editor again. A field someone is typing in stays as it is.
@@ -3604,12 +3626,21 @@
     $("site-delete-proj").addEventListener("click", async () => {
       const proj = currentProject();
       if (!proj) return;
-      const id = proj.id, openedOn = siteSnapshot;
-      const ok = typeof askConfirm === "function"
-        ? await askConfirm(`Delete "${proj.name || "this project"}" and its saved versions?${proj.host?.online ? " Its pages stay online." : ""}`, { safeDefault: true, okLabel: "Delete project" })
+      const id = proj.id, openedOn = siteSnapshot, host = proj.host, online = host?.online;
+      if (host && unsaved()) return toast("Copy your unsaved edits first.");
+      const ok = online ? await askOnline(proj) : typeof askConfirm === "function"
+        ? await askConfirm(`Delete "${proj.name || "this project"}" and its saved versions?`, { safeDefault: true, okLabel: "Delete project" })
         : true;
       if (!ok || currentProject()?.id !== id) return;
       if (openedOn !== siteSnapshot) return toast("This project changed while you were deciding. Check it before deleting.");
+      if (ok === "archive") return setArchived(id, true);
+      if (host) {
+        // First every lead goes into Contacts, then the pages go, and only then the project.
+        const here = server()?.url === host.url, saved = here && await leadsSaved(id), off = saved && await setOnline(id, true);
+        if (!off && online) { render(); return toast("Not deleted. " + (!here ? `Sign in to ${hostLabel(host.url)} first.` : saved ? hostError.get(id) || "The pages are still online." : "Its new leads could not be saved in Contacts.")); }
+        if (!off && !(await askConfirm("Delete it anyway?\n\nNew leads on your server could not be read.", { safeDefault: true, okLabel: "Delete project" }))) return render();
+        if (currentProject()?.id !== id) return toast("Not deleted. You opened another project.");
+      }
       const at = projects.findIndex(p => p.id === id), kept = JSON.parse(JSON.stringify(projects[at])), page = activePageId;
       if (!change(() => {
         projects.splice(at, 1);
@@ -3620,7 +3651,7 @@
       if (active().length) rememberSelection(); else { selectionPinned = false; try { sessionStorage.removeItem(SELECTION_KEY); } catch {} }
       atHome = projects.length > 0;
       render();
-      toastUndo(`“${kept.name}” deleted.`, () => {
+      toastUndo(online ? `“${kept.name}” is offline and deleted.` : `“${kept.name}” deleted.`, () => {
         if (exactItem(projects, kept.id) || projects.length >= MAX_PROJECTS) return false;
         projects.splice(Math.min(at, projects.length), 0, kept);
         activeProjId = kept.id; activePageId = page;
@@ -4100,13 +4131,12 @@
         if (!Array.isArray(snapPages) || !snapPages.length) {
           return toast("This version has no pages to bring back.");
         }
-        const id = proj.id, was = JSON.parse(JSON.stringify({ name: proj.name, domain: proj.domain, accent: proj.accent, look: proj.look || {}, pages: proj.pages }));
+        const id = proj.id, was = JSON.parse(JSON.stringify({ name: proj.name, accent: proj.accent, look: proj.look || {}, pages: proj.pages }));
         const put = from => {
           const p = exactItem(projects, id);
           if (!p) return false;
           p.pages = JSON.parse(JSON.stringify(from.pages));
           if (from.name?.trim()) p.name = from.name;
-          if (typeof from.domain === "string") p.domain = from.domain;
           if (from.accent) p.accent = from.accent;
           if (from.look) p.look = JSON.parse(JSON.stringify(from.look));
           if (!p.pages.some(page => page.id === activePageId)) activePageId = p.pages[0].id;

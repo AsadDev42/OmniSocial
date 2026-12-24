@@ -80,7 +80,7 @@
     Object.assign(seen, { key, state: seen.data ? seen.state : "loading" });
     const id = wsPart(ws).workspace_id;
     seen.busy = hooks().beFetch("/api/automations" + (id ? "?workspace_id=" + encodeURIComponent(id) : ""), { quietRead: true })
-      .then(d => ({ state: "ok", data: { can: d.can_enable === true, connections: Array.isArray(d.connections) ? d.connections : [], rules: Array.isArray(d.automations) ? d.automations : [] } }),
+      .then(d => ({ state: "ok", data: { can: d.can_enable === true, connections: Array.isArray(d.connections) ? d.connections : [], rules: Array.isArray(d.automations) ? d.automations : [], posts: Array.isArray(d.post_rules) ? d.post_rules : [] } }),
         () => ({ state: "error", data: null }))
       .then(next => { if (seen.key === key) Object.assign(seen, next, { at: Date.now(), busy: null }); return seen; });
     return seen.busy;
@@ -101,6 +101,8 @@
     (post.server_id && Number(a.post_id) === Number(post.server_id)) ||
     (targets.get(post.id) && String(a.target_post_id || "") === targets.get(post.id) && a.platform === post.platform) ||
     (a.platform === post.platform && sameLink(a.target_post_link, post.live_url))) || null;
+  /* Why the rule of a post does not run, in the server's words. Only for a post that is approved or live. */
+  const whyPaused = post => { const x = ["ready", "posted"].includes(post.status) && post.server_id && seen.data ? seen.data.posts.find(r => Number(r.post_id) === Number(post.server_id)) : null; return x && x.state === "paused" && x.reason || ""; };
   const canSend = platform => seen.data ? seen.data.connections.filter(c => c && c.can_dm === true && c.platform === platform) : [];
   const pickConnection = post => { const all = canSend(post.platform); return all.find(c => sameAccount(c.label, post.account)) || (all.length === 1 ? all[0] : null); };
   const labelOf = a => { const c = a && seen.data && seen.data.connections.find(x => String(x.id) === String(a.connection_id)); return c ? c.label : ""; };
@@ -305,6 +307,7 @@
       const able = platforms.filter(n => canSend(n).length);
       if (!able.length)
         return showState("No connected " + names(platforms) + " account can send messages yet. The Comments page shows who to message.", "Connect an account", () => leave(() => openSection("connect")));
+      if (p && !isPosted(p) && whyPaused(p)) return showState("Not running. " + whyPaused(p));
       if (!p || !isPosted(p))
         return showState(names([...new Set(able.flatMap(n => canSend(n).map(c => c.label)))].slice(0, 3)) + " can send messages. It is not running yet. It starts only on posts that OmniSocial publishes.");
       const target = await findTarget(p);
@@ -353,11 +356,12 @@
     const r = P.cleanDm(post.dm), ref = Number(post.id);
     let html = "";
     if (r) {
-      if (isPosted(post) && r.on && session(post.workspace_id)) refreshBadges(post.workspace_id);
+      if (["ready", "posted"].includes(post.status) && r.on && session(post.workspace_id)) refreshBadges(post.workspace_id);
       const live = isPosted(post) && r.on && isOn(serverRule(post));
       const text = "Comment to DM: " + (r.on ? shortWords(r) : "off"), waiting = r.on && window.OmniCommentDmInbox?.waiting(post.id);
       html = `<button type="button" class="cdm-badge${r.on ? "" : " is-off"}" data-post-part="${ACTION}" data-post-ref="${ref}" aria-label="${esc(text)}. Edit">${esc(text)}</button>`
         + (waiting ? `<button type="button" class="cdm-badge is-add cdm-waiting" data-dm-act="waiting" data-dm-id="${ref}">${waiting} waiting for a DM</button>` : "")
+        + (!live && r.on && whyPaused(post) ? `<span class="hintline">Not running. ${esc(whyPaused(post))}</span>` : "")
         + (live ? `<span class="cdm-on">On for ${esc(labelOf(serverRule(post)) || post.account)}</span>` : "");
     } else if (isPosted(post)) html = `<button type="button" class="cdm-badge is-add" data-post-part="${ACTION}" data-post-ref="${ref}">Add Comment to DM</button>`;
     return html || link ? `<div class="cdm-badges">${html}${link}</div>` : "";
@@ -366,7 +370,7 @@
   function refreshBadges(ws) {
     if (badgeWait || (seen.key === session(ws) && Date.now() - seen.at < 60000)) return;
     badgeWait = true;
-    askServer(ws).then(() => { badgeWait = false; if (seen.data && seen.data.rules.length && $("s-queue")?.classList.contains("active")) preserveFocus(renderPosts); });
+    askServer(ws).then(() => { badgeWait = false; if (seen.data && (seen.data.rules.length || seen.data.posts.length) && $("s-queue")?.classList.contains("active")) preserveFocus(renderPosts); });
   }
 
   /* Saves the rule (or null) on the post. The server goes first, so the two never disagree quietly. */

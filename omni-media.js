@@ -369,8 +369,10 @@
     const key = cur.map(f => f.id + ":" + (f.alt || "")).join();
     if (key !== pvKey) { pvKey = key; mounts.clear(); [...pvUrls].forEach(([id, url]) => { if (!cur.some(f => f.id === id)) { pvUrls.delete(id); url.then(u => u && URL.revokeObjectURL(u)); } }); }
     if (!cur.length) return;
+    const seen = new Map(); // two accounts of one platform have a card each, so each needs its own pictures
     document.querySelectorAll("#pv-body [data-om-preview]").forEach(slot => {
-      const { omPreview, omMode, omRatio } = slot.dataset, name = [omPreview, omMode, omRatio].join("|");
+      const { omPreview, omMode, omRatio } = slot.dataset, kind = [omPreview, omMode, omRatio].join("|"), nth = seen.get(kind) || 0, name = kind + "|" + nth;
+      seen.set(kind, nth + 1);
       if (!mounts.has(name)) mounts.set(name, omMode === "grid" && cur.length > 1 ? buildGrid(cur) : buildStrip(omMode === "one" ? cur.slice(0, 1) : cur, +omRatio));
       const m = mounts.get(name); slot.replaceWith(m.el); m.back();
     });
@@ -881,7 +883,7 @@
   const coarse = () => matchMedia("(pointer:coarse)").matches;
 
   /* ---------- writing into the text, at the cursor ---------- */
-  let tab = "", ownOn = false;
+  let tab = ""; // "" = the text for all, or the key of one account
   const field = () => tab ? own : text;
   /* gap = keep a space around it, for names and hashtags */
   function put(str, gap) {
@@ -1004,7 +1006,7 @@
       <div><label class="flabel" for="cx-lang">Language</label><select id="cx-lang"><option value="en">English</option><option value="ur"${spec.lang === "ur" ? " selected" : ""}>Roman Urdu</option></select></div></div>
       <label class="cx-check"><input type="checkbox" id="cx-short"${spec.short ? " checked" : ""}> Keep it short</label><button type="submit" class="ghost">Write a draft</button></form>
       <div class="cx-wrote" data-out role="status"></div><p class="v-meta">${model ? "Written by " + esc(model) + " on this computer." : 'Written from patterns, no AI model is connected. <button type="button" class="plain" data-cx="ai-settings">Connect one</button>'}</p>`;
-    const out = body.querySelector("[data-out]"), read = () => ({ topic: $("cx-topic").value.trim(), tone: $("cx-tone").value, lang: $("cx-lang").value, short: $("cx-short").checked, n: spec.n, platform: tab || strictest() });
+    const out = body.querySelector("[data-out]"), read = () => ({ topic: $("cx-topic").value.trim(), tone: $("cx-tone").value, lang: $("cx-lang").value, short: $("cx-short").checked, n: spec.n, platform: (target(tab) || {}).platform || strictest() });
     const draw = (t, note) => { wrote = t; out.innerHTML = `<p class="cx-wrote-t" dir="auto">${esc(t)}</p>${note ? `<p class="v-meta">${esc(note)}</p>` : ""}<div class="cx-pop-acts"><button type="button" class="ghost" data-use>Use it</button><button type="button" class="ghost v-quiet" data-again>Another one</button></div>`; };
     const run = async again => { const s = read(); if (!A) return toast("Help is still loading. Try again in a moment"); if (!s.topic) { $("cx-topic").setAttribute("aria-invalid", "true"); $("cx-topic").focus(); return toast("Say what the post is about first"); }
       spec = { ...s, n: again ? spec.n + 1 : 0 }; const mine = spec; let r = null;
@@ -1021,7 +1023,7 @@
     [...body.querySelectorAll("button")].find(b => b.checkVisibility()).setAttribute("data-first", "");
   }
   function popCount(body) {
-    const draw = () => { body.innerHTML = `<ul class="cx-counts">${textCheck().map(x => `<li class="${x.over ? "over" : ""}">${platIcon(x.p)}<span>${esc(x.p)}${x.own ? ", own text" : ""}</span><b>${x.n.toLocaleString("en")} / ${x.lim.toLocaleString("en")}</b></li>`).join("")}</ul>`; };
+    const draw = () => { body.innerHTML = `<ul class="cx-counts">${textCheck().map(x => `<li class="${x.over ? "over" : ""}">${platIcon(x.p)}<span>${esc(x.name)}${x.own ? ", own text" : ""}</span><b>${x.n.toLocaleString("en")} / ${x.lim.toLocaleString("en")}</b></li>`).join("")}</ul>`; };
     body.__draw = draw; draw();
   }
   const POPS = { write: ["Help me write", popWrite], emoji: ["Emoji", popEmoji], tags: ["Hashtags", popTags], mention: ["Mention someone", popMention], saved: ["Saved text", popSaved], link: ["Add a link", popLink], place: ["Add a place", popPlace], more: ["More", popMore], count: ["Characters", popCount] };
@@ -1036,8 +1038,8 @@
   sheet.addEventListener("click", e => {
     const b = e.target.closest("[data-cx]"); if (!b) return; const k = b.dataset.cx;
     if (k === "close") closePop(true);
-    else if (k === "own") { ownOn = true; closePop(); show(b.dataset.p); own.focus(); }
-    else if (k === "same") { const p = b.dataset.p, was = ownText(p); setOwnText(p, ""); own.value = text.value; changed(); toast(p + " uses the text for all", () => { setOwnText(p, was); ownOn = true; show(p); changed(); }); }
+    else if (k === "own") { closePop(); show(b.dataset.p); own.focus(); }
+    else if (k === "same") { const t = target(b.dataset.p); if (!t) return; const was = ownFor(t); setOwnFor(t, ""); own.value = text.value; changed(); toast(targetName(t) + " uses the text for all", () => { setOwnFor(t, was); show(targetKey(t)); changed(); }); }
     else if (k === "save-caption") { const t = field().value.trim(); if (!t) return toast("Write the text first"); closePop(); newLibItem("caption", { content: t }); }
     else if (k === "library-page") { closePop(); openSection("library"); }
     else if (k === "ai-settings") { closePop(); openSection("settings/ai"); }
@@ -1050,41 +1052,34 @@
   });
   sheet.addEventListener("click", e => { if (pop && pop.contains(e.target) && e.target.closest('[data-om="pick"],[data-om="link"]')) setTimeout(() => closePop(), 0); });
 
-  /* ---------- own text for a platform ---------- */
+  /* ---------- own text for an account: one tab for all, one for each account ---------- */
+  const target = key => key && pickedAccounts().find(t => targetKey(t) === key);
   const changed = () => { updateCount(); renderPreview(); keep(); };
   const strictest = () => textCheck().reduce((a, b) => b.lim < a.lim ? b : a).p;
-  function show(p) { tab = p && selectedPlatforms().includes(p) ? p : ""; if (tab) ownOn = true; own.value = tab ? ownText(tab) || text.value : ""; updateCount(); }
+  function show(key) { const t = target(key); tab = t ? key : ""; own.value = t ? composerText(t) : ""; updateCount(); renderPreview(); }
   function paintTabs() {
-    const list = selectedPlatforms(), box = $("cx-tabs"), sw = $("cx-own");
-    if (list.some(p => ownText(p))) ownOn = true;
-    if (tab && !list.includes(tab) || !ownOn) tab = "";
-    sw.checked = ownOn; sw.closest("label").hidden = list.length < 2 && !ownOn;
+    const list = pickedAccounts(), box = $("cx-tabs"), on = list.length > 1 || list.some(ownFor);
+    if (!on || !target(tab)) tab = "";
     const had = box.contains(document.activeElement);
-    box.hidden = !ownOn;
-    if (setHTML(box, ownOn ? ["", ...list].map(p => `<button type="button" role="tab" data-tab="${esc(p)}" aria-selected="${p === tab}" aria-controls="${p ? "cx-own-text" : "p-text"}" tabindex="${p === tab ? 0 : -1}">${p ? platIcon(p) : ""}<span>${p ? esc(p) : "All"}</span>${p && ownText(p) ? '<i class="cx-dot" aria-hidden="true"></i><span class="sr-only">, own text</span>' : ""}</button>`).join("") : "") && had) box.querySelector('[aria-selected="true"]')?.focus();
+    box.parentElement.hidden = !on;
+    if (setHTML(box, on ? [null, ...list].map(t => { const key = t ? targetKey(t) : "", name = !t ? "All accounts" : knownAccount(t.platform, t.account) ? t.account : t.platform; return `<button type="button" role="tab" data-tab="${esc(key)}" aria-selected="${key === tab}" aria-controls="${t ? "cx-own-text" : "p-text"}" tabindex="${key === tab ? 0 : -1}"${t ? ` title="${esc(t.platform + ", " + t.account)}"` : ""}>${t ? platIcon(t.platform) : ""}<span>${esc(name)}</span>${t && name !== t.platform ? `<span class="sr-only">, ${esc(t.platform)}</span>` : ""}${t && ownFor(t) ? '<i class="cx-dot" aria-hidden="true"></i><span class="sr-only">, own text</span>' : ""}</button>`; }).join("") : "") && had) box.querySelector('[aria-selected="true"]')?.focus();
     text.hidden = !!tab; own.hidden = !tab;
-    if (tab) { own.setAttribute("aria-label", "Text for " + tab + " only"); if (document.activeElement !== own) own.value = ownText(tab) || text.value; }
+    if (tab) { const t = target(tab); own.setAttribute("aria-label", "Text for " + targetName(t) + " only"); if (document.activeElement !== own) own.value = composerText(t); }
   }
   $("cx-tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { show(b.dataset.tab); $("cx-tabs").querySelector('[aria-selected="true"]').focus(); } });
   $("cx-tabs").addEventListener("keydown", e => {
     const all = [...$("cx-tabs").querySelectorAll("[data-tab]")], i = all.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key]; if (i < 0 || to === undefined) return;
     e.preventDefault(); show(all[(to + all.length) % all.length].dataset.tab); $("cx-tabs").querySelector('[aria-selected="true"]').focus(); });
-  $("cx-own").addEventListener("change", e => {
-    const list = selectedPlatforms();
-    if (e.target.checked) { ownOn = true; show(list[0]); own.focus(); return; }
-    const was = list.map(p => [p, ownText(p)]).filter(x => x[1]); was.forEach(([p]) => setOwnText(p, "")); ownOn = false; tab = ""; changed();
-    if (was.length) toast("Every platform uses the same text now", () => { was.forEach(([p, t]) => setOwnText(p, t)); ownOn = true; changed(); });
-  });
-  own.addEventListener("input", () => { if (!tab) return; setOwnText(tab, own.value === text.value ? "" : own.value); changed(); });
+  own.addEventListener("input", () => { const t = target(tab); if (!t) return; setOwnFor(t, own.value === text.value ? "" : own.value); changed(); });
   [text, own].forEach(f => f.addEventListener("input", grow));
   function grow() { const f = field(); f.style.setProperty("height", "auto"); f.style.setProperty("height", Math.min(520, Math.max(120, f.scrollHeight + 2)) + "px"); }
 
   /* Notes beside the text: too long, too many hashtags, whose text this is. */
   function paintNotes() {
     const list = textCheck(), rows = [];
-    list.filter(x => x.over).slice(0, 3).forEach(x => rows.push([`${x.p}: ${plural(x.over, "character", "characters")} too long.`, x.p !== tab && (x.own || list.length > 1) ? ["own", x.p, x.own ? "Open its text" : "Write own text"] : null, "bad"]));
-    list.forEach(x => { const max = TAG_LIMITS[x.p], n = max ? tagsIn(composerText(x.p)).length : 0; if (n > max) rows.push([x.p === "Threads" ? `Threads turns only 1 hashtag into a link, this text has ${n}.` : x.p === "YouTube" ? `YouTube ignores all hashtags above ${max}, this text has ${n}.` : `${x.p} allows ${max} hashtags, this text has ${n}.`]); });
-    if (tab) rows.push(ownText(tab) ? [`Only ${tab} gets this text.`, ["same", tab, "Use the text for all"]] : [`The same as the text for all. A change here is only for ${tab}.`]);
+    list.filter(x => x.over).slice(0, 3).forEach(x => rows.push([`${x.name}: ${plural(x.over, "character", "characters")} too long.`, x.key !== tab && (x.own || pickedAccounts().length > 1) ? ["own", x.key, x.own ? "Open its text" : "Write own text"] : null, "bad"]));
+    list.forEach(x => { const max = TAG_LIMITS[x.p], n = max ? tagsIn(composerText(x.t)).length : 0; if (n > max) rows.push([x.p === "Threads" ? `Threads turns only 1 hashtag into a link, this text has ${n}.` : x.p === "YouTube" ? `YouTube ignores all hashtags above ${max}, this text has ${n}.` : `${x.name} allows ${max} hashtags, this text has ${n}.`]); });
+    if (tab) { const t = target(tab), who = targetName(t); rows.push(ownFor(t) ? [`Only ${who} gets this text.`, ["same", tab, "Use the text for all"]] : [`A change here is only for ${who}.`]); }
     setHTML($("cx-warn"), rows.map(([t, b, c]) => `<p class="cx-note ${c || ""}"><span>${esc(t)}</span>${b ? ` <button type="button" class="plain" data-cx="${b[0]}" data-p="${esc(b[1])}">${esc(b[2])}</button>` : ""}</p>`).join(""));
   }
 
@@ -1216,24 +1211,24 @@
       : /^WordPress|^Dev\.to|^Hashnode|^Medium|^Listmonk|^Lemmy|^Reddit|^Dribbble|^Tumblr/.test(p) ? "article" : "feed";
   }
   const media = (p, mode, ratio, cls) => M.count() ? `<div data-om-preview="${esc(p)}" data-om-mode="${mode}" data-om-ratio="${ratio}"></div>` : `<button type="button" class="px-empty ${cls}" data-px="pick">${I.photo}<span>${p === "YouTube" ? "Add a video" : "Add a photo or video"}</span></button>`;
-  function body(p, foldable) {
-    const t = composerText(p), lim = LIMITS[p] || 2200, fold = foldable && FOLD[p], n = charCount(t);
+  function body(who, foldable) {
+    const p = who.platform, key = targetKey(who), t = composerText(who), lim = LIMITS[p] || 2200, fold = foldable && FOLD[p], n = charCount(t);
     if (!hasVisible(t)) return '<span class="px-ghost">Your text shows here</span>';
     if (n > lim) { const ok = sliceChars(t, lim); return pvTags(ok) + `<span class="pv-cut" title="Over the limit">${esc(sliceChars(t.slice(ok.length), 280))}</span>`; }
-    if (fold && n > fold && !unfolded.has(p)) return pvTags(sliceChars(t, fold).replace(/\s+$/, "")) + `<button type="button" class="px-more" data-px="more" data-p="${esc(p)}">... more</button>`;
+    if (fold && n > fold && !unfolded.has(key)) return pvTags(sliceChars(t, fold).replace(/\s+$/, "")) + `<button type="button" class="px-more" data-px="more" data-p="${esc(key)}">... more</button>`;
     return pvTags(t);
   }
   const acts = (...i) => `<div class="px-acts" aria-hidden="true">${i.map(x => /^</.test(x) ? x : `<span>${x}</span>`).join("")}</div>`;
   function card(t) {
     const p = t.platform, o = cleaned(p), kind = shape(p), who = knownAccount(p, t.account) ? t.account.replace(/^@/, "") : "Your account", when = whenLine() || "Now", story = typeNow(p) === "story";
-    const head = sub => `<div class="px-head">${avaChip(who)}<span><b>${esc(who)}</b><span>${esc(sub || when)}</span></span></div>`, comment = $("p-comment").value.trim(), txt = fold => `<div class="px-text" dir="auto">${body(p, fold)}</div>`;
+    const head = sub => `<div class="px-head">${avaChip(who)}<span><b>${esc(who)}</b><span>${esc(sub || when)}</span></span></div>`, comment = $("p-comment").value.trim(), txt = fold => `<div class="px-text" dir="auto">${body(t, fold)}</div>`;
     const title = ph => `<p class="px-title" dir="auto">${o.title ? esc(o.title) : `<span class="px-ghost">${ph}</span>`}</p>`, file = m => M.count() ? media(p, m, "", "") : "";
     const poll = o.poll ? `<div class="px-poll"><b>${esc(o.poll.q || "Your question")}</b>${o.poll.a.map((a, i) => `<span>${esc(a || "Answer " + (i + 1))}</span>`).join("")}</div>` : "";
     const doc = o.doc ? `<div class="px-doc">${I.doc}<b>${esc(o.docTitle || o.doc.name)}</b></div>` : "";
     const thread = (o.thread || []).filter(x => x.trim()).map(x => `<div class="px-reply">${avaChip(who)}<div><b>${esc(who)}</b><div class="px-text" dir="auto">${pvTags(x)}</div></div></div>`).join("");
     let html = "";
     if (kind === "tall") html = `<div class="px-tall">${media(p, "one", ".5625", "r916")}<div class="px-over"><b>${esc(who)}</b>${story ? "" : p === "YouTube" ? title("The title goes here") : txt(true)}</div></div>${story ? '<p class="v-meta px-pad">A Story shows no caption. Put the words in the picture.</p>' : ""}`;
-    else if (kind === "insta") html = head([o.place, o.with ? "with " + o.with.map(x => "@" + x).join(", ") : ""].filter(Boolean).join(", ")) + media(p, "strip", ".8", "r45") + acts(I.heart, I.talk, I.send) + `<div class="px-text px-pad" dir="auto"><b>${esc(who)}</b> ${body(p, true)}</div>`;
+    else if (kind === "insta") html = head([o.place, o.with ? "with " + o.with.map(x => "@" + x).join(", ") : ""].filter(Boolean).join(", ")) + media(p, "strip", ".8", "r45") + acts(I.heart, I.talk, I.send) + `<div class="px-text px-pad" dir="auto"><b>${esc(who)}</b> ${body(t, true)}</div>`;
     else if (kind === "video") html = media(p, "one", "1.7778", "r169") + `<div class="px-pad px-top">${title("The title goes here")}</div>` + head(o.who === "private" ? "Private" : o.who === "unlisted" ? "Unlisted" : "") + `<div class="px-pad">${txt(false)}</div>`;
     else if (kind === "micro") html = `<div class="px-micro">${avaChip(who)}<div><p class="px-line"><b>${esc(who)}</b> <span>${esc(when)}</span></p>${o.warning ? `<p class="v-meta">${esc(o.warning)}</p>` : ""}${txt(false)}${file(p === "Threads" ? "strip" : "grid")}${acts(I.talk, I.again, I.heart, I.send)}${thread}</div></div>`;
     else if (kind === "pin") html = `<div class="px-pin">${media(p, "strip", "", "r23")}</div><div class="px-pad">${title("The title goes here")}${txt(false)}${o.link ? `<p class="v-meta">${esc(o.link.replace(/^https?:\/\/(www\.)?/, ""))}</p>` : ""}</div>`;
@@ -1242,11 +1237,13 @@
     else html = head(o.kind === "event" ? "Event" : o.kind === "offer" ? "Offer" : "") + `<div class="px-pad">${o.title ? title("") : ""}${txt(true)}</div>` + (poll || doc || media(p, "grid", "", "r11")) + (o.button && o.kind !== "offer" ? `<div class="px-pad"><span class="px-btn">${esc(fieldOf(p, "button").of.find(x => x[0] === o.button)[1])}</span></div>` : "") + (isLinkedIn(p) ? acts("Like", "Comment", "Repost", "Send") : /^Facebook/.test(p) ? acts("Like", "Comment", "Share") : "");
     if (comment && kind !== "chat" && !story) html += `<p class="px-com px-pad" dir="auto"><b>${esc(who)}</b> ${pvTags(sliceChars(comment, firstCommentLimit(p)))}</p>`;
     const as = fieldOf(p, "as"), what = as && asNow(p) !== as.of[0][0] ? ", " + as.of.find(x => x[0] === asNow(p))[1] : "";
-    return `<figure class="px-card ${kind}"><figcaption>${platIcon(p)}<span>${esc(p + what)}</span></figcaption><div class="px-post">${html}</div></figure>`;
+    return `<figure class="px-card ${kind}"><figcaption>${platIcon(p)}<span>${esc((ownFor(t) ? targetName(t) : p) + what)}</span></figcaption><div class="px-post">${html}</div></figure>`;
   }
   function preview() {
     const plats = selectedPlatforms(), all = pickedAccounts(), one = previewPlatform, box = $("pv-body");
-    const list = one ? [all.find(t => t.platform === one) || { platform: one, account: usualAccount(one) }] : plats.length ? plats.map(p => all.find(t => t.platform === p)) : [mainTarget()];
+    /* One card for each platform, and one for each account with a text of its own. The account being written for comes alone. */
+    const seen = new Set(), only = target(tab), show1 = all.filter(t => !one || t.platform === one).filter(t => ownFor(t) || !seen.has(t.platform) && seen.add(t.platform));
+    const list = only && (!one || only.platform === one) ? [only] : show1.length ? show1 : [one ? { platform: one, account: usualAccount(one) } : mainTarget()];
     const had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.px : "";
     setHTML($("px-tabs"), plats.length > 1 || one ? [["", "All"], ...plats.map(p => [p, p])].map(([v, l]) => `<button type="button" data-pv="${esc(v)}" aria-pressed="${(one || "") === v}"${v ? ` aria-label="${esc(l)}" title="${esc(l)}"` : ""}>${v ? platIcon(v) || esc(l.slice(0, 1)) : "All"}</button>`).join("") : "");
     paintWhen(); box.innerHTML = list.map(card).join(""); if (had) box.querySelector(`[data-px="${had}"]`)?.focus({ preventScroll: true });
@@ -1333,7 +1330,7 @@
     key: "opts",
     read: () => P.cleanOpts(opts),
     write(v) { const old = files(), next = P.cleanOpts(v); opts = next ? JSON.parse(JSON.stringify(next)) : {}; const now = files(); M.release(old.filter(id => !now.includes(id)));
-      FAIL.clear(); unfolded.clear(); optBox.replaceChildren(); $("hook-panel").replaceChildren(); ownOn = false; tab = ""; whenPick = ""; kept = ["", ""]; toError(""); paintOpts(); },
+      FAIL.clear(); unfolded.clear(); optBox.replaceChildren(); $("hook-panel").replaceChildren(); tab = ""; whenPick = ""; kept = ["", ""]; toError(""); paintOpts(); },
     badge: post => { const t = P.optShort(post); return t ? `<p class="cx-badge">${esc(t)}</p>` : ""; }
   });
   M.addKeeper(files);
@@ -1342,11 +1339,11 @@
     list(open) { toTop(listBox, open); placePop(); }, // the list of accounts opened or closed
     story: () => selectedPlatforms().length > 0 && selectedPlatforms().every(p => typeNow(p) === "story"),
     tab: () => tab, bar, plan, after, preview, missing, toError,
-    showText(p) { ownOn = ownOn || !!p; show(p || ""); },
+    showText(key) { show(key || ""); },
     /* the text, the accounts or a limit changed */
     text() { if (selectedPlatforms().length) toError(""); paintTabs(); paintNotes(); paintOpts(); if (popKind === "count") pop.querySelector(".cx-pop-body").__draw(); grow(); },
     /* a saved post was opened for editing */
-    opened() { closePop(); tab = ""; ownOn = false; updateCount(); renderPreview(); }
+    opened() { closePop(); tab = ""; updateCount(); renderPreview(); }
   };
   /* app.js restored the draft before this file was ready */
   if (!editId) { const d = store.get("sm-composer-draft-v2", null); if (d) opts = P.cleanOpts(d.opts) || {}; }

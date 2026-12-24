@@ -2,6 +2,18 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 24 — GSD v114 Own text for every account, audit of all flows
+
+- **Own text for every account (`app.js`, `omni-media.js`)**: with two or more accounts chosen, Write a post shows a tab for all accounts and one per account, also for several accounts of one platform. Text typed in a tab goes only to that account. Length, preview, drafts and Undo follow the account.
+- **Posts and queue**: platform choices survive a sync, an import can be undone, Stop repeat also stops the copies, and a repeat is made for each account. The CSV holds the platform choices and the live link.
+- **Messages, WhatsApp and Contacts**: STOP counts everywhere, in imported chats, new leads and Contacts too. Adding several people keeps tag, message and Undo. A person can belong to several funnels.
+- **Ads and Sites**: Link in Bio shows only posts that are out. Deleting an online project offers Archive and saves its leads first. One person counts for one campaign, and entering the same day twice asks first.
+- **Numbers**: a platform total is no longer added to its accounts. Follow-ups count the same in the list, side bar and bell.
+- **Settings and backups**: saved website versions survive a restore, imported accounts apply at once, and clearing one part pauses sync so the data does not come back.
+- **Server (`backend/`)**: a client can approve only the version they saw and sees its pictures. Two people editing one team post get a question instead of a silent overwrite. Buttons follow the role. Keys for AI apps can be made and revoked in Settings.
+- Two new nullable columns: `share_links.shown_version` and `posts.live_url`.
+- Tests: `caption-per-account` and six `audit-*` files in `backend/test`. Own text was checked in the browser at 1200 and 390 wide. Server flows were tested with a local test server, not on a live one.
+
 ## Dec 24 — GSD v113 Followers list, bold folded side bar, phone controls
 
 - **Followers on Today (`app.js`, `page-extras.css`)**: the cards are now one list, biggest account first: name, line of the records, total, and change since the record before. The total of all accounts stands on top. Eight rows at most, then a link to Analytics.

@@ -2270,6 +2270,10 @@ function ensureConnectionColumns(db) {
   if (has('social_connections')) addMissingColumns(db, 'social_connections', [['sync_paused', 'INTEGER NOT NULL DEFAULT 0']]);
   // Which account came in through a client link, for the person who sent the link.
   if (has('client_connect_tokens')) addMissingColumns(db, 'client_connect_tokens', [['connected_as', "TEXT NOT NULL DEFAULT ''"]]);
+  // The version of the post the client saw last on a review link. NULL = not opened since this column exists.
+  if (has('share_links')) addMissingColumns(db, 'share_links', [['shown_version', 'TEXT']]);
+  // Where the post is live, typed in by a person. NULL = never said, '' = taken out again.
+  if (has('posts')) addMissingColumns(db, 'posts', [['live_url', 'TEXT']]);
 }
 
 // Counted links and news feeds. The columns are looked up on every start instead of

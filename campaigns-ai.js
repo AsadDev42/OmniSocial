@@ -866,6 +866,7 @@
       checks: plainObject(row.checks), links: plainObject(row.links),
       accounts: plainObject(row.accounts), made: plainObject(row.made),
       sheet: (Array.isArray(row.sheet) ? row.sheet : []).filter(x => typeof x === "string"),
+      oldTags: (Array.isArray(row.oldTags) ? row.oldTags : []).filter(x => x && typeof x === "string"),
       decisions: (Array.isArray(row.decisions) ? row.decisions : []).filter(d => d && d.id && asDay(d.at)),
       log: (Array.isArray(row.log) ? row.log : []).filter(r => r && r.id),
       postIds: Array.isArray(row.postIds) ? row.postIds : []
@@ -1009,7 +1010,11 @@
   const results = (c, n) => c.goal === "awareness" ? count(n * 1000) + " views" : many(n, GOALS[c.goal].one, GOALS[c.goal].more);
 
   const tagOf = v => slugify(v);
-  const holdsRef = (text, c) => new RegExp("\\bref:?\\s*" + escRe(c.utmCampaign) + "(?![a-z0-9-])", "i").test(String(text || ""));
+  // The tag of a campaign, and the ones it had before. Links and chats that are out there still carry those.
+  const tagsOf = c => [c.utmCampaign, ...(c.oldTags || [])];
+  // Another campaign that has this tag. The saved rows are enough, so a long list stays fast.
+  const tagOwner = (tag, skipId) => campaigns.find(x => x.id !== skipId && ((x.utmCampaign && slugify(x.utmCampaign) === tag) || (Array.isArray(x.oldTags) && x.oldTags.includes(tag))));
+  const holdsRef = (text, c) => new RegExp("\\bref:?\\s*(?:" + tagsOf(c).map(escRe).join("|") + ")(?![a-z0-9-])", "i").test(String(text || ""));
 
   // Everyone the app can tie to this campaign: by the tag in Contacts, by the code in a chat, by a Comment to DM post.
   function peopleOf(c) {
@@ -1017,9 +1022,10 @@
     if (crm?.load) {
       let list = [];
       try { list = crm.load() || []; } catch { list = []; }
-      const tags = new Set([c.utmCampaign, slugify(c.name)].filter(Boolean));
+      // The name counts too, unless that is the tag of another campaign. Then those people belong there.
+      const mine = tagsOf(c), named = slugify(c.name), tags = new Set([...mine, tagOwner(named, c.id) ? "" : named].filter(Boolean));
       // Someone who came through an earlier campaign keeps that one, and carries this tag too.
-      out.tagged = list.filter(p => p && ((p.utmCampaign && tags.has(tagOf(p.utmCampaign))) || (Array.isArray(p.tags) && p.tags.includes(c.utmCampaign))));
+      out.tagged = list.filter(p => p && ((p.utmCampaign && tags.has(tagOf(p.utmCampaign))) || (Array.isArray(p.tags) && mine.some(t => p.tags.includes(t)))));
       const seen = new Set(out.tagged.map(p => p.id));
       out.funnel = c.funnelId && crm.funnelContacts ? crm.funnelContacts({ id: c.funnelId, name: landing(c).label }).filter(p => !seen.has(p.id)) : [];
     }
@@ -1027,10 +1033,10 @@
     out.chats = (Array.isArray(threads) ? threads : []).filter(t => (t?.messages || []).some(m => m?.direction === "inbound" && holdsRef(m.body, c)))
       .map(t => ({ id: String(t.id), name: String(t.displayName || t.phone || "Chat"), where: "whatsapp" }));
     const senders = new Set();
-    for (const m of rows) if (m && m.kind !== "comment" && (tagOf(m.utmCampaign || m.utm_campaign) === c.utmCampaign && (m.utmCampaign || m.utm_campaign) || holdsRef(m.message, c)) && !senders.has(m.sender)) { senders.add(m.sender); out.chats.push({ id: String(m.id), name: String(m.sender || "Message"), where: "inbox" }); }
+    for (const m of rows) if (m && m.kind !== "comment" && ((m.utmCampaign || m.utm_campaign) && tagsOf(c).includes(tagOf(m.utmCampaign || m.utm_campaign)) || holdsRef(m.message, c)) && !senders.has(m.sender)) { senders.add(m.sender); out.chats.push({ id: String(m.id), name: String(m.sender || "Message"), where: "inbox" }); }
     const parts = window.OmniPostParts;
     if (parts?.matches && typeof posts !== "undefined") {
-      const mine = posts.filter(p => { const rule = p?.dm && parts.cleanDm(p.dm); return rule && (c.postIds.includes(p.id) || (c.funnelId && rule.siteId === c.funnelId) || new RegExp("[?&]utm_campaign=" + escRe(c.utmCampaign) + "(?:&|#|$)").test(rule.link || "")); });
+      const mine = posts.filter(p => { const rule = p?.dm && parts.cleanDm(p.dm); return rule && (c.postIds.includes(p.id) || (c.funnelId && rule.siteId === c.funnelId) || new RegExp("[?&]utm_campaign=(?:" + tagsOf(c).map(escRe).join("|") + ")(?:&|#|$)").test(rule.link || "")); });
       const names = new Set();
       for (const p of mine) for (const m of rows) if (m?.kind === "comment" && m.post_id === p.id && (m.dm_sent || parts.matches(p.dm, m.message))) { const key = String(m.sender || m.id).toLowerCase(); if (!names.has(key)) { names.add(key); out.comments.push({ id: String(m.id), name: String(m.sender || "Comment"), where: "comments" }); } }
     }
@@ -1208,6 +1214,7 @@
     const noPic = onlyGoogle ? null : ads.find(a => !a.src && !X.onlyPost(c, a));
     const thin = google && !noText ? ads.find(a => headlinesOf(a).length < 3 || descriptionsOf(a).length < 2) : null;
     const datesWrong = Boolean(c.startDate && c.endDate && c.endDate < c.startDate);
+    const noChat = c.goal === "messages" && c.platforms.some(x => x !== "meta") && !waLink(c);
     const approved = ["approved", "running", "paused", "finished"].includes(c.status) && Boolean(c.approvedAt);
     const paid = c.checks.payment || (c.platforms.length > 0 && c.platforms.every(x => (hasSetup(x, "account") && hasSetup(x, "payment")) || canUse(accountFor(c, x))));
     return [
@@ -1220,7 +1227,7 @@
       ...(thin ? [{ id: "google-text", step: "ad", done: false, label: "Enough texts for Google", todo: `Google needs 3 headlines and 2 descriptions in ${thin.name}.`, ad: thin.id, focus: headlinesOf(thin).length < 3 ? "cm-more" : "cm-more-text" }] : []),
       ...(onlyGoogle ? [] : [{ id: "picture", step: "ad", done: !noPic, label: "Every ad has a picture or video", todo: noPic ? `Add a picture or video to ${noPic.name}.` : "", ad: noPic?.id, focus: "camp-file" }]),
       c.goal === "messages"
-        ? { id: "landing", step: "landing", done: true, label: "People land in " + c.chatApp, ok: flowOf(c) ? `First reply: ${flowOf(c).name}` : "No first reply chosen.", focus: "cm-chat" }
+        ? { id: "landing", step: "landing", done: !noChat, label: "People land in " + (c.platforms.length && c.platforms.every(x => x !== "meta") ? "WhatsApp" : c.chatApp), ok: flowOf(c) ? `First reply: ${flowOf(c).name}` : "No first reply chosen.", todo: noChat ? `Add your WhatsApp number. ${PLATFORMS[c.platforms.find(x => x !== "meta")].label} opens the chat with it.` : "", focus: noChat ? "cm-phone" : "cm-chat" }
         : land.type === "form" ? { id: "landing", step: "landing", done: !X.formOpen(c), label: "The form is ready to copy", ok: land.label, todo: X.formOpen(c)?.todo || "", focus: X.formOpen(c)?.focus || "cm-funnel" }
         : { id: "landing", step: "landing", done: Boolean(land.url) || c.goal === "awareness", label: "Landing page has a web address", ok: land.url || "Not needed to get seen.",
           todo: land.type === "project" ? `${land.label} has no web address yet.` : land.type === "missing" ? "The linked project was deleted. Choose another page." : "Choose the page people open.",
@@ -1249,7 +1256,6 @@
     if (c.category === "politics") add("audience", "Political ads have extra rules, and they are not allowed everywhere. Meta does not run them in the European Union.", "cm-category");
     if (c.platforms.includes("tiktok") && !c.ads.some(a => a.kind === "video")) add("ad", "TikTok is a video app. A picture alone rarely works there.", "camp-file");
     if (["leads", "sales"].includes(c.goal) && !isLive(c) && landing(c).type !== "form") for (const x of c.platforms) if (!hasSetup(x, "tracking")) add("landing", `Without ${SETUP[x].find(s => s.id === "tracking").label.replace(/^The /, "the ").replace(/ on your page$/, "")}, ${PLATFORMS[x].label} cannot see your ${GOALS[c.goal].more}. Leads in Contacts are still counted here.`, "camp-setup-" + x);
-    if (c.goal === "messages") for (const x of c.platforms) if (x !== "meta" && !waLink(c)) add("landing", `${PLATFORMS[x].label} cannot open a chat by itself. Add your WhatsApp number, then the ad opens a WhatsApp link.`, "cm-phone");
     const last = c.ads.find(a => a.src && a.w && a.w < 600);
     if (last && c.platforms.includes("meta")) add("ad", `The picture in ${last.name} is ${last.w} pixels wide. Meta asks for at least 600.`, "camp-file");
     for (const a of c.ads) if (!a.off) for (const w of wordWarnings(a, c)) add("ad", `${c.ads.length > 1 ? a.name + ": " : ""}${w}`, "cm-copy");
@@ -1379,6 +1385,8 @@
     const often = t.impressions && t.reach ? t.impressions / t.reach : null;
     if (often !== null && often >= RULE.often) return say("ad", "change", "Bring a fresh ad", `${versus} That is good, but each person has seen it ${count(Math.round(often * 10) / 10)} times. A new picture keeps it working.`, `Above ${RULE.often} times per person we suggest a new ad.`, [version(), keep]);
     const p = plan(c), runs = launched ? dayNum(lastDay(c) || today()) - dayNum(launched) + 1 : days;
+    const raised = c.decisions.filter(d => d.verdict === "raise" && /^Raised/.test(d.did)).at(-1);
+    if (raised && asDay(raised.next) > today()) return say("keep", "go", "Keep it running", `The budget went up on ${showDay(raised.at)}. Look again on ${showDay(raised.next)}.`, `After a raise we wait ${RULE.look} days.`, [keep]);
     if (x <= RULE.good && n >= g.enough && runs >= 7 && c.budget > 0) { const more = Math.round(c.budget * (1 + RULE.raise) * 100) / 100;
       return say("raise", "go", "Raise the budget slowly", `${versus} It works, so give it a little more.`, `We raise ${share(RULE.raise)} at a time after a good week, then look again after ${RULE.look} days. ${c.platforms.includes("meta") ? "Meta says a big budget change can start the learning again." : ""}`, [act(`Raise to ${cur(more)}${c.budgetType === "daily" ? " a day" : " in total"}`, "raise", c.id), keep], { more, p }); }
     return say("keep", "go", "Keep it running", `${versus} That is good. Change nothing.`, `At or under your limit we leave an ad alone.${runs < 7 ? " After a week we look at raising the budget." : ""}`, [keep]);
@@ -1457,7 +1465,7 @@
   }
 
   function freeTag(name, skipId) {
-    const base = slugify(name).slice(0, 60) || "campaign", used = new Set(all().filter(c => c.id !== skipId).map(c => c.utmCampaign));
+    const base = slugify(name).slice(0, 60) || "campaign", used = new Set(all().filter(c => c.id !== skipId).flatMap(tagsOf));
     let tag = base, n = 2;
     while (used.has(tag)) tag = base + "-" + n++;
     return tag;
@@ -1474,13 +1482,39 @@
     });
   }
 
+  /* The amounts go too: 3,000 rupees must not become 3,000 dollars. Results keep their numbers, so that is asked first.
+     Undo puts back the row as it was, with its approval. */
+  const MONEY_KEYS = ["currency", "budget", "dailyBudget", "target", "saleValue", "status", "approvedAt"];
+  async function setCurrency(id, cur) {
+    flush();
+    const c = get(id), old = campaigns.find(x => x.id === id);
+    if (!c || cur === c.currency) return false;
+    if ((c.log.length || num(c.spend) !== null) && !await askConfirm(`Count in ${cur} from now on?\n\nResults keep their numbers. The budget is cleared.`, { safeDefault: true, okLabel: "Use " + cur })) return false;
+    if (!edit(id, x => { Object.assign(x, { currency: cur, budget: null, target: null, saleValue: null }); })) return false;
+    setTimeout(() => toast(`The plan counts in ${cur} now. Type the amount in ${cur}.`, () => {
+      if (change(list => { const row = list.find(x => x.id === id); if (!row) return false; for (const k of MONEY_KEYS) if (old[k] === undefined) delete row[k]; else row[k] = old[k]; })) paintAds();
+    }), 0);
+    return true;
+  }
+
+  // One tag belongs to one campaign. People who came with the old tag still count.
+  function setTag(id, value) {
+    const c = get(id), tag = slugify(value) || freeTag(c.name, id);
+    if (tag === c.utmCampaign) return;
+    if (tagOwner(tag, id)) return toast(`“${tag}” is the tag of another campaign.`);
+    const who = peopleOf(c), used = isLive(c) || who.tagged.length > 0 || who.chats.length > 0, { utmCampaign, oldTags } = c;
+    if (!edit(id, x => { x.utmCampaign = tag; x.oldTags = [...oldTags.filter(t => t !== tag), ...(used ? [utmCampaign] : [])]; })) return;
+    if (used) toast("Tag changed. People with the old tag still count.", () => { if (edit(id, x => { Object.assign(x, { utmCampaign, oldTags }); })) paintAds(); });
+  }
+
   async function approve(id) {
     flush();
     const c = get(id);
     if (!c) return;
     if (!(c.budget > 0)) { openCampaign(id, "budget", "cm-budget"); return toast("Add a budget first, then approve it."); }
     if (!await askConfirm(`Approve ${budgetShort(c)} for "${c.name}"?${plan(c).perDay && plan(c).total ? `\n${plan(c).text}` : ""}\n\nNo money is spent from here.`, { safeDefault: true, okLabel: "Approve budget" })) return;
-    setStatus(id, "approved", { approvedAt: new Date().toISOString() }, "Budget approved.");
+    // An ad that is out there already stays running, paused or finished.
+    setStatus(id, isLive(c) ? c.status : "approved", { approvedAt: new Date().toISOString() }, "Budget approved.");
   }
 
   async function markRunning(id) {
@@ -1505,14 +1539,16 @@
     toast(`"${row.name || "Campaign"}" deleted.`, () => { if (change(list => { list.splice(Math.min(at, list.length), 0, row); })) paintAds(); });
   }
 
-  const freshRun = () => ({ status: "draft", log: [], postIds: [], checks: {}, sheet: [], links: {}, made: {}, decisions: [], spend: null, clicks: null, leads: null,
+  // In a copy no ad is newer than the rest.
+  const freshCopy = ads => structuredClone(ads).map(({ added, ...a }) => a);
+  const freshRun = () => ({ status: "draft", log: [], postIds: [], oldTags: [], checks: {}, sheet: [], links: {}, made: {}, decisions: [], spend: null, clicks: null, leads: null,
     startDate: "", endDate: "", approvedAt: "", launchedAt: "", finishedAt: "", createdAt: new Date().toISOString() });
 
   function duplicateCampaign(id) {
     flush();
     const c = get(id);
     if (!c) return;
-    const name = c.name.replace(/ \(copy\)$/, "") + " (copy)", copy = Object.assign(structuredClone(c), freshRun(), { id: uid("cmp"), name, utmCampaign: freeTag(name) });
+    const name = c.name.replace(/ \(copy\)$/, "") + " (copy)", copy = Object.assign(structuredClone(c), freshRun(), { id: uid("cmp"), name, utmCampaign: freeTag(name), ads: freshCopy(c.ads) });
     if (!change(list => { list.splice(Math.max(0, list.findIndex(x => x.id === id)) + 1, 0, copy); })) return;
     openCampaign(copy.id, "goal", "cm-name");
     toast("Copied with its ads. Choose new dates.");
@@ -1527,7 +1563,7 @@
     let n = 2;
     while (used.has(base + ", test " + n)) n++;
     const name = base + ", test " + n, best = adScores(c).find(x => x.id === "best")?.ad, live = c.ads.filter(a => !a.off);
-    const ads = structuredClone(best ? [best] : live.length ? live : c.ads).map(a => ({ ...a, off: false }));
+    const ads = freshCopy(best ? [best] : live.length ? live : c.ads).map(a => ({ ...a, off: false }));
     const start = addDays(today(), 1), copy = Object.assign(structuredClone(c), freshRun(), { id: uid("cmp"), name, from: id, utmCampaign: freeTag(name), ads, startDate: start, endDate: addDays(start, days - 1), ...(what === "audience" ? { audience: "" } : {}) });
     if (!change(list => { list.splice(Math.max(0, list.findIndex(x => x.id === id)), 0, copy); })) return;
     decided(id, "Planned " + name);
@@ -2079,7 +2115,7 @@
 
   /* ---------- Step 5: where people land ---------- */
   function landingHTML(c) {
-    const land = landing(c), form0 = land.type === "form", pages = projects(), own = !form0 && !c.funnelId && (c.destinationUrl || landOther), flow = flowOf(c), chat = c.goal === "messages", wa = chat && c.chatApp === "WhatsApp";
+    const land = landing(c), form0 = land.type === "form", pages = projects(), own = !form0 && !c.funnelId && (c.destinationUrl || landOther), flow = flowOf(c), chat = c.goal === "messages", wa = chat && (c.chatApp === "WhatsApp" || c.platforms.some(x => x !== "meta"));
     const form = chat ? `<h3 id="cp-land">Where people write to you</h3>
         <div class="mod-form-grid"><div><label class="flabel" for="cm-chat">Chat app</label><select id="cm-chat" data-camp-field="chatApp">${options(CHAT_APPS.map(x => [x, x]), c.chatApp)}</select></div>
         <div><label class="flabel" for="cm-flow">Your first reply</label><select id="cm-flow" data-camp-field="flowId"><option value="">None</option>${options(aiConfig.flows.map(f => [f.id, f.name]), flow?.id || "")}</select></div></div>
@@ -2468,7 +2504,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
         ${funnel.length ? `<button type="button" class="ghost small" data-camp-do="people-funnel" data-id="${escH(c.funnelId)}">Show them</button>` : ""}<button type="button" class="plain" data-camp-do="site" data-id="${escH(c.funnelId)}" data-view="flow">Open ${land.kind === "funnel" ? "funnel" : "page"}</button></div>` : ""}</section>`;
   }
 
-  function saveLog() {
+  async function saveLog() {
     const c = get(openId), old = editLog === "earlier", err = $("log-error"), values = {};
     const fail = (id, text) => { err.textContent = text; err.hidden = false; $(id)?.focus(); };
     err.hidden = true;
@@ -2484,10 +2520,14 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     if (!old && editLog === "" && c.log.length >= LOG_LIMIT) return shrinkLog(c);
     const row = { id: editLog || uid("res"), date, adId: $("log-ad") ? $("log-ad").value : before?.adId || (c.ads.length === 1 ? c.ads[0].id : ""), platform: $("log-platform") ? $("log-platform").value : c.platforms.length === 1 ? c.platforms[0] : "", ...values };
     if (before?.from && before.from > date) row.from = "";
-    if (!edit(c.id, x => { if (old) Object.assign(x, { spend: values.spend, clicks: values.clicks, leads: values.leads }); else if (editLog) x.log = x.log.map(r => r.id === editLog ? { ...r, ...row, src: "" } : r); else x.log = [...withoutRead(x.log, [row]), row]; })) return;
+    // The same day, ad and platform typed twice would count twice.
+    const twin = !old && !before && c.log.find(r => r.src !== "account" && !asDay(r.from) && r.date === date && (r.adId || "") === row.adId && (r.platform || "") === row.platform);
+    if (twin && (!await askConfirm(`Replace the numbers of ${showDay(date)}?\n\nThis day already has numbers.`, { safeDefault: true, okLabel: "Replace" }) || openId !== c.id)) return;
+    let out = [];
+    if (!edit(c.id, x => { if (old) Object.assign(x, { spend: values.spend, clicks: values.clicks, leads: values.leads }); else if (editLog) x.log = x.log.map(r => r.id === editLog ? { ...r, ...row, src: "" } : r); else { const rest = withoutRead(x.log, [row]).filter(r => r.id !== twin?.id); out = x.log.filter(r => !rest.includes(r)); x.log = [...rest, row]; } })) return;
     const was = editLog; editLog = "";
     paintAds();
-    toast(was ? "Entry saved." : "Results added. Next: decide what to do.", was ? undefined : () => { if (edit(c.id, x => { x.log = x.log.filter(r => r.id !== row.id); })) paintAds(); });
+    toast(was ? "Entry saved." : "Results added. Next: decide what to do.", was ? undefined : () => { if (edit(c.id, x => { x.log = [...x.log.filter(r => r.id !== row.id), ...out]; })) paintAds(); });
     $("log-spend")?.focus({ preventScroll: true });
   }
 
@@ -2918,19 +2958,18 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     live: el => markRunning(el.dataset.id),
     reconnect: () => { flush(); openId = ""; dmOpen.accounts = true; selectTab("ads"); paintAds(); (connectBox?.querySelector("button") || $("camp-connect"))?.focus?.({ preventScroll: true }); $("camp-connect")?.scrollIntoView({ block: "center", behavior: "instant" }); },
     reload: () => loadRemote(true),
-    // The amount goes too: 3,000 rupees must not become 3,000 dollars.
-    "account-currency": el => {
-      flush();
-      const id = openId, cur = el.dataset.id, { currency, budget, target } = get(id);
-      if (!edit(id, x => { x.currency = cur; x.budget = null; x.target = null; })) return;
-      openCampaign(id, "budget", "cm-budget");
-      setTimeout(() => toast(`The plan counts in ${cur} now. Type the amount in ${cur}.`, () => { if (edit(id, x => { Object.assign(x, { currency, budget, target }); })) paintAds(); }), 0);
-    },
+    "account-currency": async el => { const id = openId; if (await setCurrency(id, el.dataset.id)) openCampaign(id, "budget", "cm-budget"); },
     create: el => createThere(el.dataset.id, sheetOf),
     adopt: el => adopt(el.dataset.id),
     "pause-there": el => pauseThere(el.dataset.id),
     pause: el => { const id = el.dataset.id, there = linked(get(id)).filter(r => remoteStatus(r) === "running"); if (there.length) return pauseLinked(id, there); if (openId === id && openView === "decide") decided(id, "Paused the campaign"); setStatus(id, "paused", {}, "Marked as paused. Pause it in the ad platform too."); },
-    resume: el => { const c = get(el.dataset.id); c.launchedAt ? setStatus(c.id, "running", { finishedAt: "" }, "Marked as running. Turn it on in the ad platform too.") : setStatus(c.id, c.approvedAt ? "approved" : "draft", {}, "Ready to go on with."); },
+    // An end date that has passed would say "finish it" at once, so it is cleared and asked again.
+    resume: el => {
+      const c = get(el.dataset.id), over = Boolean(c.endDate && c.endDate < today()), extra = over ? { endDate: "" } : {};
+      if (c.launchedAt) setStatus(c.id, "running", { finishedAt: "", ...extra }, over ? "Marked as running. Choose a new end date." : "Marked as running. Turn it on in the ad platform too.");
+      else setStatus(c.id, c.approvedAt ? "approved" : "draft", extra, over ? "Ready to go on with. Choose a new end date." : "Ready to go on with.");
+      if (over) openCampaign(c.id, "budget", "cm-end");
+    },
     finish: el => setStatus(el.dataset.id, "finished", { finishedAt: today() }, "Marked as finished. Turn it off in the ad platform too."),
     duplicate: el => duplicateCampaign(el.dataset.id),
     template: el => { flush(); X.saveTemplate(el.dataset.id); },
@@ -3001,7 +3040,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     "brief-copy": el => copyText(briefText(get(el.dataset.id)), "Plan copied as text."),
     csv: el => { const c = get(el.dataset.id); downloadText(fileName(c, "-ads.csv"), csvFor(c)); toast("CSV downloaded."); },
     "csv-reset": () => { imp = null; paintImport(); $("camp-csv")?.focus(); },
-    "csv-currency": el => { const cur = el.dataset.id; if (edit(openId, x => { x.currency = cur; })) { paintHead(); paintImport(); toast(`This campaign counts in ${cur} now. Check the budget.`); } },
+    "csv-currency": async el => { if (await setCurrency(openId, el.dataset.id)) { paintHead(); paintImport(); } },
     "csv-save": () => saveImport(),
     "log-csv": el => { const c = get(el.dataset.id); downloadText(fileName(c, "-results.csv"), logCsv(c)); toast("CSV downloaded."); },
     "log-edit": el => { editLog = el.dataset.id; paintAds(); focusField("log-spend"); },
@@ -3042,12 +3081,13 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
 
   const NUMBER_FIELDS = ["budget", "target", "saleValue", "closeRate"];
   const readField = el => NUMBER_FIELDS.includes(el.dataset.campField) ? (el.value.trim() === "" ? null : Math.max(0, Number(el.value) || 0))
-    : el.dataset.campField === "utmCampaign" ? slugify(el.value) : el.value;
+    : el.value;
 
   function onType(e) {
     const el = e.target;
     if (el.dataset.adField) { queue({ [el.dataset.adField]: el.value }, currentAd(get(openId)).id); paintAdPreview(); }
     else if (el.dataset.campOffer) { const c = get(openId); queue({ offer: { ...c.offer, ...pending.offer, [el.dataset.campOffer]: el.value } }); $("camp-variants").innerHTML = variantsHTML({ ...c, offer: pending.offer }); }
+    else if (el.dataset.campField === "utmCampaign") return; // half a tag could be the tag of another campaign, so it waits for onChange
     else if (el.dataset.campField && el.type !== "radio" && el.tagName !== "SELECT") queue({ [el.dataset.campField]: readField(el) });
     else if (el.id === "camp-search") { listQuery = el.value; paintRows(); }
     else if (el.id === "ai-try") tryText = el.value;
@@ -3063,9 +3103,11 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     else if (el.dataset.campField) {
       const key = el.dataset.campField;
       if (key === "name" && !el.value.trim()) { el.value = get(openId).name; delete pending.name; return toast("A campaign needs a name."); }
+      if (key === "currency") return void setCurrency(openId, el.value).then(() => paintAds());
+      if (key === "utmCampaign") { flush(); setTag(openId, el.value); el.value = get(openId).utmCampaign; return paintPlanSide(); }
       queue({ [key]: readField(el) });
       flush(); paintHead();
-      if (["goal", "flowId", "currency", "chatApp", "business", "category", "hello"].includes(key)) paintAds(); else { if (key === "utmCampaign") el.value = get(openId).utmCampaign; paintPlanSide(); }
+      if (["goal", "flowId", "chatApp", "business", "category", "hello"].includes(key)) paintAds(); else paintPlanSide();
     } else if (el.matches("[data-camp-platform]")) {
       const on = [...document.querySelectorAll("[data-camp-platform]:checked")].map(x => x.value);
       queue({ platforms: on }); flush(); paintAds();
@@ -3209,7 +3251,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
   const reminders = () => { loadCampaigns(); return all().filter(c => c.status === "running").map(c => ({ id: c.id, name: c.name, days: quiet(c), since: lastDay(c) || "start", ended: Boolean(c.endDate && c.endDate < today()) })).filter(x => x.days || x.ended)
     .concat(all().filter(c => c.status === "pending_approval").map(c => ({ id: c.id, name: c.name, approve: budgetShort(c) }))); };
   const stateOf = id => { const c = get(id), s = c && STATUS_META[c.status]; return s ? s.label : ""; };
-  const byTag = tag => { const t = slugify(tag); return t && all().find(c => c.utmCampaign === t || slugify(c.name) === t)?.id || ""; };
+  const byTag = tag => { const t = slugify(tag); return t && (all().find(c => c.utmCampaign === t) || all().find(c => c.oldTags.includes(t)) || all().find(c => slugify(c.name) === t))?.id || ""; };
 
   // The funnel map shows which campaigns send people into it.
   function funnelBlock(host, proj) {

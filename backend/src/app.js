@@ -123,6 +123,7 @@ const RESOURCES = {
       thread_delay_minutes: ['int', 120],
       comment_dm: ['commentDm'],
       media_files: ['mediaFiles'],
+      live_url: ['liveUrl'],
       result_reach: ['int', 1000000000000], result_saves: ['int', 1000000000000],
       result_clicks: ['int', 1000000000000],
     },
@@ -533,6 +534,13 @@ function validateBody(resourceName, resource, body, partial, existing = null, op
       const files = autoPublish.cleanMediaFiles(body[field]);
       if (files.error) return { error: files.error };
       out[field] = files.value;
+      continue;
+    }
+    if (resourceName === 'posts' && field === 'live_url') {
+      const link = body[field] ?? '';
+      if (link !== '' && (typeof link !== 'string' || link.length > 500 || badChars(link) || !/^https?:\/\/[^\s@]+$/i.test(link) || !URL.canParse(link)))
+        return { error: 'The link of the live post must start with https:// and have at most 500 characters.' };
+      out[field] = link;
       continue;
     }
     if (resourceName === 'posts' && field === 'youtube_title') {
@@ -2574,10 +2582,22 @@ function createApp(db, options = {}) {
     return map;
   };
 
+  // One value for what the editor of the app can change in a post. After the dash: its files.
+  const postEditVersion = (p) => {
+    const short = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 24);
+    let rule = null;
+    try { const { by: _by, ...rest } = JSON.parse(p.comment_dm || 'null') || {}; rule = rest; } catch { /* unreadable counts as none */ }
+    return short([p.workspace_id, p.platform, p.account, p.text, p.comment, p.media, p.date, p.time, p.status, p.recycle, p.recycle_until || '',
+      p.variants, p.post_type, p.timezone, p.platform_meta, p.youtube_title || '', rule]) + '-' + short(p.media_files || '');
+  };
+  // What this person may do with a team post: 'own' = their own or they manage the team, 'edit' = assigned to them, 'view' = read only.
+  const postAccess = (p, role, userId) => ['owner', 'admin'].includes(role) ? 'own' : role !== 'editor' ? 'view'
+    : p.author_id === userId || p.user_id === userId ? 'own'
+      : ['draft', 'review'].includes(p.status) && eligibleAssignee(db, p.workspace_id, p.assignee_member_id)?.user_id === userId ? 'edit' : 'view';
   const hydratePostRow = (row) => {
     if (!row) return row;
     const tagRows = db.prepare('SELECT tag_id FROM post_tags WHERE post_id = ? ORDER BY tag_id').all(row.id);
-    return { ...row, tag_ids: tagRows.map((r) => r.tag_id) };
+    return { ...row, tag_ids: tagRows.map((r) => r.tag_id), ...(row.workspace_id ? { edit_version: postEditVersion(row) } : {}) };
   };
 
   const validatePostWorkspaceRef = (tableName, refId, userId, targetWorkspaceId, label) => {
@@ -2685,8 +2705,10 @@ function createApp(db, options = {}) {
       // analytics, inbox, accounts, library aur bio-links har user ke
       // personal hain, workspace_id in mein hai hi nahi.
       const tagMap = name === 'posts' ? loadPostTagIdsMap(rows.map((r) => r.id)) : null;
+      const roles = new Map(), roleIn = (ws) => roles.has(ws) ? roles.get(ws) : roles.set(ws, memberRole(db, ws, req.userId)).get(ws);
       const visibleRows = name === 'posts' ? rows.map((row) => {
-        const withTags = { ...row, tag_ids: tagMap.get(row.id) || [] };
+        const withTags = { ...row, tag_ids: tagMap.get(row.id) || [],
+          ...(row.workspace_id ? { edit_version: postEditVersion(row), viewer_access: postAccess(row, roleIn(row.workspace_id), req.userId) } : {}) };
         return row.workspace_id && row.status === 'review'
           ? { ...withTags, review_decision_version: queueReviewVersion(row),
             ...(supportsOpinion(row) ? {review_input_supported:true, ...(reviewPolicy(db,row.workspace_id) ? {required_approvals:2} : {})} : {}) }
@@ -2957,8 +2979,12 @@ function createApp(db, options = {}) {
       const hasPutTagIds = name === 'posts' && isPlainObject(rawPutBody) && Object.hasOwn(rawPutBody, 'tag_ids');
       const hasExpectedVideo = name === 'posts' && isPlainObject(rawPutBody)
         && Object.hasOwn(rawPutBody, 'expected_team_video_asset_id');
-      const putBodyForValidation = hasPutTagIds || hasExpectedVideo ? (() => {
-        const copy = { ...rawPutBody }; delete copy.tag_ids; delete copy.expected_team_video_asset_id; return copy;
+      // The app says which version it opened, so one person never saves over the work of another without knowing.
+      const hasExpectedVersion = name === 'posts' && isPlainObject(rawPutBody) && Object.hasOwn(rawPutBody, 'expected_version');
+      if (hasExpectedVersion && existing.workspace_id && rawPutBody.expected_version !== postEditVersion(existing))
+        return res.status(409).json({ code: 'post_changed', error: 'Someone else changed this post. Load the new version first.' });
+      const putBodyForValidation = hasPutTagIds || hasExpectedVideo || hasExpectedVersion ? (() => {
+        const copy = { ...rawPutBody }; delete copy.tag_ids; delete copy.expected_team_video_asset_id; delete copy.expected_version; return copy;
       })() : rawPutBody;
       const { data, error, code } = validateBody(name, resource, putBodyForValidation, true, existing, { strictUnknown: true });
       if (error) return res.status(code === 'team_video_draft_only' ? 409 : 400).json({ error, ...(code ? { code } : {}) });
@@ -3008,7 +3034,7 @@ function createApp(db, options = {}) {
             }
             const postedFields = ['platform', 'account', 'text', 'comment', 'media',
               'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
-              'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm', 'media_files',
+              'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm', 'media_files', 'live_url',
               'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks'];
             if (postedFields.some((f) => data[f] !== undefined && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
               return res.status(403).json({ error: 'Posted post wapis lana admin ya owner karega' });
@@ -3053,7 +3079,7 @@ function createApp(db, options = {}) {
             || (existing.approved_by && existing.approved_by !== req.userId))) { // Cycle 19 (506): nayi team ki approval alag hai
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
           'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
-          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm', 'media_files',
+          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm', 'media_files', 'live_url',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         if (contentFields.some((f) => data[f] !== undefined
             && String(data[f] ?? '') !== String(existing[f] ?? ''))) {
@@ -3091,7 +3117,7 @@ function createApp(db, options = {}) {
           && existing.status === 'ready') {
         const contentFields = ['platform', 'account', 'text', 'comment', 'media',
           'date', 'time', 'recycle', 'recycle_until', 'variants', 'platform_meta', 'thread_items', 'alt_texts', 'post_type', 'timezone',
-          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm', 'media_files',
+          'signature_id', 'customer_id', 'repeat_every_days', 'thread_delay_minutes', 'comment_dm', 'media_files', 'live_url',
           'workspace_id', 'history', 'result_reach', 'result_saves', 'result_clicks']; // Cycle 16 (424) + Cycle 19 (506)
         const changed = contentFields.some((f) => data[f] !== undefined
           && String(data[f] ?? '') !== String(existing[f] ?? ''));
@@ -3112,6 +3138,10 @@ function createApp(db, options = {}) {
       }
       if (name === 'posts' && data.comment_dm && !((data.status ?? existing.status) === 'ready' && reviewPolicy(db, existing.workspace_id)))
         data.comment_dm = takeOverCommentDm(db, data.comment_dm, data.workspace_id === undefined ? existing.workspace_id : data.workspace_id, req.userId);
+      else if (name === 'posts' && data.status === 'ready' && existing.status !== 'ready' && existing.comment_dm && data.comment_dm === undefined && !reviewPolicy(db, existing.workspace_id)) {
+        const taken = takeOverCommentDm(db, existing.comment_dm, data.workspace_id === undefined ? existing.workspace_id : data.workspace_id, req.userId);
+        if (taken !== existing.comment_dm) data.comment_dm = taken;
+      }
       const cols = Object.keys(data);
       if (!cols.length && !parsedPutTags.provided) return res.status(400).json({ error: 'Nothing to update was sent' });
       try {
@@ -3317,6 +3347,11 @@ function createApp(db, options = {}) {
       const changed = db.prepare("UPDATE posts SET status = ?, approved_by = ?, history = ? WHERE id = ? AND workspace_id = ? AND status = ?")
         .run(next, approving ? req.userId : null, JSON.stringify(history), row.id, row.workspace_id,previousStatus);
       if (!changed.changes) return stop(409, 'This post is no longer in review. Refresh Queue.');
+      // Who approves the post stands behind its Comment to DM rule. With two approvals the approved version stays as it is.
+      if (approving && row.comment_dm && !reviewPolicy(db, row.workspace_id)) {
+        const taken = takeOverCommentDm(db, row.comment_dm, row.workspace_id, req.userId);
+        if (taken !== row.comment_dm) { db.prepare('UPDATE posts SET comment_dm = ? WHERE id = ?').run(taken, row.id); syncPostRule(db, row.id); }
+      }
       audit(db, row.workspace_id, req.userId, approving ? 'post.approved' : reopen ? 'post.review_reopened':'post.changes_requested',
         `post ${row.id}`, approving ? 'Approved from the workspace review queue' : note);
       decided = db.prepare('SELECT * FROM posts WHERE id = ?').get(row.id);
@@ -4309,7 +4344,7 @@ function createApp(db, options = {}) {
             // Nullable analytics metrics (reach, engagement, posts_count) stay NULL when unrecorded.
             for (const [field, rule] of Object.entries(resource.fields)) {
               if (data[field] !== undefined) continue;
-              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','team_video_asset_id','platform_meta','creation_method','thread_items','alt_texts','post_group_id','comment_dm','media_files','release_id'].includes(field)) continue;
+              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','team_video_asset_id','platform_meta','creation_method','thread_items','alt_texts','post_group_id','comment_dm','media_files','live_url','release_id'].includes(field)) continue;
               data[field] = resourceName === 'analytics' && ['reach', 'engagement', 'posts_count'].includes(field) ? null
                 : field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
@@ -4403,7 +4438,7 @@ function createApp(db, options = {}) {
       FROM post_carousel_references WHERE post_id = ?`).get(row.id) : null;
     return crypto.createHash('sha256').update(JSON.stringify([
       ...(reviewPolicy(db,row.workspace_id)
-        ? ['required-approval-v1', Object.entries(row).filter(([key,value])=>key!=='required_review_version'&&!(['comment_dm','media_files'].includes(key)&&value===null)).sort(([a],[b])=>a.localeCompare(b))]
+        ? ['required-approval-v1', Object.entries(row).filter(([key,value])=>key!=='required_review_version'&&!(['comment_dm','media_files','live_url'].includes(key)&&value===null)).sort(([a],[b])=>a.localeCompare(b))]
         : []),
       'team-review-v1', row.id, row.status, row.updated_at, row.history,
       row.youtube_title || '', reviewBinding({ ...row, ...carousel }),
@@ -4431,7 +4466,7 @@ function createApp(db, options = {}) {
     if (!raw || raw.length > 200) return null;
     const row = db.prepare(
       `SELECT s.*, p.platform, p.account, p.text, p.comment, p.media, p.variants,
-              p.post_type, p.timezone,
+              p.post_type, p.timezone, p.media_files,
               p.date, p.time, p.status, p.workspace_id, p.user_id AS post_user_id, ${reviewCarousel}
        FROM share_links s JOIN posts p ON p.id = s.post_id
        LEFT JOIN post_carousel_references cr ON cr.post_id = p.id
@@ -4499,8 +4534,8 @@ function createApp(db, options = {}) {
     const feedbackOnly = req.body?.feedback_only === true;
     const binding = feedbackOnly ? reviewBinding(post) : null;
     const info = db.prepare(
-      'INSERT INTO share_links (post_id, user_id, token_hash, expires_at, feedback_only, review_binding, review_scope, brand) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(post.id, req.userId, tokenHash(raw), expiresAt, feedbackOnly ? 1 : 0, binding, reviewScopeFor(post), brand);
+      'INSERT INTO share_links (post_id, user_id, token_hash, expires_at, feedback_only, review_binding, review_scope, brand, shown_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(post.id, req.userId, tokenHash(raw), expiresAt, feedbackOnly ? 1 : 0, binding, reviewScopeFor(post), brand, shareSets.versionOf(post));
     if (post.workspace_id) {
       audit(db, post.workspace_id, req.userId, 'post.shared', `post ${post.id}`);
     }
@@ -4531,7 +4566,10 @@ function createApp(db, options = {}) {
     const comments = db.prepare(
       `SELECT name, body, decision, created_at FROM share_comments
        WHERE share_id = ? ORDER BY id`).all(row.id);
-    res.json({ post: sharePostView(row), expires_at: row.expires_at, comments, review_version: version,
+    const shown = shareSets.versionOf(row);
+    if (row.shown_version !== shown) db.prepare('UPDATE share_links SET shown_version = ? WHERE id = ?').run(shown, row.id);
+    res.json({ post: sharePostView(row), files: shareSets.pictures({ ...row, user_id: row.post_user_id }), version: shown,
+      expires_at: row.expires_at, comments, review_version: version,
       ...(row.workspace_id && row.post_type === 'carousel' ? { carousel_slides_private: true } : {}),
       may_change_status: shareMayChangePost(row), ...(row.brand ? { brand: JSON.parse(row.brand) } : {}),
       approval_due_now: Boolean(row.date && postDueKarachi(row) <= karachiNowString()) });
@@ -4539,7 +4577,7 @@ function createApp(db, options = {}) {
   app.post('/api/share/:token/comment', (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (unknownQuery(req, [])) return res.status(400).json({ error: 'Query contains an unknown filter, use a valid name' }); // Cycle 28 (712)
-    if (unknownBody(req.body, ['name', 'body', 'decision'])) return res.status(400).json({ error: 'Unknown field' }); // Cycle 25 (662)
+    if (unknownBody(req.body, ['name', 'body', 'decision', 'version']) || (req.body?.version !== undefined && typeof req.body.version !== 'string')) return res.status(400).json({ error: 'Unknown field' }); // Cycle 25 (662)
     let row = findShare(req.params.token);
     if (!row) return res.status(404).json({ error: 'This link no longer works, request a new link' });
     if (reviewVersion(row) === 'changed') return changedReviewLink(res);
@@ -4583,6 +4621,11 @@ function createApp(db, options = {}) {
       row = findShare(req.params.token);
       if (!row) { rollbackIfActive(db); return res.status(404).json({ error: 'This link no longer works, request a new link' }); }
       if (reviewVersion(row) === 'changed') { rollbackIfActive(db); return changedReviewLink(res); }
+      // Only what the client saw can be approved. A page from before the version existed counts as the last one this link showed.
+      if (decision === 'approve' && (req.body.version ?? row.shown_version) !== shareSets.versionOf(row)) {
+        rollbackIfActive(db);
+        return res.status(409).json({ code: 'post_changed', error: 'This post changed. Open the link again and look at the new version.' });
+      }
       const count = db.prepare('SELECT COUNT(*) c FROM share_comments WHERE share_id = ?').get(row.id).c;
       if (count >= 200) { rollbackIfActive(db); return res.status(429).json({ error: 'This link has too many comments' }); }
       db.prepare('INSERT INTO share_comments (share_id, name, body, decision) VALUES (?, ?, ?, ?)')
@@ -4832,7 +4875,7 @@ function createApp(db, options = {}) {
     res.set('Cache-Control', 'no-store').json({ share_link: shareLinkView(row), comments, inline_comments: inlineComments });
   });
 
-  registerShareSets(app, db, { requireAuth, strictId, unknownBody, unknownQuery, badChars, hasVisible, memberRole, rateLimit, shareKey, tokenKey,
+  const shareSets = registerShareSets(app, db, { requireAuth, strictId, unknownBody, unknownQuery, badChars, hasVisible, memberRole, rateLimit, shareKey, tokenKey,
     tokenHash, expiryIso, nowIso, reviewScopeFor, reviewAccessWhere, reviewAccessArgs, reviewBinding, reviewCarousel, sharePostView, shareBrand,
     mayChangePost: shareMayChangePost, readyCheck: (post) => validateBody('posts', RESOURCES.posts, { status: 'ready' }, true, post),
     pendingDelivery: (id) => Boolean(pendingDelivery(db, id)), isDue: (post) => postDueKarachi(post) <= karachiNowString(),

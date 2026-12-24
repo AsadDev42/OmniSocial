@@ -379,6 +379,9 @@
     return list.some(c => c.dealValue !== null && Number.isFinite(c.dealValue) && !Number.isInteger(c.dealValue));
   }
 
+  // Other funnels this person came through as well. Their first funnel stays in funnelId.
+  const moreFunnels = (ids, main) => { const more = [...new Set(list(ids).filter(x => typeof x === "string" && x && x !== main))].slice(0, 20); return more.length ? more : undefined; };
+
   function normalizeContact(raw) {
     if (!raw || typeof raw !== "object" || !raw.id) return null;
     const opted = Boolean(raw.optedOut || raw.stage === "opted_out");
@@ -401,6 +404,7 @@
       utmCampaign: String(raw.utmCampaign || "").trim(),
       funnelName: String(raw.funnelName || "").trim(),
       funnelId: String(raw.funnelId || "").trim(),
+      funnelIds: moreFunnels(raw.funnelIds, raw.funnelId),
       tags: Array.isArray(raw.tags) ? raw.tags.map(t => String(t || "").trim()).filter(Boolean) : [],
       owner: String(raw.owner || "").trim(),
       createdAt: raw.createdAt || new Date().toISOString(),
@@ -568,6 +572,7 @@
   // A contact belongs to a funnel by id, by saved funnel name, or by an older "Project › Step" source.
   function belongsToFunnel(c, funnel) {
     if (!c || !funnel) return false;
+    if (funnel.id && list(c.funnelIds).includes(funnel.id)) return true;
     if (c.funnelId) return c.funnelId === funnel.id;
     const key = norm(funnel.name);
     if (!key) return false;
@@ -576,8 +581,16 @@
     return norm(String(c.source || "").split("›")[0]) === key;
   }
 
+  // The funnel of this person was deleted, so they are free for another one. Without a list of funnels nothing is called deleted.
+  let funnelIdsNow = null;
+  function funnelGone(c) {
+    if (!c?.funnelId) return false;
+    if (!funnelIdsNow) { funnelIdsNow = new Set(savedFunnels().map(p => p.id)); Promise.resolve().then(() => { funnelIdsNow = null; }); }
+    return funnelIdsNow.size > 0 && ![c.funnelId, ...list(c.funnelIds)].some(id => funnelIdsNow.has(id));
+  }
+
   function hasFunnel(c) {
-    return Boolean(c && (c.funnelId || c.funnelName || c.channel === "Website / Funnel"));
+    return Boolean(c && !funnelGone(c) && (c.funnelId || c.funnelName || c.channel === "Website / Funnel"));
   }
 
   function funnelContacts(funnel) {
@@ -620,6 +633,7 @@
     let before;
     try { load(true, saved => { before = saved; }); } catch { return { ok: false, reason: "read" }; }
     let added = 0, linked = 0, skipped = 0;
+    funnelIdsNow = null;
     for (const person of Array.isArray(people) ? people : []) {
       const existing = findExisting(person);
       if (existing && (existing.optedOut || hasFunnel(existing))) { skipped++; continue; }
@@ -657,7 +671,7 @@
     const old = { id: funnel.id, name: previousName };
     let changed = 0;
     for (const c of contacts) {
-      if (!belongsToFunnel(c, old)) continue;
+      if (list(c.funnelIds).includes(funnel.id) || !belongsToFunnel(c, old)) continue;
       c.funnelId = funnel.id;
       c.funnelName = funnel.name;
       changed++;
@@ -679,6 +693,8 @@
     const parsedDeal = parseDealValue(rawDeal);
     const dealValue = parsedDeal === undefined ? null : parsedDeal;
     const attr = extractAttribution(p);
+    // A form entry carries the tag of its campaign too, so a second campaign also counts this person.
+    const tags = [...list(p.tags), p.funnelId && attr.utmCampaign].map(t => String(t || "").trim()).filter(Boolean);
 
     if (existing) {
       if (p.name && !existing.name) existing.name = String(p.name).trim();
@@ -690,10 +706,11 @@
       if (isMap(p.custom)) existing.custom = { ...p.custom, ...Object.fromEntries(Object.entries(customOf(existing)).filter(([, v]) => v !== "")) };
       if (attr.utmSource && !existing.utmSource) existing.utmSource = attr.utmSource;
       if (attr.utmCampaign && !existing.utmCampaign) existing.utmCampaign = attr.utmCampaign;
-      if (attr.funnelName && !existing.funnelName) {
+      if (attr.funnelName && (!existing.funnelName || (p.funnelId && funnelGone(existing)))) {
         existing.funnelName = attr.funnelName;
         if (p.funnelId) existing.funnelId = String(p.funnelId);
-      }
+      } else if (p.funnelId && !belongsToFunnel(existing, { id: String(p.funnelId), name: attr.funnelName })) existing.funnelIds = moreFunnels([...list(existing.funnelIds), String(p.funnelId)], existing.funnelId);
+      if (list(p.funnelIds).length) existing.funnelIds = moreFunnels([...list(existing.funnelIds), ...p.funnelIds], existing.funnelId);
       if (p.owner && !existing.owner) existing.owner = String(p.owner).trim();
       for (const k of ["person", "website", "profileUrl"]) if (p[k] && !existing[k]) existing[k] = String(p[k]).trim();
       giveFollowUp(existing, p);
@@ -703,10 +720,7 @@
         existing.optedOut = true;
         existing.stage = "opted_out";
       }
-      if (Array.isArray(p.tags)) {
-        const merged = new Set([...(existing.tags || []), ...p.tags.map(t => String(t || "").trim()).filter(Boolean)]);
-        existing.tags = [...merged];
-      }
+      if (tags.length) existing.tags = [...new Set([...(existing.tags || []), ...tags])];
       if (event) {
         const dupTimeline = opts.dedupeTimeline && (existing.timeline || []).some(
           t => t && ((t.source === event.source && t.text === event.text) || (event.ref && t.ref === event.ref))
@@ -747,7 +761,8 @@
       utmCampaign: attr.utmCampaign,
       funnelName: attr.funnelName,
       funnelId: attr.funnelName && p.funnelId ? String(p.funnelId) : "",
-      tags: Array.isArray(p.tags) ? p.tags.map(t => String(t || "").trim()).filter(Boolean) : [],
+      funnelIds: moreFunnels(p.funnelIds, p.funnelId),
+      tags,
       owner: String(p.owner || "").trim(),
       createdAt: now,
       updatedAt: now,
@@ -955,12 +970,19 @@
     return key.length >= 2 && (key === plainName(c.name) || key === plainName(c.handle));
   };
   function tellOutreach(c, on) {
-    if (typeof setOutreachStop !== "function") return;
+    const done = [];
+    if (typeof setOutreachStop !== "function") return done;
     const byName = on
       ? (Array.isArray(outreach) ? outreach : []).filter(o => o && sameBrandName(c, o.brand))
       : outStopRows().filter(x => x.contact === c.id);
     const brands = new Set([...(c.handle && contactChannelKey(c.channel) === "instagram" ? [c.handle] : []), ...outreachRowsFor(c).map(o => o.brand), ...byName.map(o => o.brand)]);
-    for (const brand of brands) if (outStopped(brand) !== on) setOutreachStop(brand, on, c.id);
+    for (const brand of brands) if (outStopped(brand) !== on && setOutreachStop(brand, on, c.id)) done.push(brand);
+    return done;
+  }
+  // People who were just saved as opted out. Gives back the way to take exactly these stops off again.
+  function stopOutreach(people) {
+    const done = people.map(c => [c.id, tellOutreach(c, true)]);
+    return () => done.forEach(([id, brands]) => brands.forEach(brand => setOutreachStop(brand, false, id)));
   }
 
   // Called by Outreach when a brand is marked, or cleared, as do not contact.
@@ -977,6 +999,7 @@
       c.updatedAt = new Date().toISOString();
     }
     if (!save()) load();
+    else if (!on) hit.forEach(c => window.OmniWhatsAppInbox?.liftOptOut?.(c.id));
     render();
     return hit.length;
   }
@@ -1052,6 +1075,8 @@
     if (followDay(was) && followDay(b) && (followDay(was) !== followDay(b) || was.followUpNote !== b.followUpNote)) addStep(a, other.followUpNote, followDay(other));
     if (!a.funnelId || norm(a.funnelName) === norm(b.funnelName)) a.funnelId = a.funnelId || (norm(a.funnelName) === norm(b.funnelName) ? b.funnelId : "") || "";
     if (a.optedOut || b.optedOut) { a.optedOut = true; a.stage = "opted_out"; } else a.optedOut = a.stage === "opted_out";
+    if (picks.funnelName === "b") a.funnelId = b.funnelId;
+    a.funnelIds = moreFunnels([...list(a.funnelIds), ...list(b.funnelIds), was.funnelId, b.funnelId], a.funnelId);
     a.adsConsent = window.OmniAdExtras?.mergeConsent(a, b) || a.adsConsent;
     if (!a.adsConsent) delete a.adsConsent;
     a.tags = [...new Set([...list(a.tags), ...list(b.tags)])];
@@ -1241,7 +1266,7 @@
   function addPeople(people, tag = "") {
     let before;
     try { load(true, raw => { before = raw; }); } catch { notify("Your contact list could not be read. Reload the page and try again"); return null; }
-    const links = [], first = [];
+    const links = [], first = [], stops = [];
     let added = 0, joined = 0, full = 0;
     for (const { outreachId, linked, alsoPhones, alsoEmails, ...p } of people) {
       const known = findExisting(p);
@@ -1252,16 +1277,19 @@
       if (tag && !list(c.tags).some(t => norm(t) === norm(tag))) c.tags = [...list(c.tags), tag];
       keepSpares(c, alsoPhones, alsoEmails);
       if (o && o.contact_id !== c.id) links.push([o, o.contact_id, c.id]);
+      if (c.optedOut) stops.push(c);
       if (known) joined++; else { added++; first.push(c.id); }
     }
     if (!added && !joined) { load(); notify(full ? "Contacts is full. It holds up to 2,000 people" : "Nobody was added"); return null; }
     if (!save()) { load(); render(); return null; }
     if (links.length) { links.forEach(([o, , id]) => { o.contact_id = id; }); store.set("sm-outreach", outreach); }
-    const back = undoTo(before);
+    const back = undoTo(before), unstop = stopOutreach(stops);
     selectedId = first[0] || selectedId;
     render();
     notify([added && count(added, "person", "people") + " added to Contacts", joined && joined + " already there, missing details filled in", full && full + " left out, Contacts is full"].filter(Boolean).join(". "), () => {
-      if (!back() || !links.length) return;
+      if (!back()) return;
+      unstop();
+      if (!links.length) return;
       links.forEach(([o, was]) => { if (was === undefined) delete o.contact_id; else o.contact_id = was; });
       store.set("sm-outreach", outreach);
     });
@@ -1277,6 +1305,14 @@
     old.phones = [...new Set([...list(old.phones), ...list(phones).filter(x => !samePhone(phoneDigits(x), phoneDigits(c.phone)))])].slice(0, 20);
     old.emails = [...new Set([...list(old.emails), ...list(emails).filter(x => norm(x) !== norm(c.email))])].slice(0, 20);
     c.aliases = old;
+  }
+
+  // Messages and comments are found by name, so the old name and handle stay known after a change.
+  function keepOldNames(c, next) {
+    const channel = norm(c.channel) !== norm(next.channel), old = { emails: [], phones: [], handles: [], names: [], ...c.aliases };
+    const put = (k, key) => { old[k] = [...new Set([key, ...list(old[k])])].slice(0, 20); c.aliases = old; };
+    if (c.handle && (channel || norm(c.handle) !== norm(next.handle))) put("handles", contactChannelKey(c.channel) + "|" + norm(c.handle));
+    if (c.name && (channel || norm(c.name) !== norm(next.name))) put("names", norm(c.channel) + "|" + norm(c.name));
   }
 
   // One list with a tick for each person, for every way in that brings more than one.
@@ -1534,6 +1570,7 @@
     const wasOptedOut = Boolean(c.optedOut || c.stage === "opted_out"), out = target === "opted_out";
     const told = new Set(wasOptedOut !== out ? [out] : []);
     selectedId = c.id;
+    let chat = null;
     const done = change(id, x => {
       if (out) x.stageBefore = x.stage;
       const top = contacts.filter(o => o !== x && o.stage === target).sort(byBoard)[0];
@@ -1545,9 +1582,11 @@
       else if (wasOptedOut) addEvent(x, "Compliance", "Removed opt-out and moved to " + stageInfo(target).label);
       else addEvent(x, originLabel, "Moved to " + stageInfo(target).label);
     }, x => out ? x.name + " is opted out. Message buttons and reminders are off" : "Moved " + x.name + " to " + stageInfo(target).label,
-    { undo: () => { if (told.size) tellOutreach(get(id) || c, !out); } });
+    { undo: () => { if (told.size) tellOutreach(get(id) || c, !out); chat?.(); } });
     if (!done) return false;
     if (told.size) tellOutreach(done.contact, out);
+    // The chat of this person must not stay stopped when they may be contacted again.
+    if (wasOptedOut && !out) chat = window.OmniWhatsAppInbox?.liftOptOut?.(id);
     return true;
   }
 
@@ -1879,7 +1918,7 @@
       notify("No contacts to export yet");
       return "";
     }
-    const own = crmPrefs().fields;
+    const own = crmPrefs().fields, funnels = savedFunnels();
     const lines = [[...CSV_HEADERS, ...own.map(f => f.label)].map(csvEscape).join(",")];
     for (const c of rows) {
       const row = [
@@ -1892,7 +1931,7 @@
         c.dealValue !== null && Number.isFinite(c.dealValue) ? String(c.dealValue) : "",
         c.utmSource,
         c.utmCampaign,
-        c.funnelName,
+        [c.funnelName, ...funnels.filter(p => list(c.funnelIds).includes(p.id)).map(p => p.name)].filter(Boolean).join(" | "),
         c.source,
         c.optedOut ? "true" : "false",
         (c.tags || []).join(", "),
@@ -2016,6 +2055,9 @@
       if (rec.email2 && !rec.email) { rec.email = rec.email2; rec.email2 = ""; }
       splitContactColumn(rec);
       // A row that names a saved project goes there. Otherwise it belongs to the funnel the file was opened from.
+      // An export writes the names of several funnels in one cell.
+      const more = !funnels.has(norm(rec.funnelName)) && / \| /.test(rec.funnelName || "") ? rec.funnelName.split(" | ") : [];
+      if (more.length) rec.funnelName = more.shift();
       const funnel = funnels.get(norm(rec.funnelName)) || (defaults.funnelName ? { id: defaults.funnelId, name: defaults.funnelName } : null);
       const funnelName = funnel?.name || rec.funnelName || "";
       const fromForm = Boolean(rec.sourcePage || defaults.funnelName);
@@ -2046,6 +2088,7 @@
         utmCampaign: rec.utmCampaign || "",
         funnelName,
         funnelId: funnel?.id || "",
+        funnelIds: more.map(x => funnels.get(norm(x))?.id).filter(Boolean),
         tags,
         owner: rec.owner || "",
         person: rec.person || "",
@@ -2065,7 +2108,7 @@
 
   // Puts the people into the list in memory and says what happened to each one. Saving is the caller's job.
   function addCsvPeople(people) {
-    const results = [], out = { added: 0, merged: 0, skipped: 0, capped: 0, stopped: 0, results };
+    const results = [], out = { added: 0, merged: 0, skipped: 0, capped: 0, stopped: 0, results, stops: [] };
     for (const p of people) {
       if (!p) { out.skipped++; results.push({ kind: "skip" }); continue; }
       const { fromForm, alsoPhones, alsoEmails, ...payload } = p;
@@ -2077,20 +2120,20 @@
       // A yes to ads comes only from a lead form that asked for it. It never replaces a no.
       if (saved && payload.adsConsent && !saved.optedOut && !saved.adsConsent) saved.adsConsent = payload.adsConsent;
       out[existing ? "merged" : "added"]++;
-      if (saved?.optedOut) out.stopped++;
+      if (saved?.optedOut) { out.stopped++; out.stops.push(saved); }
       results.push({ kind: existing ? "merge" : "new", name: saved?.name || "", stopped: Boolean(saved?.optedOut) });
     }
     return out;
   }
 
   // People that were read already, for example the leads of an ad form. One save, with Undo.
-  function addPeople(people) {
+  function addReadPeople(people) {
     let before;
     try { load(true, raw => { before = raw; }); } catch { return null; }
     const out = addCsvPeople(people);
     if (!(out.added + out.merged)) return out;
     if (!save()) { load(); render(); return null; }
-    const undo = undoTo(before);
+    const back = undoTo(before), unstop = stopOutreach(out.stops), undo = () => { const done = back(); if (done) unstop(); return done; };
     render();
     return { ...out, undo };
   }
@@ -2142,7 +2185,7 @@
     if (contacts.length > MAX_CONTACTS) {
       return notImported("Your browser has more than 2,000 contacts. Back up your list before making any changes.");
     }
-    const { added, merged, skipped, capped } = addCsvPeople(csvPeople(rows.slice(1), colMap, defaults));
+    const { added, merged, skipped, capped, stops } = addCsvPeople(csvPeople(rows.slice(1), colMap, defaults));
     let undo;
     if (added > 0 || merged > 0) {
       let current;
@@ -2162,8 +2205,8 @@
           ? "Browser storage is full. Back up your data before freeing space, then choose the CSV again."
           : "Check that this browser allows storage, then choose the CSV again.");
       }
-      const back = undoTo(baseline);
-      undo = () => { if (back()) setImportStatus("Import undone"); };
+      const back = undoTo(baseline), unstop = stopOutreach(stops);
+      undo = () => { if (back()) { unstop(); setImportStatus("Import undone"); } };
       if (!selectedId && contacts[0]) selectedId = contacts[0].id;
       render();
     }
@@ -2410,11 +2453,10 @@
       covers(/outreach/i);
       rows.push(["Brand outreach", typeof outWord === "function" && outWord(o) || "", `<button type="button" class="plain" data-crm-brand="${escH(o.id)}" data-brand="${escH(o.brand)}">Open</button>`, o.date, "send"]);
     }
-    const funnel = savedFunnels().find(p => belongsToFunnel(c, p));
-    if (funnel) {
+    for (const funnel of savedFunnels().filter(p => belongsToFunnel(c, p))) {
       const from = sources.find(s => norm(s.split("›")[0]) === norm(funnel.name));
       sources.forEach(s => { if (norm(s.split("›")[0]) === norm(funnel.name)) used.add(s); });
-      rows.push([funnel.name, funnel.kind === "site" ? "Site" : "Funnel", `<button type="button" class="plain" id="crm-open-funnel" data-funnel="${escH(funnel.id)}">Open</button>`, from ? day(from) || c.createdAt : "", "form"]);
+      rows.push([funnel.name, funnel.kind === "site" ? "Site" : "Funnel", `<button type="button" class="plain" data-crm-funnel="${escH(funnel.id)}">Open</button>`, from ? day(from) || c.createdAt : "", "form"]);
     }
     const ads = window.OmniCampaigns, campaign = c.utmCampaign && ads?.byTag?.(c.utmCampaign);
     if (campaign) rows.push(["Ad campaign", ads.nameOf(campaign), `<button type="button" class="plain" data-crm-campaign="${escH(campaign)}">Open campaign</button>`]);
@@ -2472,15 +2514,16 @@
     const ways = [[wa || thread, "whatsapp", "WhatsApp"], [dm, "dm", dm?.[0].replace(/^Message on /, "") || ""], [c.email && emailOk(c.email), "email", "Email"]].filter(x => x[0]);
     if (!ways.length) return notify("Add a phone number, email or handle first");
     if (!ways.some(x => x[1] === way)) way = ways[0][1];
+    // The replies of the way it is sent by. An email can use all of them.
+    const saved = typeof allSavedReplies === "function" ? allSavedReplies() : [];
     let replies = [];
-    try { replies = list(JSON.parse(localStorage.getItem("sm-wa-saved-replies") || "[]")).filter(r => r?.title && r.body).slice(0, 30); } catch {}
     const texts = TEXTS.filter(t => t.id !== "price" || valued(c)), wrote = historyOf(c).some(r => r.own);
     const first = { customer: "thanks", proposal: "follow", qualified: "call" }[c.stage] || (wrote ? "follow" : "hello");
     const chat = whatsappChats().find(t => t.id === thread?.id);
     openSidePanel("Message to " + c.name, `
       ${ways.length > 1 ? `<div class="crm-by" role="group" aria-label="Send by">${ways.map(([, k, label]) => `<button type="button" data-crm-by="${k}" aria-pressed="false">${escH(label)}</button>`).join("")}</div>` : ""}
       <p class="crm-quote" id="crm-text-last" hidden></p>
-      <div><label class="flabel" for="crm-text-pick">Start from</label><select id="crm-text-pick">${texts.map(t => `<option value="t:${t.id}"${t.id === first ? " selected" : ""}>${escH(t.label)}</option>`).join("")}${replies.length ? `<optgroup label="Your saved replies">${replies.map((r, i) => `<option value="r:${i}">${escH(r.title)}</option>`).join("")}</optgroup>` : ""}</select></div>
+      <div><label class="flabel" for="crm-text-pick">Start from</label><select id="crm-text-pick"></select></div>
       <div id="crm-subject-row" hidden><label class="flabel" for="crm-text-subject">Subject</label><input id="crm-text-subject" maxlength="150"></div>
       <div><label class="flabel" for="crm-text">Message</label><textarea id="crm-text" rows="7" maxlength="4000"></textarea></div>
       <p class="hintline" id="crm-text-note" role="status"></p>
@@ -2489,6 +2532,12 @@
     const body = $("side-body"), box = $("crm-text"), go = $("crm-text-go"), here = $("crm-text-chat");
     let mine = false;
     const label = () => ways.find(x => x[1] === way)[2];
+    const fillPick = pick => {
+      replies = saved.filter(r => way === "email" || r.in.includes(way)).slice(0, 30);
+      const now = replies.some(r => "r:" + r.id === pick) || texts.some(t => "t:" + t.id === pick) ? pick : "t:" + first, option = (value, text) => `<option value="${escH(value)}"${value === now ? " selected" : ""}>${escH(text)}</option>`;
+      $("crm-text-pick").innerHTML = texts.map(t => option("t:" + t.id, t.label)).join("") + (replies.length ? `<optgroup label="Your saved replies">${replies.map(r => option("r:" + r.id, r.title)).join("")}</optgroup>` : "");
+    };
+    fillPick();
     const aim = () => {
       const text = box.value.trim(), subject = $("crm-text-subject").value.trim();
       go.textContent = way === "email" ? "Open in email" : way === "dm" ? "Copy and open " + label() : wa ? "Open in WhatsApp" : "Open the chat";
@@ -2511,7 +2560,7 @@
       body.querySelectorAll("[data-crm-by]").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.crmBy === way)); b.classList.toggle("active", b.dataset.crmBy === way); });
       $("crm-text-note").textContent = "";
       if (!mine) {
-        box.value = fillText(pick.startsWith("r:") ? replies[Number(pick.slice(2))].body : TEXTS.find(t => t.id === pick.slice(2)).text, c);
+        box.value = fillText(pick.startsWith("r:") ? replies.find(r => r.id === pick.slice(2)).body : TEXTS.find(t => t.id === pick.slice(2)).text, c);
         // They wrote last, so an answer fits better than a standard text.
         if (said && !pick.startsWith("r:") && !use.picked && window.OmniReplyAI?.suggest) {
           const now = way, s = await window.OmniReplyAI.suggest({ messages: way === "whatsapp" ? list(chat?.messages) : [{ direction: "inbound", body: said }], name: c.person || c.name, savedReplies: replies, channel: label() }).catch(() => null);
@@ -2521,7 +2570,7 @@
       }
       aim();
     };
-    body.addEventListener("click", e => { const b = e.target.closest("[data-crm-by]"); if (b) { way = b.dataset.crmBy; void use(); } });
+    body.addEventListener("click", e => { const b = e.target.closest("[data-crm-by]"); if (b) { way = b.dataset.crmBy; fillPick($("crm-text-pick").value); void use(); } });
     $("crm-text-pick").addEventListener("change", () => { mine = false; use.picked = true; void use(); });
     box.addEventListener("input", () => { mine = true; aim(); });
     $("crm-text-subject").addEventListener("input", aim);
@@ -2539,6 +2588,22 @@
       await closeSidePanel(true);
       const inChat = way === "whatsapp" && window.OmniWhatsAppInbox?.recordSent?.({ phone: c.phone, body: text });
       if (inChat) { render(); return notify("Saved in the WhatsApp chat and the history"); }
+      // An answer to their last message closes that message in Messages too, and shows in the history from there.
+      const row = way === "dm" && typeof keepInboxReply === "function" && inboxRows().find(x => x.id === rows[0]?.id);
+      if (row && !row.reply && contactChannelKey(row.platform) === contactChannelKey(c.channel)) {
+        const was = clone(row), paint = () => { if (typeof renderInbox === "function") renderInbox(); if (typeof renderNavCounts === "function") renderNavCounts(); render(); };
+        if (!keepInboxReply(row, text)) return;
+        const kept = row.reply;
+        paint();
+        return notify("Saved in Messages and the history", () => {
+          const x = inboxRows().find(y => y.id === was.id);
+          if (!x || x.reply !== kept) return setTimeout(() => notify("This message changed since then"), 0);
+          Object.keys(x).forEach(k => delete x[k]);
+          Object.assign(x, was);
+          store.set("sm-inbox", inbox);
+          paint();
+        });
+      }
       change(c.id, x => addEvent(x, "Message", by + ": " + text), "Saved in the history");
     });
     void use();
@@ -3235,7 +3300,7 @@
         return;
       }
       const at = sel => e.target.closest(sel);
-      if (at("#crm-open-funnel")) return void window.OmniSites?.openProject?.(at("#crm-open-funnel").dataset.funnel);
+      if (at("[data-crm-funnel]")) return void window.OmniSites?.openProject?.(at("[data-crm-funnel]").dataset.crmFunnel);
       const c = get(selectedId);
       if (!c) return;
       const ad = at("[data-crm-campaign]");
@@ -3381,6 +3446,8 @@
         if (!changes.length) { render(); return notify("Nothing to save. The details are the same"); }
         if (!change(c.id, x => {
           if (norm(x.funnelName) !== norm(next.funnelName)) x.funnelId = savedFunnels().find(p => norm(p.name) === norm(next.funnelName))?.id || "";
+          if (!next.funnelName) delete x.funnelIds;
+          keepOldNames(x, next);
           Object.assign(x, next);
           addEvent(x, "Details", "Updated " + changes.join(", "));
         }, "Contact details saved") && mine) { drafts.set(c.id, mine); render(); }
@@ -3596,7 +3663,8 @@
     renderGuide();
 
     if (!filtered.length) {
-      const waiting = total ? 0 : new Set(WAYS.filter(w => w.people).flatMap(w => waitingIn(w.id, createFinder()).map(p => p.key || p.name))).size;
+      // The button does not bring in WhatsApp chats, so they do not count here.
+      const waiting = total ? 0 : new Set(WAYS.filter(w => w.people && w.id !== "whatsapp").flatMap(w => waitingIn(w.id, createFinder()).map(p => p.key || p.name))).size;
       $("crm-list").innerHTML = total === 0
         ? `<div class="empty"><b>No contacts yet.</b> Add someone by hand, or choose one of the ways below.
           <div class="emptyact"><button type="button" class="btn" id="crm-empty-add">Add contact</button>${waiting ? '<button type="button" class="ghost v-quiet" id="crm-empty-sync">Bring in everyone I talked to</button>' : ""}</div></div>`
@@ -3631,7 +3699,7 @@
   // The next step and the ones after it. A tick marks a step as done, its words open it for a change.
   function stepsOf(c) {
     const day = followDay(c), steps = day ? [{ id: "follow", text: c.followUpNote || "Follow up", day }] : [];
-    return steps.concat(list(c.tasks).map(t => ({ id: t.id, text: t.text, day: t.day || "" })).sort(newestStep));
+    return steps.concat(list(c.tasks).map(t => ({ id: t.id, text: t.text, day: t.due || "" })).sort(newestStep));
   }
   function stepsBox(c) {
     if (c.optedOut) return "";
@@ -3742,7 +3810,7 @@
     outreachOptOut,
     dueFollowUps,
     mergeContacts,
-    addPeople,
+    addPeople: addReadPeople,
     setAdsConsent,
     csv: { parse: parseCsv, columns: csvColumns, people: csvPeople }
   };

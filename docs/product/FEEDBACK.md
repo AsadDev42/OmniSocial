@@ -233,3 +233,7 @@ Record each new OmniSocial prompt here in the owner's words, omitting credential
   - “please fix this design issue as well”
   - “please collaps ka icon is kay ander ni bahir rakho pelase”
   - “pelase fix these type of design issue”
+- **Dec 24 owner prompts (v114), with a screenshot of Write a post with three Instagram accounts:**
+  - “please logicsal and flow dha ko jojo kis kis jaga say incmplete ha please is ko dha ko aur sai kro and please”
+  - “is ka aik detrails audit kro”
+  - “sab kay lia seprate seprate caption add krnay ka open he ni ha lay sab kay lia seprate seperate kam kr sku just like ghl manay ss be dia ha please vo be add kro”

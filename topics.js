@@ -42,7 +42,7 @@ const OmniTopicRules = (() => {
             const said = ONCE.test(x.platform) ? order.find(s => !all.some(p => p.date && where(p, x) && apart(p.date, date) < APART && same(text(p)) === same(s))) : order[0];
             if (said === undefined) return [];
             if ([...said].length > limit(x.platform)) { long++; return []; }
-            return [{ platform: x.platform, account: x.account || "", text: said, files: item.files || [], date, time, topicId: t.id, topicSlot: key, topicItem: item.id }];
+            return [{ platform: x.platform, account: x.account || "", text: said, files: item.files || [], date, time, topicId: t.id, topicSlot: key, topicItem: item.id, ...(item.comment || item.media || item.opts || item.dm ? { more: item } : {}) }];
           });
           if (go.length) { hit = { item, go }; break; }
         }
@@ -78,6 +78,12 @@ else (() => {
     x: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>',
     back: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>' };
 
+  /* What else belongs to a post: first comment, link to a picture, the choices for its platform, Comment to DM. only what is there */
+  function moreOf(p) {
+    const { opts, dm } = OmniPostParts.clean({ opts: p.opts, dm: p.dm }), comment = _str(p.comment, 5000), media = dataMediaOk(p.media) ? p.media.trim() : safeUrl(p.media);
+    return { ...(hasVisible(comment) ? { comment } : {}), ...(media ? { media, ...(p.post_type && p.post_type !== "post" ? { post_type: p.post_type } : {}) } : {}), ...(opts && Object.keys(opts).length ? { opts } : {}), ...(dm ? { dm } : {}) };
+  }
+
   /* ---------- the list ---------- */
   /* Fields from a newer version stay as they are */
   function clean(v) {
@@ -87,7 +93,7 @@ else (() => {
       targets: (Array.isArray(t.targets) ? t.targets : []).filter(x => isObj(x) && resolvePlatform(x.platform)).slice(0, 60).map(x => ({ platform: resolvePlatform(x.platform), account: _str(x.account, 120) })),
       slots: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(d => [d, [...new Set((Array.isArray(t.slots?.[d]) ? t.slots[d] : []).filter(validTime))].sort().slice(0, 24)]).filter(x => x[1].length)),
       done: isObj(t.done) ? t.done : {},
-      items: (Array.isArray(t.items) ? t.items : []).filter(i => isObj(i) && i.id && Array.isArray(i.texts)).slice(0, ITEMS).map(i => ({ ...i, id: String(i.id), texts: i.texts.map(x => _str(x, 70000)).filter(hasVisible).slice(0, TEXTS), files: OmniPostParts.cleanFiles(i.files), used: Math.max(0, Math.floor(+i.used || 0)), turn: Math.max(0, Math.floor(+i.turn || 0)) })).filter(i => i.texts.length)
+      items: (Array.isArray(t.items) ? t.items : []).filter(i => isObj(i) && i.id && Array.isArray(i.texts)).slice(0, ITEMS).map(i => ({ ...i, comment: undefined, media: undefined, post_type: undefined, opts: undefined, dm: undefined, ...moreOf(i), id: String(i.id), texts: i.texts.map(x => _str(x, 70000)).filter(hasVisible).slice(0, TEXTS), files: OmniPostParts.cleanFiles(i.files), used: Math.max(0, Math.floor(+i.used || 0)), turn: Math.max(0, Math.floor(+i.turn || 0)) })).filter(i => i.texts.length)
     }));
   }
   let topics = clean(store.get(KEY, [])), openId = "", view = null, extraTimes = [], filling = false;
@@ -100,7 +106,8 @@ else (() => {
   const ahead = id => ours(id).filter(p => p.status !== "posted" && p.date && postDueMs(p) > Date.now()).sort((a, b) => postDueMs(a) - postDueMs(b));
   const touched = (p, t) => { const i = t.items.find(x => x.id === p.topicItem); return !i || !i.texts.includes(p.text) || p.date + " " + p.time !== p.topicSlot || !["ready", "review"].includes(p.status) || p.assignee || isHeldPost(p) || postDueMs(p) < Date.now() + 120000; };
   const env = t => ({ today: todayInTz(tz()), past: (date, time) => postDueMs({ date, time, timezone: tz() }) < Date.now() + 300000, posts, text: effectiveVariant, limit: name => LIMITS[name] || 70000 });
-  const asPost = (a, n = 0) => sanitizePosts([{ ...a, id: uid(), order: nextOrder() + (n || 0), comment: "", media: "", status: needsReview(null, "ready") ? "review" : "ready", recycle: 0, post_type: a.files.length > 1 ? "carousel" : a.files[0]?.kind === "video" ? "video" : "post", timezone: tz(), variants: {}, history: [] }])[0];
+  const asPost = ({ more = {}, ...a }, n = 0) => { const o = more.opts?.[a.platform], comment = more.comment || "", type = a.files.length > 1 ? "carousel" : a.files[0]?.kind === "video" ? "video" : a.files.length ? "post" : more.post_type || "post";
+    return sanitizePosts([{ ...a, id: uid(), order: nextOrder() + (n || 0), comment: charCount(comment) > (LIMITS[a.platform] || 5000) ? "" : comment, media: more.media || "", opts: o ? { [a.platform]: o } : undefined, dm: more.dm, status: needsReview(null, "ready") ? "review" : "ready", recycle: 0, post_type: OmniPostParts.typeFor(a.platform, o, type), timezone: tz(), variants: {}, history: [] }])[0]; };
 
   /* Plans the topic again: planned posts that nobody touched follow every change, the others stay. changed: the topic as it should be. */
   function plan(changed, was = changed) {
@@ -113,7 +120,7 @@ else (() => {
     /* The same time and account keeps its post, so the server gets a change and not a new post */
     for (const a of made.add.slice(0, room)) {
       const p = back.out.find(x => out.has(x.id) && x.topicSlot === a.topicSlot && R.where(x, a));
-      if (p) { out.delete(p.id); if (p.text !== a.text || JSON.stringify(p.files || []) !== JSON.stringify(a.files) || p.topicItem !== a.topicItem) { const n = asPost(a); add.push({ ...p, text: n.text, variants: {}, files: n.files, post_type: n.post_type, topicItem: a.topicItem }); out.add(p.id); } }
+      if (p) { out.delete(p.id); if (p.text !== a.text || JSON.stringify(p.files || []) !== JSON.stringify(a.files) || p.topicItem !== a.topicItem) { const n = asPost(a); add.push({ ...p, text: n.text, variants: {}, files: n.files, post_type: n.post_type, topicItem: a.topicItem, ...(p.topicItem === a.topicItem ? {} : { comment: n.comment, media: n.media, opts: n.opts, dm: n.dm }) }); out.add(p.id); } }
       else { const n = asPost(a, add.length); if (n) { addHistory(n, "Planned by the topic " + next.name); add.push(n); } }
     }
     const replaced = new Set(add.map(p => p.id));
@@ -178,10 +185,10 @@ else (() => {
   function doubles(items) { const m = new Map(); items.forEach(i => i.texts.forEach(x => { const k = R.same(x); m.set(k, (m.get(k) || 0) + 1); })); return [...m.values()].filter(n => n > 1).length; }
   /* What a person should know about this topic now */
   function hints(t) {
-    const out = [], once = t.targets.filter(x => R.ONCE.test(x.platform)), hand = t.targets.filter(x => !autoPosts(x.platform, x.account)), needs = [...new Set(t.targets.filter(x => t.items.some(i => missingMedia({ platform: x.platform, files: i.files, status: "ready" }))).map(x => x.platform))];
+    const out = [], once = t.targets.filter(x => R.ONCE.test(x.platform)), hand = t.targets.filter(x => !autoPosts(x.platform, x.account)), needs = [...new Set(t.targets.filter(x => t.items.some(i => missingMedia({ platform: x.platform, files: i.files, media: i.media, status: "ready" }))).map(x => x.platform))];
     if (needs.length) out.push(["warn", `${andList(needs)} ${needs.length === 1 ? "needs" : "need"} a photo or a video, and some posts here have none.`]);
     if (doubles(t.items)) out.push(["warn", "The same text is here more than once. Repeated posts reach fewer people."]);
-    const long = t.targets.filter(x => t.items.some(i => i.texts.some(s => charCount(s) > (LIMITS[x.platform] || 70000)))).map(x => x.platform);
+    const long = t.targets.filter(x => t.items.some(i => [...i.texts, i.comment || ""].some(s => charCount(s) > (LIMITS[x.platform] || 70000)))).map(x => x.platform);
     if (long.length) out.push(["warn", `Some texts are too long for ${andList([...new Set(long)])}. They are left out there.`]);
     if (once.length) out.push(["", `${andList([...new Set(once.map(x => x.platform))])}: the same text waits 30 days. Add more texts to avoid a gap.`]);
     if (!t.paused) { const l = R.fill(t, env(t)).left; if (l.busy) out.push(["", `${plural(l.busy, "time is", "times are")} taken by another post of the same account, so nothing is planned there.`]); if (l.repeat) out.push(["", `${plural(l.repeat, "time stays", "times stay")} empty, because the same text would come too soon.`]); }
@@ -260,12 +267,12 @@ else (() => {
     const t = { id: newId(), name, color: COLORS[topics.length % COLORS.length][0], targets: [], slots: {}, loop: true, paused: true, done: {}, items: [], ...more };
     topics = [...topics, t]; if (!save()) { topics = topics.filter(x => x !== t); return null; } paint(); return t;
   }
-  const newItem = (t, texts, files = []) => ({ id: newId(), texts, files: OmniPostParts.cleanFiles(files), used: 0, turn: R.newTurn(t) });
+  const newItem = (t, texts, files = [], from = {}) => ({ id: newId(), texts, files: OmniPostParts.cleanFiles(files), ...moreOf(from), used: 0, turn: R.newTurn(t) });
   function addItems(id, list, say, more) {
     const t = find(id); if (!t || !list.length) return false;
     if (t.items.length + list.length > ITEMS) { toast("A topic holds up to " + ITEMS + " posts"); return false; }
     const had = new Set(t.items.flatMap(i => i.texts.map(R.same))), twice = list.filter(x => x.texts.some(s => had.has(R.same(s)))).length;
-    return change(id, x => { x.items.push(...list.map(i => newItem(x, i.texts, i.files))); more?.(x); }, say || (plural(list.length, "post", "posts") + " added" + (twice ? ". " + (twice === list.length && twice === 1 ? "This text was" : twice + " of these texts were") + " in the topic already" : "")));
+    return change(id, x => { x.items.push(...list.map(i => newItem(x, i.texts, i.files, i.p))); more?.(x); }, say || (plural(list.length, "post", "posts") + " added" + (twice ? ". " + (twice === list.length && twice === 1 ? "This text was" : twice + " of these texts were") + " in the topic already" : "")));
   }
   function itemForm(id, itemId) {
     const t = find(id), it = t?.items.find(i => i.id === itemId); if (!t) return;
@@ -302,8 +309,8 @@ else (() => {
   }
   function moveIn(id, got, takeOut) {
     const t = find(id); if (t.items.length + got.length > ITEMS) { toast("A topic holds up to " + ITEMS + " posts"); return false; }
-    if (!takeOut) return addItems(id, got.map(x => ({ texts: [x.text], files: x.files })));
-    const gone = new Set(got.map(x => x.id)), kept = posts.filter(p => gone.has(p.id)), next = structuredClone(t); next.items.push(...got.map(x => newItem(next, [x.text], x.files)));
+    if (!takeOut) return addItems(id, got.map(x => ({ texts: [x.text], files: x.files, p: x.p })));
+    const gone = new Set(got.map(x => x.id)), kept = posts.filter(p => gone.has(p.id)), next = structuredClone(t); next.items.push(...got.map(x => newItem(next, [x.text], x.files, x.p)));
     const r = plan(next, t), undo = commit(swap(r.topic), r.posts.filter(p => !gone.has(p.id))); if (!undo) return false;
     kept.forEach(p => selectedPosts.delete(p.id));
     toast(plural(got.length, "post", "posts") + " moved into " + t.name, () => { undo(); posts = [...posts, ...kept.filter(p => !posts.some(x => x.id === p.id))]; if (store.set("sm-posts", posts)) after(); }); return true;
@@ -312,7 +319,7 @@ else (() => {
   function fromPost(postId) {
     const p = posts.find(x => x.id === postId); if (!p) return;
     const moves = +p.recycle > 0, done = id => { const t = find(id); if (!t) return;
-      const files = p.files || [], text = effectiveVariant(p), next = structuredClone(t); next.items.push(newItem(next, [text], files)); const has = next.targets.some(x => p.account ? R.where(x, p) : x.platform === p.platform); if (!next.targets.length) next.targets.push({ platform: p.platform, account: p.account || "" });
+      const files = p.files || [], text = effectiveVariant(p), next = structuredClone(t); next.items.push(newItem(next, [text], files, p)); const has = next.targets.some(x => p.account ? R.where(x, p) : x.platform === p.platform); if (!next.targets.length) next.targets.push({ platform: p.platform, account: p.account || "" });
       const r = plan(next, t), rec = p.recycle, undo = commit(swap(r.topic), r.posts.map(x => x.id === p.id && moves ? { ...x, recycle: 0 } : x)); if (!undo) return;
       toast((moves ? "Moved to " : "Added to ") + t.name + (moves ? ". This post no longer repeats by itself" : "") + (has || !t.targets.length ? "" : ". The topic does not post to " + accName(p)), () => { undo(); if (moves) { const q = posts.find(x => x.id === p.id); if (q) { q.recycle = rec; if (store.set("sm-posts", posts)) after(); } } }); };
     if (!topics.length) return form(null, id => { done(id); show(id); });
@@ -387,16 +394,16 @@ else (() => {
 
   /* ---------- from a CSV file: lines with a topic go into it, not into Queue ---------- */
   function fromCSV(items) {
-    const before = copy(topics); let n = 0;
+    const before = copy(topics), had = new Set(posts.map(p => p.id)); let n = 0;
     for (const x of items) {
       let t = topics.find(t => R.same(t.name) === R.same(x.topicName));
       if (!t) { if (topics.length >= MOST) continue; t = { id: newId(), name: sliceChars(x.topicName, 60), color: COLORS[topics.length % COLORS.length][0], targets: [], slots: {}, loop: true, paused: true, done: {}, items: [] }; topics = [...topics, t]; }
       if (!t.targets.some(a => R.where(a, x))) t.targets.push({ platform: x.platform, account: x.account || "" });
-      if (!t.items.some(i => i.texts.some(s => R.same(s) === R.same(x.text)))) { if (t.items.length >= ITEMS) continue; t.items.push(newItem(t, [x.text])); }
+      if (!t.items.some(i => i.texts.some(s => R.same(s) === R.same(x.text)))) { if (t.items.length >= ITEMS) continue; t.items.push(newItem(t, [x.text], [], x)); }
       n++;
     }
     if (!save()) { topics = before; return null; }
-    fillAll(); paint(); return { n, undo: () => { const ids = new Set(before.map(t => t.id)); posts = posts.filter(p => !p.topicId || p.status === "posted" || ids.has(p.topicId)); store.set("sm-posts", posts); topics = before; save(); after(); } };
+    fillAll(); paint(); return { n, left: items.length - n, undo: () => { posts = posts.filter(p => !p.topicId || p.workspace_id || p.status === "posted" || had.has(p.id)); store.set("sm-posts", posts); topics = before; save(); after(); } };
   }
 
   /* ---------- places in the app ---------- */

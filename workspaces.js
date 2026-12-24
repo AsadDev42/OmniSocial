@@ -378,7 +378,7 @@
     return { ...c, id: uid(), status: "draft", account: acc, assignee: "", workspace_id: null, workspace_name: "", server_id: null, recycle: 0, result_reach: 0, result_saves: 0, result_clicks: 0,
       history: [{ at: karachiDate(), what: "Came from the workspace " + find(cur).name }] };
   }
-  const contactCopy = c => ({ ...JSON.parse(JSON.stringify(c)), id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), funnelId: "", funnelName: "", owner: "", updatedAt: new Date().toISOString(),
+  const contactCopy = c => ({ ...JSON.parse(JSON.stringify(c)), id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), funnelId: "", funnelIds: undefined, funnelName: "", owner: "", updatedAt: new Date().toISOString(),
     timeline: [{ at: new Date().toISOString(), source: "Workspace", text: "Came from the workspace " + find(cur).name }, ...(Array.isArray(c.timeline) ? c.timeline : [])].slice(0, 100) });
   const digits = v => String(v || "").replace(/\D+/g, "");
   const samePerson = (a, b) => (a.email && bare(a.email) === bare(b.email)) || (digits(a.phone).length > 6 && digits(a.phone) === digits(b.phone)) || (a.handle && bare(a.handle) === bare(b.handle) && a.channel === b.channel);

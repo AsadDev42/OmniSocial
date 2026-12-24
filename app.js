@@ -461,12 +461,13 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e)
 /* Everything chosen in Settings: sm-prefs holds what belongs to this workspace, sm-me what belongs to the person
    (theme, clock, alerts) and is the same in every workspace. Both are read as one object. A personal choice that was
    only ever saved in sm-prefs keeps working from there. Read often, so it is parsed again only when it changed. */
-const ME_KEYS=["role","photo","look","time","home","reminders","mute","quiet","alerts","member"];
+const ME_KEYS=["role","photo","look","time","home","reminders","mute","quiet","alerts"];
 let appPrefsRaw=null,appMeRaw=null,appPrefsVal={};
 const prefsObj=raw=>{let v=null;try{v=JSON.parse(raw||"{}")}catch(e){}return v&&typeof v==="object"&&!Array.isArray(v)?v:{};};
 const appPrefs=()=>{let raw="",me="";try{raw=localStorage.getItem("sm-prefs")||"";me=localStorage.getItem("sm-me")||""}catch(e){}
   if(raw!==appPrefsRaw||me!==appMeRaw){appPrefsRaw=raw;appMeRaw=me;appPrefsVal=prefsObj(raw);const own=prefsObj(me);
-    ME_KEYS.forEach(k=>{if(!(k in own))return;if(own[k]===null)delete appPrefsVal[k];else appPrefsVal[k]=own[k];});}
+    ME_KEYS.forEach(k=>{if(!(k in own))return;if(own[k]===null)delete appPrefsVal[k];else appPrefsVal[k]=own[k];});
+    if(!("member" in appPrefsVal)&&own.member)appPrefsVal.member=own.member;} /* who I am in the team list belongs to the workspace; an older choice for all of them still counts */
   return appPrefsVal;};
 /* Saves only the parts in "patch", each in the record it belongs to. A part that is undefined is removed. */
 const setAppPrefs=patch=>{const me={},rest={};let mine=false,other=false;
@@ -1077,7 +1078,8 @@ let mediaLinks=sanitizeMedia(store.get("sm-media",[]));
    number dikhta tha. Copy hamesha khali result se shuru hoti hai. */
 const clonePost=p=>Object.assign({},p,{topicId:undefined,topicSlot:undefined,topicItem:undefined,
   result_reach:0,result_saves:0,result_clicks:0,result_info:null,
-  history:Array.isArray(p.history)?JSON.parse(JSON.stringify(p.history)):[],live_url:"",
+  /* what a reviewer said is about the first post, not about the copy */
+  history:Array.isArray(p.history)?JSON.parse(JSON.stringify(p.history.filter(h=>!/^(Sent back|Changes requested)/.test(h&&h.what)))):[],live_url:"",
   variants:p.variants&&typeof p.variants==="object"?Object.assign({},p.variants):{}});
 const addHistory=(p,what)=>{if(!Array.isArray(p.history))p.history=[];p.history.push({at:karachiDate(),what:what});p.history=p.history.slice(-30);}; /* Cycle 23 (614) */
 /* Set when a reviewer sent the post back and it is still a draft: {by, note}. The server writes "Changes requested". */
@@ -1224,7 +1226,7 @@ document.getElementById("ask-input").addEventListener("keydown",e=>{
 });
 const askConfirm=(msg,opts)=>askDialog(msg,false,undefined,undefined,opts);
 const askPrompt=(msg,def,type)=>askDialog(msg,true,def,type);
-function dueCount(){return outreach.filter(isDue).length;}
+function dueCount(){return outreach.filter(o=>outGroup(o)==="due").length;}
 function setCount(id,txt){const el=document.getElementById(id);if(!el)return;
   /* The side bar shows only the number; the full words stay in the tooltip. Writing the long words first and
      cutting them a moment later made every badge jump on each click. Counters on the pages keep their words. */
@@ -1417,6 +1419,7 @@ function postHTML(p,selectable,inQueue){
   if(inQueue)return queuePostHTML(p,inQueue==="day",inQueue==="posted");
   /* Cycle 30 (759): 70,000 wala caption queue/dashboard mein poora
      nahi chapta, mobile sust ho jata tha. Poora Edit/Copy mein hai. */
+  const can=postRights(p);
   const effText=effectiveVariant(p); /* Cycle 32 (810): card wahi dikhata hai jo publish hogi */
   const shownText=charCount(effText)>600?sliceChars(effText,600)+"… (full caption in Edit or Copy)":effText;
   const shownComment=p.comment&&charCount(p.comment)>300?sliceChars(p.comment,300)+"…":p.comment;
@@ -1435,22 +1438,22 @@ function postHTML(p,selectable,inQueue){
     ${safeUrl(p.media)?`<div class="meta mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
   </div><div class="acts">
     ${inQueue?(window.OmniTeamApproval?.button(p)||"")+(window.OmniDeliveryCheck?.button(p)||""):""}
-    ${inQueue&&needsHandPost(p)&&!window.OmniDeliveryCheck?.isHeld(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Post now: ${tag}">Post now</button>`:""}
-    <button type="button" class="ghost" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Edit ${tag}">Edit</button>
+    ${inQueue&&can.post&&needsHandPost(p)&&!window.OmniDeliveryCheck?.isHeld(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Post now: ${tag}">Post now</button>`:""}
+    ${can.edit?`<button type="button" class="ghost" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Edit ${tag}">Edit</button>`:""}
     <button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for this post: ${tag}" title="More actions" data-fkey="post-more-${numId(p.id)}" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
     <div class="more-menu" role="menu" hidden>
-      ${p.status!=="posted"?`<button type="button" role="menuitem" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post now by hand</button>`:""}
+      ${p.status!=="posted"&&can.post?`<button type="button" role="menuitem" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post now by hand</button>`:""}
       <button type="button" role="menuitem" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>Copy caption</button>
       ${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" data-post-part="${esc(m[1])}" data-post-ref="${numId(p.id)}">${esc(m[0])}</button>`).join("")}
-      <button type="button" role="menuitem" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>Change status</button>
+      ${can.states.length?`<button type="button" role="menuitem" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>Change status</button>`:""}
       <button type="button" role="menuitem" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
       <button type="button" role="menuitem" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Repeat in ${+p.recycle||14} days</button>
-      ${p.recycle?`<button type="button" role="menuitem" data-act="stopRepeat" data-ev="click" data-args='[${numId(p.id)}]'>Stop repeating</button>`:""}
-      <button type="button" role="menuitem" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>${hasResult(p)?"Edit results":"Add results"}</button>
-      <button type="button" role="menuitem" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>
+      ${p.recycle&&can.edit?`<button type="button" role="menuitem" data-act="stopRepeat" data-ev="click" data-args='[${numId(p.id)}]'>Stop repeating</button>`:""}
+      ${can.post?`<button type="button" role="menuitem" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>${hasResult(p)?"Edit results":"Add results"}</button>`:""}
+      ${can.own?`<button type="button" role="menuitem" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
       <button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},-1]'>Move up</button>
       <button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${numId(p.id)},1]'>Move down</button>
-      <button type="button" role="menuitem" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>
+      ${can.own?`<button type="button" role="menuitem" class="danger" data-act="delPost" data-ev="click" data-args='[${numId(p.id)}]'>Delete</button>`:""}
     </div>
   </div></div>`;
 }
@@ -1534,6 +1537,16 @@ function sendWords(p){
 const sendHTML=p=>{const w=sendWords(p);return w?`<span class="q-send${w.late?" is-late":""}">${w.auto?Q_ICON.auto:Q_ICON.hand}${w.text}</span>`:"";};
 const stateHTML=p=>`<span class="q-state is-${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span>`;
 const postResults=p=>typeof resultWords==="function"?(hasResult(p)?resultWords(p).replace(/^./,c=>c.toUpperCase())+(resultSource(p)?". "+resultSource(p):""):""):p.result_reach||p.result_saves||p.result_clicks?["reach","saves","clicks"].map(k=>k[0].toUpperCase()+k.slice(1)+" "+Number(p["result_"+k]||0).toLocaleString("en")).join(", "):"";
+/* What the server lets this person do with a post. An older server does not say p.access, then only the role counts. */
+const POST_ALL={edit:true,post:true,own:true,states:["draft","review","ready","posted"]},POST_NONE={edit:false,post:false,own:false,states:[]};
+function postRights(p){
+  if(!p.workspace_id||!p.server_id)return POST_ALL;
+  const role=(workspaces.find(w=>w.id===p.workspace_id)||{}).role;
+  if(role==="viewer"||p.access==="view")return POST_NONE;
+  if(role!=="editor")return POST_ALL;
+  const open=p.status!=="posted";
+  return {edit:open,post:false,own:p.access!=="edit",states:open?["draft","review"]:[]};
+}
 /* inDay: the day is in the heading above, so the card shows only the time. fixed: the post keeps its place, so there is no handle. */
 function queuePostHTML(p,inDay,fixed){
   const id=numId(p.id),posted=p.status==="posted",late=isOverduePost(p),send=sendWords(p),need=missingMedia(p),team=p.workspace_id,locked=team||posted,fault=postFault(p),held=!posted&&isHeldPost(p),stuck=held||waitsForTeam(p),note=postNote(p),more=postButton(p);
@@ -1541,6 +1554,7 @@ function queuePostHTML(p,inDay,fixed){
   const badges=OmniPostParts.badges(p),live=badges.includes("cdm-live-link")?"":safeUrl(p.live_url),results=postResults(p);
   /* the two steps this post needs now; everything else is in the menu */
   let steps=posted?(results?[]:["results"]):fault?["fix"]:held?[]:stuck?["edit"]:late&&send.late?["sending","time"]:needsHandPost(p)?["post","time"]:!locked&&(late||!p.date)?["time","edit"]:["edit"];
+  const can=postRights(p),may={edit:can.edit,time:can.edit,fix:can.edit,post:can.post,results:can.post};steps=steps.filter(k=>may[k]!==false);
   if(more)steps=steps.slice(0,1); /* never more than two buttons on a row */
   const lead=!!fault||steps.includes("post")||/class="btn"/.test(more);
   const btn={edit:["editPost","Edit"],post:["postNow","Post now"],time:["reschedulePost",p.date?"Reschedule":"Set a date"],results:["editPostResult","Add results"],sending:["openSendingStatus","Check sending"],fix:fault&&[fault.act,fault.label]};
@@ -1552,18 +1566,18 @@ function queuePostHTML(p,inDay,fixed){
     ${postShot(p,"l",true)}
     <div class="main">
       <div class="q-line"><b class="q-when">${esc(inDay?(p.time?clockText(p.time):"No time set"):whenShort(p))}</b><span>${esc(p.platform)}${type?" "+type.toLowerCase():""}</span>${p.account?`<span class="q-acc">${esc(p.account)}</span>`:""}${place?`<span>${esc(place)}</span>`:""}</div>
-      <div class="text" data-act="openQueuePost" data-ev="click" data-args='[${id}]'><span>${esc(shown)}</span></div>
+      <div class="text" data-act="${can.edit||posted?"openQueuePost":"postDetails"}" data-ev="click" data-args='[${id}]'><span>${esc(shown)}</span></div>
       <div class="q-foot">${note?`<div class="q-note">${note}</div>`:""}${faultHTML(p,fault)}${late&&!fault&&!stuck?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${fault||stuck?"":sendHTML(p)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}${p.assignee&&memberName(p.assignee)?`<span title="Assigned to ${esc(memberName(p.assignee))}">${Q_ICON.user}<span class="sr-only">Assigned to </span>${esc(memberName(p.assignee))}</span>`:""}${team?`<span>Team: ${esc(p.workspace_name||("workspace "+team))}</span>`:""}${p.recycle?`<span>${Q_ICON.repeat}Repeats ${esc(repeatWords(p))}</span>`:""}${results?`<span>${esc(results)}</span>`:""}${live?`<a href="${esc(live)}" target="_blank" rel="noopener noreferrer">Open the live post</a>`:""}${badges}</div>
     </div>
     <div class="acts q-btns">${more}${steps.map(k=>`<button type="button" class="${k==="post"||k==="fix"?"btn":"ghost"} q-${k}" data-act="${btn[k][0]}" data-ev="click" data-args='[${id}]' aria-label="${btn[k][1]}, ${tag}">${btn[k][1]}</button>`).join("")}</div>
     <div class="acts q-menu"><button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ${tag}" title="More actions" data-fkey="post-more-${id}" data-act="toggleMore" data-ev="click" data-args='["$this",${id}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
       <div class="more-menu" role="menu" aria-label="More actions" hidden>
-        ${item("Edit","editPost",steps.includes("edit")?"on-phone":"")}${item("View details","postDetails")}
-        ${p.status==="review"&&p.review_decision_version&&!more&&window.OmniTeamApproval?item("Review","reviewPost"):""}${posted?"":(steps.includes("post")||stuck?"":item("Post now by hand","postNow"))+item("Mark as posted","markPosted")+(steps.includes("time")||team||held?"":item(p.date?"Reschedule":"Set a date","reschedulePost"))}
-        ${item("Copy caption","copyPost","sep")}${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" data-post-part="${esc(m[1])}" data-post-ref="${id}">${esc(m[0])}</button>`).join("")}${item("Share with client","sharePostLink")}
-        ${item("Change status","cycleStatus","sep")}${item("Duplicate","dupPost")}${item("Repeat in "+(+p.recycle||14)+" days","recyclePost")}${p.recycle?item("Stop repeating","stopRepeat"):""}${posted?item(results?"Edit results":"Add results","editPostResult",results?"":"on-phone"):""}
+        ${can.edit?item("Edit","editPost",steps.includes("edit")?"on-phone":""):""}${item("View details","postDetails")}
+        ${p.status==="review"&&p.review_decision_version&&!more&&window.OmniTeamApproval?item("Review","reviewPost"):""}${posted?"":(!can.post?"":(steps.includes("post")||stuck?"":item("Post now by hand","postNow"))+item("Mark as posted","markPosted"))+(steps.includes("time")||team||held?"":item(p.date?"Reschedule":"Set a date","reschedulePost"))}
+        ${item("Copy caption","copyPost","sep")}${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" data-post-part="${esc(m[1])}" data-post-ref="${id}">${esc(m[0])}</button>`).join("")}${can.own?item("Share with client","sharePostLink"):""}
+        ${can.states.length?item("Change status","cycleStatus","sep"):""}${item("Duplicate","dupPost")}${item("Repeat in "+(+p.recycle||14)+" days","recyclePost")}${p.recycle&&can.edit?item("Stop repeating","stopRepeat"):""}${posted&&can.post?item(results?"Edit results":"Add results","editPostResult",results?"":"on-phone"):""}
         ${fixed?"":step(-1,"Move up").replace("<button","<button class=\"sep\"")+step(1,"Move down")}
-        ${item("Delete","delPost","danger")}
+        ${can.own?item("Delete","delPost","danger"):""}
       </div></div>
   </div>`;
 }
@@ -1574,7 +1588,7 @@ function postDetails(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   const link=picLink(p.media),live=safeUrl(p.live_url),media=!link&&safeUrl(p.media),open=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t||sliceChars(u.replace(/^https?:\/\/(www\.)?/,""),60))}</a>`;
   const rows=[["First comment",p.comment&&esc(p.comment)],["Assigned to",esc(p.assignee?memberName(p.assignee):"")],["Team",p.workspace_id&&esc(p.workspace_name||("workspace "+p.workspace_id))],["Repeats",p.recycle&&esc(repeatWords(p).replace("every","Every"))],["Results",esc(postResults(p))],["Live post",live&&open(live)],["Media link",media&&open(media)],["Time zone",esc(placeOf(p.timezone))]].filter(r=>r[1]);
-  const need=missingMedia(p),stuck=p.status!=="posted"&&(isHeldPost(p)||waitsForTeam(p)),hand=needsHandPost(p)&&!stuck,note=postNote(p),more=postButton(p);
+  const need=missingMedia(p),stuck=p.status!=="posted"&&(isHeldPost(p)||waitsForTeam(p)),hand=needsHandPost(p)&&!stuck,note=postNote(p),can=postRights(p),more=can.post?postButton(p):"";
   postDialog({id,title:"Post details",
     body:`${OmniPostParts.media(p)||(link?`<div class="om-thumbs"><span class="om-box"><img src="${esc(link)}" alt=""></span></div>`:"")}
       <p class="pd-line">${platChip(p.platform)}<b>${esc(whenShort(p))}</b><span>${esc(p.platform)}${p.account?", "+esc(p.account):""}</span></p>
@@ -1582,7 +1596,7 @@ function postDetails(id){
       <p class="pd-text">${esc(effectiveVariant(p))}</p><button type="button" class="plain pd-copy" data-pd="copyPost">Copy caption</button>
       ${rows.length?`<dl class="pd-list">${rows.map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join("")}</dl>`:""}
       ${p.history&&p.history.length?`<details class="pd-hist"><summary>History (${p.history.length})</summary><ul>${p.history.slice().reverse().map(h=>`<li><time>${esc(validDate(h.at)?dayShort(h.at):h.at)}</time><span>${esc(h.what)}</span></li>`).join("")}</ul></details>`:""}
-      <div class="pd-acts">${canDragCalendarPost(p)?`<button type="button" class="ghost" data-pd="reschedulePost">${p.date?"Reschedule":"Set a date"}</button>`:p.status==="posted"?'<button type="button" class="ghost" data-pd="editPostResult">Results and link</button>':""}<button type="button" class="${hand||more?"ghost":"btn"}" data-pd="editPost">Edit</button>${more}${hand?'<button type="button" class="btn" data-pd="postNow">Post now</button>':""}</div>`,
+      <div class="pd-acts">${canDragCalendarPost(p)?`<button type="button" class="ghost" data-pd="reschedulePost">${p.date?"Reschedule":"Set a date"}</button>`:p.status==="posted"&&can.post?'<button type="button" class="ghost" data-pd="editPostResult">Results and link</button>':""}${can.edit?`<button type="button" class="${can.post&&(hand||more)?"ghost":"btn"}" data-pd="editPost">Edit</button>`:""}${more}${hand&&can.post?'<button type="button" class="btn" data-pd="postNow">Post now</button>':""}</div>`,
     wire:dlg=>{dlg.querySelector(".ask-actions").append(...dlg.querySelector(".pd-acts").children);
       dlg.addEventListener("click",e=>{if(e.target.closest("[data-post-part]"))return dlg.close();const b=e.target.closest("[data-pd]");if(!b)return;
       if(b.dataset.pd==="copyPost")return copyInDialog(dlg,effectiveVariant(p),'[data-pd="copyPost"]');
@@ -1836,7 +1850,7 @@ function renderLiveNext(){
   const now=Date.now();
   const up=posts.filter(p=>p.status!=="posted").map(p=>({p,t:postDueMs(p)})).filter(x=>isFinite(x.t)).sort((a,b)=>a.t-b.t);
   const next=up.find(x=>x.t>=now);
-  const late=up.filter(x=>x.t<now&&x.p.status==="ready").length;
+  const late=up.filter(x=>x.t<now).length;
   if(!next&&!late){el.hidden=true;return;}
   const fmt=ms=>{const m=Math.max(1,Math.round(ms/60000));if(m<60)return m+" min";const h=Math.floor(m/60);
     if(h<24)return h+"h "+(m%60)+"m";return Math.floor(h/24)+"d "+(h%24)+"h";};
@@ -1879,7 +1893,7 @@ function renderDash(){
   const next=upNext().slice(0,UP_NEXT_SHOWN); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,true)).join(""):
     '<div class="empty">'+(posts.length?'<b>Nothing is waiting.</b> Every post is marked Posted. Write the next one and give it a date.':'<b>No posts yet.</b> Write the first one and give it a date.')+'<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
-  const dueList=outreach.filter(isDue).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
+  const dueList=outreach.filter(o=>outGroup(o)==="due").sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
   /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
   document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups due. See them all in Outreach.</div>':""):
     '<div class="empty"><b>No follow-ups due.</b> Day-'+followDays()[0]+' and day-'+(followDays()[0]+followDays()[1])+' reminders land here.</div>';
@@ -1918,7 +1932,9 @@ function latestStats(){
   const normA=a=>String(a||"").trim().replace(/^@+/,"") /* Cycle 34 (839) */.normalize("NFC").toLowerCase(); /* Cycle 25 (663) */
   stats.forEach(x=>{const k=x.platform+"|"+normA(x.account);const cur=by[k];
     if(!cur||String(x.date||"")>=String(cur.date||""))by[k]=x;});
-  return Object.keys(by).map(k=>by[k]);
+  /* The same rule as in Analytics: a total of the whole platform steps aside once its accounts have records. */
+  const rows=Object.values(by),named=new Set(rows.filter(x=>normA(x.account)).map(x=>x.platform));
+  return rows.filter(x=>normA(x.account)||!named.has(x.platform));
 }
 function renderChart(elId){
   const el=document.getElementById(elId);if(!el)return;
@@ -2099,6 +2115,8 @@ const inTeam=p=>!!(p.workspace_id&&p.server_id);
 /* Posts of a team are stopped on the server, otherwise the next look at the server would bring the repeat back. */
 async function stopRepeats(list){
   const was=new Map(),failed=[];let team=0;
+  /* A copy that waits in Queue would start the series again when it is posted */
+  list=[...list,...posts.filter(q=>q.recycle&&q.status!=="posted"&&!list.some(p=>p.id===q.id)&&list.some(p=>p.platform===q.platform&&p.text===q.text&&sameAccount(p.account,q.account)&&(p.workspace_id||0)===(q.workspace_id||0)))];
   for(const p of list){
     if(inTeam(p)){
       try{if(!backend.token)throw new Error("Log in to the server to change a team post.");
@@ -2226,7 +2244,7 @@ function resetComposerSettings(){
   document.getElementById("p-date").value="";document.getElementById("p-time").value="";
   document.getElementById("p-status").value="draft";document.getElementById("p-recycle").value="0";document.getElementById("p-recycle-until").value="";paintRepeatEnd();if(document.getElementById("p-assignee"))document.getElementById("p-assignee").value="";
   document.getElementById("p-media").value="";document.getElementById("p-comment").value="";document.getElementById("p-variant-x").value="";document.getElementById("p-variant-li").value="";
-  composerOwn={};
+  composerOwn={};accountOwn=[];
   const typeEl=document.getElementById("p-type");if(typeEl)typeEl.value="post";
   const fileEl=document.getElementById("p-media-file");if(fileEl)fileEl.value="";
   const wsEl=document.getElementById("p-workspace");if(wsEl)wsEl.value="";
@@ -2254,7 +2272,7 @@ function collectComposerDraft(){
     variantX:v("p-variant-x"),variantLi:v("p-variant-li"),
     type:v("p-type")||"post",tz:v("p-tz")||"Asia/Karachi",
     workspace:v("p-workspace"),recycle:v("p-recycle")||"0",until:v("p-recycle")!=="0"?v("p-recycle-until"):"",
-    own:{...composerOwn},accounts:postTo.map(t=>[t.platform,t.account]),none:postToNone,
+    own:{...composerOwn},texts:ownList(),accounts:postTo.map(t=>[t.platform,t.account]),none:postToNone,
     cross:window.__crossSelection?window.__crossSelection():[]};
 }
 function draftHasContent(d){
@@ -2262,7 +2280,7 @@ function draftHasContent(d){
   return !!(d&&((d.text||"").trim()||d.date||d.time||d.media||((d.comment||"").trim()&&(d.comment||"").trim()!==def.comment)
     ||(d.variantX||"").trim()||(d.variantLi||"").trim()||d.workspace
     ||(Array.isArray(d.cross)&&d.cross.length)||(Array.isArray(d.accounts)&&d.accounts.length)
-    ||Object.values(d.own||{}).some(hasVisible)
+    ||Object.values(d.own||{}).some(hasVisible)||(Array.isArray(d.texts)&&d.texts.length)
     ||d.mediaDropped||OmniPostParts.filled(d)
     ||(d.status&&d.status!=="draft"&&d.status!==def.status)||(d.type&&d.type!=="post"&&d.type!==def.type)
     ||(d.recycle&&d.recycle!=="0")));
@@ -2312,7 +2330,7 @@ function applyComposerDraft(d){
   if(d.tz)set("p-tz",d.tz);
   set("p-recycle",d.recycle||"0");set("p-recycle-until",d.until||"");paintRepeatEnd();
   composerOwn=cleanOwn(d.own);
-  setPostTo(Array.isArray(d.accounts)&&d.accounts.length?d.accounts:d.cross,d.none);
+  setPostTo(Array.isArray(d.accounts)&&d.accounts.length?d.accounts:d.cross,d.none);applyOwnList(d.texts);
   OmniPostParts.write(OmniPostParts.clean(d));
   paintTzHint();renderPlatformChips();updateCount();renderPreview();paintDraftState();
 }
@@ -2374,14 +2392,40 @@ async function addPost(as){
   /* Anything that stops the save leaves the page as it was, except the message about it. */
   try{if(back)ok=!!(await addPostInner());return ok;}finally{addPostBusy=false;if(!ok&&back)back();if(window.OmniDesk)window.OmniDesk.after(ok);}
 }
+/* The team post as it was when the editor opened. Posts of teammates load in the background, so the list may be newer than the editor. */
+let editBase=null;
+const editWords=p=>JSON.stringify([p.platform,p.account||"",p.text,p.comment||"",p.media||"",p.date||"",p.time||"",p.status,p.recycle||0,p.recycle_until||"",p.post_type||"post",p.timezone||"",p.variants||{},p.opts||null,p.dm||null]);
+const editFiles=v=>String(v||"").split("-")[1]||"",sameEdit=p=>editBase.words===editWords(p)&&(!editBase.version||editFiles(editBase.version)===editFiles(p.edit_version));
+function keepEditBase(){const p=editId&&posts.find(x=>x.id===editId);editBase=p&&p.workspace_id&&p.server_id?{id:p.id,version:p.edit_version||"",words:editWords(p)}:null;}
+document.addEventListener("omni-edit",keepEditBase);
+/* "" = an older server or a post without a version: saved as before */
+const editVersion=p=>!editBase||editBase.id!==p.id||!p.edit_version?"":sameEdit(p)?p.edit_version:editBase.version||"opened before";
+async function saveTeamEdit(p,payload){
+  const put=()=>{const version=editVersion(p);return beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify({...payload,...(version?{expected_version:version}:{})})});};
+  try{return await put();}
+  catch(e){
+    if(e.code!=="post_changed")throw e;
+    await mergeTeamPosts(true);
+    if(editBase&&sameEdit(p))return put(); /* the change was made here, in Queue or Calendar */
+    throw e;
+  }
+}
 async function addPostInner(){
-  const textEl=document.getElementById("p-text"),text=textEl.value; /* Cycle 32 (796) */
+  const textEl=document.getElementById("p-text");let text=textEl.value; /* Cycle 32 (796) */
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
   const targets=pickedAccounts(),plats=[...new Set(targets.map(t=>t.platform))],finished=["ready","posted"].includes(document.getElementById("p-status").value);
   if(!targets.length){if(window.OmniDesk)window.OmniDesk.toError("Choose at least one account.");return fieldError("Choose at least one account to post to.",document.getElementById("platform-dd-btn"));}
+  /* With a text of its own for every account, the text for all may stay empty. */
+  if(!hasVisible(text)&&targets.some(ownFor)){
+    const none=targets.filter(t=>!ownFor(t));
+    if(none.length){if(window.OmniDesk)window.OmniDesk.showText("");return fieldError("No text yet for "+none.slice(0,3).map(targetName).join(", ")+(none.length>3?" and "+(none.length-3)+" more":"")+". Write it, or fill in the text for all.",textEl);}
+    text=ownFor(targets[0]);
+  }
   if(!hasVisible(text))return fieldError(window.OmniDesk&&window.OmniDesk.story()?"Write a few words first, so you can find this Story again. They are not shown in the Story.":"Write a caption first. Empty posts cannot be queued.",textEl); /* Cycle 30 (753) */
   /* Cycle 36 (878): control/bidi harf local save ho kar reload par
      badal jata tha aur sync girata tha, yahin rukta hai */
+  const badOwn=targets.find(t=>hasBadChars(ownFor(t))||charCount(ownFor(t))>70000);
+  if(badOwn){if(window.OmniDesk)window.OmniDesk.showText(targetKey(badOwn));return fieldError("The text for "+targetName(badOwn)+(hasBadChars(ownFor(badOwn))?" contains hidden control characters. Paste plain text and try again.":" is over 70,000 characters. Shorten it."),document.getElementById("cx-own-text"));}
   if(hasBadChars(text))return fieldError("The caption contains hidden control characters the platform will not accept. Paste plain text and try again.",textEl);
   if(charCount(text)>70000)return fieldError("Caption is over 70,000 characters and will not save on the server. Shorten it.",textEl); /* Cycle 28 (722) */
   /* Cycle 16 (431): apnay platform ki variant chhoti ho to lamba asal caption rukawat nahi */
@@ -2390,9 +2434,9 @@ async function addPostInner(){
   /* Cycle 29 (738): draft/review lambi ho sakti hai, jaisay
      backend/MCP/CSV mein hai; had ready/posted par hai. */
   if(finished){
-    const long=plats.map(n=>({n,own:!!ownText(n),over:charCount(ownText(n)||text)-(LIMITS[n]||2200)})).filter(x=>x.over>0);
+    const long=textCheck().map(x=>({...x,n:x.name})).filter(x=>x.over>0);
     if(long.length){
-      if(window.OmniDesk)window.OmniDesk.showText(long[0].own?long[0].n:"");
+      if(window.OmniDesk)window.OmniDesk.showText(long[0].own?long[0].key:"");
       return fieldError("Too long for "+long.map(x=>x.n+" ("+x.over.toLocaleString("en")+" over)").join(", ")+". Shorten it, write own text for "+(long.length>1?"them":"it")+", or save it as a draft.",long[0].own?document.getElementById("cx-own-text"):textEl);}
   }
   const mediaEl=document.getElementById("p-media");
@@ -2480,7 +2524,7 @@ async function addPostInner(){
     workspace_id:wsId,workspace_name:wsObj?wsObj.name:"",variants:variants,post_type:OmniPostParts.typeFor(plat,allOpts[plat],(document.getElementById("p-type")||{}).value),timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
     history:editingPost&&Array.isArray(editingPost.history)?editingPost.history.slice():[]};
   /* A new post is saved with the text its platform gets, so it can be changed later in one place. */
-  if(!editingPost&&ownVariant){data.text=ownVariant;delete data.variants[plat];if(plat==="LinkedIn Page")delete data.variants["LinkedIn Profile"];}
+  if(!editingPost&&ownVariant){data.text=ownVariant;dropOwnVariant(data.variants,plat);}
   addHistory(data,editId?"Post edited":"Post created ("+STATUS_LABEL[statusVal]+")");
   if(data.status==="posted"&&!data.date)data.date=todayInTz(data.timezone); /* Cycle 20 (534) */
   // Team post: server par jati hai, approval rule wahi lagta hai (issue 50)
@@ -2513,19 +2557,19 @@ async function addPostInner(){
         postIdem={key:(crypto.randomUUID?crypto.randomUUID():"k"+Date.now()+"-"+Math.random().toString(36).slice(2)),fingerprint};
       }
       const saved=editingPost&&editingPost.server_id
-        ? await beFetch("/api/posts/"+editingPost.server_id,{method:"PUT",body:JSON.stringify(payload)})
+        ? await saveTeamEdit(editingPost,payload)
         : await beFetch("/api/posts",{method:"POST",body:JSON.stringify(payload),headers:{"Idempotency-Key":postIdem.key}});
       postIdem={key:"",fingerprint:""};
-      const localData=Object.assign({},data,{server_id:saved.id,workspace_id:saved.workspace_id||null,
+      const localData=Object.assign({},data,{server_id:saved.id,workspace_id:saved.workspace_id||null,edit_version:saved.edit_version,
         workspace_name:wsObj?wsObj.name:(saved.workspace_id?data.workspace_name:"")});
-      let localPost=editingPost;
-      if(editingPost)Object.assign(editingPost,localData);
+      let localPost=editingPost;const wasOut=!!editingPost&&editingPost.status==="posted",out=[];
+      if(editingPost){if(data.status!=="posted")delete editingPost.live_url;Object.assign(editingPost,localData);}
       else{localPost=Object.assign({id:uid(),order:nextOrder()},localData);posts.push(localPost);}
       if(!store.set("sm-posts",posts)){
         // Cycle 10 (286): server par save ho chuki post dobara dabane
         // par nayi nahi banti. Edit mode usi server post par rehta hai,
         // dobara save PUT hoga, duplicate POST nahi.
-        editId=localPost.id;document.getElementById("cancel-edit").hidden=false;
+        editId=localPost.id;document.getElementById("cancel-edit").hidden=false;keepEditBase();
         btn.disabled=false;
         toast("Saved on the server, but not in this browser. You can safely save again");
         return;}
@@ -2536,22 +2580,27 @@ async function addPostInner(){
         try{const body=teamBody(extra);if(editingPost)body.sort_order=nextOrder();
           if(extra.files){const up=await sendFiles([extra]);if(up.ok)body.media_files=filesForServer(extra)||null;}
           const s=await beFetch("/api/posts",{method:"POST",body:JSON.stringify(body),headers:{"Idempotency-Key":postIdem.key||(crypto.randomUUID?crypto.randomUUID():"k"+Date.now()+"-"+Math.random().toString(36).slice(2))}});
-          posts.push(Object.assign({id:uid(),order:nextOrder()},extra,{server_id:s.id,workspace_id:s.workspace_id||null,workspace_name:wsObj?wsObj.name:""}));}
+          const mine=Object.assign({id:uid(),order:nextOrder()},extra,{server_id:s.id,workspace_id:s.workspace_id||null,workspace_name:wsObj?wsObj.name:""});posts.push(mine);out.push(mine);}
         catch(e){left.push([t.platform,t.account]);why=e.message; /* after an edit the editor closes, so the text waits in Queue */
           if(editingPost)posts.push(Object.assign({id:uid(),order:nextOrder()},extra,{status:"draft",server_id:null,workspace_id:null,workspace_name:""}));}
       }
       if(targets.length>1)store.set("sm-posts",posts);
+      const notes=new Set();if(!wasOut)for(const p of [localPost,...out])if(p.status==="posted"&&p.recycle&&p.workspace_id)notes.add((await repeatInTeam(p)).note);
       const teamStash=preEditDraft;resetEditUI();
       const teamRestored=restoreStashOrClear(left.length&&!editingPost?{...before,platform:left[0][0],account:left[0][1],accounts:left.slice(1),cross:[]}:teamStash);
       renderPosts();renderDash();
       if(left.length&&editingPost)toast("Post updated. Not saved for the team: "+left.map(x=>x[0]).join(", ")+". Kept as your own draft in Queue. "+why);
       else if(left.length)fieldError("Saved for the team, but not for "+left.map(x=>x[0]).join(", ")+": "+why+" The rest is still open here.");
       else toast((wsId?(targets.length>1?targets.length+" team posts":"Team post")+" saved ("+STATUS_LABEL[data.status]+")":"Post is now personal")
-        +(teamRestored?". Your previous draft has been restored":""));
+        +[...notes].join("")+(teamRestored?". Your previous draft has been restored":""));
       if(editingPost)leaveEditor(editingPost.id);
       btn.disabled=false;
       return true;
-    }catch(e){fieldError("Team post could not be saved: "+e.message);}
+    }catch(e){
+      if(e.code!=="post_changed"||!editingPost)fieldError("Team post could not be saved: "+e.message);
+      else if(await askConfirm("Load the new version? Someone else changed this post. Your text here is replaced.",{okLabel:"Load new version",safeDefault:true})){fillEditor(editingPost);keepEditBase();updateCount();renderPreview();fieldError("");}
+      else{keepEditBase();fieldError("Not saved yet. Save again to replace the other version.");}
+    }
     btn.disabled=false;
     return;
   }
@@ -2559,7 +2608,7 @@ async function addPostInner(){
   const wasPosted=editId?(posts.find(x=>x.id===editId)||{}).status==="posted":false;
   let msg;
   if(editId){const cur=posts.find(x=>x.id===editId);
-    if(cur){Object.assign(cur,data);msg="Post updated";}else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));msg="That post was no longer in the queue, so a new one was created";}
+    if(cur){if(data.status!=="posted")delete cur.live_url;Object.assign(cur,data);msg="Post updated";}else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));msg="That post was no longer in the queue, so a new one was created";}
     const made=postTo.length?window.__crossPost(data,text,allOpts):{n:0,note:""};
     if(made.n)msg+=". "+made.n+(made.n>1?" new posts":" new post")+(data.status==="posted"?" saved as "+(made.n>1?"drafts":"a draft"):" added to Queue");
     if(made.note)msg+=". "+made.note;}
@@ -2569,11 +2618,14 @@ async function addPostInner(){
   if(data.status==="posted"&&data.recycle&&!wasPosted){
     /* Cycle 23 (619): agli copy aaj se ginni jati hai, purani date se nahi */
     const {date:target,ended}=nextRepeat(data); /* Cycle 33 (832) */
+    const had=new Set(snapshot.map(x=>x.id));let full=false;
     if(ended)msg+=". This was the last repeat";
-    else if(target&&posts.length<5000 /* Cycle 37 (910): recycle copy bhi had mein hai */
-        &&!posts.some(x=>x.status==="draft"&&x.platform===data.platform&&x.text===data.text&&x.date===target&&sameAccount(x.account,data.account))) /* Cycle 30 (756) */
-      posts.push(Object.assign(clonePost(data),{id:uid(),order:nextOrder(),status:"draft",date:target}));
-    else if(target&&posts.length>=5000)msg=msg+". The queue is at the 5,000 limit, so no repeat copy was created";
+    /* one copy for every account that was posted now, with the text of that account */
+    else if(target)posts.filter(p=>p.status==="posted"&&(p.id===prevEdit||!had.has(p.id))).forEach(p=>{
+      if(posts.some(x=>x.status==="draft"&&x.platform===p.platform&&x.text===p.text&&x.date===target&&sameAccount(x.account,p.account)))return; /* Cycle 30 (756) */
+      if(posts.length>=5000){full=true;return;} /* Cycle 37 (910): recycle copy bhi had mein hai */
+      posts.push(Object.assign(clonePost(p),{id:uid(),order:nextOrder(),status:"draft",date:target,server_id:null}));});
+    if(full)msg=msg+". The queue is at the 5,000 limit, so no repeat copy was created";
   }
   if(!store.set("sm-posts",posts)){posts=snapshot;editId=prevEdit;setPostTo(before.accounts);renderPosts();renderDash();return;}
   const had=new Set(snapshot.map(x=>x.id)),fresh=posts.filter(x=>!had.has(x.id)).map(x=>x.id),older=prevEdit&&snapshot.find(x=>x.id===prevEdit);
@@ -2613,7 +2665,11 @@ function setPostTo(list,none){
     const t={platform:n,account:typeof a==="string"&&a?a:usualAccount(n)};if(!sameTarget(t,main)&&!postTo.some(y=>sameTarget(y,t)))postTo.push(t);});
   if(window.__renderCross)window.__renderCross();}
 function chooseAccounts(list){
+  /* Each account keeps its own text when others are ticked or unticked, also when another one becomes the first of its platform. */
+  const was=pickedAccounts();was.map(t=>[t,ownFor(t)]).forEach(([t,v])=>keepOwn(t,v));
+  was.forEach(t=>setOwnText(t.platform,""));
   if(list.length){postToNone=false;setMainAccount(list[0]);setPostTo(list.slice(1).map(t=>[t.platform,t.account]));}else setPostTo([],true);
+  pickedAccounts().forEach(t=>{const v=keptOwn(t);if(v)setOwnFor(t,v);});
   postToChanged();}
 /* While a saved post is edited it keeps the first account; every other one gets a new post when it is saved. */
 function toggleAccount(t){
@@ -2629,12 +2685,34 @@ let composerOwn={};
 const ownTextField=p=>p==="X (Twitter)"?"p-variant-x":p==="LinkedIn Profile"||p==="LinkedIn Page"?"p-variant-li":"";
 const ownText=p=>{const f=ownTextField(p);return preserveText(f?document.getElementById(f).value:composerOwn[p]||"");};
 function setOwnText(p,v){const f=ownTextField(p);if(f)document.getElementById(f).value=v||"";else if(hasVisible(v))composerOwn[p]=v;else delete composerOwn[p];}
+/* Own text of one account. The first chosen account of a platform uses the text of the platform above, so a saved post stays the same;
+   the other accounts of that platform are kept here, also while they are not ticked. */
+let accountOwn=[];
+const targetKey=t=>t.platform+"|"+t.account,ownSlot=t=>ownTextField(t.platform)||t.platform;
+const firstOfSlot=t=>{const f=pickedAccounts().find(x=>ownSlot(x)===ownSlot(t));return !f||sameTarget(f,t);};
+const keptOwn=t=>(accountOwn.find(x=>sameTarget(x,t))||{text:""}).text;
+function keepOwn(t,v){accountOwn=accountOwn.filter(x=>!sameTarget(x,t));if(hasVisible(v))accountOwn.push({platform:t.platform,account:t.account,text:v});}
+const ownFor=t=>firstOfSlot(t)?ownText(t.platform):keptOwn(t);
+function setOwnFor(t,v){if(firstOfSlot(t))setOwnText(t.platform,v);else keepOwn(t,v);}
+/* "Instagram", or "@shop on Instagram" when several accounts of that platform are chosen */
+const targetName=t=>pickedAccounts().filter(x=>x.platform===t.platform).length>1?t.account+" on "+t.platform:t.platform;
+function ownList(){
+  const now=pickedAccounts();
+  return [...now.map(t=>({...t,text:ownFor(t)})),...accountOwn.filter(x=>!now.some(t=>sameTarget(t,x)))].filter(x=>hasVisible(x.text)).map(x=>[x.platform,x.account,x.text]);}
+/* Drafts from before texts per account: every account of a platform had the text of that platform. */
+function applyOwnList(list){
+  accountOwn=[];const now=pickedAccounts();
+  if(!Array.isArray(list)){now.filter(t=>!firstOfSlot(t)).forEach(t=>keepOwn(t,ownText(t.platform)));return;}
+  list.slice(0,200).forEach(x=>{if(Array.isArray(x)&&LIMITS[x[0]]&&typeof x[1]==="string"&&typeof x[2]==="string")keepOwn({platform:x[0],account:x[1]},x[2]);});
+  now.forEach(t=>{if(firstOfSlot(t))setOwnText(t.platform,keptOwn(t));});}
+/* A post that carries its own text needs no second one for its platform. */
+function dropOwnVariant(variants,platform){delete variants[platform];if(/^LinkedIn/.test(platform)){delete variants["LinkedIn Profile"];delete variants["LinkedIn Page"];}}
 const cleanOwn=v=>Object.fromEntries(Object.entries(v&&typeof v==="object"?v:{}).filter(([k,x])=>LIMITS[k]&&!ownTextField(k)&&typeof x==="string"&&hasVisible(x)));
 /* A post keeps only the choices of its own platform. {} says that earlier choices were taken out. */
 function optsForSave(all,plat,old){const o=all[plat];return o?{[plat]:o}:old&&old.opts?{}:undefined;}
 /* The same post for another account: its own text, its own choices and its own type. */
 function postForAccount(data,t,text,allOpts){
-  const variants={...data.variants},own=ownText(t.platform);delete variants[t.platform];
+  const variants={...data.variants},own=ownFor(t);dropOwnVariant(variants,t.platform);
   const copy=Object.assign(clonePost(data),{platform:t.platform,account:t.account,text:own||text,variants,opts:optsForSave(allOpts,t.platform),
     post_type:OmniPostParts.typeFor(t.platform,allOpts[t.platform],(document.getElementById("p-type")||{}).value)});
   if(editId){ /* new next to a saved post: its own history, the check before Ready, and never "posted" where nothing went out */
@@ -2661,15 +2739,19 @@ function resumeEdit(saved){
   else if(!draftHasContent(collectComposerDraft()))applyComposerDraft(saved.draft);
   saveComposerDraft();
 }
+let editStart=""; /* the editor as it was when Edit was pressed */
+const editNow=()=>JSON.stringify([collectComposerDraft(),(document.getElementById("p-assignee")||{}).value||""]);
 async function editPost(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
+  const goOn=editId===id&&editNow()!==editStart; /* changes that are not saved yet stay */
   const curText=document.getElementById("p-text").value;
   if(editId&&editId!==id&&curText.trim()&&!(await askConfirm("Open this post? Your other edit is not saved yet and will be lost.")))return;
   const cameFrom=(document.querySelector("section.section.active")||{id:""}).id.replace(/^s-/,"");
   if(cameFrom!=="composer")editFrom=cameFrom;else if(!editId)editFrom="";
-  fillEditor(p);
-  try{const d=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");if(d&&d.editing){delete d.editing;localStorage.setItem("sm-composer-draft-v2",JSON.stringify(d));}}catch(e){}
+  if(!goOn){fillEditor(p);
+    try{const d=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");if(d&&d.editing){delete d.editing;localStorage.setItem("sm-composer-draft-v2",JSON.stringify(d));}}catch(e){}}
   document.querySelector('[data-s="composer"]').click();updateCount();renderPreview();
+  if(goOn)toast("Your changes are still here. Press Update post to save them");else editStart=editNow();
   document.getElementById("p-text").focus();
 }
 function fillEditor(p){
@@ -2697,7 +2779,7 @@ function fillEditor(p){
   if(document.getElementById("p-tz")&&p.timezone)document.getElementById("p-tz").value=p.timezone;
   document.getElementById("p-variant-x").value=(p.variants&&p.variants["X (Twitter)"])||"";
   document.getElementById("p-variant-li").value=(p.variants&&(p.variants["LinkedIn Profile"]||p.variants["LinkedIn Page"]))||""; /* Cycle 21 (560) */
-  composerOwn=cleanOwn(p.variants);
+  composerOwn=cleanOwn(p.variants);accountOwn=[];
   if(window.__clearCrossSelection)window.__clearCrossSelection();
   OmniPostParts.write(OmniPostParts.clean(p));
   renderPlatformChips();paintTzHint();if(window.OmniDesk)window.OmniDesk.opened(p.platform);
@@ -2760,7 +2842,7 @@ async function savePostResult(p,{reach,saves,clicks},link){
     if(!backend.token)return "Log in to the backend to enter results for a team post";
     const teamHist=[...(Array.isArray(p.history)?p.history:[]),{at:karachiDate(),what}].slice(-30);
     try{await beFetch("/api/posts/"+p.server_id,{method:"PUT",
-      body:JSON.stringify({result_reach:reach,result_saves:saves,result_clicks:clicks,
+      body:JSON.stringify({result_reach:reach,result_saves:saves,result_clicks:clicks,...(link!==oldLink&&liveLinkServer===backend.url?{live_url:link}:{}),
         history:JSON.stringify(teamHist)})}); /* Cycle 20 (540): history bhi server jati hai */
       p.history=teamHist;}
     catch(e){return "Result could not be saved on the server: "+e.message;}
@@ -2796,7 +2878,7 @@ async function sharePostLink(id){
     const link=location.origin+location.pathname+"?share="+encodeURIComponent(d.token)
       +"&be="+encodeURIComponent(backend.url);
     copyText(link,"Share link copied. It is valid until "+String(d.expires_at||"").slice(0,10)+". The client can comment or approve");
-    loadShareLinks();
+    loadShareLinks(currentSection!=="queue"); /* replies count as seen only where the list is on screen */
   }catch(e){toast("Share link could not be created: "+e.message);}
 }
 /* Where to post by hand. The caption never goes into the address. */
@@ -2870,7 +2952,14 @@ async function copyInDialog(dlg,txt,sel){
   catch(e){const ta=document.createElement("textarea");ta.value=txt;ta.className="sr-only";dlg.appendChild(ta);ta.select();try{ok=document.execCommand("copy");}catch(x){}ta.remove();b.focus();}
   b.textContent=ok?"Copied":"Select the text above and copy it";b.toggleAttribute("data-alive-done",ok);setTimeout(()=>{b.textContent=was;b.removeAttribute("data-alive-done");},2500);}
 let shareNewsCount=0,publishFailed=[]; /* posts the server could not publish, for the bell */
-async function loadShareLinks(){
+/* quiet: only counts new replies, and draws the list again when Queue is open and something is new */
+async function loadShareLinks(quiet){
+  if(quiet===true){
+    try{const d=await beFetch("/api/share-links",{quietRead:true}),seen=JSON.parse(localStorage.getItem("sm-share-seen")||"{}")||{};
+      const news=(d.share_links||[]).slice(0,50).reduce((n,r)=>n+Math.max(0,(+r.comments||0)-(+seen[r.id]||0)),0);
+      if(currentSection!=="queue"||!news){shareNewsCount=news;return renderNavCounts();}
+    }catch(e){return;}
+  }
   void window.OmniClientApproval?.load();
   const el=document.getElementById("share-links-list");if(!el)return;
   if(!backend.token){
@@ -2990,12 +3079,17 @@ function copySelection(){
     ?"A separate title needs a Personal YouTube video or Short."
     :youtubeTitleIssue(title));
   const issue=titleIssue?"YouTube: "+titleIssue+" Uncheck YouTube to copy the other platforms.":!picks.length?"Select at least one platform.":"";
-  const text=picks.filter(k=>k!=="YouTube"||!titleIssue).map(k=>{
-    const selected=captionChoice(k,t,variants).text;
+  /* An account with a text of its own gets its own part. */
+  const own=typeof ownFor==="function"?pickedAccounts().filter(x=>ownFor(x)):[];
+  const parts=picks.filter(k=>k!=="YouTube"||!titleIssue).flatMap(k=>{
+    const mine=own.filter(x=>x.platform===k),all=mine.length?pickedAccounts().filter(x=>x.platform===k):[];
+    if(all.length<2)return [{k,name:k,selected:captionChoice(k,t,variants).text}];
+    return [...(mine.length<all.length?[{k,name:k,selected:t}]:[]),...mine.map(x=>({k,name:targetName(x),selected:ownFor(x)}))];});
+  const text=parts.map(({k,name,selected})=>{
     if(k===MASTODON_PLATFORM)
       return "--- Mastodon (check your server) ---\n"+selected+(cm?"\n\nReply (paste in Mastodon): "+cm:"");
     const caption=captionExcerpt(k,selected,LIMITS[k]);
-    return "--- "+k+" ("+LIMITS[k]+" chars) ---\n"+manualYoutubeFields(caption,k==="YouTube"?title:"")
+    return "--- "+name+" ("+LIMITS[k]+" chars) ---\n"+manualYoutubeFields(caption,k==="YouTube"?title:"")
       +(cm?"\n\nFirst comment: "+sliceChars(cm,firstCommentLimit(k)):"")+(typeof composerChoices==="function"?composerChoices(k):"");
   }).join("\n\n");
   return {issue,text};
@@ -3037,8 +3131,9 @@ const STATUS_HELP={draft:"Still being written",review:"Waiting for a check",read
 /* Change status: the user picks one of the four */
 function cycleStatus(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
+  const states=postRights(p).states;if(!states.length)return toast("Your role cannot change the status of this post.");
   postDialog({id,title:"Change status",
-    body:postLine(p)+`<div class="status-picks" role="group" aria-label="Status">${Object.keys(STATUS_LABEL).map(s=>`<button type="button" data-status="${s}" aria-pressed="${p.status===s}"><span class="badge ${s}">${STATUS_LABEL[s]}</span><span>${s==="ready"&&(p.workspace_id||p.status==="ready"?goesOutByItself(p):autoPosts(p.platform,p.account))?(p.workspace_id||p.status==="ready"?"Goes out on its own at its date and time":"Goes out on its own once you send it to your server in Settings"):STATUS_HELP[s]}${p.status===s?". This is the status now":""}</span></button>`).join("")}</div>`,
+    body:postLine(p)+`<div class="status-picks" role="group" aria-label="Status">${Object.keys(STATUS_LABEL).filter(s=>s===p.status||states.includes(s)).map(s=>`<button type="button" data-status="${s}" aria-pressed="${p.status===s}"><span class="badge ${s}">${STATUS_LABEL[s]}</span><span>${s==="ready"&&(p.workspace_id||p.status==="ready"?goesOutByItself(p):autoPosts(p.platform,p.account))?(p.workspace_id||p.status==="ready"?"Goes out on its own at its date and time":"Goes out on its own once you send it to your server in Settings"):STATUS_HELP[s]}${p.status===s?". This is the status now":""}</span></button>`).join("")}</div>`,
     wire:dlg=>dlg.querySelectorAll("[data-status]").forEach(b=>b.addEventListener("click",()=>{dlg.close();if(b.dataset.status!==p.status)setPostStatus(id,b.dataset.status);}))})
     .querySelector('[aria-pressed="true"]')?.focus();
 }
@@ -3059,9 +3154,10 @@ async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(
   if(ahead&&!opts.now&&!(await askConfirm("Is this post already live? It was planned for "+whenText(p)+". Its date changes to now.",{okLabel:"Mark as posted"})))return;
   if(team){
     if(!backend.token)return toast("Log in to the backend to change a team post status");
+    const wasLink=p.live_url||"",sendLink=!!opts.link&&liveLinkServer===backend.url;
     try{
       /* Cycle 22 (576): posted honay par date server ko bhi jati hai */
-      await beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify(next==="posted"&&!p.date?{status:next,date:todayInTz(p.timezone)}:{status:next})});
+      await beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify({status:next,...(next==="posted"&&!p.date?{date:todayInTz(p.timezone)}:{}),...(sendLink?{live_url:opts.link}:{})})});
     }catch(e){return toast(e.message);}
     const prevStatus=p.status;
     p.status=next;addHistory(p,"Status "+STATUS_LABEL[prevStatus]+" to "+STATUS_LABEL[next]);
@@ -3071,7 +3167,7 @@ async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(
     refreshPostViews();loadPublishQueue();
     const again=next==="posted"&&p.recycle?await repeatInTeam(p):{note:""};
     toast("Team post: "+STATUS_LABEL[next]+(next==="ready"?" — approved":"")+again.note,async()=>{
-      try{await beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify({status:prevStatus})});
+      try{await beFetch("/api/posts/"+p.server_id,{method:"PUT",body:JSON.stringify({status:prevStatus,...(sendLink?{live_url:wasLink}:{})})});if(sendLink)p.live_url=wasLink;
         if(again.made){await beFetch("/api/posts/"+again.made,{method:"DELETE"});posts=posts.filter(x=>x.server_id!==again.made);}
         p.status=prevStatus;store.set("sm-posts",posts);refreshPostViews();loadPublishQueue();}
       catch(e){toast("Undo failed: "+e.message);}});
@@ -3185,7 +3281,7 @@ function bulkAdd(){
   const seen=new Set(posts.map(x=>bulkKey(x.platform,x.date,x.account,x.text)));
   const bulkTz0=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
   const nowParts0=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:bulkTz0,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
-  const skipped=[];const notes=[];let added=0,past=0;
+  const skipped=[];const notes=[];let added=0,past=0,inReview=0;const toReview=needsReview(null,"ready");
   const today=todayInTz((document.getElementById("p-tz")||{}).value||"Asia/Karachi"); /* Cycle 22 (589) */
   entries.forEach(e=>{
     const parts=e.line.split("|").map(x=>x.trim());
@@ -3270,13 +3366,13 @@ function bulkAdd(){
     /* Cycle 29 (739): draft banne wali lambi line skip nahi hoti,
        sirf ready banne wali par platform had hai. */
     if(charCount(text)>70000||(date&&!bulkPast&&charCount(text)>LIMITS[plat])){skipped.push({e:e,why:plat+" limit of "+LIMITS[plat]+" by "+(charCount(text)-LIMITS[plat])+" characters"});return;}
-    if(bulkPast)past++;
+    if(bulkPast)past++;else if(date&&toReview)inReview++;
     seen.add(bulkKey(plat,date,bulkAccount,text));
     posts.push({id:uid(),order:nextOrder(),platform:plat,account:bulkAccount,date:date,time:bulkTime, /* Cycle 38 (934) */status:date&&!bulkPast?"ready":"draft",text:text,media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",server_id:null,
       /* Cycle 20 (547): bulk post bhi poori shakl mein banti hai */
       post_type:"post",timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi",
       history:[{at:karachiDate(),what:"Added in bulk"}],variants:{},
-      result_reach:0,result_saves:0,result_clicks:0});
+      result_reach:0,result_saves:0,result_clicks:0,...(date&&!bulkPast&&toReview?{status:"review"}:{})});
     added++;
   });
   const skippedBox=document.getElementById("bulk-skipped");
@@ -3289,7 +3385,8 @@ function bulkAdd(){
   if(!added)return toast("No posts were added. "+plural(skipped.length,"line","lines")+" skipped. See the reasons below");
   toast(plural(added,"post","posts")+" added to queue"+
     (skipped.length?", "+plural(skipped.length,"line","lines")+" skipped and left in the text box":"")+
-    (past?". "+plural(past,"post","posts")+" had a time in the past and were kept as drafts. Set a new date and mark them Ready":"")); /* Cycle 24 (648) */
+    (past?". "+plural(past,"post","posts")+" had a time in the past and were kept as drafts. Set a new date and mark them Ready":"")+
+    (inReview?". "+plural(inReview,"post is","posts are")+" In review. Settings asks for a check before Ready":"")); /* Cycle 24 (648) */
 }
 async function delPost(id){return oncePerPost(id,()=>delPostNow(id));}
 async function delPostNow(id){
@@ -4173,6 +4270,7 @@ const AUDIT_LABEL={"workspace.created":"Online team created","workspace.renamed"
 const normHandle=h=>String(h||"").trim().replace(/^@+/,"").normalize("NFC").toLowerCase(); /* Cycle 25 (663) */ /* Cycle 21 (558) */
 const connFor=(platform,handle)=>connections.find(c=>c.platform===platform&&normHandle(c.handle)===normHandle(handle));
 const connManual=name=>connHow(name).kind==="manual";
+function keepHandMarks(){connected=Object.fromEntries(Object.entries(connected).filter(([k,v])=>v&&connManual(k.split("|")[0])));}
 function connState(row){
   const c=backend.token?connFor(row.platform,row.handle):null;
   if(c&&(c.status==="connected"||c.status==="reconnect_needed"))return c.status;
@@ -4770,6 +4868,7 @@ async function switchWorkspace(id){
   await loadTeam();await loadConnections();
   if(document.getElementById("s-whatsapp")?.classList.contains("active"))void window.OmniWhatsAppInbox?.enter();
 }
+let liveLinkServer=""; /* the server that keeps the link of a live post, an older one would refuse the field */
 async function mergeTeamPosts(quiet){
   const seq=++loadSeq.merge;
   if(!backend.token)return;
@@ -4831,6 +4930,10 @@ async function mergeTeamPosts(quiet){
       const existing=posts.find(p=>p.server_id===x.id);
       if(x.assignee_member_id!==undefined)local.assignee=localAssignee(x.assignee_member_id,x.workspace_id,existing?existing.assignee:"");
       Object.assign(local,keepLocalParts(x,existing));
+      if(x.edit_version||existing?.edit_version)local.edit_version=x.edit_version||"";
+      if(x.viewer_access)local.access=x.viewer_access;
+      if(x.live_url!==undefined)liveLinkServer=backend.url;
+      if(typeof x.live_url==="string")local.live_url=liveUrl(x)||""; /* null: nobody told the server, so a link from here stays */
       if(existing){
         const before=JSON.stringify(existing);
         Object.assign(existing,local);
@@ -6414,6 +6517,7 @@ function inboxChatHTML(x,kind,dm){
       ?`<select id="chat-post-pick" aria-label="Which post is this comment on?" data-act="setInboxPost" data-ev="change" data-args='[${id},"$value"]'><option value="">Not sure yet</option>${inboxPostOptions(x.platform,x.post_id||0)}<option value="other"${x.post&&!x.post_id?" selected":""}>${x.post&&!x.post_id?esc(sliceChars(x.post,60)):"Another post"}</option></select>`
       :`<b class="chat-context-v">${esc(inboxPostName(x)||"Not linked to a post yet")}</b>`}<button type="button" class="plain small chat-context-edit" data-act="pickInboxPost" data-ev="click" data-args='[${id}]'>${inboxPicking===x.id?"Close":inboxPostName(x)?"Change":"Choose the post"}</button></div>`
       :x.post?`<div class="chat-context"><span class="chat-context-k">Context</span><b class="chat-context-v">${esc(x.post)}</b></div>`:""}
+    ${known?.optedOut?'<div class="chat-context"><b class="chat-context-v">Asked you not to write</b></div>':""}
     <div class="chat-body">
       ${history.map(h=>`<div class="bubble in past"><p>${esc(h.message)}</p><span class="bubble-meta">${esc(h.sender||"Them")} · ${esc(inboxWhen(h.received_at))}</span></div>`
         +[..._arr(h.earlier),...(h.reply?[{text:h.reply,at:h.reply_at}]:[])].map(r=>inboxMine(r,true)).join("")).join("")}
@@ -7841,10 +7945,11 @@ function renderAnalyticsAccountSelect(keep){
   sel.value=cur&&accounts.includes(cur)?cur:(accounts.includes(defaultAccountFor(plat))?defaultAccountFor(plat):"");
 }
 window.__renderAnalyticsAccount=renderAnalyticsAccountSelect;
-function focusStatForm(platform){anLogPick(platform,defaultAccountFor(platform));document.getElementById("a-followers").focus();}
+function focusStatForm(platform){if(!platform)return openLog();anLogPick(platform,defaultAccountFor(platform));document.getElementById("a-followers").focus();}
 function exportAnalyticsCSV(){
-  const rows=statsInRange().slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.platform.localeCompare(b.platform)); /* Cycle 18 (491) */
-  if(!rows.length)return toast("Add a record first to export");
+  const scope=anScope(anGroups(true)),mine=scope&&new Set(scope.groups.flatMap(g=>g.rows)); /* only the accounts on the screen */
+  const rows=statsInRange().filter(x=>!mine||mine.has(x)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.platform.localeCompare(b.platform)); /* Cycle 18 (491) */
+  if(!rows.length)return toast(stats.length?"No records in this period":"Add a record first to export");
   // Cycle 9 (264): account '=...' se shuru ho to spreadsheet formula
   // ban jata tha, csvCell wali rok yahan bhi hai
   const csv=["\uFEFFdate,platform,account,followers,reach,engagement,posts,source", /* Cycle 35 (867): Excel Urdu sahi parhta hai */
@@ -7937,6 +8042,7 @@ async function addStat(){
   for(const [v,id] of [[r,"a-reach"],[e,"a-engagement"],[pc,"a-posts"]])
     if(v===null)return anLogError(id,"Enter a whole number, for example 1200 or 12.5k");
   const plat=anVal("a-platform"),today=anVal("a-date")||karachiDate(); /* Cycle 21 (562) */
+  if(!plat)return toast("Choose a platform");
   if(!validDate(today))return toast("Enter a valid date");
   // Cycle 9 (265): mustaqbil ka record latest ban jata tha, be-had bara
   // number sync par girta tha
@@ -8312,7 +8418,7 @@ async function unpublishBioPage(){
 }
 function copyBioOnline(){const u=bioOnlineUrl();if(u)copyText(u,"Address copied");}
 /* Extra data kept outside the main lists: accounts and queue times, plus the module data (Contacts, Competitors, Sites, Campaigns, AI replies, media library, WhatsApp). */
-const BACKUP_EXTRA_KEYS=["sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz","sm-profile-name","sm-signatures","sm-queue-sort","sm-bulk-text",
+const BACKUP_EXTRA_KEYS=["sm-whatsapp-url","sm-custom-accounts","sm-account-overrides","sm-accounts-list","sm-queue-slots","sm-tz","sm-profile-name","sm-signatures","sm-queue-sort","sm-bulk-text",
   "sm-contacts","sm-competitors","sm-competitors-meta","sm-sites","sm-campaigns","sm-ai-dm","sm-media-library","sm-media-files","sm-wa-local-threads",
   "sm-wa-saved-replies","sm-wa-thread-meta","sm-wa-tools","sm-wa-local-rule-drafts","sm-brands","sm-prefs","sm-notif-state","sm-ai-chats","sm-outreach-opt-outs","sm-outreach-templates","sm-outreach-drafts","sm-ideas","sm-whatsapp","sm-me","sm-comment-posts","sm-saved-replies","sm-team","sm-topics","sm-links","sm-brand","sm-reviews","sm-ad-templates","sm-site-blocks"];
 const BACKUP_STORAGE_KEYS=["sm-posts","sm-notes","sm-stats","sm-outreach","sm-connected","sm-bio","sm-custom","sm-media","sm-inbox","sm-theme","sm-composer-draft","sm-employees",...BACKUP_EXTRA_KEYS];
@@ -8354,8 +8460,8 @@ function validateBackupPreferences(extra){
   const badUrl=/^\s*(?:javascript|vbscript|file):|^\s*data:\s*(?!image\/(?:png|jpeg|webp|gif);base64,)/i;
   const urlKeys=new Set(["url","src","thumbSrc","media","formAction","href","website","link","avatar","photo"]);
   const strip=(t,max)=>String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").slice(0,max);
-  const clean=(val,depth,hint)=>{
-    if(depth>8)return undefined;
+  const clean=(val,depth,hint,deepest=8)=>{
+    if(depth>deepest)return undefined;
     if(val===null||typeof val==="boolean")return val;
     if(typeof val==="number")return Number.isFinite(val)?val:0;
     if(typeof val==="string"){
@@ -8365,16 +8471,16 @@ function validateBackupPreferences(extra){
     if(Array.isArray(val)){const out=[];
       const cap=depth===0?2000:hint==="messages"?1000:200; /* a long chat keeps its newest messages */
       if(hint==="messages")val=val.slice(-cap);
-      for(let i=0;i<val.length&&i<cap;i++){const item=clean(val[i],depth+1,"");if(item!==undefined)out.push(item);}
+      for(let i=0;i<val.length&&i<cap;i++){const item=clean(val[i],depth+1,"",deepest);if(item!==undefined)out.push(item);}
       return out;}
     if(isObj(val)){const out={};let n=0;
       for(const [k,v] of Object.entries(val)){if(badKeys.has(k)||n>=(depth===0?500:64))continue;
-        const item=clean(v,depth+1,k);if(item!==undefined){out[k]=item;n++;}}
+        const item=clean(v,depth+1,k,deepest);if(item!==undefined){out[k]=item;n++;}}
       return out;}
     return undefined;};
   const safeCount=n=>{const num=Number(n);return Number.isSafeInteger(num)&&num>=0?num:0;};
   const cleanSites=list=>list.map(raw=>{
-    const proj=clean(raw,1,"");if(!isObj(proj))return null;
+    const proj=clean(raw,1,"",16);if(!isObj(proj))return null; /* a saved version keeps its pages, blocks and their parts deeper down */
     if(Object.hasOwn(proj,"kind")&&!["website","funnel","bio"].includes(proj.kind))proj.kind="website";
     if(Object.hasOwn(proj,"accent")&&!/^#[0-9a-f]{6}$/i.test(String(proj.accent||"")))proj.accent="#6d28d9";
     if(Array.isArray(proj.versions))proj.versions=proj.versions.filter(isObj).slice(0,50).map((ver,i)=>({...ver,num:Number.isSafeInteger(Number(ver.num))&&Number(ver.num)>0?Number(ver.num):i+1}));
@@ -8470,8 +8576,8 @@ function importData(input){
     if(!saveAll()){restoreAll(snapshot);saveAll();renderAll();return;}
     applyImportSettings();
     /* Cycle 15 (412): accounts/queue waqt/timezone wapis lagtay hain.
-       Sirf maloom keys, shakal jaanch kar. Page refresh par naye
-       accounts list mein ayenge. */
+       Sirf maloom keys, shakal jaanch kar. Purani file ke accounts
+       page refresh par list mein ayenge. */
     let extraApplied=false;
     if(d.extra&&typeof d.extra==="object"&&!Array.isArray(d.extra)){
       const okAcc=c=>c&&typeof c.name==="string"&&typeof c.user==="string"&&hasVisible(c.name)&&c.user.trim()&&!invisibleHandle(c.user) /* Cycle 31 (775) */&&charCount(c.name)<=120&&charCount(c.user)<=120&&!hasBadChars(c.name)&&!hasBadChars(c.user)&&!linkLikeAccount(c.user)&&!badHandleShape(c.user)&&!/^@+$/.test(c.user.trim()); /* Cycle 28 (728) */
@@ -8480,14 +8586,17 @@ function importData(input){
         /* Cycle 29 (751): override asal mein {name,user} hota hai,
            purani jaanch string maang kar sab rok deti thi. */
         "sm-account-overrides":v=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length<=100&&Object.entries(v).every(([k,val])=>/^\d+$/.test(k)&&val&&typeof val==="object"&&typeof val.name==="string"&&typeof val.user==="string"&&hasVisible(val.name)&&!invisibleHandle(val.user)&&charCount(val.name)<=120&&charCount(val.user)<=120&&!!val.user.trim() /* Cycle 31 (775) */&&!hasBadChars(val.name)&&!hasBadChars(val.user)),
+        "sm-whatsapp-url":v=>typeof v==="string"&&v.length<=2000&&!!cleanWaUrl(v),
         "sm-queue-sort":v=>QUEUE_SORTS.includes(v),
         "sm-queue-slots":v=>Array.isArray(v)&&v.length<=24&&v.every(t=>normTime(t)), /* Cycle 38 (935) */
         "sm-profile-name":v=>typeof v==="string"&&charCount(v)<=60&&!hasBadChars(v),
         "sm-tz":v=>typeof v==="string"&&normTz38(v)&&["asia/karachi","asia_karachi","karachi_pakistan","asia/dubai","asia_dubai","dubai_uae" /* Cycle 40 (963) */,"europe/london","america/new_york","america/los_angeles","utc","pkt","karachi","dubai","london","nyc","new_york","los_angeles","la","gmt","utc+5","utc+05:00","gmt+5","pakistan_time","utc+4","utc+04:00","utc+0"] /* Cycle 39 (941) */.includes(v.trim().toLowerCase().replace(/\s*\/\s*/g,"/").replace(/[\s-]+/g,"_"))}; /* Cycle 38 (920) */
       Object.keys(okExtra).forEach(k=>{if(k in d.extra&&okExtra[k](d.extra[k])){
         const extraVal=k==="sm-queue-slots"?[...new Set(d.extra[k].map(t=>normTime(t)))].sort() /* Cycle 38 (935) */
-          :k==="sm-tz"?normTz38(d.extra[k]):d.extra[k]; /* Cycle 38 (920) */
-        try{localStorage.setItem(k,JSON.stringify(extraVal));extraApplied=true;}catch(e){}}});
+          :k==="sm-tz"?normTz38(d.extra[k]):k==="sm-whatsapp-url"?cleanWaUrl(d.extra[k]):d.extra[k]; /* Cycle 38 (920) */
+        try{localStorage.setItem(k,JSON.stringify(extraVal));
+          if(k==="sm-accounts-list"){if(extraVal.length)TAB_DATA[k](extraVal);else{PLATFORMS.splice(0,PLATFORMS.length);refreshAccountDropdowns();}extraApplied=false;} /* at once, or the next change to an account would save the old list again */
+          else if(k==="sm-custom-accounts"||k==="sm-account-overrides")extraApplied=true;}catch(e){}}});
     }
     const modulePrefs=validateBackupPreferences(d.extra);
     if(modulePrefs["sm-prefs"]&&!modulePrefs["sm-me"])try{localStorage.removeItem("sm-me");}catch(e){} /* an older backup keeps the personal choices in sm-prefs */
@@ -8500,19 +8609,21 @@ function importData(input){
       window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();window.OmniSites?.render?.();}
     resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
     clearComposerDraftStorage();paintDraftState();
-    renderAll();toast("Data imported: "+counts+(extraApplied?". Refresh the page to apply accounts and queue times":"")+fileNote); /* Cycle 15 (412) */
+    renderAll();toast("Data imported: "+counts+(extraApplied?". Refresh the page to apply accounts":"")+fileNote); /* Cycle 15 (412) */
     if(window.OmniMedia)window.OmniMedia.afterImport(oldFiles);
   }).catch(()=>toast("Import failed. Check the file and try again."));
 }
-/* The text each chosen platform gets, with its length and its limit. */
-const composerText=p=>ownText(p)||document.getElementById("p-text").value;
+/* The text each chosen account gets, with its length and its limit. Accounts of one platform that share the text are one line. */
+const composerText=t=>ownFor(t)||document.getElementById("p-text").value;
+const checkText=t=>{const n=charCount(composerText(t)),lim=LIMITS[t.platform]||2200,own=!!ownFor(t);return{t,key:targetKey(t),p:t.platform,name:own?targetName(t):t.platform,n,lim,over:Math.max(0,n-lim),own};};
 function textCheck(){
-  const plats=selectedPlatforms();return(plats.length?plats:[document.getElementById("p-platform").value]).map(p=>{const n=charCount(composerText(p)),lim=LIMITS[p]||2200;return{p,n,lim,over:Math.max(0,n-lim),own:!!ownText(p)};});}
+  const all=pickedAccounts(),seen=new Set();
+  return(all.length?all:[mainTarget()]).map(checkText).filter(x=>x.own||!seen.has(x.p)&&seen.add(x.p));}
 function updateCount(){
   if(window.__paintCommentCount)window.__paintCommentCount();
   const tab=window.OmniDesk?window.OmniDesk.tab():"",list=textCheck(),shared=list.filter(x=>!x.own);
   /* One text for several platforms counts against the shortest limit among them. */
-  const x=tab&&list.find(y=>y.p===tab)||(shared.length?shared:list).reduce((a,b)=>b.lim<a.lim?b:a);
+  const at=tab&&pickedAccounts().find(t=>targetKey(t)===tab),x=at?checkText(at):(shared.length?shared:list).reduce((a,b)=>b.lim<a.lim?b:a);
   const n=tab?x.n:charCount(document.getElementById("p-text").value),lim=x.lim,over=n>lim;
   document.getElementById("p-count").textContent=n.toLocaleString("en")+" / "+lim.toLocaleString("en")+(list.length>1||over?", "+x.p.replace(/ (\(.*\)|Profile|Page|Business Profile)$/,""):"");
   document.getElementById("cx-count").classList.toggle("over",over);
@@ -8877,10 +8988,13 @@ function downloadText(name,text,type,plain){
   a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 const downloadCSV=(name,rows)=>downloadText(name,rows.map(r=>r.map(csvCell).join(",")).join("\n")+"\n"); /* Cycle 24 (646) */
-const CSV_HEAD={posts:["date","time","platform","account","status","text","comment","media","recycle","post_type","timezone","variants","result_reach","result_saves","result_clicks","comment_to_dm","recycle_until"],
+const CSV_HEAD={posts:["date","time","platform","account","status","text","comment","media","recycle","post_type","timezone","variants","result_reach","result_saves","result_clicks","comment_to_dm","recycle_until","options","live_url"],
   outreach:["brand","from_account","date","status","website_issue","note","reply","next_action","status_date","status_dates",
     "person","email","phone","profile_link","website_link","outcome","contact_again_on","first_dm","follow_up_1","follow_up_2",
     "deal_step","deal_value","currency","call_on","call_time","proposal_on","closed_reason","remind_on","archived_on","later_follow_ups"]};
+/* The choices for the platform. A file among them (a thumbnail, a document) is only on this device. */
+function csvOpts(p){const files=(OmniPostParts.OPTIONS[p.platform]||[]).filter(f=>f.t==="file").map(f=>f.k),o=Object.fromEntries(Object.entries(OmniPostParts.optsOf(p)).filter(e=>!files.includes(e[0])));
+  return Object.keys(o).length?JSON.stringify({[p.platform]:o}):"";}
 function exportCSV(kind){
   if(kind==="posts"){
     if(!posts.length)return toast("There are no posts to export yet");
@@ -8888,7 +9002,7 @@ function exportCSV(kind){
        mein jatay hain, wapis import par post adhoori nahi banti.
        Phone wali photo CSV mein nahi jati (base64 se file phoolti hai). */
     downloadCSV("omnisocial-posts-"+karachiDate()+".csv",[CSV_HEAD.posts,
-      ...posts.map(p=>[p.date,p.time,p.platform,p.account,p.status,p.text,p.comment,/^data:/.test(p.media||"")?"":p.media,p.recycle,p.post_type||"post",p.timezone||"Asia/Karachi",JSON.stringify(p.variants||{}),p.result_reach||0,p.result_saves||0,p.result_clicks||0,p.dm?JSON.stringify(p.dm):"",repeatEnd(p)])]);
+      ...posts.map(p=>[p.date,p.time,p.platform,p.account,p.status,p.text,p.comment,/^data:/.test(p.media||"")?"":p.media,p.recycle,p.post_type||"post",p.timezone||"Asia/Karachi",JSON.stringify(p.variants||{}),p.result_reach||0,p.result_saves||0,p.result_clicks||0,p.dm?JSON.stringify(p.dm):"",repeatEnd(p),csvOpts(p),liveUrl(p)])]);
     /* Cycle 30 (768): jo CSV mein nahi gaya, wo saaf kaha jata hai */
     const teamN=posts.filter(p=>p.workspace_id).length;
     const photoN=posts.filter(p=>/^data:/.test(p.media||"")||(Array.isArray(p.files)&&p.files.length)).length;
@@ -8989,6 +9103,8 @@ function readPostLine(get,getRaw,seen,line){
     if(!variants)return{why:"The variants cell is damaged. Leave it empty, or copy it again from an exported file."};
   }
   let dm=null;if(get("comment_to_dm")){dm=OmniPostParts.cleanDm(get("comment_to_dm"));if(!dm)return{why:"The comment_to_dm cell is damaged. Leave it empty, or copy it again from an exported file."};}
+  let opts=null;if(get("options")){opts=OmniPostParts.cleanOpts(get("options"));if(!opts)return{why:"The options cell is damaged. Leave it empty, or copy it again from an exported file."};opts=opts[plat]?{[plat]:opts[plat]}:null;}
+  const live=liveLink(get("live_url"));if(live===null)return{why:"The live_url is not a complete web address."};
   const num=n=>{const v=get(n)?_num(get(n)):0;return Number.isInteger(v)&&v>=0&&v<=1000000000000?v:-1;}; /* Cycle 39 (946): 1,000 / 12.5k */
   const results={result_reach:num("result_reach"),result_saves:num("result_saves"),result_clicks:num("result_clicks")};
   if(Object.values(results).some(v=>v<0))return{why:"Reach, saves and clicks must be whole numbers."};
@@ -9004,7 +9120,7 @@ function readPostLine(get,getRaw,seen,line){
   if(topicName){notes.length=0;notes.push("Goes into the topic "+topicName+(date?". The topic has its own times, so the date is not used":""));}
   seen.set(key,line); /* Cycle 24 (650) */
   return{note:notes.join(". "),item:{platform:plat,account,date,time,status:status==="ready"&&!date?"draft":status,text,comment,media,recycle:normRecycle39(get("recycle")),...(until?{recycle_until:until}:{}),post_type:type,timezone:zone,...results,
-    workspace_id:null,workspace_name:"",server_id:null,history:[{at:karachiDate(),what:"Imported from CSV"}],variants,...(dm?{dm}:{}),...(topicName?{topicName}:{})}}; /* Cycle 15 (411) */
+    workspace_id:null,workspace_name:"",server_id:null,history:[{at:karachiDate(),what:"Imported from CSV"}],variants,...(dm?{dm}:{}),...(opts?{opts}:{}),...(live&&status==="posted"?{live_url:live}:{}),...(topicName?{topicName}:{})}}; /* Cycle 15 (411) */
 }
 /* Brand files from other tools use many column names. A website column with real links is a link, otherwise it is the noticed issue. */
 function outreachCsvHead(rows,head){
@@ -9111,14 +9227,16 @@ function confirmCSV(){
   const key=x=>isPosts?csvPostKey(x):normSearch(x.brand),have=new Set(before.map(key));
   const good=plan.lines.filter(l=>l.item&&!have.has(key(l.item))).slice(0,Math.max(0,5000-before.length));
   const forTopics=good.filter(l=>l.item.topicName).map(l=>l.item);
-  good.forEach(l=>{if(l.item.topicName)return;const id=uid();ids.push(id);
-    if(isPosts)posts.push({id,order:nextOrder(),...l.item});else outreach.push({id,...l.item});});
+  let inReview=0;
+  good.forEach(l=>{if(l.item.topicName)return;const id=uid(),check=isPosts&&l.item.status==="ready"&&needsReview(null,"ready");ids.push(id);if(check)inReview++;
+    if(isPosts)posts.push({id,order:nextOrder(),...l.item,...(check?{status:"review"}:{})});else outreach.push({id,...l.item});});
   if(!isPosts)outLinkContacts(outreach.filter(o=>ids.includes(o.id))); /* someone who is in Contacts already is the same person */
   if(!store.set(isPosts?"sm-posts":"sm-outreach",isPosts?posts:outreach)){if(isPosts)posts=before;else outreach=before;return;}
   const done={kind:plan.kind,ids,left:plan.lines.length-good.length,undone:false};csvPlan=null;csvDone=done;
-  const inTopics=forTopics.length&&window.OmniTopics?.fromCSV(forTopics);if(inTopics)Object.assign(done,{topics:inTopics,topicItems:forTopics});
+  const inTopics=forTopics.length&&window.OmniTopics?.fromCSV(forTopics);if(inTopics){Object.assign(done,{topics:inTopics.n?inTopics:undefined,topicItems:inTopics.n?forTopics:undefined});done.left+=inTopics.left;}
   afterCsvChange(isPosts);document.getElementById("csv-review").focus({preventScroll:true});
-  toast([ids.length||!inTopics?plural(ids.length,isPosts?"post":"brand",isPosts?"posts":"brands")+" added":"",inTopics?plural(inTopics.n,"post","posts")+" added to topics":""].filter(Boolean).join(", "),()=>undoCSV(done));
+  toast([ids.length||!inTopics?.n?plural(ids.length,isPosts?"post":"brand",isPosts?"posts":"brands")+" added":"",inTopics?.n?plural(inTopics.n,"post","posts")+" added to topics":""].filter(Boolean).join(", ")
+    +(inTopics?.left?". "+plural(inTopics.left,"line","lines")+" did not fit into a topic":"")+(inReview?". "+plural(inReview,"post is","posts are")+" In review. Settings asks for a check before Ready":""),()=>undoCSV(done));
 }
 function undoCSV(which){
   const done=which?.ids?which:csvDone;if(!done||done.undone)return;
@@ -9680,7 +9798,7 @@ async function backendAuthInner(mode){
     {const scope=backend.url+"|"+backend.email,owner=localOwnerScope();
      if(localDataTotal()===0||owner===scope)setLocalOwner();}
     paintSyncBanner();
-    endWorkspaceSession();connected={};store.set("sm-connected",connected); /* Cycle 14 (387): puranay account ke nishaan naye par nahi */
+    endWorkspaceSession();keepHandMarks();store.set("sm-connected",connected); /* Cycle 14 (387): puranay account ke nishaan naye par nahi */
     try{localStorage.setItem("sm-sync-hashes",JSON.stringify({scope:backend.url+"|"+(backend.email||""),map:{},version:null}))}catch(e){}
     loadConnections();loadTeam();loadPublishQueue();window.OmniOutreachStops?.sync();
     toast(mode==="register"?"Account created and logged in":"Logged in");
@@ -9690,7 +9808,7 @@ async function backendLogout(){
   window.OmniWhatsAppInbox?.leave();window.OmniSites?.resetSelection?.();window.OmniYouTubeComments?.reset();
   // Issue 74: server par bhi token band, saaray devices se logout
   if(backend.token&&backend.url){try{await beFetch("/api/auth/logout",{method:"POST",body:"{}"});}catch(e){}}
-  backend.token="";beSave();connected={};store.set("sm-connected",connected); /* Cycle 14 (387) */
+  backend.token="";beSave();keepHandMarks();store.set("sm-connected",connected); /* Cycle 14 (387); marks for by-hand platforms were never the server's, so they stay */
   try{localStorage.removeItem("sm-sync-hashes")}catch(e){}
   endWorkspaceSession();
   syncIdle();renderConnect();renderTeam();paintSyncBanner(true);
@@ -9763,10 +9881,12 @@ async function verifyEmailFlow(btn){
 }
 /* What the server had after the last sync: one short mark per row, kept in "sm-sync-rows". It tells work that was added or
    changed here and not sent yet (a pull keeps it) from work that another device deleted or changed. */
+/* The choices the server can keep. Without them nothing is added, so marks from before still fit. */
+const optSig=p=>{const m=JSON.stringify(p.opts?OmniPostParts.optMeta(p.platform,OmniPostParts.optsOf(p)):{});return m==="{}"?[]:["opts "+m];};
 const SYNC_ROWS={
   posts:{one:"post",many:"posts",rows:()=>posts.filter(p=>!p.workspace_id),key:p=>p.server_id?"s"+p.server_id:"new"+p.id,
     sig:p=>[p.platform,p.account||"",p.text,p.comment||"",/^data:/.test(p.media||"")?"":p.media||"",p.date||"",p.time||"",p.status,+p.recycle||0,p.post_type||"post",p.timezone||"",
-      +p.result_reach||0,+p.result_saves||0,+p.result_clicks||0,Object.entries(p.variants||{}).filter(e=>e[1]).sort(),dmForServer(p),...(filesForServer(p)||p.files_gone?[filesForServer(p)]:[]),...(repeatEnd(p)?["until "+repeatEnd(p)]:[])]},
+      +p.result_reach||0,+p.result_saves||0,+p.result_clicks||0,Object.entries(p.variants||{}).filter(e=>e[1]).sort(),dmForServer(p),...(filesForServer(p)||p.files_gone?[filesForServer(p)]:[]),...(repeatEnd(p)?["until "+repeatEnd(p)]:[]),...optSig(p)]},
   outreach:{one:"brand",many:"brands",rows:()=>outreach,key:o=>normSearch(o.brand),sig:o=>[o.from||"",o.date||"",o.status,o.note||"",o.website_issue||"",o.reply||"",o.next_action||""]},
   inbox:{one:"message",many:"messages",rows:()=>inbox,key:x=>normSearch([x.platform,x.account,x.sender,x.message].join("\n")),sig:x=>[x.reply||"",x.status]},
   library:{one:"saved set",many:"saved sets",rows:()=>customItems,key:x=>x.kind+"\n"+normSearch(x.name),sig:x=>[x.content]},
@@ -9776,7 +9896,7 @@ const SYNC_ROWS={
   notes:{one:"account note",many:"account notes",rows:(from=notes)=>PLATFORMS.map((p,i)=>({i,k:connKey(basePlatform(p.name),p.user),note:from[i]||""})).filter(x=>x.note),key:x=>x.k,sig:x=>[x.note]}
 };
 /* What travels of each list. A row changed on two devices is joined field by field. */
-const SYNC_FIELDS={posts:["platform","account","text","comment","media","date","time","status","recycle","recycle_until","post_type","timezone","result_reach","result_saves","result_clicks","variants","title","dm"],
+const SYNC_FIELDS={posts:["platform","account","text","comment","media","date","time","status","recycle","recycle_until","post_type","timezone","result_reach","result_saves","result_clicks","variants","title","dm","opts"],
   outreach:["from","date","status","statusDate","statusDates","note","website_issue","reply","next_action"],inbox:["reply","status"],library:["content"],media:["url"],bio:["name"],
   stats:["followers","reach","engagement","posts_count"],notes:["note"]};
 const syncFields=(list,x)=>Object.fromEntries(SYNC_FIELDS[list].filter(k=>x[k]!==undefined).map(k=>[k,x[k]]));
@@ -10104,16 +10224,22 @@ async function backendPullInner(auto){
     paintSyncBanner();loadConnections();loadTeam();loadPublishQueue();}
   syncIdle();
   let healthBusy=false;
-  setInterval(()=>{if(backend.token&&backend.url&&!document.hidden&&!healthBusy&&!window.OmniSync?.on()){
+  /* Failed posts, posts of teammates and client replies show in the bell on every page */
+  const teamNews=()=>{const dot=document.getElementById("sync-dot"),txt=document.getElementById("sync-text"),was=[dot&&dot.className,txt&&txt.textContent];
+    if(currentSection!=="queue")void loadPublishQueue().then(()=>{if(dot&&txt&&/^Contacting/.test(txt.textContent)){dot.className=was[0];txt.textContent=was[1];}}); /* a look in the background says nothing */
+    loadShareLinks(true);if(workspaces.length)mergeTeamPosts(true);};
+  setInterval(()=>{if(!backend.token||!backend.url||document.hidden)return;
+    if(window.OmniSync?.on())return teamNews(); /* sync looks after the connection itself */
+    if(healthBusy)return;
     healthBusy=true;
     fetch(backend.url.trim().replace(/\/+$/,"")+"/health",{signal:AbortSignal.timeout(10000)}).then(r=>{
-      if(r.ok){if(currentSection!=="queue")loadPublishQueue(); /* a post that failed meanwhile shows in the bell */
+      if(r.ok){teamNews();
         const t=document.getElementById("sync-text");
         if(t&&/not responding|could not reach/i.test(t.textContent))syncIdle();}
       else setSync("err","Backend is not responding");})
     .catch(()=>setSync("err","Could not reach the backend. Local data is safe"))
     .finally(()=>{healthBusy=false;});
-  }},120000);
+  },120000);
 })();
 /* ---- WhatsApp: shared inbox (whatsapp-inbox.js mounts at #wa-inbox-mount) and the companion service address ---- */
 const WA_DEFAULT_URL="http://localhost:4000";
@@ -10729,7 +10855,7 @@ function cmdData(){
   const press=(s,id)=>()=>{openSection(s);document.getElementById(id)?.click();};
   act("Log a message","dm inbox new message received",press("inbox","in-log-toggle"));
   act("Add a contact","new lead customer person",press("contacts","crm-add-toggle"));
-  act("Add a brand","new outreach first dm pitch",()=>{openSection("outreach");document.getElementById("o-brand").focus();});
+  act("Add a brand","new outreach first dm pitch",()=>{openSection("outreach");openOutreachAdd("one");});
   act("New campaign","ad ads add plan budget",()=>window.OmniCampaigns?.newCampaign());
   act("New funnel","add make landing page",press("sites","site-new-funnel"));
   act("New website","add make site page",press("sites","site-new-website"));
@@ -10750,13 +10876,13 @@ function cmdData(){
   (window.OmniWhatsAppInbox?.threads?.()||[]).forEach(t=>items.push({label:t.name+": "+text(t.inbound?.[t.inbound.length-1]||"No message yet",60),sub:[t.phone,t.unread?"unread":""].filter(Boolean).join(", "),words:String(t.phone||"").replace(/\D/g,"")+" "+(t.inbound||[]).slice(-20).join(" "),
     group:"WhatsApp",icon:platChip("WhatsApp Business"),run:go({to:"wa",id:t.id})}));
   outreach.forEach(o=>items.push({label:o.brand,sub:outWord(o)+(isDue(o)?", follow-up due":""),words:(o.note||"")+" "+(o.from||""),
-    group:"Brands",icon:avaChip(o.brand),run:go({to:"brand",id:o.brand})}));
+    group:"Brands",icon:avaChip(o.brand),run:go({to:"outreach",id:o.id})}));
   (window.OmniSites?.listProjects?.()||[]).forEach(p=>items.push({label:p.name,sub:p.kind==="funnel"?"Funnel":"Website",words:"site page",group:"Sites & Funnels",icon:CMD_BOLT,run:go({to:"site",id:p.id})}));
   list("sm-campaigns").forEach(c=>items.push({label:String(c.name||"Campaign"),sub:window.OmniCampaigns?.stateOf?.(c.id)||"",words:"ad ads",group:"Campaigns",icon:CMD_BOLT,run:()=>{openSection("campaigns");window.OmniCampaigns?.openCampaign(c.id);}}));
   competitors.forEach(c=>items.push({label:c.name,sub:[c.handle,c.platform].filter(Boolean).join(", "),words:c.note,group:"Competitors",icon:avaChip(c.name),run:go({to:"competitor",id:c.id})}));
   PLATFORMS.forEach((p,i)=>items.push({label:p.name,sub:isPlaceholderHandle(p.user)?"Needs a handle":p.user,words:notes[i]||"",group:"Accounts",icon:platChip(basePlatform(p.name)),
     run:()=>{openAccountRow(i);openAccountPop(i);}}));
-  const lib=(label,sub,words,tab,find)=>items.push({label,sub,words,group:"Library",icon:CMD_BOLT,run:go({to:"lib",tab,id:find})});
+  const lib=(label,sub,words,tab,find)=>items.push({label,sub,words,tab,group:"Library",icon:CMD_BOLT,run:go({to:"lib",tab,id:find})});
   bio.forEach(b=>lib(b.name,"Link in bio",b.url,"bio",b.name));mediaLinks.forEach(m=>lib(m.name,"Media link",m.url,"media",m.name));
   customItems.forEach(c=>lib(c.name,c.kind==="prompt"?"Prompt":"Hashtag set",text(c.content||c.text,300),"sets",c.name));
   TAGSETS.forEach(t=>lib(t[0],"Hashtag set",t[1],"sets",t[0]));PROMPTS.forEach(t=>lib(t[0],"Prompt",t[1],"sets",t[0]));
@@ -10792,8 +10918,9 @@ function cmdScore(x,ws,loose){
   }
   return s+({"Go to":3,Actions:2,Contacts:1,Accounts:1}[x.group]||0);
 }
-const CMD_ALL={Posts:q=>{openSection("queue");setQueueFilter("");document.getElementById("q-search").value=q;renderPosts();},Contacts:q=>{openSection("contacts");const e=document.getElementById("crm-search");if(e){e.value=q;window.OmniContacts?.render?.();}},
-  Brands:q=>{openSection("outreach");document.getElementById("o-search").value=q;renderOutreach();},Library:q=>window.OmniAnswers?.open({to:"lib",tab:"sets",id:q})};
+/* "See all" shows everything that was counted, so filters left on from before are taken off first. */
+const CMD_ALL={Posts:q=>{openSection("queue");clearQueueFilters();document.getElementById("q-search").value=q;renderPosts();},Contacts:q=>{openSection("contacts");["stage","source","tag","owner","funnel","more"].forEach(k=>{const f=document.getElementById("crm-"+k+"-filter");if(f)f.value="";});const e=document.getElementById("crm-search");if(e){e.value=q;window.OmniContacts?.render?.();}},
+  Brands:q=>{openSection("outreach");document.getElementById("o-filter").value="";document.getElementById("o-search").value=q;renderOutreach();},Library:(q,first)=>window.OmniAnswers?.open({to:"lib",tab:first?.tab||"sets",id:q})};
 /* Best groups first, up to five of each, then a way to see the rest and to ask the assistant. */
 function cmdFind(raw){
   const ws=searchFold(raw).split(/\s+/).filter(Boolean),pick=loose=>cmdCache.map(x=>({x,s:cmdScore(x,ws,loose)})).filter(r=>r.s>0);
@@ -10801,7 +10928,7 @@ function cmdFind(raw){
   const groups=new Map();hits.sort((a,b)=>b.s-a.s).forEach(r=>{if(!groups.has(r.x.group))groups.set(r.x.group,[]);groups.get(r.x.group).push(r.x);});
   const out=[];
   for(const [g,xs] of groups){const n=groups.size===1?20:5;out.push(...xs.slice(0,n));
-    if(xs.length>n&&CMD_ALL[g])out.push({label:"See all "+xs.length+" in "+g,group:g,icon:CMD_BOLT,run:()=>CMD_ALL[g](raw)});}
+    if(xs.length>n&&CMD_ALL[g])out.push({label:"See all "+xs.length+" in "+g,group:g,icon:CMD_BOLT,run:()=>CMD_ALL[g](raw,xs[0])});}
   out.push({label:'Ask the assistant: "'+sliceChars(raw,60)+'"',group:hits.length?"More":"Try this",icon:CMD_BOLT,run:()=>{openSection("assistant");sendChat(raw);}});
   if(!hits.length)out.push({label:"Write a post about it",group:"Try this",icon:CMD_BOLT,run:()=>{openSection("assistant");sendChat("Write a caption for "+raw);}});
   return {items:out.slice(0,60),none:!hits.length,close};
@@ -10893,8 +11020,11 @@ function notifItems(){
       when:(days===null?"":dayName(p.date)+(validTime(p.time)?" at "+clockText(p.time)+zone:""))+(p.status==="draft"?" · still a draft":p.status==="review"&&state!=="review"?" · still in review":""),
       tag:{late:justNow?"Due now":"Overdue",today:"Due today",back:"Sent back",review:"In review",ready:"Ready"}[state],cls:{late:"bad",today:"due",back:"due",review:"info",ready:"ok"}[state],
       go:"queue",ref:p.id,remind:late?{at:due,title,body:text}:null});});
-  outreach.filter(isDue).forEach(o=>{
+  outreach.filter(o=>outGroup(o)==="due").forEach(o=>{
     const day=outreachDueDate(o),step=outStep(o),word=outDueLabel(o);
+    if(!day){const title=o.brand+" replied",sub="Choose what comes next";
+      return add(needs,{id:"out-"+o.id+"-replied-"+(o.statusDate||o.date),kind:"followups",icon:o.brand,rank:3,t:Date.parse(o.statusDate||o.date)||0,title,sub,when:o.next_action?"Next: "+cut(o.next_action,60):"",
+        tag:"Follow-up",cls:"due",go:"outreach",ref:o.id,remind:{at:nine,title,body:sub+"."}});}
     if(o.status==="sent"||o.status==="followup"||o.status==="followup2"){
       const last=outAt(o),since=outSentOn(o,last),title="Follow up with "+o.brand,sub=OUT_STEPS[last]+" went out "+(since===karachiDate()?"today":plural(daysSince(since),"day ago","days ago"));
       return add(needs,{id:"out-"+o.id+"-"+last+"-"+since+(o.remind?"-"+o.remind:""),kind:"followups",icon:o.brand,rank:3,t:Date.parse(since),title,sub,when:o.next_action?"Next: "+cut(o.next_action,60):step?OUT_STEPS[step]:"Planned day",
@@ -10934,8 +11064,12 @@ function notifItems(){
     const sub=last?"The last one was "+plural(daysSince(last),"day ago","days ago"):"Nothing has been backed up yet";
     add(needs,{id:"backup-"+(last||"never")+"-"+today.slice(0,7),kind:"backup",icon:"Backup",rank:6,t:0,title:"Back up your data",sub,when:"Settings, Backup",tag:"Backup",cls:"info",go:"backup",remind:{at:nine,title:"Back up your data",body:sub+"."}});}
   /* Messages and comments stay here until they are answered or marked done. New in the inbox is unread here. */
-  inbox.forEach(x=>{if(x.reply||x.status!=="new"&&x.status!=="read")return;
-    const cm=x.kind==="comment",who=x.sender||x.platform,title=who+(cm?" commented":" sent a message");
+  /* An answer to the newest message of a person covers the older ones too. A hidden comment needs nothing. */
+  const later=(a,b)=>String(a.received_at||"").localeCompare(String(b.received_at||""))||a.id-b.id,answered=new Map();
+  inbox.forEach(x=>{if(!x.reply||x.kind==="comment"||!x.sender)return;const k=x.platform+"|"+x.sender,was=answered.get(k);if(!was||later(x,was)>0)answered.set(k,x);});
+  inbox.forEach(x=>{if(x.reply||x.hidden||x.remote?.hidden||x.status!=="new"&&x.status!=="read")return;
+    const cm=x.kind==="comment",ans=!cm&&x.sender&&answered.get(x.platform+"|"+x.sender);if(ans&&later(ans,x)>0)return;
+    const who=x.sender||x.platform,title=who+(cm?" commented":" sent a message");
     add(alerts,{id:"msg-"+x.id,kind:cm?"comments":"messages",icon:who,t:x.id,day:x.received_at||"",title,sub:cut(x.message,90),read:x.status!=="new",
       when:[dayName(x.received_at),x.platform,cm&&x.post?"on "+cut(x.post,40):""].filter(Boolean).join(" · "),go:cm?"comments":"inbox",ref:x.id,msg:x.id,
       remind:x.status==="new"?{at:0,title,body:cut(x.message,90)}:null});});
@@ -11221,6 +11355,15 @@ document.addEventListener("keydown",e=>{
 /* Cycle 7 (142): share link khulay to sirf wahi post dikhti hai.
    Backend address link mein hai, koi login/token nahi bheja jata. */
 let shareCtx=null,shareLoadSeq=0;
+/* The photos and videos of the post. An older server does not send them. */
+const sharePics=files=>!Array.isArray(files)||!files.length?"":`<div class="ca-pics${files.length>1?" many":""}"${files.length>1?` tabindex="0" role="group" aria-label="${files.length} pictures and videos, scroll sideways"`:""}>${files.map((f,i)=>`<figure>${!f.url?`<div class="ca-nofile"><b dir="auto">${esc(f.name||"File")}</b><span>This ${f.kind==="video"?"video":"picture"} is not online yet. Ask for it.</span></div>`:f.kind==="video"?`<video controls playsinline preload="metadata" data-share-src="${esc(f.url)}" aria-label="${esc(f.alt||"Video "+(i+1))}"></video>`:`<img data-share-src="${esc(f.url)}" alt="${esc(f.alt||"Picture "+(i+1)+" of this post")}">`}${files.length>1?`<figcaption>${i+1} of ${files.length}</figcaption>`:""}</figure>`).join("")}</div>`;
+async function showSharePic(el){
+  const at=el.dataset.shareSrc,url=/^https?:/i.test(at)?at:shareCtx.be+at;
+  const gone=()=>{const box=document.createElement("div");box.className="ca-nofile";box.innerHTML="<b>This file did not load</b><span>Open the link again to see it.</span>";el.replaceWith(box);};
+  el.addEventListener("error",()=>{if(el.crossOrigin){el.removeAttribute("crossorigin");el.src=url;}else gone();}); /* some storage does not allow the first way */
+  if(/^https:/i.test(url)){el.crossOrigin="anonymous";el.src=url;return;}
+  try{const res=await fetch(url);if(!res.ok)throw new Error("gone");el.src=URL.createObjectURL(await res.blob());}catch(e){gone();} /* a server on this computer */
+}
 async function openShareView(){
   const q=new URLSearchParams(location.search);
   const token=q.get("share"),be=(q.get("be")||"").replace(/\/+$/,"");
@@ -11230,7 +11373,7 @@ async function openShareView(){
      link se bhi nahi chalta, token ghalat jagah nahi jata */
   if(parsed.username||parsed.password||parsed.search||parsed.hash)return;
   if(parsed.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(parsed.hostname))return;
-  shareCtx={token:token,be:be};
+  shareCtx={token:token,be:be,version:shareCtx?shareCtx.version:undefined}; /* until the new version is on screen, the old one counts */
   const dlg=document.getElementById("share-dialog"),seq=++shareLoadSeq;
   try{
     const res=await fetch(be+"/api/share/"+encodeURIComponent(token));
@@ -11238,13 +11381,15 @@ async function openShareView(){
     if(seq!==shareLoadSeq)return; /* a newer load is on its way, an old answer must not replace it */
     if(!res.ok)throw new Error(d.error||"This link is not working");
     const p=d.post||{};
-    document.getElementById("share-body").innerHTML=
-      `<div class="pv-card"><div class="meta"><span>${esc(p.platform||"")}${p.account?" — "+esc(p.account):""}</span>`
-      +`<span>${esc(p.date||"")}${p.time?" "+esc(clockText(p.time)):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span></div>` /* Cycle 15 (409) */
+    shareCtx.version=d.version;
+    document.getElementById("share-body").innerHTML=sharePics(d.files)
+      +`<div class="pv-card"><div class="meta"><span>${esc(p.platform||"")}${p.account?", "+esc(p.account):""}</span>`
+      +`<br><span>${esc(validDate(p.date)?dayShort(p.date):p.date||"")}${p.time?" "+esc(clockText(p.time)):""}${p.timezone&&p.timezone!=="Asia/Karachi"?" ("+esc(p.timezone)+")":""}</span></div>` /* Cycle 15 (409) */
       +`<div class="text">${esc(p.text||"")}</div>`
       +(p.comment?`<div class="desc mt2">First comment: ${esc(p.comment)}</div>`:"")
       +(safeUrl(p.media)?`<div class="desc mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:"")
       +`</div>`;
+    document.querySelectorAll("#share-body [data-share-src]").forEach(el=>void showSharePic(el));
     window.OmniBrand?.paintClient(dlg,d.brand);
     const dec={approve:"Approved",changes:"Changes requested",comment:"Comment"};
     document.getElementById("share-comments").innerHTML=(d.comments||[]).map(c=>
@@ -11274,9 +11419,10 @@ async function sendShareDecision(decision){
   try{
     const res=await fetch(shareCtx.be+"/api/share/"+encodeURIComponent(shareCtx.token)+"/comment",{
       method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({name:name,body:body,decision:decision})});
+      body:JSON.stringify({name:name,body:body,decision:decision,...(shareCtx.version?{version:shareCtx.version}:{})})});
     const d=await res.json().catch(()=>({}));
-    if(!res.ok)throw new Error(d.error||"Could not send");
+    if(res.status===409)openShareView(); /* shows the post as it is now, the comment stays in the box */
+    if(!res.ok)throw new Error(d.code==="post_changed"?"This post changed. Look at the new version, then answer.":d.error||"Could not send");
     document.getElementById("share-comment").value="";
     toast(d.note?d.note:decision==="approve"?(d.due_immediately?"Approved. This post is past its scheduled time and is due now":d.approved_applied||d.post_status==="ready"||d.post_status==="posted"?"Approved, thank you":"Approval sent. A team admin will also review it"):decision==="changes"?"Change request sent":"Comment sent"); /* Cycle 17 (468) + Cycle 27 (708) + Cycle 28 (718) */
     openShareView();
@@ -12331,7 +12477,7 @@ async function applyTryIt(){
       if(typed.trim().toUpperCase()!=="DELETE")return toast("Nothing was cleared. Type DELETE to confirm.");
       window.OmniSync?.stop();
       (window.OmniWorkspaces?.ownKeys()||Object.keys(localStorage)).filter(k=>/^(sm|wt)-/.test(k)).forEach(k=>localStorage.removeItem(k)); /* wt- are v108 names */
-      try{localStorage.setItem("sm-demo-off","1")}catch(err){} /* or the sample workspace would fill the empty app again */
+      try{localStorage.setItem("sm-demo-off","1");localStorage.setItem("sm-accounts-list","[]")}catch(err){} /* or the sample workspace would fill the empty app again */
       await clearSavedFiles();
       /* the file storage is one for the whole browser, so it goes only when no other workspace can need it */
       if(!many)try{for(const db of await indexedDB.databases())if(/omni/i.test(db.name||""))indexedDB.deleteDatabase(db.name);}catch(err){}
@@ -12344,7 +12490,7 @@ async function applyTryIt(){
           const pass=await askPrompt("Enter your password to delete your account","","password"); /* Cycle 16 (432) */if(pass===null)return;
           if(!(await askConfirm("Delete your account and all its data on the server? This cannot be undone.")))return;
           await beFetch("/api/auth/me",{method:"DELETE",body:JSON.stringify({password:pass})});
-          backendLogout();toast("Account deleted");return;
+          await backendLogout();toast("Account deleted");return;
         }
         if(!workspaceId)return toast("Choose an online team first");
         if(e.target.id==="ws-rename-btn"){

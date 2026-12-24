@@ -40,8 +40,10 @@
   }
 
   /* state: waiting, closed (window over), done, covered (same person already got it), again (a newer comment is
-     waiting), aside (the owner closed the comment), suggest (the word fits a post this comment is not linked to) */
+     waiting), aside (the owner closed the comment), stopped (asked not to be contacted), suggest (the word fits a post this comment is not linked to) */
   function build() {
+    let find = null; /* Contacts are read once, and only when somebody waits */
+    const stopped = x => { if (!find) find = window.OmniContacts?.createFinder?.() || (() => null); return !!(String(x.sender || "").trim() && find(inboxPerson(x))?.optedOut); };
     const rules = rulePosts(), byRow = new Map(), byPost = new Map(rules.map(r => [r.post.id, { ...r, people: new Map() }]));
     if (rules.length) inbox.filter(isComment).forEach(x => {
       const r = ruleFor(x, rules);
@@ -68,11 +70,12 @@
         p.asked++;
         const sent = list.find(i => i.row.dm_sent);
         const open = list.filter(i => i.row.status !== "closed").sort((a, b) => String(b.row.received_at || "").localeCompare(String(a.row.received_at || "")));
-        const first = sent ? null : open[0];
+        const first = sent ? null : open[0], no = !!first && stopped(first.row);
         list.forEach(i => {
           i.age = dayGap(i.row.received_at || karachiDate());
           if (i.row.dm_sent) i.state = "done";
           else if (sent) { i.state = "covered"; i.other = sent.row; }
+          else if (no) i.state = "stopped";
           else if (i.age > DAYS) i.state = "closed";
           else if (i.row.status === "closed") i.state = "aside";
           else if (i !== first) { i.state = "again"; i.other = first.row; }
@@ -80,7 +83,7 @@
         });
         if (sent) p.done++;
         else if (list.some(i => i.state === "waiting")) p.waiting++;
-        else if (list.some(i => i.state === "aside")) p.aside++;
+        else if (list.some(i => i.state === "aside" || i.state === "stopped")) p.aside++;
         else p.late++;
       });
     });
@@ -234,6 +237,7 @@
       const left = DAYS - i.age, wrote = i.word === "any" ? "Gets the DM of this post" : "Wrote “" + i.word + "” and waits for the DM";
       return line(wrote + ", " + (left > 0 ? plural(left, "day", "days") + " left" : "last day"), press("dm-open", id, "Copy DM and open " + esc(site), "ghost small") + press("dm-sent", id, "Mark as sent", "plain small"));
     }
+    if (i.state === "stopped") return line("Asked you not to write to them", "");
     if (i.state === "done") return line("DM sent " + dayText(x.dm_sent) + ", marked by you", "");
     if (i.state === "covered") return line("Already got the DM of this post on " + big(dayText(i.other.dm_sent)), "");
     if (i.state === "again") return line("Asked again. The DM is ready on the newer comment", "");
@@ -253,8 +257,9 @@
     const reacted = reactionLabel(x.platform, x.reaction, "comment"), likeOn = !!x.reaction, first = (PLATFORM_REACTIONS[x.platform] || [["like", "Like"]])[0], likeName = likeOn ? REACT_PAST[x.reaction] || reacted : first[1];
     const likeHelp = canDo(x, "like") ? (likeOn ? "Take the like back on " : "Like it on ") + site : likeOn ? "Noted here. Press to remove" : "Notes it here. Like it on " + site + " yourself";
     const gone = hiddenHere(x), reach = canDo(x, "hide"), del = canDo(x, "delete");
-    const menu = [[i && i.state === "waiting" ? "dm-open" : "dm", "Send a DM"], ...(i && i.rule && i.state !== "suggest" ? [["dm-copy", "Copy the DM of the post"]] : []), ...(x.dm_sent ? [["dm-undo", "DM not sent yet"]] : i && i.state === "closed" ? [["dm-sent", "DM was sent in time"]] : []),
-      ...(String(x.sender || "").trim() ? [["contact", inboxContact(x) ? "Open in Contacts" : "Save as contact"]] : []), "-",
+    const contact = String(x.sender || "").trim() ? inboxContact(x) : null, stop = !!contact?.optedOut;
+    const menu = [...(stop ? [] : [[i && i.state === "waiting" ? "dm-open" : "dm", "Send a DM"]]), ...(!stop && i && i.rule && i.state !== "suggest" ? [["dm-copy", "Copy the DM of the post"]] : []), ...(x.dm_sent ? [["dm-undo", "DM not sent yet"]] : i && i.state === "closed" ? [["dm-sent", "DM was sent in time"]] : []),
+      ...(String(x.sender || "").trim() ? [["contact", contact ? "Open in Contacts" : "Save as contact"]] : []), "-",
       ["note", x.note ? "Edit the note" : "Add a note"], ["assign", person ? "Assign to someone else" : "Assign to a person"], ["remind", x.follow_up ? "Change the reminder" : "Set a reminder"], ...(x.follow_up ? [["reminded", "Reminder done"]] : []), "-",
       x.status === "closed" ? ["reopen", "Reopen"] : ["done", "Mark as done"], x.status === "new" ? ["read", "Mark as read"] : ["unread", "Mark as new"], ["place", "Change post or account"], ...((PLATFORM_REACTIONS[x.platform] || []).length > 1 ? [["react", "Choose a reaction"]] : []), "-",
       ...(x.remote?.hidden ? (reach ? [["unhide-there", "Show on " + site + " again"]] : []) : reach ? [["hide-there", "Hide on " + site]] : []), ...(x.remote?.hidden ? [] : [x.hidden ? ["unhide", "Show in this list"] : ["hide", "Hide from this list"]]),

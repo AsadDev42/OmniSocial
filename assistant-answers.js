@@ -48,15 +48,15 @@
     if (go.to === "slot") return void pickSlot(go);
     if (go.to === "idea") return void useInPost({ text: "Idea: " + go.text, platform: go.platform }, "Idea added to Write a post. Change it into your caption");
     if (go.to === "contact") { openSection("contacts"); return void window.OmniContacts?.openContact?.(id); }
-    if (go.to === "stage") { openSection("contacts"); const f = document.getElementById("crm-stage-filter"); if (f) { f.value = id; window.OmniContacts?.render?.(); } return; }
-    if (go.to === "brand") { openSection("outreach"); const s = document.getElementById("o-search"); if (s) { s.value = String(id || ""); renderOutreach(); } return; }
+    if (go.to === "stage") { openSection("contacts"); const f = document.getElementById("crm-stage-filter"), s = document.getElementById("crm-search"); if (s) s.value = ""; if (f) { f.value = id; window.OmniContacts?.render?.(); } return; }
+    if (go.to === "brand") { openSection("outreach"); const s = document.getElementById("o-search"); if (s) { document.getElementById("o-filter").value = ""; s.value = String(id || ""); renderOutreach(); } return; }
     if (go.to === "campaign") { openSection("campaigns"); return void window.OmniCampaigns?.openCampaign?.(id); }
     if (go.to === "site") return void window.OmniSites?.openProject?.(id, go.next || "flow");
     if (go.to === "competitor") { openSection("competitors"); return void showCompetitor(numId(id)); }
     if (go.to === "account") return void openAccountRow(id);
     if (go.to === "queue") {
       openSection("queue");
-      const q = document.getElementById("q-search"); if (q) q.value = "";
+      clearQueueFilters();
       return void setQueueFilter(["draft", "review", "ready", "posted"].includes(id) ? id : ""); /* late posts are first by date */
     }
     if (go.to === "lib") {
@@ -145,6 +145,7 @@
     const later = store.get("sm-wa-tools", null)?.scheduled;
     (Array.isArray(later) ? later : []).forEach(f => { const ms = Date.parse(f && f.at || ""); if (ms <= Date.now()) rows.push({ t: f.name || "WhatsApp chat", s: "WhatsApp: " + cut(f.msg, 60), day: localDate(new Date(ms)), go: { to: "wa", id: f.chat, draft: String(f.msg || "") }, k: "later", id: f.id }); });
     list("sm-contacts").forEach(c => { const f = contactFollowUp(c); if (f && f.day <= localDate()) rows.push({ t: c.name, s: cut(f.note, 60) || "Follow-up from Contacts", day: f.day, go: { to: "contact", id: c.id }, k: "contact", id: c.id }); });
+    inbox.forEach(x => { if (x.kind === "comment" && x.follow_up && x.follow_up <= karachiDate()) rows.push({ t: x.sender || "A comment", s: cut(x.note || x.message, 60), day: x.follow_up, go: { to: "chat", id: x.id, kind: "comment" }, k: "contact", id: x.id }); });
     return rows.sort((a, b) => a.day.localeCompare(b.day));
   }
   const CAMP_STATUS = { draft: "Draft", pending_approval: "Waiting for approval", approved: "Ready to launch", running: "Running", paused: "Paused", finished: "Finished" };
@@ -335,6 +336,7 @@
 
   function followUps() {
     const due = dueFollows();
+    (window.OmniCampaigns?.reminders?.() || []).forEach(a => due.push({ t: a.name, s: "", go: { to: "camp", id: a.id }, k: "camp", id: a.id })); /* ads that wait for a yes, for numbers or for an end */
     if (!due.length) return { text: outreach.length ? "No follow-up is due right now. A new message gets a follow-up on day " + followDays()[0] + " and again on day " + (followDays()[0] + followDays()[1]) + "." : "No follow-up is due. Add a brand, or a follow-up date on a contact, and I remind you.",
       links: [{ l: "Open Brand outreach", go: page("outreach") }] };
     return { text: plural(due.length, "follow-up is", "follow-ups are") + " due." + (due.length > 1 ? " Oldest first:" : ""), rows: due.slice(0, 6).map(strip), links: [{ l: "Open Brand outreach", go: page("outreach") }] };

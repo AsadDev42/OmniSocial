@@ -59,7 +59,7 @@ test('a post can be assigned to a team member: composer, queue filter, card', ()
   assert.ok(app.includes('(af==="none"?!p.assignee:p.assignee===af)'), 'queue filters by assignee or unassigned');
   assert.ok(app.includes('Assigned to ${esc(memberName(p.assignee))}'), 'queue card shows the assignee');
   assert.ok(app.includes('assignee:(document.getElementById("p-assignee")||{}).value||""'), 'composer saves the assignee');
-  assert.ok(app.includes('posts.push(Object.assign(clonePost(data),{id:uid()'), 'cross-posted copies keep the same assignee');
+  assert.ok(app.includes('posts.push(Object.assign(clonePost(p),{id:uid()'), 'cross-posted copies keep the same assignee');
   assert.ok(app.includes('if(p.assignee===id)p.assignee=""'), 'removing a member unassigns their posts');
 });
 

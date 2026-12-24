@@ -785,7 +785,10 @@
   /* ---------- connections ---------- */
   panels.connections.insertAdjacentHTML("beforeend", `<p class="sub">What OmniSocial can reach right now.</p><div id="st-conn"></div>
     <div id="wt-set-agent"><h3>Let your AI app use OmniSocial (MCP)</h3><p class="hintline" id="wt-mcp-note"></p>
-      <div class="team-on">${row("MCP address", '<input id="wt-mcp-url" readonly>', "", "wt-mcp-url")}</div>
+      <div class="team-on">${row("MCP address", '<input id="wt-mcp-url" readonly>', "", "wt-mcp-url")}
+        ${row("API keys", '<button type="button" class="ghost" id="wt-key-new">Create key</button>', "Your AI app signs in with a key.")}
+        <div id="wt-key-once" hidden>${row("Your new key", '<input id="wt-key-value" readonly autocomplete="off" spellcheck="false"> <button type="button" class="ghost" id="wt-key-copy">Copy key</button> <button type="button" class="plain" id="wt-key-done">Done</button>', "Copy it now. It is not shown again.", "wt-key-value")}</div>
+        <div id="wt-key-list"></div></div>
       <div class="row"><button type="button" class="ghost" id="wt-mcp-copy">Copy setup text</button><button type="button" class="ghost team-off" data-go="login">Open Server login</button></div></div>`);
   PAINT.connections = () => {
     const on = !!(backend.token && backend.url), live = connections.filter(c => c.status === "connected").length, again = connections.filter(c => c.status === "reconnect_needed" || c.expiry_state === "expiring_soon").length;
@@ -798,9 +801,49 @@
       + line("Server", on ? "Signed in as " + (backend.email || "your account") : "Not signed in. Everything stays in this browser.", on, "login");
     $("#wt-mcp-url").value = on ? String(backend.url).replace(/\/+$/, "") + "/api/mcp" : "";
     $("#wt-mcp-copy").hidden = !on;
-    $("#wt-mcp-note").textContent = on ? "Paste the setup text into your AI app and put your server API key in place of YOUR_API_KEY." : "An AI app such as Claude can read your queue and write drafts. It needs a server login.";
+    paintKeys(on);
+    $("#wt-mcp-note").textContent = on ? "Create a key, then paste the setup text into your AI app." : "An AI app such as Claude can read your queue and write drafts. It needs a server login.";
   };
-  $("#wt-mcp-copy").addEventListener("click", () => copyText(JSON.stringify({ mcpServers: { omnisocial: { type: "streamable-http", url: $("#wt-mcp-url").value, headers: { Authorization: "Bearer YOUR_API_KEY" } } } }, null, 2), "Setup text copied"));
+  /* Keys for an AI app. A new key is only in this page until Done, it is never saved in the browser. */
+  let newKey = "", keysOf = "", keysSeq = 0;
+  const keysHere = () => backend.token ? [backend.url, backend.token, workspaceId || ""].join("|") : "";
+  const keysAsk = () => workspaceId ? "?workspace_id=" + encodeURIComponent(workspaceId) : "";
+  const showKey = key => { newKey = key; $("#wt-key-value").value = key; $("#wt-key-once").hidden = !key; };
+  function paintKeys(on) {
+    if (keysOf === (on ? keysHere() : "")) return;
+    showKey(""); $("#wt-key-list").innerHTML = ""; keysOf = on ? keysHere() : "";
+    if (on) void loadKeys();
+  }
+  async function loadKeys() {
+    const mine = ++keysSeq, here = keysOf;
+    let html;
+    try {
+      const d = await beFetch("/api/api-keys" + keysAsk(), { quietRead: true });
+      html = (d.api_keys || []).filter(k => !k.revoked_at).map(k => row(esc(k.name), `<button type="button" class="ghost" data-key-off="${esc(k.id)}" data-key-name="${esc(k.name)}" aria-label="Revoke ${esc(k.name)}">Revoke</button>`,
+        esc(k.key_prefix + "…, " + (k.expires_at && Date.parse(k.expires_at) <= Date.now() ? "expired" : k.last_used_at ? "last used " + String(k.last_used_at).slice(0, 10) : "not used yet")))).join("");
+    } catch (e) { html = `<p class="hintline">${esc(e.status === 404 ? "This server cannot make keys yet." : "The keys could not be loaded. " + e.message)}</p>`; }
+    if (mine === keysSeq && here === keysOf) $("#wt-key-list").innerHTML = html;
+  }
+  $("#wt-key-new").addEventListener("click", async e => {
+    const btn = e.currentTarget, name = String(await askDialog("Name this key?", true, "My AI app", undefined, { okLabel: "Create key" }) || "").trim(), here = keysHere();
+    if (!name || !here) return;
+    btn.disabled = true;
+    try {
+      const d = await beFetch("/api/api-keys", { method: "POST", body: JSON.stringify({ ...(workspaceId ? { workspace_id: workspaceId } : {}), name: name.slice(0, 100) }) });
+      if (here !== keysHere()) return;
+      keysOf = here; showKey(String(d.secret || "")); $("#wt-key-value").select(); await loadKeys();
+    } catch (err) { toast("The key could not be created. " + err.message); }
+    finally { btn.disabled = false; }
+  });
+  $("#wt-key-copy").addEventListener("click", () => copyText(newKey, "Key copied"));
+  $("#wt-key-done").addEventListener("click", () => { showKey(""); $("#wt-key-new").focus(); });
+  $("#wt-key-list").addEventListener("click", async e => {
+    const b = e.target.closest("[data-key-off]"); if (!b) return;
+    if (!(await askConfirm("Revoke " + b.dataset.keyName + "? The app that uses this key stops working.", { okLabel: "Revoke", safeDefault: true }))) return;
+    try { await beFetch("/api/api-keys/" + encodeURIComponent(b.dataset.keyOff) + keysAsk(), { method: "DELETE" }); showKey(""); toast("Key revoked"); await loadKeys(); }
+    catch (err) { toast("The key could not be revoked. " + err.message); }
+  });
+  $("#wt-mcp-copy").addEventListener("click", () => copyText(JSON.stringify({ mcpServers: { omnisocial: { type: "streamable-http", url: $("#wt-mcp-url").value, headers: { Authorization: "Bearer " + (newKey || "YOUR_API_KEY") } } } }, null, 2), "Setup text copied"));
 
   /* ---------- backup ---------- */
   panels.backup.insertAdjacentHTML("beforeend", `${row("Remind me", choose("st-backup-every", "backup.every", [["3", "Every 3 days"], ["7", "Every week"], ["14", "Every 2 weeks"], ["30", "Every month"]], "7", " data-num"), "When the last export is older than this", "st-backup-every", "backup reminder export")}
@@ -850,17 +893,18 @@
   const UNDO = "omni-cleared";
   $("#st-parts").addEventListener("click", async e => {
     const b = e.target.closest("[data-clear]"); if (!b) return;
-    const part = PARTS[+b.dataset.clear], keys = appKeys().filter(part.own);
-    if (!await askConfirm("Clear " + part.name + " from this browser?" + (backend.token ? " The copy on your server stays." : " Export a backup first if you may need it."), { okLabel: "Clear" })) return;
-    try { sessionStorage.setItem(UNDO, JSON.stringify({ name: part.name, data: Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)])) })); }
+    const part = PARTS[+b.dataset.clear], keys = appKeys().filter(part.own), sync = !!window.OmniSync?.on();
+    if (!await askConfirm("Clear " + part.name + " from this browser?" + (sync ? " Sync is paused, so the copy on your server stays." : backend.token ? " The copy on your server stays." : " Export a backup first if you may need it."), { okLabel: "Clear" })) return;
+    try { sessionStorage.setItem(UNDO, JSON.stringify({ name: part.name, sync, data: Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)])) })); }
     catch { if (!await askConfirm("Clear it anyway? It is too big to undo afterwards.", { okLabel: "Clear" })) return; }
     keys.forEach(k => localStorage.removeItem(k));
+    if (sync) window.OmniSync.pause(true); // or the next round brings it all back; saved after the removal, because the storage can be full
     location.reload(); // every page holds its own copy in memory
   });
   function offerUndo() {
     let old = null; try { old = JSON.parse(sessionStorage.getItem(UNDO) || "null"); sessionStorage.removeItem(UNDO); } catch { /* nothing to undo */ }
     if (!old?.data) return;
-    toast(old.name + " cleared", () => { try { Object.entries(old.data).forEach(([k, v]) => localStorage.setItem(k, v)); location.reload(); } catch { toast("Could not bring it back. Import your backup instead"); } });
+    toast(old.name + " cleared", () => { try { Object.entries(old.data).forEach(([k, v]) => localStorage.setItem(k, v)); if (old.sync) window.OmniSync?.pause(false); location.reload(); } catch { toast("Could not bring it back. Import your backup instead"); } });
   }
 
   /* ---------- plan ---------- */
@@ -988,7 +1032,7 @@
   function apply() { applyLook(); paintPhoto(); paintEndings(); checkWords(); paintStages(); paintChannel(); AFTER.money(); document.dispatchEvent(new Event("sm-profile-change")); window.__renderSlotHint?.(); if (active()) paint(current); }
   window.OmniSettings = {
     tabs: TABS.map(({ id, label, desc }) => ({ id, label, desc })), saved, apply, fillNewPost,
-    postDefaults: () => ({ type: postPrefs().type || "post", comment: postPrefs().comment || "", status: postPrefs().status || "" }),
+    postDefaults: () => ({ platform: postPrefs().platform || "", type: postPrefs().type || "post", comment: postPrefs().comment || "", status: postPrefs().status || "" }),
     rows, openAt, look() { applyLook(); if (active()) paint(current); },
     refresh() { if (active()) paint(current); }
   };

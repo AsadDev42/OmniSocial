@@ -255,8 +255,9 @@ function whatsappExtra(){
   const person=t=>({name:t.name,phone:t.phone,channel:"WhatsApp Business",source:"WhatsApp Inbox",utmSource:"whatsapp",tags:["whatsapp"]});
   const matches=rule=>{
     const word=rule.keyword.toLowerCase(),all=threads().filter(t=>t.inbound.some(m=>m.toLowerCase().includes(word)));
-    const find=crm()?.createFinder?.();
-    return {all,fresh:find?all.filter(t=>!find(person(t))):[]};
+    const find=crm()?.createFinder?.(),missing=find?all.filter(t=>!find(person(t))):[];
+    // Someone who asked to stop is never saved as a new lead.
+    return {all,fresh:missing.filter(t=>!t.optedOut),stopped:missing.filter(t=>t.optedOut).length};
   };
   const paintTry=()=>{
     const box=$("#wa-try-out",pAuto),text=$("#wa-try-text",pAuto).value.trim();
@@ -283,7 +284,7 @@ function whatsappExtra(){
     paintTry();paintStop();
     $("#wt-wa-rules-list",pAuto).innerHTML=saved.rules.map(r=>{
       const m=matches(r),n=m.fresh.length,stage=(STAGES.find(s=>s[0]===r.stage)||STAGES[0])[1];
-      const small=!m.all.length?"No chat mentions it yet":n?plural(m.all.length,"chat","chats")+", "+n+" not in Contacts":plural(m.all.length,"chat","chats")+", all in Contacts";
+      const small=!m.all.length?"No chat mentions it yet":n?plural(m.all.length,"chat","chats")+", "+n+" not in Contacts":plural(m.all.length,"chat","chats")+(m.stopped?", "+m.stopped+" asked you to stop":", all in Contacts");
       return row(`“${esc(r.keyword)}” as ${stage}`,small,`${n?`<button type="button" class="chat-btn" data-wa-run="${esc(r.keyword)}">Add ${n}</button>`:""}<button type="button" class="chat-quiet" data-wa-del-rule="${esc(r.keyword)}" aria-label="Remove the rule for ${esc(r.keyword)}">Remove</button>`);
     }).join("");
   };

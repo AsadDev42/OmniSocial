@@ -112,8 +112,10 @@
   function usesLink(text, proj, api) {
     const base = api.safeUrl(proj.domain);
     if (!/^https?:/.test(base)) return false;
-    const u = new URL(base), t = String(text || "").toLowerCase();
-    return t.includes(u.host + u.pathname.replace(/\/$/, "").toLowerCase());
+    const u = new URL(base), safe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), path = u.pathname.replace(/\/$/, "").toLowerCase();
+    // /offer is not /offer-2. On a whole domain only the start and the pages of this funnel count, not a blog next to it.
+    const pages = ["index", ...(proj.pages || []).map(pg => api.slug(pg.slug || pg.title, "page"))].map(safe).join("|");
+    return new RegExp("(?:^|[^\\w.@-])(?:www\\.)?" + safe(u.host + path) + (path ? "" : "(?!:\\d)(?:/(?:" + pages + ")(?:\\.html)?)?/?(?!/)") + "(?![\\w%-]|\\.\\w)").test(String(text || "").toLowerCase());
   }
 
   /* ---- Saving ---- */
@@ -247,7 +249,8 @@
     const tools = waTools(), all = Array.isArray(tools.scheduled) ? tools.scheduled : [], mine = all.filter(isMine);
     if (!on.length && !mine.length) return;
     const list = projects();
-    if (!list.length) return;
+    // A list that could not be read is no reason to drop reminders. A list that is really empty is.
+    if (!list.length && localStorage.getItem(SITES) !== "[]") return;
     const { chats } = on.length ? talkIndex() : { chats: new Map() }, others = all.filter(x => !isMine(x)), old = new Map(mine.map(x => [x.id, x]));
     const full = on.length ? new Map(rows(SITES).map(p => [p.id, p])) : new Map();
     const want = on.flatMap(({ id }) => {
@@ -294,7 +297,7 @@
     const { proj, people, waiting, data, known } = v;
     const count = id => people.filter(c => originOf(c) === id).length;
     // A lead from the tracked link of a campaign says "meta" or "google", with the tag of that campaign.
-    const tags = new Set(data.ads.map(c => norm(c.tag)).filter(Boolean));
+    const tags = new Set(data.ads.flatMap(c => [c.tag, ...(Array.isArray(c.oldTags) ? c.oldTags : [])]).map(norm).filter(Boolean));
     const fromAd = c => norm(c.utmSource) === "ads" || (tags.has(norm(c.utmCampaign)) && !LINKS.some(l => l.id === norm(c.utmSource)));
     const counted = id => known?.sources.find(s => norm(s.source) === id);
     const leads = id => counted(id)?.leads || people.filter(c => originOf(c) === "form" && (id === "ads" ? fromAd(c) : norm(c.utmSource) === id)).length;

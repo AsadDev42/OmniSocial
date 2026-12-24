@@ -250,6 +250,7 @@ function registerShareSets(app, db, o) {
       return res.status(201).json({ ok: true, recorded, applied, skipped, due_immediately: due, ...openView(set) });
     } catch (e) { return next(e); }
   });
+  return { versionOf, pictures }; // the link for one post shows and checks the same
 }
 
 module.exports = { registerShareSets, closeShareSets };

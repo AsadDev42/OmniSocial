@@ -3280,6 +3280,19 @@
     if (contact && Boolean(contact.optedOut) !== on) window.OmniContacts.moveStage(contact.id, on ? "opted_out" : before || "lead", "WhatsApp");
     return true;
   }
+  // Contacts allowed this person again, so the chat is open too. Gives the way back, or null when no chat was stopped.
+  function liftOptOut(contactId) {
+    const all = () => localMode ? rows : loadLocalThreads(), of = contactLookup(), was = new Map(all().filter(r => r.optedOut && of(r)?.id === contactId).map(r => [r.id, { optedOut: true, optedOutAt: r.optedOutAt || "" }]));
+    const put = patch => {
+      const next = all().map(r => was.has(r.id) ? { ...r, ...patch(r.id) } : r);
+      if (!saveLocalThreads(next)) return notify(storageFull);
+      if (!localMode) return;
+      for (const r of rows) if (was.has(r.id)) { Object.assign(r, patch(r.id)); repaintChat(r); }
+    };
+    if (!was.size) return null;
+    put(() => ({ optedOut: false, optedOutAt: "" }));
+    return () => put(id => was.get(id));
+  }
   function showLogStatus(text = "") {
     logStatus.hidden = !text;
     logStatus.textContent = text;
@@ -3308,6 +3321,15 @@
     }
     if (OPT_IN.test(body) && isOptedOut(row)) return { entry, optedIn: syncOptOut(row, false) };
     return { entry, hit: isOptedOut(row) ? null : pickRule(body, { first }) };
+  }
+  // The last "stop" or "start" in imported messages counts, unless the chat already has a newer one.
+  function readOptOut(row, fresh) {
+    const word = (row.messages || []).filter(m => m.direction === "inbound" && (isOptOutText(m.body || "") || OPT_IN.test(m.body || ""))).pop();
+    if (!word || !isOptOutText(word.body) || !fresh.some(m => m.id === word.id) || isOptedOut(row)) return false;
+    const contact = savedContact(row);
+    if (contact?.waConsent) setConsent([contact.id], "");
+    saveLocalThreadChange(row, { optedOutAt: word.timestamp });
+    return syncOptOut(row, true);
   }
   function suggestRule(row, hit) {
     if (!hit?.reply || replyText.value.trim()) return;
@@ -3394,12 +3416,24 @@
       n++;
     }
     if (!n) return 0;
-    const raw = JSON.stringify(all);
+    return saveContacts(all) ? n : 0;
+  }
+  function saveContacts(all) {
+    const crm = window.OmniContacts, raw = JSON.stringify(all);
     try { localStorage.setItem("sm-contacts", raw); }
-    catch { crm.load(); notify(storageFull); return 0; }
+    catch { crm.load(); notify(storageFull); return false; }
     window.recordBackupBaselineKey?.("sm-contacts", raw);
     crm.render?.();
-    return n;
+    return true;
+  }
+  // A number added to the chat also goes to its contact, when that one has none and nobody else has it.
+  function givePhone(contactId, phone) {
+    const all = window.OmniContacts?.load?.() || [], c = all.find(x => x.id === contactId), now = new Date().toISOString();
+    if (!c || c.phone || !phone || all.some(x => x.phone && samePhone(x.phone, phone))) return;
+    c.phone = phone;
+    c.timeline = [{ at: now, source: "WhatsApp", text: "Phone number added from the chat" }, ...(c.timeline || [])].slice(0, 100);
+    c.updatedAt = now;
+    saveContacts(all);
   }
   // The contact of a chat, saved now if it is not there yet.
   function contactFor(row, stage = "lead") {
@@ -3759,7 +3793,9 @@
         if (read.empty && (reason || !label)) return ui.fail(reason ? "Enter the phone number." : "Enter a name or a number.", number.box);
         const other = !read.empty && chatWith("+" + read.full, row);
         if (other) return ui.fail("Another chat has this number: " + name(other) + ".", number.box);
-        if (!saveLocalThreadChange(row, { displayName: label || read.text, phone: read.text || "" })) return ui.fail(storageFull);
+        const contact = savedContact(row);
+        if (!saveLocalThreadChange(row, { displayName: label || read.text, phone: read.text || "", ...(contact ? { contactId: contact.id } : {}) })) return ui.fail(storageFull);
+        if (contact) givePhone(contact.id, read.text);
         saved = true;
         ui.close();
         if (selected === row.id) { title.textContent = name(row); face(threadAva, name(row)); }
@@ -3872,19 +3908,20 @@
       const list = messages.slice(-200).map((m, i) => ({ id: "im-" + Date.now().toString(36) + "-" + i, direction: mine && m.who === mine ? "outbound" : "inbound", kind: "text",
         body: m.body, status: mine && m.who === mine ? "imported" : "received", timestamp: m.at.toISOString() }));
       const known = read.full && chatWith("+" + read.full);
-      let row = known, added = list.length;
+      let row = known, added = list.length, fresh = list;
       if (known) {
         const have = new Set((known.messages || []).map(m => m.body + "|" + String(m.timestamp).slice(0, 16)));
-        const fresh = list.filter(m => !have.has(m.body + "|" + m.timestamp.slice(0, 16))).map(m => ({ ...m, conversationId: known.id }));
+        fresh = list.filter(m => !have.has(m.body + "|" + m.timestamp.slice(0, 16))).map(m => ({ ...m, conversationId: known.id }));
         const merged = [...(known.messages || []), ...fresh].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
         added = fresh.length;
         if (!saveLocalThreadChange(known, { messages: merged, lastMessageAt: merged[merged.length - 1].timestamp })) return ui.fail(storageFull);
         repaintChat(known, true);
       } else row = addChat({ label: other(), phone: read.text || (phonePattern.test(other()) ? other() : ""), messages: list });
       if (!row) return ui.fail("The chat was not saved. Browser storage is full or blocked.");
+      const stopped = readOptOut(row, fresh);
       ui.close();
       void showThread(row, true);
-      notify(added + (added === 1 ? " message" : " messages") + " added from the export");
+      notify(added + (added === 1 ? " message" : " messages") + " added from the export" + (stopped ? ". They asked you to stop" : ""));
     } });
     const number = wirePhone(ui, phonePattern.test(other()) ? other() : "");
     const paintWho = () => { ui.q("#wa-im-who").textContent = "The other person is " + other() + "."; };
@@ -4537,6 +4574,7 @@
       log: (Array.isArray(row.messages) ? row.messages : []).map(m => ({ in: m?.direction === "inbound", at: Date.parse(m?.timestamp || "") || 0, status: m?.status || "" }))
     })),
     consentWays: CONSENT,
+    liftOptOut,
     setConsent: (ids, how) => { const n = setConsent(ids, how); const row = rows.find(r => r.id === selected); if (row) paintChatDetails(row); return n; },
     openThread(id, draft = "") {
       const row = rows.find(r => r.id === id);

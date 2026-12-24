@@ -5,8 +5,10 @@ const { createHash } = require('node:crypto');
 // Comment to DM starts after the post is live. It is never part of what is sent,
 // so editing it must not make a finished delivery look unverified.
 const NOT_SENT = 'comment_dm';
+// The same for the link of the live post.
+const LIVE_LINK = 'live_url';
 // A post without files of the media library reads the same as before that field existed.
-const says = (post, key) => key !== NOT_SENT && !(key === 'media_files' && post[key] === null);
+const says = (post, key) => key !== NOT_SENT && key !== LIVE_LINK && !(key === 'media_files' && post[key] === null);
 
 // Hash a canonical SQLite post row, not a client version, mutable queue
 // detail, or an inference from wall-clock ordering. Including all persisted
@@ -23,7 +25,7 @@ function deliveryRevisionDigest(post) {
 // Compare every other persisted field, including future columns by default.
 const NON_DELIVERY_KEYS = new Set([
   'created_at', 'updated_at', 'sort_order', 'assignee_member_id', 'approved_by',
-  'result_reach', 'result_saves', 'result_clicks', NOT_SENT,
+  'result_reach', 'result_saves', 'result_clicks', NOT_SENT, LIVE_LINK,
 ]);
 
 function sameDeliveryRevision(submitted, current) {

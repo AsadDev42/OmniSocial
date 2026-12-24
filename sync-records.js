@@ -6,7 +6,7 @@
 (() => {
   "use strict";
   /* What belongs to the person or the device inside "sm-prefs". The rest of it is about the workspace. */
-  const PERSONAL = ["tab", "role", "photo", "look", "time", "mute", "reminders", "quiet"];
+  const PERSONAL = ["tab", "role", "photo", "look", "time", "mute", "reminders", "quiet", "member"];
   const SENT_POST = ["platform", "account", "text", "comment", "media", "date", "time", "status", "recycle", "recycle_until", "youtube_title", "post_type", "timezone", "result_reach", "result_saves", "result_clicks", "variants",
     "history", "title", "workspace_id", "workspace_name", "server_id", "order", "sort_order", "platform_meta", "comment_dm", "author_id", "assignee_member_id", "repeat_every_days"];
   const rowId = (list, x) => syncMark(SYNC_ROWS[list].key(x));
@@ -720,7 +720,7 @@
 
   /* ---------- start ---------- */
   window.OmniSync = {
-    touched, run, paint, agreed, agree, join, fileText,
+    touched, run, paint, pause, agreed, agree, join, fileText,
     keep: async list => { await keep(list); const gone = list.filter(x => x.type === "removed" && x.item); if (running && gone.length) say(gone); },
     /* "Clear all data" and moving data away: nothing may be read back in before the page reloads */
     stop() { stopped = true; clearTimeout(timer); }, start() { stopped = false; soon(500); },
