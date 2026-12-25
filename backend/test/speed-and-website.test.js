@@ -53,6 +53,15 @@ test('home page, pricing page and Settings name the same plans and prices', () =
     }
   }
   assert.ok(!/Essentials/.test(pricing));
+  const { SAAS_PLAN_TIERS: tiers } = require('../src/billing-live');
+  assert.deepEqual([tiers.free.priceMonthlyUsd, tiers.starter.priceMonthlyUsd, tiers.pro.priceMonthlyUsd], [0, 15, 39], 'the server has the same prices');
+  assert.deepEqual([tiers.free, tiers.starter, tiers.pro].map((t) => [t.limits.channels, t.limits.monthlyPosts]), [[3, 30], [10, 300], [25, null]], 'and the same limits');
+});
+
+test('the copy for offline use starts only after the page has arrived', () => {
+  const app = read('app.js');
+  assert.match(app, /addEventListener\("load",offlineCopy,\{once:true\}\)/);
+  assert.equal((app.match(/serviceWorker\.register\(/g) || []).length, 1);
 });
 
 test('the website names as many platforms as the app has', () => {
@@ -61,6 +70,8 @@ test('the website names as many platforms as the app has', () => {
   const count = (list.match(/"name": /g) || []).length;
   assert.ok(count > 30);
   assert.equal((read('website/platforms.html').match(/class="platform-row"/g) || []).length, count);
+  assert.equal((read('website/tools/tools.js').match(/\{ id: "\w+", name: "[^"]+", (?:icon|mono): /g) || []).length, count, 'the character counter knows them all');
+  assert.match(read('website/tools/character-counter.html'), new RegExp(`${count} of ${count} platforms fit`));
   assert.deepEqual([...new Set(read('website/index.html').match(/\d+ platforms/g))], [`${count} platforms`]);
 });
 

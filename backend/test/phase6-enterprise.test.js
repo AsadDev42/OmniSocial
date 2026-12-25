@@ -953,7 +953,7 @@ test('Billing enforces hard $0 unlimited self-hosted default when unset, and Str
     const proEnt = getWorkspaceEntitlements(ctx.db, owner.workspaceId, ctx.env);
     assert.equal(proEnt.plan, 'pro');
     assert.equal(proEnt.provider, 'revenuecat');
-    assert.equal(proEnt.priceMonthlyUsd, 49);
+    assert.equal(proEnt.priceMonthlyUsd, 39);
     assert.equal(proEnt.limits.whiteLabel, true);
 
     const rcReplay = await httpReq(srv.base, 'POST', '/api/billing/webhooks/revenuecat', {

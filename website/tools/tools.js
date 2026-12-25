@@ -574,7 +574,9 @@
     { id: "discord", name: "Discord", icon: "discord", limit: 2000, category: "community", note: "2,000 Markdown characters ($0 webhook)." },
     { id: "vk", name: "VK", mono: "VK", limit: 2048, category: "feeds", note: "2,048 characters for wall posts." },
     { id: "instagram", name: "Instagram", icon: "instagram", limit: 2200, fold: 125, maxHashtags: 30, category: "feeds", note: "2,200 cap · ~125 before 'more' · up to 30 hashtags." },
+    { id: "instagram_standalone", name: "Instagram Standalone", icon: "instagram", limit: 2200, fold: 125, maxHashtags: 30, category: "feeds", note: "2,200 cap · ~125 before 'more' · up to 30 hashtags." },
     { id: "tiktok", name: "TikTok", icon: "tiktok", limit: 2200, category: "feeds", note: "2,200 video caption (4,000 photo carousel)." },
+    { id: "tiktok_business", name: "TikTok Business", icon: "tiktok", limit: 2200, category: "feeds", note: "2,200 video caption (4,000 photo carousel)." },
     { id: "linkedin_profile", name: "LinkedIn Profile", icon: "linkedin", limit: 3000, fold: 210, category: "feeds", note: "3,000 cap · ~210 before 'see more' fold." },
     { id: "linkedin_page", name: "LinkedIn Page", icon: "linkedin", limit: 3000, fold: 210, category: "feeds", note: "3,000 cap · company Page updates." },
     { id: "telegram", name: "Telegram Channel", icon: "telegram", limit: 4096, category: "community", note: "4,096 text message · 1,024 with photo/video ($0 direct)." },
@@ -598,7 +600,7 @@
   ]);
 
   const CC_SAMPLES = Object.freeze({
-    launch: "Shipping OmniSocial's $0 local-first creator tools today.\n\nCheck exact grapheme counts across 35 platforms, build clean UTM links with scannable QR codes, and convert posting windows across IANA timezones — right in your browser.\n\nTry it free: https://asaddev42.github.io/OmniSocial/website/tools/ #BuildInPublic #SocialMedia",
+    launch: "Shipping OmniSocial's $0 local-first creator tools today.\n\nCheck exact grapheme counts across 37 platforms, build clean UTM links with scannable QR codes, and convert posting windows across IANA timezones — right in your browser.\n\nTry it free: https://asaddev42.github.io/OmniSocial/website/tools/ #BuildInPublic #SocialMedia",
     thread: "Most creators lose reach because they paste the exact same 600-character draft onto X, Bluesky, LinkedIn, and Instagram.\n\nHere is a simple 3-step workflow to tailor one core idea for every network without rewriting from scratch:\n\n1. Lead with a concrete outcome in the first 125 characters (above Instagram's fold).\n2. Keep X under 280 weighted chars and Bluesky under 300 graphemes.\n3. Put links in a follow-up reply or UTM-tagged CTA so you know which channel actually drove clicks.\n\nSave this checklist for your next weekly content batch. #ContentStrategy #CreatorWorkflow",
     stress: "Testing complex emojis 👨‍👩‍👧‍👦 🇵🇰 👩🏽‍💻 and URLs https://example.com/very-long-campaign-landing-page?utm_source=x&utm_medium=social&utm_campaign=launch_2026 plus bilingual اردو / العربية text! @omnisocial #Unicode #Testing",
   });

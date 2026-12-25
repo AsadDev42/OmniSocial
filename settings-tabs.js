@@ -585,10 +585,10 @@
       ${row("Address", `<input id="st-llm-url" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="${AI_URL}"><p class="field-error" id="st-llm-err" role="alert"></p>`, "Leave this as it is unless you changed it in Ollama.", "st-llm-url")}
       ${row("Model", '<input id="st-llm-model" list="st-llm-models" autocapitalize="off" spellcheck="false"><datalist id="st-llm-models"></datalist>', "", "st-llm-model")}
       <div class="row"><button type="button" class="btn" id="st-llm-test">Test connection</button></div><div class="st-result" id="st-llm-out" role="status"></div></div>
-    <h3>How the AI model writes</h3><p class="hintline">Built-in rules do not use these three.</p>
+    <h3>How the AI model writes</h3><p class="hintline">Built-in rules do not use these three. Your business details are in <button type="button" class="plain st-inline" data-go="brand">Brand</button>.</p>
     ${row("Tone", '<input id="st-tone" maxlength="200" placeholder="Helpful, direct, plain English">', "", "st-tone", "voice style")}
     ${row("Language", choose("st-ai-lang", "ai.lang", [["", "Same as the customer"], ...["English", "Urdu", "Roman Urdu", "Arabic", "Hindi", "Spanish", "French", "German", "Turkish"].map(x => [x, x])]), "", "st-ai-lang")}
-    ${toggle("st-ai-brand", "Business details", 'What you wrote in <button type="button" class="plain st-inline" data-go="brand">Brand</button> about your business and the words to avoid', "ai.brand", true, "brand voice")}
+    ${toggle("st-ai-brand", "Business details", 'What you wrote in Brand about your business and the words to avoid', "ai.brand", true, "brand voice")}
     <h3>What a reply may use</h3>
     ${toggle("st-ai-names", "The customer’s first name", "", "ai.names", true, "greeting hi")}
     ${toggle("st-ai-saved", "Your saved replies", "", "ai.saved", true)}

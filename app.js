@@ -584,7 +584,8 @@ const hasVisible=s=>/[^\s\p{M}\u00AD\u180E\u200C\u200D\u2800\u3164\uFE0E\uFE0F\u
 const preserveText=v=>hasVisible(v)?String(v):""; /* Cycle 32 (796): kinare walay spaces asal hain, na-dikhne wala khali hai */
 const searchFold=v=>{const raw=String(v??"");const folded=raw.normalize("NFKD") /* Cycle 35 (857): fullwidth/circled/roman shaklain bhi milti hain */.replace(/[\p{Mn}\p{Me}]/gu,"").normalize("NFC").toLowerCase().replace(/ß/g,"ss").replace(/æ/g,"ae").replace(/œ/g,"oe").replace(/ø/g,"o").replace(/[đð]/g,"d").replace(/ł/g,"l").replace(/þ/g,"th").replace(/ŋ/g,"n").replace(/ħ/g,"h").replace(/ŧ/g,"t").replace(/ı/g,"i").replace(/ﬀ/g,"ff").replace(/ﬁ/g,"fi").replace(/ﬂ/g,"fl").replace(/ﬃ/g,"ffi").replace(/ﬄ/g,"ffl").replace(/[ﬅﬆ]/g,"st").replace(/ς/g,"σ").replace(/ſ/g,"s");return folded||(raw.trim()?"\u0000nomatch":"");}; /* Cycle 32 (811) + Cycle 33 (818) + Cycle 34 (840): ligature/sigma/combining nishan bhi miltay hain, sirf nishan wali search saari list nahi deti */
 const firstGrapheme=v=>sliceChars(v,1); /* Cycle 32 (813) + Cycle 33 (819) */
-const todayInTz=tz=>{try{const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tz||"Asia/Karachi",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return String(p.year).padStart(4,"0")+"-"+p.month+"-"+p.day;}catch(e){return localDate();}}; /* Cycle 15 (399) + Cycle 29 (732) */
+const dayFormats=new Map(); /* a new formatter costs more than all the rest of this line */
+const todayInTz=tz=>{try{tz=tz||"Asia/Karachi";let f=dayFormats.get(tz);if(!f)dayFormats.set(tz,f=new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}));const p=Object.fromEntries(f.formatToParts(new Date()).map(x=>[x.type,x.value]));return String(p.year).padStart(4,"0")+"-"+p.month+"-"+p.day;}catch(e){return localDate();}}; /* Cycle 15 (399) + Cycle 29 (732) */
 /* Cycle 21 (562): outreach/inbox/analytics ki tareekh Karachi par
    hai, jaisay backend maanta hai; device aagay ho to aaj wali
    tareekh mustaqbil ban kar record nahi girati */
@@ -9572,12 +9573,14 @@ themeBtn.addEventListener("click",()=>{const next=document.documentElement.datas
   paintTheme();});
 paintTheme();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
-  navigator.serviceWorker.register("sw.js").then(reg=>{
+  /* It copies every file for offline use, so it waits until the page itself has arrived */
+  const offlineCopy=()=>navigator.serviceWorker.register("sw.js").then(reg=>{
     reg.addEventListener("updatefound",()=>{const nw=reg.installing;if(!nw)return;
       nw.addEventListener("statechange",()=>{
         if(nw.state==="installed"&&navigator.serviceWorker.controller)
           toast("A new version is available. Refresh the page",()=>location.reload());});});
   }).catch(()=>{});
+  if(document.readyState==="complete")offlineCopy();else window.addEventListener("load",offlineCopy,{once:true});
 }
 /* One line under the top bar for what the user must know about the app itself: nothing is saved, storage is full, no network.
    theme.js watches every save and sends "omni-storage"; many modules drop a failed save without a word. */

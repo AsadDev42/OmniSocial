@@ -21,7 +21,9 @@ Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md
 - **Look (`modules.css`)**: search fields are the same on every page, and the small line in a number card no longer crosses the number.
 - **Speed (`app.js`)**: the due time of a post is worked out once. With 1500 posts the queue opens in about half a second instead of 6.6 seconds, and typing no longer lags.
 - **Flow (`app.js`, `modules.css`, `demo-data.js`)**: Write a post puts the cursor in the text. After a login that started in Connect, the same platform opens again. A message with Undo survives a new step in a window. An approved client link says so and Approve is off. Buttons of empty pages stand in the middle, and Accounts shows no Demo note without accounts.
-- **Website (`website/`, `help.html`)**: one price list everywhere (Free, Starter $15, Pro $39, Enterprise), 37 platforms everywhere, a working search on Platforms, new pictures of the present app, readable columns on Features, and the two missing help sections.
+- **Website (`website/`, `help.html`)**: one price list everywhere (Free, Starter $15, Pro $39, Enterprise), 37 platforms everywhere, a working search on Platforms, new pictures of the present app, readable columns on Features, and the two missing help sections. The character counter knows all 37 as well.
+- **First visit (`app.js`)**: the copy for offline use starts after the page has arrived, so nothing is loaded twice at once.
+- **Plans on the server (`billing-live.js`)**: Starter $15 and Pro $39 with no limit on posts and seats, as on the pricing page. Billing stays off unless `OMNI_SAAS_BILLING=1`.
 - Tests: `backend/test/audit-critical-high.test.js`, 19 checks; 17 of them fail on v114. Tested with a local server and invented platforms, not with live accounts. Also `backend/test/speed-and-website.test.js`.
 
 ## Dec 24 — GSD v114 Own text for every account, audit of all flows

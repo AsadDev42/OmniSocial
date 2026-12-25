@@ -11,6 +11,7 @@ const { rollbackIfActive } = require('./sqlite-transactions');
 
 const DEFAULT_STRIPE_TOLERANCE_SECONDS = 300; // 5 minutes
 
+/* Starter and Pro say what website/pricing.html says. A test compares them. */
 const SAAS_PLAN_TIERS = Object.freeze({
   free: Object.freeze({
     plan: 'free',
@@ -29,7 +30,7 @@ const SAAS_PLAN_TIERS = Object.freeze({
   starter: Object.freeze({
     plan: 'starter',
     unlimited: false,
-    priceMonthlyUsd: 19,
+    priceMonthlyUsd: 15,
     limits: Object.freeze({
       channels: 10,
       seats: 3,
@@ -43,12 +44,12 @@ const SAAS_PLAN_TIERS = Object.freeze({
   pro: Object.freeze({
     plan: 'pro',
     unlimited: false,
-    priceMonthlyUsd: 49,
+    priceMonthlyUsd: 39,
     limits: Object.freeze({
       channels: 25,
-      seats: 10,
+      seats: null,
       webhooks: 25,
-      monthlyPosts: 2000,
+      monthlyPosts: null,
       whiteLabel: true,
       sso: false,
       embedApi: false,

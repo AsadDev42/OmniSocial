@@ -7232,8 +7232,8 @@ body #s-assistant.aa-talk .aa-title .pagetitle{font-size:20px;line-height:28px}
 .aa-find{position:relative;display:flex;align-items:center;margin:0 0 12px}
 .aa-find svg{z-index:1;position:absolute;inset-inline-start:10px;width:16px;height:16px;color:var(--color-text-secondary);pointer-events:none}
 #s-assistant .aa-find input[type="search"],.aa-find>#aa-pick-find{width:100%;min-height:36px;margin:0;padding:0 10px 0 34px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);color:var(--color-text);font-size:13px;text-indent:0;background-image:none}
-.aa-hist h4{margin:16px 10px 4px;font-size:12px;line-height:16px;font-weight:600;color:var(--color-text-secondary)}
-.aa-hist h4:first-child{margin-top:0}
+#chat-history h3{margin:16px 10px 4px;font-size:12px;line-height:16px;font-weight:600;color:var(--color-text-secondary)}
+#chat-history h3:first-child{margin-top:0}
 .aa-hist ul,.aa-sheet,.aa-rows,.aa-pick,.aa-checks{margin:0;padding:0;list-style:none}
 .aa-chat{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-radius:10px;transition:background-color 140ms var(--v-ease)}
 .aa-chat:is(:hover,:focus-within){background:var(--v-hover)}
@@ -7353,7 +7353,7 @@ body #s-assistant .aa-rows>.aa-row.v-row{gap:8px;padding:0 12px 0 0;--v-inset:16
 @media(max-width:1100px){
   .aa-hist-on .aa-shell{grid-template-columns:minmax(0,var(--aa-w))}
   .aa-hist-on :is(.aa-main,.aa-top){display:none}
-  .aa-hist{position:static;max-height:none}
+  .aa-hist{position:static;max-height:none;overflow:visible} /* nothing scrolls in here, and the ring of the back button stays whole */
   .aa-hist-top{display:flex;align-items:center;gap:8px;margin:0 0 16px}
   #s-assistant .aa-hist-top h3{margin:0;font-size:20px;line-height:28px;font-weight:600}
   #s-assistant .aa-find input[type="search"],.aa-find>#aa-pick-find{min-height:44px;font-size:16px}
