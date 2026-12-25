@@ -4,6 +4,7 @@ This is the cumulative OmniSocial decision log, scoped to the product; no person
 
 | When | Decision and reason | Keep this from regressing |
 |---|---|---|
+| Dec 25 (Analytics) | Analytics is still not good enough, a lot is missing. | The design stays; parts are added in the same style: goals, interactions, what gets results, competitors. A number no platform gives is never shown. |
 | Dec 25 (website) | The website was too poor. Look at good modern ones on Behance and Pinterest, compare, and make it right. | Every page shares one header, footer, typeface and `site.css`. Home shows the real app large, coloured panels and original logos, with no empty bands and nothing invented. |
 | Dec 25 (whole audit) | Check the whole platform, the user's way through it and the design, list every fault, then fix all of them. | A long queue stays fast. The website shows the app of today, and its prices and number of platforms are those of the app. |
 | Dec 25 (post separately, look) | The line with accounts, scroll line and check looked bad. | Accounts are listed under Post to only once. Their tabs appear only when "Post separately" is on, and no scroll line shows there. |

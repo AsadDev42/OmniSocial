@@ -288,12 +288,15 @@
     link: "https://example.com/guide", reply: "Thanks, I'll message you the guide.\nGood choice, the guide is coming to your messages.", siteId: "" };
   var idOf = {};
   /* What a connected platform gives for a posted post: reach (or views), likes, comments, saves, clicks. null: that platform does not give it */
-  var RESULTS = { "-2": [1840, null, 164, 23, 61, 12], "-3": [960, null, 58, 14, null, 37], "-4": [410, null, 19, 3, null, 8], "-6": [null, 2310, 142, 17, null, null],
-    "-8": [null, 3250, 268, 31, 44, null], "-10": [1420, null, 121, 9, 38, 6], "-13": [780, null, 41, 11, null, 22] };
+  var RESULTS = { "-2": [1840, null, 164, 23, 61, 12, 38], "-3": [960, null, 58, 14, null, 37, 9], "-4": [410, null, 19, 3, null, 8, 4], "-6": [null, 2310, 142, 17, null, null],
+    "-8": [null, 3250, 268, 31, 44, null, 52], "-10": [1420, null, 121, 9, 38, 6, 17], "-13": [780, null, 41, 11, null, 22, 6] };
+  /* The kind of a posted post and its hashtags in the first comment, so Analytics can compare them */
+  var KIND = { "-2": { post_type: "reel", comment: "#videoediting #behindthescenes" }, "-3": { post_type: "text" }, "-4": { post_type: "carousel" }, "-6": { post_type: "video", comment: "#videoediting" },
+    "-8": { post_type: "reel", comment: "#videoediting #sounddesign" }, "-10": { post_type: "reel", comment: "#behindthescenes" }, "-13": { post_type: "carousel" } };
   function resultsOf(day, platform) {
     var r = RESULTS[day], got = {};
     if (!r) return {};
-    ["reach", "views", "likes", "comments", "saves", "clicks"].forEach(function (k, i) { if (r[i] !== null) got[k] = r[i]; });
+    ["reach", "views", "likes", "comments", "saves", "clicks", "shares"].forEach(function (k, i) { if (typeof r[i] === "number") got[k] = r[i]; });
     return { result_reach: got.reach || 0, result_saves: got.saves || 0, result_clicks: got.clicks || 0,
       result_info: { from: platform.split(" ")[0], at: new Date(Date.now() - 2 * 36e5).toISOString(), got: got } };
   }
@@ -301,7 +304,7 @@
     var post = { id: nid(), order: i + 1, platform: p[0], account: "", date: isoDay(p[2]), time: p[3], status: p[1], text: p[4], media: "",
       comment: "", recycle: 0, workspace_id: null, workspace_name: "", variants: {}, post_type: "post", timezone: "Asia/Karachi",
       assignee: p[5], history: [] };
-    if (p[1] === "posted") Object.assign(post, resultsOf(p[2], p[0]));
+    if (p[1] === "posted") { Object.assign(post, resultsOf(p[2], p[0])); Object.assign(post, KIND[p[2]] || {}); }
     if (p[4] === BACK_POST) post.history = [{ at: isoDay(-2), what: "Status Draft -> In review" }, { at: isoDay(-1), what: "Sent back by Usman Tariq: Shorten the first slide and end with one clear question." }];
     if (p[4] === DM_POST) { post.account = "@sample.studio"; post.dm = DM_RULE; }
     if (p[1] === "posted") idOf[p[4]] = post.id;

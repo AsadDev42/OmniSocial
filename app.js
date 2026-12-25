@@ -809,7 +809,7 @@ function cleanResultInfo(v){
   if(!v||typeof v!=="object"||Array.isArray(v))return null;
   const day=t=>{const d=typeof t==="string"&&t.length<40?Date.parse(t):NaN;return Number.isFinite(d)?new Date(d).toISOString():"";};
   const raw=v.got&&typeof v.got==="object"?v.got:{},got={};
-  [...RESULT_KEYS,"views","likes","comments"].forEach(k=>{const n=raw[k]===null||raw[k]===undefined?NaN:_num(raw[k]);if(n>=0)got[k]=Math.min(1000000000000,Math.floor(n));});
+  [...RESULT_KEYS,"views","likes","comments","shares"].forEach(k=>{const n=raw[k]===null||raw[k]===undefined?NaN:_num(raw[k]);if(n>=0)got[k]=Math.min(1000000000000,Math.floor(n));});
   const out={from:_str(v.from,60),at:day(v.at),typed:day(v.typed),checked:day(v.checked),key:_str(v.key,800),why:_str(v.why,300),step:["link","connect","account"].includes(v.step)?v.step:"",note:_str(v.note,200),got};
   const links=_num(v.links);if(links>0)out.links=Math.min(1000000000000,Math.floor(links)); /* clicks filled in from the short links of the post, see links.js */
   return out.at||out.typed||out.checked||out.links?out:null;
@@ -7309,7 +7309,7 @@ function anActivity(c,width){
 /* Best posts. Numbers of a connected account come from the server; typing them in is the second way.
    Posts that could not be read stand under their reason, with the one step that solves it. */
 function anBestPosts(c){
-  const key=anBestBy.slice(7),name=AN_RESULTS.find(r=>r[0]===anBestBy)[1],online=!!backend.token,val=p=>resultOf(p,key);
+  const key=anBestBy.slice(7),name=AN_RANKS().find(r=>r[0]===anBestBy)[1],online=!!backend.token,val=p=>resultOf(p,key);
   const ranked=c.done.filter(p=>val(p)>0).sort((a,b)=>val(b)-val(a)),top=ranked.slice(0,anTopAll?50:5),max=top.length?val(top[0]):1;
   const rest=c.done.filter(p=>!hasResult(p)).sort((a,b)=>a.date<b.date?1:-1),withR=c.done.length-rest.length,groups=[];
   rest.forEach(p=>{const i=resultWhy(p),why=i?i.why:"";let g=groups.find(x=>x.why===why);if(!g)groups.push(g={why,step:i?i.step:"",list:[]});g.list.push(p);});
@@ -7318,7 +7318,7 @@ function anBestPosts(c){
   const form=p=>`<form class="an-res" data-an-form="${numId(p.id)}">${AN_RESULTS.map(([k,l])=>`<label>${l}<input type="text" inputmode="numeric" autocomplete="off" name="${k}" value="${p[k]||""}" placeholder="0"></label>`).join("")}<span class="an-res-a"><button type="submit" class="btn small">Save</button><button type="button" class="ghost small" data-an="result" data-v="0">Cancel</button></span>${resultLater(p)?`<p class="an-res-n">${esc(resultLater(p))}</p>`:""}<p class="an-err" role="alert" hidden></p></form>`;
   const who=p=>`<span class="an-post-t"><span>${esc(anCap(p,90))}</span><small>${esc(p.platform)}, ${anDay(p.date)}</small>${resultSource(p)?`<small class="an-post-s">${esc(resultSource(p))}</small>`:""}</span>`;
   const row=(p,need)=>{const open=anResultId===p.id,views=!p[anBestBy]&&key==="reach",told=(p.result_info||{}).got||{};
-    return `<li class="an-post${open?" open":""}">${anChip(p.platform,"pl")}${who(p)}${need?"":`<span class="an-post-b" tabindex="0" role="img" aria-label="${esc(resultWords(p))}" ${anTipAttr(anCap(p,60),[...AN_RESULTS.map(([k,l])=>[p[k]?fmtNum(p[k]):"0",l]),...(told.views===undefined?[]:[[fmtNum(told.views),"Views"]])],p.platform+", "+anDay(p.date)+(p.time?" at "+p.time:""))}><span class="an-bar"><i class="posted" data-dyn="width:${val(p)/max*100}%"></i></span><b>${anBig(val(p))}${views?"<small>views</small>":""}</b></span>`}${open?"":`<span class="an-post-a">${need&&resultWhy(p)&&resultWhy(p).step!=="connect"?resultStepBtn(p):""}<button type="button" class="plain" data-an="result" data-v="${numId(p.id)}" data-fkey="an-res-${numId(p.id)}" aria-label="${need?"Add":"Edit"} results of ${esc(p.platform)} post from ${anDay(p.date)}">${need?"Add":"Edit"}</button>${need?"":`<button type="button" class="plain" data-post-part="ad-post" data-post-ref="${numId(p.id)}" aria-label="Run the ${esc(p.platform)} post from ${anDay(p.date)} as an ad">Run as an ad</button>`}</span>`}${open?form(p):""}</li>`;};
+    return `<li class="an-post${open?" open":""}">${anChip(p.platform,"pl")}${who(p)}${need?"":`<span class="an-post-b" tabindex="0" role="img" aria-label="${esc(resultWords(p))}" ${anTipAttr(anCap(p,60),[...AN_RESULTS.map(([k,l])=>[p[k]?fmtNum(p[k]):"0",l]),...["views","likes","comments","shares"].filter(k=>told[k]!==undefined).map(k=>[fmtNum(told[k]),k.charAt(0).toUpperCase()+k.slice(1)])],p.platform+", "+anDay(p.date)+(p.time?" at "+p.time:""))}><span class="an-bar"><i class="posted" data-dyn="width:${val(p)/max*100}%"></i></span><b>${anBig(val(p))}${views?"<small>views</small>":""}</b></span>`}${open?"":`<span class="an-post-a">${need&&resultWhy(p)&&resultWhy(p).step!=="connect"?resultStepBtn(p):""}<button type="button" class="plain" data-an="result" data-v="${numId(p.id)}" data-fkey="an-res-${numId(p.id)}" aria-label="${need?"Add":"Edit"} results of ${esc(p.platform)} post from ${anDay(p.date)}">${need?"Add":"Edit"}</button>${need?"":`<button type="button" class="plain" data-post-part="ad-post" data-post-ref="${numId(p.id)}" aria-label="Run the ${esc(p.platform)} post from ${anDay(p.date)} as an ad">Run as an ad</button>`}</span>`}${open?form(p):""}</li>`;};
   const byHand=anByHand||rest.some(p=>p.id===anResultId);
   const hand=rest.length?`<button type="button" class="an-fold" aria-expanded="${byHand}" aria-controls="an-rest" data-an="byhand" data-fkey="an-byhand"><span>${withR||need?plural(rest.length,"posted post has","posted posts have")+" no results"+(need?". See what "+(rest.length===1?"it needs":"they need"):""):"Type results in yourself"}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div id="an-rest"${byHand?"":" hidden"}>${groups.map(g=>(g.why?`<div class="an-grp"><p>${g.list.length>1?plural(g.list.length,"post","posts")+". ":""}${esc(g.why)}</p>${g.step==="connect"?resultStepBtn(g.list[0]):""}</div>`:"")+`<ul class="an-posts">${g.list.slice(0,limit).map(p=>row(p,true)).join("")}</ul>`).join("")}${cut?`<button type="button" class="plain" data-an="restall" data-fkey="an-restall">${anRestAll?"Show fewer":rest.length>50&&groups.length<2?"Show the newest 50":"Show all "+rest.length}</button>`:""}</div>`:"";
@@ -7328,7 +7328,7 @@ function anBestPosts(c){
     :withR?`<p class="an-note">No post has ${name.toLowerCase()} yet. Pick another number.</p>`
     :`<div class="an-auto"><b>No results yet</b><p>${online?"The numbers your platform gives come in by themselves for posts of a connected account.":"Sign in and connect an account, and OmniSocial reads the numbers its platform gives for your posts."}</p>${connections.some(x=>x.status==="connected")?"":`<button type="button" class="btn small" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect an account</button>`}</div>`;
   const src=online&&c.done.length?anSource():null;
-  return `<section class="panel an-best"><div class="an-h"><div><h3 class="ad-ct">What worked best</h3><p class="ad-cs">${withR?"Posted posts with results, by "+name.toLowerCase()+(top.some(p=>!p[anBestBy])?", or by views where the platform gives no reach":""):"Your posts, ranked by reach, saves or clicks"}</p></div>${withR?`<div class="an-seg" role="group" aria-label="Rank posts by">${AN_RESULTS.map(([k,l])=>`<button type="button" aria-pressed="${k===anBestBy}" data-an="best" data-v="${k}" data-fkey="an-best-${k}">${l}</button>`).join("")}</div>`:""}</div>${
+  return `<section class="panel an-best"><div class="an-h"><div><h3 class="ad-ct">What worked best</h3><p class="ad-cs">${withR?"Posted posts with results, by "+name.toLowerCase()+(key==="reach"&&top.some(p=>!p[anBestBy])?", or by views where the platform gives no reach":""):"Your posts, ranked by reach, saves or clicks"}</p></div>${withR?`<div class="an-seg" role="group" aria-label="Rank posts by">${AN_RANKS().map(([k,l])=>`<button type="button" aria-pressed="${k===anBestBy}" data-an="best" data-v="${k}" data-fkey="an-best-${k}">${l}</button>`).join("")}</div>`:""}</div>${
     src?`<div class="an-src" id="an-src"><p role="status">${esc(src.text)}</p>${src.button?`<button type="button" class="ghost small" data-an="read" data-fkey="an-read"${anRead.busy?' aria-busy="true"':""}>Refresh</button>`:""}</div>${src.stale?`<div class="an-grp"><p>${esc(src.stale.result_info.why)}</p>${resultStepBtn(src.stale)}</div>`:""}`:""}${
     top.length?`<ol class="an-posts">${top.map(p=>row(p)).join("")}</ol>${ranked.length>5?`<button type="button" class="plain" data-an="topall" data-fkey="an-topall">${anTopAll?"Show the best 5":"Show "+(ranked.length>50?"the best 50":"all "+ranked.length)}</button>`:""}`:none}${gaps?`<p class="an-note">${esc(gaps)}</p>`:""}${hand}</section>`;
 }
@@ -7474,8 +7474,8 @@ function anPlatforms(c){
 /* The posts of the period with every number that is known. An empty cell means the platform did not give it. */
 function exportAnalyticsPosts(){
   const c=anContext(true),rows=c.done.slice().sort((a,b)=>a.date+(a.time||"")<b.date+(b.time||"")?-1:1),v=x=>x===null?"":x;if(!rows.length)return toast("No post is marked Posted in this period");
-  downloadText("omnisocial-post-results.csv",["date,time,platform,account,text,reach,views,likes,comments,saves,clicks,loaded_from,loaded_at,link",
-    ...rows.map(p=>[p.date,p.time,p.platform,p.account,effectiveVariant(p)||p.text,...["reach","views","likes","comments"].map(k=>v(anNum(p,k))),p.result_saves||v(anGot(p,"saves")),p.result_clicks||v(anGot(p,"clicks")),(p.result_info||{}).at?p.result_info.from:"",(p.result_info||{}).at||"",safeUrl(p.live_url)].map(csvCell).join(","))].join("\n")+"\n");
+  downloadText("omnisocial-post-results.csv",["date,time,platform,account,type,text,reach,views,likes,comments,shares,saves,clicks,loaded_from,loaded_at,link",
+    ...rows.map(p=>[p.date,p.time,p.platform,p.account,p.post_type||"post",effectiveVariant(p)||p.text,...["reach","views","likes","comments","shares"].map(k=>v(anNum(p,k))),p.result_saves||v(anGot(p,"saves")),p.result_clicks||v(anGot(p,"clicks")),(p.result_info||{}).at?p.result_info.from:"",(p.result_info||{}).at||"",safeUrl(p.live_url)].map(csvCell).join(","))].join("\n")+"\n");
   toast(plural(rows.length,"post","posts")+" exported to CSV");
 }
 function setAnalyticsMetric(m){analyticsMetric=m;anGrow=true;renderStats();}
@@ -7516,7 +7516,7 @@ function anBuild(sec){
   sec.addEventListener("click",e=>{
     const b=e.target.closest("[data-an]");if(!b)return;const v=b.dataset.v||"";
     const run={scope:()=>setAnalyticsScope(v),day:()=>{if(+b.dataset.n)anOpenDay(v);else if(v>=karachiDate())calDay(v);},dates:()=>anOpenPop("dates",b),postcsv:()=>exportAnalyticsPosts(),cal:()=>anOpenCalendar(v),queue:()=>openSection("queue"),
-      best:redraw(()=>{anBestBy=v;}),heat:redraw(()=>{anHeatBy=v;}),restall:redraw(()=>{anRestAll=!anRestAll;}),topall:redraw(()=>{anTopAll=!anTopAll;}),
+      best:redraw(()=>{anBestBy=v;}),goals:()=>window.OmniAnalyticsMore.run.goals(),kinds:()=>{window.OmniAnalyticsMore.run.kinds(v);el(`[data-fkey="an-kinds-${v}"]`)?.focus();},heat:redraw(()=>{anHeatBy=v;}),restall:redraw(()=>{anRestAll=!anRestAll;}),topall:redraw(()=>{anTopAll=!anTopAll;}),
       read:()=>void readNow(),
       byhand:()=>{const open=anByHand||anResultId&&!!el("#an-rest:not([hidden])");anByHand=!open;if(open)anResultId=0;renderStats();el('[data-fkey="an-byhand"]')?.focus();},
       result:()=>{const was=anResultId;anResultId=+v;renderStats();if(anResultId)el(".an-res input")?.focus();else el(`[data-fkey="an-res-${was}"]`)?.focus();},
@@ -7625,7 +7625,7 @@ function renderAnalyticsDash(){
   const icon={up:anArrow(true),warn:"!",info:""},notes=anNotes(c),clear=scope?`<button type="button" class="ghost small" data-act="clearAnalyticsPlatform" data-ev="click">Show all accounts</button>`:"";
   const sum=`<section class="panel an-sum"><div class="an-sum-h"><p class="an-sum-t" role="status">${esc(anSentence(c))}</p>${clear}</div>${notes.length?`<ul class="an-notes">${notes.map(([t,s,a,v,l])=>`<li class="${t}"><i aria-hidden="true">${icon[t]}</i><span>${esc(s)}</span>${a?`<button type="button" class="plain" data-an="${a==="log"?"logpick":a}" data-v="${esc(v)}" data-n="1">${esc(l)}</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
   box.classList.toggle("an-grow",anGrow);anGrow=false;
-  box.innerHTML=anWhen(c)+sample+sum+kpis+'<div class="an-main">'+main+accs+"</div>"+anActivity(c,width)+'<div class="an-two">'+anBestPosts(c)+anRhythm(c)+"</div>"+anPlatforms(c);
+  box.innerHTML=anWhen(c)+sample+sum+kpis+'<div class="an-main">'+main+accs+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.top(c):"")+anActivity(c,width)+'<div class="an-two">'+anBestPosts(c)+anRhythm(c)+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.bottom(c):"")+anPlatforms(c);
   anPaintLine();
   if(fkey)[...box.querySelectorAll("[data-fkey]")].find(e=>e.dataset.fkey===fkey)?.focus({preventScroll:true});
 }
@@ -7663,7 +7663,9 @@ function agoText(iso){
 const resultKey=p=>[p.platform,anNorm(p.account),p.live_url||""].join("|");
 const hasResult=p=>!!(p.result_reach||p.result_saves||p.result_clicks||(p.result_info&&p.result_info.at));
 /* Some platforms give views and no reach. Views are kept apart and only stand in for the ranking. */
-const resultOf=(p,k)=>p["result_"+k]||(k==="reach"?((p.result_info||{}).got||{}).views||0:0);
+const resultOf=(p,k)=>p["result_"+k]||(k==="reach"?((p.result_info||{}).got||{}).views||0:["likes","comments","shares"].includes(k)?anGot(p,k)||0:0);
+/* What the best posts can be ranked by. Likes, comments and shares only come from the platform, they are never typed in. */
+const AN_RANKS=()=>[...AN_RESULTS,["result_likes","Likes"],["result_comments","Comments"],["result_shares","Shares"]];
 const resultTyped=p=>{p.result_info=cleanResultInfo({...(p.result_info||{}),typed:new Date().toISOString()});};
 function resultWords(p){
   const got=(p.result_info||{}).got||{},read=Object.keys(got).length>0;
@@ -12134,6 +12136,7 @@ function analyticsReportMD(){
     ...anReportRows(c).map(r=>"| "+[r.g.platform,r.g.account||"-",fmtNum(r.f.followers),anSigned(r.ch),r.reach===null?none:fmtNum(r.reach),r.eng===null?none:fmtNum(r.eng),r.rate===null?none:r.rate+"%",r.f.date].map(cell).join(" | ")+" |"),"");
   const top=anTopPosts(c);
   if(top.length)lines.push("## Best posts","","| Post | Platform | Date | Reach | Saves | Clicks |","| --- | --- | --- | ---: | ---: | ---: |",...top.map(p=>"| "+[anCap(p,80),p.platform,p.date,fmtNum(p.result_reach),fmtNum(p.result_saves),fmtNum(p.result_clicks)].map(cell).join(" | ")+" |"),"");
+  lines.push(...(window.OmniAnalyticsMore?window.OmniAnalyticsMore.md(c,cell):[]));
   lines.push("Followers, reach and engagement are the latest records logged for each account. Posts are the ones marked Posted in OmniSocial.");
   return lines.join("\n")+"\n";
 }
@@ -12158,6 +12161,7 @@ function anPaper(brand,note){
     ${by.length?`<section><h2>Posts by platform</h2><ul class="an-paper-b">${by.map(([p,n])=>`<li><span>${esc(p)}</span><span class="an-bar" data-dyn="width:${n/max*100}%"><i class="posted"></i></span><b>${n}</b></li>`).join("")}</ul></section>`:""}
     ${top.length?`<section><h2>Best posts</h2>${table(["Post","Date","Reach","Saves","Clicks"],top.map(p=>[esc(anCap(p,80))+`<small>${esc(p.platform)}</small>`,anDay(p.date),fmtNum(p.result_reach),fmtNum(p.result_saves),fmtNum(p.result_clicks)]))}</section>`:""}
     ${(rows=>rows.length?`<section><h2>Results by platform</h2>${table(["Platform","Posts","Reach","Likes","Comments"],rows.map(r=>[esc(r.name),fmtNum(r.posts.now),...["reach","likes","comments"].map(k=>r[k].now===null?"No numbers":fmtNum(r[k].now)+(r[k].views?" views":""))]))}</section>`:"")(anPlatformRows(c,true).filter(r=>r.posts.now&&["reach","likes","comments"].some(k=>r[k].now!==null)))}
+    ${window.OmniAnalyticsMore?window.OmniAnalyticsMore.paper(c,table):""}
     ${c.groups.length?`<section><h2>Accounts</h2>${table(["Account","Followers","Change","Weekly reach","Engagement rate"],anReportRows(c).map(r=>[esc(r.g.account||r.g.platform)+(r.g.account?`<small>${esc(r.g.platform)}</small>`:""),fmtNum(r.f.followers),anSigned(r.ch),r.reach===null?"Not logged":fmtNum(r.reach),r.rate===null?"Not logged":r.rate+"%"]))}</section>`:""}
     <footer>Account numbers are the latest ones logged for each account. Posts are the ones marked Posted.</footer>`;
 }
