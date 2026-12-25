@@ -15,6 +15,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 /* The real counting code of the page, with the data given by the test */
 function page({ posts = [], groups = [], competitors = [], goals } = {}) {
   const box = vm.createContext({
+    document: { getElementById: () => null },
     window: {}, posts, competitors, TODAY: '2026-12-16', GROUPS: groups, GOALS: goals, addDaysISO: day,
     esc: String, fmtNum: String, anBig: String, plural: (n, a, b) => n + ' ' + (n === 1 ? a : b), anDay: String, anChip: () => '', anNorm: (v) => String(v || '').toLowerCase(),
     charCount: (t) => String(t).length, compSide: (p) => p, compPct: (p) => p.toFixed(1) + '%', compWeek: String, compIsSample: () => false, numId: Number,
@@ -68,6 +69,14 @@ test('competitors are compared on shared platforms only', () => {
   const groups = [group('Instagram', '@a', [['2026-12-08', 200], ['2026-12-16', 240]]), group('TikTok', '@t', [['2026-12-16', 5]])];
   const { rows } = page({ competitors }).rivals(context({ groups, done: [post({})] }));
   assert.deepEqual(plain(rows.map((r) => [r.name, Math.round(r.pct), r.week])), [['@a', 20, 1], ['Rival', 10, 5]]);
+});
+
+test('the new parts load after app.js and draw a page that is already open again', () => {
+  const html = read('index.html');
+  assert.ok(html.indexOf('src="analytics-more.js') > html.indexOf('src="app.js'));
+  let drawn = 0;
+  vm.runInNewContext(read('analytics-more.js'), { window: {}, document: { getElementById: () => ({}) }, renderStats: () => { drawn++; } });
+  assert.equal(drawn, 1);
 });
 
 test('shares from the server are kept, and the page loads the new file', () => {

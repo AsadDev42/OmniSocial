@@ -2,6 +2,10 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 25 — GSD v118 Analytics opens after a refresh
+
+- **Fixed**: Analytics stayed empty when it was the first page opened (a refresh or a link to `#analytics`), a fault of v117. `analytics-more.js` now loads after `app.js` and draws the page again.
+
 ## Dec 25 — GSD v117 More in Analytics
 
 New file `analytics-more.js`. The design of the page is the same; four parts are added in it.
