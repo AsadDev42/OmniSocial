@@ -104,15 +104,15 @@ function statusBadgeClass(status) {
   return '';
 }
 
-function renderCalendarWidget({ db, userId }) {
+function renderCalendarWidget({ db, userId, onlyWs = null }) {
   const rows = db.prepare(
     `SELECT id, platform, account, text, date, time, timezone, status, creation_method
      FROM posts
      WHERE (user_id = ? AND workspace_id IS NULL)
-        OR workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active')
+        OR workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND workspace_id = COALESCE(?, workspace_id))
      ORDER BY CASE WHEN date = '' THEN '9999-12-31' ELSE date END ASC, time ASC, id ASC
      LIMIT 30`
-  ).all(userId, userId);
+  ).all(userId, userId, onlyWs);
 
   const counts = { draft: 0, review: 0, ready: 0, posted: 0 };
   for (const r of rows) {
@@ -148,7 +148,7 @@ function renderCalendarWidget({ db, userId }) {
   );
 }
 
-function renderComposerWidget({ db, userId, catalog }) {
+function renderComposerWidget({ db, userId, catalog, onlyWs = null }) {
   const channels = Array.isArray(catalog) ? catalog : [];
   const tier1 = channels.filter((c) => c.directSupported).length;
   let setsCount = 0;
@@ -156,12 +156,12 @@ function renderComposerWidget({ db, userId, catalog }) {
   try {
     setsCount = db.prepare(
       `SELECT COUNT(*) AS n FROM channel_sets
-       WHERE workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active')`
-    ).get(userId).n;
+       WHERE workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND workspace_id = COALESCE(?, workspace_id))`
+    ).get(userId, onlyWs).n;
     sigCount = db.prepare(
       `SELECT COUNT(*) AS n FROM signatures
-       WHERE workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active')`
-    ).get(userId).n;
+       WHERE workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND workspace_id = COALESCE(?, workspace_id))`
+    ).get(userId, onlyWs).n;
   } catch { /* older schema */ }
 
   const kpis = `<section class="kpis">
@@ -193,7 +193,7 @@ function renderComposerWidget({ db, userId, catalog }) {
   );
 }
 
-function renderAnalyticsWidget({ db, userId }) {
+function renderAnalyticsWidget({ db, userId, onlyWs = null }) {
   const stats = db.prepare(
     `SELECT s.platform, s.account, s.date, s.followers, s.reach, s.engagement, s.posts_count
      FROM stats s
@@ -211,16 +211,16 @@ function renderAnalyticsWidget({ db, userId }) {
     links = db.prepare(
       `SELECT slug, target_url, provider, clicks_count
        FROM short_links
-       WHERE deleted_at IS NULL AND workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active')
+       WHERE deleted_at IS NULL AND workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND workspace_id = COALESCE(?, workspace_id))
        ORDER BY clicks_count DESC, id DESC LIMIT 10`
-    ).all(userId);
+    ).all(userId, onlyWs);
   } catch { /* pre-v33 */ }
 
   const postedCount = db.prepare(
     `SELECT COUNT(*) AS n FROM posts
      WHERE status = 'posted' AND ((user_id = ? AND workspace_id IS NULL)
-       OR workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active'))`
-  ).get(userId, userId).n;
+       OR workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND workspace_id = COALESCE(?, workspace_id)))`
+  ).get(userId, userId, onlyWs).n;
 
   const totalClicks = links.reduce((sum, l) => sum + Number(l.clicks_count || 0), 0);
 

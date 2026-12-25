@@ -281,7 +281,7 @@
   const active = () => document.querySelector(".section.active")?.id.slice(2) || "";
   /* Someone is writing on this page or has one of its windows open: what is on the screen is not replaced now */
   function writing(pages) {
-    if (pages && !String(pages).split(" ").includes(active()) && !(pages === "queue" && ["compose", "calendar", "dashboard"].includes(active()))) return false;
+    if (pages && !String(pages).split(" ").includes(active()) && !(pages === "queue" && ["composer", "calendar", "dashboard"].includes(active()))) return false;
     if (document.querySelector("dialog[open]:not(.cmd):not(#shortcuts)")) return true; // it may hold a record. Menus and lists do not
     const el = document.activeElement;
     return !!el && /^(?:INPUT|TEXTAREA|SELECT)$|^true$/.test(el.isContentEditable ? "true" : el.tagName) && !/^(?:checkbox|radio|button|submit)$/.test(el.type || "") && !!el.closest(".section") && Date.now() - lastInput < 20000;
@@ -539,7 +539,7 @@
   const stores = () => [["media", window.OmniMedia?.fileStore], ["site", window.OmniSites?.fileStore]].filter(x => x[1]?.get && x[1]?.put);
   function wantedFiles() {
     const out = new Map(), sample = sampleTest("sm-posts");
-    (parse(read("sm-posts"), []) || []).forEach(p => { if (p && !sample(p) && (p.workspace_id ? p.workspace_id === state.ws : !state.shared)) (Array.isArray(p.files) ? p.files : []).forEach(f => f?.id && out.set(f.id, "media")); });
+    (parse(read("sm-posts"), []) || []).forEach(p => { if (p && !sample(p) && (p.workspace_id ? p.workspace_id === state.ws : !state.shared)) (Array.isArray(p.files) ? p.files : []).forEach(f => f?.id && !/^srv_med_/.test(f.id) && out.set(f.id, "media")); });
     (parse(read("sm-media-files"), []) || []).forEach(f => f?.id && out.set(f.id, "media"));
     for (const kind of ["site", "site-block"]) { const rows = here(BY_KIND.get(kind)); if (rows) (canon([...rows.values()]).match(/\bim[0-9a-f]{16}\b/g) || []).forEach(id => out.set(id, "site")); }
     if (!state.shared) (parse(read("sm-topics"), []) || []).forEach(t => (t?.items || []).forEach(i => (i?.files || []).forEach(f => f?.id && out.set(f.id, "media"))));

@@ -51,8 +51,15 @@
     let now = fresh(), left = 0;
     const withFiles = now.filter(p => Array.isArray(p.files) && p.files.length);
     if (withFiles.length && window.OmniMedia?.toServer) {
-      const was = JSON.stringify(withFiles.map(filesForServer)); left = await OmniMedia.toServer(withFiles, filesPlace);
-      if (was !== JSON.stringify(withFiles.map(filesForServer))) store.set("sm-posts", posts);
+      await dmOnServer();
+      const was = new Map(withFiles.map(p => [p.id, filesForServer(p)])); left = await OmniMedia.toServer(withFiles, filesPlace);
+      const sent = withFiles.filter(p => filesForServer(p) !== was.get(p.id));
+      /* A team post is saved on the server at once, so its files are told there too */
+      if (filesOnServer()) for (const p of sent.filter(x => x.workspace_id && x.server_id)) {
+        try { const d = await saveTeamEdit(p, { media_files: filesForServer(p) }); if (d.edit_version) p.edit_version = d.edit_version; if (d.status) p.status = d.status; }
+        catch (e) { p.files.forEach(f => { delete f.asset; delete f.asset_at; }); left++; console.warn("The files of a team post were not saved", e); } // tried again next time
+      }
+      if (sent.length) store.set("sm-posts", posts);
     }
     const waits = () => fresh().filter(p => !p.workspace_id && !onServerAsIs(p));
     if (waits().length) { if (window.OmniSync?.on()) await window.OmniSync.run(); else await backendPushInner(); }
@@ -262,5 +269,5 @@
   const q = new URLSearchParams(location.search);
   if (q.get("set") && q.get("be")) { void clientPage(q.get("set"), q.get("be")); }
   else { setTimeout(load, 4000); setInterval(() => { if (backend.token && !document.hidden) void load(); }, 300000); }
-  window.OmniClientApproval = { start, load, news, count, isLoaded: () => loaded };
+  window.OmniClientApproval = { start, toServer, load, news, count, isLoaded: () => loaded };
 })();

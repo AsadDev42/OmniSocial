@@ -7,7 +7,7 @@
    not sent again: only the platform's own answer or a person can settle it. */
 
 const { driverFor, PublishError, isImage, isVideo } = require('./auto-publish-drivers');
-const { contentRevision } = require('../publish-delivery-receipts');
+const { contentRevision, isContentRevision } = require('../publish-delivery-receipts');
 const { validatePublicHttpsUrl, verifyPublicDnsHost } = require('../direct-publishers');
 const { encryptToken, decryptToken } = require('../crypto-box');
 
@@ -547,7 +547,7 @@ function writeRun(db, postId, values) {
 /* Goes on where the last round stopped. A changed post, another account or a press on Retry starts again. */
 function openRun(db, post, row, queueId, { key, now }) {
   const revision = contentRevision(post), old = readRun(db, post.id);
-  const goesOn = old && old.revision === revision && old.connection_id === row.id && ['preparing', 'waiting', 'retry'].includes(old.stage);
+  const goesOn = old && isContentRevision(old.revision, post) && old.connection_id === row.id && ['preparing', 'waiting', 'retry'].includes(old.stage);
   let progress = {};
   if (goesOn) {
     progress = parse(old.progress_enc ? decryptToken(old.progress_enc, key) : '', {});
@@ -564,7 +564,7 @@ function openRun(db, post, row, queueId, { key, now }) {
 /* Posts that wait for their next try, or that a person has to change first, are not due. */
 function notYet(db, post, now = Date.now()) {
   const run = readRun(db, post.id);
-  if (!run || run.revision !== contentRevision(post)) return false;
+  if (!run || !isContentRevision(run.revision, post)) return false;
   if (['waiting', 'retry'].includes(run.stage)) return Boolean(run.next_try_at && Date.parse(run.next_try_at) > ms(now));
   if (run.stage !== 'stopped') return false;
   const row = db.prepare('SELECT state, detail FROM publish_queue WHERE id = ?').get(run.queue_id ?? 0);
@@ -776,7 +776,7 @@ async function settleSent(db, opts = {}, recordPublished) {
     } catch { /* no answer this time */ }
     if (answer.state === 'published') {
       const outcome = await published(ctx || { driver }, answer.id || '', answer.url || '');
-      const same = run.revision === contentRevision(db.prepare('SELECT * FROM posts WHERE id = ?').get(run.post_id));
+      const same = isContentRevision(run.revision, db.prepare('SELECT * FROM posts WHERE id = ?').get(run.post_id));
       if (recordPublished(db, post, run.queue_id, outcome, { connection: login ? login.row : readConnection(db, run.connection_id ?? 0), sameRevision: same, onlyHeld: true }).lost) { later({}); continue; } // a person settled it first
       results.push({ postId: post.id, ...outcome });
     } else if (answer.state === 'pending' && o.now - Date.parse(run.sent_at) < SLOW_MS) {

@@ -129,7 +129,7 @@
 
   /* The next free posting time for the account of a post, from the times saved in Settings, Queue times. */
   function nextSlot(p, from, taken = []) {
-    const zone = p.timezone || store.get("sm-tz", "Asia/Karachi"), first = todayInTz(zone), start = validDate(from) && from > first ? from : first;
+    const zone = p.timezone || homeTz(), first = todayInTz(zone), start = validDate(from) && from > first ? from : first;
     for (let d = 0; d <= 14; d++) {
       const date = addDaysISO(start, d);
       for (const time of slotsFor(date, p)) {
@@ -274,7 +274,7 @@
   }
   /* The next free times of one platform, by the saved queue times */
   function freeSlots(q) {
-    const want = platformIn(q), when = daysIn(q), plat = want || window.OmniSettings?.postDefaults?.()?.platform || openPosts()[0]?.platform || "Instagram", probe = { id: -1, platform: LIMITS[plat] ? plat : "Instagram", account: defaultAccountFor(plat) || "", timezone: store.get("sm-tz", "Asia/Karachi") };
+    const want = platformIn(q), when = daysIn(q), plat = want || window.OmniSettings?.postDefaults?.()?.platform || openPosts()[0]?.platform || "Instagram", probe = { id: -1, platform: LIMITS[plat] ? plat : "Instagram", account: defaultAccountFor(plat) || "", timezone: homeTz() };
     const out = [], taken = [];
     for (let i = 0; i < 90 && out.length < 3; i++) {
       const s = nextSlot(probe, when && when.from, taken); if (!s || (when && s.date > when.to)) break; taken.push(s.date + s.time);
@@ -1163,7 +1163,7 @@
     const c = m.cap, src = c.from && postOf(c.from), plat = LIMITS[c.platform] ? c.platform : "Instagram"; if (!String(c.text || "").trim()) return toast("The draft is empty. Write something first");
     if (posts.length >= 5000) return toast("The queue is full. Delete old posts first");
     const d = window.OmniSettings?.postDefaults?.() || {}, copy = src ? { ...clonePost(src), text: c.text, variants: {}, platform: plat, account: plat === src.platform ? src.account : defaultAccountFor(plat) || "", date: "", time: "", recycle: 0, history: [] }
-      : { platform: plat, account: defaultAccountFor(plat) || "", date: "", time: "", text: c.text, media: "", comment: d.comment || "", recycle: 0, assignee: "", variants: {}, post_type: "post", timezone: store.get("sm-tz", "Asia/Karachi"), result_reach: 0, result_saves: 0, result_clicks: 0, live_url: "", history: [] };
+      : { platform: plat, account: defaultAccountFor(plat) || "", date: "", time: "", text: c.text, media: "", comment: d.comment || "", recycle: 0, assignee: "", variants: {}, post_type: "post", timezone: homeTz(), result_reach: 0, result_saves: 0, result_clicks: 0, live_url: "", history: [] };
     addHistory(copy, "Created from the AI assistant"); addPostCopy(copy, "Saved in drafts"); if (!postOf(copy.id)) return; c.saved = copy.id; c.platform = plat; save(); render();
   }
   function changeCaption(m, how) {

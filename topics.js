@@ -73,7 +73,7 @@ else (() => {
   const COLORS = [["violet", "Violet"], ["blue", "Blue"], ["green", "Green"], ["amber", "Amber"], ["red", "Red"], ["grey", "Grey"]];
   const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], DAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const isObj = v => !!v && typeof v === "object" && !Array.isArray(v), copy = v => JSON.parse(JSON.stringify(v)), $ = (s, el = document) => el.querySelector(s);
-  const newId = () => "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), tz = () => store.get("sm-tz", "Asia/Karachi");
+  const newId = () => "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), tz = () => homeTz();
   const ICON = { grip: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>',
     x: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>',
     back: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>' };

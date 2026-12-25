@@ -36,7 +36,8 @@ var PLATFORMS=[{"name": "Instagram", "limit": 2200, "who": "@pixel_2tech", "hand
 var pvPlatform="Instagram";
 var tryText=document.getElementById("try-text");
 var trySelect=document.getElementById("try-platform");
-trySelect.innerHTML=PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
+/* This script runs on every page of the website. The post editor is only on the home page. */
+if(trySelect)trySelect.innerHTML=PLATFORMS.map(function(p){return '<option>'+p.name+'</option>';}).join("");
 function escHtml(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function avatarTextColor(hex){var mm=/^#([0-9a-f]{6})$/i.exec(String(hex||''));if(!mm)return '#fff';var n=parseInt(mm[1],16),lum=(0.2126*(n>>16&255)+0.7152*(n>>8&255)+0.0722*(n&255))/255;return lum>0.6?'#141415':'#fff';}
 function sliceGraphemes(t,n){var seg=window.Intl&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;var str=String(t||"");if(n<=0)return"";if(!seg)return Array.from(str).slice(0,n).join("");var out="",c=0;for(var part of seg.segment(str)){if(c++>=n)break;out+=part.segment;}return out;} /* Cycle 32 (801) + Cycle 33 (819) */
@@ -72,9 +73,35 @@ function renderTry(){
   document.getElementById("try-count").innerHTML=(overCap?"over 70,000":total.toLocaleString("en"))+" / "+lim.toLocaleString("en")+" characters"+
     (total>lim?' <span class="over">'+(overCap?"far":(total-lim).toLocaleString("en"))+" over the limit, struck through in red</span>":"");
 }
-trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
-["try-text","try-media","try-comment"].forEach(function(id){document.getElementById(id).addEventListener("input",renderTry);});
-renderTry();
+if(trySelect){
+  trySelect.addEventListener("change",function(){pvPlatform=trySelect.value;renderTry();});
+  ["try-text","try-media","try-comment"].forEach(function(id){document.getElementById(id).addEventListener("input",renderTry);});
+  renderTry();
+}
+
+/* Platforms page: search by name or words, and by how a post gets there */
+(function(){
+  var box=document.getElementById("platform-finder");if(!box)return;
+  var q=document.getElementById("find-platform"),how=document.getElementById("delivery-filter"),
+    count=document.getElementById("destination-count"),reset=document.getElementById("reset-platforms"),
+    rows=[].slice.call(document.querySelectorAll("#platform-results .platform-row"));
+  function paint(){
+    var words=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean),route=how.value,n=0;
+    rows.forEach(function(row){
+      var text=row.textContent.toLowerCase(),name=row.querySelector("h3").textContent.toLowerCase();
+      var hit=words.every(function(w){return name.indexOf(w)>=0;})
+        &&(!route||(route==="local"?text.indexOf("in preview")>=0:row.dataset.route===route));
+      row.hidden=!hit;if(hit)n++;
+    });
+    document.querySelectorAll("#platform-results section").forEach(function(sec){sec.hidden=!sec.querySelector(".platform-row:not([hidden])");});
+    count.textContent=n===rows.length?rows.length+" platforms":n?n+" of "+rows.length+" platforms":"No platform found";
+    reset.hidden=!words.length&&!route;
+    var none=document.getElementById("no-destinations");if(none)none.hidden=n>0;
+  }
+  q.addEventListener("input",paint);how.addEventListener("change",paint);
+  reset.addEventListener("click",function(){q.value="";how.value="";paint();q.focus();});
+  box.hidden=false;paint();
+})();
 
 var billTabs=[].slice.call(document.querySelectorAll(".bill-tab"));
 billTabs.forEach(function(tab,bi){
@@ -187,7 +214,8 @@ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===
 // Cycle 21 (570): caption URL/query mein nahi jata (server log aur
 // browser history mein reh jata tha). Wahi browser ki session
 // storage se tool tak jata hai, server ko kuch nahi bheja jata.
-document.getElementById("try-form").addEventListener("submit",function(e){
+var tryForm=document.getElementById("try-form");
+if(tryForm)tryForm.addEventListener("submit",function(e){
   e.preventDefault();
   // Cycle 22 (592): lamba comment/media link chup chaap kat kar
   // tool nahi jata, yahin saaf rukta hai

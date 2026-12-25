@@ -67,7 +67,7 @@ input[type="checkbox"],input[type="radio"]{width:20px;height:20px;flex:none;acce
 .chipbtn:hover{border-color:var(--color-accent,#8b5cf6);color:var(--color-text,#ededed)}
 a:hover{color:var(--color-accent,#a78bfa)}
 [class*="avatar"],.who .mark,.shell-brand-mark{background:var(--button-primary-bg,#7c3aed);color:#fff;font-weight:600;min-width:32px;min-height:32px}
-[data-theme="light"] a:hover{color:#6d28d9}
+[data-theme="light"] a:hover{color:var(--ac-600,#6d28d9)}
 
 /* Heading hierarchy: one clear scale h1 > h2 > h3 */
 h1.pagetitle,.pagetitle{font-size:28px;line-height:1.2;font-weight:650;letter-spacing:-.015em;margin:0 0 16px}

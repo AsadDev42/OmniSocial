@@ -675,8 +675,11 @@
       b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; $("#tm-" + b.dataset.tmTab).hidden = !on;
       if (on && focus) b.focus();
     });
-    render();
+    render(); if (tab === "reviews") freshReviews();
   }
+  // Reviews others send in arrive while the list is open, without a reload.
+  async function freshReviews() { if (sec.classList.contains("active") && tab === "reviews" && !document.hidden && backend.token) { const n = waiting().length; await mergeTeamPosts(true); if (waiting().length !== n) render(); } }
+  setInterval(freshReviews, 20000); document.addEventListener("visibilitychange", freshReviews);
   function render() {
     made = null;
     const at = document.activeElement, key = at?.closest?.("#s-team,#side-panel") ? at.dataset.fkey || at.id : "", n = waiting().length;

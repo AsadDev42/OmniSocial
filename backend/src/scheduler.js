@@ -1,6 +1,6 @@
 const { rollbackIfActive } = require('./sqlite-transactions');
-const { deliveryRevisionDigest, sameDeliveryRevision } = require('./publish-delivery-receipts');
-const { saveRepeatDraft } = require("./repeat-drafts");
+const { contentRevision, receiptMatches: receiptFits, sameDeliveryRevision } = require('./publish-delivery-receipts');
+const { saveRepeatDraft, sameContent } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
 const { automatedDeliveryIssue } = require("../vendor/post-media");
 const { parseTweet } = require('../vendor/x-text.js');
@@ -80,6 +80,7 @@ const TZ_ALIASES = Object.freeze({
   'new york, usa': 'America/New_York', 'new york, us': 'America/New_York', new_york_usa: 'America/New_York',
   'los angeles, usa': 'America/Los_Angeles', los_angeles_usa: 'America/Los_Angeles',
 });
+const knownZones = new Map();
 function normalizeTimeZone(raw) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -91,6 +92,16 @@ function normalizeTimeZone(raw) {
   const spaceKey = rawLower.replace(/\s+/g, ' ');
   if (Object.hasOwn(TZ_ALIASES, spaceKey)) return TZ_ALIASES[spaceKey];
   if (Object.hasOwn(TZ_ALIASES, exactKey)) return TZ_ALIASES[exactKey];
+  // Names the list of Node leaves out but its clock knows, such as Asia/Kolkata and Europe/Kyiv.
+  if (/^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+){1,2}$/.test(trimmed)) {
+    if (!knownZones.has(trimmed)) {
+      let zone = null;
+      try { new Intl.DateTimeFormat('en-CA', { timeZone: trimmed }); zone = trimmed; } catch { /* no such place */ }
+      if (knownZones.size >= 1000) knownZones.clear();
+      knownZones.set(trimmed, zone);
+    }
+    return knownZones.get(trimmed);
+  }
   return null;
 }
 function isValidTimeZone(raw) {
@@ -1170,8 +1181,16 @@ function publishGuard(db, post, env, opts = {}) {
   if (!validDispatchApproval(db,post)) return {ok:false,code:'approval',detail:REVIEW_REQUIRED};
   const login = autoPublish.resolveLoginConnection(db, post, env, opts);
   if (login && (login.ok || login.hold)) return login;
-  const other = keyGuard(db, post, env, opts);
+  let other = keyGuard(db, post, env, opts);
+  if (other.ok && hasUnsentParts(db, post)) other = { ok: false, code: 'not_supported', detail: MANUAL_THREAD };
   return other.ok || !login ? other : login;
+}
+// These ways send one text. Only Nostr sends the other parts itself, and parts with a wait time get their own jobs.
+const MANUAL_THREAD = 'This post has more parts. OmniSocial sends one post at a time here, so post the thread by hand. No post was sent.';
+function hasUnsentParts(db, post) {
+  const row = post.thread_items === undefined && post.id
+    ? db.prepare('SELECT thread_items, thread_delay_minutes FROM posts WHERE id = ?').get(post.id) || {} : post;
+  return post.platform !== 'Nostr' && !(row.thread_delay_minutes > 0) && parseThreadItemsForJobs(row.thread_items).length > 0;
 }
 function keyGuard(db, post, env, opts = {}) {
   if (post.youtube_title || (post.id && db.prepare('SELECT youtube_title FROM posts WHERE id=?').get(post.id)?.youtube_title))
@@ -1257,7 +1276,7 @@ function recordPublished(db, post, queueId, outcome, { connection, env, now, opt
     // the submitted revision, not about the current mutable post.
     const current = db.prepare('SELECT * FROM posts WHERE id = ?').get(post.id);
     const receipt = db.prepare('SELECT revision_sha256 FROM publish_delivery_receipts WHERE queue_id = ?').get(queueId);
-    const receiptMatches = sameRevision ?? receipt?.revision_sha256 === deliveryRevisionDigest(post);
+    const receiptMatches = sameRevision ?? receiptFits(receipt?.revision_sha256, post);
     const matches = current?.status === 'ready' && receiptMatches && sameDeliveryRevision(post, current);
     if (!matches) successDetail += receiptMatches
       ? ' An earlier revision was published. The current version was not marked Posted; no repeat draft or follow-up was created.'
@@ -1292,37 +1311,9 @@ function recordPublished(db, post, queueId, outcome, { connection, env, now, opt
     console.error('Published, but the Comment to DM rule could not be saved:', dmErr.message);
   }
   if (!moved.changes) return { moved: 0, detail: successDetail };
-  // Generate a draft, never schedule a new send. Scope and dedup are
-  // identical to the explicit repeat action.
-  if ([7,14,30].includes(post.recycle)) {
-    try { saveRepeatDraft(db, post, { today:zonedToday(post.timezone, now), days:post.recycle }); }
-    catch (error) { console.error('Published, but repeat draft could not be saved:',error.message); }
-  }
-  // Phase 1 ADR-001: enqueue delayed thread follow-ups and recurring requeue jobs via JobStore
-  try {
-    enqueuePostPublishWorkflowJobs(db, post, outcome, now);
-  } catch (wfErr) {
-    console.error('Published, but workflow follow-up job could not be enqueued:', wfErr.message);
-  }
-  // Phase 2: enqueue post.published outbound webhook & record immutable evidence ledger receipt
+  startFollowUps(db, post, queueId, outcome, now);
+  // Phase 2: record immutable evidence ledger receipt
   if (post.workspace_id) {
-    try {
-      const { enqueueWebhookEvent } = require('./webhooks-dispatcher');
-      enqueueWebhookEvent(db, {
-        workspaceId: post.workspace_id,
-        eventType: 'post.published',
-        idempotencySuffix: `post:${post.id}:${queueId}`,
-        now,
-        payload: {
-          post_id: post.id,
-          platform: post.platform,
-          account: post.account || '',
-          provider_post_id: outcome.provider_post_id || null,
-          provider_post_url: outcome.provider_post_url || null,
-          creation_method: post.creation_method || 'ui',
-        },
-      });
-    } catch { /* non-fatal on pre-v33 DB */ }
     try {
       if (hasEvidenceLedgerTable(db)) {
         const { createEvidenceLedger } = require('./evidence-ledger');
@@ -1345,6 +1336,42 @@ function recordPublished(db, post, queueId, outcome, { connection, env, now, opt
     } catch { /* non-fatal on pre-v33 or custom signer DB */ }
   }
   return { moved: 1, detail: successDetail };
+}
+
+/* What comes after a post is Posted: the repeat copy, the later parts and the webhook. Also for a post that a person confirmed. */
+function startFollowUps(db, post, queueId, outcome, now = new Date()) {
+  // Generate a draft, never schedule a new send. Scope and dedup are
+  // identical to the explicit repeat action.
+  if ([7,14,30].includes(post.recycle)) {
+    try { saveRepeatDraft(db, post, { today:zonedToday(post.timezone, now), days:post.recycle }); }
+    catch (error) { console.error('Published, but repeat draft could not be saved:',error.message); }
+  }
+  // Phase 1 ADR-001: enqueue delayed thread follow-ups and recurring requeue jobs via JobStore
+  try {
+    enqueuePostPublishWorkflowJobs(db, post, outcome, now);
+  } catch (wfErr) {
+    console.error('Published, but workflow follow-up job could not be enqueued:', wfErr.message);
+  }
+  // Phase 2: enqueue post.published outbound webhook
+  if (post.workspace_id) {
+    try {
+      const { enqueueWebhookEvent } = require('./webhooks-dispatcher');
+      enqueueWebhookEvent(db, {
+        workspaceId: post.workspace_id,
+        eventType: 'post.published',
+        idempotencySuffix: `post:${post.id}:${queueId}`,
+        now,
+        payload: {
+          post_id: post.id,
+          platform: post.platform,
+          account: post.account || '',
+          provider_post_id: outcome.provider_post_id || null,
+          provider_post_url: outcome.provider_post_url || null,
+          creation_method: post.creation_method || 'ui',
+        },
+      });
+    } catch { /* non-fatal on pre-v33 DB */ }
+  }
 }
 
 async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
@@ -1447,7 +1474,7 @@ async function runOnce(db, env = process.env, now = new Date(), opts = {}) {
           const submitted = beforeProviderStep();
           const marked = db.prepare("UPDATE publish_queue SET detail = ? WHERE id = ? AND state = 'queued'").run(detail, queueId);
           if (!marked.changes) throw new Error('Publishing was stopped because the queue entry no longer exists.');
-          const digest = deliveryRevisionDigest(submitted);
+          const digest = contentRevision(submitted);
           db.prepare('INSERT OR IGNORE INTO publish_delivery_receipts (queue_id, revision_sha256) VALUES (?, ?)').run(queueId, digest);
           const bound = db.prepare('SELECT revision_sha256 FROM publish_delivery_receipts WHERE queue_id = ?').get(queueId);
           if (bound?.revision_sha256 !== digest) throw new Error('Publishing stopped because the delivery attempt belongs to another revision.');
@@ -1971,9 +1998,10 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
         const scopeWhere = ws ? 'workspace_id = ?' : 'workspace_id IS NULL AND user_id = ?';
         const scopeArg = ws || source.user_id;
         const dup = db.prepare(
-          `SELECT id FROM posts WHERE ${scopeWhere} AND platform = ? AND omni_norm(account) = omni_norm(?)
-           AND date = ? AND COALESCE(time, '') = ? AND text = ? AND id != ? LIMIT 1`
-        ).get(scopeArg, source.platform, source.account || '', nextSlot.date, nextSlot.time || '', source.text, source.id);
+          `SELECT * FROM posts WHERE ${scopeWhere} AND platform = ? AND omni_norm(account) = omni_norm(?)
+           AND date = ? AND COALESCE(time, '') = ? AND text = ? AND id != ?`
+        ).all(scopeArg, source.platform, source.account || '', nextSlot.date, nextSlot.time || '', source.text, source.id)
+          .find((p) => sameContent(p, { ...source, time: p.time, timezone: p.timezone }));
         if (dup) {
           store.complete(job.id, workerId, { created: false, duplicate_post_id: dup.id }, nowIso);
           processed.push({ jobId: job.id, jobType: job.job_type, state: 'completed', created: false });
@@ -1994,8 +2022,8 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
                user_id, platform, account, text, comment, media, date, time, status,
                recycle, recycle_until, workspace_id, author_id, sort_order, history, variants,
                post_type, timezone, platform_meta, creation_method, thread_items, alt_texts,
-               post_group_id, signature_id, customer_id, repeat_every_days, thread_delay_minutes, comment_dm, media_files
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+               post_group_id, signature_id, customer_id, repeat_every_days, thread_delay_minutes, comment_dm, media_files, youtube_title
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(
             source.user_id, source.platform, source.account || '', source.text,
             source.comment || '', source.media || '', nextSlot.date, nextSlot.time || '09:00',
@@ -2004,7 +2032,7 @@ async function processWorkflowJobs(db, env = process.env, now = new Date(), opts
             source.post_type || 'post', nextSlot.timezone || tz, source.platform_meta || '{}',
             'automation', source.thread_items || '[]', source.alt_texts || '[]',
             source.post_group_id ?? null, source.signature_id ?? null, source.customer_id ?? null,
-            repeatDays, source.thread_delay_minutes || 0, source.comment_dm || null, source.media_files || null
+            repeatDays, source.thread_delay_minutes || 0, source.comment_dm || null, source.media_files || null, source.youtube_title ?? null
           );
           clonedId = Number(ins.lastInsertRowid);
           if (!ws) db.prepare('UPDATE users SET sync_version = sync_version + 1 WHERE id = ?').run(source.user_id);
@@ -2211,7 +2239,7 @@ function queueDetailInEnglish(value) {
 }
 
 module.exports = {
-  queueDetailInEnglish, publishingHoldLookup, duePosts, effectiveText, publishPost, publishDirectConnectionPost, runOnce, startScheduler,
+  queueDetailInEnglish, publishingHoldLookup, duePosts, effectiveText, publishPost, publishDirectConnectionPost, runOnce, startScheduler, startFollowUps,
   processWorkflowJobs, enqueuePostPublishWorkflowJobs, findNextOpenSlot, localWallToUtcDate, addDaysToIsoDate,
   karachiNowString, karachiToday, recoverStuckQueued, parsePublishResponse, publishGuard, getSchedulerState, VERIFY_DELIVERY_PREFIX, needsDeliveryVerification,
   OPERATOR_RETRY_REQUIRED_PREFIX, OPERATOR_RETRY_AUTHORIZED_PREFIX, OPERATOR_RETRY_REQUIRED_SQL, needsOperatorRetry, operatorRetryAuthorized,

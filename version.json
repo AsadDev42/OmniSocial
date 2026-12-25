@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v114",
- "notes": "v114: Write a separate text for every account. Many fixes in posts, contacts, WhatsApp, campaigns, websites and backups.",
- "released": "2026-12-24",
- "version": "114"
+ "cache": "omnisocial-v115",
+ "notes": "v115: Posts are never sent twice, and edits and big backups are safer.",
+ "released": "2026-12-25",
+ "version": "115"
 }

@@ -248,8 +248,9 @@ test('Cycle22 585/586: password grapheme, forgot email jaanch', async () => {
   assert.strictEqual(forgotLong.status, 200, 'lambi email par bhi aam jawab hai');
 });
 
-test('Cycle22 588: a brand in a CSV is checked against the date in Karachi, not the date of the device', () => {
+test('Cycle22 588: a brand in a CSV is checked against the date in the chosen time zone, not the date of the device', () => {
   const app = loadApp({ now: Date.parse('2026-12-23T20:30:00Z') }); // already 24 December in Karachi
+  app.run('store.set("sm-tz","Asia/Karachi")');
   const plan = app.call('planCSV', 'brand,date,status\n@one,2026-12-24,sent\n@two,2026-12-25,sent', 'outreach', 'b.csv');
   assert.strictEqual(plan.lines[0].item.date, '2026-12-24');
   assert.strictEqual(plan.lines[1].item, undefined);

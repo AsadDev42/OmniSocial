@@ -535,12 +535,12 @@ h2::before{content:"";display:block;width:46px;height:6px;border-radius:99px;
   border:1px solid var(--color-border);border-radius:12px;padding:16px 18px 16px 62px;margin:0 0 12px;
   transition:transform .22s var(--vz-ease)}
 .steps li:hover{transform:translateX(4px)}
-.steps li::before{content:counter(vzstep);position:absolute;left:16px;top:14px;
+ol.steps li::before{content:counter(vzstep);position:absolute;left:16px;top:14px;
   width:32px;height:32px;border-radius:50%;background:var(--vz-violet);color:#fff;
   font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px}
-.steps li:nth-child(2)::before{background:var(--vz-lime);color:#1a2e05}
-.steps li:nth-child(3)::before{background:var(--vz-coral)}
-.steps li:nth-child(4)::before{background:var(--vz-cyan)}
+ol.steps li:nth-child(2)::before{background:var(--vz-lime);color:#1a2e05}
+ol.steps li:nth-child(3)::before{background:var(--vz-coral)}
+ol.steps li:nth-child(4)::before{background:var(--vz-cyan)}
 code{background:var(--vz-violet-bg);color:var(--vz-violet-tx);border:0;border-radius:6px;font-weight:650}
 .quote{background:var(--vz-coral-bg);border-radius:14px;padding:20px 22px;max-width:44rem}
 .quote p{color:var(--vz-coral-tx)}
@@ -719,8 +719,9 @@ footer a:hover{background:var(--vz-violet-bg);color:var(--vz-violet-tx)}
 .pchip{background:#ede9fe;color:#5b21b9;border-radius:999px;padding:3px 11px;
   font-size:13px;font-weight:600}
 [data-theme="dark"] .pchip{background:#2e1065;color:#ddd6fe}
+.hero h1{line-height:1.22}
 .hero h1 .hl{box-decoration-break:clone;-webkit-box-decoration-break:clone;
-  padding:0 8px;border-radius:10px}
+  padding:.05em 8px .09em;border-radius:10px;display:inline-block;line-height:1.05}
 .rows{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .rowitem{display:block;border:1px solid #e3e0ee;border-radius:14px;
   padding:20px;margin:0;background:var(--color-surface)}
@@ -761,3 +762,6 @@ h2::before{content:none!important;display:none!important}
 .addon{background:var(--vz-coral-bg);color:var(--vz-coral-tx);border-radius:14px;padding:16px 20px;margin-top:16px}
 @media(max-width:1000px){.plans{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.plans{grid-template-columns:1fr}}
+
+/* The header of the home page fits a narrow phone */
+@media(max-width:400px){.nav nav{gap:4px}.nav nav a.btn{padding:0 12px}.nav .logo-lockup{width:116px;height:auto}}

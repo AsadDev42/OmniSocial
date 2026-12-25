@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "114";
+  var APP_VERSION = "115";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -99,6 +99,8 @@
           bust("update-check.js" + q),
           bust("update-check.css" + q),
           bust("app.js" + q),
+          bust("strips.js" + q),
+          bust("ads-mcp.js" + q),
           bust("app.css" + q),
           bust("design-tokens.css" + q),
           bust("preview.css" + q),

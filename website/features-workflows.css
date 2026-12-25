@@ -55,6 +55,7 @@
 }
 
 .workflow-nav details {
+  margin: 0;
   border: 0;
   padding: 0;
 }
@@ -157,6 +158,7 @@
 
 .workflow-guide .workflow-actions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   border: 0;
   margin: 0;
@@ -193,6 +195,7 @@
   display: inline-flex;
   align-items: center;
   min-block-size: 40px;
+  white-space: nowrap;
   padding: 0 16px;
   margin-block-start: 12px;
   border-radius: 999px;
@@ -300,4 +303,10 @@
   .workflow-guide .workflow-pane[hidden] {
     display: block !important;
   }
+}
+
+/* The arrow sits in the row of "Choose a task" on a phone */
+.site-press .workflow-nav summary::after {
+  position: static;
+  margin-inline-start: auto;
 }

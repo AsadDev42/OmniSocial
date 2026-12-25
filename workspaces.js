@@ -14,7 +14,6 @@
     META = "omni-ws-meta:", MAIL = "omni-ws-mail:", UNDO = "omni-ws-undo", FRESH = "omni-ws-fresh";
   const LIMIT = 5 * 1024 * 1024, MAX = 100, NAME_MAX = 60;
   const COLORS = ["violet", "blue", "teal", "green", "amber", "red", "pink", "indigo", "slate", "brown"];
-  const ZONES = ["Asia/Karachi", "Asia/Dubai", "Europe/London", "America/New_York", "America/Los_Angeles", "UTC"];
   const FULL = "This browser is full, so nothing was changed. Download a backup, then delete old posts or a workspace.";
 
   /* The same in every workspace, because they belong to the person or the device. Every key not named here belongs to
@@ -71,6 +70,60 @@
     if (!lost.size) return;
     const items = [...list.items, ...[...lost].map(id => cleanItem({ name: "Recovered workspace", ...json(rget(L, META + id), {}), id }))];
     try { writeList(items, list.gone); } catch { list.items = items; }
+  }
+
+  /* ---------- the colour of the app ----------
+     The app is drawn in violet. Another colour keeps the brightness of every violet it replaces, so whatever could be
+     read before can be read after. #7c3aed in a style file becomes var(--ac-600,#7c3aed), and here --ac-600 gets its value. */
+  const HUES = { violet: "#6d28d9", blue: "#1d4ed8", teal: "#0f766e", green: "#15803d", amber: "#a34a07", red: "#b91c1c", pink: "#be185d", indigo: "#4338ca", slate: "#475569", brown: "#7c4a21" };
+  const SHADES = { "--ac-50": "#faf5ff", "--ac-100": "#ede9fe", "--ac-200": "#ddd6fe", "--ac-300": "#c4b5fd", "--ac-400": "#a78bfa", "--ac-500": "#8b5cf6", "--ac-600": "#7c3aed", "--ac-700": "#5b21b6", "--ac-800": "#4c1d95",
+    "--ac-900": "#3b1478", "--ac-950": "#2a1157", "--ac-quiet": "#2c2543", "--ac-line": "#e3e0ee", "--ac-line-2": "#d8d3ea", "--ac-side": "#efebfa", "--ac-page": "#f4f1fb", "--ac-bub": "#372b58", "--ac-tab": "#353140", "--ac-raise": "#26242e", "--ac-mut": "#5b566b", "--ac-mut-2": "#b6b0c8",
+    "--violet-300": "#c4b5fd", "--violet-400": "#a78bfa", "--violet-500": "#8b5cf6", "--violet-600": "#7c3aed" };
+  const THEMES = { light: { "--color-accent": "#6634d9", "--color-accent-hover": "#5221b9", "--button-primary-bg": "#6938dc", "--button-primary-bg-hover": "#5825c5" ,
+      "--color-bg": "#f4f2fb", "--color-surface-raised": "#ece8fa", "--color-surface-deep": "#ece8fa", "--color-text": "#14101f", "--color-text-secondary": "#3d3a52", "--color-text-muted": "#4c4964", "--color-border": "#ddd6f3", "--color-border-strong": "#b8aede", "--color-border-control": "#8a80b0" },
+    dark: { "--color-accent": "#a78bfa", "--color-accent-hover": "#c4b5fd", "--button-primary-bg": "#7c4dff", "--button-primary-bg-hover": "#6d28d9" ,
+      "--color-bg": "#100d1c", "--color-surface": "#1a1629", "--color-surface-raised": "#241e3a", "--color-surface-deep": "#0c0a16", "--color-text": "#f5f3ff", "--color-text-secondary": "#d6d0f2", "--color-text-muted": "#b8b0dd", "--color-border": "#372e57", "--color-border-strong": "#554a85", "--color-border-control": "#7a6eb0" } };
+  const rgbOf = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
+  const hexOf = c => "#" + c.map(v => Math.min(255, Math.max(0, Math.round(v))).toString(16).padStart(2, "0")).join("");
+  const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const against = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  const hslOf = c => { const [r, g, b] = c.map(v => v / 255), top = Math.max(r, g, b), low = Math.min(r, g, b), d = top - low, l = (top + low) / 2;
+    return [d ? 60 * (top === r ? ((g - b) / d + 6) % 6 : top === g ? (b - r) / d + 2 : (r - g) / d + 4) : 0, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; };
+  const fromHsl = (t, q, l) => [0, 8, 4].map(n => { const k = (n + t / 30) % 12; return 255 * (l - q * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))); });
+  /* The violet "like", in the hue of base: the same brightness, and as soft or strong as base is */
+  function shade(base, like, calm = 1) {
+    const [t, q] = hslOf(rgbOf(base)), want = lum(rgbOf(like)), soft = q * Math.min(1, hslOf(rgbOf(like))[1] + .1) * calm;
+    let low = 0, high = 1;
+    for (let i = 0; i < 24; i++) { const mid = (low + high) / 2; if (lum(fromHsl(t, soft, mid)) < want) low = mid; else high = mid; }
+    return hexOf(fromHsl(t, soft, low));
+  }
+  /* Every colour variable of the app for one base colour, in one theme */
+  function palette(base, theme) {
+    const out = { "--color-on-accent": "#ffffff" }, now = THEMES[theme] || THEMES.light, c = rgbOf(base), white = [255, 255, 255];
+    for (const [k, v] of Object.entries({ ...SHADES, ...now })) out[k] = shade(base, v, /^--ac-(?:line|side|page|bub|tab|raise|mut)|-(?:bg|surface|text|border)(?:-|$)/.test(k) && !/^--button/.test(k) ? .6 : 1); // paper, lines and text stay calm
+    /* The colour itself, when white text can be read on it and it can be seen on the page */
+    const fits = against(c, white) >= 4.5;
+    if (fits && (theme !== "dark" || against(c, rgbOf("#1b1b1f")) >= 1.9)) { out["--button-primary-bg"] = base; out["--button-primary-bg-hover"] = hexOf(c.map(v => v * .84)); }
+    if (theme !== "dark") { const tint = c.map(v => v * .14 + 255 * .86); if (against(c, tint) >= 4.5) { out["--color-accent"] = base; out["--color-accent-hover"] = hexOf(c.map(v => v * .8)); } }
+    out["--vz-violet"] = out["--button-primary-bg"]; out["--vz-violet-deep"] = out["--button-primary-bg-hover"]; out["--color-selection-bg"] = out["--button-primary-bg"];
+    out["--bu-violet-bg"] = out[theme === "dark" ? "--ac-quiet" : "--ac-100"]; out["--bu-violet-tx"] = out[theme === "dark" ? "--ac-200" : "--ac-700"];
+    /* two pictures drawn in a style file: the arrow of a list box and the tray of an empty page */
+    const ink = encodeURIComponent(out[theme === "dark" ? "--ac-300" : "--ac-600"]), pic = (size, wide, path) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='0 0 24 24' fill='none' stroke='${ink}' stroke-width='${wide}' stroke-linecap='round' stroke-linejoin='round'%3E${path}%3C/svg%3E")`;
+    out["--ac-arrow"] = pic(16, 2.4, "%3Cpath d='m6 9 6 6 6-6'/%3E");
+    out["--empty-ico"] = pic(18, 1.8, "%3Cpath d='M3 13l3-8h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z'/%3E%3Cpath d='M3 13h5l1.5 3h5L16 13h5'/%3E");
+    out["--ac-rgb"] = rgbOf(out["--ac-600"]).join(" ");
+    return out;
+  }
+  /* The main colour of the brand, when this workspace uses it for the app ("Use in the app" in Settings, Brand) */
+  function brandColor(id) { const v = json(rget(L, keyOf(id, "sm-brand")), null), c = v && Array.isArray(v.colors) ? v.colors[0] : ""; return typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : ""; }
+  const usesBrand = id => (json(rget(L, keyOf(id, "sm-prefs")), null) || {}).accent === "brand" && !!brandColor(id);
+  let painted = [], paintedAs = "";
+  function paintColor() {
+    const root = document.documentElement, x = active(), brand = !!x && usesBrand(cur), base = brand ? brandColor(cur) : HUES[x?.color] || HUES.violet, theme = root.dataset.theme === "dark" ? "dark" : "light", as = base + theme;
+    if (as === paintedAs) return;
+    paintedAs = as; root.toggleAttribute("data-own-color", base !== HUES.violet); root.toggleAttribute("data-brand-color", brand); painted.forEach(k => root.style.removeProperty(k)); painted = [];
+    if (base === HUES.violet) return;
+    for (const [k, v] of Object.entries(palette(base, theme))) { root.style.setProperty(k, v); painted.push(k); }
   }
 
   let cur = MAIN, view = MAIN, reading = false, frozen = false, isolated = false, notice = "", leaving = false;
@@ -196,7 +249,7 @@
   const waiting = (id, kind) => letters(id).map(k => json(rget(L, k), null)).filter(m => m && m.kind === kind && Array.isArray(m.items)).flatMap(m => m.items);
   function inside(id) {
     const p = [...rows(id, "sm-posts"), ...waiting(id, "post")], c = [...rows(id, "sm-contacts"), ...waiting(id, "contact")];
-    let today = ""; try { today = todayInTz(json(rget(L, keyOf(id, "sm-tz")), "") || "Asia/Karachi"); } catch { /* the app is not loaded yet */ }
+    let today = ""; try { today = todayInTz(json(rget(L, keyOf(id, "sm-tz")), "") || deviceTz); } catch { /* the app is not loaded yet */ }
     return { posts: p.length, contacts: c.length, due: today ? p.filter(x => x && x.status === "ready" && x.date && x.date <= today).length : 0, size: sizeOf(ownRaw(id)) };
   }
   /* Runs fn with another workspace in view, for reading only. Used to build its backup with the app's own code. */
@@ -218,7 +271,7 @@
     if (keep.queue) { const { accounts, ...general } = obj(keep.queue); keep.queue = general; } // times of single accounts belong to that client
     if (like.post) { const { comment, link, accounts, assignee, campaign, ...how } = obj(like.post); keep.post = how; }
     if (Object.keys(keep).length) out["sm-prefs"] = JSON.stringify(keep);
-    if (ZONES.includes(o.zone)) out["sm-tz"] = JSON.stringify(o.zone);
+    if (tzOf(o.zone)) out["sm-tz"] = JSON.stringify(tzOf(o.zone));
     if (o.accounts && o.accounts.length) out["sm-accounts-list"] = JSON.stringify(o.accounts);
     if (!from) return out;
     const slots = raw(from, "sm-queue-slots"); if (slots !== null) out["sm-queue-slots"] = slots;
@@ -296,7 +349,12 @@
     const next = cleanItem({ ...x, ...edit }), err = "name" in edit ? nameError(cleanName(edit.name), id) : ""; if (err) return err;
     if (next.archived && !open().some(o => o.id !== id)) return "This is the only workspace in use. Create another one first.";
     try { writeList(list.items.map(o => o.id === id ? next : o), list.gone); } catch { list = readList(); return FULL; }
-    saveMeta(next); return "";
+    saveMeta(next);
+    if (next.color !== x.color) { // a colour chosen by hand wins over the colour of the brand
+      const own = json(rget(L, keyOf(id, "sm-prefs")), null);
+      if (own?.accent) { delete own.accent; try { rset(L, keyOf(id, "sm-prefs"), JSON.stringify(own)); } catch { /* it stays in the colour of the brand */ } }
+    }
+    return "";
   }
   function move(id, step) {
     list = readList();
@@ -483,13 +541,13 @@
   function openNew(pre) {
     closeMenu(); list = readList(); pre = pre || {}; newAccounts = pre.accounts || [];
     if (!isolated) return say("This browser does not allow separate workspaces. Try Chrome, Edge, Firefox or Safari with cookies allowed.");
-    const zone = json(localStorage.getItem("sm-tz"), "Asia/Karachi"), z = ZONES.includes(zone) ? zone : "Asia/Karachi", src = pre.from && find(pre.from) ? pre.from : cur;
+    const z = homeTz(), src = pre.from && find(pre.from) ? pre.from : cur;
     const d = dialog("ws-new", "New workspace", `<form id="ws-new-form" novalidate>
       <p class="sub">One workspace for each brand or client. Posts, messages, contacts, funnels and settings in it stay apart from the others.</p>
       <label class="flabel" for="ws-n-name">Name</label><input id="ws-n-name" maxlength="${NAME_MAX}" autocomplete="off" placeholder="Client or brand" value="${h(cleanName(pre.name))}" aria-describedby="ws-n-err">
       ${colorField("ws-n-color", usedLess())}
       <div class="ws-two"><div><label class="flabel" for="ws-n-handle">Handle (optional)</label><input id="ws-n-handle" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@client"></div>
-      <div><label class="flabel" for="ws-n-zone">Time zone</label><select id="ws-n-zone">${ZONES.map(x => `<option value="${x}"${x === z ? " selected" : ""}>${x.replace("_", " ")}</option>`).join("")}</select></div></div>
+      <div><label class="flabel" for="ws-n-zone">Time zone</label><select id="ws-n-zone">${tzChoices().map(([x, t]) => `<option value="${h(x)}"${x === z ? " selected" : ""}>${h(t)}</option>`).join("")}</select></div></div>
       <fieldset class="ws-start"><legend>Start with</legend>
         <label><input type="radio" name="ws-n-start" value="empty"${pre.from ? "" : " checked"}><span>Empty</span></label>
         <label><input type="radio" name="ws-n-start" value="copy"${pre.from ? " checked" : ""}><span>The settings of another workspace</span></label>
@@ -639,7 +697,7 @@
     if (!chip) { const bar = $(".composer-actions", c); if (bar) { chip = document.createElement("span"); chip.id = "ws-chip"; chip.className = "ws-chip"; bar.prepend(chip); } }
     if (chip) { chip.title = "This post is for " + x.name; chip.innerHTML = tile(x) + `<span class="ws-name">${h(x.name)}</span>`; }
   }
-  function paintAll() { paintSwitcher(); paintNames(); paintContactButton(); window.dispatchEvent(new CustomEvent("omni-workspaces-changed")); }
+  function paintAll() { paintColor(); paintSwitcher(); paintNames(); paintContactButton(); window.dispatchEvent(new CustomEvent("omni-workspaces-changed")); }
 
   function welcome() {
     const x = active();
@@ -728,6 +786,10 @@
 
   /* ---------- for the other scripts ---------- */
   start();
+  paintColor(); // before anything is drawn
+  new MutationObserver(paintColor).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  window.addEventListener("omni-brand", paintColor);
+  window.addEventListener("storage", () => setTimeout(paintColor, 0));
   window.OmniWorkspaces = {
     /* true when this is not the first workspace: the owner's own accounts and names must not show up in it */
     extra: isolated && cur !== MAIN,
@@ -755,6 +817,8 @@
       return hit ? hit.name : "";
     },
     setAside,
+    /* the colour of the app: palette is for tests, paint after a change of sm-prefs or sm-brand */
+    palette, paintColor, brandColor: () => brandColor(cur), usesBrand: () => usesBrand(cur),
     backupName: () => list.items.length > 1 ? slug(active().name) + "-" : "",
     commands: () => !L ? [] : [...open().filter(x => x.id !== cur).map(x => ({ label: "Open " + x.name, sub: "Workspace", group: "Workspaces", icon: tile(x), run: () => go(x.id) })),
       ...(isolated ? [{ label: "New workspace", group: "Actions", icon: IC.plus, run: () => openNew() }] : []), { label: "Manage workspaces", group: "Actions", icon: IC.list, run: () => { moreOpen = editing = ""; openManage(); } }]

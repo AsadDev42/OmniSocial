@@ -39,10 +39,11 @@ function parseSuperAdminEmails(env = process.env) {
 function isSuperAdminUser(db, userId, env = process.env) {
   const allowSet = parseSuperAdminEmails(env);
   if (allowSet.size === 0 || !userId) return { isSuperAdmin: false, email: null };
-  const row = db.prepare('SELECT id, email FROM users WHERE id = ?').get(userId);
+  const row = db.prepare('SELECT id, email, email_verified_at FROM users WHERE id = ?').get(userId);
   if (!row || !row.email) return { isSuperAdmin: false, email: null };
   const email = String(row.email).trim().toLowerCase();
-  return { isSuperAdmin: allowSet.has(email), email };
+  // Anyone can register an address. Only a confirmed one proves who the person is.
+  return { isSuperAdmin: allowSet.has(email) && Boolean(row.email_verified_at), email };
 }
 
 function redactSecretStrings(text) {

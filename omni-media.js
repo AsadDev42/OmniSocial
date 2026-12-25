@@ -42,7 +42,18 @@
       out = fn(t.objectStore(name));
     });
   }
-  const getRec = id => run("readonly", s => s.get(id));
+  /* A file that a colleague or another device added has an id that says where it is on the server. It is fetched once, when it is needed. */
+  const onServer = id => (/^srv_(med_[a-f0-9]{18})$/.exec(id || "") || [])[1] || "", coming = new Map();
+  async function getRec(id) {
+    const rec = await run("readonly", s => s.get(id)); if (rec || !onServer(id) || !backend.token) return rec;
+    if (!coming.has(id)) coming.set(id, (async () => {
+      const res = await fetch(backend.url.trim().replace(/\/+$/, "") + "/api/media/" + onServer(id) + "/blob", { headers: { Authorization: "Bearer " + backend.token } });
+      if (!res.ok) throw new Error("This file could not be loaded");
+      const blob = await res.blob(), mime = blob.type, got = { id, name: id, kind: /^video\//.test(mime) ? "video" : "image", mime, type: mime, size: blob.size, blob, storage: "idb", createdAt: Date.now(), at: new Date().toISOString() };
+      await run("readwrite", s => { s.put(got); }).catch(() => {}); return got; // a full browser still shows it
+    })().catch(() => undefined).finally(() => setTimeout(() => coming.delete(id), 30000)));
+    return coming.get(id);
+  }
   const getMany = ids => ids.length ? run("readonly", s => ids.map(id => s.get(id))) : Promise.resolve([]);
   const allRecs = () => run("readonly", s => s.getAll());
   const patch = (ids, fields) => run("readwrite", s => { ids.forEach(id => { const g = s.get(id); g.onsuccess = () => { if (g.result) s.put({ ...g.result, ...fields }); }; }); });
@@ -170,7 +181,9 @@
     const need = [...new Set([...document.querySelectorAll("[data-om-th]:not(.on)")].map(el => el.dataset.omTh))];
     const ask = need.filter(id => !thumbs.has(id));
     let recs = []; try { recs = await getMany(ask); } catch { recs = ask.map(() => undefined); }
-    ask.forEach((id, i) => { if (recs[i]) remember(recs[i]); else thumbs.set(id, { url: "", duration: 0, missing: true }); });
+    const kindOf = id => document.querySelector(`[data-om-th="${CSS.escape(id)}"]`)?.dataset.omKind; // a video is fetched when someone opens it
+    for (let i = 0; i < ask.length; i++) if (!recs[i] && onServer(ask[i])) { if (kindOf(ask[i]) === "video") thumbs.set(ask[i], { url: "", duration: 0, missing: false }); else recs[i] = await getRec(ask[i]).catch(() => undefined); }
+    ask.forEach((id, i) => { if (recs[i]) remember(recs[i]); else if (!thumbs.has(id)) thumbs.set(id, { url: "", duration: 0, missing: true }); });
     document.querySelectorAll("[data-om-th]:not(.on)").forEach(el => { const t = thumbs.get(el.dataset.omTh); if (t) { el.classList.add("on"); el.innerHTML = inner(t, el.dataset.omKind); } });
     for (const rec of recs.filter(r => r && !r.thumb && !r.thumbSrc && !r.noThumb)) { // a restored or older file: make its thumbnail once
       const blob = await blobOf(rec); if (!blob) continue;
@@ -333,26 +346,36 @@
   /* What the chosen accounts expect. Hints only: a draft is never blocked. */
   const NEEDS = { Instagram: "a photo or video", TikTok: "a video or photos", YouTube: "a video", Pinterest: "a photo or video" }, FOUR = ["X (Twitter)", "Bluesky", "Mastodon"];
   const join = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  /* A Reel or Short is a video. A picture link or photos only is not enough. */
+  const reelWithout = link => { const f = cur.length ? !cur.some(x => x.kind === "video") : link ? Boolean(picLink(link)) : true, now = window.OmniDesk?.typeNow; return f ? targets().filter(p => (now ? now(p) : $("p-type").value) === "reel") : []; };
   const lacking = (platforms, link) => link ? [] : platforms.filter(p => NEEDS[p] && (!cur.length || (p === "YouTube" && !cur.some(f => f.kind === "video"))));
   function paintNote() {
     const el = $("om-note"); if (!el) return;
     const plats = targets(), type = $("p-type").value, link = linkInput.value.trim(), team = $("p-workspace").value, lines = [];
     const need = lacking(plats, link), photos = cur.filter(f => f.kind === "image").length, v = cur.length === 1 && cur[0].kind === "video" ? cur[0] : null;
     if (need.length) lines.push([need.length === 1 ? need[0] + " needs " + NEEDS[need[0]] + ". You can add it later and save a draft now." : join(need) + " need a photo or video. You can add it later and save a draft now."]);
+    if ((cur.length || link) && reelWithout(link).length) lines.push(["A Reel or Short needs a video.", "post", "Set type to Post"]);
     if (cur.length > 1 && ["post", "text"].includes(type)) lines.push(["Several files are usually posted as a carousel.", "carousel", "Set type to Carousel"]);
     else if (cur.length && type === "text") lines.push(["The post type is Text only, but it has " + nouns(cur) + ".", "post", "Set type to Post"]);
     if (v && v.h > v.w * 1.2 && ["post", "video"].includes(type) && plats.some(p => ["Instagram", "Facebook Page", "TikTok", "YouTube"].includes(p))) lines.push(["This is a tall video.", "reel", "Set type to Reel / Short"]);
     if (cur.length > 4 && plats.some(p => FOUR.includes(p))) lines.push([join(plats.filter(p => FOUR.includes(p))) + " takes up to 4 files in one post."]);
-    if (cur.length && team && !link) lines.push(["Your team cannot see files from this device. Paste a public link as well."]);
+    if (cur.length && team && !link && dmServer.url !== backend.url) dmOnServer().then(() => dmServer.url === backend.url && !dmServer.files && paintNote());
+    if (cur.length && team && !link && dmServer.url === backend.url && !dmServer.files) lines.push(["Your team cannot see files from this device. Paste a public link as well."]);
     const html = lines.map(l => `<p class="hintline">${esc(l[0])}${l[1] ? ` <button type="button" class="plain small" data-om="type" data-om-v="${l[1]}">${l[2]}</button>` : ""}</p>`).join("");
     if (el.innerHTML !== html) el.innerHTML = html;
   }
   /* Asked by app.js just before a post is saved. false = go back to the page. */
   async function okToSave({ status, team }) {
     const link = linkInput.value.trim(), need = status === "ready" ? lacking(targets(), link) : [];
-    if (cur.length && team && !link) {
+    if (cur.length && team && !link) await dmOnServer();
+    if (cur.length && team && !link && !filesOnServer()) {
       if (status === "ready") { linkOpen = true; paintLink(); fieldError("This photo or video is only on this device. Paste a public link, or save as a draft.", linkInput); return false; }
       if (!(await askConfirm("Save without the photos for your team? They stay only in your copy on this device.", { okLabel: "Save" }))) return false;
+    }
+    const reels = status === "ready" ? reelWithout(link) : [];
+    if (reels.length) {
+      if (await askConfirm("Save as Ready without a video? A Reel or Short on " + join(reels) + " needs one.", { okLabel: "Save as Ready" })) return true;
+      area.scrollIntoView({ block: "center" }); fileInput.focus({ preventScroll: true }); return false;
     }
     if (!need.length) return true;
     if (await askConfirm("Save as Ready anyway? " + join(need) + (need.length === 1 ? " needs " + NEEDS[need[0]] : " need a photo or video") + (cur.length ? " that fits" : "") + ".", { okLabel: "Save as Ready" })) return true;
@@ -1056,14 +1079,34 @@
   const target = key => key && pickedAccounts().find(t => targetKey(t) === key);
   const changed = () => { updateCount(); renderPreview(); keep(); };
   const strictest = () => textCheck().reduce((a, b) => b.lim < a.lim ? b : a).p;
-  function show(key) { const t = target(key); tab = t ? key : ""; own.value = t ? composerText(t) : ""; updateCount(); renderPreview(); }
+  let apart = false; // "Post separately": every account can get its own text
+  const strip = $("cx-tabs"), forRow = strip.parentElement;
+  // One line says who gets the text. The accounts follow under it only when each has its own.
+  strip.insertAdjacentHTML("beforebegin", '<label class="cx-apart"><span>Post separately</span><input type="checkbox" role="switch" class="cdm-switch" id="cx-apart"></label><div class="cx-rail"><button type="button" class="cx-arr" data-dir="-1" aria-label="Accounts before" hidden>‹</button><button type="button" class="cx-arr" data-dir="1" aria-label="More accounts" hidden>›</button></div>');
+  const rail = forRow.querySelector(".cx-rail"); rail.firstElementChild.after(strip);
+  function arrows() { const room = strip.scrollWidth - strip.clientWidth, x = Math.abs(strip.scrollLeft); forRow.querySelectorAll(".cx-arr").forEach(b => { b.hidden = room < 4 || (b.dataset.dir < 0 ? x < 4 : x > room - 4); }); }
+  forRow.addEventListener("click", e => { const b = e.target.closest(".cx-arr"); if (b) strip.scrollBy({ left: b.dataset.dir * strip.clientWidth * .8, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); });
+  strip.addEventListener("scroll", arrows, { passive: true });
+  new ResizeObserver(arrows).observe(strip);
+  $("cx-apart").addEventListener("change", e => {
+    const list = pickedAccounts();
+    if (e.target.checked) { apart = true; show(targetKey(list[0])); return own.focus(); }
+    const had = list.filter(ownFor).map(t => [t, ownFor(t)]), one = !text.value.trim() && had.length ? had[0][1] : ""; // nothing written for all: the first text is kept for all
+    apart = false; had.forEach(([t]) => setOwnFor(t, "")); if (one) text.value = one; show(""); changed();
+    if (had.length) toast("All accounts get the same text now", () => { if (one) text.value = ""; apart = true; had.forEach(([t, v]) => setOwnFor(t, v)); show(targetKey(had[0][0])); changed(); });
+  });
+  function show(key) { const t = target(key); tab = t ? key : ""; if (t) apart = true; own.value = t ? composerText(t) : ""; updateCount(); renderPreview(); }
   function paintTabs() {
     const list = pickedAccounts(), box = $("cx-tabs"), on = list.length > 1 || list.some(ownFor);
-    if (!on || !target(tab)) tab = "";
+    if (!on) apart = false; else if (list.some(ownFor)) apart = true;
+    if (!on || !apart || !target(tab)) tab = "";
+    $("cx-apart").checked = apart; rail.hidden = !apart; forRow.firstElementChild.textContent = apart ? "Own text for each account" : list.length === 2 ? "Same text for both" : `Same text for all ${list.length}`;
     const had = box.contains(document.activeElement);
-    box.parentElement.hidden = !on;
-    if (setHTML(box, on ? [null, ...list].map(t => { const key = t ? targetKey(t) : "", name = !t ? "All accounts" : knownAccount(t.platform, t.account) ? t.account : t.platform; return `<button type="button" role="tab" data-tab="${esc(key)}" aria-selected="${key === tab}" aria-controls="${t ? "cx-own-text" : "p-text"}" tabindex="${key === tab ? 0 : -1}"${t ? ` title="${esc(t.platform + ", " + t.account)}"` : ""}>${t ? platIcon(t.platform) : ""}<span>${esc(name)}</span>${t && name !== t.platform ? `<span class="sr-only">, ${esc(t.platform)}</span>` : ""}${t && ownFor(t) ? '<i class="cx-dot" aria-hidden="true"></i><span class="sr-only">, own text</span>' : ""}</button>`; }).join("") : "") && had) box.querySelector('[aria-selected="true"]')?.focus();
+    forRow.hidden = !on;
+    if (setHTML(box, apart ? [null, ...list].map(t => { const key = t ? targetKey(t) : "", name = !t ? "All accounts" : knownAccount(t.platform, t.account) ? t.account : t.platform; return `<button type="button" role="tab" data-tab="${esc(key)}" aria-selected="${key === tab}" aria-controls="${t ? "cx-own-text" : "p-text"}" tabindex="${key === tab ? 0 : -1}"${t ? ` title="${esc(t.platform + ", " + t.account)}"` : ""}>${t ? knownAccount(t.platform, t.account) ? faceChip(t.account, t.platform, "s") : platIcon(t.platform) : ""}<span class="cx-name">${esc(name)}</span>${t && name !== t.platform ? `<span class="sr-only">, ${esc(t.platform)}</span>` : ""}${t && ownFor(t) ? '<i class="cx-dot" aria-hidden="true"></i><span class="sr-only">, own text</span>' : ""}</button>`; }).join("") : "") && had) box.querySelector('[aria-selected="true"]')?.focus();
     text.hidden = !!tab; own.hidden = !tab;
+    const cur = strip.querySelector('[aria-selected="true"]'); if (cur && cur.dataset.tab !== strip.dataset.at) { const a = cur.getBoundingClientRect(), s = strip.getBoundingClientRect(); if (a.left < s.left || a.right > s.right) strip.scrollLeft += a.left - s.left - 24; }
+    strip.dataset.at = tab; arrows();
     if (tab) { const t = target(tab); own.setAttribute("aria-label", "Text for " + targetName(t) + " only"); if (document.activeElement !== own) own.value = composerText(t); }
   }
   $("cx-tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { show(b.dataset.tab); $("cx-tabs").querySelector('[aria-selected="true"]').focus(); } });
@@ -1330,7 +1373,7 @@
     key: "opts",
     read: () => P.cleanOpts(opts),
     write(v) { const old = files(), next = P.cleanOpts(v); opts = next ? JSON.parse(JSON.stringify(next)) : {}; const now = files(); M.release(old.filter(id => !now.includes(id)));
-      FAIL.clear(); unfolded.clear(); optBox.replaceChildren(); $("hook-panel").replaceChildren(); tab = ""; whenPick = ""; kept = ["", ""]; toError(""); paintOpts(); },
+      FAIL.clear(); unfolded.clear(); optBox.replaceChildren(); $("hook-panel").replaceChildren(); tab = ""; apart = false; whenPick = ""; kept = ["", ""]; toError(""); paintOpts(); },
     badge: post => { const t = P.optShort(post); return t ? `<p class="cx-badge">${esc(t)}</p>` : ""; }
   });
   M.addKeeper(files);
@@ -1338,12 +1381,12 @@
   window.OmniDesk = {
     list(open) { toTop(listBox, open); placePop(); }, // the list of accounts opened or closed
     story: () => selectedPlatforms().length > 0 && selectedPlatforms().every(p => typeNow(p) === "story"),
-    tab: () => tab, bar, plan, after, preview, missing, toError,
+    tab: () => tab, bar, plan, after, preview, missing, typeNow, toError,
     showText(key) { show(key || ""); },
     /* the text, the accounts or a limit changed */
     text() { if (selectedPlatforms().length) toError(""); paintTabs(); paintNotes(); paintOpts(); if (popKind === "count") pop.querySelector(".cx-pop-body").__draw(); grow(); },
     /* a saved post was opened for editing */
-    opened() { closePop(); tab = ""; updateCount(); renderPreview(); }
+    opened() { closePop(); tab = ""; apart = false; updateCount(); renderPreview(); }
   };
   /* app.js restored the draft before this file was ready */
   if (!editId) { const d = store.get("sm-composer-draft-v2", null); if (d) opts = P.cleanOpts(d.opts) || {}; }

@@ -10,6 +10,7 @@
    The calls follow the official documentation, see docs/AUTOPOST.md for the pages and the dates. */
 
 const { parseTweet } = require('../../vendor/x-text.js');
+const { neverSent, unclearStatus } = require('../delivery-errors');
 const { linkedinVersion } = require('./oauth-identity');
 
 const MB = 1024 * 1024;
@@ -78,15 +79,14 @@ async function call(ctx, url, { method = 'GET', query, json, form, body, headers
     if (err instanceof PublishError) throw err;
     const slow = err && (err.name === 'TimeoutError' || err.name === 'AbortError');
     // Without a connection nothing was sent. Every other break is unclear.
-    const never = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT'].includes(err && ((err.cause && err.cause.code) || err.code));
-    throw new PublishError(slow ? 'no_answer' : 'not_reached', '', { again: true, unclear: !never });
+    throw new PublishError(slow ? 'no_answer' : 'not_reached', '', { again: true, unclear: !neverSent(err) });
   }
   const answer = { status: res.status, headers: res.headers, data: parseJson(text) };
   if (ok.includes(res.status)) return answer;
   if (res.status < 200 || res.status > 299) {
     const err = driver.fail(answer) || plainFail(answer);
     // After a server error the platform may still have done the work.
-    if (res.status >= 500 || res.status === 408) { err.unclear = true; err.again = true; }
+    if (unclearStatus(res.status)) { err.unclear = true; err.again = true; }
     err.status = res.status;
     throw err;
   }
