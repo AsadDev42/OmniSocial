@@ -21,7 +21,7 @@ class Head(HTMLParser):
             self.meta[key] = attrs.get("content", "")
 
 def parse(path):
-    markup = (ROOT / path).read_text()
+    markup = (ROOT / path).read_text(encoding="utf-8")
     head = Head()
     head.feed(markup.split("</head>", 1)[0])
     return head, markup
@@ -33,7 +33,7 @@ def asset(url):
 
 urls = ElementTree.parse(ROOT / "sitemap.xml").findall("{*}url")
 dates = {entry.findtext("{*}loc"): entry.findtext("{*}lastmod") for entry in urls}
-assert len(urls) == len(dates) == 13
+assert len(urls) == len(dates) == 17
 for url, lastmod in dates.items():
     assert url.startswith(BASE) and date.fromisoformat(lastmod) <= datetime.now(timezone.utc).date()
     path = url.removeprefix(BASE)
@@ -54,5 +54,5 @@ for path in ("platforms.html", "compare.html", "pricing.html"):
     assert date.fromisoformat(dates[BASE + "website/" + path]) >= date(2026, 12, 16), path
 assert "noindex" in parse("index.html")[0].meta["robots"]
 assert "noindex" in parse("404.html")[0].meta["robots"]
-assert f"Sitemap: {BASE}sitemap.xml" in (ROOT / "robots.txt").read_text()
-print("13 source routes: canonical, date, OG/Twitter images and crawler intent consistent; app and 404 excluded.")
+assert f"Sitemap: {BASE}sitemap.xml" in (ROOT / "robots.txt").read_text(encoding="utf-8")
+print("17 source routes: canonical, date, OG/Twitter images and crawler intent consistent; app and 404 excluded.")

@@ -47,7 +47,7 @@ with sync_playwright() as pw:
         expect(hero.locator(".intro-copy .row a.btn")).to_have_count(1)
         expect(hero.get_by_role("link", name="Start planning free", exact=True)).to_be_visible()
         expect(hero.locator(".intro-copy .row").get_by_role("link", name="Try the preview")).to_be_visible()
-        expect(page.locator("header").get_by_role("link", name="Sign in")).to_have_attribute("href", "../index.html?entry=signin#settings")
+        expect(page.locator("header").get_by_role("link", name="Sign in")).to_have_attribute("href", "../index.html?page=signin")
         expect(hero).to_contain_text("Connect an account for supported publishing")
         screenshot = hero.locator("#tour-calendar img")
         y = screenshot.evaluate("""async (img) => {

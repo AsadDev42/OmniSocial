@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Multi-Platform Character Counter (37 Networks) | OmniSocial Free Tools</title>
-<meta name="description" content="Free live social media character and grapheme counter for X (weighted URLs), Bluesky, Threads, LinkedIn, Instagram, Mastodon, TikTok, YouTube, Nostr, Reddit, and 25+ more platforms.">
+<title>Social Media Character Counter, 37 Platforms | OmniSocial</title>
+<meta name="description" content="Paste a caption and see if it fits Instagram (2,200), X (280), LinkedIn (3,000), TikTok, Threads and more, all at once. Free, no sign-up.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Multi-Platform Character Counter | OmniSocial">
-<meta property="og:description" content="Check accurate grapheme counts, X weighted links, fold lengths, hashtags, and numbered thread splits across 37 platforms in your browser.">
+<meta property="og:title" content="Social Media Character Counter, 37 Platforms | OmniSocial">
+<meta property="og:description" content="Paste a caption and see if it fits Instagram (2,200), X (280), LinkedIn (3,000), TikTok, Threads and more, all at once. Free, no sign-up.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/tools/character-counter.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -23,12 +23,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
-<meta name="twitter:title" content="Multi-Platform Character Counter | OmniSocial">
-<meta name="twitter:description" content="Accurate live grapheme and weighted X character counter across 37 social networks.">
+<meta name="twitter:title" content="Social Media Character Counter, 37 Platforms | OmniSocial">
+<meta name="twitter:description" content="Paste a caption and see if it fits Instagram (2,200), X (280), LinkedIn (3,000), TikTok, Threads and more, all at once. Free, no sign-up.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../../llms.txt" title="OmniSocial summary for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OmniSocial","item":"https://asaddev42.github.io/OmniSocial/website/"},{"@type":"ListItem","position":2,"name":"Free tools","item":"https://asaddev42.github.io/OmniSocial/website/tools/"},{"@type":"ListItem","position":3,"name":"Character counter","item":"https://asaddev42.github.io/OmniSocial/website/tools/character-counter.html"}]},{"@type":"WebApplication","name":"Character counter","url":"https://asaddev42.github.io/OmniSocial/website/tools/character-counter.html","description":"Paste a caption and see if it fits Instagram (2,200), X (280), LinkedIn (3,000), TikTok, Threads and more, all at once. Free, no sign-up.","applicationCategory":"BusinessApplication","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How long can an Instagram caption be?","acceptedAnswer":{"@type":"Answer","text":"2,200 characters with up to 30 hashtags. About 125 characters show before \"more\", so put the point first."}},{"@type":"Question","name":"What is the character limit on X?","acceptedAnswer":{"@type":"Answer","text":"280 for a free account and 25,000 for Premium. Every link counts as 23 characters, and an emoji counts as 2."}},{"@type":"Question","name":"How many characters does a LinkedIn post allow?","acceptedAnswer":{"@type":"Answer","text":"3,000. Around 210 characters show before \"see more\"."}},{"@type":"Question","name":"What is the TikTok caption limit?","acceptedAnswer":{"@type":"Answer","text":"2,200 characters for a video and 4,000 for a photo post."}},{"@type":"Question","name":"Does the counter save my text?","acceptedAnswer":{"@type":"Answer","text":"No. It counts in your browser and sends nothing."}}]}]}
+</script>
 <link rel="icon" href="../../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../../icon-192.png">
@@ -45,28 +48,38 @@
 </head>
 <body data-tool="character-counter">
 <a class="skip" href="#main">Skip to content</a>
-<header class="editorial-header"><div class="wrap nav">
+<header class="sh"><div class="wrap sh-in">
 <a class="logo" href="../" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-<nav aria-label="Website">
-<div class="desktop-links">
-  <a href="../features.html">Features</a><a href="../platforms.html">Platforms</a><a href="../publishing.html">Publishing guide</a><a href="../pricing.html">Pricing</a><a href="../compare.html">Compare</a><a href="./" aria-current="page">Free tools</a>
-  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Free tools</strong><a href="character-counter.html" aria-current="page">Character counter</a><a href="utm-builder.html">UTM &amp; QR builder</a><a href="best-time-calculator.html">Best time calculator</a></div><div class="menu-group"><strong>Learn more</strong><a href="../../index.html">Open planner</a><a href="../automation.html">MCP and automation</a><a href="../changelog.html">Changelog</a><a href="../roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="../faq.html">FAQ</a><a href="../../help.html">Help center</a></div></div></details>
-</div>
-<details class="mobile-menu">
-  <summary>Menu</summary>
-  <div class="mobile-menu-panel nav-sheet">
-    <div class="menu-group"><strong>Free tools</strong><a href="./">All free tools</a><a href="character-counter.html" aria-current="page">Character counter</a><a href="utm-builder.html">UTM &amp; QR builder</a><a href="best-time-calculator.html">Best time calculator</a></div>
-    <div class="menu-group"><strong>Product</strong><a href="../features.html">Features</a><a href="../platforms.html">Platforms</a><a href="../publishing.html">Publishing guide</a></div>
-    <div class="menu-group"><strong>Choose a tool</strong><a href="../pricing.html">Pricing</a><a href="../compare.html">Compare</a></div>
-    <div class="menu-group"><strong>Get help</strong><a href="../faq.html">FAQ</a><a href="../../help.html">Help center</a></div>
-  </div>
-</details>
-<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
-<a class="editorial-open" href="../../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../../index.html">Start free</a>
+<nav class="sh-nav" aria-label="Website">
+  <details class="sh-drop"><summary class="sh-link">Product<svg aria-hidden="true"><use href="../menu-icons.svg#down"/></svg></summary><div class="sh-panel sh-wide"><div class="sh-list">
+    <a href="../features.html"><svg aria-hidden="true"><use href="../menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a>
+    <a href="../platforms.html"><svg aria-hidden="true"><use href="../menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a>
+    <a href="../publishing.html"><svg aria-hidden="true"><use href="../menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a>
+    <a href="../automation.html"><svg aria-hidden="true"><use href="../menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a>
+  </div><a class="sh-card" href="../../index.html"><img src="../screens/hero.webp" alt="" loading="lazy"><b>Try it with sample posts<svg aria-hidden="true"><use href="../menu-icons.svg#right"/></svg></b></a></div></details>
+  <a class="sh-link" href="../pricing.html">Pricing</a>
+  <a class="sh-link" href="../compare.html">Compare</a>
+  <details class="sh-drop has-page"><summary class="sh-link">Resources<svg aria-hidden="true"><use href="../menu-icons.svg#down"/></svg></summary><div class="sh-panel"><div class="sh-list">
+    <a href="./"><svg aria-hidden="true"><use href="../menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a>
+    <a href="../changelog.html"><svg aria-hidden="true"><use href="../menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a>
+    <a href="../roadmap.html"><svg aria-hidden="true"><use href="../menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a>
+    <a href="../faq.html"><svg aria-hidden="true"><use href="../menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a>
+    <a href="../../help.html"><svg aria-hidden="true"><use href="../menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a>
+  </div></div></details>
 </nav>
+<div class="sh-acts">
+  <button type="button" class="sh-icon sh-theme" id="theme-toggle" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="../menu-icons.svg#moon"/></svg><svg aria-hidden="true"><use href="../menu-icons.svg#sun"/></svg></button>
+  <a class="sh-link sh-in-link" href="../../index.html?page=signin">Sign in</a><a class="btn site-cta" href="../../index.html">Start free</a>
+  <details class="sh-mobile"><summary class="sh-icon" aria-label="Menu"><svg aria-hidden="true"><use href="../menu-icons.svg#menu"/></svg><svg aria-hidden="true"><use href="../menu-icons.svg#close"/></svg></summary><nav class="sh-panel" aria-label="Menu">
+    <p>Product</p><div class="sh-list"><a href="../features.html"><svg aria-hidden="true"><use href="../menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a><a href="../platforms.html"><svg aria-hidden="true"><use href="../menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a><a href="../publishing.html"><svg aria-hidden="true"><use href="../menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a><a href="../automation.html"><svg aria-hidden="true"><use href="../menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a></div>
+    <div class="sh-row"><a class="sh-link" href="../pricing.html">Pricing</a><a class="sh-link" href="../compare.html">Compare</a></div>
+    <p>Resources</p><div class="sh-list"><a href="./"><svg aria-hidden="true"><use href="../menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a><a href="../changelog.html"><svg aria-hidden="true"><use href="../menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a><a href="../roadmap.html"><svg aria-hidden="true"><use href="../menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a><a href="../faq.html"><svg aria-hidden="true"><use href="../menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a><a href="../../help.html"><svg aria-hidden="true"><use href="../menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a></div>
+    <a class="sh-sign" href="../../index.html?page=signin">Sign in</a>
+  </nav></details>
+</div>
 </div></header>
 
-<main class="wrap detail-page tools-page" id="main" tabindex="-1">
+<main class="wrap detail-page tools-page pg" id="main" tabindex="-1">
   <section class="tools-hero" aria-labelledby="cc-title-heading">
     <nav class="tools-breadcrumb" aria-label="Breadcrumb">
       <a href="../">OmniSocial</a>
@@ -76,22 +89,22 @@
       <span aria-current="page">Character counter</span>
     </nav>
     <div class="tools-hero-copy">
-      <h1 id="cc-title-heading">Multi-Platform Character Counter</h1>
-      <p class="tools-hero-lead">Check live Unicode grapheme limits and official X/Twitter weighted lengths across all 37 supported social, community, messaging, and long-form publishing networks.</p>
+      <h1 id="cc-title-heading">Character counter for 37 platforms</h1>
+      <p class="tools-hero-lead">Write once and see at once where it fits. Nothing leaves your browser.</p>
     </div>
   </section>
 
-  <div class="tool-stack">
+  <div class="tool-stack cc-split">
     <section class="tool-surface" aria-labelledby="cc-editor-heading">
       <div class="tool-section-head">
         <div>
-          <h2 id="cc-editor-heading">Write or paste your draft</h2>
+          <h2 id="cc-editor-heading">Your text</h2>
           <p id="cc-summary-status" role="status" aria-live="polite">37 of 37 platforms fit</p>
         </div>
         <div class="tool-row">
-          <button type="button" class="tool-chip" data-cc-sample="launch">Launch sample</button>
-          <button type="button" class="tool-chip" data-cc-sample="thread">Thread sample</button>
-          <button type="button" class="tool-chip" data-cc-sample="stress">Emoji &amp; RTL test</button>
+          <button type="button" class="tool-chip" data-cc-sample="launch">Launch</button>
+          <button type="button" class="tool-chip" data-cc-sample="thread">Long text</button>
+          <button type="button" class="tool-chip" data-cc-sample="stress">Emoji and Urdu</button>
           <button type="button" class="ghost small" id="cc-copy-main">Copy text</button>
           <button type="button" class="ghost small" data-cc-sample="clear">Clear</button>
         </div>
@@ -99,27 +112,27 @@
 
       <div class="tool-form-grid">
         <div class="tool-field">
-          <label for="cc-input"><span>Post caption / body</span><span class="tool-field-opt">Live Intl.Segmenter + X weighted</span></label>
-          <textarea id="cc-input" dir="auto" spellcheck="true" placeholder="Write or paste your social caption, thread intro, or newsletter draft here..."></textarea>
+          <label for="cc-input"><span>Caption</span><span class="tool-field-opt">Counted as each platform counts</span></label>
+          <textarea id="cc-input" dir="auto" spellcheck="true" placeholder="Write or paste your caption"></textarea>
         </div>
 
-        <div class="tool-kpi-strip" aria-label="Live text telemetry">
-          <div class="tool-kpi"><span class="tool-kpi-label">Graphemes</span><strong class="tool-kpi-val" id="cc-stat-graphemes">0</strong></div>
-          <div class="tool-kpi"><span class="tool-kpi-label">UTF-16 units</span><strong class="tool-kpi-val" id="cc-stat-utf16">0</strong></div>
+        <div class="tool-kpi-strip" aria-label="Numbers for your text">
+          <div class="tool-kpi"><span class="tool-kpi-label">Characters</span><strong class="tool-kpi-val" id="cc-stat-graphemes">0</strong></div>
+          <div class="tool-kpi"><span class="tool-kpi-label">Code units</span><strong class="tool-kpi-val" id="cc-stat-utf16">0</strong></div>
           <div class="tool-kpi"><span class="tool-kpi-label">Words</span><strong class="tool-kpi-val" id="cc-stat-words">0</strong></div>
           <div class="tool-kpi"><span class="tool-kpi-label">Lines</span><strong class="tool-kpi-val" id="cc-stat-lines">0</strong></div>
-          <div class="tool-kpi"><span class="tool-kpi-label">Entities</span><strong class="tool-kpi-val" id="cc-stat-tags">0 # · 0 @ · 0 URL</strong></div>
+          <div class="tool-kpi"><span class="tool-kpi-label">Tags and links</span><strong class="tool-kpi-val" id="cc-stat-tags">0 # · 0 @ · 0 URL</strong></div>
           <div class="tool-kpi"><span class="tool-kpi-label">Read time</span><strong class="tool-kpi-val" id="cc-stat-read">0s</strong></div>
         </div>
 
         <div class="tool-grid-equal">
           <div class="tool-field">
-            <label for="cc-title"><span>Title (YouTube / Pinterest / Reddit / Dribbble)</span><span class="tool-field-opt">Optional</span></label>
+            <label for="cc-title"><span>Title, for YouTube, Pinterest, Reddit</span><span class="tool-field-opt">Optional</span></label>
             <input type="text" id="cc-title" dir="auto" autocomplete="off" placeholder="Optional video, Pin, or post title">
             <p class="tool-hint" id="cc-title-hint"></p>
           </div>
           <div class="tool-field">
-            <label for="cc-comment"><span>First comment or extra hashtags</span><span class="tool-field-opt">Optional</span></label>
+            <label for="cc-comment"><span>First comment or hashtags</span><span class="tool-field-opt">Optional</span></label>
             <input type="text" id="cc-comment" dir="auto" autocomplete="off" placeholder="#socialmedia #contentcalendar">
             <p class="tool-hint" id="cc-comment-hint"></p>
           </div>
@@ -130,12 +143,12 @@
     <section class="tool-surface" aria-labelledby="cc-platforms-heading">
       <div class="tool-section-head">
         <div>
-          <h2 id="cc-platforms-heading">Platform limits (37 networks)</h2>
-          <p>Use Trim &amp; copy on any over-limit network to copy a grapheme-safe excerpt without breaking emojis.</p>
+          <h2 id="cc-platforms-heading">Where it fits</h2>
+          <p>Too long somewhere? Trim &amp; copy cuts it without breaking an emoji.</p>
         </div>
         <label class="tool-check">
           <input type="checkbox" id="cc-x-premium">
-          <span>X Premium mode (25,000 chars)</span>
+          <span>X Premium, 25,000</span>
         </label>
       </div>
 
@@ -163,14 +176,14 @@
     <section class="tool-surface" aria-labelledby="cc-thread-heading">
       <div class="tool-section-head">
         <div>
-          <h2 id="cc-thread-heading">Quick numbered thread splitter</h2>
-          <p>Break long drafts cleanly on paragraph and word boundaries with automatic <code>1/N</code> counters.</p>
+          <h2 id="cc-thread-heading">Split it into a thread</h2>
+          <p>Cuts between sentences and numbers each part, like <code>1/4</code>.</p>
         </div>
         <div class="tool-row">
-          <label for="cc-thread-limit" class="tool-label">Target cap</label>
+          <label for="cc-thread-limit" class="tool-label">Length</label>
           <select id="cc-thread-limit" aria-label="Thread character limit">
             <option value="280">X (280 chars)</option>
-            <option value="300">Bluesky (300 graphemes)</option>
+            <option value="300">Bluesky (300 characters)</option>
             <option value="500">Threads / Mastodon (500 chars)</option>
             <option value="800">Farcaster (800 chars)</option>
           </select>
@@ -185,8 +198,19 @@
     </div>
   </div>
 
-  <div class="next-step">
-    <a href="utm-builder.html"><span>Adding a campaign link to your post?</span><b>Open UTM Builder &amp; QR Generator</b></a>
+  <section class="chapter quick" id="quick-answers" aria-labelledby="quick-answers-title">
+    <h2 id="quick-answers-title">Quick answers</h2>
+    <div class="qa">
+      <div><h3>How long can an Instagram caption be?</h3><p>2,200 characters with up to 30 hashtags. About 125 characters show before "more", so put the point first.</p></div>
+      <div><h3>What is the character limit on X?</h3><p>280 for a free account and 25,000 for Premium. Every link counts as 23 characters, and an emoji counts as 2.</p></div>
+      <div><h3>How many characters does a LinkedIn post allow?</h3><p>3,000. Around 210 characters show before "see more".</p></div>
+      <div><h3>What is the TikTok caption limit?</h3><p>2,200 characters for a video and 4,000 for a photo post.</p></div>
+      <div><h3>Does the counter save my text?</h3><p>No. It counts in your browser and sends nothing.</p></div>
+    </div>
+  </section>
+  <div class="pg-next">
+    <h2>Next: tag the link in your post</h2>
+    <div class="row"><a class="btn big" href="utm-builder.html">Open UTM builder</a><a class="btn big end-alt" href="../../index.html">Open the planner</a></div>
   </div>
 </main>
 
@@ -199,6 +223,6 @@
 <div class="footer-group"><h2>Policies</h2><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></div>
 </div></footer>
 <script src="../../backend/vendor/x-text.js" defer></script>
-<script src="tools.js" defer></script>
+<script src="tools.js" defer></script><script src="../menu.js" defer></script>
 </body>
 </html>

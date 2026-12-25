@@ -1,6 +1,6 @@
 var themeBtn=document.getElementById("theme-toggle");
 function paintTheme(){var light=document.documentElement.dataset.theme==="light";
-  themeBtn.innerHTML=light?'Dark <span class="hide-sm">theme</span>':'Light <span class="hide-sm">theme</span>';themeBtn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");
+  themeBtn.setAttribute("aria-label",light?"Switch to dark theme":"Switch to light theme");
   // Cycle 10 (289): browser chrome bhi theme ke saath badalta hai
   var meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute("content",light?"#f4f2fb":"#100d1c");}
@@ -90,7 +90,7 @@ if(trySelect){
     rows.forEach(function(row){
       var text=row.textContent.toLowerCase(),name=row.querySelector("h3").textContent.toLowerCase();
       var hit=words.every(function(w){return name.indexOf(w)>=0;})
-        &&(!route||(route==="local"?text.indexOf("in preview")>=0:row.dataset.route===route));
+        &&(!route||(route==="local"?row.hasAttribute("data-preview"):row.dataset.route===route));
       row.hidden=!hit;if(hit)n++;
     });
     document.querySelectorAll("#platform-results section").forEach(function(sec){sec.hidden=!sec.querySelector(".platform-row:not([hidden])");});
@@ -117,7 +117,6 @@ billTabs.forEach(function(tab,bi){
   tab.addEventListener("click",function(){
     var period=tab.dataset.bill;
     billTabs.forEach(function(t){t.setAttribute("aria-pressed",String(t===tab));});
-    document.getElementById("bill-head").textContent=period==="year"?"Cost per year":"Cost per month";
     document.querySelectorAll(".compare .num").forEach(function(cell){
       cell.textContent=period==="year"?cell.dataset.year:cell.dataset.month;
     });
@@ -299,3 +298,19 @@ if(tryForm)tryForm.addEventListener("submit",function(e){
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
   navigator.serviceWorker.register("../sw.js").catch(function(){});
 }
+
+/* Questions page: search in questions and answers */
+(function(){
+  var box=document.getElementById("faq-finder");if(!box)return;
+  var q=document.getElementById("faq-search"),st=document.getElementById("faq-status"),
+    all=[].slice.call(document.querySelectorAll("#faq-answers details"));
+  q.addEventListener("input",function(){
+    var words=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean),n=0;
+    all.forEach(function(d){
+      var t=d.textContent.toLowerCase();
+      d.hidden=!words.every(function(w){return t.indexOf(w)>=0;});if(!d.hidden)n++;
+    });
+    st.textContent=!words.length?"":n?n+(n===1?" answer":" answers"):"No answer here. Try the Help center.";
+  });
+  box.hidden=false;
+})();

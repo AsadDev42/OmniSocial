@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Pricing | OmniSocial</title>
-<meta name="description" content="Start free. Starter is $15 and Pro is $39 a month, less when billed yearly.">
+<title>Pricing: Free Plan, Then From $15 a Month | OmniSocial</title>
+<meta name="description" content="Start free with 3 social accounts and 30 posts a month, no card. Starter is $15 and Pro $39 a month, less when billed yearly. Paid plans are not on sale yet.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Pricing | OmniSocial">
-<meta property="og:description" content="Start free. Starter is $15 and Pro is $39 a month, less when billed yearly.">
+<meta property="og:title" content="Pricing: Free Plan, Then From $15 a Month | OmniSocial">
+<meta property="og:description" content="Start free with 3 social accounts and 30 posts a month, no card. Starter is $15 and Pro $39 a month, less when billed yearly. Paid plans are not on sale yet.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/pricing.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -23,12 +23,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
-<meta name="twitter:title" content="Pricing | OmniSocial">
-<meta name="twitter:description" content="Start free. Starter is $15 and Pro is $39 a month, less when billed yearly.">
+<meta name="twitter:title" content="Pricing: Free Plan, Then From $15 a Month | OmniSocial">
+<meta name="twitter:description" content="Start free with 3 social accounts and 30 posts a month, no card. Starter is $15 and Pro $39 a month, less when billed yearly. Paid plans are not on sale yet.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OmniSocial","item":"https://asaddev42.github.io/OmniSocial/website/"},{"@type":"ListItem","position":2,"name":"Pricing","item":"https://asaddev42.github.io/OmniSocial/website/pricing.html"}]}]}
+</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
@@ -44,108 +47,85 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="editorial-header"><div class="wrap nav">
+<header class="sh"><div class="wrap sh-in">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-<nav aria-label="Website">
-<div class="desktop-links">
-  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html" aria-current="page">Pricing</a><a href="compare.html">Compare</a>
-  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
-</div>
-<details class="mobile-menu">
-  <summary>Menu</summary>
-  <div class="mobile-menu-panel nav-sheet">
-    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html" aria-current="page">Pricing</a><a href="compare.html">Compare</a></div>
-    <div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
-  </div>
-</details>
-<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
-<a class="editorial-open" href="../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+<nav class="sh-nav" aria-label="Website">
+  <details class="sh-drop"><summary class="sh-link">Product<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel sh-wide"><div class="sh-list">
+    <a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a>
+    <a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a>
+    <a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a>
+    <a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a>
+  </div><a class="sh-card" href="../index.html"><img src="screens/hero.webp" alt="" loading="lazy"><b>Try it with sample posts<svg aria-hidden="true"><use href="menu-icons.svg#right"/></svg></b></a></div></details>
+  <a class="sh-link" href="pricing.html" aria-current="page">Pricing</a>
+  <a class="sh-link" href="compare.html">Compare</a>
+  <details class="sh-drop"><summary class="sh-link">Resources<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel"><div class="sh-list">
+    <a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a>
+    <a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a>
+    <a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a>
+    <a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a>
+    <a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a>
+  </div></div></details>
 </nav>
+<div class="sh-acts">
+  <button type="button" class="sh-icon sh-theme" id="theme-toggle" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="menu-icons.svg#moon"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#sun"/></svg></button>
+  <a class="sh-link sh-in-link" href="../index.html?page=signin">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+  <details class="sh-mobile"><summary class="sh-icon" aria-label="Menu"><svg aria-hidden="true"><use href="menu-icons.svg#menu"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#close"/></svg></summary><nav class="sh-panel" aria-label="Menu">
+    <p>Product</p><div class="sh-list"><a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a><a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a><a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a><a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a></div>
+    <div class="sh-row"><a class="sh-link" href="pricing.html" aria-current="page">Pricing</a><a class="sh-link" href="compare.html">Compare</a></div>
+    <p>Resources</p><div class="sh-list"><a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a><a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a><a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a><a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a><a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a></div>
+    <a class="sh-sign" href="../index.html?page=signin">Sign in</a>
+  </nav></details>
+</div>
 </div></header>
-<main class="wrap detail-page pricing-page" id="main" tabindex="-1">
-  <section id="pricing" class="plans" aria-labelledby="plans-title">
-    <h1 id="plans-title">OmniSocial pricing</h1>
-    <p>Start free in your browser. Paid plans are not on sale yet, so nothing is charged.</p>
-    <div class="plan-grid">
-      <article class="pricing-decision">
-        <h2>Free</h2>
-        <p class="amount"><strong>$0</strong> / month</p>
-        <p class="billing">No card or account needed</p>
-        <a class="btn" href="../index.html#dashboard">Open the free planner</a>
-        <ul><li>3 social accounts</li><li>30 scheduled posts a month</li><li>Queue and calendar</li><li>Basic analytics</li><li>No team seats</li></ul>
-      </article>
-      <article class="pricing-decision">
-        <h2>Starter <span>Most popular</span></h2>
-        <p class="amount"><strong>$15</strong> / month</p>
-        <p class="billing">$12 a month billed yearly</p>
-        <a class="ghost" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Starter%20plan">Ask about Starter</a>
-        <ul><li>10 social accounts</li><li>300 scheduled posts a month</li><li>DM and comments inbox</li><li>Live analytics</li><li>AI assistant</li><li>2 team seats</li></ul>
-      </article>
-      <article class="pricing-decision">
-        <h2>Pro</h2>
-        <p class="amount"><strong>$39</strong> / month</p>
-        <p class="billing">$32 a month billed yearly</p>
-        <a class="ghost" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Pro%20plan">Ask about Pro</a>
-        <ul><li>25 social accounts</li><li>Unlimited scheduled posts</li><li>Competitor analysis and listening</li><li>Approvals and MCP control</li><li>Unlimited team seats</li><li>Priority support</li></ul>
-      </article>
-      <article class="pricing-decision">
-        <h2>Enterprise</h2>
-        <p class="amount"><strong>Contact us</strong></p>
-        <p class="billing">For large teams</p>
-        <a class="ghost" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Enterprise">Contact sales</a>
-        <ul><li>Custom accounts and team seats</li><li>Custom limits and onboarding</li><li>Dedicated support and SLA</li><li>Security review</li></ul>
-      </article>
+<main class="hm pg pricing-page" id="main" tabindex="-1">
+  <section id="pricing" aria-labelledby="plans-title"><div class="wrap">
+    <div class="pg-center"><h1 id="plans-title">Free while you start. $15 when you grow.</h1>
+    <p>Paid plans are not on sale yet, so nothing is charged.</p></div>
+    <div class="plans">
+      <article class="plan"><h2>Free</h2><div class="plan-price">$0<span>/month</span></div><p class="plan-note">No card needed</p><p class="plan-for">Start posting on your own.</p><ul><li>3 social accounts</li><li>30 scheduled posts a month</li><li>Queue and calendar</li><li>Basic analytics</li><li>No team seats</li></ul><a class="btn ghost-btn" href="../index.html">Start free</a></article>
+      <article class="plan plan-pop"><span class="plan-tag">Most popular</span><h2>Starter</h2><div class="plan-price">$15<span>/month</span></div><p class="plan-note">$12/month billed yearly</p><p class="plan-for">Creators and small brands.</p><ul><li>10 social accounts</li><li>300 scheduled posts a month</li><li>DM and comments inbox</li><li>Live analytics</li><li>AI assistant</li><li>2 team seats</li></ul><a class="btn" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Starter%20plan">Ask about Starter</a></article>
+      <article class="plan"><h2>Pro</h2><div class="plan-price">$39<span>/month</span></div><p class="plan-note">$32/month billed yearly</p><p class="plan-for">Agencies and growing teams.</p><ul><li>25 social accounts</li><li>Unlimited scheduled posts</li><li>Competitor analysis and listening</li><li>Approvals and MCP control</li><li>Unlimited team seats</li><li>Priority support</li></ul><a class="btn ghost-btn" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Pro%20plan">Ask about Pro</a></article>
+      <article class="plan"><h2>Enterprise</h2><div class="plan-price plan-contact">Contact us</div><p class="plan-note">Price by agreement</p><p class="plan-for">Large teams and custom needs.</p><ul><li>Custom accounts and team seats</li><li>Custom limits and onboarding</li><li>Dedicated support and SLA</li><li>Security review</li></ul><a class="btn ghost-btn" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Enterprise">Contact sales</a></article>
     </div>
-    <p>Prices in USD. WhatsApp add-on: $19 a month per number, on Starter, Pro and Enterprise.</p>
-    <p id="pricing-connected">Team sharing needs your own server. Direct publishing needs a supported, verified provider connection. Hosting costs, provider fees and free-plan limits can apply. <a href="publishing.html#mcp">Check publishing requirements</a></p>
-  </section>
-  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#manual-workflow">How to post by hand</a><a href="#connection-costs">Connection costs</a><a href="#outside-costs">Free plans and trials</a></nav>
-  <section class="chapter chapter-spread" id="manual-workflow" aria-labelledby="manual-workflow-title">
-    <h2 id="manual-workflow-title">How to post by hand</h2>
-    <div class="chapter-content">
-      <ol class="steps">
-        <li>Open <b>Accounts</b> and add the handle you want to post from by hand. That saves a reference, not a connection to the social platform.</li>
-        <li>Write and preview your post in Compose. Save it as a <b>Draft</b> if you’re still working. When it’s prepared, choose a date, time and time zone and save it as <b>Ready</b>. For a draft already in Queue, choose <b>Edit</b> first.</li>
-        <li>On the Ready post, choose <b>Copy caption</b> and publish in your social app. After you confirm it went out on the intended account, choose <b>Mark as posted</b> in Queue. That only updates the local record. If the planned time is still in the future, OmniSocial won’t record it yet.</li>
-      </ol>
-      <figure class="proof-shot">
-        <img src="screens/queue.webp" width="1280" height="900" alt="OmniSocial queue with example posts ready for review and manual posting" loading="lazy" decoding="async">
-        <figcaption>Use the queue to find and copy your next post. Example data.</figcaption>
-      </figure>
+    <p class="addon"><b>WhatsApp add-on: $19/month</b> per number, on Starter, Pro and Enterprise. Prices in USD.</p>
+  </div></section>
+  <section aria-labelledby="plan-table"><div class="wrap">
+    <h2 id="plan-table">Every plan, line by line</h2>
+    <div class="tbl" role="region" aria-labelledby="plan-table" tabindex="0"><table><thead><tr><td></td><th scope="col">Free<small>$0</small></th><th scope="col" class="is-pop">Starter<small>$15</small></th><th scope="col">Pro<small>$39</small></th><th scope="col">Enterprise<small>By agreement</small></th></tr></thead><tbody>
+      <tr><th scope="row">Social accounts</th><td>3</td><td>10</td><td>25</td><td>Custom</td></tr><tr><th scope="row">Scheduled posts a month</th><td>30</td><td>300</td><td>Unlimited</td><td>Custom</td></tr><tr><th scope="row">Team seats</th><td><span class="no" role="img" aria-label="No"></span></td><td>2</td><td>Unlimited</td><td>Custom</td></tr><tr><th scope="row">Queue and calendar</th><td><span class="yes" role="img" aria-label="Yes"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">Analytics</th><td>Basic</td><td>Live</td><td>Live</td><td>Live</td></tr><tr><th scope="row">DM and comments inbox</th><td><span class="no" role="img" aria-label="No"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">AI assistant</th><td><span class="no" role="img" aria-label="No"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">Competitor analysis and listening</th><td><span class="no" role="img" aria-label="No"></span></td><td><span class="no" role="img" aria-label="No"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">Approvals and MCP control</th><td><span class="no" role="img" aria-label="No"></span></td><td><span class="no" role="img" aria-label="No"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">Priority support</th><td><span class="no" role="img" aria-label="No"></span></td><td><span class="no" role="img" aria-label="No"></span></td><td><span class="yes" role="img" aria-label="Yes"></span></td><td>Dedicated, with SLA</td></tr>
+    </tbody></table></div>
+    <p class="hm-fine" id="pricing-connected">Team sharing needs your own server. Direct publishing needs a connected provider, which can charge its own fee. <a href="publishing.html#mcp">What you need for it</a></p>
+  </div></section>
+  <section id="manual-workflow" class="hm-band" aria-labelledby="manual-workflow-title"><div class="wrap"><div class="ft">
+    <div class="ft-media c-violet"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/film-queue.webp" aria-label="Film without sound: a ready post is opened in the queue, its caption is copied and it is marked as posted."><source src="screens/film-queue.mp4" type="video/mp4"></video></div>
+    <div class="ft-text"><h2 id="manual-workflow-title">What you do on Free</h2>
+      <ol class="nums"><li><h3>Write it and give it a date</h3><p>Save it as Ready. It waits in the queue.</p></li><li><h3>Copy it when it is time</h3><p>Paste the caption in the app and post it.</p></li><li><h3>Mark it as posted</h3><p>Your calendar and reports stay right.</p></li></ol>
+      <a class="hm-link" href="publishing.html#manual-first">All steps with pictures</a></div>
+  </div></div></section>
+  <section id="connection-costs" aria-labelledby="connection-costs-title"><div class="wrap">
+    <h2 id="connection-costs-title">Costs that are not ours</h2>
+    <p class="hm-sub">Only if you connect a service. The free planner needs none of them.</p>
+    <div class="duo">
+      <div class="c-sky"><h3>Posting through BulkPublish</h3><p>Its free plan has 3 accounts, one per network, and one post a day. X needs credits.</p><a class="hm-link" href="https://www.bulkpublish.com/pricing/">BulkPublish prices</a></div>
+      <div class="c-mint"><h3>Live WhatsApp</h3><p>Meta and the provider can charge for messages, also within the 24 hours to reply.</p><a class="hm-link" href="https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/">Meta's WhatsApp prices</a></div>
     </div>
-  </section>
-  <section class="chapter" id="connection-costs" aria-labelledby="connection-costs-title">
-    <h2 id="connection-costs-title">Connection costs</h2>
-    <div class="chapter-content">
-      <div class="body">
-        <p>Check the cost for your account and post type before connecting. These limits are not limits on drafts in the free planner.</p>
-        <ul class="steps">
-          <li><a href="https://www.bulkpublish.com/pricing/">BulkPublish Free</a>: 3 accounts, one per network, with one daily post excluding X, 3 posts in the provider’s scheduled queue and 10 API requests per day. X posts need credits. OmniSocial still needs a configured server and a verified channel.</li>
-          <li><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/">Meta’s WhatsApp pricing</a>: Meta and provider fees may apply to live messaging, even when you can reply within 24 hours. Previewing a message in the browser does not send it.</li>
-        </ul>
-        <p>Official provider terms checked <time datetime="2026-12-16">December 16, 2026</time>. Team sharing needs a server but does not require a publishing provider.</p>
-      </div>
-    </div>
-  </section>
-  <section class="chapter" id="outside-costs" aria-labelledby="outside-costs-title">
-    <h2 id="outside-costs-title">Free plans and trials</h2>
-    <div class="chapter-content">
-    <div class="body">
-      <p>There is no OmniSocial checkout. These tools are alternatives, not add-ons to OmniSocial. A paid trial is different from a free plan.</p>
-      <p>Starting terms from official sources, checked <time datetime="2026-12-16">December 16, 2026</time>.</p>
-      <ul class="provider-prices" aria-label="Free plans and trials at other services">
-        <li data-pricing="buffer"><a href="https://buffer.com/pricing">Buffer</a><p>Free for up to 3 channels, with 10 scheduled posts per channel at a time.</p></li>
-        <li data-pricing="later"><a href="https://help.later.com/en/articles/14681473">Later</a><p>Limited scheduling on Free, with Link in Bio and basic analytics. A separate paid-plan trial starts billing after 14 days unless you cancel.</p></li>
-        <li data-pricing="hootsuite"><a href="https://www.hootsuite.com/plans">Hootsuite</a><p>No permanent free social management plan is shown. Its 14-day trial starts billing unless you cancel before it ends.</p></li>
-        <li data-pricing="metricool"><a href="https://metricool.com/pricing/">Metricool</a><p>Free for one brand, with up to 20 scheduled posts a month and 30 days of analytics. LinkedIn and X are excluded. Up to five competitor profiles per supported network; on Free they can’t be edited or removed once added.</p></li>
-      </ul>
-      <p>See <a href="https://help.later.com/en/articles/14687809">Later’s trial billing terms</a> and <a href="https://help.metricool.com/how-to-add-competitors-in-metricool-sgjjg">Metricool’s competitor limits by network</a>.</p>
-    </div>
-    </div>
-  </section>
-  <div class="next-step">
-    <a href="compare.html"><span>Need a hosted service?</span><b>Compare tools by task</b></a>
-  </div>
+  </div></section>
+  <section id="outside-costs" aria-labelledby="outside-costs-title"><div class="wrap">
+    <h2 id="outside-costs-title">Free plans of other tools</h2>
+    <p class="hm-sub">They publish for you, so look at them too if you need that today.</p>
+    <ul class="lines" aria-label="Free plans and trials at other services">
+      <li data-pricing="buffer"><h3><a href="https://buffer.com/pricing">Buffer</a></h3><p><b>Free for 3 channels</b> with 10 planned posts for each at a time.</p></li>
+      <li data-pricing="later"><h3><a href="https://help.later.com/en/articles/14681473">Later</a></h3><p><b>Free with few posts</b>, link in bio and basic analytics. A paid trial <a href="https://help.later.com/en/articles/14687809">starts billing after 14 days</a>.</p></li>
+      <li data-pricing="metricool"><h3><a href="https://metricool.com/pricing/">Metricool</a></h3><p><b>Free for one brand</b> with 20 posts a month and 30 days of analytics, without LinkedIn and X. Up to <a href="https://help.metricool.com/how-to-add-competitors-in-metricool-sgjjg">five competitors a network</a>.</p></li>
+      <li data-pricing="hootsuite"><h3><a href="https://www.hootsuite.com/plans">Hootsuite</a></h3><p><b>No free plan.</b> The 14-day trial starts billing unless you cancel.</p></li>
+    </ul>
+    <p class="hm-fine">Taken from the official pages on <time datetime="2026-12-16">December 16, 2026</time>.</p>
+  </div></section>
+
+  <div class="wrap"><div class="pg-next">
+    <h2>Start on Free, stay as long as you like</h2>
+    <div class="row"><a class="btn big" href="../index.html">Start free</a><a class="btn big end-alt" href="compare.html">Compare the tools</a></div>
+  </div></div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
@@ -154,6 +134,6 @@
 <div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
 </div></footer>
-<script src="website.js" defer></script>
+<script src="website.js" defer></script><script src="film.js" defer></script><script src="menu.js" defer></script>
 </body>
 </html>

@@ -2,6 +2,19 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 25 — GSD v119 Website section by section, sign-in pages
+
+- **Every section of all 14 website pages** was looked at and compared with work on Pinterest, Dribbble, Behance and Awwwards. Sections that looked like a template are drawn again: Features, Platforms, Pricing, Compare, Publishing, MCP, Roadmap, FAQ, Changelog and the four tools pages. Ideas were taken, no design was copied.
+- **Films of the app** (`website/screens/*.mp4`, recorded in the app with sample data, no sound): calendar, writing, queue, follow-up, views, accounts, messages, competitors, analytics, assistant and the three tools. They run by themselves on screen, stop off screen (`film.js`) and stay still when the device asks for less movement. No pause buttons.
+- **Home**: same page, polished. New parts: On your phone, Three free tools. "What works today" is now two lists, the sample week uses the full width.
+- **Menu**: Product, Pricing, Compare, Resources, with an icon and a line for each page (`menu.js`, `menu-icons.svg`).
+- **Search engines**: own title and description for each page, quick answers that are also in the page data, `llms.txt`, sitemap dates, prices in USD as shown.
+- **FAQ**: the search field works. It had been hidden, because no script used it.
+- **App**: pages stand in the middle of a wide screen. Sign in, create account, forgotten password and new password are pages of their own (`auth.js`, `auth.css`). They need an OmniSocial server.
+- **Removed**: `features-workflows.js` and `.css`, no page used them.
+- **Tests**: `backend/test/website-pages.test.js` (films, links, titles, questions, MCP tools).
+- **Not checked**: the older browser scripts `scripts/qa_*.py` need Playwright, which is not on this computer. Some still look for the old pages.
+
 ## Dec 25 — GSD v118 Analytics opens after a refresh
 
 - **Fixed**: Analytics stayed empty when it was the first page opened (a refresh or a link to `#analytics`), a fault of v117. `analytics-more.js` now loads after `app.js` and draws the page again.

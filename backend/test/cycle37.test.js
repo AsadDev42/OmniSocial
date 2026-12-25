@@ -176,7 +176,7 @@ test('Cycle37 911/912/914/915: CSV, backup email, profile link, website sach', (
   assert.ok(website.includes('4 posts, 3 follow-ups due'), 'demo ginati aik jaisi hai');
   assert.ok(!website.includes('DM yesterday'), 'follow-up ka din sach hai');
   assert.ok(!website.includes('it stops you right there'), 'X limit wali baat sach hai');
-  assert.ok(website.includes('"priceCurrency":"PKR"'), 'offer ki currency hai');
+  assert.ok(website.includes('"priceCurrency":"USD"') && website.includes('Prices in USD'), 'offer currency is the one the page shows');
 });
 
 test('Cycle37 913: MCP error mein lamba naam poora wapis nahi jata', async () => {

@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Best Time to Post Calculator (IANA Timezones) | OmniSocial Free Tools</title>
-<meta name="description" content="Timezone-aware IANA social media posting slot and engagement window planner. Convert target audience peak windows across US, Europe, GCC, South Asia, and Global Overlap into your local clock.">
+<title>Best Time to Post Calculator by Time Zone | OmniSocial</title>
+<meta name="description" content="Pick a platform and where your audience lives, and get posting times in your own clock. Free, no sign-up, with a file for your calendar.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Best Time to Post Calculator | OmniSocial">
-<meta property="og:description" content="Convert regional engagement windows across 15 social platforms into your exact DST-aware IANA timezone.">
+<meta property="og:title" content="Best Time to Post Calculator by Time Zone | OmniSocial">
+<meta property="og:description" content="Pick a platform and where your audience lives, and get posting times in your own clock. Free, no sign-up, with a file for your calendar.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/tools/best-time-calculator.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -23,12 +23,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
-<meta name="twitter:title" content="Best Time to Post Calculator | OmniSocial">
-<meta name="twitter:description" content="Timezone-aware posting slot planner with DST math, 7x24 heatmap, and .ics export.">
+<meta name="twitter:title" content="Best Time to Post Calculator by Time Zone | OmniSocial">
+<meta name="twitter:description" content="Pick a platform and where your audience lives, and get posting times in your own clock. Free, no sign-up, with a file for your calendar.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../../llms.txt" title="OmniSocial summary for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OmniSocial","item":"https://asaddev42.github.io/OmniSocial/website/"},{"@type":"ListItem","position":2,"name":"Free tools","item":"https://asaddev42.github.io/OmniSocial/website/tools/"},{"@type":"ListItem","position":3,"name":"Best time to post","item":"https://asaddev42.github.io/OmniSocial/website/tools/best-time-calculator.html"}]},{"@type":"WebApplication","name":"Best time to post","url":"https://asaddev42.github.io/OmniSocial/website/tools/best-time-calculator.html","description":"Pick a platform and where your audience lives, and get posting times in your own clock. Free, no sign-up, with a file for your calendar.","applicationCategory":"BusinessApplication","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is the best time to post on social media?","acceptedAnswer":{"@type":"Answer","text":"There is no single best time. Start with the hours your audience is awake and on the phone, then compare your own results after a few weeks."}},{"@type":"Question","name":"My audience is in another country. Which clock do I use?","acceptedAnswer":{"@type":"Answer","text":"Theirs. Pick their region here and the calculator turns the times into your clock."}},{"@type":"Question","name":"Does daylight saving time change the result?","acceptedAnswer":{"@type":"Answer","text":"Yes, by an hour in countries that use it. The calculator uses the time zone rules in your browser."}}]}]}
+</script>
 <link rel="icon" href="../../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../../icon-192.png">
@@ -45,28 +48,38 @@
 </head>
 <body data-tool="best-time-calculator">
 <a class="skip" href="#main">Skip to content</a>
-<header class="editorial-header"><div class="wrap nav">
+<header class="sh"><div class="wrap sh-in">
 <a class="logo" href="../" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-<nav aria-label="Website">
-<div class="desktop-links">
-  <a href="../features.html">Features</a><a href="../platforms.html">Platforms</a><a href="../publishing.html">Publishing guide</a><a href="../pricing.html">Pricing</a><a href="../compare.html">Compare</a><a href="./" aria-current="page">Free tools</a>
-  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Free tools</strong><a href="character-counter.html">Character counter</a><a href="utm-builder.html">UTM &amp; QR builder</a><a href="best-time-calculator.html" aria-current="page">Best time calculator</a></div><div class="menu-group"><strong>Learn more</strong><a href="../../index.html">Open planner</a><a href="../automation.html">MCP and automation</a><a href="../changelog.html">Changelog</a><a href="../roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="../faq.html">FAQ</a><a href="../../help.html">Help center</a></div></div></details>
-</div>
-<details class="mobile-menu">
-  <summary>Menu</summary>
-  <div class="mobile-menu-panel nav-sheet">
-    <div class="menu-group"><strong>Free tools</strong><a href="./">All free tools</a><a href="character-counter.html">Character counter</a><a href="utm-builder.html">UTM &amp; QR builder</a><a href="best-time-calculator.html" aria-current="page">Best time calculator</a></div>
-    <div class="menu-group"><strong>Product</strong><a href="../features.html">Features</a><a href="../platforms.html">Platforms</a><a href="../publishing.html">Publishing guide</a></div>
-    <div class="menu-group"><strong>Choose a tool</strong><a href="../pricing.html">Pricing</a><a href="../compare.html">Compare</a></div>
-    <div class="menu-group"><strong>Get help</strong><a href="../faq.html">FAQ</a><a href="../../help.html">Help center</a></div>
-  </div>
-</details>
-<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
-<a class="editorial-open" href="../../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../../index.html">Start free</a>
+<nav class="sh-nav" aria-label="Website">
+  <details class="sh-drop"><summary class="sh-link">Product<svg aria-hidden="true"><use href="../menu-icons.svg#down"/></svg></summary><div class="sh-panel sh-wide"><div class="sh-list">
+    <a href="../features.html"><svg aria-hidden="true"><use href="../menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a>
+    <a href="../platforms.html"><svg aria-hidden="true"><use href="../menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a>
+    <a href="../publishing.html"><svg aria-hidden="true"><use href="../menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a>
+    <a href="../automation.html"><svg aria-hidden="true"><use href="../menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a>
+  </div><a class="sh-card" href="../../index.html"><img src="../screens/hero.webp" alt="" loading="lazy"><b>Try it with sample posts<svg aria-hidden="true"><use href="../menu-icons.svg#right"/></svg></b></a></div></details>
+  <a class="sh-link" href="../pricing.html">Pricing</a>
+  <a class="sh-link" href="../compare.html">Compare</a>
+  <details class="sh-drop has-page"><summary class="sh-link">Resources<svg aria-hidden="true"><use href="../menu-icons.svg#down"/></svg></summary><div class="sh-panel"><div class="sh-list">
+    <a href="./"><svg aria-hidden="true"><use href="../menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a>
+    <a href="../changelog.html"><svg aria-hidden="true"><use href="../menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a>
+    <a href="../roadmap.html"><svg aria-hidden="true"><use href="../menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a>
+    <a href="../faq.html"><svg aria-hidden="true"><use href="../menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a>
+    <a href="../../help.html"><svg aria-hidden="true"><use href="../menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a>
+  </div></div></details>
 </nav>
+<div class="sh-acts">
+  <button type="button" class="sh-icon sh-theme" id="theme-toggle" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="../menu-icons.svg#moon"/></svg><svg aria-hidden="true"><use href="../menu-icons.svg#sun"/></svg></button>
+  <a class="sh-link sh-in-link" href="../../index.html?page=signin">Sign in</a><a class="btn site-cta" href="../../index.html">Start free</a>
+  <details class="sh-mobile"><summary class="sh-icon" aria-label="Menu"><svg aria-hidden="true"><use href="../menu-icons.svg#menu"/></svg><svg aria-hidden="true"><use href="../menu-icons.svg#close"/></svg></summary><nav class="sh-panel" aria-label="Menu">
+    <p>Product</p><div class="sh-list"><a href="../features.html"><svg aria-hidden="true"><use href="../menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a><a href="../platforms.html"><svg aria-hidden="true"><use href="../menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a><a href="../publishing.html"><svg aria-hidden="true"><use href="../menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a><a href="../automation.html"><svg aria-hidden="true"><use href="../menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a></div>
+    <div class="sh-row"><a class="sh-link" href="../pricing.html">Pricing</a><a class="sh-link" href="../compare.html">Compare</a></div>
+    <p>Resources</p><div class="sh-list"><a href="./"><svg aria-hidden="true"><use href="../menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a><a href="../changelog.html"><svg aria-hidden="true"><use href="../menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a><a href="../roadmap.html"><svg aria-hidden="true"><use href="../menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a><a href="../faq.html"><svg aria-hidden="true"><use href="../menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a><a href="../../help.html"><svg aria-hidden="true"><use href="../menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a></div>
+    <a class="sh-sign" href="../../index.html?page=signin">Sign in</a>
+  </nav></details>
+</div>
 </div></header>
 
-<main class="wrap detail-page tools-page" id="main" tabindex="-1">
+<main class="wrap detail-page tools-page pg" id="main" tabindex="-1">
   <section class="tools-hero" aria-labelledby="bt-page-title">
     <nav class="tools-breadcrumb" aria-label="Breadcrumb">
       <a href="../">OmniSocial</a>
@@ -76,8 +89,8 @@
       <span aria-current="page">Best time calculator</span>
     </nav>
     <div class="tools-hero-copy">
-      <h1 id="bt-page-title">Best Time to Post Calculator</h1>
-      <p class="tools-hero-lead">Plan posting windows across IANA timezones with real Daylight Saving Time offset math. See the exact hours on your own clock that reach audiences in target regions.</p>
+      <h1 id="bt-page-title">Best time to post, on your clock</h1>
+      <p class="tools-hero-lead">Pick where your audience lives and see their busy hours in your own time.</p>
     </div>
   </section>
 
@@ -85,8 +98,8 @@
     <section class="tool-surface" aria-labelledby="bt-controls-heading">
       <div class="tool-section-head">
         <div>
-          <h2 id="bt-controls-heading">Configure your timezone &amp; audience</h2>
-          <p>Quick-pick your local zone or choose any IANA zone worldwide.</p>
+          <h2 id="bt-controls-heading">You and your audience</h2>
+          <p>Pick your city, or any time zone in the list.</p>
         </div>
         <div class="tool-row" role="group" aria-label="Clock format">
           <button type="button" class="tool-chip" id="bt-fmt-12" aria-pressed="true">12-hour (AM/PM)</button>
@@ -108,13 +121,13 @@
 
         <div class="tool-grid-equal">
           <div class="tool-field">
-            <label for="bt-creator-tz">Your IANA timezone</label>
+            <label for="bt-creator-tz">Your time zone</label>
             <div class="press-select">
               <select id="bt-creator-tz"></select>
             </div>
           </div>
           <div class="tool-field">
-            <label for="bt-audience">Target audience region</label>
+            <label for="bt-audience">Where they live</label>
             <div class="press-select">
               <select id="bt-audience"></select>
             </div>
@@ -129,7 +142,7 @@
             </div>
           </div>
           <div class="tool-field">
-            <label for="bt-date">Reference date (checks DST offset)</label>
+            <label for="bt-date">Date, for summer and winter time</label>
             <input type="date" id="bt-date">
           </div>
         </div>
@@ -141,8 +154,8 @@
     <section class="tool-surface" aria-labelledby="bt-top-heading">
       <div class="tool-section-head">
         <div>
-          <h2 id="bt-top-heading">Top 5 recommended slots (your local time)</h2>
-          <p>Paste directly into OmniSocial Queue Time Slots or export a recurring weekly reminder.</p>
+          <h2 id="bt-top-heading">Five good times, on your clock</h2>
+          <p>Copy them into your queue times, or save a weekly reminder.</p>
         </div>
         <div class="tool-row">
           <button type="button" class="btn" id="bt-copy-slots">Copy queue times</button>
@@ -156,7 +169,7 @@
     <section class="tool-surface" aria-labelledby="bt-heatmap-heading">
       <div class="tool-section-head">
         <div>
-          <h2 id="bt-heatmap-heading">Weekly 7×24 engagement heatmap</h2>
+          <h2 id="bt-heatmap-heading">The whole week</h2>
           <p>Rows are hours in your chosen timezone. Click any cell to inspect the translated audience local time.</p>
         </div>
         <div class="bt-legend" aria-label="Heatmap intensity legend">
@@ -176,8 +189,17 @@
     </div>
   </div>
 
-  <div class="next-step">
-    <a href="character-counter.html"><span>Drafting captions for your next slot?</span><b>Open Multi-Platform Character Counter</b></a>
+  <section class="chapter quick" id="quick-answers" aria-labelledby="quick-answers-title">
+    <h2 id="quick-answers-title">Quick answers</h2>
+    <div class="qa">
+      <div><h3>What is the best time to post on social media?</h3><p>There is no single best time. Start with the hours your audience is awake and on the phone, then compare your own results after a few weeks.</p></div>
+      <div><h3>My audience is in another country. Which clock do I use?</h3><p>Theirs. Pick their region here and the calculator turns the times into your clock.</p></div>
+      <div><h3>Does daylight saving time change the result?</h3><p>Yes, by an hour in countries that use it. The calculator uses the time zone rules in your browser.</p></div>
+    </div>
+  </section>
+  <div class="pg-next">
+    <h2>Next: write the post for that hour</h2>
+    <div class="row"><a class="btn big" href="character-counter.html">Open character counter</a><a class="btn big end-alt" href="../../index.html">Open the planner</a></div>
   </div>
 </main>
 
@@ -189,6 +211,6 @@
 <div class="footer-group"><h2>Resources</h2><a href="../automation.html">MCP and automation</a><a href="../roadmap.html">Roadmap</a><a href="../changelog.html">Changelog</a><a href="../faq.html">FAQ</a><a href="../../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></div>
 </div></footer>
-<script src="tools.js" defer></script>
+<script src="tools.js" defer></script><script src="../menu.js" defer></script>
 </body>
 </html>

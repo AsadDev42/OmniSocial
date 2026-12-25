@@ -4,6 +4,15 @@ This is the cumulative OmniSocial decision log, scoped to the product; no person
 
 | When | Decision and reason | Keep this from regressing |
 |---|---|---|
+| Dec 25 (every section of the website) | Many sections looked like AI slop. Take a picture of each one, compare it with good designs, miss none. Add films of the app and pictures of it. | No empty half, no box in a box, no section without real product material where one helps. Films come from the real app with sample data. |
+| Dec 25 (home) | Do not redesign the home page fully. Polish it, redesign only the empty parts and add what is missing. | The order of the blocks stays: Analytics first, then the row of four short texts. |
+| Dec 25 (films) | Real films in place of still pictures. No play and pause buttons. | Films run by themselves, off screen they stop. The device setting for less movement is respected. |
+| Dec 25 (compare) | The page with two pictures looked bad: text in the middle, a real film below it. "Next to other tools" and the closing banner were too plain. | One film, centred words. Prices stand as bars. The closing banner shows a calendar. |
+| Dec 25 (website menu) | The top menu was not good. | Each page has an icon and one short line. On a phone every page is reached from one button. |
+| Dec 25 (platform row) | No blank place at the end of the moving row. | Copies fill the row at every width. |
+| Dec 25 (search engines) | Use every fair way to be found. | Titles and descriptions are unique, page data says only what the page shows. |
+| Dec 25 (wide screens) | The app stood on the left of a wide screen. Centre it. | Pages of the app stay in the middle; nothing else moves. |
+| Dec 25 (sign in) | There was no page to sign in or create an account. | Sign in, create account and new password are pages of their own, reached from the website. |
 | Dec 25 (Analytics) | Analytics is still not good enough, a lot is missing. | The design stays; parts are added in the same style: goals, interactions, what gets results, competitors. A number no platform gives is never shown. |
 | Dec 25 (website) | The website was too poor. Look at good modern ones on Behance and Pinterest, compare, and make it right. | Every page shares one header, footer, typeface and `site.css`. Home shows the real app large, coloured panels and original logos, with no empty bands and nothing invented. |
 | Dec 25 (whole audit) | Check the whole platform, the user's way through it and the design, list every fault, then fix all of them. | A long queue stays fast. The website shows the app of today, and its prices and number of platforms are those of the app. |

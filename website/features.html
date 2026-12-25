@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Features | OmniSocial</title>
-<meta name="description" content="Plan posts, keep track of brand follow-ups and report on your accounts. See what works in your browser and what needs a connection.">
+<title>Social Media Planner Features | OmniSocial</title>
+<meta name="description" content="Queue, calendar, post preview, inbox notes, brand follow-ups and analytics in one planner. See what works in your browser today and what needs a server.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Features | OmniSocial">
-<meta property="og:description" content="Plan posts, keep track of brand follow-ups and report on your accounts. See what works in your browser and what needs a connection.">
+<meta property="og:title" content="Social Media Planner Features | OmniSocial">
+<meta property="og:description" content="Queue, calendar, post preview, inbox notes, brand follow-ups and analytics in one planner. See what works in your browser today and what needs a server.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/features.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -23,12 +23,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
-<meta name="twitter:title" content="Features | OmniSocial">
-<meta name="twitter:description" content="Plan posts, keep track of brand follow-ups and report on your accounts. See what works in your browser and what needs a connection.">
+<meta name="twitter:title" content="Social Media Planner Features | OmniSocial">
+<meta name="twitter:description" content="Queue, calendar, post preview, inbox notes, brand follow-ups and analytics in one planner. See what works in your browser today and what needs a server.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OmniSocial","item":"https://asaddev42.github.io/OmniSocial/website/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://asaddev42.github.io/OmniSocial/website/features.html"}]}]}
+</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
@@ -40,141 +43,88 @@
 <link rel="stylesheet" href="website.css">
 <link rel="stylesheet" href="../shadcn.css">
 <link rel="stylesheet" href="editorial.css">
-<link rel="stylesheet" href="features-workflows.css">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="editorial-header"><div class="wrap nav">
+<header class="sh"><div class="wrap sh-in">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-<nav aria-label="Website">
-<div class="desktop-links">
-  <a href="features.html" aria-current="page">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
-  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
-</div>
-<details class="mobile-menu">
-  <summary>Menu</summary>
-  <div class="mobile-menu-panel nav-sheet">
-    <div class="menu-group"><strong>Product</strong><a href="features.html" aria-current="page">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
-    <div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
-  </div>
-</details>
-<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
-<a class="editorial-open" href="../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+<nav class="sh-nav" aria-label="Website">
+  <details class="sh-drop has-page"><summary class="sh-link">Product<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel sh-wide"><div class="sh-list">
+    <a href="features.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a>
+    <a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a>
+    <a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a>
+    <a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a>
+  </div><a class="sh-card" href="../index.html"><img src="screens/hero.webp" alt="" loading="lazy"><b>Try it with sample posts<svg aria-hidden="true"><use href="menu-icons.svg#right"/></svg></b></a></div></details>
+  <a class="sh-link" href="pricing.html">Pricing</a>
+  <a class="sh-link" href="compare.html">Compare</a>
+  <details class="sh-drop"><summary class="sh-link">Resources<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel"><div class="sh-list">
+    <a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a>
+    <a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a>
+    <a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a>
+    <a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a>
+    <a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a>
+  </div></div></details>
 </nav>
+<div class="sh-acts">
+  <button type="button" class="sh-icon sh-theme" id="theme-toggle" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="menu-icons.svg#moon"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#sun"/></svg></button>
+  <a class="sh-link sh-in-link" href="../index.html?page=signin">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+  <details class="sh-mobile"><summary class="sh-icon" aria-label="Menu"><svg aria-hidden="true"><use href="menu-icons.svg#menu"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#close"/></svg></summary><nav class="sh-panel" aria-label="Menu">
+    <p>Product</p><div class="sh-list"><a href="features.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a><a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a><a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a><a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a></div>
+    <div class="sh-row"><a class="sh-link" href="pricing.html">Pricing</a><a class="sh-link" href="compare.html">Compare</a></div>
+    <p>Resources</p><div class="sh-list"><a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a><a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a><a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a><a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a><a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a></div>
+    <a class="sh-sign" href="../index.html?page=signin">Sign in</a>
+  </nav></details>
+</div>
 </div></header>
-<main class="wrap detail-page feature-guide workflow-guide" id="main" tabindex="-1">
-  <div class="workflow-intro">
-    <div>
-      <h1>Plan posts and follow up</h1>
-      <p>Start with a draft on this device. Live delivery and shared approvals need separate setup.</p>
-    </div>
-    <a class="btn" href="./#try-form">Try the post editor</a>
-  </div>
-  <div class="workflow-browser">
-    <nav aria-label="Feature jobs" class="workflow-nav">
-      <details open>
-        <summary>Choose a task</summary>
-        <ul>
-          <li><a href="#features"><svg class="wf-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#calendar-days"/></svg>Write a post and pick a date</a></li>
-          <li><a href="#replies"><svg class="wf-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#inbox"/></svg>Log replies and follow-ups</a></li>
-          <li><a href="#team-work"><svg class="wf-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#users-round"/></svg>Share a draft for review</a></li>
-          <li><a href="#reports-proof"><svg class="wf-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#chart-no-axes-column"/></svg>Make an account report</a></li>
-          <li><a href="#campaigns"><svg class="wf-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#globe"/></svg>Build a page or plan a campaign</a></li>
-        </ul>
-      </details>
+<main class="hm pg" id="main" tabindex="-1">
+  <div class="wrap pg-center">
+    <h1>Everything between the idea and the reply</h1>
+    <p>Write, plan, answer, follow up and measure in one place. It runs in your browser and starts free.</p>
+    <div class="row"><a class="btn big" href="../index.html">Start free</a><a class="ghost big" href="./#try-form">Try the editor</a></div>
+    <nav class="ft-nav" aria-label="Feature jobs">
+      <a href="#features"><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#square-pen"/></svg>Write</a><a href="#plan"><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#calendar-days"/></svg>Plan</a><a href="#replies"><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#inbox"/></svg>Reply</a><a href="#follow-up"><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#send"/></svg>Follow up</a><a href="#team-work"><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#users-round"/></svg>Review</a><a href="#reports-proof"><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#chart-no-axes-column"/></svg>Measure</a><a href="#campaigns"><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#megaphone"/></svg>Promote</a>
     </nav>
-    <div class="workflow-panels">
-      <section class="chapter workflow-pane" id="features" tabindex="-1">
-        <h2>Write a post and pick a date</h2>
-        <div class="chapter-content workflow-content">
-          <div class="rows workflow-actions">
-            <div class="rowitem">
-              <h3>Preview your caption</h3>
-              <p>Choose an account, attach media and check the preview before saving.</p>
-              <a class="feature-action" href="../index.html#composer">Open Compose</a>
-            </div>
-            <div class="rowitem">
-              <h3>Pick a date in Calendar</h3>
-              <p>Select a day to start a draft. Publish by hand, or <a href="publishing.html#mcp">check your provider and post type</a> for direct delivery.</p>
-              <a class="feature-action" href="../index.html#calendar">Open Calendar</a>
-            </div>
-          </div>
-          <figure class="proof-shot"><img src="screens/composer.webp" width="1280" height="900" alt="Compose showing an Instagram caption and its preview" decoding="async"><figcaption>Compose with a saved account label and a sample Instagram caption.</figcaption></figure>
-        </div>
-      </section>
-      <section class="chapter workflow-pane" id="replies" tabindex="-1">
-        <h2>Log replies and follow-ups</h2>
-        <div class="chapter-content workflow-content">
-          <div class="rows workflow-actions">
-            <div class="rowitem">
-              <h3>Keep track of messages you’ve received</h3>
-              <p>Record a message in <a href="../index.html#inbox">Inbox</a> and copy your reply into the original app. That log doesn’t fetch chats. For live WhatsApp replies, the <a href="../index.html#whatsapp">WhatsApp companion</a> needs sign-in and an authorized Meta business number.</p>
-            </div>
-            <div class="rowitem">
-              <h3>Remember which brand needs a follow-up</h3>
-              <p>In <a href="../index.html#outreach">Outreach</a>, log the account and day you contacted a brand. Check day-three and day-seven reminders, then send each message yourself. Keep lead notes and opt-outs in <a href="../index.html#contacts">Contacts</a> on this device.</p>
-            </div>
-          </div>
-          <figure class="proof-shot"><img src="screens/outreach.webp" width="1280" height="900" loading="lazy" decoding="async" alt="Brand records and follow-up dates in Outreach"><figcaption>Outreach shows when sample brands need a follow-up. These aren’t connected conversations.</figcaption></figure>
-        </div>
-      </section>
-      <section class="chapter workflow-pane" id="team-work" tabindex="-1">
-        <h2>Share a draft for review</h2>
-        <div class="chapter-content workflow-content">
-          <div class="rows workflow-actions">
-            <div class="rowitem">
-              <h3>Get feedback from a client</h3>
-              <p>Sign in to your workspace server and share a feedback link for one saved post. The client can review it without signing in or joining your workspace.</p>
-              <a class="feature-action" href="../help.html#client-review">Read the client feedback guide</a>
-            </div>
-            <div class="rowitem">
-              <h3>Track assignments on this device</h3>
-              <p>Add a local assignee in Team and choose them in Compose. This only records who’s doing the work. It doesn’t invite them or share the draft. Need to give someone a workspace role? <a href="../help.html#invite-teammate">Read the team invitation guide</a>.</p>
-              <a class="feature-action" href="../index.html#team">Open Team</a>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="chapter workflow-pane" aria-labelledby="reports-proof" tabindex="-1">
-        <h2 id="reports-proof" tabindex="-1">Make an account report</h2>
-        <div class="chapter-content workflow-content">
-          <div class="rows workflow-actions">
-            <div class="rowitem">
-              <h3>Report the figures you have</h3>
-              <p>Record results by account and date. Choose a date range and export those records as CSV, or use Preview report to print them. Live figures need a connected source.</p>
-              <a class="feature-action" href="../index.html#analytics">Open Analytics</a>
-            </div>
-            <div class="rowitem">
-              <h3>Keep a source for each competitor observation</h3>
-              <p>In <a href="../index.html#competitors">Competitors</a>, add the source link and date for figures you enter. A handle alone won’t give you another account’s private reach.</p>
-            </div>
-          </div>
-          <figure class="proof-shot"><img src="screens/reports.webp" width="1280" height="900" loading="lazy" decoding="async" alt="OmniSocial Analytics with an account, date range and sample results"><figcaption>Analytics filters a report to the selected account and dates. These figures were entered manually.</figcaption></figure>
-        </div>
-      </section>
-      <section class="chapter workflow-pane" id="campaigns" tabindex="-1">
-        <h2>Build a page or plan a campaign</h2>
-        <div class="chapter-content workflow-content">
-          <div class="rows workflow-actions">
-            <div class="rowitem">
-              <h3>Prepare a site for export</h3>
-              <p>Build a page, test it at phone width and check where its forms go. Export the site as a ZIP to host it elsewhere.</p>
-              <a class="feature-action" href="../index.html#sites">Open Sites &amp; Funnels</a>
-            </div>
-            <div class="rowitem">
-              <h3>Draft the creative and test reply rules</h3>
-              <p>Prepare an ad brief and try reply rules with sample messages. The exercise sends no DMs, publishes no ads and spends no money.</p>
-              <a class="feature-action" href="../index.html#campaigns">Open Campaigns &amp; AI</a>
-            </div>
-          </div>
-        </div>
-      </section>
+  </div>
+  <section aria-label="Features"><div class="wrap ft-list">
+    <article class="ft" id="features" tabindex="-1">
+      <div class="ft-media c-violet"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/film-write.webp" aria-label="Film without sound: a caption is typed, a photo is added and the Instagram preview fills up. Then a date is chosen."><source src="screens/film-write.mp4" type="video/mp4"></video></div>
+      <div class="ft-text"><h2>Write once, fit every platform</h2><p>One text, and a version for each account where you need it. The preview changes while you type.</p><ul class="hm-points"><li>Counts characters the way each platform does</li><li>First comment, hashtags and a photo or video</li><li>Add a whole week of posts at once</li></ul><a class="hm-link" href="../index.html#composer">Write a post</a></div>
+    </article>
+    <article class="ft ft-turn" id="plan" tabindex="-1">
+      <div class="ft-media c-sky"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/film-views.webp" aria-label="Film without sound: the calendar goes from the month to the week, then to a list and back."><source src="screens/film-views.mp4" type="video/mp4"></video></div>
+      <div class="ft-text"><h2>See the month, the week or a list</h2><p>Every post stands on its day with its platform. Drag it to another day when plans change.</p><ul class="hm-points"><li>Best times and a weekly plan</li><li>Repeat a post every 7, 14 or 30 days</li><li>Export to your own calendar (.ics)</li></ul><a class="hm-link" href="../index.html#calendar">Open the calendar</a></div>
+    </article>
+    <article class="ft" id="replies" tabindex="-1">
+      <div class="ft-media c-mint"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/film-messages.webp" aria-label="Film without sound: a message from Instagram is opened, a reply is typed, then saved and copied."><source src="screens/film-messages.mp4" type="video/mp4"></video></div>
+      <div class="ft-text"><h2>Answer messages without losing one</h2><p>Type in what came in, write the reply here and copy it into the app. Each message shows who has answered.</p><ul class="hm-points"><li>Saved replies for the usual questions</li><li>Turn a message into a contact</li><li>Live WhatsApp needs a server and a Meta business number</li></ul><a class="hm-link" href="../index.html#inbox">Open messages</a></div>
+    </article>
+    <article class="ft ft-turn" id="follow-up" tabindex="-1">
+      <div class="ft-media c-peach"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/film-followup.webp" aria-label="Film without sound: a follow-up that is due is opened. The message is ready, it is marked as sent and leaves the list."><source src="screens/film-followup.mp4" type="video/mp4"></video></div>
+      <div class="ft-text"><h2>A brand never slips through</h2><p>Log the first message once. It comes back on day 3 and day 7, with a text ready to send. You send it yourself.</p><ul class="hm-points"><li>Stages from first message to won</li><li>Deal value and share of answers</li><li>Someone says stop, and it stops</li></ul><a class="hm-link" href="../index.html#outreach">Open brand outreach</a></div>
+    </article>
+    <article class="ft" id="team-work" tabindex="-1">
+      <div class="ft-media c-sky"><img src="screens/app-team.webp" width="1280" height="800" loading="lazy" decoding="async" alt="My team: four people with their posts, reviews and follow-ups"></div>
+      <div class="ft-text"><h2>Let a client say yes</h2><p>Share one post by link. Your client reads it and approves it, with no account to create.</p><ul class="hm-points"><li>Give a post to someone on your team</li><li>Reviews that wait stand in one list</li><li>Client links and team logins need a server</li></ul><a class="hm-link" href="../help.html#client-review">How client review works</a> <a class="hm-link" href="../help.html#invite-teammate">Invite a teammate</a></div>
+    </article>
+    <article class="ft ft-turn" id="reports-proof" tabindex="-1">
+      <div class="ft-media c-violet"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/analytics.webp" aria-label="Film without sound: the analytics page goes from 30 to 90 days, then shows followers, reach and engagement."><source src="screens/analytics.mp4" type="video/mp4"></video></div>
+      <div class="ft-text"><h2>Know what worked</h2><p>Followers, reach and engagement for each account, with goals and the formats that did best.</p><ul class="hm-points"><li>Set the days and the account, then print a client report</li><li>Watch your competitors next to your own growth</li><li>You type numbers in, or connect a source with a server</li></ul><a class="hm-link" href="../index.html#analytics">Open analytics</a></div>
+    </article>
+  </div></section>
+  <section id="campaigns" class="hm-band" tabindex="-1"><div class="wrap">
+    <h2>Promote it too</h2>
+    <div class="trio">
+      <article><div class="trio-pic c-peach"><img src="screens/app-campaigns.webp" width="1280" height="800" loading="lazy" decoding="async" alt="Ads and Campaigns: three campaigns with money spent, results and the next step"></div><h3>Plan an ad</h3><p>Brief, budget and results in one list. You launch it and pay in the ad platform.</p><a class="hm-link" href="../index.html#campaigns">Open Ads &amp; Campaigns</a></article>
+      <article><div class="trio-pic c-mint"><img src="screens/app-sites.webp" width="1280" height="800" loading="lazy" decoding="async" alt="Sites and Funnels: a lead funnel, a studio website and a link in bio page"></div><h3>Build a page</h3><p>A site, a funnel or a link in bio. Download it as a ZIP and host it where you like.</p><a class="hm-link" href="../index.html#sites">Open Sites &amp; Funnels</a></article>
+      <article><div class="trio-pic c-sky"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/film-competitors.webp" aria-label="Film without sound: a competitor is opened with its growth, then the posts that worked best are shown."><source src="screens/film-competitors.mp4" type="video/mp4"></video></div><h3>Watch the others</h3><p>Note their numbers and best posts, and make your own version.</p><a class="hm-link" href="../index.html#competitors">Open Competitors</a></article>
     </div>
-  </div>
-  <div class="next-step">
-    <a href="platforms.html"><span>Planning a post?</span><b>Check your platforms</b></a>
-  </div>
+  </div></section>
+
+  <div class="wrap"><div class="pg-next">
+    <h2>Your first post takes a minute</h2>
+    <div class="row"><a class="btn big" href="../index.html">Start free</a><a class="btn big end-alt" href="platforms.html">Check your platforms</a></div>
+  </div></div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
@@ -183,7 +133,6 @@
 <div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
 </div></footer>
-<script src="website.js" defer></script>
-<script src="features-workflows.js" defer></script>
+<script src="website.js" defer></script><script src="film.js" defer></script><script src="menu.js" defer></script>
 </body>
 </html>

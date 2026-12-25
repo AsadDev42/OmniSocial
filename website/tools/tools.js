@@ -109,7 +109,6 @@
     function paintTheme() {
       const light = document.documentElement.dataset.theme === "light";
       if (themeBtn) {
-        themeBtn.textContent = light ? "Dark theme" : "Light theme";
         themeBtn.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
       }
       const meta = document.querySelector('meta[name="theme-color"]');
@@ -562,10 +561,10 @@
   const CC_PLATFORMS = Object.freeze([
     { id: "snapchat", name: "Snapchat", icon: "snapchat", limit: 250, category: "short", note: "Public story caption estimate." },
     { id: "x", name: "X (Twitter)", icon: "x", limit: 280, premiumLimit: 25000, weighted: true, category: "short", note: "Weighted: URLs count as 23, emojis/CJK weight 2." },
-    { id: "bluesky", name: "Bluesky", icon: "bluesky", limit: 300, category: "short", note: "300 graphemes per ATProto post ($0 direct)." },
+    { id: "bluesky", name: "Bluesky", icon: "bluesky", limit: 300, category: "short", note: "300 characters per post." },
     { id: "moltbook", name: "Moltbook", mono: "MB", limit: 300, category: "short", note: "300 characters per submolt post." },
     { id: "threads", name: "Threads", icon: "threads", limit: 500, category: "short", note: "500 characters per post or reply." },
-    { id: "mastodon", name: "Mastodon", icon: "mastodon", limit: 500, category: "short", note: "Default instance cap is 500 ($0 direct)." },
+    { id: "mastodon", name: "Mastodon", icon: "mastodon", limit: 500, category: "short", note: "Default instance cap is 500." },
     { id: "pinterest", name: "Pinterest", icon: "pinterest", limit: 500, titleLimit: 100, category: "short", note: "500 description · 100 Pin title." },
     { id: "twitch", name: "Twitch", mono: "TW", limit: 500, category: "community", note: "500 characters for chat & announcements." },
     { id: "kick", name: "Kick", mono: "KK", limit: 500, category: "community", note: "500 characters for live stream chat." },
@@ -579,24 +578,24 @@
     { id: "tiktok_business", name: "TikTok Business", icon: "tiktok", limit: 2200, category: "feeds", note: "2,200 video caption (4,000 photo carousel)." },
     { id: "linkedin_profile", name: "LinkedIn Profile", icon: "linkedin", limit: 3000, fold: 210, category: "feeds", note: "3,000 cap · ~210 before 'see more' fold." },
     { id: "linkedin_page", name: "LinkedIn Page", icon: "linkedin", limit: 3000, fold: 210, category: "feeds", note: "3,000 cap · company Page updates." },
-    { id: "telegram", name: "Telegram Channel", icon: "telegram", limit: 4096, category: "community", note: "4,096 text message · 1,024 with photo/video ($0 direct)." },
+    { id: "telegram", name: "Telegram Channel", icon: "telegram", limit: 4096, category: "community", note: "4,096 text message · 1,024 with photo/video." },
     { id: "whatsapp", name: "WhatsApp Business", icon: "whatsapp", limit: 4096, category: "community", note: "4,096 text message preview (1,024 template body)." },
     { id: "tumblr", name: "Tumblr", icon: "tumblr", limit: 4096, category: "feeds", note: "4,096 caption preview (32,768 full NPF post)." },
     { id: "youtube", name: "YouTube", icon: "youtube", limit: 5000, titleLimit: 100, category: "feeds", note: "5,000 description · 100 video title." },
     { id: "reddit", name: "Reddit", icon: "reddit", limit: 40000, titleLimit: 300, category: "community", note: "40,000 Markdown self-post · 300 title." },
     { id: "dribbble", name: "Dribbble", mono: "DR", limit: 40000, titleLimit: 100, category: "feeds", note: "Shot description + required title (400×300 / 800×600)." },
-    { id: "slack", name: "Slack", mono: "SL", limit: 40000, category: "community", note: "40,000 characters via Incoming Webhook ($0 direct)." },
-    { id: "lemmy", name: "Lemmy", mono: "LM", limit: 50000, category: "community", note: "50,000 Markdown body ($0 direct)." },
+    { id: "slack", name: "Slack", mono: "SL", limit: 40000, category: "community", note: "40,000 characters via Incoming Webhook." },
+    { id: "lemmy", name: "Lemmy", mono: "LM", limit: 50000, category: "community", note: "50,000 Markdown body." },
     { id: "whop", name: "Whop", mono: "WH", limit: 50000, category: "community", note: "50,000 Markdown forum experience post." },
     { id: "facebook_page", name: "Facebook Page", icon: "facebook", limit: 63206, fold: 477, category: "feeds", note: "63,206 cap · ~477 before 'See more'." },
     { id: "facebook_group", name: "Facebook Group", icon: "facebook", limit: 63206, category: "community", note: "63,206 cap · manual handoff recommended." },
     { id: "mewe", name: "MeWe", mono: "MW", limit: 63206, category: "community", note: "63,206 characters for timeline or group posts." },
-    { id: "wordpress", name: "WordPress", mono: "WP", limit: 70000, category: "longform", note: "70,000 HTML body via REST API v2 ($0 direct)." },
-    { id: "devto", name: "Dev.to", mono: "DV", limit: 70000, category: "longform", note: "70,000 Markdown article · up to 4 tags ($0 direct)." },
+    { id: "wordpress", name: "WordPress", mono: "WP", limit: 70000, category: "longform", note: "70,000 HTML body via REST API v2." },
+    { id: "devto", name: "Dev.to", mono: "DV", limit: 70000, category: "longform", note: "70,000 Markdown article · up to 4 tags." },
     { id: "hashnode", name: "Hashnode", mono: "HN", limit: 70000, category: "longform", note: "70,000 characters for a Markdown article in the counter. Hashnode Pro is required for API publishing; manual posting is separate." },
-    { id: "listmonk", name: "Listmonk", mono: "LN", limit: 70000, category: "longform", note: "70,000 HTML newsletter draft ($0 direct)." },
+    { id: "listmonk", name: "Listmonk", mono: "LN", limit: 70000, category: "longform", note: "70,000 HTML newsletter draft." },
     { id: "medium", name: "Medium", mono: "MD", limit: 70000, category: "longform", note: "70,000 Markdown story · manual / RSS handoff." },
-    { id: "nostr", name: "Nostr", mono: "NO", limit: 100000, category: "longform", note: "100,000 chars NIP-01 relay note ($0 direct)." },
+    { id: "nostr", name: "Nostr", mono: "NO", limit: 100000, category: "longform", note: "100,000 chars NIP-01 relay note." },
   ]);
 
   const CC_SAMPLES = Object.freeze({
@@ -635,7 +634,7 @@
         validRangeEnd: parsed.validRangeEnd,
       };
     }
-    return { used: graphemes, max, unit: "graphemes", validRangeEnd: -1 };
+    return { used: graphemes, max, unit: "characters", validRangeEnd: -1 };
   }
 
   function splitIntoThread(text, maxChars) {
@@ -731,7 +730,7 @@
           const flags = [];
           if (titleCount > 100) flags.push("Over YouTube/Pinterest/Dribbble 100-char cap");
           if (titleCount > 300) flags.push("Over Reddit 300-char cap");
-          titleHint.textContent = `${titleCount} graphemes` + (flags.length ? " — " + flags.join("; ") : " — fits all title caps.");
+          titleHint.textContent = `${titleCount} characters` + (flags.length ? " — " + flags.join("; ") : " — fits all title caps.");
         }
       }
 
@@ -830,7 +829,7 @@
               return;
             }
             const toCopy = over ? sliceGraphemes(text, res.max) : text;
-            copyText(toCopy, copyBtn, over ? `Trimmed to ${res.max} graphemes for ${p.name}.` : `Copied for ${p.name}.`);
+            copyText(toCopy, copyBtn, over ? `Trimmed to ${res.max} characters for ${p.name}.` : `Copied for ${p.name}.`);
           });
           foot.append(pctLabel, copyBtn);
 

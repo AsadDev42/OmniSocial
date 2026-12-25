@@ -1384,7 +1384,7 @@ nav button.active .navicon{color:var(--color-accent)}
    Gradient/badge/box slop nahi. Animations rakhi, transform/opacity par.
    ============================================================ */
 body{background:var(--color-bg)}
-main{max-width:1280px;padding:28px 36px 64px}
+main{width:100%;max-width:1280px;margin-inline:auto;padding:28px 36px 64px}
 h1,.pagetitle{font-size:28px;font-weight:650;letter-spacing:-.02em;line-height:1.15;color:var(--color-text)}
 .sub{font-size:14px;margin:6px 0 22px;max-width:56ch;color:var(--color-text-secondary)}
 .sectitle{font-size:16px;font-weight:650;margin:28px 0 12px}

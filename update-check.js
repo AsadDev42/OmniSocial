@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "118";
+  var APP_VERSION = "119";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -150,7 +150,7 @@
           bust("brand.js" + q),
           bust("reviews.js" + q),
           bust("brand.css" + q),
-          bust("client-approval.js" + q), bust("client-approval.css" + q), bust("topics.js" + q), bust("topics.css" + q),
+          bust("client-approval.js" + q), bust("client-approval.css" + q), bust("topics.js" + q), bust("topics.css" + q), bust("auth.js" + q), bust("auth.css" + q),
           bust("meta-inbox.js" + q),
           bust("yt-comments.js" + q),
           bust("listening.js" + q)
