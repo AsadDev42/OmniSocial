@@ -683,6 +683,21 @@ function upsertChannelSnapshots(db, workspaceId, snapshots, { now = new Date() }
   return saved;
 }
 
+/* A connection is one account. After its user name changed, a day can have a row under the old and one under the new name:
+   the newest one counts, and all days belong to the name of today. */
+function oneRowPerAccount(db, workspaceId, rows) {
+  const names = new Map(db.prepare('SELECT id, handle FROM social_connections WHERE workspace_id = ?').all(workspaceId).map((c) => [c.id, String(c.handle || '').trim()]));
+  const best = new Map();
+  for (const row of rows) {
+    if (row.connection_id === null || !names.get(row.connection_id)) continue;
+    const key = `${row.connection_id}\n${row.platform}\n${row.snapshot_date}`, had = best.get(key);
+    if (!had || String(row.synced_at || '') >= String(had.synced_at || '')) best.set(key, row);
+  }
+  const kept = new Set(best.values());
+  return rows.filter((row) => row.connection_id === null || !names.get(row.connection_id) || kept.has(row))
+    .map((row) => (kept.has(row) ? { ...row, account_handle: names.get(row.connection_id) } : row));
+}
+
 function aggregateWindowMetrics(rows) {
   // Followers is a stock metric: take the latest non-null value per (platform, account_handle) and sum across channels.
   const latestFollowersByChannel = new Map();
@@ -890,11 +905,11 @@ function getChannelAnalyticsSummary(db, workspaceId, {
     params.push(cleanConnId);
   }
 
-  const allRows = db.prepare(
+  const allRows = oneRowPerAccount(db, workspaceId, db.prepare(
     `SELECT * FROM analytics_channel_snapshots
      WHERE ${where.join(' AND ')}
      ORDER BY snapshot_date ASC, id ASC`
-  ).all(...params);
+  ).all(...params));
 
   const currentRows = allRows.filter((r) => r.snapshot_date >= range.currentStart && r.snapshot_date <= range.currentEnd);
   const previousRows = allRows.filter((r) => r.snapshot_date >= range.previousStart && r.snapshot_date <= range.previousEnd);

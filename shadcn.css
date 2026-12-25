@@ -199,7 +199,7 @@ body:has(#s-entry.active) aside.app-sidebar:is(:hover,:focus-within){opacity:1}
 /* Crisp Sonner-grade toast contrast & zero dock collision */
 body #toast{background:var(--color-text);color:var(--color-bg);border-color:transparent;font-weight:500;box-shadow:var(--ui-elevated)}
 body #toast button{color:var(--color-accent-hover)}
-:root[data-theme=light] body #toast button{color:#c4b5fd}
+:root[data-theme=light] body #toast button{color:var(--ac-300,#c4b5fd)}
 @media(min-width:761px){
   body #toast{left:auto;right:24px;bottom:24px;transform:translateY(8px)}
   body #toast.show{transform:translateY(0)}

@@ -288,7 +288,7 @@
     <div class="bd-row"><div class="bd-what"><label class="flabel" for="bd-name">Business name</label><p class="hintline">Shown on reports and review links.</p></div><div class="bd-ctl"><input id="bd-name" type="text" maxlength="80" dir="auto" autocomplete="organization" placeholder="Your business"></div></div>
     <div class="bd-row"><div class="bd-what"><span class="flabel">Logo</span><p class="hintline">PNG or SVG without a background works best. The empty edge is cut off.</p></div><div class="bd-ctl bd-logos">${["light", "dark"].map(s => `<div class="bd-logo" data-side="${s}"><div class="bd-logo-pic"></div><div class="bd-logo-acts"><label class="ghost small bd-file"><input type="file" id="bd-logo-${s}" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="Logo for ${s} backgrounds"><span></span></label><button type="button" class="ghost small" data-bd-act="unlogo" data-side="${s}" aria-label="Remove the logo for ${s} backgrounds" hidden>Remove</button></div></div>`).join("")}<p class="bd-notes" id="bd-logo-note" role="status"></p></div></div>
     <div class="bd-row"><div class="bd-what"><span class="flabel">Colours</span><p class="hintline">Up to 6. The first is for buttons and links, the second goes beside it.</p></div><div class="bd-ctl"><div class="bd-colors" id="bd-colors" role="group" aria-label="Your colours"></div><div class="bd-edit" id="bd-edit" hidden><input type="color" id="bd-pick" aria-label="Choose the colour"><input type="text" id="bd-hex" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="Colour code"><button type="button" class="ghost small" data-bd-act="first">Make it the main one</button><button type="button" class="ghost small" data-bd-act="uncolor">Remove</button></div>
-      <div class="bd-more"><button type="button" class="ghost small" data-bd-act="from-logo">Take colours from the logo</button><label class="ghost small bd-file"><input type="file" id="bd-from-pic" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="Take colours from a picture"><span>Take colours from a picture</span></label></div><p class="bd-notes" id="bd-color-note" role="status"></p></div></div>
+      <div class="bd-more"><button type="button" class="ghost small" data-bd-act="from-logo">Take colours from the logo</button><label class="ghost small bd-file"><input type="file" id="bd-from-pic" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="Take colours from a picture"><span>Take colours from a picture</span></label></div><label class="bd-check"><input type="checkbox" id="bd-app"> <span>Use the main colour in the app too</span></label><p class="bd-notes" id="bd-color-note" role="status"></p></div></div>
     <div class="bd-row"><div class="bd-what"><span class="flabel">Fonts</span><p class="hintline">The same six as in Sites. They are on every computer, so pages open fast.</p></div><div class="bd-ctl bd-two"><label><span>Headings</span><select id="bd-head"></select></label><label><span>Text</span><select id="bd-text"></select></label></div></div>
     <div class="bd-row"><div class="bd-what"><label class="flabel" for="bd-use">Words to use</label><p class="hintline">Put a comma between them. AI texts use them where they fit.</p></div><div class="bd-ctl"><textarea id="bd-use" rows="2" maxlength="400" dir="auto" placeholder="handmade, same day, Lahore"></textarea></div></div>
     <div class="bd-row"><div class="bd-what"><label class="flabel" for="bd-avoid">Words to avoid</label><p class="hintline">AI texts are told to leave these out. Check the text before you post it.</p></div><div class="bd-ctl"><textarea id="bd-avoid" rows="2" maxlength="400" dir="auto" placeholder="cheap, best ever"></textarea></div></div>
@@ -314,6 +314,7 @@
     list.querySelectorAll("[data-bd-color] i").forEach((el, i) => el.style.setProperty("--c", colors[i]));
     root.querySelector("#bd-edit").hidden = !colors.length;
     if (colors.length) { root.querySelector("#bd-pick").value = colors[picked]; const hex = root.querySelector("#bd-hex"); if (document.activeElement !== hex) hex.value = colors[picked]; root.querySelector('[data-bd-act="first"]').hidden = picked === 0; }
+    root.querySelector("#bd-app").checked = prefs().accent === "brand"; root.querySelector("#bd-app").closest("label").hidden = !colors.length || !window.OmniWorkspaces?.paintColor;
     root.querySelector("#bd-color-note").textContent = notes(colors).join(" ");
   }
   function paintLogos(root) {
@@ -336,12 +337,17 @@
     root.querySelector("#bd-head").innerHTML = options("Same as the text"); root.querySelector("#bd-text").innerHTML = options("As the page has it"); root.querySelector("#bd-head").value = v.fonts.head; root.querySelector("#bd-text").value = v.fonts.text;
     paintLogos(root); paintColors(root); paintSample(root);
   }
+  /* A new main colour colours the app too, unless that was switched off here. */
   function setColors(root, next, words) {
-    const before = read().colors;
+    const before = read().colors, accent = prefs().accent;
     if (!save(b => { b.colors = next; })) return;
+    const mine = accent !== "brand" && (window.OmniWorkspaces?.current()?.color || "violet") !== "violet"; // a colour chosen by hand stays
+    if (next[0] && next[0] !== before[0] && accent !== "off" && !mine) inApp("brand");
     paintColors(root); paintSample(root); sayIt(root);
-    if (words) toast(words, () => { if (save(b => { b.colors = before; })) repaint(); });
+    if (words) toast(words, () => { if (save(b => { b.colors = before; })) { inApp(accent); repaint(); } });
   }
+  /* "brand" = the app has the main colour, "off" = never, nothing = the colour of the workspace */
+  function inApp(v) { const ok = prefs().accent === v || write("sm-prefs", { ...prefs(), accent: v }); window.OmniWorkspaces?.paintColor?.(); return ok; }
   const setPrefs = (root, patch) => { if (write("sm-prefs", { ...prefs(), ...patch })) { paintSample(root); sayIt(root); } };
   const setWords = (root, patch) => setPrefs(root, { brand: { ...(isObj(prefs().brand) ? prefs().brand : {}), ...patch } });
   function setTone(root, tone) {
@@ -367,6 +373,7 @@
     });
     root.addEventListener("change", async e => {
       const el = e.target, id = el.id;
+      if (id === "bd-app") { if (inApp(el.checked ? "brand" : "off")) sayIt(root); return paintColors(root); }
       if (id === "bd-logo-light" || id === "bd-logo-dark") {
         const file = el.files[0], side = id.slice(8); el.value = ""; if (!file) return;
         try { const logo = await makeLogo(file), before = read(); if (!save(x => { x.logo[side] = logo; })) return; paintLogos(root); paintSample(root); sayIt(root);

@@ -10,12 +10,12 @@
   const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
   const TABS = [
-    { id: "profile", group: "You", label: "Profile", desc: "Your name, role and photo", icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' },
+    { id: "profile", group: "You", label: "Profile", desc: "Name, role, photo, time zone, email, password", icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' },
     { id: "appearance", label: "Appearance", desc: "Theme, text size, density, animations, first page", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>' },
     { id: "time", label: "Time and formats", desc: "Time zone, clock, first weekday, dates, numbers", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
     { id: "notifications", label: "Notifications", desc: "The bell, alerts, sounds, quiet hours", icon: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/>' },
     { id: "shortcuts", label: "Shortcuts", desc: "Keys that open pages", icon: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>' },
-    { id: "workspace", group: "workspace", label: "Workspace", desc: "Name, colour, business details, currency", icon: '<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>' },
+    { id: "workspace", group: "workspace", label: "Workspace", desc: "Name, handle, colour, currency", icon: '<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>' },
     { id: "brand", label: "Brand", desc: "Business name, logo, colours, fonts, words, tone", icon: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.3-1.5-1.3-2.7 0-1 .8-1.6 1.9-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.500" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>' },
     { id: "posts", label: "Posting", desc: "What a new post starts with, endings, links", icon: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18 3l3 3-8 8H10v-3z"/>' },
     { id: "queue", label: "Queue times", desc: "When posts go out each day", icon: '<path d="M4 6h10M4 12h7M4 18h6"/><circle cx="17" cy="15" r="4.5"/><path d="M17 13v2l1.2 1"/>' },
@@ -63,6 +63,8 @@
   const seg = (label, pref, options, def = "", extra = "") => `<div class="seg" role="group" aria-label="${esc(label)}" data-seg="${pref}" data-def="${esc(def)}"${extra}>${options.map(([v, t]) => `<button type="button" class="chipbtn" data-v="${esc(v)}" aria-pressed="false">${esc(t)}</button>`).join("")}</div>`;
   const choose = (id, pref, options, def = "", extra = "") => `<select id="${id}" data-pref="${pref}" data-def="${esc(def)}"${extra}>${options.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>`;
   const row = (label, control, hint = "", forId = "", words = "") => `<div class="st-row"${words ? ` data-words="${esc(words)}"` : ""}><div class="st-what">${forId ? `<label class="flabel" for="${forId}">${label}</label>` : `<span class="flabel">${label}</span>`}${hint ? `<p class="hintline">${hint}</p>` : ""}</div><div class="st-ctl">${control}</div></div>`;
+  /* A row that leads to the page where something is set, so nothing is asked in two places */
+  const linkRow = (title, text, attrs, words = "") => `<button type="button" class="st-row st-link" ${attrs}${words ? ` data-words="${esc(words)}"` : ""}><span class="st-what"><span class="flabel">${title}</span><span class="hintline">${text}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`;
   /* A switch. pref = where it is saved, on = it is on until someone turns it off. */
   const toggle = (id, title, text, pref = "", on = false, words = "") => `<label class="wt-toggle st-toggle" for="${id}"${words ? ` data-words="${esc(words)}"` : ""}><span><b>${title}</b>${text ? `<span class="hintline">${text}</span>` : ""}</span><input type="checkbox" role="switch" id="${id}"${pref ? ` data-pref="${pref}"` : ""}${on ? " data-on" : ""}></label>`;
   const go = (tab, words, cls = "ghost") => `<button type="button" class="${cls}" data-go="${tab}">${words}</button>`;
@@ -190,7 +192,20 @@
     <div class="st-me"><div class="st-photo" id="st-photo" aria-hidden="true"></div><div class="st-ctl"><label class="ghost filelabel2">Choose photo<input type="file" id="st-photo-file" class="sr-file0" accept="image/png,image/jpeg,image/webp" aria-label="Choose a profile photo"></label><button type="button" class="ghost" id="st-photo-del">Remove photo</button></div></div>
     ${row("Name", '<input id="wt-set-name" maxlength="60" autocomplete="name" placeholder="Your name">', "", "wt-set-name")}
     ${row("Role", '<input id="wt-set-role" maxlength="80" autocomplete="organization-title" placeholder="What you do">', "", "wt-set-role")}
-    <div class="team-on">${row("Email", '<span id="st-mail"></span>', "The address of your server login")}</div>`);
+    ${linkRow("Time zone", '<span id="st-my-tz"></span>', 'data-go="time"', "clock city region")}
+    <div class="team-on">${row("Email", '<span id="st-mail"></span><button type="button" class="ghost small" id="st-mail-check" data-act="verifyEmailFlow" data-ev="click" data-args=\'["$this"]\' hidden>Verify</button>', '<span id="st-mail-state">The address of your server login</span>')}
+      ${row("Password", '<button type="button" class="ghost small" data-act="changePassword" data-ev="click" data-args=\'["$this"]\'>Change password</button>', "Logs out your other devices")}</div>
+    <div class="team-off">${linkRow("Email and password", "They come with a server login", 'data-go="login"', "account sign in")}</div>`);
+  /* Is the email of the server login checked? Asked once for each login. */
+  let mailOf = "";
+  async function paintMail() {
+    if (!backend.token || mailOf === backend.token) return;
+    const mine = mailOf = backend.token;
+    try {
+      const d = await beFetch("/api/auth/me"), u = d.user || d; if (mine !== backend.token) return;
+      $("#st-mail-state").textContent = u.email_verified ? "Verified" : "Not verified yet"; $("#st-mail-check").hidden = !!u.email_verified;
+    } catch { if (mailOf === mine) mailOf = ""; }
+  }
   const photo = () => { const s = appPrefs().photo?.src; return typeof s === "string" && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : ""; };
   function paintPhoto() {
     const src = photo(), root = document.documentElement, name = store.get("sm-profile-name", "") || "";
@@ -199,7 +214,7 @@
     $("#st-photo").textContent = name ? initials(name) : "Me";
     $("#st-photo-del").hidden = !src;
   }
-  PAINT.profile = () => { $("#wt-set-name").value = store.get("sm-profile-name", "") || ""; $("#wt-set-role").value = appPrefs().role || ""; $("#st-mail").textContent = backend.email || ""; paintPhoto(); };
+  PAINT.profile = () => { $("#wt-set-name").value = store.get("sm-profile-name", "") || ""; $("#wt-set-role").value = appPrefs().role || ""; $("#st-mail").textContent = backend.email || ""; $("#st-my-tz").textContent = (tzOf(at("time.zone")) || homeTz()).replaceAll("_", " "); paintPhoto(); paintMail(); };
   autosave($("#wt-set-name"), v => { const ok = store.set("sm-profile-name", v.trim().slice(0, 60)); document.dispatchEvent(new Event("sm-profile-change")); return ok; });
   autosave($("#wt-set-role"), v => setPrefs({ role: v.trim().slice(0, 80) }));
   document.addEventListener("sm-profile-change", paintPhoto);
@@ -259,10 +274,10 @@
   };
 
   /* ---------- time and formats ---------- */
-  const zones = $$("#p-tz option").map(o => [o.value, o.textContent.replace(/ \(.*\)$/, "")]);
+  const zones = $$("#p-tz option").map(o => [o.value, o.textContent]);
   const zoneRow = $("#set-tz").closest(".st-row"); // the zone of a new post belongs to Posting, see below
   panels.time.insertAdjacentHTML("beforeend",
-    row("Your time zone", choose("st-zone", "time.zone", zones, "Asia/Karachi"), "Decides when a new day starts for follow-ups, late posts and reports", "st-zone", "timezone country city")
+    row("Your time zone", choose("st-zone", "time.zone", zones, homeTz()), "Decides when a new day starts for follow-ups, late posts and reports", "st-zone", "timezone country city")
     + row("Clock", seg("Clock", "time.clock", [["24", "24-hour"], ["12", "12-hour"]], "24"), '<span id="st-clock-eg"></span>', "", "am pm hours")
     + row("Week starts on", seg("Week starts on", "time.week", [["1", "Monday"], ["0", "Sunday"], ["6", "Saturday"]], "1", " data-num"), "", "", "first day calendar")
     + row("Dates", seg("Dates", "time.order", [["", "23 Dec 2026"], ["mdy", "Dec 23, 2026"]]), "", "", "format order month day")
@@ -366,7 +381,7 @@
   const signs = () => { const v = store.get("sm-signatures", []); return Array.isArray(v) ? v.filter(x => x && typeof x === "object" && x.body) : []; };
   const postPrefs = () => { const v = appPrefs().post; return v && typeof v === "object" ? v : {}; };
   const blankPost = () => !editId && !draftHasContent(collectComposerDraft());
-  const startPost = () => { $("#p-type").value = "post"; $("#p-comment").value = ""; $("#p-status").value = "draft"; if ($("#p-assignee")) $("#p-assignee").value = ""; renderAccountSelect(); fillNewPost(); };
+  const startPost = () => { $("#p-type").value = "post"; $("#p-comment").value = ""; $("#p-status").value = "draft"; if ($("#p-assignee")) $("#p-assignee").value = ""; delete $("#p-account").dataset.platform; renderAccountSelect(); renderPlatformChips(); fillNewPost(); };
   /* "" for an empty box, null for something that is not a web address */
   const webAddress = v => { const raw = v.trim(), url = raw && safeUrl(/^https?:/i.test(raw) ? raw : "https://" + raw); return !raw ? "" : url && /\.[a-z]{2,}/i.test(url) ? url : null; };
   const setPost = patch => {
@@ -378,6 +393,7 @@
   function fillNewPost() {
     const d = postPrefs(), plat = $("#p-platform"), type = $("#p-type"), offers = (s, v) => v && [...s.options].some(o => o.value === v);
     if (offers(plat, d.platform) && plat.value !== d.platform) { plat.value = d.platform; previewPlatform = null; renderAccountSelect(); renderPlatformChips(); window.__renderCross?.(); }
+    if (!$("#p-account").value) { renderAccountSelect(); renderPlatformChips(); } // drawn before the accounts were there
     if (offers(type, d.type)) type.value = d.type;
     if (d.comment) $("#p-comment").value = d.comment;
     if (offers($("#p-status"), d.status)) $("#p-status").value = d.status;
@@ -569,10 +585,10 @@
       ${row("Address", `<input id="st-llm-url" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="${AI_URL}"><p class="field-error" id="st-llm-err" role="alert"></p>`, "Leave this as it is unless you changed it in Ollama.", "st-llm-url")}
       ${row("Model", '<input id="st-llm-model" list="st-llm-models" autocapitalize="off" spellcheck="false"><datalist id="st-llm-models"></datalist>', "", "st-llm-model")}
       <div class="row"><button type="button" class="btn" id="st-llm-test">Test connection</button></div><div class="st-result" id="st-llm-out" role="status"></div></div>
-    <h3>How the AI model writes</h3><p class="hintline">Built-in rules do not use these three.</p>
+    <h3>How the AI model writes</h3><p class="hintline">Built-in rules do not use these three. Your business details are in <button type="button" class="plain st-inline" data-go="brand">Brand</button>.</p>
     ${row("Tone", '<input id="st-tone" maxlength="200" placeholder="Helpful, direct, plain English">', "", "st-tone", "voice style")}
     ${row("Language", choose("st-ai-lang", "ai.lang", [["", "Same as the customer"], ...["English", "Urdu", "Roman Urdu", "Arabic", "Hindi", "Spanish", "French", "German", "Turkish"].map(x => [x, x])]), "", "st-ai-lang")}
-    ${toggle("st-ai-brand", "Business details", 'What you wrote in <button type="button" class="plain st-inline" data-go="workspace">Workspace</button> about your business and the words to avoid', "ai.brand", true, "brand voice")}
+    ${toggle("st-ai-brand", "Business details", 'What you wrote in Brand about your business and the words to avoid', "ai.brand", true, "brand voice")}
     <h3>What a reply may use</h3>
     ${toggle("st-ai-names", "The customer’s first name", "", "ai.names", true, "greeting hi")}
     ${toggle("st-ai-saved", "Your saved replies", "", "ai.saved", true)}
@@ -683,12 +699,10 @@
   const WS = window.OmniWorkspaces;
   const textRow = (label, id, pref, hint, { area = false, max = 200, hold = "", words = "" } = {}) => row(label, area
     ? `<textarea id="${id}" data-pref="${pref}" rows="3" maxlength="${max}" placeholder="${esc(hold)}"></textarea>` : `<input id="${id}" data-pref="${pref}" maxlength="${max}" autocomplete="off" placeholder="${esc(hold)}">`, hint, id, words);
-  /* A row that leads to the page where something is set, so nothing is asked in two places */
-  const linkRow = (title, text, attrs, words = "") => `<button type="button" class="st-row st-link" ${attrs}${words ? ` data-words="${esc(words)}"` : ""}><span class="st-what"><span class="flabel">${title}</span><span class="hintline">${text}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`;
   panels.workspace.insertAdjacentHTML("beforeend", `<p class="sub">Each workspace has its own, one for every brand or client.</p>
     ${WS ? row("Name", '<input id="st-ws-name" maxlength="60" autocomplete="off"><p class="field-error" id="st-ws-err" role="alert"></p>', "", "st-ws-name", "rename client brand")
       + row("Handle", '<input id="st-ws-handle" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@brand">', "", "st-ws-handle", "username")
-      + row("Colour", '<div id="st-ws-colors"></div>', "", "", "color logo") : ""}
+      + row("Colour", '<div id="st-ws-colors"></div><button type="button" class="ghost small" id="st-ws-color-back" aria-label="Reset the colour to violet">Reset</button>', "Buttons, links and the side bar take it", "", "color theme accent brand default") : ""}
     ${row("Currency", choose("st-money", "money", CURRENCIES.map(c => [c, c + ", " + new Intl.DisplayNames("en", { type: "currency" }).of(c)]), "USD"), "Changes the sign on deals and new campaigns. Amounts are not converted.", "st-money", "money dollar rupee pound euro dirham")}
     <h3>People and workspaces</h3>
     ${linkRow("My team", '<span id="st-team-n"></span>', 'data-go="team"', "roles members employees permission invite")}
@@ -703,13 +717,27 @@
     if (!WS) return;
     const w = WS.current(), here = document.activeElement;
     for (const [id, v] of [["st-ws-name", w.name], ["st-ws-handle", w.handle]]) if (here?.id !== id) $("#" + id).value = v || "";
-    if (!$("#st-ws-colors").contains(here)) $("#st-ws-colors").innerHTML = WS.colorField("st-ws-color", w.color);
+    if (!$("#st-ws-colors").contains(here)) paintColors(w);
+    $("#st-ws-color-back").hidden = w.color === "violet" && !WS.usesBrand();
   };
+  /* The colours to choose from, and the main colour of the brand as one more when there is one */
+  function paintColors(w) {
+    const own = WS.brandColor(), box = $("#st-ws-colors");
+    box.innerHTML = WS.colorField("st-ws-color", WS.usesBrand() ? "" : w.color);
+    if (!own) return;
+    $("fieldset", box).insertAdjacentHTML("beforeend", `<label title="Brand colour"><input type="radio" name="st-ws-color" value="brand"${WS.usesBrand() ? " checked" : ""}><span class="ws-tile"></span><span class="sr-only">brand colour</span></label>`);
+    $("label:last-child .ws-tile", box).style.setProperty("--ws-c", own);
+  }
   if (WS) {
+    const pickColor = v => {
+      if (v !== "brand" && !edit({ color: v })) return;
+      if (at("accent") === (v === "brand" ? v : undefined) || setPrefs({ accent: v === "brand" ? v : undefined })) { saved(); WS.paintColor(); PAINT.workspace(); }
+    };
     const edit = patch => { const err = WS.edit(patch); $("#st-ws-err").textContent = err ? err + " It was not saved." : ""; return !err; };
     autosave($("#st-ws-name"), v => edit({ name: v }));
     autosave($("#st-ws-handle"), v => edit({ handle: v }));
-    $("#st-ws-colors").addEventListener("change", e => saved(edit({ color: e.target.value })));
+    $("#st-ws-colors").addEventListener("change", e => pickColor(e.target.value));
+    $("#st-ws-color-back").addEventListener("click", () => { pickColor("violet"); paintColors(WS.current()); $("#st-ws-colors input:checked").focus(); });
     $("#st-ws-manage").addEventListener("click", () => WS.openManage());
     window.addEventListener("omni-workspaces-changed", () => { $("[data-ws-name]", shell).textContent = wsName(); if (active() && current === "workspace") PAINT.workspace(); });
   }
@@ -853,7 +881,7 @@
   AFTER.backup = () => { renderBackupNote(); paintNotifBadge(); };
 
   /* ---------- server login ---------- */
-  $("h2", panels.login).insertAdjacentHTML("afterend", `<div class="team-off"><p class="sub"><b>You do not need this to use OmniSocial.</b> Log in only if you or your company run a server.</p>
+  $("h2", panels.login).insertAdjacentHTML("afterend", `<div class="team-off"><p class="sub"><b>You do not need this to use OmniSocial.</b> It is for people with their own server. Whoever set it up has the address.</p>
     <div class="st-two"><div><h3>Works without a login</h3><ul><li>Writing, queue and calendar</li><li>Messages, comments and contacts you add</li><li>Funnels, analytics you type in, backups</li></ul></div>
     <div><h3>A server login adds</h3><ul><li>Posts, outreach, messages, numbers and links on more than one device</li><li>Team members with their own login</li><li>Account connections, if the server has them set up</li></ul></div></div></div>
     <p class="team-on sub" id="st-who"></p><p class="team-on hintline"><span id="st-travels"></span> Use <button type="button" class="plain st-inline" data-go="backup">Backup</button> to move those.</p>`);
@@ -1029,7 +1057,7 @@
 
   /* ---------- start ---------- */
   const active = () => sec.classList.contains("active");
-  function apply() { applyLook(); paintPhoto(); paintEndings(); checkWords(); paintStages(); paintChannel(); AFTER.money(); document.dispatchEvent(new Event("sm-profile-change")); window.__renderSlotHint?.(); if (active()) paint(current); }
+  function apply() { applyLook(); WS?.paintColor(); paintPhoto(); paintEndings(); checkWords(); paintStages(); paintChannel(); AFTER.money(); document.dispatchEvent(new Event("sm-profile-change")); window.__renderSlotHint?.(); if (active()) paint(current); }
   window.OmniSettings = {
     tabs: TABS.map(({ id, label, desc }) => ({ id, label, desc })), saved, apply, fillNewPost,
     postDefaults: () => ({ platform: postPrefs().platform || "", type: postPrefs().type || "post", comment: postPrefs().comment || "", status: postPrefs().status || "" }),
@@ -1041,5 +1069,7 @@
   if (calView !== "month") setCalView(calView);
   if ([0, 7].includes(at("look.range"))) setAnalyticsRange(at("look.range"));
   if (active()) enter();
+  /* After a reload the page is open before the scripts below this one are there: brand.js and the parts of others draw now */
+  document.addEventListener("DOMContentLoaded", () => { if (active()) { paint(current); part(current); } });
   offerUndo();
 })();

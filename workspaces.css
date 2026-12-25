@@ -50,6 +50,7 @@ dialog.cmd.ws-dlg[open]{display:flex;flex-direction:column}
 .ws-colors legend{float:inline-start;inline-size:100%}
 .ws-colors label{position:relative;display:grid;place-items:center;inline-size:44px;block-size:44px;cursor:pointer}
 .ws-colors input{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;opacity:0;cursor:pointer}
+html[data-brand-color] .ws-open .ws-tile{--ws-c:var(--button-primary-bg)}
 .ws-colors .ws-tile{border-radius:50%;inline-size:28px;block-size:28px}
 .ws-colors input:checked+.ws-tile{outline:2px solid var(--color-text);outline-offset:3px}
 .ws-colors input:focus-visible+.ws-tile{outline:3px solid var(--color-accent);outline-offset:3px}
@@ -111,3 +112,8 @@ dialog.cmd.ws-dlg[open]{display:flex;flex-direction:column}
 html.phone-shell #ws-switch{flex:0 1 auto;min-inline-size:0;margin:0 0 0 auto}
 @media(prefers-reduced-motion:reduce){.ws-menu{animation:none}}
 @media print{#ws-switch,.ws-menu,.ws-writing,.ws-chip{display:none}}
+/* White on the light accent of the dark theme was too weak (2.7:1). These small fills take the button colour there. */
+:root[data-theme="dark"] :is(.dp-day.sel,.ad-hm.lv4,#more-list .more-count),
+:root[data-theme="dark"] .acc-row .acts .go:hover{background:var(--button-primary-bg)}
+html[data-own-color]:not([data-theme="dark"]) .an-hm.lv3{background:color-mix(in srgb,var(--an-mark) 86%,var(--color-surface))}
+:root .ad-hm.ad-hm.lv3{background:color-mix(in srgb,var(--button-primary-bg) 86%,var(--color-surface))}

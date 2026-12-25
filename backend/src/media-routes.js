@@ -633,6 +633,9 @@ function createMediaRouter(db, deps = {}) {
 
   // 4. POST /api/media (Upload image/video with magic-byte sniffing, size limits & normalization)
   router.post('/api/media', requireAuth, asyncRoute(async (req, res) => {
+    // A named team is checked before the file is read into memory.
+    const named = req.headers['x-workspace-id'] ?? req.query?.workspace_id;
+    if (named !== undefined && named !== '' && !resolveWorkspaceFor(req, res, 'editor', named)) return;
     let parsed;
     try {
       parsed = await parseUploadPayload(req, { maxUploadBytes });

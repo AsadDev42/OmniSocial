@@ -29,11 +29,17 @@ function closeShareSets(db, workspaceId, userId = null) {
 
 function registerShareSets(app, db, o) {
   const { requireAuth, strictId, unknownBody, unknownQuery, badChars, hasVisible, memberRole, rateLimit, shareKey, tokenKey,
-    tokenHash, expiryIso, nowIso, reviewScopeFor, reviewAccessWhere, reviewAccessArgs, reviewBinding, reviewCarousel, sharePostView,
+    tokenHash, expiryIso, nowIso, reviewScopeFor, reviewAccessWhere, reviewAccessArgs, reviewBinding, captionBinding, reviewCarousel, sharePostView,
     shareBrand, mayChangePost, readyCheck, pendingDelivery, isDue, today, bumpSync, audit, signFile } = o;
 
-  const bindingOf = (p) => crypto.createHash('sha256')
-    .update(reviewBinding(p) + JSON.stringify(list(p.media_files).map((f) => [f.kind, f.asset_id || f.name || '']))).digest('hex');
+  const bindingOf = (p, base = reviewBinding) => crypto.createHash('sha256')
+    .update(base(p) + JSON.stringify(list(p.media_files).map((f) => [f.kind, f.asset_id || f.name || '']))).digest('hex');
+  // Answers from before options counted stay valid when the post was not saved since then.
+  const upgrade = db.prepare('UPDATE share_set_answers SET binding = ? WHERE id = ?');
+  for (const row of db.prepare(`SELECT a.id AS answer_id, a.binding, p.*, ${reviewCarousel} FROM share_set_answers a JOIN posts p ON p.id = a.post_id
+      LEFT JOIN post_carousel_references cr ON cr.post_id = p.id WHERE julianday(p.updated_at) < julianday(a.created_at)`).all()) {
+    if (row.binding === bindingOf(row, captionBinding) && row.binding !== bindingOf(row)) upgrade.run(bindingOf(row), row.answer_id);
+  }
   const versionOf = (p) => bindingOf(p).slice(0, 24);
   const postsOf = (set) => db.prepare(`SELECT p.*, ${reviewCarousel} FROM share_set_posts x JOIN posts p ON p.id = x.post_id
       LEFT JOIN post_carousel_references cr ON cr.post_id = p.id

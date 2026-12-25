@@ -11,6 +11,7 @@ const { encryptToken, decryptToken } = require('./crypto-box');
 const { hashPasswordAsync, signToken } = require('./auth');
 const { validatePublicHttpsUrl, verifyPublicDnsHost } = require('./direct-publishers');
 const { ensureWorkspace } = require('./connect-team');
+const { rollbackIfActive } = require('./sqlite-transactions');
 
 const SUPPORTED_SSO_PROVIDERS = Object.freeze(['google', 'github', 'apple', 'oidc']);
 const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -882,7 +883,22 @@ async function completeSsoCallback(db, {
     user = db.prepare('SELECT id, email, name, token_version, email_verified_at FROM users WHERE id = ?').get(newId);
     created = true;
   } else if (!user.email_verified_at) {
-    db.prepare(`UPDATE users SET email_verified_at = datetime('now') WHERE id = ?`).run(user.id);
+    // Nobody proved this address before, so whoever made the account may not be this person.
+    // The old password, sessions and keys end here.
+    const pwHash = await hashPasswordAsync(crypto.randomBytes(32).toString('hex'));
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const claimed = db.prepare(`UPDATE users SET email_verified_at = datetime('now'), password_hash = ?, token_version = token_version + 1,
+        reset_token_hash = NULL, reset_expires_at = NULL, verify_token_hash = NULL, verify_expires_at = NULL
+        WHERE id = ? AND email_verified_at IS NULL`).run(pwHash, user.id);
+      if (claimed.changes) {
+        const at = new Date().toISOString();
+        db.prepare('UPDATE api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(at, user.id);
+        db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').run(at, user.id);
+      }
+      db.exec('COMMIT');
+    } catch (err) { rollbackIfActive(db); throw err; }
+    user = db.prepare('SELECT id, email, name, token_version, email_verified_at FROM users WHERE id = ?').get(user.id);
   }
 
   const token = signToken({ sub: user.id, tv: user.token_version || 0, sso: cfg.id }, jwtSecret);

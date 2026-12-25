@@ -30,7 +30,7 @@ const {
   validatePlatformMeta,
 } = require('./channels/registry');
 const { createJobStore } = require('./job-store');
-const { createAgentTrustEngine } = require('./agent-trust');
+const { createAgentTrustEngine, scopeCovers } = require('./agent-trust');
 const { sha256Hex } = require('./crypto-signer');
 const { listWidgetResources, readWidgetResource } = require('./mcp-widgets');
 const { listRssFeeds, createRssFeed } = require('./rss-poller');
@@ -688,6 +688,15 @@ function defaultScopesForRole(role) {
   return ['post.read', 'channel.read', 'analytics.read', 'queue.read', 'rss.read', 'webhook.read', 'shortlink.read', 'slot.read', 'trust.read', 'mcp.read'];
 }
 
+// What a key needs to read with a tool. Writes name their own right where they happen.
+const READ_SCOPES = Object.freeze({
+  list_posts: 'post.read', get_post: 'post.read', publish_queue: 'post.read',
+  list_accounts: 'channel.read', list_connections: 'channel.read', list_channel_sets: 'channel.read',
+  list_workspaces: 'mcp.read', list_team_members: 'mcp.read', list_outreach: 'mcp.read', list_inbox: 'mcp.read',
+  analytics_summary: 'analytics.read', get_posting_streak: 'analytics.read', find_next_slot: 'slot.read',
+  list_rss_feeds: 'rss.read', list_webhooks: 'webhook.read', get_agent_trust_status: 'trust.read',
+});
+
 function createMcpEngine(db, options = {}) {
   let _trustEngine = options.trustEngine || null;
   const getTrustEngine = () => {
@@ -712,7 +721,7 @@ function createMcpEngine(db, options = {}) {
     `SELECT 1 FROM publish_queue WHERE post_id = ? AND detail LIKE '${VERIFY_DELIVERY_PREFIX}%' AND state IN ('queued', 'failed') LIMIT 1`
   ).get(postId));
 
-  function memberRole(userId, workspaceId) {
+  function liveRole(userId, workspaceId) {
     if (!workspaceId) return null;
     const row = db.prepare(
       "SELECT role FROM workspace_members WHERE workspace_id = ? AND user_id = ? AND status = 'active'"
@@ -720,7 +729,7 @@ function createMcpEngine(db, options = {}) {
     return row ? row.role : null;
   }
 
-  function defaultWorkspaceIdForUser(userId, explicitWsId = null) {
+  function workspaceForUser(userId, explicitWsId = null, memberRole = liveRole) {
     if (explicitWsId) {
       const role = memberRole(userId, explicitWsId);
       if (!role) throw new Error('Not a member of the requested workspace.');
@@ -738,7 +747,7 @@ function createMcpEngine(db, options = {}) {
 
   function ensureLocalMcpAgent(workspaceId, userId) {
     if (!workspaceId) return null;
-    const role = memberRole(userId, workspaceId);
+    const role = liveRole(userId, workspaceId);
     if (!role) return null;
     const name = `stdio-mcp-user-${userId}`;
     const existing = db.prepare(
@@ -773,9 +782,12 @@ function createMcpEngine(db, options = {}) {
   }) {
     const trustEngine = getTrustEngine();
     const ledger = trustEngine.ledger;
+    if (ctx.tokenScopes && !scopeCovers(ctx.tokenScopes, requiredScope)) {
+      throw new Error(`Trust Gate denied (scope_insufficient): requires "${requiredScope}".`);
+    }
     // Only bind a workspace when the target record belongs to a workspace OR the caller is workspace-scoped (API key / OAuth).
     // Personal posts (workspaceId === null without ctx.agentId) stay on personal:${userId} so an editor role in another team workspace never blocks personal records.
-    const wsId = workspaceId || (ctx.agentId ? (ctx.workspaceId || defaultWorkspaceIdForUser(ctx.userId, null)) : null);
+    const wsId = workspaceId || (ctx.agentId ? (ctx.workspaceId || workspaceForUser(ctx.userId, null)) : null);
 
     // If an explicit agentId is bound (API key, OAuth2 token, HTTP signed client), ALWAYS enforce full Trust Gate!
     if (ctx.agentId) {
@@ -909,6 +921,20 @@ function createMcpEngine(db, options = {}) {
       throw new Error(`Unsupported argument(s): ${unknown.map((k) => sliceGraphemes(k, 60)).join(', ')}. Allowed: ${allowed.join(', ') || 'none'}`);
     }
 
+    // A key or an app login belongs to one workspace and has its own list of rights.
+    if (ctx.tokenScopes && READ_SCOPES[name] && !scopeCovers(ctx.tokenScopes, READ_SCOPES[name])) {
+      throw new Error(`Access denied (scope_insufficient): requires "${READ_SCOPES[name]}".`);
+    }
+    const onlyWs = ctx.tokenScopes && ctx.workspaceId ? Number(ctx.workspaceId) : null;
+    const memberRole = (uid, ws) => (onlyWs && Number(ws) !== onlyWs ? null : liveRole(uid, ws));
+    // An approval counts for what was approved. After a change by an editor the post goes back to review.
+    const backToReviewAfterEditor = (post) => {
+      if (post.status === 'ready' && post.workspace_id && memberRole(userId, post.workspace_id) === 'editor') {
+        db.prepare("UPDATE posts SET status = 'review', approved_by = NULL WHERE id = ? AND status = 'ready'").run(post.id);
+      }
+    };
+    const defaultWorkspaceIdForUser = (uid, ws = null) => workspaceForUser(uid, ws || onlyWs, memberRole);
+
     const startedMs = Date.now();
     const startedAt = new Date(startedMs).toISOString();
     const traceId = ctx.traceId || `trc_${crypto.randomBytes(8).toString('hex')}`;
@@ -928,14 +954,14 @@ function createMcpEngine(db, options = {}) {
           const status = optStatus(args.status, POST_STATUSES, null);
           const offset = optOffset(args.offset);
           const visible = `((user_id = ? AND workspace_id IS NULL) OR workspace_id IN
-            (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active'))`;
+            (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND workspace_id = COALESCE(?, workspace_id)))`;
           const cols = `id, user_id, platform, account, text, comment, media, variants, platform_meta,
             creation_method, date, time, status, recycle, workspace_id, author_id, approved_by,
             sort_order, result_reach, result_saves, result_clicks, created_at, updated_at,
             post_type, timezone, youtube_title`;
           const meta = status
-            ? db.prepare(`SELECT id, date, time, timezone FROM posts WHERE ${visible} AND status = ?`).all(userId, userId, status)
-            : db.prepare(`SELECT id, date, time, timezone FROM posts WHERE ${visible}`).all(userId, userId);
+            ? db.prepare(`SELECT id, date, time, timezone FROM posts WHERE ${visible} AND status = ?`).all(userId, userId, onlyWs, status)
+            : db.prepare(`SELECT id, date, time, timezone FROM posts WHERE ${visible}`).all(userId, userId, onlyWs);
           meta.forEach((x) => { x._due = x.date ? postDueKarachi(x) : '9999-12-31 23:59'; });
           meta.sort((a, b) => (a._due < b._due ? -1 : a._due > b._due ? 1 : a.id - b.id));
           const pageIds = meta.slice(offset, offset + limit).map((x) => x.id);
@@ -1099,6 +1125,7 @@ function createMcpEngine(db, options = {}) {
             if (role === 'editor' && existing.author_id !== userId && existing.user_id !== userId) {
               throw new Error('Editors can only edit their own posts.');
             }
+            if (role === 'editor' && existing.status === 'posted') throw new Error('Only an admin or owner can change a posted record.');
           } else if (existing.user_id !== userId) {
             throw new Error('Post not found.');
           }
@@ -1141,6 +1168,7 @@ function createMcpEngine(db, options = {}) {
                  timezone = ?, platform_meta = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
              WHERE id = ?`
           ).run(nextText, nextComment, nextMedia, nextAccount, nextDate, nextTime, nextTz, nextMetaJson, id);
+          backToReviewAfterEditor(existing);
           if (!existing.workspace_id) bumpSync(existing.user_id);
           const updated = postOut(db.prepare('SELECT * FROM posts WHERE id = ?').get(id));
           commitWriteOutcome(gateCtx, gatedActionType, { post_id: id }, true);
@@ -1190,6 +1218,7 @@ function createMcpEngine(db, options = {}) {
           db.prepare(
             `UPDATE posts SET date = ?, time = ?, timezone = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`
           ).run(nextDate, nextTime, nextTz, id);
+          backToReviewAfterEditor(existing);
           if (!existing.workspace_id) bumpSync(existing.user_id);
           const rescheduled = postOut(db.prepare('SELECT * FROM posts WHERE id = ?').get(id));
           commitWriteOutcome(gateCtx, gatedActionType, { post_id: id, date: nextDate, time: nextTime, timezone: nextTz }, true);
@@ -1333,7 +1362,7 @@ function createMcpEngine(db, options = {}) {
                       NULL AS note, NULL AS legacy_connected
                FROM social_connections c
                JOIN workspace_members m ON m.workspace_id = c.workspace_id
-               WHERE m.user_id = ? AND m.status = 'active'
+               WHERE m.user_id = ? AND m.status = 'active' AND m.workspace_id = COALESCE(?, m.workspace_id)
                UNION ALL
                SELECT 1, a.platform, a.handle, a.id,
                       '', NULL, NULL, NULL, NULL, a.note, a.connected
@@ -1341,11 +1370,11 @@ function createMcpEngine(db, options = {}) {
                WHERE a.user_id = ? AND NOT EXISTS (
                  SELECT 1 FROM social_connections c
                  JOIN workspace_members m ON m.workspace_id = c.workspace_id
-                 WHERE m.user_id = ? AND m.status = 'active'
+                 WHERE m.user_id = ? AND m.status = 'active' AND m.workspace_id = COALESCE(?, m.workspace_id)
                    AND c.platform = a.platform
                    AND omni_norm(c.handle) = omni_norm(a.handle))
              ) ORDER BY sort_group, platform, handle, sort_id LIMIT ? OFFSET ?`
-          ).all(userId, userId, userId, optLimit(args.limit), optOffset(args.offset));
+          ).all(userId, onlyWs, userId, userId, onlyWs, optLimit(args.limit), optOffset(args.offset));
           result = rows.map((r) => {
             if (r.sort_group === 0) {
               const live = r.raw_status === 'connected' && expiryLive(r.token_expires_at);
@@ -1377,8 +1406,8 @@ function createMcpEngine(db, options = {}) {
           result = db.prepare(
             `SELECT w.id, w.name, w.owner_id, m.role FROM workspaces w
              JOIN workspace_members m ON m.workspace_id = w.id
-             WHERE m.user_id = ? AND m.status = 'active' ORDER BY w.id LIMIT ? OFFSET ?`
-          ).all(userId, optLimit(args.limit), optOffset(args.offset));
+             WHERE m.user_id = ? AND m.status = 'active' AND w.id = COALESCE(?, w.id) ORDER BY w.id LIMIT ? OFFSET ?`
+          ).all(userId, onlyWs, optLimit(args.limit), optOffset(args.offset));
           break;
         }
 
@@ -1389,9 +1418,9 @@ function createMcpEngine(db, options = {}) {
                     c.token_expires_at, c.connected_at, c.last_checked_at
              FROM social_connections c
              JOIN workspace_members m ON m.workspace_id = c.workspace_id
-             WHERE m.user_id = ? AND m.status = 'active' ${wsId ? 'AND c.workspace_id = ?' : ''}
+             WHERE m.user_id = ? AND m.status = 'active' AND c.workspace_id = COALESCE(?, c.workspace_id) ${wsId ? 'AND c.workspace_id = ?' : ''}
              ORDER BY c.platform, c.handle, c.id LIMIT ? OFFSET ?`
-          ).all(...(wsId ? [userId, wsId] : [userId]), optLimit(args.limit), optOffset(args.offset));
+          ).all(...(wsId ? [userId, onlyWs, wsId] : [userId, onlyWs]), optLimit(args.limit), optOffset(args.offset));
           result = rows.map((r) => {
             const live = r.status === 'connected' && expiryLive(r.token_expires_at);
             return {
@@ -1583,9 +1612,9 @@ function createMcpEngine(db, options = {}) {
             `SELECT q.id, q.state, q.detail, q.due_at, q.post_id, q.processed_at, p.platform, p.text AS text, p.variants AS variants, p.youtube_title
              FROM publish_queue q JOIN posts p ON p.id = q.post_id
              WHERE (q.user_id = ? AND p.workspace_id IS NULL) OR p.workspace_id IN
-               (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer')
+               (SELECT workspace_id FROM workspace_members WHERE user_id = ? AND status = 'active' AND role != 'viewer' AND workspace_id = COALESCE(?, workspace_id))
              ORDER BY q.id DESC LIMIT ? OFFSET ?`
-          ).all(userId, userId, limit, offset).map((r) => {
+          ).all(userId, userId, onlyWs, limit, offset).map((r) => {
             const eff = effectiveText(r);
             const { variants, ...rest } = r;
             return { ...rest, text: sliceGraphemes(eff, 280), text_length: graphemeCount(eff) };
@@ -1879,7 +1908,10 @@ function createMcpEngine(db, options = {}) {
         if (!params || typeof params.uri !== 'string' || !params.uri.trim()) {
           return fail(-32602, 'resources/read requires a string uri.');
         }
+        const need = { 'ui://omni/analytics': 'analytics.read', 'ui://omni/trust-ledger': 'trust.read' }[params.uri] || 'post.read';
+        if (ctx.tokenScopes && !scopeCovers(ctx.tokenScopes, need)) return fail(-32602, `Insufficient scope: requires "${need}".`);
         const widgetRes = readWidgetResource(params.uri, {
+          onlyWs: ctx.tokenScopes && ctx.workspaceId ? Number(ctx.workspaceId) : null,
           db,
           userId: ctx.userId,
           workspaceId: ctx.workspaceId || null,

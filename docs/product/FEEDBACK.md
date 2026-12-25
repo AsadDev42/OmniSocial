@@ -4,6 +4,14 @@ This is the cumulative OmniSocial decision log, scoped to the product; no person
 
 | When | Decision and reason | Keep this from regressing |
 |---|---|---|
+| Dec 25 (whole audit) | Check the whole platform, the user's way through it and the design, list every fault, then fix all of them. | A long queue stays fast. The website shows the app of today, and its prices and number of platforms are those of the app. |
+| Dec 25 (post separately, look) | The line with accounts, scroll line and check looked bad. | Accounts are listed under Post to only once. Their tabs appear only when "Post separately" is on, and no scroll line shows there. |
+| Dec 25 (folded side bar) | The empty room under the logo looked bad. When something is taken away, the rest must fill the place. | No workspace and no Create post in the folded bar, and its icons reach from the logo to the lower end at every height. |
+| Dec 25 (settings and look) | The colour of a workspace did not change anything. It must be fully dynamic. Press every button and say which works. Fix overlaps and places that do not look like the platform. Threads gets its original logo. | A setting without an effect is a fault. Platform logos are the original ones. Search fields and headings look the same on every page. |
+| Dec 25 (cut-off rows) | Rows were cut off at the edge, with no way to drag them and no scroll line. | A row that does not fit can be dragged and shows that more follows (`strips.js`). |
+| Dec 25 (post separately) | A check beside "Text for" posts separately to every account, and all chosen accounts can be reached with a slider. | One text for all stays the normal case. |
+| Dec 25 (MCP for ads) | Everybody can connect the MCP of Meta, TikTok or any other platform in Ads. Own design, nothing that the MCP does not offer, nothing left out, no payments through OmniSocial. The Ad accounts part is liked and stays. | [Ads through MCP](ADS-MCP.md). Tools and forms come from the platform. Tools that move money stay out. |
+| Dec 25 (marketer) | Work through the app as a marketer, find where the flow breaks and fix all of it, small faults too. | The way from account to post, client approval, ads, inbox and report is tried in the browser before a release. |
 | Dec 24 (short texts) | No long texts in question windows, and none anywhere else in the app. | A question is one short sentence with at most one short line below it. Texts on pages have at most 24 words. Data loss and what cannot be undone are still named. A test keeps it that way. |
 | Dec 24 (main owner, Install app) | Continue and complete the list of lost features. After the daily tools come the change of the main owner of a team and an Install app button. | The main owner changes only after a question that names what changes, and both people stay owners. The app says "installed" only when the browser confirms it. A button appears only where it works. |
 | Dec 23 (v110) | The platform must feel complete, not broken: check every flow from start to finish and find missing basics without being told. Comment to DM on new and on already posted posts. Photo and video upload in Write a post. Sites & Funnels filled out. Ads & Campaigns page back, its removal was a mistake. Settings show only the tab that was clicked. Several workspaces. Better Analytics bars. Dragging posts works. Premium spacing and corners, missing motion added. All features in sync. | Never remove Ads & Campaigns again unasked. The side bar must not move on a click. WhatsApp says "Reply with AI", not "Draft". An upload button must be visible without opening "More options". Never claim a DM or post was sent when it was only prepared. |
@@ -237,3 +245,8 @@ Record each new OmniSocial prompt here in the owner's words, omitting credential
   - “please logicsal and flow dha ko jojo kis kis jaga say incmplete ha please is ko dha ko aur sai kro and please”
   - “is ka aik detrails audit kro”
   - “sab kay lia seprate seprate caption add krnay ka open he ni ha lay sab kay lia seprate seperate kam kr sku just like ghl manay ss be dia ha please vo be add kro”
+- **Dec 25 owner prompts (v115):**
+  - “please QA and audit kro”
+  - “Haan, theek karo” (fix the critical and high findings)
+  - “please is ka 20 circle qa kro and is ka qa kro har use ban kay kabi koi kabi koi please do and do it as marketer and dhako kay marketingma kon sa asa isssue jo log ko face hoo sktaha”
+  - “user joureny ka be qa krna ha”

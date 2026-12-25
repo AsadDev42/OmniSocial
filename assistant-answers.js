@@ -129,7 +129,7 @@
 
   /* The next free posting time for the account of a post, from the times saved in Settings, Queue times. */
   function nextSlot(p, from, taken = []) {
-    const zone = p.timezone || store.get("sm-tz", "Asia/Karachi"), first = todayInTz(zone), start = validDate(from) && from > first ? from : first;
+    const zone = p.timezone || homeTz(), first = todayInTz(zone), start = validDate(from) && from > first ? from : first;
     for (let d = 0; d <= 14; d++) {
       const date = addDaysISO(start, d);
       for (const time of slotsFor(date, p)) {
@@ -274,7 +274,7 @@
   }
   /* The next free times of one platform, by the saved queue times */
   function freeSlots(q) {
-    const want = platformIn(q), when = daysIn(q), plat = want || window.OmniSettings?.postDefaults?.()?.platform || openPosts()[0]?.platform || "Instagram", probe = { id: -1, platform: LIMITS[plat] ? plat : "Instagram", account: defaultAccountFor(plat) || "", timezone: store.get("sm-tz", "Asia/Karachi") };
+    const want = platformIn(q), when = daysIn(q), plat = want || window.OmniSettings?.postDefaults?.()?.platform || openPosts()[0]?.platform || "Instagram", probe = { id: -1, platform: LIMITS[plat] ? plat : "Instagram", account: defaultAccountFor(plat) || "", timezone: homeTz() };
     const out = [], taken = [];
     for (let i = 0; i < 90 && out.length < 3; i++) {
       const s = nextSlot(probe, when && when.from, taken); if (!s || (when && s.date > when.to)) break; taken.push(s.date + s.time);
@@ -1055,7 +1055,7 @@
     const f = searchFold(search).trim(), today = karachiDate(), hit = c => !f || searchFold(c.title || "").includes(f) || c.msgs.some(m => searchFold(m.text || "").includes(f) || (m.cap && searchFold(m.cap.text || "").includes(f)));
     const group = c => { const t = chatTime(c); if (!t) return "Older"; const n = Math.round((Date.parse(localDate() + "T00:00:00Z") - Date.parse(localDate(new Date(t)) + "T00:00:00Z")) / 864e5); return n <= 0 ? "Today" : n === 1 ? "Yesterday" : n < 8 ? "Last 7 days" : "Older"; };
     const list = chats.filter(hit), names = ["Today", "Yesterday", "Last 7 days", "Older"];
-    const html = !list.length ? `<p class="aa-none">${f ? "No chat has these words" : "Your chats are kept here"}</p>` : names.map(g => { const cs = list.filter(c => group(c) === g); return cs.length ? `<h4>${names.length && list.every(c => group(c) === "Older") ? "Chats" : g}</h4><ul>${cs.map(c => `<li class="aa-chat${c.id === openId ? " on" : ""}"><button type="button" class="aa-chat-open" data-aa="open" data-id="${numId(c.id)}" data-fkey="aa-c-${numId(c.id)}"${c.id === openId ? ' aria-current="true"' : ""} title="${esc(c.title || "New chat")}">${esc(c.title || "New chat")}</button>${menu("More for " + (c.title || "this chat"), [["Rename", "rename", ` data-id="${numId(c.id)}"`], ["Delete", "delete", ` data-id="${numId(c.id)}"`, 1]])}</li>`).join("")}</ul>` : ""; }).join("")
+    const html = !list.length ? `<p class="aa-none">${f ? "No chat has these words" : "Your chats are kept here"}</p>` : names.map(g => { const cs = list.filter(c => group(c) === g); return cs.length ? `<h3>${names.length && list.every(c => group(c) === "Older") ? "Chats" : g}</h3><ul>${cs.map(c => `<li class="aa-chat${c.id === openId ? " on" : ""}"><button type="button" class="aa-chat-open" data-aa="open" data-id="${numId(c.id)}" data-fkey="aa-c-${numId(c.id)}"${c.id === openId ? ' aria-current="true"' : ""} title="${esc(c.title || "New chat")}">${esc(c.title || "New chat")}</button>${menu("More for " + (c.title || "this chat"), [["Rename", "rename", ` data-id="${numId(c.id)}"`], ["Delete", "delete", ` data-id="${numId(c.id)}"`, 1]])}</li>`).join("")}</ul>` : ""; }).join("")
       + (chats.length >= MAX_CHATS && !f ? `<p class="aa-none">The newest ${MAX_CHATS} chats are kept</p>` : "");
     if (hist.aaHTML !== html) preserveFocus(() => { hist.innerHTML = hist.aaHTML = html; });
   }
@@ -1163,7 +1163,7 @@
     const c = m.cap, src = c.from && postOf(c.from), plat = LIMITS[c.platform] ? c.platform : "Instagram"; if (!String(c.text || "").trim()) return toast("The draft is empty. Write something first");
     if (posts.length >= 5000) return toast("The queue is full. Delete old posts first");
     const d = window.OmniSettings?.postDefaults?.() || {}, copy = src ? { ...clonePost(src), text: c.text, variants: {}, platform: plat, account: plat === src.platform ? src.account : defaultAccountFor(plat) || "", date: "", time: "", recycle: 0, history: [] }
-      : { platform: plat, account: defaultAccountFor(plat) || "", date: "", time: "", text: c.text, media: "", comment: d.comment || "", recycle: 0, assignee: "", variants: {}, post_type: "post", timezone: store.get("sm-tz", "Asia/Karachi"), result_reach: 0, result_saves: 0, result_clicks: 0, live_url: "", history: [] };
+      : { platform: plat, account: defaultAccountFor(plat) || "", date: "", time: "", text: c.text, media: "", comment: d.comment || "", recycle: 0, assignee: "", variants: {}, post_type: "post", timezone: homeTz(), result_reach: 0, result_saves: 0, result_clicks: 0, live_url: "", history: [] };
     addHistory(copy, "Created from the AI assistant"); addPostCopy(copy, "Saved in drafts"); if (!postOf(copy.id)) return; c.saved = copy.id; c.platform = plat; save(); render();
   }
   function changeCaption(m, how) {

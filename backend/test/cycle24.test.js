@@ -256,7 +256,7 @@ test('Cycle24 638-646: tool sach, Karachi tareekh, had aik jaisi', () => {
   const calendar = app.slice(app.indexOf('function renderCal()'), app.indexOf('let dragCalId'));
   assert.match(app, /const karachiDate=\(\)=>todayInTz\(dayZone\(\)\)/,
     'Today uses the zone from Settings irrespective of the device timezone');
-  assert.match(app, /const dayZone=.*:"Asia\/Karachi";\}/, 'which is Karachi until someone changes it');
+  assert.match(app, /const dayZone=\(\)=>\{const z=tzOf\(appPrefs\(\)\.time\?\.zone\)\|\|homeTz\(\)/, 'and until someone chooses one it is the zone of the person');
   // The calendar now browses by offsets (calOffset/calWeekOffset) from the Karachi date.
   assert.match(calendarMove, /calWeekOffset=d===0\?0:/, 'Today clears the browsed week');
   assert.match(calendarMove, /calOffset=d===0\?0:/, 'Today clears the browsed month');

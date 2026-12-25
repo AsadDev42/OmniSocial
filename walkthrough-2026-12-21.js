@@ -331,11 +331,12 @@ function whatsappExtra(){
   const followupsChanged=()=>{paintFollowups();renderNavCounts();document.dispatchEvent(new Event("wa-followups-change"));};
   // Everyone with a number who did not ask to stop. A broadcast goes only to those of them who agreed.
   const people=()=>reachable($("#wa-bc-stage",pTools).value).filter(c=>c.waConsent);
+  const samePhone=(a,b)=>window.OmniContacts?.samePhone?window.OmniContacts.samePhone(a,b):a===b;
   const reachable=stage=>{
     const list=store.get("sm-contacts",[]),stopped=threads().filter(t=>t.optedOut).map(t=>t.phone.replace(/\D/g,"")),seen=new Set();
     return (Array.isArray(list)?list:[]).filter(c=>{
       const num=String(c?.phone||"").replace(/\D/g,"");
-      if(!c||c.optedOut||c.stage==="opted_out"||(stage&&c.stage!==stage)||num.length<7||stopped.includes(num)||seen.has(num))return false;
+      if(!c||c.optedOut||c.stage==="opted_out"||(stage&&c.stage!==stage)||num.length<7||stopped.some(s=>samePhone(s,num))||seen.has(num))return false;
       seen.add(num);return true;
     });
   };

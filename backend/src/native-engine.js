@@ -40,6 +40,9 @@
 const dns = require("node:dns");
 const { validatePublicHttpsUrl, verifyPublicDnsHost } = require("./direct-publishers");
 
+const MAX_VIDEO_BYTES = 1024 * 1024 * 1024; // the same limit as the media library
+const VIDEO_TIMEOUT_MS = 10 * 60 * 1000;
+
 const PLATFORMS = [
   "Instagram", "Facebook Page", "Facebook Group", "LinkedIn Profile", "LinkedIn Page",
   "YouTube", "TikTok", "X", "Threads", "Pinterest", "Snapchat", "WhatsApp Business",
@@ -105,6 +108,8 @@ class ApiError extends Error {
 function createNativeDeps(opts = {}) {
   const baseAccounts = opts.accounts || {};
   const env = opts.env || process.env;
+  // The tokens in env are the server owner's own accounts, not everybody's.
+  const mayUseEnv = opts.mayUseEnv || (() => true);
   const fetchFn = opts.fetchFn || globalThis.fetch;
   const lookupImpl = opts.lookupImpl || (opts.fetchFn ? null : dns.promises.lookup);
   const timeoutMs = opts.timeoutMs ?? 20000;
@@ -122,10 +127,11 @@ function createNativeDeps(opts = {}) {
       return src[name] ?? src[slug(name)];
     };
     const merged = { ...(pick(baseAccounts) || {}), ...(pick(user?.accounts) || {}) };
+    const own = mayUseEnv(user);
     for (const [field, envKey] of Object.entries(ENV_FALLBACK[name] || {})) {
-      if (merged[field] == null && env[envKey]) merged[field] = env[envKey];
+      if (own && merged[field] == null && env[envKey]) merged[field] = env[envKey];
     }
-    if (!merged.token && META_TOKEN_PLATFORMS.includes(name) && env.META_ACCESS_TOKEN) {
+    if (own && !merged.token && META_TOKEN_PLATFORMS.includes(name) && env.META_ACCESS_TOKEN) {
       merged.token = env.META_ACCESS_TOKEN;
     }
     // Aliases callers commonly use.
@@ -186,6 +192,41 @@ function createNativeDeps(opts = {}) {
       throw new ApiError(status, String(msg).slice(0, 500), data);
     }
     return { status, data, headers: res.headers };
+  }
+  // A video link comes from the user. Every address on the way is checked, redirects too, and the size has a limit.
+  async function downloadVideo(link) {
+    const tooLarge = () => new ApiError(400, "The video is larger than 1 GB.");
+    let url = link, res;
+    for (let hop = 0; ; hop++) {
+      const v = validatePublicHttpsUrl(url, { label: "Video link" });
+      if (!v.ok) throw new ApiError(400, v.error);
+      if (lookupImpl) {
+        const dnsCheck = await verifyPublicDnsHost(v.url, lookupImpl);
+        if (!dnsCheck.ok) throw new ApiError(400, dnsCheck.error);
+      }
+      try { res = await fetchFn(url, { redirect: "manual", signal: AbortSignal.timeout(VIDEO_TIMEOUT_MS) }); }
+      catch (e) { throw new ApiError(0, `Network error: ${e?.message || e}`); }
+      const next = res.status >= 300 && res.status < 400 && res.headers?.get("location");
+      if (!next) break;
+      await res.body?.cancel?.().catch(() => {});
+      if (hop >= 3) throw new ApiError(400, "The video link redirects too many times.");
+      try { url = new URL(next, url).href; } catch { throw new ApiError(400, "The video link redirects to an address that does not work."); }
+    }
+    if (!res.ok) throw new ApiError(res.status || 0, `Could not download video from media URL (HTTP ${res.status})`);
+    if (Number(res.headers?.get?.("content-length")) > MAX_VIDEO_BYTES) { await res.body?.cancel?.().catch(() => {}); throw tooLarge(); }
+    if (!res.body?.getReader) {
+      const whole = Buffer.from(await res.arrayBuffer());
+      if (whole.length > MAX_VIDEO_BYTES) throw tooLarge();
+      return whole;
+    }
+    const parts = [];
+    let size = 0;
+    for await (const part of res.body) {
+      size += part.length;
+      if (size > MAX_VIDEO_BYTES) throw tooLarge();
+      parts.push(part);
+    }
+    return Buffer.concat(parts);
   }
   const bearer = (a) => ({ authorization: `Bearer ${a.token}` });
   const qs = (obj) => "?" + new URLSearchParams(
@@ -366,9 +407,7 @@ function createNativeDeps(opts = {}) {
       const media = mediaOf(post).find(isVideo) || mediaOf(post)[0];
       if (!media) return { ok: false, code: "media_required", message: "YouTube publishing requires a video URL to upload." };
       // Fetch the video bytes, then multipart upload (fine for typical Shorts/clips).
-      const mediaRes = await fetchFn(media);
-      if (!mediaRes.ok) throw new ApiError(mediaRes.status || 0, `Could not download video from media URL (HTTP ${mediaRes.status})`);
-      const bytes = Buffer.from(await mediaRes.arrayBuffer());
+      const bytes = await downloadVideo(media);
       const meta = { snippet: { title: titleOf(post).slice(0, 100), description: textOf(post),
           tags: post.tags || [], categoryId: post.categoryId || "22" },
         status: { privacyStatus: post.privacy || "public", selfDeclaredMadeForKids: false } };

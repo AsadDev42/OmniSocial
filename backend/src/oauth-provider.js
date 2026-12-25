@@ -109,6 +109,8 @@ function verifyOAuthAccessToken(db, rawToken, now = new Date()) {
   if (!row || row.revoked_at) return null;
   const expMs = Date.parse(row.expires_at);
   if (!Number.isFinite(expMs) || expMs <= now.getTime()) return null;
+  // Access ends when the person leaves the team.
+  if (row.workspace_id && !getLiveWorkspaceRole(db, row.workspace_id, row.user_id)) return null;
   let scopes = [];
   try { scopes = JSON.parse(row.scopes_json || '[]'); } catch { scopes = []; }
   return {
@@ -409,6 +411,9 @@ function registerOAuthProvider(app, db, {
       const tokenRow = db.prepare('SELECT * FROM oauth_tokens WHERE refresh_token_hash = ?').get(sha256(refresh));
       if (!tokenRow || tokenRow.revoked_at || tokenRow.client_id !== appRow.client_id) {
         return res.status(400).json({ error: 'invalid_grant', error_description: 'Refresh token is invalid or revoked.' });
+      }
+      if (tokenRow.workspace_id && !getLiveWorkspaceRole(db, tokenRow.workspace_id, tokenRow.user_id)) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'This person is no longer in the workspace.' });
       }
       const createdMs = Date.parse(tokenRow.created_at);
       if (Number.isFinite(createdMs) && nowMs - createdMs > REFRESH_TTL_MS) {

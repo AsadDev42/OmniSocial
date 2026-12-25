@@ -22,7 +22,7 @@
   --lift-menu:0 8px 24px rgb(0 0 0 / .45);
   --lift-dialog:0 24px 48px rgb(0 0 0 / .55);
   --lift-tab:none;
-  --tab-on:#3a3646;
+  --tab-on:var(--ac-tab,#3a3646);
   --empty-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23c4b5fd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13l3-8h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z'/%3E%3Cpath d='M3 13h5l1.5 3h5L16 13h5'/%3E%3C/svg%3E");
 }
 .section:not(#s-dashboard),dialog,.side-panel,.more-menu,.notif-panel,.profile-pop,.platform-dd-panel{
@@ -38,12 +38,12 @@
 /* Dark had three card colours side by side. This is the one Today uses. */
 :root[data-theme="dark"] :is(.section:not(#s-dashboard),dialog,.side-panel,.more-menu,.notif-panel,.profile-pop,.platform-dd-panel){
   --color-surface:#1b1b1f;
-  --color-surface-raised:#26242e;
+  --color-surface-raised:var(--ac-raise,#26242e);
   --color-surface-deep:#141417;
   --card-bg:#1b1b1f;
-  --bu-violet-bg:#2c2543;
-  --bu-violet-tx:#ddd6fe;
-  --pick-bg:#2c2543;
+  --bu-violet-bg:var(--ac-quiet,#2c2543);
+  --bu-violet-tx:var(--ac-200,#ddd6fe);
+  --pick-bg:var(--ac-quiet,#2c2543);
   --studio-control:#1b1b1f;
   --color-bg:#141417;
 }

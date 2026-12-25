@@ -1,4 +1,4 @@
-const { saveRepeatDraft, validRepeatEnd } = require("./repeat-drafts");
+const { saveRepeatDraft, validRepeatEnd, savedKey } = require("./repeat-drafts");
 const postClock = require("../vendor/post-clock");
 const { readinessIssue } = require("../vendor/post-media");
 const { parseTweet } = require('../vendor/x-text.js');
@@ -13,7 +13,7 @@ const {normalizeHandle, normalizeSearchText} = require('./db');
 const {MAX_PPTX_ROWS, PPTX_TYPE, powerpointReport} = require('./analytics-powerpoint');
 const {MAX_XLSX_ROWS, XLSX_TYPE, excelReport} = require('./analytics-excel');
 const { hashPasswordAsync, verifyPasswordAsync, signToken, verifyToken, dummyHash } = require('./auth');
-const { publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState, POST_TIMEZONES, normalizeTimeZone, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, OPERATOR_RETRY_REQUIRED_PREFIX, OPERATOR_RETRY_AUTHORIZED_PREFIX, OPERATOR_RETRY_REQUIRED_SQL, needsOperatorRetry, operatorRetryAuthorized, needsDeliveryVerification, queueDetailInEnglish, findNextOpenSlot, addDaysToIsoDate, STUCK_QUEUED_MINUTES } = require('./scheduler'); // Cycle 15 (399/409)
+const { startFollowUps, publishingHoldLookup, karachiNowString, karachiToday, getSchedulerState, POST_TIMEZONES, normalizeTimeZone, zonedToday, postDueKarachi, effectiveText, VERIFY_DELIVERY_PREFIX, OPERATOR_RETRY_REQUIRED_PREFIX, OPERATOR_RETRY_AUTHORIZED_PREFIX, OPERATOR_RETRY_REQUIRED_SQL, needsOperatorRetry, operatorRetryAuthorized, needsDeliveryVerification, queueDetailInEnglish, findNextOpenSlot, addDaysToIsoDate, STUCK_QUEUED_MINUTES } = require('./scheduler'); // Cycle 15 (399/409)
 const { PLATFORM_NAMES, PLATFORM_LIMITS, CREATION_METHODS, normalizePlatformName, validatePlatformMeta, getAdapter, getAdaptersMap } = require('./channels/registry');
 const { createJobStore, VALID_STATES: WORKFLOW_JOB_STATES } = require('./job-store');
 const { loadKey } = require('./crypto-box');
@@ -52,7 +52,8 @@ const { registerSyncRecords, exportSyncRecords, RECORD_SYNC_SCHEMA } = require('
 const { REVIEW_REQUIRED, REVIEW_LOCKED, reviewPolicy, validDispatchApproval } = require('./team-review-policy');
 const { registerTeamReviewOpinions, supportsOpinion } = require('./team-review-opinions');
 const { rollbackIfActive } = require('./sqlite-transactions');
-const { deliveryRevisionDigest } = require('./publish-delivery-receipts');
+const { receiptMatches } = require('./publish-delivery-receipts');
+const { isSuperAdminUser } = require('./admin-ops');
 const { cleanCommentDm, stampCommentDm, switchedOffCommentDm, takeOverCommentDm, recordPostRelease, syncPostRule, postRuleChanged } = require('./comment-dm');
 const autoPublish = require('./channels/auto-publish');
 const { registerAutoPublish } = require('./auto-publish-routes');
@@ -1293,6 +1294,10 @@ function createApp(db, options = {}) {
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/inbox(?:\/[A-Za-z0-9_-]{1,128})?$/, ['GET']],
         [/^\/api\/workspaces\/[1-9]\d{0,14}\/whatsapp\/rule-drafts$/, ['GET']],
         [/^\/api\/ads\/(?:platforms|accounts)$/, ['GET']],
+        [/^\/api\/ads\/mcp$/, ['GET']],
+        [/^\/api\/ads\/mcp\/(?:meta|google|tiktok|linkedin|other)$/, ['DELETE']],
+        [/^\/api\/ads\/mcp\/(?:meta|google|tiktok|linkedin|other)\/tools$/, ['GET']],
+        [/^\/api\/ads\/mcp\/(?:(?:meta|google|tiktok|linkedin|other)\/(?:connect|call)|callback\/(?:meta|google|tiktok|linkedin|other))$/, ['POST']],
         [/^\/api\/ads\/campaigns$/, ['GET', 'POST']],
         [/^\/api\/ads\/campaigns\/[1-9]\d{0,14}$/, ['PATCH']],
         [/^\/api\/ads\/(?:connect|callback)\/(?:meta|google|tiktok|linkedin)$/, ['POST']],
@@ -3610,7 +3615,7 @@ function createApp(db, options = {}) {
   function deliveryReceiptMatches(db, post, holdId) {
     const receipt = db.prepare('SELECT revision_sha256 FROM publish_delivery_receipts WHERE queue_id = ?').get(holdId);
     if (!receipt) return 'missing';
-    return post?.status === 'ready' && receipt.revision_sha256 === deliveryRevisionDigest(post) ? 'matched' : 'changed';
+    return post?.status === 'ready' && receiptMatches(receipt.revision_sha256, post) ? 'matched' : 'changed';
   }
   // The rules of the platform's own login differ from those of accounts connected with a key.
   const deliveryIssue = (post) => autoPublish.deliveryIssue(db, post, options.env || process.env, { key: encKey });
@@ -3816,7 +3821,7 @@ function createApp(db, options = {}) {
     } else if (post.user_id !== req.userId) {
       return res.status(404).json({ error: 'Post not found.' });
     }
-    let resolvedHolds = 0;
+    let resolvedHolds = 0, confirmed = null;
     let finalPostStatus = post.status;
     let canRetry = false;
     let detail = '';
@@ -3893,6 +3898,7 @@ function createApp(db, options = {}) {
         ).run(detail, holds[0].id);
         if (moved.changes) {
           finalPostStatus = 'posted';
+          confirmed = { post: freshPost, queueId: holds[0].id };
           if (!freshPost.workspace_id) bumpSync(freshPost.user_id);
         } else {
           finalPostStatus = freshPost.status;
@@ -3919,6 +3925,8 @@ function createApp(db, options = {}) {
       }
       db.exec('COMMIT');
     } catch (e) { rollbackIfActive(db); throw e; }
+    // The same steps as after a delivery that the platform confirmed itself. Each one catches its own errors.
+    if (confirmed) startFollowUps(db, confirmed.post, confirmed.queueId, { provider_post_url: providerPostUrl || null });
     return res.json({
       ok: true,
       post_id: post.id,
@@ -4344,7 +4352,8 @@ function createApp(db, options = {}) {
             // Nullable analytics metrics (reach, engagement, posts_count) stay NULL when unrecorded.
             for (const [field, rule] of Object.entries(resource.fields)) {
               if (data[field] !== undefined) continue;
-              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','team_video_asset_id','platform_meta','creation_method','thread_items','alt_texts','post_group_id','comment_dm','media_files','live_url','release_id'].includes(field)) continue;
+              if (resourceName === 'posts' && ['workspace_id','assignee_member_id','youtube_title','team_video_asset_id','platform_meta','creation_method','thread_items','alt_texts','post_group_id','comment_dm','media_files','live_url','release_id',
+                'signature_id','customer_id','automation_id','repeat_every_days','thread_delay_minutes'].includes(field)) continue; // the browser never sends these five
               data[field] = resourceName === 'analytics' && ['reach', 'engagement', 'posts_count'].includes(field) ? null
                 : field === 'history' ? '[]'
                 : field === 'variants' || field === 'status_dates' ? '{}'
@@ -4425,12 +4434,17 @@ function createApp(db, options = {}) {
   });
   // The manifest revision also changes when replacement original bytes have
   // identical names/sizes. Keep the ordered manifest and its revision private.
-  const reviewBinding = (p) => crypto.createHash('sha256').update(JSON.stringify([
+  const captionBinding = (p) => crypto.createHash('sha256').update(JSON.stringify([
     1, p.workspace_id || null, p.platform, p.account, effectiveText(p), p.comment,
     p.media, p.post_type || 'post', p.date, p.time, p.timezone || 'Asia/Karachi',
     p.review_carousel_revision || 0, p.review_carousel_items || '[]',
   ])).digest('hex');
-  // Keep the public client binding unchanged. Queue decisions also belong to
+  // Options, a title or more parts are also published. A post without them keeps the value it always had, so its links stay valid.
+  const reviewBinding = (p) => {
+    const parts = savedKey(p.thread_items), extra = [savedKey(p.platform_meta), parts, savedKey(p.alt_texts), parts ? p.thread_delay_minutes || 0 : 0];
+    return extra.some(Boolean) ? crypto.createHash('sha256').update(captionBinding(p) + JSON.stringify(extra)).digest('hex') : captionBinding(p);
+  };
+  // Keep the queue version unchanged: updated_at already covers the options. Queue decisions also belong to
   // this saved Team review episode and the exact title it can publish.
   const queueReviewVersion = row => {
     const carousel = row.post_type === 'carousel' ? db.prepare(`
@@ -4441,7 +4455,7 @@ function createApp(db, options = {}) {
         ? ['required-approval-v1', Object.entries(row).filter(([key,value])=>key!=='required_review_version'&&!(['comment_dm','media_files','live_url'].includes(key)&&value===null)).sort(([a],[b])=>a.localeCompare(b))]
         : []),
       'team-review-v1', row.id, row.status, row.updated_at, row.history,
-      row.youtube_title || '', reviewBinding({ ...row, ...carousel }),
+      row.youtube_title || '', captionBinding({ ...row, ...carousel }),
     ])).digest('hex');
   };
   const sameReviewScope = row => row.review_scope === reviewScopeFor({
@@ -4457,6 +4471,13 @@ function createApp(db, options = {}) {
   const unpinned = db.prepare(`SELECT s.id AS link_id, s.review_binding, p.*, ${reviewCarousel}
     FROM share_links s JOIN posts p ON p.id=s.post_id LEFT JOIN post_carousel_references cr ON cr.post_id=p.id
     WHERE s.review_scope IS NULL AND s.review_binding IS NOT NULL`);
+  // Links from before the options counted: a post that was not saved since then is still the one the client saw.
+  const upgradeReview = db.prepare('UPDATE share_links SET review_binding=? WHERE id=?');
+  for (const row of db.prepare(`SELECT s.id AS link_id, s.review_binding, p.*, ${reviewCarousel}
+    FROM share_links s JOIN posts p ON p.id=s.post_id LEFT JOIN post_carousel_references cr ON cr.post_id=p.id
+    WHERE s.review_binding IS NOT NULL AND s.revoked=0 AND julianday(p.updated_at)<julianday(s.created_at)`).all()) {
+    if (row.review_binding === captionBinding(row) && row.review_binding !== reviewBinding(row)) upgradeReview.run(reviewBinding(row), row.link_id);
+  }
   const pinReview = db.prepare('UPDATE share_links SET review_scope=? WHERE id=? AND review_scope IS NULL');
   for (const row of unpinned.iterate()) {
     if (row.review_binding === reviewBinding(row)) pinReview.run(reviewScopeFor(row), row.link_id);
@@ -4466,7 +4487,7 @@ function createApp(db, options = {}) {
     if (!raw || raw.length > 200) return null;
     const row = db.prepare(
       `SELECT s.*, p.platform, p.account, p.text, p.comment, p.media, p.variants,
-              p.post_type, p.timezone, p.media_files,
+              p.post_type, p.timezone, p.media_files, p.platform_meta, p.thread_items, p.alt_texts, p.thread_delay_minutes,
               p.date, p.time, p.status, p.workspace_id, p.user_id AS post_user_id, ${reviewCarousel}
        FROM share_links s JOIN posts p ON p.id = s.post_id
        LEFT JOIN post_carousel_references cr ON cr.post_id = p.id
@@ -4835,7 +4856,7 @@ function createApp(db, options = {}) {
   const shareLinkSelect = `
     SELECT s.id, s.post_id, s.user_id, s.expires_at, s.revoked, s.created_at, s.feedback_only, s.review_binding, s.review_scope,
            p.user_id AS post_user_id, p.platform, p.account, p.text, p.comment, p.media, p.variants, p.status, p.post_type, p.timezone, p.date, p.time, p.workspace_id,
-           ${reviewCarousel},
+           p.platform_meta, p.thread_items, p.alt_texts, p.thread_delay_minutes, ${reviewCarousel},
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id) AS comment_count,
            (SELECT COUNT(*) FROM post_inline_comments c WHERE c.share_id = s.id AND c.post_id = s.post_id) AS inline_comment_count,
            (SELECT COUNT(*) FROM share_comments c WHERE c.share_id = s.id AND c.decision = 'approve') AS approvals,
@@ -4876,7 +4897,7 @@ function createApp(db, options = {}) {
   });
 
   const shareSets = registerShareSets(app, db, { requireAuth, strictId, unknownBody, unknownQuery, badChars, hasVisible, memberRole, rateLimit, shareKey, tokenKey,
-    tokenHash, expiryIso, nowIso, reviewScopeFor, reviewAccessWhere, reviewAccessArgs, reviewBinding, reviewCarousel, sharePostView, shareBrand,
+    tokenHash, expiryIso, nowIso, reviewScopeFor, reviewAccessWhere, reviewAccessArgs, reviewBinding, captionBinding, reviewCarousel, sharePostView, shareBrand,
     mayChangePost: shareMayChangePost, readyCheck: (post) => validateBody('posts', RESOURCES.posts, { status: 'ready' }, true, post),
     pendingDelivery: (id) => Boolean(pendingDelivery(db, id)), isDue: (post) => postDueKarachi(post) <= karachiNowString(),
     today: () => karachiNowString().slice(0, 10), bumpSync, audit: (...a) => audit(...a),
@@ -6265,6 +6286,7 @@ function createApp(db, options = {}) {
   // 18. Phase 6: Enterprise SSO, Notifications/Mailer, SuperAdmin Ops, White-Label & Opt-In Billing
   // Strictly defaults to $0 unlimited self-hosted when OMNI_SAAS_BILLING !== '1'
   app.use(createEnterpriseRouter(db, {
+    linkOrigins: origins,
     requireAuth,
     resolveWorkspaceFor,
     jwtSecret: secret,
@@ -6304,6 +6326,9 @@ function createApp(db, options = {}) {
     db,
     mailer: options.mailer,
     fetchFn: options.fetchImpl,
+    // Platform tokens in .env work only for the owner of the server, and only with a confirmed address.
+    isServerOwner: (user) => isSuperAdminUser(db, user.id, runtimeEnv()).isSuperAdmin
+      && Boolean(db.prepare('SELECT email_verified_at v FROM users WHERE id = ?').get(user.id)?.v),
     ...(options.completeDeps || {}),
   });
   const isPublicCompletePath = (req) => (

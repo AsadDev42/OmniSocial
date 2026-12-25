@@ -183,6 +183,8 @@ function verifyApiKeyToken(db, rawKey, now = new Date()) {
   const row = db.prepare('SELECT * FROM api_keys WHERE key_hash = ?').get(hash);
   if (!row || row.revoked_at) return null;
   if (row.expires_at && Date.parse(row.expires_at) <= now.getTime()) return null;
+  // A key ends when its maker leaves the team.
+  if (!getLiveWorkspaceRole(db, row.workspace_id, row.user_id)) return null;
   return {
     id: row.id,
     workspaceId: row.workspace_id,
@@ -374,12 +376,37 @@ function registerPublicApiV1(app, db, {
     return `${req.protocol || 'http'}://${(typeof req.get === 'function' && req.get('host')) || '127.0.0.1:3000'}`;
   }
 
-  function gateApiWrite(req, res, { actionType, requiredScope, channelKey = null, intent = {} }) {
+  const API_ROLE_RANK = { viewer: 1, editor: 2, admin: 3, owner: 4 };
+  // The same rule as in the app: an editor changes only their own posts, and never one that is out.
+  function editorMayNot(req, res, post, { deleting = false } = {}) {
+    if (getLiveWorkspaceRole(db, req.apiAuth.workspaceId, req.apiAuth.userId) !== 'editor') return false;
+    if (post.author_id !== req.apiAuth.userId && post.user_id !== req.apiAuth.userId) {
+      res.status(403).json({ error: 'Editors can only change their own posts.' });
+      return true;
+    }
+    if (post.status === 'posted' && !deleting) {
+      res.status(403).json({ error: 'Only an admin or owner can change a posted record.' });
+      return true;
+    }
+    return false;
+  }
+  // An approval counts for what was approved. After a change by an editor the post goes back to review.
+  function backToReviewAfterEditor(req, post) {
+    if (post.status !== 'ready' || getLiveWorkspaceRole(db, req.apiAuth.workspaceId, req.apiAuth.userId) !== 'editor') return;
+    db.prepare("UPDATE posts SET status = 'review', approved_by = NULL WHERE id = ? AND status = 'ready'").run(post.id);
+  }
+
+  function gateApiWrite(req, res, { actionType, requiredScope, channelKey = null, intent = {}, minRole = 'editor' }) {
     const auth = req.apiAuth;
     const wsId = auth.workspaceId;
     const traceId = req.requestId || `trc_${crypto.randomBytes(8).toString('hex')}`;
     if (!wsId) {
       res.status(400).json({ error: 'A workspace context is required for API v1 writes.' });
+      return null;
+    }
+    const role = getLiveWorkspaceRole(db, wsId, auth.userId);
+    if (!role || API_ROLE_RANK[role] < API_ROLE_RANK[minRole]) {
+      res.status(403).json({ error: minRole === 'admin' ? 'Admin or owner role required.' : 'Editor, admin, or owner role required.' });
       return null;
     }
     if (!auth.agentId) {
@@ -601,6 +628,7 @@ function registerPublicApiV1(app, db, {
         userId: auth.userId,
         workspaceId: auth.workspaceId,
         agentId: auth.agentId,
+        tokenScopes: auth.mode === 'jwt' ? null : auth.scopes,
         delegationChain: auth.delegationChain,
         allowElevatedBridge: auth.signedHeaderProof || auth.mode === 'api_key',
         baseOrigin: baseOriginOf(req),
@@ -819,6 +847,7 @@ function registerPublicApiV1(app, db, {
       return res.status(404).json({ error: 'Post not found.' });
     }
     const b = req.body && typeof req.body === 'object' ? req.body : {};
+    if (editorMayNot(req, res, existing)) return;
     const nextText = typeof b.text === 'string' && b.text.trim() ? b.text : existing.text;
     const nextComment = b.comment !== undefined ? String(b.comment || '').slice(0, 5000) : existing.comment;
     const nextMedia = b.media !== undefined ? String(b.media || '').trim().slice(0, 500) : existing.media;
@@ -846,6 +875,7 @@ function registerPublicApiV1(app, db, {
       `UPDATE posts SET text = ?, comment = ?, media = ?, date = ?, time = ?, timezone = ?,
          platform_meta = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`
     ).run(nextText, nextComment, nextMedia, nextDate, nextTime, nextTz, nextMeta, id);
+    backToReviewAfterEditor(req, existing);
     const updated = postOut(db.prepare('SELECT * FROM posts WHERE id = ?').get(id));
     finishApiOutcome(gateCtx, 'api.post.update', { post_id: id }, true);
     res.json({ ok: true, post: updated });
@@ -859,6 +889,7 @@ function registerPublicApiV1(app, db, {
     if (!existing || existing.workspace_id !== req.apiAuth.workspaceId) {
       return res.status(404).json({ error: 'Post not found.' });
     }
+    if (editorMayNot(req, res, existing, { deleting: true })) return;
     const gateCtx = gateApiWrite(req, res, {
       actionType: 'api.post.delete',
       requiredScope: 'post.delete',
@@ -926,6 +957,7 @@ function registerPublicApiV1(app, db, {
     const tz = b.timezone ? normalizeTimeZone(String(b.timezone)) : (existing.timezone || 'Asia/Karachi');
     if (!tz) return res.status(400).json({ error: 'Invalid IANA timezone.' });
 
+    if (editorMayNot(req, res, existing)) return;
     const gateCtx = gateApiWrite(req, res, {
       actionType: 'api.post.reschedule',
       requiredScope: existing.status === 'ready' ? 'post.ready' : 'post.draft',
@@ -937,6 +969,7 @@ function registerPublicApiV1(app, db, {
     db.prepare(
       `UPDATE posts SET date = ?, time = ?, timezone = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`
     ).run(date, time, tz, id);
+    backToReviewAfterEditor(req, existing);
     const updated = postOut(db.prepare('SELECT * FROM posts WHERE id = ?').get(id));
     finishApiOutcome(gateCtx, 'api.post.reschedule', { post_id: id, date, time }, true);
     res.json({ ok: true, post: updated });
@@ -951,6 +984,7 @@ function registerPublicApiV1(app, db, {
     }
     if (existing.team_video_asset_id)
       return res.status(409).json({ code: 'team_video_draft_only', error: TEAM_VIDEO_CONFLICT });
+    if (editorMayNot(req, res, existing)) return;
     const gateCtx = gateApiWrite(req, res, {
       actionType: 'api.post.review',
       requiredScope: 'post.review',
@@ -1119,7 +1153,7 @@ function registerPublicApiV1(app, db, {
 
   app.post('/api/v1/webhooks', requireApiV1Auth, requireScope('webhook.write'), (req, res) => {
     const b = req.body && typeof req.body === 'object' ? req.body : {};
-    const gateCtx = gateApiWrite(req, res, { actionType: 'api.webhook.create', requiredScope: 'webhook.write', intent: { name: b.name, url: b.url } });
+    const gateCtx = gateApiWrite(req, res, { actionType: 'api.webhook.create', requiredScope: 'webhook.write', minRole: 'admin', intent: { name: b.name, url: b.url } });
     if (!gateCtx) return;
     try {
       const created = createWebhook(db, {
@@ -1146,7 +1180,7 @@ function registerPublicApiV1(app, db, {
   app.post('/api/v1/webhooks/:id/test', requireApiV1Auth, requireScope('webhook.write'), asyncRoute(async (req, res) => {
     const row = db.prepare('SELECT id, workspace_id FROM webhooks WHERE id = ?').get(req.params.id);
     if (!row || row.workspace_id !== req.apiAuth.workspaceId) return res.status(404).json({ error: 'Webhook not found.' });
-    const gateCtx = gateApiWrite(req, res, { actionType: 'api.webhook.test', requiredScope: 'webhook.write', intent: { webhook_id: row.id } });
+    const gateCtx = gateApiWrite(req, res, { actionType: 'api.webhook.test', requiredScope: 'webhook.write', minRole: 'admin', intent: { webhook_id: row.id } });
     if (!gateCtx) return;
     const delivery = await testWebhook(db, row.id, { encryptionKey, fetchImpl, lookupImpl });
     finishApiOutcome(gateCtx, 'api.webhook.test', { webhook_id: row.id, success: delivery.success }, delivery.success);
@@ -1273,6 +1307,7 @@ function registerPublicApiV1(app, db, {
         userId: req.apiAuth.userId,
         workspaceId: req.apiAuth.workspaceId,
         agentId: req.apiAuth.agentId,
+        tokenScopes: req.apiAuth.mode === 'jwt' ? null : req.apiAuth.scopes,
         delegationChain: req.apiAuth.delegationChain,
         allowElevatedBridge: req.apiAuth.signedHeaderProof || req.apiAuth.mode === 'api_key',
         baseOrigin: baseOriginOf(req),

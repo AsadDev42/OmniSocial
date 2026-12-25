@@ -34,7 +34,7 @@
   }
 
   function whatsappPeople() {
-    return rows("sm-wa-local-threads").filter(t => t.displayName || t.phone).map(t => {
+    return rows("sm-wa-local-threads").filter(t => (t.displayName || t.phone) && !t.optedOut).map(t => {
       const last = (Array.isArray(t.messages) ? t.messages : []).filter(m => m?.direction === "inbound").pop();
       const text = String(last?.body || "").slice(0, 180);
       return {

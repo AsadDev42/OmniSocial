@@ -12,6 +12,7 @@
 const crypto = require('node:crypto');
 const { createJobStore } = require('./job-store');
 const { POST_RULE_COLUMNS } = require('./db');
+const { maybeSent } = require('./delivery-errors');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const { normalizePlatformName } = require('./channels/registry');
 const { VERIFY_DELIVERY_PREFIX, needsDeliveryVerification } = require('./scheduler');
@@ -1359,6 +1360,8 @@ function schedulePostPlugBoosts(db, {
 
 // ---- Durable JobStore Worker for plug_execute & post_plug_boost ----
 
+const NO_ANSWER = `${VERIFY_DELIVERY_PREFIX} The server stopped before the platform answered. Check the post before you run it again.`;
+
 async function processPlugJobs(db, {
   workerId = `plug-worker-${process.pid}`,
   jobStore = null,
@@ -1373,6 +1376,10 @@ async function processPlugJobs(db, {
   const pacingMs = Math.max(5000, Number(pacingSeconds || 5) * 1000);
 
   const reclaimed = store.reclaimExpiredLeases(nowIso);
+  // Sending had started when the server stopped: say so in the list of plugs.
+  db.prepare(`UPDATE plug_executions SET status = 'verify_hold', error = ?, updated_at = ?
+    WHERE status = 'scheduled' AND job_id IN (SELECT id FROM workflow_jobs WHERE job_type IN (?, ?) AND state = 'verify_hold')`)
+    .run(NO_ANSWER, nowIso, PLUG_JOB_TYPE, POST_PLUG_JOB_TYPE);
   const claimed = store.claimDue({
     workerId,
     limit,
@@ -1460,6 +1467,10 @@ async function processPlugJobs(db, {
       ? db.prepare('SELECT * FROM posts WHERE id = ?').get(execRow.post_id)
       : null;
 
+    if (!store.markDispatchStarted(job.id, workerId, { reason: NO_ANSWER, nowIso }).ok) {
+      processed.push({ job_id: job.id, execution_id: execRow.id, status: 'lease_lost' });
+      continue;
+    }
     try {
       const outcome = await adapterExecutor({
         job,
@@ -1519,8 +1530,7 @@ async function processPlugJobs(db, {
       }
     } catch (err) {
       const redactedErr = redactPlugError(err && err.message ? err.message : 'Plug execution threw an error.');
-      const timedOut = err && (err.name === 'AbortError' || err.name === 'TimeoutError');
-      if (timedOut || needsDeliveryVerification(redactedErr)) {
+      if (maybeSent(err) || needsDeliveryVerification(redactedErr)) {
         const reason = redactedErr.startsWith(VERIFY_DELIVERY_PREFIX)
           ? redactedErr
           : `${VERIFY_DELIVERY_PREFIX} ${redactedErr}`;

@@ -153,7 +153,7 @@
     };
   }
 
-  const CAMP_TABS = ["ads", "compare", "aidm"];
+  const CAMP_TABS = ["ads", "live", "compare", "aidm"];
   const MCP_TOOLS = [
     { name: "list_posts", access: "Read-only", cls: "", desc: "List posts with optional status filter (draft, review, ready, posted)" },
     { name: "create_post", access: "Write", cls: "accent", desc: "Draft or schedule a post with platform limits, workspace role checks, and trust gate" },
@@ -833,9 +833,9 @@
   const dayOf = v => {
     const text = String(v || ""), d = new Date(text);
     if (text.length <= 10 || Number.isNaN(d.getTime())) return asDay(text.slice(0, 10));
-    try { return new Intl.DateTimeFormat("en-CA", { timeZone: store.get("sm-tz", "Asia/Karachi") }).format(d); } catch { return text.slice(0, 10); }
+    try { return new Intl.DateTimeFormat("en-CA", { timeZone: homeTz() }).format(d); } catch { return text.slice(0, 10); }
   };
-  const today = () => typeof todayInTz === "function" && typeof store === "object" ? todayInTz(store.get("sm-tz", "Asia/Karachi")) : new Date().toISOString().slice(0, 10);
+  const today = () => typeof todayInTz === "function" && typeof store === "object" ? todayInTz(homeTz()) : new Date().toISOString().slice(0, 10);
   const plainObject = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
   const above = v => num(v) > 0 ? v : null;
 
@@ -1125,7 +1125,7 @@
       for (let d = first; d <= today(); d = addDays(d, 1)) {
         const typed = p => c.log.some(r => r.src !== "account" && (r.platform || c.platforms[0]) === p && (asDay(r.from) || r.date) <= d && r.date >= d), old = c.log.some(r => r.src === "account" && r.date === d);
         if (mine.every(r => typed(r.platform)) || (old && d < addDays(today(), -3))) continue;
-        for (const r of (await readRemote({ from: d, to: d })).list) if (mine.some(m => m.id === r.id) && !typed(r.platform) && METRICS.some(k => r[k])) rows.push({ id: `acc-${r.id}-${d}`, src: "account", date: d, adId: "", platform: r.platform, ...Object.fromEntries(METRICS.map(k => [k, r[k]])) });
+        for (const r of (await readRemote({ from: d, to: d })).list) if (r.currency === c.currency && mine.some(m => m.id === r.id) && !typed(r.platform) && METRICS.some(k => r[k])) rows.push({ id: `acc-${r.id}-${d}`, src: "account", date: d, adId: "", platform: r.platform, ...Object.fromEntries(METRICS.map(k => [k, r[k]])) });
       }
       const total = mine.reduce((n, r) => n + (r.spend || 0), 0), sum = rows.reduce((n, r) => n + (r.spend || 0), 0);
       // A server that cannot split by day gives the same total for every day. Then nothing is written down.
@@ -1718,14 +1718,14 @@
   const nums3 = (cur, spend, n, noun, cost) => `<dl class="camp-row-nums"><div><dt>Spent</dt><dd>${escH(money(cur, spend))}</dd></div><div><dt>Results</dt><dd>${n === null ? "–" : count(n)}${n === null ? "" : `<small>${escH(noun)}</small>`}</dd></div><div><dt>Cost each</dt><dd>${escH(money(cur, cost2(cost)))}</dd></div></dl>`;
 
   function rowHTML(c) {
-    const there = linked(c), read = there.some(r => r.spend !== null), t = tally(read ? there : resultRows(c)), pic = c.ads.find(a => a.src && !a.off)?.src, late = timing(c), next = nextStep(c), at = STEPS.findIndex(s => s.id === next.view), g = GOALS[c.goal], r = resultOf(c, t);
+    const seen = linked(c), its = seen.find(r => r.spend !== null)?.currency, there = its ? seen.filter(r => r.currency === its) : seen, read = Boolean(its), t = tally(read ? there : resultRows(c)), pic = c.ads.find(a => a.src && !a.off)?.src, late = timing(c), next = nextStep(c), at = STEPS.findIndex(s => s.id === next.view), g = GOALS[c.goal], r = resultOf(c, t);
     return `<li class="camp-row" data-camp-row="${escH(c.id)}">
       <button type="button" class="camp-row-open" data-gesture="campaigns" ${attrs("open", c.id)}>
         <span class="camp-thumb" data-plat="${c.platforms[0] || ""}">${pic ? `<img src="${escH(pic)}" alt="" loading="lazy">` : c.platforms.length ? brand(c.platforms[0]) : ico("megaphone")}</span>
         <span class="camp-row-text"><b>${escH(c.name)}</b><span>${escH([platformsShort(c), datesShort(c), budgetShort(c), window.OmniTeam?.withWhom("cmp", c.id)].filter(Boolean).join(", "))}</span></span>
       </button>
       <span class="camp-row-state">${badge(c)}${late && !read ? `<small${quiet(c) ? ' class="is-warn"' : ""}>${escH(late)}</small>` : ""}</span>
-      ${isLive(c) || t.spend !== null ? nums3(c.currency, t.spend, r.n, c.goal === "awareness" ? "times shown" : r.n === 1 ? g.one : g.more, r.cost) : `<span class="camp-row-steps">Step ${at + 1} of ${STEPS.length}: ${STEPS[at].label}</span>`}
+      ${isLive(c) || t.spend !== null ? nums3(read ? there.find(r => r.spend !== null).currency : c.currency, t.spend, r.n, c.goal === "awareness" ? "times shown" : r.n === 1 ? g.one : g.more, r.cost) : `<span class="camp-row-steps">Step ${at + 1} of ${STEPS.length}: ${STEPS[at].label}</span>`}
       <div class="camp-row-acts">${stepButton(c, "ghost small")}${menu(c)}</div></li>`;
   }
 
@@ -1746,9 +1746,10 @@
   function listHTML() {
     const list = all(), status = '<p class="hintline" id="campaign-save-status" role="status" aria-live="polite"></p>', there = strangers(list), linkOn = accountsOf().length > 0;
     if (!list.length && !there.length) return status + (showNew ? newForm() : startHTML()) + (bridge() && (showNew || accountsOf().some(canUse)) ? accountsHTML() : "") + setupHTML(!showNew && !bridge());
-    const rowsOf = c => { const mine = linked(c); return mine.some(r => r.spend !== null) ? mine : resultRows(c); };
+    const readOf = c => { const mine = linked(c); return mine.some(r => r.spend !== null) ? mine : null; };
     const money2 = new Map(), addUp = (cur, t) => { const s = money2.get(cur) || { spend: 0, leads: 0 }; s.spend += t.spend || 0; s.leads += t.leads || 0; money2.set(cur, s); };
-    for (const c of list) { const t = tally(rowsOf(c)); if (t.spend !== null) addUp(c.currency, t); }
+    // The ad account says in which money it counts. The plan can say something else.
+    for (const c of list) { const read = readOf(c); if (read) { for (const r of read) if (r.spend !== null) addUp(r.currency, r); } else { const t = tally(resultRows(c)); if (t.spend !== null) addUp(c.currency, t); } }
     for (const r of there) if (r.spend !== null) addUp(r.currency, r);
     const totals = [...money2].sort((a, b) => b[1].spend - a[1].spend), main = totals[0], rest = totals.slice(1);
     const present = Object.keys(STATUS_META).filter(s => list.some(c => c.status === s) || there.some(r => remoteStatus(r) === s));
@@ -2326,7 +2327,7 @@
 
   // The suggested hours are Pakistan time, and a post keeps the time of its own timezone.
   function suggestedTime(platform, day) {
-    const time = typeof BEST === "object" && BEST[platform] || "19:30", zone = store.get("sm-tz", "Asia/Karachi");
+    const time = typeof BEST === "object" && BEST[platform] || "19:30", zone = homeTz();
     return typeof postDueMs === "function" && typeof wallAt === "function" ? wallAt(postDueMs({ date: day, time, timezone: "Asia/Karachi" }), zone).time : time;
   }
 
@@ -2357,7 +2358,7 @@
       const link = trackedLink(c, slugify(platform.split(" ")[0]), "social", slugify(ad.name));
       const post = { id: Math.max(Date.now() * 1000, ...posts.map(p => Number(p.id) || 0)) + 1, order: nextOrder(), platform, account: defaultAccountFor(platform), date, time, status: "draft", text: link ? text + "\n\n" + link : text,
         media: ad.kind === "video" ? "" : ad.src, comment: "", recycle: 0, workspace_id: null, workspace_name: "", server_id: null, variants: {}, post_type: "post",
-        timezone: store.get("sm-tz", "Asia/Karachi"), assignee: "", history: [] };
+        timezone: homeTz(), assignee: "", history: [] };
       addHistory(post, "Planned in the campaign " + c.name);
       posts.push(post);
       return post;
@@ -2639,6 +2640,9 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     return m && MONTHS.includes(m[2].toLowerCase()) ? isoDay(m[3], MONTHS.indexOf(m[2].toLowerCase()) + 1, m[1]) : "";
   }
 
+  // "Total" or "Total: campaigns" in the place of a name adds up the others. A campaign may well be called "Total Fitness".
+  const sumLine = (r, map, at) => { const own = ["campaign", "ad", "date"].filter(k => map[k] !== undefined).map(k => at(r, k)), sum = x => /^(?:grand )?totals?(?:\s*[:\-–(].*|\s+(?:results?|rows?|campaigns?|ads?|account|of .*))?$/i.test(x.trim()); return own.some(sum) || (r.findIndex(x => String(x).trim()) >= 0 && sum(String(r.find(x => String(x).trim())))); };
+
   const sameName = (a, b) => slugify(a) === slugify(b) && slugify(a) !== "";
 
   async function openImport(file) {
@@ -2650,7 +2654,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       if (!table || table.n < 2) return fail("No known columns found. Choose the CSV from the ads manager, with a column for the money spent.");
       const { map, head, rows, above, by } = table, keys = head.map(colKey), at = (r, k) => map[k] === undefined ? "" : r[map[k]] || "";
       // A line without a name, or one that says total, adds up the others.
-      const real = rows.filter(r => !r.some(x => /^total\b/i.test(x)) && (map.campaign !== undefined ? at(r, "campaign") : map.ad !== undefined ? at(r, "ad") : map.date !== undefined ? at(r, "date") : true));
+      const real = rows.filter(r => !sumLine(r, map, at) && (map.campaign !== undefined ? at(r, "campaign") : map.ad !== undefined ? at(r, "ad") : map.date !== undefined ? at(r, "date") : true));
       const names = [...new Set(real.map(r => at(r, "campaign")).filter(Boolean))];
       const slash = real.map(r => at(r, "date").match(/^(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}/)).filter(Boolean), order = slash.some(m => +m[1] > 12) ? "day" : slash.some(m => +m[2] > 12) ? "month" : "";
       const looks = keys.includes("reporting starts") || keys.includes("amount spent") ? "meta" : keys.some(k => /^impr\.?$|^conv\. value$/.test(k)) ? "google" : keys.some(k => /destination|by day/.test(k)) ? "tiktok" : keys.includes("total spent") ? "linkedin" : "";
@@ -2806,7 +2810,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     pane.innerHTML = `<div class="camp-compare-bar"><div class="mod-tabs" role="group" aria-label="Compare">${[["campaigns", "Campaigns"], ["ads", "Ads"], ["platforms", "Platforms"]].map(([v, t]) => `<button type="button" id="camp-by-${v}" data-camp-by="${v}" aria-pressed="${v === compareBy}">${t}</button>`).join("")}</div>
         <div><label class="sr-only" for="camp-range">Dates</label><select id="camp-range">${options([["all", "All time"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]], range)}</select></div></div>
       ${rows.length ? compareTable(rows, { campaigns: "Campaign", ads: "Ad", platforms: "Platform" }[compareBy]) : `<div class="empty"><b>No results in these dates.</b><p>Choose a longer time.</p>${button("ghost", "range-all", "", "Show all time")}</div>`}
-      <p class="hintline">${undated ? "Earlier totals have no date, so they only count in All time. " : ""}Click rate is clicks out of people reached. Return is sales divided by spend.</p>`;
+      <p class="hintline">${undated ? "Earlier totals have no date, so they only count in All time. " : ""}Click rate is clicks out of times shown. Return is sales divided by spend.</p>`;
   }
 
   /* ---------- Page frame, actions and saving while typing ---------- */
@@ -3169,7 +3173,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     $(id)?.focus({ preventScroll: true });
   }
 
-  function paintNewButton() { $("camp-new-btn").hidden = activeTab === "aidm" || showNew || !(campaigns.length || strangers([]).length); }
+  function paintNewButton() { $("camp-new-btn").hidden = ["aidm", "live"].includes(activeTab) || showNew || !(campaigns.length || strangers([]).length); }
 
   function selectTab(nextTab) {
     if (nextTab === "mcp") return openAgentSettings();
@@ -3189,6 +3193,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     paintNewButton();
     if (activeTab === "aidm") renderAiDmPane();
     else if (activeTab === "compare") renderComparePane();
+    else if (activeTab === "live") window.OmniAdsMcp?.mount($("camp-pane-live"));
     else if (!$("campaign-save-status")) paintAds();
   }
 
@@ -3204,10 +3209,12 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
         <div class="mod-notice" id="camp-error-banner" role="alert" hidden></div>
         <div class="v-tabs camp-modes" id="camp-tabs" role="tablist" aria-label="Ads and campaigns">
           <button type="button" role="tab" id="camp-tab-ads" aria-controls="camp-pane-ads" data-camp-tab="ads" aria-selected="true">Campaigns</button>
+          <button type="button" role="tab" id="camp-tab-live" aria-controls="camp-pane-live" data-camp-tab="live" aria-selected="false" tabindex="-1">MCP</button>
           <button type="button" role="tab" id="camp-tab-compare" aria-controls="camp-pane-compare" data-camp-tab="compare" aria-selected="false" tabindex="-1">Results</button>
           <button type="button" role="tab" id="camp-tab-aidm" aria-controls="camp-pane-aidm" data-camp-tab="aidm" aria-selected="false" tabindex="-1">Reply answers</button>
         </div>
         <div id="camp-pane-ads" role="tabpanel" aria-labelledby="camp-tab-ads"></div>
+        <div id="camp-pane-live" role="tabpanel" aria-labelledby="camp-tab-live" hidden></div>
         <div id="camp-pane-compare" role="tabpanel" aria-labelledby="camp-tab-compare" hidden></div>
         <div id="camp-pane-aidm" role="tabpanel" aria-labelledby="camp-tab-aidm" hidden></div>
       </div>
@@ -3217,7 +3224,12 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     document.addEventListener("omni:ad-accounts", accountsChanged);
     document.addEventListener("omni-team-work", () => { if (currentSection === "campaigns" && !openId) paintAds(); else if (openId) paintPerson(); });
     sec.addEventListener("input", onType);
-    sec.addEventListener("change", onChange);
+    // Leaving a field paints the page again. While the mouse is down that would replace the button under it and lose the click, so it waits for the click.
+    let pressing = false; const held = [], letGo = () => { pressing = false; held.splice(0).forEach(onChange); };
+    sec.addEventListener("mousedown", () => { letGo(); pressing = true; }, true);
+    document.addEventListener("mouseup", () => { if (pressing) setTimeout(letGo, 0); }, true);
+    sec.addEventListener("click", letGo, true);
+    sec.addEventListener("change", e => { if (pressing) held.push({ target: e.target }); else onChange(e); });
     sec.addEventListener("submit", onSubmit);
     sec.addEventListener("dragover", e => { const d = dropOf(e); if (d) { e.preventDefault(); d.classList.add("is-over"); } });
     sec.addEventListener("dragleave", e => { const d = dropOf(e); if (d && !d.contains(e.relatedTarget)) d.classList.remove("is-over"); });

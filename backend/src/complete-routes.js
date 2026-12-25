@@ -284,11 +284,13 @@ function competitorLayout(competitors = [], content = []) {
 // deps: { db, publishNow, fetchAnalytics, fetchInbox, sendDm, mailer, scheduler } — all optional;
 // missing deps return honest not_connected instead of fake success.
 function completeRouter(deps = {}) {
+  // app.js says who owns the server. The webhook of Meta has no user: it answers from the number it came in on.
+  const mayUseEnv = (user) => !deps.isServerOwner || user?.viaWebhook === true || Boolean(user && deps.isServerOwner(user));
   // Apna system defaults (2026-12-19): native engine (NO BulkPublish/third-party
   // publisher), apna mailer (SMTP direct), persistent store (approval DB).
   // Explicit deps always win; missing accounts/keys stay honest not_connected.
   try {
-    const native = require("./native-engine").createNativeDeps({ accounts: deps.accounts || {}, env: deps.env || process.env, fetchFn: deps.fetchFn });
+    const native = require("./native-engine").createNativeDeps({ accounts: deps.accounts || {}, env: deps.env || process.env, fetchFn: deps.fetchFn, mayUseEnv });
     for (const k of ["publishNow","fetchAnalytics","fetchInbox","sendDm","fetchComments","replyComment","fetchCompetitors","sendWhatsApp","coverage"])
       if (typeof deps[k] !== "function" && typeof native[k] === "function") deps[k] = native[k];
   } catch (e) { deps._nativeError = String(e.message || e); }
@@ -513,7 +515,7 @@ function completeRouter(deps = {}) {
       return qr.send(st.connection.sessionId, to, text);
     }
     const miss = need(deps.sendWhatsApp, "WhatsApp Meta API send"); if (miss) return { ...miss, pending:"backend_live" };
-    return deps.sendWhatsApp(req.user, to, text);
+    return deps.sendWhatsApp(req.user || (fallbackScope ? { viaWebhook:true } : undefined), to, text);
   }
   r.get("/whatsapp/plan", (_req, res) => res.json({ ok:true, plan:WHATSAPP_PLAN }));
   r.get("/whatsapp/status", requireLogin, guard("whatsapp:*"), (req, res) => {
@@ -528,7 +530,7 @@ function completeRouter(deps = {}) {
     if (!WHATSAPP_PLAN.connect.includes(method))
       return res.status(400).json({ ok:false, code:"bad_request", message:"method: qr_scan | meta_api" });
     if (method === "meta_api") {
-      if (!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID)) return res.json(WA.META_NOT_CONNECTED);
+      if (!mayUseEnv(req.user) || !(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID)) return res.json(WA.META_NOT_CONNECTED);
       waSave(req, { connection:{ method, status:"connected", phoneNumberId:env.WHATSAPP_PHONE_NUMBER_ID, at:new Date().toISOString() } });
       return res.json({ ok:true, method, status:"connected", premium:true,
         message:"WhatsApp Meta API connected (your own system). Incoming messages arrive on the webhook; automation, agent and takeover are ready." });
@@ -721,7 +723,7 @@ function completeRouter(deps = {}) {
   r.post("/approvals/:id/decide", requireLogin, guard("approvals:decide"), (req, res) => {
     const a = approvals.get(req.params.id);
     if (!a || !sameTenant(a, req)) return res.status(404).json({ ok:false, code:"not_found" });
-    const out = Approval.decide(a, { userId:req.user?.id, role:req.user?.role, ...(req.body || {}) });
+    const out = Approval.decide(a, { userId:req.user?.id, role:req.user?.role, decision:req.body?.decision, comment:req.body?.comment });
     if (out.ok) approvals.set(a.id, a);
     res.status(out.ok ? 200 : 409).json(out);
   });

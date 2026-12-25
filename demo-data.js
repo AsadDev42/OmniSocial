@@ -205,6 +205,13 @@
   document.addEventListener("click", function (e) { if (e.target && e.target.id === "reset-data-btn") clearing = true; }, true);
   window.addEventListener("pagehide", function () { if (clearing && !get(MANIFEST, null)) turnOff(); });
 
+  /* A first visit starts with an empty list of accounts, never with somebody else's */
+  var KNOWN = ["sm-posts", "sm-notes", "sm-connected", "sm-outreach", "sm-stats", "sm-inbox", "sm-custom", "sm-custom-accounts", "sm-account-overrides", "sm-prefs", "sm-backend", MANIFEST, OFF];
+  if (ls.getItem("sm-accounts-list") === null && KNOWN.every(function (k) { return ls.getItem(k) === null; })) put("sm-accounts-list", []);
+
+  /* Opened from an invite: this person joins a real team and must not see made-up people and numbers */
+  if (/^#team\?.*invite_token=/.test(location.hash || "")) { if (!get(MANIFEST, null)) turnOff(); return; }
+
   var q = "";
   try { q = new URLSearchParams(location.search).get("demo") || ""; } catch (e) {}
   if (q === "0") { turnOff(); return; }
@@ -246,8 +253,8 @@
 
   /* ---- team ---- */
   var team = [
-    { id: "mhira", name: "Hira Malik", job: "Video editor", email: "hira@pixel2tech.com", phone: "+92 300 5550101", role: "editor" },
-    { id: "musman", name: "Usman Tariq", job: "Social media manager", email: "usman@pixel2tech.com", phone: "+92 321 5550102", role: "admin" },
+    { id: "mhira", name: "Hira Malik", job: "Video editor", email: "hira@samplestudio.com", phone: "+92 300 5550101", role: "editor" },
+    { id: "musman", name: "Usman Tariq", job: "Social media manager", email: "usman@samplestudio.com", phone: "+92 321 5550102", role: "admin" },
     { id: "mzara", name: "Zara Ali", job: "Client reviewer", email: "zara@brightcafe.pk", phone: "", role: "viewer" }
   ];
   seed("sm-assignees", team);
@@ -263,7 +270,7 @@
     ["YouTube", "ready", 3, "18:00", "Full breakdown: captions, pacing and sound design in one edit.", "mhira"],
     ["Instagram", "draft", 4, "17:00", "Carousel: 5 mistakes that make your reels feel slow, and the fix for each.", "mhira"],
     ["Threads", "ready", 5, "12:00", "Posting daily is easier when the queue is full on Sunday night.", "musman"],
-    ["LinkedIn Page", "ready", 6, "10:00", "Pixel2Tech is booking video retainers for January. Three slots left.", "musman"],
+    ["LinkedIn Page", "ready", 6, "10:00", "Sample Studio is booking video retainers for January. Three slots left.", "musman"],
     ["Pinterest", "draft", 8, "15:00", "Colour grading cheat sheet: warm skin tones in three steps.", "mhira"],
     ["Instagram", "posted", -2, "19:00", "Behind the scenes: editing a 40 minute interview into a 60 second reel.", "mhira"],
     ["LinkedIn Profile", "posted", -3, "09:00", "We moved every client approval into one inbox. Turnaround dropped from 4 days to 1.", "musman"],
@@ -296,7 +303,7 @@
       assignee: p[5], history: [] };
     if (p[1] === "posted") Object.assign(post, resultsOf(p[2], p[0]));
     if (p[4] === BACK_POST) post.history = [{ at: isoDay(-2), what: "Status Draft -> In review" }, { at: isoDay(-1), what: "Sent back by Usman Tariq: Shorten the first slide and end with one clear question." }];
-    if (p[4] === DM_POST) { post.account = "@pixel_2tech"; post.dm = DM_RULE; }
+    if (p[4] === DM_POST) { post.account = "@sample.studio"; post.dm = DM_RULE; }
     if (p[1] === "posted") idOf[p[4]] = post.id;
     return post;
   }));
@@ -307,35 +314,35 @@
     PODCAST = "How to cut a podcast into ten Shorts in one afternoon.", PACKAGES = "New on the page: monthly content packages for restaurants and cafes.",
     INBOX = "We moved every client approval into one inbox. Turnaround dropped from 4 days to 1.";
   var I = [
-    ["Instagram", "@pixel_2tech", "Nadia Qureshi", "Please send the revised cover today, we are publishing tonight.", "dm", "new", 0, ""],
-    ["Instagram", "@pixel_2tech", "lahore.eats", "Do you work with restaurants? We need 12 reels a month.", "dm", "replied", -3, ""],
-    ["Instagram", "@asadf_creations", "bridal.by.mehwish", "Can you cut our wedding trailer by Friday? We can pay in advance.", "dm", "new", 0, ""],
-    ["Instagram", "@candybra.store", "sweet.tooth.pk", "Is the cake photography package still PKR 15,000?", "dm", "read", -2, ""],
-    ["Facebook Page", "Pixel2Tech", "Ahsan Raza", "Thanks, the delivery was on time.", "dm", "closed", -5, ""],
-    ["Facebook Page", "Pixel2Tech", "Hina Farooq", "Do you edit podcasts too? Two episodes a week.", "dm", "new", -1, ""],
-    ["LinkedIn Profile", "Asad Farooq", "Omar Siddiqui", "Interested in a retainer for our agency. Can we talk this week?", "dm", "new", -1, ""],
-    ["LinkedIn Profile", "Asad Farooq", "Sana Iqbal", "Loved your post on retention. Could we feature you in our newsletter?", "dm", "read", -4, ""],
-    ["YouTube", "@Pixel2Tech", "Kamran Ali", "Business email for sponsorship enquiries?", "dm", "new", -2, ""],
-    ["TikTok", "@pixel2tech", "creators.hub.pk", "We run a creator collective. Want to collaborate on a challenge?", "dm", "read", -3, ""],
-    ["X (Twitter)", "@asadfarooq", "devika.reads", "Can I get your editing checklist as a PDF?", "dm", "new", -1, ""],
+    ["Instagram", "@sample.studio", "Nadia Qureshi", "Please send the revised cover today, we are publishing tonight.", "dm", "new", 0, ""],
+    ["Instagram", "@sample.studio", "lahore.eats", "Do you work with restaurants? We need 12 reels a month.", "dm", "replied", -3, ""],
+    ["Instagram", "@sample.films", "bridal.by.mehwish", "Can you cut our wedding trailer by Friday? We can pay in advance.", "dm", "new", 0, ""],
+    ["Instagram", "@sample.cafe", "sweet.tooth.pk", "Is the cake photography package still PKR 15,000?", "dm", "read", -2, ""],
+    ["Facebook Page", "Sample Studio", "Ahsan Raza", "Thanks, the delivery was on time.", "dm", "closed", -5, ""],
+    ["Facebook Page", "Sample Studio", "Hina Farooq", "Do you edit podcasts too? Two episodes a week.", "dm", "new", -1, ""],
+    ["LinkedIn Profile", "Sample Person", "Omar Siddiqui", "Interested in a retainer for our agency. Can we talk this week?", "dm", "new", -1, ""],
+    ["LinkedIn Profile", "Sample Person", "Sana Iqbal", "Loved your post on retention. Could we feature you in our newsletter?", "dm", "read", -4, ""],
+    ["YouTube", "@SampleStudio", "Kamran Ali", "Business email for sponsorship enquiries?", "dm", "new", -2, ""],
+    ["TikTok", "@samplestudio", "creators.hub.pk", "We run a creator collective. Want to collaborate on a challenge?", "dm", "read", -3, ""],
+    ["X (Twitter)", "@samplestudio", "devika.reads", "Can I get your editing checklist as a PDF?", "dm", "new", -1, ""],
 
     /* comments: the seventh value is hours ago */
-    ["Instagram", "@pixel_2tech", "brightcafe.lhr", "Loved the reel! Can you share your rates for a monthly package?", "comment", "new", 1.2, STUDIO],
-    ["Instagram", "@pixel_2tech", "fit.with.sana", "How long does a 60 second reel take to edit?", "comment", "new", 3, DM_POST],
-    ["Instagram", "@pixel_2tech", "zainab.films", "That color grade is unreal. Which LUT is this?", "comment", "replied", 27, STUDIO],
-    ["Instagram", "@asadf_creations", "umer.visuals", "The transition at 0:12 is so clean 🔥", "comment", "read", 49, ""],
-    ["TikTok", "@pixel2tech", "daily.dua.studio", "Which app do you use for the sound effects?", "comment", "replied", 52, SOUND],
-    ["TikTok", "@pixel2tech", "mariam.edits", "Part 2 please!!", "comment", "new", 20, SOUND],
-    ["TikTok", "@pixel2tech", "rafay_k", "Sound design is what makes it. Great work.", "comment", "read", 74, SOUND],
-    ["YouTube", "@Pixel2Tech", "TechTalk Karachi", "Great breakdown. Could you do one on captions next?", "comment", "new", 22, PODCAST],
-    ["YouTube", "@Pixel2Tech", "Bilal Ahmed", "Timestamp 4:30 saved me hours. Thank you.", "comment", "replied", 97, PODCAST],
-    ["YouTube", "@Pixel2Tech", "Areeba S", "Can you share the project file?", "comment", "new", 46, PODCAST],
-    ["YouTube", "@Pixel2Tech", "Danish Mehmood", "Do the captions come from the same project?", "comment", "read", 110, PODCAST],
-    ["LinkedIn Profile", "Asad Farooq", "Taha Mirza", "One inbox cut our review time in half too.", "comment", "read", 51, INBOX],
-    ["LinkedIn Profile", "Asad Farooq", "Noor Fatima", "Would love to see the checklist your clients get.", "comment", "new", 25, INBOX],
-    ["Facebook Page", "Pixel2Tech", "Rabia Khan", "Do the packages include photos for a new menu?", "comment", "new", 5, PACKAGES],
-    ["Facebook Page", "Pixel2Tech", "Salman Yousuf", "Congratulations to the team!", "comment", "closed", 80, PACKAGES],
-    ["X (Twitter)", "@asadfarooq", "growthwithfaiz", "Agree. Five openings tested is the minimum.", "comment", "read", 76, "Test five openings before you polish one edit"]
+    ["Instagram", "@sample.studio", "brightcafe.lhr", "Loved the reel! Can you share your rates for a monthly package?", "comment", "new", 1.2, STUDIO],
+    ["Instagram", "@sample.studio", "fit.with.sana", "How long does a 60 second reel take to edit?", "comment", "new", 3, DM_POST],
+    ["Instagram", "@sample.studio", "zainab.films", "That color grade is unreal. Which LUT is this?", "comment", "replied", 27, STUDIO],
+    ["Instagram", "@sample.films", "umer.visuals", "The transition at 0:12 is so clean 🔥", "comment", "read", 49, ""],
+    ["TikTok", "@samplestudio", "daily.dua.studio", "Which app do you use for the sound effects?", "comment", "replied", 52, SOUND],
+    ["TikTok", "@samplestudio", "mariam.edits", "Part 2 please!!", "comment", "new", 20, SOUND],
+    ["TikTok", "@samplestudio", "rafay_k", "Sound design is what makes it. Great work.", "comment", "read", 74, SOUND],
+    ["YouTube", "@SampleStudio", "TechTalk Karachi", "Great breakdown. Could you do one on captions next?", "comment", "new", 22, PODCAST],
+    ["YouTube", "@SampleStudio", "Bilal Ahmed", "Timestamp 4:30 saved me hours. Thank you.", "comment", "replied", 97, PODCAST],
+    ["YouTube", "@SampleStudio", "Areeba S", "Can you share the project file?", "comment", "new", 46, PODCAST],
+    ["YouTube", "@SampleStudio", "Danish Mehmood", "Do the captions come from the same project?", "comment", "read", 110, PODCAST],
+    ["LinkedIn Profile", "Sample Person", "Taha Mirza", "One inbox cut our review time in half too.", "comment", "read", 51, INBOX],
+    ["LinkedIn Profile", "Sample Person", "Noor Fatima", "Would love to see the checklist your clients get.", "comment", "new", 25, INBOX],
+    ["Facebook Page", "Sample Studio", "Rabia Khan", "Do the packages include photos for a new menu?", "comment", "new", 5, PACKAGES],
+    ["Facebook Page", "Sample Studio", "Salman Yousuf", "Congratulations to the team!", "comment", "closed", 80, PACKAGES],
+    ["X (Twitter)", "@samplestudio", "growthwithfaiz", "Agree. Five openings tested is the minimum.", "comment", "read", 76, "Test five openings before you polish one edit"]
   ];
   var RX = {
     "Loved the reel! Can you share your rates for a monthly package?": "like",
@@ -357,7 +364,7 @@
   var DM_COMMENTS = [["studio.noor", "GUIDE please, this is exactly what I need.", 2], ["haris.cuts", "Guide! Saving this for my next interview edit.", 23],
     ["ayesha.reels", "How many cameras did you use for this one?", 26]].map(function (c, i) {
     var t = commentAt(c[2]);
-    return { id: 7770000900001 + i, platform: "Instagram", account: "@pixel_2tech", sender: c[0], message: c[1], kind: "comment", reply: "", status: "new",
+    return { id: 7770000900001 + i, platform: "Instagram", account: "@sample.studio", sender: c[0], message: c[1], kind: "comment", reply: "", status: "new",
       received_at: t.received_at, at: t.at, post: DM_POST, post_id: idOf[DM_POST] };
   });
   seed("sm-inbox", I.map(function (m) {
@@ -370,8 +377,8 @@
     return x;
   }).concat(DM_COMMENTS));
   /* What the Comments page knows about the posts: their numbers, and a comment of our own */
-  seed("sm-comment-posts", [[DM_POST, "Instagram", "@pixel_2tech", 312, 18, 24], [STUDIO, "Instagram", "@pixel_2tech", 268, 9, 17], [PACKAGES, "Facebook Page", "Pixel2Tech", 84, 12, 6],
-    [PODCAST, "YouTube", "@Pixel2Tech", 141, null, 19], [SOUND, "TikTok", "@pixel2tech", 530, 41, 33], [INBOX, "LinkedIn Profile", "Asad Farooq", 96, 7, 8]].map(function (r) {
+  seed("sm-comment-posts", [[DM_POST, "Instagram", "@sample.studio", 312, 18, 24], [STUDIO, "Instagram", "@sample.studio", 268, 9, 17], [PACKAGES, "Facebook Page", "Sample Studio", 84, 12, 6],
+    [PODCAST, "YouTube", "@SampleStudio", 141, null, 19], [SOUND, "TikTok", "@samplestudio", 530, 41, 33], [INBOX, "LinkedIn Profile", "Sample Person", 96, 7, 8]].map(function (r) {
     return { id: "p:" + idOf[r[0]], platform: r[1], account: r[2], text: r[0], post_id: idOf[r[0]], likes: r[3], shares: r[4], total: r[5],
       own: r[0] === PACKAGES ? [{ id: nid(), text: "The full list of packages is on our website. Ask here and we answer the same day.", at: ago(90), account: r[2], sent: false }] : [] };
   }));
@@ -384,22 +391,22 @@
   };
   /* brand, account, person, days of [sent, followup, followup2, replied, closed], what was noticed, reply, the rest */
   var O = [
-    ["Kolachi Coffee Roasters", "@pixel_2tech", "Sara", [-24, -21, null, -20, -9], "reels are 40 seconds long and have no captions", "Looks good, let us start with three reels a week.",
+    ["Kolachi Coffee Roasters", "@sample.studio", "Sara", [-24, -21, null, -20, -9], "reels are 40 seconds long and have no captions", "Looks good, let us start with three reels a week.",
       { stage: "won", outcome: "interested", dealValue: 2400, currency: "USD", call_on: isoDay(-17), proposal_on: isoDay(-15), email: "hello@kolachicoffee.pk", phone: "+92 300 8889900", profile_url: "https://www.instagram.com/kolachicoffee/", contact_id: "c-kolachi-coffee", note: "Signed a 3 month retainer." }],
-    ["Zameen Fitness", "@pixel_2tech", "Hamza", [-13, -10, null, -9, null], "the feed has no video after October", "Send me a sample reel and your prices.",
+    ["Zameen Fitness", "@sample.studio", "Hamza", [-13, -10, null, -9, null], "the feed has no video after October", "Send me a sample reel and your prices.",
       { stage: "proposal", outcome: "interested", dealValue: 1200, currency: "USD", call_on: isoDay(-7), proposal_on: isoDay(-5), email: "team@zameenfit.pk", profile_url: "https://www.instagram.com/zameenfitness/", contact_id: "c-zameen-fitness" }],
-    ["Lahore Bridal House", "@asadf_creations", "", [-5, -2, null, null, null], "highlights are uploaded as one 8 minute video", "", { profile_url: "https://www.instagram.com/lahorebridalhouse/" }],
-    ["Gulberg Dental", "@pixel_2tech", "Dr. Amna", [-12, -9, -5, null, null], "there are no reels or Shorts on any channel", "", { email: "front.desk@gulbergdental.example", via: { sent: "email", followup: "email", followup2: "email" } }],
-    ["Bake & Co", "@candybra.store", "Mina", [-3, null, null, null, null], "story highlights are out of date", "", { phone: "+92 321 5550142", via: { sent: "whatsapp" } }],
-    ["Fresh Mart", "@pixel_2tech", "", [-1, null, null, null, null], "product videos have no sound", "", { email: "marketing@freshmart.example", via: { sent: "email" } }],
-    ["Iqra Academy", "@asadf_creations", "", [0, null, null, null, null], "the course promo is a still picture", "", { email: "admin@iqra.example", phone: "+92 345 1112233" }],
-    ["Nova Skin Clinic", "@pixel_2tech", "Hira", [-6, -3, null, -1, null], "before and after pictures are cut off on phones", "Can we talk on the phone tomorrow?",
+    ["Lahore Bridal House", "@sample.films", "", [-5, -2, null, null, null], "highlights are uploaded as one 8 minute video", "", { profile_url: "https://www.instagram.com/lahorebridalhouse/" }],
+    ["Gulberg Dental", "@sample.studio", "Dr. Amna", [-12, -9, -5, null, null], "there are no reels or Shorts on any channel", "", { email: "front.desk@gulbergdental.example", via: { sent: "email", followup: "email", followup2: "email" } }],
+    ["Bake & Co", "@sample.cafe", "Mina", [-3, null, null, null, null], "story highlights are out of date", "", { phone: "+92 321 5550142", via: { sent: "whatsapp" } }],
+    ["Fresh Mart", "@sample.studio", "", [-1, null, null, null, null], "product videos have no sound", "", { email: "marketing@freshmart.example", via: { sent: "email" } }],
+    ["Iqra Academy", "@sample.films", "", [0, null, null, null, null], "the course promo is a still picture", "", { email: "admin@iqra.example", phone: "+92 345 1112233" }],
+    ["Nova Skin Clinic", "@sample.studio", "Hira", [-6, -3, null, -1, null], "before and after pictures are cut off on phones", "Can we talk on the phone tomorrow?",
       { stage: "call", outcome: "interested", call_on: isoDay(1), call_time: "15:00", phone: "+92 333 5550117", profile_url: "https://www.instagram.com/novaskinclinic/" }],
-    ["Karachi Book Club", "@asadf_creations", "Bilal", [-4, null, null, 0, null], "event posts go up after the event", "Interesting. What would this cost for one event?", { profile_url: "https://www.facebook.com/karachibookclub" }],
-    ["Noor Jewellers", "@candybra.store", "Zara", [-15, -12, null, -10, null], "prices are asked in every comment and nobody answers", "Busy with the wedding season, write again next month.", { outcome: "not_now", revisit: isoDay(21), next_action: "send the reply example" }],
-    ["Summit Travels", "@pixel_2tech", "", [-20, -17, null, -14, -12], "tour videos start with a 6 second logo", "We have an agency already.", { stage: "lost", lost_why: "Works with someone else" }],
-    ["Green Leaf Cafe", "@pixel_2tech", "Sana", null, "the menu link opens a blurry photo", "", { email: "sana@greenleaf.example", profile_url: "https://www.instagram.com/greenleafcafe/" }],
-    ["Urban Threads", "@asadf_creations", "", null, "", "", { profile_url: "https://www.tiktok.com/@urbanthreads" }]
+    ["Karachi Book Club", "@sample.films", "Bilal", [-4, null, null, 0, null], "event posts go up after the event", "Interesting. What would this cost for one event?", { profile_url: "https://www.facebook.com/karachibookclub" }],
+    ["Noor Jewellers", "@sample.cafe", "Zara", [-15, -12, null, -10, null], "prices are asked in every comment and nobody answers", "Busy with the wedding season, write again next month.", { outcome: "not_now", revisit: isoDay(21), next_action: "send the reply example" }],
+    ["Summit Travels", "@sample.studio", "", [-20, -17, null, -14, -12], "tour videos start with a 6 second logo", "We have an agency already.", { stage: "lost", lost_why: "Works with someone else" }],
+    ["Green Leaf Cafe", "@sample.studio", "Sana", null, "the menu link opens a blurry photo", "", { email: "sana@greenleaf.example", profile_url: "https://www.instagram.com/greenleafcafe/" }],
+    ["Urban Threads", "@sample.films", "", null, "", "", { profile_url: "https://www.tiktok.com/@urbanthreads" }]
   ];
   seed("sm-outreach", O.map(function (o) {
     var order = ["sent", "followup", "followup2", "replied", "closed"], sd = {}, m = {}, status = "todo";
@@ -418,27 +425,27 @@
 
   /* ---- link in bio and library ---- */
   seed("sm-bio", [
-    { name: "Book a free 15 minute call", url: "https://cal.example.com/pixel2tech", sort: 0 },
-    { name: "Portfolio: wedding and brand films", url: "https://pixel2tech.com/portfolio", sort: 1 },
-    { name: "Monthly content packages", url: "https://pixel2tech.com/pricing", sort: 2 }
+    { name: "Book a free 15 minute call", url: "https://cal.example.com/studio", sort: 0 },
+    { name: "Portfolio: wedding and brand films", url: "https://studio.example.com/portfolio", sort: 1 },
+    { name: "Monthly content packages", url: "https://studio.example.com/pricing", sort: 2 }
   ]);
   /* short links; clicks per day, the last number is today */
   seed("sm-links", [
-    ["Booking page", "book-a-call", "https://cal.example.com/pixel2tech?utm_source=instagram", 20, [0, 1, 0, 2, 1, 3, 2, 1, 0, 4, 6, 3, 2, 5, 4, 2, 3, 7, 9, 5, 3, 4, 6, 8, 5, 7, 11, 9, 6, 4]],
-    ["Wedding portfolio", "weddings", "https://pixel2tech.com/portfolio", 34, [2, 1, 3, 0, 1, 2, 2, 4, 1, 0, 2, 3, 5, 2, 1, 1, 3, 2, 4, 2, 1, 0, 2, 3, 2, 5, 3, 1, 2, 1]],
-    ["Content packages", "packages", "https://pixel2tech.com/pricing", 12, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 0, 2, 4, 2, 1, 0, 3, 2, 1, 2]],
-    ["Studio flyer", "flyer", "https://pixel2tech.com/visit", 6, []]
+    ["Booking page", "book-a-call", "https://cal.example.com/studio?utm_source=instagram", 20, [0, 1, 0, 2, 1, 3, 2, 1, 0, 4, 6, 3, 2, 5, 4, 2, 3, 7, 9, 5, 3, 4, 6, 8, 5, 7, 11, 9, 6, 4]],
+    ["Wedding portfolio", "weddings", "https://studio.example.com/portfolio", 34, [2, 1, 3, 0, 1, 2, 2, 4, 1, 0, 2, 3, 5, 2, 1, 1, 3, 2, 4, 2, 1, 0, 2, 3, 2, 5, 3, 1, 2, 1]],
+    ["Content packages", "packages", "https://studio.example.com/pricing", 12, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 0, 2, 4, 2, 1, 0, 3, 2, 1, 2]],
+    ["Studio flyer", "flyer", "https://studio.example.com/visit", 6, []]
   ].map(function (l, i) {
     return { id: "demo-link-" + (i + 1), kind: "counted", name: l[0], slug: l[1], url: "https://go.example.com/r/" + l[1], target: l[2], clicks: l[4].reduce(function (a, b) { return a + b; }, 0),
       last: l[4].length ? new Date(now - (i * 3 + 1) * 36e5).toISOString() : "", made: new Date(now - l[3] * 864e5).toISOString(), days: l[4] };
   }));
   seed("sm-media", [
-    { name: "Brand kit (logo and colours)", url: "https://drive.example.com/pixel2tech/brand-kit" },
-    { name: "Reel templates", url: "https://drive.example.com/pixel2tech/reel-templates" },
-    { name: "Client feedback tracker", url: "https://docs.example.com/pixel2tech/feedback" }
+    { name: "Brand kit (logo and colours)", url: "https://drive.example.com/studio/brand-kit" },
+    { name: "Reel templates", url: "https://drive.example.com/studio/reel-templates" },
+    { name: "Client feedback tracker", url: "https://docs.example.com/studio/feedback" }
   ]);
   seed("sm-custom", [
-    { kind: "hashtags", name: "Reels growth (mine)", content: "#reels #videoediting #contentcreator #socialmediamarketing #pixel2tech" },
+    { kind: "hashtags", name: "Reels growth (mine)", content: "#reels #videoediting #contentcreator #socialmediamarketing #videostudio" },
     { kind: "caption", name: "Client results (mine)", content: "Results from the last 30 days: more watch time, more saves, more enquiries. Link in bio to book a call." },
     { kind: "cta", name: "Booking CTA (mine)", content: "Want this for your brand? Send us a message and we will plan your first month together." }
   ]);
@@ -539,8 +546,8 @@
       return cv.toDataURL("image/jpeg", 0.82);
     } catch (e) { return ""; }
   };
-  var picPrice = poster("#1b1a22", "#ffffff", ["12 reels a month.", "One flat price."], "Pixel2Tech, 48 hour turnaround", { cols: 6, rows: 2, play: true, tones: ["#c8553d", "#e9b872", "#588b8b", "#8d6b94", "#3f5e8c", "#a3a380", "#d98c5f"] });
-  var picIdeas = poster("#f4ecdf", "#23202b", ["30 days of", "post ideas, free."], "Pixel2Tech content checklist", { cols: 6, rows: 5, play: false, tones: ["#e3d6c1", "#c8553d", "#e3d6c1", "#588b8b", "#e3d6c1", "#e9b872", "#e3d6c1"] });
+  var picPrice = poster("#1b1a22", "#ffffff", ["12 reels a month.", "One flat price."], "Sample Studio, 48 hour turnaround", { cols: 6, rows: 2, play: true, tones: ["#c8553d", "#e9b872", "#588b8b", "#8d6b94", "#3f5e8c", "#a3a380", "#d98c5f"] });
+  var picIdeas = poster("#f4ecdf", "#23202b", ["30 days of", "post ideas, free."], "Sample Studio content checklist", { cols: 6, rows: 5, play: false, tones: ["#e3d6c1", "#c8553d", "#e3d6c1", "#588b8b", "#e3d6c1", "#e9b872", "#e3d6c1"] });
   var picWinter = poster("#23415e", "#ffffff", ["Winter content", "bundle"], "Eight videos, one shoot day", { cols: 4, rows: 2, play: true, tones: ["#9fc2d6", "#e8eef2", "#5b88a8", "#d7b08a", "#3c6484"] });
   var adDays = [];
   [[-10, 690, 9, 0, 590, 13, 1], [-9, 940, 13, 1, 1180, 24, 2], [-8, 980, 14, 0, 1240, 25, 1], [-7, 1010, 15, 1, 1290, 27, 3], [-6, 960, 13, 0, 1310, 26, 2], [-5, 990, 14, 1, 1260, 24, 2], [-4, 930, 12, 0, 1350, 28, 3], [-3, 970, 13, 1, 1330, 27, 2], [-2, 950, 12, 1, 1370, 28, 3], [-1, 920, 11, 0, 1390, 29, 3]].forEach(function (r, i) {
@@ -555,7 +562,7 @@
         { id: "ad-price", name: "Flat price", copy: "Flat pricing, 48 hour turnaround.", headline: "Get 12 reels edited every month", cta: "Book now", src: picPrice, kind: "image", fileName: picPrice ? "flat-price.jpg" : "", w: 1440, h: 1800 },
         { id: "ad-checklist", name: "Free checklist", copy: "Not sure what to post? Take our 30 day checklist. It is free.", headline: "A month of post ideas", cta: "Download", src: picIdeas, kind: "image", fileName: picIdeas ? "checklist.jpg" : "", w: 1440, h: 1800 }],
       log: adDays },
-    { id: "cmp-winter-promo", name: "Winter promo (PKR)", status: "pending_approval", channel: "TikTok Ads", objective: "Website Traffic", goal: "traffic", platforms: ["tiktok"], funnelId: "", funnelName: "", destinationUrl: "https://pixel2tech.com/winter", currency: "PKR", dailyBudget: 3000, startDate: isoDay(5), endDate: isoDay(12), audience: "Lahore and Karachi, 18-34", headline: "Winter content bundle", copy: "", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 5),
+    { id: "cmp-winter-promo", name: "Winter promo (PKR)", status: "pending_approval", channel: "TikTok Ads", objective: "Website Traffic", goal: "traffic", platforms: ["tiktok"], funnelId: "", funnelName: "", destinationUrl: "https://studio.example.com/winter", currency: "PKR", dailyBudget: 3000, startDate: isoDay(5), endDate: isoDay(12), audience: "Lahore and Karachi, 18-34", headline: "Winter content bundle", copy: "", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 5),
       ads: [{ id: "ad-1", name: "Winter bundle", copy: "Eight short videos from one shoot day. Winter price until 31 January.", headline: "Winter content bundle", cta: "Learn more", src: picWinter, kind: "image", fileName: picWinter ? "winter.jpg" : "", w: 1440, h: 1800 }] },
     { id: "cmp-brand-awareness", name: "Studio introduction", status: "draft", channel: "Multi-Channel", objective: "Brand Awareness", funnelId: "", funnelName: "", destinationUrl: "", currency: "AED", dailyBudget: 50, audience: "", headline: "Meet the studio", copy: "Short-form video for agencies.", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 2) }
   ]);
@@ -567,7 +574,7 @@
     if (extra) p.ab = extra; return p;
   };
   seed("sm-sites", [
-    { id: "site-lead-funnel", name: "Lead magnet funnel", kind: "funnel", domain: "leads.pixel2tech.com", accent: "#6d28d9", versions: [],
+    { id: "site-lead-funnel", name: "Lead magnet funnel", kind: "funnel", domain: "leads.studio.example.com", accent: "#6d28d9", versions: [],
       pages: [
         page("pg-optin", "Opt-in", "opt-in", "Free 30 day content checklist", 38, [
           blk("b1", "hero", "Free 30 day content checklist", "Plan a month of posts in ten minutes.", "Get the checklist"),
@@ -575,26 +582,26 @@
           blk("b3", "form", "Send it to me", "Share your email and handle.", "Send request")],
           { active: "A", variantB: [blk("b1b", "hero", "Stop guessing what to post", "A free 30 day calendar.", "Download now")], notes: { A: "Control", B: "Shorter headline" }, leads: { A: 21, B: 17 } }),
         page("pg-thanks", "Thank you", "thank-you", "Next steps", 0, [blk("b4", "hero", "You are on the list", "Check your inbox for the checklist.", "See recent work")])] },
-    { id: "site-studio-web", name: "Studio website", kind: "website", domain: "pixel2tech.com", accent: "#0ea5e9", versions: [],
+    { id: "site-studio-web", name: "Studio website", kind: "website", domain: "studio.example.com", accent: "#0ea5e9", versions: [],
       pages: [page("pg-home", "Home", "home", "Short-form video for brands", 11, [
         blk("h1", "hero", "Turn viewers into booked clients", "Weekly short-form edits for brands and creators.", "Book a call"),
         blk("h2", "pricing", "Monthly retainer from $750", "12 short videos | 4 carousels | Cancel any time", "Get started"),
         blk("h3", "faq", "Questions", "How fast is delivery? Three working days for most edits.")])] },
     { id: "site-link-in-bio", name: "Link in bio", kind: "bio", domain: "", accent: "#6d28d9", versions: [],
       pages: [page("pg-bio", "Bio page", "bio", "Links and recent work", 0, [
-        { id: "bp", type: "bio-profile", heading: "Pixel2Tech", handle: "@pixel_2tech", body: "Short-form video and social content." },
-        { id: "bl", type: "bio-links", heading: "Links", body: "Book a call | https://cal.example.com/pixel2tech\nPortfolio | https://pixel2tech.com/portfolio" }])] }
+        { id: "bp", type: "bio-profile", heading: "Sample Studio", handle: "@sample.studio", body: "Short-form video and social content." },
+        { id: "bl", type: "bio-links", heading: "Links", body: "Book a call | https://cal.example.com/studio\nPortfolio | https://studio.example.com/portfolio" }])] }
   ]);
 
   /* ---- analytics: 7 accounts x 8 weekly records, so trends, deltas and rankings all have history ---- */
   var A = [
-    ["Instagram", "@pixel_2tech", 3900, 9.5, 3.4, 0.065, 6],
-    ["Instagram", "@asadf_creations", 2600, 6, 2.8, 0.055, 4],
-    ["LinkedIn Profile", "Asad Farooq", 1700, 5, 3.1, 0.045, 3],
-    ["YouTube", "@Pixel2Tech", 1200, 8.5, 5.2, 0.05, 2],
-    ["TikTok", "@pixel2tech", 900, 11, 6, 0.07, 5],
-    ["Facebook Page", "Pixel2Tech", 3100, 2.5, 1.6, 0.035, 4],
-    ["X (Twitter)", "@asadfarooq", 640, 1.8, 2.2, 0.03, 7]
+    ["Instagram", "@sample.studio", 3900, 9.5, 3.4, 0.065, 6],
+    ["Instagram", "@sample.films", 2600, 6, 2.8, 0.055, 4],
+    ["LinkedIn Profile", "Sample Person", 1700, 5, 3.1, 0.045, 3],
+    ["YouTube", "@SampleStudio", 1200, 8.5, 5.2, 0.05, 2],
+    ["TikTok", "@samplestudio", 900, 11, 6, 0.07, 5],
+    ["Facebook Page", "Sample Studio", 3100, 2.5, 1.6, 0.035, 4],
+    ["X (Twitter)", "@samplestudio", 640, 1.8, 2.2, 0.03, 7]
   ];
   var OFFS = [-91, -63, -35, -28, -21, -14, -7, 0], rows = [];
   A.forEach(function (a, ai) {
@@ -633,7 +640,7 @@
   ]);
   seed("sm-signatures", [
     { id: "sig-cta", name: "Booking CTA", channel: "", body: "Want this for your brand? Send us a message and we will plan your first month.", createdAt: iso(200) },
-    { id: "sig-follow", name: "Follow line", channel: "Instagram", body: "Follow @pixel_2tech for daily editing tips.", createdAt: iso(200) }
+    { id: "sig-follow", name: "Follow line", channel: "Instagram", body: "Follow @sample.studio for daily editing tips.", createdAt: iso(200) }
   ]);
   /* Flat sample covers: one colour, the words large, and one simple shape. Lines are split with "|". */
   var cover = function (bg, ink, t, shape) {
@@ -730,6 +737,16 @@
     }
     sec.appendChild(card);
   }
+  /* A line on every page for as long as the samples are here, so nobody takes them for real numbers */
+  function bar() {
+    var main = document.getElementById("main"), top = main && main.querySelector(".topbar");
+    if (!top || !D.active() || !D.summary().total || document.getElementById("demo-bar")) return;
+    var line = document.createElement("div"), say = document.createElement("span"), b = document.createElement("button");
+    line.id = "demo-bar"; line.className = "demo-bar"; line.setAttribute("role", "note");
+    say.textContent = "Sample data. These people and numbers are not real.";
+    b.type = "button"; b.className = "plain"; b.textContent = "Remove"; b.setAttribute("aria-label", "Remove sample data"); b.addEventListener("click", remove);
+    line.appendChild(say); line.appendChild(b); top.insertAdjacentElement("afterend", line);
+  }
   function toastOnce() {
     if (typeof window.toast !== "function") return;
     try {
@@ -738,13 +755,12 @@
         window.toast("Sample data removed. The app is yours now.", load);
         return;
       }
-      if (localStorage.getItem("sm-demo-toast") !== "1") return;
-      localStorage.removeItem("sm-demo-toast");
-      window.toast("You are looking at sample data. Remove it in Settings, Privacy and data.");
+      localStorage.removeItem("sm-demo-toast"); /* the line under the top bar says it */
     } catch (e) {}
   }
   document.addEventListener("DOMContentLoaded", function () {
     /* Accounts and Analytics show an example of their own when they are empty. Not for someone who turned samples off. */
+    bar(); /* before the first picture of the page, so nothing jumps down */
     if (!D.off()) return;
     try { accDemo = false; if (currentSection === "accounts") renderAccounts(); } catch (e) {}
     try { anSample = false; if (currentSection === "analytics") renderStats(); } catch (e) {}

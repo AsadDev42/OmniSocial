@@ -13,7 +13,7 @@ function rotateAll(db, oldKey, newKey) {
   db.exec('BEGIN IMMEDIATE');
   try {
     // Logins of ad accounts are kept in their own table, which only exists once the server used it.
-    const tables = [['social_connections', ", updated_at = datetime('now')"], ['ad_logins', '']]
+    const tables = [['social_connections', ", updated_at = datetime('now')"], ['ad_logins', ''], ['mcp_logins', '']]
       .filter(([name]) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
     for (const [table, more] of tables) {
       const rows = db.prepare(

@@ -12,12 +12,21 @@ function variantsKey(value) {
   return JSON.stringify(Object.entries(v && typeof v === 'object' && !Array.isArray(v) ? v : {})
     .filter(([,text]) => text).sort(([a],[b]) => a.localeCompare(b)));
 }
+/* One text for the same saved list or options, whatever the order of the names. Nothing set is ''. */
+function savedKey(value) {
+  let v = value;
+  try { if (typeof v === 'string') v = JSON.parse(v); } catch { return String(value); }
+  const sorted = (x) => Array.isArray(x) ? x.map(sorted) : x && typeof x === 'object'
+    ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted(x[k])])) : x;
+  return !v || (typeof v === 'object' && !Object.keys(v).length) ? '' : JSON.stringify(sorted(v));
+}
 function sameContent(a, b) {
   return normalizedHandle(a.account) === normalizedHandle(b.account)
     && a.text === b.text && (a.comment || '') === (b.comment || '')
     && (a.youtube_title ?? null) === (b.youtube_title ?? null)
     && (a.media || '') === (b.media || '') && (a.time || '09:00') === (b.time || '09:00')
     && (a.timezone || 'Asia/Karachi') === (b.timezone || 'Asia/Karachi')
+    && ['media_files','platform_meta','thread_items','alt_texts'].every((k) => savedKey(a[k]) === savedKey(b[k]))
     && (a.post_type || 'post') === (b.post_type || 'post') && variantsKey(a.variants) === variantsKey(b.variants);
 }
 function validRepeatEnd(value) {
@@ -71,13 +80,14 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate, expect
       else {
         const inserted = db.prepare(`INSERT INTO posts (user_id,platform,account,text,comment,media,date,time,status,recycle,
           workspace_id,author_id,sort_order,history,variants,post_type,timezone,youtube_title,recycle_until,comment_dm,media_files,
-          platform_meta,thread_items,alt_texts)
-          VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+          platform_meta,thread_items,alt_texts,thread_delay_minutes,signature_id,customer_id)
+          VALUES (?,?,?,?,?,?,?,?,'draft',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
           current.user_id,current.platform,current.account||'',current.text,current.comment||'',current.media||'',
           date,current.time||'',current.recycle||0,freshWorkspace,author||current.author_id||current.user_id,
           Math.min(100000000,stats.last+1),JSON.stringify([{at:today,what:'Repeat draft created'}]),
           current.variants||'{}',current.post_type||'post',current.timezone||'Asia/Karachi',current.youtube_title??null,cutoff,current.comment_dm||null,current.media_files||null,
-          current.platform_meta||'{}',current.thread_items||'[]',current.alt_texts||'[]');
+          current.platform_meta||'{}',current.thread_items||'[]',current.alt_texts||'[]',
+          current.thread_delay_minutes||0,current.signature_id??null,current.customer_id??null);
         if (!freshWorkspace) db.prepare('UPDATE users SET sync_version = sync_version+1 WHERE id = ?').run(current.user_id);
         result = { post:db.prepare('SELECT * FROM posts WHERE id = ?').get(inserted.lastInsertRowid), created:true };
       }
@@ -89,4 +99,4 @@ function saveRepeatDraft(db, source, { today, author, days, expectedDate, expect
     throw error;
   }
 }
-module.exports = { saveRepeatDraft, validRepeatEnd };
+module.exports = { saveRepeatDraft, validRepeatEnd, sameContent, savedKey };

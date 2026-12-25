@@ -275,6 +275,9 @@
     const [local, full] = a[0] === "0" ? [a.slice(1), b] : b[0] === "0" ? [b.slice(1), a] : ["", ""];
     return local.length >= 8 && full[0] !== "0" && full.endsWith(local) && full.length - local.length >= 1 && full.length - local.length <= 3;
   };
+  // Messages give a user name with or without the @. A name with a space, or in capitals, is the name of a person.
+  const HANDLE_ON = /instagram|tiktok|twitter|threads|telegram|youtube|pinterest|snapchat|bluesky|reddit|twitch|kick/i;
+  const handleIn = (sender, platform) => { const s = String(sender || "").trim(); return s.startsWith("@") ? s : HANDLE_ON.test(platform || "Instagram") && /^[a-z0-9_][a-z0-9._-]{1,48}$/.test(s) && /[a-z]/.test(s) ? "@" + s : ""; };
   const phoneTail = digits => digits.slice(-8);
   const notify = (msg, undo) => {
     if (typeof toast === "function") toast(msg, undo);
@@ -741,7 +744,8 @@
       return null;
     }
     // A brand that asked Outreach not to write again stays opted out here too.
-    const optedOut = Boolean(p.optedOut || normalizeStage(p.stage, false) === "opted_out" || (p.handle && typeof outStopped === "function" && outStopped(p.handle)));
+    // So does a person who wrote STOP in WhatsApp.
+    const optedOut = Boolean(p.optedOut || stoppedInWhatsApp(p.phone) || normalizeStage(p.stage, false) === "opted_out" || (p.handle && typeof outStopped === "function" && outStopped(p.handle)));
     const stage = normalizeStage(p.stage, optedOut);
     const created = {
       id: uid(),
@@ -770,8 +774,8 @@
       person: String(p.person || "").trim(),
       website: String(p.website || "").trim(),
       profileUrl: String(p.profileUrl || "").trim(),
-      followUpAt: followTime(p.followUpAt),
-      followUpNote: String(p.followUpNote || "").trim(),
+      followUpAt: optedOut ? "" : followTime(p.followUpAt),
+      followUpNote: optedOut ? "" : String(p.followUpNote || "").trim(),
       followUpDone: false,
       sources: []
     };
@@ -850,6 +854,12 @@
       const rows = JSON.parse(localStorage.getItem("sm-wa-local-threads") || "[]");
       return list(rows).filter(t => t?.id && t.id !== "local-demo-1" && phoneDigits(t.phone).length >= 7);
     } catch { return []; }
+  }
+
+  function stoppedInWhatsApp(phone) {
+    const digits = phoneDigits(phone);
+    if (digits.length < 7) return false;
+    try { return list(JSON.parse(localStorage.getItem("sm-wa-local-threads") || "[]")).some(t => t?.optedOut && samePhone(phoneDigits(t.phone), digits)); } catch { return false; }
   }
 
   // One place for a change to one contact: it reads the newest list, saves, repaints, and gives an Undo for that contact only.
@@ -1089,12 +1099,13 @@
     contacts = contacts.filter(c => c !== b);
     if (!save()) { load(); render(); return null; }
     const moved = typeof relinkOutreachContact === "function" ? relinkOutreachContact(b.id, a.id) : [];
+    const unstop = a.optedOut ? stopOutreach([a]) : () => {}; // one of them asked for no contact, so Outreach has to know it too
     drafts.delete(a.id);
     drafts.delete(b.id);
     selectedId = a.id;
     const back = undoTo(before);
     render();
-    return { contact: a, undo() { if (back() && moved.length) relinkOutreachContact(a.id, b.id, moved); } };
+    return { contact: a, undo() { if (back()) { unstop(); if (moved.length) relinkOutreachContact(a.id, b.id, moved); } } };
   }
 
   function syncFromWorkspace() {
@@ -1157,7 +1168,7 @@
           const isComment = m.kind === "comment" || m.message_type === "comment";
           upsert({
             name: m.sender,
-            handle: String(m.sender).startsWith("@") ? m.sender : "",
+            handle: handleIn(m.sender, m.platform),
             channel: m.platform || "Instagram",
             source: isComment ? "Comments" : "Messages",
             stage: "lead",
@@ -1239,7 +1250,7 @@
         const name = String(x?.sender || "").trim(), comment = x?.kind === "comment";
         if (!name || comment !== (way === "comments")) continue;
         put(contactChannelKey(x.platform) + "|" + norm(name), {
-          name, handle: name.startsWith("@") ? name : "", channel: x.platform || "Instagram", source: comment ? "Comments" : "Messages", sources: comment && x.dm_sent ? ["Comment to DM"] : [],
+          name, handle: handleIn(name, x.platform), channel: x.platform || "Instagram", source: comment ? "Comments" : "Messages", sources: comment && x.dm_sent ? ["Comment to DM"] : [],
           utmSource: norm(x.platform || "instagram"), tags: ["inbox", comment ? "comment" : "dm"], note: (comment ? "Comment: " : "DM: ") + String(x.message || "").slice(0, 180), noteAt: x.received_at || "", ref: "inbox:" + x.id
         });
       }
@@ -3786,6 +3797,8 @@
   }
 
   window.OmniContacts = {
+    handleIn,
+    samePhone: (a, b) => samePhone(phoneDigits(a), phoneDigits(b)),
     dealText,
     sumText,
     currencyOf,

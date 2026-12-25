@@ -14,6 +14,7 @@ const crypto = require('node:crypto');
 const { createJobStore } = require('./job-store');
 const { decryptToken, loadKey } = require('./crypto-box');
 const { cleanPostLink, findPostIdByLink } = require('./meta-post-link');
+const { neverSent, maybeSent, unclearStatus } = require('./delivery-errors');
 const { rollbackIfActive } = require('./sqlite-transactions');
 const { normalizePlatformName } = require('./channels/registry');
 const { parseExpiry } = require('./connect-team');
@@ -1695,6 +1696,7 @@ async function defaultMetaDispatcher({
       if (!res.ok) {
         return {
           ok: false,
+          uncertain: unclearStatus(res.status),
           error: redactAutomationText(json.error?.message || `Meta comment reply failed (HTTP ${res.status})`, secrets),
         };
       }
@@ -1721,6 +1723,7 @@ async function defaultMetaDispatcher({
         return {
           ok: false,
           provider_reply_id: providerReplyId,
+          uncertain: unclearStatus(res.status),
           error: redactAutomationText(json.error?.message || `Meta Private Reply DM failed (HTTP ${res.status})`, secrets),
         };
       }
@@ -1732,7 +1735,7 @@ async function defaultMetaDispatcher({
     return {
       ok: false,
       provider_reply_id: providerReplyId,
-      uncertain: err && (err.name === 'AbortError' || err.name === 'TimeoutError'),
+      uncertain: !neverSent(err), // the request may have arrived before the connection broke
       error: redactAutomationText(err && err.message ? err.message : 'Meta Graph API call failed', secrets),
     };
   }
@@ -1762,6 +1765,8 @@ function deferJobForRateLock(db, jobId, workerId, nextRunAtIso, nowIso) {
   }
 }
 
+const NO_ANSWER = `${VERIFY_DELIVERY_PREFIX} The server stopped before Meta answered. Check the comment before you send it again.`;
+
 async function processAutomationJobs(db, {
   workerId = `auto-worker-${process.pid}`,
   jobStore = null,
@@ -1778,6 +1783,10 @@ async function processAutomationJobs(db, {
   const nowIso = toIsoUtc(nowDate);
 
   const reclaimed = store.reclaimExpiredLeases(nowIso);
+  // Sending had started when the server stopped: say so in the list of runs.
+  db.prepare(`UPDATE automation_runs SET status = 'verify_hold', error_redacted = ?, updated_at = ?
+    WHERE status IN ('queued', 'failed') AND job_id IN (SELECT id FROM workflow_jobs WHERE job_type = ? AND state = 'verify_hold')`)
+    .run(NO_ANSWER, nowIso, AUTOMATION_JOB_TYPE);
   const claimed = store.claimDue({
     workerId,
     limit,
@@ -1892,6 +1901,10 @@ async function processAutomationJobs(db, {
       ? renderAutomationTemplate(pickVariant(rule.dm_templates, '', randomFn), templateVars)
       : '';
 
+    if (!store.markDispatchStarted(job.id, workerId, { reason: NO_ANSWER, nowIso }).ok) {
+      processed.push({ job_id: job.id, run_id: runRow.id, status: 'lease_lost' });
+      continue;
+    }
     const dispatcher = typeof metaDispatcher === 'function' ? metaDispatcher : defaultMetaDispatcher;
     let outcome;
     try {
@@ -1909,7 +1922,7 @@ async function processAutomationJobs(db, {
     } catch (err) {
       outcome = {
         ok: false,
-        uncertain: err && (err.name === 'AbortError' || err.name === 'TimeoutError'),
+        uncertain: maybeSent(err),
         error: redactAutomationText(err && err.message ? err.message : 'Automation dispatch failed'),
       };
     }

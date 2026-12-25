@@ -328,6 +328,16 @@ function createJobStore(db) {
     return { ok: updated.changes > 0 };
   }
 
+  // Written down before something goes out. If the server stops while it waits for the answer,
+  // the job waits for a person and is not sent a second time.
+  function markDispatchStarted(id, workerId, { reason = '', nowIso } = {}) {
+    const updated = db.prepare(`
+      UPDATE workflow_jobs SET verify_hold = 1, last_error = ?, updated_at = ?
+      WHERE id = ? AND state = 'leased' AND lease_owner = ? AND verify_hold = 0
+    `).run(String(reason || '').slice(0, 2000), toIsoUtc(nowIso), Number(id), String(workerId || '').trim());
+    return { ok: updated.changes > 0 };
+  }
+
   function scheduleRetry(id, workerId, { nextRunAtUtc, error = '', nowIso } = {}) {
     const cleanWorker = typeof workerId === 'string' ? workerId.trim() : '';
     if (!Number.isInteger(Number(id)) || !cleanWorker) {
@@ -349,6 +359,7 @@ function createJobStore(db) {
            SET state = 'dead_letter',
                lease_owner = NULL,
                lease_until = NULL,
+               verify_hold = 0,
                last_error = ?,
                updated_at = ?
            WHERE id = ?`
@@ -372,6 +383,7 @@ function createJobStore(db) {
          SET state = 'pending',
              lease_owner = NULL,
              lease_until = NULL,
+             verify_hold = 0,
              run_at_utc = ?,
              last_error = ?,
              updated_at = ?
@@ -627,6 +639,7 @@ function createJobStore(db) {
     scheduleRetry,
     deferThreadItem,
     markThreadDispatchStarted,
+    markDispatchStarted,
     holdForVerification,
     resolveVerification,
     moveToDeadLetter,

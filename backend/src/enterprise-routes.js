@@ -257,6 +257,16 @@ function createEnterpriseRouter(db, deps = {}) {
     return next();
   });
 
+  const opensThisApp = (raw) => {
+    const env = getEnv();
+    const origins = [...(deps.linkOrigins || []), env.OMNI_PUBLIC_ORIGIN, env.PUBLIC_ORIGIN, env.OMNI_APP_URL]
+      .map((v) => { try { return new URL(v).origin; } catch { return ''; } }).filter((v) => /^https?:/.test(v));
+    try {
+      const u = new URL(String(raw || '').trim(), 'https://relative.invalid');
+      return !u.username && !u.password && (u.origin === 'https://relative.invalid' || origins.includes(u.origin));
+    } catch { return false; }
+  };
+
   const requireSuperAdmin = (req, res, next) => {
     requireAuth(req, res, () => {
       const check = isSuperAdminUser(db, req.userId, getEnv());
@@ -440,6 +450,10 @@ function createEnterpriseRouter(db, deps = {}) {
     const ctx = resolveWorkspaceFor(req, res, 'admin');
     if (!ctx) return;
     const body = isPlainObject(req.body) ? req.body : {};
+    // The mail carries our name, so its link may only open this app.
+    if (!opensThisApp(body.invite_url)) {
+      return res.status(400).json({ ok: false, code: 'INVITE_LINK_NOT_ALLOWED', error: 'The invite link must open this app.' });
+    }
     const inviter = db.prepare('SELECT name, email FROM users WHERE id = ?').get(req.userId);
     const branding = getTenantBranding(db, ctx.ws.id);
     const result = await sendWorkspaceInviteEmail(db, {

@@ -41,7 +41,7 @@ describe('v108 Unslop WhatsApp 4-tab hub & global P0 design contracts', () => {
   it('locks global P0 contrast, violet accent, flush mobile bottomnav, and My Team subtitle order', () => {
     assert.match(tokensCss, /--color-accent:#6d28d9/, 'light mode accent aligned to OmniSocial Violet');
     assert.doesNotMatch(tokensCss, /--color-accent:#0f766e/, 'no leaked teal light accent');
-    assert.match(wtCss, /--wt-violet-solid:#7c3aed/, 'dark mode solid violet meets WCAG AA (>=5.7:1)');
+    assert.match(wtCss, /--wt-violet-solid:var\(--ac-600,#7c3aed\)/, 'dark mode solid violet meets WCAG AA (>=5.7:1)');
     assert.match(wtCss, /\.ad-hm\.lv4.*#7c3aed/, 'dark mode Analytics heatmap contrast fixed');
     assert.match(wtCss, /\.ghost\.danger\{color:#b91c1c/, 'light mode danger ghost button contrast fixed');
     assert.match(wtCss, /border-radius:18px 18px 0 0!important/, 'mobile #bottomnav docked flush to prevent bottom bleed');

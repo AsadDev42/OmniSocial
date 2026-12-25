@@ -290,6 +290,8 @@
 
 .site-press .site-dropdown > summary::after {
   content: "";
+  position: static;
+  flex: none;
   width: 6px;
   height: 6px;
   border: solid currentColor;
@@ -3593,4 +3595,34 @@
 .site-press .home-setup-options p {
   margin: 0 0 6px;
   max-inline-size: 70ch;
+}
+
+/* General details rules must not draw a box around the Resources menu */
+.site-press .site-dropdown {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Four plans */
+.site-press .pricing-page .plans > .plan-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: none;
+  gap: 16px;
+}
+
+.site-press .plans .plan-grid .pricing-decision {
+  padding: 24px 20px;
+}
+
+@media (max-width: 1080px) {
+  .site-press .pricing-page .plans > .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .site-press .pricing-page .plans > .plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -2,6 +2,30 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 25 — GSD v115 No double sending, safer edits, roles in the API
+
+- **Posts (`backend/src/app.js`, `publish-delivery-receipts.js`, `channels/auto-publish.js`)**: a sync while a post was going out could send it a second time. Settings an app does not send are now left alone, and an empty value and no value count as the same.
+- **Comment to DM and plugs (`automations-engine.js`, `plugs-engine.js`, `job-store.js`, new `delivery-errors.js`)**: when the platform gives no clear answer, the reply waits for a check by a person. Before, it was tried again and people could get the same reply several times.
+- **Editing (`app.js`, `sync-records.js`)**: a post that changed while its editor was open keeps those changes, and a post that went out stays posted.
+- **Restore (`app.js`)**: saving no longer needs room for a second copy of everything. If a backup does not fit, all lists stay as they were.
+- **STOP (`contacts-crm.js`, `funnel-flow.js`)**: a person who wrote STOP in WhatsApp is not offered as a lead and gets no reminder.
+- **API and AI apps (`public-api-v1.js`, `mcp-core.js`, `mcp-widgets.js`, `oauth-provider.js`)**: the roles of the app count here too. A key works only in its own workspace, only for its rights, and ends when its maker leaves the team. Personal posts of the maker stay reachable for their own key.
+- **Platform tokens in `.env` (`native-engine.js`, `complete-routes.js`)**: they work only for the server owner. Set `OMNI_SUPERADMIN_EMAILS` to the owner's address and confirm that address, or these tokens stop working for the direct publish and WhatsApp routes.
+- **MCP for ads (new `ads-mcp.js`, `backend/src/ads-mcp.js`, `mcp-places.js`)**: Ads & Campaigns has a tab MCP. Meta and TikTok connect to their official servers, Google, LinkedIn and others by address. The page shows what the platform offers for that login. See [Ads through MCP](docs/product/ADS-MCP.md).
+- **Write a post (`omni-media.js`)**: one line says "Same text for all 9" with a switch "Post separately". Switched on, each account gets a tab with its picture, name and platform, and a dot when it has its own text. The tabs move with arrows, dragging or a swipe.
+- **Cut-off rows (new `strips.js`)**: rows that do not fit can be dragged, have a thin scroll line and arrows, and fade at the edge.
+- **Folded side bar (`sidebar.css`)**: no workspace and no Create post. The icons share the whole height, with no empty room.
+- **Settings and colours (`settings-tabs.js`, `brand.js`, `workspaces.js`)**: the colour of a workspace changes the whole app, light and dark, and the main brand colour can do the same. A workspace colour chosen by hand stays. The default account from Posting is now used in Write a post. The brand editor is back after a reload. All platform logos are the original ones, Threads too.
+- **Marketing work (`app.js`, `contacts-crm.js`, `campaigns-ai.js`, `team.js`)**: a plan copied from a sheet becomes one post per row, a post says which photo is missing, late posts are named, one phone number in two forms is one contact, a renamed account takes its history along, and a team post that got no answer is not made twice.
+- **Server (`scheduler.js`, `app.js`, `enterprise-routes.js`, `oauth-login.js`)**: a post with several parts is not sent in half, a client's approval also covers options and parts, and an invite mail can only link to this app.
+- **Look (`modules.css`)**: search fields are the same on every page, and the small line in a number card no longer crosses the number.
+- **Speed (`app.js`)**: the due time of a post is worked out once. With 1500 posts the queue opens in about half a second instead of 6.6 seconds, and typing no longer lags.
+- **Flow (`app.js`, `modules.css`, `demo-data.js`)**: Write a post puts the cursor in the text. After a login that started in Connect, the same platform opens again. A message with Undo survives a new step in a window. An approved client link says so and Approve is off. Buttons of empty pages stand in the middle, and Accounts shows no Demo note without accounts.
+- **Website (`website/`, `help.html`)**: one price list everywhere (Free, Starter $15, Pro $39, Enterprise), 37 platforms everywhere, a working search on Platforms, new pictures of the present app, readable columns on Features, and the two missing help sections. The character counter knows all 37 as well.
+- **First visit (`app.js`)**: the copy for offline use starts after the page has arrived, so nothing is loaded twice at once.
+- **Plans on the server (`billing-live.js`)**: Starter $15 and Pro $39 with no limit on posts and seats, as on the pricing page. Billing stays off unless `OMNI_SAAS_BILLING=1`.
+- Tests: `backend/test/audit-critical-high.test.js`, 19 checks; 17 of them fail on v114. Tested with a local server and invented platforms, not with live accounts. Also `backend/test/speed-and-website.test.js`.
+
 ## Dec 24 — GSD v114 Own text for every account, audit of all flows
 
 - **Own text for every account (`app.js`, `omni-media.js`)**: with two or more accounts chosen, Write a post shows a tab for all accounts and one per account, also for several accounts of one platform. Text typed in a tab goes only to that account. Length, preview, drafts and Undo follow the account.
