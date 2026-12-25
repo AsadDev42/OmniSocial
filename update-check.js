@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "116";
+  var APP_VERSION = "117";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -140,7 +140,7 @@
           bust("links.css" + q),
           bust("feeds.js" + q),
           bust("campaigns-ai.js" + q),
-          bust("ad-accounts.js" + q), bust("ad-extras.js" + q), bust("ad-extras.css" + q), bust("team.js" + q), bust("mail-settings.js" + q),
+          bust("ad-accounts.js" + q), bust("ad-extras.js" + q), bust("analytics-more.js" + q), bust("ad-extras.css" + q), bust("team.js" + q), bust("mail-settings.js" + q),
           bust("vendor/gsap.min.js" + q),
           bust("funnel-flow.css" + q),
           bust("funnel-flow.js" + q),

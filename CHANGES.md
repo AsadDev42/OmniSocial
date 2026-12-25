@@ -2,6 +2,20 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 25 — GSD v117 More in Analytics
+
+New file `analytics-more.js`. The design of the page is the same; four parts are added in it.
+
+- **Goals**: followers, weekly reach, engagement rate and posts a month, with how far you are and, for followers, the day you reach it at this pace. Kept in `sm-prefs` of the workspace.
+- **Interactions**: likes, comments, shares, saves and clicks of the period, against the period before.
+- **What gets results**: format, hashtag and text length by average reach. A post is measured against its own account, so a big account does not decide the winner.
+- **You and your competitors**: followers, growth and posts a week, from the numbers noted in Competitors.
+- **What worked best** also ranks by likes, comments and shares.
+- **Fixed**: the server sent the shares of a post and the app dropped them. They are kept now.
+- **Reports**: interactions and formats are in the Client report and the text report. The CSV has two new columns, type and shares.
+- **Not there**: age, gender and city of followers. No connection reads them yet, so nothing is shown.
+- **Compared with**: Metricool, Sprout Social, Hootsuite and Socialinsider.
+
 ## Dec 25 — GSD v116 New website
 
 - **Home (`website/index.html`, new `website/site.css`)**: written again. The calendar of the app stands large under one headline, the features are coloured panels with the real screens in them, and Ads and MCP have their own part. All 14 pages now share one header, footer and typeface (Geist, already in `vendor/design`).

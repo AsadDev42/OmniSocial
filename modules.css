@@ -7772,3 +7772,26 @@ body .section:not(#z) :is(#q-search,#lib-search,#in-search,#cm-search,#wa-inbox-
 @container (max-width:200px){.an-mini{inline-size:52px!important;block-size:18px!important}}
 /* Who answers stands under the platform, on the same left line */
 body #s-inbox .chat-sub .chat-for{padding-inline:0!important}
+/* Analytics: goals, interactions, what gets results, competitors (analytics-more.js) */
+.an-goal-l,.an-inter-l{list-style:none;margin:0;padding:0;display:grid}
+.an-goal-l li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:12px 0;border-top:1px solid var(--an-line);font-size:14px}
+.an-goal-l li:first-child,.an-inter-l li:first-child{border-top:0;padding-top:0}
+.an-goal-v{color:var(--color-text-muted);font-variant-numeric:tabular-nums}
+.an-goal-v b{color:var(--color-text);font-weight:600}
+.an-goal-l .an-meter{grid-column:1/-1;max-width:none;margin:0}
+.an-goal-l .done .an-meter i{background:var(--color-success)}
+.an-goal-l small{grid-column:1/-1;font-size:13px;color:var(--color-text-muted)}
+.an-goal-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.an-goal-f label{display:grid;gap:4px;font-size:14px}
+#s-analytics .an-riv-t tr.sel>*{background:none!important}
+@media(min-width:761px){#s-analytics .an-riv-t tr.sel>*{background:color-mix(in srgb,var(--an-mark) 8%,var(--color-surface))!important}}
+.an-goal-f input{inline-size:100%;min-inline-size:0}
+.an-inter-l li{display:grid;grid-template-columns:84px minmax(0,1fr) 52px;gap:12px;align-items:center;min-height:44px;border-top:1px solid var(--an-line);font-size:14px;font-variant-numeric:tabular-nums}
+.an-inter-l.has-diff li{grid-template-columns:84px minmax(0,1fr) 52px 60px}
+.an-inter-l li>b,.an-inter-l .an-delta{text-align:end}
+.an-inter-l .an-nil{grid-column:2/-1}
+.an-inter-l .an-bar{height:10px}
+.an-say{margin:0 0 12px;font-size:14px;font-weight:500;color:var(--color-text)}
+.an-kinds-t th,.an-riv-t th{white-space:normal}
+span.an-cmp-a{cursor:default}
+@media(max-width:480px){.an-goal-f{grid-template-columns:minmax(0,1fr)}}
