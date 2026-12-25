@@ -7,12 +7,12 @@ const html = readFileSync(new URL('../website/platforms.html', import.meta.url),
 const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const appDefs = JSON.parse(app.split('const PLATFORM_DEFS=')[1].split(';\nconst LIMITS=')[0]);
 const name = row => row.replace(/<[^>]*>/g, '').trim();
-const rows = Array.from(html.matchAll(/data-route="([^"]+)"[^>]*><h3[\s\S]*?data-platform>([\s\S]*?)<\/h3>/g), r=>[name(r[2]), r[1]]);
+const rows = Array.from(html.matchAll(/data-route="([^"]+)"[^>]*>(?:(?!<\/li>)[\s\S])*?<h3[^>]*data-platform>([\s\S]*?)<\/h3>/g), r=>[name(r[2]), r[1]]);
 assert.deepEqual(appDefs.map(p=>p.name).sort(), [...PLATFORM_NAMES].sort());
 assert.deepEqual(rows.map(r=>r[0]).sort(), [...PLATFORM_NAMES].sort());
 assert.equal(rows.filter(([,route])=>route==='server').length, 7);
 assert.equal(rows.filter(([,route])=>route==='catalog').length, 11);
-assert.match(html, /Listmonk<\/h3>[\s\S]*?campaign draft, not a newsletter send/);
+assert.match(html, /Listmonk<\/h3>[\s\S]*?Newsletter draft\. You send it/);
 const hashnode = CHANNEL_LIST.find(p => p.name === 'Hashnode');
 assert.equal(hashnode.cost, 'Hashnode Pro required');
 assert.match(appDefs.find(p => p.name === 'Hashnode').hint, /Hashnode Pro/);

@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>UTM Campaign Link Builder &amp; QR Generator | OmniSocial Free Tools</title>
-<meta name="description" content="Free local UTM builder with GA4 presets, automatic parameter normalization, multi-channel CSV batch matrix, and scannable offline QR code PNG export.">
+<title>Free UTM Builder With QR Code, No Login | OmniSocial</title>
+<meta name="description" content="Build clean UTM links for social posts, ads and email, make a whole campaign at once and download the QR code. Free, and nothing leaves your browser.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="UTM Campaign Link Builder &amp; QR Generator | OmniSocial">
-<meta property="og:description" content="Build clean UTM tracking URLs, generate batch social campaign links, and export scannable QR codes 100% locally in your browser.">
+<meta property="og:title" content="Free UTM Builder With QR Code, No Login | OmniSocial">
+<meta property="og:description" content="Build clean UTM links for social posts, ads and email, make a whole campaign at once and download the QR code. Free, and nothing leaves your browser.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/tools/utm-builder.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -23,12 +23,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
-<meta name="twitter:title" content="UTM Campaign Link Builder &amp; QR Generator | OmniSocial">
-<meta name="twitter:description" content="Zero-CDN UTM campaign builder with presets, batch CSV matrix, and scannable QR export.">
+<meta name="twitter:title" content="Free UTM Builder With QR Code, No Login | OmniSocial">
+<meta name="twitter:description" content="Build clean UTM links for social posts, ads and email, make a whole campaign at once and download the QR code. Free, and nothing leaves your browser.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../../llms.txt" title="OmniSocial summary for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OmniSocial","item":"https://asaddev42.github.io/OmniSocial/website/"},{"@type":"ListItem","position":2,"name":"Free tools","item":"https://asaddev42.github.io/OmniSocial/website/tools/"},{"@type":"ListItem","position":3,"name":"UTM builder","item":"https://asaddev42.github.io/OmniSocial/website/tools/utm-builder.html"}]},{"@type":"WebApplication","name":"UTM builder","url":"https://asaddev42.github.io/OmniSocial/website/tools/utm-builder.html","description":"Build clean UTM links for social posts, ads and email, make a whole campaign at once and download the QR code. Free, and nothing leaves your browser.","applicationCategory":"BusinessApplication","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Asad Farooq","url":"https://pixel2tech.com"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is a UTM link?","acceptedAnswer":{"@type":"Answer","text":"A normal link with a few labels at the end. Your analytics reads them and shows which post, ad or email brought the visit."}},{"@type":"Question","name":"Which UTM tags do I need?","acceptedAnswer":{"@type":"Answer","text":"Fill in source, medium and campaign. Add content when you compare two versions of one post."}},{"@type":"Question","name":"Do capital letters matter?","acceptedAnswer":{"@type":"Answer","text":"Yes. Analytics counts Instagram and instagram as two sources. This builder writes everything in small letters."}},{"@type":"Question","name":"Should I use UTM tags on links inside my own site?","acceptedAnswer":{"@type":"Answer","text":"No. They start a new source for a visitor you already know. Use them only on links from outside."}}]}]}
+</script>
 <link rel="icon" href="../../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../../icon-192.png">
@@ -45,28 +48,38 @@
 </head>
 <body data-tool="utm-builder">
 <a class="skip" href="#main">Skip to content</a>
-<header class="editorial-header"><div class="wrap nav">
+<header class="sh"><div class="wrap sh-in">
 <a class="logo" href="../" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-<nav aria-label="Website">
-<div class="desktop-links">
-  <a href="../features.html">Features</a><a href="../platforms.html">Platforms</a><a href="../publishing.html">Publishing guide</a><a href="../pricing.html">Pricing</a><a href="../compare.html">Compare</a><a href="./" aria-current="page">Free tools</a>
-  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Free tools</strong><a href="character-counter.html">Character counter</a><a href="utm-builder.html" aria-current="page">UTM &amp; QR builder</a><a href="best-time-calculator.html">Best time calculator</a></div><div class="menu-group"><strong>Learn more</strong><a href="../../index.html">Open planner</a><a href="../automation.html">MCP and automation</a><a href="../changelog.html">Changelog</a><a href="../roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="../faq.html">FAQ</a><a href="../../help.html">Help center</a></div></div></details>
-</div>
-<details class="mobile-menu">
-  <summary>Menu</summary>
-  <div class="mobile-menu-panel nav-sheet">
-    <div class="menu-group"><strong>Free tools</strong><a href="./">All free tools</a><a href="character-counter.html">Character counter</a><a href="utm-builder.html" aria-current="page">UTM &amp; QR builder</a><a href="best-time-calculator.html">Best time calculator</a></div>
-    <div class="menu-group"><strong>Product</strong><a href="../features.html">Features</a><a href="../platforms.html">Platforms</a><a href="../publishing.html">Publishing guide</a></div>
-    <div class="menu-group"><strong>Choose a tool</strong><a href="../pricing.html">Pricing</a><a href="../compare.html">Compare</a></div>
-    <div class="menu-group"><strong>Get help</strong><a href="../faq.html">FAQ</a><a href="../../help.html">Help center</a></div>
-  </div>
-</details>
-<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
-<a class="editorial-open" href="../../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../../index.html">Start free</a>
+<nav class="sh-nav" aria-label="Website">
+  <details class="sh-drop"><summary class="sh-link">Product<svg aria-hidden="true"><use href="../menu-icons.svg#down"/></svg></summary><div class="sh-panel sh-wide"><div class="sh-list">
+    <a href="../features.html"><svg aria-hidden="true"><use href="../menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a>
+    <a href="../platforms.html"><svg aria-hidden="true"><use href="../menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a>
+    <a href="../publishing.html"><svg aria-hidden="true"><use href="../menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a>
+    <a href="../automation.html"><svg aria-hidden="true"><use href="../menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a>
+  </div><a class="sh-card" href="../../index.html"><img src="../screens/hero.webp" alt="" loading="lazy"><b>Try it with sample posts<svg aria-hidden="true"><use href="../menu-icons.svg#right"/></svg></b></a></div></details>
+  <a class="sh-link" href="../pricing.html">Pricing</a>
+  <a class="sh-link" href="../compare.html">Compare</a>
+  <details class="sh-drop has-page"><summary class="sh-link">Resources<svg aria-hidden="true"><use href="../menu-icons.svg#down"/></svg></summary><div class="sh-panel"><div class="sh-list">
+    <a href="./"><svg aria-hidden="true"><use href="../menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a>
+    <a href="../changelog.html"><svg aria-hidden="true"><use href="../menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a>
+    <a href="../roadmap.html"><svg aria-hidden="true"><use href="../menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a>
+    <a href="../faq.html"><svg aria-hidden="true"><use href="../menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a>
+    <a href="../../help.html"><svg aria-hidden="true"><use href="../menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a>
+  </div></div></details>
 </nav>
+<div class="sh-acts">
+  <button type="button" class="sh-icon sh-theme" id="theme-toggle" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="../menu-icons.svg#moon"/></svg><svg aria-hidden="true"><use href="../menu-icons.svg#sun"/></svg></button>
+  <a class="sh-link sh-in-link" href="../../index.html?page=signin">Sign in</a><a class="btn site-cta" href="../../index.html">Start free</a>
+  <details class="sh-mobile"><summary class="sh-icon" aria-label="Menu"><svg aria-hidden="true"><use href="../menu-icons.svg#menu"/></svg><svg aria-hidden="true"><use href="../menu-icons.svg#close"/></svg></summary><nav class="sh-panel" aria-label="Menu">
+    <p>Product</p><div class="sh-list"><a href="../features.html"><svg aria-hidden="true"><use href="../menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a><a href="../platforms.html"><svg aria-hidden="true"><use href="../menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a><a href="../publishing.html"><svg aria-hidden="true"><use href="../menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a><a href="../automation.html"><svg aria-hidden="true"><use href="../menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a></div>
+    <div class="sh-row"><a class="sh-link" href="../pricing.html">Pricing</a><a class="sh-link" href="../compare.html">Compare</a></div>
+    <p>Resources</p><div class="sh-list"><a href="./"><svg aria-hidden="true"><use href="../menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a><a href="../changelog.html"><svg aria-hidden="true"><use href="../menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a><a href="../roadmap.html"><svg aria-hidden="true"><use href="../menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a><a href="../faq.html"><svg aria-hidden="true"><use href="../menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a><a href="../../help.html"><svg aria-hidden="true"><use href="../menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a></div>
+    <a class="sh-sign" href="../../index.html?page=signin">Sign in</a>
+  </nav></details>
+</div>
 </div></header>
 
-<main class="wrap detail-page tools-page" id="main" tabindex="-1">
+<main class="wrap detail-page tools-page pg" id="main" tabindex="-1">
   <section class="tools-hero" aria-labelledby="utm-page-title">
     <nav class="tools-breadcrumb" aria-label="Breadcrumb">
       <a href="../">OmniSocial</a>
@@ -76,20 +89,25 @@
       <span aria-current="page">UTM builder</span>
     </nav>
     <div class="tools-hero-copy">
-      <h1 id="utm-page-title">UTM Campaign Link Builder &amp; QR</h1>
-      <p class="tools-hero-lead">Create normalized, attribution-clean UTM links with one-click social presets, offline ISO QR code export, and a batch multi-channel URL generator.</p>
+      <h1 id="utm-page-title">UTM link builder with QR code</h1>
+      <p class="tools-hero-lead">Tag a link once, copy it for every channel, print the QR code. No sign-up.</p>
     </div>
   </section>
 
   <div class="tool-stack">
-    <section class="tool-surface-muted" aria-labelledby="utm-presets-heading">
-      <div class="tool-section-head">
-        <div>
-          <h2 id="utm-presets-heading">Quick channel presets</h2>
-          <p>Populate clean GA4 naming defaults in one click, then adjust your destination URL and campaign name.</p>
+
+    <div class="tool-grid-2">
+      <section class="tool-surface" aria-labelledby="utm-form-heading">
+        <div class="tool-section-head">
+          <div>
+            <h2 id="utm-form-heading">Your link</h2>
+            <p>What is already in the address stays, <code>#section</code> too.</p>
+          </div>
+          <button type="button" class="ghost small" id="utm-reset-btn">Reset</button>
         </div>
-      </div>
-      <div class="tool-row" role="group" aria-label="UTM preset templates">
+
+        <h3 class="utm-start" id="utm-presets-heading">Start from a channel</h3>
+          <div class="tool-row" role="group" aria-label="UTM preset templates">
         <button type="button" class="tool-chip" data-utm-preset="ig_bio" aria-pressed="false">Instagram Bio</button>
         <button type="button" class="tool-chip" data-utm-preset="li_post" aria-pressed="false">LinkedIn Organic</button>
         <button type="button" class="tool-chip" data-utm-preset="x_thread" aria-pressed="false">X Thread</button>
@@ -99,28 +117,16 @@
         <button type="button" class="tool-chip" data-utm-preset="meta_ad" aria-pressed="false">Meta Paid Ad</button>
         <button type="button" class="tool-chip" data-utm-preset="qr_flyer" aria-pressed="false">Print / QR Flyer</button>
       </div>
-    </section>
-
-    <div class="tool-grid-2">
-      <section class="tool-surface" aria-labelledby="utm-form-heading">
-        <div class="tool-section-head">
-          <div>
-            <h2 id="utm-form-heading">Campaign parameters</h2>
-            <p>Existing query strings and <code>#section</code> hash fragments are preserved automatically.</p>
-          </div>
-          <button type="button" class="ghost small" id="utm-reset-btn">Reset</button>
-        </div>
-
-        <form class="tool-form-grid" id="utm-form" novalidate>
+          <form class="tool-form-grid utm-left" id="utm-form" novalidate>
           <div class="tool-field">
-            <label for="utm-url"><span>Destination URL</span><span class="tool-field-req">Required</span></label>
+            <label for="utm-url"><span>Page address</span><span class="tool-field-req">Required</span></label>
             <input type="url" id="utm-url" inputmode="url" autocomplete="off" spellcheck="false" value="https://example.com/launch" placeholder="https://yourdomain.com/landing-page">
             <p class="tool-hint">Accepts <code>https://</code> or <code>http://</code> URLs only.</p>
           </div>
 
           <div class="tool-grid-equal">
             <div class="tool-field">
-              <label for="utm-source"><span>Campaign Source (<code>utm_source</code>)</span><span class="tool-field-req">Required</span></label>
+              <label for="utm-source"><span>Source <code>utm_source</code></span><span class="tool-field-req">Required</span></label>
               <input type="text" id="utm-source" list="utm-source-list" autocomplete="off" spellcheck="false" value="instagram" placeholder="instagram, linkedin, newsletter">
               <datalist id="utm-source-list">
                 <option value="instagram"></option>
@@ -135,7 +141,7 @@
               </datalist>
             </div>
             <div class="tool-field">
-              <label for="utm-medium"><span>Campaign Medium (<code>utm_medium</code>)</span><span class="tool-field-req">Required</span></label>
+              <label for="utm-medium"><span>Medium <code>utm_medium</code></span><span class="tool-field-req">Required</span></label>
               <input type="text" id="utm-medium" list="utm-medium-list" autocomplete="off" spellcheck="false" value="social" placeholder="social, email, cpc, qr">
               <datalist id="utm-medium-list">
                 <option value="social"></option>
@@ -152,46 +158,56 @@
 
           <div class="tool-grid-equal">
             <div class="tool-field">
-              <label for="utm-campaign"><span>Campaign Name (<code>utm_campaign</code>)</span><span class="tool-field-req">Required</span></label>
+              <label for="utm-campaign"><span>Campaign <code>utm_campaign</code></span><span class="tool-field-req">Required</span></label>
               <input type="text" id="utm-campaign" autocomplete="off" spellcheck="false" value="spring_launch_2026" placeholder="spring_launch_2026">
             </div>
             <div class="tool-field">
-              <label for="utm-content"><span>Content Variant (<code>utm_content</code>)</span><span class="tool-field-opt">Optional</span></label>
+              <label for="utm-content"><span>Version <code>utm_content</code></span><span class="tool-field-opt">Optional</span></label>
               <input type="text" id="utm-content" autocomplete="off" spellcheck="false" value="bio_link" placeholder="hero_cta, carousel_slide_1">
             </div>
           </div>
 
           <div class="tool-grid-equal">
             <div class="tool-field">
-              <label for="utm-term"><span>Keyword / Audience (<code>utm_term</code>)</span><span class="tool-field-opt">Optional</span></label>
+              <label for="utm-term"><span>Keyword <code>utm_term</code></span><span class="tool-field-opt">Optional</span></label>
               <input type="text" id="utm-term" autocomplete="off" spellcheck="false" placeholder="social_scheduler">
             </div>
             <div class="tool-field">
-              <label for="utm-id"><span>Campaign ID (<code>utm_id</code>)</span><span class="tool-field-opt">Optional (GA4)</span></label>
+              <label for="utm-id"><span>Campaign ID <code>utm_id</code></span><span class="tool-field-opt">Optional</span></label>
               <input type="text" id="utm-id" autocomplete="off" spellcheck="false" placeholder="cmp_2026_04">
             </div>
           </div>
 
           <div class="tool-row" role="group" aria-label="Normalization options">
-            <label class="tool-check"><input type="checkbox" id="utm-opt-lower" checked><span>Force lowercase</span></label>
+            <label class="tool-check"><input type="checkbox" id="utm-opt-lower" checked><span>Small letters</span></label>
             <label class="tool-check"><input type="checkbox" id="utm-opt-snake" checked><span>Spaces to underscores</span></label>
-            <label class="tool-check"><input type="checkbox" id="utm-opt-clean" checked><span>Omit blank params</span></label>
+            <label class="tool-check"><input type="checkbox" id="utm-opt-clean" checked><span>Skip empty ones</span></label>
           </div>
         </form>
+
+        <div>
+          <h3>What is in the link</h3>
+          <div class="tablewrap">
+            <table class="utm-table">
+              <thead><tr><th scope="col">Parameter</th><th scope="col">Encoded value</th></tr></thead>
+              <tbody id="utm-breakdown-body"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <section class="tool-surface tool-stack" aria-labelledby="utm-result-heading">
         <div>
           <div class="tool-section-head">
             <div>
-              <h2 id="utm-result-heading">Generated campaign URL</h2>
-              <p>Click to select, copy, or export directly as a scannable QR code.</p>
+              <h2 id="utm-result-heading">Ready to copy</h2>
+              <p>It changes while you type.</p>
             </div>
           </div>
           <div class="utm-output-box" id="utm-output" role="status" aria-live="polite"></div>
           <p class="tool-error" id="utm-error" role="alert" hidden></p>
           <div class="tools-hero-actions">
-            <button type="button" class="btn" id="utm-copy-btn">Copy UTM URL</button>
+            <button type="button" class="btn" id="utm-copy-btn">Copy link</button>
             <button type="button" class="ghost small" id="utm-copy-md">Copy Markdown</button>
             <button type="button" class="ghost small" id="utm-save-history">Save to history</button>
             <a class="ghost small" id="utm-open-link" href="#utm-url" target="_blank" rel="noopener noreferrer">Test link</a>
@@ -203,7 +219,7 @@
             <canvas id="utm-qr-canvas" class="utm-qr-canvas" width="220" height="220" role="img" aria-label="QR code encoding the generated UTM campaign URL"></canvas>
           </div>
           <div class="utm-qr-meta">
-            <h3>Offline QR code</h3>
+            <h3>QR code</h3>
             <p class="tool-hint" id="utm-qr-status">Generated locally in your browser via pure Canvas.</p>
             <div class="tool-field">
               <label for="utm-qr-ecc">Error correction</label>
@@ -215,24 +231,14 @@
             <button type="button" class="ghost small" id="utm-download-qr">Download QR PNG</button>
           </div>
         </div>
-
-        <div>
-          <h3>Parameter breakdown</h3>
-          <div class="tablewrap">
-            <table class="utm-table">
-              <thead><tr><th scope="col">Parameter</th><th scope="col">Encoded value</th></tr></thead>
-              <tbody id="utm-breakdown-body"></tbody>
-            </table>
-          </div>
-        </div>
       </section>
     </div>
 
     <section class="tool-surface" aria-labelledby="utm-batch-heading">
       <div class="tool-section-head">
         <div>
-          <h2 id="utm-batch-heading">Batch multi-channel UTM matrix</h2>
-          <p>Generate consistent tagged links for every platform in your launch using the same base URL and campaign name.</p>
+          <h2 id="utm-batch-heading">The same link for every channel</h2>
+          <p>Same page and campaign, each with its own source.</p>
         </div>
         <div class="tool-row">
           <button type="button" class="ghost small" id="utm-batch-copy">Copy all links</button>
@@ -255,8 +261,8 @@
     <section class="tool-surface" aria-labelledby="utm-history-heading">
       <div class="tool-section-head">
         <div>
-          <h2 id="utm-history-heading">Saved local history</h2>
-          <p>Stored only in this browser's localStorage so you can reuse recurring campaign patterns.</p>
+          <h2 id="utm-history-heading">Saved links</h2>
+          <p>They stay in this browser.</p>
         </div>
         <button type="button" class="ghost small" id="utm-clear-history">Clear history</button>
       </div>
@@ -264,8 +270,18 @@
     </section>
   </div>
 
-  <div class="next-step">
-    <a href="best-time-calculator.html"><span>Planning when to publish your campaign?</span><b>Open Best Time to Post Calculator</b></a>
+  <section class="chapter quick" id="quick-answers" aria-labelledby="quick-answers-title">
+    <h2 id="quick-answers-title">Quick answers</h2>
+    <div class="qa">
+      <div><h3>What is a UTM link?</h3><p>A normal link with a few labels at the end. Your analytics reads them and shows which post, ad or email brought the visit.</p></div>
+      <div><h3>Which UTM tags do I need?</h3><p>Fill in source, medium and campaign. Add content when you compare two versions of one post.</p></div>
+      <div><h3>Do capital letters matter?</h3><p>Yes. Analytics counts Instagram and instagram as two sources. This builder writes everything in small letters.</p></div>
+      <div><h3>Should I use UTM tags on links inside my own site?</h3><p>No. They start a new source for a visitor you already know. Use them only on links from outside.</p></div>
+    </div>
+  </section>
+  <div class="pg-next">
+    <h2>Next: find the best hour to post it</h2>
+    <div class="row"><a class="btn big" href="best-time-calculator.html">Open best time</a><a class="btn big end-alt" href="../../index.html">Open the planner</a></div>
   </div>
 </main>
 
@@ -277,6 +293,6 @@
 <div class="footer-group"><h2>Resources</h2><a href="../automation.html">MCP and automation</a><a href="../roadmap.html">Roadmap</a><a href="../changelog.html">Changelog</a><a href="../faq.html">FAQ</a><a href="../../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../../privacy.html">Privacy</a><a href="../../terms.html">Terms</a></div>
 </div></footer>
-<script src="tools.js" defer></script>
+<script src="tools.js" defer></script><script src="../menu.js" defer></script>
 </body>
 </html>

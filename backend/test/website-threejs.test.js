@@ -35,7 +35,7 @@ test('Every public page links to the app sign-in entry', () => {
     const pages = fs.readdirSync(path.join(ROOT, directory)).filter(x => x.endsWith('.html'));
     const prefix = directory === 'website' ? '../' : '../../';
     for (const name of pages) {
-      assert.ok(read(directory + '/' + name).includes(`href="${prefix}index.html?entry=signin#settings">Sign in</a>`), name);
+      assert.ok(read(directory + '/' + name).includes(`href="${prefix}index.html?page=signin">Sign in</a>`), name);
     }
   }
 });
@@ -45,12 +45,12 @@ test('Public pages show real product screenshots, and every picture they name ex
   const shown = new Set();
   for (const name of fs.readdirSync(path.join(ROOT, 'website')).filter(x => x.endsWith('.html'))) {
     const html = fs.readFileSync(path.join(ROOT, 'website', name), 'utf8');
-    for (const [, file] of html.matchAll(/(?:src|srcset)="(screens\/[^" ]+)/g)) {
+    for (const [, file] of html.matchAll(/(?:src|srcset|poster)="(screens\/[^" ]+)/g)) {
       assert.ok(fs.existsSync(path.join(ROOT, 'website', file)), `${name}: ${file}`);
       shown.add(file);
     }
   }
-  for (const file of ['screens/composer.webp', 'screens/queue.webp', 'screens/outreach.webp', 'screens/reports.webp']) assert.ok(shown.has(file), file);
+  for (const file of ['screens/film-write.mp4', 'screens/film-queue.mp4', 'screens/film-followup.mp4', 'screens/analytics.mp4', 'screens/phone-calendar.webp']) assert.ok(shown.has(file), file);
 });
 
 test('Homepage explains what stays on this device and what needs a backend, and ends with a call to action', () => {
@@ -60,7 +60,7 @@ test('Homepage explains what stays on this device and what needs a backend, and 
   assert.match(answer('Where does my data go?'), /stays in your browser[\s\S]*only if you export a backup or connect a backend/);
   assert.match(answer('Does it publish directly?'), /^<p>Not yet\.[\s\S]*needs the deployed OmniSocial backend with a connected account/);
   const end = site.slice(site.lastIndexOf('<div class="end">'), site.indexOf('</main>'));
-  assert.match(end, /<h2>[^<]+<\/h2>[\s\S]*<a class="btn big" href="\.\.\/index\.html">Open the tool<\/a>/);
+  assert.match(end, /<h2>[^<]+<\/h2>[\s\S]*<a class="btn big" href="\.\.\/index\.html">Start free<\/a>/);
 });
 
 test('The app has the sign-in button that the public pages point to', () => {

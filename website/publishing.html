@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Publishing | OmniSocial</title>
-<meta name="description" content="Prepare a post in Compose, copy it from Queue and record publication after posting. See what direct delivery requires.">
+<title>How to Post by Hand or Set Up Publishing | OmniSocial</title>
+<meta name="description" content="Step by step: write the post, copy it from the queue, post it and mark it done. Plus what direct publishing needs before it can run.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Publishing | OmniSocial">
-<meta property="og:description" content="Prepare a post in Compose, copy it from Queue and record publication after posting. See what direct delivery requires.">
+<meta property="og:title" content="How to Post by Hand or Set Up Publishing | OmniSocial">
+<meta property="og:description" content="Step by step: write the post, copy it from the queue, post it and mark it done. Plus what direct publishing needs before it can run.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/publishing.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -23,12 +23,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
-<meta name="twitter:title" content="Publishing | OmniSocial">
-<meta name="twitter:description" content="Prepare a post in Compose, copy it from Queue and record publication after posting. See what direct delivery requires.">
+<meta name="twitter:title" content="How to Post by Hand or Set Up Publishing | OmniSocial">
+<meta name="twitter:description" content="Step by step: write the post, copy it from the queue, post it and mark it done. Plus what direct publishing needs before it can run.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OmniSocial","item":"https://asaddev42.github.io/OmniSocial/website/"},{"@type":"ListItem","position":2,"name":"Publishing guide","item":"https://asaddev42.github.io/OmniSocial/website/publishing.html"}]}]}
+</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
@@ -44,107 +47,79 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="editorial-header"><div class="wrap nav">
+<header class="sh"><div class="wrap sh-in">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-<nav aria-label="Website">
-<div class="desktop-links">
-  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html" aria-current="page">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
-  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
-</div>
-<details class="mobile-menu">
-  <summary>Menu</summary>
-  <div class="mobile-menu-panel nav-sheet">
-    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html" aria-current="page">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
-    <div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
-  </div>
-</details>
-<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
-<a class="editorial-open" href="../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+<nav class="sh-nav" aria-label="Website">
+  <details class="sh-drop has-page"><summary class="sh-link">Product<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel sh-wide"><div class="sh-list">
+    <a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a>
+    <a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a>
+    <a href="publishing.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a>
+    <a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a>
+  </div><a class="sh-card" href="../index.html"><img src="screens/hero.webp" alt="" loading="lazy"><b>Try it with sample posts<svg aria-hidden="true"><use href="menu-icons.svg#right"/></svg></b></a></div></details>
+  <a class="sh-link" href="pricing.html">Pricing</a>
+  <a class="sh-link" href="compare.html">Compare</a>
+  <details class="sh-drop"><summary class="sh-link">Resources<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel"><div class="sh-list">
+    <a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a>
+    <a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a>
+    <a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a>
+    <a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a>
+    <a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a>
+  </div></div></details>
 </nav>
+<div class="sh-acts">
+  <button type="button" class="sh-icon sh-theme" id="theme-toggle" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="menu-icons.svg#moon"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#sun"/></svg></button>
+  <a class="sh-link sh-in-link" href="../index.html?page=signin">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+  <details class="sh-mobile"><summary class="sh-icon" aria-label="Menu"><svg aria-hidden="true"><use href="menu-icons.svg#menu"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#close"/></svg></summary><nav class="sh-panel" aria-label="Menu">
+    <p>Product</p><div class="sh-list"><a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a><a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a><a href="publishing.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a><a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a></div>
+    <div class="sh-row"><a class="sh-link" href="pricing.html">Pricing</a><a class="sh-link" href="compare.html">Compare</a></div>
+    <p>Resources</p><div class="sh-list"><a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a><a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a><a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a><a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a><a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a></div>
+    <a class="sh-sign" href="../index.html?page=signin">Sign in</a>
+  </nav></details>
+</div>
 </div></header>
-<main class="wrap detail-page publishing-guide" id="main" tabindex="-1">
-  <div class="detail-intro">
-    <div class="detail-copy">
-      <h1>How publishing works</h1>
-      <p>Use OmniSocial to prepare a post, then publish it yourself. If you want posts to go out automatically, set up a server and verify the exact account, either through a supported provider or Direct Connect.</p>
-    </div>
-  </div>
-  <nav class="chapter-index" aria-label="On this page">
-    <b>Choose how to publish</b>
-    <a href="#manual-first">Publish by hand</a>
-    <a href="#mcp">Provider setup</a>
-    <a href="#direct-connect">Direct Connect setup</a>
-  </nav>
-  <section class="chapter chapter-spread" aria-labelledby="manual-first">
-    <h2 id="manual-first" tabindex="-1">Post from the free planner</h2>
-    <div class="chapter-content">
-      <ol class="steps publishing-steps">
-        <li><h3>Write the post</h3><p><a href="../index.html#composer">Open Write a post</a> and choose your account. If none is listed, open <b>Accounts</b> and add a handle by hand. This labels posts on this device. It doesn’t connect the account.</p></li>
-        <li><h3>Set it to Ready</h3><p>Check the caption and media, choose the date and time, and set <b>Status</b> to <b>Ready</b>. Select <b>Add to queue</b>. If you already saved a draft, use <b>Edit</b> on that post to set its date and status, then save. Ready means prepared, not sent.</p></li>
-        <li><h3>Copy the post to the social app</h3><p><a href="../index.html#queue">Open Queue</a> and find the post under <b>Ready</b>. Use <b>Copy caption</b> and, if present, <b>Copy first comment</b>. If shown, use <b>Open media link</b> or <b>Download media</b>. For a carousel, use <b>Open carousel media</b> and keep the slide order.</p><p>For a Personal YouTube video or Short, save a separate <b>YouTube title</b> in Compose. In Queue, <b>Copy title</b> goes into YouTube’s title field and <b>Copy caption</b> goes into its description. The title does not send through a provider.</p></li>
-        <li><h3>Record it after posting</h3><p>Publish in the social app and check the intended account. For a Ready post stored only in this browser, choose <b>Mark as posted</b> in Queue and confirm. For a synced Personal Ready post, choose <b>Review delivery</b> on that post in Queue. This opens its server record without changing the post or sending anything. If delivery is unconfirmed, check the original account before trying again.</p></li>
-      </ol>
-      <figure class="proof-shot">
-        <img src="screens/queue.webp" width="1280" height="900" loading="lazy" decoding="async" alt="The OmniSocial Queue with sample posts and their statuses">
-        <figcaption>Example Queue. A ready post in OmniSocial is not proof that it was published. Publish by hand in the social app.</figcaption>
-      </figure>
-    </div>
-  </section>
-  <section class="chapter" id="mcp" tabindex="-1">
-    <h2>Optional publishing setup</h2>
-    <div class="chapter-content">
-    <div class="body">
-      <p>The browser version helps you prepare, preview, and copy posts. Publishing through a provider requires a separately configured backend and a verified account with that provider. This release has not verified a live publishing account end to end. Before choosing delivery, check that you can complete each step below.</p>
-    </div>
-    <div class="pub-route-strip" aria-label="Publishing route overview">
-      <div class="pub-route-card">
-        <strong>Optional connector adapters</strong>
-        <div class="pub-route-logos">
-          <span class="pub-route-pill"><svg class="pf-icon pf-c-bluesky" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#bluesky"/></svg>Bluesky</span>
-          <span class="pub-route-pill"><svg class="pf-icon pf-c-mastodon" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#mastodon"/></svg>Mastodon</span>
-          <span class="pub-route-pill"><svg class="pf-icon pf-c-telegram" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#telegram"/></svg>Telegram</span>
-          <span class="pub-route-pill"><svg class="pf-icon pf-c-discord" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#discord"/></svg>Discord</span>
-        </div>
-      </div>
-      <div class="pub-route-card">
-        <strong>Manual by default</strong>
-        <div class="pub-route-logos">
-          <span class="pub-route-pill"><svg class="pf-icon pf-c-facebook" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#facebook"/></svg>Groups</span>
-          <span class="pub-route-pill"><svg class="pf-icon pf-c-reddit" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#reddit"/></svg>Reddit</span>
-          <span class="pub-route-pill"><svg class="pf-icon pf-c-x" width="13" height="13" aria-hidden="true" focusable="false"><use href="platform-icons.svg#x"/></svg>X</span>
-        </div>
-      </div>
-      <div class="pub-route-card">
-        <strong>Separate messaging</strong>
-        <div class="pub-route-logos">
-          <span class="pub-route-pill"><svg class="pf-icon pf-c-whatsapp" width="14" height="14" aria-hidden="true" focusable="false"><use href="platform-icons.svg#whatsapp"/></svg>WhatsApp Business</span>
-        </div>
-      </div>
-    </div>
-    <ol class="steps">
-      <li><b>Check the route for your account.</b> The repository includes connector code for Bluesky, Mastodon, Telegram channels and Discord webhooks. It does not switch on automatic delivery in the browser. Check provider support and pricing before signing up for any paid service.</li>
-      <li><b>Check manual destinations.</b> Post to Facebook Groups and Reddit by hand. Use the same approach for X unless you have confirmed provider access and any charges. <a href="../index.html#whatsapp">WhatsApp Business messaging</a> runs separately from the post queue and needs the companion service plus a number set up in Meta WhatsApp Business for live delivery.</li>
-      <li><b>Set up the backend first.</b> Run the backend on a host with durable storage. <a href="../index.html#settings">Open Account and sync in Settings</a>, enter your <b>Backend address</b> and sign in. Keep provider keys in private server configuration, not in <code>mcp.json</code>, the website or Git.</li>
-      <li><b>Verify the exact account and post type.</b> For provider authorization, start on the provider’s own screen. For an app password, API key, or webhook route, use <a href="#direct-connect">Direct Connect</a> instead. In Social accounts, <b>Pending verification</b> and <b>Marked locally</b> do not mean connected. If verification fails or the account requires reconnecting, keep the post ready for manual handoff instead. <b>Ready</b> means prepared, not delivered.</li>
+<main class="hm pg publishing-guide" id="main" tabindex="-1">
+  <div class="wrap"><div class="pg-hero c-mint">
+    <div class="pg-lead"><h1>From ready to posted</h1><p>Today you copy the post over yourself. With your own server, some channels can take it directly.</p><div class="row"><a class="btn big" href="../index.html#queue">Open the queue</a><a class="ghost big" href="#mcp">Direct publishing</a></div></div>
+    <div class="pg-film"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/film-queue.webp" aria-label="Film without sound: a ready post is opened in the queue, its caption is copied and it is marked as posted."><source src="screens/film-queue.mp4" type="video/mp4"></video></div>
+  </div></div>
+
+  <section aria-labelledby="manual-first"><div class="wrap">
+    <h2 id="manual-first" tabindex="-1">Post by hand in four steps</h2>
+    <ol class="shots">
+      <li><div class="shot"><img src="screens/step-write.webp" width="800" height="500" loading="lazy" decoding="async" alt="The editor with a caption and a photo"></div><h3>Write the post</h3><p>Open <a href="../index.html#composer">Write a post</a> and choose the account. No account yet? Add its name under Accounts.</p></li>
+      <li><div class="shot"><img src="screens/step-date.webp" width="800" height="500" loading="lazy" decoding="async" alt="The part When with a date, a time and a time zone"></div><h3>Give it a date</h3><p>Choose the next free time or your own date, then press Add to queue. It is now Ready: prepared, not sent.</p></li>
+      <li><div class="shot"><img src="screens/step-copy.webp" width="800" height="500" loading="lazy" decoding="async" alt="The window Post now with the caption to copy"></div><h3>Copy it over</h3><p>Open the <a href="../index.html#queue">queue</a>, press Post now and copy the caption. First comment, title and media have their own buttons.</p></li>
+      <li><div class="shot"><img src="screens/step-posted.webp" width="800" height="500" loading="lazy" decoding="async" alt="The end of the same window with the button Mark as posted"></div><h3>Mark it as posted</h3><p>Post it in the app, paste the link if you like, then press Mark as posted. A synced post says Review delivery instead.</p></li>
     </ol>
-    <p class="body">Need server settings and the provider configuration? Open the <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">technical publishing setup guide</a>. The free planner still works by hand if you stop here.</p>
+    <p class="hm-fine">A ready post in OmniSocial is not proof that it was published. Check the account before you try again.</p>
+  </div></section>
+  <section id="mcp" class="hm-band" tabindex="-1" aria-labelledby="mcp-title"><div class="wrap">
+    <h2 id="mcp-title">Three ways a post can travel</h2>
+    <div class="ways">
+      <article class="c-violet"><h3>You post it</h3><p>Works for every platform, today. For groups, Reddit and X it is the normal way.</p><ul><li><svg class="pf-icon pf-c-facebook" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#facebook"/></svg>Groups</li><li><svg class="pf-icon pf-c-reddit" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#reddit"/></svg>Reddit</li><li><svg class="pf-icon pf-c-x" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#x"/></svg>X</li></ul></article>
+      <article class="c-mint"><h3>Your server sends it</h3><p>Straight to channels that accept a key or a webhook.</p><ul><li><svg class="pf-icon pf-c-bluesky" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#bluesky"/></svg>Bluesky</li><li><svg class="pf-icon pf-c-mastodon" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#mastodon"/></svg>Mastodon</li><li><svg class="pf-icon pf-c-telegram" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#telegram"/></svg>Telegram</li><li><svg class="pf-icon pf-c-discord" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#discord"/></svg>Discord</li></ul></article>
+      <article class="c-sky"><h3>A provider sends it</h3><p>You sign in there. The provider has its own limits and price.</p><ul><li><svg class="pf-icon pf-c-instagram" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#instagram"/></svg>Instagram</li><li><svg class="pf-icon pf-c-tiktok" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#tiktok"/></svg>TikTok</li><li><svg class="pf-icon pf-c-linkedin" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#linkedin"/></svg>LinkedIn</li><li><svg class="pf-icon pf-c-youtube" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#youtube"/></svg>YouTube</li></ul></article>
     </div>
-  </section>
-  <section class="chapter" id="direct-connect" aria-labelledby="direct-connect-title" tabindex="-1">
-    <h2 id="direct-connect-title">Set up a direct channel</h2>
-    <div class="chapter-content">
-      <p class="body">Direct Connect handles channels such as WordPress and Slack without a separate publishing provider. You need your own configured OmniSocial server and permission for the exact destination. Live delivery has not been verified.</p>
-      <ol class="steps">
-        <li><b>Sign in to your server.</b> <a href="../index.html#connect">Open Connections</a> and use <b>Sign in in Settings</b> under <b>Direct Connect</b> if prompted. A workspace owner or admin can add or test a connection.</li>
-        <li><b>Choose the exact channel.</b> In <b>Direct Connect</b>, find your channel and select <b>Connect direct</b>. Use only the credentials asked for on that channel’s form, such as an application password or a channel webhook. Adding a local account label does not connect it.</li>
-        <li><b>Check what the route can do.</b> WordPress and Listmonk can create drafts; a draft is not a public article or a sent newsletter. A saved connection is not proof of delivery.</li>
-      </ol>
-      <p class="body">No server? <a href="#manual-first">Publish by hand</a> using the free local planner.</p>
-    </div>
-  </section>
-  <div class="next-step">
-    <a href="automation.html"><span>Working with an assistant?</span><b>Explore MCP and automation</b></a>
-  </div>
+    <p class="hm-fine">The last two need your own server. No live account has been tested from start to end yet. <a href="../index.html#whatsapp">WhatsApp</a> has its own setup with a Meta business number.</p>
+  </div></section>
+  <section aria-label="Setup"><div class="wrap setup">
+    <div><h2>Set up a provider</h2><ol class="nums">
+      <li><h3>Check the account and the type of post</h3><p>Look at support and price before you sign up for anything.</p></li>
+      <li><h3>Run the server</h3><p>It needs storage that stays. Then open <a href="../index.html#settings">Account and sync</a>, enter the <b>Backend address</b> and sign in.</p></li>
+      <li><h3>Keep the keys on the server</h3><p>Never in <code>mcp.json</code>, the website or Git.</p></li>
+      <li><h3>Verify the exact account</h3><p><b>Pending verification</b> and <b>Marked locally</b> do not mean connected. If it fails, post by hand.</p></li></ol>
+      <a class="hm-link" href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/MCP-CONNECT.md" target="_blank" rel="noopener noreferrer">Technical guide on GitHub</a></div>
+    <div id="direct-connect" tabindex="-1"><h2>Set up a direct channel</h2><ol class="nums">
+      <li><h3>Sign in to your server</h3><p>Open <a href="../index.html#connect">Connections</a>. An owner or admin can add a channel.</p></li>
+      <li><h3>Choose the channel</h3><p>Under <b>Direct Connect</b> press <b>Connect direct</b>, for example for WordPress or Slack. Give only the key it asks for.</p></li>
+      <li><h3>Look at what arrives</h3><p>WordPress and Listmonk get a draft. You publish or send it there.</p></li></ol>
+      <a class="hm-link" href="platforms.html#server-platforms">Channels with your own server</a></div>
+  </div></section>
+
+  <div class="wrap"><div class="pg-next">
+    <h2>No server? The free way works today</h2>
+    <div class="row"><a class="btn big" href="../index.html">Start free</a><a class="btn big end-alt" href="automation.html">Use it with your AI</a></div>
+  </div></div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
@@ -153,6 +128,6 @@
 <div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
 </div></footer>
-<script src="website.js" defer></script>
+<script src="website.js" defer></script><script src="film.js" defer></script><script src="menu.js" defer></script>
 </body>
 </html>

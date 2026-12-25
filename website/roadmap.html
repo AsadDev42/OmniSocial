@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Roadmap | OmniSocial</title>
-<meta name="description" content="See which social workflows are plans rather than live features.">
+<title>Roadmap: What Works Today, What Is Next | OmniSocial</title>
+<meta name="description" content="What works in OmniSocial today, what is being built and what is only planned, from direct publishing to a live inbox. No dates we cannot keep.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Roadmap | OmniSocial">
-<meta property="og:description" content="See which social workflows are plans rather than live features.">
+<meta property="og:title" content="Roadmap: What Works Today, What Is Next | OmniSocial">
+<meta property="og:description" content="What works in OmniSocial today, what is being built and what is only planned, from direct publishing to a live inbox. No dates we cannot keep.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/roadmap.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -23,12 +23,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
-<meta name="twitter:title" content="Roadmap | OmniSocial">
-<meta name="twitter:description" content="See which social workflows are plans rather than live features.">
+<meta name="twitter:title" content="Roadmap: What Works Today, What Is Next | OmniSocial">
+<meta name="twitter:description" content="What works in OmniSocial today, what is being built and what is only planned, from direct publishing to a live inbox. No dates we cannot keep.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OmniSocial","item":"https://asaddev42.github.io/OmniSocial/website/"},{"@type":"ListItem","position":2,"name":"Roadmap","item":"https://asaddev42.github.io/OmniSocial/website/roadmap.html"}]}]}
+</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
@@ -44,50 +47,55 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="editorial-header"><div class="wrap nav">
+<header class="sh"><div class="wrap sh-in">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-<nav aria-label="Website">
-<div class="desktop-links">
-  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
-  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html" aria-current="page">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
-</div>
-<details class="mobile-menu">
-  <summary>Menu</summary>
-  <div class="mobile-menu-panel nav-sheet">
-    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
-    <div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html" aria-current="page">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
-  </div>
-</details>
-<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
-<a class="editorial-open" href="../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+<nav class="sh-nav" aria-label="Website">
+  <details class="sh-drop"><summary class="sh-link">Product<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel sh-wide"><div class="sh-list">
+    <a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a>
+    <a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a>
+    <a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a>
+    <a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a>
+  </div><a class="sh-card" href="../index.html"><img src="screens/hero.webp" alt="" loading="lazy"><b>Try it with sample posts<svg aria-hidden="true"><use href="menu-icons.svg#right"/></svg></b></a></div></details>
+  <a class="sh-link" href="pricing.html">Pricing</a>
+  <a class="sh-link" href="compare.html">Compare</a>
+  <details class="sh-drop has-page"><summary class="sh-link">Resources<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel"><div class="sh-list">
+    <a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a>
+    <a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a>
+    <a href="roadmap.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a>
+    <a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a>
+    <a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a>
+  </div></div></details>
 </nav>
+<div class="sh-acts">
+  <button type="button" class="sh-icon sh-theme" id="theme-toggle" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="menu-icons.svg#moon"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#sun"/></svg></button>
+  <a class="sh-link sh-in-link" href="../index.html?page=signin">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+  <details class="sh-mobile"><summary class="sh-icon" aria-label="Menu"><svg aria-hidden="true"><use href="menu-icons.svg#menu"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#close"/></svg></summary><nav class="sh-panel" aria-label="Menu">
+    <p>Product</p><div class="sh-list"><a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a><a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a><a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a><a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a></div>
+    <div class="sh-row"><a class="sh-link" href="pricing.html">Pricing</a><a class="sh-link" href="compare.html">Compare</a></div>
+    <p>Resources</p><div class="sh-list"><a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a><a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a><a href="roadmap.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a><a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a><a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a></div>
+    <a class="sh-sign" href="../index.html?page=signin">Sign in</a>
+  </nav></details>
+</div>
 </div></header>
-<main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro"><div class="detail-copy">
-    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
+<main class="hm pg" id="main" tabindex="-1">
+  <div class="wrap pg-center">
     <h1>What works today and what comes next</h1>
-    <p>See what OmniSocial can do today and where agent support is still a plan.</p>
-    <a class="btn" href="../index.html">Open OmniSocial</a>
-  </div><figure class="proof-shot detail-shot"><img src="screens/calendar.webp" width="1280" height="900" alt="Calendar available now" fetchpriority="high" decoding="async"><figcaption>The screenshot shows what ships today, not planned capabilities. Example data.</figcaption></figure></div>
-  <section class="chapter" id="agents">
-    <h2>What each workflow needs</h2>
-    <div class="chapter-content">
-    <div class="body">
-      <p>Planning, drafting, CRM, and preview modules already run locally in this browser. Live external API sync, hosted OAuth, and voice tools stay separate or planned until verified.</p>
-    </div>
-    <div class="agents">
-      <div class="agent"><div><h3>Inbox, outreach and contacts</h3><p>Log messages, track follow-ups and keep opt-outs here. WhatsApp conversations need the signed-in companion. Receiving or sending real messages also requires an authorized Meta business number.</p></div><span class="state">Local log · WhatsApp needs setup</span></div>
-      <div class="agent"><div><h3>Market research</h3><p>Save dated observations and compare the figures you have. A saved source does not verify the numbers or grant access to private competitor data.</p></div><span class="state">Manual records</span></div>
-      <div class="agent"><div><h3>Media, sites and funnels</h3><p>Preview posts, arrange a carousel and export a site. Browser files do not automatically transfer to other devices. Site hosting is separate.</p></div><span class="state">Local files and exports</span></div>
-      <div class="agent"><div><h3>Campaigns, ads and replies</h3><p>Prepare campaign briefs, design a reply flow and test it on sample messages. The browser planner neither runs paid ads nor sends those test messages.</p></div><span class="state">Drafts and simulations</span></div>
-      <div class="agent"><div><h3>Growth planning</h3><p>Plan dates and review saved analytics. Automatic metric imports depend on provider access and are not verified here.</p></div><span class="state">Manual records</span></div>
-      <div class="agent"><div><h3>Voice and calls</h3><p>No voice provider, phone agent or paid audio service is connected to the browser planner.</p></div><span class="state">On hold</span></div>
-    </div>
-    </div>
-  </section>
-  <div class="next-step">
-    <a href="changelog.html"><span>Looking for a shipped change?</span><b>Read the changelog</b></a>
+    <p>Three lists, no promises we cannot keep.</p>
   </div>
+  <section id="agents" class="board-sec" aria-label="Roadmap"><div class="wrap board">
+    <div class="c-mint"><h2>Works in your browser</h2><p>Free, no account</p><ul><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#square-pen"/></svg><div><h3>Write and preview</h3><p>Limits of 37 platforms</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#calendar-days"/></svg><div><h3>Queue and calendar</h3><p>Best times, repeats, .ics</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#send"/></svg><div><h3>Brand follow-ups</h3><p>Day 3 and day 7</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#chart-no-axes-column"/></svg><div><h3>Analytics</h3><p>Numbers you type in</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#radar"/></svg><div><h3>Competitors</h3><p>Numbers and posts you note</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#message-circle"/></svg><div><h3>AI assistant</h3><p>Answers from your own work</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#globe"/></svg><div><h3>Sites and funnels</h3><p>Download and host them</p></div></li></ul></div>
+    <div class="c-peach"><h2>Needs your server</h2><p>Built, not tested with live accounts</p><ul><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#list-ordered"/></svg><div><h3>Direct publishing</h3><p>A connected account for each platform</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#inbox"/></svg><div><h3>Live messages and WhatsApp</h3><p>With a Meta business number</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#users-round"/></svg><div><h3>Team and client links</h3><p>Everyone gets a login</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#megaphone"/></svg><div><h3>Ads through MCP</h3><p>Your own ad account</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#settings"/></svg><div><h3>AI apps with MCP</h3><p>Read and change your posts</p></div></li></ul></div>
+    <div class="c-sky"><h2>Comes next</h2><p>No date promised</p><ul><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#user-check"/></svg><div><h3>A hosted server</h3><p>Sign in without your own server</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#contact"/></svg><div><h3>Who your followers are</h3><p>Age, city and gender</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#library-big"/></svg><div><h3>More live numbers</h3><p>Read from the platforms</p></div></li><li><svg class="wf-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="../vendor/design/lucide-nav.svg#ellipsis"/></svg><div><h3>Voice and calls</h3><p>On hold</p></div></li></ul></div>
+  </div></section>
+  <section class="film-center hm-band" aria-labelledby="now-title"><div class="wrap">
+    <h2 id="now-title">The first list, as it looks today</h2>
+    <figure class="hm-stage"><video class="film" width="1440" height="860" muted loop playsinline preload="none" poster="screens/tour.webp" aria-label="Film without sound: a post is written for Instagram, Facebook, TikTok and LinkedIn, gets a photo, goes to the queue and shows up in the calendar. Then the analytics page."><source src="screens/tour.mp4" type="video/mp4"></video></figure>
+  </div></section>
+
+  <div class="wrap"><div class="pg-next">
+    <h2>Use what is ready</h2>
+    <div class="row"><a class="btn big" href="../index.html">Start free</a><a class="btn big end-alt" href="changelog.html">See what changed</a></div>
+  </div></div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
@@ -96,6 +104,6 @@
 <div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
 </div></footer>
-<script src="website.js" defer></script>
+<script src="website.js" defer></script><script src="film.js" defer></script><script src="menu.js" defer></script>
 </body>
 </html>

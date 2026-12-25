@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>OmniSocial MCP and automation</title>
-<meta name="description" content="What the local OmniSocial MCP can read or change, how to set it up, and how it differs from social publishing.">
+<title>MCP Server for Social Media Planning | OmniSocial</title>
+<meta name="description" content="Connect an AI assistant to your social media planner with MCP. What it can read and change, how to set it up, and what it does not publish.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="OmniSocial MCP and automation">
-<meta property="og:description" content="What the local OmniSocial MCP can read or change, how to set it up, and how it differs from social publishing.">
+<meta property="og:title" content="MCP Server for Social Media Planning | OmniSocial">
+<meta property="og:description" content="Connect an AI assistant to your social media planner with MCP. What it can read and change, how to set it up, and what it does not publish.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/automation.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -23,12 +23,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
-<meta name="twitter:title" content="OmniSocial MCP and automation">
-<meta name="twitter:description" content="What the local OmniSocial MCP can read or change, how to set it up, and how it differs from social publishing.">
+<meta name="twitter:title" content="MCP Server for Social Media Planning | OmniSocial">
+<meta name="twitter:description" content="Connect an AI assistant to your social media planner with MCP. What it can read and change, how to set it up, and what it does not publish.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OmniSocial","item":"https://asaddev42.github.io/OmniSocial/website/"},{"@type":"ListItem","position":2,"name":"MCP and automation","item":"https://asaddev42.github.io/OmniSocial/website/automation.html"}]}]}
+</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
@@ -44,60 +47,67 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="editorial-header"><div class="wrap nav">
+<header class="sh"><div class="wrap sh-in">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-<nav aria-label="Website">
-<div class="desktop-links">
-  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
-  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html" aria-current="page">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
-</div>
-<details class="mobile-menu">
-  <summary>Menu</summary>
-  <div class="mobile-menu-panel nav-sheet">
-    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
-    <div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html" aria-current="page">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
-  </div>
-</details>
-<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
-<a class="editorial-open" href="../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+<nav class="sh-nav" aria-label="Website">
+  <details class="sh-drop has-page"><summary class="sh-link">Product<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel sh-wide"><div class="sh-list">
+    <a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a>
+    <a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a>
+    <a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a>
+    <a href="automation.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a>
+  </div><a class="sh-card" href="../index.html"><img src="screens/hero.webp" alt="" loading="lazy"><b>Try it with sample posts<svg aria-hidden="true"><use href="menu-icons.svg#right"/></svg></b></a></div></details>
+  <a class="sh-link" href="pricing.html">Pricing</a>
+  <a class="sh-link" href="compare.html">Compare</a>
+  <details class="sh-drop"><summary class="sh-link">Resources<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel"><div class="sh-list">
+    <a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a>
+    <a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a>
+    <a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a>
+    <a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a>
+    <a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a>
+  </div></div></details>
 </nav>
+<div class="sh-acts">
+  <button type="button" class="sh-icon sh-theme" id="theme-toggle" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="menu-icons.svg#moon"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#sun"/></svg></button>
+  <a class="sh-link sh-in-link" href="../index.html?page=signin">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+  <details class="sh-mobile"><summary class="sh-icon" aria-label="Menu"><svg aria-hidden="true"><use href="menu-icons.svg#menu"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#close"/></svg></summary><nav class="sh-panel" aria-label="Menu">
+    <p>Product</p><div class="sh-list"><a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a><a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a><a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a><a href="automation.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a></div>
+    <div class="sh-row"><a class="sh-link" href="pricing.html">Pricing</a><a class="sh-link" href="compare.html">Compare</a></div>
+    <p>Resources</p><div class="sh-list"><a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a><a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a><a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a><a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a><a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a></div>
+    <a class="sh-sign" href="../index.html?page=signin">Sign in</a>
+  </nav></details>
+</div>
 </div></header>
-<main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro"><div class="detail-copy">
-    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
-    <h1>MCP and automation</h1>
-    <p>Use a compatible assistant to work with records in your OmniSocial backend. The public browser planner runs without a server and does not expose its browser data through MCP.</p>
-    <a class="btn" href="https://github.com/AsadDev42/OmniSocial/blob/main/MCP-SETUP.md">Read the MCP setup guide</a>
+<main class="hm pg" id="main" tabindex="-1">
+  <div class="wrap"><div class="pg-hero c-dark">
+    <div class="pg-lead"><h1>Let your AI work in your planner</h1><p>Ask inside the app, or connect Claude, Cursor or another AI app with MCP.</p><div class="row"><a class="btn big" href="../index.html#assistant">Ask the assistant</a><a class="ghost big" href="#mcp-start">Connect with MCP</a></div></div>
+    <div class="pg-film"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/assistant.webp" aria-label="Film without sound: the AI assistant is asked which brand follow-ups are due and what goes out this week. It answers with a list from the queue."><source src="screens/assistant.mp4" type="video/mp4"></video></div>
+  </div></div>
 
-  </div><figure class="proof-shot detail-shot platform-account-example">
-      <img src="mcp-setup-example.webp" width="888" height="518" fetchpriority="high" decoding="async" alt="The OmniSocial MCP setup with an empty local account ID and no generated private configuration">
-      <figcaption>Actual setup screen before selecting a local OmniSocial account. No credentials or account ID are shown.</figcaption>
-    </figure></div>
-  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#mcp-start">Read-only tools</a><a href="#mcp-boundary">Delivery limits</a></nav>
-  <section class="chapter chapter-spread" aria-labelledby="mcp-start">
-    <h2 id="mcp-start">Start with read-only tools</h2>
-    <div class="chapter-content">
-    <ol class="steps">
-      <li>Set up the optional backend and register your own user before connecting an assistant.</li>
-      <li>Run the local MCP process using a private configuration and the correct OmniSocial database and user. Connect from a client that supports local stdio servers.</li>
-      <li>Verify the workspace and list a few drafts first. <code>list_workspaces</code>, <code>list_posts</code> and <code>publish_queue</code> read records; <code>create_post</code> changes them.</li>
-    </ol>
-    <div class="body"><p>Example: “List my draft posts. Don't change, schedule, or publish anything.” Keep credentials in private server or local setup, never in a shared config or prompt.</p></div>
-    <figure class="proof-shot"><img src="screens/composer.webp" width="1280" height="900" alt="Editor for an unsent draft" loading="lazy" decoding="async"><figcaption>Draft in the browser or configure the optional backend for MCP. Example data.</figcaption></figure>
+  <section aria-labelledby="mcp-tools"><div class="wrap">
+    <h2 id="mcp-tools">26 things your AI app can do</h2>
+    <p class="hm-sub">Reading is safe to start with. Changing asks more care, so give it rights step by step.</p>
+    <div class="mcp-tools">
+      <div class="c-mint"><h3>It can read <b>17</b></h3><ul><li><code>list_posts</code><span>Your posts</span></li><li><code>get_post</code><span>One post, all details</span></li><li><code>publish_queue</code><span>What is waiting</span></li><li><code>list_accounts</code><span>Your accounts</span></li><li><code>list_connections</code><span>What is connected</span></li><li><code>list_workspaces</code><span>Your workspaces</span></li><li><code>list_team_members</code><span>People and roles</span></li><li><code>list_inbox</code><span>Messages and comments</span></li><li><code>list_outreach</code><span>Brands you wrote to</span></li><li><code>analytics_summary</code><span>Latest numbers</span></li><li><code>find_next_slot</code><span>Next free time</span></li><li><code>get_platform_schema</code><span>Limits of a platform</span></li><li><code>list_channel_sets</code><span>Saved account groups</span></li><li><code>list_rss_feeds</code><span>Your feeds</span></li><li><code>list_webhooks</code><span>Your webhooks</span></li><li><code>get_posting_streak</code><span>Days in a row</span></li><li><code>get_agent_trust_status</code><span>What the AI may do</span></li></ul></div>
+      <div class="c-peach"><h3>It can change <b>9</b></h3><ul><li><code>create_post</code><span>Saves a draft</span></li><li><code>update_post</code><span>Edits a post</span></li><li><code>reschedule_post</code><span>Moves the date</span></li><li><code>update_post_status</code><span>Changes the status</span></li><li><code>update_post_result</code><span>Notes reach and clicks</span></li><li><code>add_outreach</code><span>Adds a brand</span></li><li><code>create_rss_feed</code><span>Adds a feed</span></li><li><code>create_short_link</code><span>Makes a short link</span></li><li><code>delete_post</code><span>Deletes for good</span></li></ul><p>It never sends a post by itself. <code>create_post</code> saves a draft.</p></div>
     </div>
-  </section>
-  <section class="chapter" aria-labelledby="mcp-boundary">
-    <h2 id="mcp-boundary">A saved draft is not a delivered post</h2>
-    <div class="chapter-content">
-    <div class="body">
-      <p>The local MCP works with a configured database and user; it does not establish a social account connection. A provider's own MCP and OmniSocial's optional scheduler are separate. No live provider delivery is certified here.</p>
-      <p><a href="publishing.html">Read the publishing requirements</a> or <a href="../help.html">get help with the browser app</a>.</p>
-    </div>
-    </div>
-  </section>
-  <div class="next-step">
-    <a href="faq.html"><span>Questions about your data?</span><b>Read the FAQ</b></a>
-  </div>
+  </div></section>
+  <section class="hm-band" aria-labelledby="mcp-start"><div class="wrap setup">
+    <div><h2 id="mcp-start">Connect it in three steps</h2><ol class="nums">
+      <li><h3>Run the server and create your account</h3><p>MCP reads the server. It cannot see posts that live only in your browser.</p></li>
+      <li><h3>Add OmniSocial to your AI app</h3><p>As a local server in its MCP settings. Keep the key in that file, never in a chat.</p></li>
+      <li><h3>Ask for something harmless first</h3><p>Check that it reads the right workspace before it may change anything.</p></li></ol>
+      <a class="hm-link" href="https://github.com/AsadDev42/OmniSocial/blob/main/MCP-SETUP.md">Setup guide on GitHub</a></div>
+    <div class="chat" role="group" aria-label="Example of a first question"><p class="chat-me">List my draft posts. Don't change, schedule or publish anything.</p><p class="chat-tool"><code>list_posts</code> status: draft</p><div class="chat-ai"><p>You have 2 drafts:</p><ul><li><svg class="pf-icon pf-c-youtube" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#youtube"/></svg><span>Full breakdown: captions and pacing<small>YouTube, no date</small></span></li><li><svg class="pf-icon pf-c-tiktok" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#tiktok"/></svg><span>Sound first, then picture<small>TikTok, 28 Dec 20:00</small></span></li></ul></div><p class="hm-fine">Example with sample data</p></div>
+  </div></section>
+  <section aria-labelledby="mcp-boundary"><div class="wrap"><div class="note">
+    <h2 id="mcp-boundary">A saved draft is not a posted one</h2>
+    <p>MCP does not log in to your social accounts. Posting needs a connected account on your server, and that has not been tested with live accounts yet. <a href="publishing.html">What publishing needs</a> or <a href="../help.html">get help</a>.</p>
+  </div></div></section>
+
+  <div class="wrap"><div class="pg-next">
+    <h2>Try the assistant first, no server needed</h2>
+    <div class="row"><a class="btn big" href="../index.html">Start free</a><a class="btn big end-alt" href="faq.html">Read the FAQ</a></div>
+  </div></div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
@@ -106,6 +116,6 @@
 <div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
 </div></footer>
-<script src="website.js" defer></script>
+<script src="website.js" defer></script><script src="film.js" defer></script><script src="menu.js" defer></script>
 </body>
 </html>

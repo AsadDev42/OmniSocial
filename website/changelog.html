@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>OmniSocial changelog</title>
-<meta name="description" content="Verified OmniSocial browser releases with links to the merged work and its limits.">
+<title>Changelog: What Is New in OmniSocial</title>
+<meta name="description" content="Every OmniSocial browser release with what changed, a link to the merged work and its known limits. Newest first.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="OmniSocial changelog">
-<meta property="og:description" content="Verified OmniSocial browser releases with links to the merged work and its limits.">
+<meta property="og:title" content="Changelog: What Is New in OmniSocial">
+<meta property="og:description" content="Every OmniSocial browser release with what changed, a link to the merged work and its known limits. Newest first.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/changelog.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -23,12 +23,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
-<meta name="twitter:title" content="OmniSocial changelog">
-<meta name="twitter:description" content="Verified OmniSocial browser releases with links to the merged work and its limits.">
+<meta name="twitter:title" content="Changelog: What Is New in OmniSocial">
+<meta name="twitter:description" content="Every OmniSocial browser release with what changed, a link to the merged work and its known limits. Newest first.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OmniSocial","item":"https://asaddev42.github.io/OmniSocial/website/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://asaddev42.github.io/OmniSocial/website/changelog.html"}]}]}
+</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
@@ -44,60 +47,55 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="editorial-header"><div class="wrap nav">
+<header class="sh"><div class="wrap sh-in">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-<nav aria-label="Website">
-<div class="desktop-links">
-  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
-  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html" aria-current="page">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
-</div>
-<details class="mobile-menu">
-  <summary>Menu</summary>
-  <div class="mobile-menu-panel nav-sheet">
-    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
-    <div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html" aria-current="page">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
-  </div>
-</details>
-<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
-<a class="editorial-open" href="../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+<nav class="sh-nav" aria-label="Website">
+  <details class="sh-drop"><summary class="sh-link">Product<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel sh-wide"><div class="sh-list">
+    <a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a>
+    <a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a>
+    <a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a>
+    <a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a>
+  </div><a class="sh-card" href="../index.html"><img src="screens/hero.webp" alt="" loading="lazy"><b>Try it with sample posts<svg aria-hidden="true"><use href="menu-icons.svg#right"/></svg></b></a></div></details>
+  <a class="sh-link" href="pricing.html">Pricing</a>
+  <a class="sh-link" href="compare.html">Compare</a>
+  <details class="sh-drop has-page"><summary class="sh-link">Resources<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel"><div class="sh-list">
+    <a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a>
+    <a href="changelog.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a>
+    <a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a>
+    <a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a>
+    <a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a>
+  </div></div></details>
 </nav>
+<div class="sh-acts">
+  <button type="button" class="sh-icon sh-theme" id="theme-toggle" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="menu-icons.svg#moon"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#sun"/></svg></button>
+  <a class="sh-link sh-in-link" href="../index.html?page=signin">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+  <details class="sh-mobile"><summary class="sh-icon" aria-label="Menu"><svg aria-hidden="true"><use href="menu-icons.svg#menu"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#close"/></svg></summary><nav class="sh-panel" aria-label="Menu">
+    <p>Product</p><div class="sh-list"><a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a><a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a><a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a><a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a></div>
+    <div class="sh-row"><a class="sh-link" href="pricing.html">Pricing</a><a class="sh-link" href="compare.html">Compare</a></div>
+    <p>Resources</p><div class="sh-list"><a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a><a href="changelog.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a><a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a><a href="faq.html"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a><a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a></div>
+    <a class="sh-sign" href="../index.html?page=signin">Sign in</a>
+  </nav></details>
+</div>
 </div></header>
-<main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro"><div class="detail-copy">
-    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
-    <h1>Changelog</h1>
-    <p>Changes verified in the public browser build. Provider delivery, server deployments, and future work are reported separately.</p>
-    <a class="btn" href="../index.html">Open OmniSocial</a>
-
-  </div><figure class="proof-shot detail-shot platform-account-example">
-      <img src="platform-accounts.webp" width="870" height="700" fetchpriority="high" decoding="async" alt="OmniSocial Accounts screen with two fictional accounts marked Not connected">
-      <figcaption>Actual Social accounts screen with fictional records for illustration.</figcaption>
-    </figure></div>
-  <nav class="chapter-index" aria-label="On this page"><b>On this page</b><a href="#release-dec16">December 16</a><a href="#release-dec15">December 15</a><a href="#release-dec14">December 14</a></nav>
-  <section class="chapter" aria-labelledby="release-dec16">
-    <h2 id="release-dec16"><time datetime="2026-12-16">December 16, 2026</time> See the planner before opening it</h2>
-    <div class="chapter-content"><p class="body">The public site now walks through real Calendar, Compose and Outreach screens. Switch between them, enlarge an example or carry a sample draft into the app without publishing. The setup guide separates browser planning from provider delivery. <a href="https://github.com/AsadDev42/OmniSocial/pull/37">See the public website update</a>.</p></div>
-  </section>
-  <section class="chapter chapter-spread" aria-labelledby="release-dec15">
-    <h2 id="release-dec15"><time datetime="2026-12-15">December 15, 2026</time> Safer drafts and clearer accounts</h2>
-    <div class="chapter-content">
-    <ul class="steps">
-      <li>Separate local planning from verified account setup, protect backup restores, and keep local carousel slides in order after reload.</li>
-      <li>Bring Platforms and Compare onto the public website, and show the account and source behind saved analytics figures.</li>
-    </ul>
-    <p class="body"><a href="https://github.com/AsadDev42/OmniSocial/pull/5">View the verified browser release</a>. The public build is not proof of live publishing or WhatsApp message delivery.</p>
-    <figure class="proof-shot"><img src="screens/workspace.webp" width="1280" height="900" alt="OmniSocial workspace" loading="lazy" decoding="async"><figcaption>Browser workspace with sample data. Example data.</figcaption></figure>
-    </div>
-  </section>
-  <section class="chapter" aria-labelledby="release-dec14">
-    <h2 id="release-dec14"><time datetime="2026-12-14">December 14, 2026</time> Workspace navigation and in-app WhatsApp access</h2>
-    <div class="chapter-content">
-    <div class="body"><p>Updated the workspace navigation, tightened draft readiness, and added the WhatsApp conversation view inside the app when a companion is configured. <a href="https://github.com/AsadDev42/OmniSocial/pull/3">View the workspace release</a>.</p></div>
-    </div>
-  </section>
-  <div class="next-step">
-    <a href="roadmap.html"><span>Want to see what’s still in progress?</span><b>Check the roadmap</b></a>
+<main class="hm pg" id="main" tabindex="-1">
+  <div class="wrap pg-center">
+    <h1>What is new</h1>
+    <p>Changes you can use in the browser today.</p>
   </div>
+  <section class="board-sec" aria-label="Changes"><div class="wrap"><ol class="log">
+    <li><time datetime="2026-12-25">December 25</time><div><h2 id="release-dec25">A new website, and pages to sign in</h2><p>Films of the real app, a new menu, and clear pages to sign in, create an account or get a new password.</p><div class="log-pic c-dark"><video class="film" width="1440" height="860" muted loop playsinline preload="none" poster="screens/tour.webp" aria-label="Film without sound: a post is written for Instagram, Facebook, TikTok and LinkedIn, gets a photo, goes to the queue and shows up in the calendar. Then the analytics page."><source src="screens/tour.mp4" type="video/mp4"></video></div></div></li>
+    <li><time datetime="2026-12-25">December 25</time><div><h2 id="release-analytics">Analytics tells you what works</h2><p>Goals, likes and comments, the formats that get results, and your competitors next to you.</p><a class="hm-link" href="https://github.com/AsadDev42/OmniSocial/pull/158">See the change<span class="sr-only"> number 158</span></a><div class="log-pic c-sky"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/analytics.webp" aria-label="Film without sound: the analytics page goes from 30 to 90 days, then shows followers, reach and engagement."><source src="screens/analytics.mp4" type="video/mp4"></video></div></div></li>
+    <li><time datetime="2026-12-25">December 25</time><div><h2 id="release-audit">Safer posts, faster queue</h2><p>An edit from two places keeps both changes. A long queue opens faster. Your own colour changes the whole app.</p><a class="hm-link" href="https://github.com/AsadDev42/OmniSocial/pull/156">See the change<span class="sr-only"> number 156</span></a></div></li>
+    <li><time datetime="2026-12-24">December 24</time><div><h2 id="release-dec24">A text of its own for every account</h2><p>Post to several accounts and change the words for just one of them.</p><div class="log-pic c-violet"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/film-write.webp" aria-label="Film without sound: a caption is typed, a photo is added and the Instagram preview fills up. Then a date is chosen."><source src="screens/film-write.mp4" type="video/mp4"></video></div></div></li>
+    <li><time datetime="2026-12-16">December 16</time><div><h2 id="release-dec16">See the planner before opening it</h2><p>The website shows real screens, and you can carry a sample draft into the app.</p><a class="hm-link" href="https://github.com/AsadDev42/OmniSocial/pull/37">See the change<span class="sr-only"> number 37</span></a></div></li>
+    <li><time datetime="2026-12-15">December 15</time><div><h2 id="release-dec15">Safer drafts and clearer accounts</h2><p>Restoring a backup is safer, slides keep their order, and each number shows its account and source.</p><a class="hm-link" href="https://github.com/AsadDev42/OmniSocial/pull/5">See the change<span class="sr-only"> number 5</span></a><div class="log-pic c-mint"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/film-accounts.webp" aria-label="Film without sound: the window Connect an account opens and scrolls through all platforms with their logos."><source src="screens/film-accounts.mp4" type="video/mp4"></video></div></div></li>
+    <li><time datetime="2026-12-14">December 14</time><div><h2 id="release-dec14">WhatsApp inside the app</h2><p>Chats show in the app once your server is set up. The side bar got a clear order.</p><a class="hm-link" href="https://github.com/AsadDev42/OmniSocial/pull/3">See the change<span class="sr-only"> number 3</span></a></div></li>
+  </ol></div></section>
+
+  <div class="wrap"><div class="pg-next">
+    <h2>Everything here is ready to use</h2>
+    <div class="row"><a class="btn big" href="../index.html">Start free</a><a class="btn big end-alt" href="roadmap.html">What comes next</a></div>
+  </div></div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
@@ -106,6 +104,6 @@
 <div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
 </div></footer>
-<script src="website.js" defer></script>
+<script src="website.js" defer></script><script src="film.js" defer></script><script src="menu.js" defer></script>
 </body>
 </html>

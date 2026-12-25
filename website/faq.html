@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>FAQ | OmniSocial</title>
-<meta name="description" content="Answers about Roman Urdu, local storage, publishing, mobile use and account connections.">
+<title>OmniSocial FAQ: Data, Publishing, Passwords, Phone</title>
+<meta name="description" content="Short answers: where your posts are stored, whether OmniSocial publishes for you, if it needs your password, and how it works on a phone.">
 <meta name="author" content="Asad Farooq — Pixel2Tech">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="FAQ | OmniSocial">
-<meta property="og:description" content="Answers about Roman Urdu, local storage, publishing, mobile use and account connections.">
+<meta property="og:title" content="OmniSocial FAQ: Data, Publishing, Passwords, Phone">
+<meta property="og:description" content="Short answers: where your posts are stored, whether OmniSocial publishes for you, if it needs your password, and how it works on a phone.">
 <meta property="og:url" content="https://asaddev42.github.io/OmniSocial/website/faq.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -23,12 +23,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
-<meta name="twitter:title" content="FAQ | OmniSocial">
-<meta name="twitter:description" content="Answers about Roman Urdu, local storage, publishing, mobile use and account connections.">
+<meta name="twitter:title" content="OmniSocial FAQ: Data, Publishing, Passwords, Phone">
+<meta name="twitter:description" content="Short answers: where your posts are stored, whether OmniSocial publishes for you, if it needs your password, and how it works on a phone.">
 <meta name="twitter:image" content="https://asaddev42.github.io/OmniSocial/website/og.png">
 <meta name="twitter:image:alt" content="OmniSocial calendar in the browser app, with example social posts.">
 <link rel="sitemap" type="application/xml" href="../sitemap.xml">
 <link rel="alternate" type="text/plain" href="../llms.txt" title="OmniSocial summary for language models">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OmniSocial","item":"https://asaddev42.github.io/OmniSocial/website/"},{"@type":"ListItem","position":2,"name":"FAQ","item":"https://asaddev42.github.io/OmniSocial/website/faq.html"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Which language is OmniSocial in?","acceptedAnswer":{"@type":"Answer","text":"English. Your posts and replies can be in any language, Urdu and Roman Urdu included."}},{"@type":"Question","name":"How do I save my first draft?","acceptedAnswer":{"@type":"Answer","text":"Open Write a post, type your text and press Save draft. No account in the list yet? Open Accounts and add the handle by hand. That does not connect the account. More in the Help center."}},{"@type":"Question","name":"Where does my data go?","acceptedAnswer":{"@type":"Answer","text":"Drafts stay in this browser by default. Attached files may be kept in browser media storage. If you connect a server or provider, the enabled workflow can send data to that service. Export a backup before clearing browser data. Keep original media files separately: a JSON backup does not include them."}},{"@type":"Question","name":"Does it publish directly?","acceptedAnswer":{"@type":"Answer","text":"The browser app uses manual publishing. Direct publishing requires a separately configured backend and compatible provider. This release does not verify live provider delivery. See the publishing setup."}},{"@type":"Question","name":"Do I have to give my password?","acceptedAnswer":{"@type":"Answer","text":"Never. Stay away from any tool that asks for your Instagram password. Accounts connect through the provider you choose, such as BulkPublish, on that provider's connect screen. OmniSocial itself never asks for your social password."}},{"@type":"Question","name":"Does it work on a phone?","acceptedAnswer":{"@type":"Answer","text":"Yes. You can write a post, use the calendar and update the queue on a phone."}},{"@type":"Question","name":"Will my messages show up automatically?","acceptedAnswer":{"@type":"Answer","text":"The browser inbox records messages you enter. Copy a reply and send it in the original app. WhatsApp Business has a separate setup that needs a signed-in companion and a Meta business number."}},{"@type":"Question","name":"Who built this, and why?","acceptedAnswer":{"@type":"Answer","text":"Asad Farooq, a designer and video editor in Lahore, built OmniSocial to organise his own social work. OmniSocial is proprietary software, not open-source software. Copyright (c) 2026 Asad Farooq. All rights reserved."}}]}]}
+</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
@@ -44,54 +47,64 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="editorial-header"><div class="wrap nav">
+<header class="sh"><div class="wrap sh-in">
 <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-<nav aria-label="Website">
-<div class="desktop-links">
-  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
-  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html" aria-current="page">FAQ</a><a href="../help.html">Help center</a></div></div></details>
-</div>
-<details class="mobile-menu">
-  <summary>Menu</summary>
-  <div class="mobile-menu-panel nav-sheet">
-    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
-    <div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html" aria-current="page">FAQ</a><a href="../help.html">Help center</a></div>
-  </div>
-</details>
-<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
-<a class="editorial-open" href="../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+<nav class="sh-nav" aria-label="Website">
+  <details class="sh-drop"><summary class="sh-link">Product<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel sh-wide"><div class="sh-list">
+    <a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a>
+    <a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a>
+    <a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a>
+    <a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a>
+  </div><a class="sh-card" href="../index.html"><img src="screens/hero.webp" alt="" loading="lazy"><b>Try it with sample posts<svg aria-hidden="true"><use href="menu-icons.svg#right"/></svg></b></a></div></details>
+  <a class="sh-link" href="pricing.html">Pricing</a>
+  <a class="sh-link" href="compare.html">Compare</a>
+  <details class="sh-drop has-page"><summary class="sh-link">Resources<svg aria-hidden="true"><use href="menu-icons.svg#down"/></svg></summary><div class="sh-panel"><div class="sh-list">
+    <a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a>
+    <a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a>
+    <a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a>
+    <a href="faq.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a>
+    <a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a>
+  </div></div></details>
 </nav>
+<div class="sh-acts">
+  <button type="button" class="sh-icon sh-theme" id="theme-toggle" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="menu-icons.svg#moon"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#sun"/></svg></button>
+  <a class="sh-link sh-in-link" href="../index.html?page=signin">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+  <details class="sh-mobile"><summary class="sh-icon" aria-label="Menu"><svg aria-hidden="true"><use href="menu-icons.svg#menu"/></svg><svg aria-hidden="true"><use href="menu-icons.svg#close"/></svg></summary><nav class="sh-panel" aria-label="Menu">
+    <p>Product</p><div class="sh-list"><a href="features.html"><svg aria-hidden="true"><use href="menu-icons.svg#grid"/></svg><span>Features<small>Calendar, inbox and analytics</small></span></a><a href="platforms.html"><svg aria-hidden="true"><use href="menu-icons.svg#share"/></svg><span>Platforms<small>What works on each network</small></span></a><a href="publishing.html"><svg aria-hidden="true"><use href="menu-icons.svg#book"/></svg><span>Publishing guide<small>From draft to posted</small></span></a><a href="automation.html"><svg aria-hidden="true"><use href="menu-icons.svg#plug"/></svg><span>MCP and automation<small>Work with your own AI</small></span></a></div>
+    <div class="sh-row"><a class="sh-link" href="pricing.html">Pricing</a><a class="sh-link" href="compare.html">Compare</a></div>
+    <p>Resources</p><div class="sh-list"><a href="tools/"><svg aria-hidden="true"><use href="menu-icons.svg#tool"/></svg><span>Free tools<small>Counter, UTM links, best time</small></span></a><a href="changelog.html"><svg aria-hidden="true"><use href="menu-icons.svg#clock"/></svg><span>Changelog<small>What is new</small></span></a><a href="roadmap.html"><svg aria-hidden="true"><use href="menu-icons.svg#flag"/></svg><span>Roadmap<small>What comes next</small></span></a><a href="faq.html" aria-current="page"><svg aria-hidden="true"><use href="menu-icons.svg#help"/></svg><span>FAQ<small>Short answers</small></span></a><a href="../help.html"><svg aria-hidden="true"><use href="menu-icons.svg#life"/></svg><span>Help center<small>Step by step</small></span></a></div>
+    <a class="sh-sign" href="../index.html?page=signin">Sign in</a>
+  </nav></details>
+</div>
 </div></header>
-<main class="wrap detail-page" id="main" tabindex="-1">
-  <div class="detail-intro"><div class="detail-copy">
-    <a class="press-home-link quiet" href="./" aria-label="Back to home">Home</a>
-    <h1>Frequently asked questions</h1>
-    <p>What to expect from the public browser version.</p>
-    <a class="btn" href="../index.html">Open OmniSocial</a>
-  </div><figure class="proof-shot detail-shot"><img src="screens/outreach.webp" width="1280" height="900" alt="Outreach tracker" fetchpriority="high" decoding="async"><figcaption>The browser workspace can track follow-ups without sending messages. Example data.</figcaption></figure></div>
-  <section class="chapter" id="faq">
-    <h2>Before your first post</h2>
-    <div class="chapter-content">
-    <div id="faq-finder" hidden role="search" aria-label="Find answers">
-      <label for="faq-search">Search questions and answers</label>
-      <input id="faq-search" type="search" placeholder="Try drafts, password or phone" autocomplete="off" aria-controls="faq-answers">
-      <p id="faq-status" role="status"></p>
+<main class="hm pg" id="main" tabindex="-1">
+  <section id="faq"><div class="wrap faq-page">
+    <div class="faq-side">
+      <h1>Questions, straight answers</h1>
+      <div id="faq-finder" hidden role="search" aria-label="Find answers">
+        <label for="faq-search">Search the answers</label>
+        <input id="faq-search" type="search" placeholder="Drafts, password, phone" autocomplete="off" aria-controls="faq-answers">
+        <p id="faq-status" role="status"></p>
+      </div>
+      <div class="faq-film c-peach"><video class="film" width="1280" height="800" muted loop playsinline preload="none" poster="screens/film-write.webp" aria-label="Film without sound: a caption is typed, a photo is added and the Instagram preview fills up. Then a date is chosen."><source src="screens/film-write.mp4" type="video/mp4"></video></div>
+      <a class="hm-link" href="../help.html">Step by step in the Help center</a>
     </div>
     <div class="faq" id="faq-answers">
-      <details><summary><h3>Is OmniSocial in Roman Urdu?</h3></summary><p>Ji haan, aur ye OmniSocial ki pehchan hai. The tool itself speaks Roman Urdu, Urdu written in Latin script, the way people in Pakistan actually type: names like &ldquo;Posts ki line&rdquo; and &ldquo;Mahina&rdquo; say what a screen does without formal English. This website stays in English so anyone can read about the tool, but open the planner and it talks to you in Roman Urdu.</p></details>
-      <details><summary><h3>How do I save my first draft?</h3></summary><p>Open Write a post, type your text and press Save draft. No account in the list yet? Open Accounts and add the handle by hand. That does not connect the account. More in the <a href="../help.html">Help center</a>.</p></details>
-      <details><summary><h3>Where does my data go?</h3></summary><p>Drafts stay in this browser by default. Attached files may be kept in browser media storage. If you connect a server or provider, the enabled workflow can send data to that service. Export a backup before clearing browser data. Keep original media files separately: a JSON backup does not include them.</p></details>
-      <details><summary><h3>Does it publish directly?</h3></summary><p>The browser app uses manual publishing. Direct publishing requires a separately configured backend and compatible provider. This release does not verify live provider delivery. See the <a href="publishing.html">publishing setup</a>.</p></details>
-      <details><summary><h3>Do I have to give my password?</h3></summary><p>Never. Stay away from any tool that asks for your Instagram password. Accounts connect through the provider you choose, such as BulkPublish, on that provider's connect screen. OmniSocial itself never asks for your social password.</p></details>
-      <details><summary><h3>Does it work on a phone?</h3></summary><p>Yes. You can write a post, use the calendar and update the queue on a phone.</p></details>
-      <details><summary><h3>Will my messages show up automatically?</h3></summary><p>The browser inbox records messages you enter. Copy a reply and send it in the original app. WhatsApp Business has a separate setup that needs a signed-in companion and a Meta business number.</p></details>
-      <details><summary><h3>Who built this, and why?</h3></summary><p>Asad Farooq, a designer and video editor in Lahore, built OmniSocial to organise his own social work. OmniSocial is proprietary software, not open-source software. Copyright (c) 2026 Asad Farooq. All rights reserved.</p></details>
+      <details><summary><h2>Which language is OmniSocial in?</h2></summary><p>English. Your posts and replies can be in any language, Urdu and Roman Urdu included.</p></details>
+      <details><summary><h2>How do I save my first draft?</h2></summary><p>Open Write a post, type your text and press Save draft. No account in the list yet? Open Accounts and add the handle by hand. That does not connect the account. More in the <a href="../help.html">Help center</a>.</p></details>
+      <details><summary><h2>Where does my data go?</h2></summary><p>Drafts stay in this browser by default. Attached files may be kept in browser media storage. If you connect a server or provider, the enabled workflow can send data to that service. Export a backup before clearing browser data. Keep original media files separately: a JSON backup does not include them.</p></details>
+      <details><summary><h2>Does it publish directly?</h2></summary><p>The browser app uses manual publishing. Direct publishing requires a separately configured backend and compatible provider. This release does not verify live provider delivery. See the <a href="publishing.html">publishing setup</a>.</p></details>
+      <details><summary><h2>Do I have to give my password?</h2></summary><p>Never. Stay away from any tool that asks for your Instagram password. Accounts connect through the provider you choose, such as BulkPublish, on that provider's connect screen. OmniSocial itself never asks for your social password.</p></details>
+      <details><summary><h2>Does it work on a phone?</h2></summary><p>Yes. You can write a post, use the calendar and update the queue on a phone.</p></details>
+      <details><summary><h2>Will my messages show up automatically?</h2></summary><p>The browser inbox records messages you enter. Copy a reply and send it in the original app. WhatsApp Business has a separate setup that needs a signed-in companion and a Meta business number.</p></details>
+      <details><summary><h2>Who built this, and why?</h2></summary><p>Asad Farooq, a designer and video editor in Lahore, built OmniSocial to organise his own social work. OmniSocial is proprietary software, not open-source software. Copyright (c) 2026 Asad Farooq. All rights reserved.</p></details>
     </div>
-    </div>
-  </section>
-  <div class="next-step">
-    <a href="../help.html"><span>Need setup instructions?</span><b>Open the help center</b></a>
-  </div>
+  </div></section>
+
+  <div class="wrap"><div class="pg-next">
+    <h2>The fastest answer is trying it</h2>
+    <div class="row"><a class="btn big" href="../index.html">Start free</a><a class="btn big end-alt" href="features.html">See all features</a></div>
+  </div></div>
 </main>
 <footer class="editorial-footer"><div class="wrap">
 <div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
@@ -100,6 +113,6 @@
 <div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
 <div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
 </div></footer>
-<script src="website.js" defer></script>
+<script src="website.js" defer></script><script src="film.js" defer></script><script src="menu.js" defer></script>
 </body>
 </html>

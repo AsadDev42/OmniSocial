@@ -8,3 +8,16 @@ OmniSocial is a free browser workspace for preparing social posts, planning a ca
 - Proprietary software: Copyright (c) 2026 Asad Farooq. All rights reserved. Not open-source software.
 
 The browser app is local by default and uses manual publishing. Team access, server sync, and optional publishing require a separate backend. Live provider publishing and WhatsApp delivery were not verified in the current QA run.
+
+## Free tools
+
+- [Character counter](https://asaddev42.github.io/OmniSocial/website/tools/character-counter.html): checks one caption against 37 platforms
+- [UTM builder](https://asaddev42.github.io/OmniSocial/website/tools/utm-builder.html): campaign links and QR codes
+- [Best time to post](https://asaddev42.github.io/OmniSocial/website/tools/best-time-calculator.html): posting hours by time zone
+
+## Read first
+
+- [Pricing](https://asaddev42.github.io/OmniSocial/website/pricing.html)
+- [Platforms](https://asaddev42.github.io/OmniSocial/website/platforms.html)
+- [Compare](https://asaddev42.github.io/OmniSocial/website/compare.html)
+- [FAQ](https://asaddev42.github.io/OmniSocial/website/faq.html)
