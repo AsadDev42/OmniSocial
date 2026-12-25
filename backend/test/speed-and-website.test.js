@@ -47,7 +47,7 @@ test('home page, pricing page and Settings name the same plans and prices', () =
   const home = read('website/index.html'), pricing = read('website/pricing.html'), app = read('settings-tabs.js');
   for (const [plan, month, year] of [['Starter', '$15', '$12'], ['Pro', '$39', '$32']]) {
     for (const [name, page] of [['home', home], ['pricing', pricing], ['settings', app]]) {
-      const i = Math.max(page.indexOf(`<h3>${plan}</h3>`), page.indexOf(`<h2>${plan}`), page.indexOf(`card("${plan}"`));
+      const i = Math.max(page.indexOf(`<h3>${plan}</h3>`), page.search(new RegExp(`<h2>${plan}\\b`)), page.indexOf(`card("${plan}"`));
       assert.ok(i > 0, `${plan} is on ${name}`);
       assert.ok(page.slice(i, i + 400).includes(month) && page.slice(i, i + 400).includes(year), `${plan} costs the same on ${name}`);
     }
@@ -79,4 +79,17 @@ test('links from the website into the help page lead somewhere', () => {
   const help = read('help.html');
   for (const f of fs.readdirSync(path.join(ROOT, 'website')).filter((x) => x.endsWith('.html')))
     for (const [, id] of read('website/' + f).matchAll(/help\.html#([\w-]+)/g)) assert.ok(help.includes(`id="${id}"`), `${f} links to #${id}`);
+});
+
+test('every page of the website carries the shared look and one clear way in', () => {
+  const dir = require('node:path').join(__dirname, '../../website');
+  const pages = ['', 'tools/'].flatMap((d) => require('node:fs').readdirSync(`${dir}/${d}`).filter((f) => f.endsWith('.html')).map((f) => d + f));
+  assert.ok(pages.length >= 14);
+  for (const page of pages) {
+    const html = read(`website/${page}`);
+    assert.match(html, /<link rel="stylesheet" href="(\.\.\/)?site\.css">\s*<\/head>/, `${page} loads site.css last`);
+    assert.match(html, /class="btn site-cta" href="(\.\.\/)+index\.html">Start free</, `${page} has Start free`);
+  }
+  assert.ok(require('node:fs').existsSync(`${dir}/screens/hero.webp`));
+  for (const file of ['website/site.css', 'website/editorial.css']) assert.ok(read('sw.js').includes(`"./${file}"`), `${file} works offline`);
 });

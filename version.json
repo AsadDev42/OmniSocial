@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v115",
- "notes": "v115: Posts are never sent twice, and edits and big backups are safer.",
+ "cache": "omnisocial-v116",
+ "notes": "v116: The website has a new design.",
  "released": "2026-12-25",
- "version": "115"
+ "version": "116"
 }
