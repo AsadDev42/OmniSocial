@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light" class="site-press">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -47,43 +47,82 @@
 <link rel="stylesheet" href="../design-tokens.css">
 <link rel="stylesheet" href="../preview.css">
 <link rel="stylesheet" href="website.css">
+<link rel="stylesheet" href="../shadcn.css">
+<link rel="stylesheet" href="editorial.css">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header>
-  <div class="wrap nav">
-    <a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
-    <nav aria-label="Website">
-      <a href="#features">What's inside</a>
-      <a href="#agents">Agent teams</a>
-      <a href="#mcp">MCP</a>
-      <a href="#pricing">Pricing</a>
-      <a href="#faq">Questions</a>
-      <a class="help-link" href="../help.html">Help</a>
-      <a class="help-link" href="../index.html?entry=signin#settings">Sign in</a>
-      <details class="mobile-menu"><summary>Menu</summary>
-        <a href="#features">What's inside</a><a href="#agents">Agent teams</a>
-        <a href="#mcp">MCP</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a><a href="../help.html">Help</a>
-      </details>
-      <button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to light theme">Light theme</button>
-      <a class="btn" href="../index.html">Open the tool</a>
-    </nav>
+<header class="editorial-header"><div class="wrap nav">
+<a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
+<nav aria-label="Website">
+<div class="desktop-links">
+  <a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a>
+  <details class="site-dropdown"><summary>Resources</summary><div class="nav-sheet"><div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div></div></details>
+</div>
+<details class="mobile-menu">
+  <summary>Menu</summary>
+  <div class="mobile-menu-panel nav-sheet">
+    <div class="menu-group"><strong>Product</strong><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="publishing.html">Publishing guide</a></div><div class="menu-group"><strong>Choose a tool</strong><a href="pricing.html">Pricing</a><a href="compare.html">Compare</a></div>
+    <div class="menu-group"><strong>Learn more</strong><a href="../index.html">Open planner</a><a href="tools/">Free tools</a><a href="automation.html">MCP and automation</a><a href="changelog.html">Changelog</a><a href="roadmap.html">Roadmap</a></div><div class="menu-group"><strong>Get help</strong><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
   </div>
-</header>
-
-<main class="wrap" id="main" tabindex="-1">
-  <div class="hero">
-    <div>
-      <h1>Plan posts for <span class="hl">37 platforms</span> in one queue</h1>
-      <p>Queue, calendar, inbox, analytics and brand outreach for 37 platforms, in one place. Still in development: direct publishing is not live yet, so ready posts are copied into each app.</p>
-      <div class="row">
-        <a class="btn big" href="../index.html">Open the tool</a>
-        <a class="quiet" href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">See the repository on GitHub</a>
+</details>
+<button type="button" class="quiet theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
+<a class="editorial-open" href="../index.html?entry=signin#settings">Sign in</a><a class="btn site-cta" href="../index.html">Start free</a>
+</nav>
+</div></header>
+<main class="hm" id="main" tabindex="-1">
+  <div class="hm-hero">
+    <div class="wrap">
+      <div class="hm-lead">
+        <h1>See the whole month of posts before it starts</h1>
+        <div>
+          <p>Write once, check the caption for 37 platforms, and plan every post in one calendar.</p>
+          <div class="row"><a class="btn big" href="../index.html">Start free</a><a class="ghost big" href="#try-form">Try the editor</a></div>
+          <p class="hm-fine">No card or account needed. Your data stays in your browser.</p>
+        </div>
       </div>
-      <div class="small">By Asad Farooq, Pixel2Tech, Lahore. Pre-launch: paid plans are not on sale yet. Your data stays in your browser.</div>
+      <figure class="hm-stage"><img src="screens/hero.webp" width="1440" height="860" fetchpriority="high" decoding="async" alt="The OmniSocial calendar for December with posts for Instagram, LinkedIn, TikTok, YouTube and Facebook"></figure>
     </div>
+  </div>
 
-    <div class="preview" role="group" aria-label="Interactive demo of the OmniSocial tool, with example data, not live posts">
+  <section class="hm-wall" aria-label="Platforms"><div class="wrap">
+    <p><b>37 platforms</b> in one list. <a href="platforms.html">See all of them</a></p>
+    <ul><li><svg class="pf-icon pf-c-instagram" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#instagram"/></svg>Instagram</li><li><svg class="pf-icon pf-c-facebook" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#facebook"/></svg>Facebook</li><li><svg class="pf-icon pf-c-linkedin" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#linkedin"/></svg>LinkedIn</li><li><svg class="pf-icon pf-c-youtube" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#youtube"/></svg>YouTube</li><li><svg class="pf-icon pf-c-tiktok" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#tiktok"/></svg>TikTok</li><li><svg class="pf-icon pf-c-x" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#x"/></svg>X</li><li><svg class="pf-icon pf-c-threads" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#threads"/></svg>Threads</li><li><svg class="pf-icon pf-c-pinterest" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#pinterest"/></svg>Pinterest</li><li><svg class="pf-icon pf-c-snapchat" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#snapchat"/></svg>Snapchat</li><li><svg class="pf-icon pf-c-whatsapp" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#whatsapp"/></svg>WhatsApp</li><li><svg class="pf-icon pf-c-telegram" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#telegram"/></svg>Telegram</li><li><svg class="pf-icon pf-c-discord" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#discord"/></svg>Discord</li><li><svg class="pf-icon pf-c-reddit" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#reddit"/></svg>Reddit</li><li><svg class="pf-icon pf-c-google" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#google"/></svg>Google Business</li><li><svg class="pf-icon pf-c-bluesky" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#bluesky"/></svg>Bluesky</li><li><svg class="pf-icon pf-c-mastodon" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#mastodon"/></svg>Mastodon</li><li><svg class="pf-icon pf-c-tumblr" width="22" height="22" aria-hidden="true" focusable="false"><use href="platform-icons.svg#tumblr"/></svg>Tumblr</li></ul>
+    <p class="hm-fine">In development: direct publishing is not live yet, so you copy a ready post into each app.</p>
+  </div></section>
+
+  <section id="features"><span id="kaam"></span><div class="wrap">
+    <h2>From first draft to follow-up</h2>
+    <div class="hm-cards">
+      <article class="hm-card hm-wide c-violet">
+        <div class="hm-shot"><img src="screens/composer.webp" width="1280" height="900" loading="lazy" decoding="async" alt="Write a post: a caption with its Instagram preview beside it"></div>
+        <div class="hm-text"><h3>Write once, fit every platform</h3><p>One caption, then a version for each account where you need it.</p><ul class="hm-points"><li>Character limit counted live</li><li>First comment, best time, repeat every 7, 14 or 30 days</li><li>Share link for client approval</li></ul><a class="hm-link" href="../index.html#composer">Write a post</a></div>
+      </article>
+      <article class="hm-card c-mint">
+        <div class="hm-shot"><img src="screens/queue.webp" width="1280" height="900" loading="lazy" decoding="async" alt="The queue: overdue, today and tomorrow, each post with its platform and status"></div>
+        <div class="hm-text"><h3>See what is next</h3><p>Every post is a <b>draft, in review, ready or posted</b>. Overdue ones stand on top.</p><ul class="hm-points"><li>Search, filter, drag to reorder</li><li>Paste a week of posts at once</li></ul><a class="hm-link" href="../index.html#queue">Open the queue</a></div>
+      </article>
+      <article class="hm-card c-peach">
+        <div class="hm-shot"><img src="screens/outreach.webp" width="1280" height="900" loading="lazy" decoding="async" alt="Brand outreach: a list of brands with the follow-ups that are due"></div>
+        <div class="hm-text"><h3>Never forget a follow-up</h3><p>Log a brand message once. It comes due on <b>day 3 and day 7</b>, then stops.</p><ul class="hm-points"><li>Account and date on every message</li><li>Replies typed into the Inbox by hand for now</li></ul><a class="hm-link" href="../index.html#outreach">Open outreach</a></div>
+      </article>
+      <article class="hm-card hm-wide hm-turn c-sky">
+        <div class="hm-shot"><img src="screens/reports.webp" width="1280" height="900" loading="lazy" decoding="async" alt="Analytics: one account with its date range and results"></div>
+        <div class="hm-text"><h3>Numbers for each account</h3><p>Followers and growth since the last record, ready to share.</p><ul class="hm-points"><li>Filter by account and dates</li><li>Typed in by hand for now</li></ul><a class="hm-link" href="../index.html#analytics">Open analytics</a></div>
+      </article>
+    </div>
+    <ul class="hm-more">
+      <li><h3>Accounts and notes</h3><p>All accounts in one list. A note under each one saves itself.</p></li>
+      <li><h3>Link in bio</h3><p>One list of links, ready to copy anywhere.</p></li>
+      <li><h3>Saved items</h3><p>Hashtag sets and prompts, copied with a click.</p></li>
+      <li><h3>Backup</h3><p>Export everything, then import it in any browser.</p></li>
+    </ul>
+  </div></section>
+
+  <section class="hm-band" aria-labelledby="demo-title"><div class="wrap hm-split">
+    <div class="hm-text"><h2 id="demo-title">Click through a sample week</h2><p>Change a status, pick a day or mark a follow-up as sent. Nothing here is saved.</p></div>
+    <div class="preview hm-demo" role="group" aria-label="Interactive demo of the OmniSocial tool, with example data, not live posts">
       <p class="example-label"><span class="ex-pill">Example data</span> Sample posts, not a live queue.</p>
       <div class="demo-tabs" role="tablist" aria-label="Tool demo">
         <button type="button" class="demo-tab" role="tab" id="tab-queue" aria-controls="panel-queue" aria-selected="true">Queue</button>
@@ -134,139 +173,91 @@
         <p class="demo-note">Click a due follow-up to mark it sent. Day 3 and day 7 show up due on their own. No spreadsheet.</p>
       </div>
     </div>
-  </div>
+  </div></section>
 
-  <section id="features" class="reveal"><span id="kaam"></span>
-    <h2>What's actually inside the tool</h2>
-    <div class="rows">
-      <div class="rowitem">
-        <h3><span class="feat-ico fi-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Write a post, put it in the queue</h3>
-        <p>Caption once, character limit counted live per platform. Four states: <b>draft, review, ready, posted</b>. Client share link for approval, first-comment hashtags, best-time button, repeat every 7, 14 or 30 days.</p>
-      </div>
-      <div class="rowitem">
-        <h3><span class="feat-ico fi-cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Calendar</h3>
-        <p>Month and week views, today marked. Click a day to write that day's post, drag to reschedule. Weekly plan included, edit it to fit your week.</p>
-      </div>
-      <div class="rowitem">
-        <h3><span class="feat-ico fi-coral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>Brand outreach</h3>
-        <p>Every brand DM logged with account and date. <b>Follow-up due day 3, again day 7</b>, then stop. Replies land in the Inbox, typed in by hand for now.</p>
-      </div>
-      <div class="rowitem">
-        <h3><span class="feat-ico fi-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span>Accounts and notes</h3>
-        <p>Every account in one list, on 37 platforms. A note under each account saves itself.</p>
-      </div>
-      <div class="rowitem">
-        <h3><span class="feat-ico fi-cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>Many posts at once</h3>
-        <p>One line per post: date, platform, caption. A week of posts lands on the calendar at once.</p>
-      </div>
-      <div class="rowitem">
-        <h3><span class="feat-ico fi-lime"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Link in bio and growth numbers</h3>
-        <p>Bio link list to copy anywhere. Followers per account with growth since the last record. Numbers are typed in by hand for now, stated plainly.</p>
-      </div>
-      <div class="rowitem">
-        <h3><span class="feat-ico fi-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>Saved items and backup</h3>
-        <p>Hashtag sets and prompts copy on click. <b>Export</b> downloads a full backup; import it in any browser.</p>
+  <section><div class="wrap">
+  <form class="tryit" id="try-form" action="../index.html#composer" method="get">
+    <div class="hm-fields">
+      <h2>Try your own caption</h2>
+      <p>The preview changes with the platform. Nothing goes to a server.</p>
+      <label for="try-platform">Platform</label>
+      <select id="try-platform"></select>
+      <label for="try-text">Your caption</label>
+      <textarea id="try-text" rows="4" placeholder="Write a caption">Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting #reels</textarea>
+      <div class="hm-two">
+        <div><label for="try-media">Photo or video link</label><input id="try-media" type="url" placeholder="https://"></div>
+        <div><label for="try-comment">First comment</label><input id="try-comment" placeholder="#videoeditor"></div>
       </div>
     </div>
-  </section>
-
-  <form class="tryit reveal" id="try-form" action="../index.html#composer" method="get">
-    <h2>Try the composer right here</h2>
-    <div class="body"><p>Type a caption and watch the preview change per platform. Open it in the tool and everything comes with you. Nothing goes to a server.</p></div>
-    <label for="try-platform">Platform</label>
-    <select id="try-platform"></select>
-    <label for="try-text">Your caption</label>
-    <textarea id="try-text" placeholder="Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting">Before vs after: the color grade on a wedding reel. The first 3 seconds decide if anyone stays. #videoediting #reels</textarea>
-    <label for="try-media">Photo or video link</label>
-    <input id="try-media" type="url" placeholder="Paste a media link to see the media area">
-    <label for="try-comment">First comment</label>
-    <input id="try-comment" placeholder="#videoeditor #premierepro">
     <div class="pv"> <!-- Cycle 40 (973): har keystroke par poora preview screen reader ko nahi sunaya jata -->
       <div id="try-card"></div>
       <div class="foot" id="try-count" aria-live="polite"></div>
+      <button type="submit" class="btn">Open this caption in the tool</button>
     </div>
-    <button type="submit" class="btn">Open this caption in the tool</button>
   </form>
+  </div></section>
 
-  <section id="agents" class="reveal">
-    <h2>Workspace automation: what's built today, what's next</h2>
-    <div class="body">
-      <p>Five workflow areas inside OmniSocial, each with its honest status today. OmniSocial does not run paid ads.</p>
-    </div>
-    <div class="agents">
-      <div class="agent">
-        <div><h3>Outreach &amp; Contacts</h3><p>Track brand DMs with automatic day-3 and day-7 follow-up flags and sync leads into Contacts.</p></div>
-        <span class="state half">Built locally</span>
-      </div>
-      <div class="agent">
-        <div><h3>Competitor research</h3><p>Top-5 rival cards, mixed content feed, and copyable AI benchmark prompts.</p></div>
-        <span class="state half">Built locally</span>
-      </div>
-      <div class="agent">
-        <div><h3>AI assistant &amp; captions</h3><p>Answers from your queue, follow-ups, and inbox on this device; optional local Ollama or backend AI.</p></div>
-        <span class="state half">Built locally</span>
-      </div>
-      <div class="agent">
-        <div><h3>Growth planner &amp; calendar</h3><p>Weekly plan, Pakistan best times, calendar filters, and .ics export included; live auto-adjust needs connected accounts.</p></div>
-        <span class="state half">Built locally</span>
-      </div>
-      <div class="agent">
-        <div><h3>Unified inbox &amp; WhatsApp</h3><p>Messages, comments, and optional WhatsApp Business automation (QR or Meta API add-on) ready for backend deployment.</p></div>
-        <span class="state off">Backend pending</span>
-      </div>
-    </div>
-  </section>
+  <section id="agents"><div class="wrap hm-split">
+    <div class="hm-text"><h2>What works today, and what needs a server</h2><p>Green runs in your browser now. The rest needs the OmniSocial server.</p></div>
+    <ul class="hm-list">
+      <li><h3>Outreach and contacts</h3><p>Follow-up flags on day 3 and day 7. Leads land in Contacts.</p><span class="hm-state on">Works today</span></li>
+      <li><h3>Competitor research</h3><p>Up to five rivals, a content feed and prompts to copy.</p><span class="hm-state on">Works today</span></li>
+      <li><h3>AI assistant and captions</h3><p>Answers from your queue, follow-ups and inbox. Local Ollama or your own server.</p><span class="hm-state on">Works today</span></li>
+      <li><h3>Growth planner and calendar</h3><p>Weekly plan, best times and .ics export.</p><span class="hm-state on">Works today</span></li>
+      <li><h3>Ads through MCP</h3><p>Sign in to your own ad account. You pay the platform, never us.</p><span class="hm-state off">Needs a server</span></li>
+      <li><h3>Inbox and WhatsApp</h3><p>Messages, comments and WhatsApp Business by QR or Meta API.</p><span class="hm-state off">Needs a server</span></li>
+    </ul>
+  </div></section>
 
-  <section id="mcp" class="reveal">
-    <h2>Direct publishing: planned through MCP</h2>
-    <div class="body">
-      <p>Today: copy-paste from the queue. Publishing runs through OmniSocial's own backend and native platform connections, planned through MCP, not live with real accounts yet. You never hand over a password.</p>
+  <section id="mcp"><div class="wrap"><div class="hm-dark">
+    <div>
+      <h2>Then just ask your AI assistant</h2>
+      <p class="hm-sub">Direct publishing is planned through MCP. It is not live yet: today you copy and paste from the queue.</p>
+      <ol class="hm-steps">
+        <li><h3>Create your account</h3><p>Sign in to the OmniSocial server.</p></li>
+        <li><h3>Connect your accounts</h3><p>On each platform's own screen. You never hand over a password.</p></li>
+        <li><h3>Add the key</h3><p>In <code>mcp.json</code>, for Muse or Antigravity. It stays on your machine.</p></li>
+      </ol>
+      <a class="hm-link" href="automation.html">MCP and automation</a>
     </div>
-    <ol class="steps">
-      <li><b>Create your OmniSocial account</b> and log in to the backend.</li>
-      <li><b>Connect your social accounts</b> on each platform's own screen. API limits are stated in the tool, not hidden.<span class="plat-chips"><span class="pchip">Instagram</span><span class="pchip">Facebook Page</span><span class="pchip">Facebook Group</span><span class="pchip">LinkedIn Profile</span><span class="pchip">LinkedIn Page</span><span class="pchip">YouTube</span><span class="pchip">TikTok</span><span class="pchip">X (Twitter)</span><span class="pchip">Threads</span><span class="pchip">Pinterest</span><span class="pchip">Snapchat</span><span class="pchip">WhatsApp Business</span><span class="pchip">Telegram Channel</span><span class="pchip">Discord</span><span class="pchip">Reddit</span><span class="pchip">Google Business Profile</span><span class="pchip">Bluesky</span><span class="pchip">Mastodon</span><span class="pchip">Tumblr</span></span></li>
-      <li><b>Put the API key in <code>mcp.json</code></b> and add it to Muse or Antigravity. The key stays on your machine. It never goes to Git.</li>
-      <li><b>Then ask in plain words.</b> The connected AI assistant schedules the post through the MCP server.</li>
-    </ol>
-    <div class="quote">
-      <p>For example, then you just say:</p>
-      <p><b>“Schedule this reel on @pixel_2tech tomorrow at 9, take the caption from the ready post in my queue.”</b></p>
-      <p><b>“Which brand follow-ups are due this week?”</b></p>
+    <div class="hm-chat" role="img" aria-label="Example: two questions to an AI assistant that is connected to OmniSocial">
+      <p>Schedule this reel on @pixel_2tech tomorrow at 9. Take the caption from the ready post in my queue.</p>
+      <p>Which brand follow-ups are due this week?</p>
     </div>
-  </section>
+    <div class="hm-planned"><h3>Planned for direct publishing</h3><span class="plat-chips"><span class="pchip">Instagram</span><span class="pchip">Facebook Page</span><span class="pchip">Facebook Group</span><span class="pchip">LinkedIn Profile</span><span class="pchip">LinkedIn Page</span><span class="pchip">YouTube</span><span class="pchip">TikTok</span><span class="pchip">X (Twitter)</span><span class="pchip">Threads</span><span class="pchip">Pinterest</span><span class="pchip">Snapchat</span><span class="pchip">WhatsApp Business</span><span class="pchip">Telegram Channel</span><span class="pchip">Discord</span><span class="pchip">Reddit</span><span class="pchip">Google Business Profile</span><span class="pchip">Bluesky</span><span class="pchip">Mastodon</span><span class="pchip">Tumblr</span></span></div>
+  </div></div></section>
 
-  <section id="pricing" class="reveal">
-    <h2>Price</h2>
+  <section id="pricing"><div class="wrap">
+    <h2>Start free, pay when you grow</h2>
+    <p class="hm-sub">Prices in USD. Paid plans are not on sale yet, so nothing is charged.</p>
     <div class="plans">
-      <article class="plan"><h3>Free</h3><div class="plan-price">$0<span>/month</span></div><p class="plan-for">Start posting on your own.</p><ul><li>3 social accounts</li><li>30 scheduled posts a month</li><li>Queue and calendar</li><li>Basic analytics</li><li>No team seats</li></ul><a class="btn ghost-btn" href="../index.html">Start free</a></article>
-      <article class="plan plan-pop"><span class="plan-tag">Most popular</span><h3>Starter</h3><div class="plan-price">$15<span>/month</span></div><p class="plan-note">$12/month billed yearly</p><p class="plan-for">Creators and small brands.</p><ul><li>10 social accounts</li><li>300 scheduled posts a month</li><li>DM and comments inbox</li><li>Live analytics</li><li>AI assistant</li><li>2 team seats</li></ul><a class="btn" href="../index.html">Choose Starter</a></article>
-      <article class="plan"><h3>Pro</h3><div class="plan-price">$39<span>/month</span></div><p class="plan-note">$32/month billed yearly</p><p class="plan-for">Agencies and growing teams.</p><ul><li>25 social accounts</li><li>Unlimited scheduled posts</li><li>Competitor analysis and listening</li><li>Approvals and MCP control</li><li>Unlimited team seats</li><li>Priority support</li></ul><a class="btn ghost-btn" href="../index.html">Choose Pro</a></article>
-      <article class="plan"><h3>Enterprise</h3><div class="plan-price plan-contact">Contact us</div><p class="plan-for">Large teams and custom needs.</p><ul><li>Custom accounts and team seats</li><li>Custom limits and onboarding</li><li>Dedicated support and SLA</li><li>Security review</li></ul><a class="btn ghost-btn" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Enterprise">Contact sales</a></article>
+      <article class="plan"><h3>Free</h3><div class="plan-price">$0<span>/month</span></div><p class="plan-note">No card needed</p><p class="plan-for">Start posting on your own.</p><ul><li>3 social accounts</li><li>30 scheduled posts a month</li><li>Queue and calendar</li><li>Basic analytics</li><li>No team seats</li></ul><a class="btn ghost-btn" href="../index.html">Start free</a></article>
+      <article class="plan plan-pop"><span class="plan-tag">Most popular</span><h3>Starter</h3><div class="plan-price">$15<span>/month</span></div><p class="plan-note">$12/month billed yearly</p><p class="plan-for">Creators and small brands.</p><ul><li>10 social accounts</li><li>300 scheduled posts a month</li><li>DM and comments inbox</li><li>Live analytics</li><li>AI assistant</li><li>2 team seats</li></ul><a class="btn" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Starter%20plan">Ask about Starter</a></article>
+      <article class="plan"><h3>Pro</h3><div class="plan-price">$39<span>/month</span></div><p class="plan-note">$32/month billed yearly</p><p class="plan-for">Agencies and growing teams.</p><ul><li>25 social accounts</li><li>Unlimited scheduled posts</li><li>Competitor analysis and listening</li><li>Approvals and MCP control</li><li>Unlimited team seats</li><li>Priority support</li></ul><a class="btn ghost-btn" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Pro%20plan">Ask about Pro</a></article>
+      <article class="plan"><h3>Enterprise</h3><div class="plan-price plan-contact">Contact us</div><p class="plan-note">Price by agreement</p><p class="plan-for">Large teams and custom needs.</p><ul><li>Custom accounts and team seats</li><li>Custom limits and onboarding</li><li>Dedicated support and SLA</li><li>Security review</li></ul><a class="btn ghost-btn" href="mailto:sales@pixel2tech.com?subject=OmniSocial%20Enterprise">Contact sales</a></article>
     </div>
-    <p class="addon"><b>WhatsApp add-on: $19/month</b> per number. QR or Meta API, live agent inbox and human takeover. Available on Starter, Pro and Enterprise.</p>
-    <p class="muted-sm">Prices in USD. Paid checkout opens with the live backend; the Free plan works in the current build today.</p>
-    <div class="body">
-      <p>Honest gap: Buffer, Later, Hootsuite and Metricool publish directly today; OmniSocial does not yet. Full comparison in <a href="https://github.com/AsadDev42/OmniSocial/blob/HEAD/COMPETITORS.md" target="_blank" rel="noopener noreferrer">COMPETITORS.md</a>.</p>
-    </div>
+    <p class="addon"><b>WhatsApp add-on: $19/month</b> per number, on Starter, Pro and Enterprise.</p>
+    <h3 class="hm-h3">Next to other tools</h3>
+    <p class="hm-sub">Buffer, Later, Hootsuite and Metricool publish directly today. OmniSocial does not yet. <a href="compare.html">Full comparison</a></p>
     <div class="billing" role="group" aria-label="Billing period">
       <button type="button" class="demo-tab bill-tab" data-bill="month" aria-pressed="true">Per month</button>
       <button type="button" class="demo-tab bill-tab" data-bill="year" aria-pressed="false">Per year</button>
       <span class="muted-sm">List prices checked 12 December 2026, sources linked in the table. A year here is simply 12 months added up, no annual discount counted.</span>
     </div>
     <div class="tablewrap" tabindex="0" role="region" aria-label="Price comparison table, scroll sideways on small screens"><table class="compare">
-      <thead><tr><th scope="col">Tool</th><th scope="col" id="bill-head">Cost per month</th><th scope="col">What you get that I don't have</th></tr></thead>
+      <thead><tr><th scope="col">Tool</th><th scope="col" id="bill-head">Cost per month</th><th scope="col">What it does today</th></tr></thead>
       <tbody>
-        <tr><td>OmniSocial</td><td class="num" data-month="Free, then from $15" data-year="Free, then from $144">Free, then from $15</td><td>Direct publishing and cloud sync. Publishing is copy-paste today.</td></tr>
+        <tr><td>OmniSocial</td><td class="num" data-month="Free, then from $15" data-year="Free, then from $144">Free, then from $15</td><td>Queue, calendar and outreach on 37 platforms. You copy and paste the post.</td></tr>
         <tr><td><a href="https://buffer.com/pricing" target="_blank" rel="noopener noreferrer">Buffer pricing</a></td><td class="num" data-month="about $60" data-year="about $720">about $60</td><td>Direct publishing, cloud data, approvals on paid plans.</td></tr>
         <tr><td><a href="https://later.com/pricing/" target="_blank" rel="noopener noreferrer">Later pricing</a></td><td class="num" data-month="from $18.75" data-year="from $225">from $18.75</td><td>Visual grid preview, link in bio page. Post limits apply.</td></tr>
         <tr><td><a href="https://www.hootsuite.com/plans" target="_blank" rel="noopener noreferrer">Hootsuite pricing</a></td><td class="num" data-month="from $99" data-year="from $1,188">from $99</td><td>Unified inbox and listening, built for teams.</td></tr>
         <tr><td><a href="https://metricool.com/pricing/" target="_blank" rel="noopener noreferrer">Metricool pricing</a></td><td class="num" data-month="from $20" data-year="from $240">from $20</td><td>Real analytics pulled from the platforms.</td></tr>
       </tbody>
     </table></div>
-  </section>
+  </div></section>
 
-  <section id="faq" class="reveal">
-    <h2>A few questions, straight answers</h2>
+  <section id="faq" class="hm-band"><div class="wrap hm-split">
+    <div class="hm-text"><h2>Questions, straight answers</h2><p>More in the <a href="faq.html">FAQ</a> and the <a href="../help.html">Help center</a>.</p></div>
     <div class="faq">
       <details><summary><h3>Where does my data go?</h3></summary><p>In the current build it stays in your browser's localStorage and leaves your device only if you export a backup or connect a backend. Clear your browser data and the tool's data goes with it, so export a backup from the saved-items section.</p></details>
       <details><summary><h3>Does it publish directly?</h3></summary><p>Not yet. Publishing is copy-paste today. Direct publishing needs the deployed OmniSocial backend with a connected account, and that path is not live with real accounts yet.</p></details>
@@ -274,34 +265,25 @@
       <details><summary><h3>Does it work on a phone?</h3></summary><p>Yes. On a phone, writing a post and changing its status works well. The month calendar and queue are easier to scan on a desktop screen, side by side.</p></details>
       <details><summary><h3>Who built this, and why?</h3></summary><p>I did, Asad Farooq. I am a video editor and designer from Lahore, and I run Pixel2Tech. I built OmniSocial to plan posts for my own accounts across the platforms I use. It is proprietary software in pre-launch development; the repository is on <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>, and viewing it grants no licence to copy or self-host it.</p></details>
     </div>
-  </section>
+  </div></section>
 
+  <div class="wrap">
   <div class="end">
-    <h2>Open the current build and queue your first post</h2>
+    <h2>Put your first post on the calendar</h2>
     <div class="row">
       <a class="btn big" href="../index.html">Open the tool</a>
-      <a class="quiet" href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
     </div>
+  </div>
   </div>
 </main>
 
-<footer>
-  <div class="wrap">
-    <span>OmniSocial, proprietary software by Asad Farooq. Pixel2Tech, Lahore. Copyright (c) 2026 Asad Farooq.</span>
-    <span class="right">
-      <a href="#features">Features</a>
-      <a href="#mcp">MCP publishing</a>
-      <a href="#pricing">Pricing</a>
-      <a href="#faq">Questions</a>
-      <a href="../index.html">Open the tool</a>
-      <a href="../help.html">Help</a>
-      <a href="../privacy.html">Privacy</a>
-      <a href="../terms.html">Terms</a>
-      <a href="https://github.com/AsadDev42/OmniSocial" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a href="https://pixel2tech.com" target="_blank" rel="noopener noreferrer">pixel2tech.com</a>
-    </span>
-  </div>
-</footer>
+<footer class="editorial-footer"><div class="wrap">
+<div class="footer-brand"><a class="logo" href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="../brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="../brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p>
+<a href="https://github.com/AsadDev42/OmniSocial" rel="noopener noreferrer">View source on GitHub</a></div>
+<div class="footer-group"><h2>Product</h2><a href="features.html">Features</a><a href="platforms.html">Platforms</a><a href="compare.html">Compare</a><a href="pricing.html">Pricing</a><a href="publishing.html">Publishing guide</a></div>
+<div class="footer-group"><h2>Resources</h2><a href="automation.html">MCP and automation</a><a href="roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><a href="faq.html">FAQ</a><a href="../help.html">Help center</a></div>
+<div class="footer-group"><h2>Policies</h2><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>
+</div></footer>
 <script src="website.js" defer></script>
 </body>
 </html>

@@ -2984,18 +2984,6 @@
   color: var(--color-text-secondary);
 }
 
-.site-press #release-dec16 time,
-.site-press #release-dec15 time,
-.site-press #release-dec14 time {
-  display: inline-block;
-  padding: 4px 10px;
-  border-radius: 14px;
-  background: var(--mc-lavender);
-  color: var(--color-accent);
-  font: 600 12.5px/1.3 var(--font-sans);
-  margin-block-end: 10px;
-}
-
 .site-press .detail-page .next-step {
   margin-block-start: 32px;
   padding: 0;

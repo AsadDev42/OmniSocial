@@ -2,6 +2,14 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 25 — GSD v116 New website
+
+- **Home (`website/index.html`, new `website/site.css`)**: written again. The calendar of the app stands large under one headline, the features are coloured panels with the real screens in them, and Ads and MCP have their own part. All 14 pages now share one header, footer and typeface (Geist, already in `vendor/design`).
+- **Inner pages**: one coloured panel at the top, lists with lines in place of boxes in boxes, larger pictures, two columns on Platforms. Works in light and dark, on a computer and a phone.
+- **Compared with**: Buffer, Later and Metricool, and the landing pages on Behance and Pinterest. Taken from them: large calm type, the product in the first screen, colour panels, original logos. No invented customers, numbers or quotes.
+- **Paid plans**: Starter and Pro say "Ask about", because nothing is on sale yet.
+- **Picture `website/screens/hero.webp`**: the calendar of this app with sample posts.
+
 ## Dec 25 — GSD v115 No double sending, safer edits, roles in the API
 
 - **Posts (`backend/src/app.js`, `publish-delivery-receipts.js`, `channels/auto-publish.js`)**: a sync while a post was going out could send it a second time. Settings an app does not send are now left alone, and an empty value and no value count as the same.
