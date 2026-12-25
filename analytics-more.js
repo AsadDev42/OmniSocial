@@ -165,4 +165,6 @@
     run: { goals: openGoals, kinds: v => { if (BY.some(x => x[0] === v)) { by = v; renderStats(); } } },
     paper, md, interactions, kinds, rivals, goalRows
   };
+  /* This file comes after app.js, because it reads the competitors that app.js loads. An address or a refresh that opens Analytics has drawn the page by then: draw it again with these parts. */
+  if (document.getElementById("an-dash")) renderStats();
 })();
