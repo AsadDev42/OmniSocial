@@ -28,16 +28,16 @@ def page_lastmod(rel_file: str) -> str:
             cwd=R, capture_output=True, text=True, check=False, timeout=5,
         )
         if dirty.returncode == 0 and dirty.stdout.strip():
-            return datetime.date.fromtimestamp((R / rel_file).stat().st_mtime).isoformat()
+            return datetime.datetime.fromtimestamp((R / rel_file).stat().st_mtime, datetime.timezone.utc).date().isoformat()
         res = subprocess.run(
-            ["git", "log", "-1", "--format=%cs", "--", rel_file],
+            ["git", "log", "-1", "--format=%ct", "--", rel_file],
             cwd=R, capture_output=True, text=True, check=False, timeout=5,
         )
-        if res.returncode == 0 and len(res.stdout.strip()) == 10:
-            return res.stdout.strip()
+        if res.returncode == 0 and res.stdout.strip().isdigit():
+            return datetime.datetime.fromtimestamp(int(res.stdout.strip()), datetime.timezone.utc).date().isoformat()
     except OSError:
         pass
-    return datetime.date.fromtimestamp((R / rel_file).stat().st_mtime).isoformat()
+    return datetime.datetime.fromtimestamp((R / rel_file).stat().st_mtime, datetime.timezone.utc).date().isoformat()
 
 rows = []
 for loc, file, freq, pri in PAGES:

@@ -148,12 +148,12 @@
   function paper(c, table) {
     const { acts, forms } = reportRows(c);
     return (acts.length ? `<section><h2>Interactions</h2>${table(["Kind", "Number", "Against the period before"], acts.map(r => [r.label, fmtNum(r.now), r.diff === null ? "Nothing to compare" : anSigned(r.diff)]))}</section>` : "")
-      + (forms.length > 1 ? `<section><h2>Results by format</h2>${table(["Format", "Posts", "Reach per post", "Interactions per post"], forms.map(r => [esc(r.name), fmtNum(r.n), fmtNum(r.reach), fmtNum(r.acts)]))}</section>` : "");
+      + (forms.length > 1 ? `<section><h2>Results by format</h2>${table(["Format", "Posts", "Reach per post", "Interactions per post"], forms.map(r => [esc(r.name), fmtNum(r.n), fmtNum(r.reach), fmtNum(r.acts)]))}${forms.some(r => r.views) ? "<p>Views stand in where the platform gives no reach.</p>" : ""}</section>` : "");
   }
   function md(c, cell) {
     const { acts, forms } = reportRows(c), out = [];
     if (acts.length) out.push("## Interactions", "", ...acts.map(r => "- " + r.label + ": " + fmtNum(r.now)), "");
-    if (forms.length > 1) out.push("## Results by format", "", "| Format | Posts | Reach per post | Interactions per post |", "| --- | ---: | ---: | ---: |", ...forms.map(r => "| " + [r.name, r.n, fmtNum(r.reach), fmtNum(r.acts)].map(cell).join(" | ") + " |"), "");
+    if (forms.length > 1) out.push("## Results by format", "", "| Format | Posts | Reach per post | Interactions per post |", "| --- | ---: | ---: | ---: |", ...forms.map(r => "| " + [r.name, r.n, fmtNum(r.reach), fmtNum(r.acts)].map(cell).join(" | ") + " |"), ...(forms.some(r => r.views) ? ["", "Views stand in where the platform gives no reach."] : []), "");
     return out;
   }
 

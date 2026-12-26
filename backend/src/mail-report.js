@@ -141,8 +141,9 @@ function buildReport(db, ws, { cadence = 'weekly', brand = '', timeZone = '', no
   if (line.length > 1) parts.push({ kind: 'table', title: 'Followers', head: ['Day', 'Followers'], rows: line.map(([d, n]) => [day(d), num(n)]) });
   const by = [...done.reduce((m, p) => m.set(p.platform, (m.get(p.platform) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
   if (by.length) parts.push({ kind: 'bars', title: 'Posts by platform', items: by.map(([label, value]) => ({ label, value, shown: num(value) })) });
-  const best = done.filter((p) => p.reach || p.saves || p.clicks).sort((a, b) => b.reach - a.reach || b.saves - a.saves).slice(0, 5);
-  if (best.length) parts.push({ kind: 'table', title: 'Best posts', head: ['Post', 'Date', 'Reach', 'Saves', 'Clicks'], rows: best.map((p) => [{ name: p.text, small: p.platform }, day(p.date), num(p.reach), num(p.saves), num(p.clicks)]) });
+  const seen = (p) => p.reach || p.got.views || 0, some = (n) => (n ? num(n) : ''); // like the printed page: views where a platform gives no reach
+  const best = done.filter((p) => seen(p) || p.saves || p.clicks).sort((a, b) => seen(b) - seen(a) || b.saves - a.saves).slice(0, 5);
+  if (best.length) parts.push({ kind: 'table', title: 'Best posts', head: ['Post', 'Date', 'Reach', 'Saves', 'Clicks'], rows: best.map((p) => [{ name: p.text, small: p.platform }, day(p.date), p.reach ? num(p.reach) : p.got.views ? `${num(p.got.views)} views` : '', some(p.saves), some(p.clicks)]) });
   const sum = (list, k) => list.reduce((n, p) => (p.got[k] === null ? n : (n || 0) + +p.got[k]), null);
   const fans = (name) => change(groups.filter((g) => g.platform === name), 'followers', today, before).cur || 0;
   const platforms = [...new Set([...groups.map((g) => g.platform), ...done.map((p) => p.platform)])].map((name) => {

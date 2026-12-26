@@ -238,7 +238,7 @@
   });
 
   /* ---------- appearance ---------- */
-  const PAGES = $$("#nav button[data-s]").filter(b => !b.hidden && b.dataset.s !== "connect").map(b => [b.dataset.s, b.title || b.textContent.trim()]);
+  const PAGES = $$("#nav button[data-s]").filter(b => !b.hidden && b.dataset.s !== "connect").map(b => [b.dataset.s, b.dataset.tip || b.title || b.textContent.trim()]);
   panels.appearance.insertAdjacentHTML("beforeend",
     row("Text size", seg("Text size", "look.text", [["", "Normal"], ["large", "Large"], ["xl", "Extra large"]]), "", "", "bigger font letters zoom")
     + row("Density", seg("Density", "look.density", [["", "Comfortable"], ["compact", "Compact"]]), "Compact shows more rows", "", "spacing rows tight dense")
@@ -932,7 +932,7 @@
     $("#st-bar").setAttribute("aria-label", "Storage used: " + Math.round(total / cap * 100) + " percent");
     const used = size(total) + " used of about 5 MB for text and lists." + (total > cap * .8 ? " It is nearly full. Export a backup, then clear a part you no longer need." : "");
     $("#st-used").textContent = used;
-    navigator.storage?.estimate?.().then(e => { const files = (e.usageDetails?.indexedDB) || 0; if (files > 100000) $("#st-used").textContent = used + " Photos, videos and files: " + size(files) + "."; }).catch(() => {});
+    navigator.storage?.estimate?.().then(e => { const files = (e.usageDetails?.indexedDB) || 0; return window.OmniMedia?.saved().then(n => { if (n)  $("#st-used").textContent = used + " Photos, videos and files: " + size(files) + "."; }); }).catch(() => {});
   };
   const UNDO = "omni-cleared";
   $("#st-parts").addEventListener("click", async e => {

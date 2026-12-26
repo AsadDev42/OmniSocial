@@ -317,6 +317,7 @@
     const all = '<svg class="plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>';
     const names = inboxRailPlatforms("comment").filter(n => !/WhatsApp|Telegram|Discord/.test(n) || list.some(x => x.platform === n)), has = n => list.some(x => x.platform === n) ? 0 : 1;
     names.sort((a, b) => has(a) - has(b));
+    $("cm-rail").classList.toggle("is-off", !list.length); // nothing to choose from yet
     put($("cm-rail"), btn("", "All", all) + names.map(n => btn(n, n, platChip(n))).join(""));
     /* On a phone the platforms are a list in the filter sheet */
     const sel = $("cm-plat-pick"); put(sel, '<option value="">All platforms</option>' + names.map(n => { const k = list.filter(x => x.platform === n).length; return `<option value="${esc(n)}">${esc(n)}${k ? " (" + k + ")" : ""}</option>`; }).join("")); if (sel) sel.value = inboxPlat.comment;

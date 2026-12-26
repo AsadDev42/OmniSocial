@@ -2342,6 +2342,7 @@
 
   function setView(view) {
     activeView = view === "pipeline" ? "pipeline" : "list";
+    if (activeView === "pipeline") detailOpen = false; /* the board first, not a person over it */
     syncViewControls();
     render();
   }

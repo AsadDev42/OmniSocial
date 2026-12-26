@@ -41,7 +41,7 @@
   const online = () => !!backend.token && !!workspaceId && teamInfo.id === workspaceId;
   const canManage = () => online() && ["owner", "admin"].includes(myRole);
   /* A viewer changes nothing in a team, and the server gives a viewer no posts */
-  const looks = () => online() && myRole === "viewer", canTake = p => !looks() && !(p.login && p.role === "viewer");
+  const looks = () => online() && myRole === "viewer", canTake = p => !looks() && p.role !== "viewer";
   const myPhoto = () => { const s = appPrefs().photo?.src; return typeof s === "string" && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : ""; };
   /* The same person on this device: "me", a name from the list, or "" */
   const twin = m => teamRoster.find(r => r.mid === m.id)?.as || (low(m.email) && low(m.email) === low(backend.email) ? "me" : members.find(x => x.email && low(x.email) === low(m.email))?.id) || "";

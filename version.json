@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v121",
- "notes": "Writing a post, accounts, sign in and settings are clearer, and a photo can be cropped.",
+ "cache": "omnisocial-v122",
+ "notes": "Messages and hashtags fit your phone. Approve and post from the queue. Share photos into the app.",
  "released": "2026-12-27",
- "version": "121"
+ "version": "122"
 }

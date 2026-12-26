@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "121";
+  var APP_VERSION = "122";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -38,7 +38,15 @@
     btn.addEventListener("click", function () {
       btn.disabled = true;
       btn.textContent = "Updating...";
-      forceUpdate(serverVersion);
+      /* The old copy goes only when the new one can really be loaded */
+      var can = Promise.all(["version.json?check=", "index.html?omni-bust="].map(function (p) {
+        return fetch(p + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("no answer"); });
+      }));
+      var late = new Promise(function (_, no) { setTimeout(function () { no(new Error("late")); }, 10000); });
+      Promise.race([can, late]).then(function () { forceUpdate(serverVersion); }, function () {
+        gate.querySelector("p").textContent = "No internet. Try again.";
+        btn.disabled = false; btn.textContent = "Update now"; btn.focus();
+      });
     });
     /* Keyboard cannot escape the gate either. */
     gate.addEventListener("keydown", function (e) {

@@ -116,14 +116,14 @@
   /* A deal keeps its own currency, and different currencies are never added up. Contacts knows both. */
   const dealSum = cs => window.OmniContacts?.sumText?.(cs.filter(c => Number(c.dealValue) > 0)) || "";
   const spent = (cur, v) => cur + " " + Number(v).toLocaleString("en", v % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
-  function waiting() {
+  function waiting(oldest) {
     const rows = [];
     inbox.filter(x => (x.status === "new" || x.status === "read") && !x.reply).forEach(x => { const kind = x.kind === "comment" ? "comment" : "dm"; rows.push({
       t: (x.sender || x.platform) + ": " + cut(x.message, 60), s: (kind === "comment" ? "Comment" : "Message") + " · " + x.platform + (x.status === "new" ? " · unread" : " · seen, not answered"),
       n: x.status === "new" ? 0 : 1, kind, at: String(x.received_at || ""), go: { to: "chat", id: x.id, kind }, k: "person", id: x.id }); });
     waThreads().filter(t => t.unread).forEach(t => rows.push({
       t: t.name + ": " + cut(t.inbound?.[t.inbound.length - 1] || "New message", 60), s: "WhatsApp · unread", n: 0, kind: "wa", at: "", go: { to: "wa", id: t.id }, k: "person", id: t.id }));
-    return rows.sort((a, b) => a.n - b.n || b.at.localeCompare(a.at));
+    return rows.sort(oldest ? (a, b) => !a.at - !b.at || a.at.localeCompare(b.at) : (a, b) => a.n - b.n || b.at.localeCompare(a.at));
   }
   const strip = r => ({ t: r.t, s: r.s, go: r.go, k: r.k, id: r.id, kind: r.kind });
 
@@ -317,13 +317,13 @@
   }
 
   function replies(q) {
-    const w = words(q), all = waiting();
+    const w = words(q), oldest = /\b(longest|oldest)\b/.test(String(q).toLowerCase()), all = waiting(oldest);
     const only = w.some(x => /^comments?$/.test(x)) ? "comment" : w.includes("whatsapp") || w.includes("wa") ? "wa" : w.some(x => /^(dms?|messages?)$/.test(x)) && !w.some(x => /^(who|people|waiting|wait)$/.test(x)) ? "dm" : "";
     const rows = only ? all.filter(r => r.kind === only) : all, name = { comment: "comments", wa: "WhatsApp chats", dm: "messages" }[only];
     const goTo = only === "comment" ? page("comments") : only === "wa" ? page("whatsapp") : page("inbox");
     if (!rows.length) return { text: only ? "No " + name + " are waiting for a reply." : "Nobody is waiting for a reply. Messages, Comments and WhatsApp are clear.", links: [{ l: "Open " + (only === "comment" ? "Comments" : only === "wa" ? "WhatsApp" : "Messages"), go: goTo }] };
     const n = k => rows.filter(r => r.kind === k).length, fresh = rows.filter(r => !r.n).length;
-    return { text: plural(rows.length, "person is", "people are") + " waiting for a reply: " + [n("dm") && plural(n("dm"), "message", "messages"), n("comment") && plural(n("comment"), "comment", "comments"), n("wa") && plural(n("wa"), "WhatsApp chat", "WhatsApp chats")].filter(Boolean).join(", ") + ". " + (fresh ? fmtNum(fresh) + " unread, shown first." : "All were seen but not answered."),
+    return { text: plural(rows.length, "person is", "people are") + " waiting for a reply: " + [n("dm") && plural(n("dm"), "message", "messages"), n("comment") && plural(n("comment"), "comment", "comments"), n("wa") && plural(n("wa"), "WhatsApp chat", "WhatsApp chats")].filter(Boolean).join(", ") + ". " + (oldest ? "The oldest come first." : fresh ? fmtNum(fresh) + " unread, shown first." : "All were seen but not answered."),
       rows: rows.slice(0, 6).map(strip), links: [n("dm") && { l: "Open Messages", go: page("inbox") }, n("comment") && { l: "Open Comments", go: page("comments") }, n("wa") && { l: "Open WhatsApp", go: page("whatsapp") }].filter(Boolean).slice(0, 2) };
   }
   /* "Write a reply to Ali": the person's last message with a suggested answer under it */
@@ -374,10 +374,11 @@
     const all = competitors.map(c => ({ c, l: last(c) })).sort((a, b) => (Number(b.l?.followers) || 0) - (Number(a.l?.followers) || 0));
     return { text: plural(competitors.length, "competitor", "competitors") + " saved" + (all[0].l ? ". The largest is " + all[0].c.name + " with " + many(all[0].l.followers, "follower", "followers") + "." : ". None has numbers yet."), rows: all.slice(0, 6).map(({ c, l }) => ({ t: c.name, s: [c.handle, c.platform, l ? "saved " + say(l.date) : "no numbers yet"].filter(Boolean).join(" · "), go: { to: "competitor", id: c.id }, k: "acc", p: c.platform, l: c.name, n: l ? fmtNum(l.followers) : "" })), links: [{ l: "Open Competitors", go: page("competitors") }] };
   }
+  const peopleIn = p => (window.OmniContacts?.funnelContacts?.({ id: p.id, name: p.name }) || []).length;
   function sitesAnswer() {
     const all = window.OmniSites?.listProjects?.() || [];
     return { text: all.length ? plural(all.length, "site or funnel", "sites and funnels") + " saved." : "No site or funnel is saved yet. Start with a template and change the words.",
-      rows: all.slice(0, 6).map(p => ({ t: p.name, s: p.kind === "funnel" ? "Funnel" : "Website", go: { to: "site", id: p.id } })), links: [{ l: "Open Sites & Funnels", go: page("sites") }] };
+      rows: all.slice(0, 6).map(p => ({ t: p.name, s: [p.kind === "funnel" ? "Funnel" : p.kind === "bio" ? "Link in bio" : "Website", plural(peopleIn(p), "person", "people") + " in Contacts"].join(" · "), go: { to: "site", id: p.id } })), links: [{ l: "Open Sites & Funnels", go: page("sites") }] };
   }
   const campaignStatus = s => CAMP_STATUS[s] || "";
   function campaignsAnswer(q) {
@@ -668,7 +669,7 @@
     const spec = parseCaption(raw.replace(/\bhashtags?\b/gi, "")), plat = spec.platform || "Instagram", line = tagsIn(writeCaption({ ...spec, platform: plat, n: 0 }).text).map(t => t[0] === "#" ? t : "#" + t).join(" ");
     return { text: "Hashtags for " + (spec.topic || "this") + ", from a built-in list. " + plat + " takes up to " + tagLimit(plat) + ".", rows: [{ t: line, s: "", go: { to: "idea", text: line, platform: plat }, copy: line }], links: [{ l: "Open saved hashtag sets", go: { to: "lib", tab: "sets" } }] };
   }
-  const NEED_TOPIC = { text: "What is the post about? Tell me the topic, and the platform or tone if you like. For example:", asks: ["Write a caption for a wedding reel", "Write a professional LinkedIn post about our new website", "Biryani deal ke liye caption likho", "Short funny caption for a behind the scenes video"] };
+  const NEED_TOPIC = { wants: "topic", text: "What is the post about? Tell me the topic, and the platform or tone if you like. For example:", asks: ["Write a caption for a wedding reel", "Write a professional LinkedIn post about our new website", "Biryani deal ke liye caption likho", "Short funny caption for a behind the scenes video"] };
   /* "Shorter", "in Urdu", "for LinkedIn" after a caption change that caption. */
   function refine(q, last) {
     if (!last) return null;
@@ -762,7 +763,7 @@
   const RUN = { followers, today, plan: planDay, followUps, replies, best: bestPosts, when: whenToPost, slots: freeSlots, posts: postsAnswer, contacts: contactsAnswer, brands, accounts: accountsAnswer, competitors: competitorsAnswer, sites: sitesAnswer, campaigns: campaignsAnswer, results, team: teamAnswer, saved: savedAnswer, backup: backupAnswer, ideas: ideasAnswer };
   const HOW = /\b(how (do|can|to|should) ?(i|we|you)?|how to|where (do|can|is|are|to)|can i|is it possible|set ?up|steps to|teach me|i want to|i can ?not|cant|can t|not working)\b/;
   const COUNT = /\bhow many\b|\bhow much\b|\bwhich\b|\bwho\b|\bhow (is|are|did)\b|\blist\b|\bshow\b|\bwhat\b/;
-  const CAPTION = /\bcaptions?\b|\b(post|tweet)\b (likho|likh do|likh dein|likhein|bana do|banao)\b|\bhooks? for\b|\b(write|draft|create|generate|likho|likh do)\b.*\b(post|tweet|reel text|text)\b|^ (a |an )?(reel|post|carousel|story|tweet|video) (for|about|ke liye|ke liay) /;
+  const CAPTION = /\bcaptions?\b|\b(post|tweet)\b (likho|likh do|likh dein|likhein|bana do|banao)\b|\bhooks? for (?!each\b|every\b)|\b(write|draft|create|generate|likho|likh do)\b.*\b(post|tweet|reel text|text)\b|^ (a |an )?(reel|post|carousel|story|tweet|video) (for|about|ke liye|ke liay) /;
   const REPLY = /\b(write|draft|suggest|prepare|likho|likh do|likh)\b.*\breply\b|\breply (to|write)\b|\breply\b.*\b(likho|likh do|likh|write)\b|\banswer (him|her|them|the first)\b/;
   const MOVE = /\b(move|reschedule|postpone|shift|push back)\b/;
 
@@ -814,7 +815,7 @@
   }
   /* The small card on Today shows words only. */
   function plain(q) {
-    const r = answer(q, null), bits = [r.text];
+    const r = answer(q, null), bits = [r.wants ? r.text.replace(/ For example:$/, "") : r.text];
     if (r.cap) bits.push(r.cap.text);
     if (r.rows && r.rows.length) bits.push(r.rows.slice(0, 3).map(x => x.t).join(" · "));
     if (r.asks && r.miss) bits.push(r.asks.join(" · "));
@@ -1126,7 +1127,7 @@
       else if (r.cap) r.text = (stopped ? "Stopped. " : m.name + " did not answer. ") + (r.cap.from ? "This version keeps your own words." : "This draft is built from writing patterns.");
       else if (stopped) r = { text: "Stopped." };
     } else if (r.cap && !m && !r.cap.from && !appPrefs().aiOffer) { r.offer = 1; store.set("sm-prefs", { ...appPrefs(), aiOffer: 1 }); }
-    if (r.about) r.post = r.about; delete r.miss; delete r.setup; delete r.about; const done = pack(r); c.msgs.push(done); fresh.add(done); return done;
+    if (r.about) r.post = r.about; c.wants = r.wants || ""; delete r.wants; delete r.miss; delete r.setup; delete r.about; const done = pack(r); c.msgs.push(done); fresh.add(done); return done;
   }
   async function ask(q, opts = {}) {
     const text = String(q || "").trim().slice(0, MAX_TEXT), post = postOf(opts.post ?? attached); if (!text && !post) return input.focus();
@@ -1141,7 +1142,7 @@
     };
     chats.includes(c) && c.msgs.length ? add() : glide(add);
     const at = c.msgs.length, ctx = { last: lastOf(c, "cap"), post, lastPost: lastPost(c) };
-    let r; try { r = opts.answer || A.answer(text, ctx); } catch (e) { console.error("Assistant answer failed:", e); r = { text: "Something went wrong while I looked that up. Nothing was changed. Try again, or ask it another way." }; }
+    let r; try { const topic = c.wants === "topic" && text && !/\?|\b(caption|post)\b/i.test(text); r = opts.answer || A.answer(topic ? "Write a caption about " + text : text, ctx); } catch (e) { console.error("Assistant answer failed:", e); r = { text: "Something went wrong while I looked that up. Nothing was changed. Try again, or ask it another way." }; }
     await finish(c, { ...r }, text, post); save(); if (c.id === openId) { render(); toLast(box.children[at]); }
     if (active() && !matchMedia("(pointer: coarse)").matches) input.focus({ preventScroll: true });
   }

@@ -527,7 +527,6 @@ html.site-press .hm :is(.hm-planned li,.end-cal .p) .pf-c-snapchat{color:#ca8a04
 @media(min-width:700px){.pg .qa:has(>div:nth-child(4):last-child)>div{flex-basis:calc(50% - 24px)}}
 /* Counter: the text stays in view, the platforms run past it */
 @media(min-width:981px){.cc-split{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}
-  .cc-split>:first-child{position:sticky;inset-block-start:88px}
   .cc-split>:nth-child(n+3){grid-column:1/-1}
   .cc-split .tool-grid-equal{grid-template-columns:minmax(0,1fr)}
   .utm-side{position:sticky;inset-block-start:88px}}

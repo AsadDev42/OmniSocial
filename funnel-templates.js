@@ -502,7 +502,7 @@
       startPlan(saved.id, goal.plan(a), goal.stages, { platform: "Instagram", words, text, message });
     }
     sites.openProject(saved.id, goal.kind === "bio" ? "edit" : "flow");
-    toast(goal.kind === "bio" ? "Your page is ready. Check the links, then publish it." : `${saved.pages.length === 1 ? "Your page is" : "Your pages are"} ready. Read them once, then publish.`);
+    toast(goal.kind === "bio" ? "Your page is ready. Check the links, then publish it." : `${saved.pages.length === 1 ? "Your page is" : "Your pages are"} ready. Read ${saved.pages.length === 1 ? "it" : "them"} once, then publish.`);
     setTimeout(() => $(goal.kind === "bio" ? "site-tab-edit" : "site-tab-flow")?.focus({ preventScroll: true }));
     return true;
   }

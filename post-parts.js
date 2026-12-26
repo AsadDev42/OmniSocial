@@ -62,7 +62,7 @@
       .map(f => ({ id: f.id, name: line(f.name, 160) || "File", kind: f.kind === "video" ? "video" : "image", mime: line(f.mime, 80), size: num(f.size), w: num(f.w), h: num(f.h), ...(line(f.alt, 1000) ? { alt: line(f.alt, 1000) } : {}), ...(f.kind === "video" && +f.cover > 0 && +f.cover < 36000 ? { cover: Math.round(+f.cover * 10) / 10 } : {}),
         ...(/^med_[a-f0-9]{18}$/.test(f.asset || "") ? { asset: f.asset, asset_at: line(f.asset_at, 320) } : {}), // its copy in the media library of the server, and which server and team that is
         ...(typeof f.from === "string" && f.from !== f.id && /^[A-Za-z0-9_-]{6,80}$/.test(f.from) ? { from: f.from } : {}), /* from: the photo as it was before the logo was put on it */
-        ...(typeof f.full === "string" && f.full !== f.id && /^[A-Za-z0-9_-]{6,80}$/.test(f.full) ? { full: f.full } : {}) })); /* full: the photo as it was before it was cropped */
+        ...(typeof f.full === "string" && f.full !== f.id && /^[A-Za-z0-9_-]{6,80}$/.test(f.full) ? { full: f.full, ...(Array.isArray(f.cut) && f.cut.length === 2 && f.cut.every(n => +n >= 0 && +n <= 1) ? { cut: f.cut.map(Number) } : {}) } : {}) })); /* full: the photo as it was before it was cropped */
   }
 
   /* What each platform lets a person choose for one post, kept in post.opts[platform].
