@@ -1694,8 +1694,9 @@ function createApp(db, options = {}) {
         ensureWorkspace(db, user.id); // personal workspace + owner role
         db.exec('RELEASE register_user');
       } catch (e2) { db.exec('ROLLBACK TO register_user'); db.exec('RELEASE register_user'); throw e2; }
-      issueAuthToken(user, 'verify').catch(() => {}); // Cycle 11 (318): webhook jawab ko nahi rokta
-      const emailConfigured = authEmailConfigured();
+      // By the server's own mail the code goes out when the person asks for it, not at every sign-up.
+      if (authWebhookUrl() || !authMailer()) issueAuthToken(user, 'verify').catch(() => {}); // Cycle 11 (318): webhook jawab ko nahi rokta
+      const emailConfigured = Boolean(authWebhookUrl());
       res.status(201).json({ user: { ...user, email_verified: false },
         token: signToken({ sub: user.id, tv: 0 }, secret),
         email_service_configured: emailConfigured,
@@ -1703,7 +1704,8 @@ function createApp(db, options = {}) {
           ? { configured: true, status: 'sending',
               message: 'The verify token is being sent by email/webhook. If it does not arrive, the email service may have a problem, contact the owner.' }
           : { configured: false, status: 'not_configured',
-              message: 'No email service is set up, so no verify email is sent. The account works without it.' } });
+              message: authMailer() ? 'Ask for a code to verify the email. The account works without it.'
+              : 'No email service is set up, so no verify email is sent. The account works without it.' } });
     } catch (e) {
       // Issue 80: jawab aam rakho, email pehle se hai ya nahi ye pata na chale
       if (String(e.message).includes('UNIQUE')) return res.status(409).json({ error: 'Account could not be created. If you already have an account, log in, otherwise try again shortly.' });
