@@ -250,8 +250,9 @@
   const waiting = (id, kind) => letters(id).map(k => json(rget(L, k), null)).filter(m => m && m.kind === kind && Array.isArray(m.items)).flatMap(m => m.items);
   function inside(id) {
     const p = [...rows(id, "sm-posts"), ...waiting(id, "post")], c = [...rows(id, "sm-contacts"), ...waiting(id, "contact")];
-    let today = ""; try { today = todayInTz(json(rget(L, keyOf(id, "sm-tz")), "") || deviceTz); } catch { /* the app is not loaded yet */ }
-    return { posts: p.length, contacts: c.length, due: today ? p.filter(x => x && x.status === "ready" && x.date && x.date <= today).length : 0, size: sizeOf(ownRaw(id)) };
+    /* the same count as the line at the top of Today */
+    let late = 0; try { late = p.filter(x => x && x.status !== "posted" && postDueMs(x) < Date.now()).length; } catch { /* the app is not loaded yet */ }
+    return { posts: p.length, contacts: c.length, late, size: sizeOf(ownRaw(id)) };
   }
   /* Runs fn with another workspace in view, for reading only. Used to build its backup with the app's own code. */
   function peek(id, fn) { const was = view; view = id; reading = true; try { return fn(); } finally { view = was; reading = false; } }
@@ -453,7 +454,7 @@
   const initials = name => { const w = name.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean); return ((w.length > 1 ? first(w[0]) + first(w[1]) : first(w[0] || name)) || "W").toUpperCase(); };
   const tile = x => `<span class="ws-tile" data-color="${x.color}" aria-hidden="true">${h(initials(x.name))}</span>`;
   const svg = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const IC = { x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), pick: svg('<path d="m8 10 4-4 4 4M8 14l4 4 4-4"/>'), check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'), list: svg('<path d="M4 6h16M4 12h16M4 18h10"/>'), up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>') };
+  const IC = { x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), pick: svg('<path d="m8 10 4-4 4 4M8 14l4 4 4-4"/>'), check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'), list: svg('<path d="M4 6h16M4 12h16M4 18h10"/>'), up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>'), more: svg('<path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3.6"/>') };
   const amount = n => n < 1024 ? "under 1 KB" : n < 1048576 ? Math.round(n / 1024).toLocaleString("en") + " KB" : (n / 1048576).toFixed(1) + " MB";
   const contents = i => count(i.posts, "post", "posts") + ", " + count(i.contacts, "contact", "contacts");
   const section = () => { const s = $(".section.active"); return s ? s.id.slice(2) : ""; };
@@ -504,7 +505,7 @@
   function menuRows(q) {
     const all = open(), found = all.filter(x => !q || (x.name + " " + x.handle).normalize("NFKC").toLowerCase().includes(q));
     if (!found.length) return `<p class="ws-none">No workspace matches. Try another word, or create it below.</p>`;
-    return found.map(x => { const i = inside(x.id); return `<button type="button" class="ws-row" data-ws-go="${x.id}"${x.id === cur ? ' aria-current="true"' : ""} title="${h(x.name)}">${tile(x)}<span class="ws-row-text"><span class="ws-name">${h(x.name)}</span><small>${contents(i)}${i.due ? `, <b>${i.due.toLocaleString("en")} due</b>` : ""}</small></span>${x.id === cur ? IC.check : ""}</button>`; }).join("");
+    return found.map(x => { const i = inside(x.id); return `<button type="button" class="ws-row" data-ws-go="${x.id}"${x.id === cur ? ' aria-current="true"' : ""} title="${h(x.name)}">${tile(x)}<span class="ws-row-text"><span class="ws-name">${h(x.name)}</span><small>${contents(i)}${i.late ? `, <b>${i.late.toLocaleString("en")} overdue</b>` : ""}</small></span>${x.id === cur ? IC.check : ""}</button>`; }).join("");
   }
   function openMenu(from) {
     let m = $("#ws-menu"); menuFrom = from || $("#ws-open"); list = readList();
@@ -542,7 +543,9 @@
   function dialog(id, title, body) {
     let d = document.getElementById(id);
     if (!d) { d = document.createElement("dialog"); d.id = id; d.className = "cmd ws-dlg"; d.setAttribute("aria-labelledby", id + "-t"); document.body.appendChild(d); }
-    d.innerHTML = `<div class="ws-head"><h2 id="${id}-t" class="sheet-title" tabindex="-1">${title}</h2><button type="button" class="ghost small" data-ws-act="close">Close</button></div><div class="ws-body">${body}</div>`;
+    delete d.dataset.typed;
+    /* One way out: Cancel where the window has a form, else the cross */
+    d.innerHTML = `<div class="ws-head"><h2 id="${id}-t" class="sheet-title" tabindex="-1">${title}</h2>${body.includes('data-ws-act="close"') ? "" : `<button type="button" class="ws-x" data-ws-act="close" aria-label="Close">${IC.x}</button>`}</div><div class="ws-body">${body}</div>`;
     if (!d.open) d.showModal();
     return d;
   }
@@ -554,20 +557,21 @@
     if (!isolated) return say("This browser does not allow separate workspaces. Try Chrome, Edge, Firefox or Safari with cookies allowed.");
     const z = homeTz(), src = pre.from && find(pre.from) ? pre.from : cur;
     const d = dialog("ws-new", "New workspace", `<form id="ws-new-form" novalidate>
-      <p class="sub">One workspace for each brand or client. Posts, messages, contacts, funnels and settings in it stay apart from the others.</p>
+      <p class="sub">One for each brand or client.</p>
       <label class="flabel" for="ws-n-name">Name</label><input id="ws-n-name" maxlength="${NAME_MAX}" autocomplete="off" placeholder="Client or brand" value="${h(cleanName(pre.name))}" aria-describedby="ws-n-err">
       ${colorField("ws-n-color", usedLess())}
+      <details class="ws-opts"${pre.from ? " open" : ""}><summary>More options</summary>
       <div class="ws-two"><div><label class="flabel" for="ws-n-handle">Handle (optional)</label><input id="ws-n-handle" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@client"></div>
       <div><label class="flabel" for="ws-n-zone">Time zone</label><select id="ws-n-zone">${tzChoices().map(([x, t]) => `<option value="${h(x)}"${x === z ? " selected" : ""}>${h(t)}</option>`).join("")}</select></div></div>
       <fieldset class="ws-start"><legend>Start with</legend>
         <label><input type="radio" name="ws-n-start" value="empty"${pre.from ? "" : " checked"}><span>Empty</span></label>
-        <label><input type="radio" name="ws-n-start" value="copy"${pre.from ? " checked" : ""}><span>The settings of another workspace</span></label>
+        <label><input type="radio" name="ws-n-start" value="copy"${pre.from ? " checked" : ""}><span>Settings of another workspace</span></label>
         <div id="ws-n-copy" class="ws-copy"${pre.from ? "" : " hidden"}><label class="flabel" for="ws-n-from">Copy from</label><select id="ws-n-from">${list.items.map(x => `<option value="${x.id}"${x.id === src ? " selected" : ""}>${h(x.name)}</option>`).join("")}</select>
-        <p class="hintline">Copies queue times, hashtags, templates, prompts and saved replies. Posts, contacts, messages and accounts are never copied.</p>
-        <label class="ws-check"><input type="checkbox" id="ws-n-team"><span>Copy the team members too</span></label>
-        <label class="ws-check"><input type="checkbox" id="ws-n-brand"><span>Copy the brand too: logo, colours, fonts and words</span></label>
-        <label class="ws-check"><input type="checkbox" id="ws-n-sites"><span>Copy sites and funnel plans too. They start offline, without leads, results, web address and form address</span></label>
-        <label class="ws-check"><input type="checkbox" id="ws-n-ads"><span>Copy ad templates and Comment to DM starts too</span></label></div></fieldset>
+        <p class="hintline">Takes queue times, templates and saved replies. Never posts, contacts or accounts.</p>
+        <label class="ws-check"><input type="checkbox" id="ws-n-team"><span>Team</span></label>
+        <label class="ws-check"><input type="checkbox" id="ws-n-brand"><span>Brand</span></label>
+        <label class="ws-check"><input type="checkbox" id="ws-n-sites"><span>Sites and funnels, offline at first</span></label>
+        <label class="ws-check"><input type="checkbox" id="ws-n-ads"><span>Ad templates</span></label></div></fieldset></details>
       ${newAccounts.length ? `<p class="hintline">These accounts are added: ${h(newAccounts.map(a => a.user).join(", "))}.</p>` : ""}
       <p class="ws-err" id="ws-n-err" role="alert"></p>
       <div class="ws-acts"><button type="submit" class="btn">Create and open</button><button type="button" class="ghost" data-ws-act="close">Cancel</button></div></form>`);
@@ -583,20 +587,19 @@
     reopen(r.id);
   }
 
-  let moreOpen = "", editing = "";
+  let editing = "";
   function openManage(focus) {
     closeMenu(); list = readList();
     const total = sizeOf(rkeys(L)), pct = Math.min(100, Math.round(total / LIMIT * 100)), info = new Map(list.items.map(x => [x.id, inside(x.id)])), alone = open().length < 2;
-    const row = x => { const i = info.get(x.id), same = list.items.filter(o => o.archived === x.archived), at = same.indexOf(x), more = moreOpen === x.id;
+    const row = x => { const i = info.get(x.id), same = list.items.filter(o => o.archived === x.archived), at = same.indexOf(x), item = (act, words, cls) => `<button type="button" role="menuitem" data-ws-act="${act}"${cls ? ` class="${cls}"` : ""}>${words}</button>`;
       return `<li class="ws-item" data-ws-id="${x.id}"><div class="ws-line">${tile(x)}<div class="ws-row-text"><span class="ws-name" title="${h(x.name)}">${h(x.name)}</span><small>${x.id === cur ? "Open now. " : ""}${contents(i)}, ${amount(i.size)}</small></div>
         <div class="ws-line-acts">${x.id === cur ? "" : x.archived ? '<button type="button" class="ghost small" data-ws-act="restore">Restore</button>' : `<button type="button" class="ghost small" data-ws-go="${x.id}">Open</button>`}
-        <button type="button" class="ghost small ws-icon" data-ws-act="up" aria-label="Move ${h(x.name)} up"${at ? "" : " disabled"}>${IC.up}</button><button type="button" class="ghost small ws-icon" data-ws-act="down" aria-label="Move ${h(x.name)} down"${at < same.length - 1 ? "" : " disabled"}>${IC.down}</button>
-        <button type="button" class="ghost small" data-ws-act="more" aria-expanded="${more}" aria-label="${more ? "Fewer" : "More"} actions for ${h(x.name)}">More</button></div></div>
+        <button type="button" class="ghost small" data-ws-act="edit" aria-label="Edit ${h(x.name)}">Edit</button>
+        <span class="acts"><button type="button" class="ghost small ws-icon" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${h(x.name)}" data-act="toggleMore" data-ev="click" data-args='["$this",0]'>${IC.more}</button>
+        <div class="more-menu" role="menu" hidden>${at ? item("up", "Move up") : ""}${at < same.length - 1 ? item("down", "Move down") : ""}${x.archived || x.id === cur ? "" : item("tab", "Open in a new tab")}${item("backup", "Download backup")}${item("same", "New one with these settings")}${alone && !x.archived ? item("settings", "Clear all data in Settings") : (x.archived ? "" : item("archive", "Archive")) + item("delete", "Delete", "danger")}</div></span></div></div>
         ${editing === x.id ? `<form class="ws-edit" data-ws-edit><label class="flabel" for="ws-e-name">Name</label><input id="ws-e-name" maxlength="${NAME_MAX}" autocomplete="off" value="${h(x.name)}">
           <label class="flabel" for="ws-e-handle">Handle (optional)</label><input id="ws-e-handle" maxlength="${NAME_MAX}" autocomplete="off" autocapitalize="off" spellcheck="false" value="${h(x.handle)}">${colorField("ws-e-color", x.color)}
-          <p class="ws-err" role="alert"></p><div class="ws-acts"><button type="submit" class="btn">Save</button><button type="button" class="ghost" data-ws-act="edit-cancel">Cancel</button></div></form>`
-        : more ? `<div class="ws-more"><button type="button" class="ghost small" data-ws-act="edit">Name and colour</button>${x.archived || x.id === cur ? "" : `<a class="ghost small" target="_blank" rel="noopener" href="${h(address(x.id).href)}">Open in a new tab</a>`}<button type="button" class="ghost small" data-ws-act="backup">Download backup</button><button type="button" class="ghost small" data-ws-act="same">New one with these settings</button>
-          ${alone && !x.archived ? `<p class="hintline">This is your only workspace in use. To empty it, use Clear all data in Settings.</p><button type="button" class="ghost small" data-ws-act="settings">Open Settings</button>` : `${x.archived ? "" : '<button type="button" class="ghost small" data-ws-act="archive">Archive</button>'}<button type="button" class="ghost small danger" data-ws-act="delete">Delete</button>`}</div>` : ""}</li>`; };
+          <p class="ws-err" role="alert"></p><div class="ws-acts"><button type="submit" class="btn">Save</button><button type="button" class="ghost" data-ws-act="edit-cancel">Cancel</button></div></form>` : ""}</li>`; };
     const live = list.items.filter(x => !x.archived), old = list.items.filter(x => x.archived), was = $("#ws-manage"), top = was && was.open ? $(".ws-body", was).scrollTop : 0;
     const d = dialog("ws-manage", "Workspaces", `<p class="sub">One for each brand or client. Nothing in one shows in another.</p>
       <ul class="ws-list">${live.map(row).join("")}</ul>
@@ -604,7 +607,7 @@
       ${old.length ? `<h3 class="ws-sub">Archived</h3><p class="hintline">Hidden from the menu. Everything in them is kept.</p><ul class="ws-list">${old.map(row).join("")}</ul>` : ""}
       <div class="ws-room"><label for="ws-meter">Storage of this browser, all workspaces together</label><progress id="ws-meter" max="100" value="${pct}"></progress><p class="hintline">About ${pct}% used (${amount(total)} of 5 MB).${pct >= 80 ? " It is nearly full. Download a backup of a workspace you no longer need, then delete it." : ""} Photos and videos are counted apart.</p></div>
       <p class="ws-err" id="ws-m-err" role="alert"></p>`);
-    $(".ws-body", d).scrollTop = top;
+    $(".ws-body", d).scrollTop = top; $(".ws-body", d).addEventListener("scroll", () => { if ($(".more-menu:not([hidden])", d)) closeMoreMenus(); });
     const target = focus && $(focus, d); (target && !target.disabled ? target : $("#ws-manage-t", d)).focus({ preventScroll: !focus });
     return d;
   }
@@ -627,7 +630,7 @@
     const other = open().find(x => x.id !== id), r = remove(id);
     if (r.error) { $("#ws-delete .ws-err").textContent = r.error; return; }
     if (id === cur) return reopen(other.id);
-    $("#ws-delete").close(); $("#ws-manage")?.close(); moreOpen = ""; paintAll(); offerUndo(r.copy);
+    $("#ws-delete").close(); $("#ws-manage")?.close(); paintAll(); offerUndo(r.copy);
   }
   let lostShown = false;
   function showLost() {
@@ -716,7 +719,7 @@
       <div class="ws-rows">${[["accounts", "Add its accounts", "Instagram, Facebook, LinkedIn and the others"], ["composer", "Write the first post", "It goes to the queue of this workspace"], ["contacts", "Add or import contacts", "One by one, or from a CSV file"], ["library", "Fill the library", "Hashtags, templates and links you use for this client"], ["team", "Add the people who help", "Then give posts to them"]]
         .map(([to, b, s]) => `<button type="button" class="ws-row" data-ws-visit="${to}"><span class="ws-row-text"><span class="ws-name">${b}</span><small>${s}</small></span></button>`).join("")}</div>
       <p class="hintline">To go back to another client, press the workspace name at the top.</p>`);
-    $("#ws-welcome .ws-row")?.focus();
+    $("#ws-welcome-t").focus();
   }
 
   /* ---------- clicks and keys ---------- */
@@ -727,20 +730,20 @@
     if (name === "menu") return openMenu(b);
     if (name === "new") { $("#ws-manage")?.close(); return openNew(); }
     if (name === "same") { $("#ws-manage").close(); return openNew({ from: id }); }
-    if (name === "manage") { moreOpen = editing = ""; return openManage(); }
+    if (name === "manage") { editing = ""; return openManage(); }
     if (name === "settings") { $("#ws-manage").close(); return openSection("settings"); }
     if (name === "send-contact") { const c = $('#s-contacts [data-crm-select][aria-pressed="true"]'); return c ? openSend("contact", c.dataset.crmSelect) : say("Choose a contact in the list first"); }
-    if (name === "more") { moreOpen = moreOpen === id ? "" : id; editing = ""; return again("more"); }
+    if (name === "tab") return window.open(address(id).href, "_blank", "noopener");
     if (name === "edit") { editing = id; openManage("#ws-e-name"); return $("#ws-e-name").select(); }
     if (name === "edit-cancel") { editing = ""; return again("edit"); }
     if (name === "backup") return backup(id);
-    if (name === "up" || name === "down") { move(id, name === "up" ? -1 : 1); paintAll(); return again(name); }
+    if (name === "up" || name === "down") { move(id, name === "up" ? -1 : 1); paintAll(); return openManage(`[data-ws-id="${id}"] [aria-haspopup]`); }
     if (name === "delete") return openDelete(id);
     if (name === "archive" || name === "restore") {
       if (name === "archive" && id === cur && !(await readyToLeave())) return;
       const err = change(id, { archived: name === "archive" }), x = find(id); if (err) { $("#ws-m-err").textContent = err; return; }
       if (name === "archive" && id === cur) return reopen(open()[0].id);
-      moreOpen = ""; paintAll(); openManage(); $("#ws-m-err").textContent = "";
+      paintAll(); openManage(); $("#ws-m-err").textContent = "";
       return say(x.name + (name === "archive" ? " is archived. You find it in Manage workspaces." : " is back in the menu."));
     }
   }
@@ -753,7 +756,7 @@
     if (visit) { visit.closest("dialog").close(); return openSection(visit.dataset.wsVisit); }
     if (b) return act(b.dataset.wsAct, b);
     if (m && !m.hidden && !t.closest("#ws-menu")) closeMenu();
-    if (t.id === "ws-manage") t.close(); // a click beside the window
+    if (t.matches(".ws-dlg:not(#ws-lost)") && !t.dataset.typed) t.close(); // a click beside the window
   }
   function onSubmit(e) {
     const f = e.target; if (!(f instanceof Element)) return;
@@ -764,7 +767,9 @@
       if (err) { $(".ws-err", f).textContent = err; return $("#ws-e-name", f).focus(); } editing = ""; paintAll(); openManage(`[data-ws-id="${id}"] [data-ws-act="edit"]`); }
   }
   function onInput(e) {
-    const t = e.target;
+    const t = e.target, d = t.closest?.("dialog");
+    /* A window with typed words stays open when someone taps beside it. The other sheets look at the same mark. */
+    if (d && t.matches("input:not([type=radio],[type=checkbox],[type=search]),textarea")) { if (t.value) d.dataset.typed = "1"; else delete d.dataset.typed; }
     if (t.id === "ws-find") $("#ws-rows").innerHTML = menuRows(t.value.trim().normalize("NFKC").toLowerCase());
     if (t.id === "ws-d-name") { const f = t.closest("form"); $("button[type=submit]", f).disabled = !sameName(t.value, find(f.dataset.wsDelete)?.name); }
     if (t.name === "ws-n-start") $("#ws-n-copy").hidden = t.value !== "copy";
@@ -784,6 +789,7 @@
   function init() {
     if (!L || !$("#ws-switch")) return;
     document.addEventListener("click", onClick); document.addEventListener("submit", onSubmit); document.addEventListener("input", onInput);
+    document.addEventListener("close", e => { if (e.target.dataset) delete e.target.dataset.typed; }, true);
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("focusin", e => { const m = $("#ws-menu"); if (m && !m.hidden && !m.contains(e.target) && e.target !== menuFrom) closeMenu(); });
     window.addEventListener("resize", placeMenu);
@@ -811,7 +817,7 @@
     several: () => list.items.length > 1,
     list: () => list.items.map(x => ({ ...x, open: x.id === cur })),
     inside, tile: id => find(id) ? tile(find(id)) : "",
-    open: go, openMenu, openNew, openManage: () => { moreOpen = editing = ""; openManage(); },
+    open: go, openMenu, openNew, openManage: () => { editing = ""; openManage(); },
     /* the keys that "Clear all data" may remove: only the open workspace, and not the shared ones while others exist */
     /* Settings, Workspace changes the open one with the same checks */
     edit: patch => { const err = change(cur, patch); if (!err) paintAll(); return err; }, colorField, separate: isolated, remove: () => openDelete(cur),
@@ -834,7 +840,7 @@
     palette, paintColor, brandColor: () => brandColor(cur), usesBrand: () => usesBrand(cur),
     backupName: () => list.items.length > 1 ? slug(active().name) + "-" : "",
     commands: () => !L ? [] : [...open().filter(x => x.id !== cur).map(x => ({ label: "Open " + x.name, sub: "Workspace", group: "Workspaces", icon: tile(x), run: () => go(x.id) })),
-      ...(isolated ? [{ label: "New workspace", group: "Actions", icon: IC.plus, run: () => openNew() }] : []), { label: "Manage workspaces", group: "Actions", icon: IC.list, run: () => { moreOpen = editing = ""; openManage(); } }]
+      ...(isolated ? [{ label: "New workspace", group: "Actions", icon: IC.plus, run: () => openNew() }] : []), { label: "Manage workspaces", group: "Actions", icon: IC.list, run: () => { editing = ""; openManage(); } }]
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

@@ -47,6 +47,7 @@
   --studio-control:#1b1b1f;
   --color-bg:#141417;
 }
+:root[data-theme="dark"] dialog{--input-bg:#1b1b1f} /* the same field as on a page */
 
 /* Titles */
 .section:not(#s-dashboard) .pagetitle{font-size:30px;line-height:36px;font-weight:650}
@@ -351,5 +352,5 @@ dialog.acc-pop .acc-pick .acc-badge{inset:auto}
 }
 
 /* The confirm button is red when something goes away */
-#ask-dialog #ask-ok.ask-danger{background:var(--color-danger);border-color:var(--color-danger);color:#fff}
-[data-theme="dark"] #ask-dialog #ask-ok.ask-danger{background:#b42318;border-color:#b42318}
+:is(#ask-dialog #ask-ok,.post-dialog .btn).ask-danger{background:var(--color-danger);border-color:var(--color-danger);color:#fff}
+[data-theme="dark"] :is(#ask-dialog #ask-ok,.post-dialog .btn).ask-danger{background:#b42318;border-color:#b42318}

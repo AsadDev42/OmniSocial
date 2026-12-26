@@ -6227,7 +6227,7 @@ button.cal-hour-btn{cursor:pointer}
 #s-team .pagetitle{margin:0}
 #s-team .tm-head .sub{max-width:64ch;margin:4px 0 0}
 #tm-tabs button{font-family:inherit}
-:is(.tm-alone,.tm-look) #emp-add-btn,.tm-called #team-offline,.tm-called.tm-alone #emp-list{display:none}
+:is(.tm-alone,.tm-look,.tm-can-invite,.tm-called) #emp-add-btn,.tm-called #tm-invite-btn,.tm-called #team-offline,.tm-called.tm-alone #emp-list{display:none}
 .tm-rule{padding-block:0 16px;margin-block-end:20px;cursor:pointer}
 .tm-rule b{font-size:14px;line-height:20px;font-weight:600}
 .tm-rule .hintline{font-size:13px;line-height:20px}
@@ -6295,15 +6295,8 @@ body #s-team .v-rows>.v-row.tm-row{gap:16px;padding:16px;--v-inset:96px}
 #s-team :is(.flabel),:is(#tm-give,.tm-review,.post-dialog,#emp-form) .flabel{font-size:13px;line-height:20px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--color-text)}
 body #s-team .v-rows.tm-log>.v-row{min-height:56px;padding-block:8px}
 
-/* Workspaces */
-.tm-spaces{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}
-.tm-space{display:flex;align-items:center;gap:12px;min-height:96px;padding:16px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface);color:var(--color-text);font:inherit;text-align:start;cursor:pointer;transition:border-color 140ms var(--v-ease)}
-.tm-space:hover{border-color:var(--color-border-strong)}
-.tm-space[aria-current="true"]{cursor:default}
-.tm-space :is(.ws-tile,.tm-plus){flex:none;inline-size:48px;block-size:48px;border-radius:10px;font-size:16px}
-.tm-space-new{border-style:dashed;background:none}
-.tm-plus{background:linear-gradient(var(--color-text-secondary),var(--color-text-secondary)) center/16px 1.5px no-repeat,linear-gradient(var(--color-text-secondary),var(--color-text-secondary)) center/1.5px 16px no-repeat,var(--color-surface-raised)}
-#s-team .tm-under{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;border:0;background:none}
+/* Account groups */
+#s-team .tm-under{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px;padding:0;border:0;background:none}
 
 /* The side panel of one person */
 .tm-card{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
@@ -6375,16 +6368,16 @@ dialog.ask:is(.tm-give,.tm-review){width:min(560px,calc(100vw - 24px));max-width
   .tm-pane{padding-top:16px}
   #tm-tabs{gap:20px}
   /* The whole text of a row opens the person, where every group is listed with full size rows */
-  body #s-team .v-rows>.v-row.tm-row{flex-wrap:wrap;gap:12px;--v-inset:16px}
-  .tm-row>.v-row-main{position:relative;flex:1 1 calc(100% - 76px)}
-  body #s-team .tm-row>.acts{margin-inline-start:auto}
+  body #s-team .v-rows>.v-row.tm-row{align-items:flex-start;gap:12px;--v-inset:16px}
+  .tm-row>.v-ava.l>.sup-ava{width:44px;height:44px;font-size:15px}
+  .tm-row>.v-row-main{position:relative}
+  body #s-team .tm-row>.acts{margin:-4px -8px 0 auto}
+  body #s-team .tm-row :is(.tm-next,.acts>[data-tm="give"]){display:none} /* both are first in the window of the person */
   .tm-row .tm-open::after{content:"";position:absolute;inset:0}
   .tm-row .tm-name{display:grid}
   .v-title.tm-two{display:block;overflow:visible}
-  body #s-team .tm-row .tm-open{min-height:24px} /* the whole row opens the person, see ::after */
-  .tm-row .tm-n{pointer-events:none}
-  .tm-next{flex:1 0 136px}
-  .tm-next button{min-width:44px;min-height:44px}
+  body #s-team .tm-row .tm-open{min-height:24px;transform:none!important;scale:none!important;translate:none!important} /* pressed, it may not shrink the area that takes the tap; the whole row opens the person, see ::after */
+  .tm-row :is(.tm-sum,.tm-name>.v-meta){pointer-events:none}
   body #s-team .v-rows>.v-row[data-post]{flex-wrap:wrap}
   .v-row[data-post]>.v-row-main{flex:1 1 calc(100% - 68px)}
   .v-row[data-post]>.acts{margin-inline-start:auto!important}
@@ -6400,7 +6393,6 @@ dialog.ask:is(.tm-give,.tm-review){width:min(560px,calc(100vw - 24px));max-width
   .tm-lines a{display:inline-flex;align-items:center;min-height:44px}
   .tm-decide>:is(button,a){flex:1 1 40%;justify-content:center;margin:0}
 }
-@media(prefers-reduced-motion:reduce){.tm-space{transition:none}}
 /* ---------- Write a post ----------
    One sheet to write on: accounts at the top, text and pictures in the middle, tools at the bottom.
    Quiet rows below it, the time, and one bar that stays in view. The preview stands at the right.
