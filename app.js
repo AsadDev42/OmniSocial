@@ -2402,7 +2402,7 @@ function renderComposerWorkspace(){
     ? "Log in for team posts. Until then this post stays personal."
     : workspaces.length
       ? "Choose a team and the post enters the approval flow: editors send it for review, admins/owners mark it ready."
-      : "You are logged in to the backend, but no online team has loaded yet. Open My team to load it.";
+      : "No online team has loaded yet. Open My team to load it.";
 }
 let composerNow=false; /* true while "Post now" saves the post with the time of this minute */
 let addPostBusy=false;
@@ -3004,7 +3004,7 @@ async function loadShareLinks(quiet){
   void window.OmniClientApproval?.load();
   const el=document.getElementById("share-links-list");if(!el)return;
   if(!backend.token){
-    el.innerHTML='<div class="empty"><b>Log in to your server first.</b> Your links and client replies then show here.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in to backend</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Log in to your server first.</b> Your links and client replies then show here.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in</button></div></div>';
     return;
   }
   try{
@@ -3058,7 +3058,7 @@ async function loadShareLinks(quiet){
       :'<div class="empty"><b>No share links yet.</b> Open the menu of a post and choose Share with client.</div>';
     renderNavCounts();
   }catch(e){
-    el.innerHTML='<div class="empty"><b>Share links could not be loaded from the backend.</b> '+esc(e.message)
+    el.innerHTML='<div class="empty"><b>Share links could not be loaded.</b> '+esc(e.message)
       +' You can still make new links.'
       +'<div class="emptyact"><button type="button" class="ghost" data-act="loadShareLinks" data-ev="click">Reload</button></div></div>';
   }
@@ -3967,7 +3967,7 @@ function openAccAdd(){
 const accRow=(p,i)=>({p,i,plat:basePlatform(p.name),ph:isPlaceholderHandle(p.user)});
 const accReal=r=>{const st=typeof connStatus==="function"?connStatus({platform:r.plat,handle:r.p.user}):(isConnectedAccount(r.plat,r.p.user)?"connected":"disconnected");return st==="pending"?"disconnected":st;};
 /* Demo view: until a real account is connected, 10 platforms show as connected so the page can be judged. Nothing is saved. */
-let accDemo=null;
+let accDemo=false; /* only what is really connected is shown as connected */
 const accDemoSet=()=>{const seen=new Set(),ids=new Set();PLATFORMS.forEach((p,i)=>{const b=basePlatform(p.name);if(ids.size<10&&!seen.has(b)){seen.add(b);ids.add(i);}});return ids;};
 const accDemoOn=()=>PLATFORMS.length>0&&(accDemo===null?!!window.OmniDemoData?.active():accDemo)&&!(backend.token&&(connLoad!=="ok"||connections.length))&&!PLATFORMS.some((p,i)=>accReal(accRow(p,i))==="connected");
 const accState=r=>{const st=accReal(r);return st==="disconnected"&&accDemoOn()&&accDemoSet().has(r.i)?"connected":st;};
@@ -4093,8 +4093,6 @@ function paintAccounts(){
     :plural(all.length,"account","accounts")+" on "+plural(new Set(all.map(r=>accFamily(r.plat))).size,"platform","platforms")
       +(!on&&!bad&&!waiting?". You post by hand":"")+[waiting||!on?"":on+" connected",bad?bad+" to log in again":"",ph?ph+" without a handle":""].filter(Boolean).map((t,k)=>(k?", ":": ")+t).join("")+"."
       +(window._lastPublish?" Last post went out "+srvDay(window._lastPublish,true)+".":"");
-  const bar=document.getElementById("acc-demo");
-  if(bar){bar.hidden=!accDemoOn();bar.innerHTML=accDemoOn()?'<span><b>Example view.</b> Accounts with the word Demo are not connected, and nothing is saved.</span><button type="button" class="ghost small v-quiet" data-act="toggleAccDemo" data-ev="click">Exit demo</button>':"";}
   const page=document.getElementById("s-accounts");
   if(page){page.classList.toggle("ac-empty",!all.length);page.classList.toggle("ac-few",all.length<6&&!accShow&&!q);} /* filters appear when there is something to filter */
   paintConnNotice();paintAccPlats(all);
@@ -5046,7 +5044,7 @@ async function loadPublishQueue(){
   const seq=++loadSeq.queue;
   const el=document.getElementById("publish-queue");if(!el)return;
   if(!backend.token){window.OmniDeliveryCheck?.clear();
-    el.innerHTML='<div class="empty"><b>Log in to see what went out.</b> Until then you post by hand.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in to backend</button></div></div>';
+    el.innerHTML='<div class="empty"><b>Log in to see what went out.</b> Until then you post by hand.<div class="emptyact"><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in</button></div></div>';
     return;
   }
   try{
@@ -12349,7 +12347,7 @@ function setTheme(t){const want=t==="system"?(matchMedia("(prefers-color-scheme:
   if(document.documentElement.dataset.theme!==want)document.getElementById("theme-toggle")?.click();
   else try{saveOmniTheme(want)}catch(e){}
   const pr=appPrefs(),look={...pr.look};if(t==="system")look.theme="system";else delete look.theme;
-  const ok=setAppPrefs({look});syncThemeSeg();window.OmniSettings?.saved(ok);}
+  const ok=setAppPrefs({look});syncThemeSeg();window.OmniSettings?.saved(ok);window.OmniSettings?.refresh();}
 new MutationObserver(syncThemeSeg).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 function paintSettingsExtras(){syncThemeSeg();
   const sel=document.getElementById("set-tz"),src=document.getElementById("p-tz");if(!sel||!src)return;
