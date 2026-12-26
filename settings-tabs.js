@@ -20,7 +20,7 @@
     { id: "posts", label: "Posting", desc: "What a new post starts with, endings, links", icon: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18 3l3 3-8 8H10v-3z"/>' },
     { id: "queue", label: "Queue times", desc: "When posts go out each day", icon: '<path d="M4 6h10M4 12h7M4 18h6"/><circle cx="17" cy="15" r="4.5"/><path d="M17 13v2l1.2 1"/>' },
     { id: "inbox", label: "Messages", desc: "Unread chats, ready-made replies, phone numbers", icon: '<path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/>' },
-    { id: "ai", label: "AI replies", desc: "Model, tone, language and your own answers", icon: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v5M9.5 10.5h5"/>' },
+    { id: "ai", label: "AI replies", desc: "Model, tone, language and your own answers", icon: '<path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/>' },
     { id: "contacts", label: "Contacts", desc: "Stage names and the usual channel", icon: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5"/>' },
     { id: "outreach", label: "Outreach", desc: "Messages, follow-up days, daily limit", icon: '<path d="M21 4 3 11l7 3 3 7z"/><path d="m10 14 4-4"/>' },
     { id: "sites", label: "Sites & Funnels", desc: "Consent text, privacy link and footer of new projects", icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/>' },
@@ -33,6 +33,8 @@
   ];
   const wsName = () => window.OmniWorkspaces?.current().name || "This workspace";
   const initials = n => (n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("") || "Me").toUpperCase();
+  /* A phone has no keys to press, so its list leaves Shortcuts out */
+  const LISTED = matchMedia("(any-pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches ? TABS.filter(t => t.id !== "shortcuts") : TABS;
   const has = id => TABS.some(t => t.id === id);
   const isPhone = () => matchMedia("(max-width:760px)").matches || document.documentElement.classList.contains("phone-shell");
 
@@ -75,7 +77,7 @@
   shell.innerHTML = `<div class="st-side"><input type="search" id="st-find" autocomplete="off" spellcheck="false" placeholder="Search settings" aria-label="Search settings" aria-controls="st-found">
     <div class="st-found" id="st-found" hidden></div><p class="sr-only" id="st-found-n" role="status"></p>
     <div class="st-nav" role="tablist" aria-orientation="vertical" aria-label="Settings">${TABS.map(t =>
-    `${t.group ? `<span class="st-group" role="presentation"${t.group === "workspace" ? " data-ws-name" : ""}>${t.group === "workspace" ? esc(wsName()) : t.group}</span>` : ""}<button type="button" role="tab" class="st-tab" data-gesture="${t.id === "ai" ? "assistant" : t.id}" id="st-tab-${t.id}" data-tab="${t.id}" aria-controls="st-panel-${t.id}" aria-selected="false" tabindex="-1">${icon(t.icon)}<span class="st-tx">${t.label}</span><svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`).join("")}</div></div>
+    `${t.group ? `<span class="st-group" role="presentation"${t.group === "workspace" ? " data-ws-name" : ""}>${t.group === "workspace" ? esc(wsName()) : t.group}</span>` : ""}<button type="button" role="tab" class="st-tab"${LISTED.includes(t) ? "" : " hidden"} data-gesture="${t.id === "ai" ? "assistant" : t.id}" id="st-tab-${t.id}" data-tab="${t.id}" aria-controls="st-panel-${t.id}" aria-selected="false" tabindex="-1">${icon(t.icon)}<span class="st-tx">${t.label}</span><svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`).join("")}</div></div>
     <div class="st-main"><button type="button" class="ghost st-back">${icon('<path d="m15 6-6 6 6 6"/>')}All settings</button></div>`;
   const main = $(".st-main", shell), panels = {};
   for (const t of TABS) {
@@ -103,7 +105,7 @@
       else if (el !== document.activeElement || el.tagName === "SELECT") el.value = v === undefined ? el.dataset.def || "" : v;
     });
     $$("[data-seg]", panels[id]).forEach(box => { const v = at(box.dataset.seg); $$("[data-v]", box).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === String(v === undefined ? box.dataset.def : v)))); });
-    const back = $("[data-reset]", panels[id]); if (back) back.hidden = !RESET[id].some(k => isObj(appPrefs()[k]) ? Object.values(appPrefs()[k]).some(v => v !== undefined && v !== "" && v !== false) : appPrefs()[k] !== undefined);
+    const back = $("[data-reset]", panels[id]); if (back) back.hidden = !RESET[id].some(k => isObj(appPrefs()[k]) ? Object.values(appPrefs()[k]).some(v => v !== undefined && v !== "") : appPrefs()[k] !== undefined) && !(id === "appearance" && document.documentElement.dataset.theme === "dark");
   }
   /* A place for other parts of the app: window.OmniSettingsParts = { notifications: el => { ... } } draws into its own block at the end of that page,
      each time the page opens. Rows with .st-row and data-pref there are saved and found by the search like the others. A new page needs one line in TABS. */
@@ -169,12 +171,12 @@
     if (e.target.closest(".st-back")) { show(current, { list: true }); $("#st-tab-" + current).focus({ preventScroll: true }); $("#st-tab-" + current).scrollIntoView({ block: "nearest" }); }
   });
   $(".st-nav", shell).addEventListener("keydown", e => {
-    const i = TABS.findIndex(t => t.id === e.target.closest(".st-tab")?.dataset.tab);
+    const i = LISTED.findIndex(t => t.id === e.target.closest(".st-tab")?.dataset.tab);
     if (i < 0) return;
-    const n = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+    const n = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: LISTED.length - 1 }[e.key];
     if (n === undefined) return;
     e.preventDefault();
-    const next = TABS[(n + TABS.length) % TABS.length];
+    const next = LISTED[(n + LISTED.length) % LISTED.length];
     if (!isPhone()) show(next.id);
     $("#st-tab-" + next.id).focus({ preventScroll: isPhone() ? false : true });
   });
@@ -195,7 +197,7 @@
     ${linkRow("Time zone", '<span id="st-my-tz"></span>', 'data-go="time"', "clock city region")}
     <div class="team-on">${row("Email", '<span id="st-mail"></span><button type="button" class="ghost small" id="st-mail-check" data-act="verifyEmailFlow" data-ev="click" data-args=\'["$this"]\' hidden>Verify</button>', '<span id="st-mail-state">The address of your server login</span>')}
       ${row("Password", '<button type="button" class="ghost small" data-act="changePassword" data-ev="click" data-args=\'["$this"]\'>Change password</button>', "Logs out your other devices")}</div>
-    <div class="team-off">${linkRow("Email and password", "They come with a server login", 'data-go="login"', "account sign in")}</div>`);
+    <div class="team-off">${linkRow("Email and password", "Sign in to your server to set these", 'data-go="login"', "account sign in")}</div>`);
   /* Is the email of the server login checked? Asked once for each login. */
   let mailOf = "";
   async function paintMail() {
@@ -214,7 +216,7 @@
     $("#st-photo").textContent = name ? initials(name) : "Me";
     $("#st-photo-del").hidden = !src;
   }
-  PAINT.profile = () => { $("#wt-set-name").value = store.get("sm-profile-name", "") || ""; $("#wt-set-role").value = appPrefs().role || ""; $("#st-mail").textContent = backend.email || ""; $("#st-my-tz").textContent = (tzOf(at("time.zone")) || homeTz()).replaceAll("_", " "); paintPhoto(); paintMail(); };
+  PAINT.profile = () => { $("#wt-set-name").value = store.get("sm-profile-name", "") || ""; $("#wt-set-role").value = appPrefs().role || ""; $("#st-mail").textContent = backend.email || ""; $("#st-my-tz").textContent = tzLabel(tzOf(at("time.zone")) || homeTz()).replaceAll("_", " "); paintPhoto(); paintMail(); };
   autosave($("#wt-set-name"), v => { const ok = store.set("sm-profile-name", v.trim().slice(0, 60)); document.dispatchEvent(new Event("sm-profile-change")); return ok; });
   autosave($("#wt-set-role"), v => setPrefs({ role: v.trim().slice(0, 80) }));
   document.addEventListener("sm-profile-change", paintPhoto);
@@ -242,7 +244,8 @@
     + row("Density", seg("Density", "look.density", [["", "Comfortable"], ["compact", "Compact"]]), "Compact shows more rows on a computer. Phones keep the larger touch size.", "", "spacing rows tight dense")
     + row("Animations", seg("Animations", "look.motion", [["full", "Full"], ["less", "Less"], ["off", "Off"]], "full", " data-keep"), "Less stops sliding and drawing. Off also stops small fades.", "", "motion movement reduce calm")
     + `<h3>When it opens</h3>`
-    + row("First page", choose("st-home", "home", [...PAGES.filter(x => x[0] === "dashboard").map(x => ["", x[1]]), ...PAGES.filter(x => x[0] !== "dashboard")]), "Used when the address does not name a page", "st-home", "start home default landing")
+    + row("First page", choose("st-home", "home", [...PAGES.filter(x => x[0] === "dashboard").map(x => ["", x[1]]), ...PAGES.filter(x => x[0] !== "dashboard")]), "Opens when you start OmniSocial", "st-home", "start home default landing")
+    + `<div class="st-row" id="st-steps" hidden><div class="st-what"><span class="flabel">First steps on Today</span></div><div class="st-ctl"><button type="button" class="ghost" id="st-steps-on">Show</button></div></div>`
     + row("Calendar", seg("Calendar opens as", "look.cal", [["", "Month"], ["week", "Week"], ["day", "Day"], ["list", "List"]]), "", "", "view")
     + row("Analytics", seg("Analytics period", "look.range", [["7", "7 days"], ["30", "30 days"], ["0", "All"]], "30", " data-num"), "", "", "period range"));
   const moving = () => { const l = appPrefs().look || {}; return ["full", "less", "off"].includes(l.motion) ? l.motion : l.calm ? "less" : "full"; }; // calm is how "Less movement" was saved before
@@ -266,7 +269,9 @@
     return { matches: /:\s*reduce\s*\)/.test(q), media: q, onchange: null, addEventListener: none, removeEventListener: none, addListener: none, removeListener: none };
   };
   nativeMatch("(prefers-color-scheme: dark)").addEventListener("change", applyLook);
-  PAINT.appearance = () => { $('[data-seg="look.motion"]', panels.appearance).dataset.def = moving(); syncThemeSeg(); };
+  PAINT.appearance = () => { $('[data-seg="look.motion"]', panels.appearance).dataset.def = moving(); syncThemeSeg(); $("#st-steps").hidden = !stepsHidden(); };
+  const stepsHidden = () => { try { return localStorage.getItem("sm-onboard-done") === "1"; } catch { return false; } };
+  $("#st-steps-on").addEventListener("click", () => { reopenOnboard(); $("#st-steps").hidden = true; saved(true, "The steps are on Today"); });
   AFTER.look = () => {
     applyLook(); const look = appPrefs().look || {};
     const cal = ["week", "day", "list"].includes(look.cal) ? look.cal : "month"; if (cal !== calView) setCalView(cal);
@@ -277,7 +282,7 @@
   const zones = $$("#p-tz option").map(o => [o.value, o.textContent]);
   const zoneRow = $("#set-tz").closest(".st-row"); // the zone of a new post belongs to Posting, see below
   panels.time.insertAdjacentHTML("beforeend",
-    row("Your time zone", choose("st-zone", "time.zone", zones, homeTz()), "Decides when a new day starts for follow-ups, late posts and reports", "st-zone", "timezone country city")
+    row("Your time zone", choose("st-zone", "time.zone", zones, homeTz()), '<span id="st-zone-say"></span>', "st-zone", "timezone country city")
     + row("Clock", seg("Clock", "time.clock", [["24", "24-hour"], ["12", "12-hour"]], "24"), '<span id="st-clock-eg"></span>', "", "am pm hours")
     + row("Week starts on", seg("Week starts on", "time.week", [["1", "Monday"], ["0", "Sunday"], ["6", "Saturday"]], "1", " data-num"), "", "", "first day calendar")
     + row("Dates", seg("Dates", "time.order", [["", "23 Dec 2026"], ["mdy", "Dec 23, 2026"]]), "", "", "format order month day")
@@ -285,9 +290,18 @@
   PAINT.time = () => {
     paintSettingsExtras();
     $('[data-seg="time.week"]', panels.time).dataset.def = weekStartDay();
-    $("#st-clock-eg").textContent = "A post at " + clockText("14:30") + ". Boxes where you type a time follow your browser.";
+    const post = homeTz(), mine = appPrefs().time?.zone || post, differs = post !== mine, say = $("#st-zone-say");
+    lastZone = mine; say.textContent = differs ? "New posts still use " + tzLabel(post) + ". " : "For new posts, late posts and reports";
+    if (differs) say.insertAdjacentHTML("beforeend", '<button type="button" class="plain" data-go="posts">Change</button>');
+    $("#st-clock-eg").textContent = "Posts show " + clockText("14:30") + ". Time boxes follow your browser.";
   };
-  AFTER.time = () => { window.__renderSlotHint?.(); renderPosts(); renderCal(); renderPreview(); renderStats(); renderOutreach(); renderDash(); renderNotif(); window.OmniContacts?.render(); };
+  /* The zone of new posts moves along, unless another one was chosen for them */
+  let lastZone = appPrefs().time?.zone || homeTz();
+  AFTER.time = () => {
+    const zone = appPrefs().time?.zone, field = $("#set-tz");
+    if (zone && zone !== lastZone && homeTz() === lastZone && field) { paintSettingsExtras(); setTzField(field, zone); field.dispatchEvent(new Event("change")); }
+    PAINT.time();
+    window.__renderSlotHint?.(); renderPosts(); renderCal(); renderPreview(); renderStats(); renderOutreach(); renderDash(); renderNotif(); window.OmniContacts?.render(); };
   // Dates, times and numbers on every page are written by the browser, so the chosen form is set in one place.
   const english = l => l === undefined || ["en", "en-GB", "en-US"].includes(l);
   for (const name of ["toLocaleTimeString", "toLocaleString", "toLocaleDateString"]) {
@@ -312,8 +326,8 @@
   $("h2", panels.notifications).insertAdjacentHTML("afterend", `<p class="sub">Alerts and sounds come once for each item, and only while OmniSocial is open in a tab.</p>`);
   $("#notify-row").insertAdjacentHTML("afterend", `${toggle("st-alerts", "Show alerts", "")}
     <div class="st-row" id="st-test-row"><div class="st-what"><span class="flabel">Check that it works</span></div><div class="st-ctl"><button type="button" class="ghost" id="st-test">Send a test alert</button></div></div>
-    <h3>What to tell you</h3><table class="st-matrix" id="wt-set-notifprefs"><thead><tr><th scope="col"><span class="sr-only">About</span></th>${WAYS.map(w => `<th scope="col">${w[1]}</th>`).join("")}</tr></thead><tbody>${KINDS.map(([k, t, d]) =>
-      `<tr data-words="alert sound bell"><th scope="row"><b>${t}</b><span class="hintline">${d}</span></th>${WAYS.map(([w, n]) => `<td><label><input type="checkbox" data-${w}="${k}" aria-label="${esc(t + ", " + n.toLowerCase())}"></label></td>`).join("")}</tr>`).join("")}</tbody></table>
+    <h3 data-words="alert sound bell">What to tell you</h3><table class="st-matrix" id="wt-set-notifprefs"><thead><tr><th scope="col"><span class="sr-only">About</span></th>${WAYS.map(w => `<th scope="col">${w[1]}</th>`).join("")}</tr></thead><tbody>${KINDS.map(([k, t, d]) =>
+      `<tr><th scope="row"><b>${t}</b><span class="hintline">${d}</span></th>${WAYS.map(([w, n]) => `<td><label><input type="checkbox" data-${w}="${k}" aria-label="${esc(t + ", " + n.toLowerCase())}"></label></td>`).join("")}</tr>`).join("")}</tbody></table>
     ${row("Remind me again", choose("st-again", "alerts.again", [["0", "No, once is enough"], ["3", "After 3 hours"], ["24", "The next day"]], "0", " data-num"), "For work that still waits: late posts, follow-ups, accounts and backups", "st-again", "repeat snooze late")}
     <h3>Quiet times</h3>${toggle("st-quiet", "Quiet hours", "No alerts or sounds between these times. The bell keeps counting.", "", false, "night sleep do not disturb mute")}
     <div class="st-row" id="st-quiet-times"><div class="st-what"><span class="flabel">From and to</span></div><div class="st-ctl"><input type="time" id="st-quiet-from" aria-label="Quiet hours start"><span>to</span><input type="time" id="st-quiet-to" aria-label="Quiet hours end"></div></div>
@@ -322,7 +336,7 @@
     const p = appPrefs(), perm = "Notification" in window ? Notification.permission : "none", how = p.alerts || {};
     $$("[data-bell]", panels.notifications).forEach(i => { i.checked = !p.mute?.[i.dataset.bell]; });
     // A kind that is not in the bell gives no alert and no sound either.
-    $$("[data-alert]", panels.notifications).forEach(i => { i.checked = !p.mute?.[i.dataset.alert] && !how.off?.[i.dataset.alert]; i.disabled = !!p.mute?.[i.dataset.alert]; });
+    $$("[data-alert]", panels.notifications).forEach(i => { const no = perm !== "granted" || !!p.mute?.[i.dataset.alert]; i.checked = !no && !how.off?.[i.dataset.alert]; i.disabled = no; });
     $$("[data-sound]", panels.notifications).forEach(i => { i.checked = !p.mute?.[i.dataset.sound] && !!how.sound?.[i.dataset.sound]; i.disabled = !!p.mute?.[i.dataset.sound]; });
     $("#notify-state").textContent = { granted: "Allowed", denied: "Blocked. Allow notifications for this site in your browser, then reload.", none: "This browser cannot show alerts.", default: "" }[perm];
     $("#notify-on").hidden = perm !== "default";
@@ -491,7 +505,7 @@
   });
 
   /* ---------- queue times ---------- */
-  $("h2", panels.queue).insertAdjacentHTML("afterend", `<p class="sub">Next free time in Write a post and in the calendar picks the first free time from here.</p>
+  $("h2", panels.queue).insertAdjacentHTML("afterend", `<p class="sub">“Next free time” picks the first open time from this list.</p>
     <div id="st-qwho">${row("Times for", '<select id="st-qfor"></select>', "", "st-qfor", "account own queue times")}${toggle("st-qown", "Own times for this account", "Off means it uses the times of all accounts.")}</div>
     ${toggle("st-byday", "Different times on each weekday", "Leave a day empty if you do not post on it.")}<div id="st-days"></div>`);
   /* The same editor serves all accounts together and one account. qFor: "" or the account whose own times are open. */
@@ -523,7 +537,7 @@
     $("#st-byday").closest(".st-toggle").hidden = !own; $("#st-days").hidden = !own;
     const by = !!queuePrefs().byDay, order = weekOrder([1, 2, 3, 4, 5, 6, 0]);
     $("#st-byday").checked = by;
-    const group = (key, title, times) => `<div class="st-day" data-day="${key}"><b>${title}</b><div class="st-times">${times.map((t, i) => `<span class="st-time"><input type="time" value="${esc(t)}" aria-label="${title}, time ${i + 1}"><button type="button" class="plain" data-time-del aria-label="Remove ${esc(clockText(t))}, ${title}">&times;</button></span>`).join("")
+    const group = (key, title, times) => `<div class="st-day" data-day="${key}"><b>${title}</b><div class="st-times">${times.map((t, i) => `<span class="st-time"><span class="st-clock" aria-hidden="true">${esc(clockText(t))}</span><input type="time" value="${esc(t)}" aria-label="${title}, time ${i + 1}"><button type="button" class="plain" data-time-del aria-label="Remove ${esc(clockText(t))}, ${title}">&times;</button></span>`).join("")
       || '<span class="hintline">No posts on this day</span>'}<button type="button" class="ghost small" data-time-add>Add time</button>${by ? '<button type="button" class="plain" data-time-copy>Copy to every day</button>' : ""}</div></div>`;
     $("#st-days").innerHTML = by ? order.map(d => group(d, DAYS[d], dayTimes(d))).join("") : group("all", "Every day", baseTimes());
     window.__renderSlotHint?.(); paintSlotTimes();
@@ -585,7 +599,7 @@
       ${row("Address", `<input id="st-llm-url" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="${AI_URL}"><p class="field-error" id="st-llm-err" role="alert"></p>`, "Leave this as it is unless you changed it in Ollama.", "st-llm-url")}
       ${row("Model", '<input id="st-llm-model" list="st-llm-models" autocapitalize="off" spellcheck="false"><datalist id="st-llm-models"></datalist>', "", "st-llm-model")}
       <div class="row"><button type="button" class="btn" id="st-llm-test">Test connection</button></div><div class="st-result" id="st-llm-out" role="status"></div></div>
-    <h3>How the AI model writes</h3><p class="hintline">Built-in rules do not use these three. Your business details are in <button type="button" class="plain st-inline" data-go="brand">Brand</button>.</p>
+    <h3>How replies sound</h3><p class="hintline">Your business details are in <button type="button" class="plain st-inline" data-go="brand">Brand</button>.</p>
     ${row("Tone", go("brand", "Open Brand"), "Set in Brand", "", "voice style")}
     ${row("Language", choose("st-ai-lang", "ai.lang", [["", "Same as the customer"], ...["English", "Urdu", "Roman Urdu", "Arabic", "Hindi", "Spanish", "French", "German", "Turkish"].map(x => [x, x])]), "", "st-ai-lang")}
     ${toggle("st-ai-brand", "Business details", 'What you wrote in Brand about your business and the words to avoid', "ai.brand", true, "brand voice")}
@@ -622,7 +636,7 @@
   PAINT.ai = () => {
     const c = llm();
     $$('[name="st-llm"]', sec).forEach(r => { r.checked = r.value === c.provider; });
-    $("#st-ollama").hidden = c.provider !== "ollama";
+    $("#st-ollama").hidden = $("#st-ai-lang").closest(".st-row").hidden = c.provider !== "ollama"; // only a model can choose the language
     $("#st-llm-url").value = c.ollamaUrl; $("#st-llm-model").value = c.ollamaModel; $("#st-pull").textContent = "ollama pull " + c.ollamaModel;
     $("#st-usefaq").checked = appPrefs().ai?.faqs !== false;
     paintFaqs();
@@ -699,10 +713,10 @@
   const WS = window.OmniWorkspaces;
   const textRow = (label, id, pref, hint, { area = false, max = 200, hold = "", def = "", words = "" } = {}) => row(label, area
     ? `<textarea id="${id}" data-pref="${pref}" rows="3" maxlength="${max}" placeholder="${esc(hold)}"></textarea>` : `<input id="${id}" data-pref="${pref}" maxlength="${max}" autocomplete="off" placeholder="${esc(hold)}"${def ? ` data-def="${esc(def)}"` : ""}>`, hint, id, words);
-  panels.workspace.insertAdjacentHTML("beforeend", `<p class="sub">Each workspace has its own, one for every brand or client.</p>
+  panels.workspace.insertAdjacentHTML("beforeend", `<p class="sub">Only for this workspace. Use one for each brand or client.</p>
     ${WS ? row("Name", '<input id="st-ws-name" maxlength="60" autocomplete="off"><p class="field-error" id="st-ws-err" role="alert"></p>', "", "st-ws-name", "rename client brand")
       + row("Handle", '<input id="st-ws-handle" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@brand">', "", "st-ws-handle", "username")
-      + row("Colour", '<div id="st-ws-colors"></div><button type="button" class="ghost small" id="st-ws-color-back" aria-label="Reset the colour to violet">Reset</button>', "Buttons, links and the side bar take it", "", "color theme accent brand default") : ""}
+      + row("Colour", '<div id="st-ws-colors"></div><button type="button" class="ghost small" id="st-ws-color-back" aria-label="Reset the colour to violet">Reset</button>', "Used for buttons, links and the side bar", "", "color theme accent brand default") : ""}
     ${row("Currency", choose("st-money", "money", CURRENCIES.map(c => [c, c + ", " + new Intl.DisplayNames("en", { type: "currency" }).of(c)]), "USD"), "Changes the sign on deals and new campaigns. Amounts are not converted.", "st-money", "money dollar rupee pound euro dirham")}
     <h3>People and workspaces</h3>
     ${linkRow("My team", '<span id="st-team-n"></span>', 'data-go="team"', "roles members employees permission invite")}
@@ -758,7 +772,7 @@
   panels.inbox.insertAdjacentHTML("beforeend", `<p class="sub">For Messages, Comments and WhatsApp.</p>
     ${toggle("st-keepnew", "Keep a chat unread until you answer", "Opening a message or comment does not mark it as read.", "inbox.keepNew", false, "mark as read")}
     ${toggle("st-ownonly", "Only your own saved replies", "Hides the ready-made ones that come with the app.", "inbox.ownOnly", false, "quick replies canned")}
-    ${countries.length ? row("Country of phone numbers", choose("st-country", "inbox.country", [["", "Work it out"], ...countries.map(([code, name]) => [code, name + " (+" + code + ")"])]), "Used when a number has no country code", "st-country", "phone code whatsapp") : ""}
+    ${countries.length ? row("Country of phone numbers", choose("st-country", "inbox.country", [["", "Automatic"], ...countries.map(([code, name]) => [code, name + " (+" + code + ")"])]), "Used when a number has no country code", "st-country", "phone code whatsapp") : ""}
     <h3>Set on the WhatsApp page</h3>
     ${linkRow("Saved replies", "Your texts, used in WhatsApp, Messages and Comments", 'data-wa="saved"', "quick replies canned templates")}
     ${linkRow("Welcome and away replies", "Texts for a first message and for hours you are closed", 'data-wa="automation"', "auto reply working hours out of office rules")}
@@ -881,10 +895,11 @@
   AFTER.backup = () => { renderBackupNote(); paintNotifBadge(); };
 
   /* ---------- server login ---------- */
-  $("h2", panels.login).insertAdjacentHTML("afterend", `<div class="team-off"><p class="sub"><b>You do not need this to use OmniSocial.</b> It is for people with their own server. Whoever set it up has the address.</p>
-    <div class="st-two"><div><h3>Works without a login</h3><ul><li>Writing, queue and calendar</li><li>Messages, comments and contacts you add</li><li>Funnels, analytics you type in, backups</li></ul></div>
-    <div><h3>A server login adds</h3><ul><li>Posts, outreach, messages, numbers and links on more than one device</li><li>Team members with their own login</li><li>Account connections, if the server has them set up</li></ul></div></div></div>
+  $("h2", panels.login).insertAdjacentHTML("afterend", `<p class="team-off sub">For your team and your other devices.</p>
     <p class="team-on sub" id="st-who"></p><p class="team-on hintline"><span id="st-travels"></span> Use <button type="button" class="plain st-inline" data-go="backup">Backup</button> to move those.</p>`);
+  /* The form comes first, what a login is good for after it */
+  $("#be-form").insertAdjacentHTML("afterend", `<div class="team-off st-two"><div><h3>Works without a login</h3><ul><li>Writing, queue and calendar</li><li>Messages, comments and contacts you add</li><li>Funnels, analytics you type in, backups</li></ul></div>
+    <div><h3>A login adds</h3><ul><li>Your work on more than one device</li><li>Team members with their own login</li><li>Posts that go out by themselves, if the server has them set up</li></ul></div></div>`);
   PAINT.login = () => { $("#st-travels").textContent = window.OmniSync?.on() ? "What you add travels by itself. Passwords, API keys, theme and unfinished drafts stay in this browser." : "Contacts, funnels, WhatsApp chats, team members and settings stay in this browser. The rest can be sent and brought back."; $("#st-who").textContent = backend.token ? "Signed in as " + (backend.email || "your account") + " on " + String(backend.url || "").replace(/^https?:\/\//, "") + "." : ""; };
 
   /* ---------- privacy and data ---------- */
@@ -915,8 +930,9 @@
     }).join("") + `<div class="st-row"><div class="st-what"><span class="flabel">Accounts, settings and other</span><p class="hintline">${size([...left].reduce((s, k) => s + keySize(k), 0))}</p></div></div>`;
     $("#st-bar i").style.setProperty("--used", Math.min(100, Math.max(1, total / cap * 100)) + "%");
     $("#st-bar").setAttribute("aria-label", "Storage used: " + Math.round(total / cap * 100) + " percent");
-    $("#st-used").textContent = size(total) + " used of about 5 MB for text and lists." + (total > cap * .8 ? " It is nearly full. Export a backup, then clear a part you no longer need." : "");
-    navigator.storage?.estimate?.().then(e => { const files = (e.usageDetails?.indexedDB) || 0; if (files > 100000) $("#st-used").textContent += " Photos, videos and files: " + size(files) + "."; }).catch(() => {});
+    const used = size(total) + " used of about 5 MB for text and lists." + (total > cap * .8 ? " It is nearly full. Export a backup, then clear a part you no longer need." : "");
+    $("#st-used").textContent = used;
+    navigator.storage?.estimate?.().then(e => { const files = (e.usageDetails?.indexedDB) || 0; if (files > 100000) $("#st-used").textContent = used + " Photos, videos and files: " + size(files) + "."; }).catch(() => {});
   };
   const UNDO = "omni-cleared";
   $("#st-parts").addEventListener("click", async e => {
@@ -949,7 +965,7 @@
   /* ---------- shortcuts ---------- */
   const keyList = $$("#shortcuts tr").map(r => [r.cells[0].textContent.trim(), r.cells[1].textContent.trim()]);
   if (!keyList.some(([k]) => /ctrl b/i.test(k))) keyList.splice(1, 0, ["Ctrl B", "Fold or open the side bar"]);
-  panels.shortcuts.insertAdjacentHTML("beforeend", `<p class="sub">They do not run while you are typing in a box.</p>${toggle("st-keys", "Single-key shortcuts", "Turn these off if keys open pages by accident. Ctrl K always works.")}
+  panels.shortcuts.insertAdjacentHTML("beforeend", `<p class="sub">Shortcuts pause while you type in a box.</p>${toggle("st-keys", "Single-key shortcuts", "Turn these off if keys open pages by accident. Ctrl&nbsp;K always works.")}
     <dl class="st-keys">${keyList.map(([k, t]) => `<div><dt>${k.split(" ").map(x => `<kbd>${esc(x.length === 1 ? x.toUpperCase() : x)}</kbd>`).join(" ")}</dt><dd>${esc(t)}</dd></div>`).join("")}</dl>`);
   PAINT.shortcuts = () => { $("#st-keys").checked = !shortcutsOff.checked; };
   $("#st-keys").addEventListener("change", e => { shortcutsOff.checked = !e.target.checked; shortcutsOff.dispatchEvent(new Event("change")); saved(); });
@@ -1014,7 +1030,7 @@
   function rows() {
     const off = backend.token ? ".team-off" : ".team-on";
     TABS.forEach(t => { if (!$("#st-part-" + t.id)) part(t.id); });
-    return TABS.flatMap(t => $$(".st-row,.st-toggle,h3,.st-matrix tbody tr,.st-day,#reset-data-btn", panels[t.id]).map(el => {
+    return LISTED.flatMap(t => $$(".st-row,.st-toggle,h3,.st-matrix tbody tr,.st-day,#reset-data-btn", panels[t.id]).map(el => {
       const name = $(".flabel,b", el) || el, label = name.textContent.trim(), hid = el.closest("[hidden]");
       return !label || (hid && hid !== panels[t.id]) || el.closest(off + ",article,.st-form,#emp-list") || (el.id === "reset-data-btn" && el.closest(".st-row")) ? null
         : { label, tab: t.label, id: t.id, el, words: ((el.dataset.words || "") + " " + (el.matches("h3") ? el.nextElementSibling?.textContent || "" : el.textContent)).replace(/\s+/g, " ").slice(0, 300) };
@@ -1034,7 +1050,7 @@
     const words = find.value.toLowerCase().split(/\s+/).filter(Boolean), nav = $(".st-nav", shell);
     found.hidden = !words.length; nav.hidden = !!words.length;
     if (!words.length) { found.innerHTML = ""; $("#st-found-n").textContent = ""; return; }
-    const pages = TABS.map(t => ({ label: t.label, tab: "", id: t.id, el: $("h2", panels[t.id]), words: t.desc }));
+    const pages = LISTED.map(t => ({ label: t.label, tab: "", id: t.id, el: $("h2", panels[t.id]), words: t.desc }));
     const hits = [...pages, ...rows()].map(r => {
       const l = r.label.toLowerCase(), all = (l + " " + r.tab + " " + r.words).toLowerCase();
       return words.every(w => all.includes(w)) ? { r, n: words.every(w => l.includes(w)) ? (l.startsWith(words[0]) ? 0 : 1) : 2 } : null;
@@ -1059,7 +1075,7 @@
   const active = () => sec.classList.contains("active");
   function apply() { applyLook(); WS?.paintColor(); paintPhoto(); paintEndings(); checkWords(); paintStages(); paintChannel(); AFTER.money(); document.dispatchEvent(new Event("sm-profile-change")); window.__renderSlotHint?.(); if (active()) paint(current); }
   window.OmniSettings = {
-    tabs: TABS.map(({ id, label, desc }) => ({ id, label, desc })), saved, apply, fillNewPost,
+    tabs: LISTED.map(({ id, label, desc }) => ({ id, label, desc })), saved, apply, fillNewPost,
     postDefaults: () => ({ platform: postPrefs().platform || "", type: postPrefs().type || "post", comment: postPrefs().comment || "", status: postPrefs().status || "" }),
     rows, openAt, look() { applyLook(); if (active()) paint(current); },
     refresh() { if (active()) paint(current); }

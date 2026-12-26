@@ -62,9 +62,9 @@
   /* ---------- drawing ---------- */
   const say = (title, text, more = "") => `<div class="ml-say"><b>${esc(title)}</b><p class="hintline">${text}</p>${more}</div>`;
   function body() {
-    if (!backend.token) return say("Sign in to your server first", "Your own server writes these e-mails, also while OmniSocial is closed.", button("login", "Open Server login"));
-    if (trouble === "owner") return say("Only the owner can set this up", "E-mails and the report belong to the owner of the workspace on your server.");
-    if (trouble === "old") return say("Your server is older than this app", "Update it to get e-mails.", button("again", "Check again"));
+    if (!backend.token) return say("Sign in to your server first", "Your server sends these emails, even when OmniSocial is closed.", button("login", "Open Server login"));
+    if (trouble === "owner") return say("Only the owner can set this up", "Emails and the report belong to the owner of the workspace on your server.");
+    if (trouble === "old") return say("Your server is older than this app", "Update it to get emails.", button("again", "Check again"));
     if (trouble) return say("Your server did not answer", esc(trouble), button("again", "Try again"));
     if (!data) return '<p class="hintline" role="status">Asking your server</p>';
     const a = data.account;
@@ -80,7 +80,7 @@
   function account() {
     const me = data.people.find(p => p.me), to = data.me?.email || "", state = me?.state || "new";
     const act = state === "stopped" ? button("start", "Start again") : state === "ok" || state === "refused" ? button("test", "Send a test") : button("test", state === "asked" ? "Send the confirm mail again" : "Confirm this address");
-    const words = { ok: "", refused: "Your mail server refused this address three times. Send a test when it works again.", stopped: "You stopped these e-mails with the link in a mail.", new: "Confirm it once. Then your e-mails start.", asked: "Open the mail we sent there and press Confirm." }[state];
+    const words = { ok: "", refused: "Your mail server refused this address three times. Send a test when it works again.", stopped: "You stopped these emails with the link in an email.", new: "Confirm it once. Then your e-mails start.", asked: "Open the mail we sent there and press Confirm." }[state];
     return `<div class="st-row"><div class="st-what"><span class="flabel">Your address</span></div><div class="st-ctl ml-me"><span class="ml-mail">${esc(to)}</span>${status(WHO[state])}${act}</div>
       ${words ? `<p class="hintline">${words}</p>` : ""}${a11yNote()}${data.account.clock ? "" : '<p class="hintline">The timer of your server is off (OMNI_SCHEDULER_MODE), so only tests and “Send now” go out.</p>'}</div>`;
   }
@@ -95,7 +95,7 @@
   function report() {
     const r = data.report, month = r.cadence === "monthly", gets = data.people.filter(p => p.reports && p.state === "ok").length, last = r.last || {};
     const was = !last.at ? "" : last.reason === "empty" ? `On ${at(last.at, zone())} there was nothing to report, so nothing was sent.` : last.reason === "nobody" ? `On ${at(last.at, zone())} no confirmed address wanted the report.` : `Last report: ${at(last.at, zone())}, for ${plural(last.count, "address", "addresses")}.`;
-    return `<h3>Report by e-mail</h3><p class="hintline">The same numbers as the report you print in Analytics, for ${esc(data.workspace.name)}.</p>
+    return `<h3>Report by email</h3><p class="hintline">The same numbers as the report you print in Analytics, for ${esc(data.workspace.name)}.</p>
       <div class="st-row"><div class="st-what"><span class="flabel">How often</span></div><div class="seg" role="group" aria-label="How often">${seg("cadence", r.cadence, [["weekly", "Every week"], ["monthly", "Every month"]])}</div></div>
       <div class="st-row"><div class="st-what"><label class="flabel" for="ml-day">Day and time</label></div><div class="st-ctl ml-when"><select id="ml-day" data-ml-set="day">${(month ? Array.from({ length: 28 }, (_, i) => [i + 1, "Day " + (i + 1)]) : DAYS.map((d, i) => [i + 1, d])).map(([v, t]) => `<option value="${v}"${v === (month ? r.monthday : r.weekday) ? " selected" : ""}>${t}</option>`).join("")}</select>
         <input type="time" id="ml-time" data-ml-set="time" value="${esc(r.time)}" aria-label="Time of the report"></div></div>
@@ -110,13 +110,13 @@
         <div class="ml-acts">${["new", "asked"].includes(p.state) && !p.me ? button("ask", p.state === "asked" ? "Ask again" : "Ask to confirm", "ghost", ` aria-label="${p.state === "asked" ? "Ask again" : "Ask to confirm"}: ${esc(p.email)}"`) : ""}${p.role === "client" ? button("remove", "Remove", "ghost", ` aria-label="Remove ${esc(p.email)}"`) : ""}</div></li>`).join("")}</ul>
       <form class="ml-add" novalidate><label class="flabel" for="ml-email">Add a client address</label><div><input id="ml-email" type="email" maxlength="254" autocomplete="off" inputmode="email" placeholder="name@example.com"><button type="submit" class="ghost">Ask to confirm</button></div>
       <p class="hintline">They get one mail with a Confirm button. Nothing else is sent before they press it.</p></form>`;
-  const recent = () => !data.recent.length ? "" : `<h3>Last e-mails</h3><ul class="ml-log">${data.recent.map(m => `<li><b>${esc(KIND_NAMES[m.kind] || m.kind)}</b><span class="ml-to">${esc(m.email)}</span><span>${at(m.at)}</span>${status(STATE[m.state] || STATE.waiting)}${m.error ? `<p class="hintline">${esc(m.error)}</p>` : ""}</li>`).join("")}</ul>`;
+  const recent = () => !data.recent.length ? "" : `<h3>Last emails</h3><ul class="ml-log">${data.recent.map(m => `<li><b>${esc(KIND_NAMES[m.kind] || m.kind)}</b><span class="ml-to">${esc(m.email)}</span><span>${at(m.at)}</span>${status(STATE[m.state] || STATE.waiting)}${m.error ? `<p class="hintline">${esc(m.error)}</p>` : ""}</li>`).join("")}</ul>`;
 
   const keyOf = el => el && host?.contains(el) ? el.id ? "#" + el.id : ["ml", "mlKind", "mlSeg", "mlGets"].filter(k => el.dataset[k]).map(k => `[data-${k.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}="${el.dataset[k]}"]`).join("") + (el.dataset.v ? `[data-v="${el.dataset.v}"]` : "") : "";
   function paint() {
     if (!host) return;
     const typed = host.querySelector("#ml-email")?.value || "", row = document.activeElement?.closest?.(".ml-people li")?.dataset.id, key = keyOf(document.activeElement);
-    host.innerHTML = `<section class="ml-part" aria-labelledby="ml-title"><h3 id="ml-title">By e-mail</h3>${body()}</section>`;
+    host.innerHTML = `<section class="ml-part" aria-labelledby="ml-title"><h3 id="ml-title">By email</h3>${body()}</section>`;
     const box = host.querySelector("#ml-email"); if (box) box.value = typed;
     if (key) (host.querySelector((row ? `.ml-people li[data-id="${row}"] ` : "") + key) || host.querySelector(".ml-note"))?.focus?.({ preventScroll: true });
   }
@@ -155,7 +155,7 @@
     login: () => openSection("settings/login"),
     again: () => { trouble = ""; load(); },
     test: async () => { if (await save({}, "")) told(await change("POST", "test", {})); },
-    start: () => change("POST", "start", {}, "You get these e-mails again"),
+    start: () => change("POST", "start", {}, "You get these emails again"),
     off: () => save({ report: { on: false } }, "The report is off"),
     preview,
     async send() {
@@ -193,7 +193,7 @@
   async function onSubmit(e) {
     e.preventDefault();
     const box = host.querySelector("#ml-email"), email = box.value.trim();
-    if (!email || !box.checkValidity()) { box.focus(); return toast("Enter the e-mail address of the client"); }
+    if (!email || !box.checkValidity()) { box.focus(); return toast("Enter the email address of the client"); }
     if (!(await save({}, ""))) return;
     const got = await change("POST", "people", { email }); if (!got) return;
     const again = host.querySelector("#ml-email"); if (again) again.value = "";

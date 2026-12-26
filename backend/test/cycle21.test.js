@@ -216,8 +216,8 @@ test('Cycle21 tool fixes: host tasdeeq, LinkedIn Page, Karachi tareekh, baqi', (
     assert.ok(app.includes(`Cycle 21 (${n})`), 'app.js Cycle 21 (' + n + ')');
   }
   // 571, the connected mark after a rename, is checked in cycle16.test.js together with the duplicate check.
-  assert.ok(app.includes('confirmBackendHost("Your reset token and new password")'), 'reset token se pehle host tasdeeq');
-  assert.ok(app.includes('confirmBackendHost("Your verification token")'), 'verify token se pehle host tasdeeq');
+  assert.ok(app.includes('confirmBackendHost("Your code and new password")'), 'reset token se pehle host tasdeeq');
+  assert.ok(app.includes('confirmBackendHost("Your code")'), 'verify token se pehle host tasdeeq');
   assert.ok(app.includes('(plat==="LinkedIn Profile"||plat==="LinkedIn Page")?document.getElementById("p-variant-li").value') && app.includes('variants["LinkedIn Profile"]=vl;variants["LinkedIn Page"]=vl;') && app.includes('p.platform==="LinkedIn Page"?p.variants["LinkedIn Profile"]'), 'LinkedIn Page variant bhi lagti hai');
   assert.ok(app.includes('p.date=todayInTz(p.timezone)'), 'bulk posted date post ke timezone par');
   assert.ok(!app.includes('p.text.slice(0,28)'), 'calendar emoji nahi kaat-ta');

@@ -154,6 +154,7 @@ test('Cycle11 307/308: personal workspace apna hai, admin invite downgrade nahi 
     VALUES (1,2,'b@x.com','editor','active')`).run();
   const mine = ensureWorkspace(d, 2);
   assert.strictEqual(mine.owner_id, 2, 'invite wali team personal nahi bani');
+  assert.strictEqual(mine.name, "B's team", 'the first team is named after the person');
   d.close();
   const inv = await call('POST', `/api/workspaces/${wsId}/invite`,
     { email: 'naya-admin@example.com', role: 'admin' }, ownerToken);

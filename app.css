@@ -125,7 +125,7 @@
   #toast button{background:none;border:0;color:var(--color-accent-hover);font:inherit;font-weight:var(--weight-semibold);cursor:pointer;padding:0 0 0 var(--space-4);min-height:32px;border-radius:var(--radius-control);transition:color var(--duration-fast) var(--ease)}
   #toast.action{pointer-events:auto}
   .themebtn{margin-top:var(--space-4)}
-  @media(max-width:760px){nav{mask-image:linear-gradient(to right,var(--color-mask) 92%,transparent) /* Cycle 24 (651) */}}
+  @media(max-width:760px){#nav{mask-image:linear-gradient(to right,var(--color-mask) 92%,transparent) /* Cycle 24 (651) */}}
   @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}} /* Cycle 27 (709): fade/pulse bhi band */
   /* Dynamic / interactive layer */
   .syncdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--color-text-secondary);margin-right:var(--space-2);vertical-align:1px}
@@ -391,6 +391,7 @@
   .sheet-title{font-size:var(--text-lg);font-weight:var(--weight-medium)}
   .sheet-pad{padding:var(--space-5)}
   .copy-opts{display:grid;gap:var(--space-2);max-height:40vh;overflow:auto}
+  .copy-rest>summary{min-height:44px;padding-block:10px;cursor:pointer;font-weight:var(--weight-semibold)}
   .copy-prev{min-height:120px;margin-top:var(--space-4)}
   .small-note{color:var(--color-text-secondary);font-size:var(--text-sm);margin:var(--space-4) 0}
   .checkrow{margin:var(--space-4) 0}
@@ -1716,14 +1717,14 @@ dialog[open]{animation:popIn .28s var(--spring)}
 .topbar{display:grid;grid-template-columns:1fr minmax(240px,520px) 1fr;align-items:center;gap:16px;margin-bottom:24px}
 .topbar #cmd-open{width:100%;margin:0;min-height:40px;border-radius:8px}
 .topbar-right{display:flex;align-items:center;gap:8px;justify-self:end}
-.iconbtn{position:relative;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;
+.iconbtn{position:relative;font-family:inherit;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--color-border);border-radius:8px;background:var(--card-bg,#fff);color:var(--color-text-secondary);cursor:pointer}
 .iconbtn svg{width:19px;height:19px;display:block}
 .iconbtn:hover{color:var(--color-accent);border-color:color-mix(in srgb,var(--color-accent) 45%,var(--color-border))}
 .iconbtn:hover svg{transition:transform 300ms var(--spring)}
 .notif-badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
   background:var(--color-accent);color:var(--color-on-accent,#fff);font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
-.profilebtn{border:0;background:none;padding:0;cursor:pointer;border-radius:50%}
+.profilebtn{border:0;background:none;padding:0;cursor:pointer;border-radius:50%;font-family:inherit}
 .profilebtn .sup-ava{width:40px;height:40px;font-size:13px}
 .profilebtn:hover .sup-ava{transform:translateY(-3px) scale(1.08) rotate(3deg)}
 /* AI assistant card Today ke top par */
@@ -1734,6 +1735,9 @@ dialog[open]{animation:popIn .28s var(--spring)}
 .ai-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .ai-answer{margin-top:12px;color:var(--color-text-secondary);line-height:1.6;max-width:68ch}
 .ai-answer:empty{margin:0}
+.ai-answer .ai-row{display:block;width:100%;min-height:44px;padding:8px 0;border:0;border-top:1px solid var(--color-border);background:none;color:var(--color-text);font:inherit;text-align:start;cursor:pointer}
+.ai-answer .ai-row:first-of-type{margin-top:8px}
+.ai-answer .ai-row:hover{color:var(--color-accent)}
 @media(max-width:760px){
   .topbar{grid-template-columns:1fr auto;gap:10px}
   .topbar-left{display:none}
@@ -1963,8 +1967,8 @@ input[type="search"]{border-radius:12px!important;padding-inline:16px}
 .notif-tabs .chipbtn[aria-pressed="true"],.an-range .chipbtn[aria-pressed="true"],.seg .chipbtn[aria-pressed="true"]{
   background:var(--color-surface);color:var(--color-text);font-weight:650}
 .notif-tabs .chipbtn:active,.an-range .chipbtn:active{transform:scale(.96)}
-/* Search pill har screen */
-input[type="search"],.toolbar input[type="search"],#cmd-open{border-radius:var(--bu-pill-radius)!important;padding-inline:18px}
+/* Only the search of the top bar is a pill; a field on a page has the 12px corner of every field */
+#cmd-open{border-radius:var(--bu-pill-radius)!important;padding-inline:18px}
 #cmd-open{background:var(--bu-track);border:1px solid transparent}
 #cmd-open:hover{border-color:var(--ui-border);background:var(--color-surface)}
 input[type="search"]:focus{background:var(--color-surface)}
@@ -2016,7 +2020,7 @@ input[type="search"]:focus{background:var(--color-surface)}
 /* Buttons BoardUI: primary violet pill-feel radius, press feedback */
 button.btn,a.btn,#create-post{border-radius:10px;transition:background .15s ease,transform .15s var(--spring)}
 button.btn:active,a.btn:active,#create-post:active,button.ghost:active{transform:scale(.97)}
-.iconbtn,.profilebtn{border-radius:50%;transition:background .15s ease,transform .15s var(--spring)}
+.iconbtn,.profilebtn{border-radius:50%;font-family:inherit;transition:background .15s ease,transform .15s var(--spring)}
 .iconbtn:hover,.profilebtn:hover{background:var(--bu-track)}
 .iconbtn:active,.profilebtn:active{transform:scale(.93)}
 /* Sidebar app shell: quiet, active violet pill */
@@ -2309,9 +2313,8 @@ nav button.active .count{background:var(--vz-violet);color:var(--color-on-accent
 #cmd-open{background:#fff;border:1px solid var(--ac-line-2,#d8d3ea);color:#3f3a52}
 [data-theme="dark"] #cmd-open{background:var(--color-surface);color:var(--color-text)}
 
-/* Form inputs ek shape: 12px (search pill rehta hai) */
-.toolbar select,.toolbar input[type="search"]{border-radius:999px}
-.toolbar input:not([type="search"]){border-radius:12px}
+/* Form inputs ek shape: 12px */
+.toolbar :is(input,select){border-radius:12px}
 .formcard{padding:16px;margin-bottom:16px}
 .formcard .row{margin-bottom:0}
 .mb0{margin-bottom:0!important}
@@ -2616,29 +2619,20 @@ button.ghost,a.ghost{position:relative;overflow:hidden;transition:transform .11s
 button.ghost:not(:disabled):hover,a.ghost:hover{background:var(--bu-violet-bg,#ede9fe);border-color:var(--vz-violet,#6938dc)} /* Border fill */
 button.ghost:not(:disabled):active{transform:scale(.97)}
 .iconbtn{transition:transform .15s var(--spring,ease),background-color .15s ease,color .15s ease}
-.iconbtn:hover svg{animation:iconBounce .45s var(--spring,ease)} /* Icon bounce */
 .iconbtn:active{transform:scale(.92)}
-@keyframes iconBounce{0%{transform:translateY(0)}40%{transform:translateY(-3px)}100%{transform:translateY(0)}}
 .notif-btn{position:relative}
-.notif-btn .dot,.notif-badge{animation:notifPulse 2s ease-in-out infinite} /* Notification dot pulse */
-@keyframes notifPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 input[type="checkbox"],input[type="radio"]{accent-color:var(--vz-violet,#6938dc);width:20px;height:20px;cursor:pointer;transition:transform .15s var(--spring,ease)}
-input[type="checkbox"]:checked,input[type="radio"]:checked{animation:checkPop .3s var(--spring,ease)}
-@keyframes checkPop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 input[type="range"]{accent-color:var(--vz-violet,#6938dc);cursor:pointer} /* Slider */
 .danger-text:hover,.more-menu button.danger:hover{background:color-mix(in srgb,var(--color-danger,#dc2626) 12%,transparent)} /* Delete tint */
 button[aria-busy="true"],.btn.loading{pointer-events:none;opacity:.85}
 button[aria-busy="true"]::after,.btn.loading::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:spin .7s linear infinite;vertical-align:-2px} /* Loading */
 @keyframes spin{to{transform:rotate(360deg)}}
 .refreshing svg{animation:spin .8s linear infinite} /* Refresh spin */
-#toast.show{animation:toastPop .35s var(--spring,ease)}
-@keyframes toastPop{0%{transform:translate(-50%,8px) scale(.96)}100%{transform:translate(-50%,0) scale(1)}}
-@media(max-width:760px){#toast.show{animation:none}}
 .themebtn svg{transition:transform .4s var(--spring,ease)} /* Theme toggle */
 .themebtn:hover svg{transform:rotate(40deg) scale(1.1)}
 .chipbtn{transition:transform .11s var(--spring,ease),background-color .15s ease,color .15s ease}
 .chipbtn:active{transform:scale(.95)} /* Segmented press */
-@media(prefers-reduced-motion:reduce){.iconbtn:hover svg,.notif-btn .dot,.notif-badge,input[type="checkbox"]:checked,input[type="radio"]:checked,#toast.show{animation:none!important}:is(button,a).btn:hover,button.ghost:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){:is(button,a).btn:hover,button.ghost:hover{transform:none}}
 
 /* Dropdown lists. Chromium 135+ lets the list that opens from a <select> be styled, so it matches the
    rest of the app instead of the operating system's blue highlight. Other browsers keep their native list. */
@@ -2721,7 +2715,6 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 @keyframes countBump{0%{transform:scale(1)}35%{transform:scale(1.35)}100%{transform:scale(1)}}
 .plat-pill{transition:transform .12s var(--spring,ease),background-color .15s ease,border-color .15s ease}
 .plat-pill:active{transform:scale(.95)}
-.plat-pill.pop{animation:checkPop .32s var(--spring,ease)}
 [data-theme="dark"] .live-next{background:rgb(var(--ac-rgb,139 92 246)/.18);color:var(--ac-200,#ddd6fe)}
 
 .live-next{border-radius:16px;line-height:1.35}
@@ -2814,12 +2807,12 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .pp-sep{height:1px;background:var(--color-border);margin:6px 4px}
 /* Near-black brand icons (X, Threads) stay visible on dark surfaces */
 :root[data-theme="dark"] .plat-ico[style*="20, 16, 31"]{color:#e7e9ea!important}
+:root[data-theme="dark"] .plat-ico[style*="54, 70, 93"]{color:#a9b8cf!important}
 
 /* Calendar chips: a small rounded rectangle, icon plus time plus caption; the platform name is read aloud, not drawn */
 
 /* Tick animation only on the row that was just toggled, never on every re-render */
 .platform-row input[type="checkbox"]:checked{animation:none}
-.platform-row.pop input[type="checkbox"]:checked{animation:checkPop .24s var(--spring,ease)}
 
 /* Restored small tools */
 .comp-ai-dialog{width:min(560px,94vw)}
@@ -2856,6 +2849,8 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .dp-quick{min-height:30px;padding:0 10px;border:1px solid var(--color-border);border-radius:999px;background:transparent;color:var(--color-text-secondary);font:inherit;font-size:12px;cursor:pointer}
 .dp-quick:hover{border-color:var(--color-accent);color:var(--color-accent)}
 .dp-clear{margin-inline-start:auto;border-color:transparent}
+.dp-sheet .dp-nav{width:44px;height:44px}
+.dp-sheet .dp-quick{min-height:44px;padding-inline:14px}
 .dp-pop.dp-sheet{inset:auto 8px 8px 8px;top:auto!important;width:auto!important;left:8px!important}
 @media(prefers-reduced-motion:reduce){.dp-pop{animation:none}}
 .field>.dp-wrap{display:flex;width:100%}
@@ -3059,7 +3054,7 @@ dialog.acc-pop::backdrop{background:rgba(20,16,31,.45)}
 .acc-pop-id b{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acc-pop-id small{font-size:13px;color:var(--color-text-secondary)}
 .acc-pop-id small.ph{color:var(--color-text-muted)}
-.acc-pop-x{appearance:none;border:0;background:transparent;color:var(--color-text-secondary);font-size:24px;line-height:1;width:36px;height:36px;border-radius:10px;cursor:pointer;margin-inline-start:auto}
+.acc-pop-x{appearance:none;border:0;background:transparent;color:var(--color-text-secondary);font-size:24px;line-height:1;width:44px;height:44px;border-radius:10px;cursor:pointer;margin-inline-start:auto}
 .acc-pop-x:hover{background:var(--ui-tint,rgba(109,40,217,.08));color:var(--color-text)}
 .acc-pop-b{padding:20px;display:grid;gap:16px}
 .acc-pop-b .sub{margin:0}

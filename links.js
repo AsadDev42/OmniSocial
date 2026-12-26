@@ -240,7 +240,7 @@
     tab.nextElementSibling.addEventListener("click", () => { showLibTab("links"); if (Date.now() - readAt > 15000) refresh(); });
     group.insertAdjacentHTML("afterend", `<div class="libgroup lnk" data-libgroup="links">
       <div class="lib-head"><div><h2 class="sectitle">Links</h2><p class="sub lib-tool">Short addresses that count how often they are opened.</p></div>
-      <button type="button" class="btn lib-tool" data-lnk="new" id="link-new"></button></div>
+      <div class="lib-acts lib-tool"><button type="button" class="ghost" data-lnk="words" id="link-words">Add tracking words</button><button type="button" class="btn" data-lnk="new" id="link-new">New link</button></div></div>
       <div class="v-soft lnk-need lib-tool" id="link-need" hidden></div>
       <div class="lnk-bar-top lib-tool" id="link-sum" hidden></div>
       <div class="list v-rows" id="link-list"></div></div>`);
@@ -256,7 +256,7 @@
     return `<div class="item lnk-row" data-link="${id}"><div class="v-row-main">
       <button type="button" class="v-title lnk-name" data-lnk="${counted ? "stats" : "edit"}" data-id="${id}" dir="auto">${esc(name)}</button>
       <div class="v-meta" dir="ltr"><span class="lnk-short">${esc(cut(bare(counted ? x.url : x.target), 70))}</span></div></div>
-      <div class="lnk-n">${counted ? `<b data-alive="count" data-alive-key="link-${esc(x.id)}">${fmtNum(x.clicks)}</b><span>${x.clicks === 1 ? "click" : "clicks"}${x.last ? ", last " + esc(when(x.last)) : ""}</span>` : "<span>Counted by your website, not here</span>"}</div>
+      <div class="lnk-n">${counted ? `<b data-alive="count" data-alive-key="link-${esc(x.id)}">${fmtNum(x.clicks)}</b><span>${x.clicks === 1 ? "click" : "clicks"}</span>${x.last ? `<span class="lnk-when">Last opened ${esc(when(x.last))}</span>` : ""}` : "<span>Counted by your website, not here</span>"}</div>
       <div class="acts"><button type="button" class="ghost" data-lnk="copy" data-id="${id}" aria-label="Copy the address of ${esc(name)}">${ICON.copy}</button>
       ${menu("More actions for " + name, [counted && ["Show clicks", "stats", x.id], [ICON.qr, "qr", x.id], ["Edit", "edit", x.id], !counted && ready().ok && ["Count its clicks", "count", x.id], ["Use in a post", "post", x.id], ["Delete", "delete", x.id, true]])}</div></div>`;
   }
@@ -267,7 +267,7 @@
     if (sort === "clicks") rows.sort((a, b) => b.clicks - a.clicks); else if (sort === "last") rows.sort((a, b) => a.last < b.last ? 1 : -1);
     libHits.links = rows.length;
     if (typeof libTab === "string" && libTab !== "links" && !q) return;
-    $("link-new").textContent = can.ok ? "New link" : "Add tracking words"; $("link-new").hidden = can.why === "viewer" || !can.ok && !items.length;
+    $("link-new").hidden = can.why === "viewer" || !can.ok && !items.length; $("link-words").hidden = can.ok || $("link-new").hidden;
     const need = $("link-need");
     need.hidden = can.ok && state !== "error" || !can.ok && !items.length;
     need.innerHTML = need.hidden ? "" : state === "error" && can.ok
@@ -280,7 +280,7 @@
         <label class="sr-only" for="link-sort">Sort links</label><select id="link-sort" data-fkey="link-sort">${[["new", "Newest first"], ["clicks", "Most clicks"], ["last", "Last opened"]].map(([v, l]) => `<option value="${v}"${v === sort ? " selected" : ""}>${l}</option>`).join("")}</select>`;
       box.innerHTML = rows.length ? rows.map(row).join("") : q ? "" : can.ok
         ? '<div class="empty"><b>No links yet.</b> Make one here, or press "Count clicks" under a post that has a link.</div>'
-        : `<div class="empty"><b>No links yet.</b> ${can.why === "server" || can.why === "login" ? "Add tracking words now, or log in to count clicks." : esc(can.text)}<div class="emptyact"><button type="button" class="btn" data-lnk="new">Add tracking words</button>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Log in</button>'}</div></div>`;
+        : `<div class="empty"><b>No links yet.</b> ${can.why === "server" || can.why === "login" ? "Add tracking words now, or log in to count clicks." : esc(can.text)}<div class="emptyact">${can.why === "viewer" ? "" : '<button type="button" class="btn" data-lnk="login">Log in</button>'}<button type="button" class="ghost" data-lnk="words">Add tracking words</button></div></div>`;
     });
   }
 
@@ -288,7 +288,9 @@
   function onClick(e) {
     const b = e.target.closest("[data-lnk]"); if (!b) return;
     const x = byId(b.dataset.id), act = b.dataset.lnk;
-    if (act === "new") return edit(null);
+    if (act === "new" && ready().why !== "local" && !ready().ok) { openSettings(true); return toast("Log in to make a link that counts clicks"); }
+    if (act === "new" && ready().ok || act === "words") return edit(null);
+    if (act === "new") return need();
     if (act === "again") return refresh();
     if (act === "login") return openSettings(true);
     if (!x) return;

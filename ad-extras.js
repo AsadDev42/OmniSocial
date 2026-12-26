@@ -28,7 +28,7 @@
   function contactHTML(p) {
     const out = stopped(p), on = agreed(p);
     return `<section class="crm-part adx-agree" aria-labelledby="crm-ads-title"><h3 id="crm-ads-title">Ads</h3>
-      <label class="adx-tick"><input type="checkbox" id="crm-ads-yes"${on ? " checked" : ""}${out ? " disabled" : ""}><span>Agreed to ads<small>${h(out ? "Opted out, so never in a list for ads." : consentText(p) || "Tick it only if this person said yes. Then they can be in a customer list for ads.")}</small></span></label>
+      <label class="adx-tick"><input type="checkbox" id="crm-ads-yes"${on ? " checked" : ""}${out ? " disabled" : ""}><span>Agreed to ads<small>${h(out ? "Opted out, so never in a list for ads." : consentText(p) || "Tick it only if this person said yes.")}</small></span></label>
       ${on ? `<label class="adx-how"><span>How they said yes</span><select id="crm-ads-how">${options([["", "Not noted"], ...HOW], p.adsConsent.how || "")}</select></label>` : ""}</section>`;
   }
 

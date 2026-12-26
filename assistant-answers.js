@@ -141,7 +141,7 @@
   }
   /* The same follow-ups as in the notifications: brands, planned WhatsApp messages and contacts. */
   function dueFollows() {
-    const rows = outreach.filter(o => outGroup(o) === "due").map(o => ({ t: o.brand, s: (outDueLabel(o) || "Choose what comes next") + (["todo", "replied"].includes(o.status) ? "" : " · First message on " + say(o.date)), day: outreachDueDate(o), go: { to: "outreach", id: o.id }, k: "brand", id: o.id, ask: ["todo", "waiting", "later"].includes(outState(o)) ? "Message" : "Next step" }));
+    const rows = outreach.filter(o => outGroup(o) === "due").map(o => ({ t: o.brand, s: (outDueLabel(o) || "Choose what comes next") + (["todo", "replied"].includes(o.status) ? "" : " · First sent " + say(o.date)), day: outreachDueDate(o), go: { to: "outreach", id: o.id }, k: "brand", id: o.id, ask: ["todo", "waiting", "later"].includes(outState(o)) ? "Message" : "Next step" }));
     const later = store.get("sm-wa-tools", null)?.scheduled;
     (Array.isArray(later) ? later : []).forEach(f => { const ms = Date.parse(f && f.at || ""); if (ms <= Date.now()) rows.push({ t: f.name || "WhatsApp chat", s: "WhatsApp: " + cut(f.msg, 60), day: localDate(new Date(ms)), go: { to: "wa", id: f.chat, draft: String(f.msg || "") }, k: "later", id: f.id }); });
     list("sm-contacts").forEach(c => { const f = contactFollowUp(c); if (f && f.day <= localDate()) rows.push({ t: c.name, s: cut(f.note, 60) || "Follow-up from Contacts", day: f.day, go: { to: "contact", id: c.id }, k: "contact", id: c.id }); });
@@ -365,7 +365,7 @@
   function accountsAnswer() {
     const live = !!(backend && backend.token), is = want => PLATFORMS.filter(p => connState({ platform: basePlatform(p.name), handle: p.user }) === want), marked = is("marked"), on = live ? is("connected") : marked;
     const real = PLATFORMS.filter(p => !isPlaceholderHandle(p.user));
-    return { text: plural(real.length, "account has", "accounts have") + " a handle saved, and " + (live ? plural(on.length, "is", "are") + " connected through your login." + (marked.length ? " " + plural(marked.length, "more is", "more are") + " only marked as used." : "") : on.length ? plural(on.length, "is", "are") + " marked as used. Marked is a note for you: nothing is connected until you log in to the server." : "none is connected. Without a server login you can still save handles, plan posts and publish them by hand."),
+    return { text: plural(real.length, "account has", "accounts have") + " a handle saved, and " + (live ? plural(on.length, "is", "are") + " connected through your login." + (marked.length ? " You post to " + marked.length + " more by hand." : "") : on.length ? "you post to " + on.length + " by hand. Nothing is connected until you log in." : "none is connected. Without a server login you can still save handles, plan posts and publish them by hand."),
       rows: (on.length ? on : real).slice(0, 6).map(p => ({ t: basePlatform(p.name), s: p.user, go: { to: "account", id: p.name + "|" + p.user }, k: "acc", p: basePlatform(p.name), l: basePlatform(p.name) })), links: [{ l: "Connect an account", go: { to: "act", id: "connect" } }, { l: "Open Accounts", go: page("accounts") }] };
   }
   function competitorsAnswer() {
@@ -881,11 +881,11 @@
   if (!A || !root) return;
   const svg = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
-    side: svg('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>'), add: svg('<path d="M12 5v14M5 12h14"/>'), send: svg('<path d="M12 19V5M6 11l6-6 6 6"/>'), stop: svg('<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>'),
+    side: svg('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 4v4.5H8M12 7.5V12l3 2"/>'), add: svg('<path d="M12 5v14M5 12h14"/>'), send: svg('<path d="M12 19V5M6 11l6-6 6 6"/>'), stop: svg('<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>'),
     clip: svg('<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/>'), copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/>'),
     edit: svg('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'), again: svg('<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'), x: svg('<path d="m6 6 12 12M18 6 6 18"/>'), find: svg('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), back: svg('<path d="m14 6-6 6 6 6"/>'),
     ok: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), fix: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v5M12 16h.01"/>'), day: svg('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>'), ad: svg('<path d="M4 10v4a1 1 0 0 0 1 1h3l8 4V5L8 9H5a1 1 0 0 0-1 1ZM19.5 10a3 3 0 0 1 0 4"/>'),
-    plan: svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'), pen: svg('<path d="M4 20h16M6 16l9.5-9.5a2 2 0 0 1 2.8 2.8L9 18.5H6z"/>'), up: svg('<path d="M4 17 10 11l4 4 6-7M15 8h5v5"/>'), people: svg('<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5A6 6 0 0 1 21 20"/>')
+    plan: svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'), draft: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/>'), pen: svg('<path d="M4 20h16M6 16l9.5-9.5a2 2 0 0 1 2.8 2.8L9 18.5H6z"/>'), up: svg('<path d="M4 17 10 11l4 4 6-7M15 8h5v5"/>'), people: svg('<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3.5 3.5 0 0 1 0 6.5M17.5 14.5A6 6 0 0 1 21 20"/>')
   };
   const cut = (t, n) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > n ? sliceChars(s, n - 1).trim() + "…" : s; };
   const day = ds => validDate(ds) ? new Date(ds + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
@@ -916,7 +916,7 @@
 
   /* ---------- The frame of the page: built once, so the text being typed is never lost ---------- */
   root.innerHTML = `<div class="aa-top"><button type="button" class="aa-icon" id="aa-hist-toggle" aria-controls="aa-hist" aria-expanded="false" data-aa="hist"></button>
-      <div class="aa-title"><h2 class="pagetitle">AI assistant</h2><p class="sub" id="aa-name" hidden></p></div>
+      <div class="aa-title"><h1 class="pagetitle">AI assistant</h1><p class="sub" id="aa-name" hidden></p></div>
       <button type="button" class="ghost" id="chat-new" data-aa="new">${ICON.add}<span>New chat</span></button></div>
     <div class="aa-shell" id="aa-shell">
       <div class="aa-hist" id="aa-hist" role="complementary" aria-label="Chat history">
@@ -1031,14 +1031,14 @@
     const s = late && mine ? A.nextSlot(p) : null;
     return `<li class="v-tile aa-frame"><button type="button" class="v-pic tall" data-aa="post"${n} data-fkey="aa-f-${numId(p.id)}" aria-label="${esc("Open " + p.platform + " post, " + (late ? "late, " : "") + when(p.date, p.time) + ": " + cut(text, 60))}">${tile}${tile.includes(" no-pic") ? `<span class="aa-frame-text">${esc(text || "No text yet")}</span>` : `<span class="aa-corner">${platChip(p.platform)}</span>`}</button>
       <p class="aa-frame-line">${tag}<span>${late ? esc(when(p.date, p.time)) : esc(p.time ? clockText(p.time) : "No time")}</span></p>
-      ${s ? btn("move", "Move to " + (s.date === today ? clockText(s.time) : near(s.date)), `${n} data-date="${esc(s.date)}" data-time="${esc(s.time)}" title="${esc(when(s.date, s.time))}"`) : !late && p.date === today ? (p.status === "ready" ? btn("post-now", "Post now", n) : `<span class="v-status ${esc(p.status)}">${esc(STATUS_LABEL[p.status])}</span>`) : ""}</li>`;
+      ${s ? btn("move", "Move to " + near(s.date), `${n} data-date="${esc(s.date)}" data-time="${esc(s.time)}" title="${esc(when(s.date, s.time))}"`) : !late && p.date === today ? (p.status === "ready" ? btn("post-now", "Post now", n) : `<span class="v-status ${esc(p.status)}">${esc(STATUS_LABEL[p.status])}</span>`) : ""}</li>`;
   }
   let startRows = [];
   const startRow = (r, pic, title, sub, label, act) => { const j = startRows.push(r) - 1; return `<li class="v-row aa-row"><button type="button" class="aa-open" data-aa="start-row" data-j="${j}" data-fkey="aa-s-${esc(r.k + r.id)}">${pic}<span class="v-row-main"><span class="v-title">${esc(title)}</span><span class="v-meta">${esc(sub)}</span></span></button>${label ? btn(act || "start-row", label, ` data-j="${j}" aria-label="${esc(label + ", " + title)}"`) : ""}</li>`; };
   function paintStart() {
     const d = A.desk(), due = [...d.late, ...d.now], frames = [...due, ...d.next].slice(0, 5), next = d.follow.length + d.quiet.length; startRows = [];
     const drafts = posts.filter(p => p.status === "draft").length, rated = posts.some(p => p.status === "posted" && Number(p.result_reach) > 0);
-    const asks = [["plan", "Plan my day"], drafts ? ["pen", "Show my " + (drafts === 1 ? "draft" : fmtNum(drafts) + " drafts"), "Show my drafts"] : ["pen", "Give me post ideas"], ["pen", "Write a caption"], rated ? ["up", "Which posts did best?"] : ["day", "Which time is free next?"]];
+    const asks = [["plan", "Plan my day"], drafts ? ["draft", "Show my " + (drafts === 1 ? "draft" : fmtNum(drafts) + " drafts"), "Show my drafts"] : ["pen", "Give me post ideas"], ["pen", "Write a caption"], rated ? ["up", "Which posts did best?"] : ["day", "Which time is free next?"]];
     const sug = asks.map(a => `<button type="button" class="aa-ask" data-aa="say" data-q="${esc(a[2] || a[1])}">${ICON[a[0]]}<span>${esc(a[1])}</span></button>`).join("");
     if ($("chat-suggest").aaHTML !== sug) $("chat-suggest").innerHTML = $("chat-suggest").aaHTML = sug;
     const count = [d.late.length && d.late.length + " late", d.now.length && d.now.length + " due today"].filter(Boolean).join(", ");

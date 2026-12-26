@@ -56,7 +56,7 @@ test('the real names of the first installation are only moved in its own set', (
 
 test('the code brings no account, handle or hashtag set of one person', () => {
   const app = read('app.js'), head = app.slice(0, app.indexOf('const LIMITS='));
-  assert.match(app, /^\/\*[^\n]*\nconst PLATFORMS=\[\];/);
+  assert.match(head, /\nconst PLATFORMS=\[\];/);
   assert.doesNotMatch(head, /pixel.?2.?tech|asad|candy|icon\.1q/i);
   assert.doesNotMatch(app, /#pixel2tech|\[DEMO\]/);
   assert.doesNotMatch(read('website/website.js'), /pixel.?2.?tech|asad ?farooq|asadf/i);

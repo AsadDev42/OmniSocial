@@ -59,7 +59,7 @@ html[lang] #s-dashboard :is(.item .meta,.item .meta>span:not(.badge,.sup)){font-
 .fl-diff{font-size:13px;font-weight:600;text-align:end;white-space:nowrap;color:var(--color-text-secondary)}
 .fl-diff.is-up{color:var(--color-success)}
 .fl-diff.is-down{color:var(--color-danger)}
-.fl-more{display:block;inline-size:100%;min-block-size:44px;padding:0;border:0;border-block-start:1px solid var(--color-border);border-radius:0;background:none;color:var(--color-accent-hover);font-size:13px;font-weight:600;text-align:start;cursor:pointer}
+.fl-more{display:block;inline-size:100%;min-block-size:44px;padding:0;font-family:inherit;border:0;border-block-start:1px solid var(--color-border);border-radius:0;background:none;color:var(--color-accent-hover);font-size:13px;font-weight:600;text-align:start;cursor:pointer}
 .fl-more:hover{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:760px){
   .fl{padding:0 16px}

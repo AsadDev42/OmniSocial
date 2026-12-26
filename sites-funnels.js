@@ -2779,7 +2779,7 @@
     photo: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5.5-5.5 4 4 2.5-2.5 4 4"/>',
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
     save: '<path d="M6 4h12v16l-6-4-6 4Z"/>',
-    more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'
+    more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>'
   };
   // One small drawing for each kind of block.
   const BLOCK_ICONS = {
@@ -3308,7 +3308,6 @@
         <div class="pagehead site-head">
           <div>
             <h1 class="pagetitle">Sites & Funnels</h1>
-            <p class="sub" id="site-head-line"></p>
           </div>
           <details id="site-new-project">
             <summary class="btn">New project</summary>
@@ -4435,8 +4434,6 @@
     $("site-empty").hidden = !none;
     showHome(home);
     $("site-project-bar").hidden = $("site-views").hidden = home || none;
-    $("site-head-line").textContent = home && !none ? "Pages that turn visitors into leads" : "";
-    $("site-head-line").hidden = !home || none;
     $("site-new-project").querySelector("summary").className = home && !none ? "btn" : "ghost";
     if (home) {
       showView(view);

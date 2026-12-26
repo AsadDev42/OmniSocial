@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v120",
- "notes": "Menus on phones open in the right place, and many small faults are gone.",
+ "cache": "omnisocial-v121",
+ "notes": "Writing a post, accounts, sign in and settings are clearer, and a photo can be cropped.",
  "released": "2026-12-27",
- "version": "120"
+ "version": "121"
 }

@@ -18,6 +18,10 @@
 }
 
 .tools-breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  margin-block: -12px;
   color: var(--color-text-secondary);
   text-decoration: none;
 }
@@ -264,7 +268,7 @@
 .tool-field textarea,
 .tool-field select {
   inline-size: 100%;
-  min-block-size: 42px;
+  min-block-size: 46px;
   padding: 9px 12px;
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-control, 8px);
@@ -570,9 +574,9 @@
 .cc-monogram {
   display: inline-grid;
   place-items: center;
-  inline-size: 28px;
-  block-size: 28px;
-  border-radius: 8px;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 10px;
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
@@ -819,12 +823,16 @@
 }
 
 .bt-heatmap th.bt-hour-head {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
   text-align: end;
   inline-size: 68px;
   white-space: nowrap;
 }
 
 .bt-heat-cell {
+  display: block;
   inline-size: 100%;
   min-block-size: 28px;
   border-radius: 6px;
@@ -976,6 +984,9 @@
   .tool-chip,
   .tool-check {
     min-block-size: 44px;
+  }
+  .bt-heat-cell {
+    min-block-size: 40px;
   }
 }
 

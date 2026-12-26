@@ -8,7 +8,7 @@
 .bd-row{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:8px 24px;align-items:start;padding:16px 0;border-top:1px solid var(--color-border)}
 .bd-what .flabel{display:block;margin:0}
 .bd-what .hintline{margin:4px 0 0}
-.bd-ctl{display:grid;gap:12px;min-width:0;max-width:440px}
+.bd-ctl{display:grid;gap:12px;min-width:0;max-width:476px}
 .bd-ctl :is(input[type="text"],select,textarea){width:100%;margin:0}
 .bd-ctl textarea{resize:vertical;min-height:64px;line-height:1.5}
 .bd-file{position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;margin:0}
@@ -34,7 +34,8 @@
 .bd-color.is-add i{background:var(--color-surface-raised);color:var(--color-text);font-size:20px;line-height:1}
 .bd-color:focus-visible{outline:none}
 .bd-color:focus-visible i{outline:3px solid var(--color-accent);outline-offset:3px}
-.bd-edit input[type="color"]{flex:none;width:44px;height:40px;margin:0;padding:4px;border:1px solid var(--color-border-control);border-radius:12px;background:var(--color-surface);cursor:pointer}
+.bd-ctl .bd-edit #bd-pick{flex:none;width:44px;height:44px;margin:0;padding:4px;border:1px solid var(--color-border-control);border-radius:12px;background:var(--color-surface);cursor:pointer}
+#bd-pick{padding:4px}
 .bd-edit input[type="color"]::-webkit-color-swatch-wrapper{padding:0}
 .bd-edit input[type="color"]::-webkit-color-swatch{border:0;border-radius:8px}
 .bd-ctl .bd-edit #bd-hex{width:104px;font-variant-numeric:tabular-nums}
@@ -115,13 +116,16 @@ dialog.share-view.has-brand .btn{background:var(--bd-c)!important;border-color:v
   .bd-ctl{max-width:none}
   .bd :is(.ghost.small,.chipbtn),.bd-mark :is(.ghost.small,.seg>button){min-height:44px}
   .bd .bd-tones .chipbtn{min-height:44px}
+  .bd-check{align-items:center;min-height:44px}
   .bd-edit input[type="color"]{height:44px}
   .bd-foot>*{flex:1 1 auto}
 }
 
 /* ---------- Contacts > Reviews ---------- */
 #crm-mounted.rw-on>:not(.pagehead,#rw-tabs,#rw-page){display:none!important}
-#crm-mounted.rw-on>.pagehead :is(.btn,.crm-head-acts,.sub){display:none!important}
+#crm-mounted.rw-on>.pagehead :is(.btn,.crm-head-acts){display:none!important}
+#crm-mounted.rw-on>.pagehead .sub{visibility:hidden}
+@media(max-width:760px){#crm-mounted.rw-on>.pagehead .sub{display:none!important}}
 #rw-tabs{margin:0}
 #rw-tabs>button,.bd .bd-color{font-family:inherit}
 #rw-page{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0}
@@ -139,6 +143,7 @@ dialog.share-view.has-brand .btn{background:var(--bd-c)!important;border-color:v
 body .section:not(#s-dashboard,#s-analytics) .rw-rows>.v-row{flex-wrap:wrap}
 body .section:not(#s-dashboard,#s-analytics) .rw-rows>.rw-item{align-items:flex-start}
 .rw-rows>.v-row>.v-row-main{flex:1 1 280px}
+@media(min-width:761px){.rw-rows>.rw-item>.acts{margin-block-start:-7px}}
 .rw-rows .acts{display:flex;flex-wrap:wrap;gap:4px;margin:0;margin-inline-start:auto}
 .rw-rows .acts a.ghost{text-decoration:none}
 body .section:not(#s-dashboard,#s-analytics) .rw-rows>.is-open{background:var(--v-sel)}
@@ -200,7 +205,7 @@ dialog.ask.rw-dialog.is-wide{width:min(720px,calc(100vw - 24px))}
   .rw-head .seg{flex:1 1 100%;display:flex}
   .rw-head .seg>button{flex:1 1 auto;padding-inline:8px}
   .rw-head>.btn{flex:1 1 100%}
-  body .section:not(#s-dashboard,#s-analytics) .rw-rows .acts{flex:1 1 100%;margin:0}
+  body .section:not(#s-dashboard,#s-analytics) .rw-rows .acts{flex:1 1 100%;margin:0;margin-inline-start:-11px}
   body .section:not(#s-dashboard,#s-analytics) .rw-rows .acts .ghost{min-height:44px;display:inline-flex;align-items:center}
   .rw-bar .seg{flex:1 1 100%;display:flex}
   .rw-bar .seg>button{flex:1 1 0}

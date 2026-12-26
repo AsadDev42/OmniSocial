@@ -102,8 +102,8 @@ describe('v109 navigation and connections', () => {
   });
 
   it('never presents an account in the list as connected, and has no demo state', () => {
-    assert.match(app, /disconnected:\["hollow","Not connected"\]/);
-    assert.match(app, /marked:\["","Marked as used"\]/, 'the user\'s own mark is not called a connection');
+    assert.match(app, /disconnected:\["hollow","Post by hand"\]/);
+    assert.match(app, /marked:\["hollow","Post by hand"\]/, 'the user\'s own mark is not called a connection');
     assert.doesNotMatch(app, /accIsDemo|toggleAccDemo|"Demo"|Demo label/);
   });
 
