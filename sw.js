@@ -41,8 +41,8 @@ async function takeShare(req) {
       for (const k of await box.keys()) await box.delete(k);
       const files = d.getAll("media").filter(f => f && f.size && /^(image|video)\//.test(f.type)).slice(0, 10);
       const text = ["title", "text", "url"].map(k => String(d.get(k) || "").trim()).filter((t, i, a) => t && a.indexOf(t) === i).join("\n").slice(0, 5000);
-      await Promise.all(files.map((f, i) => box.put("./share/" + i, new Response(f, { headers: { "Content-Type": f.type, "X-Name": encodeURIComponent(f.name || "Shared file") } }))));
-      await box.put("./share/text", new Response(text));
+      await Promise.all(files.map((f, i) => box.put("share-file-" + i, new Response(f, { headers: { "Content-Type": f.type, "X-Name": encodeURIComponent(f.name || "Shared file") } }))));
+      await box.put("share-text", new Response(text));
       home.searchParams.set("shared", "1");
     }
   } catch (err) { /* the app opens without the files */ }

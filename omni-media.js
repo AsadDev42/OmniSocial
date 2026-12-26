@@ -881,7 +881,7 @@
     u.searchParams.delete("shared"); history.replaceState(history.state, "", u);
     try {
       const box = await caches.open("omni-share"), files = []; let text = "";
-      for (const k of await box.keys()) { const r = await box.match(k); if (k.url.endsWith("/text")) text = await r.text(); else { const b = await r.blob(); files.push(new File([b], decodeURIComponent(r.headers.get("X-Name") || "Shared file"), { type: b.type })); } }
+      for (const k of await box.keys()) { const r = await box.match(k); if (k.url.endsWith("/share-text")) text = await r.text(); else { const b = await r.blob(); files.push(new File([b], decodeURIComponent(r.headers.get("X-Name") || "Shared file"), { type: b.type })); } }
       await caches.delete("omni-share"); openSection("composer");
       const el = $("p-text"); if (text && !el.value.includes(text)) { el.value = el.value.trim() ? el.value.trimEnd() + "\n" + text : text; el.dispatchEvent(new Event("input", { bubbles: true })); }
       if (files.length) await addFiles(files);
