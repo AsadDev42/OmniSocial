@@ -3180,7 +3180,7 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
 #cmd-list .cmd-item.active .cmd-enter{opacity:1}
 .cmd-foot{flex:none;display:flex;gap:16px;padding:10px 20px;border-top:1px solid var(--color-border);font-size:12px;color:var(--color-text-muted)}
 .cmd-foot kbd{font:inherit;font-size:11px;padding:1px 6px;margin-inline-end:4px;border:1px solid var(--color-border);border-radius:5px;background:var(--color-surface)}
-@media(max-width:560px){.cmd-foot{display:none}dialog.cmd#cmd{max-height:80vh}}
+@media(max-width:560px){.cmd-foot,#cmd-list .cmd-enter{display:none}dialog.cmd#cmd{max-height:80vh}}
 
 /* ===== Motion: natural, short, transform and opacity only ===== */
 @keyframes cmdPop{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}

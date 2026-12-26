@@ -1387,8 +1387,16 @@ let scrollTimer;
 addEventListener("scroll",()=>{clearTimeout(scrollTimer);scrollTimer=setTimeout(keepScroll,150);},{passive:true});
 function holdBack(){if(pageReady&&pageIndex===0&&innerWidth<900)history.pushState({page:currentSection,i:++pageIndex,y:Math.round(scrollY)},"",location.href);}
 /* Back closes what lies on top first: a dialog, a side panel, an open conversation or settings page on a phone, an open project or campaign. */
+const TOP_POPS=".phone-sheet,.ws-menu,.cx-pop,.cx-panel";
+document.addEventListener("toggle",e=>{if(e.newState==="open"&&e.target.matches?.(TOP_POPS))holdBack();},true);
 function closeTopLayer(){
-  const dlg=[...document.querySelectorAll("dialog[open]")].pop();
+  const dlg=[...document.querySelectorAll("dialog[open]")].pop(),pop=[...document.querySelectorAll(":is("+TOP_POPS+"):popover-open")].pop();
+  if(pop&&(!dlg||dlg.contains(pop))){const d=pop.closest("details");
+    if(pop.matches(".cx-panel"))togglePlatformDropdown(false);else if(pop.matches(".ws-menu,.cx-pop"))pop.querySelector(".ws-x,.cx-close")?.click();
+    else if(d)d.open=false;else closeMoreMenus(pop.parentElement.querySelector('[aria-haspopup="menu"]'));
+    return true;}
+  const small=!dlg&&document.querySelector("#notif-panel:not([hidden]),#profile-pop:not([hidden])");
+  if(small&&small.getClientRects().length){if(small.id==="notif-panel")closeNotif(true);else document.getElementById("profile-btn").click();return true;}
   if(dlg){if(dlg.dispatchEvent(new Event("cancel",{cancelable:true}))&&dlg.open)dlg.close();return true;}
   if(sidePanel){closeSidePanel();return true;}
   const list=[...document.querySelectorAll(".section.active :is(.chat-back,.wa-back-to-list,#crm-back,.st-back,.camp-back,#site-all-projects)")].find(x=>x.getClientRects().length);
@@ -9584,11 +9592,7 @@ themeBtn.addEventListener("click",()=>{const next=document.documentElement.datas
 paintTheme();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
   /* It copies every file for offline use, so it waits until the page itself has arrived */
-  const offlineCopy=()=>navigator.serviceWorker.register("sw.js").then(reg=>{
-    reg.addEventListener("updatefound",()=>{const nw=reg.installing;if(!nw)return;
-      nw.addEventListener("statechange",()=>{
-        if(nw.state==="installed"&&navigator.serviceWorker.controller)
-          toast("A new version is available. Refresh the page",()=>location.reload());});});
+  const offlineCopy=()=>navigator.serviceWorker.register("sw.js").then(()=>{
   }).catch(()=>{});
   if(document.readyState==="complete")offlineCopy();else window.addEventListener("load",offlineCopy,{once:true});
 }
@@ -10744,6 +10748,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"){e.preventDefault();closeMoreMenus(btn);}
   else if(e.key==="ArrowDown"){e.preventDefault();items[(i+1)%items.length].focus();}
   else if(e.key==="ArrowUp"){e.preventDefault();items[(i-1+items.length)%items.length].focus();}
+  else if(e.key==="Home"||e.key==="End"){e.preventDefault();items.at(e.key==="Home"?0:-1).focus();}
   else if(e.key==="Tab"){closeMoreMenus();}
 });
 /* A list draws itself again after an action, and the button that was just pressed goes away with the old rows. The
@@ -10971,7 +10976,7 @@ function cmdData(){
   const items=[];
   /* Go to: built from the sidebar itself, so names, order and icons always match it */
   document.querySelectorAll("#nav button[data-s]:not([hidden])").forEach(b=>{
-    const ic=b.querySelector("svg"),label=(b.getAttribute("title")||b.textContent).trim();
+    const ic=b.querySelector("svg"),label=(b.getAttribute("title")||b.textContent).replace(/\s*\d+\+?\s*$/,"").trim();
     if(label)items.push({label,group:"Go to",icon:iconText(ic),run:()=>b.click()});});
   /* Settings come from the page itself, so a new setting is found without a second list. */
   const near=h=>{let out="";for(let n=h&&h.nextElementSibling,k=0;n&&!/^H[23]$/.test(n.tagName)&&k<6;n=n.nextElementSibling,k++)out+=" "+n.textContent.slice(0,240);return out;};
@@ -10993,7 +10998,7 @@ function cmdData(){
   act("Add a team member","new invite staff employee",press("team","emp-add-btn"));
   act("Export backup","download save data",()=>exportData());
   act("Switch theme","dark light mode",()=>themeBtn.click());
-  act("Keyboard shortcuts","keys help",()=>shortcutsDlg.showModal());
+  if(!matchMedia("(hover:none) and (pointer:coarse)").matches)act("Keyboard shortcuts","keys help",()=>shortcutsDlg.showModal());
   items.push(...(window.OmniWorkspaces?.commands()||[]));
   posts.slice().sort((a,b)=>b.id-a.id).forEach(p=>items.push({
     label:p.platform+": "+sliceChars(p.text,60) /* Cycle 21 (559) */,sub:STATUS_LABEL[p.status]+(p.date?", "+p.date:""),
@@ -11422,14 +11427,15 @@ window.addEventListener("storage",e=>{
 });
 (function(){
   const btn=document.getElementById("profile-btn"),pop=document.getElementById("profile-pop");if(!btn||!pop)return;
-  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" role="menuitem" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Server login</span></button><button type="button" role="menuitem" class="pp-theme" data-pgo="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span>${esc(themeBtn.title)}</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
+  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Not signed in</span></div></div><button type="button" class="pp-edit" role="menuitem" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Server login</span></button><button type="button" role="menuitem" class="pp-theme" data-pgo="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span>${esc(themeBtn.title)}</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button><button type="button" role="menuitem" id="pp-logout" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Log out</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
   const initials=n=>(n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"Me").toUpperCase();
   function paint(){const name=store.get("sm-profile-name","")||"";
     document.getElementById("pp-name").textContent=name||"Add your name";
     const ini=name?initials(name):"Me";document.getElementById("pp-ava").textContent=ini;btn.querySelector(".sup-ava").textContent=ini;
-    document.getElementById("pp-status").textContent=(appPrefs().role?appPrefs().role+". ":"")+(backend&&backend.token?"Signed in as "+(backend.email||"your backend account")+(window.OmniSync?.words()?". "+OmniSync.words():""):"Local only. Data stays in this browser.");}
+    document.getElementById("pp-status").textContent=(appPrefs().role?appPrefs().role+". ":"")+(backend&&backend.token?"Signed in as "+(backend.email||"your backend account")+(window.OmniSync?.words()?". "+OmniSync.words():""):"Not signed in");const lo=document.getElementById("pp-logout");if(lo)lo.hidden=!(backend&&backend.token);}
   function toggle(force){const open=force!==undefined?force:pop.hidden;pop.hidden=!open;btn.setAttribute("aria-expanded",String(open));
     if(open){paint();const f=pop.querySelector("button,a");if(f)f.focus();}}
+  document.getElementById("pp-logout").addEventListener("click",()=>{toggle(false);btn.focus();backendLogout();});
   btn.addEventListener("click",e=>{e.stopPropagation();toggle();});
   pop.addEventListener("click",e=>e.stopPropagation());
   document.addEventListener("click",()=>toggle(false));
