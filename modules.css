@@ -6612,6 +6612,8 @@ dialog.ask:is(.tm-give,.tm-review){width:min(560px,calc(100vw - 24px));max-width
 .cx-faces{display:flex;flex:none}
 .cx-faces:empty{display:none}
 .cx-faces{gap:4px}
+.cx-only{display:grid;place-items:center;width:24px;height:24px}
+.cx-only .plat-ico{width:20px;height:20px}
 .cx-to .field-error,.cx-sheet>#cx-to-error{padding:8px 20px 0;margin:0}
 
 /* the list of accounts */
@@ -6625,6 +6627,8 @@ dialog.ask:is(.tm-give,.tm-review){width:min(560px,calc(100vw - 24px));max-width
 .cx-groups :is(.chipbtn,.cx-group-new,.cx-plus){min-height:36px}
 .cx-name{display:flex;gap:8px;width:100%}
 .cx-name input{flex:1;min-width:0}
+.cx-panel>.cx-pop-head{display:none}
+.cx-first{display:grid;gap:12px;justify-items:start;margin:4px 0 8px;padding:12px;border:1px solid var(--color-border);border-radius:12px;font-size:14px}
 #s-composer .platform-list{flex:1 1 auto;min-height:120px;max-height:340px;display:block;padding:0;overflow-y:auto;overscroll-behavior:contain}
 .cx-list-t{margin:12px 8px 4px;font-size:13px;line-height:20px;font-weight:500;color:var(--color-text-secondary)}
 .cx-list-t:first-child{margin-block-start:4px}
@@ -6670,6 +6674,7 @@ body .cx-rail>.cx-tabs{scrollbar-width:none!important}
 #s-composer#s-composer .cx-sheet>textarea{display:block;width:100%;min-height:120px;max-height:none;margin:0;padding:16px 20px 8px;border:0;border-radius:0;outline:0;background:none;box-shadow:none;font-size:16px;line-height:26px;resize:none;overflow-y:auto}
 #hook-panel{padding:0 20px 8px;margin:0}
 #hook-panel:empty{display:none}
+#s-composer#s-composer #hook-panel .chipbtn{height:auto;min-width:0;max-width:100%;padding-block:10px;border-radius:12px;white-space:normal;text-align:start;overflow-wrap:anywhere}
 .cx-note{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin:0;padding:0 20px 8px;font-size:13px;line-height:20px;color:var(--color-text-secondary)}
 .cx-note.bad{color:var(--color-danger)}
 .cx .plain{min-height:0;padding:0;font-size:inherit;font-weight:600;color:var(--color-text);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--color-border-strong)}
@@ -6771,6 +6776,9 @@ body .cx-rail>.cx-tabs{scrollbar-width:none!important}
 .cx-rows>div:empty{display:none}
 .cx-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:4px 20px 20px}
 .cx-body>.v-meta{margin:0}
+.cx-ai{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 0}
+.cx-ai .ghost{flex:none;min-height:44px}
+.cx-pop [data-new-set]{margin-block:8px 12px}
 .cx-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .cx-grid>.wide{grid-column:1/-1}
 .cx-grid fieldset{min-width:0;padding:0;border:0}
@@ -6826,6 +6834,8 @@ body .cx-rail>.cx-tabs{scrollbar-width:none!important}
 #s-composer .composer-actions>.ghost{flex:none}
 .cx-split{flex:none;display:inline-flex}
 #s-composer#s-composer .cx-split>.btn{flex:none;border-start-end-radius:0;border-end-end-radius:0;white-space:nowrap}
+#s-composer#s-composer .cx-split:has(>details[hidden])>.btn{border-start-end-radius:var(--radius-control,10px);border-end-end-radius:var(--radius-control,10px)}
+#s-composer#s-composer .cx-split>details[hidden]{display:none}
 #s-composer#s-composer .cx-split .more-actions{position:static}
 #s-composer#s-composer .cx-split .more-actions>summary{width:44px;height:100%;min-height:44px;margin-inline-start:1px;padding:0;display:grid;place-items:center;border:0;background:var(--button-primary-bg,var(--color-accent));color:var(--button-primary-text,var(--color-on-accent));border-start-start-radius:0;border-end-start-radius:0;list-style:none}
 #s-composer#s-composer .cx-split .more-actions>summary:hover{background:var(--button-primary-bg-hover,var(--color-accent-hover))}
@@ -6861,6 +6871,8 @@ body .cx-rail>.cx-tabs{scrollbar-width:none!important}
 .px-head b{font-size:14px;font-weight:600}
 .px-head span span{color:var(--color-text-secondary);font-size:12px}
 .px-post .sup-ava{flex:none;width:32px;height:32px;font-size:12px}
+.px-ava{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--color-surface-raised)}
+.px-ava .plat-ico{width:18px;height:18px}
 .px-text{white-space:pre-wrap}
 .px-ghost{color:var(--color-text-secondary)}
 .px-more{min-height:0;padding:0;border:0;background:none;color:var(--color-text-secondary);font:inherit;cursor:pointer}
@@ -6920,6 +6932,9 @@ body .cx-rail>.cx-tabs{scrollbar-width:none!important}
 
 /* add many posts */
 dialog.cx-dlg{width:min(640px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:20px;overflow:auto;box-sizing:border-box}
+#cx-bulk .sheet-title{padding-inline-end:48px}
+#s-composer#s-composer #cx-bulk .cx-close{position:absolute;inset:12px 12px auto auto;width:44px;min-width:44px;min-height:44px}
+#s-composer#s-composer #bulk-text{min-height:min(40dvh,360px);font-size:16px;line-height:24px;resize:vertical}
 
 @media(max-width:1080px){
   .cx{grid-template-columns:minmax(0,1fr)}
@@ -6935,19 +6950,23 @@ dialog.cx-dlg{width:min(640px,calc(100vw - 24px));max-width:none;max-height:calc
 @container(max-width:520px){
   .cx-grid,.cx-when-f{grid-template-columns:minmax(0,1fr)}
   .cx-when-f{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .cx-when-f .field:has(#p-tz){grid-column:1/-1}
+  .cx-when-f .field:is(:first-child,:has(#p-tz)){grid-column:1/-1}
 }
 @media(max-width:760px){
   .cx-head{margin-block-end:16px}
-  .cx-to{flex-wrap:wrap;gap:0 4px;padding:4px 16px}
+  .cx-head{margin-block-end:12px}
+  .cx-head .sub{display:none}
+  .cx-to{padding:4px 16px}
+  .cx-to .platform-dd{flex:1 1 0}
+  #platform-dd-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cx-panel>.cx-pop-head{display:flex;padding:0 0 4px 8px}
   #s-composer#s-composer .cx-sheet>textarea{padding:12px 16px 8px}
   .cx-note,#hook-panel{padding-inline:16px}
   .cx-for{padding-inline-start:16px}
   #s-composer :is(.om-tip,.om-note,.om-link,.om-bad){padding-inline:16px}
   #s-composer .om-tiles{padding-inline:16px;gap:8px}
   #s-composer .om-tile,.om-plus{width:calc((100% - 16px)/3)}
-  #s-composer .om-ctl{position:static;opacity:1;margin-block-start:4px;justify-content:flex-start}
-  #s-composer .om-ctl button{flex:1 1 44px;min-height:44px;background:var(--color-surface-raised);color:var(--color-text)}
+  #s-composer .om-ctl{display:none} /* a press on the picture opens it: move, replace and crop are there */
   .om-del{width:44px;height:44px;inset:0 0 auto auto;background:none}
   .om-del::before{content:"";position:absolute;inset:4px 4px auto auto;width:28px;height:28px;border-radius:8px;background:rgb(20 20 21/.78)}
   .om-del svg{position:relative;translate:4px -4px}
@@ -6972,7 +6991,8 @@ dialog.cx-dlg{width:min(640px,calc(100vw - 24px));max-width:none;max-height:calc
   /* a sheet from the bottom, above the navigation */
   .cx-pop,#s-composer#s-composer .platform-dd-panel{inset:auto 0 0;width:100%;max-width:none;max-height:76dvh;border:0;border-radius:18px 18px 0 0}
   .cx-pop{padding-block-end:env(safe-area-inset-bottom)}
-  #s-composer#s-composer .platform-dd-panel{padding-block-end:calc(8px + env(safe-area-inset-bottom))}
+  #s-composer#s-composer .platform-dd-panel{inset-block-end:var(--kb,0px);max-height:min(76dvh,calc(100dvh - var(--kb,0px) - 24px));padding-block-end:calc(8px + env(safe-area-inset-bottom))}
+  .px-empty:is(.r45,.r916,.r169,.r23,.r11){aspect-ratio:auto;height:160px}
   #s-composer .platform-list{max-height:none}
   :is(.cx-pop,.cx-panel)::backdrop{background:rgb(10 10 12/.44)}
   #s-composer#s-composer .composer-actions{flex-wrap:wrap;padding:10px 12px}
@@ -6980,6 +7000,11 @@ dialog.cx-dlg{width:min(640px,calc(100vw - 24px));max-width:none;max-height:calc
   #s-composer#s-composer .composer-actions>.ghost{flex:0 0 auto}
   .cx-split{flex:1 1 auto}
   #s-composer#s-composer .cx-split>.btn{flex:1 1 auto}
+}
+@media(max-width:359px){
+  #s-composer#s-composer .composer-actions{gap:6px;padding:8px}
+  .cx-state,.composer-actions>#ws-chip{display:none}
+  #s-composer#s-composer .composer-actions :is(.btn,.ghost){padding-inline:10px}
 }
 @media(hover:none){#s-composer .om-ctl{opacity:1}}
 @media(prefers-reduced-motion:reduce){.cx-row>summary::after,.cx-tool,.om-ctl{transition:none!important}}
@@ -7957,10 +7982,17 @@ body #s-assistant .aa-rows>.aa-row.v-row{gap:8px;padding:0 12px 0 0;--v-inset:16
   #s-contacts #crm-mounted #crm-toolbar>#crm-stage-filter{min-inline-size:128px}
   #s-contacts #crm-mounted #crm-toolbar>#crm-sort{min-inline-size:146px}
   #o-sort#o-sort{min-width:160px}
-  #s-composer#s-composer #pv-select{max-width:160px}
+  #s-composer#s-composer #pv-select{max-width:180px}
 }
 /* The bar with Save stays above the navigation at the bottom, which is there up to 899px */
 @media(max-width:899px){.cx-bar{bottom:calc(76px + env(safe-area-inset-bottom))}}
+/* On a phone it stands on the navigation, edge to edge, so the page does not show through between them */
+@media(max-width:760px){
+  .cx-bar{bottom:calc(var(--tabs-h,64px) + env(safe-area-inset-bottom));margin-inline:calc(-1*var(--edge,16px))}
+  #s-composer#s-composer .composer-actions{border-width:1px 0 0;border-radius:0;padding-inline:var(--edge,16px);box-shadow:none}
+  /* the message stands above the bar, not on what the bar says */
+  html[lang]:not(.kb-open) body:has(#s-composer.active)>#toast{inset-block-end:calc(var(--tabs-h) + var(--sa-b,0px) + 118px)}
+}
 @media(max-width:760px){.cx-for{padding-inline-end:16px}.cx-arr{display:none}.cx-faces{gap:0}}
 /* Rows that run out of the screen, see strips.js */
 [data-strip]:not([data-strip=""]){scrollbar-width:thin!important;scrollbar-color:var(--color-border-strong) transparent;cursor:grab;overflow-y:hidden!important}
@@ -8022,6 +8054,7 @@ span.an-cmp-a{cursor:default}
   .cx-tools .om-add .filepick-btn{font-size:0;gap:0}
   .cx-tools .cx-count{flex:1 0 100%;min-height:28px;justify-content:flex-end}
 }
+@media(max-width:359px){.cx-tools :is(.cx-tool,.cx-tool:not(.cx-help),.om-add .filepick-btn){min-width:36px}}
 /* While typing, or on a very low screen, the save bar goes back to its place under the post: it must not lie on the tools */
 html.kb-open .cx-bar{position:static}
 @media(max-height:480px){.cx-bar{position:static}}

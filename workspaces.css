@@ -100,7 +100,7 @@ dialog.ws-dlg .more-menu{position:fixed;inset:auto;z-index:80;min-inline-size:21
 .ws-room progress::-moz-progress-bar{background:var(--color-accent)}
 
 /* Write a post */
-.ws-writing{display:flex;align-items:center;gap:8px;min-inline-size:0;margin-block:var(--space-3) 0;font-size:var(--text-base);color:var(--color-text-secondary)}
+.ws-writing{display:flex;align-items:center;gap:8px;min-inline-size:0;margin-block:0 var(--space-4);font-size:var(--text-base);color:var(--color-text-secondary)}
 .ws-writing .ws-tile,.ws-chip .ws-tile{inline-size:24px;block-size:24px;font-size:10px;border-radius:var(--radius-sm)}
 .ws-writing>span:not(.ws-tile){min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws-writing b{color:var(--color-text);font-weight:var(--weight-semibold)}

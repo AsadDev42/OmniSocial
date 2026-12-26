@@ -150,7 +150,7 @@
   <section id="s-composer" class="section">
     <div class="cx-head"><div>
       <h1 class="pagetitle">Write a post</h1>
-      <p class="sub">Write once, check it for every account, then choose when it goes out.</p></div>
+      <p class="sub">Write once, check it, choose when.</p></div>
       <button type="button" class="ghost" id="cx-bulk-open" aria-haspopup="dialog">Add many posts</button>
     </div>
     <div class="cx">
@@ -176,7 +176,7 @@
           <div id="account-field" hidden><select id="p-account" aria-label="Main account to post from"></select></div>
           <div class="cx-for" hidden><span>Text for</span><div class="cx-tabs" id="cx-tabs" role="tablist" aria-label="Text for"></div></div>
           <label class="sr-only" for="p-text">Caption</label>
-          <textarea id="p-text" spellcheck="true" required aria-describedby="cx-warn" placeholder="Write your post. You can drop or paste photos here."></textarea>
+          <textarea id="p-text" spellcheck="true" required aria-describedby="cx-warn" placeholder="Write your post"></textarea>
           <textarea id="cx-own-text" spellcheck="true" aria-label="Text for this platform only" hidden></textarea>
           <div id="hook-panel" class="chips" role="group" aria-label="First-line options"></div>
           <div id="cx-warn" role="status"></div>
@@ -207,7 +207,7 @@
             <div class="chips" id="tag-suggest" role="group" aria-label="Add a hashtag set"></div></div></details>
           <div id="cx-dm"></div>
           <div id="cx-opts"></div>
-          <details class="cx-row" id="cx-more"><summary><b>Type, team and repeat</b><span class="cx-val" id="cx-more-val"></span></summary><div class="cx-body cx-grid">
+          <details class="cx-row" id="cx-more"><summary><b>Repeat and team</b><span class="cx-val" id="cx-more-val"></span></summary><div class="cx-body cx-grid">
             <div class="field"><label class="flabel" for="p-type">Post type</label>
               <select id="p-type"><option value="post">Post</option><option value="reel">Reel / Short</option><option value="story">Story</option><option value="carousel">Carousel</option><option value="video">Video (long)</option><option value="text">Text only</option></select></div>
             <div class="field"><label class="flabel" for="p-recycle">Repeat</label>
@@ -215,7 +215,7 @@
             <div class="field" id="p-until-box" hidden><label class="flabel" for="p-recycle-until">Last day (optional)</label><input id="p-recycle-until" type="date" aria-describedby="p-until-hint"><p class="hintline" id="p-until-hint"></p></div>
             <div class="field"><label class="flabel" for="p-workspace">Post for</label>
               <select id="p-workspace" aria-describedby="ws-hint"><option value="">Personal only</option></select>
-              <p class="hintline" id="ws-hint">Team posts go through review. Needs backend login in Settings.</p></div>
+              <p class="hintline" id="ws-hint">Sign in to post for a team.</p></div>
             <div class="field"><label class="flabel" for="p-assignee">Assigned to</label><select id="p-assignee"><option value="">Nobody</option></select><p class="hintline"><button type="button" class="plain" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button> <span id="p-assignee-hint"></span></p></div></div></details>
         </div>
         <p class="field-error" id="p-error" role="alert"></p>
@@ -241,9 +241,9 @@
         <textarea id="p-variant-x" aria-label="Text for X"></textarea><textarea id="p-variant-li" aria-label="Text for LinkedIn"></textarea></div>
       <dialog class="ask cx-dlg" id="cx-bulk" aria-labelledby="cx-bulk-t"><div class="ask-pad">
         <h2 class="sheet-title" id="cx-bulk-t">Add many posts</h2>
-        <p class="sub">One post per line: <b>2026-12-20 | Instagram | caption</b>. Without a date it becomes a draft.</p>
+        <p class="sub">One post per line. You can paste from a sheet.</p>
         <label class="flabel" for="bulk-text">Posts, one per line</label>
-        <textarea id="bulk-text" autocapitalize="off" spellcheck="false" placeholder="2026-12-20 | Instagram | Before vs after reel&#10;2026-12-21 | LinkedIn | What 5 years of editing taught me&#10;This one has no date" class="bulkarea"></textarea>
+        <textarea id="bulk-text" autocapitalize="off" spellcheck="false" class="bulkarea"></textarea>
         <span class="meta-text" id="bulk-count" role="status"></span>
         <div class="skippedlist" id="bulk-skipped" role="status"></div>
         <div class="ask-actions"><button type="button" class="ghost" data-cx-close>Close</button><button type="button" class="btn" data-act="bulkAdd" data-ev="click">Add all to queue</button></div></div></dialog>
@@ -629,7 +629,6 @@
 <dialog class="cmd" id="copy-dialog" aria-labelledby="copy-title">
   <div class="sheet-pad">
     <h2 id="copy-title" class="sheet-title">Copy for which platforms?</h2>
-    <p class="sub mb3">Exact text per platform. Trims are marked before you copy.</p>
     <div id="copy-options" class="copy-opts"></div>
     <textarea id="copy-preview" readonly aria-label="Text to copy" class="copy-prev"></textarea>
     <div class="row mt4">

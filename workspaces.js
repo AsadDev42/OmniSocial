@@ -706,7 +706,7 @@
     if (!c) return;
     let line = $("#ws-writing", c), chip = $("#ws-chip", c);
     if (!several) { line?.remove(); chip?.remove(); return; }
-    if (!line) { const after = $(".pagetitle", c)?.nextElementSibling; if (after) { line = document.createElement("p"); line.id = "ws-writing"; line.className = "ws-writing"; after.after(line); } }
+    if (!line) { const after = $(".cx-head", c); if (after) { line = document.createElement("p"); line.id = "ws-writing"; line.className = "ws-writing"; after.after(line); } }
     if (line) line.innerHTML = `${tile(x)}<span>Writing for <b>${h(x.name)}</b></span><button type="button" class="plain" data-ws-act="menu">Switch workspace</button>`;
     if (!chip) { const bar = $(".composer-actions", c); if (bar) { chip = document.createElement("span"); chip.id = "ws-chip"; chip.className = "ws-chip"; bar.prepend(chip); } }
     if (chip) { chip.title = "This post is for " + x.name; chip.innerHTML = tile(x) + `<span class="ws-name">${h(x.name)}</span>`; }
