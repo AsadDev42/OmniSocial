@@ -1482,7 +1482,7 @@
   function sayPreview(words) {
     previewNote = words;
     const note = $("site-preview-note");
-    if (note) note.textContent = words || (currentPage()?.mode === "code" ? "Your own scripts do not run in this preview." : "Click a part of the page to edit it. Click a button to follow it.");
+    if (note) note.textContent = words || (currentPage()?.mode === "code" ? "Your own scripts do not run in this preview." : innerWidth > 760 ? "Click a part of the page to edit it. Click a button to follow it." : "Tap any part to edit it.");
   }
 
   function fitPreview() {

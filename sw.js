@@ -26,12 +26,31 @@ self.addEventListener("activate", e => {
         if (!isUpdate) return;
         return self.clients.matchAll({ type: "window" }).then(clients =>
           Promise.all(clients.map(c => {
-            try { return c.navigate(c.url); } catch (err) { return null; }
+            /* The same address with a #page is no new load for the browser, so the address gets a new value */
+            try { const u = new URL(c.url); u.searchParams.set("omni-updated", CACHE.replace(/\D/g, "")); return c.navigate(u.href).catch(() => null); } catch (err) { return null; }
           })));
       });
   }));
 });
+/* "Share" on a phone: the files and words wait in a cache of their own until Write a post takes them (omni-media.js). */
+async function takeShare(req) {
+  const home = new URL("./index.html", self.registration.scope);
+  try {
+    if (!req.referrer || new URL(req.referrer).origin === location.origin) {
+      const d = await req.formData(), box = await caches.open("omni-share");
+      for (const k of await box.keys()) await box.delete(k);
+      const files = d.getAll("media").filter(f => f && f.size && /^(image|video)\//.test(f.type)).slice(0, 10);
+      const text = ["title", "text", "url"].map(k => String(d.get(k) || "").trim()).filter((t, i, a) => t && a.indexOf(t) === i).join("\n").slice(0, 5000);
+      await Promise.all(files.map((f, i) => box.put("./share/" + i, new Response(f, { headers: { "Content-Type": f.type, "X-Name": encodeURIComponent(f.name || "Shared file") } }))));
+      await box.put("./share/text", new Response(text));
+      home.searchParams.set("shared", "1");
+    }
+  } catch (err) { /* the app opens without the files */ }
+  home.hash = "composer";
+  return Response.redirect(home.href, 303);
+}
 self.addEventListener("fetch", e => {
+  if (e.request.method === "POST" && new URL(e.request.url).origin === location.origin && e.request.mode === "navigate" && new URL(e.request.url).searchParams.has("share-target")) { e.respondWith(takeShare(e.request)); return; }
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;

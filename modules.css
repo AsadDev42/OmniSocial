@@ -2081,7 +2081,8 @@ button.an-kpi:hover{border-color:var(--an-mark)}
 .an-day.past[data-n="0"]{cursor:default}
 .an-stack{display:flex;flex-wrap:wrap;gap:3px;min-height:22px;align-items:center;justify-content:center}
 .an-dn{min-width:20px;font-size:12px;line-height:20px;font-variant-numeric:tabular-nums;text-align:center}
-.an-day.out{opacity:.4;cursor:default;background:transparent}
+.an-day.out{cursor:default;background:transparent}
+.an-day.out .an-dn{color:var(--color-text-muted)}
 .an-day.now{background:color-mix(in srgb,var(--an-mark) 12%,var(--color-surface))}
 .an-day.now .an-dn{border-radius:10px;background:var(--button-primary-bg);color:#fff;font-weight:600}
 button.an-day:hover,button.an-day.on{background:color-mix(in srgb,var(--an-mark) 14%,var(--color-surface-raised))}
@@ -7528,6 +7529,7 @@ body #s-assistant.aa-talk .aa-title .pagetitle{font-size:20px;line-height:28px}
 .aa-asks{display:flex;flex-wrap:wrap;gap:8px}
 #s-assistant .aa-ask{display:inline-flex;align-items:center;gap:8px;min-height:var(--aa-btn);padding:6px 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);color:var(--color-text);font:inherit;font-size:13px;line-height:20px;font-weight:600;text-align:start;cursor:pointer;transition:background-color 140ms var(--v-ease)}
 #s-assistant .aa-ask:hover{background:var(--color-surface-raised)}
+#s-assistant .aa-ask{max-width:100%}
 .aa-ask svg{width:16px;height:16px;flex:none;color:var(--color-text-secondary)}
 
 /* Start view: a contact sheet of posts, then people */
@@ -8127,3 +8129,4 @@ html.kb-open .cx-bar{position:static}
   body .section:not(#s-dashboard,#s-analytics) :is(.v-quiet,.v-rows .acts :is(.ghost,.btn,.icon-more)){min-height:44px}
   body .section:not(#s-dashboard) :is(.v-rows,.ac-row) .acts .icon-more,body #s-competitors :is(.rv-acts,.rv-foot) .icon-more{width:44px}
 }
+@media(max-width:760px){.st-row:has([data-seg="look.density"]){display:none}}

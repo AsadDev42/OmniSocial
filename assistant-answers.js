@@ -937,7 +937,7 @@
 
   /* ---------- Pieces of an answer ---------- */
   const btn = (act, label, more, cls) => `<button type="button" class="${cls || "ghost small"}" data-aa="${act}"${more || ""}>${esc(label)}</button>`;
-  const status = p => { const late = isOverduePost(p), k = late ? "late" : p.status; return `<span class="v-status ${esc(k)}">${late ? "Late" : esc(STATUS_LABEL[p.status] || "")}</span>`; };
+  const status = p => { const late = isOverduePost(p), k = late ? "late" : p.status; return `<span class="v-status ${esc(k)}">${late ? "Overdue" : esc(STATUS_LABEL[p.status] || "")}</span>`; };
   const menu = (label, items) => `<div class="acts aa-more"><button type="button" class="aa-icon" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" title="More" data-act="toggleMore" data-ev="click" data-args='["$this",0]'><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></button><div class="more-menu" role="menu" hidden>${items.filter(Boolean).map(i => `<button type="button" role="menuitem"${i[3] ? ' class="danger"' : ""} data-aa="${i[1]}"${i[2] || ""}>${esc(i[0])}</button>`).join("")}</div></div>`;
   const rowBox = (j, pic, title, meta, side, state) => `<li class="v-row aa-row${side && side.includes("aa-more") ? " tall" : ""}"><button type="button" class="aa-open" data-aa="row" data-j="${j}">${pic}<span class="v-row-main"><span class="v-title">${esc(title)}${state ? ` <small>${esc(state)}</small>` : ""}</span>${meta ? `<span class="v-meta">${esc(meta)}</span>` : ""}</span></button>${side || ""}</li>`;
   const plainRow = (r, j, pic, side) => r.go ? rowBox(j, pic || "", r.t, r.s, side) : `<li class="v-row aa-row"><span class="aa-open">${pic || ""}<span class="v-row-main"><span class="v-title">${esc(r.t)}</span>${r.s ? `<span class="v-meta">${esc(r.s)}</span>` : ""}</span></span>${side || ""}</li>`;
@@ -1027,7 +1027,7 @@
 
   function frameHTML(p, today) {
     const late = isOverduePost(p), tile = window.OmniPostParts.tile(p, "l"), text = cut(effectiveVariant(p), 110), n = ` data-id="${numId(p.id)}"`, mine = !p.workspace_id;
-    const tag = late ? '<span class="v-status late">Late</span>' : `<span class="aa-when">${p.date === today ? "Today" : p.date === addDaysISO(today, 1) ? "Tomorrow" : esc(day(p.date))}</span>`;
+    const tag = late ? '<span class="v-status late">Overdue</span>' : `<span class="aa-when">${p.date === today ? "Today" : p.date === addDaysISO(today, 1) ? "Tomorrow" : esc(day(p.date))}</span>`;
     const s = late && mine ? A.nextSlot(p) : null;
     return `<li class="v-tile aa-frame"><button type="button" class="v-pic tall" data-aa="post"${n} data-fkey="aa-f-${numId(p.id)}" aria-label="${esc("Open " + p.platform + " post, " + (late ? "late, " : "") + when(p.date, p.time) + ": " + cut(text, 60))}">${tile}${tile.includes(" no-pic") ? `<span class="aa-frame-text">${esc(text || "No text yet")}</span>` : `<span class="aa-corner">${platChip(p.platform)}</span>`}</button>
       <p class="aa-frame-line">${tag}<span>${late ? esc(when(p.date, p.time)) : esc(p.time ? clockText(p.time) : "No time")}</span></p>

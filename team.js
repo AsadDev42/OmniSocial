@@ -90,7 +90,7 @@
   function postItem(p) {
     const late = isOverduePost(p), back = postSentBack(p);
     return { id: String(p.id), title: short(caption(p), 110), meta: basePlatform(p.platform) + " · " + when(p), pic: OmniPostParts.tile(p, "s"), late, review: p.status === "review",
-      state: late ? ["late", "Late"] : back ? ["draft", "Sent back"] : [p.status, STATUS_LABEL[p.status]], who: real(p.assignee) };
+      state: late ? ["late", "Overdue"] : back ? ["draft", "Sent back"] : [p.status, STATUS_LABEL[p.status]], who: real(p.assignee) };
   }
   const talkKind = x => x.kind === "comment" ? "cm" : "dm";
   const talkList = kind => inbox.filter(x => talkKind(x) === kind && !x.reply && (x.status === "new" || x.status === "read"))

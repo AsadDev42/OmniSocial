@@ -24,6 +24,25 @@
   "lang": "en",
   "name": "OmniSocial",
   "scope": "./",
+  "share_target": {
+    "action": "./index.html?share-target=1",
+    "enctype": "multipart/form-data",
+    "method": "POST",
+    "params": {
+      "files": [
+        {
+          "accept": [
+            "image/*",
+            "video/*"
+          ],
+          "name": "media"
+        }
+      ],
+      "text": "text",
+      "title": "title",
+      "url": "url"
+    }
+  },
   "short_name": "OmniSocial",
   "shortcuts": [
     {

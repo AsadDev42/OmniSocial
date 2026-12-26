@@ -10955,8 +10955,6 @@ document.addEventListener("keydown",e=>{
   document.addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Delete")soon();},true);
   new MutationObserver(()=>{if((onPage||inDialog)&&document.activeElement===document.body)back();}).observe(document.body,{childList:true,subtree:true});
 })();
-function skeletonRows(){return '<div class="skel" aria-hidden="true"><i></i><i></i></div>'.repeat(3)+
-  '<p class="sr-only" role="status">Loading</p>';}
 function errorRow(title,msg,retry){
   return '<div class="errbox"><b>'+esc(title)+'</b> '+esc(msg)+
   '<div class="emptyact"><button type="button" class="ghost" data-act="'+esc(retry)+'" data-ev="click">Try again</button></div></div>';}
