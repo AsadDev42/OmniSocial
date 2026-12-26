@@ -161,7 +161,7 @@
     const root = el("section", { class: "cdm-form", "aria-labelledby": id("title") },
       el("label", { class: "cdm-head", htmlFor: id("on") },
         el("span", {}, el(title ? "strong" : "span", { id: id("title"), class: title ? "cdm-title" : "cdm-title cdm-title-small" }, title ? "Comment to DM" : "Send a message when someone comments"),
-          el("span", { class: "hintline", id: id("about") }, title ? "Someone comments on this post, and they get a message with your link." : "One message for each person and post, up to 7 days after the comment.")), on),
+          el("span", { class: "hintline", id: id("about") }, title ? "Sends your link by DM" : "One message for each person and post, up to 7 days after the comment.")), on),
       body);
 
     function raw() {

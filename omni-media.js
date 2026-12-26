@@ -16,7 +16,7 @@
   const clean = v => OmniPostParts.cleanFiles(v);
   const describe = r => clean([{ id: r.id, name: r.name, kind: r.kind, mime: r.mime, size: r.size, w: r.width, h: r.height }])[0];
   const svg = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const ICON = { swap: svg('<path d="M4 9h13l-4-4M20 15H7l4 4"/>'), left: svg('<path d="m15 6-6 6 6 6"/>'), right: svg('<path d="m9 6 6 6-6 6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  const ICON = { crop: svg('<path d="M7 3v14h14M3 7h14v14"/>'), swap: svg('<path d="M4 9h13l-4-4M20 15H7l4 4"/>'), left: svg('<path d="m15 6-6 6 6 6"/>'), right: svg('<path d="m9 6 6 6-6 6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
     photo: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-9 9"/>'),
     video: svg('<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>'), play: '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>' };
 
@@ -263,7 +263,7 @@
       + (busy ? `<li class="om-tile om-wait"><span class="om-box"><span class="om-th on"><span class="om-gone">${ICON.photo}<span>Saving${busy > 1 ? " " + busy : ""}</span></span></span></span></li>` : "")
       + (cur.length && cur.length < MAX_FILES && !busy ? `<li class="om-tile om-plus"><button type="button" class="om-box" data-om="more" aria-label="Add more photos or videos" title="Add more">${svg('<path d="M12 5v14M5 12h14"/>')}</button></li>` : "");
     const coarse = matchMedia("(pointer:coarse)").matches;
-    $("om-tip").textContent = cur.length > 1 ? cur.length + " of " + MAX_FILES + ". " + (coarse ? "Press a picture to change its place." : "Drag to change the order.") : "";
+    $("om-tip").textContent = cur.length > 1 ? cur.length + " of " + MAX_FILES + ". " + (coarse ? "Press a picture to move or crop it." : "Drag to change the order.") : "";
     $("om-tip").hidden = cur.length < 2;
     const bad = $("om-bad"); bad.hidden = !problems.length;
     bad.innerHTML = problems.map((t, i) => `<li><span>${esc(t)}</span><button type="button" class="plain" data-om="ok" data-om-i="${i}" aria-label="Hide this message">${ICON.x}</button></li>`).join("");
@@ -315,7 +315,7 @@
   /* For "Add my logo": an edited copy takes the place of a photo, and "from" names the first file so that it is kept and can come back. */
   function exchange(id, next) {
     const mine = session, i = cur.findIndex(f => f.id === id); if (i < 0) return null;
-    const old = cur[i]; cur[i] = next; changed(); release([old.id]);
+    const old = cur[i], { asset, asset_at, ...fresh } = next; cur[i] = next = fresh; changed(); release([old.id]); /* the copy on the server is of the old picture */
     return { back() { const at = mine === session ? cur.findIndex(f => f.id === next.id) : -1; if (at < 0) return false; cur[at] = old; release([next.id]); return true; } };
   }
   const edit = {
@@ -345,23 +345,28 @@
 
   /* What the chosen accounts expect. Hints only: a draft is never blocked. */
   const NEEDS = { Instagram: "a photo or video", TikTok: "a video or photos", YouTube: "a video", Pinterest: "a photo or video" }, FOUR = ["X (Twitter)", "Bluesky", "Mastodon"];
+  /* The feed of Instagram shows 4:5 to 1.91:1; its app also takes 3:4, the shape of most phone photos. */
+  const fits = f => { const r = f.w / f.h; return r <= 1.92 && r >= (pickedAccounts().some(t => /^Instagram/.test(t.platform) && autoPosts(t.platform, t.account)) ? .795 : .745); };
   const join = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
   /* A Reel or Short is a video. A picture link or photos only is not enough. */
   const reelWithout = link => { const f = cur.length ? !cur.some(x => x.kind === "video") : link ? Boolean(picLink(link)) : true, now = window.OmniDesk?.typeNow; return f ? targets().filter(p => (now ? now(p) : $("p-type").value) === "reel") : []; };
   const lacking = (platforms, link) => link ? [] : platforms.filter(p => NEEDS[p] && (!cur.length || (p === "YouTube" && !cur.some(f => f.kind === "video"))));
   function paintNote() {
     const el = $("om-note"); if (!el) return;
-    const plats = targets(), type = $("p-type").value, link = linkInput.value.trim(), team = $("p-workspace").value, lines = [];
+    const plats = targets(), type = $("p-type").value, typed = !$("p-type").closest(".field").hidden, link = linkInput.value.trim(), team = $("p-workspace").value, lines = [];
     const need = lacking(plats, link), photos = cur.filter(f => f.kind === "image").length, v = cur.length === 1 && cur[0].kind === "video" ? cur[0] : null;
-    if (need.length) lines.push([need.length === 1 ? need[0] + " needs " + NEEDS[need[0]] + ". You can add it later and save a draft now." : join(need) + " need a photo or video. You can add it later and save a draft now."]);
+    if (need.length) lines.push([need.length === 1 ? need[0] + " needs " + NEEDS[need[0]] + "." : join(need) + " need a photo or video."]);
     if ((cur.length || link) && reelWithout(link).length) lines.push(["A Reel or Short needs a video.", "post", "Set type to Post"]);
-    if (cur.length > 1 && ["post", "text"].includes(type)) lines.push(["Several files are usually posted as a carousel.", "carousel", "Set type to Carousel"]);
-    else if (cur.length && type === "text") lines.push(["The post type is Text only, but it has " + nouns(cur) + ".", "post", "Set type to Post"]);
+    /* Instagram cuts what is wider or taller than it shows in the feed. */
+    const insta = plats.filter(p => /^Instagram/.test(p) && ["", "feed"].includes(window.OmniDesk?.asNow(p) || "")), odd = insta.length ? cur.findIndex(f => canCrop(f) && f.w && f.h && !fits(f)) : -1;
+    if (odd >= 0) lines.push(["Too " + (cur[odd].w > cur[odd].h ? "wide" : "tall") + " for Instagram.", "", "Crop", odd]);
+    if (typed && cur.length > 1 && ["post", "text"].includes(type)) lines.push(["Several files are usually posted as a carousel.", "carousel", "Set type to Carousel"]);
+    else if (typed && cur.length && type === "text") lines.push(["The post type is Text only, but it has " + nouns(cur) + ".", "post", "Set type to Post"]);
     if (v && v.h > v.w * 1.2 && ["post", "video"].includes(type) && plats.some(p => ["Instagram", "Facebook Page", "TikTok", "YouTube"].includes(p))) lines.push(["This is a tall video.", "reel", "Set type to Reel / Short"]);
     if (cur.length > 4 && plats.some(p => FOUR.includes(p))) lines.push([join(plats.filter(p => FOUR.includes(p))) + " takes up to 4 files in one post."]);
     if (cur.length && team && !link && dmServer.url !== backend.url) dmOnServer().then(() => dmServer.url === backend.url && !dmServer.files && paintNote());
     if (cur.length && team && !link && dmServer.url === backend.url && !dmServer.files) lines.push(["Your team cannot see files from this device. Paste a public link as well."]);
-    const html = lines.map(l => `<p class="hintline">${esc(l[0])}${l[1] ? ` <button type="button" class="plain small" data-om="type" data-om-v="${l[1]}">${l[2]}</button>` : ""}</p>`).join("");
+    const html = lines.map(l => `<p class="hintline">${esc(l[0])}${l[2] ? ` <button type="button" class="plain small" ${l[1] ? `data-om="type" data-om-v="${l[1]}"` : `data-om="cropit" data-om-i="${l[3]}"`}>${l[2]}</button>` : ""}</p>`).join("");
     if (el.innerHTML !== html) el.innerHTML = html;
   }
   /* Asked by app.js just before a post is saved. false = go back to the page. */
@@ -373,13 +378,12 @@
       if (!(await askConfirm("Save without the photos for your team? They stay only in your copy on this device.", { okLabel: "Save" }))) return false;
     }
     const reels = status === "ready" ? reelWithout(link) : [];
-    if (reels.length) {
-      if (await askConfirm("Save as Ready without a video? A Reel or Short on " + join(reels) + " needs one.", { okLabel: "Save as Ready" })) return true;
-      area.scrollIntoView({ block: "center" }); fileInput.focus({ preventScroll: true }); return false;
-    }
-    if (!need.length) return true;
-    if (await askConfirm("Save as Ready anyway? " + join(need) + (need.length === 1 ? " needs " + NEEDS[need[0]] : " need a photo or video") + (cur.length ? " that fits" : "") + ".", { okLabel: "Save as Ready" })) return true;
-    area.scrollIntoView({ block: "center" }); fileInput.focus({ preventScroll: true });
+    if (!reels.length && !need.length) return true;
+    /* The main button adds what is missing. Closing the question changes nothing. */
+    const what = reels.length || need.every(p => p === "YouTube") ? "video" : "photo";
+    const said = await askConfirm("Add without a " + what + "? " + (reels.length ? "A Reel or Short on " + join(reels) + " needs one." : join(need) + (need.length === 1 ? " needs " + NEEDS[need[0]] : " need a photo or video") + "."), { okLabel: "Add " + what, cancelLabel: "Add to queue anyway" });
+    if (said === "other") return true;
+    area.scrollIntoView({ block: "center" }); fileInput.focus({ preventScroll: true }); if (said) fileInput.click();
     return false;
   }
 
@@ -396,7 +400,7 @@
     document.querySelectorAll("#pv-body [data-om-preview]").forEach(slot => {
       const { omPreview, omMode, omRatio } = slot.dataset, kind = [omPreview, omMode, omRatio].join("|"), nth = seen.get(kind) || 0, name = kind + "|" + nth;
       seen.set(kind, nth + 1);
-      if (!mounts.has(name)) mounts.set(name, omMode === "grid" && cur.length > 1 ? buildGrid(cur) : buildStrip(omMode === "one" ? cur.slice(0, 1) : cur, +omRatio));
+      if (!mounts.has(name)) mounts.set(name, omMode === "grid" && cur.length > 1 ? buildGrid(cur) : buildStrip(omMode === "one" ? cur.slice(0, 1) : cur, +omRatio, /^Instagram/.test(omPreview) ? .8 : .56));
       const m = mounts.get(name); slot.replaceWith(m.el); m.back();
     });
   }
@@ -405,9 +409,9 @@
     el.innerHTML = few.map((f, i) => `<span class="om-pv-cell">${thumbHTML(f)}${i === 3 && list.length > 4 ? `<span class="om-more">+${list.length - 4}</span>` : ""}</span>`).join("");
     return { el, back() {} };
   }
-  function buildStrip(list, fixed) {
+  function buildStrip(list, fixed, low = .56) {
     const el = document.createElement("div"); el.className = "om-pv"; let pvAt = 0;
-    const f0 = list[0], ratio = fixed || (f0.w && f0.h ? Math.min(1.91, Math.max(.56, f0.w / f0.h)) : 1);
+    const f0 = list[0], ratio = fixed || (f0.w && f0.h ? Math.min(1.91, Math.max(low, f0.w / f0.h)) : 1);
     el.style.setProperty("--om-ratio", ratio.toFixed(3));
     el.innerHTML = `<div class="om-pv-track"${list.length > 1 ? ' tabindex="0"' : ""} role="group" aria-label="Photos and videos in the preview">${list.map(f => `<div class="om-pv-item">${thumbHTML(f)}</div>`).join("")}</div>`
       + (list.length > 1 ? `<button type="button" class="om-pv-go prev" aria-label="Previous picture">${ICON.left}</button><button type="button" class="om-pv-go next" aria-label="Next picture">${ICON.right}</button><span class="om-pv-n" aria-hidden="true"></span>` : "");
@@ -425,12 +429,6 @@
     return { el, back() { if (pvAt) track.scrollTo({ left: pvAt * track.clientWidth, behavior: "instant" }); } };
   }
 
-  /* ---------- what was just saved ---------- */
-  function buildSaved() {
-    const done = document.createElement("p"); done.className = "om-saved"; done.id = "om-saved"; done.setAttribute("role", "status"); done.hidden = true;
-    $("p-error").after(done);
-  }
-
   /* ---------- the viewer ---------- */
   let shown = null;
   function dialog(id, html, cls) {
@@ -441,25 +439,78 @@
   const head = (id, title) => `<div class="om-dlg-head"><h2 class="sectitle nomargin" id="${id}">${title}</h2><button type="button" class="ghost om-x" data-om-close aria-label="Close">${ICON.x}</button></div>`;
   function viewer() {
     let d = $("om-view"); if (d) return d;
-    d = dialog("om-view", `${head("om-view-t", "")}<p class="om-meta" id="om-view-m"></p><div class="om-stage" id="om-stage"></div>
+    d = dialog("om-view", `${head("om-view-t", "")}<p class="om-meta" id="om-view-m"></p><div class="om-frame"><div class="om-stage" id="om-stage"></div><button type="button" class="om-side prev" data-om="prev" aria-label="Previous" title="Previous">${ICON.left}</button><button type="button" class="om-side next" data-om="next" aria-label="Next" title="Next">${ICON.right}</button></div>
+      <div class="om-crop" id="om-crop" hidden><div class="om-shapes" role="group" aria-label="Shape">${SHAPES.map(([v, l]) => `<button type="button" class="chipbtn" data-om="shape" data-om-v="${v}" aria-pressed="false">${l}</button>`).join("")}</div><div class="om-dlg-foot"><button type="button" class="ghost" data-om="cropno">Cancel</button><button type="button" class="btn" data-om="cropok">Save crop</button></div></div>
       <div class="om-edit" id="om-edit" hidden><div class="field" id="om-alt-box"><label class="flabel" for="om-alt">Alt text</label><textarea id="om-alt" class="om-alt" rows="2" maxlength="1000" placeholder="Say what the picture shows, for people who cannot see it"></textarea></div>
         <div class="om-cover" id="om-cover"><button type="button" class="ghost" data-om="cover">Use this moment as the cover</button><span class="v-meta" id="om-cover-now" role="status"></span></div>
-        <div class="om-editrow"><button type="button" class="ghost v-quiet" data-om="vleft">${ICON.left} Earlier</button><button type="button" class="ghost v-quiet" data-om="vright">Later ${ICON.right}</button><button type="button" class="ghost v-quiet" data-om="vswap">${ICON.swap} Replace</button><button type="button" class="ghost v-quiet" data-om="vremove">${ICON.x} Remove</button></div></div>
-      <div class="om-dlg-foot"><button type="button" class="ghost" data-om="prev">${ICON.left} Previous</button><button type="button" class="ghost" data-om="next">Next ${ICON.right}</button><span class="om-gap"></span>
+        <div class="om-editrow"><button type="button" class="ghost v-quiet" data-om="vcrop">${ICON.crop} Crop</button><button type="button" class="ghost v-quiet" data-om="vswap">${ICON.swap} Replace</button><button type="button" class="ghost v-quiet" data-om="vleft">${ICON.left} Move left</button><button type="button" class="ghost v-quiet" data-om="vright">${ICON.right} Move right</button><button type="button" class="ghost v-quiet" data-om="vremove">${ICON.x} Remove</button></div></div>
+      <div class="om-dlg-foot" id="om-view-foot"><span class="om-gap"></span>
       <button type="button" class="ghost" data-om="keep">Save to library</button><button type="button" class="ghost" data-om="share">Share to an app</button><button type="button" class="ghost" data-om="downall">Download all</button><button type="button" class="btn" data-om="down">Download</button><button type="button" class="btn" data-om="done" data-om-close hidden>Done</button></div>`, "om-view");
     d.setAttribute("aria-labelledby", "om-view-t");
-    d.addEventListener("close", () => { $("om-stage").replaceChildren(); const was = shown; if (shown && shown.url) URL.revokeObjectURL(shown.url); shown = null; if (was && was.edit && cur.length) { paint(); renderPreview(); area.querySelectorAll(".om-tile .om-box")[Math.min(was.i, cur.length - 1)]?.focus(); } });
+    d.addEventListener("close", () => { cut = null; $("om-stage").replaceChildren(); const was = shown; if (shown && shown.url) URL.revokeObjectURL(shown.url); shown = null; if (was && was.edit && cur.length) { paint(); renderPreview(); area.querySelectorAll(".om-tile .om-box")[Math.min(was.i, cur.length - 1)]?.focus(); } });
     d.addEventListener("input", e => { if (e.target.id !== "om-alt" || !shown || !shown.edit) return; const f = cur.find(x => x.id === shown.list[shown.i].id); if (f) { f.alt = e.target.value; window.__saveComposerDraft(); } });
-    d.addEventListener("keydown", e => { if (/VIDEO|TEXTAREA/.test(e.target.tagName)) return; if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
+    d.addEventListener("keydown", e => { if (/VIDEO|TEXTAREA/.test(e.target.tagName) || cut) return; if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
+    /* A swipe over the picture goes to the next one. */
+    let from = null; const stage = d.querySelector("#om-stage");
+    stage.addEventListener("touchstart", e => { from = cut || e.touches.length > 1 || e.target.tagName === "VIDEO" ? null : [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
+    stage.addEventListener("touchend", e => { if (!from) return; const t = e.changedTouches[0], x = t.clientX - from[0], y = t.clientY - from[1]; from = null; if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.5) step(x < 0 ? 1 : -1); }, { passive: true });
     return d;
+  }
+  /* ---------- crop ----------
+     The part to keep is a frame over the picture. Saving makes a new copy; "full" names the whole photo, so Original brings it back. */
+  const SHAPES = [["0", "Original"], ["0.8", "4:5"], ["1", "1:1"], ["1.91", "1.91:1"], ["0.5625", "9:16"]];
+  const canCrop = f => f.kind === "image" && f.mime !== "image/gif";
+  let cut = null;
+  async function openCrop() {
+    const mine = shown, f = mine && mine.edit && cur.find(x => x.id === mine.list[mine.i].id); if (!f || !canCrop(f)) return;
+    const rec = await edit.read(!f.from && f.full || f.id).catch(() => null) || await edit.read(f.id).catch(() => null); if (shown !== mine) return;
+    if (!rec) return toast("This photo is no longer in this browser. Add it again.");
+    const img = new Image(); img.alt = f.alt || f.name; img.draggable = false;
+    if (mine.url) URL.revokeObjectURL(mine.url); img.src = mine.url = URL.createObjectURL(rec.blob);
+    try { await img.decode(); } catch { return toast("This photo could not be opened. Add it again."); } if (shown !== mine) return;
+    const box = document.createElement("div"), frame = document.createElement("div"); box.className = "om-cut"; frame.className = "om-cut-f"; frame.tabIndex = 0; frame.setAttribute("role", "group"); frame.setAttribute("aria-label", "Part to keep. Move it with the arrow keys");
+    box.append(img, frame); $("om-stage").replaceChildren(box);
+    cut = { id: f.id, rec, img, box, frame, ratio: f.full && !f.from ? f.w / f.h : 0, x: .5, y: .5, w: 1, h: 1 };
+    const near = SHAPES.find(s => +s[0] && Math.abs(+s[0] - cut.ratio) < .02); cut.ratio = near ? +near[0] : fits(f) ? .8 : f.w > f.h ? 1.91 : .8;
+    let grab = null;
+    frame.addEventListener("pointerdown", e => { grab = [e.clientX, e.clientY, cut.x, cut.y]; frame.setPointerCapture(e.pointerId); });
+    frame.addEventListener("pointermove", e => { if (!grab || !cut) return; const r = box.getBoundingClientRect(); pull(grab[2] + (e.clientX - grab[0]) / Math.max(1, r.width * (1 - cut.w)), grab[3] + (e.clientY - grab[1]) / Math.max(1, r.height * (1 - cut.h))); });
+    ["pointerup", "pointercancel"].forEach(t => frame.addEventListener(t, () => { grab = null; }));
+    frame.addEventListener("keydown", e => { const d = { ArrowLeft: [-.05, 0], ArrowRight: [.05, 0], ArrowUp: [0, -.05], ArrowDown: [0, .05] }[e.key]; if (!d) return; e.preventDefault(); pull(cut.x + d[0], cut.y + d[1]); });
+    cropMode(true); paintCrop(); $("om-crop").querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+  }
+  const pull = (x, y) => { cut.x = cut.w === 1 ? .5 : Math.min(1, Math.max(0, x)); cut.y = cut.h === 1 ? .5 : Math.min(1, Math.max(0, y)); paintCrop(); };
+  function paintCrop() {
+    const { img, frame, ratio } = cut, r = img.naturalWidth / img.naturalHeight; cut.w = ratio && r > ratio ? ratio / r : 1; cut.h = ratio && r < ratio ? r / ratio : 1;
+    [["width", cut.w], ["height", cut.h], ["left", cut.x * (1 - cut.w)], ["top", cut.y * (1 - cut.h)]].forEach(([k, v]) => frame.style.setProperty(k, (v * 100).toFixed(3) + "%"));
+    $("om-crop").querySelectorAll("[data-om-v]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.omV === ratio)));
+  }
+  function cropMode(on) { if (!on) cut = null; $("om-crop").hidden = !on; $("om-edit").hidden = on || !shown?.edit; $("om-view-foot").hidden = on; if (on) $("om-view").querySelectorAll(".om-side").forEach(b => { b.hidden = true; }); }
+  async function saveCrop() {
+    const c = cut, f = c && cur.find(x => x.id === c.id), i = f ? cur.indexOf(f) : -1; if (i < 0) return;
+    const again = () => { if (shown && $("om-view").open) show(cur.slice(), Math.min(i, cur.length - 1), true); };
+    if (c.w === 1 && c.h === 1 && c.rec.id === f.id) return again();
+    $("om-crop").querySelectorAll("button").forEach(b => { b.disabled = true; });
+    try {
+      if (c.w === 1 && c.h === 1) { const { from, full, ...kept } = f; exchange(f.id, { ...kept, ...describe(c.rec) }); }
+      else {
+        const W = c.img.naturalWidth, H = c.img.naturalHeight, w = W * c.w, h = H * c.h, k = Math.min(1, 4096 / Math.max(w, h)), canvas = document.createElement("canvas"); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+        const ctx = canvas.getContext("2d"); ctx.imageSmoothingQuality = "high"; ctx.drawImage(c.img, (W - w) * c.x, (H - h) * c.y, w, h, 0, 0, canvas.width, canvas.height);
+        const type = /png|webp/.test(c.rec.mime) ? c.rec.mime : "image/jpeg", blob = await new Promise(ok => canvas.toBlob(ok, type, .92)); if (!blob) throw new Error("no picture");
+        const mine = session, rec = await store1(new File([blob], f.name, { type: blob.type }), f.name); if (mine !== session || !cur.some(x => x.id === f.id)) return release([rec.id]);
+        const { from, ...kept } = f; exchange(f.id, clean([{ ...kept, ...describe(rec), full: f.full || f.id }])[0]);
+      }
+    } catch (err) { return toast(err.plain || "The photo could not be cropped. It stays as it was."); }
+    finally { $("om-crop").querySelectorAll("button").forEach(b => { b.disabled = false; }); }
+    again(); toast(c.w === 1 && c.h === 1 ? "Whole photo is back" : "Crop saved"); /* Crop, Original takes it back at any time */
   }
   const step = n => { if (shown && shown.list[shown.i + n]) show(shown.list, shown.i + n, shown.edit); };
   /* edit = the files of the open post: alt text, cover, order, replace and remove are here too. */
   async function show(list, i, edit = false) {
     const d = viewer(), f = list[i]; if (!f) return;
     if (shown && shown.url) URL.revokeObjectURL(shown.url);
-    const mine = shown = { list, i, edit, url: "", blob: null };
-    $("om-edit").hidden = !edit; d.querySelector('[data-om="done"]').hidden = !edit; d.querySelector('[data-om="down"]').className = edit ? "ghost" : "btn";
+    const mine = shown = { list, i, edit, url: "", blob: null }; cropMode(false);
+    d.querySelector('[data-om="done"]').hidden = !edit; d.querySelector('[data-om="vcrop"]').hidden = !canCrop(f);
     if (edit) { $("om-alt-box").hidden = f.kind === "video"; $("om-cover").hidden = f.kind !== "video"; $("om-alt").value = f.alt || ""; $("om-cover-now").textContent = f.cover ? "Cover at " + clock(f.cover) : "";
       d.querySelector('[data-om="vleft"]').hidden = d.querySelector('[data-om="vright"]').hidden = list.length < 2; d.querySelector('[data-om="vleft"]').disabled = !i; d.querySelector('[data-om="vright"]').disabled = i === list.length - 1; }
     $("om-view-t").textContent = f.name;
@@ -470,7 +521,7 @@
     const rec = await getRec(f.id).catch(() => null), blob = await blobOf(rec); if (shown !== mine) return;
     mine.blob = blob;
     $("om-view-m").textContent = [list.length > 1 ? i + 1 + " of " + list.length : "", f.kind === "video" ? "Video" : "Photo", rec && rec.duration ? clock(rec.duration) : "", f.w ? f.w + " x " + f.h : "", size(f.size)].filter(Boolean).join(", ");
-    ["down", "keep", "share"].forEach(a => { d.querySelector(`[data-om="${a}"]`).hidden = !blob; });
+    ["down", "keep", "share"].forEach(a => { d.querySelector(`[data-om="${a}"]`).hidden = !blob || edit && a === "down"; }); d.querySelector('[data-om="vcrop"]').hidden = !blob || !canCrop(f);
     d.querySelector('[data-om="downall"]').hidden = edit || list.length < 2;
     d.querySelector('[data-om="keep"]').hidden = !blob || library().some(x => x.id === f.id);
     if (!blob) { stage.innerHTML = '<div class="empty"><b>' + esc(window.OmniSync?.fileText(f.id) || "The file is on the device where you added it.") + '</b> Add it again from Edit, or import a backup that has the files.</div>'; return; }
@@ -731,14 +782,13 @@
   }
 
   /* ---------- wiring ---------- */
-  build(); buildSaved(); buildLibrary();
+  build(); buildLibrary();
   const importInput = document.querySelector('input[data-act="importData"]'); if (importInput) importInput.accept = ".json,.zip,application/json,application/zip";
   ACTIONS.omLibrary = libraryAction;
   fileInput.addEventListener("change", () => { const files = [...fileInput.files]; fileInput.value = ""; const id = swapId; swapId = ""; if (id && files.length) replaceFile(id, files[0]); else addFiles(files); });
   fileInput.addEventListener("cancel", () => { swapId = ""; });
   linkInput.addEventListener("input", () => { paintLink(); paintNote(); });
   ["p-type", "p-status", "p-workspace", "p-platform", "p-date", "p-time"].forEach(id => $(id).addEventListener("change", paintNote));
-  $("p-text").addEventListener("input", () => { $("om-saved").hidden = true; });
 
   area.addEventListener("click", e => {
     const b = e.target.closest("[data-om]"); if (!b) return;
@@ -752,13 +802,16 @@
     else if (act === "pick") pickFromLibrary();
     else if (act === "link") { linkOpen = !linkOpen || !!linkInput.value.trim(); paintLink(); if (!$("om-link").hidden) linkInput.focus(); }
     else if (act === "unlink") { linkInput.value = ""; linkOpen = false; changed(); fileInput.focus(); }
-    else if (act === "type") { const t = $("p-type"); t.value = b.dataset.omV; t.dispatchEvent(new Event("change", { bubbles: true })); toast("Post type set to " + t.selectedOptions[0].textContent); }
+    else if (act === "cropit") show(cur.slice(), +b.dataset.omI, true).then(openCrop);
+    else if (act === "type") { const t = $("p-type"); window.OmniDesk?.freeType(); t.value = b.dataset.omV; t.dispatchEvent(new Event("change", { bubbles: true })); toast("Post type set to " + t.selectedOptions[0].textContent); }
   });
   document.addEventListener("click", async e => {
     const b = e.target instanceof Element && e.target.closest("[data-om],[data-om-post]"); if (!b || area.contains(b)) return;
     const act = b.dataset.om;
     if (b.dataset.omPost) { const p = posts.find(x => x.id === +b.dataset.omPost); if (p) show(clean(p.files), +b.dataset.omI); return; }
     if (act === "cover") setCover();
+    else if (act === "vcrop") openCrop(); else if (act === "cropno") show(shown.list, shown.i, true); else if (act === "cropok") saveCrop();
+    else if (act === "shape" && cut) { cut.ratio = +b.dataset.omV; cut.x = cut.y = .5; paintCrop(); }
     else if (/^v(left|right|swap|remove)$/.test(act) && shown && shown.edit) {
       const id = shown.list[shown.i].id, i = cur.findIndex(f => f.id === id); if (i < 0) return;
       if (act === "vswap") { $("om-view").close(); swapId = id; fileInput.click(); }
@@ -770,7 +823,6 @@
     else if (act === "downall" && shown) download(shown.list);
     else if (act === "share" && shown) { const f = shown.list[shown.i]; navigator.share({ files: [new File([shown.blob], f.name, { type: f.mime })] }).catch(() => {}); }
     else if (act === "keep" && shown) { if (saveLibrary([{ ...shown.list[shown.i], at: Date.now() }, ...library()])) { b.hidden = true; paintLibrary(); toast("Saved to the library"); } }
-    else if (act === "queue") openSection("queue");
     else if (act === "libview") { const r = rowOf(b.dataset.omK); if (!r) return; const f = r.f.id ? r.f : await fileOf(r).catch(() => null); if (f) show([f], 0); else toast("This file could not be opened"); }
     else if (act === "libuse") { const r = rowOf(b.dataset.omK); if (!r) return; openSection("composer"); await useRows([r]); }
     else if (act === "pickok") { const rows = picked().map(rowOf).filter(Boolean); $("om-pick").close(); await useRows(rows); }
@@ -809,10 +861,6 @@
     const files = [...(e.clipboardData ? e.clipboardData.files : [])].filter(f => /^(image|video)\//.test(f.type)); if (!files.length || !place() || document.querySelector("dialog[open]")) return;
     if (e.clipboardData.getData("text/plain").trim()) return; // copied text that also carries a picture of itself
     e.preventDefault(); addFiles(files.map(f => /^image\.\w+$/.test(f.name) ? new File([f], "Pasted picture " + new Date().toTimeString().slice(0, 8).replace(/:/g, "-") + "." + f.name.split(".").pop(), { type: f.type }) : f), place() === "library" ? "library" : "");
-  });
-  window.addEventListener("omni-post-saved", e => {
-    const { status, date, time, count, edited, undone } = e.detail, el = $("om-saved"); if (edited || undone) { el.hidden = true; return; }
-    el.innerHTML = `${count > 1 ? count + " posts are" : "The post is"} in Queue as ${esc(STATUS_LABEL[status] || status)}${date ? ", " + esc(whenText({ date, time })) : ""}. <button type="button" class="plain small" data-om="queue">Open Queue</button>`; el.hidden = false;
   });
   window.addEventListener("omni-post-part", async e => {
     const { action, id } = e.detail; if (!/^om-/.test(action)) return; const p = posts.find(x => x.id === id), files = p ? clean(p.files) : []; if (!files.length) return;
@@ -898,6 +946,7 @@
     place: svg('<path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>'), library: svg('<path d="M4 5h6l2 3h8v11H4z"/>'),
     doc: svg('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'), more: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>',
     heart: svg('<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.500A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>'), talk: svg('<path d="M4 5h16v11H10l-5 4v-4H4z"/>'), send: svg('<path d="M21 3 3 10l7 3 3 7z"/>'), again: svg('<path d="M4 9h13l-3-3M20 15H7l3 3"/>') };
+  I.copy = svg('<path d="M9 9h11v11H9z"/><path d="M5 15H4V4h11v1"/>'); I.lines = svg('<path d="M4 6h16M4 12h10M4 18h7"/>');
   const isLinkedIn = p => /^LinkedIn/.test(p), slug = p => p.replace(/\W+/g, "");
   const names = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
   const keep = () => { if (window.__saveComposerDraft) window.__saveComposerDraft(); };
@@ -935,9 +984,18 @@
     const [title, draw] = POPS[kind];
     pop = document.createElement("div"); pop.className = "cx-pop cx-pop-" + kind; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", title); pop.tabIndex = -1;
     pop.innerHTML = `<div class="cx-pop-head"><b>${title}</b><button type="button" class="ghost v-quiet cx-close" data-cx="close" aria-label="Close">${I.x}</button></div><div class="cx-pop-body"></div>`;
-    popBtn = btn; popKind = kind; sheet.append(pop); toTop(pop, true); new ResizeObserver(placePop).observe(pop); btn.setAttribute("aria-expanded", "true");
+    pop.addEventListener("keydown", loop); popBtn = btn; popKind = kind; sheet.append(pop); toTop(pop, true); new ResizeObserver(placePop).observe(pop); btn.setAttribute("aria-expanded", "true");
+    if (phone()) pop.setAttribute("aria-modal", "true");
     draw(pop.querySelector(".cx-pop-body")); placePop();
     (!coarse() && pop.querySelector("[data-first]") || pop).focus({ preventScroll: true });
+  }
+  const phone = () => innerWidth <= 760;
+  /* On a phone these windows are sheets over the page, so Tab stays inside. */
+  function loop(e) {
+    const el = e.currentTarget; if (e.key !== "Tab" || !phone()) return;
+    const all = [...el.querySelectorAll("button,input,select,textarea,a[href],summary")].filter(x => !x.disabled && x.tabIndex >= 0 && x.checkVisibility()); if (!all.length) return;
+    const to = e.shiftKey ? all[0] : all.at(-1); if (document.activeElement !== to && document.activeElement !== el) return; if (document.activeElement === el && !e.shiftKey) return;
+    e.preventDefault(); (e.shiftKey ? all.at(-1) : all[0]).focus();
   }
   const toTop = (el, on) => { if (!el.showPopover) return; el.popover = "manual"; if (el.matches(":popover-open") !== on) el[on ? "showPopover" : "hidePopover"](); };
   /* Under its button, or above it when there is more room. On a phone the style sheet puts it at the bottom. */
@@ -948,6 +1006,9 @@
     el.style.setProperty("--cx-x", Math.round(Math.max(8, Math.min(b.left, s.right - w - 8, innerWidth - w - 8))) + "px"); el.style.setProperty("--cx-y", Math.round(up ? b.top - h - 6 : b.bottom + 6) + "px");
   }
   const listBox = $("platform-dd-panel"), listBtn = $("platform-dd-btn");
+  listBox.tabIndex = -1; listBox.addEventListener("keydown", loop);
+  listBox.insertAdjacentHTML("afterbegin", `<div class="cx-pop-head"><b>Post to</b><button type="button" class="ghost v-quiet cx-close" aria-label="Close">${I.x}</button></div>`);
+  listBox.querySelector(".cx-close").addEventListener("click", () => { togglePlatformDropdown(false); listBtn.focus({ preventScroll: true }); });
   const placePop = () => { if (pop) placeAt(pop, popBtn); if (!listBox.hidden) placeAt(listBox, listBtn); };
   document.addEventListener("pointerdown", e => { if (pop && !pop.contains(e.target) && !popBtn.contains(e.target) && !e.target.closest("dialog,.dp-pop,#toast")) closePop(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && pop && !document.querySelector("dialog[open]")) { e.stopPropagation(); closePop(true); } }, true);
@@ -968,16 +1029,16 @@
   function popTags(body) {
     body.innerHTML = `<form class="cx-line" novalidate><input data-first aria-label="Hashtags to add" placeholder="Type hashtags" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="600"><button type="submit" class="ghost">Add</button></form><div data-list></div>`;
     const used = new Map(); posts.forEach(p => tagsIn(effectiveVariant(p) + " " + (p.comment || "")).forEach(t => used.set(t, (used.get(t) || 0) + 1)));
-    const top = [...used].sort((a, b) => b[1] - a[1]).slice(0, 14).map(x => x[0]), sets = [...customItems.filter(x => x.kind === "hashtag").slice(0, 60).map(x => [x.name, x.content]), ...TAGSETS];
+    const top = [...used].sort((a, b) => b[1] - a[1]).slice(0, 14).map(x => x[0]), sets = [...customItems.filter(x => x.kind === "hashtag").slice(0, 60).map(x => [x.name, x.content]), ...startTagSets()];
     const list = body.querySelector("[data-list]"), here = () => tagsIn(field().value);
     const draw = () => { const now = here(), low = now.map(t => t.toLowerCase());
       list.innerHTML = (top.length ? `<p class="cx-list-t">You used before</p><div class="chips">${top.map(t => `<button type="button" class="chipbtn" data-tag="${esc(t)}" aria-pressed="${low.includes(t.toLowerCase())}">${esc(t)}</button>`).join("")}</div>` : "")
-        + `<p class="cx-list-t">Sets</p><div class="cx-menu-l">${sets.map(([n, t]) => `<button type="button" data-set="${esc(t)}"><b>${esc(n)}</b><span>${esc(t)}</span></button>`).join("")}</div>`
+        + (sets.length ? "" : '<button type="button" class="ghost" data-new-set>Save a hashtag set</button>') + `<p class="cx-list-t"${sets.length ? "" : " hidden"}>Sets</p><div class="cx-menu-l">${sets.map(([n, t]) => `<button type="button" data-set="${esc(t)}"><b>${esc(n)}</b><span>${esc(t)}</span></button>`).join("")}</div>`
         + `<p class="v-meta">${now.length ? plural(now.length, "hashtag", "hashtags") + " in this text." : "Instagram allows 5 in one post, Threads uses 1."}</p>` + (now.length > 1 ? '<button type="button" class="ghost" data-save-set>Save these as a set</button>' : ""); };
     const add = v => { const parsed = parseTags(v), all = parsed.tags, low = here().map(t => t.toLowerCase()), fresh = all.filter(t => !low.includes(t.toLowerCase())); if (!all.length) return toast("Type a hashtag first"); if (fresh.length) put(fresh.join(" "), true); else toast("Already in the text"); draw(); };
     body.querySelector("form").addEventListener("submit", e => { e.preventDefault(); const i = e.target.querySelector("input"); add(i.value); i.value = ""; });
     list.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
-      if (b.dataset.tag) add(b.dataset.tag); else if (b.dataset.set) add(b.dataset.set); else { const now = here().join(" "); closePop(); newLibItem("hashtag", { content: now }); } });
+      if (b.dataset.tag) add(b.dataset.tag); else if (b.dataset.set) add(b.dataset.set); else if (b.dataset.newSet !== undefined) { closePop(); newLibItem("hashtag"); } else { const now = here().join(" "); closePop(); newLibItem("hashtag", { content: now }); } });
     draw();
   }
   function people() {
@@ -1028,7 +1089,7 @@
       <div class="cx-two"><div><label class="flabel" for="cx-tone">Tone</label><select id="cx-tone">${[["", "Friendly"], ["funny", "Funny"], ["formal", "Professional"], ["warm", "Warm"], ["luxe", "Calm and premium"]].map(([v, l]) => `<option value="${v}"${spec.tone === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
       <div><label class="flabel" for="cx-lang">Language</label><select id="cx-lang"><option value="en">English</option><option value="ur"${spec.lang === "ur" ? " selected" : ""}>Roman Urdu</option></select></div></div>
       <label class="cx-check"><input type="checkbox" id="cx-short"${spec.short ? " checked" : ""}> Keep it short</label><button type="submit" class="ghost">Write a draft</button></form>
-      <div class="cx-wrote" data-out role="status"></div><p class="v-meta">${model ? "Written by " + esc(model) + " on this computer." : 'Written from patterns, no AI model is connected. <button type="button" class="plain" data-cx="ai-settings">Connect one</button>'}</p>`;
+      <div class="cx-wrote" data-out role="status"></div>${model ? `<p class="v-meta">Written by ${esc(model)} on this computer.</p>` : '<p class="v-meta cx-ai"><span>Better drafts with an AI model</span><button type="button" class="ghost small" data-cx="ai-settings">Connect</button></p>'}`;
     const out = body.querySelector("[data-out]"), read = () => ({ topic: $("cx-topic").value.trim(), tone: $("cx-tone").value, lang: $("cx-lang").value, short: $("cx-short").checked, n: spec.n, platform: (target(tab) || {}).platform || strictest() });
     const draw = (t, note) => { wrote = t; out.innerHTML = `<p class="cx-wrote-t" dir="auto">${esc(t)}</p>${note ? `<p class="v-meta">${esc(note)}</p>` : ""}<div class="cx-pop-acts"><button type="button" class="ghost" data-use>Use it</button><button type="button" class="ghost v-quiet" data-again>Another one</button></div>`; };
     const run = async again => { const s = read(); if (!A) return toast("Help is still loading. Try again in a moment"); if (!s.topic) { $("cx-topic").setAttribute("aria-invalid", "true"); $("cx-topic").focus(); return toast("Say what the post is about first"); }
@@ -1042,7 +1103,7 @@
   function popMore(body) {
     const item = (cx, icon, label, cls) => `<button type="button" class="${cls || ""}" ${cx}>${icon}<span>${label}</span></button>`;
     body.innerHTML = `<div class="cx-menu-l one">${item('data-cx="link"', I.link, "Add a link", "narrow")}${item('data-cx="place"', I.place, "Add a place", "narrow")}${item('data-om="pick"', I.library, "Photo from library")}${selectedPlatforms().some(isLinkedIn) ? item('data-cx="doc"', I.doc, "Document for LinkedIn", "narrow") : ""}
-      ${item('data-om="link" aria-expanded="false"', I.photo, "Paste a link to a photo or video")}${item('data-cx="hook"', I.write, "Options for the first line")}${item('data-cx="copy"', I.saved, "Copy the text for all platforms")}${item('data-cx="discard"', I.x, "Discard draft")}</div>`;
+      ${item('data-om="link" aria-expanded="false"', I.photo, "Photo from a link")}${item('data-cx="hook"', I.lines, "Better first line")}${item('data-cx="copy"', I.copy, "Copy for all platforms")}${item('data-cx="discard"', I.x, "Discard draft")}</div>`;
     [...body.querySelectorAll("button")].find(b => b.checkVisibility()).setAttribute("data-first", "");
   }
   function popCount(body) {
@@ -1103,7 +1164,7 @@
     $("cx-apart").checked = apart; rail.hidden = !apart; forRow.firstElementChild.textContent = apart ? "Own text for each account" : list.length === 2 ? "Same text for both" : `Same text for all ${list.length}`;
     const had = box.contains(document.activeElement);
     forRow.hidden = !on;
-    if (setHTML(box, apart ? [null, ...list].map(t => { const key = t ? targetKey(t) : "", name = !t ? "All accounts" : knownAccount(t.platform, t.account) ? t.account : t.platform; return `<button type="button" role="tab" data-tab="${esc(key)}" aria-selected="${key === tab}" aria-controls="${t ? "cx-own-text" : "p-text"}" tabindex="${key === tab ? 0 : -1}"${t ? ` title="${esc(t.platform + ", " + t.account)}"` : ""}>${t ? knownAccount(t.platform, t.account) ? faceChip(t.account, t.platform, "s") : platIcon(t.platform) : ""}<span class="cx-name">${esc(name)}</span>${t && name !== t.platform ? `<span class="sr-only">, ${esc(t.platform)}</span>` : ""}${t && ownFor(t) ? '<i class="cx-dot" aria-hidden="true"></i><span class="sr-only">, own text</span>' : ""}</button>`; }).join("") : "") && had) box.querySelector('[aria-selected="true"]')?.focus();
+    if (setHTML(box, apart ? [null, ...list].map(t => { const key = t ? targetKey(t) : "", name = !t ? "All accounts" : namedAccount(t.platform, t.account) ? t.account : t.platform; return `<button type="button" role="tab" data-tab="${esc(key)}" aria-selected="${key === tab}" aria-controls="${t ? "cx-own-text" : "p-text"}" tabindex="${key === tab ? 0 : -1}"${t ? ` title="${esc(t.platform + ", " + t.account)}"` : ""}>${t ? namedAccount(t.platform, t.account) ? faceChip(t.account, t.platform, "s") : platIcon(t.platform) : ""}<span class="cx-name">${esc(name)}</span>${t && name !== t.platform ? `<span class="sr-only">, ${esc(t.platform)}</span>` : ""}${t && ownFor(t) ? '<i class="cx-dot" aria-hidden="true"></i><span class="sr-only">, own text</span>' : ""}</button>`; }).join("") : "") && had) box.querySelector('[aria-selected="true"]')?.focus();
     text.hidden = !!tab; own.hidden = !tab;
     const cur = strip.querySelector('[aria-selected="true"]'); if (cur && cur.dataset.tab !== strip.dataset.at) { const a = cur.getBoundingClientRect(), s = strip.getBoundingClientRect(); if (a.left < s.left || a.right > s.right) strip.scrollLeft += a.left - s.left - 24; }
     strip.dataset.at = tab; arrows();
@@ -1189,6 +1250,9 @@
     [...optBox.children].forEach(d => { if (!list.includes(d.dataset.plat)) d.remove(); });
     list.forEach((p, i) => { const d = panel(p) || makePanel(p); if (optBox.children[i] !== d) optBox.insertBefore(d, optBox.children[i] || null); paintPanel(p); });
     tools.querySelector('.cx-tool[data-cx="doc"]').hidden = !list.some(isLinkedIn);
+    /* When every platform has its own "Post this as", one more type beside it could only contradict it. */
+    const all = selectedPlatforms(), own = all.length > 0 && all.every(p => fieldOf(p, "as")); $("p-type").closest(".field").hidden = own;
+    setText($("cx-more").querySelector("summary b"), own ? "Repeat and team" : "Type, team and repeat");
   }
   /* Draw some panels again, for example after a value came from somewhere else. */
   function redraw(list) { list.forEach(p => { const d = panel(p); if (!d) return; const next = makePanel(p); next.open = d.open; d.replaceWith(next); }); paintOpts(); renderPreview(); keep(); }
@@ -1240,7 +1304,7 @@
         if (f.t === "thread" && (c.thread || []).some(t => charCount(t) > f.max)) bad.set(f.k, "A post in the thread is over " + f.max + " characters.");
         if (f.t === "poll" && c.poll && (M.count() || c.doc)) bad.set(f.k, "LinkedIn does not take a poll together with photos, videos or a document. Remove one of them."); });
       bad.forEach((m, k) => FAIL.set(p + "|" + k, m)); paintPanel(p);
-      if (bad.size && !first) { const [k, m] = [...bad][0], box = panel(p) && panel(p).querySelector(`[data-k="${k}"]`); first = { text: p + ": " + m, el: box && box.querySelector("input,textarea,button,select") }; }
+      if (bad.size && !first) { const [k, m] = [...bad][0], box = panel(p) && panel(p).querySelector(`[data-k="${k}"]`); first = { text: m.startsWith(p.split(" ")[0]) ? m : p + ": " + m, el: box && box.querySelector("input,textarea,button,select") }; }
     }
     return first;
   }
@@ -1263,17 +1327,17 @@
   }
   const acts = (...i) => `<div class="px-acts" aria-hidden="true">${i.map(x => /^</.test(x) ? x : `<span>${x}</span>`).join("")}</div>`;
   function card(t) {
-    const p = t.platform, o = cleaned(p), kind = shape(p), who = knownAccount(p, t.account) ? t.account.replace(/^@/, "") : "Your account", when = whenLine() || "Now", story = typeNow(p) === "story";
-    const head = sub => `<div class="px-head">${avaChip(who)}<span><b>${esc(who)}</b><span>${esc(sub || when)}</span></span></div>`, comment = $("p-comment").value.trim(), txt = fold => `<div class="px-text" dir="auto">${body(t, fold)}</div>`;
+    const p = t.platform, o = cleaned(p), kind = shape(p), known = namedAccount(p, t.account), who = known ? t.account.replace(/^@/, "") : "Your account", ava = known ? avaChip(who) : `<span class="px-ava">${platIcon(p) || esc(p.slice(0, 1))}</span>`, when = whenLine() || "Now", story = typeNow(p) === "story";
+    const head = sub => `<div class="px-head">${ava}<span><b>${esc(who)}</b><span>${esc(sub || when)}</span></span></div>`, comment = $("p-comment").value.trim(), txt = fold => `<div class="px-text" dir="auto">${body(t, fold)}</div>`;
     const title = ph => `<p class="px-title" dir="auto">${o.title ? esc(o.title) : `<span class="px-ghost">${ph}</span>`}</p>`, file = m => M.count() ? media(p, m, "", "") : "";
     const poll = o.poll ? `<div class="px-poll"><b>${esc(o.poll.q || "Your question")}</b>${o.poll.a.map((a, i) => `<span>${esc(a || "Answer " + (i + 1))}</span>`).join("")}</div>` : "";
     const doc = o.doc ? `<div class="px-doc">${I.doc}<b>${esc(o.docTitle || o.doc.name)}</b></div>` : "";
-    const thread = (o.thread || []).filter(x => x.trim()).map(x => `<div class="px-reply">${avaChip(who)}<div><b>${esc(who)}</b><div class="px-text" dir="auto">${pvTags(x)}</div></div></div>`).join("");
+    const thread = (o.thread || []).filter(x => x.trim()).map(x => `<div class="px-reply">${ava}<div><b>${esc(who)}</b><div class="px-text" dir="auto">${pvTags(x)}</div></div></div>`).join("");
     let html = "";
     if (kind === "tall") html = `<div class="px-tall">${media(p, "one", ".5625", "r916")}<div class="px-over"><b>${esc(who)}</b>${story ? "" : p === "YouTube" ? title("The title goes here") : txt(true)}</div></div>${story ? '<p class="v-meta px-pad">A Story shows no caption. Put the words in the picture.</p>' : ""}`;
-    else if (kind === "insta") html = head([o.place, o.with ? "with " + o.with.map(x => "@" + x).join(", ") : ""].filter(Boolean).join(", ")) + media(p, "strip", ".8", "r45") + acts(I.heart, I.talk, I.send) + `<div class="px-text px-pad" dir="auto"><b>${esc(who)}</b> ${body(t, true)}</div>`;
+    else if (kind === "insta") html = head([o.place, o.with ? "with " + o.with.map(x => "@" + x).join(", ") : ""].filter(Boolean).join(", ")) + media(p, "strip", "", "r45") + acts(I.heart, I.talk, I.send) + `<div class="px-text px-pad" dir="auto"><b>${esc(who)}</b> ${body(t, true)}</div>`;
     else if (kind === "video") html = media(p, "one", "1.7778", "r169") + `<div class="px-pad px-top">${title("The title goes here")}</div>` + head(o.who === "private" ? "Private" : o.who === "unlisted" ? "Unlisted" : "") + `<div class="px-pad">${txt(false)}</div>`;
-    else if (kind === "micro") html = `<div class="px-micro">${avaChip(who)}<div><p class="px-line"><b>${esc(who)}</b> <span>${esc(when)}</span></p>${o.warning ? `<p class="v-meta">${esc(o.warning)}</p>` : ""}${txt(false)}${file(p === "Threads" ? "strip" : "grid")}${acts(I.talk, I.again, I.heart, I.send)}${thread}</div></div>`;
+    else if (kind === "micro") html = `<div class="px-micro">${ava}<div><p class="px-line"><b>${esc(who)}</b> <span>${esc(when)}</span></p>${o.warning ? `<p class="v-meta">${esc(o.warning)}</p>` : ""}${txt(false)}${file(p === "Threads" ? "strip" : "grid")}${acts(I.talk, I.again, I.heart, I.send)}${thread}</div></div>`;
     else if (kind === "pin") html = `<div class="px-pin">${media(p, "strip", "", "r23")}</div><div class="px-pad">${title("The title goes here")}${txt(false)}${o.link ? `<p class="v-meta">${esc(o.link.replace(/^https?:\/\/(www\.)?/, ""))}</p>` : ""}</div>`;
     else if (kind === "chat") html = `<div class="px-chat"><div class="px-bubble">${file("grid")}<b>${esc(who)}</b>${txt(false)}<span class="v-meta">${esc(when)}</span></div></div>`;
     else if (kind === "article") html = head() + `<div class="px-pad">${title(p === "Listmonk" ? "The subject goes here" : "The title goes here")}</div>${file("strip")}<div class="px-pad">${txt(false)}</div>`;
@@ -1283,12 +1347,13 @@
     return `<figure class="px-card ${kind}"><figcaption>${platIcon(p)}<span>${esc((ownFor(t) ? targetName(t) : p) + what)}</span></figcaption><div class="px-post">${html}</div></figure>`;
   }
   function preview() {
-    const plats = selectedPlatforms(), all = pickedAccounts(), one = previewPlatform, box = $("pv-body");
+    /* A phone shows one platform at a time; a stack of cards would be metres long. */
+    const plats = selectedPlatforms(), all = pickedAccounts(), single = phone() && plats.length > 1, one = previewPlatform || (single ? plats[0] : null), box = $("pv-body");
     /* One card for each platform, and one for each account with a text of its own. The account being written for comes alone. */
     const seen = new Set(), only = target(tab), show1 = all.filter(t => !one || t.platform === one).filter(t => ownFor(t) || !seen.has(t.platform) && seen.add(t.platform));
     const list = only && (!one || only.platform === one) ? [only] : show1.length ? show1 : [one ? { platform: one, account: usualAccount(one) } : mainTarget()];
     const had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.px : "";
-    setHTML($("px-tabs"), plats.length > 1 || one ? [["", "All"], ...plats.map(p => [p, p])].map(([v, l]) => `<button type="button" data-pv="${esc(v)}" aria-pressed="${(one || "") === v}"${v ? ` aria-label="${esc(l)}" title="${esc(l)}"` : ""}>${v ? platIcon(v) || esc(l.slice(0, 1)) : "All"}</button>`).join("") : "");
+    setHTML($("px-tabs"), plats.length > 1 || one ? [...(single ? [] : [["", "All"]]), ...plats.map(p => [p, p])].map(([v, l]) => `<button type="button" data-pv="${esc(v)}" aria-pressed="${(one || "") === v}"${v ? ` aria-label="${esc(l)}" title="${esc(l)}"` : ""}>${v ? platIcon(v) || esc(l.slice(0, 1)) : "All"}</button>`).join("") : "");
     paintWhen(); box.innerHTML = list.map(card).join(""); if (had) box.querySelector(`[data-px="${had}"]`)?.focus({ preventScroll: true });
     setText($("pv-when"), whenLine() || "");
     paintRows(); bar();
@@ -1302,8 +1367,8 @@
     const c = $("p-comment").value.trim(), plats = selectedPlatforms(), sel = id => $(id).selectedOptions[0]?.textContent || "";
     setText($("cx-comment-val"), c ? c.replace(/\s+/g, " ") : "A link or hashtags under the post"); $("cx-comment-val").classList.toggle("set", !!c);
     setText($("cx-comment-on"), plats.length ? "For " + names(plats) + "." + (allAuto() ? "" : " Where you post yourself, you also add this yourself.") : "");
-    const more = [$("p-type").value !== "post" ? sel("p-type") : "", $("p-recycle").value !== "0" ? sel("p-recycle") + (validDate($("p-recycle-until").value) ? " until " + repeatDay($("p-recycle-until").value) : "") : "", $("p-workspace").value ? sel("p-workspace").replace(/ \([^)]*\)$/, "") : "", $("p-assignee").value ? sel("p-assignee") : ""].filter(Boolean).join(", ");
-    setText($("cx-more-val"), more || "Post, once only, personal"); $("cx-more-val").classList.toggle("set", !!more);
+    const more = [$("p-type").value !== "post" && !$("p-type").closest(".field").hidden ? sel("p-type") : "", $("p-recycle").value !== "0" ? sel("p-recycle") + (validDate($("p-recycle-until").value) ? " until " + repeatDay($("p-recycle-until").value) : "") : "", $("p-workspace").value ? sel("p-workspace").replace(/ \([^)]*\)$/, "") : "", $("p-assignee").value ? sel("p-assignee") : ""].filter(Boolean).join(", ");
+    setText($("cx-more-val"), more || ($("p-type").closest(".field").hidden ? "Once only, personal" : "Post, once only, personal")); $("cx-more-val").classList.toggle("set", !!more);
     const ws = +$("p-workspace").value, who = $("p-assignee").value;
     setText($("p-assignee-hint"), ws ? (who && !serverAssignee(who, ws) ? "This person has no login in this team, so only you see it." : "Everyone in this team sees who has the post.") : window.OmniSync?.on?.() ? "" : "For your own posts this stays in this browser.");
   }
@@ -1311,12 +1376,15 @@
   /* ---------- when: the next free time, a date, or now ---------- */
   let whenPick = "", kept = ["", ""], slot = null; // whenPick = what was pressed; empty = the date says it
   const reviewer = () => { const id = $("p-workspace").value, w = id && workspaces.find(x => String(x.id) === id); return !!w && w.role === "editor"; };
-  const intent = () => { const v = $("p-status").value; return editId ? (whenPick === "now" ? "ready" : v) : v === "draft" ? (reviewer() ? "review" : "ready") : v; };
-  const when = () => whenPick === "now" ? "now" : $("p-date").value || whenPick === "date" ? "date" : whenPick === "slot" || !editId || intent() === "ready" ? "slot" : "";
+  /* A new post, or a saved draft that is opened again: the main button plans it, the other one keeps it as a draft. */
+  const fresh = () => !editId || (posts.find(p => p.id === editId) || {}).status === "draft";
+  const intent = () => { const v = $("p-status").value, to = v === "draft" && fresh() ? "ready" : editId && whenPick === "now" ? "ready" : v; return to === "ready" && reviewer() ? "review" : to; };
+  const when = () => intent() === "posted" ? "date" : whenPick === "now" ? "now" : $("p-date").value || whenPick === "date" ? "date" : whenPick === "slot" || !editId || intent() === "ready" ? "slot" : "";
   const whenLine = () => when() === "date" ? $("p-date").value && composerWhen() : when() === "slot" && slot ? whenText({ ...slot, timezone: $("p-tz").value }) : "";
   function paintWhen() {
     const w = when(); slot = w === "slot" ? nextFreeSlot() : null;
     page.querySelectorAll("[data-when]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.when === w)));
+    const out = intent() === "posted"; page.querySelector(".cx-when-h .cx-seg").hidden = page.querySelector(".cx-when-b").hidden = out; setText($("cx-when-t"), out ? "Posted on" : "When");
     $("cx-when-f").hidden = w !== "date"; $("slot-hint").hidden = w !== "slot"; window.__renderSlotHint?.(); // the account may have times of its own
     setText($("cx-when-say"), w === "slot" ? (slot ? whenLine() : noSlotText() + ".") : w === "now" ? (allAuto() ? "Goes out as soon as it is saved." : "Saved first, then the text and files are ready for you to post.") : "");
     $("cx-when-say").hidden = !["slot", "now"].includes(w);
@@ -1341,29 +1409,33 @@
   /* After a save that was meant for now: the first post that the person has to post by hand opens with its text and files. */
   function after(ok) {
     const had = nowHad; nowHad = null; composerNow = false; if (ok) { whenPick = ""; kept = ["", ""]; } renderPreview();
-    if (ok && had) { const hand = posts.filter(p => !had.has(p.id) && !goesOutByItself(p)); if (hand.length) postNow(hand[0].id); }
+    if (ok && had) { const hand = posts.filter(p => !had.has(p.id) && !goesOutByItself(p)); if (hand.length) { toastBox?.classList.remove("show", "action"); postNow(hand[0].id); } } /* the window itself says what is next */
   }
   function bar() {
     const all = pickedAccounts(), n = all.length, st = intent(), w = when(), auto = all.filter(t => autoPosts(t.platform, t.account)).length, at = whenLine();
-    setText($("add-post-btn"), st === "ready" && w === "now" ? (auto ? "Post now" : "Save and post it yourself") : editId ? (n > 1 ? "Update and add " + (n - 1) + " more" : "Update post") : st === "review" ? "Save for review" : st === "posted" ? "Save as posted" : n && auto === n ? "Schedule" : "Add to queue");
+    setText($("add-post-btn"), st === "ready" && w === "now" ? (auto ? "Post now" : "Post by hand") : !fresh() ? (n > 1 ? "Update and add " + (n - 1) + " more" : "Update post") : st === "review" ? "Save for review" : st === "posted" ? "Save as posted" : n && auto === n ? "Schedule" : "Add to queue");
     const how = auto === n ? "Goes out on its own" : auto ? auto + " of " + n + " go out on their own, you post the rest" : "You post it yourself" + (n === 1 && isConnectedAccount(all[0].platform, all[0].account) && autoState(all[0].platform, all[0].account).step ? ". To change that: " + autoState(all[0].platform, all[0].account).step : "");
-    setText($("cx-says"), !n ? "No account chosen" : st === "review" ? "Waits in Queue for approval" : st === "posted" ? "Kept in Queue as already posted" : st === "draft" ? "Draft" + (at ? ", " + at : "") : w === "now" ? how : at ? at + ". " + how : "Choose a date");
-    $("cx-draft").hidden = !!editId;
+    setText($("cx-says"), !n ? "No account chosen" : st === "review" ? "Waits in Queue for approval" : st === "posted" ? "Kept in Queue as already posted" : st === "draft" ? "Draft" + (at ? ", " + at : "") : w === "now" ? how : at ? (w === "slot" ? "Queue time: " : "") + at + ". " + how : "Choose a date");
+    $("cx-draft").hidden = !fresh();
   }
   function paintMenu() {
-    const st = editId ? $("p-status").value : intent();
-    $("cx-menu").innerHTML = (editId ? [["draft", "Save as draft"], ["review", "Save for review"], ["ready", "Save as ready"], ["posted", "Save as posted"]] : [["ready", "Add to queue"], ["review", "Save for review"], ["posted", "It is already posted"]]).filter(x => x[0] !== st).map(([as, l]) => `<button type="button" class="ghost" data-as="${as}">${l}</button>`).join("");
+    const st = fresh() ? intent() : $("p-status").value;
+    $("cx-menu").innerHTML = (!fresh() ? [["draft", "Save as draft"], ["review", "Save for review"], ["ready", "Save as ready"], ["posted", "Save as posted"]] : [["ready", "Add to queue"], ["review", "Save for review"], ["posted", "It is already posted"]]).filter(x => x[0] !== st && !(reviewer() && ["ready", "posted"].includes(x[0]))).map(([as, l]) => `<button type="button" class="ghost" data-as="${as}">${l}</button>`).join("");
   }
   const split = page.querySelector(".cx-split details");
   split.querySelector("summary").addEventListener("click", paintMenu); split.addEventListener("toggle", () => { if (split.open && !$("cx-menu").children.length) paintMenu(); });
   $("cx-menu").addEventListener("click", e => { const b = e.target.closest("[data-as]"); if (b) { split.open = false; addPost(b.dataset.as); } });
+  /* Escape and phones: the rule for every menu in app.js. With a mouse a press beside it, or leaving it with Tab, closes it. */
+  document.addEventListener("pointerdown", e => { if (split.open && !phone() && !split.contains(e.target)) split.open = false; });
+  split.addEventListener("focusout", e => { if (split.open && !phone() && e.relatedTarget && !split.contains(e.relatedTarget)) split.open = false; });
   $("cx-draft").addEventListener("click", () => addPost("draft"));
   ["p-status", "p-workspace", "p-tz", "p-recycle", "p-recycle-until", "p-assignee", "p-account"].forEach(id => $(id).addEventListener("change", () => renderPreview()));
   $("p-type").addEventListener("change", () => redraw(selectedPlatforms().filter(p => fieldOf(p, "as"))));
   $("p-comment").addEventListener("input", () => renderPreview());
 
   /* Add many posts */
-  const bulk = $("cx-bulk"); $("cx-bulk-open").addEventListener("click", () => { bulk.showModal(); $("bulk-text").focus(); });
+  const bulk = $("cx-bulk"); $("cx-bulk-t").insertAdjacentHTML("afterend", `<button type="button" class="ghost v-quiet cx-close" data-cx-close aria-label="Close">${I.x}</button>`);
+  $("cx-bulk-open").addEventListener("click", () => { const day = addDaysISO(todayInTz($("p-tz").value || "Asia/Karachi"), 1); $("bulk-text").placeholder = day + " | Instagram | Before and after\n" + addDaysISO(day, 1) + " | LinkedIn | What we learned\nNo date makes it a draft"; bulk.showModal(); $("bulk-text").focus(); });
   bulk.addEventListener("click", e => { if (e.target === bulk || e.target.closest("[data-cx-close]")) bulk.close();
     else if (e.target.closest('[data-act="bulkAdd"]')) setTimeout(() => { if (!$("bulk-text").value.trim() && !$("bulk-skipped").textContent.trim()) bulk.close(); }, 0); });
 
@@ -1381,16 +1453,26 @@
   window.OmniDesk = {
     list(open) { toTop(listBox, open); placePop(); }, // the list of accounts opened or closed
     story: () => selectedPlatforms().length > 0 && selectedPlatforms().every(p => typeNow(p) === "story"),
-    tab: () => tab, bar, plan, after, preview, missing, typeNow, toError,
+    tab: () => tab, bar, plan, after, preview, missing, typeNow, asNow, toError,
+    freeType() { selectedPlatforms().forEach(p => { if (fieldOf(p, "as")) setOpt(p, "as", undefined); }); }, // "Set type to ..." counts for every platform
     showText(key) { show(key || ""); },
     /* the text, the accounts or a limit changed */
     text() { if (selectedPlatforms().length) toError(""); paintTabs(); paintNotes(); paintOpts(); if (popKind === "count") pop.querySelector(".cx-pop-body").__draw(); grow(); },
     /* a saved post was opened for editing */
     opened() { closePop(); tab = ""; apart = false; updateCount(); renderPreview(); }
   };
+  /* Nothing chosen and nothing written yet: start with an account the person really has, the one used last first. Without any, ask. */
+  let chose = false; ["change", "click"].forEach(t => listBox.addEventListener(t, e => { if (e.target.closest("[data-cross],[data-group],#cx-clear,#cx-all")) chose = true; }, true));
+  function settle() {
+    if (chose || editId || draftHasContent(collectComposerDraft()) || pickedAccounts().some(t => namedAccount(t.platform, t.account))) return;
+    const mine = window.__ownAccounts?.() || [], last = store.get("sm-recent-platforms", []), rank = t => { const i = (Array.isArray(last) ? last : []).indexOf(t.platform); return i < 0 ? 99 : i; };
+    if (mine.length) { const t = mine.slice().sort((a, b) => rank(a) - rank(b))[0]; chooseAccounts([{ platform: t.platform, account: usualAccount(t.platform) || t.account }]); }
+    else if (rank({ platform: last[0] }) === 0 && LIMITS[last[0]]) { if (postToNone || $("p-platform").value !== last[0]) chooseAccounts([{ platform: last[0], account: usualAccount(last[0]) }]); }
+    else if (!postToNone) setPostTo([], true);
+  }
   /* app.js restored the draft before this file was ready */
   if (!editId) { const d = store.get("sm-composer-draft-v2", null); if (d) opts = P.cleanOpts(d.opts) || {}; }
-  if (window.__renderCross) window.__renderCross(); updateCount(); renderPreview(); paintDraftState();
+  settle(); if (window.__renderCross) window.__renderCross(); updateCount(); renderPreview(); paintDraftState();
   if (posts.some(p => p.opts)) renderPosts();
-  new MutationObserver(() => { if (page.classList.contains("active")) { grow(); renderPreview(); } else closePop(); }).observe(page, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(() => { if (page.classList.contains("active")) { settle(); grow(); renderPreview(); } else { closePop(); split.open = false; } }).observe(page, { attributes: true, attributeFilter: ["class"] });
 })();

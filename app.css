@@ -391,6 +391,7 @@
   .sheet-title{font-size:var(--text-lg);font-weight:var(--weight-medium)}
   .sheet-pad{padding:var(--space-5)}
   .copy-opts{display:grid;gap:var(--space-2);max-height:40vh;overflow:auto}
+  .copy-rest>summary{min-height:44px;padding-block:10px;cursor:pointer;font-weight:var(--weight-semibold)}
   .copy-prev{min-height:120px;margin-top:var(--space-4)}
   .small-note{color:var(--color-text-secondary);font-size:var(--text-sm);margin:var(--space-4) 0}
   .checkrow{margin:var(--space-4) 0}
@@ -2815,6 +2816,7 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .pp-sep{height:1px;background:var(--color-border);margin:6px 4px}
 /* Near-black brand icons (X, Threads) stay visible on dark surfaces */
 :root[data-theme="dark"] .plat-ico[style*="20, 16, 31"]{color:#e7e9ea!important}
+:root[data-theme="dark"] .plat-ico[style*="54, 70, 93"]{color:#a9b8cf!important}
 
 /* Calendar chips: a small rounded rectangle, icon plus time plus caption; the platform name is read aloud, not drawn */
 
@@ -2857,6 +2859,8 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 .dp-quick{min-height:30px;padding:0 10px;border:1px solid var(--color-border);border-radius:999px;background:transparent;color:var(--color-text-secondary);font:inherit;font-size:12px;cursor:pointer}
 .dp-quick:hover{border-color:var(--color-accent);color:var(--color-accent)}
 .dp-clear{margin-inline-start:auto;border-color:transparent}
+.dp-sheet .dp-nav{width:44px;height:44px}
+.dp-sheet .dp-quick{min-height:44px;padding-inline:14px}
 .dp-pop.dp-sheet{inset:auto 8px 8px 8px;top:auto!important;width:auto!important;left:8px!important}
 @media(prefers-reduced-motion:reduce){.dp-pop{animation:none}}
 .field>.dp-wrap{display:flex;width:100%}

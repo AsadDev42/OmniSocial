@@ -39,9 +39,6 @@ span.om-box{cursor:inherit}
 .om-wait .om-box{animation:om-pulse 1.2s ease-in-out infinite alternate}
 @keyframes om-pulse{from{opacity:1}to{opacity:.5}}
 
-.om-saved{margin:var(--space-3) 0 0;font-size:14px;color:var(--color-text-secondary)}
-.om-saved .plain{font-weight:600}
-
 /* live preview */
 #pv-body{white-space:normal;min-height:0}
 #pv-body .pv-text,#pv-body .pv-comment{white-space:pre-wrap}
@@ -78,6 +75,24 @@ dialog.om-pick{width:min(760px,calc(100vw - 24px))}
 .om-stage{display:grid;place-items:center;min-height:200px;margin-top:var(--space-3);border-radius:var(--ds-radius-control,8px);background:var(--color-surface-raised);overflow:hidden}
 .om-stage :is(img,video){display:block;max-width:100%;max-height:calc(100dvh - 260px);object-fit:contain}
 .om-stage .empty{border:0;background:none}
+.om-frame{position:relative}
+.om-side{position:absolute;top:50%;translate:0 -50%;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:rgb(20 20 21/.72);color:#fff;cursor:pointer}
+.om-side.prev{left:8px}.om-side.next{right:8px}
+.om-side:is([hidden],:disabled){display:none}
+.om-side:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.om-edit{margin-top:var(--space-4)}
+.om-editrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:var(--space-3)}
+.om-editrow .ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+.om-editrow .ghost[hidden]{display:none}
+.om-cover:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.om-cover .ghost{min-height:44px}
+/* crop: the part to keep is clear, the rest is dimmed */
+.om-cut{position:relative;display:grid;overflow:hidden}
+.om-cut img{user-select:none}
+.om-cut-f{position:absolute;box-sizing:border-box;border:2px solid #fff;outline:4096px solid rgb(10 10 12/.56);cursor:move;touch-action:none}
+.om-cut-f:focus-visible{border-color:var(--color-accent)}
+.om-shapes{display:flex;flex-wrap:wrap;gap:8px;margin-top:var(--space-3)}
+.om-shapes .chipbtn{min-height:44px}
 .om-pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:var(--space-3);max-height:56dvh;overflow:auto;padding:4px}
 .om-pickgrid>:is(.empty,.om-links-t,.om-linkopt){grid-column:1/-1}
 .om-opt{position:relative;min-width:0;cursor:pointer}
@@ -104,7 +119,10 @@ dialog.om-pick{width:min(760px,calc(100vw - 24px))}
   dialog.om-dlg{padding:var(--space-4)}
   .om-dlg-foot .om-gap:empty{display:none}
   .om-stage{min-height:140px}
-  .om-stage :is(img,video){max-height:calc(100dvh - 370px)}
+  .om-stage :is(img,video){max-height:calc(100dvh - 430px)}
+  .om-editrow{display:grid;grid-template-columns:1fr 1fr}
+  .om-view .om-dlg-foot{position:sticky;bottom:calc(-1*var(--space-4));margin-inline:calc(-1*var(--space-4));padding:12px var(--space-4);background:var(--color-surface);border-top:1px solid var(--color-border)}
+  html.kb-open .om-view .om-dlg-foot{position:static}
   .om-dlg-foot :is(.btn,.ghost){flex:1 1 40%;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){.om-wait .om-box{animation:none}}

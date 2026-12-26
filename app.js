@@ -451,6 +451,8 @@ const ownAccountList=(()=>{try{const v=JSON.parse(localStorage.getItem("sm-accou
   return Array.isArray(v)&&(!v.length||v.some(x=>x&&typeof x.name==="string"&&typeof x.user==="string"))&&!v.some(x=>/^@?pixel_2tech$/i.test(x?.user||""));}catch(e){return false;}})();
 if(ownAccountList||typeof window!=="undefined"&&window.OmniWorkspaces?.extra){PLATFORMS.length=0;PLATFORM_DEFS.forEach(d=>{d.who="";d.handle="";if(/Pixel2Tech|Candy/.test(d.hint||""))d.hint="";});
   TAGSETS.splice(TAGSETS.findIndex(t=>t[0]==="Pixel2Tech"),1);}
+/* Those sets are about the work of the first installation. Everyone else sees only the sets they saved; Library keeps all as examples. */
+const startTagSets=()=>ownAccountList||window.OmniWorkspaces?.extra?[]:TAGSETS;
 const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post plus a design post"],["Wednesday","Before/after reel"],
  ["Thursday","Client result or testimonial"],["Friday","AI video experiment"],["Saturday","Behind the scenes"],["Sunday","Weekly recap and next-week teaser"]];
 const PROMPTS=[
@@ -1184,12 +1186,13 @@ function clearToast(){
 let toastMove=0;
 ["click","scroll"].forEach(t=>document.addEventListener(t,()=>{if(!toastBox||!toastBox.classList.contains("show"))return;clearTimeout(toastMove);toastMove=setTimeout(clearToast,200);},{capture:true,passive:true}));
 document.addEventListener("close",e=>{if(toastBox&&e.target.contains(toastBox)){placeToast();clearToast();}},true);
-function toast(msg,undoFn){
+function toast(msg,undoFn,go){ /* go = [label, what it opens], next to Undo */
   const moved=placeToast(),el=toastBox;
   el.textContent=msg;el.classList.add("show");el.classList.toggle("action",!!undoFn);
   /* A status box that has just moved is often not read out, so its text is set once more. */
   if(moved)setTimeout(()=>{if(el.firstChild&&el.firstChild.data===String(msg))el.firstChild.replaceWith(String(msg));},150);
-  if(undoFn){const b=document.createElement("button");b.type="button";b.textContent="Undo";
+  if(go){const b=document.createElement("button");b.type="button";b.textContent=go[0];b.onclick=()=>{el.classList.remove("show","action");go[1]();};el.appendChild(b);}
+  if(undoFn){const b=document.createElement("button");b.type="button";b.textContent="Undo";b.dataset.undo="";
     /* Hidden first, so a message from the undo itself (such as a failed save) stays on screen. */
     b.onclick=()=>{el.classList.remove("show","action");Promise.resolve(undoFn()).then(ok=>{if(ok!==false&&!el.classList.contains("show"))toast("Undone");});};el.appendChild(b);}
   const hide=()=>{if(el.matches(":hover,:focus-within")){toastTimer=setTimeout(hide,3000);return;} /* it waits while someone is on it */
@@ -1200,7 +1203,7 @@ function toast(msg,undoFn){
 /* Undo sits at the end of the page, too many Tab presses away for 15 seconds. Ctrl Z presses it, except while typing. */
 document.addEventListener("keydown",e=>{
   if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.defaultPrevented||e.key.toLowerCase()!=="z")return;
-  const b=document.querySelector("#toast.show button"),a=document.activeElement;
+  const b=document.querySelector("#toast.show button[data-undo]"),a=document.activeElement;
   if(!b||(a&&a.matches("input:not([type=checkbox],[type=radio]),textarea,[contenteditable='true']")))return;
   e.preventDefault();b.click();
 });
@@ -1222,6 +1225,7 @@ function askDialog(msg,withInput,def,type,opts){
     /* The button says what happens, and it is red when something goes away */
     const goes=/^(Delete|Remove|Erase|Discard|Disconnect|Clear|Revoke|Leave|Replace|Stop|Send)\b/.exec(!withInput&&msg||"");
     okBtn.textContent=(opts&&opts.okLabel)||(goes?goes[1]:"OK");
+    const no=document.getElementById("ask-cancel");no.textContent=(opts&&opts.cancelLabel)||"Cancel";no.value=opts&&opts.cancelLabel?"other":""; /* a second answer, not the same as closing */
     okBtn.classList.toggle("ask-danger",/^(Delete|Remove|Erase|Discard|Disconnect|Reset|Clear)\b/.test(okBtn.textContent));
     input.hidden=!withInput;
     input.type=type||"text";
@@ -1245,7 +1249,7 @@ document.getElementById("ask-ok").addEventListener("click",()=>{
 });
 document.getElementById("ask-cancel").addEventListener("click",()=>{
   const input=document.getElementById("ask-input");
-  askDone(input.hidden?false:null);
+  askDone(input.hidden?(document.getElementById("ask-cancel").value==="other"?"other":false):null);
 });
 document.getElementById("ask-dialog").addEventListener("cancel",e=>{
   e.preventDefault();
@@ -2272,7 +2276,7 @@ function fieldError(msg,el){const e=document.getElementById("p-error");e.textCon
   document.getElementById("p-media").removeAttribute("aria-invalid");
   if(el){for(let d=el.closest("details");d;d=d.parentElement.closest("details"))d.open=true;
     el.setAttribute("aria-invalid","true");el.addEventListener("input",()=>el.removeAttribute("aria-invalid"),{once:true});el.focus();}
-  if(msg)toast(msg);}
+  if(!msg)return;const r=e.getBoundingClientRect();if(!(r.height>0&&r.top>0&&r.bottom<innerHeight-60))toast(msg);} /* already on screen: once is enough */
 function paintTzHint(){
   const el=document.getElementById("tz-hint");if(!el)return;
   const tz=(document.getElementById("p-tz")||{}).value||"Asia/Karachi";
@@ -2383,10 +2387,10 @@ function restoreStashOrClear(stash){
   return false;
 }
 function cancelEdit(){
-  const stash=preEditDraft,id=editId;resetEditUI();
+  const stash=preEditDraft,id=editId,from=editFrom,lost=editNow()!==editStart&&{id,draft:{...collectComposerDraft(),assignee:(document.getElementById("p-assignee")||{}).value||""}};resetEditUI();
   const restored=restoreStashOrClear(stash);
   fieldError("");
-  toast(restored?"Edit cancelled. Your previous draft is back.":"Edit cancelled");
+  toast(restored?"Edit cancelled. Your previous draft is back.":"Edit cancelled",lost?()=>{if(editId)return toast("Finish the open edit first"),false;resumeEdit(lost);editFrom=from;openSection("composer");}:undefined);
   leaveEditor(id);
 }
 function renderAccountSelect(keep){
@@ -2417,17 +2421,17 @@ function renderComposerWorkspace(){
   const sel=document.getElementById("p-workspace");if(!sel)return;
   const cur=sel.value;
   sel.innerHTML='<option value="">My post only (personal)</option>'+
-    workspaces.map(w=>`<option value="${serverId(w.id)}">Team: ${esc(teamName(w))}, ${esc(w.role)}</option>`).join("");
+    workspaces.filter(w=>w.role!=="viewer"||String(serverId(w.id))===cur).map(w=>`<option value="${serverId(w.id)}">Team: ${esc(teamName(w))}, ${esc(w.role)}</option>`).join("");
   if(cur&&![...sel.options].some(o=>o.value===cur)){
     const opt=document.createElement("option");opt.value=cur;
     opt.textContent="Team: workspace "+cur;sel.appendChild(opt);}
   sel.value=cur||"";
   const hint=document.getElementById("ws-hint");
   if(hint)hint.textContent=!backend.token
-    ? "Log in to the backend in Settings first for team posts. Without login, this post stays personal."
+    ? "Sign in to post for a team."
     : workspaces.length
-      ? "Choose a team and the post enters the approval flow: editors send it for review, admins/owners mark it ready."
-      : "You are logged in to the backend, but no online team has loaded yet. Open My team to load it.";
+      ? "Posts of an editor wait for review."
+      : "No team yet. Make one in My team.";
 }
 let composerNow=false; /* true while "Post now" saves the post with the time of this minute */
 let addPostBusy=false;
@@ -2482,14 +2486,16 @@ async function addPostInner(){
   const textEl=document.getElementById("p-text");let text=textEl.value; /* Cycle 32 (796) */
   const plat=document.getElementById("p-platform").value,lim=LIMITS[plat]||2200;
   const targets=pickedAccounts(),plats=[...new Set(targets.map(t=>t.platform))],finished=["ready","posted"].includes(document.getElementById("p-status").value);
-  if(!targets.length){if(window.OmniDesk)window.OmniDesk.toError("Choose at least one account.");return fieldError("Choose at least one account to post to.",document.getElementById("platform-dd-btn"));}
+  if(!targets.length){
+    if(finished||document.getElementById("p-status").value==="review"){if(window.OmniDesk)window.OmniDesk.toError("Choose where to post.");fieldError(window.OmniDesk?"":"Choose where to post.",document.getElementById("platform-dd-btn"));if(window.OmniDesk)setTimeout(()=>togglePlatformDropdown(true),0);return;}
+    targets.push(mainTarget());plats.push(plat);} /* a draft can be kept before the account is chosen */
   /* With a text of its own for every account, the text for all may stay empty. */
   if(!hasVisible(text)&&targets.some(ownFor)){
     const none=targets.filter(t=>!ownFor(t));
     if(none.length){if(window.OmniDesk)window.OmniDesk.showText("");return fieldError("No text yet for "+none.slice(0,3).map(targetName).join(", ")+(none.length>3?" and "+(none.length-3)+" more":"")+". Write it, or fill in the text for all.",textEl);}
     text=ownFor(targets[0]);
   }
-  if(!hasVisible(text))return fieldError(window.OmniDesk&&window.OmniDesk.story()?"Write a few words first, so you can find this Story again. They are not shown in the Story.":"Write a caption first. Empty posts cannot be queued.",textEl); /* Cycle 30 (753) */
+  if(!hasVisible(text))return fieldError(window.OmniDesk&&window.OmniDesk.story()?"Write a few words first, so you can find this Story again. They are not shown in the Story.":window.OmniMedia&&window.OmniMedia.has()?"Add a few words first, so you can find it again.":"Write something first.",textEl); /* Cycle 30 (753) */
   /* Cycle 36 (878): control/bidi harf local save ho kar reload par
      badal jata tha aur sync girata tha, yahin rukta hai */
   const badOwn=targets.find(t=>hasBadChars(ownFor(t))||charCount(ownFor(t))>70000);
@@ -2535,7 +2541,7 @@ async function addPostInner(){
   const askReview=needsReview(editId?posts.find(x=>x.id===editId):null,document.getElementById("p-status").value);
   const statusVal=askReview?"review":document.getElementById("p-status").value,dateVal=document.getElementById("p-date").value;
   const timeVal=document.getElementById("p-time").value;
-  if(finished&&window.OmniDesk){const missing=window.OmniDesk.missing(plats);if(missing)return fieldError(missing.text,missing.el);}
+  if(finished&&window.OmniDesk){const missing=window.OmniDesk.missing(plats);if(missing)return missing.el?fieldError("",missing.el):fieldError(missing.text);} /* the message stands at the field */
   if(statusVal==="ready"&&!dateVal)return fieldError("Ready posts need a date, otherwise there is nothing to schedule.",document.getElementById("p-date"));
   if(statusVal==="posted"&&dateVal&&dateVal>todayInTz((document.getElementById("p-tz")||{}).value))return fieldError("A posted post cannot have a future date. Keep it Ready to schedule it.",document.getElementById("p-date")); /* Cycle 13 (352) + 15 (399) */
   if(statusVal==="posted"&&dateVal&&timeVal&&validDate(dateVal)&&validTime(timeVal)
@@ -2670,13 +2676,13 @@ async function addPostInner(){
   const wasPosted=editId?(posts.find(x=>x.id===editId)||{}).status==="posted":false;
   let msg;
   if(editId){const cur=posts.find(x=>x.id===editId);
-    if(cur){Object.assign(data,ownEdit(cur,data));if(data.status!=="posted")delete cur.live_url;Object.assign(cur,data);msg="Post updated";}else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));msg="That post was no longer in the queue, so a new one was created";}
+    if(cur){Object.assign(data,ownEdit(cur,data));if(data.status!=="posted")delete cur.live_url;msg=cur.status==="draft"&&data.status==="ready"?"Added to Queue"+(data.date?", "+whenText(data):""):"Post updated";Object.assign(cur,data);}else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));msg="That post was no longer in the queue, so a new one was created";}
     const made=postTo.length?window.__crossPost(data,text,allOpts):{n:0,note:""};
     if(made.n)msg+=". "+made.n+(made.n>1?" new posts":" new post")+(data.status==="posted"?" saved as "+(made.n>1?"drafts":"a draft"):" added to Queue");
     if(made.note)msg+=". "+made.note;}
   else{posts.push(Object.assign({id:uid(),order:nextOrder()},data));
     const made=postTo.length?window.__crossPost(data,text,allOpts):{n:0,note:""};
-    msg=(data.status==="draft"?(made.n?made.n+1+" drafts saved":"Draft saved"):(made.n?made.n+1+" posts added":"Added")+" to Queue")+(made.note?". "+made.note:"");}
+    msg=(data.status==="draft"?(made.n?made.n+1+" drafts saved":"Draft saved"):(made.n?made.n+1+" posts added":"Added")+" to Queue"+(data.status==="ready"&&data.date?", "+whenText(data):""))+(made.note?". "+made.note:"");}
   if(data.status==="posted"&&data.recycle&&!wasPosted){
     /* Cycle 23 (619): agli copy aaj se ginni jati hai, purani date se nahi */
     const {date:target,ended}=nextRepeat(data); /* Cycle 33 (832) */
@@ -2699,7 +2705,8 @@ async function addPostInner(){
     if(!store.set("sm-posts",posts)){posts=now;return;}
     /* A new post goes back into the editor, unless something else was started there since. */
     if(!prevEdit&&!editId&&!draftHasContent(collectComposerDraft())){applyComposerDraft(before);saveComposerDraft();}
-    window.dispatchEvent(new CustomEvent("omni-post-saved",{detail:{undone:true}}));refreshPostViews();});
+    window.dispatchEvent(new CustomEvent("omni-post-saved",{detail:{undone:true}}));refreshPostViews();},prevEdit?undefined:["View",()=>openSection("queue")]);
+  if(!prevEdit&&window.OmniDesk)scrollTo({top:0,behavior:"instant"});
   window.dispatchEvent(new CustomEvent("omni-post-saved",{detail:{status:data.status,date:data.date,time:data.time,count:fresh.length,edited:!!prevEdit}}));
   if(prevEdit)leaveEditor(prevEdit);
   return true;
@@ -2717,6 +2724,8 @@ function usualAccount(name){
   return all.includes(last)?last:all.find(h=>isConnectedAccount(name,h))||defaultAccountFor(name);}
 /* True for an account the person really has, not the example name of a platform. */
 const knownAccount=(name,h)=>isConnectedAccount(name,h)||connections.some(c=>c.platform===name&&sameAccount(c.handle,h))||PLATFORMS.some(x=>basePlatform(x.name)===name&&!isPlaceholderHandle(x.user)&&sameAccount(x.user,h));
+/* Also an account that Queue and Analytics already show, because posts were saved for it. */
+const namedAccount=(name,h)=>!!h&&(knownAccount(name,h)||!isPlaceholderHandle(h)&&posts.some(p=>p.platform===name&&sameAccount(p.account,h)));
 function setMainAccount(t){
   document.getElementById("p-platform").value=t.platform;renderAccountSelect(t.account);
   try{localStorage.setItem("sm-account-"+t.platform,t.account);
@@ -3124,10 +3133,12 @@ function copyAllPlatforms(){
   const box=document.getElementById("copy-options");
   const copyVariants=readComposerVariants();
   const chosen=selectedPlatforms();
-  box.innerHTML=[...chosen,...Object.keys(LIMITS).filter(k=>!chosen.includes(k))].map(k=>{
+  const row=k=>{
     const cut=charCount(copyVariants[k]||t)>LIMITS[k]; /* Cycle 32 (798) */ /* Cycle 21 (566) */
     const cmCut=charCount(preserveText(document.getElementById("p-comment").value))>firstCommentLimit(k); /* Cycle 32 (798) */ /* Cycle 28 (723) */
-    return `<label class="copy-pick-row"><input type="checkbox" class="copy-pick" value="${esc(k)}"${chosen.includes(k)?" checked":""}> ${esc(k)} <span class="meta-text">${LIMITS[k]} chars${cut?", caption will be trimmed":""}${cmCut?", first comment will be trimmed":""}</span></label>`;}).join("");
+    return `<label class="copy-pick-row"><input type="checkbox" class="copy-pick" value="${esc(k)}"${chosen.includes(k)?" checked":""}> ${esc(k)} <span class="meta-text">${LIMITS[k].toLocaleString("en")}${cut?", caption will be trimmed":""}${cmCut?", first comment will be trimmed":""}</span></label>`;};
+  const rest=Object.keys(LIMITS).filter(k=>!chosen.includes(k)).map(row).join("");
+  box.innerHTML=chosen.map(row).join("")+(chosen.length?`<details class="copy-rest"><summary>More platforms</summary>${rest}</details>`:rest);
   box.querySelectorAll(".copy-pick").forEach(c=>c.addEventListener("change",paintCopyPreview));
   paintCopyPreview();
   document.getElementById("copy-dialog").showModal();
@@ -3480,15 +3491,14 @@ function bulkAdd(){
   });
   const skippedBox=document.getElementById("bulk-skipped");
   const showSkipped=()=>{if(skippedBox)skippedBox.textContent=
-    (skipped.length?"Skipped lines. Fix them and add them again:\n"+skipped.map(x=>"Line "+x.e.lineNo+": "+x.why).join("\n"):"")
+    (skipped.length?(added?added+" added, ":"")+skipped.length+" skipped. Fix and add again:\n"+skipped.map(x=>"Line "+x.e.lineNo+": "+x.why).join("\n"):"")
     +(notes.length?(skipped.length?"\n":"")+notes.join("\n"):"");};
   if(added&&!store.set("sm-posts",posts)){posts=snapshot;showSkipped();return;}
   if(added){ta.value=skipped.map(x=>x.e.raw).join("\n");updateBulkCount();renderPosts();renderDash();}
   showSkipped();
-  if(!added)return toast("No posts were added. "+plural(skipped.length,"line","lines")+" skipped. See the reasons below");
+  if(skipped.length&&skippedBox){skippedBox.scrollIntoView?.({block:"nearest"});return;} /* the reasons stand in the window; a message would cover them */
   toast((undated===added?plural(added,"draft","drafts")+" added to Queue. Give "+(added===1?"it":"them")+" a date to plan "+(added===1?"it":"them"):plural(added,"post","posts")+" added to queue"+(undated?", "+undated+" of them as drafts without a date":""))+
-    (skipped.length?", "+plural(skipped.length,"line","lines")+" skipped and left in the text box":"")+
-    (past?". "+plural(past,"post","posts")+" had a time in the past and were kept as drafts. Set a new date and mark them Ready":"")+
+    (past?". "+(past===1?"1 has":past+" have")+" a past time and stayed "+(past===1?"a draft":"drafts"):"")+
     (inReview?". "+plural(inReview,"post is","posts are")+" In review. Settings asks for a check before Ready":"")); /* Cycle 24 (648) */
 }
 async function delPost(id){return oncePerPost(id,()=>delPostNow(id));}
@@ -8803,7 +8813,7 @@ function fillPlatformSelect(id,all){const el=document.getElementById(id);if(!el)
   if([...el.options].some(o=>o.value===cur))el.value=cur;}
 ["p-platform","a-platform","in-platform","acc-add-platform"].forEach(id=>fillPlatformSelect(id,false));
 ["q-platform","a-filter"].forEach(id=>fillPlatformSelect(id,true));
-document.getElementById("pv-select").innerHTML='<option value="">Your accounts</option>'+PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
+document.getElementById("pv-select").innerHTML='<option value="">Other platform</option>'+PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
 document.getElementById("q-platform").innerHTML='<option value="">All platforms</option>'+PLATFORM_DEFS.map(p=>`<option>${esc(p.name)}</option>`).join("");
 let showAllTimes=false;
 function renderBestTimes(){
@@ -9003,7 +9013,7 @@ function renderCustomItems(){
   libHits.captions=renderLibList("lib-captions",["caption","hook","cta"],libType?"<b>No "+LIB_TYPES[libType].many+" yet.</b> Press New to save the first one.":"<b>No saved captions yet.</b> Save one, or take it from a post that worked.");
   libHits.prompts=renderLibList("prompts",["prompt","note","media"],"<b>No prompts of your own yet.</b> Save what you tell AI tools, so you type it only once.");
   const sug=document.getElementById("tag-suggest");
-  if(sug)sug.innerHTML=[...customItems.filter(x=>x.kind==="hashtag").slice(0,200) /* Cycle 34 (853) */.map(x=>[x.name,x.content]),...TAGSETS]
+  if(sug)sug.innerHTML=[...customItems.filter(x=>x.kind==="hashtag").slice(0,200) /* Cycle 34 (853) */.map(x=>[x.name,x.content]),...startTagSets()]
     .map(([n,t])=>`<button type="button" class="chipbtn" data-act="addTagSet" data-ev="click" data-args='["$this"]' data-t="${esc(t)}">${esc(n)}</button>`).join("");
   renderTemplates();
 }
@@ -10826,8 +10836,8 @@ function selectedPlatforms(){return[...new Set(pickedAccounts().map(t=>t.platfor
 function renderPlatformChips(){
   const box=document.getElementById("platform-chips");if(!box)return;
   const all=pickedAccounts(),sel=selectedPlatforms(),label=document.getElementById("platform-dd-label"),faces=document.getElementById("cx-faces"),count=document.getElementById("platform-dd-count");
-  if(label)label.textContent=!all.length?"Choose accounts":all.length===1?(knownAccount(all[0].platform,all[0].account)?all[0].account+", ":"")+all[0].platform:all.length===2&&sel.length===2?sel.join(", "):all.length+" accounts";
-  if(faces)faces.innerHTML=all.slice(0,5).map(t=>faceChip(t.account,t.platform,"s")).join("")+(all.length>5?`<span class="cx-plus">+${all.length-5}</span>`:"");
+  if(label)label.textContent=!all.length?"Choose where to post":all.length===1?(namedAccount(all[0].platform,all[0].account)?all[0].account+", ":"")+all[0].platform:all.length===2&&sel.length===2?sel.join(", "):all.length+" accounts";
+  if(faces)faces.innerHTML=all.slice(0,5).map(t=>namedAccount(t.platform,t.account)?faceChip(t.account,t.platform,"s"):`<span class="cx-only">${platIcon(t.platform)||esc(t.platform.slice(0,1))}</span>`).join("")+(all.length>5?`<span class="cx-plus">+${all.length-5}</span>`:"");
   if(count){count.textContent=": "+sel.join(", ");count.hidden=all.length<2||label.textContent===sel.join(", ");}
   box.innerHTML=all.map(t=>`<span>${esc(t.platform)} ${esc(t.account)}</span>`).join("");
 }
@@ -10838,7 +10848,7 @@ function togglePlatformDropdown(force){
   panel.hidden=!open;btn.setAttribute("aria-expanded",String(open));if(window.OmniDesk)window.OmniDesk.list(open);if(!open&&toastBox&&panel.contains(toastBox))placeToast();
   if(open){const q=document.getElementById("platform-search");if(q)q.value="";
     if(window.__renderCross)window.__renderCross();
-    if(q&&!matchMedia("(pointer: coarse)").matches)q.focus();}
+    if(q&&!matchMedia("(pointer: coarse)").matches)q.focus();else if(q)panel.focus({preventScroll:true});} /* on touch no keyboard jumps up */
 }
 document.getElementById("platform-dd-btn")?.addEventListener("click",e=>{e.stopPropagation();togglePlatformDropdown();});
 document.getElementById("platform-dd-panel")?.addEventListener("click",e=>e.stopPropagation());
@@ -12414,7 +12424,7 @@ async function applyTryIt(){
   if(cur.trim()&&cur.trim()!==text.trim()
     &&!(await askConfirm("Replace your draft? The caption from the website takes its place."))){
     openSection("composer");return;}
-  if(plat)document.getElementById("p-platform").value=plat;
+  if(plat){document.getElementById("p-platform").value=plat;postToNone=false;}
   renderAccountSelect();renderPlatformChips();
   if(window.__renderCross)window.__renderCross();
   document.getElementById("p-text").value=text;
@@ -12443,19 +12453,23 @@ async function applyTryIt(){
     const hit=t=>!q||searchFold(t.platform+" "+t.account).includes(q),yours=[],more=[],picked=pickedAccounts();
     PLATFORM_DEFS.slice().sort((a,b)=>rank(a.name)-rank(b.name)).forEach(d=>{
       const own=accountsForPlatform(d.name).filter(h=>knownAccount(d.name,h)).map(h=>({platform:d.name,account:h}));
+      new Set(posts.filter(p=>p.platform===d.name&&p.account).map(p=>p.account)).forEach(h=>{const t={platform:d.name,account:h};if(namedAccount(d.name,h)&&!own.some(x=>sameTarget(x,t)))own.push(t);}); /* the accounts Queue shows */
       picked.filter(t=>t.platform===d.name&&!own.some(x=>sameTarget(x,t))&&!sameAccount(t.account,defaultAccountFor(d.name))).forEach(t=>own.push(t));
       if(own.length)yours.push(...own);else more.push({platform:d.name,account:defaultAccountFor(d.name),blank:true});});
     return{yours:yours.filter(hit),more:more.filter(t=>!q||searchFold(t.platform).includes(q)),picked};
   }
+  const q0=()=>(document.getElementById("platform-search")?.value||"").trim();
+  window.__ownAccounts=()=>q0()?[]:accountRows().yours;
   function renderCross(){
     const box=document.getElementById("platform-list");if(!box)return;
     const had=document.activeElement&&box.contains(document.activeElement)?document.activeElement.dataset:null,top=box.scrollTop;
     const {yours,more,picked}=accountRows();
     const row=t=>{const on=picked.some(x=>sameTarget(x,t)),live=isConnectedAccount(t.platform,t.account);
       return `<label class="platform-row${on?" on":""}"><input type="checkbox" data-cross="${esc(t.platform)}" data-acc="${esc(t.account)}" ${on?"checked":""} aria-label="Post to ${esc(t.platform)}${t.blank?"":", "+esc(t.account)}">
-        ${t.blank?`<span class="v-ava s cx-blank">${platChip(t.platform)}</span>`:faceChip(t.account,t.platform,"s")}
-        <span class="platform-row-main"><b>${esc(t.blank?t.platform:t.account)}</b><span>${t.blank?"No account added yet":esc(t.platform)+(live?", connected":"")}</span></span></label>`;};
-    box.innerHTML=(yours.length?'<p class="cx-list-t">Your accounts</p>'+yours.map(row).join(""):"")+(more.length?'<p class="cx-list-t">More platforms</p>'+more.map(row).join(""):"")
+        ${t.blank?`<span class="cx-only">${platIcon(t.platform)||esc(t.platform.slice(0,1))}</span>`:faceChip(t.account,t.platform,"s")}
+        <span class="platform-row-main"><b>${esc(t.blank?t.platform:t.account)}</b>${t.blank?"":"<span>"+esc(t.platform)+(live?", connected":"")+"</span>"}</span></label>`;},bare=!q0()&&!yours.length;
+    box.innerHTML=(yours.length?'<p class="cx-list-t">Your accounts</p>'+yours.map(row).join(""):"")+(bare?'<div class="cx-first"><b>Connect an account first</b><button type="button" class="btn" data-connect>Connect account</button></div>':"")
+      +(more.length?'<p class="cx-list-t">'+(bare?"Post by hand":"More platforms")+"</p>"+more.map(row).join(""):"")
       ||'<p class="cx-none">No account matches that search.</p>';
     box.scrollTop=top;
     if(had&&had.cross)[...box.querySelectorAll("[data-cross]")].find(x=>x.dataset.cross===had.cross&&x.dataset.acc===had.acc)?.focus({preventScroll:true});
@@ -12463,9 +12477,11 @@ async function applyTryIt(){
     if(g&&!naming)g.innerHTML=list.map((x,i)=>`<span class="cx-group"><button type="button" class="chipbtn" data-group="${i}" aria-pressed="${sameSet(x.accounts,picked)}">${esc(x.name)} <span class="cx-n">${x.accounts.length}</span></button><button type="button" class="cx-x" data-group-del="${i}" aria-label="Delete the group ${esc(x.name)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>`).join("")
       +(picked.length>1&&!list.some(x=>sameSet(x.accounts,picked))&&list.length<20?'<button type="button" class="plain cx-group-new" data-group-new>Save these as a group</button>':"");
     const all=document.getElementById("cx-all"),none=document.getElementById("cx-clear");
+    document.getElementById("cx-connect").hidden=bare;
     if(all)all.hidden=!yours.length;if(none)none.disabled=!picked.length;
     renderPlatformChips();
   }
+  document.getElementById("platform-list").addEventListener("click",e=>{if(e.target.closest("[data-connect]")){togglePlatformDropdown(false);openSection("connect");}});
   document.getElementById("platform-list").addEventListener("change",e=>{const b=e.target.closest("[data-cross]");if(b)toggleAccount({platform:b.dataset.cross,account:b.dataset.acc});});
   document.getElementById("cx-clear").addEventListener("click",()=>{const was=pickedAccounts();chooseAccounts([]);toast("No accounts chosen",()=>chooseAccounts(was));});
   document.getElementById("cx-all").addEventListener("click",()=>{const now=pickedAccounts();chooseAccounts([...now,...accountRows().yours.filter(t=>!now.some(x=>sameTarget(x,t)))]);});
@@ -12666,7 +12682,9 @@ async function applyTryIt(){
     if(e.target.id==="slot-save"){
       /* Cycle 39 (950): 9am 1pm, 09:00;13:00 aur space walay waqt
          bhi asal queue waqt hain, 9:00 PM beech se nahi toot-ta */
-      const slotRaw39=document.getElementById("slot-times").value;
+      saveSlots(document.getElementById("slot-times").value);return;}
+  });
+  function saveSlots(slotRaw39){
       const parts=(slotRaw39.match(/\d{1,2}(?:[:.hH][0-5]\d)?\s*[AaPp][Mm]|\d{1,2}[:.hH][0-5]\d/g)||[])
         .concat(slotRaw39.replace(/\d{1,2}(?:[:.hH][0-5]\d)?\s*[AaPp][Mm]|\d{1,2}[:.hH][0-5]\d/g," ")
           .split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean));
@@ -12676,15 +12694,20 @@ async function applyTryIt(){
       if(!store.set("sm-queue-slots",v))return;
       renderSlotHint();
       toast("Queue times saved"+(badParts.length?". These times were invalid and were not saved: "+badParts.slice(0,5).join(", "):"")
-        +(parts.filter(x=>normTime(x)).length>24?". Only the first 24 times were saved":""));return;}
-  });
+        +(parts.filter(x=>normTime(x)).length>24?". Only the first 24 times were saved":""));
+      return true;
+  }
+  /* Changed here, so the post stays open. A plan per weekday or per account is made in Settings. */
+  document.getElementById("slot-hint")?.addEventListener("click",async e=>{if(!e.target.closest("[data-slots]"))return;
+    const v=await askPrompt("Queue times? For example 09:00, 13:00, 19:00",cleanSlots29(store.get("sm-queue-slots",null)).join(", "));if(v===null)return;
+    if(saveSlots(v)){const inp=document.getElementById("slot-times");if(inp)inp.value=cleanSlots29(store.get("sm-queue-slots",null)).join(", ");renderPreview();}});
   function renderSlotHint(){
     const slots=cleanSlots29(store.get("sm-queue-slots",null)); /* Cycle 29 (743) */
     const inp=document.getElementById("slot-times");if(inp&&!inp.value)inp.value=slots.join(", ");
     const hint=document.getElementById("slot-hint");if(!hint)return;
     const to=mainTarget(),own=ownSlots(to),q=own||appPrefs().queue,list=own&&Array.isArray(own.times)?own.times.filter(validTime):slots;
     const html="Queue times"+(own?" of "+esc(to.account):"")+": "+(q?.byDay?"different for each weekday":esc(list.map(clockText).join(", ")))
-      +'. <button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["settings/queue"]\'>Change</button>';
+      +'. <button type="button" class="plain" '+(own||q?.byDay?'data-act="openSection" data-ev="click" data-args=\'["settings/queue"]\'':"data-slots")+'>Change</button>';
     if(hint.dataset.shown!==html){hint.dataset.shown=html;hint.innerHTML=html;}
   }
   window.__renderSlotHint=renderSlotHint;
