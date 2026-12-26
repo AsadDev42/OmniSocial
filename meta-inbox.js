@@ -1,4 +1,4 @@
-/* Connected Meta Inbox reader. Manual records remain entirely separate. */
+/* Connected Meta Inbox reader. Connected conversations also show in the main list, in memory only. */
 (() => {
   "use strict";
 
@@ -26,7 +26,7 @@
   else commentsPage?.querySelector(".pagehead")?.after(commentSetup);
   const panel = create("details", "", "panel meta-inbox-reader");
   const summary = create("summary", "Facebook and Instagram messages");
-  const messagesHelp = "Read messages from eligible Facebook Pages and professional Instagram accounts. Reply is available only on enabled Facebook Page connections.";
+  const messagesHelp = "Read Facebook and Instagram messages here. Replies go out from connected Facebook Pages.";
   const help = create("p", messagesHelp, "hintline");
   const inComments = () => commentsPage?.classList.contains("active");
   const load = button("Check workspace connections");
@@ -287,7 +287,7 @@
 
   const unavailableHint = () => {
     const topic = inComments() ? "Instagram comments" : "connected messages";
-    return hooks.getBackend()?.token ? `Choose a workspace to read ${topic}.` : `Sign in to read ${topic}. Your manual records do not need a connection.`;
+    return hooks.getBackend()?.token ? `Choose a workspace to read ${topic}.` : `Sign in to read ${topic}. Messages you log yourself need no connection.`;
   };
   function revealSetup(label) {
     setup.textContent = label;
@@ -344,7 +344,7 @@
       clearScope();
       if (lane === "comments" && commentsSources) {
         summary.textContent = "Instagram comments";
-        help.textContent = "Read-only. Check connections and choose an eligible Instagram account to see comments on its own posts.";
+        help.textContent = "Choose an Instagram account to see the comments on its posts.";
         commentsSources.prepend(panel);
       } else if (lane === "messages" && inboxSources) {
         summary.textContent = "Facebook and Instagram messages";
@@ -765,4 +765,121 @@
   refresh.addEventListener("click", () => void readConversations());
   olderConversations.addEventListener("click", () => { if (convNext) void readConversations(true); });
   olderMessages.addEventListener("click", () => { if (messageNext) void readThread(true); });
+
+  /* ---------- The same conversations in the main list of Messages ----------
+     Kept in memory only: text from a connected account is never written to this browser. */
+  const FRESH_MS = 300000;
+  let live = [], liveCtx = null, liveAt = 0, liveRun = 0, liveSeq = 0, liveBusy = false;
+  const dayOf = at => { const day = Number.isFinite(Date.parse(at)) ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at)) : ""; return day; };
+  const paintLive = () => { if (screen.classList.contains("active")) window.renderInbox?.(); };
+  const say = text => window.toast?.(text);
+  const tell = (x, text) => { if (document.getElementById("chat-reply-dm")?.dataset.chatId === String(x.id)) window.setInboxState?.("dm", text); };
+  const liveSite = x => x.platform === "Instagram" ? "Instagram" : "Facebook";
+  function dropLive() { liveRun++; liveBusy = false; liveCtx = null; liveAt = 0; const had = live.length; live = []; if (had) paintLive(); }
+  async function loadLive(asked) {
+    const ctx = context();
+    if (!same(liveCtx, ctx)) dropLive();
+    if (!ctx) return;
+    if (liveBusy || !asked && Date.now() - liveAt < FRESH_MS) return;
+    const run = ++liveRun, ok = () => run === liveRun && same(ctx, context());
+    liveCtx = ctx; liveAt = Date.now(); liveBusy = true;
+    let note = "", accounts = 0;
+    const next = [];
+    try {
+      const data = await hooks.beFetch(ctx.scope + "/accounts", { quietRead: true, cache: "no-store" });
+      if (!ok()) return;
+      if (data?.workspace_id !== ctx.workspace || !Array.isArray(data.accounts)) throw Error("Invalid workspace result");
+      for (const row of data.accounts.filter(a => id(a?.connection_id) && a.state === "ready" && knownMessageMode(a)).slice(0, 20)) {
+        const conn = row.connection_id, mode = knownMessageMode(row), old = live.filter(x => x.live.conn === conn);
+        accounts++;
+        try {
+          const got = await hooks.beFetch(ctx.scope + `/accounts/${conn}/conversations`, { quietRead: true, cache: "no-store" });
+          if (!ok()) return;
+          if (got?.workspace_id !== ctx.workspace || got.connection_id !== conn || knownMessageMode(got) !== mode || !Array.isArray(got.conversations)) throw Error("Invalid conversation result");
+          const seen = new Set();
+          for (const talk of got.conversations) {
+            const ref = cursor(talk?.thread_ref), key = typeof talk?.id === "string" && /^[A-Za-z0-9_-][A-Za-z0-9._=-]{0,239}$/.test(talk.id) ? talk.id : "";
+            if (!ref || !key || seen.has(key)) continue;
+            seen.add(key);
+            const x = old.find(y => y.live.key === key) || { id: 8e15 + ++liveSeq, kind: "dm", platform: row.platform, account: plain(row.label, 120) || row.platform, sender: plain(talk.label, 120) || "Conversation", message: "", status: "read",
+              live: { conn, mode, key, can: false, next: "", state: "", msgs: new Map(), ask: null, busy: false } };
+            x.live.ref = ref; x.received_at = dayOf(talk.updated_at);
+            next.push(x);
+          }
+          next.push(...old.filter(x => !seen.has(x.live.key))); /* older ones that are already here stay */
+        } catch (e) { if (!ok()) return; next.push(...old); note = errorCopy(e, "Conversations could not be loaded. Try again.", mode); }
+      }
+      live = next;
+    } catch (e) { if (!ok()) return; note = e?.status === 404 ? "This server cannot read messages yet" : errorCopy(e, "Conversations could not be loaded. Try again."); }
+    finally { if (run === liveRun) liveBusy = false; }
+    paintLive();
+    if (asked) say(note || (accounts ? "Messages are up to date" : "Connect Facebook or Instagram first"));
+  }
+  const liveMsgs = x => [...x.live.msgs.values()].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  async function readLive(x, older) {
+    const ctx = context(), box = x.live, run = liveRun;
+    if (!ctx || !same(ctx, liveCtx) || box.busy || older && !box.next) return;
+    const here = () => run === liveRun && same(ctx, context()) && live.includes(x);
+    box.busy = true; box.state = "Loading"; paintLive();
+    try {
+      const data = await hooks.beFetch(ctx.scope + `/accounts/${box.conn}/conversations/${encodeURIComponent(box.ref)}/messages` + (older ? "?cursor=" + encodeURIComponent(box.next) : ""), { quietRead: true, cache: "no-store" });
+      if (!live.includes(x) || !same(ctx, context())) return;
+      if (data?.workspace_id !== ctx.workspace || data.connection_id !== box.conn || data.conversation_id !== box.key || knownMessageMode(data) !== box.mode || !Array.isArray(data.messages)) throw Error("Invalid message result");
+      const first = !box.msgs.size;
+      for (const m of data.messages) if (typeof m?.id === "string" && m.id) {
+        const text = plain(m.text, 5000);
+        for (const [k, v] of box.msgs) if (v.mine && v.text === text && m.direction === "outgoing") box.msgs.delete(k); /* our own line came back from Facebook */
+        box.msgs.set(m.id, { id: m.id, text, direction: m.direction, name: plain(m.sender_label, 120), created_at: plain(m.created_at, 35) });
+      }
+      if (older || first) box.next = box.mode === "facebook" ? cursor(data.next_cursor) : "";
+      box.can = box.mode === "facebook" && data.reply_available === true && box.msgs.size > 0;
+      const all = liveMsgs(x), last = all.at(-1), from = all.findLast(m => m.direction === "incoming" && m.name);
+      if (from && x.sender === "Instagram conversation") x.sender = from.name;
+      x.message = last ? last.text || "Photo or file" : "";
+      box.state = last ? "" : "No messages in this conversation";
+    } catch (e) { if (here()) box.state = errorCopy(e, "Messages could not be loaded. Open it again.", box.mode); }
+    finally { box.busy = false; if (box.state === "Loading") box.state = ""; paintLive(); }
+  }
+  /* Sends for real. The request id stays with the same words, so a second press never sends them twice. */
+  async function sendLive(x, words) {
+    const ctx = context(), box = x.live, text = String(words || "").trim();
+    if (!ctx || !same(ctx, liveCtx) || !live.includes(x)) return say("Open Messages again, then send");
+    if (!box.can || box.sending) return;
+    if ([...text].length > 2000) return tell(x, "Keep the reply within 2,000 characters");
+    if (!globalThis.crypto?.randomUUID) return tell(x, "This browser cannot send it. Copy it instead.");
+    if (box.ask?.text !== text) box.ask = { text, id: crypto.randomUUID() };
+    const btn = () => document.querySelector(`.chat[data-chat-id="${x.id}"] .chat-send-btn`), hold = on => { const b = btn(); if (b) { b.disabled = on; b.querySelector("span").textContent = on ? "Sending" : "Send on " + liveSite(x); } };
+    box.sending = true; hold(true); tell(x, "");
+    let said = "";
+    try {
+      const data = await hooks.beFetch(ctx.scope + `/accounts/${box.conn}/conversations/${encodeURIComponent(box.ref)}/reply`, { method: "POST", body: JSON.stringify({ text, request_id: box.ask.id }) });
+      if (data?.workspace_id !== ctx.workspace || data.connection_id !== box.conn || data.conversation_id !== box.key || typeof data.attempt_id !== "string" || data.delivered !== null) throw Error("Reply receipt is unverified");
+      if (data.state === "rejected") said = "Not sent. Your text is still here.";
+      else if (data.state !== "accepted") throw Error("Reply receipt is unverified");
+      else {
+        box.msgs.set("sent-" + data.attempt_id, { id: "sent-" + data.attempt_id, text, direction: "outgoing", mine: true, created_at: new Date().toISOString() });
+        box.ask = null; x.message = text; if (String(x.draft || "").trim() === text) delete x.draft;
+      }
+    } catch (error) {
+      const known = { META_REPLY_WINDOW: "Not sent. Facebook allows a reply only within 24 hours.", META_REPLY_THREAD: "Not sent. Facebook could not find this person.",
+        META_REFERENCE_STALE: "Not sent. Load new messages, then try again.", META_REPLY_INPUT: "Not sent. Check the text.", META_SETUP_REQUIRED: "Not sent. Connect this Page again." };
+      said = typeof error?.code === "string" && Object.hasOwn(known, error.code) ? known[error.code] : "Not confirmed. Check Messenger before you send it again.";
+    } finally { box.sending = false; hold(false); }
+    if (!live.includes(x)) return;
+    if (said) return tell(x, said);
+    paintLive(); say("Facebook accepted your reply");
+  }
+  const safe = v => String(v ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+  function liveBubbles(x) {
+    const box = x.live, stamp = at => Number.isFinite(Date.parse(at)) ? new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    return (box.next ? `<button type="button" class="ghost small chat-older" data-act="olderLiveChat" data-ev="click" data-args="[${x.id}]">Load older messages</button>` : "")
+      + liveMsgs(x).map(m => { const out = m.direction === "outgoing"; return `<div class="bubble-group ${out ? "out" : "in"}"><div class="bubble ${out ? "out" : "in"}"><p>${safe(m.text || "Photo or file. Open it on " + liveSite(x))}</p><span class="bubble-meta">${safe([out ? "You" : m.name || x.sender, stamp(m.created_at), m.mine ? "Sent" : ""].filter(Boolean).join(" · "))}</span></div></div>`; }).join("")
+      + (box.state ? `<p class="chat-live-state" role="status">${safe(box.state)}</p>` : "");
+  }
+  window.OmniLiveInbox = { rows: () => same(liveCtx, context()) ? live : [], find: n => live.find(x => x.id === n), load: loadLive, read: readLive, send: sendLive, bubbles: liveBubbles,
+    talk: x => liveMsgs(x).slice(-20).map(m => ({ direction: m.direction === "outgoing" ? "outbound" : "inbound", body: m.text })) };
+  const visitLive = () => { const b = document.getElementById("in-load"); if (b) b.hidden = !context(); if (screen.classList.contains("active")) void loadLive(false); else if (!context()) dropLive(); };
+  new MutationObserver(visitLive).observe(screen, { attributes: true, attributeFilter: ["class"] });
+  window.addEventListener("omni:inbox-context-change", visitLive);
+  visitLive();
 })();

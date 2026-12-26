@@ -1881,6 +1881,7 @@
 .chat-context select{flex:1 1 auto;min-width:0;width:auto;min-height:36px;font-size:var(--text-sm)}
 .chat-context-edit{flex:none;margin-inline-start:auto;min-height:32px;padding:2px 8px}
 .chat .bubble-acts{flex-wrap:wrap}
+@media(max-width:760px){.chat .bubble-acts.bubble-acts{gap:0;padding:0}}
 .bubble-acts a.plain{display:inline-flex;align-items:center;text-decoration:none}
 .bubble-acts a.plain:hover{text-decoration:underline}
 .inbox-empty-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-2)}
@@ -1907,10 +1908,7 @@
   .section .inbox-workspace[data-thread-open="true"]{height:max(calc(100dvh - 214px),580px)!important;max-height:none!important}
   .chat .chat-compose-foot{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}
   .chat .chat-compose-foot>*{flex:none}
-  .chat .chat-compose-foot .hintline,.chat-open-site{display:none}
   .chat .chat-compose-foot button{padding-inline:7px;white-space:nowrap}
-  .chat .chat-head-acts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}
-  .chat .chat-head-acts button{flex:none;padding-inline:9px!important;font-size:12px}
   .chat .chat-context{padding:2px 12px!important}
   .chat .chat-context-v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
@@ -3288,18 +3286,43 @@ body .section:not(#s-dashboard,#s-analytics) .empty:not(:has(>b))::before{displa
    Three calm parts: who wrote, what they wrote, one box to answer in. */
 body :is(#s-inbox,#s-comments).active{gap:16px!important}
 body :is(#s-inbox,#s-comments) .inbox-pagehead{border-bottom:0;padding-bottom:0!important}
-body :is(#s-inbox,#s-comments) .inbox-pagehead .sub{max-width:none;font-size:14px;line-height:22px}
-/* The solid button of this page is the one that saves the answer, so these two are lighter. */
-body .section:is(#s-inbox,#s-comments) .inbox-head-actions .inbox-log-btn{background:var(--color-surface);border-color:var(--color-border-strong);color:var(--color-text)}
-body .section:is(#s-inbox,#s-comments) .inbox-head-actions .inbox-log-btn:hover{background:var(--color-surface-raised);filter:none}
-body .section:is(#s-inbox,#s-comments) .inbox-head-actions .ghost{border-color:transparent;background:none;color:var(--color-text-secondary)}
-body .section:is(#s-inbox,#s-comments) .inbox-head-actions .ghost:hover{background:var(--color-surface-raised);color:var(--color-text)}
+/* One head for both pages: the title, one solid button, the rest behind the dots */
+body .section:is(#s-inbox,#s-comments)>.pagehead{display:flex!important;flex-flow:row nowrap!important;align-items:center;align-self:stretch;justify-content:space-between;gap:12px!important;inline-size:100%;box-sizing:border-box}
+/* An open conversation has its own Back and name, so on a small screen the page title makes room for it */
+@media(max-width:959px){body .section#s-inbox[data-thread-open="true"]>.pagehead{display:none!important}}
+html.phone-shell body .section#s-inbox[data-thread-open="true"]>.pagehead{display:none!important}
+body .section:is(#s-inbox,#s-comments)>.pagehead>:first-child{flex:1 1 auto;min-width:0}
+body .section:is(#s-inbox,#s-comments)>.pagehead .pagetitle{margin:0!important}
+body .section:is(#s-inbox,#s-comments)>.pagehead>:is(.inbox-head-actions,.cm-head-acts){display:flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;gap:4px;width:auto;min-width:0;margin:0}
+body .section:is(#s-inbox,#s-comments)>.pagehead .inbox-log-btn{flex:none;width:auto;min-height:44px;margin:0;padding:0 16px!important;border-radius:12px;font-size:14px!important;white-space:nowrap}
+.inbox-more{position:relative;display:inline-flex;flex:none}
+body .section .inbox-more .icon-more.icon-more{display:inline-grid;place-items:center;flex:none;width:44px;min-width:44px!important;height:44px;min-height:44px!important;margin:0;padding:0!important;border-color:transparent;border-radius:10px;background:none;color:var(--color-text-secondary)}
+body .section .inbox-more .icon-more.icon-more:is(:hover,[aria-expanded="true"]){background:var(--color-surface-raised);color:var(--color-text)}
+.inbox-more .more-menu button{white-space:nowrap}
+.inbox-more .more-menu[hidden],.inbox-more [role="menuitem"][hidden]{display:none!important}
+/* The dialogs of the two pages: one title and an X */
+.inbox-dlg-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-block-end:12px}
+html[lang] .inbox-dlg-head .sheet-title{margin:0}
+html[lang] body .inbox-dlg-head .acc-pop-x{flex:none;margin:-8px -8px -8px auto;inline-size:44px;block-size:44px}
+html[lang] body dialog.inbox-dlg>.ask-pad{padding-block-end:calc(20px + env(safe-area-inset-bottom))}
+.inbox-dlg #in-add{margin:0;padding:0;border:0;background:none}
+.inbox-dlg #in-add>summary,.inbox-dlg .in-kind-wrap{display:none}
+.inbox-dlg #in-add .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px}
+.inbox-dlg #in-add .row>*{min-width:0;width:100%;margin:0}
+.inbox-dlg #in-add :is(input,select,textarea){width:100%;margin:0;box-sizing:border-box}
+.inbox-dlg #in-add .row>:is(.grow2-200,.grow160:has(#in-sender)){grid-column:1/-1}
+.inbox-dlg #in-add .row>button{min-height:44px}
+.inbox-dlg .inbox-sources-dock{display:grid;gap:8px;margin:0}
+.inbox-dlg .inbox-sources-dock>details{margin:0}
+.inbox-dlg #comments-signin{min-height:44px;margin:0 0 8px}
+.inbox-dlg[data-view="listening"] :is(#comments-signin,#comments-sources),.inbox-dlg:not([data-view="listening"]) details.listening{display:none!important}
+.inbox-dlg details.listening>summary{display:none!important}
 
 /* Platforms: a filter, not eight boxes */
 body :is(#s-inbox,#s-comments) .inbox-rail{gap:4px!important;padding:0 0 4px!important;scrollbar-width:none}
 body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip{min-height:36px;padding:4px 12px 4px 8px!important;gap:8px!important;border-color:transparent!important;border-radius:10px!important;background:none!important;color:var(--color-text-secondary)!important;font-weight:600!important}
 body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip:hover{background:var(--color-surface-raised)!important;color:var(--color-text)!important}
-body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip.on{background:var(--color-surface)!important;border-color:var(--color-border)!important;color:var(--color-text)!important}
+body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip.on{background:var(--v-sel)!important;color:var(--color-text)!important}
 body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip.idle{opacity:1}
 body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-ico{width:20px;height:20px;border-radius:0}
 body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-ico .sup-plat{width:20px;height:20px;padding:0;border:0;background:none}
@@ -3355,15 +3378,30 @@ body #s-comments .inbox-list-toolbar [data-act="markAllSeen"]{order:3}
 body :is(#s-inbox,#s-comments){--v-mine:color-mix(in srgb,var(--color-accent) 16%,var(--color-surface))}
 :root[data-theme="dark"] body :is(#s-inbox,#s-comments){--v-mine:#3a3058}
 body .section:is(#s-inbox,#s-comments) .inbox-detail-pane{background:var(--v-chat-bg,color-mix(in srgb,var(--color-surface-raised) 45%,var(--color-surface)))}
-body :is(#s-inbox,#s-comments) .chat-head{min-height:64px;padding:12px 20px!important;border-bottom-color:var(--v-line)}
+/* The head is one row at every width: Back, the name with its account under it, Mark done, the dots */
+body .section#s-inbox .chat .chat-head{display:flex!important;flex-flow:row nowrap!important;align-items:center;gap:8px!important;min-height:64px;border-bottom-color:var(--v-line)}
+body .section#s-inbox .chat .chat-head-left{flex:1 1 0;min-width:0}
+body .section#s-inbox .chat .chat-head-acts{display:flex;flex:0 0 auto;flex-wrap:nowrap;gap:4px;overflow:visible}
+body .section#s-inbox .chat .chat-name{flex-wrap:nowrap}
+body .section#s-inbox .chat .chat-name h3:focus-visible{outline:0}
+dialog.ask .hintline+.cm-reacts{margin-block-start:8px}
+body .section#s-inbox .chat .chat-name .badge{flex:none}
+body .section#s-inbox .chat .chat-sub{flex-wrap:nowrap;min-width:0;white-space:nowrap}
+body .section#s-inbox .chat .chat-sub>:is(.chat-plat,.chat-sep){flex:none}
+body .section#s-inbox .chat .chat-sub>:is(.chat-account,.chat-live-acct){flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* A long account name stops before the arrow */
+body .section#s-inbox .chat .chat-sub>.chat-account{overflow:clip;overflow-clip-margin:content-box}
+.chat-strip{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;padding:4px 16px;border-block-end:1px solid var(--v-line);background:var(--color-surface);font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+.chat-strip p{margin:6px 0;min-width:0;overflow-wrap:anywhere}
+.chat-strip b{color:var(--color-text);font-weight:600}
+body .section .chat-strip .chat-for{min-height:32px;padding:0!important;font-size:13px}
+.chat-live-state{margin:0;text-align:center;font-size:13px;color:var(--color-text-secondary)}
+.chat .chat-older{justify-self:center;align-self:center;width:auto}
 body :is(#s-inbox,#s-comments) .chat-id{gap:12px}
 body :is(#s-inbox,#s-comments) .chat-name h3{font-size:16px;line-height:24px;font-weight:650}
 body :is(#s-inbox,#s-comments) .chat-sub{margin-top:0;font-size:13px;line-height:20px}
 body :is(#s-inbox,#s-comments) .chat-account{font-size:13px!important}
-body .section:is(#s-inbox,#s-comments) .chat-head-acts :is(.chat-done,.chat-act-sub,.chat-act-contact,.chat-act-del){border-radius:10px;font-size:13px;font-weight:600}
-body .section:is(#s-inbox,#s-comments) .chat-head-acts :is(.chat-act-sub,.chat-act-contact,.chat-act-del){border-color:transparent!important;background:none!important}
-body .section:is(#s-inbox,#s-comments) .chat-head-acts :is(.chat-act-sub,.chat-act-contact):not(.saved){color:var(--color-text-secondary)}
-body .section:is(#s-inbox,#s-comments) .chat-head-acts :is(.chat-act-sub,.chat-act-contact,.chat-act-del):hover{background:var(--color-surface-raised)!important}
+body .section:is(#s-inbox,#s-comments) .chat-head-acts .chat-done{border-radius:10px;font-size:13px;font-weight:600}
 body :is(#s-inbox,#s-comments) .chat .chat-context{padding:8px 20px!important;border-bottom-color:var(--v-line);background:var(--color-surface)!important}
 body :is(#s-inbox,#s-comments) .chat-context-k{font-size:13px;font-weight:400;color:var(--color-text-secondary)}
 body :is(#s-inbox,#s-comments) .chat-body{gap:16px!important;padding:24px 20px!important}
@@ -3424,7 +3462,6 @@ body :is(#s-inbox,#s-comments):has(.inbox-workspace .empty .btn)>.inbox-rail{dis
   body .section:is(#s-inbox,#s-comments) .inbox-rail .inbox-chip{min-height:44px!important}
   body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar{padding:12px 12px 4px!important}
   body .section:is(#s-inbox,#s-comments) .inbox-list-toolbar input[type="search"]{min-height:44px!important}
-  body .section:is(#s-inbox,#s-comments) .chat-head{padding:8px 12px!important}
   body .section:is(#s-inbox,#s-comments) .chat .chat-context{padding:4px 12px!important}
   body .section:is(#s-inbox,#s-comments) .chat-body{padding:16px 12px!important}
   body .section:is(#s-inbox,#s-comments) .chat-compose-wrap{padding:0 12px 12px!important;gap:0!important}
@@ -3433,6 +3470,10 @@ body :is(#s-inbox,#s-comments):has(.inbox-workspace .empty .btn)>.inbox-rail{dis
   body .section:is(#s-inbox,#s-comments) .chat .chat-compose-foot :is(.ghost,.plain){min-height:44px!important;margin:0;padding-inline:10px}
   body .section:is(#s-inbox,#s-comments) .chat .chat-compose-foot .chat-ai-btn{margin-inline-start:6px}
   body .section:is(#s-inbox,#s-comments) .chat .chat-send-btn{grid-area:5/1/6/-1;min-height:44px!important;margin:4px 8px 8px}
+  /* While the keyboard is open the message keeps its place: no ready answers, and one row of buttons */
+  html.kb-open body .section#s-inbox .chat :is(.chat-quick-replies,.chat-ai-btn,.chat-open-btn,.hintline){display:none!important}
+  html.kb-open body .section#s-inbox .chat .chat-send-btn{grid-area:4/1/5/-1;margin:0 6px 6px}
+  html.kb-open body .section#s-inbox .chat .chat-head{min-height:0}
 }
 @media(prefers-reduced-motion:reduce){body :is(#s-inbox,#s-comments) .chat-compose-wrap::before{transition:none}}
 /* Messages: the same rows, search field and edges as WhatsApp */
@@ -3448,13 +3489,14 @@ body #s-inbox .inbox-item-meta{margin-top:0}
 body #s-inbox .chat-head{padding-inline:16px!important}
 body #s-inbox .chat-body{padding:16px!important}
 body #s-inbox .chat-compose-wrap{padding-inline:16px;container-type:inline-size}
-/* In a narrow chat the site name after "Save and open" does not fit beside the other two buttons */
-@container (max-width:540px){#s-inbox .chat-open-site{display:none}}
 body .section:not(#s-dashboard):is(#s-inbox,#s-contacts) .empty>:is(.inbox-empty-acts,.emptyact){justify-content:center}
 @media(max-width:760px){
   body .section#s-inbox .chat-head .chat-back{min-width:44px;margin-inline:-8px -4px;padding-inline:0;justify-content:center;font-size:0!important}
   body .section#s-inbox .chat-head .chat-back svg{width:20px;height:20px}
-  body .section#s-inbox .chat-sub{flex-wrap:nowrap;white-space:nowrap}
+  /* The row under a name is the account alone. The picture and the state go: the name needs the room. */
+  body .section#s-inbox .chat .chat-head{padding:4px 4px 4px 12px!important}
+  body .section#s-inbox .chat .chat-head :is(.inbox-item-ava,.chat-plat,.chat-sep,.badge){display:none}
+  body .section#s-inbox .chat .chat-head .chat-account{min-height:28px!important;margin-inline-start:-8px;padding-block:0!important}
 }
 @media(min-width:961px){html:not(.phone-shell) body .section#s-inbox .inbox-workspace{height:clamp(520px,calc(100dvh - 264px),920px)}}
 
@@ -4806,11 +4848,6 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 #s-comments#s-comments button{font-family:inherit}
 #s-comments .cm-head{align-items:center;margin-bottom:20px}
 .cm-head-acts{display:flex;flex-wrap:wrap;gap:8px}
-#s-comments#s-comments .cm-head>.cm-head-acts{flex:0 0 auto;min-width:0}
-#s-comments>#in-add{margin:0 0 20px!important}
-.cm-sources{display:grid;gap:12px;margin:0 0 24px}
-.cm-sources[hidden]{display:none}
-.cm-sources #comments-signin{justify-self:start}
 .cm-grid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px 32px;align-items:start}
 .cm-main{max-width:760px;min-width:0}
 
@@ -4852,8 +4889,10 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 .cm-acct[aria-pressed="true"]>.v-ava{outline:2px solid var(--color-accent);outline-offset:2px}
 .cm-acct .v-ava>.sup-plat{width:16px;height:16px;padding:0;border-width:1px;inset:auto -3px -3px auto}
 .cm-acct .v-ava>.sup-plat .plat-ico{width:10px;height:10px}
-.cm-bar-end{display:flex;align-items:center;gap:0;margin-inline-start:auto}
-.cm-loaded{margin-inline-end:4px;font-size:13px;color:var(--color-text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
+#s-comments#s-comments .cm-filters:not(.phone-sheet) :is(.cm-phone,.cm-sheet-head,.cm-acct-name){display:none}
+#s-comments#s-comments #cm-read-all{margin-inline-start:auto}
+#s-comments#s-comments #cm-read-all:disabled{display:none}
+.cm-loaded{font-size:13px;color:var(--color-text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cm-loaded:empty{display:none}
 #s-comments#s-comments :is(.icon-btn,.icon-more){display:inline-grid;place-items:center;flex:none;width:36px;min-width:0;min-height:36px;height:36px;margin:0;padding:0;border:0;border-radius:10px;background:none;color:var(--color-text-secondary);transition:background-color 140ms var(--v-ease),color 140ms var(--v-ease)}
 #s-comments#s-comments :is(.icon-btn,.icon-more):is(:hover,[aria-expanded="true"]):not(:disabled){background:var(--color-surface-raised);color:var(--color-text)}
@@ -4995,19 +5034,32 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 }
 @media(max-width:760px){
   #s-comments .cm-head{margin-bottom:16px}
-  #s-comments#s-comments .cm-head-acts{flex:1 1 100%}
   #s-comments#s-comments .cm-bar :is(input,select,.ghost){min-height:44px;height:44px;font-size:16px}
   #s-comments#s-comments .cm-bar .ghost{font-size:14px}
   #s-comments#s-comments .cm-bar>.cm-phone{display:inline-flex;align-items:center}
   .cm-seg{flex:1 1 100%;order:-1}
   #s-comments#s-comments .cm-seg button{flex:1 1 auto;min-height:44px;padding:0 8px}
   .cm-replies-dialog .cm-replies :is(.ghost,.plain),.cm-places label{min-height:44px}
-  .cm-filters{display:none;order:5;flex:1 1 100%;flex-wrap:wrap;align-items:center;gap:8px}
-  .cm-filters.open{display:flex}
+  .cm-rail{display:none}
+  .cm-filters:not(.phone-sheet){display:none}
+  html[lang] body #s-comments .cm-filters.phone-sheet.phone-sheet:popover-open{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:8px 16px calc(16px + env(safe-area-inset-bottom))}
+  .cm-sheet-head{display:flex;align-items:center;justify-content:space-between;font-size:17px}
+  .cm-sheet-head .acc-pop-x{margin-inline-end:-12px}
+  #s-comments#s-comments .cm-filters.phone-sheet :is(select,input){width:100%;max-width:none}
+  .cm-filters.phone-sheet .flabel{margin:4px 0 0}
+  .cm-filters.phone-sheet .flabel[hidden]{display:none}
+  #s-comments#s-comments .cm-filters.phone-sheet .cm-accts:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+  #s-comments#s-comments .cm-filters.phone-sheet .cm-acct{display:flex;align-items:center;gap:10px;width:100%;padding:0 8px;border-radius:10px;font-size:14px;text-align:start}
+  #s-comments#s-comments .cm-filters.phone-sheet .cm-acct[aria-pressed="true"]{background:var(--v-sel)}
+  .cm-acct-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* The two dates stand in the sheet itself: no box over a box */
+  .cm-filters.phone-sheet .cm-pop-host{display:block}
+  .cm-filters.phone-sheet #cm-dates{display:none!important}
+  #s-comments .cm-filters.phone-sheet .cm-dates-pop{display:grid!important;position:static;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:auto auto;gap:4px 8px;width:auto;padding:0;border:0;box-shadow:none}
+  .cm-filters.phone-sheet #cm-dates-clear{display:none}
+  .cm-filters.phone-sheet:has(#cm-dates.on) #cm-dates-clear{display:inline-flex;grid-row:3;grid-column:1/-1;justify-self:start}
+  html[lang] body #s-comments .cm-filters.phone-sheet.phone-sheet:popover-open>.btn{justify-content:center;min-block-size:48px;margin:8px 0 0}
   #s-comments#s-comments #cm-search{flex:1 1 0}
-  .cm-bar-end{order:6;flex:1 1 100%;justify-content:flex-end;margin-block-end:-44px;pointer-events:none}
-  .cm-bar-end>button{pointer-events:auto}
-  .cm-count-row{padding-inline-end:96px}
   #s-comments#s-comments :is(.icon-btn,.cm-acts .icon-more,.cm-acct){width:44px;height:44px;min-height:44px}
   #s-comments#s-comments :is(.cm-act,.cm-view,.cm-field,.cm-ai,.cm-send .btn,.cm-dm .ghost,.cm-saved button,.cm-acts .more-menu button){min-height:44px}
   #s-comments#s-comments :is(.cm-count-row,.cm-accts,.cm-foot,.cm-rule,.cm-dm-acts,.cm-pic,.cm-send) .plain{min-height:44px}
@@ -7892,8 +7944,6 @@ body .section:not(#z) :is(#q-search,#lib-search,#in-search,#cm-search,#wa-inbox-
 /* The small line of a card stands beside its number, also in a narrow card */
 .an-kpi{container-type:inline-size}
 @container (max-width:200px){.an-mini{inline-size:52px!important;block-size:18px!important}}
-/* Who answers stands under the platform, on the same left line */
-body #s-inbox .chat-sub .chat-for{padding-inline:0!important}
 /* Analytics: goals, interactions, what gets results, competitors (analytics-more.js) */
 .an-goal-l,.an-inter-l{list-style:none;margin:0;padding:0;display:grid}
 .an-goal-l li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:12px 0;border-top:1px solid var(--an-line);font-size:14px}

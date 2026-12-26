@@ -2615,7 +2615,7 @@
       const row = way === "dm" && typeof keepInboxReply === "function" && inboxRows().find(x => x.id === rows[0]?.id);
       if (row && !row.reply && contactChannelKey(row.platform) === contactChannelKey(c.channel)) {
         const was = clone(row), paint = () => { if (typeof renderInbox === "function") renderInbox(); if (typeof renderNavCounts === "function") renderNavCounts(); render(); };
-        if (!keepInboxReply(row, text)) return;
+        if (!keepInboxReply(row, text, { sent: true })) return;
         const kept = row.reply;
         paint();
         return notify("Saved in Messages and the history", () => {

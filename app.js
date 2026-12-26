@@ -992,7 +992,7 @@ function sanitizeStats(v){
     const row={date:normDate39(x.date),platform:resolvePlatform(x.platform) /* Cycle 39 (937) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */followers:cap(x.followers,1000000000000),reach:cap(x.reach,1000000000000),engagement:cap(x.engagement,1000000000000),posts_count:cap(x.posts_count??x.posts,1000000000),source:normEnum38(x.source,["manual","mcp","bulkpublish","upload-post","postfast","api"],"manual") /* Cycle 38 (931) + Cycle 39 (939) */};
     byKey.set(row.platform+"|"+row.date+"|"+row.account.trim().replace(/^@+/,"") /* Cycle 32 (808) */.normalize("NFC").toLowerCase(),row); /* Cycle 25 (663) */}); /* Cycle 14 (380) */
   return [...byKey.values()].slice(0,5000); /* Cycle 34 (842) */}
-const INBOX_LABEL={new:"Unread",read:"Seen",replied:"Replied",closed:"Done"};
+const INBOX_LABEL={new:"Unread",read:"Read",replied:"Replied",closed:"Done"};
 /* Inbox fields kept only when filled: the linked post, a reply still being written (editing holds the text set aside
    while a saved reply is changed), earlier replies, and the day the owner marked a Comment to DM message as sent.
    A comment can also hold its exact time, a note, a person, a reminder day, the day it was hidden here, its likes, and
@@ -6486,8 +6486,8 @@ function paintInboxLogForm(){
   if([...sel.options].some(o=>o.value===keep))sel.value=keep;
   document.getElementById("in-post-other").hidden=sel.value!=="other";
   when.max=karachiDate();if(!when.value||when.value>when.max)when.value=when.max;
-  const sum=document.querySelector("#in-add>summary"),lbl=document.querySelector('label[for="in-message"]');
-  if(sum)sum.textContent=comment?"Log a comment":"Log a message";
+  const sum=document.getElementById("in-log-title"),lbl=document.querySelector('label[for="in-message"]');
+  if(sum)sum.textContent=comment?"Log comment":"Log message";
   if(lbl)lbl.textContent=comment?"Comment":"Message";
 }
 function addInbox(another){
@@ -6520,7 +6520,7 @@ function addInbox(another){
   const added=saved.row;
   msgEl.value="";document.getElementById("in-sender").value="";
   if(another===true)document.getElementById("in-sender").focus();
-  else{const addDet=document.getElementById("in-add");if(addDet)addDet.open=false;}
+  else document.getElementById("in-log-dlg")?.close();
   /* A new entry must not be hidden by a search or filter that is still on. */
   if(inboxPlat[kind]&&inboxPlat[kind]!==added.platform)inboxPlat[kind]="";
   resetInboxFilters(kind);
@@ -6535,6 +6535,10 @@ function addInbox(another){
 const PLATFORM_INBOX={"Instagram":"https://www.instagram.com/direct/inbox/","Facebook Page":"https://business.facebook.com/latest/inbox","Facebook Group":"https://www.facebook.com/messages/","X (Twitter)":"https://x.com/messages","LinkedIn Profile":"https://www.linkedin.com/messaging/","LinkedIn Page":"https://www.linkedin.com/messaging/","YouTube":"https://studio.youtube.com/","TikTok":"https://www.tiktok.com/messages","Threads":"https://www.threads.net/","Pinterest":"https://www.pinterest.com/notifications/","Reddit":"https://www.reddit.com/message/inbox/","WhatsApp Business":"https://web.whatsapp.com/","WhatsApp":"https://web.whatsapp.com/","Telegram Channel":"https://web.telegram.org/","Bluesky":"https://bsky.app/messages","Discord":"https://discord.com/channels/@me"};
 const PLATFORM_COMMENTS={"Instagram":"https://www.instagram.com/accounts/activity/","Facebook Page":"https://business.facebook.com/latest/inbox","Facebook Group":"https://www.facebook.com/notifications/","X (Twitter)":"https://x.com/notifications","LinkedIn Profile":"https://www.linkedin.com/notifications/","LinkedIn Page":"https://www.linkedin.com/notifications/","YouTube":"https://studio.youtube.com/","TikTok":"https://www.tiktok.com/tiktokstudio/comment","Threads":"https://www.threads.net/activity","Pinterest":"https://www.pinterest.com/notifications/","Reddit":"https://www.reddit.com/notifications","Bluesky":"https://bsky.app/notifications","Mastodon":"https://mastodon.social/notifications"};
 const inboxLink=(platform,kind)=>(kind==="comment"?PLATFORM_COMMENTS[platform]:PLATFORM_INBOX[platform])||PLATFORM_INBOX[platform]||"";
+/* A saved message, or one read from a connected account. The second kind stays in memory: meta-inbox.js keeps it. */
+const inboxItem=id=>inbox.find(y=>y.id===id)||window.OmniLiveInbox?.find(id);
+/* "Mine" and "Not assigned" follow My team, as the Mine button of Comments does */
+const inboxWho=(x,f)=>{const id=window.OmniTeam?.personOf("dm",x.id)||"";return f==="free"?!id:!!id&&(id==="me"||id===(window.OmniComments?.myId()||""));};
 let inboxView="dm";
 function setInboxView(v){inboxView=["dm","comment"].includes(v)?v:"all";
   document.querySelectorAll('#nav button[data-s="inbox"]').forEach(b=>{const on=(b.dataset.view==="comment")===(inboxView==="comment");
@@ -6576,7 +6580,7 @@ function renderInboxRail(kind){
   const btn=(name,label,icon)=>{const c=cnt(name),on=inboxPlat[kind]===name;
     return `<button type="button" class="inbox-chip${on?" on":""}${c.n?"":" idle"}" aria-pressed="${on}" data-act="setInboxPlatform" data-ev="click" data-args='${esc(JSON.stringify([name,kind]))}'>`
       +`<span class="inbox-chip-ico" aria-hidden="true">${icon}</span><span class="inbox-chip-name">${esc(label)}</span>`
-      +(c.fresh?`<span class="inbox-chip-n new" data-alive="count" data-alive-key="${kind}-new-${esc(name||"all")}" title="${c.fresh} new">${c.fresh}</span>`:c.n?`<span class="inbox-chip-n">${c.n}</span>`:"")+`</button>`;};
+      +(c.fresh?`<span class="inbox-chip-n new" data-alive="count" data-alive-key="${kind}-new-${esc(name||"all")}" title="${c.fresh} unread">${c.fresh}</span>`:"")+`</button>`;};
   const allIcon='<svg class="plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>';
   rail.innerHTML=btn("","All",allIcon)+inboxRailPlatforms(kind).map(n=>btn(n,n,platChip(n))).join("");
 }
@@ -6641,7 +6645,9 @@ const inboxOpen={dm:null,comment:null};
 const MONTHS_SHORT=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function inboxWhen(d){const t=karachiDate();if(!d)return "";if(d===t)return "Today";if(d===addDaysISO(t,-1))return "Yesterday";
   return MONTHS_SHORT[+d.slice(5,7)-1]+" "+(+d.slice(8,10))+(d.slice(0,4)!==t.slice(0,4)?", "+d.slice(0,4):"");}
-const inboxBadge=x=>`<span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":x.status==="new"?"ready":"draft"}">${INBOX_LABEL[x.status]||esc(x.status)}</span>`;
+/* A reply kept here is not sent yet: only a reply marked as sent, or confirmed by the platform, reads "Replied" */
+const replyWaits=x=>x.status==="replied"&&!!x.reply&&x.reply_sent!==true;
+const inboxBadge=x=>`<span class="badge ${replyWaits(x)?"draft":x.status==="replied"?"posted":x.status==="closed"?"closed":x.status==="new"?"ready":"draft"}">${replyWaits(x)?"Reply saved":INBOX_LABEL[x.status]||esc(x.status)}</span>`;
 function inboxRowHTML(x,kind,isActive,dm){
   const reEmoji=reactionEmoji(x.reaction),reLbl=reactionLabel(x.platform,x.reaction,kind);
   const statusPill=x.status==="replied"||x.status==="closed"?inboxBadge(x):"";
@@ -6650,7 +6656,7 @@ function inboxRowHTML(x,kind,isActive,dm){
     <span class="inbox-item-main">
       <span class="inbox-item-top"><span class="inbox-item-sender"><b>${esc(x.sender||"Unknown sender")}</b>${x.status==="new"?'<span class="inbox-unread-dot" role="img" aria-label="Unread"></span>':""}</span><span class="inbox-item-when">${esc(inboxWhen(x.received_at))}</span></span>
       ${inboxPostName(x)?`<span class="inbox-item-post">${esc(inboxPostName(x))}</span>`:""}
-      <span class="inbox-item-text">${esc(x.message)}</span>
+      <span class="inbox-item-text">${esc(x.message||"Open to read")}</span>
       ${x.draft&&x.draft!==x.reply?`<span class="inbox-item-reply inbox-item-draft"><b>Draft:</b> ${esc(x.draft)}</span>`:x.reply?`<span class="inbox-item-reply"><b>You:</b> ${esc(x.reply)}</span>`:""}
       <span class="inbox-item-meta">${dm?dm.tag(x):""}<span class="inbox-item-acct">${esc(x.account||x.platform)}</span>${statusPill}${reEmoji||reLbl?`<span class="inbox-item-react" title="${esc(reLbl||"Reacted")}">${esc(reEmoji||reLbl)}</span>`:""}</span>
     </span></button>`;
@@ -6660,11 +6666,11 @@ function inboxPerson(x){
   const name=String(x.sender||"").trim(),comment=x.kind==="comment";
   return {name,handle:window.OmniContacts?.handleIn?.(name,x.platform)??(name.startsWith("@")?name:""),channel:x.platform||"Instagram",source:comment?"Comments":"Messages",
     utmSource:String(x.platform||"instagram").toLowerCase(),tags:["inbox",comment?"comment":"dm"],
-    note:(comment?"Comment: ":"DM: ")+String(x.message||"").slice(0,180)};
+    note:x.live?"":(comment?"Comment: ":"DM: ")+String(x.message||"").slice(0,180)};
 }
 function inboxContact(x){const crm=window.OmniContacts;return crm&&crm.createFinder&&String(x.sender||"").trim()?crm.createFinder()(inboxPerson(x)):null;}
 function openInboxContact(id){
-  const x=inbox.find(i=>i.id===id),crm=window.OmniContacts;if(!x||!crm)return;
+  const x=inboxItem(id),crm=window.OmniContacts;if(!x||!crm)return;
   const saved=inboxContact(x);
   if(saved){openSection("contacts");return crm.openContact(saved.id);}
   const r=crm.saveManualSource(inboxPerson(x));
@@ -6673,14 +6679,20 @@ function openInboxContact(id){
   renderInboxPane(kind);
   toast(x.sender+" saved to Contacts as a lead");
 }
-const inboxMine=(r,past,acts)=>`<div class="bubble-group out"><div class="bubble out${past?" past":""}"><p>${esc(r.text)}</p><span class="bubble-meta">You · saved${r.at?" "+esc(inboxWhen(r.at)):""}</span></div>${acts||""}</div>`;
+const inboxMine=(r,past,acts)=>`<div class="bubble-group out"><div class="bubble out${past?" past":""}"><p>${esc(r.text)}</p><span class="bubble-meta">You${r.at?" · "+esc(inboxWhen(r.at)):""} · ${r.sent===true?"Sent":r.sent?"Not confirmed":"Saved here"}</span></div>${acts||""}</div>`;
+const inboxDots=(label,items,cls)=>`<span class="acts inbox-more${cls||""}"><button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" data-act="toggleMore" data-ev="click" data-args='["$this",0]'><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><span class="more-menu" role="menu" hidden>${items}</span></span>`;
+const inboxMenuItem=(label,act,args,more)=>`<button type="button" role="menuitem"${more||""} data-act="${act}" data-ev="click" data-args='${esc(JSON.stringify(args))}'>${esc(label)}</button>`;
 function inboxChatHTML(x,kind,dm){
-  const id=numId(x.id),comment=kind==="comment",editing=x.editing!==undefined&&!!x.reply,site=siteName(x.platform),link=inboxLink(x.platform,kind),known=inboxContact(x);
-  const reacts=reactionsForItem(x,kind);
+  const live=x.live||null,id=numId(x.id),comment=kind==="comment",editing=x.editing!==undefined&&!!x.reply,site=siteName(x.platform),link=inboxLink(x.platform,kind),known=inboxContact(x);
   const accts=["",...accountsForPlatform(x.platform).filter(Boolean)];if(x.account&&!accts.includes(x.account))accts.push(x.account);
   const history=inbox.filter(y=>y.id!==x.id&&(kind==="comment")===(y.kind==="comment")&&y.sender&&y.sender===x.sender&&y.platform===x.platform)
     .sort((a,b)=>String(a.received_at||"").localeCompare(String(b.received_at||"")));
-  const activeEmoji=reactionEmoji(x.reaction);
+  const activeEmoji=reactionEmoji(x.reaction),whom=live?"":withWhom("dm",id),direct=!!live?.can;
+  const menu=[...(live?[["Load new messages","readLiveChat",[id]]]:x.status!=="new"?[["Mark unread","setInboxStatus",[id,"new"]]]:[]),
+    ...(String(x.sender||"").trim()?[[known?"Open in Contacts":"Save contact","openInboxContact",[id]]]:[]),
+    ...(!live&&(whom||(window.OmniTeam?.people()||[]).length>1)?[["Assign","choosePerson",["dm",id]]]:[]),
+    ...(live?[]:[[x.note?"Edit the note":"Add a note","noteInbox",[id]],["Note a reaction","reactInbox",[id]]])].map(m=>inboxMenuItem(...m)).join("")
+    +(live?"":inboxMenuItem("Delete","delInbox",[id],' class="danger"'));
   const quickList=quickReplies(kind);
   const ico=d=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="'+d+'"/></svg>';
   const copyIco=ico("M9 9h11v11H9zM5 15H4V4h11v1"),aiIco=ico("M10 4l1.8 4.7L16.5 10.5l-4.7 1.8L10 17l-1.8-4.7L3.5 10.5l4.7-1.8zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z");
@@ -6691,18 +6703,17 @@ function inboxChatHTML(x,kind,dm){
         <div class="chat-id">
           <span class="inbox-item-ava">${avaChip(x.sender||x.platform)}<span class="inbox-item-plat-badge" aria-hidden="true">${platChip(x.platform)}</span></span>
           <div class="chat-who">
-            <div class="chat-name"><h3 id="chat-title-${kind}" tabindex="-1">${esc(x.sender||"Unknown sender")}</h3>${inboxBadge(x)}</div>
-            <span class="chat-sub"><span>${esc(x.platform)}</span><span class="chat-sep" aria-hidden="true">·</span><select class="chat-account" aria-label="Account that received this" data-act="setInboxAccount" data-ev="change" data-args='[${id},"$this"]'>${accts.map(a=>`<option value="${esc(a)}"${a===x.account?" selected":""}>${a?esc(a):"Select account"}</option>`).join("")}</select>${comment||!(withWhom("dm",id)||(window.OmniTeam?.people()||[]).length>1)?"":`<button type="button" class="plain small chat-for" data-fkey="chat-for-${id}" data-act="choosePerson" data-ev="click" data-args='["dm",${id}]'>${esc(withWhom("dm",id).replace(/^w/,"W")||"Give to someone")}</button>`}</span>
+            <div class="chat-name"><h3 id="chat-title-${kind}" tabindex="-1">${esc(x.sender||"Unknown sender")}</h3>${live?"":inboxBadge(x)}</div>
+            <span class="chat-sub"><span class="chat-plat">${esc(x.platform)}</span><span class="chat-sep" aria-hidden="true">·</span>${live?`<span class="chat-live-acct">${esc(x.account)}</span>`:`<select class="chat-account" aria-label="Account that received this" data-act="setInboxAccount" data-ev="change" data-args='[${id},"$this"]'>${accts.map(a=>`<option value="${esc(a)}"${a===x.account?" selected":""}>${a?esc(a):"Select account"}</option>`).join("")}</select>`}</span>
           </div>
         </div>
       </div>
       <div class="chat-head-acts">
-        <button type="button" class="${x.status==="closed"?"ghost":"btn"} small chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark done"}</button>
-        ${x.status!=="new"?`<button type="button" class="ghost small chat-act-sub" data-act="setInboxStatus" data-ev="click" data-args='[${id},"new"]' title="Mark as unread">Mark unread</button>`:""}
-        ${String(x.sender||"").trim()?`<button type="button" class="ghost small chat-act-contact${known?" saved":""}" data-act="openInboxContact" data-ev="click" data-args='[${id}]'${known?` title="Open in Contacts" aria-label="Contact saved. Open ${esc(x.sender)} in Contacts"`:""}>${known?ico("M5 12.5l4.5 4.5L19 7.5")+"Contact saved":"Save contact"}</button>`:""}
-        <button type="button" class="plain small danger chat-act-del" data-act="delInbox" data-ev="click" data-args='[${id}]' title="Delete">Delete</button>
+        ${live?"":`<button type="button" class="ghost small chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark done"}</button>`}
+        ${inboxDots("More for "+(x.sender||"this message"),menu)}
       </div>
     </div>
+    ${whom||x.note?`<div class="chat-strip">${whom?`<button type="button" class="plain small chat-for" data-fkey="chat-for-${id}" data-act="choosePerson" data-ev="click" data-args='["dm",${id}]'>${esc(whom.replace(/^with/,"For"))}</button>`:""}${x.note?`<p><b>Note</b> ${esc(x.note)}</p>`:""}</div>`:""}
     ${comment?`<div class="chat-context"><span class="chat-context-k">Post</span>${inboxPicking===x.id
       ?`<select id="chat-post-pick" aria-label="Which post is this comment on?" data-act="setInboxPost" data-ev="change" data-args='[${id},"$value"]'><option value="">Not sure yet</option>${inboxPostOptions(x.platform,x.post_id||0)}<option value="other"${x.post&&!x.post_id?" selected":""}>${x.post&&!x.post_id?esc(sliceChars(x.post,60)):"Another post"}</option></select>`
       :`<b class="chat-context-v">${esc(inboxPostName(x)||"Not linked to a post yet")}</b>`}<button type="button" class="plain small chat-context-edit" data-act="pickInboxPost" data-ev="click" data-args='[${id}]'>${inboxPicking===x.id?"Close":inboxPostName(x)?"Change":"Choose the post"}</button></div>`
@@ -6710,16 +6721,16 @@ function inboxChatHTML(x,kind,dm){
     ${known?.optedOut?'<div class="chat-context"><b class="chat-context-v">Asked you not to write</b></div>':""}
     <div class="chat-body">
       ${history.map(h=>`<div class="bubble in past"><p>${esc(h.message)}</p><span class="bubble-meta">${esc(h.sender||"Them")} · ${esc(inboxWhen(h.received_at))}</span></div>`
-        +[..._arr(h.earlier),...(h.reply?[{text:h.reply,at:h.reply_at}]:[])].map(r=>inboxMine(r,true)).join("")).join("")}
-      <div class="bubble-group in">
-        <div class="bubble in"><p>${esc(x.message)}</p><span class="bubble-meta">${esc(x.sender||"Unknown sender")} · ${esc(inboxWhen(x.received_at))}${activeEmoji?` <span class="bubble-react-pill" role="img" aria-label="Reacted ${esc(activeEmoji)}">${esc(activeEmoji)}</span>`:""}</span></div>
-        ${reacts.length?`<div class="chat-react" role="group" aria-label="React to this ${kind==="comment"?"comment":"message"}">${reacts.map(r=>`<button type="button" class="chat-react-btn" aria-pressed="${x.reaction===r[0]}" data-act="setInboxReaction" data-ev="click" data-args='[${id},"${r[0]}"]' title="${esc(r[1])}" aria-label="${esc(r[1])}"><span aria-hidden="true">${REACTION_EMOJI[r[0]]||""}</span>${kind==="comment"?`<span>${esc(r[1])}</span>`:""}</button>`).join("")}</div>`:""}
-      </div>
+        +[..._arr(h.earlier),...(h.reply?[{text:h.reply,at:h.reply_at,sent:h.reply_sent}]:[])].map(r=>inboxMine(r,true)).join("")).join("")}
+      ${live?window.OmniLiveInbox.bubbles(x):`<div class="bubble-group in">
+        <div class="bubble in"><p>${esc(x.message)}</p><span class="bubble-meta">${esc(x.sender||"Unknown sender")} · ${esc(inboxWhen(x.received_at))}${activeEmoji?` <span class="bubble-react-pill" role="img" aria-label="Noted here: ${esc(reactionLabel(x.platform,x.reaction,kind)||activeEmoji)}">${esc(activeEmoji)}</span>`:""}</span></div>
+      </div>`}
       ${dm?dm.card(x):""}
       ${_arr(x.earlier).map(r=>inboxMine(r,true)).join("")}
-      ${x.reply?inboxMine({text:x.reply,at:x.reply_at},false,`<div class="bubble-acts">
+      ${x.reply?inboxMine({text:x.reply,at:x.reply_at,sent:x.reply_sent},false,`<div class="bubble-acts">
+          ${x.reply_sent===true?"":`<button type="button" class="plain small" data-act="markReplySent" data-ev="click" data-args='[${id}]'>Mark as sent</button>`}
           <button type="button" class="plain small" data-act="copyInboxReply" data-ev="click" data-args='[${id}]'>Copy</button>
-          ${link?`<a class="plain small" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open ${esc(site)}</a>`:""}
+          ${link?`<a class="plain small" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(site)}">Open</a>`:""}
           <button type="button" class="plain small" data-act="editInboxReply" data-ev="click" data-args='[${id},"${kind}"]'>Edit</button>
           <button type="button" class="plain small danger" data-act="clearInboxReply" data-ev="click" data-args='[${id}]'>Remove</button>
         </div>`):""}
@@ -6732,14 +6743,14 @@ function inboxChatHTML(x,kind,dm){
       <div class="chat-compose">
         <textarea id="chat-reply-${kind}" rows="2" autocomplete="off" aria-label="Write your reply" aria-describedby="chat-state-${kind}" placeholder="${comment?"Write a public reply…":"Write a reply…"}" data-chat-id="${id}" data-chat-kind="${kind}">
 ${esc(x.draft||"")}</textarea>
-        <button type="button" class="btn chat-send-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",false]' title="Save the reply here and copy it">${copyIco}<span>Save and copy</span></button>
+        <button type="button" class="btn chat-send-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",${!!link}]'>${direct?"":copyIco}<span>${direct?"Send on "+esc(site):link?"Copy and open "+esc(site):"Copy reply"}</span></button>
       </div>
       <p class="meta-text chat-state" id="chat-state-${kind}" role="status"></p>
       <div class="chat-compose-foot">
         <button type="button" class="ghost small chat-ai-btn" id="chat-ai-${kind}" data-act="writeInboxReplyAi" data-ev="click" data-args='[${id},"${kind}"]'>${aiIco}<span>Reply with AI</span></button>
-        ${link?`<button type="button" class="ghost small chat-open-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",true]' aria-label="Save and open ${esc(site)}. The reply is copied too">Save and open<span class="chat-open-site"> ${esc(site)}</span></button>`:""}
+        ${link||direct?`<button type="button" class="ghost small chat-open-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",false,true]'>Copy only</button>`:""}
         ${comment?`<button type="button" class="plain small chat-dm-handoff" data-act="copyCommentForDM" data-ev="click" data-args='[${id}]'>Copy for DM</button>`:""}
-        <span class="hintline">Paste it on ${esc(site)}${x.account?" ("+esc(x.account)+")":""} to ${comment?"post":"send"} it. Enter saves.</span>
+        <span class="hintline">${direct?"It goes to "+esc(x.sender)+" at once":link?"Paste it there to send":"Paste it on "+esc(site)+" to send"}</span>
       </div>
     </div>
   </div>`;
@@ -6751,8 +6762,7 @@ document.addEventListener("omni-team-work",()=>{const key=String(sidePanel?.key|
 function inboxEmptyDetailHTML(kind,any){
   return `<div class="chat-empty-state">
     <div class="chat-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${kind==="comment"?"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z":"M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3.5 6.5L12 13l8.5-6.5"}"/></svg></div>
-    <h3>${any?"Nothing to show for this search or filter":kind==="comment"?"Comments open here":"Conversations open here"}</h3>
-    <p class="sub">${any?"Clear the search and filters to see the rest.":"Read what they wrote, answer it, and save the person as a contact."}</p>
+    <h3>${any?"Choose a conversation":"Conversations open here"}</h3>
   </div>`;
 }
 function renderInboxPane(kind){
@@ -6763,15 +6773,15 @@ function renderInboxPane(kind){
   renderInboxRail(kind);
   const f=(document.getElementById(cfg.filter)||{}).value||"",plat=inboxPlat[kind];
   const q=searchFold(((document.getElementById(cfg.search)||{}).value||"").trim()); /* Cycle 26 (682) */
-  const mine=inbox.filter(x=>(kind==="comment")===(x.kind==="comment"));
+  const mine=[...inbox.filter(x=>x.kind!=="comment"),...(window.OmniLiveInbox?.rows()||[])];
   const dm=commentDm(kind)?.scan()||null;
   /* The open conversation stays in the list: opening an unread one must not make it jump away. Choosing another filter lets it go. */
-  const view=f+"|"+(dm?dm.key:""),fits=x=>(!f||x.status===f)&&(!dm||dm.keep(x));
+  const view=f+"|"+(dm?dm.key:""),fits=x=>(!f||(f==="mine"||f==="free"?!x.live&&inboxWho(x,f):x.status===f))&&(!dm||dm.keep(x));
   if(inboxLastView[kind]!==undefined&&inboxLastView[kind]!==view&&mine.some(x=>x.id===inboxOpen[kind]&&!fits(x)))inboxOpen[kind]=null;
   inboxLastView[kind]=view;
   const openId=inboxOpen[kind];
   const list=mine.filter(x=>(x.id===openId||fits(x))&&(!plat||x.platform===plat)
-    &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,x.post||"",INBOX_LABEL[x.status]||"",x.received_at||""]
+    &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,x.post||"",x.note||"",INBOX_LABEL[x.status]||"",x.received_at||""]
       .join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)); /* Cycle 18 (492) */
   const fresh=mine.filter(x=>x.status==="new").length;
   list.sort((a,b)=>String(b.received_at||"").localeCompare(String(a.received_at||""))); /* newest first; ties keep their order */
@@ -6781,8 +6791,7 @@ function renderInboxPane(kind){
     +(fresh?", "+fresh+" unread":"")+(list.length>shownIn.length?". Search to narrow it down.":""):"");
   let explicit=inboxOpen[kind]!=null?mine.find(y=>y.id===inboxOpen[kind]):null;
   if(!explicit)inboxOpen[kind]=null;
-  const mobile=inboxIsMobile();
-  const activeItem=explicit||(!mobile&&shownIn.length?shownIn[0]:null);
+  const activeItem=explicit||null;
   const activeId=activeItem?activeItem.id:null;
   const threadOpen=Boolean(explicit);
   if(ws)ws.dataset.threadOpen=String(threadOpen);
@@ -6790,7 +6799,7 @@ function renderInboxPane(kind){
   const noun=cfg.noun[1];
   el.innerHTML=list.length?shownIn.map(x=>inboxRowHTML(x,kind,x.id===activeId,dm)).join("")
     :mine.length?`<div class="empty"><b>${dm&&dm.on&&!q&&!f&&!plat?dm.empty:plat&&!q&&!f?"No "+noun+" from "+esc(plat)+" yet.":"Nothing matches this search or filter."}</b><div class="inbox-empty-acts"><button type="button" class="ghost small" data-act="clearInboxFilters" data-ev="click" data-args='["${kind}"]'>Show all ${noun}</button></div></div>`
-    :`<div class="empty"><b>No ${noun} yet.</b> ${kind==="dm"?"Log the first one by hand, or connect Facebook or Instagram to read them here.":"Log the first one by hand, or load them from Instagram or YouTube."}<div class="inbox-empty-acts"><button type="button" class="btn small" data-act="toggleInboxLog" data-ev="click" data-args='["${kind}",true]'>Log a ${cfg.noun[0]}</button><button type="button" class="ghost small" data-act="jumpInboxSources" data-ev="click" data-args='["${kind}"]'>${kind==="dm"?"Connected sources":"Load comments"}</button></div></div>`;
+    :`<div class="empty"><b>No ${noun} yet</b>Log one by hand, or connect Facebook or Instagram<div class="inbox-empty-acts"><button type="button" class="btn small" data-act="toggleInboxLog" data-ev="click" data-args='["${kind}",true]'>Log message</button><button type="button" class="ghost small" data-act="jumpInboxSources" data-ev="click" data-args='["${kind}"]'>Connected accounts</button></div></div>`;
   if(dm)dm.paint();
   if(detail){
     /* The pane is drawn again after every change; the person keeps typing where they were. */
@@ -6812,12 +6821,12 @@ function renderInboxPane(kind){
 }
 function openInboxChat(id,kind){
   kind=kind==="comment"?"comment":"dm";
-  const x=inbox.find(y=>y.id===id);if(!x)return;
+  const x=inboxItem(id);if(!x)return;
   flushInboxDraft();
   if(kind==="comment")return void window.OmniComments?.open(id);
   inboxOpen[kind]=id;inboxPicking=null;
   if(x.status==="new"&&!appPrefs().inbox?.keepNew){x.status="read";if(!store.set("sm-inbox",inbox)){x.status="new";}else renderNavCounts();}
-  renderInbox();
+  renderInbox();if(x.live)window.OmniLiveInbox.read(x);
   if(inboxIsMobile()){
     const t=document.getElementById("chat-title-"+kind);if(t)t.focus({preventScroll:true});
     window.scrollTo({top:0,behavior:"instant"});
@@ -6830,29 +6839,56 @@ function closeInboxChat(kind){
   kind=kind==="comment"?"comment":"dm";const id=inboxOpen[kind];inboxOpen[kind]=null;inboxPicking=null;renderInbox();
   const b=id!=null?document.querySelector('#'+INBOX_PANES[kind].list+' [data-id="'+numId(id)+'"]'):null;if(b)b.focus();
 }
-/* One form for both pages: it moves to the page that asks for it, so typed text is never lost. */
-function toggleInboxLog(kind,open){
+/* One form for both pages, in a dialog. Closing it keeps the typed text. */
+function toggleInboxLog(kind){
   kind=kind==="comment"?"comment":"dm";
-  const d=document.getElementById("in-add"),host=document.getElementById(INBOX_PANES[kind].section),type=document.getElementById("in-kind");
-  if(!d||!host)return;
-  if(d.parentElement!==host){const head=host.querySelector(".pagehead");if(head)head.after(d);d.open=false;}
-  d.open=open===true||!d.open;
-  if(!d.open)return;
-  if(type&&type.value!==kind)type.value=kind;
+  const d=document.getElementById("in-log-dlg"),type=document.getElementById("in-kind");
+  if(!d||d.open)return;
+  if(type)type.value=kind;
   const plat=document.getElementById("in-platform"),want=inboxPlat[kind];
   if(want&&plat&&plat.value!==want&&[...plat.options].some(o=>o.value===want)){plat.value=want;plat.dispatchEvent(new Event("change"));}
   paintInboxLogForm();
-  d.scrollIntoView({block:"nearest"});
-  document.getElementById("in-sender")?.focus({preventScroll:true});
+  d.showModal();
+  if(!matchMedia("(pointer:coarse)").matches)document.getElementById("in-sender")?.focus({preventScroll:true});
 }
-function jumpInboxSources(kind){
-  const cfg=INBOX_PANES[kind==="comment"?"comment":"dm"];
-  const dock=document.getElementById(cfg.sources);if(!dock)return;
-  if(kind==="comment")window.OmniComments?.showSources(true);
-  const first=dock.querySelector("details:not([hidden])");if(first&&!first.open)first.open=true;
-  dock.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
-  first?.querySelector("summary")?.focus({preventScroll:true});
+/* The accounts that messages and comments are read from, in a dialog. Comments has a second view: social listening. */
+function jumpInboxSources(kind,view){
+  const d=document.getElementById(kind==="comment"?"cm-sources":"in-sources-dlg");if(!d)return;
+  d.dataset.view=view||"sources";
+  d.querySelector(".sheet-title").textContent=view==="listening"?"Social listening":kind==="comment"?"Comment sources":"Connected accounts";
+  const first=[...d.querySelectorAll(view==="listening"?"details.listening":".inbox-sources-dock>details")].find(x=>!x.hidden);if(first)first.open=true;
+  if(!d.open)d.showModal();
 }
+function exportInbox(kind){
+  const comment=kind==="comment",rows=inbox.filter(x=>(x.kind==="comment")===comment).sort((a,b)=>String(b.received_at||"").localeCompare(String(a.received_at||"")));
+  if(!rows.length)return toast("Nothing to export yet");
+  downloadCSV((comment?"comments-":"messages-")+karachiDate()+".csv",[["date","person","platform","account",...(comment?["post"]:[]),"text","reply","status","note"],
+    ...rows.map(x=>[x.received_at,x.sender,x.platform,x.account,...(comment?[inboxPostName(x)]:[]),x.message,[..._arr(x.earlier).map(r=>r.text),x.reply].filter(Boolean).join("\n"),replyWaits(x)?"Reply saved":INBOX_LABEL[x.status]||"",x.note||""])]);
+  toast(plural(rows.length,comment?"comment":"message",comment?"comments":"messages")+" exported");
+}
+function noteInbox(id){
+  const x=inbox.find(y=>y.id===id);if(!x)return;
+  postDialog({id:"dm",title:"Note for your team",okLabel:"Save",body:`<textarea id="in-f-note" rows="3" maxlength="1000" aria-label="Note">${esc(x.note||"")}</textarea><p class="hintline">Only your team sees it</p>`,
+    onOk:d=>{const v=d.querySelector("#in-f-note").value.trim(),was=x.note;
+      if(hasBadChars(v))return "The note contains hidden control characters. Paste plain text";
+      if(v)x.note=v;else delete x.note;
+      if(!store.set("sm-inbox",inbox)){if(was)x.note=was;else delete x.note;return "This could not be saved";}
+      renderInbox();toast(v?"Note saved":"Note removed");}});
+}
+function reactInbox(id){
+  const x=inbox.find(y=>y.id===id);if(!x)return;
+  postDialog({id:"dm",title:"Note a reaction",okLabel:"",body:`<p class="hintline">It is only noted here. Tap it on ${esc(siteName(x.platform))} yourself</p><div class="cm-reacts">${reactionsForItem(x,"dm").map(r=>`<button type="button" class="ghost" data-r="${r[0]}" aria-pressed="${x.reaction===r[0]}"><span aria-hidden="true">${REACTION_EMOJI[r[0]]||""}</span> ${esc(r[1])}</button>`).join("")}</div>`,
+    wire:d=>d.addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;d.close();setInboxReaction(id,b.dataset.r);})});
+}
+function markReplySent(id){
+  const x=inbox.find(y=>y.id===id);if(!x||!x.reply)return;
+  const was=x.reply_sent,put=v=>{if(v)x.reply_sent=v;else delete x.reply_sent;};
+  x.reply_sent=true;if(!store.set("sm-inbox",inbox)){put(was);return;}
+  renderInbox();toast("Marked as sent",()=>{if(!inbox.includes(x))return;put(was);if(store.set("sm-inbox",inbox))renderInbox();});
+}
+function readLiveChat(id){const x=inboxItem(id);if(x?.live)return window.OmniLiveInbox.read(x);}
+function olderLiveChat(id){const x=inboxItem(id);if(x?.live)return window.OmniLiveInbox.read(x,true);}
+function loadConnectedInbox(){return window.OmniLiveInbox?.load(true);}
 /* Which post a comment is on. Older comments have only the words of the post, so both stay. */
 let inboxPicking=null;
 const inboxPostName=x=>{const p=x.post?null:posts.find(y=>y.id===x.post_id);return x.post||(p?postTitle(p):"");};
@@ -6899,8 +6935,9 @@ function flushInboxDraft(){
 }
 document.addEventListener("input",e=>{
   const t=e.target;if(!t.matches||!t.matches(".chat-compose textarea[data-chat-id]"))return;
-  const x=inbox.find(y=>y.id===+t.dataset.chatId);if(!x)return;
+  const x=inboxItem(+t.dataset.chatId);if(!x)return;
   if(t.value)x.draft=t.value;else delete x.draft;
+  if(x.live)return; /* never written to this browser */
   clearTimeout(inboxDraftTimer);inboxDraftTimer=setTimeout(flushInboxDraft,400);
 });
 window.addEventListener("pagehide",flushInboxDraft);
@@ -6917,6 +6954,7 @@ function setInboxDraftText(kind,text){
   ta.value=text;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.focus({preventScroll:true});ta.setSelectionRange(text.length,text.length);
 }
 function inboxTalk(x,kind){
+  if(x.live)return window.OmniLiveInbox.talk(x);
   const says=y=>[{direction:"inbound",body:y.message},..._arr(y.earlier).map(r=>({direction:"outbound",body:r.text})),...(y.reply?[{direction:"outbound",body:y.reply}]:[])];
   if(kind==="comment"||x.editing!==undefined)return [{direction:"inbound",body:x.message}]; /* a public answer is about this one comment */
   return [...inbox.filter(y=>y.id!==x.id&&y.kind!=="comment"&&y.sender&&y.sender===x.sender&&y.platform===x.platform&&String(y.received_at||"")<=String(x.received_at||""))
@@ -6924,7 +6962,7 @@ function inboxTalk(x,kind){
 }
 async function writeInboxReplyAi(id,kind){
   kind=kind==="comment"?"comment":"dm";
-  const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+kind),btn=document.getElementById("chat-ai-"+kind);
+  const x=inboxItem(id),ta=document.getElementById("chat-reply-"+kind),btn=document.getElementById("chat-ai-"+kind);
   if(!x||!ta||!btn||btn.disabled)return;
   if(!window.OmniReplyAI)return setInboxState(kind,"Reply with AI isn't ready yet. Try again in a moment.");
   const before=ta.value,paint=on=>{const b=document.getElementById("chat-ai-"+kind);if(!b)return;b.disabled=on;b.toggleAttribute("aria-busy",on);b.querySelector("span").textContent=on?"Writing…":"Reply with AI";};
@@ -6964,7 +7002,7 @@ function setInboxReaction(id,key){
   const before=x.reaction||"";x.reaction=before===key?"":key;
   if(!store.set("sm-inbox",inbox)){x.reaction=before;return;}
   inboxOpen[kind]=x.id;
-  renderInbox();toast(x.reaction?lbl+" noted here. Tap it on "+siteName(x.platform)+" too.":"Reaction removed");
+  renderInbox();toast(x.reaction?lbl+" noted here":"Reaction removed");
 }
 function setInboxAccount(id,el){
   const x=inbox.find(y=>y.id===id);if(!x)return;
@@ -6981,7 +7019,7 @@ function markAllSeen(kind){
   rows.forEach(x=>{x.status="read";});
   if(!store.set("sm-inbox",inbox)){rows.forEach(x=>{x.status="new";});return;}
   renderInbox();renderNavCounts();
-  toast(plural(rows.length,...INBOX_PANES[kind].noun)+" marked seen",()=>{rows.forEach(x=>{if(x.status==="read")x.status="new";});
+  toast(plural(rows.length,...INBOX_PANES[kind].noun)+" marked read",()=>{rows.forEach(x=>{if(x.status==="read")x.status="new";});
     if(store.set("sm-inbox",inbox)){renderInbox();renderNavCounts();}});
 }
 function editInboxReply(id,kind){
@@ -7029,8 +7067,9 @@ document.addEventListener("keydown",e=>{
       if(inboxOpen[kind]!=null&&inboxIsMobile()){e.preventDefault();closeInboxChat(kind);return;}
     }
   }
-  if(e.key!=="Enter"||e.shiftKey||e.isComposing||!t||!t.matches||!t.matches(".chat-compose textarea[data-chat-id]"))return;
-  e.preventDefault();saveInboxReply(+t.dataset.chatId,t.dataset.chatKind,false);
+  /* Enter is a new line. Ctrl and Enter presses the main button. */
+  if(e.key!=="Enter"||!(e.ctrlKey||e.metaKey)||e.isComposing||!t||!t.matches||!t.matches(".chat-compose textarea[data-chat-id]"))return;
+  e.preventDefault();t.closest(".chat-compose").querySelector(".chat-send-btn")?.click();
 });
 let _inboxResizeTimer=null;
 window.addEventListener("resize",()=>{
@@ -7053,19 +7092,24 @@ function keepInboxReply(x,reply,more){
   if(store.set("sm-inbox",inbox))return true;
   Object.keys(x).forEach(k=>delete x[k]);Object.assign(x,before);return false;
 }
-function saveInboxReply(id,kind,openAfter){
-  const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!x||!ta)return;
+function saveInboxReply(id,kind,openAfter,copyOnly){
+  const x=inboxItem(id),ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!x||!ta)return;
   const reply=ta.value;
   if(!hasVisible(reply)){ta.focus();return toast("Write your reply first");}
   if(charCount(preserveText(reply))>5000)return toast("Keep the reply within 5,000 characters. Nothing was saved."); /* Cycle 18 (490) */
   if(hasBadChars(reply))return toast("The reply contains hidden control characters. Paste plain text. Nothing was saved."); /* Cycle 36 (878) */
+  if(x.live){
+    if(x.live.can&&!copyOnly)return window.OmniLiveInbox.send(x,reply);
+    const url=openAfter?inboxLink(x.platform,kind):"",msg="Copied. Paste it on "+siteName(x.platform)+" to send it";
+    return url?copyAndOpen(reply,url,msg):copyText(reply,msg);
+  }
   if(!keepInboxReply(x,reply))return;
   kind=kind==="comment"?"comment":"dm";inboxOpen[kind]=x.id;
   renderInbox();renderNavCounts();
   const body=document.querySelector("#"+INBOX_PANES[kind].detail+" .chat-body");if(body)body.scrollTop=body.scrollHeight;
   const link=openAfter?inboxLink(x.platform,kind):"",site=siteName(x.platform);
-  if(link)copyAndOpen(x.reply,link,"Reply saved and copied. Paste it on "+site+".");
-  else copyText(x.reply,"Reply saved and copied. Paste it on "+site+".");
+  const said="Copied. Paste it on "+site+" to send it";
+  if(link)copyAndOpen(x.reply,link,said);else copyText(x.reply,said);
 }
 /* Copies before the new tab takes the focus: the async clipboard refuses a page that is in the background. */
 function copyAndOpen(text,url,msg){
@@ -9715,8 +9759,8 @@ document.addEventListener("click",e=>{
   else if(go.startsWith("open:"))openSection(go.slice(5));
 });
 /* An empty list always offers the next step. A page that brings its own button keeps it; a list emptied by a search or filter is left alone. */
-const EMPTY_STEPS={outreach:["outreach-list","Add a brand","#o-add"],inbox:["inbox-list","Log a message","#in-log-toggle"],
-  comments:["cm-list","Sign in to load comments","#comments-signin","Connect an account","connect"],competitors:["comp-mixed","Add a competitor","#comp-name"],
+const EMPTY_STEPS={outreach:["outreach-list","Add a brand","#o-add"],inbox:["inbox-list","Log message","#in-log-toggle"],
+  comments:["cm-list","Log comment","#cm-log-toggle","Connect an account","connect"],competitors:["comp-mixed","Add a competitor","#comp-name"],
   contacts:["crm-list","Add a contact","#crm-add-toggle"],team:["emp-list","Add a team member","#emp-add-btn"],library:["bio-list","Add a link","#bio-name"]};
 function offerNextStep(){
   const step=EMPTY_STEPS[currentSection],box=step&&document.querySelector("#"+step[0]+" .empty");
@@ -9746,8 +9790,9 @@ new MutationObserver(()=>{if(EMPTY_STEPS[currentSection]&&!stepTick)stepTick=req
     root.classList.toggle("kb-open",open);
     root.style.setProperty("--kb",(open?Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)):0)+"px"); /* what the keyboard covers of the page */
     if(!open)return;
-    const r=f.getBoundingClientRect(),low=vv.offsetTop+vv.height;
-    if(r.bottom>low-12||r.top<vv.offsetTop)f.scrollIntoView({block:r.height>vv.height*.6?"start":"center",behavior:"instant"});
+    const box=f.closest(".cm-compose"),t=box&&box.offsetHeight<vv.height-96?box:f; /* a reply box comes with its buttons when it fits */
+    const r=t.getBoundingClientRect(),low=vv.offsetTop+vv.height;
+    if(r.bottom>low-12||r.top<vv.offsetTop)t.scrollIntoView({block:r.height>vv.height*.6?"start":"center",behavior:"instant"});
     clearTimeout(toastMove);toastMove=setTimeout(clearToast,250);}; /* a message with Undo does not lie on the field */
   vv.addEventListener("resize",check);
   document.addEventListener("focusout",()=>setTimeout(check,60));
@@ -10582,21 +10627,32 @@ function saveWhatsapp(){
 }
 /* Connected comments page and the app bridge used by meta-inbox.js, yt-comments.js and listening.js. */
 window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId:()=>workspaceId,getSessionEpoch:()=>authEpoch});
+/* A small dialog with one title and an X. On a phone it is a sheet at the bottom. */
+function inboxDialog(id,titleId,title,body){
+  const d=document.createElement("dialog"),pad=document.createElement("div");
+  d.id=id;d.className="ask post-dialog inbox-dlg";d.setAttribute("aria-labelledby",titleId);pad.className="ask-pad";
+  pad.innerHTML='<div class="inbox-dlg-head"><h2 class="sheet-title" id="'+titleId+'">'+title+'</h2><button type="button" class="acc-pop-x" data-inbox-close aria-label="Close">&times;</button></div>';
+  pad.appendChild(body);d.appendChild(pad);
+  /* A press beside it, on the X or on a link to another page closes it */
+  d.addEventListener("click",e=>{if(e.target===d||e.target.closest('[data-inbox-close],a[href^="#"],[data-act="openSettings"]'))d.close();});
+  return d;
+}
+window.addEventListener("popstate",()=>document.querySelectorAll(".inbox-dlg[open]").forEach(d=>d.close()));
 (function buildCommentsPage(){
   const inboxEl=document.getElementById("s-inbox");
-  const title=inboxEl?.querySelector(".pagetitle"),sub=inboxEl?.querySelector(".pagetitle ~ .sub");
-  if(title&&sub&&!inboxEl.querySelector(".pagehead")){
+  const title=inboxEl?.querySelector(".pagetitle"),menuBtn=(label,act,args,id)=>inboxMenuItem(label,act,args,id?' id="'+id+'"':"");
+  if(title&&!inboxEl.querySelector(".pagehead")){
     const head=document.createElement("div"),inner=document.createElement("div"),acts=document.createElement("div");
     head.className="pagehead inbox-pagehead";acts.className="inbox-head-actions";
-    acts.innerHTML='<button type="button" class="btn small inbox-log-btn" id="in-log-toggle" aria-expanded="false" aria-controls="in-add" data-act="toggleInboxLog" data-ev="click" data-args=\'["dm"]\'>+ Log message</button>'
-      +'<button type="button" class="ghost small" id="in-sources-jump" data-act="jumpInboxSources" data-ev="click" data-args=\'["dm"]\'>Connected sources</button>';
-    title.before(head);head.append(inner,acts);inner.append(title,sub);
+    acts.innerHTML='<button type="button" class="btn small inbox-log-btn" id="in-log-toggle" aria-haspopup="dialog" data-act="toggleInboxLog" data-ev="click" data-args=\'["dm"]\'>Log message</button>'
+      +inboxDots("More for Messages",menuBtn("Load new messages","loadConnectedInbox",[],"in-load")+menuBtn("Connected accounts","jumpInboxSources",["dm"],"in-sources-jump")+menuBtn("Export CSV","exportInbox",["dm"]));
+    title.before(head);head.append(inner,acts);inner.append(title);
   }
   const addDet=document.getElementById("in-add");
   if(addDet){
-    addDet.classList.add("inbox-log-drawer");
-    addDet.addEventListener("toggle",()=>["in-log-toggle","cm-log-toggle"].forEach(id=>{const b=document.getElementById(id);
-      if(b)b.setAttribute("aria-expanded",String(addDet.open&&!!b.closest(".section")?.contains(addDet)));}));
+    addDet.classList.add("inbox-log-form");addDet.open=true;
+    document.body.appendChild(inboxDialog("in-log-dlg","in-log-title","Log message",addDet));
+    document.getElementById("in-kind").parentElement.classList.add("in-kind-wrap"); /* fixed by the page it was opened from */
     addDet.querySelector('#in-kind option[value="comment"]').textContent="Comment";
     const add=addDet.querySelector('[data-act="addInbox"]');
     if(add&&!document.getElementById("in-post")){
@@ -10616,12 +10672,16 @@ window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId
     dmBar.before(ws);
     listPane.append(dmBar,dmList);
     ws.append(listPane,detailPane);
-    ws.after(dock);
+    ws.after(inboxDialog("in-sources-dlg","in-sources-title","Connected accounts",dock));
   }
   const section=document.createElement("section");
   section.id="s-comments";section.className="section";
-  section.innerHTML='<div class="pagehead cm-head"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">Every comment under the post it belongs to</p></div><div class="cm-head-acts"><button type="button" class="ghost small inbox-log-btn" id="cm-log-toggle" aria-expanded="false" aria-controls="in-add" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>Log comment</button><button type="button" class="ghost small" id="cm-sources-jump" aria-expanded="false" aria-controls="cm-sources">Sources and listening</button></div></div><div class="cm-sources" id="cm-sources" hidden><button type="button" class="ghost small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button><div class="inbox-sources-dock" id="comments-sources"></div></div><div class="cm-grid" id="inbox-workspace-comment"><div class="cm-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="cm-main" id="inbox-detail-comment"><div class="cm-bar" role="group" aria-label="Filters"><div class="cm-seg" id="cm-seg" role="group" aria-label="Which comments"><button type="button" aria-pressed="true" data-cm="quick" data-ref="">All</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="open">Not answered</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="mine">Mine</button></div><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search by word" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><button type="button" class="ghost cm-phone" id="cm-more" aria-expanded="false" aria-controls="cm-filters">Filter</button><div class="cm-filters" id="cm-filters"><select id="cm-filter" aria-label="State" data-act="renderInbox" data-ev="change"><option value="">Any state</option><option value="new">New</option><option value="replied">Answered</option><option value="dm">Waiting for a DM</option><option value="later">With a reminder</option><option value="closed">Hidden or done</option></select><div class="cm-accts" id="cm-accts" role="group" aria-label="Accounts"></div><div class="cm-pop-host"><button type="button" class="ghost" id="cm-dates" aria-expanded="false" aria-controls="cm-dates-pop">Any date</button><div class="cm-pop cm-dates-pop" id="cm-dates-pop" role="group" aria-label="Dates" hidden><label class="flabel" for="cm-from">From</label><input id="cm-from" type="date"><label class="flabel" for="cm-to">To</label><input id="cm-to" type="date"><button type="button" class="ghost small" id="cm-dates-clear">Any date</button></div></div></div><div class="cm-bar-end"><span class="cm-loaded" id="cm-loaded"></span><button type="button" class="icon-btn" id="cm-read-all" aria-label="Mark all as read" title="Mark all as read"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10l8-6 8 6v10H4zM4 10l8 6 8-6"/></svg></button><button type="button" class="icon-btn" id="cm-refresh" aria-label="Load new comments" title="Load new comments"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M4 4v4h4M20 20v-4h-4"/></svg></button></div></div><div class="cm-count-row"><span id="cm-count" role="status"></span><span id="cm-chips"></span></div><div class="cm-list" id="cm-list"></div></div></div>';
+  section.innerHTML='<div class="pagehead cm-head"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2></div><div class="cm-head-acts"><button type="button" class="btn small inbox-log-btn" id="cm-log-toggle" aria-haspopup="dialog" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>Log comment</button>'
+    +inboxDots("More for Comments",'<button type="button" role="menuitem" id="cm-refresh">Load new comments</button>'+menuBtn("Comment sources","jumpInboxSources",["comment"],"cm-sources-jump")+menuBtn("Social listening","jumpInboxSources",["comment","listening"])+menuBtn("Export CSV","exportInbox",["comment"]))
+    +'</div></div><div class="cm-src" id="cm-src"><button type="button" class="ghost small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in to load</button><div class="inbox-sources-dock" id="comments-sources"></div></div><div class="cm-grid" id="inbox-workspace-comment"><div class="cm-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="cm-main" id="inbox-detail-comment"><div class="cm-bar" role="group" aria-label="Filters"><div class="cm-seg" id="cm-seg" role="group" aria-label="Which comments"><button type="button" aria-pressed="true" data-cm="quick" data-ref="">All</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="open">Not answered</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="mine">Mine</button></div><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search by word" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><button type="button" class="ghost cm-phone" id="cm-more" aria-expanded="false" aria-controls="cm-filters">Filter</button><div class="cm-filters" id="cm-filters"><div class="cm-sheet-head"><b>Filter</b><button type="button" class="acc-pop-x" data-cm="filters-close" aria-label="Close">&times;</button></div><span class="flabel cm-phone">Platform</span><select class="cm-phone" id="cm-plat-pick" aria-label="Platform"></select><span class="flabel cm-phone">State</span><select id="cm-filter" aria-label="State" data-act="renderInbox" data-ev="change"><option value="">Any state</option><option value="new">Unread</option><option value="replied">Replied</option><option value="dm">Waiting for a DM</option><option value="later">With a reminder</option><option value="closed">Hidden or done</option></select><span class="flabel cm-phone" id="cm-accts-l">Account</span><div class="cm-accts" id="cm-accts" role="group" aria-label="Accounts"></div><div class="cm-pop-host"><button type="button" class="ghost" id="cm-dates" aria-expanded="false" aria-controls="cm-dates-pop">Any date</button><div class="cm-pop cm-dates-pop" id="cm-dates-pop" role="group" aria-label="Dates" hidden><label class="flabel" for="cm-from">From</label><input id="cm-from" type="date"><label class="flabel" for="cm-to">To</label><input id="cm-to" type="date"><button type="button" class="ghost small" id="cm-dates-clear">Clear dates</button></div></div><button type="button" class="btn cm-phone" id="cm-filters-ok" data-cm="filters-close">Show comments</button></div></div><div class="cm-count-row"><span id="cm-count" role="status"></span><span id="cm-chips"></span><span class="cm-loaded" id="cm-loaded"></span><button type="button" class="plain small" id="cm-read-all">Mark all read</button></div><div class="cm-list" id="cm-list"></div></div></div>';
   inboxEl.after(section);
+  const src=document.getElementById("cm-src");
+  if(src)section.appendChild(inboxDialog("cm-sources","cm-sources-title","Comment sources",src));
 })();
 function paintCommentsSignIn(){const b=document.getElementById("comments-signin");if(b)b.hidden=!!backend.token;}
 function renderAll(){
@@ -10788,7 +10848,7 @@ let sheetTap=false;
 document.addEventListener("pointerdown",e=>{const m=window.innerWidth<=760&&[...document.querySelectorAll(".phone-sheet:popover-open,.ws-menu:popover-open,.cx-pop:popover-open,.cx-panel:popover-open")].at(-1);
   sheetTap=!!m&&!m.contains(e.target)&&!(e.target.closest&&e.target.closest("dialog[open],#toast"));},true);
 document.addEventListener("click",e=>{if(!sheetTap)return;sheetTap=false;e.preventDefault();e.stopPropagation();
-  document.querySelectorAll(".phone-sheet:popover-open").forEach(m=>{const d=m.closest("details");if(d)d.open=false;else if(m.id!=="an-pop")closeMoreMenus(m.parentElement.querySelector('[aria-haspopup="menu"]'));});
+  document.querySelectorAll(".phone-sheet:popover-open").forEach(m=>{const d=m.closest("details");if(d)d.open=false;else if(m.id==="an-pop");else if(!m.matches(".more-menu"))m.dispatchEvent(new Event("sheet-close"));else closeMoreMenus(m.parentElement.querySelector('[aria-haspopup="menu"]'));});
   const w=document.querySelector(".ws-menu:popover-open .ws-x");if(w)w.click();
   if(document.querySelector(".cx-panel:popover-open"))togglePlatformDropdown(false);},true);
 /* The menu of a post says which post it belongs to. The picture and the X show only on a phone. */
@@ -11092,7 +11152,7 @@ function cmdData(){
   act("Add a follower record","analytics log reach stats",()=>{openSection("analytics");focusStatForm("");});
   act("Add a competitor","rival",()=>{openSection("competitors");focusCompetitorForm();});
   const press=(s,id)=>()=>{openSection(s);document.getElementById(id)?.click();};
-  act("Log a message","dm inbox new message received",press("inbox","in-log-toggle"));
+  act("Log message","dm inbox new message received",press("inbox","in-log-toggle"));
   act("Add a contact","new lead customer person",press("contacts","crm-add-toggle"));
   act("Add a brand","new outreach first dm pitch",()=>{openSection("outreach");openOutreachAdd("one");});
   act("New campaign","ad ads add plan budget",()=>window.OmniCampaigns?.newCampaign());
@@ -12450,7 +12510,7 @@ document.getElementById("set-tz")?.addEventListener("change",e=>{
   if(src){setTzField(src,e.target.value);src.dispatchEvent(new Event("change"));}});
 /* One link for many posts, see client-approval.js */
 const sendToClient=from=>{closeMoreMenus();window.OmniClientApproval?.start(from);};
-const ACTIONS={askLibPrompt,editMediaLink,approvePost,pausePosting,closeMenuOf,showMenuRest,stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
+const ACTIONS={exportInbox,noteInbox,reactInbox,markReplySent,readLiveChat,olderLiveChat,loadConnectedInbox,askLibPrompt,editMediaLink,approvePost,pausePosting,closeMenuOf,showMenuRest,stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
   openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,startOutreachPicks,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
   writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){
