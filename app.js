@@ -1156,7 +1156,8 @@ function copyText(txt,msg){
 }
 /* The message goes into the open pop-up. Outside it, the pop-up covers it, blocks its Undo button and hides it from screen readers. */
 let toastBox=null,toastKeep=null;
-function placeToast(){const open=[...document.querySelectorAll("dialog:modal,#platform-dd-panel:popover-open")],a=document.activeElement,at=open.find(d=>d.contains(a))||open.pop()||document.body;
+/* A question lies on top of an older message, so the message never covers what is asked. */
+function placeToast(){const open=[...document.querySelectorAll("dialog:modal:not(#ask-dialog),#platform-dd-panel:popover-open")],a=document.activeElement,at=open.find(d=>d.contains(a))||open.pop()||document.body;
   toastBox=toastBox||document.getElementById("toast");if(toastBox.parentNode===at)return false;at.append(toastBox);
   /* A dialog that draws itself anew would take the message and its Undo with it */
   toastKeep?.disconnect();toastKeep=null;
