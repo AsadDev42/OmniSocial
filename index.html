@@ -215,7 +215,7 @@
             <div class="field" id="p-until-box" hidden><label class="flabel" for="p-recycle-until">Last day (optional)</label><input id="p-recycle-until" type="date" aria-describedby="p-until-hint"><p class="hintline" id="p-until-hint"></p></div>
             <div class="field"><label class="flabel" for="p-workspace">Post for</label>
               <select id="p-workspace" aria-describedby="ws-hint"><option value="">Personal only</option></select>
-              <p class="hintline" id="ws-hint">Team posts go through review. Needs backend login in Settings.</p></div>
+              <p class="hintline" id="ws-hint">Team posts go through review. Log in first.</p></div>
             <div class="field"><label class="flabel" for="p-assignee">Assigned to</label><select id="p-assignee"><option value="">Nobody</option></select><p class="hintline"><button type="button" class="plain" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button> <span id="p-assignee-hint"></span></p></div></div></details>
         </div>
         <p class="field-error" id="p-error" role="alert"></p>
@@ -302,8 +302,7 @@
   <section id="s-accounts" class="section">
     <div class="ac-top"><div><h2 class="pagetitle">Accounts</h2>
     <p class="sub" id="acc-sum" role="status"></p></div>
-    <div class="ac-top-acts"><button type="button" class="ghost v-quiet" data-act="openInvites" data-ev="click">Manage invite links</button>
-      <button type="button" class="ghost" data-act="openInvite" data-ev="click">Invite a client to connect</button>
+    <div class="ac-top-acts"><button type="button" class="ghost" data-act="openInvites" data-ev="click">Invite a client</button>
       <button type="button" class="btn" id="connect-account-btn" data-act="openConnectPop" data-ev="click">Connect account</button></div></div>
     <div id="conn-result" role="status"></div>
     <div class="v-soft ac-note" id="acc-demo" hidden></div>
@@ -585,7 +584,7 @@
           <button type="button" class="btn" id="be-signin-btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Log in</button>
           <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
           <button type="button" class="plain" data-act="forgotPassword" data-ev="click" data-args='["$this"]'>Forgot password</button>
-          <button type="button" class="plain" data-act="resetWithToken" data-ev="click" data-args='["$this"]'>I have a reset token</button>
+          <button type="button" class="plain" data-act="resetWithToken" data-ev="click" data-args='["$this"]'>I have a code</button>
         </div>
       </div>
       <div class="team-on" id="be-account">

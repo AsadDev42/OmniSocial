@@ -584,7 +584,7 @@ test('WF-D2: frontend modules enforce storage integrity, baseline sync, and SPA 
   assert.match(appJs, /let shareCtx=null,shareLoadSeq=0;/);
   // Deleting the backend account signs out through backendLogout(), which leaves personal records on this device.
   assert.match(appJs, /e\.target\.id==="delete-account-btn"[\s\S]*?backendLogout\(\);toast\("Account deleted"\)/);
-  assert.match(appJs, /beStatus\("Logged out of the backend\. Local data is unchanged"\)/);
+  assert.match(appJs, /beStatus\("Logged out\. Your work here is unchanged\."\)/);
 
   // Replies refresh the scoped live thread, not the destructive thread-open
   // path. Browser outcome coverage also checks notes, older history and typing.

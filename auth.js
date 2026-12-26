@@ -25,8 +25,8 @@
       ${mode === "forgot" ? "" : `<div class="au-field"><span class="au-top"><label for="au-pass">Password</label>${mode === "signin" ? '<button type="button" class="au-text" data-au="forgot">Forgot password?</button>' : ""}</span>
         <span class="au-pass"><input id="au-pass" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}" required${mode === "signup" ? ' minlength="8" aria-describedby="au-pass-h"' : ""}><button type="button" data-au="eye" aria-label="Show password" aria-pressed="false">${icon(EYE)}</button></span>
         ${mode === "signup" ? '<p class="au-hint" id="au-pass-h">8 characters or more</p>' : ""}</div>`}
-      ${known ? '<p class="au-server"><span>Server <b></b></span><button type="button" class="au-text" data-au="server">Change</button></p>'
-        : field("au-url", "Server address", 'type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://your-server.com" required aria-describedby="au-url-h"', "Whoever runs your OmniSocial server has it.")}
+      ${SERVER_URL ? "" : known ? '<p class="au-server"><span>Server <b></b></span><button type="button" class="au-text" data-au="server">Change</button></p>'
+        : field("au-url", "Server address", 'type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://your-server.com" required aria-describedby="au-url-h"', "Your team owner has it.")}
       <p class="au-err" role="alert"></p>
       <button type="submit" class="btn au-go">${t.go}</button>
       ${mode === "forgot" ? '<button type="button" class="ghost au-wide" data-au="code">I have a code</button>' : ""}
@@ -36,6 +36,7 @@
       <aside class="au-side" aria-hidden="true"><h2>Every post, every platform, one calendar</h2><ul>${logos.map(l => `<li><svg class="au-${l}" width="26" height="26"><use href="website/platform-icons.svg#${l}"/></svg></li>`).join("")}</ul><div class="au-shot"><img src="website/screens/hero.webp" width="2160" height="1290" alt=""></div></aside>`;
     $("au-mail").value = keep;
     if ($("au-name")) $("au-name").value = name;
+    if (SERVER_URL) return;
     if (known) root.querySelector(".au-server b").textContent = known; else $("au-url").value = $("be-url").value || backend.url || "";
   }
   function fail(text, input) {
@@ -64,7 +65,7 @@
     if (!mail.checkValidity()) return fail("Enter a valid email address.", mail);
     if (pass && !pass.value) return fail("Enter your password.", pass);
     if (mode === "signup" && ([...pass.value].length < 8 || !pass.value.trim())) return fail("The password needs 8 characters or more.", pass);
-    if (server && !server.value.trim()) return fail("Enter the address of your server.", server);
+    if (server && !server.value.trim()) return fail("Enter the server address.", server);
     fail("");
     if (server) $("be-url").value = server.value.trim();
     $("be-email").value = mail.value.trim();
@@ -92,7 +93,7 @@
       if (T[act]) show(act, true);
       else if (act === "skip") leave();
       else if (act === "server") { askServer = true; paint(); $("au-url").select(); $("au-url").focus(); }
-      else if (act === "code") { if ($("au-url")) $("be-url").value = $("au-url").value; resetWithToken(b).then(() => root && fail($("be-status").textContent)); }
+      else if (act === "code") { if ($("au-url")) { if (!$("au-url").value.trim()) return fail("Enter the server address.", $("au-url")); $("be-url").value = $("au-url").value; } resetWithToken(b).then(() => root && fail($("be-status").textContent)); }
       else if (act === "eye") { const p = $("au-pass"), on = p.type === "password"; p.type = on ? "text" : "password"; b.setAttribute("aria-pressed", on); }
     });
     ($("au-name") || $("au-mail")).focus({ preventScroll: true });

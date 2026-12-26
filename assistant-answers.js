@@ -365,7 +365,7 @@
   function accountsAnswer() {
     const live = !!(backend && backend.token), is = want => PLATFORMS.filter(p => connState({ platform: basePlatform(p.name), handle: p.user }) === want), marked = is("marked"), on = live ? is("connected") : marked;
     const real = PLATFORMS.filter(p => !isPlaceholderHandle(p.user));
-    return { text: plural(real.length, "account has", "accounts have") + " a handle saved, and " + (live ? plural(on.length, "is", "are") + " connected through your login." + (marked.length ? " " + plural(marked.length, "more is", "more are") + " only marked as used." : "") : on.length ? plural(on.length, "is", "are") + " marked as used. Marked is a note for you: nothing is connected until you log in to the server." : "none is connected. Without a server login you can still save handles, plan posts and publish them by hand."),
+    return { text: plural(real.length, "account has", "accounts have") + " a handle saved, and " + (live ? plural(on.length, "is", "are") + " connected through your login." + (marked.length ? " You post to " + marked.length + " more by hand." : "") : on.length ? "you post to " + on.length + " by hand. Nothing is connected until you log in." : "none is connected. Without a server login you can still save handles, plan posts and publish them by hand."),
       rows: (on.length ? on : real).slice(0, 6).map(p => ({ t: basePlatform(p.name), s: p.user, go: { to: "account", id: p.name + "|" + p.user }, k: "acc", p: basePlatform(p.name), l: basePlatform(p.name) })), links: [{ l: "Connect an account", go: { to: "act", id: "connect" } }, { l: "Open Accounts", go: page("accounts") }] };
   }
   function competitorsAnswer() {
