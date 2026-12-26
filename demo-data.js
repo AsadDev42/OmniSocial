@@ -520,7 +520,7 @@
     var reviews = [
       R("rv-demo-1", "Kolachi Coffee Roasters", 5, "The reels finally look like our cafe. We get messages from people who saw them the same evening, and we did not have to film anything twice.", "google", 9, true),
       R("rv-demo-2", "Bilal Traders", 4, "Good work and clear prices. The first cut came one day late, but they told us before and the second one was on time.", "whatsapp", 16, true),
-      R("rv-demo-3", "ندا قریشی", 5, "شادی کی ویڈیو بہت اچھی بنی۔ سب گھر والوں نے بار بار دیکھی، اور ہر بات وقت پر ہوئی۔", "whatsapp", 25, true),
+      R("rv-demo-3", "Nida Qureshi", 5, "The wedding video came out beautifully. The whole family watched it again and again, and everything was on time.", "whatsapp", 25, true),
       R("rv-demo-4", "Sara Ahmed", 5, "Thank you, the final video looks great.", "whatsapp", 4, false)
     ];
     ids["sm-reviews"] = reviews.map(ID["sm-reviews"]); sig["sm-reviews"] = {}; reviews.forEach(function (x) { sig["sm-reviews"][x.id] = hash(WORDS["sm-reviews"](x)); });

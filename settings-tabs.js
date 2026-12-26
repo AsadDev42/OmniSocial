@@ -697,8 +697,8 @@
 
   /* ---------- workspace ---------- */
   const WS = window.OmniWorkspaces;
-  const textRow = (label, id, pref, hint, { area = false, max = 200, hold = "", words = "" } = {}) => row(label, area
-    ? `<textarea id="${id}" data-pref="${pref}" rows="3" maxlength="${max}" placeholder="${esc(hold)}"></textarea>` : `<input id="${id}" data-pref="${pref}" maxlength="${max}" autocomplete="off" placeholder="${esc(hold)}">`, hint, id, words);
+  const textRow = (label, id, pref, hint, { area = false, max = 200, hold = "", def = "", words = "" } = {}) => row(label, area
+    ? `<textarea id="${id}" data-pref="${pref}" rows="3" maxlength="${max}" placeholder="${esc(hold)}"></textarea>` : `<input id="${id}" data-pref="${pref}" maxlength="${max}" autocomplete="off" placeholder="${esc(hold)}"${def ? ` data-def="${esc(def)}"` : ""}>`, hint, id, words);
   panels.workspace.insertAdjacentHTML("beforeend", `<p class="sub">Each workspace has its own, one for every brand or client.</p>
     ${WS ? row("Name", '<input id="st-ws-name" maxlength="60" autocomplete="off"><p class="field-error" id="st-ws-err" role="alert"></p>', "", "st-ws-name", "rename client brand")
       + row("Handle", '<input id="st-ws-handle" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@brand">', "", "st-ws-handle", "username")
@@ -774,7 +774,7 @@
   const STAGE_WORDS = { lead: "Lead", qualified: "Qualified", proposal: "Proposal", customer: "Customer" }, stageShown = { ...STAGE_WORDS };
   const channels = () => [...document.querySelectorAll("#crm-channel option")].map(o => [o.value, o.textContent]);
   panels.contacts.insertAdjacentHTML("beforeend", `<h3>Stage names</h3><p class="hintline">The names on the board, in chats and in funnels. Nobody moves when you change a name.</p>
-    ${Object.entries(STAGE_WORDS).map(([id, word], i) => textRow("Stage " + (i + 1), "st-stage-" + id, "crm.stages." + id, "", { max: 24, hold: word, words: "pipeline deal " + word })).join("")}
+    ${Object.entries(STAGE_WORDS).map(([id, word], i) => textRow("Stage " + (i + 1), "st-stage-" + id, "crm.stages." + id, "", { max: 24, hold: word, def: word, words: "pipeline deal " + word })).join("")}
     <h3>New contacts</h3>${row("Primary channel", choose("st-channel", "crm.channel", channels(), channels()[0]?.[0] || ""), "", "st-channel", "source instagram whatsapp")}`);
   function paintStages() {
     for (const id in STAGE_WORDS) {
@@ -1004,8 +1004,8 @@
 
   /* ---------- text boxes with data-pref, and Reset at the end of a page ---------- */
   $$("input[data-pref]:not([type=checkbox]),textarea[data-pref]", shell).forEach(el => {
-    autosave(el, v => put(el.dataset.pref, v.trim() || undefined));
-    el.addEventListener("change", () => { after(el.dataset.pref); paint(current); });
+    autosave(el, v => put(el.dataset.pref, v.trim() === el.dataset.def ? undefined : v.trim() || undefined));
+    el.addEventListener("change", () => { if (!el.value.trim() && el.dataset.def) el.value = el.dataset.def; after(el.dataset.pref); paint(current); });
   });
   for (const id in RESET) panels[id].insertAdjacentHTML("beforeend", `<button type="button" class="ghost v-quiet st-reset" data-reset="${id}" hidden>Reset this page</button>`);
 

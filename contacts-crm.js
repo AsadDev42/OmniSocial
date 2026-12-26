@@ -12,7 +12,7 @@
     { id: "proposal", label: "Proposal", colLabel: "Proposal", cls: "accent" },
     { id: "customer", label: "Customer", colLabel: "Customer", cls: "ok" },
     { id: "lost", label: "Lost", colLabel: "Lost", cls: "" },
-    { id: "opted_out", label: "Opted out", colLabel: "Opted out (DNC)", cls: "danger" }
+    { id: "opted_out", label: "Opted out", colLabel: "Opted out", cls: "danger" }
   ]);
   const STAGE_ALIASES = {
     lead: "lead",
@@ -312,7 +312,7 @@
   let detailOpen = false;
   let timelineAll = false;
   let editingStep = "";
-  let guideOpen = false;
+  let guideOpen = false, picking = false, editingValue = false, moreWays = false;
   let importTo = null;
   const picked = new Set();
   let lastPick = "";
@@ -1205,7 +1205,7 @@
   }
 
   // ---- Small parts of the page ----
-  const DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+  const DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>';
   const face = (name, channel, size = "") => {
     const mark = /email|phone|website/i.test(channel || "") ? "" : channel;
     return typeof faceChip === "function" ? faceChip(name, mark, size) : typeof avaChip === "function" ? avaChip(name) : "";
@@ -1513,6 +1513,7 @@
     if (!box) return;
     toggle?.setAttribute("aria-expanded", String(open));
     if (toggle) toggle.hidden = !contacts.length;
+    $("crm-select-btn").hidden = !contacts.length;
     box.hidden = !open;
     if (!open) { box.innerHTML = ""; return; }
     // With no contacts yet the ways in are the page itself, so they stand under the empty list.
@@ -1521,16 +1522,18 @@
     const found = {}, find = createFinder();
     for (const c of contacts) for (const w of waysOf(c)) found[w] = (found[w] || 0) + 1;
     const online = typeof backend !== "undefined" && backend.token && !window.OmniWhatsAppInbox?.onDevice?.();
-    box.innerHTML = `<div class="crm-ways-head"><h2 id="crm-sources-title">Where contacts come from</h2>${contacts.length ? '<button type="button" class="plain" id="crm-guide-close">Close</button>' : ""}</div>
+    const fold = !contacts.length;
+    if (fold && box.querySelector("details")) moreWays = box.querySelector("details").open;
+    box.innerHTML = `${fold ? `<details class="crm-more-ways"${moreWays ? " open" : ""}><summary id="crm-sources-title">More ways to add people</summary>` : '<div class="crm-ways-head"><h2 id="crm-sources-title">Where contacts come from</h2><button type="button" class="plain" id="crm-guide-close">Close</button></div>'}
       <ul class="crm-ways">${WAYS.map(w => {
         const n = found[w.id] || 0, wait = w.people ? waitingIn(w.id, find).length : 0;
         const how = w.id === "whatsapp" && online ? "Your chats are on your server. Open a chat there and save the person from it." : w.how;
         const act = wait ? "Add " + count(wait, "person", "people") : w.id === "funnel" && !savedFunnels().length ? "Make a funnel" : w.open;
         return `<li><span class="crm-way-ico">${ico(w.icon, 20)}</span><div><h3>${escH(w.label)}</h3><p>${escH(how)}</p>
-          <div class="crm-way-acts"><button type="button" class="plain" data-crm-way="${w.id}" data-fkey="crm-way-${w.id}"${w.id === "file" && !contacts.length ? ' id="crm-empty-import"' : ""}>${escH(act)}</button>${w.id === "file" && phonePicker() ? '<button type="button" class="plain" data-crm-way="phone">Choose from this phone</button>' : ""}
+          <div class="crm-way-acts"><button type="button" class="plain" data-crm-way="${w.id}" data-fkey="crm-way-${w.id}">${escH(act)}</button>${w.id === "file" && phonePicker() ? '<button type="button" class="plain" data-crm-way="phone">Choose from this phone</button>' : ""}
           ${n ? `<button type="button" class="plain crm-way-n" data-crm-from="${w.id}" data-fkey="crm-from-${w.id}" aria-label="Show ${escH(count(n, "contact", "contacts"))} from ${escH(w.label)}">${escH(count(n, "contact", "contacts"))}</button>` : contacts.length ? '<span class="crm-way-n">None yet</span>' : ""}</div></div></li>`;
       }).join("")}</ul>
-      <p class="hintline">A person is saved once. Matching details join the contact you already have.${found.other ? ` <button type="button" class="plain" data-crm-from="other">${escH(count(found.other, "contact", "contacts"))} from another place</button>` : ""}</p>`;
+      <p class="hintline">A person is saved once. Matching details join the contact you already have.${found.other ? ` <button type="button" class="plain" data-crm-from="other">${escH(count(found.other, "contact", "contacts"))} from another place</button>` : ""}</p>${fold ? "</details>" : ""}`;
   }
 
   function stageInfo(id) {
@@ -1653,6 +1656,7 @@
     const r = near.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
     menu.style.setProperty("left", Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + "px");
     menu.style.setProperty("top", (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + "px");
+    if (typeof menuOnTop === "function" && innerWidth <= 760) menuOnTop(menu, true);
     const items = [...menu.querySelectorAll("button")];
     let over = false;
     const shut = back => { if (over) return; over = true; document.removeEventListener("pointerdown", away, true); window.removeEventListener("scroll", scrolled, true); menu.remove(); closed(back); };
@@ -1747,11 +1751,11 @@
   const FILTERS = ["crm-source-filter", "crm-tag-filter", "crm-owner-filter", "crm-funnel-filter", "crm-more-filter"];
   // Every filter that is on is shown as a word that can be taken away.
   function paintChips(noneLeft) {
-    const on = FILTERS.map(id => $(id)).filter(el => el?.value), box = $("crm-chips"), n = $("crm-filter-n");
+    const on = [...($("crm-stage-filter")?.closest?.("#crm-filter") ? ["crm-stage-filter"] : []), ...FILTERS].map(id => $(id)).filter(el => el?.value), box = $("crm-chips"), n = $("crm-filter-n");
     if (!box) return;
     n.textContent = on.length ? String(on.length) : "";
     box.hidden = !on.length || Boolean(viewOn());
-    const say = { "crm-source-filter": "From ", "crm-tag-filter": "Tag: ", "crm-owner-filter": "Owner: ", "crm-funnel-filter": "", "crm-more-filter": "" };
+    const say = { "crm-stage-filter": "", "crm-source-filter": "From ", "crm-tag-filter": "Tag: ", "crm-owner-filter": "Owner: ", "crm-funnel-filter": "", "crm-more-filter": "" };
     box.innerHTML = on.map(el => { const text = say[el.id] + el.selectedOptions[0].textContent.replace(/ \(\d+\)$/, ""); return `<button type="button" class="crm-chip" data-crm-unfilter="${el.id}" aria-label="Remove the filter ${escH(text)}">${escH(text)}${ico("close", 14)}</button>`; }).join("")
       + (on.length > 1 && !noneLeft ? '<button type="button" class="plain" data-crm-unfilter="">Clear filters</button>' : "");
   }
@@ -1768,6 +1772,14 @@
     box.innerHTML = box.hidden ? "" : views.map(v => `<button type="button" class="crm-chip" data-crm-saved="${escH(v.id)}" data-fkey="crm-view-${escH(v.id)}" aria-pressed="${v.id === on?.id}">${escH(v.name)}<b>${contacts.filter(rowTest(v)).length}</b></button>`).join("");
     keep.textContent = on ? "Delete this filter" : "Save this filter";
     keep.hidden = viewKey(viewNow()) === viewKey({});
+    $("crm-rename").hidden = !on;
+  }
+  async function renameView() {
+    const on = viewOn(), name = on && String(await askPrompt("Name of this filter", on.name) || "").trim().slice(0, 40);
+    if (!name || name === on.name) return;
+    const views = crmPrefs().views;
+    if (views.some(v => v.id !== on.id && norm(v.name) === norm(name))) return notify("There is already a filter with this name");
+    if (setCrmPrefs({ views: views.map(v => v.id === on.id ? { ...v, name } : v) })) { render(); notify("Filter renamed"); }
   }
   function showView(id) {
     const v = crmPrefs().views.find(x => x.id === id);
@@ -2471,7 +2483,7 @@
     }
     const ads = window.OmniCampaigns, campaign = c.utmCampaign && ads?.byTag?.(c.utmCampaign);
     if (campaign) rows.push(["Ad campaign", ads.nameOf(campaign), `<button type="button" class="plain" data-crm-campaign="${escH(campaign)}">Open campaign</button>`]);
-    for (const s of sources) if (!used.has(s)) { const way = wayOf(s, c); rows.push([way === "hand" ? "Added by hand" : s, "", "", day(s) || c.createdAt, WAYS.find(w => w.id === way)?.icon || "other"]); }
+    for (const s of sources) if (!used.has(s)) { const way = wayOf(s, c); rows.push([way === "hand" ? "Added by hand" : /^(manual )?inbox$/i.test(s) ? "Messages" : s, "", "", day(s) || c.createdAt, WAYS.find(w => w.id === way)?.icon || "other"]); }
     if (waysOf(c).has("campaign")) rows.push([c.utmCampaign, "Campaign", "", "", "ads"]);
     return rows;
   }
@@ -2630,8 +2642,9 @@
   function paintPicked() {
     const list = $("crm-list"), n = picked.size, bar = $("crm-bulk"), rows = [...list.querySelectorAll("[data-crm-pick]")];
     rows.forEach(b => { b.checked = picked.has(b.dataset.crmPick); b.closest(".item").classList.toggle("is-picked", b.checked); });
-    list.classList.toggle("is-picking", n > 0);
-    bar.hidden = !n || activeView !== "list";
+    list.classList.toggle("is-picking", n > 0 || picking);
+    bar.hidden = !(n || picking) || activeView !== "list";
+    bar.classList.toggle("is-none", !n);
     $("crm-count").hidden = !bar.hidden;
     $("crm-every").checked = rows.length > 0 && rows.every(b => b.checked);
     $("crm-every").indeterminate = n > 0 && !$("crm-every").checked;
@@ -2648,6 +2661,7 @@
   async function bulk(kind, value) {
     const ids = new Set([...picked].filter(get)), who = count(ids.size, "contact", "contacts"), stage = $("crm-bulk-stage");
     if (stage) stage.value = "";
+    picking = false;
     if (!ids.size || kind === "none") { picked.clear(); paintPicked(); return void $("crm-search")?.focus({ preventScroll: true }); }
     if (kind === "export") return void exportMatchingContacts(ids);
     if (kind === "merge") { const [a, b] = [...ids]; picked.clear(); paintPicked(); return openMerge(a, b); }
@@ -2854,10 +2868,12 @@
             <p class="sub">People from your messages, comments, chats, forms and files</p>
           </div>
           <div class="crm-head-acts">
-            <button type="button" class="ghost v-quiet" id="crm-guide-btn" aria-controls="crm-sources" aria-expanded="false">Where contacts come from</button>
+            <button type="button" class="btn" id="crm-add-toggle" aria-controls="crm-add-form" aria-expanded="false">Add contact</button>
             <details class="ad-menu" id="crm-data-tools">
-              <summary class="ghost" aria-label="Import, export and settings" title="Import, export and settings">${DOTS}</summary>
+              <summary class="ghost" aria-label="More for Contacts" title="More actions">${DOTS}</summary>
               <div class="ad-menu-list">
+                <button type="button" id="crm-guide-btn" aria-controls="crm-sources" aria-expanded="false">Where contacts come from</button>
+                <button type="button" id="crm-select-btn">Select contacts</button>
                 <button type="button" id="crm-sync-btn">Bring in everyone I talked to</button>
                 <button type="button" id="crm-import-btn" aria-describedby="crm-import-status">Import a file</button>
                 <button type="button" id="crm-paste-btn">Paste a list</button>
@@ -2867,7 +2883,6 @@
               </div>
             </details>
             <input type="file" id="crm-import-file" accept=".csv,.tsv,.txt,.vcf,text/csv,text/vcard,text/x-vcard" class="sr-file" tabindex="-1" aria-label="Import a contacts file">
-            <button type="button" class="btn" id="crm-add-toggle" aria-controls="crm-add-form" aria-expanded="false">Add contact</button>
           </div>
         </div>
         <form class="workspace-form-band" id="crm-add-form" novalidate hidden>
@@ -2877,6 +2892,9 @@
             <div><label class="flabel" for="crm-email">Email</label><input id="crm-email" type="email" placeholder="name@brand.com"></div>
             <div><label class="flabel" for="crm-phone">Phone / WhatsApp</label><input id="crm-phone" type="tel" placeholder="+92 300 5550192"></div>
             <div><label class="flabel" for="crm-handle">Social handle</label><input id="crm-handle" placeholder="@aminakhan"></div>
+          </div>
+          <details class="out-more"><summary>More details</summary>
+            <div class="mod-form-grid">
             <div><label class="flabel" for="crm-channel">Primary channel</label>
               <select id="crm-channel">${channelOptions("")}</select>
             </div>
@@ -2886,10 +2904,7 @@
             <div><label class="flabel" for="crm-deal-value">Deal value</label><div class="crm-money"><input id="crm-deal-value" type="number" min="0" step="0.01" inputmode="decimal" placeholder="1200"><select id="crm-currency" aria-label="Currency"></select></div></div>
             <div><label class="flabel" for="crm-next">Next follow-up</label><input id="crm-next" type="date"></div>
             <div><label class="flabel" for="crm-tags">Tags</label><input id="crm-tags" placeholder="agency, hot-lead"></div>
-          </div>
-          <div><label class="flabel" for="crm-note">Note</label><textarea id="crm-note" rows="2" maxlength="2000" placeholder="What they asked for"></textarea></div>
-          <details class="out-more"><summary>More details</summary>
-            <div class="mod-form-grid">
+            <div><label class="flabel" for="crm-note">Note</label><textarea id="crm-note" rows="2" maxlength="2000" placeholder="What they asked for"></textarea></div>
               <div><label class="flabel" for="crm-person">Person or company</label><input id="crm-person" placeholder="Bright Cafe"></div>
               <div><label class="flabel" for="crm-website">Website</label><input id="crm-website" inputmode="url" placeholder="brand.com"></div>
               <div><label class="flabel" for="crm-profile">Profile link</label><input id="crm-profile" inputmode="url" placeholder="instagram.com/brand"></div>
@@ -2924,11 +2939,14 @@
             <details class="ad-menu" id="crm-filter">
               <summary class="ghost">Filter<span id="crm-filter-n"></span></summary>
               <div class="ad-menu-list crm-filter-list">
+                <label class="crm-filter-row"><span>Stage</span></label>
+                <label class="crm-filter-row"><span>Sort by</span></label>
                 <label class="crm-filter-row"><span>Came from</span><select id="crm-source-filter"></select></label>
                 <label class="crm-filter-row"><span>Tag</span><select id="crm-tag-filter"></select></label>
                 <label class="crm-filter-row"><span>Owner</span><select id="crm-owner-filter"></select></label>
                 <label class="crm-filter-row"><span>Funnel</span><select id="crm-funnel-filter" hidden></select></label>
                 <label class="crm-filter-row"><span>Follow-up, lost and clean up</span><select id="crm-more-filter"></select></label>
+                <div class="crm-filter-end"><button type="button" class="btn" id="crm-filter-done">Show contacts</button></div>
               </div>
             </details>
             <select id="crm-sort" aria-label="Sort contacts">
@@ -2949,6 +2967,7 @@
         <div class="crm-line" id="crm-line">
           <label class="crm-check" id="crm-every-wrap"><input type="checkbox" id="crm-every" aria-label="Pick everyone in this list"></label>
           <span class="resultcount" id="crm-count" role="status"></span>
+          <button type="button" class="plain" id="crm-rename" hidden>Rename</button>
           <button type="button" class="plain" id="crm-keep" hidden></button>
           <div class="crm-bulk" id="crm-bulk" role="group" aria-label="Change the picked contacts" hidden></div>
           <p id="crm-kpis"></p>
@@ -2973,14 +2992,31 @@
     $("crm-import-btn").addEventListener("click", () => useWay("file"));
     $("crm-paste-btn").addEventListener("click", openPaste);
     $("crm-fields-btn").addEventListener("click", openFields);
-    $("crm-guide-btn").addEventListener("click", () => { guideOpen = !guideOpen; renderGuide(); });
+    $("crm-guide-btn").addEventListener("click", () => { guideOpen = !guideOpen; renderGuide(); if (guideOpen) $("crm-guide-close")?.focus(); });
     $("crm-sources").addEventListener("click", e => {
       const go = e.target.closest("[data-crm-way]"), from = e.target.closest("[data-crm-from]");
       if (go) return useWay(go.dataset.crmWay);
       if (from) return showWay(from.dataset.crmFrom);
-      if (e.target.closest("#crm-guide-close")) { guideOpen = false; renderGuide(); $("crm-guide-btn").focus(); }
+      if (e.target.closest("#crm-guide-close")) { guideOpen = false; renderGuide(); $("crm-data-tools").querySelector("summary").focus(); }
     });
-    // Menus close after a choice, on Escape and on a click somewhere else.
+    $("crm-select-btn").addEventListener("click", () => {
+      if (activeView !== "list") setView("list");
+      detailOpen = false;
+      syncDetail();
+      picking = true;
+      paintPicked();
+    });
+    $("crm-filter-done").addEventListener("click", () => { $("crm-filter").open = false; });
+    // On a phone the stage and the order are inside Filter, so the list starts higher.
+    const narrow = window.matchMedia?.("(max-width:760px)"), seats = [...sec.querySelectorAll(".crm-filter-row")];
+    const seat = () => {
+      if (narrow.matches) { seats[0].append($("crm-stage-filter")); seats[1].append($("crm-sort")); }
+      else { $("crm-filter").before($("crm-stage-filter")); $("crm-filter").after($("crm-sort")); }
+      paintChips();
+    };
+    if (seats.length > 1 && narrow?.addEventListener) { seat(); narrow.addEventListener("change", seat); }
+    // Menus close after a choice, on Escape, on a click somewhere else and when the keyboard moves on.
+    sec.addEventListener("focusout", e => { const menu = e.target.closest?.("details.ad-menu[open]"); if (menu && e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false; });
     $("crm-data-tools").addEventListener("click", e => { if (e.target.closest("button")) $("crm-data-tools").open = false; });
     sec.addEventListener("keydown", e => {
       const menu = e.key === "Escape" && !e.defaultPrevented && (e.target.closest("details.ad-menu[open]") || sec.querySelector("details.ad-menu[open]"));
@@ -3002,6 +3038,7 @@
     });
     $("crm-views").addEventListener("click", e => { const b = e.target.closest("[data-crm-saved]"); if (b) showView(b.dataset.crmSaved); });
     $("crm-keep").addEventListener("click", keepView);
+    $("crm-rename").addEventListener("click", renameView);
     $("crm-import-file").addEventListener("change", e => {
       const file = e.target.files?.[0];
       e.target.value = "";
@@ -3338,6 +3375,11 @@
         if (kind) kind.value = at("[data-crm-kind]").dataset.crmKind;
       } else if (at("[data-crm-write]")) {
         openMessage(c.id, at("[data-crm-write]").dataset.crmWrite);
+      } else if (at("#crm-value-edit") || at("#crm-value-cancel")) {
+        editingValue = Boolean(at("#crm-value-edit"));
+        dropDraft(c.id, ["crm-value-now", "crm-value-currency"]);
+        render();
+        $(editingValue ? "crm-value-now" : "crm-value-edit")?.focus();
       } else if (at("[data-crm-edit]")) {
         $("crm-details-box").open = true;
         const el = $(at("[data-crm-edit]").dataset.crmEdit);
@@ -3442,6 +3484,16 @@
       const c = get(selectedId);
       if (!c) return;
       if (e.target.id === "crm-follow-form") return saveFollowUp();
+      if (e.target.id === "crm-value-form") {
+        const dealValue = parseDealValue($("crm-value-now").value), currency = dealValue === null ? "" : codeOf($("crm-value-currency").value) || crmPrefs().currency;
+        if (dealValue === undefined) { $("crm-value-now").focus(); return notify("Enter 0 or more for the deal value, or leave it blank"); }
+        editingValue = false;
+        dropDraft(c.id, ["crm-value-now", "crm-value-currency", "crm-detail-deal", "crm-detail-currency"]);
+        if (c.dealValue === dealValue && (dealValue === null || currencyOf(c) === currency)) render();
+        else if (!change(c.id, x => { x.dealValue = dealValue; x.currency = currency; addEvent(x, "Details", "Updated deal value " + (dealText(x) || "removed")); }, "Deal value saved")) { editingValue = true; render(); }
+        $("crm-value-edit")?.focus();
+        return;
+      }
       if (e.target.id === "crm-edit-form") {
         const next = readContactForm("crm-detail-", notify);
         if (!next) return;
@@ -3659,6 +3711,8 @@
       : "No contacts to export";
     $("crm-count").textContent = (filtered.length === total ? total : filtered.length + " of " + total) + " " + (total === 1 ? "contact" : "contacts");
 
+    $("crm-filter-done").textContent = filtered.length ? "Show " + count(filtered.length, "contact", "contacts") : "No contacts match";
+
     // Someone who was opened stays open, even when a change moves them out of the current filter.
     const active = filtered.find(c => c.id === selectedId) || (detailOpen && get(selectedId)) || filtered[0] || null;
     if (active?.id !== selectedId) detailOpen = false;
@@ -3677,8 +3731,8 @@
       // The button does not bring in WhatsApp chats, so they do not count here.
       const waiting = total ? 0 : new Set(WAYS.filter(w => w.people && w.id !== "whatsapp").flatMap(w => waitingIn(w.id, createFinder()).map(p => p.key || p.name))).size;
       $("crm-list").innerHTML = total === 0
-        ? `<div class="empty"><b>No contacts yet.</b> Add someone by hand, or choose one of the ways below.
-          <div class="emptyact"><button type="button" class="btn" id="crm-empty-add">Add contact</button>${waiting ? '<button type="button" class="ghost v-quiet" id="crm-empty-sync">Bring in everyone I talked to</button>' : ""}</div></div>`
+        ? `<div class="empty"><b>No contacts yet.</b> Add someone by hand or import a list.
+          <div class="emptyact"><button type="button" class="btn" id="crm-empty-add">Add contact</button><button type="button" class="ghost" id="crm-empty-import">Import a file</button>${waiting ? '<button type="button" class="ghost v-quiet" id="crm-empty-sync">Bring in everyone I talked to</button>' : ""}</div></div>`
         : '<div class="empty"><b>No matching contacts.</b> Try a different search or filter.<div class="emptyact"><button type="button" class="ghost" id="crm-clear-filters">Clear filters</button></div></div>';
     } else {
       $("crm-list").innerHTML = filtered.slice(0, listLimit).map(c => {
@@ -3740,6 +3794,7 @@
     const same = $("crm-detail").dataset.id === active.id, foldOpen = same && fold?.open || Object.keys(drafts.get(active.id) || {}).some(k => k.startsWith("crm-detail-"));
     const field = (id, label, value, attrs = "") => `<div><label class="flabel" for="crm-detail-${id}">${label}</label><input id="crm-detail-${id}" value="${escH(value)}"${attrs}></div>`;
     const under = [active.person !== active.name && active.person, !sameHandle(active) && active.handle, active.email, active.phone].filter(Boolean).slice(0, 2);
+    if (!same) editingValue = false;
     $("crm-detail").dataset.id = active.id;
     $("crm-detail").innerHTML = `
       <button type="button" id="crm-back" class="plain">${ico("back")}${activeView === "pipeline" ? "Back to pipeline" : "Back to contacts"}</button>
@@ -3748,7 +3803,8 @@
           ${under.length ? `<p class="crm-under">${under.map(x => `<span>${escH(x)}</span>`).join("")}</p>` : ""}</div>
       </header>
       <div class="crm-deal-line"><select id="crm-detail-stage" aria-label="Stage of ${escH(active.name)}">${stageOptions(active.stage)}</select>
-        <button type="button" class="plain crm-value" data-crm-edit="crm-detail-deal" title="Change the deal value">${valued(active) ? escH(dealText(active, useCents)) : "Add a value"}</button></div>
+        ${editingValue ? "" : `<button type="button" class="plain crm-value" id="crm-value-edit" title="Change the deal value">${valued(active) ? escH(dealText(active, useCents)) : "Add a value"}</button>`}</div>
+      ${editingValue ? `<form class="crm-value-form" id="crm-value-form" novalidate><input id="crm-value-now" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Deal value" value="${escH(valued(active) ? active.dealValue : "")}"><select id="crm-value-currency" aria-label="Currency">${currencyOptions(valued(active) ? currencyOf(active) : crmPrefs().currency)}</select><button type="submit" class="btn">Save</button><button type="button" class="plain" id="crm-value-cancel">Cancel</button></form>` : ""}
       ${active.stage === "lost" ? `<label class="crm-why"><span>Why it was lost</span><select id="crm-lost-why"><option value="">No reason yet</option>${(LOST.some(x => x[0] === active.lostReason) || !active.lostReason ? LOST : [...LOST, [active.lostReason, active.lostReason]]).map(([v, label]) => `<option value="${escH(v)}"${v === active.lostReason ? " selected" : ""}>${escH(label)}</option>`).join("")}</select></label>` : ""}
       ${stepsBox(active)}
       ${actionBar(active)}
