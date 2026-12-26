@@ -3519,7 +3519,8 @@ body #s-library>.toolbar input:focus{border-color:var(--color-accent);background
 #s-library #lib-count{flex:none;margin:0;font-size:13px;white-space:nowrap;color:var(--color-text-secondary)}
 #s-library #lib-count:empty{display:none}
 #s-library .libgroup{margin-block-start:24px}
-#s-library .lib-head{align-items:flex-start;margin-block-end:4px}
+#s-library .lib-head{align-items:flex-start;margin-block-end:12px}
+:is(.lib-dialog,#media-form) [aria-invalid="true"]{border-color:var(--color-danger)!important}
 body .section:not(#s-dashboard)#s-library .sectitle+.sub{margin-block:4px 0}
 body .section:not(#s-dashboard)#s-library .lib-main>.sub{margin-block:4px 16px}
 

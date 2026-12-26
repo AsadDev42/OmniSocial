@@ -9175,7 +9175,8 @@ async function renameLibFolder(){
 document.getElementById("media-form").insertAdjacentHTML("afterend",'<p class="hintline lib-problem" id="media-check" role="alert" hidden></p>');
 function openMediaLink(){const f=document.getElementById("media-form");f.hidden=!f.hidden;paintLibNote("media-check","");if(!f.hidden)document.getElementById("media-name").focus();}
 function addMediaLink(){
-  const bad=(m,id="media-url")=>{paintLibNote("media-check",m,"bad");document.getElementById(id).focus();};
+  const mark=on=>["media-name","media-url"].forEach(x=>document.getElementById(x).toggleAttribute("aria-invalid",x===on));mark();
+  const bad=(m,id="media-url")=>{const el=document.getElementById(id);mark(id);el.setAttribute("aria-invalid","true");el.after(document.getElementById("media-check"));paintLibNote("media-check",m,"bad");el.focus();};
   const name=document.getElementById("media-name").value.trim();
   const url=safeUrl(document.getElementById("media-url").value.trim());
   if(!name)return bad("Give the link a name.","media-name");if(!url)return bad("Enter a valid https link.");
