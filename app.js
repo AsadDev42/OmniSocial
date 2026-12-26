@@ -4153,7 +4153,7 @@ function accRowHtml(r,groups){
   if(!extra)items.push([ph?"Add the handle":"Edit name and handle","editAccount",`[${i}]`],[note?"Edit the note":"Add a note","noteAccount",`[${i}]`],["Account groups","groupAccount",`[${i}]`],["Numbers and follower log","openAccountNumbers",`[${i}]`]);
   if(st==="marked"){if(!manual)items.push(["Connect","connectAccount",`[${i}]`]);items.push(["Remove the mark","markAccount",`[${i},false]`]);}
   else if(!c&&!manual&&!accLive()&&!ph)items.push(["Mark as used","markAccount",`[${i},true]`]);
-  if(c&&accMayConnect()){if(!r.login.renew)items.push(["Renew the login","renewAccount",`[${numId(c.id)}]`]);items.push(["Disconnect","disconnectAccount",`[${numId(c.id)}]`]);}
+  if(c&&accMayConnect()){if(!r.login.renew)items.push(["Renew the login","renewAccount",`[${numId(c.id)}]`]);if(canPause()&&c.publishing_queue)items.push([c.publishing_queue.paused?"Resume posting":"Pause posting","pauseAccount","[]"]);items.push(["Disconnect","disconnectAccount",`[${numId(c.id)}]`]);}
   if(!extra)items.push(["Remove from the list","removeAccount",`[${i}]`,true]);
   const id=`${ph&&!c?`<span class="ac-mark">${platChip(plat)}</span>`:faceChip(title,plat)}<span class="ac-t"><b>${esc(title)}</b><span class="ac-l" title="${esc(more)}">${esc(more)}</span><span class="ac-s">${accStatus(st)}<span>${esc(short)}</span></span></span>`; /* .ac-s is the second line on a phone */
   return `<div class="ac-row" role="row" id="acc-row-${key}">
@@ -11619,7 +11619,10 @@ window.addEventListener("storage",e=>{
 function aiAnswer(q){return window.OmniAnswers?window.OmniAnswers.plain(q):"The answers did not load. Refresh the page and ask again.";}
 function askAI(q){
   const out=document.getElementById("ai-answer");if(!out)return;
-  out.textContent=aiAnswer(q);
+  const r=window.OmniAnswers?.answer(q,null),rows=(r?.rows||[]).filter(x=>x.go).slice(0,5);
+  if(!rows.length){out.textContent=aiAnswer(q);return;}
+  out.textContent=r.text;
+  rows.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="ai-row";b.textContent=x.t;b.addEventListener("click",()=>OmniAnswers.open(x.go));out.append(b);});
 }
 document.getElementById("ai-ask")?.addEventListener("click",()=>askAI(document.getElementById("ai-input")?.value));
 document.getElementById("ai-input")?.addEventListener("keydown",e=>{if(e.key==="Enter")askAI(e.target.value);});
