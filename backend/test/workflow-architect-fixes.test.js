@@ -579,7 +579,7 @@ test('WF-D2: frontend modules enforce storage integrity, baseline sync, and SPA 
 
   // app.js workflow guards
   assert.match(appJs, /window\.recordBackupBaselineKey\s*=\s*recordBackupBaselineKey/);
-  assert.match(appJs, /toast\("A new version is available\. Refresh the page",\s*\(\)\s*=>\s*location\.reload\(\)\)/);
+  assert.doesNotMatch(appJs, /toast\("A new version is available\. Refresh the page",\s*\(\)\s*=>\s*location\.reload\(\)\)/);
   assert.match(appJs, /const currentUrl=\(backend\.url\|\|""\)\.trim\(\)\.replace\(\/\\\/\$\/,""\);[\s\S]*?res\.status===401&&requestToken&&requestToken===backend\.token&&url===currentUrl/);
   assert.match(appJs, /let shareCtx=null,shareLoadSeq=0;/);
   // Deleting the backend account signs out through backendLogout(), which leaves personal records on this device.

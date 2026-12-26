@@ -19,25 +19,20 @@
     if (gateShown) return;
     gateShown = true;
     document.documentElement.classList.add("omni-update-locked");
-    var gate = document.createElement("div");
+    var gate = document.createElement("dialog");
     gate.id = "omni-update-gate";
     gate.setAttribute("role", "alertdialog");
     gate.setAttribute("aria-modal", "true");
     gate.setAttribute("aria-labelledby", "omni-update-title");
     gate.innerHTML =
       '<div class="omni-update-card">' +
-      '<span class="omni-update-badge">Update available</span>' +
-      '<h1 id="omni-update-title">A new version of OmniSocial is ready.</h1>' +
-      "<p>This is an old version, so it is paused. " +
-      "Update now. Your data on this device stays.</p>" +
-      '<p class="omni-update-versions">This app: v' + APP_VERSION +
-      " &nbsp;&rarr;&nbsp; Latest: " +
-      (/^\d+$/.test(serverVersion) ? "v" + serverVersion : "new version") +
-      "</p>" +
-      '<button type="button" id="omni-update-now">Update now</button>' +
-      '<p class="omni-update-note">This screen cannot be closed. ' +
-      "OmniSocial only runs on the latest version.</p></div>";
+      '<h1 id="omni-update-title">New version ready</h1>' +
+      '<p>Your data stays.</p>' +
+      '<button type="button" id="omni-update-now">Update now</button></div>';
+    gate.addEventListener("cancel", function (e) { e.preventDefault(); });
     document.body.appendChild(gate);
+    /* The browser's top layer: above every open sheet and dialog */
+    if (gate.showModal) gate.showModal(); else gate.setAttribute("open", "");
     var btn = document.getElementById("omni-update-now");
     btn.focus();
     btn.addEventListener("click", function () {
