@@ -420,9 +420,9 @@ const TEMPLATES=[
  ["LinkedIn post","After [time] doing [work], the lesson I keep relearning is [lesson]. A recent example: [example]."],
  ["Available slots post","I have [actual number of slots] slots left this week. DM me for reel editing."]];
 const TAGSETS=[
- ["Video editing","#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
- ["Design","#graphicdesign #designer #figma #branding #uiux #designinspiration"],
- ["AI video","#aivideo #higgsfield #veo3 #midjourney #aicreator #genai"],
+ ["Video editing","#videoeditor #videoediting #premierepro #reels #shorts"],
+ ["Design","#graphicdesign #figma #branding #uiux #designinspiration"],
+ ["AI video","#aivideo #higgsfield #veo3 #midjourney #aicreator"],
  ["Freelance","#freelancer #remotework #videoeditorforhire #contentcreator"]];
 /* The words are only grey examples in the empty fields */
 const WEEK=[["Monday","A tip"],["Tuesday","Behind the scenes"],["Wednesday","Before and after"],
@@ -1146,7 +1146,7 @@ function clearToast(){
 let toastMove=0;
 ["click","scroll","input"].forEach(t=>document.addEventListener(t,()=>{if(!toastBox||!toastBox.classList.contains("show"))return;clearTimeout(toastMove);toastMove=setTimeout(clearToast,200);},{capture:true,passive:true}));
 document.addEventListener("close",e=>{if(toastBox&&e.target.matches("dialog")){if(e.target.contains(toastBox))placeToast();clearToast();}},true);
-function toast(msg,undoFn){
+function toast(msg,undoFn,ms){
   const moved=placeToast(),el=toastBox;
   el.textContent=msg;el.classList.add("show");el.classList.toggle("action",!!undoFn);
   /* A status box that has just moved is often not read out, so its text is set once more. */
@@ -1156,7 +1156,7 @@ function toast(msg,undoFn){
     b.onclick=()=>{el.classList.remove("show","action");Promise.resolve(undoFn()).then(ok=>{if(ok!==false&&!el.classList.contains("show"))toast("Undone");});};el.appendChild(b);}
   const hide=()=>{if(el.matches(":hover,:focus-within")){toastTimer=setTimeout(hide,3000);return;} /* it waits while someone is on it */
     el.classList.remove("show","action");};
-  clearTimeout(toastTimer);toastTimer=setTimeout(hide,undoFn?6000:2200);
+  clearTimeout(toastTimer);toastTimer=setTimeout(hide,ms||(undoFn?6000:2200));
   clearToast();
 }
 /* Undo sits at the end of the page, too many Tab presses away for 6 seconds. Ctrl Z presses it, except while typing. */
@@ -8737,7 +8737,9 @@ function importData(input){
     const where=!here?"":from&&from!==here?"Careful: the file is from \""+from+"\", but \""+here+"\" is open.\n":"";
     if(!(await askConfirm("Import this backup? It replaces the same kind of data here.\n"+where+(counts?"In the file: "+counts+".":"")+(pack&&pack.note?" "+pack.note:"")+(dropped?" "+plural(dropped,"record is","records are")+" skipped.":""),{okLabel:"Import"})))return;
     const fileNote=pack?await pack.restore():"",oldFiles=window.OmniMedia?window.OmniMedia.filesIn(posts):[];
-    const snapshot=snapshotAll();
+    const snapshot=snapshotAll(),before=BACKUP_STORAGE_KEYS.map(k=>[k,localStorage.getItem(k)]);
+    /* Undo puts back what was saved here before the import. The page loads again, because each part holds its own copy. */
+    const undoImport=()=>{try{before.forEach(([k])=>localStorage.removeItem(k));before.forEach(([k,v])=>{if(v!==null)localStorage.setItem(k,v);});location.reload();}catch(e){toast("Could not undo the import");}return false;};
     // Cycle 10 (292): jo hisa backup mein hai hi nahi, wo yahan ka
     // data nahi urata. Sirf aya hua hisa badalta hai.
     if(Array.isArray(d.posts))posts=newPosts;
@@ -8798,7 +8800,7 @@ function importData(input){
       window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();window.OmniSites?.render?.();}
     resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
     clearComposerDraftStorage();paintDraftState();
-    renderAll();const lost=[...new Set(notSaved.map(k=>BACKUP_PART_NAMES[k]||"settings"))];toast((lost.length?"Not everything was imported. No room in this browser for: "+lost.join(", ")+". Imported: ":"Data imported: ")+counts+(extraApplied?". Refresh the page to apply accounts":"")+fileNote); /* Cycle 15 (412) */
+    renderAll();const lost=[...new Set(notSaved.map(k=>BACKUP_PART_NAMES[k]||"settings"))];toast((lost.length?"Not everything was imported. No room in this browser for: "+lost.join(", ")+". Imported: ":"Data imported: ")+counts+(extraApplied?". Refresh the page to apply accounts":"")+fileNote,undoImport,12000); /* Cycle 15 (412) */
     if(window.OmniMedia)window.OmniMedia.afterImport(oldFiles);
   }).catch(()=>toast("Import failed. Check the file and try again."));
 }
@@ -8983,7 +8985,7 @@ document.body.insertAdjacentHTML("beforeend",`<dialog class="ask lib-dialog" id=
 const libFormNow=()=>["kind","name","content","folder"].map(k=>document.getElementById("custom-"+k).value).join("\n\n");
 function paintLibForm(){
   const type=document.getElementById("custom-kind").value,text=document.getElementById("custom-content"),info=document.getElementById("lib-item-info");
-  text.placeholder=LIB_TYPES[type]?.hint||"";paintLibNote("lib-item-error","");
+  text.placeholder=LIB_TYPES[type]?.hint||"";paintLibNote("lib-item-error","");["name","content"].forEach(id=>document.getElementById("custom-"+id).removeAttribute("aria-invalid"));
   if(type!=="hashtag"){info.textContent=text.value.trim()?charCount(text.value).toLocaleString("en")+" characters":"";info.classList.remove("warn");return;}
   const p=parseTags(text.value),n=p.tags.length;
   info.textContent=!n?"Separate them with spaces, commas or new lines. The # is added for you.":tagCountText(n)+"."
@@ -9020,7 +9022,8 @@ document.getElementById("lib-item-form").addEventListener("submit",e=>{e.prevent
 function addCustomItem(){
   const v=id=>_clean(document.getElementById("custom-"+id).value),type=v("kind"),kind=LIB_TYPES[type].kind;
   const name=v("name").trim(),typed=sliceChars(v("folder").trim(),40).trim(),folder=libFolders().find(f=>normSearch(f)===normSearch(typed)&&f.toLowerCase()===typed.toLowerCase())||typed,content=kind==="hashtag"?parseTags(v("content")).tags.join(" "):v("content");
-  const stop=(id,msg)=>{paintLibNote("lib-item-error",msg,"bad");document.getElementById("custom-"+id).focus();};
+  const stop=(id,msg)=>{const el=document.getElementById("custom-"+id);["name","content"].forEach(x=>document.getElementById("custom-"+x).removeAttribute("aria-invalid"));
+    el.after(document.getElementById("lib-item-error"));el.setAttribute("aria-invalid","true");paintLibNote("lib-item-error",msg,"bad");el.focus();};
   if(!hasVisible(name))return stop("name","Give it a name, so you can find it later.");
   if(charCount(name)>120)return stop("name","Keep the name within 120 characters.");
   if(!hasVisible(content))return stop("content",kind==="hashtag"?"Add at least one hashtag.":"Write or paste the text first.");
@@ -9047,23 +9050,23 @@ function delCustomItem(i){const removed=customItems[i];if(!removed)return;
 
 /* The head of each list: its title, what it is for, and the button that adds to it. */
 [["tags","Hashtag sets",'<button type="button" class="btn lib-new" data-act="newLibItem" data-ev="click" data-args=\'["hashtag"]\'>New hashtag set</button>',
-   '<p class="sub mb3 lib-tool">One post can have 5 hashtags on Instagram, 1 topic on Threads and 60 on YouTube.</p>'],
- ["lib-captions","Captions, hooks and calls to action",'<button type="button" class="ghost" data-act="pickPostedPost" data-ev="click">Save from a post</button><button type="button" class="btn lib-new" data-act="newLibItem" data-ev="click" data-args=\'["caption"]\'>New</button>',
-   '<p class="sub mb3 lib-tool">Texts you use again. A hook is the first line, a call to action is the last.</p><div class="chips lib-tool lib-types" id="lib-types" role="group" aria-label="What to show"></div>'],
+   "One post can have 5 hashtags on Instagram, 1 topic on Threads and 60 on YouTube."],
+ ["lib-captions","Captions, hooks and calls to action",'<button type="button" class="ghost" data-act="pickPostedPost" data-ev="click">Save from a post</button><button type="button" class="btn lib-new" data-act="newLibItem" data-ev="click" data-args=\'["caption"]\'>New caption</button>',
+   "Texts you use again. A hook is the first line, a call to action is the last.",'<div class="chips lib-tool lib-types" id="lib-types" role="group" aria-label="What to show"></div>'],
  ["prompts","AI prompts",'<button type="button" class="btn lib-new" data-act="newLibItem" data-ev="click" data-args=\'["prompt"]\'>New prompt</button>',
-   '<p class="sub mb3 lib-tool">Instructions you copy into an AI tool.</p>']]
-  .forEach(([id,title,buttons,more])=>document.getElementById(id).insertAdjacentHTML("beforebegin",`<div class="lib-head"><h2 class="sectitle">${title}</h2><div class="lib-acts lib-tool">${buttons}</div></div>${more}`));
+   "Instructions you copy into an AI tool."],
+ ["media-form","Media links",'<button type="button" class="ghost" data-act="openMediaLink" data-ev="click">Add link</button>',"Links to photos and videos for your posts."]]
+  .forEach(([id,title,buttons,text,more=""])=>document.getElementById(id).insertAdjacentHTML("beforebegin",`<div class="lib-head"><div><h2 class="sectitle">${title}</h2><p class="sub lib-tool">${text}</p></div><div class="lib-acts lib-tool">${buttons}</div></div>${more}`));
 function libCard(x,ref){
   const own=typeof ref==="number",arg=JSON.stringify([ref]),type=libTypeOf(x),label=x.kind==="hashtag"||x.kind==="prompt"?"":LIB_TYPES[type].label,n=x.kind==="hashtag"?tagsIn(x.content).length:-1;
-  const btn=(act,text,cls)=>`<button type="button" class="${cls}" data-act="${act}" data-ev="click" data-args='${arg}' aria-label="${esc(text+": "+x.name)}">${text}</button>`;
+  const btn=(act,text,cls,args=arg)=>`<button type="button" class="${cls}" data-act="${act}" data-ev="click" data-args='${args}' aria-label="${esc(text+": "+x.name)}">${text}</button>`;
   const prompt=x.kind==="prompt",use=prompt?btn("askLibPrompt","Ask AI","ghost"):btn("useLibItem","Use in a post","ghost"),copy=btn("copyLibItem","Copy","ghost v-quiet");
   return `<div class="item lib-card" data-lib="${ref}"><div class="lib-card-head"><div class="title" dir="auto">${esc(x.name)}</div>
-    <div class="acts">${kebabMenu("More actions for "+x.name,own?[["Edit","editCustomItem",arg],["Copy","copyLibItem",arg],["Delete","delCustomItem",arg,true]]
-      :[["Change it and save as mine","editBuiltinItem",JSON.stringify([x.kind,+String(ref).split(":")[1]])],["Copy","copyLibItem",arg]])}</div></div>
+    ${own?`<div class="acts">${kebabMenu("More actions for "+x.name,[["Edit","editCustomItem",arg],["Delete","delCustomItem",arg,true]])}</div>`:""}</div>
     ${label||x.folder?`<div class="lib-badges">${label?`<span class="mod-badge">${label}</span>`:""}${x.folder?`<span class="mod-badge accent" dir="auto">${esc(x.folder)}</span>`:""}</div>`:""}
     <div class="lib-text" dir="auto">${esc(charCount(x.content)>700?sliceChars(x.content,700)+"…":x.content)}</div>
     <div class="lib-card-foot">${n>=0?`<span class="lib-count${n>TAG_LIMITS.Instagram?" warn":""}">${n?tagCountText(n):"No hashtags in this text. Edit it to change what it is."}</span>`:""}
-    <div class="lib-acts">${use}${own&&!prompt?btn("editCustomItem","Edit","ghost v-quiet"):copy}</div></div></div>`;
+    <div class="lib-acts">${use}${copy}${own?"":btn("editBuiltinItem","Edit a copy","ghost v-quiet",JSON.stringify([x.kind,+String(ref).split(":")[1]]))}</div></div></div>`;
 }
 function renderLibList(id,types,empty){
   const box=document.getElementById(id);if(!box)return 0;
@@ -9078,7 +9081,7 @@ function renderLibList(id,types,empty){
 }
 function renderCustomItems(){
   libHits.sets=renderLibList("tags",["hashtag"],"<b>No hashtag sets of your own yet.</b> Save the ones you use most and add them in one press.");
-  libHits.captions=renderLibList("lib-captions",["caption","hook","cta"],libType?"<b>No "+LIB_TYPES[libType].many+" yet.</b> Press New to save the first one.":"<b>No saved captions yet.</b> Save one, or take it from a post that worked.");
+  libHits.captions=renderLibList("lib-captions",["caption","hook","cta"],libType?"<b>No "+LIB_TYPES[libType].many+" yet.</b> Press New "+LIB_TYPES[libType].label.toLowerCase()+" to save the first one.":"<b>No saved captions yet.</b> Save one, or take it from a post that worked.");
   libHits.prompts=renderLibList("prompts",["prompt","note","media"],"<b>No prompts of your own yet.</b> Save what you tell AI tools, so you type it only once.");
   const sug=document.getElementById("tag-suggest");
   if(sug)sug.innerHTML=[...customItems.filter(x=>x.kind==="hashtag").slice(0,200) /* Cycle 34 (853) */.map(x=>[x.name,x.content]),...TAGSETS]
@@ -9098,7 +9101,7 @@ let libPosts=[];
 function pickPostedPost(){
   const draft=document.getElementById("p-text").value;
   libPosts=posts.filter(p=>p.status==="posted").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,60)
-    .map(p=>({text:effectiveVariant(p),meta:p.platform+(p.date?", "+p.date:"")}));
+    .map(p=>({text:effectiveVariant(p),meta:p.platform+(p.date?", "+outShort(p.date):"")}));
   if(draft.trim())libPosts.unshift({text:draft,meta:"The draft you are writing now"});
   libWindow("Save a post as a caption",libPosts.length?`<p class="sub">Choose a post that worked. You can change the text before you save it.</p><ul class="lib-pick">${libPosts.map((p,i)=>
       `<li><div><b dir="auto">${esc(sliceChars(p.text.trim(),160))}</b><span>${esc(p.meta)}</span></div><button type="button" class="ghost" data-act="savePostedPost" data-ev="click" data-args='[${i}]' aria-label="Choose post ${i+1}">Choose</button></li>`).join("")}</ul>`
@@ -9119,20 +9122,24 @@ async function renameLibFolder(){
   libFolder=normSearch(next);renderLibrary();
   toast(next?"Folder renamed":"Folder removed. Its items are still here",()=>{customItems=before;if(store.set("sm-custom",customItems)){libFolder=normSearch(old);renderLibrary();}});
 }
+document.getElementById("media-form").insertAdjacentHTML("afterend",'<p class="hintline lib-problem" id="media-check" role="alert" hidden></p>');
+function openMediaLink(){const f=document.getElementById("media-form");f.hidden=!f.hidden;paintLibNote("media-check","");if(!f.hidden)document.getElementById("media-name").focus();}
 function addMediaLink(){
+  const mark=on=>["media-name","media-url"].forEach(x=>document.getElementById(x).toggleAttribute("aria-invalid",x===on));mark();
+  const bad=(m,id="media-url")=>{const el=document.getElementById(id);mark(id);el.setAttribute("aria-invalid","true");el.after(document.getElementById("media-check"));paintLibNote("media-check",m,"bad");el.focus();};
   const name=document.getElementById("media-name").value.trim();
   const url=safeUrl(document.getElementById("media-url").value.trim());
-  if(!name||!url)return toast("Enter a name and a valid https link");
-  if(hasBadChars(name))return toast("The name contains hidden control characters. Enter plain text."); /* Cycle 36 (878) */
-  if(charCount(name)>113||charCount(url)>500) /* Cycle 18 (490) */return toast("Keep the name within 113 characters and the link within 500"); /* Cycle 14 (384) */
+  if(!name)return bad("Give the link a name.","media-name");if(!url)return bad("Enter a valid https link.");
+  if(hasBadChars(name))return bad("The name contains hidden control characters. Enter plain text."); /* Cycle 36 (878) */
+  if(charCount(name)>113||charCount(url)>500) /* Cycle 18 (490) */return bad("Keep the name within 113 characters and the link within 500"); /* Cycle 14 (384) */
   const normMedia=u=>{try{const x=new URL(safeUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeUrl(u);}}; /* Cycle 37 (909): bio jaisa duplicate hisaab, path ke harf asal hain */
-  if(mediaLinks.some(x=>normMedia(x.url)===normMedia(url)))return toast("This link is already saved");
-  if(mediaLinks.some(x=>normSearch(x.name)===normSearch(name))) /* Cycle 27 (705) */return toast("A media link with this name already exists. Choose another name.");
-  if(mediaLinks.length>=5000)return toast("Media links are at the 5,000 limit. Delete some older links first."); /* Cycle 34 (853) */
+  if(mediaLinks.some(x=>normMedia(x.url)===normMedia(url)))return bad("This link is already saved");
+  if(mediaLinks.some(x=>normSearch(x.name)===normSearch(name))) /* Cycle 27 (705) */return bad("A media link with this name already exists. Choose another name.");
+  if(mediaLinks.length>=5000)return bad("Media links are at the 5,000 limit. Delete some older links first."); /* Cycle 34 (853) */
   mediaLinks.push({name:name,url:url});
   if(!store.set("sm-media",mediaLinks)){mediaLinks.pop();return;}
   document.getElementById("media-name").value="";document.getElementById("media-url").value="";
-  renderLibrary();toast("Media link saved");}
+  paintLibNote("media-check","");document.getElementById("media-form").hidden=true;renderLibrary();toast("Media link saved");}
 function editMediaLink(i){
   const m=mediaLinks[i];if(!m)return;
   const d=libWindow("Edit link",`<label class="flabel" for="media-edit-name">Name</label><input id="media-edit-name" autocomplete="off" dir="auto" maxlength="113">
@@ -9160,8 +9167,11 @@ function renderMediaLinks(q=libQuery()){
   q=searchFold(String(q||"").trim());
   const fileHits=window.OmniMedia?window.OmniMedia.renderLibrary(q):0;
   const normMedia2=u=>{try{const x=new URL(safeUrl(u));return x.protocol+"//"+x.host+x.pathname.replace(/\/$/,"")+x.search+x.hash;}catch(e){return safeUrl(u);}}; /* Cycle 37 (909) */
+  const at=u=>{try{return new URL(u);}catch(e){return null;}},site=u=>at(u)?.hostname.replace(/^www\./,"")||u;
+  const fileName=u=>{let n=at(u)?.pathname.split("/").filter(Boolean).pop()||"";try{n=decodeURIComponent(n);}catch(e){}return n||site(u);};
+  const ofApp=u=>typeof location!=="undefined"&&at(u)?.origin===location.origin&&/\/website\//.test(u); /* a picture that belongs to the app itself */
   const fromPosts=[...new Map(posts.map(p=>safeUrl(p.media)).filter(Boolean).map(u=>[normMedia2(u),u])).values()]
-    .filter(u=>!mediaLinks.some(x=>normMedia2(x.url)===normMedia2(u))).map(u=>({name:"Used in a post",url:u,post:true}));
+    .filter(u=>!ofApp(u)&&!mediaLinks.some(x=>normMedia2(x.url)===normMedia2(u))).map(u=>({name:fileName(u),url:u,post:true}));
   const all=[...mediaLinks.map((x,i)=>({...x,i:i})),...fromPosts];
   const matches=[];
   for(const x of all){
@@ -9172,10 +9182,10 @@ function renderMediaLinks(q=libQuery()){
   const rows=matches.slice(0,200);
   /* Cycle 34 (853): pehle 200 media link, kul ginati neeche hai */
   el.innerHTML=(rows.length?rows.map(x=>`<div class="item">${bioMark(x.url)}<div class="main"><div class="title">${esc(x.name)}</div>
-    <div class="desc"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></div></div>
+    <div class="desc"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(x.url)}">${esc(site(x.url))}</a>${x.post?", used in a post":""}</div></div>
     <div class="acts"><button type="button" class="ghost" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in a post</button>
     ${kebabMenu("More actions for "+x.name,(x.post?[]:[["Edit","editMediaLink","["+x.i+"]"]]).concat([["Copy link","copyText","[\""+escArg(x.url)+"\",\"Media link copied\"]"]],x.post?[]:[["Delete","delMediaLink","["+x.i+"]",true]]))}</div></div>`).join("")
-    :(q?'<div class="empty"><b>No media links match that search.</b></div>':'<div class="empty"><b>No media links saved yet.</b> Add a photo or video link above.</div>'))
+    :(q?'<div class="empty"><b>No media links match that search.</b></div>':'<div class="empty"><b>No media links saved yet.</b></div>'))
     +(matches.length>200?'<div class="empty">Showing the first 200 media links of '+matches.length+' matching total.</div>':"");
   return matches.length+fileHits;
 }
@@ -9205,6 +9215,10 @@ const CSV_HEAD={posts:["date","time","platform","account","status","text","comme
 function csvOpts(p){const files=(OmniPostParts.OPTIONS[p.platform]||[]).filter(f=>f.t==="file").map(f=>f.k),o=Object.fromEntries(Object.entries(OmniPostParts.optsOf(p)).filter(e=>!files.includes(e[0])));
   return Object.keys(o).length?JSON.stringify({[p.platform]:o}):"";}
 function exportCSV(kind){
+  if(kind==="texts"){
+    if(!customItems.length)return toast("There are no saved texts to export yet");
+    downloadCSV("omnisocial-texts-"+karachiDate()+".csv",[["name","kind","folder","text"],...customItems.map(x=>[x.name,LIB_TYPES[libTypeOf(x)]?.label||"",x.folder||"",x.content])]);
+    return toast(plural(customItems.length,"text","texts")+" exported to CSV");}
   if(kind==="posts"){
     if(!posts.length)return toast("There are no posts to export yet");
     /* Cycle 15 (411): qism, timezone, variant aur result bhi CSV
@@ -9487,7 +9501,7 @@ function renderCsvTools(){
     review=`<div class="lib-review"><h3 class="lib-sub">${csvDone.undone?"Import undone":plural(csvDone.ids.length+(csvDone.topics?.n||0),one,many)+" added"+(csvDone.topics?", "+(csvDone.ids.length?csvDone.topics.n+" of them":"all")+" to topics":"")}</h3><p class="hintline" role="status">${csvDone.undone?plural(csvDone.count,"imported "+one+" was","imported "+many+" were")+" taken out again. Everything else is as before."
       :(csvDone.left?plural(csvDone.left,"line was","lines were")+" left out. ":"")+"Not what you wanted? You can still undo the whole import."}</p><div class="lib-acts">${csvDone.undone?"":`<button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["${isPosts?"queue":"outreach"}"]'>${isPosts?"Open the Queue":"See the brands"}</button><button type="button" class="ghost" data-act="undoCSV" data-ev="click">Undo this import</button>`}<button type="button" class="ghost" data-act="cancelCSV" data-ev="click">Close</button></div></div>`;
   }
-  box.innerHTML=`<div class="lib-csv">${card("posts","Posts","Plan many posts in a spreadsheet, or keep a copy of all your posts.")}${card("outreach","Brands","The brands you write to, with status and notes.")}</div>
+  box.innerHTML=`<div class="lib-csv">${card("posts","Posts","Plan many posts in a spreadsheet, or keep a copy of all your posts.")}${card("outreach","Brands","The brands you write to, with status and notes.")}<div class="lib-csv-card"><h3 class="lib-sub">Saved texts</h3><p class="hintline">Your hashtag sets, captions and prompts.</p><div class="lib-acts"><button type="button" class="ghost" data-act="exportCSV" data-ev="click" data-args='["texts"]'>Export saved texts</button></div></div></div>
     <div id="csv-review" tabindex="-1" aria-label="Import result">${review}</div>
     <details class="lib-cols"><summary>Which columns can the file have?</summary><dl>
       <dt>Posts</dt><dd>Needed: text, platform.</dd><dd>Optional: date (2026-12-25), time (18:30), account, status, comment, media (a link), post_type, recycle, recycle_until, timezone, topic.</dd><dd>Status: draft, review, ready or posted.</dd>
@@ -9580,6 +9594,7 @@ function showLibTab(tab){
   document.querySelector('[data-libtab="'+tab+'"]')?.scrollIntoView({block:"nearest",inline:"nearest"});
 }
 function renderLibFilters(q){
+  const add=document.querySelector('[data-libgroup="captions"] .lib-new');if(add)add.textContent="New "+LIB_TYPES[libType||"caption"].label.toLowerCase();
   const box=document.getElementById("lib-folders"),types=document.getElementById("lib-types"),folders=libFolders();
   const show=!q&&folders.length>0&&["sets","captions","prompts"].includes(libTab);
   const chip=(act,val,label,on)=>`<button type="button" class="chipbtn" data-fkey="${act}-${esc(val)}" data-act="${act}" data-ev="click" data-args='["${escArg(val)}"]' aria-pressed="${on}">${esc(label)}</button>`;
@@ -12460,7 +12475,7 @@ document.getElementById("set-tz")?.addEventListener("change",e=>{
   if(src){setTzField(src,e.target.value);src.dispatchEvent(new Event("change"));}});
 /* One link for many posts, see client-approval.js */
 const sendToClient=from=>{closeMoreMenus();window.OmniClientApproval?.start(from);};
-const ACTIONS={clearCompStart,exportInbox,noteInbox,reactInbox,markReplySent,readLiveChat,olderLiveChat,loadConnectedInbox,askLibPrompt,editMediaLink,approvePost,pausePosting,closeMenuOf,showMenuRest,stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
+const ACTIONS={openMediaLink,clearCompStart,exportInbox,noteInbox,reactInbox,markReplySent,readLiveChat,olderLiveChat,loadConnectedInbox,askLibPrompt,editMediaLink,approvePost,pausePosting,closeMenuOf,showMenuRest,stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
   openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,startOutreachPicks,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
   writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){
