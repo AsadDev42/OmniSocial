@@ -8136,7 +8136,7 @@ html.kb-open .cx-bar{position:static}
 :is(#s-inbox,#s-comments) .inbox-rail,.inbox-rail .inbox-chip{position:relative}
 .tm-rule{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .tm-rule :is(b,.hintline){display:block}
-@media(min-width:900px){#s-comments #cm-list>.empty{max-width:480px}}
+body #s-comments#s-comments #cm-list>.empty{width:100%;margin:0;padding:48px 16px}
 @media(max-width:760px){#s-composer#s-composer #pv-select{max-width:min(60vw,260px)}}
 @media(max-width:359px){
   .inbox-dlg #in-add .row,#s-analytics .loggrid,.ac-picks .cn-tiles,html[lang] #more-list .more-rows{grid-template-columns:minmax(0,1fr)}
@@ -8149,3 +8149,4 @@ html.kb-open .cx-bar{position:static}
 html[lang] body .section:is(#s-inbox,#s-comments,#s-competitors,#s-outreach) :is(.pagehead,.pagetitle,.out-head) .icon-more.icon-more.icon-more{width:44px;min-width:44px!important;height:44px;min-height:44px!important;padding:0!important;border:1px solid var(--color-border-strong)!important;border-radius:12px}
 .cm-grid .cm-rail.is-off{display:none}
 .cm-grid:has(>.cm-rail.is-off){grid-template-columns:minmax(0,1fr)}
+.cm-rail.is-off~.cm-main{max-width:none}

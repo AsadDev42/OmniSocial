@@ -21,3 +21,14 @@ The app SHALL show no label, badge or banner that calls its content a demo or a 
 #### Scenario: Opening any page
 - **WHEN** a person opens a page of the app
 - **THEN** no label on it says demo or sample data
+
+### Requirement: Empty first visit
+The app SHALL start without invented content, and SHALL fill a workspace only when the person asks for it.
+
+#### Scenario: First visit
+- **WHEN** a person opens the app for the first time
+- **THEN** no page shows posts, people, projects or numbers
+
+#### Scenario: Update with existing content
+- **WHEN** a browser already holds content from an earlier version
+- **THEN** that content stays

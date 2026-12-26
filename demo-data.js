@@ -1,9 +1,8 @@
 /* Starter workspace.
-   Runs before app.js. When this browser has no OmniSocial data yet, it fills every page
-   (queue, calendar, inbox, analytics, WhatsApp, contacts, sites ...) with a realistic studio
-   workspace so no page opens empty. Nothing is sent anywhere.
-   - Only runs when every data store is empty, there is no backend sign-in and it was not
-     turned off. ?demo=0 turns it off, ?demo=reset clears it, ?demo=1 forces it on.
+   Runs before app.js. A new person starts with an empty app. "Fill this workspace" in Settings
+   (?demo=1) puts a realistic studio on every page (queue, calendar, inbox, analytics, WhatsApp,
+   contacts, sites ...). Nothing is sent anywhere.
+   - Never runs by itself, nor with a backend sign-in. ?demo=0 turns it off, ?demo=reset clears it.
    - Every record it writes is listed in "sm-demo", so Settings > Starter data can remove
      exactly those records and leave anything you added yourself. */
 (function () {
@@ -308,18 +307,11 @@
   try { q = new URLSearchParams(location.search).get("demo") || ""; } catch (e) {}
   if (q === "0") { turnOff(); return; }
   if (q === "reset") { clearDemo(); turnOff(); return; }
-  if (ls.getItem(OFF) === "1" && q !== "1") return;
-  if (get(MANIFEST, null)) return;
+  /* A new person starts with an empty app (owner, 27 Dec). Only the button in Settings, or ?demo=1, fills it. */
+  if (q !== "1" || get(MANIFEST, null)) return;
   var be = get("sm-backend", null);
-  if (be && (be.url || be.email)) return; /* signed in to a server: show that workspace, not starter data */
+  if (be && (be.url || be.email)) return; /* signed in to a server: show that workspace, not this one */
   try { if (window.sessionStorage.getItem("sm-backend-token")) return; } catch (e) {}
-  var EMPTY = ["sm-posts", "sm-outreach", "sm-stats", "sm-inbox", "sm-competitors", "sm-assignees", "sm-bio", "sm-contacts",
-    "sm-campaigns", "sm-sites", "sm-wa-local-threads", "sm-custom", "sm-media", "sm-site-blocks"];
-  if (q !== "1") {
-    var own = get("sm-reviews", null), look = get("sm-brand", null);
-    if ((own && own.items && own.items.length) || (look && ((look.colors && look.colors.length) || (look.logo && (look.logo.light || look.logo.dark))))) return;
-    for (var i = 0; i < EMPTY.length; i++) { var v = get(EMPTY[i], null); if (Array.isArray(v) ? v.length : v) return; }
-  }
 
   var now = Date.now();
   var pad = function (n) { return (n < 10 ? "0" : "") + n; };

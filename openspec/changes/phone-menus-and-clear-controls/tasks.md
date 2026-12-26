@@ -7,3 +7,5 @@
 - [ ] 2.2 All real findings corrected
 - [x] 2.3 Single picture of every section and control reviewed (4,180 of 4,196)
 - [x] 2.4 Final audit on the live version (81 findings, corrected in v122 except the owner decisions in CHANGES.md)
+## 3. First visit
+- [x] 3.1 Empty start, existing content kept, fill only on request

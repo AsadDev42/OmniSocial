@@ -223,40 +223,6 @@
     };
   }
 
-  function defaultProjects() {
-    return [
-      {
-        id: "site-starter-funnel",
-        name: "Lead Magnet Funnel",
-        kind: "funnel",
-        domain: "",
-        accent: "#6d28d9",
-        look: {},
-        versions: [],
-        pages: [
-          {
-            id: "pg-optin", title: "Opt-in Step", slug: "opt-in", seoDesc: "Get our free social content checklist",
-            mode: "visual", leads: 0,
-            blocks: [
-              { id: uid("b"), type: "hero", heading: "Free 30 day content checklist", body: "Plan a month of posts in one sitting. Leave your email and get it now.", cta: "Get the checklist" },
-              BLOCK_DEFAULTS.features(),
-              { ...BLOCK_DEFAULTS.form(), heading: "Where should we send it?", body: "", cta: "Send me the checklist" }
-            ],
-            customHtml: "", customCss: "", customJs: ""
-          },
-          {
-            id: "pg-thanks", title: "Thank You Step", slug: "thank-you", seoDesc: "Confirmation and next steps",
-            mode: "visual", leads: 0,
-            blocks: [
-              { id: uid("b"), type: "hero", heading: "You're on the list", body: "We have your details. Download the checklist below.", cta: "Download the checklist" }
-            ],
-            customHtml: "", customCss: "", customJs: ""
-          }
-        ]
-      }
-    ];
-  }
-
   let projects = [];
   let activeProjId = "";
   let activePageId = "";
@@ -578,16 +544,13 @@
   function readSiteProjects(snapshot) {
     const raw = JSON.parse(snapshot || "null");
     if (raw !== null && !Array.isArray(raw)) throw new Error("Invalid site data");
-    // An empty list means the last project was deleted on purpose.
-    if (Array.isArray(raw) && !raw.length) return [];
-    const cleaned = Array.isArray(raw) ? raw.slice(0, MAX_PROJECTS).map(sanitizeSiteProject).filter(p => p && p.pages.length) : [];
-    return cleaned.length ? cleaned : defaultProjects();
+    return Array.isArray(raw) ? raw.slice(0, MAX_PROJECTS).map(sanitizeSiteProject).filter(p => p && p.pages.length) : [];
   }
   function load() {
     try {
       siteSnapshot = localStorage.getItem(KEY);
       projects = readSiteProjects(siteSnapshot);
-    } catch { projects = defaultProjects(); siteSnapshot = undefined; }
+    } catch { projects = []; siteSnapshot = undefined; }
     if (!selectionRead) {
       selectionRead = true;
       try {
