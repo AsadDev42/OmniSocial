@@ -3327,7 +3327,8 @@ body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip.idle{opacity:1}
 body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-ico{width:20px;height:20px;border-radius:0}
 body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-ico .sup-plat{width:20px;height:20px;padding:0;border:0;background:none}
 body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-n{min-width:0;margin:0!important;padding:0;background:none!important;font-size:13px;font-weight:600;color:var(--color-text-secondary)!important}
-body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-n.new{color:var(--color-accent)!important}
+body :is(#s-inbox,#s-comments) .inbox-rail .inbox-chip-n.new{color:inherit!important}
+.inbox-chip-dot{flex:none;width:8px;height:8px;margin-inline-start:-2px;border-radius:50%;background:var(--color-accent)}
 
 /* The list */
 body :is(#s-inbox,#s-comments) .inbox-workspace{border-radius:14px}
@@ -3913,9 +3914,12 @@ body #s-competitors .rv-topic-list .btn{min-height:36px;padding-inline:12px;bord
 }
 @media(max-width:760px){
   .rv-add-row{grid-template-columns:repeat(2,minmax(0,1fr))}
-  body #s-competitors>.pagehead>.rv-acts{width:100%}
+  body #s-competitors>.pagehead{flex-wrap:nowrap;align-items:center}
+  body #s-competitors>.pagehead>div:first-child{flex:1 1 auto}
+  body #s-competitors>.pagehead .pagetitle{margin:0!important}
   body #s-competitors .rv-acts :is(.btn,.ghost){min-height:44px}
-  body #s-competitors .rv-acts>:is(.btn,.ghost:not(.icon-more)){flex:1 1 0;padding-inline:8px}
+  body #s-competitors .rv-acts>:is(.btn,.ghost:not(.icon-more)){flex:none;padding-inline:16px}
+  body #s-competitors .rv-acts:has(>.btn)>[data-fkey="comp-add-open"]{display:none}
   body #s-competitors .rv-acts .icon-more{width:44px;flex:none}
   #comp-band{gap:20px;margin-block-end:20px}
   .rv-add{padding:16px}
@@ -4313,6 +4317,10 @@ body #s-settings .st-matrix :is(th,td){background:none;border:0}
 .st-times{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:40px}
 .st-time{display:inline-flex;align-items:center;border:1px solid var(--color-border-strong);border-radius:10px}
 .st-times .st-time input{width:auto;min-height:38px;border:0;background:transparent}
+.st-time{position:relative}
+.st-clock{position:absolute;inset-inline-start:12px;pointer-events:none;font-size:14px;font-variant-numeric:tabular-nums}
+.st-time:focus-within:has(input:focus) .st-clock{display:none}
+.st-times .st-time input:not(:focus){color:transparent}
 .st-time button{min-width:36px;min-height:38px;padding:0;font-size:16px;line-height:1}
 
 body #s-settings .v-rows .ghost.danger{color:var(--color-text-secondary)!important}
@@ -6514,7 +6522,9 @@ dialog.ask:is(.tm-give,.tm-review){width:min(560px,calc(100vw - 24px));max-width
 #emp-form .field-error:empty{display:none}
 
 @media(max-width:760px){
-  .tm-head{flex-direction:column;align-items:stretch}
+  .tm-head{align-items:center;gap:12px}
+  .tm-head h2{margin:0}
+  .tm-head .btn{min-height:44px}
   .tm-pane{padding-top:16px}
   #tm-tabs{gap:20px}
   /* The whole text of a row opens the person, where every group is listed with full size rows */
@@ -7175,6 +7185,7 @@ details.out-box>summary:focus-visible{outline:2px solid var(--color-accent);outl
 .ac-top>div:first-child{min-width:0}
 #s-accounts .ac-top :is(.pagetitle,.sub){margin-bottom:0}
 #acc-sum{font-variant-numeric:tabular-nums}
+#acc-sum:empty,.ac-top-acts>#acc-more{display:none}
 .ac-top-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none}
 .ac-note{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:16px;padding:12px 16px;font-size:14px;line-height:22px;color:var(--color-text-secondary)}
 .ac-note[hidden]{display:none}
@@ -7324,10 +7335,13 @@ dialog.acc-pop .acc-pop-b>p{margin:0;font-size:14px;line-height:22px}
 /* On a phone each account is an entry of two lines: who it is, then how it stands */
 @media(max-width:760px){
   .ac-top{gap:16px;margin-bottom:16px}
-  .ac-top-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ac-top-acts button{width:100%;min-height:44px}
-  .ac-top-acts .btn{grid-column:1/-1}
-  body .section:not(#s-dashboard) .ac-top-acts .ghost{padding-inline:8px;font-size:13px}
+  .ac-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px}
+  .ac-top>div:first-child{display:contents}
+  #acc-sum{grid-area:2/1/auto/-1}
+  .ac-top-acts{flex-wrap:nowrap;align-items:center}
+  .ac-top-acts :is(.btn,.icon-more){min-height:44px}
+  .ac-top-acts>.ghost{display:none}
+  .ac-top-acts>#acc-more{display:flex;position:relative}
   .ac-note{flex-wrap:wrap}
   #acc-demo button{margin-inline-start:-17px}
   .ac-plats .v-tabs{gap:20px}

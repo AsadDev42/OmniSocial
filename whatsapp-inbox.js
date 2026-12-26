@@ -104,7 +104,7 @@
       </div>
       <div class="row" id="wa-inbox-cta-row">
         <button type="button" class="btn" id="wa-inbox-signin" data-act="openSettings" data-ev="click" data-args='[true,"whatsapp"]'>Open sign-in settings</button>
-        <button type="button" class="ghost" id="wa-inbox-new-local" hidden>+ New chat</button>
+        <button type="button" class="btn" id="wa-inbox-new-local" hidden>New chat</button>
       </div>
       <details class="wa-guide" id="wa-rule-preview" hidden>
         <summary>Close the editor</summary>

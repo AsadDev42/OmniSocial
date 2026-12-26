@@ -243,6 +243,7 @@
     + row("Animations", seg("Animations", "look.motion", [["full", "Full"], ["less", "Less"], ["off", "Off"]], "full", " data-keep"), "Less stops sliding and drawing. Off also stops small fades.", "", "motion movement reduce calm")
     + `<h3>When it opens</h3>`
     + row("First page", choose("st-home", "home", [...PAGES.filter(x => x[0] === "dashboard").map(x => ["", x[1]]), ...PAGES.filter(x => x[0] !== "dashboard")]), "Used when the address does not name a page", "st-home", "start home default landing")
+    + `<div class="st-row" id="st-steps" hidden><div class="st-what"><span class="flabel">First steps on Today</span></div><div class="st-ctl"><button type="button" class="ghost" id="st-steps-on">Show</button></div></div>`
     + row("Calendar", seg("Calendar opens as", "look.cal", [["", "Month"], ["week", "Week"], ["day", "Day"], ["list", "List"]]), "", "", "view")
     + row("Analytics", seg("Analytics period", "look.range", [["7", "7 days"], ["30", "30 days"], ["0", "All"]], "30", " data-num"), "", "", "period range"));
   const moving = () => { const l = appPrefs().look || {}; return ["full", "less", "off"].includes(l.motion) ? l.motion : l.calm ? "less" : "full"; }; // calm is how "Less movement" was saved before
@@ -266,7 +267,9 @@
     return { matches: /:\s*reduce\s*\)/.test(q), media: q, onchange: null, addEventListener: none, removeEventListener: none, addListener: none, removeListener: none };
   };
   nativeMatch("(prefers-color-scheme: dark)").addEventListener("change", applyLook);
-  PAINT.appearance = () => { $('[data-seg="look.motion"]', panels.appearance).dataset.def = moving(); syncThemeSeg(); };
+  PAINT.appearance = () => { $('[data-seg="look.motion"]', panels.appearance).dataset.def = moving(); syncThemeSeg(); $("#st-steps").hidden = !stepsHidden(); };
+  const stepsHidden = () => { try { return localStorage.getItem("sm-onboard-done") === "1"; } catch { return false; } };
+  $("#st-steps-on").addEventListener("click", () => { reopenOnboard(); $("#st-steps").hidden = true; saved(true, "The steps are on Today"); });
   AFTER.look = () => {
     applyLook(); const look = appPrefs().look || {};
     const cal = ["week", "day", "list"].includes(look.cal) ? look.cal : "month"; if (cal !== calView) setCalView(cal);
@@ -277,7 +280,7 @@
   const zones = $$("#p-tz option").map(o => [o.value, o.textContent]);
   const zoneRow = $("#set-tz").closest(".st-row"); // the zone of a new post belongs to Posting, see below
   panels.time.insertAdjacentHTML("beforeend",
-    row("Your time zone", choose("st-zone", "time.zone", zones, homeTz()), "Decides when a new day starts for follow-ups, late posts and reports", "st-zone", "timezone country city")
+    row("Your time zone", choose("st-zone", "time.zone", zones, homeTz()), '<span id="st-zone-say"></span>', "st-zone", "timezone country city")
     + row("Clock", seg("Clock", "time.clock", [["24", "24-hour"], ["12", "12-hour"]], "24"), '<span id="st-clock-eg"></span>', "", "am pm hours")
     + row("Week starts on", seg("Week starts on", "time.week", [["1", "Monday"], ["0", "Sunday"], ["6", "Saturday"]], "1", " data-num"), "", "", "first day calendar")
     + row("Dates", seg("Dates", "time.order", [["", "23 Dec 2026"], ["mdy", "Dec 23, 2026"]]), "", "", "format order month day")
@@ -285,9 +288,18 @@
   PAINT.time = () => {
     paintSettingsExtras();
     $('[data-seg="time.week"]', panels.time).dataset.def = weekStartDay();
+    const post = homeTz(), mine = appPrefs().time?.zone || post, differs = post !== mine, say = $("#st-zone-say");
+    lastZone = mine; say.textContent = differs ? "New posts still use " + tzLabel(post) + ". " : "For new posts, late posts and reports";
+    if (differs) say.insertAdjacentHTML("beforeend", '<button type="button" class="plain" data-go="posts">Change</button>');
     $("#st-clock-eg").textContent = "A post at " + clockText("14:30") + ". Boxes where you type a time follow your browser.";
   };
-  AFTER.time = () => { window.__renderSlotHint?.(); renderPosts(); renderCal(); renderPreview(); renderStats(); renderOutreach(); renderDash(); renderNotif(); window.OmniContacts?.render(); };
+  /* The zone of new posts moves along, unless another one was chosen for them */
+  let lastZone = appPrefs().time?.zone || homeTz();
+  AFTER.time = () => {
+    const zone = appPrefs().time?.zone, field = $("#set-tz");
+    if (zone && zone !== lastZone && homeTz() === lastZone && field) { paintSettingsExtras(); setTzField(field, zone); field.dispatchEvent(new Event("change")); }
+    PAINT.time();
+    window.__renderSlotHint?.(); renderPosts(); renderCal(); renderPreview(); renderStats(); renderOutreach(); renderDash(); renderNotif(); window.OmniContacts?.render(); };
   // Dates, times and numbers on every page are written by the browser, so the chosen form is set in one place.
   const english = l => l === undefined || ["en", "en-GB", "en-US"].includes(l);
   for (const name of ["toLocaleTimeString", "toLocaleString", "toLocaleDateString"]) {
@@ -523,7 +535,7 @@
     $("#st-byday").closest(".st-toggle").hidden = !own; $("#st-days").hidden = !own;
     const by = !!queuePrefs().byDay, order = weekOrder([1, 2, 3, 4, 5, 6, 0]);
     $("#st-byday").checked = by;
-    const group = (key, title, times) => `<div class="st-day" data-day="${key}"><b>${title}</b><div class="st-times">${times.map((t, i) => `<span class="st-time"><input type="time" value="${esc(t)}" aria-label="${title}, time ${i + 1}"><button type="button" class="plain" data-time-del aria-label="Remove ${esc(clockText(t))}, ${title}">&times;</button></span>`).join("")
+    const group = (key, title, times) => `<div class="st-day" data-day="${key}"><b>${title}</b><div class="st-times">${times.map((t, i) => `<span class="st-time"><span class="st-clock" aria-hidden="true">${esc(clockText(t))}</span><input type="time" value="${esc(t)}" aria-label="${title}, time ${i + 1}"><button type="button" class="plain" data-time-del aria-label="Remove ${esc(clockText(t))}, ${title}">&times;</button></span>`).join("")
       || '<span class="hintline">No posts on this day</span>'}<button type="button" class="ghost small" data-time-add>Add time</button>${by ? '<button type="button" class="plain" data-time-copy>Copy to every day</button>' : ""}</div></div>`;
     $("#st-days").innerHTML = by ? order.map(d => group(d, DAYS[d], dayTimes(d))).join("") : group("all", "Every day", baseTimes());
     window.__renderSlotHint?.(); paintSlotTimes();

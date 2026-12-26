@@ -3178,7 +3178,6 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
 
   function paintNewButton() { $("camp-new-btn").hidden = ["aidm", "live"].includes(activeTab) || showNew || !(campaigns.length || strangers([]).length); }
 
-  const TAB_LINES = { ads: "Plan an ad, launch it in the ad platform, then decide from the results.", live: "Connect the platforms where your ads run.", compare: "See what brings the most for your money.", aidm: "Answers to what customers often ask." };
   function selectTab(nextTab) {
     if (nextTab === "mcp") return openAgentSettings();
     mount();
@@ -3190,7 +3189,6 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       b.setAttribute("aria-selected", String(on));
       b.tabIndex = on ? 0 : -1;
     });
-    $("camp-page-line").textContent = TAB_LINES[activeTab];
     for (const t of CAMP_TABS) $("camp-pane-" + t).hidden = activeTab !== t;
     const inside = Boolean(openId) && activeTab === "ads";
     $("camp-page-head").hidden = inside;
@@ -3208,7 +3206,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     sec.innerHTML = `
       <div id="camp-mounted">
         <div class="pagehead camp-head" id="camp-page-head">
-          <div><h1 class="pagetitle">Ads &amp; Campaigns</h1><p class="sub" id="camp-page-line">${TAB_LINES.ads}</p></div>
+          <div><h1 class="pagetitle">Ads &amp; Campaigns</h1></div>
           <button type="button" class="btn camp-new-btn" id="camp-new-btn" data-camp-do="new">New campaign</button>
         </div>
         <div class="mod-notice" id="camp-error-banner" role="alert" hidden></div>

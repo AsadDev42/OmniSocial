@@ -2865,7 +2865,6 @@
         <div class="pagehead">
           <div>
             <h1 class="pagetitle">Contacts</h1>
-            <p class="sub">People from your messages, comments, chats, forms and files</p>
           </div>
           <div class="crm-head-acts">
             <button type="button" class="btn" id="crm-add-toggle" aria-controls="crm-add-form" aria-expanded="false">Add contact</button>
