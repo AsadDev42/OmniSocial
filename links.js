@@ -50,8 +50,8 @@
   function ready() {
     let u = null; try { u = new URL(base()); } catch { /* no address yet */ }
     const no = (why, title, text) => ({ ok: false, why, title, text });
-    if (!u) return no("server", "Counting clicks needs a server", "A short link opens your server first, and the server counts it. No server address is set in this app.");
-    if (!backend.token) return no("login", "Log in to count clicks", "Your server keeps the short links and counts how often they are opened. Log in to it first.");
+    if (!u) return no("server", "Log in to count clicks", "Short links count how often they are opened.");
+    if (!backend.token) return no("login", "Log in to count clicks", "Short links count how often they are opened.");
     if (u.protocol !== "https:" || PRIVATE.test(u.hostname)) return no("local", "Your server is not on the internet", "It runs at " + u.host + ", which other people cannot open. Short links need a public https address.");
     if (typeof myRole === "string" && myRole === "viewer") return no("viewer", "You can look, not change", "An editor of this workspace can make short links.");
     return { ok: true, why: "", title: "", text: "" };
@@ -272,7 +272,7 @@
     need.hidden = can.ok && state !== "error" || !can.ok && !items.length;
     need.innerHTML = need.hidden ? "" : state === "error" && can.ok
       ? `<div><b>The clicks could not be loaded.</b><p>${esc(problem)}</p></div><button type="button" class="ghost" data-lnk="again">Try again</button>`
-      : `<div><b>${esc(can.title)}</b><p>${esc(can.text)}${samples ? " The links below are samples and open nothing." : ""}</p></div>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Open server login</button>'}`;
+      : `<div><b>${esc(can.title)}</b><p>${esc(can.text)}${samples ? " The links below are samples and open nothing." : ""}</p></div>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Log in</button>'}`;
     const counted = items.filter(x => x.kind === "counted"), sum = $("link-sum");
     sum.hidden = items.length < 2;
     preserveFocus(() => {
@@ -280,7 +280,7 @@
         <label class="sr-only" for="link-sort">Sort links</label><select id="link-sort" data-fkey="link-sort">${[["new", "Newest first"], ["clicks", "Most clicks"], ["last", "Last opened"]].map(([v, l]) => `<option value="${v}"${v === sort ? " selected" : ""}>${l}</option>`).join("")}</select>`;
       box.innerHTML = rows.length ? rows.map(row).join("") : q ? "" : can.ok
         ? '<div class="empty"><b>No links yet.</b> Make one here, or press "Count clicks" under a post that has a link.</div>'
-        : `<div class="empty"><b>${esc(can.title)}.</b> ${esc(can.text)} Until then you can add tracking words, which your website's own statistics read.<div class="emptyact"><button type="button" class="btn" data-lnk="new">Add tracking words</button>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Open server login</button>'}</div></div>`;
+        : `<div class="empty"><b>No links yet.</b> ${can.why === "server" || can.why === "login" ? "Add tracking words now, or log in to count clicks." : esc(can.text)}<div class="emptyact"><button type="button" class="btn" data-lnk="new">Add tracking words</button>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Log in</button>'}</div></div>`;
     });
   }
 

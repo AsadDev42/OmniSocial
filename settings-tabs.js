@@ -586,7 +586,7 @@
       ${row("Model", '<input id="st-llm-model" list="st-llm-models" autocapitalize="off" spellcheck="false"><datalist id="st-llm-models"></datalist>', "", "st-llm-model")}
       <div class="row"><button type="button" class="btn" id="st-llm-test">Test connection</button></div><div class="st-result" id="st-llm-out" role="status"></div></div>
     <h3>How the AI model writes</h3><p class="hintline">Built-in rules do not use these three. Your business details are in <button type="button" class="plain st-inline" data-go="brand">Brand</button>.</p>
-    ${row("Tone", '<input id="st-tone" maxlength="200" placeholder="Helpful, direct, plain English">', "", "st-tone", "voice style")}
+    ${row("Tone", go("brand", "Open Brand"), "Set in Brand", "", "voice style")}
     ${row("Language", choose("st-ai-lang", "ai.lang", [["", "Same as the customer"], ...["English", "Urdu", "Roman Urdu", "Arabic", "Hindi", "Spanish", "French", "German", "Turkish"].map(x => [x, x])]), "", "st-ai-lang")}
     ${toggle("st-ai-brand", "Business details", 'What you wrote in Brand about your business and the words to avoid', "ai.brand", true, "brand voice")}
     <h3>What a reply may use</h3>
@@ -624,7 +624,7 @@
     $$('[name="st-llm"]', sec).forEach(r => { r.checked = r.value === c.provider; });
     $("#st-ollama").hidden = c.provider !== "ollama";
     $("#st-llm-url").value = c.ollamaUrl; $("#st-llm-model").value = c.ollamaModel; $("#st-pull").textContent = "ollama pull " + c.ollamaModel;
-    $("#st-tone").value = aiConf().tone || ""; $("#st-usefaq").checked = appPrefs().ai?.faqs !== false;
+    $("#st-usefaq").checked = appPrefs().ai?.faqs !== false;
     paintFaqs();
   };
   panels.ai.addEventListener("change", e => {
@@ -637,7 +637,7 @@
     }
   });
   autosave($("#st-llm-model"), v => { $("#st-pull").textContent = "ollama pull " + (v.trim() || AI_MODEL); return setAi({ llm: { ...llm(), ollamaModel: v.trim() || AI_MODEL } }); });
-  autosave($("#st-tone"), v => setAi({ tone: v.trim() }));
+
   $("#st-pull-copy").addEventListener("click", () => copyText($("#st-pull").textContent, "Command copied. Paste it into your terminal"));
   $("#st-llm-test").addEventListener("click", async e => {
     const out = $("#st-llm-out"), btn = e.currentTarget, { ollamaModel: model } = llm(), base = localBase(llm().ollamaUrl), say = html => { out.innerHTML = html; };
@@ -940,9 +940,9 @@
   const card = (name, price, per, note, items, action, cls = "") => `<article class="plan-app ${cls}"><h3>${name}</h3><div class="plan-app-price${per ? "" : " contact"}">${price}${per ? "<span>/month</span>" : ""}</div>${note ? `<p class="meta-text">${note}</p>` : ""}<ul>${items.map(x => `<li>${x}</li>`).join("")}</ul>${action}</article>`;
   panels.plan.insertAdjacentHTML("beforeend", `<div class="st-now"><b>You are on Free</b><p>Everything in OmniSocial works without paying today. Paid plans are not on sale yet.</p></div>
     <h3>Planned prices</h3><div class="plans-app">
-    ${card("Free", "$0", true, "", ["3 accounts, 30 posts a month", "Queue, calendar, basic analytics", "No team seats"], '<span class="plan-app-here">Your plan</span>', "current")}
-    ${card("Starter", "$15", true, "$12/month billed yearly", ["10 accounts, 300 posts a month", "Inbox, live analytics, AI assistant", "2 team seats"], `<a class="btn" href="${mail("OmniSocial Starter plan", "Please tell me when the Starter plan opens.")}">Ask about Starter</a>`)}
-    ${card("Pro", "$39", true, "$32/month billed yearly", ["25 accounts, unlimited posts", "Competitors, listening, MCP", "Unlimited team seats"], `<a class="btn" href="${mail("OmniSocial Pro plan", "Please tell me when the Pro plan opens.")}">Ask about Pro</a>`)}
+    ${card("Free", "$0", true, "", ["Everything works today", "No payment needed"], '<span class="plan-app-here">Your plan</span>', "current")}
+    ${card("Starter", "$15", true, "$12/month billed yearly", ["10 accounts, 300 posts a month", "Inbox, live analytics, AI assistant", "2 team seats"], `<a class="btn" href="${mail("OmniSocial Starter plan", "Please tell me when the Starter plan opens.")}">Email us about Starter</a>`)}
+    ${card("Pro", "$39", true, "$32/month billed yearly", ["25 accounts, unlimited posts", "Competitors, listening, MCP", "Unlimited team seats"], `<a class="btn" href="${mail("OmniSocial Pro plan", "Please tell me when the Pro plan opens.")}">Email us about Pro</a>`)}
     ${card("Enterprise", "Contact us", false, "", ["Custom accounts and seats", "Dedicated support and SLA", "Security review"], `<a class="ghost" href="${mail("OmniSocial Enterprise")}">Contact sales</a>`)}</div>
     <p class="hintline">WhatsApp add-on, planned: $19/month per number. The buttons only open an email. Nothing is charged. <a href="website/index.html#pricing">Compare plans on the website</a>.</p>`);
 

@@ -1194,10 +1194,10 @@ function toast(msg,undoFn){
     b.onclick=()=>{el.classList.remove("show","action");Promise.resolve(undoFn()).then(ok=>{if(ok!==false&&!el.classList.contains("show"))toast("Undone");});};el.appendChild(b);}
   const hide=()=>{if(el.matches(":hover,:focus-within")){toastTimer=setTimeout(hide,3000);return;} /* it waits while someone is on it */
     el.classList.remove("show","action");};
-  clearTimeout(toastTimer);toastTimer=setTimeout(hide,undoFn?15000:2200);
+  clearTimeout(toastTimer);toastTimer=setTimeout(hide,undoFn?6000:2200);
   clearToast();
 }
-/* Undo sits at the end of the page, too many Tab presses away for 15 seconds. Ctrl Z presses it, except while typing. */
+/* Undo sits at the end of the page, too many Tab presses away for 6 seconds. Ctrl Z presses it, except while typing. */
 document.addEventListener("keydown",e=>{
   if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.defaultPrevented||e.key.toLowerCase()!=="z")return;
   const b=document.querySelector("#toast.show button"),a=document.activeElement;
@@ -8485,7 +8485,7 @@ function renderBioOnline(){
   const el=document.getElementById("bio-online");if(!el)return;
   const key=bioOnlineKey();
   if(bioOnline.key!==key)bioOnline={key,state:"idle",page:null,error:""};
-  if(!key){el.innerHTML='<h4>Put it online from here</h4><p class="hintline">This needs a login to your own OmniSocial server. Without one, use the downloaded file.</p><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Go to login</button>';return;}
+  if(!key){el.innerHTML='<h4>Put it online from here</h4><p class="hintline">Log in to put it online, or use the downloaded file.</p><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in</button>';return;}
   if(bioOnline.state==="idle"&&document.getElementById("s-library").classList.contains("active"))loadBioOnline();
   const {state,page,error}=bioOnline,links=bioOnlineLinks(),left=bioVisible().length-links.length;
   const changed=page&&(page.title!==bioTitle()||page.theme!==bioPage().theme||JSON.stringify(page.links.map(l=>[l.name,l.url]))!==JSON.stringify(links.map(l=>[l.name,l.url])));
@@ -8888,6 +8888,8 @@ function useLibItem(ref){
   insertInDraft(add.join(" "),"end",plural(add.length,"hashtag","hashtags")+" added"+(all.length>add.length?", "+(all.length-add.length)+" already there":"")
     +(over?". This post now has "+total+", and "+over+" allows "+TAG_LIMITS[over]:""));
 }
+/* A prompt is an instruction for the AI, never the text of a post */
+function askLibPrompt(ref){const x=libItem(ref),el=document.getElementById("ai-input");if(!x||!el)return;openSection("assistant");el.value=x.content.trim();el.dispatchEvent(new Event("input",{bubbles:true}));el.focus();}
 function copyLibItem(ref){const x=libItem(ref);if(x)copyText(x.content,LIB_TYPES[libTypeOf(x)].label+" copied");}
 
 /* The form for a new item and for changes. libEditing is the row number, or -1 for a new one. */
@@ -8937,6 +8939,7 @@ async function closeLibForm(){
   document.getElementById("lib-item-dialog").close();
 }
 document.getElementById("lib-item-dialog").addEventListener("cancel",e=>{e.preventDefault();closeLibForm();});
+document.getElementById("lib-item-dialog").addEventListener("click",e=>{if(e.target===e.currentTarget)closeLibForm();});
 document.getElementById("lib-item-form").addEventListener("input",paintLibForm);
 document.getElementById("lib-item-form").addEventListener("submit",e=>{e.preventDefault();addCustomItem();});
 function addCustomItem(){
@@ -8978,14 +8981,14 @@ function delCustomItem(i){const removed=customItems[i];if(!removed)return;
 function libCard(x,ref){
   const own=typeof ref==="number",arg=JSON.stringify([ref]),type=libTypeOf(x),label=x.kind==="hashtag"||x.kind==="prompt"?"":LIB_TYPES[type].label,n=x.kind==="hashtag"?tagsIn(x.content).length:-1;
   const btn=(act,text,cls)=>`<button type="button" class="${cls}" data-act="${act}" data-ev="click" data-args='${arg}' aria-label="${esc(text+": "+x.name)}">${text}</button>`;
-  const use=btn("useLibItem","Use in a post","ghost"),copy=btn("copyLibItem","Copy",x.kind==="prompt"?"ghost":"ghost v-quiet"),prompt=x.kind==="prompt";
+  const prompt=x.kind==="prompt",use=prompt?btn("askLibPrompt","Ask AI","ghost"):btn("useLibItem","Use in a post","ghost"),copy=btn("copyLibItem","Copy","ghost v-quiet");
   return `<div class="item lib-card" data-lib="${ref}"><div class="lib-card-head"><div class="title" dir="auto">${esc(x.name)}</div>
-    <div class="acts">${kebabMenu("More actions for "+x.name,own?[["Edit","editCustomItem",arg],[prompt?"Use in a post":"Copy",prompt?"useLibItem":"copyLibItem",arg],["Delete","delCustomItem",arg,true]]
-      :[["Change it and save as mine","editBuiltinItem",JSON.stringify([x.kind,+String(ref).split(":")[1]])],[prompt?"Use in a post":"Copy",prompt?"useLibItem":"copyLibItem",arg]])}</div></div>
+    <div class="acts">${kebabMenu("More actions for "+x.name,own?[["Edit","editCustomItem",arg],["Copy","copyLibItem",arg],["Delete","delCustomItem",arg,true]]
+      :[["Change it and save as mine","editBuiltinItem",JSON.stringify([x.kind,+String(ref).split(":")[1]])],["Copy","copyLibItem",arg]])}</div></div>
     ${label||x.folder?`<div class="lib-badges">${label?`<span class="mod-badge">${label}</span>`:""}${x.folder?`<span class="mod-badge accent" dir="auto">${esc(x.folder)}</span>`:""}</div>`:""}
     <div class="lib-text" dir="auto">${esc(charCount(x.content)>700?sliceChars(x.content,700)+"…":x.content)}</div>
     <div class="lib-card-foot">${n>=0?`<span class="lib-count${n>TAG_LIMITS.Instagram?" warn":""}">${n?tagCountText(n):"No hashtags in this text. Edit it to change what it is."}</span>`:""}
-    <div class="lib-acts">${prompt?copy:use}${own?btn("editCustomItem","Edit","ghost v-quiet"):prompt?"":copy}</div></div></div>`;
+    <div class="lib-acts">${use}${own&&!prompt?btn("editCustomItem","Edit","ghost v-quiet"):copy}</div></div></div>`;
 }
 function renderLibList(id,types,empty){
   const box=document.getElementById(id);if(!box)return 0;
@@ -9055,6 +9058,23 @@ function addMediaLink(){
   if(!store.set("sm-media",mediaLinks)){mediaLinks.pop();return;}
   document.getElementById("media-name").value="";document.getElementById("media-url").value="";
   renderLibrary();toast("Media link saved");}
+function editMediaLink(i){
+  const m=mediaLinks[i];if(!m)return;
+  const d=libWindow("Edit link",`<label class="flabel" for="media-edit-name">Name</label><input id="media-edit-name" autocomplete="off" dir="auto" maxlength="113">
+    <label class="flabel" for="media-edit-url">Address</label><input id="media-edit-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="500">
+    <p class="hintline" id="media-edit-check" role="status" hidden></p>`,{save});
+  const v=id=>d.querySelector("#"+id);
+  v("media-edit-name").value=m.name;v("media-edit-url").value=m.url;v("media-edit-name").select();
+  function save(){
+    const name=_clean(v("media-edit-name").value).trim(),url=safeUrl(v("media-edit-url").value.trim()),bad=(t,id)=>{paintLibNote("media-edit-check",t,"bad");v(id).focus();};
+    if(!hasVisible(name))return bad("Give the link a name.","media-edit-name");
+    if(!url)return bad("Enter a valid https link.","media-edit-url");
+    if(mediaLinks.some((x,j)=>j!==i&&normSearch(x.name)===normSearch(name)))return bad("Another link has this name.","media-edit-name");
+    if(mediaLinks.some((x,j)=>j!==i&&safeUrl(x.url)===url))return bad("This link is already saved.","media-edit-url");
+    mediaLinks[i]={...m,name,url};
+    if(!store.set("sm-media",mediaLinks)){mediaLinks[i]=m;return;}
+    d.close();renderLibrary();toast("Link updated");}
+}
 function delMediaLink(i){const removed=mediaLinks[i];if(!removed)return;
   mediaLinks.splice(i,1);
   if(!store.set("sm-media",mediaLinks)){mediaLinks.splice(i,0,removed);return;}
@@ -9078,9 +9098,9 @@ function renderMediaLinks(q=libQuery()){
   /* Cycle 34 (853): pehle 200 media link, kul ginati neeche hai */
   el.innerHTML=(rows.length?rows.map(x=>`<div class="item">${bioMark(x.url)}<div class="main"><div class="title">${esc(x.name)}</div>
     <div class="desc"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></div></div>
-    <div class="acts"><button type="button" class="ghost" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in composer</button>
-    ${kebabMenu("More actions for "+x.name,[["Copy link","copyText","[\""+escArg(x.url)+"\",\"Media link copied\"]"]].concat(x.post?[]:[["Delete","delMediaLink","["+x.i+"]",true]]))}</div></div>`).join("")
-    :(q?'<div class="empty"><b>No media links match that search.</b></div>':'<div class="empty"><b>No media links saved yet.</b> Add a photo or video link above and attach it from the composer.</div>'))
+    <div class="acts"><button type="button" class="ghost" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in a post</button>
+    ${kebabMenu("More actions for "+x.name,(x.post?[]:[["Edit","editMediaLink","["+x.i+"]"]]).concat([["Copy link","copyText","[\""+escArg(x.url)+"\",\"Media link copied\"]"]],x.post?[]:[["Delete","delMediaLink","["+x.i+"]",true]]))}</div></div>`).join("")
+    :(q?'<div class="empty"><b>No media links match that search.</b></div>':'<div class="empty"><b>No media links saved yet.</b> Add a photo or video link above.</div>'))
     +(matches.length>200?'<div class="empty">Showing the first 200 media links of '+matches.length+' matching total.</div>':"");
   return matches.length+fileHits;
 }
@@ -9090,7 +9110,7 @@ async function useMediaInComposer(url){
     &&!(await askConfirm("Replace the link? This post already has one.")))return;
   el.value=url;
   openSection("composer");renderPreview();saveComposerDraft();
-  toast("Media link added to the composer");
+  toast("Link added to the post");
 }
 const csvCell=v=>{let t=String(v??"");if(/^[\s']*[=+\-@|＝＋－＠]/.test(t)||/^'*[\t\r]/.test(t))t="'"+t; /* Cycle 36 (893): | se shuru value bhi spreadsheet formula nahi banti */ /* Cycle 32 (815) */ /* Cycle 17 (457) */
   return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
@@ -10714,7 +10734,7 @@ document.addEventListener("click",e=>{if(!sheetTap)return;sheetTap=false;e.preve
 function toggleMore(btn,id){
   const menu=btn.parentElement.querySelector(".more-menu");
   const open=!menu.hidden;
-  if(window.innerWidth<=760){closeMoreMenus();btn.setAttribute("aria-expanded",String(!open));if(open)return;
+  if(window.innerWidth<=760){closeMoreMenus();btn.setAttribute("aria-expanded",String(!open));if(open)return;if(toastBox)toastBox.classList.remove("show","action");
     if(!menu.hasAttribute("aria-label"))menu.setAttribute("aria-label",btn.getAttribute("aria-label")||"More actions");
     menu.classList.remove("opens-up","opens-end");menu.style.removeProperty("--menu-max");menu.style.top=menu.style.right="";
     menu.hidden=false;menuOnTop(menu,true);menu.querySelector("button")?.focus({preventScroll:true});return;}
@@ -12352,7 +12372,7 @@ document.getElementById("set-tz")?.addEventListener("change",e=>{
   if(src){setTzField(src,e.target.value);src.dispatchEvent(new Event("change"));}});
 /* One link for many posts, see client-approval.js */
 const sendToClient=from=>{closeMoreMenus();window.OmniClientApproval?.start(from);};
-const ACTIONS={stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,toggleAnalyticsSample,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
+const ACTIONS={askLibPrompt,editMediaLink,stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,toggleAnalyticsSample,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
   openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
   writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){
@@ -12625,7 +12645,7 @@ async function applyTryIt(){
     if(e.target.id==="nav-inbox"){goInbox();return;}
     if(e.target.id==="reset-data-btn"){
       const many=!!window.OmniWorkspaces?.several(),wsName=many?window.OmniWorkspaces.current().name:"";
-      const typed=await askPrompt((many?"Delete everything in the workspace \""+wsName+"\"?":"Delete everything OmniSocial saved in this browser?")+" This cannot be undone, so save a backup first. Type DELETE to go on.");
+      const typed=await askDialog((many?"Delete everything in the workspace \""+wsName+"\"?":"Delete everything OmniSocial saved in this browser?")+" This cannot be undone, so save a backup first. Type DELETE to go on.",true,undefined,undefined,{okLabel:"Delete everything"});
       if(typed===null)return;
       if(typed.trim().toUpperCase()!=="DELETE")return toast("Nothing was cleared. Type DELETE to confirm.");
       window.OmniSync?.stop();
