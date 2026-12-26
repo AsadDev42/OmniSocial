@@ -560,42 +560,42 @@
      ========================================================================== */
   const CC_PLATFORMS = Object.freeze([
     { id: "snapchat", name: "Snapchat", icon: "snapchat", limit: 250, category: "short", note: "Public story caption estimate." },
-    { id: "x", name: "X (Twitter)", icon: "x", limit: 280, premiumLimit: 25000, weighted: true, category: "short", note: "Weighted: URLs count as 23, emojis/CJK weight 2." },
-    { id: "bluesky", name: "Bluesky", icon: "bluesky", limit: 300, category: "short", note: "300 characters per post." },
-    { id: "moltbook", name: "Moltbook", mono: "MB", limit: 300, category: "short", note: "300 characters per submolt post." },
-    { id: "threads", name: "Threads", icon: "threads", limit: 500, category: "short", note: "500 characters per post or reply." },
+    { id: "x", name: "X (Twitter)", icon: "x", limit: 280, premiumLimit: 25000, weighted: true, category: "short", note: "A link counts as 23, an emoji as 2." },
+    { id: "bluesky", name: "Bluesky", icon: "bluesky", limit: 300, category: "short", note: "Per post." },
+    { id: "moltbook", name: "Moltbook", mono: "MB", limit: 300, category: "short", note: "Per submolt post." },
+    { id: "threads", name: "Threads", icon: "threads", limit: 500, category: "short", note: "Per post or reply." },
     { id: "mastodon", name: "Mastodon", icon: "mastodon", limit: 500, category: "short", note: "Default instance cap is 500." },
     { id: "pinterest", name: "Pinterest", icon: "pinterest", limit: 500, titleLimit: 100, category: "short", note: "500 description · 100 Pin title." },
-    { id: "twitch", name: "Twitch", mono: "TW", limit: 500, category: "community", note: "500 characters for chat & announcements." },
-    { id: "kick", name: "Kick", mono: "KK", limit: 500, category: "community", note: "500 characters for live stream chat." },
-    { id: "farcaster", name: "Farcaster", mono: "FC", limit: 800, category: "short", note: "800-character cast limit (Warpcast)." },
-    { id: "gbp", name: "Google Business Profile", icon: "google", limit: 1500, category: "feeds", note: "1,500 chars; first ~100 show in search preview." },
-    { id: "discord", name: "Discord", icon: "discord", limit: 2000, category: "community", note: "2,000 Markdown characters ($0 webhook)." },
-    { id: "vk", name: "VK", mono: "VK", limit: 2048, category: "feeds", note: "2,048 characters for wall posts." },
+    { id: "twitch", name: "Twitch", mono: "TW", limit: 500, category: "community", note: "Chat and announcements." },
+    { id: "kick", name: "Kick", mono: "KK", limit: 500, category: "community", note: "Live stream chat." },
+    { id: "farcaster", name: "Farcaster", mono: "FC", limit: 800, category: "short", note: "Per cast." },
+    { id: "gbp", name: "Google Business Profile", icon: "google", limit: 1500, category: "feeds", note: "About 100 show in search." },
+    { id: "discord", name: "Discord", icon: "discord", limit: 2000, category: "community", note: "Per message." },
+    { id: "vk", name: "VK", mono: "VK", limit: 2048, category: "feeds", note: "Wall posts." },
     { id: "instagram", name: "Instagram", icon: "instagram", limit: 2200, fold: 125, maxHashtags: 30, category: "feeds", note: "2,200 cap · ~125 before 'more' · up to 30 hashtags." },
     { id: "instagram_standalone", name: "Instagram Standalone", icon: "instagram", limit: 2200, fold: 125, maxHashtags: 30, category: "feeds", note: "2,200 cap · ~125 before 'more' · up to 30 hashtags." },
     { id: "tiktok", name: "TikTok", icon: "tiktok", limit: 2200, category: "feeds", note: "2,200 video caption (4,000 photo carousel)." },
     { id: "tiktok_business", name: "TikTok Business", icon: "tiktok", limit: 2200, category: "feeds", note: "2,200 video caption (4,000 photo carousel)." },
     { id: "linkedin_profile", name: "LinkedIn Profile", icon: "linkedin", limit: 3000, fold: 210, category: "feeds", note: "3,000 cap · ~210 before 'see more' fold." },
     { id: "linkedin_page", name: "LinkedIn Page", icon: "linkedin", limit: 3000, fold: 210, category: "feeds", note: "3,000 cap · company Page updates." },
-    { id: "telegram", name: "Telegram Channel", icon: "telegram", limit: 4096, category: "community", note: "4,096 text message · 1,024 with photo/video." },
-    { id: "whatsapp", name: "WhatsApp Business", icon: "whatsapp", limit: 4096, category: "community", note: "4,096 text message preview (1,024 template body)." },
+    { id: "telegram", name: "Telegram Channel", icon: "telegram", limit: 4096, category: "community", note: "1,024 with a photo or video." },
+    { id: "whatsapp", name: "WhatsApp Business", icon: "whatsapp", limit: 4096, category: "community", note: "1,024 in a template." },
     { id: "tumblr", name: "Tumblr", icon: "tumblr", limit: 4096, category: "feeds", note: "4,096 caption preview (32,768 full NPF post)." },
     { id: "youtube", name: "YouTube", icon: "youtube", limit: 5000, titleLimit: 100, category: "feeds", note: "5,000 description · 100 video title." },
     { id: "reddit", name: "Reddit", icon: "reddit", limit: 40000, titleLimit: 300, category: "community", note: "40,000 Markdown self-post · 300 title." },
-    { id: "dribbble", name: "Dribbble", mono: "DR", limit: 40000, titleLimit: 100, category: "feeds", note: "Shot description + required title (400×300 / 800×600)." },
-    { id: "slack", name: "Slack", mono: "SL", limit: 40000, category: "community", note: "40,000 characters via Incoming Webhook." },
+    { id: "dribbble", name: "Dribbble", mono: "DR", limit: 40000, titleLimit: 100, category: "feeds", note: "A title is required." },
+    { id: "slack", name: "Slack", mono: "SL", limit: 40000, category: "community", note: "Per message." },
     { id: "lemmy", name: "Lemmy", mono: "LM", limit: 50000, category: "community", note: "50,000 Markdown body." },
-    { id: "whop", name: "Whop", mono: "WH", limit: 50000, category: "community", note: "50,000 Markdown forum experience post." },
-    { id: "facebook_page", name: "Facebook Page", icon: "facebook", limit: 63206, fold: 477, category: "feeds", note: "63,206 cap · ~477 before 'See more'." },
+    { id: "whop", name: "Whop", mono: "WH", limit: 50000, category: "community", note: "Forum post." },
+    { id: "facebook_page", name: "Facebook Page", icon: "facebook", limit: 63206, fold: 477, category: "feeds", note: "About 477 show before 'See more'." },
     { id: "facebook_group", name: "Facebook Group", icon: "facebook", limit: 63206, category: "community", note: "63,206 cap · manual handoff recommended." },
-    { id: "mewe", name: "MeWe", mono: "MW", limit: 63206, category: "community", note: "63,206 characters for timeline or group posts." },
-    { id: "wordpress", name: "WordPress", mono: "WP", limit: 70000, category: "longform", note: "70,000 HTML body via REST API v2." },
+    { id: "mewe", name: "MeWe", mono: "MW", limit: 63206, category: "community", note: "Timeline or group posts." },
+    { id: "wordpress", name: "WordPress", mono: "WP", limit: 70000, category: "longform", note: "Post body, HTML included." },
     { id: "devto", name: "Dev.to", mono: "DV", limit: 70000, category: "longform", note: "70,000 Markdown article · up to 4 tags." },
-    { id: "hashnode", name: "Hashnode", mono: "HN", limit: 70000, category: "longform", note: "70,000 characters for a Markdown article in the counter. Hashnode Pro is required for API publishing; manual posting is separate." },
+    { id: "hashnode", name: "Hashnode", mono: "HN", limit: 70000, category: "longform", note: "Direct publishing needs Hashnode Pro." },
     { id: "listmonk", name: "Listmonk", mono: "LN", limit: 70000, category: "longform", note: "70,000 HTML newsletter draft." },
-    { id: "medium", name: "Medium", mono: "MD", limit: 70000, category: "longform", note: "70,000 Markdown story · manual / RSS handoff." },
-    { id: "nostr", name: "Nostr", mono: "NO", limit: 100000, category: "longform", note: "100,000 chars NIP-01 relay note." },
+    { id: "medium", name: "Medium", mono: "MD", limit: 70000, category: "longform", note: "Post it by hand." },
+    { id: "nostr", name: "Nostr", mono: "NO", limit: 100000, category: "longform", note: "Per note." },
   ]);
 
   const CC_SAMPLES = Object.freeze({
@@ -725,7 +725,7 @@
       const titleHint = $("cc-title-hint");
       if (titleHint) {
         if (!titleCount) {
-          titleHint.textContent = "Optional: checks YouTube (100), Pinterest (100), Dribbble (100) and Reddit (300) title limits.";
+          titleHint.textContent = "Longest title: 100 on YouTube, Pinterest and Dribbble, 300 on Reddit.";
         } else {
           const flags = [];
           if (titleCount > 100) flags.push("Over YouTube/Pinterest/Dribbble 100-char cap");
@@ -845,7 +845,7 @@
         const parts = splitIntoThread(text, lim);
         const tFrag = document.createDocumentFragment();
         if (!parts.length) {
-          tFrag.appendChild(el("p", "tool-hint", "Enter a longer draft above to preview automatic numbered thread breaks."));
+          tFrag.appendChild(el("p", "tool-hint", "Write a longer text above and its parts show here."));
         } else {
           parts.forEach((part, idx) => {
             const box = el("div", "cc-thread-part");
@@ -1043,7 +1043,7 @@
       const items = readUtmHistory();
       const frag = document.createDocumentFragment();
       if (!items.length) {
-        frag.appendChild(el("p", "tool-hint", "No saved campaign links yet. Click 'Save to history' to keep links locally in this browser."));
+        frag.appendChild(el("p", "tool-hint", "No saved links yet. Press Save to history above."));
       } else {
         for (const item of items) {
           const row = el("div", "utm-batch-row");
@@ -1152,7 +1152,7 @@
         const qr = QR.drawToCanvas(qrCanvas, built.href, ecc);
         if (qrStatus) {
           if (qr) {
-            qrStatus.textContent = `Scannable QR v${qr.version} (${qr.size}×${qr.size} modules, ECC ${ecc}) · ${built.href.length} chars.`;
+            qrStatus.textContent = "Ready to scan. Test it with your phone.";
           } else {
             qrStatus.textContent = "URL is longer than QR v10 capacity (271 bytes at ECC L). Switch ECC to L or shorten parameters.";
           }
@@ -1163,7 +1163,7 @@
       if (breakdownBody) {
         const frag = document.createDocumentFragment();
         const rows = [
-          ["Origin & Path", built.url.origin + built.url.pathname],
+          ["Page address", built.url.origin + built.url.pathname],
         ];
         for (const [k, v] of built.url.searchParams.entries()) {
           rows.push([k, v]);
@@ -1392,16 +1392,16 @@
   ]);
 
   const AUDIENCE_REGIONS = Object.freeze([
-    { id: "us_east", label: "North America — East (New York / Toronto)", zones: [{ tz: "America/New_York", weight: 1 }] },
-    { id: "us_west", label: "North America — West (LA / SF / Vancouver)", zones: [{ tz: "America/Los_Angeles", weight: 1 }] },
+    { id: "us_east", label: "North America East (New York)", zones: [{ tz: "America/New_York", weight: 1 }] },
+    { id: "us_west", label: "North America West (LA)", zones: [{ tz: "America/Los_Angeles", weight: 1 }] },
     { id: "uk", label: "UK & Ireland (London / Dublin)", zones: [{ tz: "Europe/London", weight: 1 }] },
-    { id: "eu_central", label: "Central Europe (Berlin / Paris / Madrid)", zones: [{ tz: "Europe/Berlin", weight: 1 }] },
+    { id: "eu_central", label: "Central Europe (Berlin, Paris)", zones: [{ tz: "Europe/Berlin", weight: 1 }] },
     { id: "gcc", label: "GCC & Middle East (Dubai / Riyadh)", zones: [{ tz: "Asia/Dubai", weight: 1 }] },
-    { id: "south_asia", label: "South Asia (Karachi / Lahore / Mumbai)", zones: [{ tz: "Asia/Karachi", weight: 1 }] },
-    { id: "sea", label: "Southeast Asia (Singapore / KL / Jakarta)", zones: [{ tz: "Asia/Singapore", weight: 1 }] },
+    { id: "south_asia", label: "South Asia (Karachi, Mumbai)", zones: [{ tz: "Asia/Karachi", weight: 1 }] },
+    { id: "sea", label: "Southeast Asia (Singapore, KL)", zones: [{ tz: "Asia/Singapore", weight: 1 }] },
     { id: "east_asia", label: "East Asia (Tokyo / Seoul)", zones: [{ tz: "Asia/Tokyo", weight: 1 }] },
     { id: "anz", label: "Australia & NZ (Sydney / Melbourne)", zones: [{ tz: "Australia/Sydney", weight: 1 }] },
-    { id: "latam", label: "Latin America (São Paulo / Buenos Aires)", zones: [{ tz: "America/Sao_Paulo", weight: 1 }] },
+    { id: "latam", label: "Latin America (São Paulo)", zones: [{ tz: "America/Sao_Paulo", weight: 1 }] },
     {
       id: "global_overlap",
       label: "Global Overlap (US East + UK/EU + South Asia)",
@@ -1863,7 +1863,7 @@
             ? `Overlap anchor: ${DAY_SHORT[slot.audDay]} ${formatHourMinute(slot.audHour, slot.audMin, use24h)}${shiftTag}`
             : `Audience: ${DAY_SHORT[slot.audDay]} ${formatHourMinute(slot.audHour, slot.audMin, use24h)}${shiftTag}`;
 
-          const copyBtn = el("button", "ghost small", "Copy slot");
+          const copyBtn = el("button", "ghost small", "Copy time");
           copyBtn.type = "button";
           copyBtn.addEventListener("click", () => {
             copyText(`${profile.label} — ${timeText} (${creatorTz}) | ${audText}`, copyBtn, "Posting slot copied.");

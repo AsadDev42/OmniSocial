@@ -3,7 +3,7 @@
 #s-queue.tp-on{display:block}
 #s-queue:not(.active){display:none}
 #s-queue>.cdm-live-row{column-gap:var(--space-6)}
-#s-queue #topics-open.plain{color:var(--color-text);font-weight:600}
+#s-queue :is(#topics-open,#cdm-live-btn).plain{color:var(--color-text);font-weight:600}
 #topics-view{max-inline-size:880px;outline:0}
 #topics-view .tp-back{display:inline-flex;align-items:center;gap:4px;min-block-size:40px;margin:0 0 var(--space-2) -6px;padding-inline:0 8px;color:var(--color-text-secondary);font-weight:500}
 #topics-view .tp-back:hover{color:var(--color-text)}

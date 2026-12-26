@@ -235,7 +235,7 @@
     const id = x.id, site = siteName(x.platform), line = (text, acts) => `<div class="cm-dm" data-state="${i.state}"><span>${esc(text)}</span>${acts ? `<span class="cm-dm-acts">${acts}</span>` : ""}</div>`;
     if (i.state === "waiting") {
       const left = DAYS - i.age, wrote = i.word === "any" ? "Gets the DM of this post" : "Wrote “" + i.word + "” and waits for the DM";
-      return line(wrote + ", " + (left > 0 ? plural(left, "day", "days") + " left" : "last day"), press("dm-open", id, "Copy DM and open " + esc(site), "ghost small") + press("dm-sent", id, "Mark as sent", "plain small"));
+      return line(wrote + ", " + (left > 0 ? plural(left, "day", "days") + " left" : "last day"), press("dm-open", id, "Copy and open " + esc(site), "ghost small") + press("dm-sent", id, "Mark as sent", "plain small"));
     }
     if (i.state === "stopped") return line("Asked you not to write to them", "");
     if (i.state === "done") return line("DM sent " + dayText(x.dm_sent) + ", marked by you", "");
@@ -246,7 +246,7 @@
     return "";
   }
   function answerHTML(x, r, n, card) {
-    const id = x.id, last = r.last, site = siteName(x.platform), where = r.sent === true ? "On " + site : r.sent ? "Not confirmed, check " + site : "Saved here";
+    const id = x.id, last = r.last, site = siteName(x.platform), where = r.sent === true ? "On " + site : r.sent ? "Not confirmed, check " + site : "Saved here, not marked as sent";
     const menu = [["copy-reply", "Copy"], ...(last && r.sent !== true ? [["reply-sent", "Mark as sent"]] : []), ...(last && r.sent !== true ? [["edit-reply", "Edit"]] : []), ...(last ? ["-", ["drop-reply", "Remove", 1]] : [])];
     return `<div class="cm-c cm-mine">${face(x.account || card.account || "You", "", "s")}<div class="cm-c-main"><div class="cm-bub"><b>${esc(x.account || card.account || "You")}</b><p>${esc(r.text)}</p>${r.photo ? `<img class="cm-pic-sent" src="${esc(r.photo)}" alt="Picture of this reply">` : ""}</div>
       <div class="cm-line">${r.at ? when("", r.at) : ""}<span class="cm-where"${r.sent === true ? ' data-on' : ""}>${esc(where)}</span>${more({ ref: id + ":" + n, label: "your reply" }, menu)}</div></div></div>`;
@@ -264,8 +264,8 @@
       x.status === "closed" ? ["reopen", "Reopen"] : ["done", "Mark done"], x.status === "new" ? ["read", "Mark read"] : ["unread", "Mark unread"], ["place", "Change post or account"], ...(!realLike || (PLATFORM_REACTIONS[x.platform] || []).length > 1 ? [["react", "Note a reaction"]] : []), "-",
       ...(x.remote?.hidden ? (reach ? [["unhide-there", "Show on " + site + " again"]] : []) : reach ? [["hide-there", "Hide on " + site]] : []), ...(x.remote?.hidden ? [] : [x.hidden ? ["unhide", "Show in this list"] : ["hide", "Hide from this list"]]),
       ["delete", del ? "Delete on " + siteName(x.platform) : "Delete from this list", 1]];
-    const facts = [likeOn && !realLike ? `<span class="cm-fact">Noted here: ${esc(reacted || first[1])}</span>` : "", x.status === "closed" ? '<span class="cm-fact">Done</span>' : "", x.remote?.hidden ? `<span class="cm-fact">Hidden on ${esc(site)}</span>` : x.hidden ? '<span class="cm-fact">Hidden from this list</span>' : "",
-      person ? `<span class="cm-fact">For ${hasIt(x) === "me" ? "you" : esc(person)}</span>` : "", x.follow_up ? `<span class="cm-fact${x.follow_up <= today ? " late" : ""}">Reminder ${esc(dayText(x.follow_up))}</span>` : "", draft ? `<span class="cm-fact">Draft: ${esc(sliceChars(x.draft.replace(/\s+/g, " "), 60))}</span>` : ""].filter(Boolean).join("");
+    const facts = [likeOn && !realLike ? `<span class="cm-fact">Noted here: ${esc(reacted || first[1])}</span>` : "", x.status === "closed" ? '<span class="cm-fact">Marked as done</span>' : "", x.remote?.hidden ? `<span class="cm-fact">Hidden on ${esc(site)}</span>` : x.hidden ? '<span class="cm-fact">Hidden from this list</span>' : "",
+      person ? `<span class="cm-fact">Assigned to ${hasIt(x) === "me" ? "you" : esc(person)}</span>` : "", x.follow_up ? `<span class="cm-fact${x.follow_up <= today ? " late" : ""}">Reminder ${esc(dayText(x.follow_up))}</span>` : "", draft ? `<span class="cm-fact">Draft: ${esc(sliceChars(x.draft.replace(/\s+/g, " "), 60))}</span>` : ""].filter(Boolean).join("");
     return `<article class="cm-c${x.status === "new" ? " is-new" : ""}${gone ? " is-hidden" : ""}" data-id="${id}" tabindex="-1" aria-label="Comment by ${esc(name)}">${face(name, card.none ? x.platform : "", "s")}<div class="cm-c-main">
       <div class="cm-bub"><b>${esc(name)}</b>${x.status === "new" ? '<span class="cm-dot" role="img" aria-label="Unread"></span>' : ""}<p>${esc(x.message)}</p></div>
       <div class="cm-line">${when(x.at, x.received_at)}${!realLike ? (x.likes ? `<span class="cm-likes">${plural(x.likes, "like", "likes")}</span>` : "") : press("like", id, esc(likeName) + (x.likes ? ` <span class="cm-n" data-alive="count" data-alive-key="cm-likes-${id}">${x.likes}</span>` : ""), "cm-act", ` aria-pressed="${likeOn}" title="${esc(likeHelp)}"`)}${press("reply", id, "Reply", "cm-act", ` aria-label="Reply to ${esc(name)}"`)}${card.none ? press("place", id, "Choose the post", "cm-act") : ""}${more({ ref: id, label: "the comment by " + name }, menu)}</div>
@@ -300,13 +300,13 @@
     const open = openCards.has(c.key) || rows.findIndex(x => x.id === inboxOpen.comment) >= PER_CARD, list = plain ? [...rows, ...c.own.map(o => ({ own: o, at: o.at }))].sort((a, b) => sortKey(b).localeCompare(sortKey(a))) : rows, shown = open ? list : list.slice(0, PER_CARD), rest = list.length - shown.length;
     const n = (v, one, many) => v === null || v === undefined ? "" : `<span>${plural(v, one, many)}</span>`, r = c.r || c.mine, date = [big(dayText(c.day)), c.time].filter(Boolean).join(", "), rule = c.info?.rule;
     const view = c.url ? `<a class="cm-view" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" data-k="view:${esc(c.key)}">View post ${svg(ICO.out)}</a>` : c.post ? press("view", c.post.id, "View post", "cm-view") : "";
-    const head = c.none ? `<div class="cm-card-head"><div class="cm-who"><b>Without a post</b><span>Choose the post, then they move to its card</span></div></div>`
+    const head = c.none ? `<div class="cm-card-head"><div class="cm-who"><b>Comments without a post</b><span>Choose the post each comment belongs to</span></div></div>`
       : `<div class="cm-card-head">${face(c.account, c.platform)}<div class="cm-who"><b>${esc(c.account || c.platform)}</b><span>${esc(date || c.platform)}</span></div>${view}</div>
         <div class="cm-post">${thumb(c)}<p>${esc(sliceChars(c.text, 400)) || "Post without words"}</p></div>
         ${rule ? `<div class="cm-rule"><span><b>Comment to DM</b> ${esc(rule.on ? (rule.match === "any" ? "Any comment" : rule.words) : "Turned off")}. ${c.info.asked} asked, ${c.info.done} sent${c.info.waiting ? ", " + c.info.waiting + " waiting" : ""}</span><button type="button" class="plain small" data-post-part="comment-dm" data-post-ref="${numId(c.post.id)}" data-k="rule:${c.key}">Edit rule</button></div>` : ""}`;
     const foot = [rest > 0 ? press("more", c.key, "View " + plural(rest, "more comment", "more comments"), "plain small") : open && list.length > PER_CARD ? press("less", c.key, "Show fewer", "plain small") : "",
       rows.some(x => x.status === "new") ? press("read-card", c.key, "Mark these read", "plain small") : "",
-      r && !c.none && (r.likes !== null || r.shares !== null || r.total !== null) ? `<span class="cm-nums">${n(r.likes, "like", "likes")}${n(r.shares, "share", "shares")}${n(r.total, "comment", "comments")}</span>` : ""].join("");
+      r && !c.none && (r.likes !== null || r.shares !== null || r.total !== null) ? `<span class="cm-nums">${n(r.likes, "like", "likes")}${n(r.shares, "share", "shares")}${n(r.total, "comment on " + siteName(c.platform), "comments on " + siteName(c.platform))}</span>` : ""].join("");
     return `<section class="v-sheet cm-card" data-key="${esc(c.key)}" aria-label="${esc(c.none ? "Comments without a post" : "Post: " + sliceChars(c.text || c.platform, 80))}">${head}<div class="cm-comments">${shown.map(x => x.own ? ownHTML(x.own, c) : commentHTML(x, all, c)).join("")}</div>${foot ? `<div class="cm-foot">${foot}</div>` : ""}
       ${c.none ? "" : ownOpen === c.key ? composeHTML(c) : `<div class="cm-own-row">${face(c.account, "", "s")}${press("own", c.key, "Comment as " + esc(c.account), "cm-field")}</div>`}</section>`;
   }

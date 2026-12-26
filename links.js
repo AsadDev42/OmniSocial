@@ -256,7 +256,7 @@
     return `<div class="item lnk-row" data-link="${id}"><div class="v-row-main">
       <button type="button" class="v-title lnk-name" data-lnk="${counted ? "stats" : "edit"}" data-id="${id}" dir="auto">${esc(name)}</button>
       <div class="v-meta" dir="ltr"><span class="lnk-short">${esc(cut(bare(counted ? x.url : x.target), 70))}</span></div></div>
-      <div class="lnk-n">${counted ? `<b data-alive="count" data-alive-key="link-${esc(x.id)}">${fmtNum(x.clicks)}</b><span>${x.clicks === 1 ? "click" : "clicks"}${x.last ? ", last " + esc(when(x.last)) : ""}</span>` : "<span>Counted by your website, not here</span>"}</div>
+      <div class="lnk-n">${counted ? `<b data-alive="count" data-alive-key="link-${esc(x.id)}">${fmtNum(x.clicks)}</b><span>${x.clicks === 1 ? "click" : "clicks"}</span>${x.last ? `<span class="lnk-when">Last opened ${esc(when(x.last))}</span>` : ""}` : "<span>Counted by your website, not here</span>"}</div>
       <div class="acts"><button type="button" class="ghost" data-lnk="copy" data-id="${id}" aria-label="Copy the address of ${esc(name)}">${ICON.copy}</button>
       ${menu("More actions for " + name, [counted && ["Show clicks", "stats", x.id], [ICON.qr, "qr", x.id], ["Edit", "edit", x.id], !counted && ready().ok && ["Count its clicks", "count", x.id], ["Use in a post", "post", x.id], ["Delete", "delete", x.id, true]])}</div></div>`;
   }

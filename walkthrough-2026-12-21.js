@@ -180,7 +180,7 @@ function whatsappExtra(){
   if(rulePreview){rulePreview.hidden=false;rulePreview.open=false;$("summary",rulePreview).textContent="Close the editor";$("#wt-wa-auto-extra",pAuto).appendChild(rulePreview);}
   if(agentPrefs){agentPrefs.classList.add("wa-sec");$("#wa-auto-side",pAuto).appendChild(agentPrefs);}
 
-  const TOOLS=[["followups","Reminders","bell"],["broadcast","Broadcast list","send"],["link","Link and QR code","qr"],["services","Services and prices","tag"],["numbers","Numbers","chart"],["profile","Business profile","shop"],["move","Import and export","save"]];
+  const TOOLS=[["followups","Reminders","bell"],["broadcast","Broadcast list","send"],["link","Link and QR code","qr"],["services","Services and prices","tag"],["numbers","Chat activity","chart"],["profile","Business profile","shop"],["move","Import and export","save"]];
   const RULES=[["Write only to people who gave you their number and agreed to get messages from your business.","WhatsApp Business Messaging Policy, 1 Jan 2026","https://whatsappbusiness.com/policy/"],
     ["Tell them how to stop, and stop when anyone asks, in WhatsApp or anywhere else.","WhatsApp Business Messaging Policy, 1 Jan 2026","https://whatsappbusiness.com/policy/"],
     ["A yes counts when they knew it was for your business. Form, call, chat or paper are all fine.","Meta for Developers, 16 Jun 2026","https://developers.facebook.com/documentation/business-messaging/whatsapp/getting-opt-in"],
@@ -214,7 +214,7 @@ function whatsappExtra(){
       <div class="wt-status" role="status"></div><div class="wt-row"><button type="submit" class="btn" id="wa-sv-save">Add service</button><button type="button" class="ghost" id="wa-sv-cancel">Cancel</button></div></form>
       <ul class="v-rows" id="wa-sv-list"></ul>
       <div class="wt-row"><button type="button" class="ghost" id="wa-sv-copy">Copy the list</button><span class="chat-hint">Your own list. The catalogue in the WhatsApp Business app is separate.</span></div>`,'<button type="button" class="btn" id="wa-sv-new">Add a service</button>')}
-    ${tool("numbers","Numbers","From the chats saved on this device.",`<div id="wa-numbers"></div>`,`<div class="seg" role="group" aria-label="Period"><button type="button" data-wa-days="7" aria-pressed="true">7 days</button><button type="button" data-wa-days="30" aria-pressed="false">30 days</button></div>`)}
+    ${tool("numbers","Chat activity","From the chats saved on this device.",`<div id="wa-numbers"></div>`,`<div class="seg" role="group" aria-label="Period"><button type="button" data-wa-days="7" aria-pressed="true">7 days</button><button type="button" data-wa-days="30" aria-pressed="false">30 days</button></div>`)}
     ${tool("profile","Business profile","Write it here, then paste it into your WhatsApp Business app. The live profile changes only there.",`<div class="wa-profile-preview" id="wt-wa-profile-preview"></div>
       <form id="wa-profile-form" class="v-form"><label class="wt-field">Business name<input id="wt-wa-pname" maxlength="80" autocomplete="off" placeholder="Your business name"></label>
       <label class="wt-field">About<input id="wt-wa-pabout" maxlength="139" autocomplete="off" placeholder="What you do, in one line"></label>
@@ -232,7 +232,7 @@ function whatsappExtra(){
     <section class="wa-sec" id="wa-setup-steps"><h3>Connect the official number</h3><ol class="wa-steps">
       <li><div><b>Choose a number</b><p>It must be able to get a text or a call. Remove it from the WhatsApp app first if Meta asks.</p></div></li>
       <li><div><b>Add WhatsApp to your business at Meta</b><p>Create a business account and an app with WhatsApp in it. Meta shows each step.</p></div><a class="ghost small" href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noopener noreferrer">Open Meta’s guide</a></li>
-      <li><div><b>Start the WhatsApp service</b><p>The person who runs your server does this once. Send them the steps.</p><p class="wa-step-state" id="wa-step-service" role="status"></p></div><span class="wt-row"><button type="button" class="ghost small" id="wa-step-check">Check it</button><button type="button" class="ghost small" id="wa-step-how">Copy the steps</button></span></li>
+      <li><div><b>Start the WhatsApp service</b><p>The person who runs your server does this once. Send them the steps.</p><p class="wa-step-state" id="wa-step-service" role="status"></p></div><span class="wt-row"><button type="button" class="ghost small" id="wa-step-how">Copy the steps</button><button type="button" class="ghost small" id="wa-step-check">Check it</button></span></li>
       <li><div><b>Link the number to your workspace</b><p>Your server owner adds it in the service and links it to your workspace.</p></div></li>
       <li><div><b>Sign in here</b><p>The shared inbox opens in Chats after you sign in. Your chats on this device stay saved.</p><p class="wa-step-state" id="wa-step-account"></p></div><button type="button" class="ghost small" id="wa-step-signin">Open sign-in</button></li></ol></section>`;
   if(companion){companion.classList.add("wa-sec");setupStack.appendChild(companion);}

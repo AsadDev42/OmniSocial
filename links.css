@@ -15,6 +15,8 @@
 #s-library .lnk-n{flex:none;display:grid;justify-items:end;min-width:180px;text-align:end;font-variant-numeric:tabular-nums}
 #s-library .lnk-n b{font-size:17px;line-height:22px;font-weight:600}
 #s-library .lnk-n span{font-size:13px;line-height:20px;color:var(--color-text-secondary)}
+#s-library .lnk-n{grid-template-columns:1fr auto;column-gap:4px;align-items:baseline}
+#s-library .lnk-n :is(.lnk-when,span:only-child){grid-column:1/-1}
 #s-library .lnk-row .acts{flex:none;margin:0}
 
 #s-library .lnk .emptyact{justify-content:center}
@@ -94,6 +96,7 @@
   #s-library .lnk-row .lnk-name{min-height:44px;margin-block:-11px}
   #s-library .lnk-n{flex:1 1 auto;display:block;min-width:0;text-align:start}
   #s-library .lnk-n b{font-size:15px;margin-inline-end:4px}
+  #s-library .lnk-n .lnk-when{margin-inline-start:8px}
   #s-library .lnk-row .acts :is(.ghost,.icon-more),.lnk-bar>.ghost.v-quiet,.feed-row .acts :is(.ghost,.icon-more){min-height:44px;min-width:44px}
   #s-library .lnk-bar-top select{min-height:44px}
   #s-library #link-new{width:100%}

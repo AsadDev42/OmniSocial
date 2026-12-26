@@ -217,10 +217,10 @@
     if (!rows.length) return empty("No reviews saved yet.", "Paste one you got, then use it in a post or on a page.");
     return `<p class="rw-line">${plural(rows.length, "review", "reviews")}, ${may} with permission${rated.length ? ". Average " + (rated.reduce((a, x) => a + x.stars, 0) / rated.length).toFixed(1) + " of 5" : ""}</p>
       <div class="v-rows rw-rows">${shown.map(x => `<article class="v-row rw-item" data-id="${esc(x.id)}" aria-label="Review${x.name ? " by " + esc(x.name) : ""}"><div class="v-row-main">
-        <div class="rw-top"><span class="v-title" dir="auto">${esc(x.name || "No name")}</span>${x.stars ? starsHtml(x.stars) : ""}<span class="v-status ${x.allowed ? "posted" : "draft"}">${x.allowed ? "May be shown" : "No permission yet"}</span></div>
+        <div class="rw-top"><span class="v-title" dir="auto">${esc(x.name || "No name")}</span>${x.stars ? starsHtml(x.stars) : ""}<span class="v-status ${x.allowed ? "posted" : "draft"}">${x.allowed ? "Permission given" : "No permission yet"}</span></div>
         ${x.text ? `<p class="rw-text" dir="auto">${esc(x.text)}</p>` : ""}
         <div class="v-meta">${[SOURCES[x.source], x.date ? dayText(x.date) : "", x.used.post ? "In a post on " + dayText(x.used.post) : "", x.used.page ? "On a page since " + dayText(x.used.page) : ""].filter(Boolean).map(esc).join(", ")}</div></div>
-        <div class="acts">${x.allowed ? `<button type="button" class="ghost small" data-rw="post">Make a post</button>${x.text ? '<button type="button" class="ghost small" data-rw="page">Show on a page</button>' : ""}` : '<button type="button" class="ghost small" data-rw="may">Copy a question to ask</button>'}<button type="button" class="ghost small" data-rw="edit" aria-label="Edit the review${x.name ? " by " + esc(x.name) : ""}">Edit</button></div></article>`).join("")}</div>
+        <div class="acts">${x.allowed ? `<button type="button" class="ghost small" data-rw="post">Make a post</button>${x.text ? '<button type="button" class="ghost small" data-rw="page">Show on a page</button>' : ""}` : '<button type="button" class="ghost small" data-rw="may">Copy a permission request</button>'}<button type="button" class="ghost small" data-rw="edit" aria-label="Edit the review${x.name ? " by " + esc(x.name) : ""}">Edit</button></div></article>`).join("")}</div>
       ${rows.length > shown.length ? `<button type="button" class="ghost" data-rw="more">Show ${Math.min(30, rows.length - shown.length)} more</button>` : ""}`;
   }
   function askRow(c, blocked) {
@@ -406,7 +406,7 @@
   }
   const ACTIONS = {
     add: () => editReview(), edit: id => editReview(id), "add-place": () => editPlace(), "edit-place": id => editPlace(id), more: () => { showAll += 40; paint(); }, "own-page": makeOwnPage,
-    may: () => copyText(MAY_I, "Question copied. Send it, and tick the permission when they say yes"),
+    may: () => copyText(MAY_I, "Request copied. Send it, and tick the permission when they say yes"),
     post: id => { const x = read().items.find(r => r.id === id); if (x?.allowed) pictureDialog(x); }, page: id => { const x = read().items.find(r => r.id === id); if (x?.allowed) pageDialog(x); },
     customers: () => { every = false; sending = null; paint(); }, every: () => { every = true; sending = null; paint(); },
     whatsapp: id => ask("whatsapp", id), email: id => ask("email", id), copy: id => ask("copy", id),

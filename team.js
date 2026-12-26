@@ -232,7 +232,7 @@
     return `<div class="v-row tm-row" data-emp="${esc(p.id)}">${face(p, "l")}
       <div class="v-row-main"><div class="tm-name"><button type="button" class="tm-open" data-tm="open" data-fkey="tm-open-${esc(p.id)}">${esc(p.name)}</button><span class="v-meta">${esc([...facts(p), online() && !p.login ? "No login" : ""].filter(Boolean).join(" · "))}</span></div>
       <div class="tm-sum">${sumHTML(w, p.name)}</div></div>
-      ${next.length ? `<div class="tm-next" role="group" aria-label="Next posts of ${esc(p.name)}">${next.map(x => `<button type="button" data-tm="item" data-kind="post" data-id="${esc(x.id)}" aria-label="${esc(x.meta + ": " + short(x.title, 60))}" title="${esc(x.meta)}">${x.pic}</button>`).join("")}</div>` : ""}
+      ${next.length ? `<div class="tm-next" role="group" aria-label="Next posts of ${esc(p.name)}"><span class="v-meta" aria-hidden="true">Next posts</span>${next.map(x => `<button type="button" data-tm="item" data-kind="post" data-id="${esc(x.id)}" aria-label="${esc(x.meta + ": " + short(x.title, 60))}" title="${esc(x.meta)}">${x.pic}</button>`).join("")}</div>` : ""}
       <div class="acts">${canTake(p) ? `<button type="button" class="ghost" data-tm="give" data-fkey="tm-give-${esc(p.id)}" aria-label="Give work to ${esc(p.name)}">Give work</button>` : ""}${menu("More for " + p.name, personMenu(p), "tm-more-" + p.id)}</div></div>`;
   }
   function inviteEnds(at) {

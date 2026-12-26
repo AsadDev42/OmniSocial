@@ -1299,7 +1299,7 @@
       const fresh = freshAds(c)[0], todo = fresh && stepOpen(c, "ad").find(x => x.ad === fresh.id);
       if (fresh) return todo ? { label: "Finish the new ad", view: "ad", focus: todo.focus, ad: fresh.id } : { label: "Add the new ad", view: "launch" };
       if (!resultRows(c).length || quiet(c)) return { label: "Add results", view: "results", focus: "log-spend" };
-      return lastDecision(c) ? { label: "See results", view: "results" } : { label: "Decide", view: "decide" };
+      return lastDecision(c) ? { label: "See results", view: "results" } : { label: "What to do now", view: "decide" };
     }
     if (c.status === "paused") return { label: "Resume", act: "resume", view: "decide" };
     if (c.status === "finished") return { label: "Plan the next test", act: "next-test", view: "decide" };
@@ -1716,14 +1716,14 @@
   }
 
   const cost2 = v => v === null ? null : Math.round(v * 100) / 100;
-  const nums3 = (cur, spend, n, noun, cost) => `<dl class="camp-row-nums"><div><dt>Spent</dt><dd>${escH(money(cur, spend))}</dd></div><div><dt>Results</dt><dd>${n === null ? "–" : count(n)}${n === null ? "" : `<small>${escH(noun)}</small>`}</dd></div><div><dt>Cost each</dt><dd>${escH(money(cur, cost2(cost)))}</dd></div></dl>`;
+  const nums3 = (cur, spend, n, noun, cost) => `<dl class="camp-row-nums"><div><dt>Spent</dt><dd>${escH(money(cur, spend))}</dd></div><div><dt>Results</dt><dd>${n === null ? "–" : count(n)}${n === null ? "" : ` <small>${escH(noun)}</small>`}</dd></div><div><dt>Cost per result</dt><dd>${escH(money(cur, cost2(cost)))}</dd></div></dl>`;
 
   function rowHTML(c) {
     const seen = linked(c), its = seen.find(r => r.spend !== null)?.currency, there = its ? seen.filter(r => r.currency === its) : seen, read = Boolean(its), t = tally(read ? there : resultRows(c)), pic = c.ads.find(a => a.src && !a.off)?.src, late = timing(c), next = nextStep(c), at = STEPS.findIndex(s => s.id === next.view), g = GOALS[c.goal], r = resultOf(c, t);
     return `<li class="camp-row" data-camp-row="${escH(c.id)}">
       <button type="button" class="camp-row-open" data-gesture="campaigns" ${attrs("open", c.id)}>
         <span class="camp-thumb" data-plat="${c.platforms[0] || ""}">${pic ? `<img src="${escH(pic)}" alt="" loading="lazy">` : c.platforms.length ? brand(c.platforms[0]) : ico("megaphone")}</span>
-        <span class="camp-row-text"><b>${escH(c.name)}</b><span>${escH([platformsShort(c), datesShort(c), budgetShort(c), window.OmniTeam?.withWhom("cmp", c.id)].filter(Boolean).join(", "))}</span></span>
+        <span class="camp-row-text"><b>${escH(c.name)}</b><span>${escH([platformsShort(c), datesShort(c), budgetShort(c), window.OmniTeam?.withWhom("cmp", c.id)].filter(Boolean).join(", ").replace(/, (No|From) /g, m => m.toLowerCase()))}</span></span>
       </button>
       <span class="camp-row-state">${badge(c)}${late && !read ? `<small${quiet(c) ? ' class="is-warn"' : ""}>${escH(late)}</small>` : ""}</span>
       ${isLive(c) || t.spend !== null ? nums3(read ? there.find(r => r.spend !== null).currency : c.currency, t.spend, r.n, c.goal === "awareness" ? "times shown" : r.n === 1 ? g.one : g.more, r.cost) : `<span class="camp-row-steps">Step ${at + 1} of ${STEPS.length}: ${STEPS[at].label}</span>`}
@@ -1763,12 +1763,12 @@
       ${showNew ? newForm() : ""}
       ${main ? `<dl class="v-stats camp-kpis">
         ${stat(rest.length ? "spent, plus " + rest.map(([cur, s]) => money(cur, s.spend)).join(" and ") : "spent", money(main[0], cost2(main[1].spend)))}
-        ${several && main[1].leads ? stat(rest.length ? "results in " + main[0] : "results", count(main[1].leads)) + stat("for one result", money(main[0], cost2(main[1].spend / main[1].leads))) : ""}
+        ${several && main[1].leads ? stat(rest.length ? "results in " + main[0] : "results", count(main[1].leads)) + stat("cost per result", money(main[0], cost2(main[1].spend / main[1].leads))) : ""}
         ${stat("running now", String(list.filter(c => c.status === "running").length + there.filter(r => remoteStatus(r) === "running").length))}
       </dl>` : ""}
       ${list.length + there.length > 5 ? `<div class="camp-filter" role="search"><label class="sr-only" for="camp-search">Search campaigns</label><input id="camp-search" type="search" value="${escH(listQuery)}" placeholder="Search by name, audience or page" autocomplete="off">
         <label class="sr-only" for="camp-status">Status</label><select id="camp-status"><option value="">All campaigns</option>${options(present.map(s => [s, STATUS_META[s].label]), listFilter)}</select></div>` : ""}
-      <div class="camp-table-list"><div class="camp-list-head" aria-hidden="true"><span>Campaign</span><span>Status</span><span class="v-num">Spent</span><span class="v-num">Results</span><span class="v-num">Cost each</span><span></span></div>
+      <div class="camp-table-list"><div class="camp-list-head" aria-hidden="true"><span>Campaign</span><span>Status</span><span class="v-num">Spent</span><span class="v-num">Results</span><span class="v-num">Cost per result</span><span></span></div>
         <ul class="camp-list" id="camp-list" aria-label="Campaigns"></ul>
         ${linkOn ? `<p class="camp-loaded"><span data-camp-loaded>${escH(loadedText())}</span><button type="button" class="v-quiet ghost small" data-camp-do="reload">Load again</button></p>` : ""}</div>
       ${bridge() ? accountsHTML() : ""}${setupHTML(dmOpen.setup === undefined ? !ready && !list.some(isLive) && !showNew && !accountsOf().some(canUse) : dmOpen.setup)}`;
@@ -1813,7 +1813,7 @@
     return [step.ask, step.why];
   }
 
-  const headLine = c => [platformsShort(c), datesShort(c), budgetShort(c), timing(c)].filter(Boolean).join(", ");
+  const headLine = c => [platformsShort(c), datesShort(c), budgetShort(c), timing(c)].filter(Boolean).join(", ").replace(/, (No|From) /g, m => m.toLowerCase());
 
   /* Back, what is still open here, and what the next step does. Painted again while the owner types. */
   function paintFoot() {
@@ -2806,7 +2806,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     const list = all().map(c => ({ c, rows: from ? c.log.filter(r => r.date >= from) : resultRows(c) })).filter(x => x.rows.length);
     const undated = from && all().some(c => earlier(c));
     if (!list.length && range === "all") { pane.innerHTML = `<div class="empty camp-empty"><b>No results yet.</b><p>Open a running campaign and add what the ad platform shows: spend, clicks and leads. Then compare them here.</p>${button("btn", "to-list", "", "Open campaigns")}</div>`; return; }
-    const rows = compareBy === "campaigns" ? list.map(({ c, rows: r }) => ({ id: c.id, name: c.name, sub: STATUS_META[c.status].label + " · " + platformsShort(c), cur: c.currency, t: tally(r) }))
+    const rows = compareBy === "campaigns" ? list.map(({ c, rows: r }) => ({ id: c.id, name: c.name, sub: STATUS_META[c.status].label + ", " + platformsShort(c), cur: c.currency, t: tally(r) }))
       : compareBy === "ads" ? list.flatMap(({ c, rows: r }) => groups(r, x => x.adId || "").map(([id, part2]) => ({ id: c.id, ad: id, name: c.ads.find(a => a.id === id)?.name || (id ? "Deleted ad" : "Not split by ad"), sub: c.name, cur: c.currency, t: tally(part2) })))
       : groups(list.flatMap(({ c, rows: r }) => r.map(x => ({ ...x, cur: c.currency }))), x => (x.platform || "") + "|" + x.cur).map(([k, part2]) => { const [p, cur] = k.split("|"); return { name: PLATFORMS[p]?.label || "Not split by platform", icon: p, cur, t: tally(part2) }; });
     rows.sort((a, b) => a.cur.localeCompare(b.cur) || (a.t.cpl ?? Infinity) - (b.t.cpl ?? Infinity) || (b.t.spend || 0) - (a.t.spend || 0));
@@ -3453,8 +3453,8 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       <p class="hintline" id="dm-save-status" role="status" aria-live="polite"></p>
       <div class="camp-two camp-dm">
         <section class="mod-card" aria-labelledby="ans-title">
-          <div class="mod-card-head"><div><h2 id="ans-title">Your answers</h2><p class="hintline">When a message has one of the words, Reply with AI writes your answer. You read it first.</p></div>
-            ${editAnswer === "new" ? "" : '<button type="button" class="ghost small" id="ans-add" data-camp-do="ans-add">+ Add answer</button>'}</div>
+          <div class="mod-card-head"><div><h2 id="ans-title">Your answers</h2><p class="hintline">Reply with AI uses your answer when a message has one of these words.</p></div>
+            ${editAnswer === "new" ? "" : '<button type="button" class="ghost small" id="ans-add" data-camp-do="ans-add">Add answer</button>'}</div>
           ${answersHTML()}
         </section>
         <div class="camp-stack">
@@ -3474,14 +3474,14 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       </div>
 
       <details class="mod-card camp-more" id="camp-flows-box" data-dm-box="flows"${dmOpen.flows ? " open" : ""}>
-        <summary><span><b>Comment to DM replies</b><small>${many((aiConfig.flows || []).length, "saved flow")}. A word in a comment, then the private message you want to send.</small></span></summary>
+        <summary><span><b>Comment to DM replies</b><small>${many((aiConfig.flows || []).length, "saved flow")}. A word in a comment sends a private message.</small></span></summary>
         <div class="camp-two">
         <form id="flow-builder-form" novalidate>
           <div class="row mb3" role="group" aria-label="Saved flows">
             ${(aiConfig.flows || []).map(f => `
               <button type="button" class="ghost small" id="flow-pick-${escH(f.id)}" data-flow-select="${escH(f.id)}" aria-pressed="${f.id === flow.id ? "true" : "false"}">${escH(f.name)}</button>
             `).join("")}
-            <button type="button" class="plain" id="flow-new-btn">+ New flow</button>
+            <button type="button" class="plain" id="flow-new-btn">New flow</button>
           </div>
 
           <div class="flow-builder">

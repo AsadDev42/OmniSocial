@@ -329,7 +329,7 @@
   <section id="s-outreach" class="section">
     <div class="out-head"><h1 class="pagetitle">Brand outreach</h1>
       <div class="acts"><button type="button" class="btn" id="o-add" data-fkey="o-add" data-act="openOutreachAdd" data-ev="click">Add brand</button><div id="o-menu"></div></div></div>
-    <p class="sub">Write to brands and follow up until they answer. You send each message yourself, from your own email or phone.</p>
+    <p class="sub">You send each message from your own email or phone.</p>
     <dl class="v-stats" id="o-stats" hidden></dl>
     <div class="toolbar">
       <input id="o-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search brands" placeholder="Search brands" data-act="debouncedRender" data-ev="input" data-args='["renderOutreach"]'>
@@ -519,12 +519,12 @@
       <input id="bio-name" autocapitalize="words" autocomplete="off" placeholder="Such as Portfolio"></div>
       <div class="grow2-200"><label class="flabel" for="bio-url">Address, email or phone</label>
       <input id="bio-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="bio-check" placeholder="https://" data-act="checkBioInput" data-ev="input" data-args='["$value"]'></div>
-      <button type="button" class="btn" data-act="addBio" data-ev="click">Add</button>
+      <button type="button" class="btn" data-act="addBio" data-ev="click">Add link</button>
     </div>
     <p class="hintline lib-tool" id="bio-check" role="status" hidden></p>
     <div class="lib-acts lib-tool">
       <button type="button" class="ghost v-quiet" data-act="pickBioSite" data-ev="click">Choose from Sites &amp; Funnels</button>
-      <button type="button" class="ghost v-quiet" id="copy-bio-btn" data-act="copyBio" data-ev="click">Copy full list</button>
+      <button type="button" class="ghost v-quiet" id="copy-bio-btn" data-act="copyBio" data-ev="click">Copy list</button>
     </div>
     <div class="list v-rows" id="bio-list"></div>
     <div class="lib-tool" id="bio-setup"></div>

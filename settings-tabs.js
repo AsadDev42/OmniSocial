@@ -20,7 +20,7 @@
     { id: "posts", label: "Posting", desc: "What a new post starts with, endings, links", icon: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18 3l3 3-8 8H10v-3z"/>' },
     { id: "queue", label: "Queue times", desc: "When posts go out each day", icon: '<path d="M4 6h10M4 12h7M4 18h6"/><circle cx="17" cy="15" r="4.5"/><path d="M17 13v2l1.2 1"/>' },
     { id: "inbox", label: "Messages", desc: "Unread chats, ready-made replies, phone numbers", icon: '<path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/>' },
-    { id: "ai", label: "AI replies", desc: "Model, tone, language and your own answers", icon: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v5M9.5 10.5h5"/>' },
+    { id: "ai", label: "AI replies", desc: "Model, tone, language and your own answers", icon: '<path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/>' },
     { id: "contacts", label: "Contacts", desc: "Stage names and the usual channel", icon: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5"/>' },
     { id: "outreach", label: "Outreach", desc: "Messages, follow-up days, daily limit", icon: '<path d="M21 4 3 11l7 3 3 7z"/><path d="m10 14 4-4"/>' },
     { id: "sites", label: "Sites & Funnels", desc: "Consent text, privacy link and footer of new projects", icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/>' },
@@ -197,7 +197,7 @@
     ${linkRow("Time zone", '<span id="st-my-tz"></span>', 'data-go="time"', "clock city region")}
     <div class="team-on">${row("Email", '<span id="st-mail"></span><button type="button" class="ghost small" id="st-mail-check" data-act="verifyEmailFlow" data-ev="click" data-args=\'["$this"]\' hidden>Verify</button>', '<span id="st-mail-state">The address of your server login</span>')}
       ${row("Password", '<button type="button" class="ghost small" data-act="changePassword" data-ev="click" data-args=\'["$this"]\'>Change password</button>', "Logs out your other devices")}</div>
-    <div class="team-off">${linkRow("Email and password", "They come with a server login", 'data-go="login"', "account sign in")}</div>`);
+    <div class="team-off">${linkRow("Email and password", "Sign in to your server to set these", 'data-go="login"', "account sign in")}</div>`);
   /* Is the email of the server login checked? Asked once for each login. */
   let mailOf = "";
   async function paintMail() {
@@ -216,7 +216,7 @@
     $("#st-photo").textContent = name ? initials(name) : "Me";
     $("#st-photo-del").hidden = !src;
   }
-  PAINT.profile = () => { $("#wt-set-name").value = store.get("sm-profile-name", "") || ""; $("#wt-set-role").value = appPrefs().role || ""; $("#st-mail").textContent = backend.email || ""; $("#st-my-tz").textContent = (tzOf(at("time.zone")) || homeTz()).replaceAll("_", " "); paintPhoto(); paintMail(); };
+  PAINT.profile = () => { $("#wt-set-name").value = store.get("sm-profile-name", "") || ""; $("#wt-set-role").value = appPrefs().role || ""; $("#st-mail").textContent = backend.email || ""; $("#st-my-tz").textContent = tzLabel(tzOf(at("time.zone")) || homeTz()).replaceAll("_", " "); paintPhoto(); paintMail(); };
   autosave($("#wt-set-name"), v => { const ok = store.set("sm-profile-name", v.trim().slice(0, 60)); document.dispatchEvent(new Event("sm-profile-change")); return ok; });
   autosave($("#wt-set-role"), v => setPrefs({ role: v.trim().slice(0, 80) }));
   document.addEventListener("sm-profile-change", paintPhoto);
@@ -244,7 +244,7 @@
     + row("Density", seg("Density", "look.density", [["", "Comfortable"], ["compact", "Compact"]]), "Compact shows more rows on a computer. Phones keep the larger touch size.", "", "spacing rows tight dense")
     + row("Animations", seg("Animations", "look.motion", [["full", "Full"], ["less", "Less"], ["off", "Off"]], "full", " data-keep"), "Less stops sliding and drawing. Off also stops small fades.", "", "motion movement reduce calm")
     + `<h3>When it opens</h3>`
-    + row("First page", choose("st-home", "home", [...PAGES.filter(x => x[0] === "dashboard").map(x => ["", x[1]]), ...PAGES.filter(x => x[0] !== "dashboard")]), "Used when the address does not name a page", "st-home", "start home default landing")
+    + row("First page", choose("st-home", "home", [...PAGES.filter(x => x[0] === "dashboard").map(x => ["", x[1]]), ...PAGES.filter(x => x[0] !== "dashboard")]), "Opens when you start OmniSocial", "st-home", "start home default landing")
     + row("Calendar", seg("Calendar opens as", "look.cal", [["", "Month"], ["week", "Week"], ["day", "Day"], ["list", "List"]]), "", "", "view")
     + row("Analytics", seg("Analytics period", "look.range", [["7", "7 days"], ["30", "30 days"], ["0", "All"]], "30", " data-num"), "", "", "period range"));
   const moving = () => { const l = appPrefs().look || {}; return ["full", "less", "off"].includes(l.motion) ? l.motion : l.calm ? "less" : "full"; }; // calm is how "Less movement" was saved before
@@ -287,7 +287,7 @@
   PAINT.time = () => {
     paintSettingsExtras();
     $('[data-seg="time.week"]', panels.time).dataset.def = weekStartDay();
-    $("#st-clock-eg").textContent = "A post at " + clockText("14:30") + ". Boxes where you type a time follow your browser.";
+    $("#st-clock-eg").textContent = "Posts show " + clockText("14:30") + ". Time boxes follow your browser.";
   };
   AFTER.time = () => { window.__renderSlotHint?.(); renderPosts(); renderCal(); renderPreview(); renderStats(); renderOutreach(); renderDash(); renderNotif(); window.OmniContacts?.render(); };
   // Dates, times and numbers on every page are written by the browser, so the chosen form is set in one place.
@@ -493,7 +493,7 @@
   });
 
   /* ---------- queue times ---------- */
-  $("h2", panels.queue).insertAdjacentHTML("afterend", `<p class="sub">Next free time in Write a post and in the calendar picks the first free time from here.</p>
+  $("h2", panels.queue).insertAdjacentHTML("afterend", `<p class="sub">“Next free time” picks the first open time from this list.</p>
     <div id="st-qwho">${row("Times for", '<select id="st-qfor"></select>', "", "st-qfor", "account own queue times")}${toggle("st-qown", "Own times for this account", "Off means it uses the times of all accounts.")}</div>
     ${toggle("st-byday", "Different times on each weekday", "Leave a day empty if you do not post on it.")}<div id="st-days"></div>`);
   /* The same editor serves all accounts together and one account. qFor: "" or the account whose own times are open. */
@@ -701,10 +701,10 @@
   const WS = window.OmniWorkspaces;
   const textRow = (label, id, pref, hint, { area = false, max = 200, hold = "", def = "", words = "" } = {}) => row(label, area
     ? `<textarea id="${id}" data-pref="${pref}" rows="3" maxlength="${max}" placeholder="${esc(hold)}"></textarea>` : `<input id="${id}" data-pref="${pref}" maxlength="${max}" autocomplete="off" placeholder="${esc(hold)}"${def ? ` data-def="${esc(def)}"` : ""}>`, hint, id, words);
-  panels.workspace.insertAdjacentHTML("beforeend", `<p class="sub">Each workspace has its own, one for every brand or client.</p>
+  panels.workspace.insertAdjacentHTML("beforeend", `<p class="sub">Only for this workspace. Use one for each brand or client.</p>
     ${WS ? row("Name", '<input id="st-ws-name" maxlength="60" autocomplete="off"><p class="field-error" id="st-ws-err" role="alert"></p>', "", "st-ws-name", "rename client brand")
       + row("Handle", '<input id="st-ws-handle" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@brand">', "", "st-ws-handle", "username")
-      + row("Colour", '<div id="st-ws-colors"></div><button type="button" class="ghost small" id="st-ws-color-back" aria-label="Reset the colour to violet">Reset</button>', "Buttons, links and the side bar take it", "", "color theme accent brand default") : ""}
+      + row("Colour", '<div id="st-ws-colors"></div><button type="button" class="ghost small" id="st-ws-color-back" aria-label="Reset the colour to violet">Reset</button>', "Used for buttons, links and the side bar", "", "color theme accent brand default") : ""}
     ${row("Currency", choose("st-money", "money", CURRENCIES.map(c => [c, c + ", " + new Intl.DisplayNames("en", { type: "currency" }).of(c)]), "USD"), "Changes the sign on deals and new campaigns. Amounts are not converted.", "st-money", "money dollar rupee pound euro dirham")}
     <h3>People and workspaces</h3>
     ${linkRow("My team", '<span id="st-team-n"></span>', 'data-go="team"', "roles members employees permission invite")}
@@ -760,7 +760,7 @@
   panels.inbox.insertAdjacentHTML("beforeend", `<p class="sub">For Messages, Comments and WhatsApp.</p>
     ${toggle("st-keepnew", "Keep a chat unread until you answer", "Opening a message or comment does not mark it as read.", "inbox.keepNew", false, "mark as read")}
     ${toggle("st-ownonly", "Only your own saved replies", "Hides the ready-made ones that come with the app.", "inbox.ownOnly", false, "quick replies canned")}
-    ${countries.length ? row("Country of phone numbers", choose("st-country", "inbox.country", [["", "Work it out"], ...countries.map(([code, name]) => [code, name + " (+" + code + ")"])]), "Used when a number has no country code", "st-country", "phone code whatsapp") : ""}
+    ${countries.length ? row("Country of phone numbers", choose("st-country", "inbox.country", [["", "Automatic"], ...countries.map(([code, name]) => [code, name + " (+" + code + ")"])]), "Used when a number has no country code", "st-country", "phone code whatsapp") : ""}
     <h3>Set on the WhatsApp page</h3>
     ${linkRow("Saved replies", "Your texts, used in WhatsApp, Messages and Comments", 'data-wa="saved"', "quick replies canned templates")}
     ${linkRow("Welcome and away replies", "Texts for a first message and for hours you are closed", 'data-wa="automation"', "auto reply working hours out of office rules")}
@@ -952,7 +952,7 @@
   /* ---------- shortcuts ---------- */
   const keyList = $$("#shortcuts tr").map(r => [r.cells[0].textContent.trim(), r.cells[1].textContent.trim()]);
   if (!keyList.some(([k]) => /ctrl b/i.test(k))) keyList.splice(1, 0, ["Ctrl B", "Fold or open the side bar"]);
-  panels.shortcuts.insertAdjacentHTML("beforeend", `<p class="sub">They do not run while you are typing in a box.</p>${toggle("st-keys", "Single-key shortcuts", "Turn these off if keys open pages by accident. Ctrl K always works.")}
+  panels.shortcuts.insertAdjacentHTML("beforeend", `<p class="sub">Shortcuts pause while you type in a box.</p>${toggle("st-keys", "Single-key shortcuts", "Turn these off if keys open pages by accident. Ctrl&nbsp;K always works.")}
     <dl class="st-keys">${keyList.map(([k, t]) => `<div><dt>${k.split(" ").map(x => `<kbd>${esc(x.length === 1 ? x.toUpperCase() : x)}</kbd>`).join(" ")}</dt><dd>${esc(t)}</dd></div>`).join("")}</dl>`);
   PAINT.shortcuts = () => { $("#st-keys").checked = !shortcutsOff.checked; };
   $("#st-keys").addEventListener("change", e => { shortcutsOff.checked = !e.target.checked; shortcutsOff.dispatchEvent(new Event("change")); saved(); });

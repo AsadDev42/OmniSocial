@@ -250,7 +250,6 @@
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/>',
     close: '<path d="M18 6 6 18M6 6l12 12"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
-    arrive: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     board: '<rect width="5" height="17" x="3" y="3.500" rx="1.500"/><rect width="5" height="11" x="9.500" y="3.500" rx="1.500"/><rect width="5" height="14" x="16" y="3.500" rx="1.500"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'
@@ -2520,7 +2519,7 @@
     stored.forEach((e, i) => {
       if (!e || told.has(e.ref) || (live.has(e.ref) && /^(Comment|DM|WhatsApp): /.test(e.text)) || said.has(e.text)) return;
       const way = wayOf(e.source, null), src = /^(pipeline|directory|details|compliance)/i.test(e.source) ? "" : way === "hand" ? (waysOf(c).has("hand") ? "By hand" : "") : e.source;
-      put(e.day ? String(e.at).slice(0, 10) : e.at, src, e.text, { icon: EVENT_ICONS.find(([re]) => re.test(e.source))?.[1] || "arrive", del: NOTE_KINDS.includes(e.source) ? e.at + "|" + i : "" });
+      put(e.day ? String(e.at).slice(0, 10) : e.at, src, e.text, { icon: EVENT_ICONS.find(([re]) => re.test(e.source))?.[1] || "hand", del: NOTE_KINDS.includes(e.source) ? e.at + "|" + i : "" });
     });
     return rows.sort((a, b) => b.at.localeCompare(a.at));
   }
@@ -3807,7 +3806,7 @@
           ${under.length ? `<p class="crm-under">${under.map(x => `<span>${escH(x)}</span>`).join("")}</p>` : ""}</div>
       </header>
       <div class="crm-deal-line"><select id="crm-detail-stage" aria-label="Stage of ${escH(active.name)}">${stageOptions(active.stage)}</select>
-        ${editingValue ? "" : `<button type="button" class="plain crm-value" id="crm-value-edit" title="Change the deal value">${valued(active) ? escH(dealText(active, useCents)) : "Add a value"}</button>`}</div>
+        ${editingValue ? "" : `<button type="button" class="plain crm-value" id="crm-value-edit" title="Change the deal value">${valued(active) ? escH("Deal " + dealText(active, useCents)) : "Add a deal value"}</button>`}</div>
       ${editingValue ? `<form class="crm-value-form" id="crm-value-form" novalidate><input id="crm-value-now" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Deal value" value="${escH(valued(active) ? active.dealValue : "")}"><select id="crm-value-currency" aria-label="Currency">${currencyOptions(valued(active) ? currencyOf(active) : crmPrefs().currency)}</select><button type="submit" class="btn">Save</button><button type="button" class="plain" id="crm-value-cancel">Cancel</button></form>` : ""}
       ${active.stage === "lost" ? `<label class="crm-why"><span>Why it was lost</span><select id="crm-lost-why"><option value="">No reason yet</option>${(LOST.some(x => x[0] === active.lostReason) || !active.lostReason ? LOST : [...LOST, [active.lostReason, active.lostReason]]).map(([v, label]) => `<option value="${escH(v)}"${v === active.lostReason ? " selected" : ""}>${escH(label)}</option>`).join("")}</select></label>` : ""}
       ${stepsBox(active)}
