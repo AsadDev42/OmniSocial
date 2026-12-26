@@ -4,6 +4,10 @@ This is the cumulative OmniSocial decision log, scoped to the product; no person
 
 | When | Decision and reason | Keep this from regressing |
 |---|---|---|
+| Dec 27 (whole platform) | Question every section, button and popup, one picture each, phone first. Fix what is found, put it live, audit again. | Counts are reported as they are. Partial is never called complete. |
+| Dec 27 (labels) | No demo or sample label, banner or badge anywhere in the app. It must read like the final product. | Reports still say what is built, tested, live and untested. |
+| Dec 27 (phone) | Menus opened in the wrong place, the three dots under the text were dead, switching the workspace was buried. | Menus are sheets on top of everything. "Switch workspace" is in the top bar and in More. |
+| Dec 27 (approved parts) | The logo of PR 116, the Today layout, the Analytics design and the Ads & Campaigns page stay. | Only faults are corrected there. |
 | Dec 25 (every section of the website) | Many sections looked like AI slop. Take a picture of each one, compare it with good designs, miss none. Add films of the app and pictures of it. | No empty half, no box in a box, no section without real product material where one helps. Films come from the real app with sample data. |
 | Dec 25 (home) | Do not redesign the home page fully. Polish it, redesign only the empty parts and add what is missing. | The order of the blocks stays: Analytics first, then the row of four short texts. |
 | Dec 25 (films) | Real films in place of still pictures. No play and pause buttons. | Films run by themselves, off screen they stop. The device setting for less movement is respected. |

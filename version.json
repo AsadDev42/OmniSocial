@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v119",
- "notes": "New website with films of the app, a new menu, and pages to sign in or create an account.",
- "released": "2026-12-25",
- "version": "119"
+ "cache": "omnisocial-v120",
+ "notes": "Menus on phones open in the right place, and many small faults are gone.",
+ "released": "2026-12-27",
+ "version": "120"
 }

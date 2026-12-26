@@ -11,7 +11,7 @@ How it works:
   when the app returns to the front. A mismatch blocks the whole app
   behind an "Update available" screen with no close button. Update now
   clears old OmniSocial caches, updates the service worker, reloads.
-- `sw.js` cache is `omnisocial-v119`. When a new service worker activates
+- `sw.js` cache is `omnisocial-v120`. When a new service worker activates
   over an old one, every open window is reloaded onto the new version,
   so even users on a pre-gate version are forced forward.
 - `version.json` is never cached and never intercepted by the worker.
