@@ -468,9 +468,11 @@
 
   /* ---- WhatsApp inbox ---- */
   var T = function (id, name, phone, assignee, unread, resolved, takeover, msgs, notes) {
+    /* an answer they wrote back to was sent; the last one still waits */
+    var got = msgs.map(function (x) { return x[0]; }).lastIndexOf("inbound");
     var m = msgs.map(function (x, i) {
       return { id: id + "-m" + (i + 1), conversationId: id, direction: x[0], kind: "text", body: x[1],
-        status: x[0] === "inbound" ? "received" : "local_preview", timestamp: ago(x[2]) };
+        status: x[0] === "inbound" ? "received" : i < got ? "marked_sent" : "local_preview", timestamp: ago(x[2]) };
     });
     return { id: id, displayName: name, phone: phone, assignee: assignee, humanTakeover: takeover, resolved: resolved, unreadCount: unread,
       lastMessageAt: m[m.length - 1].timestamp, whisperNotes: (notes || []).map(function (t, i) { return { id: id + "-n" + i, author: "Owner", text: t, createdAt: ago(1) }; }), messages: m };

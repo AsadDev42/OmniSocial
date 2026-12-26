@@ -3071,6 +3071,9 @@ dialog.ask.wa-dialog{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh 
 .wa-dialog .ask-pad{display:grid;gap:14px;margin:0}
 .wa-dialog :is(h3,p){margin:0}
 .wa-dialog h3:focus{outline:none}
+.wa-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.wa-dialog-head h3{min-width:0;padding-top:8px;overflow-wrap:anywhere}
+dialog.ask.wa-dialog .wa-dialog-x{display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:0;margin:0 -10px 0 0;padding:0;border:0;border-radius:10px;background:none;color:var(--color-text-secondary);box-shadow:none;cursor:pointer}
 .wa-dialog-body{display:grid;gap:10px;min-width:0}
 .wa-dialog [data-pane]{display:grid;gap:8px;min-width:0}
 .wa-dialog [hidden]{display:none!important}
@@ -5630,6 +5633,14 @@ body .section:not(#s-dashboard) .wa-file-photo{display:block;width:100%;min-heig
 .wa-msg-file :is(video,audio){width:100%;max-width:320px;border-radius:10px}
 .wa-file-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
 body .section:not(#s-dashboard) .wa-saved-replies{display:grid;gap:8px;margin:0;padding:12px 16px;border:1px solid var(--color-border-strong);border-radius:14px;background:var(--color-surface)}
+.wa-sr-head{display:none}
+@media(max-width:760px){
+  body .section:not(#s-dashboard) .wa-saved-replies.phone-sheet{align-content:start;padding:4px 16px calc(16px + env(safe-area-inset-bottom));border:0;border-radius:16px 16px 0 0}
+  .phone-sheet>.wa-sr-head{display:flex;align-items:center;justify-content:space-between;margin-inline-end:-10px;font-size:16px}
+  body .section:not(#s-dashboard) .phone-sheet #wa-sr-list{max-height:none;overflow:visible}
+  body .section:not(#s-dashboard) .phone-sheet #wa-sr-list .item{display:block}
+  body .section:not(#s-dashboard) .phone-sheet #wa-sr-list .item .acts{justify-content:flex-start;margin-top:8px}
+}
 .wa-reply-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
 .wa-reply-row>.row{margin:0;gap:4px}
 body .section:not(#s-dashboard) #wa-sr-list{display:block;max-height:220px;overflow-y:auto}
@@ -5666,6 +5677,11 @@ body .section:not(#s-dashboard) .v-rows{margin:0;padding:0;list-style:none}
 .wa-price{padding-inline-end:8px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .wa-due{color:var(--color-danger);font-weight:600}
 body .section:not(#s-dashboard) .v-rows .chat-more{position:relative}
+@media(max-width:560px){
+  body .section:not(#s-dashboard) #wt-wa-sched-list>.v-row{flex-wrap:wrap}
+  #wt-wa-sched-list .v-row-main{flex:1 1 0}
+  #wt-wa-sched-list .wa-saved-acts{width:100%;padding-inline-start:52px}
+}
 .wa-field-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 body .section:not(#s-dashboard) .wt-field{margin:0;font-size:13px;line-height:20px}
 body .section:not(#s-dashboard) .wt-field textarea{resize:vertical;line-height:22px}
@@ -5836,6 +5852,12 @@ html.phone-shell body .section:not(#s-dashboard) .chat-tools{gap:0;padding:0 4px
 html.phone-shell body .section:not(#s-dashboard) .chat-ai{min-width:44px}
 html.phone-shell body .section:not(#s-dashboard) .wa-inbox-list .chat-row[aria-current="true"]{background:none}
 html.phone-shell body .section:not(#s-dashboard) .chat-split>.chat-more>.chat-go{width:40px}
+@media(max-width:480px){
+  body .section:not(#s-dashboard) #wa-log-form .chat-tools{flex-wrap:wrap}
+  body .section:not(#s-dashboard) #wa-log-form .chat-when{order:-1;flex:1 0 100%;padding-inline:8px;margin-bottom:4px}
+  body .section:not(#s-dashboard) #wa-log-form .chat-when input{flex:1;max-width:none}
+}
+@media(max-width:380px){body .section:not(#s-dashboard) #wa-reply-open-btn{padding-inline:8px;font-size:13px}}
 html.phone-shell body .section:not(#s-dashboard) .chat-person{position:fixed;inset:0;z-index:1200;width:auto;padding-bottom:env(safe-area-inset-bottom);border:0;border-radius:0;box-shadow:none}
 html.phone-shell .wa-tools{display:block}
 html.phone-shell .wa-tools:not(.is-open) .wa-tools-body,html.phone-shell .wa-tools.is-open .wa-tools-nav{display:none}

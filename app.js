@@ -1169,20 +1169,20 @@ function clearToast(){
   if(!el.isConnected)return;
   const root=el.parentNode,page=root===document.body,vh=innerHeight,zoom=parseFloat(document.documentElement.style.zoom)||1;
   const box=el.getBoundingClientRect(),up=box.top>vh/2;let top=box.top,bottom=box.bottom;
-  const held=(s,r)=>!up?r.top+s.scrollTop<box.bottom+4:r.bottom-(s.scrollHeight-s.clientHeight-s.scrollTop)>box.top-4;
+  const held=(s,r)=>!up?r.top+s.scrollTop<bottom+4:r.bottom-(s.scrollHeight-s.clientHeight-s.scrollTop)>top-4; /* against the place it has moved to by then */
   const stays=(b,r)=>{for(let p=b;p&&p!==root;p=p.parentElement){const c=getComputedStyle(p);
       if(c.position==="fixed"||c.position==="sticky")return true;
       if(p!==b&&/auto|scroll/.test(c.overflowY)&&p.scrollHeight>p.clientHeight+1)return held(p,r);}
     return held(page?document.scrollingElement:root,r);};
   const hits=[...root.querySelectorAll("button,a[href],input,select,textarea")].filter(b=>!el.contains(b)&&b.checkVisibility({checkVisibilityCSS:true,checkOpacity:true}))
-    .map(b=>[b,b.getBoundingClientRect()]).filter(([b,r])=>r.width>2&&r.height>2&&r.right>box.left&&r.left<box.right&&r.bottom>0&&r.top<vh&&stays(b,r)).map(x=>x[1]);
+    .map(b=>[b,b.getBoundingClientRect()]).filter(([b,r])=>r.width>2&&r.height>2&&r.right>box.left&&r.left<box.right&&r.bottom>0&&r.top<vh);
   for(let i=0;i<8;i++){
-    const r=hits.find(r=>r.bottom>top-4&&r.top<bottom+4);if(!r)break;
+    const r=hits.find(([b,r])=>r.bottom>top-4&&r.top<bottom+4&&stays(b,r))?.[1];if(!r)break;
     const d=up?r.top-10-bottom:r.bottom+10-top;top+=d;bottom+=d;}
   if(top!==box.top&&Math.abs(top-box.top)<vh*.4&&top>8&&bottom<vh-8)el.style.translate="0 "+Math.round((top-box.top)/zoom)+"px";
 }
 let toastMove=0;
-["click","scroll"].forEach(t=>document.addEventListener(t,()=>{if(!toastBox||!toastBox.classList.contains("show"))return;clearTimeout(toastMove);toastMove=setTimeout(clearToast,200);},{capture:true,passive:true}));
+["click","scroll","input"].forEach(t=>document.addEventListener(t,()=>{if(!toastBox||!toastBox.classList.contains("show"))return;clearTimeout(toastMove);toastMove=setTimeout(clearToast,200);},{capture:true,passive:true}));
 document.addEventListener("close",e=>{if(toastBox&&e.target.contains(toastBox)){placeToast();clearToast();}},true);
 function toast(msg,undoFn){
   const moved=placeToast(),el=toastBox;
@@ -10373,40 +10373,19 @@ function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_
 (function buildWhatsappPage(){
   const sec=document.getElementById("s-whatsapp"),mount=document.getElementById("wa-inbox-mount");if(!sec||!mount)return;
   mount.insertAdjacentHTML("beforebegin",'<h2 class="pagetitle"><span class="plat-select-ico wa-title-ico" id="wa-title-ico" aria-hidden="true"></span>WhatsApp</h2>'
-    +'<p class="sub">One shared inbox for every customer conversation.</p>');
-  const card=(t,d)=>'<div class="item"><div class="main"><div class="title">'+t+'</div><div class="desc">'+d+'</div></div></div>';
+    +'<p class="sub">One shared inbox for every customer chat.</p>');
   sec.insertAdjacentHTML("beforeend",
-    '<details id="wa-companion" class="wa-companion"><summary>Companion service setup</summary>'
-    +'<div class="wa-setup" data-wa-state="unchecked"><div class="wa-setup-head"><div><h2>Check service</h2>'
-    +'<p class="hintline">Saving this URL checks service reachability only. It does not connect the workspace inbox or verify your WhatsApp number.</p></div>'
-    +'<div id="wa-ready-action"></div></div>'
-    +'<div class="row row-end"><div class="grow2-200"><label class="flabel" for="wa-url">Service URL</label>'
-    +'<input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="WhatsApp service URL" placeholder="http://localhost:4000"></div>'
+    '<details id="wa-companion" class="wa-companion"><summary>Service address</summary>'
+    +'<div class="wa-setup" data-wa-state="unchecked"><div class="row row-end"><div class="grow2-200"><label class="flabel" for="wa-url">Address from your server owner</label>'
+    +'<input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://whatsapp.yourbusiness.com"></div>'
     +'<button type="button" class="btn" data-act="saveWhatsAppUrl" data-ev="click" data-args=\'["$this"]\'>Save and check</button>'
-    +'<button type="button" class="ghost" data-act="checkWhatsApp" data-ev="click" data-args=\'["$this"]\'>Check again</button></div>'
-    +'<div class="desc statusline" id="wa-status" role="status">Status not checked</div><div class="list" id="wa-facts"></div></div>'
-    +'<details class="wa-guide" id="wa-setup-guide"><summary>Set up the WhatsApp tool</summary><ol class="steps">'
-    +'<li>In a terminal, open the tool folder: <code>cd whatsapp-tool</code></li>'
-    +'<li><code>npm install</code>, then <code>npm run build</code></li>'
-    +'<li>Copy <code>apps/api/.env.example</code> to <code>apps/api/.env</code> and set <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code> and <code>JWT_SECRET</code> in that file</li>'
-    +'<li><code>npm start</code>. The dashboard opens at <code>http://localhost:4000</code>.</li>'
-    +'<li>Ask the person who runs your server to link the companion to this workspace.</li>'
-    +'<li>In the companion dashboard, connect and verify your WhatsApp Business number through Meta Cloud API before using live messaging.</li></ol>'
-    +'<div id="wa-manual-action"><a class="ghost" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a></div></details>'
-    +'<details class="wa-guide"><summary>What the companion inbox can do</summary><div class="list">'
-    +card("Owner inbox","Your team reads and replies above. Orders and automation are in the companion.")
-    +card("Reply drafts","In draft mode, approve replies before they are sent.")
-    +card("Shopping in chat","Customers can browse products and build a cart in WhatsApp. Orders need your confirmation.")
-    +card("Payment review","Compare the payment screenshot against the order amount and time. Orders need approval.")
-    +card("Voice notes and photos","Review voice notes and match photos to your catalog.")
-    +card("Manual takeover","Taking over pauses automation. A manual reply does not resume it. Resume allows the companion\u2019s configured rules again.")
-    +card("Reply language","Set the reply language in the companion dashboard.")
-    +'</div></details><p class="sub">Service reachability does not confirm a connected number or message delivery. See <code>whatsapp-tool/README.md</code> for details.</p></details>'
-    +'<details class="wa-companion"><summary>Agent preferences on this device</summary><div class="panel formcard">'
-    +'<div class="row mb4"><div class="grow200"><label class="flabel" for="wa-agent">Agent name</label><input id="wa-agent" aria-label="Agent name" placeholder="Name customers see"></div>'
-    +'<div><label class="flabel" for="wa-limit">Daily message limit</label><input id="wa-limit" type="number" min="1" max="10000" inputmode="numeric" aria-label="Daily message limit" placeholder="e.g. 200" class="w170"></div></div>'
-    +'<div class="row"><button type="button" class="btn" data-act="saveWhatsapp" data-ev="click">Save settings</button></div></div>'
-    +'<p class="sub">Saved here for reference. Set the live values in the companion dashboard. A person can take over any chat.</p></details>'
+    +'<a class="ghost" id="wa-open" href="#whatsapp" target="_blank" rel="noopener noreferrer" hidden>Open dashboard</a></div>'
+    +'<div class="desc statusline" id="wa-status" role="status">Not checked yet</div><div class="list" id="wa-facts"></div></div></details>'
+    +'<details class="wa-companion"><summary>Your name and daily limit</summary><div class="panel formcard">'
+    +'<div class="row mb4"><div class="grow200"><label class="flabel" for="wa-agent">Your name, for team notes</label><input id="wa-agent" maxlength="80" autocomplete="off" placeholder="Hira"></div>'
+    +'<div><label class="flabel" for="wa-limit">Messages a day</label><input id="wa-limit" type="number" min="1" max="10000" inputmode="numeric" placeholder="No limit" class="w170"></div></div>'
+    +'<div class="row"><button type="button" class="btn" data-act="saveWhatsapp" data-ev="click">Save</button></div></div>'
+    +'<p class="sub">You are asked before you go over the limit. It counts messages you mark as sent.</p></details>'
     +'<p class="wa-related"><button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["inbox"]\'>Open Messages</button> <span class="meta-text">Instagram, Facebook and other DMs are there.</span></p>');
 })();
 function paintWaStatus(text,facts,state="unavailable"){
@@ -10414,14 +10393,9 @@ function paintWaStatus(text,facts,state="unavailable"){
   if(panel){
     panel.dataset.waState=state;
     panel.querySelector('[data-act="saveWhatsAppUrl"]').disabled=state==="checking";
-    panel.querySelector('[data-act="checkWhatsApp"]').disabled=state==="checking"||state==="unsaved";
   }
   const action=document.getElementById("wa-open");
-  const location=document.getElementById(state==="reachable"?"wa-ready-action":"wa-manual-action");
-  if(action){
-    action.hidden=state==="unsaved";
-    if(location&&action.parentElement!==location)location.append(action);
-  }
+  if(action)action.hidden=state==="unsaved"||state!=="reachable"&&!cleanWaUrl(store.get("sm-whatsapp-url",""));
   const st=document.getElementById("wa-status"),box=document.getElementById("wa-facts");
   if(st)st.textContent=text;
   if(box)box.innerHTML=(facts||[]).length?`<dl class="facts">${facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:"";
@@ -10437,10 +10411,10 @@ function paintWaServiceAddressEdit(){
   if(waServiceAddressEdited()){
     if(state!=="unsaved"){
       waCheckSeq++;
-      paintWaStatus("Service URL changed. Choose Save and check to test this address.",null,"unsaved");
+      paintWaStatus("New address. Choose Save and check.",null,"unsaved");
     }
   }else if(state==="unsaved"){
-    paintWaStatus("Saved service URL restored. Choose Check again to test it.",null,"unchecked");
+    paintWaStatus("Not checked yet",null,"unchecked");
   }
 }
 waUrlField.addEventListener("input",paintWaServiceAddressEdit);
@@ -10449,7 +10423,10 @@ async function checkWhatsApp(){
   if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
   const base=waUrl(),seq=++waCheckSeq;
   const open=document.getElementById("wa-open");
-  if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
+  if(open)open.href=base+"/";
+  if(!cleanWaUrl(store.get("sm-whatsapp-url",""))&&!WA_LOCAL_HOSTS.includes(location.hostname)){ /* only a copy on this computer can have the service beside it */
+    document.getElementById("wa-companion").open=true;waUrlField.focus();
+    return paintWaStatus("Add the address first. Your server owner has it.",null,"unchecked");}
   paintWaStatus("Checking…",null,"checking");
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5000);
   try{
@@ -10458,49 +10435,49 @@ async function checkWhatsApp(){
     if(seq!==waCheckSeq)return;
     if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
     if(d?.service!=="whatsapp-automation-tool-api"||!["live","stub"].includes(d.mode)||!["ready","not_ready"].includes(d.status)){
-      paintWaStatus("The address did not return a WhatsApp readiness response. Check the service base URL and try again.");
+      paintWaStatus("This is not the address of a WhatsApp service. Check it and try again.");
       return;
     }
     if(!r.ok||d.status!=="ready"){
-      paintWaStatus("WhatsApp service is not ready. Check the service and database, then try again.");
+      paintWaStatus("The service is on, but not ready yet. Ask your server owner.");
       return;
     }
     const live=d.mode==="live",checks=d.checks||{};
     const warnings=Array.isArray(d.configWarnings)?d.configWarnings.filter(w=>typeof w==="string").slice(0,3):[];
     paintWaStatus(
-      live?"Service is ready. Meta Cloud API settings are present; the number and message delivery are not verified.":"Service is ready in test mode. No live WhatsApp messages are sent.",
-      [["Mode",live?"Cloud API configured":"Test mode"],
-       ["Database",({ok:"OK",memory:"In-memory only; restarting clears data",error:"Error"})[checks.database]||"Unknown"],
-       ["AI assistant",({fixture:"Sample replies only",live:"Live assistant configured",off:"Off"})[checks.aiMode]||"Unknown"],
-       ["Store",checks.storeBackend==="fixture"?"Sample products only":(["http","shopify","woocommerce","live"].includes(checks.storeBackend)?"Store configured; availability not checked":"Unknown")],
-       ["Reply approval","Check the reply approval settings in the companion dashboard."]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])),"reachable");
+      live?"The service is ready. Send yourself a message to test the number.":"The service is ready in test mode. It sends no real messages yet.",
+      [["Mode",live?"Official connection":"Test mode"],
+       ["Database",({ok:"OK",memory:"Cleared when the service restarts",error:"Error"})[checks.database]||"Unknown"],
+       ["AI assistant",({fixture:"Not set up",live:"On",off:"Off"})[checks.aiMode]||"Unknown"],
+       ["Store",checks.storeBackend==="fixture"?"Not set up":(["http","shopify","woocommerce","live"].includes(checks.storeBackend)?"Set up":"Unknown")],
+       ["Reply approval","Set in the dashboard"]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])),"reachable");
   }catch(e){
     if(seq!==waCheckSeq)return;
     if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
-    paintWaStatus("Service unavailable ("+base+"). Check the address and make sure the service is running, then try again.");
+    paintWaStatus("The service does not answer. Check the address, or ask your server owner.");
   }finally{clearTimeout(timer);}
 }
 function saveWhatsAppUrl(){
   const el=document.getElementById("wa-url"),raw=el.value.trim(),clean=cleanWaUrl(raw);
-  if(raw&&!clean){el.focus();return toast("Use an HTTPS base URL or local HTTP (localhost or 127.0.0.1), without a login, query or fragment.");}
+  if(raw&&!clean){el.focus();return toast("Enter the full address, like https://whatsapp.yourbusiness.com");}
   if(!store.set("sm-whatsapp-url",clean))return;
-  el.value=clean||WA_DEFAULT_URL;
-  toast(clean?"Service URL saved.":"Default service URL restored.");
+  el.value=clean;
+  toast(clean?"Address saved":"Address removed");
   return checkWhatsApp();
 }
 function renderWhatsapp(){
   const s=store.get("sm-whatsapp",{});const set=(id,val)=>{const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=val||"";};
   set("wa-agent",s.agent);set("wa-limit",s.limit);
   const base=waUrl(),url=document.getElementById("wa-url");
-  if(url&&document.activeElement!==url&&document.querySelector(".wa-setup")?.dataset.waState!=="unsaved")url.value=base;
+  if(url&&document.activeElement!==url&&document.querySelector(".wa-setup")?.dataset.waState!=="unsaved")url.value=cleanWaUrl(store.get("sm-whatsapp-url",""));
   const open=document.getElementById("wa-open");
-  if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
+  if(open)open.href=base+"/";
 }
 function saveWhatsapp(){
   const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
   const limit=Math.min(10000,Math.max(0,parseInt(g("wa-limit"),10)||0));
   if(!store.set("sm-whatsapp",{...store.get("sm-whatsapp",{}),agent:g("wa-agent").slice(0,80),limit:limit||""}))return;
-  toast("Agent preferences saved");
+  toast("Saved");
 }
 /* Connected comments page and the app bridge used by meta-inbox.js, yt-comments.js and listening.js. */
 window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId:()=>workspaceId,getSessionEpoch:()=>authEpoch});
@@ -11179,7 +11156,7 @@ function notifItems(){
       tag:call?"Call":"Follow-up",cls:"due",go:"outreach",ref:o.id,remind:{at:nine,title,body:sub+"."}});});
   const wa=store.get("sm-wa-tools",null);
   (Array.isArray(wa?.scheduled)?wa.scheduled:[]).forEach(f=>{const at=Date.parse(f&&f.at||"");if(!(at<=now))return;
-    const title="WhatsApp follow-up for "+(f.name||"a chat"),sub=cut(f.msg,90);
+    const title="WhatsApp reminder for "+(f.name||"a chat"),sub=cut(f.msg,90);
     add(needs,{id:"was-"+f.id+"-"+f.at,kind:"followups",icon:f.name||"WhatsApp",rank:3,t:at,title,sub,when:"Planned for "+dayName(localDate(new Date(at)))+", you send it yourself",
       tag:"Follow-up",cls:"due",go:"whatsapp",ref:f.chat,draft:String(f.msg||""),remind:{at,title,body:sub}});});
   const crm=store.get("sm-contacts",[]),dev=localDate();

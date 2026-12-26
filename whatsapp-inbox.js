@@ -77,7 +77,7 @@
     <section class="wa-inbox" aria-labelledby="wa-inbox-title" id="wa-inbox">
       <header class="wa-inbox-head">
         <div>
-          <h2 id="wa-inbox-title">Conversations</h2>
+          <h2 id="wa-inbox-title">Chats</h2>
           <p class="hintline" id="wa-inbox-sub">Assign, take over and reply from your WhatsApp Business number.</p>
         </div>
         <div class="wa-inbox-tools">
@@ -86,7 +86,7 @@
           <button type="button" class="ghost" id="wa-inbox-local-btn" aria-pressed="false" hidden>This device</button>
         </div>
       </header>
-      <p id="wa-inbox-status" class="hintline" role="status">Loading conversations…</p>
+      <p id="wa-inbox-status" class="hintline" role="status">Loading chats…</p>
       <div id="wa-inbox-error" class="mod-notice" role="alert" hidden>
         <p id="wa-inbox-error-text" class="nomargin"></p>
         <div class="row mt2" id="wa-inbox-error-actions">
@@ -95,8 +95,8 @@
         </div>
       </div>
       <div id="wa-inbox-empty" class="empty" hidden>
-        <b id="wa-inbox-empty-title">No conversations yet</b>
-        <p class="sub" id="wa-inbox-empty-desc">New WhatsApp conversations show up here.</p>
+        <b id="wa-inbox-empty-title">No chats yet</b>
+        <p class="sub" id="wa-inbox-empty-desc">New WhatsApp chats show up here.</p>
         <div class="emptyact"><button type="button" class="btn" id="wa-inbox-empty-cta">Refresh inbox</button>
           <button type="button" class="chat-quiet" data-wa-start="contact" data-wa-local>Pick from Contacts</button>
           <button type="button" class="chat-quiet" data-wa-start="import" data-wa-local>Import an exported chat</button></div>
@@ -104,16 +104,15 @@
       </div>
       <div class="row" id="wa-inbox-cta-row">
         <button type="button" class="btn" id="wa-inbox-signin" data-act="openSettings" data-ev="click" data-args='[true,"whatsapp"]'>Open sign-in settings</button>
-        <button type="button" class="ghost" id="wa-inbox-new-local" hidden>+ New conversation</button>
+        <button type="button" class="ghost" id="wa-inbox-new-local" hidden>+ New chat</button>
       </div>
       <details class="wa-guide" id="wa-rule-preview" hidden>
-        <summary>Automation rules</summary>
-        <p class="hintline" id="wa-rule-scope"></p>
-        <p class="hintline" id="wa-rule-context" hidden></p>
+        <summary>Close the editor</summary>
+        <h3 id="wa-rule-title"></h3>
         <p class="hintline" id="wa-rule-load-state" role="status" hidden></p>
         <form id="wa-rule-form">
-          <label for="wa-rule-kind" class="flabel">Rule</label>
-          <select id="wa-rule-kind">
+          <label for="wa-rule-kind" class="flabel" data-rule-team>Reply</label>
+          <select id="wa-rule-kind" data-rule-team>
             <option value="welcome">Welcome</option>
             <option value="keyword">Keyword reply</option>
             <option value="away">Away</option>
@@ -123,29 +122,25 @@
           <div id="wa-rule-keyword-fields" hidden>
             <label for="wa-rule-keyword" class="flabel">Keyword or phrase</label>
             <input type="text" id="wa-rule-keyword" maxlength="60" autocomplete="off">
-            <label for="wa-rule-sample" class="flabel">Sample incoming message</label>
-            <input type="text" id="wa-rule-sample" maxlength="200" autocomplete="off">
           </div>
           <label for="wa-rule-text" class="flabel">Reply text</label>
           <textarea id="wa-rule-text" maxlength="1000" rows="3"></textarea>
-          <p><label><input type="checkbox" id="wa-rule-paused"> Pause this rule</label></p>
+          <p data-rule-team><label><input type="checkbox" id="wa-rule-paused"> Pause this reply</label></p>
           <div class="row">
-            <button type="submit" class="ghost small">Preview rule</button>
-            <button type="button" class="ghost small" id="wa-rule-save">Save rule draft</button>
+            <button type="submit" class="btn" id="wa-rule-save">Save</button>
             <button type="button" class="plain" id="wa-rule-discard" hidden>Discard changes</button>
           </div>
           <p id="wa-rule-status" class="hintline" role="status"></p>
-          <p id="wa-rule-result" class="mod-notice" role="status" hidden></p>
         </form>
       </details>
       <p class="hintline" id="wa-meter-wrap" hidden></p>
-      <div class="wa-triage-bar" id="wa-triage-bar" role="region" aria-label="Filter and search conversations" hidden>
+      <div class="wa-triage-bar" id="wa-triage-bar" role="region" aria-label="Filter and search chats" hidden>
         <div class="row" id="wa-triage-buttons" role="group" aria-label="Triage filters">
           <button type="button" class="wa-triage-btn is-active" data-triage="all" aria-pressed="true"><span>All</span><span class="meta-text" data-alive="count" data-alive-key="wa-all" data-triage-count="all">0</span></button>
           <button type="button" class="wa-triage-btn" data-triage="unread" aria-pressed="false"><span>Unread</span><span class="meta-text" data-alive="count" data-alive-key="wa-unread" data-triage-count="unread">0</span></button>
           <button type="button" class="wa-triage-btn" data-triage="tosend" aria-pressed="false" data-wa-local><span>To send</span><span class="meta-text" data-alive="count" data-alive-key="wa-tosend" data-triage-count="tosend">0</span></button>
           <details class="chat-filter" id="wa-more-filters">
-            <summary><span id="wa-more-filters-name">More</span>${icon("down", 16)}</summary>
+            <summary><span id="wa-more-filters-name">Filter</span>${icon("down", 16)}</summary>
             <div class="chat-menu">
               <button type="button" class="wa-triage-btn" data-triage="mine" aria-pressed="false"><span>Mine</span><span class="meta-text" data-alive="count" data-alive-key="wa-mine" data-triage-count="mine">0</span></button>
               <button type="button" class="wa-triage-btn" data-triage="unassigned" aria-pressed="false"><span>Unassigned</span><span class="meta-text" data-alive="count" data-alive-key="wa-unassigned" data-triage-count="unassigned">0</span></button>
@@ -156,23 +151,23 @@
             </div>
           </details>
         </div>
-        <input type="search" id="wa-inbox-search" aria-label="Search conversations" placeholder="Search conversations" autocomplete="off" spellcheck="false">
+        <input type="search" id="wa-inbox-search" aria-label="Search chats" placeholder="Search chats" autocomplete="off" spellcheck="false">
       </div>
       <div class="wa-inbox-grid" id="wa-inbox-grid" hidden>
         <section class="wa-list-pane" aria-labelledby="wa-inbox-list-title">
-          <h3 id="wa-inbox-list-title">Conversations</h3>
+          <h3 id="wa-inbox-list-title">Chats</h3>
           <ul id="wa-inbox-list" class="wa-inbox-list"></ul>
-          <button type="button" class="ghost small" id="wa-conversations-older" aria-controls="wa-inbox-list" hidden>Load older conversations</button>
+          <button type="button" class="ghost small" id="wa-conversations-older" aria-controls="wa-inbox-list" hidden>Load older chats</button>
           <p id="wa-conversations-page-status" class="meta-text" role="status" hidden></p>
         </section>
         <section class="wa-thread-pane" aria-labelledby="wa-inbox-thread-title">
           <div class="wa-thread-header chat-top">
-            <button type="button" class="chat-ic wa-back-to-list" id="wa-back-to-list" aria-label="Back to conversations">${icon("back")}</button>
+            <button type="button" class="chat-ic wa-back-to-list" id="wa-back-to-list" aria-label="Back to chats">${icon("back")}</button>
             <div class="wa-thread-head-main chat-who-box">
               <button type="button" class="chat-who-open" id="wa-person-btn" aria-expanded="false" aria-controls="wa-person" aria-label="Contact details" hidden></button>
               <span class="wa-thread-ava" id="wa-thread-ava" aria-hidden="true"></span>
               <div class="wa-thread-ident">
-                <h3 id="wa-inbox-thread-title" tabindex="-1">Conversation</h3>
+                <h3 id="wa-inbox-thread-title" tabindex="-1">Chat</h3>
                 <p class="chat-line"><span id="wa-thread-facts"></span><span class="chat-dot is-ok" id="wa-resolved-badge" hidden>Resolved</span><span class="chat-dot" id="wa-csw-pill" hidden></span><span class="chat-dot" id="wa-bot-badge" hidden></span></p>
               </div>
             </div>
@@ -208,7 +203,7 @@
           </div>
           <p id="wa-takeover-error" class="mod-notice" role="status" hidden></p>
           <div id="wa-strips" class="wa-strips"></div>
-          <p id="wa-inbox-thread-state" role="status">Select a conversation</p>
+          <p id="wa-inbox-thread-state" role="status">Select a chat</p>
           <button type="button" class="ghost small" id="wa-history-older" aria-controls="wa-inbox-thread" hidden>Load older messages</button>
           <p id="wa-history-status" class="meta-text" role="status" hidden></p>
           <ol id="wa-inbox-thread" class="wa-inbox-thread"></ol>
@@ -277,6 +272,7 @@
             </details>
             <details class="wa-thread-extra" id="wa-reply-tools"><summary>Saved replies</summary>
             <div class="wa-saved-replies" id="wa-saved-replies" hidden>
+              <div class="wa-sr-head"><b>Saved replies</b><button type="button" class="chat-ic" data-wa-cmode="reply" aria-label="Close saved replies">${icon("close")}</button></div>
               <div class="wa-reply-row">
                 <span class="chat-hint">{name} becomes the first name. <span id="wa-sr-count"></span></span>
                 <div class="row">
@@ -316,7 +312,7 @@
               <span class="chat-person-phone" id="wa-person-phone"></span>
               <button type="button" class="chat-btn" id="wa-log-contact-btn">Save to Contacts</button></div>
             <div class="chat-fields">
-              <label>Assigned to <select id="wa-assign-select" aria-label="Assign conversation to teammate"></select></label>
+              <label>Assigned to <select id="wa-assign-select" aria-label="Assign chat to teammate"></select></label>
               <label data-wa-local>Stage <select id="wa-stage-select" aria-label="Stage in Contacts"></select></label>
               <label data-wa-local>Broadcasts <select id="wa-consent-select" aria-label="Did they agree to get broadcasts?"></select></label>
               <div class="chat-field wa-label-edit" data-wa-local><span id="wa-label-title">Labels</span>
@@ -337,19 +333,6 @@
 
   const page = $("s-whatsapp");
   const inboxPage = $("s-inbox"), reader = $("wa-inbox");
-  const setupMethods = document.createElement("div");
-  setupMethods.className = "wa-connection-methods";
-  setupMethods.innerHTML = `<h2>Ways to connect</h2>
-    <div class="wa-method"><div><h3>Meta Cloud API</h3><p class="hintline">The official way, for a business number. The person who runs your server sets it up once.</p></div><button type="button" class="ghost">Open setup instructions</button></div>
-    <div class="wa-method"><div><h3>Confirm on your phone</h3><p class="hintline">Not available here yet. Personal WhatsApp Web does not connect this inbox.</p></div></div>`;
-  const serviceSetup = $("wa-companion");
-  serviceSetup?.before(setupMethods);
-  setupMethods.querySelector("button").addEventListener("click", () => {
-    const guide = $("wa-setup-guide");
-    if (!serviceSetup || !guide) return;
-    serviceSetup.open = guide.open = true;
-    guide.querySelector("summary")?.focus();
-  });
 
   const readerHome = document.createComment("WhatsApp reader home");
   reader.before(readerHome);
@@ -375,14 +358,14 @@
     const cursor = scope.listCursor;
     const current = () => liveCurrent(scope) && scope.listCursor === cursor;
     scope.listBusy = true;
-    paintListHistory(scope, "Loading older conversations…");
+    paintListHistory(scope, "Loading older chats…");
     let message = "";
     try {
       const data = await beFetch(scope.path + "?before=" + encodeURIComponent(cursor),
         { quietRead: true, cache: "no-store", redirect: "error" });
       if (!current()) return;
       if (!Array.isArray(data?.conversations) || data.conversations.some(r => !idOk(r?.id)) || !Object.hasOwn(data, "nextCursor")) {
-        throw new Error("Conversation history unavailable");
+        throw new Error("Chat history unavailable");
       }
       const existing = new Set(rows.map(r => r.id));
       const additional = data.conversations.filter(r => {
@@ -394,15 +377,15 @@
       scope.listHistoryLoaded = true;
       scope.listCursor = data.nextCursor === cursor ? null : historyCursor(data.nextCursor);
       paintLiveRows();
-      status.textContent = rows.length + (rows.length === 1 ? " conversation" : " conversations") + (scope.listCursor ? " loaded" : "");
-      message = additional.length ? "Older conversations loaded." : "No more conversations were returned.";
+      status.textContent = rows.length + (rows.length === 1 ? " chat" : " chats") + (scope.listCursor ? " loaded" : "");
+      message = additional.length ? "Older chats loaded." : "No more chats were returned.";
       if (!scope.listCursor && document.activeElement === olderListButton) searchInput.focus({ preventScroll: true });
     } catch (error) {
       if ([401, 403].includes(error?.status) && scope === liveInbox && (!backend.token || current())) {
         clear();
         setInboxEmpty(false);
         status.textContent = report(error);
-      } else if (current()) message = "Couldn’t load older conversations. Try again.";
+      } else if (current()) message = "Couldn’t load older chats. Try again.";
     } finally {
       scope.listBusy = false;
       if (liveCurrent(scope)) paintListHistory(scope, message);
@@ -486,12 +469,9 @@
   });
   const canReviewWorkspaceSetup = () => ["owner", "admin"].includes(workspaces.find(w => String(w.id) === picker.value)?.role);
   function openWorkspaceSetup() {
-    const guide = $("wa-setup-guide"), service = $("wa-companion");
-    if (!readerActive() || localMode || !canReviewWorkspaceSetup() || !guide || !service) return;
+    if (!readerActive() || localMode || !canReviewWorkspaceSetup()) return;
     if (inboxHost) openSection("whatsapp");
-    service.open = true;
-    guide.open = true;
-    guide.querySelector("summary")?.focus();
+    setTimeout(() => { hub()?.show("setup"); $("wa-step-check")?.focus(); }, 0);
   }
   inboxSetupBtn.addEventListener("click", () => {
     if (!inboxSetupBtn.hidden) openWorkspaceSetup();
@@ -787,11 +767,11 @@
     meterWrap.textContent = previews + (previews === 1 ? " reply" : " replies") + " saved on this device";
   }
 
-  // A rehearsal, not a scheduler. Only explicit draft saves persist.
+  // One editor for the saved replies. Only Save stores anything.
   const rulePanel = $("wa-rule-preview"), ruleForm = $("wa-rule-form");
   const ruleKind = $("wa-rule-kind"), ruleTrigger = $("wa-rule-trigger"), ruleText = $("wa-rule-text");
-  const rulePaused = $("wa-rule-paused"), ruleKeyword = $("wa-rule-keyword"), ruleSample = $("wa-rule-sample");
-  const ruleKeywordFields = $("wa-rule-keyword-fields"), ruleResult = $("wa-rule-result");
+  const rulePaused = $("wa-rule-paused"), ruleKeyword = $("wa-rule-keyword");
+  const ruleKeywordFields = $("wa-rule-keyword-fields"), ruleTitle = $("wa-rule-title");
   const ruleSave = $("wa-rule-save"), ruleDiscard = $("wa-rule-discard"), ruleStatus = $("wa-rule-status");
   const ruleEvents = Object.freeze({
     welcome: "When a customer sends their first message.",
@@ -801,12 +781,7 @@
   });
   let localRules = {}, ruleBaseline = null, ruleStorageReady = false, editingRule = "welcome";
   let workspaceRuleScope = null;
-  const ruleScopeLabel = $("wa-rule-scope"), ruleLoadState = $("wa-rule-load-state");
-  const ruleContext = $("wa-rule-context");
-  let ruleContextKey = "";
-  const ruleConversation = () => localMode ? rows.find(row => row.id === selected) : null;
-  const browserRuleLabel = "Save to keep this rule draft after reloading. The preview uses a sample message and never sends or schedules anything.";
-  const workspaceRuleLabel = "Save drafts for workspace owners and admins. Preview and pause never change your companion settings.";
+  const ruleLoadState = $("wa-rule-load-state");
   const ruleScopeCurrent = view => view && view === workspaceRuleScope && liveCurrent(view.live);
   const canEditRule = () => localMode || (ruleScopeCurrent(workspaceRuleScope) && workspaceRuleScope.stamp);
   function ruleLoadMessage(message = "") {
@@ -816,12 +791,11 @@
   function setRuleView(mode) {
     rulePanel.hidden = !mode;
     rulePanel.open = false;
-    rulePanel.querySelector("summary").textContent = mode === "workspace" ? "Workspace automation drafts" : "Automation rules";
-    ruleScopeLabel.textContent = mode === "workspace" ? workspaceRuleLabel : browserRuleLabel;
-    paintRuleContext();
+    rulePanel.querySelector("summary").textContent = mode === "workspace" ? "Workspace reply drafts" : "Close the editor";
+    // On this device the list above picks the reply and holds its switch. The workspace has only this form.
+    ruleForm.querySelectorAll("[data-rule-team]").forEach(el => { el.hidden = mode !== "workspace"; });
     ruleForm.hidden = mode === "workspace";
     ruleLoadMessage();
-    showRuleResult();
     ruleStatus.textContent = "";
     paintRuleDiscard();
   }
@@ -1039,42 +1013,25 @@
     ruleDiscard.hidden = !canEditRule() || !ruleHasChanges();
     ruleDiscard.disabled = !!workspaceRuleScope?.busy;
   }
-  function showRuleResult(text = "") {
-    ruleResult.hidden = !text;
-    ruleResult.textContent = text;
-  }
-  function paintRuleContext() {
-    const row = ruleConversation();
-    const takenOver = Boolean(row?.humanTakeover);
-    const key = row ? JSON.stringify([row.id, takenOver]) : "";
-    if (key !== ruleContextKey) showRuleResult();
-    ruleContextKey = key;
-    ruleContext.hidden = !localMode;
-    const message = !localMode ? "" : row
-      ? "Conversation: " + name(row).slice(0, 160) + " · takeover " + (takenOver ? "on" : "off")
-      : "Not tied to a conversation. Open one to include its takeover state.";
-    if (ruleContext.textContent !== message) ruleContext.textContent = message;
-  }
   function paintLocalRule() {
     const saved = localRules[editingRule] || blankRule();
     paintRuleOptions();
+    ruleTitle.textContent = ruleLabel(editingRule);
     ruleTrigger.textContent = ruleEvents[isKeywordRule(editingRule) ? "keyword" : editingRule];
     ruleKeywordFields.hidden = !isKeywordRule(editingRule);
     ruleText.value = saved.reply;
     ruleKeyword.value = saved.keyword;
-    ruleSample.value = "";
     rulePaused.checked = saved.paused;
-    showRuleResult();
     ruleSave.disabled = false;
     paintRuleDiscard();
-    ruleStatus.textContent = !localMode || ruleStorageReady ? "" : "Browser storage is unavailable. You can still preview a rule.";
+    ruleStatus.textContent = !localMode || ruleStorageReady ? "" : "This browser blocks storage, so nothing can be saved.";
   }
   ruleKind.addEventListener("change", () => {
     if (!canEditRule() || !isRule(ruleKind.value)) return;
     if (workspaceRuleScope?.busy) { ruleKind.value = editingRule; return; }
     if (ruleHasChanges()) {
       ruleKind.value = editingRule;
-      ruleStatus.textContent = "Save this draft or discard your changes before switching rules.";
+      ruleStatus.textContent = "Save or discard your changes first.";
       return;
     }
     editingRule = ruleKind.value;
@@ -1082,14 +1039,13 @@
   });
   ruleForm.addEventListener("input", e => {
     if (e.target === ruleKind) return;
-    showRuleResult();
     ruleStatus.textContent = "";
     paintRuleDiscard();
   });
   ruleDiscard.addEventListener("click", async () => {
     if (!canEditRule() || workspaceRuleScope?.busy || !ruleHasChanges() || typeof askConfirm !== "function") return;
     const request = { epoch, kind: editingRule, value: ruleValue(), view: workspaceRuleScope, local: localMode };
-    const confirmed = await askConfirm("Discard your rule changes? The last saved draft stays.",
+    const confirmed = await askConfirm("Discard your changes? The saved reply stays.",
       { safeDefault: true, okLabel: "Discard changes" });
     if (request.epoch !== epoch || request.kind !== editingRule || request.value !== ruleValue() ||
         request.view !== workspaceRuleScope || request.local !== localMode || !canEditRule() || workspaceRuleScope?.busy) return;
@@ -1098,10 +1054,11 @@
       return;
     }
     paintLocalRule();
-    ruleStatus.textContent = "Unsaved changes discarded. The saved draft is unchanged.";
+    ruleStatus.textContent = "Changes discarded.";
     ruleText.focus();
   });
-  ruleSave.addEventListener("click", () => {
+  ruleForm.addEventListener("submit", e => {
+    e.preventDefault();
     if (!canEditRule()) return;
     if (!localMode) { void saveWorkspaceRule(ruleDraft()); return; }
     const draft = ruleDraft(), word = draft.keyword.trim().toLowerCase();
@@ -1117,32 +1074,21 @@
     }
     const trouble = writeRules({ ...localRules, [editingRule]: draft });
     if (trouble) {
-      ruleStatus.textContent = trouble === "full" ? "Couldn’t save the draft. Your text is still here."
-        : "Couldn’t save safely. Copy your draft before reloading to check stored rules.";
+      ruleStatus.textContent = trouble === "full" ? "Browser storage is full. Your text is still here."
+        : "Another tab changed the replies. Copy your text, then reload.";
       return;
     }
-    ruleStatus.textContent = "Rule draft saved in this browser.";
-    paintRuleOptions();
-    paintRuleDiscard();
+    const key = editingRule;
+    paintLocalRule();
+    rulePanel.open = false;
     document.dispatchEvent(new Event("wa-rules-change"));
-  });
-  ruleForm.addEventListener("submit", e => {
-    e.preventDefault();
-    if (!canEditRule()) return;
-    const rule = ruleDraft();
-    if (rule.paused) showRuleResult("This rule is paused. Nothing would run for this event.");
-    else if (ruleConversation()?.humanTakeover) {
-      showRuleResult("This conversation is under human takeover. The rule would not run.");
-    } else if (!rule.reply.trim()) showRuleResult("Write a reply to preview this rule.");
-    else if (isKeywordRule(editingRule) && !rule.keyword.trim()) showRuleResult("Enter the keyword this message should contain.");
-    else if (isKeywordRule(editingRule) && !ruleSample.value.toLowerCase().includes(rule.keyword.trim().toLowerCase())) {
-      showRuleResult("No keyword match. This message wouldn’t trigger the rule.");
-    } else showRuleResult("Preview only, nothing sent: " + rule.reply);
+    [...document.querySelectorAll("[data-wa-edit]")].find(b => b.dataset.waEdit === key)?.focus({ preventScroll: true });
+    notify("Reply saved");
   });
 
   function syncLocalButton() {
     setRuleView(localMode ? "local" : null);
-    $("wa-inbox-title").textContent = "Conversations";
+    $("wa-inbox-title").textContent = "Chats";
     $("wa-inbox-sub").textContent = "Assign, take over and reply from your WhatsApp Business number.";
     localBtn.textContent = localMode ? "Workspace inbox" : "This device";
     localBtn.setAttribute("aria-pressed", String(localMode));
@@ -1307,7 +1253,7 @@
       const main = node("div", null, "main");
       const titleLine = node("div", null, "title");
       titleLine.append(node("span", item.title));
-      if (item.templateName) {
+      if (item.templateName && !localMode) {
         titleLine.append(node("span", "Template: " + item.templateName, "mod-badge"));
       }
       main.append(titleLine, node("div", item.body, "desc"));
@@ -1351,10 +1297,10 @@
     } else if (!localMode && csw.state === "closed") {
       reason = "The 24-hour reply window closed. Wait for a new customer message or use an approved template through your provider.";
     } else if (!localMode && csw.state === "unknown") {
-      reason = "We cannot verify the last customer message. Refresh the conversation. Your text stays here.";
+      reason = "We cannot verify the last customer message. Refresh the chat. Your text stays here.";
     }
     if (!localMode && !currentThread(row)) {
-      reason = "Open the conversation again to verify workspace access and the reply window.";
+      reason = "Open the chat again to verify workspace access and the reply window.";
     }
     const key = route() + "/" + selected;
     const busy = !localMode && replyPending(key);
@@ -1483,7 +1429,7 @@
     paintLabelFilter();
     // The closed menu says which of its filters is on.
     const inside = $("wa-more-filters"), on = inside.querySelector('.wa-triage-btn[aria-pressed="true"] span')?.textContent || labelFilter;
-    $("wa-more-filters-name").textContent = on || "More";
+    $("wa-more-filters-name").textContent = on || "Filter";
     inside.classList.toggle("is-on", Boolean(on));
   }
 
@@ -1561,11 +1507,10 @@
     else whisperBox.removeAttribute("aria-busy");
     if (!localMode && !supported) setNoteStatus(opened
       ? "Shared notes aren’t available on this server. Nothing from the browser is uploaded."
-      : "Open a conversation to load its shared notes.");
+      : "Open a chat to load its shared notes.");
   }
 
   function paintThreadBar() {
-    paintRuleContext();
     const contactRow = rows.find(row => row.id === selected);
     logContactBtn.hidden = !contactRow || !(localMode || currentThread(contactRow));
     logContactBtn.textContent = !logContactBtn.hidden && savedContact(contactRow) ? "Open in Contacts" : "Save to Contacts";
@@ -1636,6 +1581,7 @@
     const noteDet = $("wa-note-tools"), replyDet = $("wa-reply-tools");
     if (noteDet) noteDet.open = m === "note";
     if (replyDet) replyDet.open = m === "saved";
+    menuOnTop(savedRepliesBox, m === "saved" && innerWidth <= 760); /* a whole sheet on a phone */
     if (m === "log" && !logWhen.value) logWhen.value = localTime(new Date());
     if (quiet) return;
     if (m === "note") $("wa-whisper-input")?.focus();
@@ -1645,6 +1591,9 @@
   composerDock.addEventListener("click", e => {
     const b = e.target instanceof Element ? e.target.closest("[data-wa-cmode]") : null;
     if (b) setComposerMode(b.dataset.waCmode);
+  });
+  $("wa-reply-tools").addEventListener("toggle", e => {
+    if (!e.target.open && composerDock.dataset.waComposerMode === "saved") setComposerMode("reply", true); // closed by a tap beside the sheet
   });
   function syncWaThreadAttr() {
     const isOpen = reader.dataset.threadView === "open";
@@ -1680,7 +1629,7 @@
       syncWaThreadAttr();
     }
   });
-  function resetThread(message = "Select a conversation") {
+  function resetThread(message = "Select a chat") {
     delete reader.dataset.threadView;
     syncWaThreadAttr();
     setComposerMode("reply", true);
@@ -1697,7 +1646,7 @@
     selected = "";
     activeMeta = { assignee: "", humanTakeover: false, resolved: false };
     thread.replaceChildren();
-    title.textContent = "Conversation";
+    title.textContent = "Chat";
     if (threadAva) face(threadAva, "WA");
     threadState.textContent = message;
     whisperInput.value = "";
@@ -1767,7 +1716,7 @@
     }
     timeline.sort((a, b) => a.ts - b.ts);
 
-    threadState.textContent = timeline.length ? "" : localMode ? "No messages yet. Add what they wrote, or write first." : "No messages in this conversation yet";
+    threadState.textContent = timeline.length ? "" : localMode ? "No messages yet. Add what they wrote, or write first." : "No messages in this chat yet";
     const parts = document.createDocumentFragment();
     let day = "", side = "", before = 0;
     for (const entry of timeline) {
@@ -1879,8 +1828,8 @@
       const emptyLi = node("li");
       const emptyBox = node("div", null, "empty");
       const filtered = triageFilter !== "all" || searchQuery || labelFilter;
-      emptyBox.append(node("p", rows.length && filtered ? "No conversations match your filter or search"
-        : rows.length ? "Every chat is archived. Open Archived to see them." : "No conversations yet"));
+      emptyBox.append(node("p", rows.length && filtered ? "No chats match your filter or search"
+        : rows.length ? "Every chat is archived. Open Archived to see them." : "No chats yet"));
       if (rows.length && filtered) {
         const resetBtn = node("button", "Clear filters", "chat-btn");
         resetBtn.type = "button";
@@ -2047,7 +1996,7 @@
     loadedThread = null;
     paintHistory(null);
     messagesCache.delete(row.id);
-    threadState.textContent = "Loading conversation…";
+    threadState.textContent = "Loading chat…";
     assignmentThreadReady = false;
     activeMeta = {
       assignee: row.assignee || "",
@@ -2098,8 +2047,8 @@
         status.textContent = report(error);
         return;
       }
-      resetThread(error?.status === 404 ? "This conversation isn't available anymore. Refresh the inbox to update the list." :
-        "Couldn't load this conversation. Try opening it again.");
+      resetThread(error?.status === 404 ? "This chat isn't available anymore. Refresh the inbox to update the list." :
+        "Couldn't load this chat. Try opening it again.");
       mark();
     }
   }
@@ -2217,7 +2166,7 @@
         if (wasEmpty || messages || before !== JSON.stringify(rows)) paintLiveRows(open, messages);
         if (open && metaChanged) paintThreadBar();
         else if (open) { paintCswPill(); paintReplyGuard(); }
-        const count = rows.length + (rows.length === 1 ? " conversation" : " conversations") + (scope.listCursor ? " loaded" : "");
+        const count = rows.length + (rows.length === 1 ? " chat" : " chats") + (scope.listCursor ? " loaded" : "");
         if (status.textContent !== count) status.textContent = count;
       } else if (inboxEmptyBox.hidden) {
         grid.hidden = meterWrap.hidden = triageBar.hidden = true;
@@ -2250,9 +2199,9 @@
         messagesCache.delete(open.row.id);
         rows = rows.filter(row => row.id !== open.row.id);
         paintLiveRows(null, null);
-        status.textContent = "Conversation no longer available. Refresh to update the list.";
+        status.textContent = "Chat no longer available. Refresh to update the list.";
         thread.replaceChildren();
-        threadState.textContent = "This conversation is no longer available. Copy unsaved text before reopening the inbox.";
+        threadState.textContent = "This chat is no longer available. Copy unsaved text before reopening the inbox.";
         paintReplyGuard();
         threadBar.hidden = true;
         whisperAddBtn.disabled = assignSel.disabled = true;
@@ -2276,9 +2225,9 @@
   const validAssignees = value => Array.isArray(value) ? value.filter(m =>
     Number.isSafeInteger(m?.id) && m.id > 0 && typeof m.label === "string") : null;
   function paintEmptyWorkspaceInbox() {
-    status.textContent = "No WhatsApp conversations yet.";
+    status.textContent = "No WhatsApp chats yet.";
     const canSetUp = canReviewWorkspaceSetup();
-    setInboxEmpty(true, "No WhatsApp conversations yet", canSetUp
+    setInboxEmpty(true, "No WhatsApp chats yet", canSetUp
       ? "An empty inbox doesn’t verify your WhatsApp number. Review workspace setup, then use Refresh when you expect a new message."
       : "Ask a workspace owner to verify WhatsApp setup. Use Refresh when you expect a new message.",
       canSetUp ? "Review workspace setup" : "");
@@ -2314,7 +2263,7 @@
       paintReplyContext();
       renderConversationList();
       startCswTicker();
-      status.textContent = rows.length + (rows.length === 1 ? " conversation" : " conversations") + (liveInbox.listCursor ? " loaded" : "");
+      status.textContent = rows.length + (rows.length === 1 ? " chat" : " chats") + (liveInbox.listCursor ? " loaded" : "");
       const row = rows.find(x => x.id === restore);
       if (row) void showThread(row);
     } catch (error) {
@@ -2346,7 +2295,7 @@
     if (!localMode) return;
     grid.hidden = triageBar.hidden = !rows.length;
     newLocalBtn.hidden = !rows.length; // An empty page has its own button.
-    setInboxEmpty(!rows.length, "Your first WhatsApp chat", "Add the number of someone who wrote to you. The chat stays here with your notes and reminders.", "Add a chat");
+    setInboxEmpty(!rows.length, "Your first WhatsApp chat", "Add the number of someone who wrote to you. The chat stays here with your notes and reminders.", "New chat");
   }
   function enterLocalMode() {
     reader.removeAttribute("aria-busy");
@@ -2374,7 +2323,7 @@
     paintNoChats();
     const first = rows.filter(row => !row.archived).sort((a, b) => (Date.parse(b.lastMessageAt) || 0) - (Date.parse(a.lastMessageAt) || 0))[0];
     if (first) void showThread(first);
-    else threadState.textContent = "No conversations yet.";
+    else threadState.textContent = "No chats yet.";
     window.OmniOverviewGrowth?.refresh();
   }
 
@@ -2512,7 +2461,9 @@
   }
   function markRead(row) {
     if (!localMode || !row.unreadCount) return;
-    if (saveLocalThreadChange(row, { unreadCount: 0 })) renderConversationList();
+    if (!saveLocalThreadChange(row, { unreadCount: 0 })) return;
+    renderConversationList();
+    if (selected === row.id) paintChatDetails(row); /* the menu offers "Mark as unread" again */
   }
   function repaintThread(row, toEnd = false) {
     if (selected !== row.id) return;
@@ -2531,18 +2482,29 @@
   }
   const storageFull = "Browser storage is full or blocked. Nothing was changed.";
 
-  // One dialog for the small forms of this page. Esc and Cancel close it and the focus goes back to where it was.
+  // One dialog for the small forms of this page. Esc, X, Cancel and a tap beside it close it, and the focus goes back to where it was.
+  const dialogX = attrs => `<button type="button" class="wa-dialog-x" ${attrs} aria-label="Close">${icon("close")}</button>`;
+  // A tap on the dark area closes the dialog, unless something was filled in.
+  function closeBeside(dlg) {
+    let used = false, down = false;
+    const beside = e => { const r = dlg.getBoundingClientRect(); return e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+    dlg.addEventListener("input", () => { used = true; });
+    dlg.addEventListener("pointerdown", e => { down = beside(e); });
+    dlg.addEventListener("click", e => { if (down && !used && beside(e)) dlg.close(); });
+  }
   function openDialog(heading, body, { submit = "Save", cancel = "Cancel", onSubmit } = {}) {
     const opener = document.activeElement, dlg = document.createElement("dialog");
     dlg.className = "ask wa-dialog";
     dlg.setAttribute("aria-labelledby", "wa-dialog-title");
-    dlg.innerHTML = `<form class="ask-pad" novalidate><h3 id="wa-dialog-title" tabindex="-1"></h3><div class="wa-dialog-body">${body}</div>
+    dlg.innerHTML = `<form class="ask-pad" novalidate><div class="wa-dialog-head"><h3 id="wa-dialog-title" tabindex="-1"></h3>${dialogX("data-wa-close")}</div><div class="wa-dialog-body">${body}</div>
       <p class="wa-dialog-error" role="alert"></p>
       <div class="ask-actions"><button type="button" class="ghost" data-wa-close>${escH(cancel)}</button>${submit ? `<button type="submit" class="btn">${escH(submit)}</button>` : ""}</div></form>`;
     dlg.querySelector("h3").textContent = heading;
     const q = sel => dlg.querySelector(sel), error = q(".wa-dialog-error");
     const api = { dlg, q, close: () => dlg.close(), fail(text, field) {
       error.textContent = text;
+      if (field) (field.closest(".wa-phone") || field).after(error); /* the words stand under the field they are about */
+      else q(".ask-actions").before(error);
       dlg.querySelectorAll("[aria-invalid]").forEach(el => el.removeAttribute("aria-invalid"));
       if (field) { field.setAttribute("aria-invalid", "true"); field.focus(); }
     } };
@@ -2553,6 +2515,7 @@
     dlg.addEventListener("click", e => { if (e.target.closest("[data-wa-close]")) dlg.close(); });
     q("form").addEventListener("submit", e => { e.preventDefault(); api.fail(""); onSubmit?.(api); });
     q("form").addEventListener("input", () => api.fail(""));
+    closeBeside(dlg);
     document.body.append(dlg);
     dlg.showModal();
     return api;
@@ -2814,6 +2777,7 @@
         const b = node("button", text, "chat-btn");
         b.type = "button";
         b.dataset.msgAct = act;
+        if (act === "sent" && m.opened) b.className = "chat-go";
         acts.append(b);
       }
       out.push(acts);
@@ -2822,7 +2786,7 @@
   }
   const sendWays = m => {
     const files = messageFiles(m);
-    return [["open", "Open in WhatsApp"], ["sent", "Mark as sent"], ...(files.length && canShare(files) ? [["share", files.length > 1 ? "Share files" : "Share file"]] : [])];
+    return [["open", m.opened ? "Open again" : "Open in WhatsApp"], ["sent", "Mark as sent"], ...(files.length && canShare(files) ? [["share", files.length > 1 ? "Share files" : "Share file"]] : [])];
   };
   // The menu of one message: a click on its arrow, a right click or a long press.
   const msgMenu = $("wa-msg-menu");
@@ -3168,7 +3132,22 @@
   $("wa-voice-drop").addEventListener("click", () => { stopVoice(); replyText.focus(); });
 
   // The app cannot send. It opens the chat in WhatsApp with the text filled in, and the person presses Send there.
+  // Your name and the daily limit, saved under Automation.
+  function agentPrefs() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem("sm-whatsapp") || "null"); } catch { /* Nothing saved. */ }
+    return { name: typeof s?.agent === "string" ? s.agent.trim() : "", limit: Number(s?.limit) || 0 };
+  }
+  // How many messages were marked as sent today, once the limit is reached. Otherwise 0.
+  function overLimit() {
+    const { limit } = agentPrefs(), day = new Date().toDateString();
+    if (!limit) return 0;
+    const n = rows.reduce((sum, r) => sum + (Array.isArray(r.messages) ? r.messages : []).filter(m => m?.status === "marked_sent" && new Date(m.sentAt || m.timestamp || 0).toDateString() === day).length, 0);
+    return n >= limit ? n : 0;
+  }
   async function openWhatsApp(row, text = "") {
+    const sent = text && overLimit();
+    if (sent && !await askConfirm("Send one more today? You sent " + sent + ", your daily limit is " + agentPrefs().limit + ".", { safeDefault: true, okLabel: "Send one more" })) return false;
     if (isOptedOut(row) && !await askConfirm("Open the chat anyway? " + name(row) + " asked you to stop writing.", { safeDefault: true, okLabel: "Open chat" })) return false;
     if (!fullNumber(row.phone) && !await editPerson(row, "WhatsApp needs the full number with its country code.")) return false;
     const full = fullNumber(row.phone);
@@ -3185,6 +3164,7 @@
   }
   function afterOpening(row, m) {
     if (selected !== row.id || !isUnsent(m)) return;
+    if (!m.opened && changeMessage(row, m.id, { opened: true })) repaintThread(row);
     setComposerMode("reply", true);
     const text = messageFiles(m).length ? "A link cannot carry files. Add them in WhatsApp yourself and press Send." : "WhatsApp has the text. Press Send there.";
     // The newest message already carries the button.
@@ -3679,7 +3659,7 @@
     const row = { id, displayName: label || phoneText(phone), ...(phone ? { phone } : {}), ...(contactId ? { contactId } : {}),
       assignee: "", humanTakeover: false, resolved: false, unreadCount: 0, lastMessageAt: messages[messages.length - 1]?.timestamp || now, whisperNotes: [],
       messages: messages.map(m => ({ ...m, conversationId: id })) };
-    if (!saveLocalThreads([row, ...rows])) { status.textContent = "Could not save the conversation. Check browser storage and try again."; return null; }
+    if (!saveLocalThreads([row, ...rows])) { status.textContent = "Could not save the chat. Check browser storage and try again."; return null; }
     rows = [row, ...rows];
     status.textContent = localNotice;
     triageFilter = "all";
@@ -3702,7 +3682,7 @@
     if (!localMode || !roomForChat()) return;
     let contact = null;
     const people = (window.OmniContacts?.load?.() || []).filter(c => digitsOf(c.phone).length >= 7);
-    const ui = openDialog("New conversation", `
+    const ui = openDialog("New chat", `
       <fieldset class="wa-choice"><legend>Who is it?</legend>
         <label><input type="radio" name="wa-from" value="number" checked><span>Type a number</span></label>
         <label><input type="radio" name="wa-from" value="contact"><span>Pick from Contacts</span></label></fieldset>
@@ -3713,10 +3693,10 @@
       <fieldset class="wa-choice"><legend>Who writes first?</legend>
         <label><input type="radio" name="wa-who" value="them" checked><span>They wrote to me</span></label>
         <label><input type="radio" name="wa-who" value="me"><span>I write first</span></label></fieldset>
-      <label class="flabel" for="wa-new-text" id="wa-new-label">Their message</label>
+      <label class="flabel" for="wa-new-text" id="wa-new-label">Their message (optional)</label>
       <textarea id="wa-new-text" rows="3" maxlength="4000"></textarea>
       <button type="button" class="plain wa-dialog-link" id="wa-new-import">Import a chat exported from WhatsApp</button>`,
-    { submit: "Add conversation", onSubmit: () => {
+    { submit: "Add chat", onSubmit: () => {
       const who = ui.q('[name="wa-who"]:checked').value, text = ui.q("#wa-new-text").value.trim(), nameBox = ui.q("#wa-new-name");
       let phone = "", label = nameBox.value.trim(), contactId = "";
       if (picking()) {
@@ -3732,7 +3712,6 @@
         phone = read.text || "";
       }
       const known = chatWith(phone);
-      if (!known && who === "them" && !text) return ui.fail("Write what they sent you, or choose “I write first”.", ui.q("#wa-new-text"));
       const row = known || addChat({ label, phone, contactId });
       if (!row) return ui.fail("The chat was not saved. Browser storage is full or blocked.");
       const got = who === "them" && text ? addReceived(row, text) : null;
@@ -3742,7 +3721,7 @@
         if (got) { repaintChat(row, true); suggestRule(row, got.hit); }
         if (who === "me") { setComposerMode("reply"); fillReply(row, text); }
       });
-      notify(known ? "You already had this chat. It is open now." : "Conversation added");
+      notify(known ? "You already had this chat. It is open now." : "Chat added");
     } });
     const picking = () => ui.q('[name="wa-from"]:checked').value === "contact";
     const number = wirePhone(ui, prefill.phone, out => { const has = chatWith("+" + out.full); return has ? "You already have a chat with this number: " + name(has) + "." : ""; });
@@ -3775,7 +3754,7 @@
         ui.q('[data-pane="contact"]').hidden = !picking();
         if (picking()) { paintPeople(); ui.q("#wa-new-search").focus(); } else number.box.focus();
       }
-      if (e.target.name === "wa-who") ui.q("#wa-new-label").textContent = e.target.value === "me" ? "Your first message" : "Their message";
+      if (e.target.name === "wa-who") ui.q("#wa-new-label").textContent = e.target.value === "me" ? "Your first message (optional)" : "Their message (optional)";
     });
     ui.q("#wa-new-import").addEventListener("click", () => { ui.close(); pickImport(); });
     number.box.focus();
@@ -3810,25 +3789,37 @@
   }
   function remind(row, item = null) {
     if (!hub()?.saveFollowup) return notify("Reminders are not ready yet. Try again in a moment.");
-    const start = localRules.followup && !localRules.followup.paused ? withName(localRules.followup.reply, row) : "";
+    const words0 = r => localRules.followup && !localRules.followup.paused ? withName(localRules.followup.reply, r) : "";
     const later = (days, hour) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; };
     const quick = [["In 1 hour", () => new Date(Date.now() + 3600000)], ["Tomorrow", () => later(1, 10)], ["In 3 days", () => later(3, 10)], ["Next week", () => later(7, 10)]];
-    const ui = openDialog(item ? "Change the reminder" : "Remind me about " + name(row), `
+    const pick = !row && !item, chats = pick ? rows.filter(r => !r.archived) : [];
+    if (pick && !chats.length) return notify("Add a chat first");
+    const words = [...new Set(["New lead", "Hot lead", "Customer", "Follow-up", ...(item?.label ? [item.label] : [])])];
+    const ui = openDialog(item ? "Change the reminder" : pick ? "New reminder" : "Remind me about " + name(row), `
+      ${pick ? `<label class="flabel" for="wa-re-chat">Chat</label><select id="wa-re-chat">${chats.map(r => `<option value="${escH(r.id)}">${escH(name(r))}</option>`).join("")}</select>` : ""}
       <div class="wa-quick" role="group" aria-label="Quick times">${quick.map((x, i) => `<button type="button" class="ghost small" data-quick="${i}">${x[0]}</button>`).join("")}</div>
       <label class="flabel" for="wa-re-when">When</label><input id="wa-re-when" type="datetime-local">
       <label class="flabel" for="wa-re-msg">Message to send then</label><textarea id="wa-re-msg" rows="3" maxlength="1000" placeholder="Leave empty if you only want the reminder"></textarea>
-      <p class="sub">The reminder shows here and under the bell while OmniSocial is open. You send the message yourself.</p>`,
+      <label class="flabel" for="wa-re-label">Label</label><select id="wa-re-label">${words.map(w => `<option${w === (item?.label || "Follow-up") ? " selected" : ""}>${escH(w)}</option>`).join("")}</select>
+      <p class="sub">It shows here and under the bell. You send the message yourself.</p>`,
     { submit: item ? "Save changes" : "Set reminder", onSubmit: () => {
       const at = new Date(ui.q("#wa-re-when").value);
       if (Number.isNaN(at.getTime()) || at <= new Date()) return ui.fail("Pick a time in the future.", ui.q("#wa-re-when"));
-      if (!hub().saveFollowup({ id: item?.id, chat: row.id, name: name(row), msg: ui.q("#wa-re-msg").value.trim(), at: at.toISOString(), label: item?.label || "Follow-up" })) {
+      const who = pick ? rows.find(r => r.id === ui.q("#wa-re-chat").value) : row;
+      if (!hub().saveFollowup({ id: item?.id, chat: who?.id || "", name: who ? name(who) : item?.name || "", msg: ui.q("#wa-re-msg").value.trim(), at: at.toISOString(), label: ui.q("#wa-re-label").value })) {
         return ui.fail("The reminder was not saved. You have 200 of them, or browser storage is full.");
       }
       ui.close();
       notify("Reminder set for " + date(at));
     } });
     ui.q("#wa-re-when").value = localTime(item && Date.parse(item.at) > Date.now() ? new Date(item.at) : later(1, 10));
+    let start = pick ? words0(chats[0]) : words0(row);
     ui.q("#wa-re-msg").value = item ? item.msg || "" : start;
+    ui.q("#wa-re-chat")?.addEventListener("change", e => {
+      const next = words0(rows.find(r => r.id === e.target.value)), box = ui.q("#wa-re-msg");
+      if (box.value === start) box.value = next;
+      start = next;
+    });
     ui.dlg.addEventListener("click", e => {
       const at = e.target.closest("[data-quick]")?.dataset.quick;
       if (at) ui.q("#wa-re-when").value = localTime(quick[at][1]());
@@ -3963,7 +3954,7 @@
       activeMeta.assignee = assignee;
       paintOwner();
       renderConversationList();
-      notify(assignee ? "Assigned to " + assignee : "Conversation unassigned");
+      notify(assignee ? "Assigned to " + assignee : "Chat unassigned");
       return;
     }
     if (!assignees || assignSel.disabled || assignee === "previous") return;
@@ -3988,7 +3979,7 @@
       if (selected === request.thread) {
         Object.assign(activeMeta, updated);
         paintOwner();
-        notify(updated.assignee ? "Assigned to " + updated.assignee : "Conversation unassigned");
+        notify(updated.assignee ? "Assigned to " + updated.assignee : "Chat unassigned");
       }
       renderConversationList();
     } catch (e) {
@@ -4047,7 +4038,7 @@
     activeMeta.resolved = nextResolved;
     paintThreadBar();
     renderConversationList();
-    notify(nextResolved ? "Marked as resolved" : "Conversation reopened");
+    notify(nextResolved ? "Marked as resolved" : "Chat reopened");
   });
 
   // Internal notes are a distinct Team record, never a customer reply.
@@ -4071,7 +4062,7 @@
       if (!noteThreadOpen(opened) || !Array.isArray(opened.notes)) return;
       const key = noteKey(opened);
       if (pendingNotes.has(key)) return;
-      if (opened.notes.length >= 50) return setNoteStatus("This conversation has 50 notes. Remove one before adding another.");
+      if (opened.notes.length >= 50) return setNoteStatus("This chat has 50 notes. Remove one before adding another.");
       if (!globalThis.crypto?.randomUUID) return setNoteStatus("Open the secure app to save this note.");
       let retry = noteRetries.get(key);
       if (retry?.text !== text) {
@@ -4121,7 +4112,7 @@
     }
     const author = (typeof backend === "object" && backend.email)
       ? backend.email
-      : (activeMeta.assignee || "Team");
+      : agentPrefs().name || activeMeta.assignee || "Team";
     const existing = getWhisperNotes(row);
     const nextNotes = [
       ...existing,
@@ -4176,7 +4167,7 @@
         if (error?.status === 403 && error.code === "whatsapp_forbidden") {
           clear();
           status.textContent = report(error);
-        } else setNoteStatus("Could not confirm removal. Refresh the conversation and check the note.");
+        } else setNoteStatus("Could not confirm removal. Refresh the chat and check the note.");
       } finally {
         if (pendingNotes.get(key) === op) {
           pendingNotes.delete(key);
@@ -4345,12 +4336,12 @@
     clearTimeout(draftTimer);
     draftTimer = 0;
     const kept = storeDraft();
-    if (!kept) paintReplySaveError("Your unsent text could not be saved. Copy it before you leave this conversation.");
+    if (!kept) paintReplySaveError("Your unsent text could not be saved. Copy it before you leave this chat.");
     else {
       paintReplySaveError();
       // Keep the note about an AI suggestion on screen: it says what the answer is based on.
       if (!replyText.value.trim() && !replyFiles.length) setReplyState();
-      else if (!replyState.textContent) setReplyState("Unsent text is saved in this conversation.");
+      else if (!replyState.textContent) setReplyState("Unsent text is saved in this chat.");
     }
   }
   function queueDraftSave() {
@@ -4360,6 +4351,7 @@
   function setReplyState(message = "", undo = null) {
     if (replyState.textContent === message && !undo) return;
     replyState.textContent = message;
+    if (typeof clearToast === "function") clearToast(); // this line moves the buttons, so a message on screen steps aside again
     if (!undo) return;
     const back = node("button", "Undo", "plain small");
     back.type = "button";
@@ -4370,7 +4362,7 @@
   async function writeWithAi() {
     const row = rows.find(r => r.id === selected);
     if (!row || replyAiBtn.disabled) return;
-    if (!localMode && !currentThread(row)) return notify("Open the conversation again, then try Reply with AI.");
+    if (!localMode && !currentThread(row)) return notify("Open the chat again, then try Reply with AI.");
     if (!window.OmniReplyAI) return notify("Reply with AI isn't ready yet. Try again in a moment.");
     const before = replyText.value, beforeTemplate = tplSel.value, label = replyAiBtn.querySelector("span");
     replyAiBtn.disabled = true;
@@ -4465,7 +4457,7 @@
         selected === row.id && sentDraftKey === draftKey(row.id);
       if (!originalView && !reopenedView) return;
       if (!outcome) {
-        paintReplySaveError("Reply outcome unconfirmed. Your draft is still here. Refresh the conversation before trying again.");
+        paintReplySaveError("Reply outcome unconfirmed. Your draft is still here. Refresh the chat before trying again.");
         return;
       }
       if (replyRetries.get(path) === retry) replyRetries.delete(path);
@@ -4497,8 +4489,8 @@
         paintReplySaveError(error?.status === 403 ?
           "This account can’t reply in the selected workspace. Your draft is still here." :
           error?.status === 409 ?
-            "This reply conflicts with an earlier attempt. Check the conversation before making a new reply." :
-            "Reply outcome unconfirmed. Your draft is still here. Refresh the conversation before trying again.");
+            "This reply conflicts with an earlier attempt. Check the chat before making a new reply." :
+            "Reply outcome unconfirmed. Your draft is still here. Refresh the chat before trying again.");
       }
     } finally {
       if (pendingReplies.get(path) === opened) pendingReplies.delete(path);
@@ -4623,6 +4615,9 @@
     withName: (text, label) => withName(text, { displayName: label }),
     newConversation: prefill => newConversation(prefill),
     icon,
+    // The Tools tab: a new reminder, or a change to one. It opens the same dialog as the chat.
+    remind: (item = null) => { if (localMode) remind(item ? rows.find(r => r.id === item.chat) || null : null, item); },
+    overLimit, dialogX, closeBeside,
     pickImport: () => { if (localMode) pickImport(); },
     exportChats,
     purgeFiles,
@@ -4633,7 +4628,7 @@
     tryRules: (text, options) => pickRule(text, options),
     addKeywordRule() {
       if (!localMode) return;
-      if (ruleHasChanges()) { this.editRule(editingRule); ruleStatus.textContent = "Save this draft or discard your changes before adding another."; return; }
+      if (ruleHasChanges()) { this.editRule(editingRule); ruleStatus.textContent = "Save or discard your changes first."; return; }
       let key = emptyRule(localRules.keyword) ? "keyword" : keywordKeys().find(k => emptyRule(localRules[k]));
       if (!key) {
         if (keywordKeys().length >= MAX_KEYWORDS) return notify("You have " + MAX_KEYWORDS + " keyword replies. Remove one first.");
