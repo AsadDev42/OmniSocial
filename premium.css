@@ -35,7 +35,7 @@
   --wt-violet:var(--color-accent);
   --wt-violet-solid:var(--button-primary-bg);
 }
-/* Dark had three card colours side by side. This is the one Today uses. */
+/* Dark had three card colours side by side. These are the values for every page but Today. */
 :root[data-theme="dark"] :is(.section:not(#s-dashboard),dialog,.side-panel,.more-menu,.notif-panel,.profile-pop,.platform-dd-panel){
   --color-surface:#1b1b1f;
   --color-surface-raised:var(--ac-raise,#26242e);

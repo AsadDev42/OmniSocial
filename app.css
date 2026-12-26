@@ -1735,7 +1735,7 @@ dialog[open]{animation:popIn .28s var(--spring)}
 .ai-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .ai-answer{margin-top:12px;color:var(--color-text-secondary);line-height:1.6;max-width:68ch}
 .ai-answer:empty{margin:0}
-.ai-answer .ai-row{display:block;width:100%;min-height:44px;padding:8px 0;border:0;border-top:1px solid var(--color-border);background:none;color:var(--color-text);font:inherit;text-align:start;cursor:pointer}
+.ai-answer .ai-row{display:block;white-space:normal;overflow-wrap:anywhere;width:100%;min-height:44px;padding:8px 0;border:0;border-top:1px solid var(--color-border);background:none;color:var(--color-text);font:inherit;text-align:start;cursor:pointer}
 .ai-answer .ai-row:first-of-type{margin-top:8px}
 .ai-answer .ai-row:hover{color:var(--color-accent)}
 @media(max-width:760px){

@@ -62,6 +62,8 @@ Strict CSP: no inline `style`, `script` or `on*`. `index.html` stays under 70,00
 | Main button | `--button-primary-bg` | `#6938dc` | `#6938dc` |
 | Main button, hover | `--button-primary-bg-hover` | `#5825c5` | `#5825c5` |
 
+In dark, the app pages use page `#141417` and card `#1b1b1f`. The values above stay for Today and the website.
+
 White on `#6938dc` is 6.3:1. The logo has its own violet; see section 1.
 
 ### 4.2 Type
@@ -108,7 +110,7 @@ Four task-aligned groups in `#nav` (and mobile `#more-sheet`):
 - Every interactive element displays `:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px }` (while `<main tabindex="-1">` suppresses stray viewport borders).
 - Every page title is meant to be one `<h1>`; 12 titles in `index.html` are still `<h2>` (open work).
 - Desktop interactive targets stay `>= 24px` (`>= 32px` on links and disclosures, WCAG 2.2 SC 2.5.8); mobile / coarse-pointer targets enforce `>= 44px`.
-- `#theme-toggle` defaults statically to `"Dark theme"` / `aria-pressed="false"` in Light default and updates `aria-pressed="true"` when Dark mode is active.
+- `#theme-toggle` names its action (`Switch to dark theme`, `Switch to light theme`) and has no `aria-pressed`.
 
 ---
 

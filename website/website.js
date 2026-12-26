@@ -5,7 +5,7 @@ function paintTheme(){var light=document.documentElement.dataset.theme==="light"
   var meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute("content",light?"#f4f2fb":"#100d1c");}
 themeBtn.addEventListener("click",function(){var next=document.documentElement.dataset.theme==="light"?"dark":"light";
-  document.documentElement.dataset.theme=next;try{localStorage.setItem("sm-theme",next)}catch(e){}paintTheme();});
+  document.documentElement.dataset.theme=next;if(window.saveOmniTheme)saveOmniTheme(next);paintTheme();});
 paintTheme();
 document.documentElement.classList.add("js");
 
@@ -161,16 +161,18 @@ document.querySelectorAll("[data-cycle]").forEach(function(btn){
     btn.setAttribute("aria-label","Change status, currently "+next[0]);
   });
 });
+function countDue(){var n=document.querySelectorAll("[data-follow]:not([data-done])").length;
+  document.querySelectorAll("[data-due-count]").forEach(function(el){el.textContent=n+(n===1?" follow-up due":" follow-ups due");});}
 document.querySelectorAll("[data-follow]").forEach(function(btn){
   btn.addEventListener("click",function(){
     // Cycle 12 (345): ghalti se dab jaye to dobara dabane se wapis
     // due ho jata hai, demo atka nahi rehta
     if(btn.dataset.done){delete btn.dataset.done;btn.textContent="Follow-up due";
       btn.className="tag tagbtn due";btn.setAttribute("aria-pressed","false"); /* Cycle 38 (925) */
-      btn.setAttribute("aria-label","Mark follow-up sent");return;}
+      btn.setAttribute("aria-label","Mark follow-up sent");countDue();return;}
     btn.dataset.done="1";btn.textContent="Follow-up sent";
     btn.className="tag tagbtn posted";btn.setAttribute("aria-pressed","true"); /* Cycle 38 (925) */
-    btn.setAttribute("aria-label","Follow-up sent, click to undo");
+    btn.setAttribute("aria-label","Follow-up sent, click to undo");countDue();
   });
 });
 /* Cycle 37 (915): demo calendar mein aaj wahi din hai jo asal mein
@@ -296,7 +298,8 @@ if(tryForm)tryForm.addEventListener("submit",function(e){
 // Cycle 26 (688): the website registers the same service worker
 // as the tool, so a first visit here also works offline later.
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
-  navigator.serviceWorker.register("../sw.js").catch(function(){});
+  /* after the page itself has loaded */
+  addEventListener("load",function(){setTimeout(function(){navigator.serviceWorker.register("../sw.js").catch(function(){});},1500);});
 }
 
 /* Questions page: search in questions and answers */

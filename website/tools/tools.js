@@ -1123,7 +1123,8 @@
           openLink.setAttribute("href", "#utm-url");
           openLink.setAttribute("aria-disabled", "true");
         }
-        if (qrCanvas) QR.drawToCanvas(qrCanvas, "", "M");
+        if (qrCanvas) { const g = qrCanvas.getContext("2d"); if (g) { g.fillStyle = "#ffffff"; g.fillRect(0, 0, qrCanvas.width, qrCanvas.height); } }
+        if ($("utm-download-qr")) $("utm-download-qr").disabled = true;
         if (qrStatus) qrStatus.textContent = "Waiting for a valid destination URL.";
         if (breakdownBody) breakdownBody.replaceChildren();
         renderBatch();
@@ -1131,6 +1132,7 @@
       }
 
       lastValidUrl = built.href;
+      if ($("utm-download-qr")) $("utm-download-qr").disabled = false;
       outBox.textContent = built.href;
       if (errEl) {
         if (missingReq.length) {
@@ -1694,7 +1696,12 @@
     platSelect.value = "instagram";
 
     if (dateInput && !dateInput.value) {
-      dateInput.value = new Date().toISOString().slice(0, 10);
+      dateInput.value = localDay();
+    }
+
+    function localDay() {
+      const d = new Date();
+      return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
     }
 
     let lastTopSlots = [];
@@ -1708,7 +1715,7 @@
     function getReferenceDate() {
       const val = dateInput && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)
         ? dateInput.value
-        : new Date().toISOString().slice(0, 10);
+        : localDay();
       return new Date(val + "T12:00:00Z");
     }
 

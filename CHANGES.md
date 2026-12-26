@@ -2,6 +2,19 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 27 — GSD v122 The final audit, and sharing into the app
+
+- **How it was found**: 40 roles looked at v121 one after the other. 81 findings: 1 blocker, 28 major, 52 minor.
+- **Phone**: Messages was 862 px wide and the hashtag window was broken. Both fit now, also at 320 px. A photo or text can be shared into the app from the phone.
+- **Queue and Calendar**: Approve stands in the row. Posting to several accounts by hand leads to the next one. A post in another time zone says so, and moving many posts no longer puts them on one minute.
+- **Write a post**: a reload keeps the picture, the crop and the right time. Lines with a date that does not exist are reported.
+- **Numbers**: reports count views where a platform gives no reach, on the page and in the e-mail. Growth is compared over the same days. An ad that sells more is not turned off for its cost per lead.
+- **AI assistant**: it keeps the topic, answers how many people are in a funnel and who waits longest, and Ask AI brings the prompt along.
+- **Data**: Clear all also removes the workspace name, Import brings it back.
+- **Website**: dark mode stays, one violet, one answer about passwords, and a clear page without internet.
+- **Open**: the server address, the limits in the price plans, films with old labels, robots.txt and Search Console, one form style for adding things, and loading only the page in use.
+- **Not tested**: a real phone, and real posts, messages, comments, emails, WhatsApp and live numbers.
+
 ## Dec 27 — GSD v121 Write a post, Accounts, Settings, and the website
 
 - **Write a post**: a photo can be cropped (Original, 4:5, 1:1, 1.91:1, 9:16) and the whole photo comes back. One platform card at a time on a phone. A saved post offers View and Undo.

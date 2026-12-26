@@ -238,10 +238,10 @@
   });
 
   /* ---------- appearance ---------- */
-  const PAGES = $$("#nav button[data-s]").filter(b => !b.hidden && b.dataset.s !== "connect").map(b => [b.dataset.s, b.title || b.textContent.trim()]);
+  const PAGES = $$("#nav button[data-s]").filter(b => !b.hidden && b.dataset.s !== "connect").map(b => [b.dataset.s, b.dataset.tip || b.title || b.textContent.trim()]);
   panels.appearance.insertAdjacentHTML("beforeend",
     row("Text size", seg("Text size", "look.text", [["", "Normal"], ["large", "Large"], ["xl", "Extra large"]]), "", "", "bigger font letters zoom")
-    + row("Density", seg("Density", "look.density", [["", "Comfortable"], ["compact", "Compact"]]), "Compact shows more rows on a computer. Phones keep the larger touch size.", "", "spacing rows tight dense")
+    + row("Density", seg("Density", "look.density", [["", "Comfortable"], ["compact", "Compact"]]), "Compact shows more rows", "", "spacing rows tight dense")
     + row("Animations", seg("Animations", "look.motion", [["full", "Full"], ["less", "Less"], ["off", "Off"]], "full", " data-keep"), "Less stops sliding and drawing. Off also stops small fades.", "", "motion movement reduce calm")
     + `<h3>When it opens</h3>`
     + row("First page", choose("st-home", "home", [...PAGES.filter(x => x[0] === "dashboard").map(x => ["", x[1]]), ...PAGES.filter(x => x[0] !== "dashboard")]), "Opens when you start OmniSocial", "st-home", "start home default landing")
@@ -593,7 +593,7 @@
   const AI_URL = "http://localhost:11434/v1", AI_MODEL = "llama3.2:3b";
   panels.ai.insertAdjacentHTML("beforeend", `<p class="sub">Used by Reply with AI. It only writes a suggestion. You read it and send it yourself.</p>
     <h3>Who writes the reply</h3>
-    <div>${[["local", "Built-in rules", "Works right away. Uses your saved replies and the answers below."], ["ollama", "AI model on this computer", "Free and private. Needs the Ollama app, which runs the model on your own machine."]].map(([v, t, d]) =>
+    <div>${[["local", "Built-in rules", "Works right away. Uses your saved replies and the answers below."], ["ollama", "AI model on this computer", innerWidth <= 760 ? "Set this up on a computer." : "Free and private. Needs the Ollama app, which runs the model on your own machine."]].map(([v, t, d]) =>
       `<label class="wt-toggle st-toggle"><span><b>${t}</b><span class="hintline">${d}</span></span><input type="radio" name="st-llm" value="${v}"></label>`).join("")}</div>
     <div id="st-ollama"><ol class="st-steps"><li>Install Ollama from <a href="https://ollama.com" target="_blank" rel="noopener noreferrer">ollama.com</a> and open it.</li><li>Run <code id="st-pull"></code> once to download the model. <button type="button" class="plain" id="st-pull-copy">Copy</button></li><li>Test the connection here.</li></ol>
       ${row("Address", `<input id="st-llm-url" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="${AI_URL}"><p class="field-error" id="st-llm-err" role="alert"></p>`, "Leave this as it is unless you changed it in Ollama.", "st-llm-url")}
@@ -635,7 +635,7 @@
   }
   PAINT.ai = () => {
     const c = llm();
-    $$('[name="st-llm"]', sec).forEach(r => { r.checked = r.value === c.provider; });
+    $$('[name="st-llm"]', sec).forEach(r => { r.checked = r.value === c.provider; r.disabled = innerWidth <= 760 && r.value === "ollama" && !r.checked; });
     $("#st-ollama").hidden = $("#st-ai-lang").closest(".st-row").hidden = c.provider !== "ollama"; // only a model can choose the language
     $("#st-llm-url").value = c.ollamaUrl; $("#st-llm-model").value = c.ollamaModel; $("#st-pull").textContent = "ollama pull " + c.ollamaModel;
     $("#st-usefaq").checked = appPrefs().ai?.faqs !== false;
@@ -932,7 +932,7 @@
     $("#st-bar").setAttribute("aria-label", "Storage used: " + Math.round(total / cap * 100) + " percent");
     const used = size(total) + " used of about 5 MB for text and lists." + (total > cap * .8 ? " It is nearly full. Export a backup, then clear a part you no longer need." : "");
     $("#st-used").textContent = used;
-    navigator.storage?.estimate?.().then(e => { const files = (e.usageDetails?.indexedDB) || 0; if (files > 100000) $("#st-used").textContent = used + " Photos, videos and files: " + size(files) + "."; }).catch(() => {});
+    navigator.storage?.estimate?.().then(e => { const files = (e.usageDetails?.indexedDB) || 0; return window.OmniMedia?.saved().then(n => { if (n)  $("#st-used").textContent = used + " Photos, videos and files: " + size(files) + "."; }); }).catch(() => {});
   };
   const UNDO = "omni-cleared";
   $("#st-parts").addEventListener("click", async e => {

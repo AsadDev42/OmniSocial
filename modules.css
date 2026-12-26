@@ -2081,7 +2081,8 @@ button.an-kpi:hover{border-color:var(--an-mark)}
 .an-day.past[data-n="0"]{cursor:default}
 .an-stack{display:flex;flex-wrap:wrap;gap:3px;min-height:22px;align-items:center;justify-content:center}
 .an-dn{min-width:20px;font-size:12px;line-height:20px;font-variant-numeric:tabular-nums;text-align:center}
-.an-day.out{opacity:.4;cursor:default;background:transparent}
+.an-day.out{cursor:default;background:transparent}
+.an-day.out .an-dn{color:var(--color-text-muted)}
 .an-day.now{background:color-mix(in srgb,var(--an-mark) 12%,var(--color-surface))}
 .an-day.now .an-dn{border-radius:10px;background:var(--button-primary-bg);color:#fff;font-weight:600}
 button.an-day:hover,button.an-day.on{background:color-mix(in srgb,var(--an-mark) 14%,var(--color-surface-raised))}
@@ -3505,8 +3506,8 @@ body .section:not(#s-dashboard):is(#s-inbox,#s-contacts) .empty>:is(.inbox-empty
    The thing itself is large: the picture, the text, the phone page. Its name and buttons are small. */
 #s-library.active{display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
 #s-library>*{grid-column:1/-1;min-width:0}
-#s-library>.libtabs{grid-column:1;grid-row:3}
-#s-library>.toolbar{grid-column:2;grid-row:3}
+#s-library>.libtabs{grid-column:1;grid-row:2}
+#s-library>.toolbar{grid-column:2;grid-row:2}
 body #s-library>.libtabs{display:flex;flex-wrap:nowrap;gap:24px;height:52px;margin:4px 0 0;padding:0;border-bottom:1px solid var(--color-border);overflow-x:auto;scrollbar-width:none}
 body #s-library>.libtabs::-webkit-scrollbar{display:none}
 body .section:not(#s-dashboard)#s-library .libtabs>.chipbtn{flex:none;min-height:52px;padding:0 2px;border:0!important;border-radius:0;background:none!important;color:var(--color-text-secondary);font-size:14px;line-height:20px;box-shadow:none!important}
@@ -4293,11 +4294,11 @@ body #s-settings :is(.st-panel>.sub,.st-panel .team-off>.sub,.st-panel>.team-on.
 
 /* A switch: the same everywhere on this page */
 .st-toggle{cursor:pointer}
-.st-panel .st-toggle input[type="checkbox"]{appearance:none;position:relative;flex:none;width:40px;height:24px;min-height:0;margin:0;border:0;border-radius:12px;background:var(--color-border-control);cursor:pointer;transition:background-color 140ms var(--v-ease)}
-.st-panel .st-toggle input[type="checkbox"]::before{content:"";position:absolute;inset:3px auto auto 3px;width:18px;height:18px;border-radius:50%;background:var(--color-on-accent);transition:transform 140ms var(--v-ease)}
-.st-panel .st-toggle input[type="checkbox"]:checked{background:var(--button-primary-bg,var(--color-accent))}
-.st-panel .st-toggle input[type="checkbox"]:checked::before{transform:translateX(16px)}
-.st-panel .st-toggle input[type="checkbox"]:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+:is(.st-panel .st-toggle,.tm-rule) input[type="checkbox"]{appearance:none;position:relative;flex:none;width:40px;height:24px;min-height:0;margin:0;border:0;border-radius:12px;background:var(--color-border-control);cursor:pointer;transition:background-color 140ms var(--v-ease)}
+:is(.st-panel .st-toggle,.tm-rule) input[type="checkbox"]::before{content:"";position:absolute;inset:3px auto auto 3px;width:18px;height:18px;border-radius:50%;background:var(--color-on-accent);transition:transform 140ms var(--v-ease)}
+:is(.st-panel .st-toggle,.tm-rule) input[type="checkbox"]:checked{background:var(--button-primary-bg,var(--color-accent))}
+:is(.st-panel .st-toggle,.tm-rule) input[type="checkbox"]:checked::before{transform:translateX(16px)}
+:is(.st-panel .st-toggle,.tm-rule) input[type="checkbox"]:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
 
 /* A row that opens another page */
 .st-panel .st-link{width:100%;border-radius:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
@@ -4422,7 +4423,7 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
   body #s-settings .v-rows .acts>*{flex:none;width:auto}
   .st-danger .st-ctl{margin-inline-start:-14px}
 }
-@media(prefers-reduced-motion:reduce){:is(.st-tab,.st-hitrow,.st-link>svg),.st-panel .st-toggle input[type="checkbox"],.st-panel .st-toggle input[type="checkbox"]::before{transition:none}}
+@media(prefers-reduced-motion:reduce){:is(.st-tab,.st-hitrow,.st-link>svg),:is(.st-panel .st-toggle,.tm-rule) input[type="checkbox"],:is(.st-panel .st-toggle,.tm-rule) input[type="checkbox"]::before{transition:none}}
 /* ==== ads: the guided campaign, from the first question to the decision ====
    One step sits on the page itself. Only choices, pictures and previews have a line around them. Violet is the main button, the chosen thing and the bar that is read. */
 #s-campaigns :is(.camp-steps ol,.camp-road,.camp-path,.camp-need,.camp-variants,.camp-cautions,.camp-screens,.camp-lines,.camp-flow,.camp-needs,.camp-hist,.camp-scores,.camp-legend,.camp-how,.camp-after ol){list-style:none;margin:0;padding:0}
@@ -7528,6 +7529,7 @@ body #s-assistant.aa-talk .aa-title .pagetitle{font-size:20px;line-height:28px}
 .aa-asks{display:flex;flex-wrap:wrap;gap:8px}
 #s-assistant .aa-ask{display:inline-flex;align-items:center;gap:8px;min-height:var(--aa-btn);padding:6px 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);color:var(--color-text);font:inherit;font-size:13px;line-height:20px;font-weight:600;text-align:start;cursor:pointer;transition:background-color 140ms var(--v-ease)}
 #s-assistant .aa-ask:hover{background:var(--color-surface-raised)}
+#s-assistant .aa-ask{max-width:100%}
 .aa-ask svg{width:16px;height:16px;flex:none;color:var(--color-text-secondary)}
 
 /* Start view: a contact sheet of posts, then people */
@@ -8127,3 +8129,23 @@ html.kb-open .cx-bar{position:static}
   body .section:not(#s-dashboard,#s-analytics) :is(.v-quiet,.v-rows .acts :is(.ghost,.btn,.icon-more)){min-height:44px}
   body .section:not(#s-dashboard) :is(.v-rows,.ac-row) .acts .icon-more,body #s-competitors :is(.rv-acts,.rv-foot) .icon-more{width:44px}
 }
+@media(max-width:760px){.st-row:has([data-seg="look.density"]){display:none}}
+/* Final audit, 27 Dec */
+.wa-dialog-error:not(:empty)+.wa-p-hint{display:none}
+.px-pic{display:block;width:100%;max-height:480px;object-fit:cover}
+:is(#s-inbox,#s-comments) .inbox-rail,.inbox-rail .inbox-chip{position:relative}
+.tm-rule{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.tm-rule :is(b,.hintline){display:block}
+@media(min-width:900px){#s-comments #cm-list>.empty{max-width:480px}}
+@media(max-width:760px){#s-composer#s-composer #pv-select{max-width:min(60vw,260px)}}
+@media(max-width:359px){
+  .inbox-dlg #in-add .row,#s-analytics .loggrid,.ac-picks .cn-tiles,html[lang] #more-list .more-rows{grid-template-columns:minmax(0,1fr)}
+  .ac-picks{grid-template-columns:minmax(0,1fr)}
+  .inbox-dlg #in-add select{text-overflow:ellipsis}
+}
+.cal-post-w{flex-wrap:wrap}
+.cal-post-w>span{overflow:hidden;text-overflow:ellipsis}
+/* The three dots beside a page title: one size, one look */
+html[lang] body .section:is(#s-inbox,#s-comments,#s-competitors,#s-outreach) :is(.pagehead,.pagetitle,.out-head) .icon-more.icon-more.icon-more{width:44px;min-width:44px!important;height:44px;min-height:44px!important;padding:0!important;border:1px solid var(--color-border-strong)!important;border-radius:12px}
+.cm-grid .cm-rail.is-off{display:none}
+.cm-grid:has(>.cm-rail.is-off){grid-template-columns:minmax(0,1fr)}

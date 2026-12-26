@@ -352,7 +352,7 @@
       : broken ? fix("Button goes nowhere", where)
       : lost ? '<span class="v-status draft">No step leads here</span>'
       : now.visits || now.leads ? `<span class="v-meta">${escH([now.visits && plural(now.visits, "visit"), now.leads && plural(now.leads, "lead")].filter(Boolean).join(", "))}</span>`
-      : code ? '<span class="v-meta">Your own code</span>' : form ? '<span class="v-meta">Form connected</span>' : "";
+      : code ? '<span class="v-meta">Your own code</span>' : form ? v.checks.find(c => c.id === "forms")?.problems.length ? fix("Leads do not arrive yet", `data-ff-go="edit" data-page="${id}" data-focus="[data-dest]"`) : '<span class="v-meta">Form connected</span>' : "";
     const goes = !funnel || !next || next.missing ? (funnel && !next && ordered && !broken ? "Ends here" : "") : next.page ? (next.page === ordered ? "" : "Opens " + (next.page.title || "Untitled")) : /^https:\/\/wa\.me\//.test(host) ? "Opens WhatsApp" : host ? "Opens " + host.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : "";
     const linked = !funnel || next?.page === ordered, two = Array.isArray(page.ab?.variantB) ? (page.ab.split ? "Two versions run" : page.ab.active === "B" ? "Version B in use" : "") : "";
     const pic = `<button type="button" class="ff-page" data-ff-go="edit" data-page="${id}" aria-label="Edit ${escH(title)}">${api.thumb(proj, page)}</button>

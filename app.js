@@ -1596,7 +1596,7 @@ function queuePostHTML(p,inDay,fixed){
   const text=effectiveVariant(p),shown=charCount(text)>300?sliceChars(text,300)+"…":text,type={reel:"Reel",story:"Story",carousel:"Carousel",video:"Video"}[p.post_type],place=placeOf(p.timezone),tag=esc(p.platform+" post"+(text.trim()?": "+sliceChars(text.trim().replace(/\s+/g," "),40):"")); /* tells the rows apart for a screen reader */
   const badges=OmniPostParts.badges(p),live=badges.includes("cdm-live-link")?"":safeUrl(p.live_url),results=postResults(p);
   /* the two steps this post needs now; everything else is in the menu */
-  let steps=posted?(results?[]:["results"]):fault?["fix"]:held?[]:stuck?["edit"]:late&&p.status==="review"&&!more?["approve",team?"edit":"time"]:late&&send.late?["sending","time"]:needsHandPost(p)?[need?"media":"post",team?"edit":"time"]:!locked&&(late||!p.date)?["time","edit"]:["edit"];
+  let steps=posted?(results?[]:["results"]):fault?["fix"]:held?[]:stuck?["edit"]:late&&p.status==="review"&&!more?["approve",team?"edit":"time"]:late&&send.late?["sending","time"]:needsHandPost(p)?[need?"media":"post",team?"edit":"time"]:!locked&&p.status==="review"&&!more?["approve","edit"]:!locked&&(late||!p.date)?["time","edit"]:["edit"];
   const can=postRights(p),may={edit:can.edit,time:can.edit,fix:can.edit,media:can.edit,post:can.post,results:can.post,approve:can.states.includes("ready")},look=!can.edit&&!can.post&&!can.own;steps=steps.filter(k=>may[k]!==false);
   if(more)steps=steps.slice(0,1); /* never more than two buttons on a row */
   const main=["post","fix","media","approve"],lead=!!fault||steps.some(k=>main.includes(k))||/class="btn"/.test(more);if(look)fixed=true;
@@ -1641,7 +1641,7 @@ function postDetails(id){
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   const link=picLink(p.media),live=safeUrl(p.live_url),media=!link&&safeUrl(p.media),open=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t||sliceChars(u.replace(/^https?:\/\/(www\.)?/,""),60))}</a>`;
   const rows=[["First comment",p.comment&&esc(p.comment)],["Assigned to",esc(p.assignee?memberName(p.assignee):"")],["Team",p.workspace_id&&esc(p.workspace_name||("workspace "+p.workspace_id))],["Repeats",p.recycle&&esc(repeatWords(p).replace("every","Every"))],["Results",esc(postResults(p))],["Live post",live&&open(live)],["Media link",media&&open(media)],["Time zone",esc(placeOf(p.timezone))]].filter(r=>r[1]);
-  const need=missingMedia(p),stuck=p.status!=="posted"&&(isHeldPost(p)||waitsForTeam(p)),hand=needsHandPost(p)&&!stuck,note=postNote(p),can=postRights(p),more=can.post?postButton(p):"";
+  const need=missingMedia(p),stuck=p.status!=="posted"&&(isHeldPost(p)||waitsForTeam(p)),hand=needsHandPost(p)&&!stuck,note=postNote(p),can=postRights(p),more=can.post?postButton(p):"",approve=p.status==="review"&&!p.workspace_id&&!more&&can.states.includes("ready");
   postDialog({id,title:"Post details",
     body:`${OmniPostParts.media(p)||(link?`<div class="om-thumbs"><span class="om-box"><img src="${esc(link)}" alt=""></span></div>`:"")}
       <p class="pd-line">${platChip(p.platform)}<b>${esc(whenShort(p))}</b><span>${esc(p.platform)}${p.account?", "+esc(p.account):""}</span></p>
@@ -1649,11 +1649,11 @@ function postDetails(id){
       <p class="pd-text">${esc(effectiveVariant(p))}</p><button type="button" class="plain pd-copy" data-pd="copyPost">Copy caption</button>
       ${rows.length?`<dl class="pd-list">${rows.map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join("")}</dl>`:""}
       ${p.history&&p.history.length?`<details class="pd-hist"><summary>History (${p.history.length})</summary><ul>${p.history.slice().reverse().map(h=>`<li><time>${esc(validDate(h.at)?dayShort(h.at):h.at)}</time><span>${esc(h.what)}</span></li>`).join("")}</ul></details>`:""}
-      <div class="pd-acts">${canDragCalendarPost(p)?`<button type="button" class="ghost" data-pd="reschedulePost">${p.date?"Reschedule":"Set a date"}</button>`:p.status==="posted"&&can.post?'<button type="button" class="ghost" data-pd="editPostResult">Results and link</button>':""}${can.edit?`<button type="button" class="${can.post&&(hand&&!need||more)?"ghost":"btn"}" data-pd="editPost">${hand&&need?addWords(need):"Edit"}</button>`:""}${more}${!need&&hand&&can.post?'<button type="button" class="btn" data-pd="postNow">Post it yourself</button>':""}</div>`,
+      <div class="pd-acts">${canDragCalendarPost(p)?`<button type="button" class="ghost" data-pd="reschedulePost">${p.date?"Reschedule":"Set a date"}</button>`:p.status==="posted"&&can.post?'<button type="button" class="ghost" data-pd="editPostResult">Results and link</button>':""}${can.edit?`<button type="button" class="${approve||can.post&&(hand&&!need||more)?"ghost":"btn"}" data-pd="editPost">${hand&&need?addWords(need):"Edit"}</button>`:""}${more}${approve?'<button type="button" class="btn" data-pd="approvePost">Approve</button>':""}${!need&&hand&&can.post?'<button type="button" class="btn" data-pd="postNow">Post it yourself</button>':""}</div>`,
     wire:dlg=>{dlg.querySelector(".ask-actions").append(...dlg.querySelector(".pd-acts").children);
       dlg.addEventListener("click",e=>{if(e.target.closest("[data-post-part]"))return dlg.close();const b=e.target.closest("[data-pd]");if(!b)return;
       if(b.dataset.pd==="copyPost")return copyInDialog(dlg,effectiveVariant(p),'[data-pd="copyPost"]');
-      dlg.close();({editPost,reschedulePost,editPostResult,postNow})[b.dataset.pd](id);});}});
+      dlg.close();({editPost,reschedulePost,editPostResult,postNow,approvePost})[b.dataset.pd](id);});}});
 }
 /* The post is already live: keep the link and move it to Posted */
 function markPosted(id){
@@ -1667,11 +1667,11 @@ function markPosted(id){
       setTimeout(()=>setPostStatus(id,"posted",{now:true,link}),0);return true;}});
 }
 /* The next free queue time for a post. taken: times given to other posts in the same go. */
-function nextQueueSlot(p,taken,good){ /* good(time): on the first day with free times, this kind of time goes first */
+function nextQueueSlot(p,taken,good,apart){ /* good(time): on the first day with free times, this kind of time goes first */
   const today=todayInTz(p.timezone||homeTz());
   for(let n=0;n<=60;n++){const date=addDaysISO(today,n);
     for(const time of good?[...slotsFor(date,p)].sort((a,b)=>good(b)-good(a)||a.localeCompare(b)):slotsFor(date,p)){
-      const key=[date,time,p.platform,p.account||""].join("|");
+      const key=(apart?[date,time]:[date,time,p.platform,p.account||""]).join("|"); /* apart: the posts of one move never share a time */
       if(postDueMs({date,time,timezone:p.timezone})<=Date.now()||(taken&&taken.has(key))||posts.some(x=>x.id!==p.id&&x.date===date&&x.time===time&&x.platform===p.platform&&(x.account||"")===(p.account||"")))continue;
       if(taken)taken.add(key);return {date,time};}}
   return null;}
@@ -1693,7 +1693,7 @@ function reschedulePosts(ids){
     const pick=(s,label)=>s?`<button type="button" class="ghost" data-day="${s.date}" data-time="${s.time}">${label}<small>${esc(dayShort(s.date)+" "+clockText(s.time))}</small></button>`:"";
     return postDialog({id:p.id,title:p.date?"Reschedule":"Set a date",okLabel:"Save",
       body:postLine(p)+`<div class="q-picks">${pick(free,"Next free queue time")}${free&&free.date===next.date&&free.time===next.time?"":pick(next,"Tomorrow")}</div>${validTime(p.time)?"":`<p class="hintline">${own?"The time is a good one for this account. "+bestWhy(own.from):"The time is a suggestion. "+bestWhy(0)}.</p>`}
-        <div class="post-dialog-grid q-two"><div><label class="flabel" for="rs-date">Date</label><input id="rs-date" type="date" value="${esc(p.date||"")}"></div><div><label class="flabel" for="rs-time">Time</label><input id="rs-time" type="time" value="${esc(validTime(p.time)?p.time:same)}"></div></div>`,
+        <div class="post-dialog-grid q-two"><div><label class="flabel" for="rs-date">Date</label><input id="rs-date" type="date" value="${esc(p.date||"")}"></div><div><label class="flabel" for="rs-time">Time${placeOf(p.timezone)?" ("+esc(placeOf(p.timezone).replace(/ time$/,""))+")":""}</label><input id="rs-time" type="time" value="${esc(validTime(p.time)?p.time:same)}"></div></div>`,
       wire:dlg=>dlg.querySelector(".q-picks").addEventListener("click",e=>{const b=e.target.closest("[data-day]");if(!b)return;
         dlg.querySelector("#rs-date").value=b.dataset.day;dlg.querySelector("#rs-time").value=b.dataset.time;dlg.querySelectorAll("[data-day]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));dlg.querySelector(".field-error").textContent="";}),
       onOk:dlg=>{const date=dlg.querySelector("#rs-date").value,time=dlg.querySelector("#rs-time").value,cur=posts.find(x=>x.id===p.id);
@@ -1716,12 +1716,13 @@ function reschedulePosts(ids){
       if(how==="day"&&!validDate(day)){dlg.querySelector("#rs-day").focus();return "Pick a day";}
       let past=0;
       for(const p of can){const time=validTime(p.time)?p.time:ownBestTime(q=>sameTarget(p,q))?.time||BEST[p.platform]||"19:00";
-        const s=how==="next"?nextQueueSlot(p,taken):{date:how==="day"?day:p.date?addDaysISO(p.date,days):tomorrow,time};
+        const s=how==="next"?nextQueueSlot(p,taken,null,true):{date:how==="day"?day:p.date?addDaysISO(p.date,days):tomorrow,time};
         if(!s)return "There are not enough free queue times in the next 60 days. Add times in Settings, Queue times";
-        if(postDueMs({...s,timezone:p.timezone})<=Date.now())past++;changes.set(p,s);}
+        if(postDueMs({...s,timezone:p.timezone})<=Date.now())past++;if(s.date!==p.date||s.time!==p.time)changes.set(p,s);}
       if(past)return (past===1?"1 post would":past+" posts would")+" still be in the past. Pick a later day";
-      const first=can.map(p=>changes.get(p)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
-      const ok=giveTimes(changes,()=>plural(can.length,"post","posts")+" moved. The first one is now "+whenShort(first));
+      if(!changes.size)return "These posts already have these times";
+      const first=[...changes.values()].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
+      const ok=giveTimes(changes,()=>plural(changes.size,"post","posts")+" moved. The first one is now "+whenShort(first));
       if(ok&&selectedPosts.size){selectedPosts.clear();refreshPostViews();}
       return ok;}});
 }
@@ -1950,7 +1951,7 @@ function renderDash(){
     <div data-stat="due" role="button" tabindex="0" class="${due?"hot":""}">${barsChip([due,counts.ready,counts.review],"Follow-up due")}<div class="n">${due}</div><div class="l">Follow-up due</div></div>
     <div data-stat="draft" role="button" tabindex="0"><span class="sup sup-letter" aria-hidden="true">D</span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
     <div data-stat="review" role="button" tabindex="0"><span class="sup sup-letter sup-letter-pink" aria-hidden="true">R</span><div class="n">${counts.review}</div><div class="l">In review</div></div>
-    <div data-stat="accounts" role="button" tabindex="0" class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}">${ringChip(connDone,PLATFORMS.length,"Accounts connected")}<div class="n">${connDone}</div><div class="l">${backend.token?"Accounts connected":"Accounts marked as connected"}</div></div>`;
+    <div data-stat="accounts" role="button" tabindex="0" class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}">${ringChip(connDone,PLATFORMS.length,"Accounts connected")}<div class="n">${connDone}</div><div class="l">${backend.token?"Accounts connected":"Accounts added"}</div></div>`;
   const next=upNext().slice(0,UP_NEXT_SHOWN); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,true)).join(""):
     '<div class="empty">'+(posts.length?'<b>Nothing is waiting.</b> Every post is marked Posted. Write the next one and give it a date.':'<b>No posts yet.</b> Write the first one and give it a date.')+'<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
@@ -2366,6 +2367,7 @@ function clearComposerDraftStorage(){
 function saveComposerDraft(){
   /* While a post is edited, the draft from before stays the draft and the edit is kept beside it. */
   const d=editId?{...(preEditDraft||{}),editing:{id:editId,draft:{...collectComposerDraft(),assignee:(document.getElementById("p-assignee")||{}).value||""}}}:collectComposerDraft();
+  d.at=draftAt=Date.now();
   try{
     if(d.editing||draftHasContent(d)){
       localStorage.setItem("sm-composer-draft-v2",JSON.stringify(d));
@@ -2571,7 +2573,8 @@ async function addPostInner(){
      hai, calendar ki tarah yahan bhi pehle poochha jata hai */
   if(statusVal==="ready"&&dateVal&&validDate(dateVal)
     &&postDueMs({date:dateVal,time:timeVal,timezone:(document.getElementById("p-tz")||{}).value||"Asia/Karachi"})<=Date.now()&&!composerNow
-    &&!(await askConfirm("Add it anyway? This time has passed, so the post is due now.")))return;
+    &&!(old=>old&&old.status==="ready"&&old.date===dateVal&&old.time===timeVal)(editId&&posts.find(x=>x.id===editId))
+    &&!(await askConfirm((editId?"Update":"Add")+" it anyway? This time has passed, so the post is due now.",{okLabel:editId?"Update post":"Add it"})))return;
   if(dateVal&&!validDate(dateVal))return fieldError("That date is not valid.",document.getElementById("p-date"));
   if(timeVal&&!validTime(timeVal))return fieldError("That time is not valid. Use hour 00-23 and minutes 00-59.",document.getElementById("p-time"));
   if(window.OmniMedia&&!(await window.OmniMedia.okToSave({status:statusVal,team:document.getElementById("p-workspace").value})))return;
@@ -2827,6 +2830,7 @@ function resumeEdit(saved){
   if(!saved||!saved.draft||editId)return;
   const p=posts.find(x=>x.id===saved.id);
   if(p){fillEditor(p);const who=document.getElementById("p-assignee");
+    if(saved.draft.mediaDropped&&!saved.draft.media&&/^data:image\//.test(p.media||""))saved.draft={...saved.draft,media:p.media}; /* the draft never holds the picture itself */
     applyComposerDraft(saved.draft);if(who&&members.some(m=>m.id===saved.draft.assignee))who.value=saved.draft.assignee;}
   else if(!draftHasContent(collectComposerDraft()))applyComposerDraft(saved.draft);
   saveComposerDraft();
@@ -2900,7 +2904,7 @@ function postDialog({title,body,okLabel,id,onOk,wire}){
   dlg.showModal();
   return dlg;
 }
-const postLine=p=>`<p class="sub post-dialog-post">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" "+esc(p.account):""}, ${esc(whenText(p))}</span></p>`;
+const postLine=p=>`<p class="sub post-dialog-post">${platChip(p.platform)}<span>${esc(p.platform)}${p.account?" "+esc(p.account):""}, ${esc([whenText(p),p.date&&placeOf(p.timezone)].filter(Boolean).join(", "))}</span></p>`;
 /* A link the user typed: "" when empty, null when it is not a web address */
 function liveLink(v){v=String(v||"").trim();if(!v)return "";
   const u=safeUrl(/^[a-z][a-z0-9+.-]*:/i.test(v)?v:"https://"+v);
@@ -3013,16 +3017,17 @@ function takeResults(rows){let n=0;
   if(n&&store.set("sm-posts",posts))refreshPostViews();}
 const needsHandPost=p=>p.status==="ready"&&isOverduePost(p)&&!goesOutByItself(p);
 /* Posting by hand in one place: caption, media, platform, then the link of the live post. */
-function postNow(id){
+function postNow(id,rest){ /* rest: the other posts of the same save that a person posts by hand */
+  rest=Array.isArray(rest)?rest.filter(x=>posts.some(p=>p.id===x&&p.status!=="posted")):[];
   const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   if(isHeldPost(p))return window.OmniDeliveryCheck?window.OmniDeliveryCheck.open(p.server_id):openSendingStatus(); /* it may be live already */
   const media=String(p.media||""),files=[...(Array.isArray(p.files)?p.files:[]),...OmniPostParts.optFiles(p)],saver=window.OmniMedia&&typeof window.OmniMedia.download==="function";
   const at=POST_AT[p.platform]||safeUrl(profileUrl({name:p.platform,user:p.account||"",url:""})),ahead=p.date&&postDueMs(p)>Date.now();
   const mediaStep=[files.length?(saver?`<button type="button" class="ghost" data-now-files>Download ${plural(files.length,"file","files")}</button>`:`<button type="button" class="ghost" data-now-edit>Open the post to get its ${plural(files.length,"file","files")}</button>`):"",
     /^data:image\//.test(media)?`<a class="ghost" href="${esc(media)}" download="post-${numId(p.id)}">Download photo</a>`:safeUrl(media)?`<a class="ghost" href="${esc(safeUrl(media))}" target="_blank" rel="noopener noreferrer">Open media</a>`:""].join("");
-  const lack=missingMedia(p),canAdd=lack&&postRights(p).edit;
+  const lack=missingMedia(p),canAdd=lack&&postRights(p).edit,raw=p.status==="review"||needsReview(p,"ready");
   postDialog({id,title:"Post it yourself",okLabel:"Mark as posted",
-    body:postLine(p)+`<p class="sub">${goesOutByItself(p)?"This account is connected, so OmniSocial sends this post by itself. Posting it by hand too can show it twice.":"OmniSocial does not send this one."+(isConnectedAccount(p.platform,p.account)&&autoState(p.platform,p.account,p).step?" To change that: "+autoState(p.platform,p.account,p).step:"")}</p>
+    body:postLine(p)+(raw?`<p class="sub"><b>Not approved yet.</b></p>`:"")+(rest.length?`<p class="sub">Next: ${esc(rest.map(x=>posts.find(p=>p.id===x).platform).join(", "))}</p>`:"")+`<p class="sub">${goesOutByItself(p)?"This account is connected, so OmniSocial sends this post by itself. Posting it by hand too can show it twice.":"OmniSocial does not send this one."+(isConnectedAccount(p.platform,p.account)&&autoState(p.platform,p.account,p).step?" To change that: "+autoState(p.platform,p.account,p).step:"")}</p>
       <ol class="now-steps">
         ${lack?`<li><span class="flabel">Add ${lack} first</span><p class="sub">${esc(p.platform)} does not take this post without it.</p>${canAdd?`<div class="row"><button type="button" class="btn" data-now-add>${addWords(lack)}</button></div>`:""}</li>`:""}
         <li><label class="flabel" for="now-caption">Copy the caption</label><textarea id="now-caption" readonly rows="4">${esc(effectiveVariant(p))}</textarea>
@@ -3036,7 +3041,7 @@ function postNow(id){
     wire:dlg=>{const on=(sel,fn)=>dlg.querySelector(sel)?.addEventListener("click",fn);
       /* The strong button is the next step: add the file, then open the platform, and only then Mark as posted */
       const ok=dlg.querySelector('[type="submit"]'),go=dlg.querySelector("[data-now-go]"),f=dlg.querySelector("#now-link"),lead=done=>{ok.className=done?"btn":"ghost";if(go)go.className=done||canAdd?"ghost":"btn";};
-      let opened=!go&&!canAdd;const paint=()=>lead(opened||!!f.value.trim());paint();f.addEventListener("input",paint);
+      let opened=!go&&!canAdd;const paint=()=>lead(!raw&&(opened||!!f.value.trim()));paint();f.addEventListener("input",paint);
       on("[data-now-go]",()=>{void copyInDialog(dlg,effectiveVariant(p),"[data-now-copy]");opened=true;setTimeout(paint,300);});
       on("[data-now-add]",()=>{dlg.close();editPost(id);});
       on("[data-now-copy]",()=>copyInDialog(dlg,effectiveVariant(p),"[data-now-copy]"));
@@ -3045,7 +3050,7 @@ function postNow(id){
       on("[data-now-files]",async e=>{try{await window.OmniMedia.download(p);}catch(err){dlg.querySelector(".field-error").textContent="The files could not be downloaded. Open the post in Write and try there";}});},
     onOk:async dlg=>{const link=liveLink(dlg.querySelector("#now-link").value);
       if(link===null){dlg.querySelector("#now-link").focus();return "This link does not look right. Copy it from the platform and paste it here";}
-      setTimeout(()=>setPostStatus(id,"posted",{now:true,link}),0);return true;}});
+      setTimeout(async()=>{await setPostStatus(id,"posted",{now:true,link});if(rest.length)postNow(rest[0],rest.slice(1));},0);return true;}});
 }
 /* Copy inside an open dialog: the page's toast sits behind it, so the button itself says it worked. */
 async function copyInDialog(dlg,txt,sel){
@@ -3486,6 +3491,7 @@ function bulkAdd(){
       platformRaw=parts39[0];date=secondDate38.date;bulkTime=secondDate38.time;
       text=parts39.slice(2).join(" | ").trim();
     }
+    else if(!sheet&&!firstDate38&&parts39.length>=2){const odd=parts39.slice(0,2).find(x=>/^\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}(\s|$)/.test(x));if(odd){skipped.push({e:e,why:"date is not valid ("+odd+")"});return;}}
     if(!hasVisible(text)){skipped.push({e:e,why:"caption has no visible text"});return;} /* Cycle 32 (814) */
     if(hasBadChars(text)){skipped.push({e:e,why:"caption contains hidden control characters. Paste plain text"});return;} /* Cycle 36 (878) */
     if(date&&!validDate(date)){skipped.push({e:e,why:"date is not valid"});return;}
@@ -3518,7 +3524,7 @@ function bulkAdd(){
   });
   const skippedBox=document.getElementById("bulk-skipped");
   const showSkipped=()=>{if(skippedBox)skippedBox.textContent=
-    (skipped.length?(added?added+" added, ":"")+skipped.length+" skipped. Fix and add again:\n"+skipped.map(x=>"Line "+x.e.lineNo+": "+x.why).join("\n"):"")
+    (skipped.length?(added?added+" added"+(undated+past?" ("+plural(undated+past,"draft","drafts")+": "+[undated&&undated+" without a date",past&&past+" with a past time"].filter(Boolean).join(", ")+")":"")+", ":"")+skipped.length+" skipped. Fix and add again:\n"+skipped.map(x=>"Line "+x.e.lineNo+": "+x.why).join("\n"):"")
     +(notes.length?(skipped.length?"\n":"")+notes.join("\n"):"");};
   if(added&&!store.set("sm-posts",posts)){posts=snapshot;showSkipped();return;}
   if(added){ta.value=skipped.map(x=>x.e.raw).join("\n");updateBulkCount();renderPosts();renderDash();}
@@ -3772,7 +3778,7 @@ const calPosts=ds=>posts.filter(p=>p.date===ds&&calVisible(p)).sort((a,b)=>(post
 /* One post in the calendar. big: day and list, where there is room to say everything. */
 function calPostHTML(p,big){
   const id=numId(p.id),move=canDragCalendarPost(p),late=isOverduePost(p),need=missingMedia(p),text=effectiveVariant(p).replace(/\s+/g," "),state=STATUS_LABEL[p.status]||p.status;
-  return `<button type="button" class="cal-post cal-state-${esc(p.status||"draft")}${late?" is-late":""}${big?" is-big":""}" draggable="${move}" data-fkey="post-more-${id}" data-post-id="${id}" title="${move?"Press to open. Drag to move it, or press Shift and an arrow key":"Press to open"}" aria-label="${esc(p.platform)} post, ${esc(state)}${late?", overdue":""}${p.time?", "+esc(clockText(p.time)):""}: ${esc(sliceChars(text,60))}" data-act="openCalPost" data-ev="click" data-args='[${id}]'>${postShot(p,big?"":"s")}<span class="cal-post-b"><span class="cal-post-w">${esc(p.time?clockText(p.time):"No time")}${big?`<span>${esc(p.platform)}</span>${p.account?`<span>${esc(p.account)}</span>`:""}`:""}</span><span class="cal-post-t">${esc(sliceChars(text,big?220:90))}</span>${big?`<span class="q-foot">${faultHTML(p,postFault(p))}${late?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${sendHTML(p)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}</span>`:""}</span></button>`;
+  return `<button type="button" class="cal-post cal-state-${esc(p.status||"draft")}${late?" is-late":""}${big?" is-big":""}" draggable="${move}" data-fkey="post-more-${id}" data-post-id="${id}" title="${move?"Press to open. Drag to move it, or press Shift and an arrow key":"Press to open"}" aria-label="${esc(p.platform)} post, ${esc(state)}${late?", overdue":""}${p.time?", "+esc(clockText(p.time)):""}${placeOf(p.timezone)?", "+esc(placeOf(p.timezone)):""}: ${esc(sliceChars(text,60))}" data-act="openCalPost" data-ev="click" data-args='[${id}]'>${postShot(p,big?"":"s")}<span class="cal-post-b"><span class="cal-post-w">${esc(p.time?clockText(p.time):"No time")}${p.time&&placeOf(p.timezone)?`<span>${esc(placeOf(p.timezone).replace(/ time$/,""))}</span>`:""}${big?`<span>${esc(p.platform)}</span>${p.account?`<span>${esc(p.account)}</span>`:""}`:""}</span><span class="cal-post-t">${esc(sliceChars(text,big?220:90))}</span>${big?`<span class="q-foot">${faultHTML(p,postFault(p))}${late?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${sendHTML(p)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}</span>`:""}</span></button>`;
 }
 function calCell(ds,d){
   const list=calPosts(ds),today=ds===karachiDate(),max=calView==="week"?8:3,best=calBestHintFor(ds); /* Cycle 23 (614) */
@@ -3954,11 +3960,11 @@ function wireCalDrag(){
 const calPlan=()=>{const days=calDates.map(ds=>[ds,calPosts(ds)]).filter(x=>x[1].length),brand=anBrand();return {days,name:brand||"Posting plan",when:(brand?"Posting plan, ":"")+document.getElementById("cal-title").textContent};};
 function copyCalPlan(){
   const plan=calPlan();if(!plan.days.length)return toast("There are no posts here to share");
-  copyText([plan.name+"\n"+plan.when,...plan.days.map(([ds,list])=>dayShort(ds)+"\n"+list.map(p=>[p.time?clockText(p.time):"",p.platform+(p.account?" "+p.account:""),STATUS_LABEL[p.status]].filter(Boolean).join(", ")+"\n"+effectiveVariant(p)).join("\n\n"))].join("\n\n\n"),"Plan copied. Paste it into a message to your client");}
+  copyText([plan.name+"\n"+plan.when,...plan.days.map(([ds,list])=>dayShort(ds)+"\n"+list.map(p=>[p.time?[clockText(p.time),placeOf(p.timezone)].filter(Boolean).join(" "):"",p.platform+(p.account?" "+p.account:""),STATUS_LABEL[p.status]].filter(Boolean).join(", ")+"\n"+effectiveVariant(p)).join("\n\n"))].join("\n\n\n"),"Plan copied. Paste it into a message to your client");}
 async function printCalPlan(){
   const plan=calPlan();if(!plan.days.length)return toast("There are no posts here to share");
   const copy=document.createElement("div");copy.id="an-print";
-  copy.innerHTML=`<article class="an-paper cal-paper"><header><h1>${esc(plan.name)}</h1><p>${esc(plan.when)}</p></header>${plan.days.map(([ds,list])=>`<section><h2>${esc(dayShort(ds))}</h2>${list.map(p=>`<div class="cal-paper-post">${postShot(p,"l")}<div><p><b>${esc(p.time?clockText(p.time):"No time")}</b> ${esc(p.platform)}${p.account?", "+esc(p.account):""}, ${STATUS_LABEL[p.status]}</p><p>${esc(effectiveVariant(p))}</p></div></div>`).join("")}</section>`).join("")}</article>`;
+  copy.innerHTML=`<article class="an-paper cal-paper"><header><h1>${esc(plan.name)}</h1><p>${esc(plan.when)}</p></header>${plan.days.map(([ds,list])=>`<section><h2>${esc(dayShort(ds))}</h2>${list.map(p=>`<div class="cal-paper-post">${postShot(p,"l")}<div><p><b>${esc(p.time?[clockText(p.time),placeOf(p.timezone)].filter(Boolean).join(" "):"No time")}</b> ${esc(p.platform)}${p.account?", "+esc(p.account):""}, ${STATUS_LABEL[p.status]}</p><p>${esc(effectiveVariant(p))}</p></div></div>`).join("")}</section>`).join("")}</article>`;
   document.body.append(copy);
   /* the pictures come from this browser's storage: give them a moment */
   for(let i=0;i<20&&(copy.querySelector(".om-th:not(.on)")||[...copy.querySelectorAll("img")].some(m=>!m.complete));i++)await new Promise(r=>setTimeout(r,60));
@@ -4472,7 +4478,8 @@ function paintConnNotice(){
 function setConnNotice(n){connNotice=n;paintConnNotice();}
 function connNoticeClose(){setConnNotice(null);document.getElementById("connect-account-btn")?.focus({preventScroll:true});}
 function connNoticeGo(){const go=connNotice&&connNotice.go;setConnNotice(null);if(go)go();}
-const connHandleOk=h=>{const s=String(h||"").trim();return !!normHandle(s)&&charCount(s)<=120&&!/^(https?:|www\.)/i.test(s)&&!badHandleShape(s)&&!invisibleHandle(s);};
+const PLAIN_HANDLES=/^(Instagram|TikTok|X \(Twitter\)|Threads)$/; /* these take letters, numbers, dots and underscores */
+const connHandleOk=(h,platform)=>{const s=String(h||"").trim();return !(platform&&PLAIN_HANDLES.test(basePlatform(platform))&&!/^@?[A-Za-z0-9._-]+$/.test(s))&&!!normHandle(s)&&charCount(s)<=120&&!/^(https?:|www\.)/i.test(s)&&!badHandleShape(s)&&!invisibleHandle(s);};
 const connSaveAccounts=()=>store.set("sm-accounts-list",PLATFORMS.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"})));
 /* Posts, messages, comments, numbers, outreach and account groups follow an account to its new handle.
    Returns a function that puts the old handle back, or null when this could not be saved (nothing is changed then). */
@@ -4721,7 +4728,7 @@ function connHandle(){
   const handle=normHandle40((document.getElementById("cf-handle")?.value||"").trim()); /* Cycle 40 (957) */
   const bad=!handle?"Enter a handle."
     :charCount(handle)>120 /* Cycle 18 (490) */?"Keep the handle within 120 characters."
-    :!connHandleOk(handle)||linkLikeAccount(handle)?"Enter only the username, not a full link or unusual characters. E.g. @your.studio":"";
+    :!connHandleOk(handle,connPop?.name)||linkLikeAccount(handle)?"Enter only the username, not a full link or unusual characters. E.g. @your.studio":"";
   if(bad){connErr(bad);document.getElementById("cf-handle")?.focus();return "";}
   return handle;
 }
@@ -6618,7 +6625,7 @@ const reactionEmoji=key=>REACTION_EMOJI[key]||(Object.values(REACTION_EMOJI).inc
 const inboxOpen={dm:null,comment:null};
 const MONTHS_SHORT=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function inboxWhen(d){const t=karachiDate();if(!d)return "";if(d===t)return "Today";if(d===addDaysISO(t,-1))return "Yesterday";
-  return MONTHS_SHORT[+d.slice(5,7)-1]+" "+(+d.slice(8,10))+(d.slice(0,4)!==t.slice(0,4)?", "+d.slice(0,4):"");}
+  return (+d.slice(8,10))+" "+MONTHS_SHORT[+d.slice(5,7)-1]+(d.slice(0,4)!==t.slice(0,4)?" "+d.slice(0,4):"");}
 /* A reply kept here is not sent yet: only a reply marked as sent, or confirmed by the platform, reads "Replied" */
 const replyWaits=x=>x.status==="replied"&&!!x.reply&&x.reply_sent!==true;
 const inboxBadge=x=>`<span class="badge ${replyWaits(x)?"draft":x.status==="replied"?"posted":x.status==="closed"?"closed":x.status==="new"?"ready":"draft"}">${replyWaits(x)?"Reply saved":INBOX_LABEL[x.status]||esc(x.status)}</span>`;
@@ -6683,7 +6690,7 @@ function inboxChatHTML(x,kind,dm){
         </div>
       </div>
       <div class="chat-head-acts">
-        ${live?"":`<button type="button" class="ghost small chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark done"}</button>`}
+        ${live?"":`<button type="button" class="ghost small chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?x.reply?"replied":"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark done"}</button>`}
         ${inboxDots("More for "+(x.sender||"this message"),menu)}
       </div>
     </div>
@@ -8814,6 +8821,9 @@ function importData(input){
           else if(k==="sm-custom-accounts"||k==="sm-account-overrides")extraApplied=true;}catch(e){notSaved.push(k);}}});
     }
     const modulePrefs=validateBackupPreferences(d.extra);
+    const pics=l=>Array.isArray(l)?l.filter(x=>x&&x.src).length:0,noPics=pics(d.extra?.["sm-media-library"])-pics(modulePrefs["sm-media-library"]); /* SVG pictures are not taken from a file */
+    const W=window.OmniWorkspaces,wsIn=d.workspace&&typeof d.workspace==="object"?d.workspace:null;
+    if(W&&!W.several()&&W.current().name==="My workspace"&&wsIn&&hasVisible(String(wsIn.name||"")))W.edit({name:String(wsIn.name).slice(0,60),handle:String(wsIn.handle||"").slice(0,60),color:String(wsIn.color||"")});
     if(modulePrefs["sm-prefs"]&&!modulePrefs["sm-me"])try{localStorage.removeItem("sm-me");}catch(e){} /* an older backup keeps the personal choices in sm-prefs */
     Object.entries(modulePrefs).forEach(([k,v])=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){notSaved.push(k);}});
     if(modulePrefs["sm-competitors"])reloadCompetitors();
@@ -8824,7 +8834,7 @@ function importData(input){
       window.OmniContacts?.render?.();window.OmniCampaigns?.render?.();window.OmniSites?.render?.();}
     resetEditUI();resetComposerSettings();document.getElementById("p-text").value="";
     clearComposerDraftStorage();paintDraftState();
-    renderAll();const lost=[...new Set(notSaved.map(k=>BACKUP_PART_NAMES[k]||"settings"))];toast((lost.length?"Not everything was imported. No room in this browser for: "+lost.join(", ")+". Imported: ":"Data imported: ")+counts+(extraApplied?". Refresh the page to apply accounts":"")+fileNote,undoImport,12000); /* Cycle 15 (412) */
+    renderAll();const lost=[...new Set(notSaved.map(k=>BACKUP_PART_NAMES[k]||"settings"))];toast((lost.length?"Not everything was imported. No room in this browser for: "+lost.join(", ")+". Imported: ":"Data imported: ")+counts+(noPics>0?". "+plural(noPics,"SVG picture was","SVG pictures were")+" left out":"")+(extraApplied?". Refresh the page to apply accounts":"")+fileNote,undoImport,12000); /* Cycle 15 (412) */
     if(window.OmniMedia)window.OmniMedia.afterImport(oldFiles);
   }).catch(()=>toast("Import failed. Check the file and try again."));
 }
@@ -8911,7 +8921,7 @@ function renderBestTimes(){
   const el=document.getElementById("best-times");if(!el)return;
   const sorted=PLATFORM_DEFS.slice().sort((a,b)=>(anyConnectedPlatform(b.name)?1:0)-(anyConnectedPlatform(a.name)?1:0));
   const rows=showAllTimes?sorted:sorted.slice(0,7);
-  el.innerHTML=rows.map(p=>`<div><span class="plat-name">${platChip(p.name)}${esc(p.name)}${anyConnectedPlatform(p.name)?" — connected":""}</span><b>${esc(p.bestLabel)}</b></div>`).join("")
+  el.innerHTML=rows.map(p=>`<div><span class="plat-name">${platChip(p.name)}${esc(p.name)}</span><b>${esc(p.bestLabel)}</b></div>`).join("")
     +(PLATFORM_DEFS.length>7?`<button type="button" class="more-times" data-act="toggleAllTimes" data-ev="click">${showAllTimes?"Show less":"Show times for the other "+(PLATFORM_DEFS.length-7)+" platforms"}</button>`:"");
 }
 renderBestTimes();
@@ -8990,7 +9000,7 @@ function useLibItem(ref){
     +(over?". This post now has "+total+", and "+over+" allows "+TAG_LIMITS[over]:""));
 }
 /* A prompt is an instruction for the AI, never the text of a post */
-function askLibPrompt(ref){const x=libItem(ref),el=document.getElementById("ai-input");if(!x||!el)return;openSection("assistant");el.value=x.content.trim();el.dispatchEvent(new Event("input",{bubbles:true}));el.focus();}
+function askLibPrompt(ref){const x=libItem(ref);if(!x)return;openSection("assistant");const el=document.getElementById("chat-input");if(!el)return;el.value=x.content.trim();el.dispatchEvent(new Event("input",{bubbles:true}));el.focus();}
 function copyLibItem(ref){const x=libItem(ref);if(x)copyText(x.content,LIB_TYPES[libTypeOf(x)].label+" copied");}
 
 /* The form for a new item and for changes. libEditing is the row number, or -1 for a new one. */
@@ -9644,11 +9654,12 @@ try{const dv2=JSON.parse(localStorage.getItem("sm-composer-draft-v2")||"null");
   if(dv2&&typeof dv2==="object")window.__pendingDraft=dv2; // backend banne ke baad lagta hai, neeche
   else{const saved=localStorage.getItem("sm-composer-draft");
     if(saved&&!draftEl.value)draftEl.value=saved;}}catch(e){}
+let draftAt=+((window.__pendingDraft||{}).at)||0;
 function paintDraftState(){
   const el=document.getElementById("draft-state");if(!el)return;
   const curDraft=collectComposerDraft();
   el.textContent=(draftEl.value.trim()||draftHasContent(curDraft))
-    ?(editId?"Changes kept, ":"Draft kept, ")+new Date().toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"})
+    ?(editId?"Changes kept, ":"Draft kept, ")+clockText(wallAt(draftAt||Date.now(),deviceTz).time)
       +(curDraft.mediaDropped?". Photos/videos from your phone are not saved in the draft and must be re-attached after reload":"") /* Cycle 24 (641) */
     :"";
 }
@@ -9693,7 +9704,6 @@ function paintTheme(){const light=document.documentElement.dataset.theme==="ligh
   const ti=document.getElementById("theme-icon");if(ti)ti.innerHTML=light
     ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>'
     :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
-  themeBtn.setAttribute("aria-pressed",String(light));
   const pt=document.querySelector(".pp-theme span");if(pt)pt.textContent=themeBtn.title;
   const mt=document.getElementById("more-theme");if(mt&&ti){mt.replaceChildren(...ti.cloneNode(true).childNodes);mt.setAttribute("aria-label",themeBtn.title);}
   const meta=document.querySelector('meta[name="theme-color"]');
@@ -9940,7 +9950,7 @@ function manualInboxBlock(){
 /* Server errors can arrive in Roman Urdu; the interface is English only. */
 function localizeServerError(rawMessage,code,status){
   const msg=String(rawMessage||"").trim();
-  if(!msg)return status?"Server response: "+status:"Request failed.";
+  if(!msg)return status===404?"No OmniSocial server at this address. Check it.":status?"The server had a problem ("+status+"). Try again.":"Request failed.";
   const exact={
     "Login lazmi hai":"Please sign in first.",
     "Email ya password ghalat hai":"Incorrect email or password.",
@@ -10060,7 +10070,7 @@ async function backendAuthInner(mode){
     const data=await beFetch("/api/auth/"+mode,{method:"POST",body:JSON.stringify({email:backend.email,password:pass,...(mode==="register"&&myName()?{name:myName()}:{})})});
     backend.token=data.token;const beSaved=beSave();document.getElementById("be-pass").value="";syncDone("Logged in");
     if(!beSaved)toast("Logged in, but it could not be saved in this browser. You will need to log in again after refreshing");
-    beStatus("Logged in: "+backend.email+" ("+backend.url+").");
+    beStatus(""); /* Settings shows who is signed in */
     {const scope=backend.url+"|"+backend.email,owner=localOwnerScope();
      if(localDataTotal()===0||owner===scope)setLocalOwner();}
     paintSyncBanner();
@@ -10493,7 +10503,7 @@ async function backendPullInner(auto){
   if(u&&backend.url)u.value=backend.url;
   if(u&&SERVER_URL)u.closest(".field").hidden=true;
   if(e&&backend.email)e.value=backend.email;
-  if(backend.token){beStatus("Logged in: "+(backend.email||"")+" ("+backend.url+").");
+  if(backend.token){beStatus("");
     paintSyncBanner();loadConnections();loadTeam();loadPublishQueue();
     let next=null;try{next=JSON.parse(sessionStorage.getItem("sm-login-next")||"null");sessionStorage.removeItem("sm-login-next");}catch(e){}
     if(next&&typeof next==="object"){connAfterLogin=next;(function go(){pageReady?connResume():setTimeout(go,50);})();}}
@@ -10821,7 +10831,7 @@ async function bulkDelete(){
   if(!personalIds.size)return toast("Team posts cannot be deleted in bulk. Use Delete in the menu of each post");
   const hiddenCount=[...personalIds].filter(id=>!lastVisiblePostIds.has(id)).length;
   if(!(await askConfirm("Delete "+plural(personalIds.size,"post","posts")+"?"
-    +(hiddenCount?" "+hiddenCount+" of them are hidden by your filter.":"")
+    +(hiddenCount?" "+hiddenCount+(hiddenCount===1?" of them is":" of them are")+" hidden by your filter.":"")
     +(teamIds.size?" "+plural(teamIds.size,"team post","team posts")+" will stay.":""))))return;
   const snap=JSON.parse(JSON.stringify(posts));
   const removedPosts=posts.filter(p=>personalIds.has(p.id));
@@ -10955,8 +10965,6 @@ document.addEventListener("keydown",e=>{
   document.addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Delete")soon();},true);
   new MutationObserver(()=>{if((onPage||inDialog)&&document.activeElement===document.body)back();}).observe(document.body,{childList:true,subtree:true});
 })();
-function skeletonRows(){return '<div class="skel" aria-hidden="true"><i></i><i></i></div>'.repeat(3)+
-  '<p class="sr-only" role="status">Loading</p>';}
 function errorRow(title,msg,retry){
   return '<div class="errbox"><b>'+esc(title)+'</b> '+esc(msg)+
   '<div class="emptyact"><button type="button" class="ghost" data-act="'+esc(retry)+'" data-ev="click">Try again</button></div></div>';}
@@ -10971,9 +10979,9 @@ function renderOnboard(){
   // saath bhi khula rehta hai aur sach likha ata hai.
   const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
   const localMark=!backend.token&&connectedAccountCount()>0;
-  const mine=posts; /* the same posts as the lists and numbers below */
+  const starter=new Set(((store.get("sm-demo",{})||{}).ids||{})["sm-posts"]||[]),mine=posts.filter(p=>!starter.has(String(p.id))); /* what the workspace came with is not the first post of this person */
   const steps=[
-    {done:realConnected||localMark,title:"Connect an account",sub:localMark?"You post there by hand. Log in to post from here.":"Approve on the platform screen. Password stays out.",btn:"Connect",go:"connect"},
+    {done:realConnected||localMark,title:backend.token?"Connect an account":"Add an account",sub:localMark?"You post there by hand. Log in to post from here.":"Approve on the platform screen. Password stays out.",btn:"Connect",go:"connect"},
     {done:mine.length>0,title:"Write your first post",sub:"Caption, platform, account. Preview checks the limit.",btn:"Write a post",go:"composer"},
     {done:mine.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Pick a time, mark Ready. Due today shows first.",btn:mine.length?"Open queue":"Write a post",go:mine.length?"queue":"composer"}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
@@ -11626,9 +11634,11 @@ window.addEventListener("storage",e=>{
   paint();})();
 /* The answers live in assistant-answers.js: exact numbers from this browser's data, help, and caption drafts. */
 function aiAnswer(q){return window.OmniAnswers?window.OmniAnswers.plain(q):"The answers did not load. Refresh the page and ask again.";}
+let aiAsked=""; /* "Caption ideas" asks for the topic: the next line typed is that topic */
 function askAI(q){
+  if(aiAsked&&String(q||"").trim()&&q!==aiAsked&&!/\?|\b(caption|post)\b/i.test(q))q="Write a caption about "+q;
   const out=document.getElementById("ai-answer");if(!out)return;
-  const r=window.OmniAnswers?.answer(q,null),rows=(r?.rows||[]).filter(x=>x.go).slice(0,5);
+  const r=window.OmniAnswers?.answer(q,null),rows=(r?.rows||[]).filter(x=>x.go).slice(0,5);aiAsked=r?.wants==="topic"?String(q):"";
   if(!rows.length){out.textContent=aiAnswer(q);return;}
   out.textContent=r.text;
   rows.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="ai-row";b.textContent=x.t;b.addEventListener("click",()=>OmniAnswers.open(x.go));out.append(b);});
@@ -11805,7 +11815,7 @@ function saveCompetitors(){const ok=store.set("sm-competitors",competitors);rend
 function reloadCompetitors(){competitors=loadCompetitors();renderCompetitors();}
 const compById=id=>competitors.find(c=>numId(c.id)===numId(id));
 const compUrl=c=>c.url||profileUrl({name:c.platform,user:c.handle,url:""});
-const compDay=d=>new Date(d+"T00:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC",...(d.slice(0,4)===karachiDate().slice(0,4)?{}:{year:"numeric"})});
+const compDay=d=>+d.slice(8,10)+" "+MONTHS_SHORT[+d.slice(5,7)-1]+(d.slice(0,4)===karachiDate().slice(0,4)?"":" "+d.slice(0,4));
 const compLast=c=>c.log[c.log.length-1];
 const compFace=(c,plat,size)=>faceChip(c.name.replace(/[^\p{L}\p{N}]+/gu," ").trim()||c.name,plat,size);
 const compUnder=c=>c.handle&&c.handle!==c.name?c.handle:c.platform||"No handle";
@@ -11818,10 +11828,14 @@ function compNum(v){
   const m=/^(\d+(?:[.,]\d+)?)([kmb])$/i.exec(t);if(m)return Math.round(Number(m[1].replace(",","."))*{k:1e3,m:1e6,b:1e9}[m[2].toLowerCase()]);
   const n=/^\d{1,3}([.,]\d{3})+$/.test(t)?Number(t.replace(/[.,]/g,"")):/^\d+$/.test(t)?Number(t):NaN;return n<1e11?n:NaN;
 }
-/* Change from the last record before a date, or from the first record there is */
+/* Followers on a date: a record of that day, or the straight line between the records around it. Both sides are then measured over the same days. */
+function compAt(rows,d){
+  const a=rows.filter(r=>r.date<=d).pop(),b=rows.find(r=>r.date>d);if(!a||!b||a.date===d)return a||null;
+  return {date:d,followers:Math.round(a.followers+(b.followers-a.followers)*(daysSince(a.date)-daysSince(d))/(daysSince(a.date)-daysSince(b.date)))};}
+/* Change since a date, or since the first record there is */
 function compChange(rows,from){
   const last=rows[rows.length-1];if(!last||rows.length<2)return null;
-  const old=(from?rows.filter(r=>r.date<=from).pop():null)||rows[0];if(old.date===last.date)return null;
+  const old=(from?compAt(rows,from):null)||rows[0];if(old.date===last.date)return null;
   const diff=last.followers-old.followers;return {diff,pct:old.followers?diff/old.followers*100:null,since:old.date};
 }
 const compFrom=()=>compUi.days?addDaysISO(karachiDate(),-compUi.days):"";
@@ -11968,9 +11982,9 @@ function compPaintList(){
 }
 /* Two lines that start at 0%: them and you. The names stand at the ends of the lines. */
 function compChart(c,own){
-  const from=compFrom(),base=(from?c.log.filter(r=>r.date<=from).pop():null)||c.log[0],rows=c.log.filter(r=>r.date>=base?.date);
+  const from=compFrom(),base=(from?compAt(c.log,from):null)||c.log[0],rows=base?[base,...c.log.filter(r=>r.date>base.date)]:[];
   if(rows.length<2||!base.followers)return rows.length?'<p class="rv-wait">One number so far. The next one starts the line.</p>':`<p class="rv-wait">No numbers yet. ${compAct("openCompForm",`["log",${numId(c.id)}]`,"Log their followers","ghost")}</p>`;
-  const obase=own&&(own.rows.filter(r=>r.date<=base.date).pop()||own.rows[0]),orows=own?own.rows.filter(r=>r.date>=obase.date).map(r=>r===obase&&r.date<base.date?{...r,date:base.date}:r):[];
+  const obase=own&&(compAt(own.rows,base.date)||own.rows[0]),orows=own?[obase,...own.rows.filter(r=>r.date>obase.date)]:[];
   const end=[rows,orows].flat().reduce((m,r)=>r.date>m?r.date:m,rows[0].date),span=Math.max(1,daysSince(base.date)-daysSince(end)),X=d=>Math.max(0,(daysSince(base.date)-daysSince(d))/span*100);
   const line=(list,b)=>list.map(r=>({x:X(r.date),v:(r.followers-b.followers)/b.followers*100,r})),them=line(rows,base),you=orows.length>1&&obase.followers?line(orows,obase):[];
   const all=[...them,...you].map(p=>p.v),lo=Math.min(0,...all),hi=Math.max(.5,...all),step=anNice((hi-lo)/3),y0=Math.floor(lo/step)*step,ticks=[];for(let v=y0;ticks.length<7;v+=step){ticks.push(Math.round(v*1000)/1000);if(v>=hi)break;}
@@ -12054,7 +12068,7 @@ function compGapsHTML(){
   const row=(g,i)=>`<li class="v-row"><span class="rv-stack">${[...g.who.values()].slice(0,3).map(c=>compFace(c,"","s")).join("")}</span><div class="v-row-main"><b class="v-title">${esc(g.t)}</b><p class="v-meta">${esc(names(g))}${g.posts.length?", "+plural(g.posts.length,"saved post","saved posts"):""}${g.hits?". You have "+plural(g.hits,"post","posts")+" on it":""}</p></div>
     <div class="acts">${g.hits?"":compAct("planGap",`["${escArg(g.t)}"]`,"Write a post",i?"ghost":"btn",` aria-label="Write a post about ${esc(g.t)}"`)}${kebabMenu("More for "+g.t,[...(g.hits?[["Write another post","planGap",`["${escArg(g.t)}"]`]]:[]),["Save the idea to Library","gapToLibrary",`["${escArg(g.t)}"]`]])}</div></li>`;
   /* The mix of formats: their saved posts next to the posts of the last 90 days here */
-  const from=addDaysISO(karachiDate(),-90),kind={reel:"Reel or short",story:"Reel or short",carousel:"Carousel",video:"Video",text:"Text"},byPlat={TikTok:"Reel or short",YouTube:"Video"},theirs=competitors.flatMap(c=>c.ideas.map(x=>x.format)),ours=posts.filter(p=>p.date>=from).map(p=>kind[p.post_type]||byPlat[compSide(basePlatform(p.platform))]||(p.media||p.files?.length?"Photo":"Text"));
+  const from=addDaysISO(karachiDate(),-90),kind={reel:"Reel or short",story:"Reel or short",carousel:"Carousel",video:"Video",text:"Text"},byPlat={TikTok:"Reel or short",YouTube:"Video"},theirs=competitors.flatMap(c=>c.ideas.map(x=>x.format)),ours=posts.filter(p=>p.status==="posted"&&p.date>=from&&p.date<=karachiDate()).map(p=>kind[p.post_type]||byPlat[compSide(basePlatform(p.platform))]||(p.media||p.files?.length?"Photo":"Text"));
   const share=(list,f)=>list.length?Math.round(list.filter(x=>x===f).length/list.length*100):0,pair=(label,a,b,max,fmt,icon,who)=>`<li><b>${icon||""}${esc(label)}</b>${[["them",a,who||"They"],["you",b,"You"]].map(([k,v,l])=>`<span class="rv-pair ${k}"><span>${esc(l)}</span><span class="rv-bar" aria-hidden="true"><i data-dyn="width:${v?Math.max(2,v/max*100):0}%"></i></span><b>${fmt(v)}</b></span>`).join("")}</li>`;
   const mix=COMP_FORMATS.map(f=>[f,share(theirs,f),share(ours,f)]).filter(x=>x[1]||x[2]).sort((a,b)=>b[1]-a[1]),lead=mix.slice().sort((a,b)=>(b[1]-b[2])-(a[1]-a[2]))[0];
   const pace=compPlatforms().map(([side])=>{const top=competitors.filter(c=>compSide(c.platform)===side&&compWeekly(c)!==null).sort((a,b)=>compWeekly(b)-compWeekly(a))[0];return top&&{side,top,n:compWeekly(top),mine:compOwnWeek(side)};}).filter(Boolean),maxPace=Math.max(1,...pace.flatMap(p=>[p.n,p.mine]));
@@ -12279,7 +12293,7 @@ function openEmployee(id){const dlg=document.getElementById("emp-dialog");if(!dl
   document.getElementById("emp-form-title").textContent=m?"Edit team member":"Add team member";
   document.getElementById("emp-name").value=m?m.name:"";document.getElementById("emp-job").value=m?m.job||"":"";
   document.getElementById("emp-email").value=m?m.email||"":"";document.getElementById("emp-phone").value=m?m.phone||"":"";
-  document.getElementById("emp-role").value=m?m.role||"editor":"editor";document.getElementById("emp-error").textContent="";
+  document.getElementById("emp-role").value=m?m.role||"editor":"editor";document.getElementById("emp-error").textContent="";document.querySelectorAll("#emp-form [aria-invalid]").forEach(f=>f.removeAttribute("aria-invalid"));
   dlg.dataset.photo=m&&m.photo||"";dlg.dispatchEvent(new Event("omni-open"));
   if(!dlg.open)dlg.showModal();document.getElementById("emp-name").focus();}
 /* Takes a person off the list. My team first asks who takes over the work, posts that still name them then belong to nobody. */
@@ -12289,12 +12303,14 @@ document.body.insertAdjacentHTML("beforeend",`<dialog class="ask employee-dialog
 (function(){const dlg=document.getElementById("emp-dialog"),form=document.getElementById("emp-form");if(!dlg||!form)return;
   document.getElementById("emp-cancel").addEventListener("click",()=>dlg.close());
   form.addEventListener("submit",e=>{e.preventDefault();const err=document.getElementById("emp-error");
+    form.querySelectorAll("[aria-invalid]").forEach(f=>f.removeAttribute("aria-invalid"));
+    const bad=(id,text)=>{const f=document.getElementById(id);err.textContent=text;f.setAttribute("aria-invalid","true");f.setAttribute("aria-describedby","emp-error");f.focus();};
     const name=document.getElementById("emp-name").value.trim().replace(/\s+/g," ");
     const email=document.getElementById("emp-email").value.trim(),phone=document.getElementById("emp-phone").value.trim();
-    if(!name){err.textContent="Enter a name.";return;}
-    if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){err.textContent="That email does not look right.";return;}
-    if(phone&&!/^\+?[0-9 ()-]{6,24}$/.test(phone)){err.textContent="Use digits, spaces, + or dashes for the number.";return;}
-    if(members.some(m=>m.id!==empEditId&&m.name.toLowerCase()===name.toLowerCase())){err.textContent="Someone with this name is already on the list.";return;}
+    if(!name){return bad("emp-name","Enter a name.");}
+    if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){return bad("emp-email","That email does not look right.");}
+    if(phone&&!/^\+?[0-9 ()-]{6,24}$/.test(phone)){return bad("emp-phone","Use digits, spaces, + or dashes for the number.");}
+    if(members.some(m=>m.id!==empEditId&&m.name.toLowerCase()===name.toLowerCase())){return bad("emp-name","Someone with this name is already on the list.");}
     if(!empEditId&&members.length>=200){err.textContent="The list is full (200 members).";return;}
     const rec={id:empEditId||"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:name.slice(0,60),
       job:document.getElementById("emp-job").value.trim().slice(0,60),email:email.slice(0,120),phone:phone.slice(0,24),role:document.getElementById("emp-role").value};
@@ -12320,7 +12336,9 @@ function anReportRows(c){
     return {g,f,reach:r?+r.reach:null,eng:r?+r.engagement||0:null,rate:r?Math.round((+r.engagement||0)/r.reach*1000)/10:null,ch:ch.diff};}).sort((a,b)=>b.f.followers-a.f.followers);
 }
 const anSigned=n=>n===null?"No new record":(n>0?"+":n<0?"-":"")+fmtNum(Math.abs(n));
-const anTopPosts=c=>c.done.filter(p=>p.result_reach||p.result_saves||p.result_clicks).sort((a,b)=>(b.result_reach||0)-(a.result_reach||0)||(b.result_saves||0)-(a.result_saves||0)).slice(0,5);
+const anTopPosts=c=>c.done.filter(p=>resultOf(p,"reach")||p.result_saves||p.result_clicks).sort((a,b)=>resultOf(b,"reach")-resultOf(a,"reach")||(b.result_saves||0)-(a.result_saves||0)).slice(0,5);
+/* A number nobody logged stays empty, and views say that they are views */
+const anTopNums=p=>[p.result_reach?fmtNum(p.result_reach):resultOf(p,"reach")?fmtNum(resultOf(p,"reach"))+" views":"",p.result_saves?fmtNum(p.result_saves):"",p.result_clicks?fmtNum(p.result_clicks):""];
 const anByPlatform=c=>Object.entries(c.done.reduce((m,p)=>{m[p.platform]=(m[p.platform]||0)+1;return m;},{})).sort((a,b)=>b[1]-a[1]);
 function analyticsReportMD(){
   const c=anContext();if(!c.groups.length&&!c.done.length)return "";
@@ -12330,7 +12348,7 @@ function analyticsReportMD(){
   if(c.groups.length)lines.push("## Accounts","","| Platform | Account | Followers | Change | Weekly reach | Engagement | Engagement rate | Last logged |","| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |",
     ...anReportRows(c).map(r=>"| "+[r.g.platform,r.g.account||"-",fmtNum(r.f.followers),anSigned(r.ch),r.reach===null?none:fmtNum(r.reach),r.eng===null?none:fmtNum(r.eng),r.rate===null?none:r.rate+"%",r.f.date].map(cell).join(" | ")+" |"),"");
   const top=anTopPosts(c);
-  if(top.length)lines.push("## Best posts","","| Post | Platform | Date | Reach | Saves | Clicks |","| --- | --- | --- | ---: | ---: | ---: |",...top.map(p=>"| "+[anCap(p,80),p.platform,p.date,fmtNum(p.result_reach),fmtNum(p.result_saves),fmtNum(p.result_clicks)].map(cell).join(" | ")+" |"),"");
+  if(top.length)lines.push("## Best posts","","| Post | Platform | Date | Reach | Saves | Clicks |","| --- | --- | --- | ---: | ---: | ---: |",...top.map(p=>"| "+[anCap(p,80),p.platform,p.date,...anTopNums(p).map(v=>v||"-")].map(cell).join(" | ")+" |"),"");
   lines.push(...(window.OmniAnalyticsMore?window.OmniAnalyticsMore.md(c,cell):[]));
   lines.push("Followers, reach and engagement are the latest records logged for each account. Posts are the ones marked Posted in OmniSocial.");
   return lines.join("\n")+"\n";
@@ -12354,7 +12372,7 @@ function anPaper(brand,note){
     <div class="an-paper-k">${kpi("Posts published",fmtNum(c.done.length),c.days?c.prevDone+" in the "+c.days+" days before":"All time")}${c.groups.length?kpi("Followers",fmtNum(c.fol.cur),d(c.fol))+(c.reach.cur===null?"":kpi("Weekly reach",fmtNum(c.reach.cur),d(c.reach))+kpi("Engagement rate",c.rate.cur+"%",d(c.rate,"points"))):""}${c.dm===null?"":kpi("Comment to DM requests",fmtNum(c.dm),"From saved comments")}</div>
     ${own.length>1?`<section><h2>Followers</h2>${anLineSVG({pts,label:"Followers",field:"followers",groups:c.groups,from:c.days?c.start:own[0].d,to:c.days?c.today:own[own.length-1].d},680,200,true)}</section>`:""}
     ${by.length?`<section><h2>Posts by platform</h2><ul class="an-paper-b">${by.map(([p,n])=>`<li><span>${esc(p)}</span><span class="an-bar" data-dyn="width:${n/max*100}%"><i class="posted"></i></span><b>${n}</b></li>`).join("")}</ul></section>`:""}
-    ${top.length?`<section><h2>Best posts</h2>${table(["Post","Date","Reach","Saves","Clicks"],top.map(p=>[esc(anCap(p,80))+`<small>${esc(p.platform)}</small>`,anDay(p.date),fmtNum(p.result_reach),fmtNum(p.result_saves),fmtNum(p.result_clicks)]))}</section>`:""}
+    ${top.length?`<section><h2>Best posts</h2>${table(["Post","Date","Reach","Saves","Clicks"],top.map(p=>[esc(anCap(p,80))+`<small>${esc(p.platform)}</small>`,anDay(p.date),...anTopNums(p)]))}</section>`:""}
     ${(rows=>rows.length?`<section><h2>Results by platform</h2>${table(["Platform","Posts","Reach","Likes","Comments"],rows.map(r=>[esc(r.name),fmtNum(r.posts.now),...["reach","likes","comments"].map(k=>r[k].now===null?"No numbers":fmtNum(r[k].now)+(r[k].views?" views":""))]))}</section>`:"")(anPlatformRows(c,true).filter(r=>r.posts.now&&["reach","likes","comments"].some(k=>r[k].now!==null)))}
     ${window.OmniAnalyticsMore?window.OmniAnalyticsMore.paper(c,table):""}
     ${c.groups.length?`<section><h2>Accounts</h2>${table(["Account","Followers","Change","Weekly reach","Engagement rate"],anReportRows(c).map(r=>[esc(r.g.account||r.g.platform)+(r.g.account?`<small>${esc(r.g.platform)}</small>`:""),fmtNum(r.f.followers),anSigned(r.ch),r.reach===null?"Not logged":fmtNum(r.reach),r.rate===null?"Not logged":r.rate+"%"]))}</section>`:""}
@@ -12807,6 +12825,7 @@ async function applyTryIt(){
       if(typed.trim().toUpperCase()!=="DELETE")return toast("Nothing was cleared. Type DELETE to confirm.");
       window.OmniSync?.stop();
       (window.OmniWorkspaces?.ownKeys()||Object.keys(localStorage)).filter(k=>/^(sm|wt)-/.test(k)).forEach(k=>localStorage.removeItem(k)); /* wt- are v108 names */
+      if(!many)window.OmniWorkspaces?.edit({name:"My workspace",handle:"",color:"violet"}); /* the name and colour of the only workspace */
       try{localStorage.setItem("sm-demo-off","1");localStorage.setItem("sm-accounts-list","[]")}catch(err){} /* or the sample workspace would fill the empty app again */
       await clearSavedFiles();
       /* the file storage is one for the whole browser, so it goes only when no other workspace can need it */
@@ -12877,7 +12896,7 @@ async function applyTryIt(){
       if(dv2&&dv2.tz)draftTz=dv2.tz;}catch(e){}
     if(tz.options?.length)tz.innerHTML=tzChoices().map(([z,t])=>`<option value="${esc(z)}">${esc(t)}</option>`).join("");
     setTzField(tz,draftTz);
-    tz.addEventListener("change",()=>{store.set("sm-tz",tz.value);paintTzHint();});
+    tz.addEventListener("change",paintTzHint); /* for this post only; Settings holds the zone of the workspace */
     paintTzHint();}
   renderCross();renderSlotHint();renderAccounts();
   if(window.__pendingDraft){const edit=window.__pendingDraft.editing;applyComposerDraft(window.__pendingDraft);window.__pendingDraft=null;

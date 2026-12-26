@@ -272,7 +272,9 @@
   function paintLink() {
     const has = !!linkInput.value.trim(), open = has || linkOpen;
     $("om-link").hidden = !open; area.querySelectorAll('[data-om="link"]').forEach(b => b.setAttribute("aria-expanded", String(open)));
-    area.querySelector('[data-om="unlink"]').textContent = has ? "Remove link" : "Close";
+    const kept = /^data:image\//.test(linkInput.value), pic = kept ? picLink(linkInput.value) : ""; linkInput.hidden = kept; /* a picture kept inside the post is shown, not its code */
+    $("om-link").classList.toggle("has-pic", kept); $("om-link").style.setProperty("--pic", pic ? `url("${pic}")` : "none");
+    area.querySelector('[data-om="unlink"]').textContent = kept ? "Remove photo" : has ? "Remove link" : "Close";
   }
   /* cur changed because of the user: redraw, keep the draft, refresh the preview. */
   function changed() { paint(); renderPreview(); window.__saveComposerDraft(); }
@@ -381,7 +383,7 @@
     if (!reels.length && !need.length) return true;
     /* The main button adds what is missing. Closing the question changes nothing. */
     const what = reels.length || need.every(p => p === "YouTube") ? "video" : "photo";
-    const said = await askConfirm("Add without a " + what + "? " + (reels.length ? "A Reel or Short on " + join(reels) + " needs one." : join(need) + (need.length === 1 ? " needs " + NEEDS[need[0]] : " need a photo or video") + "."), { okLabel: "Add " + what, cancelLabel: "Add to queue anyway" });
+    const said = await askConfirm((editId ? "Update" : "Add") + " without a " + what + "? " + (reels.length ? "A Reel or Short on " + join(reels) + " needs one." : join(need) + (need.length === 1 ? " needs " + NEEDS[need[0]] : " need a photo or video") + "."), { okLabel: "Add " + what, cancelLabel: editId ? "Update anyway" : "Add to queue anyway" });
     if (said === "other") return true;
     area.scrollIntoView({ block: "center" }); fileInput.focus({ preventScroll: true }); if (said) fileInput.click();
     return false;
@@ -470,7 +472,7 @@
     try { await img.decode(); } catch { return toast("This photo could not be opened. Add it again."); } if (shown !== mine) return;
     const box = document.createElement("div"), frame = document.createElement("div"); box.className = "om-cut"; frame.className = "om-cut-f"; frame.tabIndex = 0; frame.setAttribute("role", "group"); frame.setAttribute("aria-label", "Part to keep. Move it with the arrow keys");
     box.append(img, frame); $("om-stage").replaceChildren(box);
-    cut = { id: f.id, rec, img, box, frame, ratio: f.full && !f.from ? f.w / f.h : 0, x: .5, y: .5, w: 1, h: 1 };
+    cut = { id: f.id, rec, img, box, frame, ratio: f.full && !f.from ? f.w / f.h : 0, x: f.full && !f.from && f.cut ? f.cut[0] : .5, y: f.full && !f.from && f.cut ? f.cut[1] : .5, w: 1, h: 1 };
     const near = SHAPES.find(s => +s[0] && Math.abs(+s[0] - cut.ratio) < .02); cut.ratio = near ? +near[0] : fits(f) ? .8 : f.w > f.h ? 1.91 : .8;
     let grab = null;
     frame.addEventListener("pointerdown", e => { grab = [e.clientX, e.clientY, cut.x, cut.y]; frame.setPointerCapture(e.pointerId); });
@@ -492,13 +494,13 @@
     if (c.w === 1 && c.h === 1 && c.rec.id === f.id) return again();
     $("om-crop").querySelectorAll("button").forEach(b => { b.disabled = true; });
     try {
-      if (c.w === 1 && c.h === 1) { const { from, full, ...kept } = f; exchange(f.id, { ...kept, ...describe(c.rec) }); }
+      if (c.w === 1 && c.h === 1) { const { from, full, cut: was, ...kept } = f; exchange(f.id, { ...kept, ...describe(c.rec) }); }
       else {
         const W = c.img.naturalWidth, H = c.img.naturalHeight, w = W * c.w, h = H * c.h, k = Math.min(1, 4096 / Math.max(w, h)), canvas = document.createElement("canvas"); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
         const ctx = canvas.getContext("2d"); ctx.imageSmoothingQuality = "high"; ctx.drawImage(c.img, (W - w) * c.x, (H - h) * c.y, w, h, 0, 0, canvas.width, canvas.height);
         const type = /png|webp/.test(c.rec.mime) ? c.rec.mime : "image/jpeg", blob = await new Promise(ok => canvas.toBlob(ok, type, .92)); if (!blob) throw new Error("no picture");
         const mine = session, rec = await store1(new File([blob], f.name, { type: blob.type }), f.name); if (mine !== session || !cur.some(x => x.id === f.id)) return release([rec.id]);
-        const { from, ...kept } = f; exchange(f.id, clean([{ ...kept, ...describe(rec), full: f.full || f.id }])[0]);
+        const { from, ...kept } = f; exchange(f.id, clean([{ ...kept, ...describe(rec), full: f.full || f.id, cut: [c.x, c.y] }])[0]);
       }
     } catch (err) { return toast(err.plain || "The photo could not be cropped. It stays as it was."); }
     finally { $("om-crop").querySelectorAll("button").forEach(b => { b.disabled = false; }); }
@@ -875,8 +877,21 @@
 
   window.addEventListener("beforeunload", e => { if (busy) { e.preventDefault(); e.returnValue = ""; } });
 
+  /* Files and words shared from the phone (sw.js kept them) go into the post that is open. */
+  async function takeShared() {
+    const u = new URL(location.href); if (u.searchParams.get("shared") !== "1" || !("caches" in window)) return;
+    u.searchParams.delete("shared"); history.replaceState(history.state, "", u);
+    try {
+      const box = await caches.open("omni-share"), files = []; let text = "";
+      for (const k of await box.keys()) { const r = await box.match(k); if (k.url.endsWith("/share-text")) text = await r.text(); else { const b = await r.blob(); files.push(new File([b], decodeURIComponent(r.headers.get("X-Name") || "Shared file"), { type: b.type })); } }
+      await caches.delete("omni-share"); openSection("composer");
+      const el = $("p-text"); if (text && !el.value.includes(text)) { el.value = el.value.trim() ? el.value.trimEnd() + "\n" + text : text; el.dispatchEvent(new Event("input", { bubbles: true })); }
+      if (files.length) await addFiles(files);
+    } catch (err) { toast("The shared files could not be opened"); }
+  }
+  if (document.readyState === "complete") takeShared(); else addEventListener("load", takeShared, { once: true });
   window.OmniMedia = {
-    has: () => cur.length > 0,
+    has: () => cur.length > 0, saved: () => run("readonly", s => s.count()),
     onPreview() { mountPreview(); paintLink(); paintNote(); },
     count: () => cur.length, kinds: () => cur.map(f => f.kind), pick: () => fileInput.click(), library: pickFromLibrary, icon: ICON, size, saveDoc: storeDoc,
     /* A picture kept for a choice, such as the thumbnail for YouTube. */
@@ -1035,7 +1050,7 @@
   function popTags(body) {
     body.innerHTML = `<form class="cx-line" novalidate><input data-first aria-label="Hashtags to add" placeholder="Type hashtags" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="600"><button type="submit" class="ghost">Add</button></form><div data-list></div>`;
     const used = new Map(); posts.forEach(p => tagsIn(effectiveVariant(p) + " " + (p.comment || "")).forEach(t => used.set(t, (used.get(t) || 0) + 1)));
-    const top = [...used].sort((a, b) => b[1] - a[1]).slice(0, 14).map(x => x[0]), sets = [...customItems.filter(x => x.kind === "hashtag").slice(0, 60).map(x => [x.name, x.content]), ...startTagSets()];
+    const top = [...used].sort((a, b) => b[1] - a[1]).slice(0, 14).map(x => x[0]), sets = [...customItems.filter(x => x.kind === "hashtag").slice(0, 60).map(x => [x.name, x.content])];
     const list = body.querySelector("[data-list]"), here = () => tagsIn(field().value);
     const draw = () => { const now = here(), low = now.map(t => t.toLowerCase());
       list.innerHTML = (top.length ? `<p class="cx-list-t">You used before</p><div class="chips">${top.map(t => `<button type="button" class="chipbtn" data-tag="${esc(t)}" aria-pressed="${low.includes(t.toLowerCase())}">${esc(t)}</button>`).join("")}</div>` : "")
@@ -1323,7 +1338,7 @@
     return /^Instagram/.test(p) ? "insta" : p === "YouTube" ? "video" : /^X \(|^Threads|^Bluesky|^Mastodon|^Farcaster|^Nostr|^Moltbook/.test(p) ? "micro" : p === "Pinterest" ? "pin" : /^Telegram|^WhatsApp|^Discord|^Slack/.test(p) ? "chat"
       : /^WordPress|^Dev\.to|^Hashnode|^Medium|^Listmonk|^Lemmy|^Reddit|^Dribbble|^Tumblr/.test(p) ? "article" : "feed";
   }
-  const media = (p, mode, ratio, cls) => M.count() ? `<div data-om-preview="${esc(p)}" data-om-mode="${mode}" data-om-ratio="${ratio}"></div>` : `<button type="button" class="px-empty ${cls}" data-px="pick">${I.photo}<span>${p === "YouTube" ? "Add a video" : "Add a photo or video"}</span></button>`;
+  const media = (p, mode, ratio, cls) => M.count() ? `<div data-om-preview="${esc(p)}" data-om-mode="${mode}" data-om-ratio="${ratio}"></div>` : picLink($("p-media").value) ? `<img class="px-pic" src="${esc(picLink($("p-media").value))}" alt="">` : `<button type="button" class="px-empty ${cls}" data-px="pick">${I.photo}<span>${p === "YouTube" ? "Add a video" : "Add a photo or video"}</span></button>`;
   function body(who, foldable) {
     const p = who.platform, key = targetKey(who), t = composerText(who), lim = LIMITS[p] || 2200, fold = foldable && FOLD[p], n = charCount(t);
     if (!hasVisible(t)) return '<span class="px-ghost">Your text shows here</span>';
@@ -1396,7 +1411,7 @@
     $("cx-when-say").hidden = !["slot", "now"].includes(w);
   }
   page.querySelectorAll("[data-when]").forEach(b => b.addEventListener("click", () => {
-    const to = b.dataset.when, d = $("p-date"), t = $("p-time"); if (to === when()) return;
+    const to = b.dataset.when, d = $("p-date"), t = $("p-time"); if (to === when()) return; fieldError("");
     if (to === "date") { [d.value, t.value] = kept; whenPick = "date"; } else { if (d.value) kept = [d.value, t.value]; d.value = t.value = ""; whenPick = to; }
     renderPreview(); keep(); if (to === "date") d.focus();
   }));
@@ -1415,7 +1430,7 @@
   /* After a save that was meant for now: the first post that the person has to post by hand opens with its text and files. */
   function after(ok) {
     const had = nowHad; nowHad = null; composerNow = false; if (ok) { whenPick = ""; kept = ["", ""]; } renderPreview();
-    if (ok && had) { const hand = posts.filter(p => !had.has(p.id) && !goesOutByItself(p)); if (hand.length) { toastBox?.classList.remove("show", "action"); postNow(hand[0].id); } } /* the window itself says what is next */
+    if (ok && had) { const hand = posts.filter(p => !had.has(p.id) && !goesOutByItself(p)); if (hand.length) { toastBox?.classList.remove("show", "action"); postNow(hand[0].id, hand.slice(1).map(p => p.id)); } } /* the window itself says what is next */
   }
   function bar() {
     const all = pickedAccounts(), n = all.length, st = intent(), w = when(), auto = all.filter(t => autoPosts(t.platform, t.account)).length, at = whenLine();

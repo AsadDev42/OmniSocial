@@ -173,7 +173,7 @@ test('Cycle37 911/912/914/915: CSV, backup email, profile link, website sach', (
   const website = read('website/index.html');
   const websiteJs = read('website/website.js');
   assert.ok(websiteJs.includes('Cycle 37 (915)'), 'demo aaj asal din hai');
-  assert.ok(website.includes('4 posts, 3 follow-ups due'), 'demo ginati aik jaisi hai');
+  assert.ok(website.includes('4 posts, <span data-due-count>2 follow-ups due</span>') && (website.match(/data-follow/g) || []).length >= 2, 'demo ginati aik jaisi hai');
   assert.ok(!website.includes('DM yesterday'), 'follow-up ka din sach hai');
   assert.ok(!website.includes('it stops you right there'), 'X limit wali baat sach hai');
   assert.ok(website.includes('"priceCurrency":"USD"') && website.includes('Prices in USD'), 'offer currency is the one the page shows');

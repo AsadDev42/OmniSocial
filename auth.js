@@ -75,7 +75,7 @@
     if (name?.value.trim()) { store.set("sm-profile-name", name.value.trim()); }
     beStatus("");
     const btn = root.querySelector(".au-go");
-    if (mode === "forgot") { await forgotPassword(btn); return fail($("be-status").textContent); }
+    if (mode === "forgot") { await forgotPassword(btn); return fail($("be-status").textContent.replace(/^Failed: /, "")); }
     $("be-pass").value = pass.value;
     await backendAuth(mode === "signup" ? "register" : "login", btn);
     $("be-pass").value = "";
@@ -97,7 +97,7 @@
       if (T[act]) show(act, true);
       else if (act === "skip") leave();
       else if (act === "server") { askServer = true; paint(); $("au-url").select(); $("au-url").focus(); }
-      else if (act === "code") { if ($("au-url")) { if (!$("au-url").value.trim()) return fail("Enter the server address.", $("au-url")); $("be-url").value = $("au-url").value; } resetWithToken(b).then(() => root && fail($("be-status").textContent)); }
+      else if (act === "code") { if ($("au-url")) { if (!$("au-url").value.trim()) return fail("Enter the server address.", $("au-url")); $("be-url").value = $("au-url").value; } resetWithToken(b).then(() => root && fail($("be-status").textContent.replace(/^Failed: /, ""))); }
       else if (act === "eye") { const p = $("au-pass"), on = p.type === "password"; p.type = on ? "text" : "password"; b.setAttribute("aria-pressed", on); }
     });
     ($("au-name") || $("au-mail")).focus({ preventScroll: true });

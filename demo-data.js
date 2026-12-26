@@ -397,6 +397,7 @@
       comment: "", recycle: 0, workspace_id: null, workspace_name: "", variants: {}, post_type: "post", timezone: "Asia/Karachi",
       assignee: p[5], history: [] };
     if (p[1] === "posted") { Object.assign(post, resultsOf(p[2], p[0])); Object.assign(post, KIND[p[2]] || {}); }
+    if (p[1] === "posted" && p[0] === "Instagram") post.account = "@northline.studio";
     if (p[4] === BACK_POST) post.history = [{ at: isoDay(-2), what: "Status Draft -> In review" }, { at: isoDay(-1), what: "Sent back by Usman Tariq: Shorten the first slide and end with one clear question." }];
     if (p[4] === DM_POST) { post.account = "@northline.studio"; post.dm = DM_RULE; }
     idOf[p[4]] = post.id;
