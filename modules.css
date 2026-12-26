@@ -5092,7 +5092,7 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 #s-contacts #crm-mounted #crm-filter-n:not(:empty){min-inline-size:20px;padding:0 4px;border-radius:10px;background:var(--color-surface-raised);font-size:12px;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
 #s-contacts #crm-mounted .crm-filter-list{inline-size:280px;gap:12px;padding:16px}
 #s-contacts #crm-mounted .crm-filter-row{display:grid;gap:4px;font-size:13px;color:var(--color-text-secondary)}
-#s-contacts #crm-mounted .crm-filter-row:has(select[hidden]){display:none}
+#s-contacts #crm-mounted .crm-filter-row:is(:has(select[hidden]),:not(:has(select))),#crm-mounted .crm-filter-end{display:none}
 #s-contacts #crm-mounted .crm-filter-row select{inline-size:100%;min-inline-size:0;text-overflow:ellipsis}
 #s-contacts #crm-mounted .crm-view-toggle{display:inline-flex;flex:none;margin:0}
 #s-contacts #crm-mounted .crm-view-toggle button{display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:13px;color:var(--color-text-secondary)}
@@ -5114,9 +5114,15 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 #s-contacts #crm-mounted .crm-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #s-contacts #crm-mounted .crm-bulk select{inline-size:auto;min-block-size:36px}
 #s-contacts #crm-mounted .crm-bulk .plain{margin-inline-start:8px}
-@media(max-width:760px){#s-contacts #crm-mounted .crm-bulk{position:relative}
-  #s-contacts #crm-mounted .crm-bulk .ad-menu{position:static}
-  #s-contacts #crm-mounted .crm-bulk .ad-menu-list{inset-inline:0 auto}}
+#s-contacts #crm-mounted .crm-bulk.is-none>:not(b,.plain){display:none}
+@media(max-width:760px){
+  /* Above the tab bar, where the thumb is, like the bar of Brand outreach */
+  #s-contacts #crm-mounted .crm-bulk{position:fixed;inset:auto 16px calc(72px + env(safe-area-inset-bottom));z-index:6;display:grid;grid-template-columns:minmax(0,1fr) auto 44px;padding:8px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)}
+  #s-contacts #crm-mounted .crm-bulk>b{padding-inline-start:8px}
+  #s-contacts #crm-mounted .crm-bulk>.plain{grid-area:1/2/2/4;margin:0;padding-inline:8px}
+  #s-contacts #crm-mounted .crm-bulk>select{inline-size:100%;min-inline-size:0}
+  #s-contacts #crm-mounted .crm-bulk .ad-menu>summary{inline-size:44px}
+  #crm-mounted:has(#crm-bulk:not([hidden]))>#crm-workspace{padding-block-end:120px}}
 
 /* List */
 #s-contacts #crm-mounted #crm-workspace{min-inline-size:0;margin:0}
@@ -5124,7 +5130,9 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 #s-contacts #crm-mounted #crm-list{--v-inset:68px}
 #s-contacts #crm-mounted #crm-workspace.mod-split:has(>#crm-detail[hidden]){grid-template-columns:minmax(0,1fr)}
 #s-contacts #crm-mounted .crm-row{min-block-size:64px}
-#s-contacts #crm-mounted .crm-row.selected{background:var(--v-sel)}
+#s-contacts #crm-mounted .crm-row:is(.selected,.is-picked){background:var(--v-sel)}
+@media(max-width:760px){#s-contacts #crm-mounted .crm-row.selected:not(.is-picked){background:none!important}}
+@media(hover:none){.list:not(.is-picking) .crm-face,#outreach-list:not(.is-picking) .out-face{pointer-events:none}} /* a tap on the face opens the row; Select is in the menu of the page */
 #s-contacts #crm-mounted .crm-face{position:relative;z-index:1;display:grid;place-items:center;flex:none;inline-size:40px;block-size:40px;cursor:pointer}
 #s-contacts #crm-mounted .crm-face>*{grid-area:1/1}
 #s-contacts #crm-mounted .crm-face input{opacity:0}
@@ -5155,6 +5163,7 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 #s-contacts #crm-mounted .crm-deal-line{display:flex;align-items:center;justify-content:space-between;gap:16px}
 #s-contacts #crm-mounted .crm-deal-line select{flex:0 1 180px;min-inline-size:0}
 #s-contacts #crm-mounted .crm-value{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+#s-contacts #crm-mounted .crm-value-form{display:grid;grid-template-columns:minmax(0,1fr) 92px auto auto;align-items:center;gap:8px}
 #s-contacts #crm-mounted .crm-reach{display:flex;gap:8px}
 #s-contacts #crm-mounted .crm-round{flex:0 1 72px;display:grid;justify-items:center;gap:4px;min-inline-size:0;padding:0;border:0;background:none;color:var(--color-text-secondary);font-size:12px;line-height:16px;font-weight:400;text-align:center;text-decoration:none;cursor:pointer}
 #s-contacts #crm-mounted .crm-round>span{display:grid;place-items:center;inline-size:44px;block-size:44px;border-radius:50%;background:var(--color-surface-raised);color:var(--color-text)}
@@ -5208,6 +5217,12 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 
 /* Where contacts come from */
 #s-contacts #crm-mounted #crm-sources{padding:20px}
+#s-contacts #crm-mounted #crm-sources:has(>.crm-more-ways){padding-block:0}
+.crm-more-ways>summary{display:flex;align-items:center;justify-content:space-between;min-block-size:52px;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+.crm-more-ways>summary::-webkit-details-marker{display:none}
+.crm-more-ways>summary::after{content:"";inline-size:7px;block-size:7px;margin-inline-end:4px;border-inline-end:1.5px solid;border-block-end:1.5px solid;transform:rotate(45deg)}
+.crm-more-ways[open]>summary::after{transform:rotate(225deg)}
+.crm-more-ways[open]{padding-block-end:20px}
 #s-contacts #crm-mounted .crm-ways-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
 #s-contacts #crm-mounted .crm-ways-head h2{margin:0;font-size:16px;line-height:24px;font-weight:600}
 #s-contacts #crm-mounted .crm-ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;margin:16px 0;padding:0;list-style:none}
@@ -5258,7 +5273,7 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 #s-contacts #crm-mounted .crm-lift{position:fixed;inset:0 auto auto 0;z-index:60;scale:1.015;border-color:var(--color-accent);box-shadow:0 18px 40px rgb(40 20 90/.22);pointer-events:none}
 #s-contacts #crm-mounted .crm-deal-card.landed{border-color:var(--color-accent)}
 #s-contacts #crm-mounted .crm-cardmenu{position:fixed;inset:0 auto auto 0;z-index:60;min-inline-size:180px}
-#s-contacts #crm-mounted .crm-cardmenu button{justify-content:space-between}
+#s-contacts #crm-mounted .crm-cardmenu button{display:flex;align-items:center;justify-content:space-between}
 #s-contacts #crm-mounted .crm-cardmenu p{margin:0;padding:8px 12px 4px;font-size:13px;font-weight:600}
 #s-contacts #crm-mounted .crm-why{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;font-size:13px;color:var(--color-text-secondary)}
 #s-contacts #crm-mounted .crm-why select{inline-size:100%}
@@ -5324,17 +5339,19 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
   #s-contacts #crm-mounted :is(button,a.btn,a.ghost,summary,select,input:not([type="checkbox"],.sr-file)):not(.crm-open,.crm-tick,.crm-grip){min-block-size:44px}
   #s-contacts #crm-mounted #crm-back{display:inline-flex}
   #s-contacts #crm-mounted #crm-detail{padding:0;border:0;background:none}
-  #s-contacts #crm-mounted>.pagehead:not([hidden]){grid-template-columns:minmax(0,1fr)!important}
-  #s-contacts #crm-mounted>.pagehead>.crm-head-acts{grid-row:3;margin:0!important}
-  #s-contacts #crm-mounted .crm-head-acts{inline-size:100%}
-  #s-contacts #crm-mounted .crm-head-acts #crm-guide-btn{padding-inline:0;margin-inline-end:auto;background:none!important}
-  #s-contacts #crm-mounted .crm-bar{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr) 96px;gap:8px}
+  #s-contacts #crm-mounted .crm-head-acts #crm-data-tools>summary{inline-size:44px}
+  /* Adding a person is one short page of its own */
+  #crm-mounted:has(>#crm-add-form:not([hidden]))>:is(.pagehead,#rw-tabs,.crm-todo,.crm-bar,.crm-chips,.crm-line,#crm-sources,#crm-workspace,#crm-pipeline-wrap){display:none!important}
+  #s-contacts #crm-mounted .crm-bar{display:grid;grid-template-columns:minmax(0,1fr) auto 96px;gap:8px}
   #s-contacts #crm-mounted #crm-toolbar{display:contents}
-  #s-contacts #crm-mounted #crm-toolbar #crm-search{grid-column:1/3;inline-size:100%;min-inline-size:0}
-  #s-contacts #crm-mounted #crm-filter{grid-area:1/3}
-  #s-contacts #crm-mounted #crm-filter>summary{inline-size:100%;justify-content:center;gap:6px;padding-inline:8px}
+  #s-contacts #crm-mounted #crm-toolbar #crm-search{inline-size:100%;min-inline-size:0}
+  #s-contacts #crm-mounted #crm-filter>summary{inline-size:100%;justify-content:center;gap:6px;padding-inline:12px}
   #s-contacts #crm-mounted #crm-filter>summary::after{flex:none;margin:0}
-  #s-contacts #crm-mounted #crm-toolbar>select{inline-size:100%;padding-inline:12px 32px}
+  #s-contacts #crm-mounted .crm-filter-row{grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:12px}
+  #s-contacts #crm-mounted .crm-filter-row select{inline-size:100%!important;max-inline-size:none!important}
+  #s-contacts #crm-mounted .crm-filter-end{display:grid;position:sticky;inset-block-end:-16px;margin-block-end:-16px;padding-block:4px 16px;background:var(--color-surface)}
+  #s-contacts #crm-mounted .crm-filter-end>.btn{justify-content:center;background:var(--button-primary-bg)!important;color:var(--button-primary-text)!important;font-weight:600!important;text-align:center}
+  #s-contacts #crm-mounted .crm-value-form{grid-template-columns:minmax(0,1fr) 92px}
   #s-contacts #crm-mounted .crm-view-toggle{padding:0;gap:0}
   #s-contacts #crm-mounted .crm-view-toggle button{flex:1 1 0;min-inline-size:48px;justify-content:center;gap:0;padding:0;font-size:0}
   #s-contacts #crm-mounted .crm-line{padding-inline:12px}
@@ -5358,6 +5375,7 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
   .crm-pickrow{min-block-size:60px}
   .side-panel .crm-check{min-block-size:44px}
 }
+@media(max-width:379px){#s-contacts #crm-mounted .crm-bar{grid-template-columns:minmax(0,1fr) 96px}#s-contacts #crm-mounted #crm-toolbar #crm-search{grid-column:1/-1}}
 @media(pointer:coarse){#s-contacts #crm-mounted .crm-grip{min-inline-size:44px;min-block-size:44px;margin-block:-6px}}
 @media(forced-colors:active){#s-contacts #crm-mounted .crm-view-toggle button.is-active{border:1px solid Highlight}}
 @media(prefers-reduced-motion:reduce){#s-contacts #crm-mounted .crm-kanban.is-moving .drag-shift{transition:none}#s-contacts #crm-mounted .crm-lift{scale:none}}
@@ -6919,6 +6937,7 @@ body #s-outreach.section .out-row>.acts{grid-column:5;grid-row:1;display:flex;fl
 .out-row>.acts:has([aria-expanded="true"]){z-index:5} /* an open menu lies over the buttons of the rows below */
 body #s-outreach.section .v-rows>.out-row.is-picked{background:var(--v-sel)}
 body #s-outreach.section .out-name{justify-self:start;min-block-size:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--color-text);text-align:start;cursor:pointer;font:inherit;font-size:15px;line-height:22px;font-weight:600;overflow-wrap:anywhere}
+.out-name:active,#s-contacts #crm-mounted .crm-open:active{transform:none!important} /* the press effect made the wide tap area as small as the name, so a tap beside it was lost */
 .out-name::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .out-name:focus-visible{outline:none}
 .out-name:focus-visible::after{outline:2px solid var(--color-accent);outline-offset:-2px;border-radius:12px}
@@ -6927,6 +6946,7 @@ body #s-outreach.section .out-name{justify-self:start;min-block-size:0;padding:0
 .out-kept{color:var(--color-text)}
 .out-money{font-size:14px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--color-text);white-space:nowrap}
 body #s-outreach.section .out-row .acts .out-do{color:var(--color-text);font-weight:600;white-space:nowrap}
+body #s-outreach.section .out-row .acts .out-do:not(.is-due){border-color:var(--color-border-strong)!important}
 body #s-outreach.section .out-row .acts .out-do.is-due{color:var(--color-accent-hover);background:var(--v-sel)!important}
 /* The face turns into a checkbox under the pointer, with the keyboard, and while brands are being picked */
 .out-face{display:grid;place-items:center;inline-size:40px;block-size:40px;cursor:pointer}
@@ -6953,6 +6973,8 @@ body #s-outreach.section .out-row .acts .out-do.is-due{color:var(--color-accent-
 /* ---- The panel of one brand, the form for new ones, and the messages ---- */
 .side-panel .sup-ava[data-tint]{border:0;border-radius:50%;background:var(--v-ab);color:var(--v-ai);font-weight:650}
 .out-who{display:flex;align-items:center;gap:16px}
+.out-who>.acts{position:relative;flex:none;margin:0 0 0 auto}
+.out-who .icon-more{display:inline-grid;place-items:center;inline-size:44px;min-block-size:44px;padding:0}
 .out-who p{margin:0}
 .out-now{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
 .out-now .v-status{font-size:15px;line-height:22px}
@@ -6982,6 +7004,7 @@ details.out-box>summary:focus-visible{outline:2px solid var(--color-accent);outl
 .out-form>*{margin:0;min-inline-size:0}
 :is(.out-box,.out-form) :is(textarea,select,input:not([type="radio"],[type="checkbox"],[type="file"],[type="number"])){inline-size:100%}
 :is(.out-box,.out-form) textarea{resize:vertical;line-height:1.55}
+:is(.out-box,.out-form) :is(textarea,select,input):not(:focus){border-color:var(--color-border-control)}
 :is(.out-box,.out-form) .hintline{margin-block:6px 0;max-inline-size:none}
 :is(.out-box,.out-form)>.hintline,.out-box>summary .hintline{margin:0}
 .out-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
@@ -7062,14 +7085,32 @@ details.out-box>summary:focus-visible{outline:2px solid var(--color-accent);outl
   body #s-outreach.section .out-row>.acts{grid-column:2/-1;grid-row:3;margin-inline:0 -8px}
   body #s-outreach.section .out-row>.acts>.out-do{flex:0 0 auto!important;inline-size:auto!important;margin-inline-end:auto}
   .out-row>.out-money{grid-column:2/-1;grid-row:3;align-self:center;justify-self:end;margin:0 48px 0 0;z-index:0}
-  body #s-outreach.section .out-row .acts .out-do:not(.is-due){margin-inline-start:-10px}
+  /* A tap on the row opens this step. Only a brand that is due shows its button. */
+  body #s-outreach.section .out-row .acts .out-do:not(.is-due){display:none}
+  body #s-outreach.section .out-row:not(:has(.is-due)){padding-block:12px}
+  body #s-outreach.section .out-row:not(:has(.is-due))>.acts{grid-row:2;justify-self:end;margin:-10px 0 -12px}
+  .out-row:not(:has(.is-due))>.out-money{grid-row:2;align-self:start;margin-inline-end:44px}
+  .out-row:not(:has(.is-due)) .v-meta{margin:0;padding-inline-end:44px}
+  .out-row:not(:has(.is-due)):has(>.out-money) .v-meta{padding-inline-end:124px}
   .out-who-line{display:none}
   .out-face{inline-size:44px;block-size:44px;margin:-2px}
-  .out-bulk{inset-block-end:calc(72px + env(safe-area-inset-bottom))}
-  .out-bulk button{min-block-size:44px}
+  .out-bulk{inset-block-end:calc(72px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px}
+  .out-bulk>b{margin:0;padding-inline-start:8px}
+  .out-bulk>.out-bulk-end{grid-area:1/2/2/4;justify-content:flex-end}
+  .out-bulk>.ghost{padding-inline:4px;font-size:13px;white-space:nowrap}
+  .out-bulk button,.out-bulk .plain{min-block-size:44px}
+  .side-panel #out-msg{block-size:112px}
   .out-pick,.out-ways span,#outreach-opt-outs button,.side-panel .out-other .plain,.out-back .plain,.out-plan>.plain{min-block-size:44px}
   .out-days input{min-block-size:44px}
   .out-done>.btn,.out-done>.ghost{flex:1 1 100%}
+}
+@media(max-width:379px){
+  /* The state stands under the name, so neither covers the other */
+  .out-row>.v-status{grid-column:2/-1;grid-row:2}
+  .out-row .v-meta{grid-row:3}
+  body #s-outreach.section .out-row>.acts,.out-row>.out-money{grid-row:4}
+  .out-row>.out-face{grid-row:1/4}
+  body #s-outreach.section .out-row:not(:has(.is-due))>.acts,.out-row:not(:has(.is-due))>.out-money{grid-row:2}
 }
 @media(prefers-reduced-motion:reduce){:is(#outreach-opt-outs,.side-panel .out-box)>summary::before,.out-face>.v-ava,.out-ways span{transition:none}}
 /* ---------- Accounts: one table, the connect window, invite links (agent social) ---------- */

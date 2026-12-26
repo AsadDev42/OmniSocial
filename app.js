@@ -1178,7 +1178,7 @@ function clearToast(){
   const hits=[...root.querySelectorAll("button,a[href],input,select,textarea")].filter(b=>!el.contains(b)&&b.checkVisibility({checkVisibilityCSS:true,checkOpacity:true}))
     .map(b=>[b,b.getBoundingClientRect()]).filter(([b,r])=>r.width>2&&r.height>2&&r.right>box.left&&r.left<box.right&&r.bottom>0&&r.top<vh);
   for(let i=0;i<8;i++){
-    const r=hits.find(([b,r])=>r.bottom>top-4&&r.top<bottom+4&&stays(b,r))?.[1];if(!r)break;
+    const r=hits.find(([b,r])=>r.bottom>top-4&&r.top<bottom+4&&(stays(b,r)||b===document.activeElement&&b.matches("input")))?.[1];if(!r)break;
     const d=up?r.top-10-bottom:r.bottom+10-top;top+=d;bottom+=d;}
   if(top!==box.top&&Math.abs(top-box.top)<vh*.25&&top>8&&bottom<vh-8)el.style.translate="0 "+Math.round((top-box.top)/zoom)+"px";
 }
@@ -5305,7 +5305,7 @@ function openSidePanel(title,html,opts={}){
     const held=[...document.body.children].filter(el=>el!==wrap&&!el.inert&&!["SCRIPT","DIALOG"].includes(el.tagName)&&!["toast","dp-pop"].includes(el.id));
     held.forEach(el=>{el.inert=true;});document.body.classList.add("side-open");
     wrap.addEventListener("click",e=>{if(e.target.closest("[data-side-close]"))closeSidePanel();});
-    wrap.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();e.stopPropagation();closeSidePanel();}});
+    wrap.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.defaultPrevented&&!wrap.querySelector(".more-menu:not([hidden])")){e.preventDefault();e.stopPropagation();closeSidePanel();}});
     wrap.addEventListener("input",()=>{if(sidePanel)sidePanel.touched=true;});
     sidePanel={wrap,held,from,page:currentSection,fkey:from&&from.dataset?from.dataset.fkey||"":""};
   }
@@ -5334,7 +5334,8 @@ const OUT_GAP="[what you noticed]";
 const OUT_ASK="Hello {name},\n\nDid you have time to look at the proposal for {brand}? I can change it if something does not fit.\n\nWhat would you like to do?";
 const outShort=ds=>{if(!validDate(ds))return"";const d=new Date(ds+"T00:00:00Z"),y=ds.slice(0,4)!==karachiDate().slice(0,4);return d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(y?{year:"numeric"}:{}),timeZone:"UTC"});};
 const outOn=ds=>{const t=karachiDate();return ds===t?"today":ds===addDaysISO(t,1)?"tomorrow":"on "+outShort(ds);};
-const outMoney=o=>Number(o.dealValue)>0?(o.currency?o.currency+" ":"")+Number(o.dealValue).toLocaleString("en",{maximumFractionDigits:2}):"";
+/* Written like in Contacts: $1,200 */
+const outMoney=o=>{const n=Number(o.dealValue),d=Number.isInteger(n)?0:2;return n>0?n.toLocaleString("en-US",/^[A-Z]{3}$/.test(o.currency||"")?{style:"currency",currency:o.currency,minimumFractionDigits:d,maximumFractionDigits:d}:{maximumFractionDigits:2}):"";};
 const outCurrency=()=>{const c=String(appPrefs().crm?.currency||"").toUpperCase();return OUT_MONEY.includes(c)?c:"USD";};
 function outFill(text,o){
   const issue=String(o.website_issue||"").trim().replace(/[.!?\s]+$/,"");
@@ -5375,7 +5376,7 @@ function outMany(ids,fn,msg){
   const back=()=>before.forEach((was,id)=>{const o=outById(id);if(o)outRestore(o,was);});
   if(!before.size){toast(msg(0,left));return 0;}
   if(!store.set("sm-outreach",outreach)){back();return 0;}
-  outPicked.clear();outPaint();
+  outPicked.clear();outPicking=false;outPaint();
   toast(msg(before.size,left),()=>{back();if(store.set("sm-outreach",outreach))outPaint();});
   return before.size;
 }
@@ -5440,10 +5441,10 @@ function outNextButton(o){
   if(st==="waiting"){const step=outStep(o);
     if(step&&isDue(o))return["Write "+OUT_STEPS[step].toLowerCase(),"openOutreach",'"msg"'];
     if(!step&&daysSince(outSentOn(o,outAt(o)))>=7)return["Close it","openOutreach",'"lost"'];
-    return["They replied","openOutreach",'"reply"'];}
+    return["Add reply","openOutreach",'"reply"'];}
   if(st==="replied")return["Choose next step","openOutreach",'"reply"'];
   if(st==="interested")return["Plan a call","openOutreach",'"call"'];
-  if(st==="call")return["Call done","openOutreach",'"calldone"'];
+  if(st==="call")return["Log the call","openOutreach",'"calldone"'];
   if(st==="proposal")return isDue(o)?["Ask them","openOutreach",'"ask"']:["Won or lost","openOutreach",'"result"'];
   if(st==="won")return outContact(o)?["Open contact","openOutreachContact",""]:["Add to Contacts","moveOutreachToContacts",""];
   return["Write again","restartOutreach",""];
@@ -5481,11 +5482,11 @@ const OUT_NEW_KEYS=["brand","issue","mode","date","from","person","profile","ema
 }));
 
 /* ---- Page: head, numbers, list ---- */
-const outPicked=new Set();
+const outPicked=new Set();let outPicking=false;
 function paintOutreachTools(){
   const sec=document.getElementById("s-outreach"),menu=document.getElementById("o-menu");if(!sec||!menu||menu.childElementCount)return;
   menu.innerHTML=kebabMenu("More for Brand outreach",[["Paste a list","openOutreachAdd",'["paste"]'],["Add from Contacts","openOutreachAdd",'["contacts"]'],["Import a CSV file","openOutreachAdd",'["csv"]'],
-    ["Export CSV","exportCSV",'["outreach"]'],["Messages and follow-up days","openOutreachTemplates","[]"]]);
+    ["Export CSV","exportCSV",'["outreach"]'],["Select brands","startOutreachPicks","[]"],["Messages and follow-up days","openOutreachTemplates","[]"]]);
   document.getElementById("outreach-list").insertAdjacentHTML("afterend",'<div id="o-bulk" class="out-bulk" role="group" aria-label="Selected brands" hidden></div><details id="outreach-opt-outs" hidden></details>');
 }
 function toggleOutreachFilters(btn){const box=document.getElementById("o-filters"),open=!box.classList.contains("is-open");box.classList.toggle("is-open",open);btn.setAttribute("aria-expanded",String(open));}
@@ -5511,7 +5512,7 @@ function outreachHTML(o){
   return `<div class="item">${avaChip(o.brand)}<div class="main">
     <div class="meta"><span>${o.from?esc(o.from)+(o.status==="todo"?"":" sent"):"account not set"}</span><span>${o.status==="todo"?"Added":dm?"DM":"Message"}: ${esc(outShort(o.date)||o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
     <span class="badge ${badgeCls}">${esc(word)}</span>
-    ${o.status==="todo"?"":`<span>${esc(word)}: ${esc(outShort(on||o.statusDate||o.date)||on||o.statusDate||o.date)}</span>`}
+    ${o.status==="todo"||(on||o.statusDate||o.date)===o.date?"":`<span>on ${esc(outShort(on||o.statusDate)||on||o.statusDate)}</span>`}
     ${due?`<span class="badge due">${due}</span>`:""}</div>
     <div class="text">${esc(o.brand)}</div>
     ${o.website_issue?`<div class="desc mt2">Website issue: ${esc(o.website_issue)}</div>`:""}
@@ -5522,13 +5523,14 @@ function outreachHTML(o){
     ${kebabMenu(o.brand+": more actions",[["Open brand","openOutreach","["+numId(o.id)+"]"],["Change the message date","editOutreachDate","["+numId(o.id)+"]"],["Add note","editOutreachNote","["+numId(o.id)+"]"],["Delete","delOutreach","["+numId(o.id)+"]",true]])}</div></div>`;
 }
 function outStatusSelect(o){
+  const at=o.stage!=="lost"&&OUT_STAGES[o.stage];
   return `<select aria-label="${esc(o.brand)} status" data-fkey="out-status-${numId(o.id)}" data-act="setOutreachStatus" data-ev="change" data-args='[${numId(o.id)},"$value"]' class="wauto">
-      ${(o.status==="todo"?["todo",...OUT_ORDER]:OUT_ORDER).map(k=>`<option value="${k}"${o.status===k?" selected":""}>${OUT_LABEL[k]}</option>`).join("")}
+      ${(o.status==="todo"?["todo",...OUT_ORDER]:OUT_ORDER).map(k=>`<option value="${k}"${o.status===k&&!at?" selected":""}>${OUT_LABEL[k]}</option>`).join("")}${at?`<option value="${o.stage}" selected>${OUT_STAGES[o.stage]}</option>`:""}
     </select>`;}
 function outreachRowHTML(o,drafts){
   const id=numId(o.id),st=outState(o),next=outNextButton(o),due=outGroup(o)==="due",on=outreachDueDate(o),late=due&&!!on&&on<karachiDate(),money=outMoney(o),picked=outPicked.has(o.id);
   const who=[o.person,o.from&&st!=="todo"?"from "+o.from:"",withWhom("out",id)].filter(Boolean).join(", ");
-  const menu=[...(st==="waiting"&&next[2]!=='"reply"'?[["They replied","openOutreach","["+id+',"reply"]']]:[]),...(["stopped","won","lost","replied"].includes(st)?[]:[["Move the date","moveOutreachDate","["+id+"]"]]),
+  const menu=[...(st==="waiting"&&next[2]!=='"reply"'?[["Add reply","openOutreach","["+id+',"reply"]']]:[]),...(["stopped","won","lost","replied"].includes(st)?[]:[["Move the date","moveOutreachDate","["+id+"]"]]),
     ["Edit details","openOutreach","["+id+',"details"]'],["Give to someone","choosePerson",'["out",'+id+"]"],...(outProfile(o)?[["Open profile","openOutreachProfile","["+id+"]"]]:[]),
     ...(o.archived?[]:[["Archive","archiveOutreach","["+id+"]"]]),[st==="stopped"?"Allow contact again":"Do not contact",st==="stopped"?"allowOutreach":"stopOutreach","["+id+"]"],["Delete","delOutreach","["+id+"]",true]];
   return `<div class="item out-row${picked?" is-picked":""}" data-out-id="${id}">
@@ -5540,7 +5542,7 @@ function outreachRowHTML(o,drafts){
     <div class="acts">${next?`<button type="button" class="ghost out-do${due?" is-due":""}" data-fkey="out-next-${id}" aria-label="${esc(next[0]+": "+o.brand)}" data-act="${next[1]}" data-ev="click" data-args='[${id}${next[2]?","+next[2]:""}]'>${esc(next[0])}</button>`:""}
     ${kebabMenu(o.brand+": more actions",menu)}</div></div>`;
 }
-const OUT_FILTERS=[["","All brands",o=>!o.archived],["due","Due now",o=>!o.archived&&outGroup(o)==="due"],["todo","To write",o=>!o.archived&&outState(o)==="todo"],["waiting","Waiting for an answer",o=>!o.archived&&outState(o)==="waiting"],
+const OUT_FILTERS=[["","All brands",o=>!o.archived],["due","Due now",o=>!o.archived&&outGroup(o)==="due"],["todo","To write",o=>!o.archived&&outGroup(o)==="todo"],["waiting","Waiting for an answer",o=>!o.archived&&outGroup(o)==="waiting"],
   ["sent","First message sent",o=>!o.archived&&o.status==="sent"],["followup","Follow-up 1 sent",o=>!o.archived&&o.status==="followup"],["followup2","Follow-up 2 or later",o=>!o.archived&&o.status==="followup2"],["replied","Replied",o=>!o.archived&&o.status==="replied"],
   ["interested","Interested",o=>!o.archived&&outState(o)==="interested"],["not_now","Not now",o=>!o.archived&&outState(o)==="later"],["call","Call planned",o=>!o.archived&&outState(o)==="call"],["proposal","Proposal sent",o=>!o.archived&&outState(o)==="proposal"],
   ["won","Won",o=>!o.archived&&outState(o)==="won"],["closed","Closed",o=>!o.archived&&outState(o)==="lost"],["contacts","In Contacts",o=>!o.archived&&!!outContact(o)],["stopped","Do not contact",o=>!o.archived&&outStopped(o.brand)],["archived","Archived",o=>!!o.archived]];
@@ -5555,7 +5557,7 @@ function renderOutreach(){
   fEl.innerHTML=OUT_FILTERS.map(([v,name,ok])=>[v,name,v?outreach.filter(ok).length:0]).filter(([v,,n])=>!v||n||v===f||v==="due").map(([v,name,n])=>`<option value="${v}">${name}${v?" ("+n+")":""}</option>`).join("");
   fEl.value=OUT_FILTERS.some(x=>x[0]===f)?f:"";
   const match=(OUT_FILTERS.find(x=>x[0]===fEl.value)||OUT_FILTERS[0])[2];
-  const text=o=>searchFold([o.website_issue,o.note,o.reply,o.next_action,OUT_LABEL[o.status]||"",outWord(o),OUT_OUTCOMES[o.outcome]||"",o.date||"",o.statusDate||"",o.person,o.email,o.phone,o.website,o.profile_url,o.lost_why,outMoney(o)].filter(Boolean).join(" "));
+  const text=o=>searchFold([o.website_issue,o.note,o.reply,o.next_action,OUT_LABEL[o.status]||"",outWord(o),OUT_OUTCOMES[o.outcome]||"",o.date||"",o.statusDate||"",o.person,o.email,o.phone,o.website,o.profile_url,o.lost_why,outMoney(o),o.dealValue?o.currency:""].filter(Boolean).join(" "));
   /* Cycle 16 (442): search covers every text field */
   const list=outreach.filter(o=>match(o)&&(!q||searchFold(o.brand).replace(/^@+/,"").includes(q)||searchFold(String(o.from||"")).includes(q)||text(o).includes(q)));
   const plain=o=>o.brand.replace(/^@/,""),day=new Map(list.map(o=>[o,outreachDueDate(o)||"9999"]));
@@ -5574,7 +5576,7 @@ function renderOutreach(){
   document.getElementById("o-count").textContent=!outreach.length?"":(outShown.length<total?outShown.length+" of ":"")+plural(total,"brand","brands")+(list.length>outShown.length?". Search or filter to see the rest":"");
   el.innerHTML=html||(outreach.length?'<div class="empty"><b>'+(q||fEl.value?"No brand matches this search or filter":"Every brand is archived")+'</b>'+(q||fEl.value?"":"No reminders come from archived brands.")+'<div class="emptyact"><button type="button" class="ghost" data-act="clearOutreachFilters" data-ev="click" data-args=\''+(q||fEl.value?'[]':'["archived"]')+'\'>Show '+(q||fEl.value?"all brands":"archived")+'</button></div></div>':
     '<div class="empty"><b>No brands yet</b>Add a brand you want to work with. You get the message and the day to follow up.<div class="emptyact"><button type="button" class="btn" data-act="openOutreachAdd" data-ev="click">Add a brand</button></div></div>');
-  el.classList.toggle("is-picking",outPicked.size>0);
+  el.classList.toggle("is-picking",outPicking||outPicked.size>0);
   document.getElementById("s-outreach").classList.toggle("is-empty",!outreach.length);
   outNumbers();paintOutreachBulk();paintOutreachStops();
   renderInbox();
@@ -5590,16 +5592,17 @@ async function outLimitOk(day,ids){
 /* ---- Several brands at once ---- */
 function pickOutreach(id,on){if(on)outPicked.add(id);else outPicked.delete(id);
   document.querySelector('#outreach-list [data-out-id="'+numId(id)+'"]')?.classList.toggle("is-picked",on);
-  document.getElementById("outreach-list").classList.toggle("is-picking",outPicked.size>0);paintOutreachBulk();}
+  document.getElementById("outreach-list").classList.toggle("is-picking",outPicking||outPicked.size>0);paintOutreachBulk();}
+function startOutreachPicks(){if(!outShown.length)return toast("No brands to select");outPicking=true;renderOutreach();}
 function pickAllOutreach(){const all=outShown.every(id=>outPicked.has(id));outPicked.clear();if(!all)outShown.forEach(id=>outPicked.add(id));renderOutreach();document.getElementById("o-pick-all")?.focus();}
-function clearOutreachPicks(){const id=[...outPicked][0];outPicked.clear();renderOutreach();document.querySelector('[data-fkey="out-pick-'+numId(id)+'"]')?.focus({preventScroll:true});}
+function clearOutreachPicks(){const id=[...outPicked][0];outPicked.clear();outPicking=false;renderOutreach();document.querySelector(id?'[data-fkey="out-pick-'+numId(id)+'"]':"#o-menu button")?.focus({preventScroll:true});}
 function paintOutreachBulk(){
   const box=document.getElementById("o-bulk"),n=outPicked.size;if(!box)return;
   const away=n&&[...outPicked].every(id=>outById(id)?.archived),btn=(label,act,args="[]",cls="ghost")=>`<button type="button" class="${cls}" data-act="${act}" data-ev="click" data-args='${args}'>${label}</button>`;
-  if(!n){box.hidden=true;box.innerHTML="";return;}
+  if(!n&&!outPicking){box.hidden=true;box.innerHTML="";return;}
   box.hidden=false;
-  box.innerHTML=`<b role="status">${n} selected</b>${btn("Mark as sent","bulkOutreach",'["sent"]')}${btn("Move the date","bulkOutreach",'["date"]')}${btn(away?"Bring back":"Archive","bulkOutreach",'["archive"]')}
-    <span class="out-bulk-end"><button type="button" class="plain" id="o-pick-all" data-act="pickAllOutreach" data-ev="click">${outShown.length&&outShown.every(id=>outPicked.has(id))?"Select none":"Select all "+outShown.length}</button>${btn("Clear","clearOutreachPicks","[]","plain")}</span>`;
+  box.innerHTML=`<b role="status">${n} selected</b>${n?btn("Mark as sent","bulkOutreach",'["sent"]')+btn("Move the date","bulkOutreach",'["date"]')+btn(away?"Bring back":"Archive","bulkOutreach",'["archive"]'):""}
+    <span class="out-bulk-end"><button type="button" class="plain" id="o-pick-all" data-act="pickAllOutreach" data-ev="click">${outShown.length&&outShown.every(id=>outPicked.has(id))?"Select none":"Select all "+outShown.length}</button>${btn(n?"Clear":"Cancel","clearOutreachPicks","[]","plain")}</span>`;
 }
 /* The day a brand comes up again. Each state keeps that day in its own field. */
 function outMoveTo(o,day){
@@ -5682,17 +5685,16 @@ function openOutreach(id,focus,keep){
   const links=[link&&a(link,"Profile",1),!stopped&&!writing&&wa&&a(wa,"WhatsApp",1),!stopped&&!writing&&o.email&&a("mailto:"+encodeURIComponent(o.email).replace(/%40/g,"@"),"Email"),!stopped&&o.phone&&a("tel:"+o.phone.replace(/[^\d+]/g,""),"Call"),o.website&&a(safeUrl(o.website),"Website",1),
     outView==="won"?"":contact?`<button type="button" class="ghost small" data-act="openOutreachContact" data-ev="click" data-args='[${n}]'>Open contact</button>`:st!=="todo"&&!stopped&&st!=="won"?`<button type="button" class="ghost small" data-act="moveOutreachToContacts" data-ev="click" data-args='[${n}]'>Add to Contacts</button>`:""].filter(Boolean).join("");
   const money=outMoney(o),who=[o.person,o.from&&st!=="todo"?"written from "+o.from:"",contact?"also in Contacts":"",withWhom("out",n)].filter(Boolean).join(", ");
-  const acts=[st==="waiting"?[o.paused?"Start follow-ups again":"Stop follow-ups","pauseOutreach"]:null,[o.archived?"Bring back":"Archive","archiveOutreach"],stopped?null:["Do not contact","stopOutreach"],["Delete","delOutreach","danger"]].filter(Boolean);
+  const acts=[st==="waiting"?[o.paused?"Start follow-ups again":"Stop follow-ups","pauseOutreach"]:null,[o.archived?"Bring back":"Archive","archiveOutreach"],stopped?null:["Do not contact","stopOutreach"],["Give to someone","choosePerson",'["out",'+n+"]"],["Delete","delOutreach","",true]].filter(Boolean).map(([t,act,args,bad])=>[t,act,args||"["+n+"]",bad]);
   const body=openSidePanel(o.brand,`
-    <div class="out-who">${faceChip(o.brand,outPlatform(o),"l")}<div><p class="out-now">${outStatusChip(o)}${money?`<span class="out-money">${esc(money)}</span>`:""}${o.archived?'<span class="v-meta">Archived</span>':""}</p>${who?`<p class="v-meta">${esc(who)}</p>`:""}</div></div>
+    <div class="out-who">${faceChip(o.brand,outPlatform(o),"l")}<div><p class="out-now">${outStatusChip(o)}${money?`<span class="out-money">${esc(money)}</span>`:""}${o.archived?'<span class="v-meta">Archived</span>':""}</p>${who?`<p class="v-meta">${esc(who)}</p>`:""}</div><div class="acts">${kebabMenu(o.brand+": more actions",acts)}</div></div>
     ${links?`<div class="out-links out-reach">${links}</div>`:""}
     ${stopped?"":outPathHTML(o)}
     <p class="out-back" id="out-back" hidden>Text you did not save is back. <button type="button" class="plain" data-act="dropOutreachDraft" data-ev="click" data-args='[${n}]'>Remove it</button></p>
     ${outNextHTML(o,outView)}
     ${o.status!=="todo"&&!["reply","wait"].includes(outView)&&!stopped?`<details class="out-box" id="out-reply-box"><summary>${o.status==="replied"||o.status==="closed"?"Reply":"They replied"}</summary>${outReplyHTML(o)}</details>`:""}
     ${outHistoryHTML(o)}
-    <details class="out-box" id="out-details"${focus==="details"||focus==="state"||wasOpen?" open":""}><summary>Brand details</summary>${outDetailsHTML(o)}</details>
-    <div class="out-foot">${acts.map(([label,act,cls])=>`<button type="button" class="ghost small ${cls||""}" data-act="${act}" data-ev="click" data-args='[${n}]'>${label}</button>`).join("")}<button type="button" class="ghost small" data-act="choosePerson" data-ev="click" data-args='["out",${n}]'>Give to someone</button></div>`,
+    <details class="out-box" id="out-details"${focus==="details"||focus==="state"||wasOpen?" open":""}><summary>Brand details</summary>${outDetailsHTML(o)}</details>`,
     {key:"brand:"+id,keepScroll:keep,isDirty:()=>{if(outDirty(id)){toast("Your text is kept with "+o.brand);renderOutreach();}return false;}});
   const msg=document.getElementById("out-msg");
   if(msg){msg.addEventListener("change",()=>saveOutreachDraft(id));let wait=0;msg.addEventListener("input",()=>{paintOutreachMsg();clearTimeout(wait);wait=setTimeout(()=>{if(msg.isConnected)saveOutreachDraft(id);},400);});paintOutreachVia();}
@@ -5725,7 +5727,7 @@ function outNextHTML(o,view){
   if(view==="wait"){
     const step=outStep(o),plan=outPlan(o),on=outreachDueDate(o);
     return outBox(outBoxHead(esc(outNextLine(o)),step&&o.paused&&!o.remind?"Reminders for this brand are off.":step?"You get a reminder that day. When they answer, write it down here.":"This message set has no more messages. Write down the answer, or close the brand.")
-      +`<div class="out-links">${outBtn(n,"They replied","openOutreach",'"reply"',"btn")}${outBtn(n,"Move the date","moveOutreachDate")}${step?"":outBtn(n,"Close, no answer","openOutreach",'"lost"')}</div>`+outPlanPick(o))
+      +`<div class="out-links">${outBtn(n,"Add reply","openOutreach",'"reply"',"btn")}${outBtn(n,"Move the date","moveOutreachDate")}${step?"":outBtn(n,"Close, no answer","openOutreach",'"lost"')}</div>`+outPlanPick(o))
       +(step?`<details class="out-box" id="out-early"><summary>Write ${OUT_STEPS[step].toLowerCase()} now</summary>${outMessageHTML(o,step,true)}</details>`:"");}
   if(view==="reply")return outBox(`<h3 id="out-step-title">${o.status==="replied"||o.status==="closed"?"Their reply":"They replied"}</h3>`+outReplyHTML(o));
   if(view==="call")return outBox(outBoxHead(o.call_on&&o.stage==="call"?"Move the call":"Plan a call",o.next_action&&o.stage!=="call"?"You noted as next: "+esc(o.next_action):"")
@@ -5812,7 +5814,7 @@ function outHistoryHTML(o){
   return `<details class="out-box" id="out-past"><summary>So far <span class="hintline">${plural(rows.length,"step","steps")}</span></summary><ol class="out-history">${rows.map(([day,name,text])=>`<li><b>${esc(name)}</b> <span class="hintline">${esc(outShort(day))}</span>${text?`<p>${esc(text)}</p>`:""}</li>`).join("")}</ol></details>`;
 }
 /* The accounts a message can be sent from. A brand can also hold an older account that is no longer in the list. */
-function outAccounts(){const users=[...new Set(PLATFORMS.map(x=>x.user).filter(u=>u&&!isPlaceholderHandle(u)))];return users;}
+function outAccounts(){const users=[...new Set([...PLATFORMS.map(x=>x.user),...outreach.map(o=>o.from)].filter(u=>u&&!isPlaceholderHandle(u)))];return users;}
 /* A new brand starts with the account used last */
 function outLastFrom(){const all=outAccounts(),last=outreach.reduce((a,o)=>all.includes(o.from)&&(!a||o.id>a.id)?o:a,null);return last?last.from:all[0]||"";}
 function outDetailsHTML(o){
@@ -6229,7 +6231,7 @@ function outAddOneHTML(){
     <div><label class="flabel" for="o-issue">What did you notice? (optional)</label><input id="o-issue" autocomplete="off" maxlength="1000" placeholder="E.g. menu page loads slowly"><p class="hintline">This goes into your first message.</p></div>
     <div class="out-two"><div><label class="flabel" for="o-mode">First message</label><select id="o-mode" data-act="paintOutreachMode" data-ev="change"><option value="todo">Not sent yet</option><option value="sent">Already sent</option></select></div>
       <div id="o-date-box" hidden><label class="flabel" for="o-date">Sent on</label><input id="o-date" type="date" aria-label="First message sent on" max="${karachiDate()}" value="${karachiDate()}"></div></div>
-    <div><label class="flabel" for="o-from">Write from</label><select id="o-from">${accounts.map(u=>`<option${u===used?" selected":""}>${esc(u)}</option>`).join("")||'<option value="">No account added yet</option>'}</select></div>
+    <div${accounts.length?"":" hidden"}><label class="flabel" for="o-from">Write from</label><select id="o-from">${accounts.map(u=>`<option${u===used?" selected":""}>${esc(u)}</option>`).join("")||'<option value=""></option>'}</select></div>
     <details class="out-box" id="o-more"><summary>Contact details (optional)</summary><div class="out-grid">
       <div><label class="flabel" for="o-person">Person</label><input id="o-person" autocomplete="off" maxlength="120" placeholder="Who you are writing to"></div>
       <div><label class="flabel" for="o-profile">Profile link</label><input id="o-profile" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="https://instagram.com/brand"></div>
@@ -9724,7 +9726,8 @@ new MutationObserver(()=>{if(EMPTY_STEPS[currentSection]&&!stepTick)stepTick=req
     root.style.setProperty("--kb",(open?Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)):0)+"px"); /* what the keyboard covers of the page */
     if(!open)return;
     const r=f.getBoundingClientRect(),low=vv.offsetTop+vv.height;
-    if(r.bottom>low-12||r.top<vv.offsetTop)f.scrollIntoView({block:r.height>vv.height*.6?"start":"center",behavior:"instant"});};
+    if(r.bottom>low-12||r.top<vv.offsetTop)f.scrollIntoView({block:r.height>vv.height*.6?"start":"center",behavior:"instant"});
+    clearTimeout(toastMove);toastMove=setTimeout(clearToast,250);}; /* a message with Undo does not lie on the field */
   vv.addEventListener("resize",check);
   document.addEventListener("focusout",()=>setTimeout(check,60));
   document.addEventListener("focusin",()=>setTimeout(check,60));
@@ -12427,7 +12430,7 @@ document.getElementById("set-tz")?.addEventListener("change",e=>{
 /* One link for many posts, see client-approval.js */
 const sendToClient=from=>{closeMoreMenus();window.OmniClientApproval?.start(from);};
 const ACTIONS={approvePost,pausePosting,closeMenuOf,showMenuRest,stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
-  openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
+  openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,startOutreachPicks,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
   writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
