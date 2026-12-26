@@ -896,7 +896,7 @@
     tags: svg('<path d="M5 9h15M4 15h15M10 4 8 20M16 4l-2 16"/>'), mention: svg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 5 1.5V12a9 9 0 1 0-3.5 7"/>'),
     saved: svg('<path d="M6 4h12v16l-6-4-6 4z"/>'), link: svg('<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.700l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.700l1.5-1.5"/>'),
     place: svg('<path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>'), library: svg('<path d="M4 5h6l2 3h8v11H4z"/>'),
-    doc: svg('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'), more: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>',
+    doc: svg('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'), more: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg>',
     heart: svg('<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.500A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>'), talk: svg('<path d="M4 5h16v11H10l-5 4v-4H4z"/>'), send: svg('<path d="M21 3 3 10l7 3 3 7z"/>'), again: svg('<path d="M4 9h13l-3-3M20 15H7l3 3"/>') };
   const isLinkedIn = p => /^LinkedIn/.test(p), slug = p => p.replace(/\W+/g, "");
   const names = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];

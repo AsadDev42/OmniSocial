@@ -2919,7 +2919,7 @@
           <datalist id="crm-funnel-list"></datalist>
           <div class="row mt3">
             <button type="submit" class="btn" aria-describedby="crm-add-error">Save contact</button>
-            <button type="button" class="ghost" id="crm-add-cancel">Close</button>
+            <button type="button" class="ghost" id="crm-add-cancel">Cancel</button>
           </div>
           <p class="hintline mt2" id="crm-add-error" role="alert" hidden></p>
         </form>
@@ -3093,7 +3093,10 @@
     new MutationObserver(() => { if (!sec.classList.contains("active") && detailOpen) { detailOpen = false; syncDetail(); } }).observe(sec, { attributes: true, attributeFilter: ["class"] });
 
     const toggleAddForm = (open, focus = true) => {
-      $("crm-add-form").hidden = !open;
+      const form = $("crm-add-form");
+      if (!open) menuOnTop(form, false);
+      form.hidden = !open;
+      if (open && window.innerWidth <= 760) menuOnTop(form, true);
       if (open) $("crm-owner").innerHTML = ownerOptions($("crm-owner").value);
       $("crm-add-toggle").setAttribute("aria-expanded", String(open));
       if (open) paintOwnFields();
@@ -3102,6 +3105,7 @@
     toggleAdd = toggleAddForm;
     $("crm-add-toggle").addEventListener("click", () => toggleAddForm($("crm-add-form").hidden));
     $("crm-add-cancel").addEventListener("click", () => toggleAddForm(false));
+    $("crm-add-form").addEventListener("sheet-close", () => toggleAddForm(false));
     $("crm-add-form").addEventListener("keydown", e => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();

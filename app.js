@@ -1395,7 +1395,7 @@ function closeTopLayer(){
   const dlg=[...document.querySelectorAll("dialog[open]")].pop(),pop=[...document.querySelectorAll(":is("+TOP_POPS+"):popover-open")].pop();
   if(pop&&(!dlg||dlg.contains(pop))){const d=pop.closest("details");
     if(pop.matches(".cx-panel"))togglePlatformDropdown(false);else if(pop.matches(".ws-menu,.cx-pop"))pop.querySelector(".ws-x,.cx-close")?.click();
-    else if(d)d.open=false;else closeMoreMenus(pop.parentElement.querySelector('[aria-haspopup="menu"]'));
+    else if(d)d.open=false;else if(!pop.matches(".more-menu,#an-pop"))pop.dispatchEvent(new Event("sheet-close"));else closeMoreMenus(pop.parentElement.querySelector('[aria-haspopup="menu"]'));
     return true;}
   const small=!dlg&&document.querySelector("#notif-panel:not([hidden]),#profile-pop:not([hidden])");
   if(small&&small.getClientRects().length){if(small.id==="notif-panel")closeNotif(true);else document.getElementById("profile-btn").click();return true;}
@@ -5393,9 +5393,9 @@ function outCommit(id,fn,msg,stage){
   return o;
 }
 
-/* ---- Where a brand stands ---- */
-const OUT_WORDS={todo:["To write","draft"],waiting:["Message sent","ready"],replied:["Replied","review"],interested:["Interested","review"],later:["Not now","draft"],call:["Call planned","ready"],
-  proposal:["Proposal sent","review"],won:["Won","posted"],lost:["Closed",""],stopped:["Do not contact",""]};
+/* ---- Where a brand stands. The colours are those of outBadge on Today: amber to write, blue sent, green answered ---- */
+const OUT_WORDS={todo:["To write","draft"],waiting:["Message sent","ready"],replied:["Replied","posted"],interested:["Interested","posted"],later:["Not now","draft"],call:["Call planned","posted"],
+  proposal:["Proposal sent","posted"],won:["Won","posted"],lost:["Closed",""],stopped:["Do not contact",""]};
 function outState(o){
   if(outStopped(o.brand))return"stopped";
   if(o.status==="todo")return"todo";
@@ -10518,7 +10518,7 @@ function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_
 /* The page is built here, not in index.html, to keep that file under its byte budget. The inbox itself mounts at #wa-inbox-mount. */
 (function buildWhatsappPage(){
   const sec=document.getElementById("s-whatsapp"),mount=document.getElementById("wa-inbox-mount");if(!sec||!mount)return;
-  mount.insertAdjacentHTML("beforebegin",'<h2 class="pagetitle"><span class="plat-select-ico wa-title-ico" id="wa-title-ico" aria-hidden="true"></span>WhatsApp</h2>'
+  mount.insertAdjacentHTML("beforebegin",'<h1 class="pagetitle"><span class="plat-select-ico wa-title-ico" id="wa-title-ico" aria-hidden="true"></span>WhatsApp</h1>'
     +'<p class="sub">One shared inbox for every customer chat.</p>');
   sec.insertAdjacentHTML("beforeend",
     '<details id="wa-companion" class="wa-companion"><summary>Service address</summary>'
@@ -10676,7 +10676,7 @@ window.addEventListener("popstate",()=>document.querySelectorAll(".inbox-dlg[ope
   }
   const section=document.createElement("section");
   section.id="s-comments";section.className="section";
-  section.innerHTML='<div class="pagehead cm-head"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2></div><div class="cm-head-acts"><button type="button" class="btn small inbox-log-btn" id="cm-log-toggle" aria-haspopup="dialog" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>Log comment</button>'
+  section.innerHTML='<div class="pagehead cm-head"><div><h1 class="pagetitle" id="comments-title" tabindex="-1">Comments</h1></div><div class="cm-head-acts"><button type="button" class="btn small inbox-log-btn" id="cm-log-toggle" aria-haspopup="dialog" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>Log comment</button>'
     +inboxDots("More for Comments",'<button type="button" role="menuitem" id="cm-refresh">Load new comments</button>'+menuBtn("Comment sources","jumpInboxSources",["comment"],"cm-sources-jump")+menuBtn("Social listening","jumpInboxSources",["comment","listening"])+menuBtn("Export CSV","exportInbox",["comment"]))
     +'</div></div><div class="cm-src" id="cm-src"><button type="button" class="ghost small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in to load</button><div class="inbox-sources-dock" id="comments-sources"></div></div><div class="cm-grid" id="inbox-workspace-comment"><div class="cm-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="cm-main" id="inbox-detail-comment"><div class="cm-bar" role="group" aria-label="Filters"><div class="cm-seg" id="cm-seg" role="group" aria-label="Which comments"><button type="button" aria-pressed="true" data-cm="quick" data-ref="">All</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="open">Not answered</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="mine">Mine</button></div><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search by word" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><button type="button" class="ghost cm-phone" id="cm-more" aria-expanded="false" aria-controls="cm-filters">Filter</button><div class="cm-filters" id="cm-filters"><div class="cm-sheet-head"><b>Filter</b><button type="button" class="acc-pop-x" data-cm="filters-close" aria-label="Close">&times;</button></div><span class="flabel cm-phone">Platform</span><select class="cm-phone" id="cm-plat-pick" aria-label="Platform"></select><span class="flabel cm-phone">State</span><select id="cm-filter" aria-label="State" data-act="renderInbox" data-ev="change"><option value="">Any state</option><option value="new">Unread</option><option value="replied">Replied</option><option value="dm">Waiting for a DM</option><option value="later">With a reminder</option><option value="closed">Hidden or done</option></select><span class="flabel cm-phone" id="cm-accts-l">Account</span><div class="cm-accts" id="cm-accts" role="group" aria-label="Accounts"></div><div class="cm-pop-host"><button type="button" class="ghost" id="cm-dates" aria-expanded="false" aria-controls="cm-dates-pop">Any date</button><div class="cm-pop cm-dates-pop" id="cm-dates-pop" role="group" aria-label="Dates" hidden><label class="flabel" for="cm-from">From</label><input id="cm-from" type="date"><label class="flabel" for="cm-to">To</label><input id="cm-to" type="date"><button type="button" class="ghost small" id="cm-dates-clear">Clear dates</button></div></div><button type="button" class="btn cm-phone" id="cm-filters-ok" data-cm="filters-close">Show comments</button></div></div><div class="cm-count-row"><span id="cm-count" role="status"></span><span id="cm-chips"></span><span class="cm-loaded" id="cm-loaded"></span><button type="button" class="plain small" id="cm-read-all">Mark all read</button></div><div class="cm-list" id="cm-list"></div></div></div>';
   inboxEl.after(section);
@@ -11464,7 +11464,7 @@ function renderNotif(){
   const {needs,alerts,away}=notifItems(),all=[...needs,...alerts],fresh=all.filter(n=>!n.read).length;
   const nn=document.getElementById("notif-new");nn.textContent=fresh?fresh+" unread":"";nn.hidden=!fresh;
   document.getElementById("notif-allread").hidden=!fresh;
-  const dots='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>';
+  const dots='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg>';
   const row=n=>{const open=notifOpenRow===n.id;
     return `<div class="nt-row${n.read?"":" unread"}" role="listitem" data-nid="${esc(n.id)}"><button type="button" class="notif-item" data-nt="open">${n.plat?`<span class="nt-plat">${platChip(n.plat)}</span>`:avaChip(n.icon)}<span class="notif-main"><b>${esc(n.title)}${n.read?"":'<span class="sr-only">, unread</span>'}</b><span>${esc(n.sub)}</span><small class="nt-meta">${n.tag?`<em class="${n.cls}">${esc(n.tag)}</em>`:""}${n.when?`<span>${esc(n.when)}</span>`:""}</small></span>${n.read?"":'<i class="notif-dot" aria-hidden="true"></i>'}</button><button type="button" class="nt-more" data-nt="more" aria-expanded="${open}" aria-label="Options for ${esc(n.title)}" title="Options">${dots}</button>${open?`<div class="nt-acts" role="group" aria-label="Options"><button type="button" class="ghost small" data-nt="read">${n.read?"Mark as unread":"Mark as read"}</button><button type="button" class="ghost small" data-nt="snooze">Snooze until tomorrow</button><button type="button" class="ghost small" data-nt="hide">Dismiss</button></div>`:""}</div>`;};
   const group=(key,label,items)=>{if(!items.length)return "";const max=notifShown[key]||40;
@@ -11874,7 +11874,7 @@ function renderCompetitors(){
   const tab=(k,l,n)=>`<button type="button" role="tab" id="comp-tab-${k}" aria-selected="${ui.tab===k}" aria-controls="${{numbers:"comp-top",posts:"comp-mixed",gaps:"comp-gaps"}[k]}" tabindex="${ui.tab===k?0:-1}" data-act="showCompTab" data-ev="click" data-args='["${k}"]' data-fkey="comp-tab-${k}">${l}${n?` <span class="n" data-alive="count" data-alive-key="comp-tab-${k}">${n}</span>`:""}</button>`;
   const samples=competitors.filter(compIsSample).length;
   preserveFocus(()=>{
-    add.hidden=some&&!ui.adding;document.getElementById("comp-add-close").hidden=!some;
+    const sheet=some&&!!ui.adding&&innerWidth<=760&&currentSection==="competitors";if(!sheet)menuOnTop(add,false);add.hidden=some&&!ui.adding;if(sheet&&!add.matches(":popover-open"))menuOnTop(add,true);document.getElementById("comp-add-close").hidden=!some;
     document.getElementById("comp-acts").innerHTML=some?`${ui.adding?"":compAct("focusCompetitorForm","[]","Add competitor","ghost",' data-fkey="comp-add-open"')}${ui.tab==="posts"?compAct("openCompForm",'["idea",0]',"Save a post","btn"):ui.tab==="numbers"?compAct("openCompForm",'["all",0]',"Log numbers",ui.adding?"ghost":"btn"):""}
       ${kebabMenu("More for Competitors",[["Add several at once","openCompetitorAI","[]"],["Export numbers (CSV)","exportCompetitors",'["numbers"]'],["Export saved posts (CSV)","exportCompetitors",'["posts"]'],...(samples?[["Remove sample competitors","clearCompSamples","[]",1]]:[])])}`:"";
     band.hidden=!some;band.innerHTML=some?tab("numbers","Compare")+tab("posts","Posts that work",saved)+tab("gaps","Ideas for you"):"";
@@ -12066,7 +12066,7 @@ function compReadLink(){
 }
 (function compAddWire(){
   const box=document.getElementById("comp-add"),h=document.getElementById("comp-handle");if(!box||!h)return;
-  h.addEventListener("input",compReadLink);
+  h.addEventListener("input",compReadLink);box.addEventListener("sheet-close",closeCompAdd);
   box.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input")){e.preventDefault();addCompetitor();}else if(e.key==="Escape"&&competitors.length&&!e.target.matches("select"))closeCompAdd();});
 })();
 function closeCompAdd(){compUi.adding=false;renderCompetitors();document.querySelector('[data-fkey="comp-add-open"]')?.focus();}

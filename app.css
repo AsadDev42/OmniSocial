@@ -1963,8 +1963,8 @@ input[type="search"]{border-radius:12px!important;padding-inline:16px}
 .notif-tabs .chipbtn[aria-pressed="true"],.an-range .chipbtn[aria-pressed="true"],.seg .chipbtn[aria-pressed="true"]{
   background:var(--color-surface);color:var(--color-text);font-weight:650}
 .notif-tabs .chipbtn:active,.an-range .chipbtn:active{transform:scale(.96)}
-/* Search pill har screen */
-input[type="search"],.toolbar input[type="search"],#cmd-open{border-radius:var(--bu-pill-radius)!important;padding-inline:18px}
+/* Only the search of the top bar is a pill; a field on a page has the 12px corner of every field */
+#cmd-open{border-radius:var(--bu-pill-radius)!important;padding-inline:18px}
 #cmd-open{background:var(--bu-track);border:1px solid transparent}
 #cmd-open:hover{border-color:var(--ui-border);background:var(--color-surface)}
 input[type="search"]:focus{background:var(--color-surface)}
@@ -2309,9 +2309,8 @@ nav button.active .count{background:var(--vz-violet);color:var(--color-on-accent
 #cmd-open{background:#fff;border:1px solid var(--ac-line-2,#d8d3ea);color:#3f3a52}
 [data-theme="dark"] #cmd-open{background:var(--color-surface);color:var(--color-text)}
 
-/* Form inputs ek shape: 12px (search pill rehta hai) */
-.toolbar select,.toolbar input[type="search"]{border-radius:999px}
-.toolbar input:not([type="search"]){border-radius:12px}
+/* Form inputs ek shape: 12px */
+.toolbar :is(input,select){border-radius:12px}
 .formcard{padding:16px;margin-bottom:16px}
 .formcard .row{margin-bottom:0}
 .mb0{margin-bottom:0!important}
