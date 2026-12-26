@@ -223,7 +223,7 @@
   }
 
   function today() {
-    const d = desk(), parts = [d.now.length ? plural(d.now.length, "post", "posts") + " to publish today" : "no post dated today", d.late.length && plural(d.late.length, "late post", "late posts"),
+    const d = desk(), parts = [d.now.length ? plural(d.now.length, "post", "posts") + " to publish today" : !d.late.length && "nothing left to publish today", d.late.length && plural(d.late.length, "late post", "late posts"),
       d.follow.length && plural(d.follow.length, "follow-up", "follow-ups"), d.people.length && plural(d.people.length, "unread message or comment", "unread messages and comments")].filter(Boolean);
     const rows = [...d.late.slice(0, 3), ...d.now.slice(0, 3)].map(postRow).concat(d.follow.slice(0, 2).map(r => ({ ...strip(r), t: "Follow up " + r.t })));
     if (!d.now.length && !d.late.length && !d.follow.length && !d.people.length) {

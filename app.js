@@ -1906,6 +1906,14 @@ setInterval(()=>{if(document.hidden)return;if(postPageOpen("dashboard"))renderLi
   if(seen===clockSeen)return;
   if(clockSeen){if(dragPostId!==null||dragCalId!==null||document.querySelector("dialog[open],.more-menu:not([hidden])"))return;refreshPostViews();}
   clockSeen=seen;},30000);
+/* Each number on Today opens its list */
+function openDashStat(e){
+  const el=e.target.closest("[data-stat]");if(!el||(e.type==="keydown"&&e.key!=="Enter"&&e.key!==" "))return;
+  e.preventDefault();const k=el.dataset.stat;
+  if(k==="due"||k==="accounts")return openSection(k==="due"?"outreach":"accounts");
+  setQueueFilter(k);openSection("queue");
+}
+["click","keydown"].forEach(t=>document.getElementById("dash-stats")?.addEventListener(t,openDashStat));
 function renderDash(){
   const now=new Date();
   renderLiveNext();
@@ -1926,11 +1934,11 @@ function renderDash(){
      strip. Hero violet card wala design pasand nahi aya. */
   const totalPosts=counts.ready+counts.draft+counts.review;
   document.getElementById("dash-stats").innerHTML=`
-    <div>${ringChip(counts.ready,totalPosts||counts.ready,"Posts ready")}<div class="n">${counts.ready}</div><div class="l">Posts ready</div></div>
-    <div class="${due?"hot":""}">${barsChip([due,counts.ready,counts.review],"Follow-up due")}<div class="n">${due}</div><div class="l">Follow-up due</div></div>
-    <div><span class="sup sup-letter" aria-hidden="true">D</span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
-    <div><span class="sup sup-letter sup-letter-pink" aria-hidden="true">R</span><div class="n">${counts.review}</div><div class="l">In review</div></div>
-    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}">${ringChip(connDone,PLATFORMS.length,"Accounts connected")}<div class="n">${connDone}</div><div class="l">${backend.token?"Accounts connected":"Accounts marked as connected"}</div></div>`;
+    <div data-stat="ready" role="button" tabindex="0">${ringChip(counts.ready,totalPosts||counts.ready,"Posts ready")}<div class="n">${counts.ready}</div><div class="l">Posts ready</div></div>
+    <div data-stat="due" role="button" tabindex="0" class="${due?"hot":""}">${barsChip([due,counts.ready,counts.review],"Follow-up due")}<div class="n">${due}</div><div class="l">Follow-up due</div></div>
+    <div data-stat="draft" role="button" tabindex="0"><span class="sup sup-letter" aria-hidden="true">D</span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
+    <div data-stat="review" role="button" tabindex="0"><span class="sup sup-letter sup-letter-pink" aria-hidden="true">R</span><div class="n">${counts.review}</div><div class="l">In review</div></div>
+    <div data-stat="accounts" role="button" tabindex="0" class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}">${ringChip(connDone,PLATFORMS.length,"Accounts connected")}<div class="n">${connDone}</div><div class="l">${backend.token?"Accounts connected":"Accounts marked as connected"}</div></div>`;
   const next=upNext().slice(0,UP_NEXT_SHOWN); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,true)).join(""):
     '<div class="empty">'+(posts.length?'<b>Nothing is waiting.</b> Every post is marked Posted. Write the next one and give it a date.':'<b>No posts yet.</b> Write the first one and give it a date.')+'<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
@@ -1941,8 +1949,8 @@ function renderDash(){
   renderChart("dash-chart");
   let day=0;const fu=outPlans()[0].steps.slice(1).map(s=>day+=Number(s.days)||0);
   document.getElementById("dash-fu").textContent=fu.length?"Day "+fu.join(", then day "):"No follow-ups in the plan";
-  const recent=outreach.filter(o=>!o.archived).sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
-  document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
+  const recent=outreach.filter(o=>!o.archived&&outGroup(o)!=="due").sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
+  document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):dueList.length?'<div class="empty">Every brand is in Follow-up due.</div>':
     '<div class="empty"><b>No brands logged yet.</b> Add each brand you write to.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
   renderOnboard();renderNavCounts();renderBulkBar();
   if(postPageOpen("dashboard")&&!quietStats)countUp(document.getElementById("dash-stats"));
@@ -5433,9 +5441,9 @@ function outreachHTML(o){
   const at=outAt(o),more=(o.more_dates||{})[at],on=o.stage==="call"?o.call_on:o.stage==="proposal"?o.proposal_on:o.status==="followup2"?more:"";
   const word=OUT_STAGES[o.stage]||(on&&OUT_STEPS[at])||OUT_LABEL[o.status]||o.status;
   return `<div class="item">${avaChip(o.brand)}<div class="main">
-    <div class="meta"><span>${o.from?esc(o.from)+(o.status==="todo"?"":" sent"):"account not set"}</span><span>${o.status==="todo"?"Added":dm?"DM":"Message"}: ${esc(o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
+    <div class="meta"><span>${o.from?esc(o.from)+(o.status==="todo"?"":" sent"):"account not set"}</span><span>${o.status==="todo"?"Added":dm?"DM":"Message"}: ${esc(outShort(o.date)||o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
     <span class="badge ${badgeCls}">${esc(word)}</span>
-    ${o.status==="todo"?"":`<span>${esc(word)}: ${esc(on||o.statusDate||o.date)}</span>`}
+    ${o.status==="todo"?"":`<span>${esc(word)}: ${esc(outShort(on||o.statusDate||o.date)||on||o.statusDate||o.date)}</span>`}
     ${due?`<span class="badge due">${due}</span>`:""}</div>
     <div class="text">${esc(o.brand)}</div>
     ${o.website_issue?`<div class="desc mt2">Website issue: ${esc(o.website_issue)}</div>`:""}
@@ -10798,6 +10806,7 @@ function errorRow(title,msg,retry){
 // Onboarding: sirf jab kaam baqi ho, phir ghayab
 function renderOnboard(){
   const box=document.getElementById("onboard");if(!box)return;
+  if(backend.token&&(myRole==="editor"||myRole==="viewer")){box.innerHTML="";return;} /* connecting accounts is for owners and admins */
   let dismissed=false;try{dismissed=localStorage.getItem("sm-onboard-done")==="1"}catch(e){}
   // Issue 22/164: local nishaan asal connection nahi. Backend mode mein
   // provider-confirmed connection par done; local mein qadam nishaan ke
@@ -10808,7 +10817,7 @@ function renderOnboard(){
   const steps=[
     {done:realConnected||localMark,title:"Connect an account",sub:localMark?"Marked locally only. Log in so the backend confirms it.":"Approve on the platform screen. Password stays out.",btn:"Connect",go:"connect"},
     {done:mine.length>0,title:"Write your first post",sub:"Caption, platform, account. Preview checks the limit.",btn:"Write a post",go:"composer"},
-    {done:mine.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Pick a time, mark Ready. Due today shows first.",btn:"Open queue",go:"queue"}];
+    {done:mine.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Pick a time, mark Ready. Due today shows first.",btn:mine.length?"Open queue":"Write a post",go:mine.length?"queue":"composer"}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
   if(dismissed){box.innerHTML='<p class="hintline">Getting-started steps are hidden. '
     +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show again</button></p>';return;}
