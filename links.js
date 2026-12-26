@@ -268,11 +268,11 @@
     libHits.links = rows.length;
     if (typeof libTab === "string" && libTab !== "links" && !q) return;
     $("link-new").textContent = can.ok ? "New link" : "Add tracking words"; $("link-new").hidden = can.why === "viewer" || !can.ok && !items.length;
-    const need = $("link-need"), samples = items.some(isSample);
+    const need = $("link-need");
     need.hidden = can.ok && state !== "error" || !can.ok && !items.length;
     need.innerHTML = need.hidden ? "" : state === "error" && can.ok
       ? `<div><b>The clicks could not be loaded.</b><p>${esc(problem)}</p></div><button type="button" class="ghost" data-lnk="again">Try again</button>`
-      : `<div><b>${esc(can.title)}</b><p>${esc(can.text)}${samples ? " The links below are samples and open nothing." : ""}</p></div>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Log in</button>'}`;
+      : `<div><b>${esc(can.title)}</b><p>${esc(can.text)}</p></div>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Log in</button>'}`;
     const counted = items.filter(x => x.kind === "counted"), sum = $("link-sum");
     sum.hidden = items.length < 2;
     preserveFocus(() => {
@@ -372,7 +372,7 @@
         return;
       }
       if (x && !counted) { if (save(items.map(i => i === x ? clean({ ...x, name, url: target, target }) : i))) { d.close(); renderLibrary(); toast("Link saved"); } return; }
-      if (sample) { d.close(); return toast("This is a sample link. Make your own to change its address."); }
+      if (sample) { if (t.url === x.target && slug === x.slug) { if (save(items.map(i => i === x ? clean({ ...x, name }) : i))) { d.close(); renderLibrary(); toast("Link saved"); } } else { d.close(); toast("This link is not on your server yet. Make a new one."); } return; }
       const moved = x && t.url !== x.target, renamed = x && slug && slug !== x.slug;
       if (used.length && (moved || renamed) && !(await askConfirm(renamed ? "Change the ending? The old address stops working in " + many(used.length, "place", "places") + "." : "Change where this link goes? It also changes in posts that are out.", { okLabel: "Change it" }))) return;
       working = true; const ok = d.querySelector('[type="submit"]'); ok.disabled = true; ok.setAttribute("aria-busy", "true");

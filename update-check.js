@@ -58,7 +58,6 @@
       if (finished) return;
       finished = true;
       var url = new URL(location.href);
-      url.searchParams.delete("omni-update-demo");
       url.searchParams.set("omni-updated", Date.now().toString());
       location.replace(url.toString());
     };
@@ -168,14 +167,6 @@
         }
       })
       .catch(function () { checking = false; });
-  }
-
-  /* Demo/proof hook: ?omni-update-demo=1 shows the gate on demand. */
-  if (/[?&]omni-update-demo=1/.test(location.search)) {
-    var demoTarget = String((Number(APP_VERSION) || 105) + 1);
-    if (document.body) showGate(demoTarget);
-    else document.addEventListener("DOMContentLoaded", function () { showGate(demoTarget); });
-    return;
   }
 
   checkVersion();

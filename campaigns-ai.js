@@ -3415,7 +3415,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
   function answersHTML() {
     const list = (aiConfig.faqs || []).filter(f => f && f.id);
     return `${editAnswer === "new" ? answerFormHTML(null) : ""}${list.length ? `<ul class="camp-answers">${list.map(f => editAnswer === f.id ? `<li>${answerFormHTML(f)}</li>` : `<li>
-        <div class="camp-words">${splitList(f.keywords).map(w => `<span>${escH(w)}</span>`).join("")}${isStarter(f) ? '<span class="mod-badge warn">Example, not in use</span>' : ""}</div>
+        <div class="camp-words">${splitList(f.keywords).map(w => `<span>${escH(w)}</span>`).join("")}${isStarter(f) ? '<span class="mod-badge">Not in use</span>' : ""}</div>
         <p>${escH(f.answer)}</p>
         <div class="row">${isStarter(f) ? button("ghost small", "ans-use", f.id, "Use this answer") : ""}${button(isStarter(f) ? "plain" : "ghost small", "ans-edit", f.id, "Edit")}${button("plain danger-text", "ans-delete", f.id, "Delete")}</div></li>`).join("")}</ul>`
       : editAnswer ? "" : `<div class="empty"><b>No answers yet.</b><p>Write the answer you give most often, such as your price or how long the work takes.</p></div>`}`;
@@ -3430,8 +3430,8 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       : gate ? `This needs a person (“${gate.keyword}”), so only a short holding reply is written.`
       : own && !answersOn() ? `Your answer for “${own.hits.join(", ")}” fits, but answers are switched off in Settings, AI replies.`
       : own ? `Uses your answer for “${own.hits.join(", ")}”.`
-      : example ? `Only an example matches (“${example.hits.join(", ")}”), and examples are not used.` : "None of your answers match, so a short question is written.";
-    const next = !gate && !own ? example ? button("ghost small", "ans-use", example.faq.id, "Use the example answer") : button("ghost small", "ans-from-test", "", "Write an answer for this") : "";
+      : example ? `The answer for “${example.hits.join(", ")}” fits, but it is not in use yet.` : "None of your answers match, so a short question is written.";
+    const next = !gate && !own ? example ? button("ghost small", "ans-use", example.faq.id, "Use this answer") : button("ghost small", "ans-from-test", "", "Write an answer for this") : "";
     box.innerHTML = `<p><b>${escH(say)}</b></p>${next}`;
     if (gate?.outcome === "blocked_optout" || !window.OmniReplyAI?.suggest) return;
     box.setAttribute("aria-busy", "true");

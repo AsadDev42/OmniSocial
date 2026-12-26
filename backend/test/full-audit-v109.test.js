@@ -101,12 +101,10 @@ describe('v109 navigation and connections', () => {
     assert.match(app, /MORE_COUNT_IDS=\{inbox:"nav-inbox-count",comments:"nav-comments-count",whatsapp:"nav-whatsapp"/);
   });
 
-  it('never presents demo accounts as connected', () => {
-    assert.match(app, /The Demo label is only an example\. This account is not connected\./);
-    assert.match(app, /demo:\["hollow","Demo"\]/);
-    assert.match(app, /st==="demo"\?"Not connected"/, 'the row says it next to the label');
+  it('never presents an account in the list as connected, and has no demo state', () => {
+    assert.match(app, /disconnected:\["hollow","Not connected"\]/);
     assert.match(app, /marked:\["","Marked as used"\]/, 'the user\'s own mark is not called a connection');
-    assert.match(app, /accIsDemo/);
+    assert.doesNotMatch(app, /accIsDemo|toggleAccDemo|"Demo"|Demo label/);
   });
 
   it('lets the bell be filtered by kind and lists WhatsApp and expiring connections', () => {
