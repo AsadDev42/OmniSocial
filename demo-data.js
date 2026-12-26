@@ -308,11 +308,19 @@
   try { q = new URLSearchParams(location.search).get("demo") || ""; } catch (e) {}
   if (q === "0") { turnOff(); return; }
   if (q === "reset") { clearDemo(); turnOff(); return; }
-  if (q !== "1") return; /* a new visitor starts empty; ?demo=1 fills the workspace */
+  if (ls.getItem(OFF) === "1" && q !== "1") return;
   if (get(MANIFEST, null)) return;
   var be = get("sm-backend", null);
   if (be && (be.url || be.email)) return; /* signed in to a server: show that workspace, not starter data */
   try { if (window.sessionStorage.getItem("sm-backend-token")) return; } catch (e) {}
+  var EMPTY = ["sm-posts", "sm-outreach", "sm-stats", "sm-inbox", "sm-competitors", "sm-assignees", "sm-bio", "sm-contacts",
+    "sm-campaigns", "sm-sites", "sm-wa-local-threads", "sm-custom", "sm-media", "sm-site-blocks"];
+  if (q !== "1") {
+    var own = get("sm-reviews", null), look = get("sm-brand", null);
+    if ((own && own.items && own.items.length) || (look && ((look.colors && look.colors.length) || (look.logo && (look.logo.light || look.logo.dark))))) return;
+    for (var i = 0; i < EMPTY.length; i++) { var v = get(EMPTY[i], null); if (Array.isArray(v) ? v.length : v) return; }
+  }
+
   var now = Date.now();
   var pad = function (n) { return (n < 10 ? "0" : "") + n; };
   var fmt = null;
