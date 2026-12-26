@@ -313,7 +313,9 @@
       return { id: source.id, ico: source.icon, label: source.label, used: n || list.length, num: n ? plural(n, "person", "people") : "", say: plural(n, "person", "people") + " added", see: `data-ff-open="${source.section}"`,
         add: list.length ? quiet(`data-ff-add="${source.id}"`, "Add " + (list.length > 99 ? "99+ people" : plural(list.length, "person", "people")), "Choose people from " + source.label + ", " + list.length + " not in any funnel yet") : "", start: `data-ff-open="${source.section}"`, word: "Open" };
     });
-    const form = count("form"), hand = count("other"), own = proj.host?.online;
+    // A person counts once: with the place that sent them, or with the form.
+    const from = new Set(shared.filter(p => p.used).map(p => p.id));
+    const form = people.filter(c => originOf(c) === "form" && !(from.has("ads") && fromAd(c)) && !from.has(norm(c.utmSource))).length, hand = count("other"), own = proj.host?.online;
     return [...shared, ...wrote,
       { id: "form", ico: "globe", label: "Lead form", used: form, num: plural(form, "lead"), say: plural(form, "lead") + " in Contacts", see: 'data-ff-stage=""', add: own ? "" : quiet('id="ff-import" data-ff-import', "Import", "Import leads from a CSV file"), start: "data-ff-import", word: "Import leads" },
       { id: "hand", ico: "user-check", label: "Added by hand", used: hand, num: plural(hand, "person", "people"), say: plural(hand, "person", "people"), see: 'data-ff-stage=""' }

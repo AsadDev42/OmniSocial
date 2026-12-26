@@ -550,7 +550,7 @@
   }
 
   // Shown in the Flow tab while only the example is there.
-  const offer = () => `<section class="ff-next" aria-label="Your own funnel"><div><b>This is an example.</b><p>Answer a few questions and get finished pages of your own.</p></div><button type="button" class="btn" data-ft-open>Choose a goal</button></section>`;
+  const offer = () => `<section class="ff-next" aria-label="Your own funnel"><div><b>What do you want from visitors?</b><p>Answer a few questions and get finished pages.</p></div><button type="button" class="btn" data-ft-open>Choose a goal</button></section>`;
 
   document.addEventListener("click", e => {
     const b = e.target instanceof Element && e.target.closest("[data-ft-use],[data-ft-open]");

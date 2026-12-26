@@ -566,24 +566,26 @@
 
   /* ---- sites and funnels ---- */
   var blk = function (id, type, heading, body, cta) { var b = { id: id, type: type, heading: heading, body: body }; if (cta) b.cta = cta; return b; };
+  var toContacts = function (b) { b.formAction = "omni"; return b; };
   var page = function (id, title, slug, seo, leads, blocks, extra) {
     var p = { id: id, title: title, slug: slug, seoDesc: seo, mode: "visual", leads: leads, blocks: blocks, customHtml: "", customCss: "", customJs: "" };
     if (extra) p.ab = extra; return p;
   };
   seed("sm-sites", [
-    { id: "site-lead-funnel", name: "Lead magnet funnel", kind: "funnel", domain: "leads.studio.example.com", accent: "#6d28d9", versions: [],
+    { id: "site-lead-funnel", name: "Lead magnet funnel", kind: "funnel", domain: "", accent: "#6d28d9", versions: [],
       pages: [
         page("pg-optin", "Opt-in", "opt-in", "Free 30 day content checklist", 38, [
           blk("b1", "hero", "Free 30 day content checklist", "Plan a month of posts in ten minutes.", "Get the checklist"),
           blk("b2", "features", "What is inside", "30 day calendar | Hook swipe file | Caption templates"),
-          blk("b3", "form", "Send it to me", "Share your email and handle.", "Send request")],
+          toContacts(blk("b3", "form", "Send it to me", "Share your email and handle.", "Send request"))],
           { active: "A", variantB: [blk("b1b", "hero", "Stop guessing what to post", "A free 30 day calendar.", "Download now")], notes: { A: "Control", B: "Shorter headline" }, leads: { A: 21, B: 17 } }),
-        page("pg-thanks", "Thank you", "thank-you", "Next steps", 0, [blk("b4", "hero", "You are on the list", "Check your inbox for the checklist.", "See recent work")])] },
-    { id: "site-studio-web", name: "Studio website", kind: "website", domain: "studio.example.com", accent: "#0ea5e9", versions: [],
+        page("pg-thanks", "Thank you", "thank-you", "Next steps", 0, [blk("b4", "hero", "You are on the list", "Check your inbox for the checklist.")])] },
+    { id: "site-studio-web", name: "Studio website", kind: "website", domain: "", accent: "#0ea5e9", versions: [],
       pages: [page("pg-home", "Home", "home", "Short-form video for brands", 11, [
         blk("h1", "hero", "Turn viewers into booked clients", "Weekly short-form edits for brands and creators.", "Book a call"),
         blk("h2", "pricing", "Monthly retainer from $750", "12 short videos | 4 carousels | Cancel any time", "Get started"),
-        blk("h3", "faq", "Questions", "How fast is delivery? Three working days for most edits.")])] },
+        blk("h3", "faq", "Questions", "How fast is delivery? Three working days for most edits."),
+        toContacts(blk("h4", "form", "Tell us about your project", "We answer within one day.", "Send"))])] },
     { id: "site-link-in-bio", name: "Link in bio", kind: "bio", domain: "", accent: "#6d28d9", versions: [],
       pages: [page("pg-bio", "Bio page", "bio", "Links and recent work", 0, [
         { id: "bp", type: "bio-profile", heading: "Sample Studio", handle: "@sample.studio", body: "Short-form video and social content." },

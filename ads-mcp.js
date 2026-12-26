@@ -313,8 +313,8 @@
   };
   function paint() {
     if (!root) return;
-    if (!server()) root.innerHTML = alone("Sign in to your server first. It keeps the logins safe.", "signin", "Sign in");
-    else if (trouble === "old") root.innerHTML = alone("Your server is older than this app. Update it to use MCP.", "reload", "Check again");
+    if (!server()) root.innerHTML = alone("Sign in first to run your Meta and TikTok ads from here.", "signin", "Sign in");
+    else if (trouble === "old") root.innerHTML = alone("Your server is older than this app. Update it to connect ad platforms.", "reload", "Check again");
     else if (trouble && !data) root.innerHTML = alone("Your server did not answer.", "reload", "Try again");
     else if (!data) root.innerHTML = alone("Loading.");
     else {

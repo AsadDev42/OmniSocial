@@ -1799,7 +1799,7 @@
         || /^url:\s*$/.test(p.next || "") && /whatsapp/i.test([p.title, ...shown.map(b => b.cta)].join(" "));
     }), noForm = !formCount && (toChat || proj.kind === "bio");
     if (!formCount && !codePages && !noForm) forms.push({ text: "No lead form yet, so this project can’t collect leads", fix: "Add a form", page: proj.pages[0]?.id, focus: '[data-add-block="form"]' });
-    const checks = [{ id: "forms", label: "Lead form", done: noForm && !codePages ? toChat ? "Not needed, people write to you in WhatsApp" : "Not needed on a bio page" : codePages && !formCount ? "Pages with your own code aren’t checked" : "Every form knows where to send leads", problems: forms }];
+    const checks = proj.kind === "bio" && noForm && !codePages ? [] : [{ id: "forms", label: "Lead form", done: noForm && !codePages ? toChat ? "Not needed, people write to you in WhatsApp" : "Not needed on a bio page" : codePages && !formCount ? "Pages with your own code aren’t checked" : "Every form knows where to send leads", problems: forms }];
     if (trialCount) checks.push({ id: "trial", label: "Form tested", done: "Entries from the form arrive", problems: trials });
     checks.push({ id: "links", label: funnel ? "Steps connect" : "Buttons and links", done: funnel ? "Every step leads somewhere" : "Every button leads somewhere", problems: links });
     checks.push({ id: "sample", label: "Your own words", done: "No template prices, quotes or links left", problems: sample });
@@ -2259,23 +2259,23 @@
   // Every way to go live: name, one line, then the steps with a tick for each.
   const HOSTS = {
     server: ["Your OmniSocial server", "One press, and leads arrive here by themselves", []],
-    netlify: ["Netlify Drop", "Free, drag a folder into the browser", [
+    netlify: ["Netlify Drop", "Free. On a computer, drag in a folder", [
       "Press Download ZIP, then unpack it, so you have a normal folder.",
       `Open ${out("https://app.netlify.com/drop", "app.netlify.com/drop")} and drag that folder onto the page.`,
       "Make a free Netlify account when it asks. Without one the page is removed again after a short time.",
       "Copy the address Netlify shows and save it below."]],
-    github: ["GitHub Pages", "Free, for people who already use GitHub", [
+    github: ["GitHub Pages", "Free. On a computer, with a GitHub account", [
       "Press Download ZIP, then unpack it.",
       `Make a new public repository at ${out("https://github.com/new", "github.com/new")}.`,
       "Press “uploading an existing file”, drag in everything from inside the folder, and press “Commit changes”.",
       "Open Settings, then Pages. Under “Deploy from a branch” choose main and / (root), and press Save.",
       "After about a minute the address stands at the top of that page. Save it below."]],
-    cpanel: ["Your web host", "Hosting you already pay for, with cPanel", [
+    cpanel: ["Your web host", "On a computer, with hosting you pay for", [
       "Press Download ZIP. Leave it packed.",
       "In cPanel open File Manager, then public_html. For a page beside your main site, make a new folder there.",
       "Press Upload and choose the ZIP. Then select it in the list and press Extract.",
       "Check that index.html sits directly in that folder, then save the address below. A folder called offer gives yourdomain.com/offer."]],
-    other: ["Another host", "FTP or a developer", [
+    other: ["Another host", "On a computer, by FTP or a developer", [
       "Press Download ZIP, then unpack it.",
       "Upload everything, with the images folder, to your web folder. It is often called public_html, www or htdocs.",
       "Do not replace an index.html you still need. Put the page in a new folder instead.",
@@ -2286,7 +2286,7 @@
       "Add a code block to your page. WordPress: Custom HTML. Wix: Embed HTML. Squarespace: Code. Shopify: Custom Liquid.",
       "Paste the code and save. If the frame scrolls on its own, raise the number after height."]]
   };
-  const wayOf = proj => Object.hasOwn(HOSTS, proj.publish?.way) ? proj.publish.way : proj.host || server() ? "server" : "netlify";
+  const wayOf = proj => Object.hasOwn(HOSTS, proj.publish?.way) ? proj.publish.way : proj.host || server() || !(proj.exported || addressOf(proj)) ? "server" : "netlify";
 
   // What to type at the company that sold the domain.
   function dnsRows(way, value, proj) {
@@ -2321,7 +2321,7 @@
   function wayHtml(proj, way) {
     const ticked = new Set(proj.publish?.done?.[way] || []), at = server();
     if (way === "server") return !at
-      ? `<p>Your OmniSocial server keeps the pages, receives the forms and counts visits. Sign in to it first.</p><div class="row"><button type="button" class="ghost" data-live="login">Sign in to your server</button></div>
+      ? `<p>Your OmniSocial server keeps the pages, receives the forms and counts visits.</p>
         <p class="hintline">No server yet? The other ways below work without one.</p>`
       : `<p>Pages, pictures and forms go to ${escH(hostLabel(at.url) || at.url)}. Leads come back into Contacts here.</p>
         ${isLocal(at.url) ? '<p class="hintline site-warn">This server runs on your own computer or network, so other people can’t open the pages.</p>' : ""}
@@ -2365,10 +2365,12 @@
     publish.textContent = !at ? "Sign in" : !proj.host?.online ? "Publish" : changed ? "Publish changes" : "Publish again";
     publish.className = zip.className = "btn";
     if (onServer ? proj.host?.online && !changed && at : proj.exported && !changed) (onServer ? publish : zip).className = "ghost";
-    $("site-open-live").hidden = !url;
+    const live = state === "posted";
+    $("site-open-live").hidden = !live;
+    $("site-check-live").hidden = !url || live || own;
     if (url) $("site-open-live").href = own ? url + "?preview=1" : url;
     $("site-live").setAttribute("aria-busy", String(Boolean(busy)));
-    for (const [act, on] of [["check", url && !own], ["off", proj.host?.online], ["remove", proj.host]]) box.querySelector(`[data-live="${act}"]`).hidden = !on;
+    for (const [act, on] of [["again", live && !own], ["off", proj.host?.online], ["remove", proj.host]]) box.querySelector(`[data-live="${act}"]`).hidden = !on;
   }
 
   function trackHtml(proj) {
@@ -2395,7 +2397,7 @@
       + done.map(c => `<li class="site-check is-done"><span class="site-check-mark" aria-hidden="true"></span><div><b>${escH(c.label)}</b><span class="sr-only">Done</span></div></li>`).join(""));
     $("site-download-btn").setAttribute("aria-label", `Download “${pg.title || "Untitled"}” as one file`);
     put("site-host-tabs", Object.entries(HOSTS).map(([key, x]) => `<li class="site-way${key === way ? " is-on" : ""}"><button type="button" data-host="${key}" aria-expanded="${key === way}"${key === way ? ' aria-controls="site-host-steps"' : ""}><span class="site-way-dot" aria-hidden="true"></span><span class="v-row-main"><span class="v-title">${x[0]}</span><span class="v-meta">${x[1]}</span></span></button>
-      ${key === way ? `<div class="site-guide" id="site-host-steps">${wayHtml(proj, key)}</div>` : ""}</li>`).join(""));
+      ${key === way ? `<div class="site-guide" id="site-host-steps">${wayHtml(proj, key)}</div>` : ""}</li>${key === "server" ? '<li class="site-ways-more">Other ways</li>' : ""}`).join(""));
     const input = $("site-domain"), url = addressOf(proj), online = Boolean(url);
     if (document.activeElement !== input) input.value = proj.domain || "";
     $("site-domain-hint").textContent = online ? (url.startsWith("http:") && !isLocal(url) ? "Turn on HTTPS at your host if you can. Browsers warn people about plain http pages." : "")
@@ -2409,6 +2411,7 @@
     put("site-lead-steps", (leads.own ? `<p>${!at ? "Sign in to your server and new entries come into Contacts by themselves." : proj.host ? "New entries come into Contacts by themselves while this app is open." : "After you publish, entries come into Contacts by themselves."}</p>${at && proj.host ? `<div class="row"><button type="button" class="ghost small" id="site-lead-check">Check for new leads</button><span class="hintline" role="status">${escH(leadsSay)}</span></div>` : ""}` : "")
       + (leads.rows.length ? `<ul>${leads.rows.map(x => `<li>${escH(x)}</li>`).join("")}</ul>` : leads.own ? "" : '<p class="hintline">Connect a form first. Then this shows how each lead gets into Contacts.</p>'));
     $("site-lead-import").hidden = !leads.rows.length;
+    $("site-leads-title").parentElement.hidden = proj.kind === "bio" && !leads.own && !leads.rows.length;
     paintLive();
   }
 
@@ -2623,14 +2626,15 @@
     const url = addressOf(proj);
     if (proj.host?.online && url === safeExternalUrl(hostUrl(proj))) return ["posted", "Online"];
     if (url && proj.publish?.seen && proj.publish.at === proj.domain) return ["posted", "Online"];
-    return url ? ["ready", "Address saved"] : ["draft", "Not online yet"];
+    return url ? ["draft", "Address not checked"] : ["draft", "Not online"];
   }
   const peopleOf = proj => window.OmniContacts?.funnelContacts?.({ id: proj.id, name: proj.name })?.length || 0;
   function tile(proj) {
-    const [state, words] = onlineState(proj), people = peopleOf(proj), steps = stepsOf(proj).length, kind = proj.kind === "funnel" ? "step" : "page";
-    return `<li class="v-tile site-tile"><button type="button" class="site-tile-open" data-open-project="${escH(proj.id)}"><span class="v-pic wide">${thumbHtml(proj, proj.pages[0], { wide: true })}</span>
-      <span class="v-title">${escH(proj.name || "Untitled")}</span><span class="v-meta">${escH([projectKindLabel(proj.kind), steps + " " + kind + word(steps), people && people + (people === 1 ? " person" : " people")].filter(Boolean).join(", "))}</span></button>
-      <span class="v-status ${state}">${words}</span></li>`;
+    const broken = projectChecks(proj).some(c => ["forms", "links"].includes(c.id) && c.problems.some(p => p.view !== "server"));
+    const [state, words] = broken ? ["late", "Needs a fix"] : onlineState(proj), people = peopleOf(proj), steps = stepsOf(proj).length, kind = proj.kind === "funnel" ? "step" : "page";
+    return `<li class="v-tile site-tile"><button type="button" class="site-tile-open" data-open-project="${escH(proj.id)}"><span class="v-pic wide">${thumbHtml(proj, proj.pages[0], { wide: innerWidth > 760 })}</span>
+      <span class="v-title">${escH(proj.name || "Untitled")}</span><span class="v-meta">${escH([proj.kind !== "bio" && projectKindLabel(proj.kind), steps + " " + kind + word(steps), people && people + (people === 1 ? " person" : " people")].filter(Boolean).join(", "))}</span>
+      <span class="v-status ${state}">${words}</span></button></li>`;
   }
   function renderHome() {
     const list = active(), old = projects.filter(p => p.archived), box = $("site-home");
@@ -2767,7 +2771,7 @@
   /* ---- Editor ---- */
   const ICONS = {
     grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
-    up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+    back: '<path d="m15 6-6 6 6 6"/>', up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V5a1 1 0 0 1 1-1h10v1"/>',
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
     off: '<path d="M4 4l16 16M9.9 5.700A9.6 9.6 0 0 1 12 5.500c6 0 9.5 6.5 9.5 6.500a16 16 0 0 1-3 3.700M6.3 7.300C3.8 9.2 2.5 12 2.5 12S6 18.5 12 18.500a9.4 9.4 0 0 0 4.1-.9"/>',
@@ -3060,8 +3064,7 @@
     const activeVar = getActiveVariant(proj, pg), hasB = Array.isArray(pg.ab?.variantB);
     const card = (key, blocks) => {
       const sum = summarizeVariant(blocks), note = pg.ab?.notes?.[key] || "";
-      const count = siteTestCount(Number(pg.ab?.leads?.[key] ?? (key === "A" ? pg.leads : 0)));
-      return `<div class="site-block-item"><div class="site-block-head"><b>Version ${key}${activeVar === key ? ", in use" : ""}</b><span class="meta-text">${count} practice lead${word(count)}</span></div>
+      return `<div class="site-block-item"><div class="site-block-head"><b>Version ${key}${activeVar === key ? ", in use" : ""}</b></div>
         <div class="desc"><b>Headline:</b> <span id="ab-sum-heading-${key}">${escH(sum.heading)}</span></div>
         <div class="desc"><b>Button:</b> <span id="ab-sum-cta-${key}">${escH(sum.cta)}</span></div>
         <div class="desc"><b>Offer:</b> <span id="ab-sum-offer-${key}">${escH(sum.offer)}</span></div>
@@ -3315,14 +3318,13 @@
               <div><button type="button" class="plain" id="site-new-website">Empty website</button>
                 <p class="hintline">Home, Services and Contact</p></div>
               <div id="site-bio-gen-bar"><button type="button" class="plain" id="site-gen-bio-btn">Build Link in Bio</button>
-                <p class="hintline" id="site-bio-gen-meta">One mobile page with your links</p>
-                <button type="button" class="plain" id="site-open-bio-lib">Edit bio links in Library</button></div>
+                <p class="hintline" id="site-bio-gen-meta">One mobile page with your links</p></div>
               <div><label class="plain site-pick" id="site-open-copy"><span>Open a saved project file</span><input type="file" class="sr-only" id="site-open-copy-file" accept=".json,application/json"></label></div>
             </div>
           </details>
         </div>
         <div class="site-project-toolbar" id="site-project-bar">
-          <button type="button" class="ghost v-quiet" id="site-all-projects">All projects</button>
+          <button type="button" class="ghost v-quiet" id="site-all-projects" aria-label="All projects">${ico("back")}<span>All projects</span></button>
           <div class="site-project-picker">
             <label class="sr-only" for="site-project-select">Project</label>
             <select id="site-project-select" aria-label="Select site or funnel"></select>
@@ -3330,12 +3332,14 @@
           <details id="site-project-menu" class="site-menu">
             <summary class="ghost v-quiet">Manage</summary>
             <div class="site-menu-list">
+              <div id="site-bio-tools" hidden><button type="button" class="plain" id="site-update-bio">Update links and posts</button>
+              <button type="button" class="plain" id="site-open-bio-lib">Edit bio links in Library</button></div>
               <button type="button" class="plain" id="site-rename-proj">Rename</button>
               <button type="button" class="plain" id="site-duplicate-proj">Duplicate</button>
               <button type="button" class="plain" id="site-show-versions">Saved versions</button>
               <div><button type="button" class="plain" id="site-save-copy">Save as a file with its pictures</button>
+                <p class="hintline">The backup in Settings does not hold the pictures.</p></div>
               <button type="button" class="plain" id="site-archive-proj">Archive</button>
-                <p class="hintline">With its pictures. The backup in Settings does not hold them.</p></div>
               <button type="button" class="plain danger-text" id="site-delete-proj">Delete project</button>
             </div>
           </details>
@@ -3360,6 +3364,7 @@
             <button type="button" class="ghost small" id="site-add-page">Add page</button>
             <details class="site-menu" id="site-page-menu"><summary class="ghost small v-quiet">More</summary>
               <div class="site-menu-list">
+                <button type="button" class="plain" id="site-add-page-menu">Add page</button>
                 <button type="button" class="plain" id="site-duplicate-page" disabled>Duplicate page</button>
                 <div id="site-page-order" hidden>
                   <button type="button" class="plain" id="site-move-earlier">Move earlier</button>
@@ -3405,11 +3410,12 @@
             </div>
             <div class="site-live-acts">
               <a class="ghost" id="site-open-live" target="_blank" rel="noopener" hidden>Open page</a>
+              <button type="button" class="ghost" id="site-check-live" data-live="check" hidden>Check address</button>
               <button type="button" class="btn" id="site-publish-server">Publish</button>
               <button type="button" class="btn" id="site-download-project">Download ZIP</button>
               <details class="site-menu" id="site-live-menu"><summary class="ghost v-quiet" aria-label="More ways to use these pages">${ico("more")}</summary>
                 <div class="site-menu-list">
-                  <button type="button" class="plain" data-live="check" hidden>Check that the address answers</button>
+                  <button type="button" class="plain" data-live="again" hidden>Check that the address answers</button>
                   <button type="button" class="plain" id="site-download-btn">Download only this page</button>
                   <p class="hintline" id="site-download-scope">One file with its pictures built in</p>
                   <button type="button" class="plain" data-live="off" hidden>Take offline</button>
@@ -3461,21 +3467,6 @@
             <p class="hintline">Checks the addresses only. Send a test entry from the form’s own settings to be sure it arrives.</p>
             <ul class="mod-timeline"></ul>
           </details>
-          <details id="site-practice"><summary>Practice lead count</summary>
-            <form id="site-test-lead-form" novalidate>
-              <p class="hintline">Counts a sample entry for this page. Nothing is sent and no contact is saved. So far: <span id="site-lead-count">0 tests</span></p>
-              <div class="mod-form-grid">
-                <div><label class="flabel" for="sl-name">Lead name (optional)</label><input id="sl-name" placeholder="Sample name"></div>
-                <div><label class="flabel" for="sl-email">Email</label><input id="sl-email" type="email" placeholder="sara@brand.example"></div>
-                <div><label class="flabel" for="sl-phone">WhatsApp / Phone</label><input id="sl-phone" type="tel" placeholder="+92 300 5550101"></div>
-                <div><label class="flabel" for="sl-utm-source">Where from (utm_source, optional)</label><input id="sl-utm-source" placeholder="instagram"></div>
-                <div><label class="flabel" for="sl-utm-campaign">Campaign (utm_campaign, optional)</label><input id="sl-utm-campaign" placeholder="spring-offer"></div>
-              </div>
-              <div class="row mt3">
-                <button type="submit" class="ghost" id="sl-submit">Count a practice lead</button>
-              </div>
-              <p class="hintline" id="sl-status" role="status" aria-live="polite"></p>
-            </form></details>
           </div>
         </div>
       </div>
@@ -3532,6 +3523,7 @@
     $("site-gen-bio-btn").addEventListener("click", () => {
       if (generateLinkInBio()) finishCreation();
     });
+    $("site-update-bio").addEventListener("click", () => { if (generateLinkInBio()) render(); });
     $("site-open-bio-lib").addEventListener("click", () => {
       if (typeof openSection === "function") openSection("library");
       if (typeof showLibTab === "function") showLibTab("bio");
@@ -3855,8 +3847,7 @@
       if (copy) return copyText(copy.dataset.copy, "Copied");
       if (from) return copyText($(from.dataset.copyFrom).value, "Copied");
       if (!act || !proj) return;
-      if (act === "login") return askLogin();
-      if (act === "check") return checkAddress();
+      if (act === "check" || act === "again") return checkAddress();
       if (act === "remove" && !(await askConfirm(`Remove the pages of “${proj.name}” from your server? Their links stop working. Leads not yet in Contacts are deleted.`, { okLabel: "Remove", safeDefault: true }))) return;
       if (act === "remove") await syncLeads(true);
       if (await setOnline(proj.id, act === "remove")) toast(act === "remove" ? "Removed from your server" : "Offline. Your pages and their address are kept, so you can publish again.");
@@ -3879,6 +3870,15 @@
     });
 
     /* ---- All projects ---- */
+    $("site-add-page-menu").addEventListener("click", () => $("site-add-page").click());
+    // From the settings of a page to its preview and back, without a new address.
+    sec.addEventListener("click", e => {
+      const link = e.target.closest("[data-in-page]"), target = link && $(link.dataset.inPage);
+      if (!target) return;
+      e.preventDefault();
+      target.scrollIntoView({ block: "start" });
+      target.focus({ preventScroll: true });
+    });
     $("site-all-projects").addEventListener("click", () => {
       if (unsaved()) return toast("Copy your unsaved edits first.");
       showHome(true); render();
@@ -4171,7 +4171,7 @@
         if (!d.was) d.was = proj.name;
         proj.name = t.value;
         const opt = $("site-project-select")?.selectedOptions?.[0];
-        if (opt) opt.textContent = (proj.name || "Untitled") + " (" + projectKindLabel(proj.kind) + ")";
+        if (opt) opt.textContent = proj.name || "Untitled";
       } else if (t.id === "se-domain") proj.domain = t.value;
       else if (t.id === "se-page-title" || t.id === "se-page-slug") {
         if (t.id === "se-page-title") pg.title = t.value; else pg.slug = t.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
@@ -4384,57 +4384,6 @@
         keydown: ev => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); stop(false); } } };
       Object.entries(handlers).forEach(([n, fn]) => document.addEventListener(n, fn, true));
     });
-
-    $("site-test-lead-form").addEventListener("submit", e => {
-      e.preventDefault();
-      const proj = currentProject(), pg = currentPage();
-      const status = $("sl-status");
-      const fail = text => { status.textContent = text; };
-      if (!proj || !pg || pg.mode === "code" || !getEditableBlocks(proj, pg).some(b => b.type === "form")) {
-        return fail("Add a visual Lead form to this page or variant to run a test.");
-      }
-      const emailField = $("sl-email"), phoneField = $("sl-phone");
-      const email = emailField.value.trim(), phone = phoneField.value.trim();
-      if (!email && !phone) {
-        emailField.focus();
-        return fail("Enter a test email address or phone number.");
-      }
-      if (email && !emailField.validity.valid) {
-        emailField.focus();
-        return fail("Enter a valid test email address.");
-      }
-      if (phone && (!/^\+?[\d\s().-]+$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g, "")))) {
-        phoneField.focus();
-        return fail("Enter a test phone number with 7 to 15 digits.");
-      }
-      try {
-        if (siteSnapshot === undefined) return fail("Site data couldn’t be loaded. Reload before testing.");
-        if (localStorage.getItem(KEY) !== siteSnapshot) {
-          return fail("Sites changed in another tab. Copy any unsaved edits, then reload before testing.");
-        }
-      } catch {
-        return fail("Browser storage is unavailable. Nothing was saved.");
-      }
-
-      const variant = getActiveVariant(proj, pg);
-      const source = $("sl-utm-source").value.trim() || (proj.kind === "bio" ? "link-in-bio" : proj.kind || "site");
-      const campaign = $("sl-utm-campaign").value.trim() || pg.slug || "page";
-      const previous = pg.leads;
-      const previousAb = pg.ab ? structuredClone(pg.ab) : pg.ab;
-      // Keep the existing counter schema for project exports; no test identities are stored.
-      const ab = proj.kind === "funnel" ? ensureAb(pg) : null;
-      pg.leads = siteTestCount(previous) + 1;
-      if (ab) ab.leads[variant] = siteTestCount(ab.leads[variant]) + 1;
-      if (!save()) {
-        pg.leads = previous;
-        if (previousAb === undefined) delete pg.ab; else pg.ab = previousAb;
-        return fail(siteSaveError("Test count wasn’t saved. Check browser storage and try again."));
-      }
-      $("site-test-lead-form").reset();
-      render();
-      const variantNote = proj.kind === "funnel" ? " · Version " + variant : "";
-      status.textContent = `Test recorded for ${pg.title}${variantNote} · ${source} / ${campaign}. No contact was saved and nothing was sent.`;
-    });
   }
 
   // The parts around the editor that depend on its content.
@@ -4475,7 +4424,8 @@
 
     const savedBioCount = readSavedBioLinks().length;
     const recentPostCount = readRecentPosts().length;
-    $("site-gen-bio-btn").textContent = projects.some(p => p.kind === "bio") ? "Update Link in Bio" : "Build Link in Bio";
+    $("site-bio-gen-bar").hidden = projects.some(p => p.kind === "bio");
+    $("site-bio-tools").hidden = proj?.kind !== "bio";
     $("site-bio-gen-meta").textContent = savedBioCount || recentPostCount
       ? savedBioCount + " saved bio link" + word(savedBioCount) + " and " + recentPostCount + " recent post" + word(recentPostCount) + " are ready to use"
       : "One mobile page with your links";
@@ -4517,12 +4467,12 @@
     removePage.textContent = "Remove " + step;
     removePage.disabled = missing || proj.pages.length < 2 || !legal && steps.length < 2;
     removePage.title = !missing && removePage.disabled ? "Keep at least one page or step in the project" : "";
-    $("site-add-page").textContent = "Add " + step;
+    $("site-add-page").textContent = $("site-add-page-menu").textContent = "Add " + step;
     $("site-archive-proj").textContent = proj?.archived ? "Bring back" : "Archive";
-    for (const id of ["site-add-page", "site-download-btn", "site-download-project", "site-delete-proj", "site-rename-proj", "site-duplicate-proj", "site-show-versions", "site-save-copy", "site-archive-proj", "site-publish-server"])
+    for (const id of ["site-add-page", "site-add-page-menu", "site-download-btn", "site-download-project", "site-delete-proj", "site-rename-proj", "site-duplicate-proj", "site-show-versions", "site-save-copy", "site-archive-proj", "site-publish-server"])
       $(id).disabled = missing;
     $("site-project-select").innerHTML = (!proj ? `<option value="">${none ? "No projects yet" : "Choose a project"}</option>` : "")
-      + projects.filter(p => !p.archived || p === proj).map(p => `<option value="${escH(p.id)}"${p === proj ? " selected" : ""}>${escH(p.name)} (${projectKindLabel(p.kind)})</option>`).join("");
+      + projects.filter(p => !p.archived || p === proj).map(p => `<option value="${escH(p.id)}"${p === proj ? " selected" : ""}>${escH(p.name || "Untitled")}</option>`).join("");
     $("site-project-select").disabled = none;
     $("site-page-select").innerHTML = (!pg ? '<option value="">Choose a page or step</option>' : "")
       + (proj?.pages || []).map((x, i) => `<option value="${escH(x.id)}"${x === pg ? " selected" : ""}>${proj.kind === "funnel" && !isLegal(x) ? i + 1 + ". " : ""}${escH(x.title || "Untitled")}</option>`).join("");
@@ -4551,11 +4501,6 @@
     $("site-preview-steps").hidden = proj.pages.length < 2;
     $("site-preview-steps").innerHTML = proj.pages.map((x, i) => `<button type="button" data-preview-page="${escH(x.id)}"${x === pg ? ' class="is-on" aria-current="true"' : ""}>${proj.kind === "funnel" && !isLegal(x) ? `<i>${i + 1}</i>` : ""}<span>${escH(x.title || "Untitled")}</span></button>`).join("");
     delete $("site-form-review").dataset.unsaved;
-    const tests = siteTestCount(pg.leads);
-    $("site-lead-count").textContent = tests + " test" + word(tests);
-    const canTest = pg.mode !== "code" && editableBlocks.some(b => b.type === "form");
-    $("sl-submit").disabled = !canTest;
-    $("sl-status").textContent = canTest ? "" : "This page has no lead form, so there is nothing to count.";
 
     renderEditor(proj, pg);
     renderVersions(proj);
@@ -4591,7 +4536,7 @@
       if (bio) return openProject(bio.id, "edit");
       if (typeof openSection === "function") openSection("sites");
       // After this click has finished, or it would close the menu again.
-      setTimeout(() => { $("site-new-project").open = true; $("site-gen-bio-btn").focus(); });
+      setTimeout(() => { if (active().length && !atHome) { atHome = true; render(); } $("site-new-project").open = true; $("site-gen-bio-btn").focus(); });
     });
     copyBioBtn.after(btn);
   }
