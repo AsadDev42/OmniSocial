@@ -18,8 +18,10 @@
   function mount() {
     const bar = document.getElementById("q-toolbar"); if (!bar || document.getElementById("q-more")) return;
     document.getElementById("q-count").insertAdjacentHTML("beforebegin", `<div class="acts q-more"><button type="button" class="ghost small" id="q-more" aria-haspopup="menu" aria-expanded="false" data-act="toggleMore" data-ev="click" data-args='["$this",0]'>More</button>
-      <div class="more-menu" role="menu" hidden><button type="button" role="menuitem" data-feeds>From a website feed</button></div></div>`);
+      <div class="more-menu" role="menu" hidden><button type="button" role="menuitem" data-feeds>From a website feed</button><button type="button" role="menuitem" data-act="exportCSV" data-ev="click" data-args='["posts"]'>Export CSV</button><button type="button" role="menuitem" id="q-pause" data-act="pausePosting" data-ev="click" hidden>Pause posting</button></div></div>`);
     bar.querySelector("[data-feeds]").addEventListener("click", open);
+    /* Only where the server can stop an account for this person */
+    document.getElementById("q-more").addEventListener("click", () => { const b = document.getElementById("q-pause"); b.hidden = !canPause(); b.textContent = pausable().some(c => c.publishing_queue.paused) ? "Pause or resume posting" : "Pause posting"; });
   }
 
   function open() {

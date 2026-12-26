@@ -363,7 +363,7 @@
         + (waiting ? `<button type="button" class="cdm-badge is-add cdm-waiting" data-dm-act="waiting" data-dm-id="${ref}">${waiting} waiting for a DM</button>` : "")
         + (!live && r.on && whyPaused(post) ? `<span class="hintline">Not running. ${esc(whyPaused(post))}</span>` : "")
         + (live ? `<span class="cdm-on">On for ${esc(labelOf(serverRule(post)) || post.account)}</span>` : "");
-    } else if (isPosted(post)) html = `<button type="button" class="cdm-badge is-add" data-post-part="${ACTION}" data-post-ref="${ref}">Add Comment to DM</button>`;
+    } /* without a rule: Comment to DM is in the menu of the post */
     return html || link ? `<div class="cdm-badges">${html}${link}</div>` : "";
   }
   let badgeWait = false;

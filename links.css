@@ -71,6 +71,7 @@
 
 /* Website feeds */
 #q-toolbar .q-more{position:relative;flex:none;margin:0}
+#s-queue #q-toolbar>.q-more{order:2}
 .feed-list{list-style:none;margin:0;padding:0}
 .feed-row{display:flex;align-items:flex-start;gap:12px;padding-block:12px;border-block-end:1px solid var(--color-border)}
 .feed-row:last-child{border-block-end:0}
@@ -100,7 +101,7 @@
   .feed-row .acts{margin-inline-start:-12px}
   #s-queue #q-toolbar{grid-template-columns:minmax(0,1fr) auto auto}
   #s-queue #q-toolbar>:is(#q-search,.qfilter-btn){order:-2}
-  #s-queue #q-toolbar>.q-more{order:-1}
+  #s-queue #q-toolbar>.q-more.q-more{order:-1}
   #s-queue #q-toolbar .q-more>.ghost{min-height:44px}
 }
 @media(forced-colors:active){.lnk-ch-p>i>b{background:CanvasText;forced-color-adjust:none}}

@@ -2609,7 +2609,6 @@ nav button{height:auto}
    toggle, delete tint, refresh spin, notification dot, loading dots, success/error,
    favorite, theme toggle. Subtle animation, clean icons, clear states. Shadow nahi. */
 :is(button,a).btn{position:relative;overflow:hidden;transition:transform .11s var(--spring,ease),background-color .15s ease,border-color .15s ease,color .15s ease}
-:is(button,a).btn:not(:disabled):hover{transform:translateY(-1px)}
 :is(button,a).btn:not(:disabled):active{transform:scale(.97)} /* Press effect */
 :is(button,a).btn svg,:is(button,a).ghost svg{transition:transform .18s var(--spring,ease)}
 :is(button,a).btn:not(:disabled):hover svg{transform:translateX(2px)} /* Hover slide arrow */
@@ -3449,6 +3448,7 @@ dialog.cmd#cmd #cmd-input:focus,dialog.cmd#cmd #cmd-input:focus-visible{box-shad
 /* Three-dot action menus on every list, and the single account picker in Write a post (2026-12-20). */
 .item .acts{align-items:center}
 .item .acts .icon-more{display:inline-grid;place-items:center;width:var(--control-h,40px);min-width:0;padding:0}
+.more-menu button.danger:not(:hover){background:none!important}
 .more-menu button.danger{border-top:1px solid var(--color-border);margin-top:var(--space-1);padding-top:var(--space-3)}
 .sel-chip-acct{font-size:var(--text-sm);opacity:.85}
 .platform-row-main .row-account{width:auto;max-width:100%;min-height:30px;margin-top:2px;padding:2px 26px 2px 8px;font-size:12px}

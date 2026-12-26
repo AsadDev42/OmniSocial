@@ -307,7 +307,7 @@
     if (p[1] === "posted") { Object.assign(post, resultsOf(p[2], p[0])); Object.assign(post, KIND[p[2]] || {}); }
     if (p[4] === BACK_POST) post.history = [{ at: isoDay(-2), what: "Status Draft -> In review" }, { at: isoDay(-1), what: "Sent back by Usman Tariq: Shorten the first slide and end with one clear question." }];
     if (p[4] === DM_POST) { post.account = "@sample.studio"; post.dm = DM_RULE; }
-    if (p[1] === "posted") idOf[p[4]] = post.id;
+    idOf[p[4]] = post.id;
     return post;
   }));
 
@@ -672,6 +672,8 @@
   var pic = {}, covers = get("sm-media-library", []);
   pic[idOf[DM_POST]] = "media-cover-6"; pic[idOf[PACKAGES]] = "media-cover-4"; pic[idOf[PODCAST]] = "media-cover-3";
   pic[idOf[SOUND]] = "media-cover-2"; pic[idOf[STUDIO]] = "media-cover-1";
+  /* Coming posts with a cover of their own subject show it too */
+  pic[idOf[P[0][4]]] = "media-cover-1"; pic[idOf[P[4][4]]] = "media-cover-4"; pic[idOf[BACK_POST]] = "media-cover-2"; pic[idOf[P[10][4]]] = "media-cover-5";
   put("sm-posts", get("sm-posts", []).map(function (p) {
     var c = pic[p.id] && covers.filter(function (x) { return x && x.id === pic[p.id]; })[0];
     try {
