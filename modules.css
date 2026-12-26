@@ -8002,7 +8002,14 @@ html.kb-open .cx-bar{position:static}
   #s-comments#s-comments :is(.icon-btn,.cm-acts .icon-more,.cm-acct){width:44px;height:44px;min-height:44px}
   .cx-tools :is(.cx-tool,.cx-tool:not(.cx-help),.om-add .filepick-btn){min-width:44px;min-height:44px}
   .cx-seg :is(label>span,button),.cx-check,.an-seg button,#an-scope,.cx-tools .cx-count,#s-composer#s-composer #pv-select{min-height:44px}
-  #s-composer .cx-when .plain{min-height:44px;min-width:44px}
+  body #s-composer.section#s-composer .cx-when .plain{min-height:44px;min-width:44px}
+  #s-analytics#s-analytics .an-range #an-scope,#s-analytics#s-analytics :is(.an-notes,.an-post,.an-top,.panel) .plain{min-height:44px}
+  body .section#s-inbox .inbox-list-toolbar :is(#in-filter,.ghost){min-height:44px!important}
+  #s-queue .q-post .acts>:is(.btn,.ghost){min-block-size:44px!important}
+  #s-queue .q-post .acts>.icon-more{inline-size:44px}
+  #s-queue .q-post .cdm-badge{min-height:44px}
+  #s-assistant #aa-hist-toggle{width:44px;height:44px}
+  .tm-n{min-height:44px}
   .tm-link{display:inline-flex;align-items:center;min-height:44px}
   #s-assistant{--aa-btn:44px}
   #s-assistant .aa-box #chat-send{width:44px;height:44px}

@@ -166,7 +166,7 @@ dialog :is(button,a,summary):focus-visible{outline:2px solid var(--color-accent)
 :is(.section:not(#s-dashboard),.notif-panel) :is(.seg>button,.an-range>.chipbtn,.crm-view-toggle button,.wa-hub-tab,.mod-tabs button,.notif-tabs .chipbtn):hover{color:var(--color-text)}
 
 /* Analytics: the owner wants this row as it is */
-.section:not(#s-dashboard) .an-range :is(.btn,.ghost,select){min-height:36px;height:auto;border-radius:10px}
+.section:not(#s-dashboard) .an-range :is(.btn,.ghost,select){min-height:36px;height:auto;border-radius:12px}
 @media(max-width:760px){.section:not(#s-dashboard) .an-range :is(.btn,.ghost,select){min-height:44px}}
 
 /* Filter chips: the chosen one is tinted, so solid violet is left for the main action */

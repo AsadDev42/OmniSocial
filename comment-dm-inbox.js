@@ -136,7 +136,7 @@
   const requestId = () => (crypto.randomUUID ? crypto.randomUUID() : "r" + Date.now().toString(36) + Math.random().toString(36).slice(2).padEnd(16, "0")).replace(/[^A-Za-z0-9_-]/g, "");
 
   /* ---------- Small pieces ---------- */
-  const svg = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="${/^M5 12h/.test(d) ? 2.6 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+  const svg = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="${/^M12 5v/.test(d) ? 3.4 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
   const ICO = { more: "M12 5v.01M12 12v.01M12 19v.01", out: "M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4", smile: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01",
     photo: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9h.01", saved: "M6 4h12v16l-6-4-6 4z", ai: "M10 4l1.8 4.7L16.5 10.5l-4.7 1.8L10 17l-1.8-4.7L3.5 10.5l4.7-1.8zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z" };
   const tint = name => { let h = 0; for (const c of String(name || "").toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0; return h % 6 + 1; };
