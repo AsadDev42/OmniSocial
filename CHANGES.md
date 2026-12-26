@@ -2,6 +2,13 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 27 — GSD v123 A new workspace starts empty
+
+- **First visit**: no invented posts, people or numbers. Every page says what to do first. The project in Sites & Funnels that nobody made is gone too.
+- **People who already use the app**: nothing is removed. "Empty this workspace" in Settings clears what it came with.
+- **Fill this workspace** in Settings still puts a ready studio on every page, only when asked.
+- **Comments** without comments use the full width.
+
 ## Dec 27 — GSD v122 The final audit, and sharing into the app
 
 - **How it was found**: 40 roles looked at v121 one after the other. 81 findings: 1 blocker, 28 major, 52 minor.

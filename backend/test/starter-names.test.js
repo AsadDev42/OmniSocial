@@ -7,17 +7,17 @@ const path = require('node:path');
 const vm = require('node:vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
 
-function start(storage = {}) {
+function start(storage = {}, search = '') {
   const map = new Map(Object.entries(storage).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
   const ls = { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, String(v)), removeItem: (k) => void map.delete(k) };
-  const ctx = { localStorage: ls, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, document: { addEventListener() {} }, location: { search: '', hash: '' }, URLSearchParams, URL, Intl, Date, JSON, console, addEventListener() {} };
+  const ctx = { localStorage: ls, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, document: { addEventListener() {} }, location: { search, hash: '' }, URLSearchParams, URL, Intl, Date, JSON, console, addEventListener() {} };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(read('demo-data.js'), ctx);
   return { map, demo: ctx.OmniDemoData, json: (k) => JSON.parse(map.get(k) ?? 'null') };
 }
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
 
 test('a new starter workspace has one brand and no sample, demo or private name', () => {
-  const a = start(), all = [...a.map].filter(([k]) => k !== 'sm-demo').map(([k, v]) => k + ' ' + v).join('\n');
+  const a = start({}, '?demo=1'), all = [...a.map].filter(([k]) => k !== 'sm-demo').map(([k, v]) => k + ' ' + v).join('\n');
   assert.match(all, /@northline\.studio/);
   assert.match(all, /Northline Studio/);
   assert.doesNotMatch(all, /sample ?studio|sample\.|sample person|a sample|\[demo\]|example\.com|\.example\b|pixel.?2.?tech|asad|candy/i);
@@ -60,4 +60,13 @@ test('the code brings no account, handle or hashtag set of one person', () => {
   assert.doesNotMatch(head, /pixel.?2.?tech|asad|candy|icon\.1q/i);
   assert.doesNotMatch(app, /#pixel2tech|\[DEMO\]/);
   assert.doesNotMatch(read('website/website.js'), /pixel.?2.?tech|asad ?farooq|asadf/i);
+});
+
+test('a first visit is empty, and content from an earlier version stays', () => {
+  const a = start();
+  assert.deepEqual([...a.map.keys()], ['sm-accounts-list']);
+  assert.equal(a.demo.active(), false);
+  const filled = start({}, '?demo=1'), again = start(Object.fromEntries(filled.map));
+  assert.equal(again.demo.active(), true);
+  assert.deepEqual(again.json('sm-posts'), filled.json('sm-posts'));
 });
