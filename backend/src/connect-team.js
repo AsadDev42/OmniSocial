@@ -216,14 +216,16 @@ function ensureWorkspace(db, userId) {
   let workspaceId;
   try {
     const user = db.prepare('SELECT email, name FROM users WHERE id = ?').get(userId);
+    const who = user && !badChars(user.name) ? sliceGraphemes(String(user.name || '').trim(), 60) : '';
+    const teamName = hasVisible(who) ? `${who}'s team` : 'My workspace';
     const info = db.prepare('INSERT INTO workspaces (name, owner_id) VALUES (?, ?)')
-      .run('My workspace', userId);
+      .run(teamName, userId);
     workspaceId = Number(info.lastInsertRowid);
     db.prepare(
       `INSERT INTO workspace_members (workspace_id, user_id, email, role, status, accepted_at)
        VALUES (?, ?, ?, 'owner', 'active', datetime('now'))`
     ).run(workspaceId, userId, user ? user.email : '');
-    audit(db, workspaceId, userId, 'workspace.created', 'My workspace');
+    audit(db, workspaceId, userId, 'workspace.created', teamName);
     db.exec('RELEASE ensure_ws');
   } catch (e) {
     try { db.exec('ROLLBACK TO ensure_ws'); db.exec('RELEASE ensure_ws'); } catch { /* ignore */ }
