@@ -7089,8 +7089,8 @@ function sparkline(series,color){
 }
 
 /* ===== Analytics dashboard: what changed, trend, posting activity, best posts, best time, client report ===== */
-let actSummary="",analyticsMetric="",anSample=null,anToday="",anGrow=true,anPlot=null;
-let anBestBy="result_reach",anResultId=0,anRestAll=false,anByHand=false,anTopAll=false,anHeatBy="posts",anCmpSort="followers";
+let actSummary="",analyticsMetric="",anToday="",anGrow=true,anPlot=null;
+let anBestBy="result_reach",anResultId=0,anRestAll=false,anByHand=false,anTopAll=false,anRecAll=false,anHeatBy="posts",anCmpSort="followers";
 const AN_METRICS=[["followers","Followers"],["reach","Reach"],["engagement","Engagement"],["posts","Posts"]];
 const AN_MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const AN_DOW=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
@@ -7110,25 +7110,15 @@ const anArrow=up=>'<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="
 const anTipAttr=(t,r,f)=>`data-tip="${esc(JSON.stringify({t,r,f:f||""}))}"`; /* r: [value, label, platform, state] */
 const anChip=(p,cls)=>`<i class="an-tile ${cls||"posted"}" aria-hidden="true">${platIcon(p)||esc(String(p||"?").slice(0,1))}</i>`;
 const anCap=(p,n)=>{const t=String(effectiveVariant(p)||p.text||"").replace(/\s+/g," ").trim();return t.length>n?sliceChars(t,n-1).trim()+"…":t;};
-function anSampleStats(){
-  const t=karachiDate(),rows=[];
-  [["Instagram","@yourbrand",[2100,2180,2290,2350,2480],[5200,6100,5800,7400,7900],[310,360,340,450,480]],
-   ["LinkedIn Profile","",[860,880,905,930,960],[1400,1500,1900,1700,2100],[88,95,130,110,150]],
-   ["YouTube","",[1240,1260,1310,1390,1450],[3100,2900,3800,4200,4600],[190,170,240,300,330]]].forEach(([pl,ac,f,r,e])=>f.forEach((v,i)=>
-    rows.push({id:"sample"+pl+i,platform:pl,account:ac,date:addDaysISO(t,-(4-i)*7+1>0?0:-(4-i)*7),followers:v,reach:r[i],engagement:e[i],posts_count:3})));
-  return rows;
-}
-const anUseSample=()=>stats.length===0&&anSample!==false;
-function toggleAnalyticsSample(){anSample=!anUseSample();analyticsPlatform="";renderStats();}
-function anAllGroups(real){
+function anAllGroups(){
   const m=new Map();
-  (!real&&anUseSample()?anSampleStats():stats).forEach(x=>{const k=x.platform+"|"+anNorm(x.account);let g=m.get(k);
+  stats.forEach(x=>{const k=x.platform+"|"+anNorm(x.account);let g=m.get(k);
     if(!g){g={key:k,raw:x.platform+"|"+(x.account||""),platform:x.platform,account:x.account||"",rows:[]};m.set(k,g);}g.rows.push(x);});
   const all=[...m.values()];all.forEach(g=>g.rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0));
   return all;
 }
-function anGroups(real){
-  const all=anAllGroups(real),named=new Set(all.filter(g=>anNorm(g.account)).map(g=>g.platform));
+function anGroups(){
+  const all=anAllGroups(),named=new Set(all.filter(g=>anNorm(g.account)).map(g=>g.platform));
   return all.filter(g=>anNorm(g.account)||!named.has(g.platform)); /* a platform-wide row steps aside once named accounts exist */
 }
 /* Reach and engagement are saved as 0 when the field was left empty, so 0 means "not entered" and is never read as a drop */
@@ -7180,6 +7170,11 @@ function anPostIn(p,scope,groups){
   if(anNorm(p.account))return anNorm(p.account)===anNorm(scope.account);
   return groups.filter(g=>g.platform===scope.platform).length<2||anNorm(defaultAccountFor(scope.platform))===anNorm(scope.account);
 }
+/* Posts a week of an own account, one number for every page: the one typed in, or what went out in the last four weeks */
+function anOwnWeek(g,end){
+  const r=anAsOf(g,end);if(r&&r.source!=="api"&&+r.posts_count>0)return +r.posts_count;
+  const all=anGroups(),from=addDaysISO(end,-27);return posts.filter(p=>p.status==="posted"&&p.date>=from&&p.date<=end&&anPostIn(p,g,all)).length/4;
+}
 const anState=p=>p.status==="posted"?"posted":p.status==="draft"?"draft":p.date<anToday||(p.date===anToday&&isOverduePost(p))?"late":"planned";
 /* People who asked for the message of a post with Comment to DM. The Comments page counts them, so both show one number. */
 function anDmAsks(scope,groups,from,to){
@@ -7191,25 +7186,25 @@ function anWindow(){
   const now=karachiDate(),end=anOwn?anOwn.to:now,days=anOwn?anGap(anOwn.from,anOwn.to)+1:analyticsRange||0;
   return {now,end,days,start:days?addDaysISO(end,-(days-1)):"",before:days?addDaysISO(end,-days):"",prevFrom:days?addDaysISO(end,-(2*days-1)):""};
 }
-function anContext(real){
+function anContext(){
   const w=anWindow(),{days,start,before,prevFrom}=w,today=w.end;anToday=w.now;
-  const all=anGroups(real),scope=anScope(all),groups=(scope?scope.groups:all).filter(g=>g.rows[0].date<=today),mine=posts.filter(p=>anPostIn(p,scope,all));
+  const all=anGroups(),scope=anScope(all),groups=(scope?scope.groups:all).filter(g=>g.rows[0].date<=today),mine=posts.filter(p=>anPostIn(p,scope,all));
   const done=mine.filter(p=>p.status==="posted"&&p.date&&(!start||p.date>=start)&&p.date<=today);
   const prevDone=days?mine.filter(p=>p.status==="posted"&&p.date&&p.date>=prevFrom&&p.date<=before).length:0;
   const first=[...mine.filter(p=>p.date&&p.date<=today).map(p=>p.date),...groups.map(g=>g.rows[0].date)].sort()[0]||today;
-  return {today,now:w.now,own:!!anOwn,days,start,before,prevFrom,all,scope,groups,mine,done,prevDone,first,sample:!real&&anUseSample(),
+  return {today,now:w.now,own:!!anOwn,days,start,before,prevFrom,all,scope,groups,mine,done,prevDone,first,
     period:(start?anDay(start):anDay(first))+" to "+anDay(today,true),
     fol:anChange(groups,"followers",today,before),reach:anChange(groups,"reach",today,before),eng:anChange(groups,"engagement",today,before),rate:anRate(groups,today,before),
     dm:anDmAsks(scope,all,start,today),dmPrev:days?anDmAsks(scope,all,prevFrom,before):null};
 }
-/* What changed, in one sentence. Demo numbers never enter it. */
+/* What changed, in one sentence. With postsOnly the account numbers stay out of it. */
 function anSentence(c){
   const n=c.done.length,you=[];
   if(n||c.prevDone)you.push("published "+plural(n,"post","posts")+(c.days?" ("+c.prevDone+" in the "+c.days+" days before)":""));
-  if(!c.sample&&c.fol.diff!==null)you.push(c.fol.diff?(c.fol.diff>0?"gained ":"lost ")+fmtNum(Math.abs(c.fol.diff))+(Math.abs(c.fol.diff)===1?" follower":" followers"):"kept the same number of followers");
-  const r=c.reach,reach=!c.sample&&r.diff!==null?(r.diff?"weekly reach went "+(r.diff>0?"up":"down")+" by "+(r.pct===null?fmtNum(Math.abs(r.diff)):r.pct+"%"):"weekly reach stayed the same"):"";
+  if(!c.postsOnly&&c.fol.diff!==null)you.push(c.fol.diff?(c.fol.diff>0?"gained ":"lost ")+fmtNum(Math.abs(c.fol.diff))+(Math.abs(c.fol.diff)===1?" follower":" followers"):"kept the same number of followers");
+  const r=c.reach,reach=!c.postsOnly&&r.diff!==null?(r.diff?"weekly reach went "+(r.diff>0?"up":"down")+" by "+(r.pct===null?fmtNum(Math.abs(r.diff)):r.pct+"%"):"weekly reach stayed the same"):"";
   const when=c.own?(c.start===c.today?"On ":"From ")+anSpan(c.start,c.today):c.days?"In the last "+c.days+" days":"Since "+anDay(c.first);
-  let s=you.length?when+" you "+you.join(reach?", ":" and ")+(reach?(you.length>1?",":"")+" and your "+reach:""):reach?when+" your "+reach:!c.sample&&c.fol.logged?when+" you logged your first account numbers":c.own?"Nothing was published or logged "+(c.start===c.today?"on ":"from ")+anSpan(c.start,c.today):c.days?"Nothing was published or logged in the last "+c.days+" days":"Nothing is published or logged yet";
+  let s=you.length?when+" you "+you.join(reach?", ":" and ")+(reach?(you.length>1?",":"")+" and your "+reach:""):reach?when+" your "+reach:!c.postsOnly&&c.fol.logged?when+" you logged your first account numbers":c.own?"Nothing was published or logged "+(c.start===c.today?"on ":"from ")+anSpan(c.start,c.today):c.days?"Nothing was published or logged in the last "+c.days+" days":"Nothing is published or logged yet";
   return (c.scope?c.scope.label+": "+s.charAt(0).toLowerCase()+s.slice(1):s)+".";
 }
 function anDelta(diff,pct,word,unit){
@@ -7318,7 +7313,7 @@ function anBestPosts(c){
   const form=p=>`<form class="an-res" data-an-form="${numId(p.id)}">${AN_RESULTS.map(([k,l])=>`<label>${l}<input type="text" inputmode="numeric" autocomplete="off" name="${k}" value="${p[k]||""}" placeholder="0"></label>`).join("")}<span class="an-res-a"><button type="submit" class="btn small">Save</button><button type="button" class="ghost small" data-an="result" data-v="0">Cancel</button></span>${resultLater(p)?`<p class="an-res-n">${esc(resultLater(p))}</p>`:""}<p class="an-err" role="alert" hidden></p></form>`;
   const who=p=>`<span class="an-post-t"><span>${esc(anCap(p,90))}</span><small>${esc(p.platform)}, ${anDay(p.date)}</small>${resultSource(p)?`<small class="an-post-s">${esc(resultSource(p))}</small>`:""}</span>`;
   const row=(p,need)=>{const open=anResultId===p.id,views=!p[anBestBy]&&key==="reach",told=(p.result_info||{}).got||{};
-    return `<li class="an-post${open?" open":""}">${anChip(p.platform,"pl")}${who(p)}${need?"":`<span class="an-post-b" tabindex="0" role="img" aria-label="${esc(resultWords(p))}" ${anTipAttr(anCap(p,60),[...AN_RESULTS.map(([k,l])=>[p[k]?fmtNum(p[k]):"0",l]),...["views","likes","comments","shares"].filter(k=>told[k]!==undefined).map(k=>[fmtNum(told[k]),k.charAt(0).toUpperCase()+k.slice(1)])],p.platform+", "+anDay(p.date)+(p.time?" at "+p.time:""))}><span class="an-bar"><i class="posted" data-dyn="width:${val(p)/max*100}%"></i></span><b>${anBig(val(p))}${views?"<small>views</small>":""}</b></span>`}${open?"":`<span class="an-post-a">${need&&resultWhy(p)&&resultWhy(p).step!=="connect"?resultStepBtn(p):""}<button type="button" class="plain" data-an="result" data-v="${numId(p.id)}" data-fkey="an-res-${numId(p.id)}" aria-label="${need?"Add":"Edit"} results of ${esc(p.platform)} post from ${anDay(p.date)}">${need?"Add":"Edit"}</button>${need?"":`<button type="button" class="plain" data-post-part="ad-post" data-post-ref="${numId(p.id)}" aria-label="Run the ${esc(p.platform)} post from ${anDay(p.date)} as an ad">Run as an ad</button>`}</span>`}${open?form(p):""}</li>`;};
+    return `<li class="an-post${open?" open":""}">${anChip(p.platform,"pl")}${who(p)}${need?"":`<span class="an-post-b" tabindex="0" role="img" aria-label="${esc(resultWords(p))}" ${anTipAttr(anCap(p,60),[...AN_RESULTS.map(([k,l])=>[p[k]?fmtNum(p[k]):"0",l]),...["views","likes","comments","shares"].filter(k=>told[k]!==undefined).map(k=>[fmtNum(told[k]),k.charAt(0).toUpperCase()+k.slice(1)])],p.platform+", "+anDay(p.date)+(p.time?" at "+p.time:""))}><span class="an-bar"><i class="posted" data-dyn="width:${val(p)/max*100}%"></i></span><b>${anBig(val(p))}${views?"<small>views</small>":""}</b></span>`}${open?"":`<span class="an-post-a">${need&&resultWhy(p)&&resultWhy(p).step!=="connect"?resultStepBtn(p):""}<button type="button" class="plain" data-an="result" data-v="${numId(p.id)}" data-fkey="an-res-${numId(p.id)}" aria-label="${need?"Add":"Edit"} results of ${esc(p.platform)} post from ${anDay(p.date)}">${need?"Add":"Edit results"}</button>${need?"":`<button type="button" class="plain" data-post-part="ad-post" data-post-ref="${numId(p.id)}" aria-label="Run the ${esc(p.platform)} post from ${anDay(p.date)} as an ad">Run as an ad</button>`}</span>`}${open?form(p):""}</li>`;};
   const byHand=anByHand||rest.some(p=>p.id===anResultId);
   const hand=rest.length?`<button type="button" class="an-fold" aria-expanded="${byHand}" aria-controls="an-rest" data-an="byhand" data-fkey="an-byhand"><span>${withR||need?plural(rest.length,"posted post has","posted posts have")+" no results"+(need?". See what "+(rest.length===1?"it needs":"they need"):""):"Type results in yourself"}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div id="an-rest"${byHand?"":" hidden"}>${groups.map(g=>(g.why?`<div class="an-grp"><p>${g.list.length>1?plural(g.list.length,"post","posts")+". ":""}${esc(g.why)}</p>${g.step==="connect"?resultStepBtn(g.list[0]):""}</div>`:"")+`<ul class="an-posts">${g.list.slice(0,limit).map(p=>row(p,true)).join("")}</ul>`).join("")}${cut?`<button type="button" class="plain" data-an="restall" data-fkey="an-restall">${anRestAll?"Show fewer":rest.length>50&&groups.length<2?"Show the newest 50":"Show all "+rest.length}</button>`:""}</div>`:"";
@@ -7346,7 +7341,7 @@ function anRhythm(c){
   const bt=anBestTime(c),byRes=anHeatBy==="results"&&bt.cells.length>0,cells=AN_DOW.map(()=>AN_PARTS.map(()=>[]));
   (byRes?bt.cells:c.mine.filter(p=>p.status!=="draft"&&p.date&&p.time&&(!c.start||p.date>=c.start)&&(!c.own||p.date<=c.today))).forEach(p=>{const i=bt.part(p);if(i>=0)cells[anDow(p.date)][i].push(p);});
   const val=ps=>ps.length?(byRes?Math.round(ps.reduce((s,p)=>s+p.result_reach,0)/ps.length):ps.length):0,flat=cells.flat(),max=Math.max(byRes?1:3,...flat.map(val)),any=flat.some(x=>x.length);
-  const grid=any?`<div class="an-heat" role="group" aria-label="${byRes?"Average reach":"Posts"} by weekday and time of day" data-rove="5"><span></span>${AN_PARTS.map(p=>`<span class="an-hc" aria-hidden="true"><b>${p[0]}</b><small>${String(p[1]).padStart(2,"0")} to ${p[2]===24?"24":String(p[2]).padStart(2,"0")}</small></span>`).join("")}${AN_DOW.map((n,r)=>`<span class="an-hr" aria-hidden="true">${n.slice(0,3)}</span>`+cells[r].map((ps,i)=>{const v=val(ps),t=n+" "+AN_PARTS[i][0].toLowerCase();
+  const grid=any?`<div class="an-heat" role="group" aria-label="${byRes?"Average reach":"Posts"} by weekday and time of day" data-rove="5"><span></span>${AN_PARTS.map(p=>`<span class="an-hc" aria-hidden="true"><b>${p[0].replace(/^(Morn|Mid|Aft|Eve)(.+)/,"$1<i>$2</i>")}</b><small>${String(p[1]).padStart(2,"0")} to ${p[2]===24?"24":String(p[2]).padStart(2,"0")}</small></span>`).join("")}${AN_DOW.map((n,r)=>`<span class="an-hr" aria-hidden="true">${n.slice(0,3)}</span>`+cells[r].map((ps,i)=>{const v=val(ps),t=n+" "+AN_PARTS[i][0].toLowerCase();
     return `<span class="an-hm lv${v?Math.min(4,Math.ceil(v/max*4)):0}" tabindex="${r||i?-1:0}" role="img" aria-label="${esc(t+": "+(byRes&&ps.length?"average reach "+fmtNum(v)+" from ":"")+plural(ps.length,"post","posts"))}" ${anTipAttr(t,byRes&&ps.length?[[fmtNum(v),"average reach"],[ps.length,ps.length===1?"post":"posts"]]:[[ps.length,ps.length===1?"post":"posts"]],byRes?"":Object.entries(ps.reduce((m,p)=>{m[p.platform]=(m[p.platform]||0)+1;return m;},{})).map(([k,x])=>k+" "+x).join(", "))}>${v?(byRes?anShort(v):v):""}</span>`;}).join("")).join("")}</div>`
     :'<p class="ad-none">Posts with a date and a time show their rhythm here.</p>';
   const more=bt.need-bt.use.length,up=x=>Math.round((x.x-1)*100)+"% above your usual reach";
@@ -7357,16 +7352,16 @@ function anRhythm(c){
 }
 function anCompare(){
   const el=document.getElementById("an-compare");if(!el)return;
-  const {end:today,before,days}=anWindow(),shown=new Set(anGroups(true).map(g=>g.key));
-  const rows=anAllGroups(true).filter(g=>anAsOf(g,today)).map(g=>{const f=anAsOf(g,today),r=anAsOf(g,today,"reach"),ch=anChange([g],"followers",today,before);
-    return {g,end:f,followers:+f.followers||0,change:ch.diff,first:ch.logged,pct:ch.pct,reach:r?+r.reach:null,engagement:r?+r.engagement||0:null,rate:r?Math.round((+r.engagement||0)/r.reach*1000)/10:null,posts_count:+f.posts_count||0,date:f.date,old:!!before&&f.date<=before};});
+  const {end:today,before,days}=anWindow(),shown=new Set(anGroups().map(g=>g.key));
+  const rows=anAllGroups().filter(g=>anAsOf(g,today)).map(g=>{const f=anAsOf(g,today),r=anAsOf(g,today,"reach"),ch=anChange([g],"followers",today,before);
+    return {g,end:f,followers:+f.followers||0,change:ch.diff,first:ch.logged,pct:ch.pct,reach:r?+r.reach:null,engagement:r?+r.engagement||0:null,rate:r?Math.round((+r.engagement||0)/r.reach*1000)/10:null,posts_count:anOwnWeek(g,today),date:f.date,old:!!before&&f.date<=before};});
   if(!rows.length){el.innerHTML='<div class="empty"><b>Comparison starts with your first record.</b></div>';return;}
   const cols=[["followers","Followers"],["change",days?"Change, "+plural(days,"day","days"):"Change since first"],["reach","Weekly reach"],["engagement","Engagement"],["rate","Engagement rate"],["posts_count","Posts a week"],["date","Last logged"]];
   const val=(r,k)=>r[k]===null?-Infinity:r[k];rows.sort((a,b)=>val(a,anCmpSort)<val(b,anCmpSort)?1:val(a,anCmpSort)>val(b,anCmpSort)?-1:b.followers-a.followers);
   const max=Math.max(1,...rows.map(r=>r.followers)),none='<span class="an-nil">Not logged</span>';
   el.innerHTML=`<label class="an-cmp-sort">Sort by <select data-an-sort aria-label="Sort accounts by">${cols.map(([k,l])=>`<option value="${k}"${k===anCmpSort?" selected":""}>${l}</option>`).join("")}</select></label><table class="an-table an-cmp"><thead><tr><th scope="col">Account</th>${cols.map(([k,l])=>`<th scope="col" class="num" aria-sort="${k===anCmpSort?"descending":"none"}"><button type="button" data-an="sort" data-v="${k}" data-fkey="an-sort-${k}">${l}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r=>{
     const cells={followers:`<span class="an-cmp-f"><b>${anBig(r.followers)}</b><span class="an-bar"><i class="posted" data-dyn="width:${r.followers/max*100}%"></i></span></span>`,change:r.change===null?'<span class="an-nil">'+(r.first?"First record":"No new record")+'</span>':r.change?`<span class="an-delta ${r.change>0?"up":"down"}"><b>${anArrow(r.change>0)}${r.change>0?"+":"-"}${anBig(Math.abs(r.change))}${r.pct?" ("+r.pct+"%)":""}</b></span>`:"0",
-      reach:r.reach===null?none:anBig(r.reach),engagement:r.engagement===null?none:anBig(r.engagement),rate:r.rate===null?none:r.rate+"%",posts_count:fmtNum(r.posts_count),date:anDay(r.date)+(r.old?' <span class="an-nil">before this period</span>':"")};
+      reach:r.reach===null?none:anBig(r.reach),engagement:r.engagement===null?none:anBig(r.engagement),rate:r.rate===null?none:r.rate+"%",posts_count:compWeek(r.posts_count),date:anDay(r.date)+(r.old?' <span class="an-nil">before this period</span>':"")};
     const on=analyticsPlatform.split("\n").includes(r.g.raw);
     return `<tr class="${on?"sel":""}"><th scope="row"><button type="button" class="an-cmp-a" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(r.g.raw)}"]'>${anChip(r.g.platform,"pl")}<span>${esc(r.g.account||r.g.platform)}<small>${esc(r.g.account?r.g.platform:"Whole platform")}${shown.has(r.g.key)?"":", not added to the totals"}</small></span></button></th>${cols.map(([k,l])=>`<td class="num" data-l="${l}">${cells[k]}</td>`).join("")}</tr>`;}).join("")}</tbody></table>`;
 }
@@ -7382,7 +7377,9 @@ const anScopeNames=s=>s.parts?s.parts.slice(0,6).map(x=>x.label).join(", ")+(s.p
 const anInitials=name=>(String(name).replace(/[^\p{L}\p{N}\s]/gu," ").trim().split(/\s+/).slice(0,2).map(w=>[...w][0]||"").join("")||"?").toUpperCase();
 /* One small window under the control row: the dates or the accounts */
 let anPopKind="",anPopFrom=null;
-function anClosePop(back){const p=document.getElementById("an-pop");if(!p||p.hidden)return;p.hidden=true;p.replaceChildren();document.getElementById("an-own").setAttribute("aria-expanded","false");anPopKind="";if(back&&anPopFrom)anPopFrom.focus({preventScroll:true});}
+function anClosePop(back){const p=document.getElementById("an-pop");if(!p||p.hidden)return;menuOnTop(p,false);p.hidden=true;p.replaceChildren();document.getElementById("an-own").setAttribute("aria-expanded","false");anPopKind="";if(back&&anPopFrom)anPopFrom.focus({preventScroll:true});}
+/* A tap beside it closes the calendar first when that is open, then the window itself */
+function anPopOutside(){const dp=document.querySelector("#dp-pop:not([hidden])");if(dp)dp.hidden=true;else anClosePop();}
 function anMonth(back){const now=karachiDate(),first=now.slice(0,8)+"01";if(!back)return [first,now];const last=addDaysISO(first,-1);return [last.slice(0,8)+"01",last];}
 function anOpenPop(kind,from){
   const p=document.getElementById("an-pop"),again=anPopKind===kind;anClosePop(again);if(again)return;
@@ -7396,9 +7393,9 @@ function anOpenPop(kind,from){
     anPopDates();
   }else{
     const all=anGroups(),on=anTicked(all);p.setAttribute("aria-label","Choose accounts");
-    p.innerHTML=`<fieldset class="an-pop-l"><legend>Accounts on this page</legend><label class="an-pop-i"><input type="checkbox" data-pick=""${on.size?"":" checked"}><span>All accounts</span></label>${anChoices(all).map(x=>`<label class="an-pop-i"><input type="checkbox" data-pick="${esc(x.v)}"${on.has(x.v)?" checked":""}>${anChip(x.platform,"pl")}<span>${esc(x.account||x.platform)}${x.account?`<small>${esc(x.platform)}</small>`:""}</span></label>`).join("")}</fieldset><button type="button" class="btn small" data-pop="close">Done</button>`;
+    p.innerHTML=`<fieldset class="an-pop-l"><legend>Accounts on this page</legend><label class="an-pop-i"><input type="checkbox" data-pick=""${on.size?"":" checked"}><span>All accounts</span></label>${anChoices(all).map(x=>`<label class="an-pop-i"><input type="checkbox" data-pick="${esc(x.v)}"${on.has(x.v)?" checked":""}>${anChip(x.platform,"pl")}<span>${esc(x.account||x.platform)}${x.account?`<small>${esc(x.platform)}</small>`:""}</span></label>`).join("")}</fieldset><div><button type="button" class="btn small" data-pop="close">Done</button></div>`;
   }
-  p.hidden=false;
+  p.hidden=false;if(innerWidth<=760)menuOnTop(p,true);
   const box=p.parentElement.getBoundingClientRect(),at=from.getBoundingClientRect().left-box.left;
   p.style.setProperty("--an-x",Math.max(0,Math.min(at,box.width-p.offsetWidth))+"px");
   p.scrollIntoView({block:"nearest",behavior:"instant"});p.querySelector(kind==="dates"?"button":"input").focus({preventScroll:true});
@@ -7420,8 +7417,10 @@ function anBuildPops(sec,range){
   pop.addEventListener("change",e=>{const i=e.target;if(i.dataset.pick===undefined)return;
     const all=anGroups(),list=anChoices(all),on=anTicked(all);if(!i.dataset.pick)on.clear();else if(i.checked)on.add(i.dataset.pick);else on.delete(i.dataset.pick);
     analyticsPlatform=on.size===list.length?"":list.filter(x=>on.has(x.v)).map(x=>x.v).join("\n");renderStats();});
-  box.addEventListener("keydown",e=>{if(e.key==="Escape"&&!pop.hidden){e.stopPropagation();anClosePop(true);}});
-  document.addEventListener("click",e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest("#an-own,#an-scope,#dp-pop"))anClosePop();});
+  const beside=t=>!pop.contains(t)&&!t.closest("#an-own,#an-scope,#dp-pop");
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!pop.hidden&&!e.defaultPrevented)anClosePop(true);});
+  document.addEventListener("keyup",e=>{if(e.key==="Tab"&&!pop.hidden&&beside(document.activeElement))anClosePop();});
+  document.addEventListener("click",e=>{if(!pop.hidden&&beside(e.target))anPopOutside();},true);
 }
 function anPaintPops(c){
   const b=document.getElementById("an-own");if(!b)return;
@@ -7457,7 +7456,7 @@ function anPlatformRows(c,scoped){
     if(reach.now===null&&name){const v=pair(now,was,"views");if(v.now!==null)reach={...v,views:true};}
     const at=now.map(p=>(p.result_info||{}).at||"").sort().pop(),typed=now.some(p=>(p.result_reach||p.result_saves||p.result_clicks&&!linkClicks(p))&&!(p.result_info||{}).at),byLinks=now.some(linkClicks),rec=gs.map(g=>anAsOf(g,c.today)).filter(Boolean).sort((a,b)=>a.date<b.date?1:-1)[0],fol=anChange(gs,"followers",c.today,c.before);
     return {name,ps:now.length+was.length,posts:{now:now.length,diff:c.days?now.length-was.length:null},reach,likes:pair(now,was,"likes"),comments:pair(now,was,"comments"),fol:{now:fol.cur,diff:c.days?fol.diff:null},
-      from:[at?"Posts loaded "+anStamp(at):typed?"Posts typed in":now.length&&!byLinks?"No numbers of posts yet":"",byLinks?"Clicks counted by your links":"",rec?(c.sample?"Demo followers":(rec.source==="api"?"Followers loaded ":!rec.source||rec.source==="manual"?"Followers typed in ":"Followers imported ")+anDay(rec.date)):"No followers logged"].filter(Boolean)};};
+      from:[at?"Posts loaded "+anStamp(at):typed?"Posts typed in":now.length&&!byLinks?"No numbers of posts yet":"",byLinks?"Clicks counted by your links":"",rec?(rec.source==="api"?"Followers loaded ":!rec.source||rec.source==="manual"?"Followers typed in ":"Followers imported ")+anDay(rec.date):"No followers logged"].filter(Boolean)};};
   const rows=[...new Set([...groups.map(g=>g.platform),...posted.map(p=>p.platform)])].map(n=>make(n,posted.filter(p=>p.platform===n),groups.filter(g=>g.platform===n))).filter(r=>r.ps||r.fol.now!==null);
   rows.sort((a,b)=>b.posts.now-a.posts.now||(b.fol.now||0)-(a.fol.now||0));
   if(!scoped&&rows.length>1)rows.unshift({...make("",posted,groups),from:[]});
@@ -7473,7 +7472,7 @@ function anPlatforms(c){
 }
 /* The posts of the period with every number that is known. An empty cell means the platform did not give it. */
 function exportAnalyticsPosts(){
-  const c=anContext(true),rows=c.done.slice().sort((a,b)=>a.date+(a.time||"")<b.date+(b.time||"")?-1:1),v=x=>x===null?"":x;if(!rows.length)return toast("No post is marked Posted in this period");
+  const c=anContext(),rows=c.done.slice().sort((a,b)=>a.date+(a.time||"")<b.date+(b.time||"")?-1:1),v=x=>x===null?"":x;if(!rows.length)return toast("No post is marked Posted in this period");
   downloadText("omnisocial-post-results.csv",["date,time,platform,account,type,text,reach,views,likes,comments,shares,saves,clicks,loaded_from,loaded_at,link",
     ...rows.map(p=>[p.date,p.time,p.platform,p.account,p.post_type||"post",effectiveVariant(p)||p.text,...["reach","views","likes","comments","shares"].map(k=>v(anNum(p,k))),p.result_saves||v(anGot(p,"saves")),p.result_clicks||v(anGot(p,"clicks")),(p.result_info||{}).at?p.result_info.from:"",(p.result_info||{}).at||"",safeUrl(p.live_url)].map(csvCell).join(","))].join("\n")+"\n");
   toast(plural(rows.length,"post","posts")+" exported to CSV");
@@ -7508,6 +7507,9 @@ function anBuild(sec){
   menu.addEventListener("keydown",e=>{if(e.key==="Escape"&&menu.open){menu.open=false;menu.querySelector("summary").focus();}});
   document.addEventListener("click",e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;});
   sec.querySelector("#an-compare").previousElementSibling.textContent="Compare accounts";
+  /* Phones: folded like the saved records. Wider screens show it open. */
+  const cmp=sec.querySelector("#an-compare"),fold=document.createElement("details"),wide=matchMedia("(min-width:761px)");fold.className="an-recs an-cmp-fold";fold.innerHTML="<summary>Show all accounts side by side</summary>";
+  cmp.before(fold);fold.append(cmp);fold.open=wide.matches;wide.addEventListener("change",()=>{fold.open=wide.matches;});
   anBuildLog(sec,range);anBuildPops(sec,range);
   sec.addEventListener("change",e=>{if(e.target.id==="an-scope"){if(e.target.value==="pick"){e.target.value=analyticsPlatform;return anOpenPop("pick",e.target);}analyticsPlatform=e.target.value;renderStats();}
     if(e.target.matches("[data-an-sort]")){anCmpSort=e.target.value;anCompare();el("[data-an-sort]")?.focus();}});
@@ -7517,6 +7519,7 @@ function anBuild(sec){
     const b=e.target.closest("[data-an]");if(!b)return;const v=b.dataset.v||"";
     const run={scope:()=>setAnalyticsScope(v),day:()=>{if(+b.dataset.n)anOpenDay(v);else if(v>=karachiDate())calDay(v);},dates:()=>anOpenPop("dates",b),postcsv:()=>exportAnalyticsPosts(),cal:()=>anOpenCalendar(v),queue:()=>openSection("queue"),
       best:redraw(()=>{anBestBy=v;}),goals:()=>window.OmniAnalyticsMore.run.goals(),kinds:()=>{window.OmniAnalyticsMore.run.kinds(v);el(`[data-fkey="an-kinds-${v}"]`)?.focus();},heat:redraw(()=>{anHeatBy=v;}),restall:redraw(()=>{anRestAll=!anRestAll;}),topall:redraw(()=>{anTopAll=!anTopAll;}),
+      recs:()=>{anRecAll=!anRecAll;renderStats();el('[data-fkey="an-recs-all"]')?.focus({preventScroll:anRecAll});},
       read:()=>void readNow(),
       byhand:()=>{const open=anByHand||anResultId&&!!el("#an-rest:not([hidden])");anByHand=!open;if(open)anResultId=0;renderStats();el('[data-fkey="an-byhand"]')?.focus();},
       result:()=>{const was=anResultId;anResultId=+v;renderStats();if(anResultId)el(".an-res input")?.focus();else el(`[data-fkey="an-res-${was}"]`)?.focus();},
@@ -7565,8 +7568,8 @@ function anTips(sec){
 function anNotes(c){
   const end=c.today;c={...c,today:c.now}; /* these notes are about now, also while older dates are on show */
   const out=[],lateList=c.mine.filter(p=>(p.status==="ready"||p.status==="review")&&p.date&&anState(p)==="late").sort((a,b)=>a.date<b.date?-1:1);
-  if(lateList.length)out.push(["warn",plural(lateList.length,"post is","posts are")+" past "+(lateList.length===1?"its":"their")+" time and not marked Posted.","day",lateList[0].date,"Open "+anDay(lateList[0].date)]);
-  if(!c.sample){const old=c.groups.filter(g=>anGap(g.rows[g.rows.length-1].date,c.today)>7);
+  if(lateList.length)out.push(["warn",plural(lateList.length,"post is","posts are")+" past "+(lateList.length===1?"its":"their")+" time and not marked Posted.",...(lateList.length===1?["day",lateList[0].date,"Open "+anDay(lateList[0].date)]:["queue","","Open queue"])]);
+  {const old=c.groups.filter(g=>anGap(g.rows[g.rows.length-1].date,c.today)>7);
     if(old.length)out.push(["warn",(old.length===1?(old[0].account||old[0].platform)+" was":old.length+" accounts were")+" last logged more than a week ago.","log",old[0].raw,"Log numbers"]);
     const lead=c.days?c.groups.map(g=>({g,x:anChange([g],"followers",end,c.before).diff})).filter(r=>r.x>0).sort((a,b)=>b.x-a.x)[0]:null;
     if(lead&&c.groups.length>1)out.push(["up",lead.g.platform+(lead.g.account?" "+lead.g.account:"")+" grew most, +"+fmtNum(lead.x)+" followers."]);}
@@ -7584,8 +7587,8 @@ function renderAnalyticsDash(){
   const box=document.getElementById("an-dash")||anBuild(sec),width=box.clientWidth,c=anContext();anTipHide();
   const picked=analyticsPlatform;anPaintScope(c.all);anPaintPops(c);if(analyticsPlatform!==picked)return renderAnalyticsDash();
   const {days,groups,scope,done}=c,hasStats=groups.length>0,anyStats=c.all.length>0;
-  actSummary=c.mine.some(p=>p.date)?anSentence({...c,sample:true}):"";
-  const cmp=document.getElementById("an-compare"),real=stats.length>0;if(cmp){cmp.hidden=!real;cmp.previousElementSibling.hidden=!real;}
+  actSummary=c.mine.some(p=>p.date)?anSentence({...c,postsOnly:true}):"";
+  const cmp=document.getElementById("an-compare"),real=stats.length>0;if(cmp){const fold=cmp.parentElement;fold.hidden=!real;fold.previousElementSibling.hidden=!real;}
   const act=document.activeElement,fkey=act&&box.contains(act)?act.dataset.fkey:"";
   if(!anyStats&&!posts.length){
     box.innerHTML='<div class="empty ad-empty"><b>Nothing to analyse yet.</b> Write a post to see your posting rhythm, or log follower numbers to see growth.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'["composer"]\'>Write a post</button><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div></div>';
@@ -7597,7 +7600,7 @@ function renderAnalyticsDash(){
   const num=(label,field,x)=>{const s=anSeries(groups,field,c.start,c.today).map(p=>p.v),vals=s.length?s:[];
     return card(field,label,x.cur===null?"Not logged":anBig(x.cur),x.cur===null?flat("Log it to see it here"):x.diff===null?flat(x.logged?"First record, nothing to compare yet":"No new record in this period"):anDelta(x.diff,x.pct,ago(x)),anMini(vals),
       anTipAttr(label,x.cur===null?[]:[[fmtNum(x.cur),"latest record of "+plural(groups.length,"account","accounts")],...(vals.length>1?[[fmtNum(Math.max(...vals)),"highest"],[fmtNum(Math.round(Math.min(...vals))),"lowest"]]:[])],(field==="followers"?"":"Numbers of the last 7 days before each record. ")+(days?"Compared with the last record up to "+anDay(c.before)+". ":"")+(x.late&&days?plural(x.late,"account is","accounts are")+" compared with a first record inside this period.":"")));};
-  const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">'+(backend.token&&connections.some(x=>x.status==="connected")?"Followers and reach come in by themselves for connected accounts whose platform gives them. Log the others once a week.":(backend.token?"Connect":"Sign in and connect")+" an account, and OmniSocial reads the numbers its platform gives. Or log them once a week.")+' This page then draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Preview with sample numbers</button></span></div>';
+  const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">'+(backend.token&&connections.some(x=>x.status==="connected")?"Followers and reach come in by themselves for connected accounts whose platform gives them. Log the others once a week.":(backend.token?"Connect":"Sign in and connect")+" an account, and OmniSocial reads the numbers its platform gives. Or log them once a week.")+' This page then draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button></span></div>';
   const diffPosts=done.length-c.prevDone,postKpi=card("posts","Posts published",fmtNum(done.length),days?anDelta(diffPosts,null,"vs the "+days+" days before"):flat("Since "+anDay(c.first)),"",anTipAttr("Posts published",[[fmtNum(done.length),"marked Posted"],...(days?[[fmtNum(c.prevDone),"in the "+days+" days before"]]:[])],"Counted from the OmniSocial queue."+(days?" Compared with "+anSpan(c.prevFrom,c.before)+".":"")));
   const dmKpi=c.dm===null?"":`<div class="an-kpi" tabindex="0" role="group" aria-label="Comment to DM requests" ${anTipAttr("Comment to DM requests",[[fmtNum(c.dm),c.dm===1?"person asked for the message":"people asked for the message"]],"From the comments saved in OmniSocial. Each person counts once per post.")}><span class="an-kl">Comment to DM requests</span><b class="an-kv">${fmtNum(c.dm)}</b>${days?anDelta(c.dm-c.dmPrev,null,"vs the "+days+" days before"):flat("All saved comments")}</div>`;
   const rate=c.rate,kpis=`<div class="an-kpis2${dmKpi&&anyStats?" five":""}">`+(anyStats?num("Followers","followers",c.fol)+num("Weekly reach","reach",c.reach)+
@@ -7621,11 +7624,10 @@ function renderAnalyticsDash(){
   /* ---- Accounts ---- */
   const ranked=c.all.filter(g=>anAsOf(g,c.today)).map(g=>{const end=anAsOf(g,c.today);return {g,end,ch:anChange([g],"followers",c.today,c.before)};}).sort((a,b)=>b.end.followers-a.end.followers),maxF=Math.max(1,...ranked.map(r=>r.end.followers));
   const accs=`<section class="panel an-accs"><h3 class="ad-ct">Accounts</h3><p class="ad-cs">${anyStats?"Followers, and the change "+(days?"in "+days+" days":"since the first record"):"No account numbers yet"}</p>${anyStats?ranked.slice(0,6).map(({g,end,ch})=>{const on=!!scope&&(scope.parts||groups.length===1)&&groups.includes(g),rr=anAsOf(g,c.today,"reach");return `<button type="button" class="an-acc" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(g.raw)}"]' data-fkey="an-acc-${esc(g.key)}" ${anTipAttr((g.account?g.account+", ":"")+g.platform,[[fmtNum(end.followers),"followers"],...(rr?[[fmtNum(rr.reach),"weekly reach"],[Math.round(rr.engagement/rr.reach*1000)/10+"%","engagement rate"]]:[])],"Last logged "+anDay(end.date)+". Press to see only this account.")}>${anChip(g.platform,"pl")}<span class="an-acc-n">${esc(g.account||g.platform)}${g.account?`<small>${esc(g.platform)}</small>`:""}</span><span class="an-acc-v"><b>${anBig(end.followers)}</b>${ch.diff?`<small class="an-delta ${ch.diff>0?"up":"down"}">${ch.diff>0?"+":"-"}${anBig(Math.abs(ch.diff))}</small>`:`<small class="an-delta">${ch.diff===0?"No change":ch.logged?"First record":"No new record"}</small>`}</span><span class="an-bar"><i class="posted" data-dyn="width:${end.followers/maxF*100}%"></i></span></button>`;}).join("")+(ranked.length>6?`<p class="an-note">6 largest of ${ranked.length}. All of them are under Compare accounts.</p>`:"")+(ranked.length?"":'<p class="an-note">No numbers were logged up to these dates.</p>'):'<p class="an-note">Log followers for an account to see it here.</p><div class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div>'}${backend.token?anRead.accounts.filter(a=>a.step).slice(0,2).map(a=>`<div class="an-grp"><p>${esc(a.reason)}</p><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect the account</button></div>`).join(""):""}</section>`;
-  const sample=c.sample?'<div class="ad-sample"><span><b>Demo numbers.</b> These are not yours. Add your own and they replace this preview.</span><button type="button" class="btn small" data-act="openLog" data-ev="click">Log my numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Exit preview</button></div>':"";
   const icon={up:anArrow(true),warn:"!",info:""},notes=anNotes(c),clear=scope?`<button type="button" class="ghost small" data-act="clearAnalyticsPlatform" data-ev="click">Show all accounts</button>`:"";
   const sum=`<section class="panel an-sum"><div class="an-sum-h"><p class="an-sum-t" role="status">${esc(anSentence(c))}</p>${clear}</div>${notes.length?`<ul class="an-notes">${notes.map(([t,s,a,v,l])=>`<li class="${t}"><i aria-hidden="true">${icon[t]}</i><span>${esc(s)}</span>${a?`<button type="button" class="plain" data-an="${a==="log"?"logpick":a}" data-v="${esc(v)}" data-n="1">${esc(l)}</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
   box.classList.toggle("an-grow",anGrow);anGrow=false;
-  box.innerHTML=anWhen(c)+sample+sum+kpis+'<div class="an-main">'+main+accs+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.top(c):"")+anActivity(c,width)+'<div class="an-two">'+anBestPosts(c)+anRhythm(c)+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.bottom(c):"")+anPlatforms(c);
+  box.innerHTML=anWhen(c)+sum+kpis+'<div class="an-main">'+main+accs+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.top(c):"")+anActivity(c,width)+'<div class="an-two">'+anBestPosts(c)+anRhythm(c)+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.bottom(c):"")+anPlatforms(c);
   anPaintLine();
   if(fkey)[...box.querySelectorAll("[data-fkey]")].find(e=>e.dataset.fkey===fkey)?.focus({preventScroll:true});
 }
@@ -7857,7 +7859,7 @@ function anBuildLog(sec,range){
 }
 /* accounts with numbers first, then the ones set up under Accounts */
 function anLogAccounts(){
-  const out=anGroups(true).map(g=>({platform:g.platform,account:g.account})),seen=new Set(out.map(a=>a.platform+"|"+anNorm(a.account)));
+  const out=anGroups().map(g=>({platform:g.platform,account:g.account})),seen=new Set(out.map(a=>a.platform+"|"+anNorm(a.account)));
   if(!out.length)PLATFORMS.forEach(p=>{const pl=basePlatform(p.name),k=pl+"|"+anNorm(p.user);if(!isPlaceholderHandle(p.user)&&resolvePlatform(pl)&&!seen.has(k)){seen.add(k);out.push({platform:pl,account:p.user});}});
   return out.slice(0,24);
 }
@@ -8060,7 +8062,7 @@ function renderAnalyticsAccountSelect(keep){
 window.__renderAnalyticsAccount=renderAnalyticsAccountSelect;
 function focusStatForm(platform){if(!platform)return openLog();anLogPick(platform,defaultAccountFor(platform));document.getElementById("a-followers").focus();}
 function exportAnalyticsCSV(){
-  const scope=anScope(anGroups(true)),mine=scope&&new Set(scope.groups.flatMap(g=>g.rows)); /* only the accounts on the screen */
+  const scope=anScope(anGroups()),mine=scope&&new Set(scope.groups.flatMap(g=>g.rows)); /* only the accounts on the screen */
   const rows=statsInRange().filter(x=>!mine||mine.has(x)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.platform.localeCompare(b.platform)); /* Cycle 18 (491) */
   if(!rows.length)return toast(stats.length?"No records in this period":"Add a record first to export");
   // Cycle 9 (264): account '=...' se shuru ho to spreadsheet formula
@@ -8105,8 +8107,8 @@ function renderStats(){
   else if(sort==="reach")rows.sort((a,b)=>(+b.s.reach||0)-(+a.s.reach||0));
   else rows.sort((a,b)=>a.s.date<b.s.date?1:a.s.date>b.s.date?-1:b.idx-a.idx);
   /* Cycle 31 (792): record list pehlay 200, search/filter se baqi */
-  const shownRows=rows.slice(0,200);
-  setCount("a-count",shownRows.length+" / "+plural(stats.length,"record","records")+" shown"+(rows.length>shownRows.length?", use search or filters to find the rest":""));
+  const most=rows.slice(0,200),shownRows=anRecAll?most:most.slice(0,10);
+  setCount("a-count",shownRows.length+" / "+plural(stats.length,"record","records")+" shown"+(rows.length>200&&anRecAll?", use search or filters to find the rest":""));
   // Cycle 11 (320): pichla record har row par poori list se nahi
   // dhunda jata, aik dafa map banta hai
   const prevByIdx=new Map();
@@ -8126,7 +8128,7 @@ function renderStats(){
     <div class="meta"><span>${esc(anDay(s.date,true))}</span><span class="plat-name">${platChip(s.platform)}${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(["bulkpublish","upload-post","postfast"].includes(s.source)?"imported":s.source)}</span>`:""}</div>
     <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, ${s.reach?"reach "+fmtNum(s.reach)+", engagement "+fmtNum(s.engagement):s.engagement?"engagement "+fmtNum(s.engagement):"reach not logged"}${s.posts_count?", posts "+fmtNum(s.posts_count):""}${growth}</div>
     <div class="an-bar an-rec-bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i class="posted" data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
-  </div><div class="acts"><button type="button" class="plain" data-fkey="stat-edit-${idx}" data-act="editStat" data-ev="click" data-args='[${idx}]' aria-label="Edit ${esc((s.account||s.platform)+", "+s.date)}">Edit</button><button type="button" class="plain danger" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]' aria-label="Delete ${esc((s.account||s.platform)+", "+s.date)}">Delete</button></div></div>`;}).join(""):
+  </div><div class="acts"><button type="button" class="plain" data-fkey="stat-edit-${idx}" data-act="editStat" data-ev="click" data-args='[${idx}]' aria-label="Edit ${esc((s.account||s.platform)+", "+s.date)}">Edit</button><button type="button" class="plain danger" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]' aria-label="Delete ${esc((s.account||s.platform)+", "+s.date)}">Delete</button></div></div>`;}).join("")+(most.length>10?`<button type="button" class="ghost" data-an="recs" data-fkey="an-recs-all">${anRecAll?"Show fewer":"Show all "+most.length}</button>`:""):
     '<div class="empty"><b>No record matches.</b> Change the search or platform filter to see the rest.</div>';
   renderNavCounts();
 }
@@ -10685,7 +10687,7 @@ let sheetTap=false;
 document.addEventListener("pointerdown",e=>{const m=window.innerWidth<=760&&[...document.querySelectorAll(".phone-sheet:popover-open,.ws-menu:popover-open,.cx-pop:popover-open,.cx-panel:popover-open")].at(-1);
   sheetTap=!!m&&!m.contains(e.target)&&!(e.target.closest&&e.target.closest("dialog[open],#toast"));},true);
 document.addEventListener("click",e=>{if(!sheetTap)return;sheetTap=false;e.preventDefault();e.stopPropagation();
-  document.querySelectorAll(".phone-sheet:popover-open").forEach(m=>{const d=m.closest("details");if(d)d.open=false;else closeMoreMenus(m.parentElement.querySelector('[aria-haspopup="menu"]'));});
+  document.querySelectorAll(".phone-sheet:popover-open").forEach(m=>{const d=m.closest("details");if(d)d.open=false;else if(m.id!=="an-pop")closeMoreMenus(m.parentElement.querySelector('[aria-haspopup="menu"]'));});
   const w=document.querySelector(".ws-menu:popover-open .ws-x");if(w)w.click();
   if(document.querySelector(".cx-panel:popover-open"))togglePlatformDropdown(false);},true);
 function toggleMore(btn,id){
@@ -11639,11 +11641,11 @@ function compDueList(){const d=compRemindDays(),ids=compSampleIds(),today=karach
 /* The user's own largest account on the same platform, from Analytics. Made-up numbers are never compared. */
 function compOwn(side){
   if(stats.length===0)return null;
-  return anGroups().filter(g=>compSide(g.platform)===side).map(g=>({name:g.account||g.platform,rows:g.rows.map(r=>({date:r.date,followers:Number(r.followers)||0})).filter(r=>r.followers>0)}))
+  return anGroups().filter(g=>compSide(g.platform)===side).map(g=>({g,name:g.account||g.platform,rows:g.rows.map(r=>({date:r.date,followers:Number(r.followers)||0})).filter(r=>r.followers>0)}))
     .filter(g=>g.rows.length).sort((a,b)=>b.rows[b.rows.length-1].followers-a.rows[a.rows.length-1].followers)[0]||null;
 }
-/* Own posts that went out, per week, over the last four weeks */
-function compOwnWeek(side){const from=addDaysISO(karachiDate(),-27),today=karachiDate();
+function compOwnWeek(side){const own=compOwn(side);if(own)return anOwnWeek(own.g,karachiDate());
+  const from=addDaysISO(karachiDate(),-27),today=karachiDate();
   return posts.filter(p=>p.status==="posted"&&p.date>=from&&p.date<=today&&compSide(basePlatform(p.platform))===side).length/4;}
 const compWeekly=c=>c.log.filter(r=>r.posts!==null).slice(-1)[0]?.posts??null;
 
@@ -11749,7 +11751,8 @@ function compRow(c,max,from,ids,all){
     ${compFace(c)}<span class="rv-who"><b>${esc(c.name)}</b><span>${esc(compUnder(c))}${sample?" · Sample":""}${old?` · ${days} days old`:""}</span></span>
     ${last?`<span class="rv-bar" aria-hidden="true"><i data-dyn="width:${Math.max(1.5,last.followers/max*100)}%"></i></span><span class="rv-n"><b>${anBig(last.followers)}</b><span class="sr-only"> followers</span></span>${compGrow(g)}`:'<span class="rv-none">No numbers yet</span>'}</button></li>`;
 }
-const compGrow=g=>!g||g.pct===null?'<span class="rv-grow"><span class="sr-only">no change to show yet</span></span>':`<span class="rv-grow">${compPct(g.pct)}</span>`;
+const compSpan=()=>`<small>${compUi.days?compUi.days+" days":"all time"}</small>`;
+const compGrow=g=>!g||g.pct===null?'<span class="rv-grow"><span class="sr-only">no change to show yet</span></span>':`<span class="rv-grow">${compPct(g.pct)}${compSpan()}</span>`;
 const compMe='<span class="rv-me" aria-hidden="true">You</span>';
 function compOwnRow(side,own,max,from,platform){
   if(!own)return `<li class="rv-row you none">${compMe}<span class="rv-who"><span>No ${esc(side)} numbers of yours in Analytics</span></span><button type="button" class="ghost v-quiet" data-act="compLogOwn" data-ev="click" data-args='["${escArg(platform)}"]' aria-label="Add your own ${esc(side)} followers">Add yours</button></li>`;
@@ -11868,7 +11871,7 @@ function compGapsHTML(){
       ${gaps.length?`<ul class="v-rows rv-topic-list">${shown.map(row).join("")}</ul>${gaps.length>8?compAct("setCompUi",`["more",${!compUi.more}]`,compUi.more?"Show fewer":"Show all "+gaps.length,"ghost v-quiet",' data-fkey="comp-more"'):""}`:`<div class="empty"><b>No topics yet</b> Add words such as pricing to a competitor. Here you see what you have not covered.<div class="emptyact">${compAct("openCompForm",`["edit",${numId((compById(compUi.sel)||competitors[0]).id)}]`,"Add topics")}</div></div>`}</section>
     <div class="v-side v-sheet rv-mix"><section><h3>Formats</h3>${theirs.length>=3?`<p class="v-meta">${!ours.length?"You have no dated posts from the last 90 days to compare with.":lead&&lead[1]-lead[2]>=10?`They make more ${COMP_MANY[lead[0]]} than you do.`:"Your mix is close to theirs."}</p><ul class="rv-pairs">${mix.map(([f,a,b])=>pair(f,a,b,maxMix,v=>v+"%",compFmtIcon(f))).join("")}</ul><p class="rv-note">Theirs: ${plural(theirs.length,"saved post","saved posts")}. Yours: ${plural(ours.length,"post","posts")} of the last 90 days.</p>`
       :`<p class="v-meta">Save three or more of their posts to compare formats. You have ${theirs.length}.</p>`}</section>
-    <section><h3>Posts a week</h3>${pace.length?`<ul class="rv-pairs">${pace.map(p=>pair(p.side,p.n,p.mine,maxPace,compWeek,platIcon(p.top.platform),p.top.name)).join("")}</ul><p class="rv-note">Theirs is what you logged. Yours is the average of the last four weeks, counted from posts marked Posted.</p>`
+    <section><h3>Posts a week</h3>${pace.length?`<ul class="rv-pairs">${pace.map(p=>pair(p.side,p.n,p.mine,maxPace,compWeek,platIcon(p.top.platform),p.top.name)).join("")}</ul><p class="rv-note">Theirs is what you logged. Yours too, or your average of the last four weeks.</p>`
       :'<p class="v-meta">Fill in "Posts in 7 days" when you log their numbers, and the comparison shows here.</p>'}</section></div></div>`;
 }
 function planGap(t){const g=compGaps().find(x=>normSearch(x.t)===normSearch(t)),p=g?.posts[0];return planTopic(p?p.x.text:t,p?p.c.platform:g?[...g.who.values()][0].platform:"",p?compKind(p.x.format):"other");}
@@ -11952,10 +11955,10 @@ function openCompForm(mode,id,said,iid){
   else if(mode==="log"){title="Numbers for "+c.name;save="Save numbers";shut="Done";const url=compIsSample(c)?"":compUrl(c);
     body=`<p class="sub">Read the number on their profile and write it here. 18.4K works too.${url?` <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open profile</a>`:""}</p><div class="rv-3">${date}`
       +field("Followers","followers",`<input id="cf-followers" type="text" inputmode="decimal" autocomplete="off" required${compLast(c)?` placeholder="${fmtNum(compLast(c).followers)}"`:""}>`)+field("Posts in 7 days","posts",`<input id="cf-posts" type="text" inputmode="numeric" autocomplete="off" placeholder="Optional">`)+`</div>`
-      +(c.log.length?`<ul class="comp-log" aria-label="Saved records">${c.log.slice().reverse().slice(0,30).map(r=>`<li><span>${esc(compDay(r.date))}</span><b>${fmtNum(r.followers)}</b><span>${r.posts===null?"":plural(r.posts,"post","posts")}</span><button type="button" class="plain danger" data-comp-unlog="${esc(r.date)}" aria-label="Remove the record of ${esc(compDay(r.date))}">Remove</button></li>`).join("")}</ul>`:"");}
+      +(c.log.length?`<ul class="comp-log" aria-label="Saved records">${c.log.slice().reverse().slice(0,30).map(r=>`<li><span>${esc(compDay(r.date))}</span><b>${fmtNum(r.followers)}</b><span>${r.posts===null?"":plural(r.posts,"post","posts")}</span><button type="button" class="plain" data-comp-unlog="${esc(r.date)}" aria-label="Remove the record of ${esc(compDay(r.date))}">Remove</button></li>`).join("")}</ul>`:"");}
   else if(mode==="all"){title="Log numbers";save="Save numbers";const list=competitors.slice().sort((a,b)=>(compLast(a)?.date||"").localeCompare(compLast(b)?.date||"")||a.name.localeCompare(b.name));
     body=`<p class="sub">Open each profile, read the number, write it here. 18.4K works too. Leave a row empty to skip it.</p><div class="rv-all-top">${date}${list.some(compReadable)?'<button type="button" class="ghost" data-comp-read>Read the public ones for me</button>':""}</div>
-      <div class="rv-all-h" aria-hidden="true"><span>Followers</span><span>Posts in 7 days</span></div><ul class="rv-all">${list.map(k=>{const i=numId(k.id),last=compLast(k),url=compIsSample(k)?"":compUrl(k);return `<li data-comp-row="${i}">${compFace(k,k.platform)}<div class="rv-who"><b>${esc(k.name)}</b><span>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the profile of ${esc(k.name)}">${esc(k.handle||"Open profile")}</a>`:esc(k.handle||k.platform)}</span></div>
+      <div class="rv-all-h" aria-hidden="true"><span>Followers</span><span>Posts in 7 days</span></div><ul class="rv-all">${list.map(k=>{const i=numId(k.id),last=compLast(k),url=compIsSample(k)?"":compUrl(k);return `<li data-comp-row="${i}">${compFace(k,k.platform)}<div class="rv-who"><b>${esc(k.name)}</b><span>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the profile of ${esc(k.name)}">${esc(k.handle||"Open profile")}</a>`:esc(compUnder(k))}</span></div>
         <label><span>Followers</span><input data-k="followers" type="text" inputmode="decimal" autocomplete="off" aria-label="Followers of ${esc(k.name)}" placeholder="${last?fmtNum(last.followers):"0"}"></label><label><span>Posts in 7 days</span><input data-k="posts" type="text" inputmode="numeric" autocomplete="off" aria-label="Posts of ${esc(k.name)} in the last 7 days" placeholder="${compWeekly(k)??"-"}"></label>
         <p class="rv-row-note" role="status">${last?"Last: "+esc(compDay(last.date)):"No numbers yet"}</p></li>`;}).join("")}</ul>
       <label class="rv-remind">Remind me on this page when a number is older than <select id="cf-remind">${COMP_REMIND.map(([n,l])=>`<option value="${n}"${n===compRemindDays()?" selected":""}>${l}</option>`).join("")}</select></label>`;}
@@ -12129,7 +12132,7 @@ const anSigned=n=>n===null?"No new record":(n>0?"+":n<0?"-":"")+fmtNum(Math.abs(
 const anTopPosts=c=>c.done.filter(p=>p.result_reach||p.result_saves||p.result_clicks).sort((a,b)=>(b.result_reach||0)-(a.result_reach||0)||(b.result_saves||0)-(a.result_saves||0)).slice(0,5);
 const anByPlatform=c=>Object.entries(c.done.reduce((m,p)=>{m[p.platform]=(m[p.platform]||0)+1;return m;},{})).sort((a,b)=>b[1]-a[1]);
 function analyticsReportMD(){
-  const c=anContext(true);if(!c.groups.length&&!c.done.length)return "";
+  const c=anContext();if(!c.groups.length&&!c.done.length)return "";
   const cell=s=>String(s).replace(/\|/g,"\\|"),none="not logged",brand=anBrand(),lines=["# "+(brand?brand+", social media report":"OmniSocial analytics report"),"",
     "Period: "+c.period+(c.days?", compared with "+anSpan(c.prevFrom,c.before):"")+". Accounts: "+(c.scope?anScopeNames(c.scope):"all")+". Made on "+anDay(c.now,true)+".","",anSentence(c),""];
   if(c.done.length)lines.push("## Posts published","",...anByPlatform(c).map(([p,n])=>"- "+p+": "+n),"");
@@ -12151,7 +12154,7 @@ function anBrand(){const all=store.get("sm-brands",[]),on=(Array.isArray(all)?al
 /* The logo from Settings > Brand, in the place of the initials. Another name typed for this report keeps the initials. */
 function anLogo(brand){const l=brand===anBrand()&&window.OmniBrand?.logoFor("#ffffff");return l?`<span class="an-paper-l${l.plate?" has-plate":""}"><img src="${esc(l.src)}" alt=""></span>`:"";}
 function anPaper(brand,note){
-  const c=anContext(true),kpi=(l,v,s)=>`<div><span>${l}</span><b>${v}</b><small>${s}</small></div>`,ago=c.own?anDay(c.before):c.days?c.days+" days ago":"the first record";
+  const c=anContext(),kpi=(l,v,s)=>`<div><span>${l}</span><b>${v}</b><small>${s}</small></div>`,ago=c.own?anDay(c.before):c.days?c.days+" days ago":"the first record";
   const d=(x,unit)=>x.cur===null?"":x.diff===null?"Nothing to compare yet":x.diff?(x.diff>0?"+":"-")+(unit?Math.abs(x.diff)+" "+unit:fmtNum(Math.abs(x.diff)))+(x.pct?" ("+x.pct+"%)":"")+" vs "+ago:"No change vs "+ago;
   const pts=c.groups.length?anSeries(c.groups,"followers",c.start,c.today):[],own=pts.filter(p=>!p.edge),top=anTopPosts(c),by=anByPlatform(c),max=by.length?by[0][1]:1;
   const table=(head,rows)=>`<table><thead><tr>${head.map((h,i)=>`<th scope="col"${i?' class="num"':""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>"<tr>"+r.map((v,i)=>i?`<td class="num">${v}</td>`:`<th scope="row">${v}</th>`).join("")+"</tr>").join("")}</tbody></table>`;
@@ -12167,7 +12170,7 @@ function anPaper(brand,note){
     <footer>Account numbers are the latest ones logged for each account. Posts are the ones marked Posted.</footer>`;
 }
 function printAnalytics(){
-  if(!anGroups(true).length&&!posts.some(p=>p.status==="posted"))return toast("Mark a post as Posted or log numbers first to make a report");
+  if(!anGroups().length&&!posts.some(p=>p.status==="posted"))return toast("Mark a post as Posted or log numbers first to make a report");
   let d=document.getElementById("an-report");
   if(!d){
     d=document.createElement("dialog");d.id="an-report";d.className="cmd an-rep";d.setAttribute("aria-labelledby","an-rep-t");
@@ -12272,7 +12275,7 @@ function parseCompetitorLines(text,defPlat){
       <div class="dp-grid" role="grid" aria-label="${MONTHS[view.m]} ${view.y}"><div class="dp-row" role="row">${weekOrder(DOW).map(d=>`<span class="dp-dow" role="columnheader">${d}</span>`).join("")}</div>${cells.map((o,i)=>{
         const out=o.m!==view.m,cls=["dp-day",out?"out":"",same(o,t)?"today":"",same(o,sel)?"sel":"",same(o,focus)?"focus":""].filter(Boolean).join(" ");
         return `${i%7?"":'<div class="dp-row" role="row">'}<button type="button" role="gridcell" class="${cls}" tabindex="${same(o,focus)?0:-1}" data-d="${iso(o.y,o.m,o.d)}" aria-label="${fmtLong(o.y,o.m,o.d)}" aria-selected="${same(o,sel)}"${inRange(o)?"":" disabled"}>${o.d}</button>${i%7===6?"</div>":""}`;}).join("")}</div>
-      <div class="dp-foot"><button type="button" class="dp-quick" data-dp="today">Today</button><button type="button" class="dp-quick" data-dp="tomorrow">Tomorrow</button><button type="button" class="dp-quick" data-dp="week">In a week</button>${input.required?"":'<button type="button" class="dp-quick dp-clear" data-dp="clear">Clear</button>'}</div>`;
+      <div class="dp-foot">${[["today","Today",0],["tomorrow","Tomorrow",1],["week","In a week",7]].filter(q=>inRange(addDays(t,q[2]))).map(([k,l])=>`<button type="button" class="dp-quick" data-dp="${k}">${l}</button>`).join("")}${input.required?"":'<button type="button" class="dp-quick dp-clear" data-dp="clear">Clear</button>'}</div>`;
   }
   function place(){const r=input.getBoundingClientRect(),w=Math.min(300,innerWidth-16);
     pop.style.width=w+"px";pop.classList.toggle("dp-sheet",innerWidth<=560);
@@ -12300,7 +12303,7 @@ function parseCompetitorLines(text,defPlat){
       addEventListener("resize",()=>{if(pop&&!pop.hidden&&input)place();});
       addEventListener("scroll",()=>{if(pop&&!pop.hidden&&input&&innerWidth>560)place();},true);}
     if(input===el&&!pop.hidden){close(true);return;}
-    const host=el.closest("dialog")||document.body;if(pop.parentNode!==host)host.appendChild(pop); /* a dialog covers everything outside it */
+    const host=el.closest("dialog,.phone-sheet")||document.body;if(pop.parentNode!==host)host.appendChild(pop); /* a dialog covers everything outside it */
     input=el;const cur=parse(el.value)||todayObj();focus={y:cur.y,m:cur.m,d:cur.d};view={y:cur.y,m:cur.m,d:1};
     paint();pop.hidden=false;place();const b=pop.querySelector(".dp-day.focus");if(b)b.focus({preventScroll:true});}
   function enhance(el){if(el.dataset.dp)return;el.dataset.dp="1";
@@ -12329,7 +12332,7 @@ document.getElementById("set-tz")?.addEventListener("change",e=>{
   if(src){setTzField(src,e.target.value);src.dispatchEvent(new Event("change"));}});
 /* One link for many posts, see client-approval.js */
 const sendToClient=from=>{closeMoreMenus();window.OmniClientApproval?.start(from);};
-const ACTIONS={stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,toggleAnalyticsSample,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
+const ACTIONS={stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
   openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
   writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){

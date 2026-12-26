@@ -200,8 +200,8 @@
   }
 
   function followers(q) {
-    const want = platformIn(q), sample = anUseSample();
-    if (sample) return { text: "No follower numbers are saved yet. Add today's number in Analytics and I track the change.",
+    const want = platformIn(q), none = !stats.length;
+    if (none) return { text: "No follower numbers are saved yet. Add today's number in Analytics and I track the change.",
       links: [{ l: "Add a follower record", go: { to: "act", id: "stat", platform: want || "" } }] };
     const all = anGroups().filter(g => !want || samePlatform(g.platform, want));
     const groups = all.map(g => { const rows = g.rows.filter(r => Number(r.followers) > 0); return rows.length && { g, rows, last: rows[rows.length - 1] }; }).filter(Boolean).sort((a, b) => b.last.followers - a.last.followers);
@@ -392,7 +392,7 @@
       rows: order.slice(0, 6).map(campRow), links: [{ l: "Open Ads & Campaigns", go: page("campaigns") }] };
   }
   function results() {
-    if (anUseSample()) return { text: "No numbers are saved yet. Add followers, reach and engagement for one account, once a week.", links: [{ l: "Add a record", go: { to: "act", id: "stat" } }] };
+    if (!stats.length) return { text: "No numbers are saved yet. Add followers, reach and engagement for one account, once a week.", links: [{ l: "Add a record", go: { to: "act", id: "stat" } }] };
     const g = anGroups(), t = karachiDate(), before = addDaysISO(t, -30), sum = anChange(g, "reach", t, before), sign = n => (n > 0 ? "+" : n < 0 ? "-" : "") + fmtNum(Math.abs(n));
     if (sum.cur === null) return { text: "Followers are saved, but no reach yet. Add reach and engagement to a record in Analytics.", links: [{ l: "Add a record", go: { to: "act", id: "stat" } }] };
     const rows = g.map(x => { const c = anChange([x], "reach", t, before), last = anAsOf(x, t, "reach"); return last && { v: +last.reach, t: x.platform + (x.account ? " " + x.account : "") + ": reach " + fmtNum(last.reach), s: (c.diff === null ? "First record" : (c.diff ? sign(c.diff) + (c.pct ? " (" + c.pct + "%)" : "") : "No change") + " in 30 days") + " · engagement " + fmtNum(last.engagement || 0), go: page("analytics"), k: "acc", p: x.platform, n: fmtNum(last.reach), l: x.platform + (x.account ? " " + x.account : "") }; }).filter(Boolean).sort((a, b) => b.v - a.v).map(({ v, ...r }) => r);

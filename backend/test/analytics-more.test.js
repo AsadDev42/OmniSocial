@@ -22,7 +22,7 @@ function page({ posts = [], groups = [], competitors = [], goals } = {}) {
     anState: () => 'planned', effectiveVariant: (p) => p.text, anSigned: String,
   });
   vm.runInContext('const appPrefs=()=>({goals:GOALS}),karachiDate=()=>TODAY,anGroups=()=>GROUPS;' + line('const anGap=') + line('const AN_HAS=') + line('const anAsOf=') + fn('anWas') + fn('anChange') + fn('anRate')
-    + line('const anGot=') + line('const anNum=') + line('const resultOf=') + '\n' + read('analytics-more.js'), box);
+    + fn('anOwnWeek') + fn('anPostIn') + line('const anGot=') + line('const anNum=') + line('const resultOf=') + '\n' + read('analytics-more.js'), box);
   return box.window.OmniAnalyticsMore;
 }
 const post = (o) => ({ status: 'posted', platform: 'Instagram', account: '@a', date: '2026-12-10', text: '', post_type: 'post', ...o });
@@ -67,7 +67,7 @@ test('without records a goal asks for numbers, and a shrinking account gets no d
 test('competitors are compared on shared platforms only', () => {
   const competitors = [{ id: 1, name: 'Rival', platform: 'Instagram', log: [{ date: '2026-12-01', followers: 100, posts: 5 }, { date: '2026-12-15', followers: 110, posts: null }] }];
   const groups = [group('Instagram', '@a', [['2026-12-08', 200], ['2026-12-16', 240]]), group('TikTok', '@t', [['2026-12-16', 5]])];
-  const { rows } = page({ competitors }).rivals(context({ groups, done: [post({})] }));
+  const { rows } = page({ competitors, groups, posts: Array.from({ length: 4 }, () => post({})) }).rivals(context({ groups }));
   assert.deepEqual(plain(rows.map((r) => [r.name, Math.round(r.pct), r.week])), [['@a', 20, 1], ['Rival', 10, 5]]);
 });
 

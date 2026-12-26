@@ -615,7 +615,7 @@
       var f = Math.round(a[2] + (t + 91) * a[3] + wob);
       var r = Math.round(f * a[4] * (0.9 + ((ti * 3 + ai) % 5) * 0.05));
       rows.push({ date: isoDay(t), platform: a[0], account: a[1], followers: f, reach: r,
-        engagement: Math.round(r * a[5] * (0.92 + ((ti + ai * 2) % 4) * 0.05)), posts_count: Math.max(1, a[6] + ((ti + ai) % 3) - 1), source: "manual" });
+        engagement: Math.round(r * a[5] * (0.92 + ((ti + ai * 2) % 4) * 0.05)), posts_count: 0, source: "manual" });
     });
   });
   seed("sm-stats", rows);
@@ -758,7 +758,7 @@
 
     if (!D.off()) return;
     try { accDemo = false; if (currentSection === "accounts") renderAccounts(); } catch (e) {}
-    try { anSample = false; if (currentSection === "analytics") renderStats(); } catch (e) {}
+    try { if (currentSection === "analytics") renderStats(); } catch (e) {}
   });
   window.addEventListener("load", function () { paint(); setTimeout(toastOnce, 900); });
 })();
