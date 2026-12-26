@@ -2087,7 +2087,7 @@ button.an-kpi:hover{border-color:var(--an-mark)}
 .an-dn{min-width:20px;font-size:12px;line-height:20px;font-variant-numeric:tabular-nums;text-align:center}
 .an-day.out{opacity:.4;cursor:default;background:transparent}
 .an-day.now{background:color-mix(in srgb,var(--an-mark) 12%,var(--color-surface))}
-.an-day.now .an-dn{border-radius:10px;background:var(--violet-600);color:#fff;font-weight:600}
+.an-day.now .an-dn{border-radius:10px;background:var(--button-primary-bg);color:#fff;font-weight:600}
 button.an-day:hover,button.an-day.on{background:color-mix(in srgb,var(--an-mark) 14%,var(--color-surface-raised))}
 .an-plus{font-size:12px;line-height:20px;font-weight:600;color:var(--color-text)}
 .an-stack:empty::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--color-border-strong,var(--color-border))}
@@ -3501,7 +3501,6 @@ body #s-library .om-card .icon-more:is(:hover,[aria-expanded="true"]){background
 @media(hover:hover){
   #s-library .om-card .om-use{opacity:0}
   #s-library .om-card:is(:hover,:focus-within) .om-use{opacity:1}
-  #s-library .om-card .v-pic:hover .om-box :is(img,video){transform:scale(1.03)}
 }
 #s-library [data-libgroup="media"]>.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:12px;max-width:760px;margin:16px 0}
 #s-library [data-libgroup="media"]>.row :is(input,button){width:auto;min-width:0;margin:0}
@@ -7761,7 +7760,7 @@ body #s-assistant .aa-rows>.aa-row.v-row{gap:8px;padding:0 12px 0 0;--v-inset:16
 .strip-go:hover{background:var(--color-surface-raised)}
 
 /* One search field on every page: the same corners, edge and ground */
-body .section:not(#z) :is(#q-search,#lib-search,#in-search,#cm-search,#wa-inbox-search,#crm-search,#o-search,#acc-search,#st-find){min-block-size:44px!important;border:1px solid var(--color-border-strong)!important;border-radius:12px!important;background-color:var(--color-surface)!important}
+body .section:not(#z) :is(#q-search,#lib-search,#in-search,#cm-search,#wa-inbox-search,#crm-search,#o-search,#acc-search,#st-find){min-block-size:44px!important;border:1px solid var(--color-border-control)!important;border-radius:12px!important;background-color:var(--color-surface)!important}
 /* The small line of a card stands beside its number, also in a narrow card */
 .an-kpi{container-type:inline-size}
 @container (max-width:200px){.an-mini{inline-size:52px!important;block-size:18px!important}}
