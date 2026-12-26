@@ -443,15 +443,9 @@
       <div class="om-crop" id="om-crop" hidden><div class="om-shapes" role="group" aria-label="Shape">${SHAPES.map(([v, l]) => `<button type="button" class="chipbtn" data-om="shape" data-om-v="${v}" aria-pressed="false">${l}</button>`).join("")}</div><div class="om-dlg-foot"><button type="button" class="ghost" data-om="cropno">Cancel</button><button type="button" class="btn" data-om="cropok">Save crop</button></div></div>
       <div class="om-edit" id="om-edit" hidden><div class="field" id="om-alt-box"><label class="flabel" for="om-alt">Alt text</label><textarea id="om-alt" class="om-alt" rows="2" maxlength="1000" placeholder="Say what the picture shows, for people who cannot see it"></textarea></div>
         <div class="om-cover" id="om-cover"><button type="button" class="ghost" data-om="cover">Use this moment as the cover</button><span class="v-meta" id="om-cover-now" role="status"></span></div>
-<<<<<<< HEAD
-        <div class="om-editrow"><button type="button" class="ghost v-quiet" data-om="vleft">${ICON.left} Earlier</button><button type="button" class="ghost v-quiet" data-om="vright">Later ${ICON.right}</button><button type="button" class="ghost v-quiet" data-om="vswap">${ICON.swap} Replace</button><button type="button" class="ghost v-quiet" data-om="vremove">${ICON.x} Remove</button></div></div>
-      <div class="om-dlg-foot"><button type="button" class="ghost" data-om="prev">${ICON.left} Previous</button><button type="button" class="ghost" data-om="next">Next ${ICON.right}</button><span class="om-gap"></span>
-      <button type="button" class="ghost" data-om="keep">Save to library</button><button type="button" class="ghost" data-om="share">Share to an app</button><button type="button" class="ghost" data-om="downall">Download all</button><button type="button" class="btn" data-om="down">Download</button><button type="button" class="btn" data-om="vuse" hidden>Use in a post</button><button type="button" class="btn" data-om="done" data-om-close hidden>Done</button></div>`, "om-view");
-=======
         <div class="om-editrow"><button type="button" class="ghost v-quiet" data-om="vcrop">${ICON.crop} Crop</button><button type="button" class="ghost v-quiet" data-om="vswap">${ICON.swap} Replace</button><button type="button" class="ghost v-quiet" data-om="vleft">${ICON.left} Move left</button><button type="button" class="ghost v-quiet" data-om="vright">${ICON.right} Move right</button><button type="button" class="ghost v-quiet" data-om="vremove">${ICON.x} Remove</button></div></div>
       <div class="om-dlg-foot" id="om-view-foot"><span class="om-gap"></span>
-      <button type="button" class="ghost" data-om="keep">Save to library</button><button type="button" class="ghost" data-om="share">Share to an app</button><button type="button" class="ghost" data-om="downall">Download all</button><button type="button" class="btn" data-om="down">Download</button><button type="button" class="btn" data-om="done" data-om-close hidden>Done</button></div>`, "om-view");
->>>>>>> fx/compose
+      <button type="button" class="ghost" data-om="keep">Save to library</button><button type="button" class="ghost" data-om="share">Share to an app</button><button type="button" class="ghost" data-om="downall">Download all</button><button type="button" class="btn" data-om="down">Download</button><button type="button" class="btn" data-om="vuse" hidden>Use in a post</button><button type="button" class="btn" data-om="done" data-om-close hidden>Done</button></div>`, "om-view");
     d.setAttribute("aria-labelledby", "om-view-t");
     d.addEventListener("close", () => { cut = null; $("om-stage").replaceChildren(); const was = shown; if (shown && shown.url) URL.revokeObjectURL(shown.url); shown = null; if (was && was.edit && cur.length) { paint(); renderPreview(); area.querySelectorAll(".om-tile .om-box")[Math.min(was.i, cur.length - 1)]?.focus(); } });
     d.addEventListener("input", e => { if (e.target.id !== "om-alt" || !shown || !shown.edit) return; const f = cur.find(x => x.id === shown.list[shown.i].id); if (f) { f.alt = e.target.value; window.__saveComposerDraft(); } });
@@ -515,13 +509,9 @@
   async function show(list, i, edit = false, lib = null) {
     const d = viewer(), f = list[i]; if (!f) return;
     if (shown && shown.url) URL.revokeObjectURL(shown.url);
-<<<<<<< HEAD
-    const mine = shown = { list, i, edit, url: "", blob: null };
-    $("om-edit").hidden = !edit; d.querySelector('[data-om="done"]').hidden = !edit; d.querySelector('[data-om="down"]').className = edit || lib ? "ghost" : "btn"; d.querySelector('[data-om="vuse"]').hidden = !lib;
-=======
     const mine = shown = { list, i, edit, url: "", blob: null }; cropMode(false);
     d.querySelector('[data-om="done"]').hidden = !edit; d.querySelector('[data-om="vcrop"]').hidden = !canCrop(f);
->>>>>>> fx/compose
+    d.querySelector('[data-om="down"]').className = edit || lib ? "ghost" : "btn"; d.querySelector('[data-om="vuse"]').hidden = !lib;
     if (edit) { $("om-alt-box").hidden = f.kind === "video"; $("om-cover").hidden = f.kind !== "video"; $("om-alt").value = f.alt || ""; $("om-cover-now").textContent = f.cover ? "Cover at " + clock(f.cover) : "";
       d.querySelector('[data-om="vleft"]').hidden = d.querySelector('[data-om="vright"]').hidden = list.length < 2; d.querySelector('[data-om="vleft"]').disabled = !i; d.querySelector('[data-om="vright"]').disabled = i === list.length - 1; }
     $("om-view-t").textContent = f.name;
@@ -836,14 +826,10 @@
     else if (act === "downall" && shown) download(shown.list);
     else if (act === "share" && shown) { const f = shown.list[shown.i]; navigator.share({ files: [new File([shown.blob], f.name, { type: f.mime })] }).catch(() => {}); }
     else if (act === "keep" && shown) { if (saveLibrary([{ ...shown.list[shown.i], at: Date.now() }, ...library()])) { b.hidden = true; paintLibrary(); toast("Saved to the library"); } }
-<<<<<<< HEAD
     else if (act === "queue") openSection("queue");
     else if (act === "libview") { const r = rowOf(b.dataset.omK); if (!r) return; const f = r.f.id ? r.f : await fileOf(r).catch(() => null); if (f) show([f], 0, false, r); else toast("This file could not be opened"); }
     else if (act === "vuse" && shown) { const f = shown.list[shown.i]; $("om-view").close(); openSection("composer"); await useRows([{ f }]); }
     else if (act === "libadd") $("om-lib-file").click();
-=======
-    else if (act === "libview") { const r = rowOf(b.dataset.omK); if (!r) return; const f = r.f.id ? r.f : await fileOf(r).catch(() => null); if (f) show([f], 0); else toast("This file could not be opened"); }
->>>>>>> fx/compose
     else if (act === "libuse") { const r = rowOf(b.dataset.omK); if (!r) return; openSection("composer"); await useRows([r]); }
     else if (act === "pickok") { const rows = picked().map(rowOf).filter(Boolean); $("om-pick").close(); await useRows(rows); }
     else if (act === "uselink") { $("om-pick").close(); useMediaInComposer(b.dataset.omV); }

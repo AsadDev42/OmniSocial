@@ -302,8 +302,7 @@
   <section id="s-accounts" class="section">
     <div class="ac-top"><div><h1 class="pagetitle">Accounts</h1>
     <p class="sub" id="acc-sum" role="status"></p></div>
-    <div class="ac-top-acts"><button type="button" class="ghost v-quiet" data-act="openInvites" data-ev="click">Manage invite links</button>
-      <button type="button" class="ghost" data-act="openInvite" data-ev="click">Invite a client to connect</button>
+    <div class="ac-top-acts"><button type="button" class="ghost" data-act="openInvites" data-ev="click">Invite a client</button>
       <button type="button" class="btn" id="connect-account-btn" data-act="openConnectPop" data-ev="click">Connect account</button></div></div>
     <div id="conn-result" role="status"></div>
     <details class="more-fields" id="acc-add"><summary>Add several accounts by hand</summary>
@@ -580,7 +579,7 @@
           <button type="button" class="btn" id="be-signin-btn" data-act="backendAuth" data-ev="click" data-args='["login","$this"]'>Log in</button>
           <button type="button" class="ghost" data-act="backendAuth" data-ev="click" data-args='["register","$this"]'>Create account</button>
           <button type="button" class="plain" data-act="forgotPassword" data-ev="click" data-args='["$this"]'>Forgot password</button>
-          <button type="button" class="plain" data-act="resetWithToken" data-ev="click" data-args='["$this"]'>I have a reset token</button>
+          <button type="button" class="plain" data-act="resetWithToken" data-ev="click" data-args='["$this"]'>I have a code</button>
         </div>
       </div>
       <div class="team-on" id="be-account">

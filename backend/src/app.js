@@ -1602,13 +1602,33 @@ function createApp(db, options = {}) {
     const url = options.authWebhookUrl || process.env.AUTH_WEBHOOK_URL;
     return url && secretUrlOk(url) ? url : ''; // Cycle 8 (240)
   };
-  const authEmailConfigured = () => Boolean(authWebhookUrl());
-  const authEmailMissing = 'No email service (AUTH_WEBHOOK_URL) is set up on this server, '
+  // Without the webhook the server's own mail (SMTP_HOST and a sender address) carries the code.
+  const authMailer = () => {
+    if (typeof options.mailer === 'function') return options.mailer;
+    const m = require('./mailer').createMailer(options.env || process.env);
+    return m && m.from ? m : null;
+  };
+  const authEmailConfigured = () => Boolean(authWebhookUrl() || authMailer());
+  const authEmailMissing = 'No email service (SMTP_HOST or AUTH_WEBHOOK_URL) is set up on this server, '
     + 'so the token cannot be sent by email. Contact the server owner, who can '
     + 'reset the password on the server with the reset-password CLI.';
   async function sendAuthToken(type, email, token, expiresAt) {
     const url = authWebhookUrl();
-    if (!url) return { configured: false, sent: false };
+    if (!url) {
+      const mailer = authMailer();
+      if (!mailer) return { configured: false, sent: false };
+      const reset = type === 'password_reset';
+      try {
+        await mailer({ to: email, subject: reset ? 'Your code to reset your OmniSocial password' : 'Your code to verify your email for OmniSocial',
+          text: `Your code:\n\n${token}\n\nIt works once, for ${reset ? '1 hour' : '24 hours'}. Did you not ask for it? Then ignore this email.`,
+          headers: { 'Auto-Submitted': 'auto-generated' } });
+        return { configured: true, sent: true };
+      } catch (e) {
+        // Neither the code nor the address goes into the log
+        if (process.env.OMNI_QUIET_LOG !== '1') console.error(`[auth] ${type} email was not sent (${(e && e.code) || 'error'})`);
+        return { configured: true, sent: false };
+      }
+    }
     try {
       const doFetch = options.fetchImpl || fetch;
       const r = await doFetch(url, {
@@ -1674,8 +1694,9 @@ function createApp(db, options = {}) {
         ensureWorkspace(db, user.id); // personal workspace + owner role
         db.exec('RELEASE register_user');
       } catch (e2) { db.exec('ROLLBACK TO register_user'); db.exec('RELEASE register_user'); throw e2; }
-      issueAuthToken(user, 'verify').catch(() => {}); // Cycle 11 (318): webhook jawab ko nahi rokta
-      const emailConfigured = authEmailConfigured();
+      // By the server's own mail the code goes out when the person asks for it, not at every sign-up.
+      if (authWebhookUrl() || !authMailer()) issueAuthToken(user, 'verify').catch(() => {}); // Cycle 11 (318): webhook jawab ko nahi rokta
+      const emailConfigured = Boolean(authWebhookUrl());
       res.status(201).json({ user: { ...user, email_verified: false },
         token: signToken({ sub: user.id, tv: 0 }, secret),
         email_service_configured: emailConfigured,
@@ -1683,7 +1704,8 @@ function createApp(db, options = {}) {
           ? { configured: true, status: 'sending',
               message: 'The verify token is being sent by email/webhook. If it does not arrive, the email service may have a problem, contact the owner.' }
           : { configured: false, status: 'not_configured',
-              message: 'No email service is set up, so no verify email is sent. The account works without it.' } });
+              message: authMailer() ? 'Ask for a code to verify the email. The account works without it.'
+              : 'No email service is set up, so no verify email is sent. The account works without it.' } });
     } catch (e) {
       // Issue 80: jawab aam rakho, email pehle se hai ya nahi ye pata na chale
       if (String(e.message).includes('UNIQUE')) return res.status(409).json({ error: 'Account could not be created. If you already have an account, log in, otherwise try again shortly.' });

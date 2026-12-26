@@ -105,7 +105,7 @@
       else if (el !== document.activeElement || el.tagName === "SELECT") el.value = v === undefined ? el.dataset.def || "" : v;
     });
     $$("[data-seg]", panels[id]).forEach(box => { const v = at(box.dataset.seg); $$("[data-v]", box).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === String(v === undefined ? box.dataset.def : v)))); });
-    const back = $("[data-reset]", panels[id]); if (back) back.hidden = !RESET[id].some(k => isObj(appPrefs()[k]) ? Object.values(appPrefs()[k]).some(v => v !== undefined && v !== "" && v !== false) : appPrefs()[k] !== undefined);
+    const back = $("[data-reset]", panels[id]); if (back) back.hidden = !RESET[id].some(k => isObj(appPrefs()[k]) ? Object.values(appPrefs()[k]).some(v => v !== undefined && v !== "") : appPrefs()[k] !== undefined) && !(id === "appearance" && document.documentElement.dataset.theme === "dark");
   }
   /* A place for other parts of the app: window.OmniSettingsParts = { notifications: el => { ... } } draws into its own block at the end of that page,
      each time the page opens. Rows with .st-row and data-pref there are saved and found by the search like the others. A new page needs one line in TABS. */
@@ -883,10 +883,11 @@
   AFTER.backup = () => { renderBackupNote(); paintNotifBadge(); };
 
   /* ---------- server login ---------- */
-  $("h2", panels.login).insertAdjacentHTML("afterend", `<div class="team-off"><p class="sub"><b>You do not need this to use OmniSocial.</b> It is for people with their own server. Whoever set it up has the address.</p>
-    <div class="st-two"><div><h3>Works without a login</h3><ul><li>Writing, queue and calendar</li><li>Messages, comments and contacts you add</li><li>Funnels, analytics you type in, backups</li></ul></div>
-    <div><h3>A server login adds</h3><ul><li>Posts, outreach, messages, numbers and links on more than one device</li><li>Team members with their own login</li><li>Account connections, if the server has them set up</li></ul></div></div></div>
+  $("h2", panels.login).insertAdjacentHTML("afterend", `<p class="team-off sub">For your team and your other devices.</p>
     <p class="team-on sub" id="st-who"></p><p class="team-on hintline"><span id="st-travels"></span> Use <button type="button" class="plain st-inline" data-go="backup">Backup</button> to move those.</p>`);
+  /* The form comes first, what a login is good for after it */
+  $("#be-form").insertAdjacentHTML("afterend", `<div class="team-off st-two"><div><h3>Works without a login</h3><ul><li>Writing, queue and calendar</li><li>Messages, comments and contacts you add</li><li>Funnels, analytics you type in, backups</li></ul></div>
+    <div><h3>A login adds</h3><ul><li>Your work on more than one device</li><li>Team members with their own login</li><li>Posts that go out by themselves, if the server has them set up</li></ul></div></div>`);
   PAINT.login = () => { $("#st-travels").textContent = window.OmniSync?.on() ? "What you add travels by itself. Passwords, API keys, theme and unfinished drafts stay in this browser." : "Contacts, funnels, WhatsApp chats, team members and settings stay in this browser. The rest can be sent and brought back."; $("#st-who").textContent = backend.token ? "Signed in as " + (backend.email || "your account") + " on " + String(backend.url || "").replace(/^https?:\/\//, "") + "." : ""; };
 
   /* ---------- privacy and data ---------- */
