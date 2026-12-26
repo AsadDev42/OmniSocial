@@ -502,7 +502,7 @@
       }
     } catch (err) { return toast(err.plain || "The photo could not be cropped. It stays as it was."); }
     finally { $("om-crop").querySelectorAll("button").forEach(b => { b.disabled = false; }); }
-    again(); toast(c.w === 1 && c.h === 1 ? "Whole photo is back" : "Crop saved"); /* Crop, Original takes it back at any time */
+    again(); /* the picture itself shows it. Crop, Original takes it back at any time */
   }
   const step = n => { if (shown && shown.list[shown.i + n]) show(shown.list, shown.i + n, shown.edit); };
   /* edit = the files of the open post: alt text, cover, order, replace and remove are here too. */
@@ -1416,7 +1416,7 @@
     setText($("add-post-btn"), st === "ready" && w === "now" ? (auto ? "Post now" : "Post by hand") : !fresh() ? (n > 1 ? "Update and add " + (n - 1) + " more" : "Update post") : st === "review" ? "Save for review" : st === "posted" ? "Save as posted" : n && auto === n ? "Schedule" : "Add to queue");
     const how = auto === n ? "Goes out on its own" : auto ? auto + " of " + n + " go out on their own, you post the rest" : "You post it yourself" + (n === 1 && isConnectedAccount(all[0].platform, all[0].account) && autoState(all[0].platform, all[0].account).step ? ". To change that: " + autoState(all[0].platform, all[0].account).step : "");
     setText($("cx-says"), !n ? "No account chosen" : st === "review" ? "Waits in Queue for approval" : st === "posted" ? "Kept in Queue as already posted" : st === "draft" ? "Draft" + (at ? ", " + at : "") : w === "now" ? how : at ? (w === "slot" ? "Queue time: " : "") + at + ". " + how : "Choose a date");
-    $("cx-draft").hidden = !fresh();
+    $("cx-draft").hidden = !fresh(); page.querySelector(".cx-split details").hidden = reviewer() && fresh(); /* nothing else to choose */
   }
   function paintMenu() {
     const st = fresh() ? intent() : $("p-status").value;

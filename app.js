@@ -448,6 +448,9 @@ const TAGSETS=[
  ["Freelance","#freelancer #remotework #videoeditorforhire #contentcreator"]];
 /* The accounts, names and hashtags above belong to the first installation. Another client, or a person with a list of accounts of their own, starts without them. */
 const ownAccountList=(()=>{try{const v=JSON.parse(localStorage.getItem("sm-accounts-list"));
+  /* A browser that began after the first installation, or that has no list yet, and never used one of its accounts */
+  if(v===null&&(localStorage.getItem("sm-demo-off")!==null||localStorage.getItem("sm-demo")!==null))
+    return !Array.from({length:localStorage.length},(_,i)=>localStorage.getItem(localStorage.key(i))||"").some(t=>/pixel_?2tech(?!\.example)|asadf_creations|candybra/i.test(t));
   return Array.isArray(v)&&(!v.length||v.some(x=>x&&typeof x.name==="string"&&typeof x.user==="string"))&&!v.some(x=>/^@?pixel_2tech$/i.test(x?.user||""));}catch(e){return false;}})();
 if(ownAccountList||typeof window!=="undefined"&&window.OmniWorkspaces?.extra){PLATFORMS.length=0;PLATFORM_DEFS.forEach(d=>{d.who="";d.handle="";if(/Pixel2Tech|Candy/.test(d.hint||""))d.hint="";});
   TAGSETS.splice(TAGSETS.findIndex(t=>t[0]==="Pixel2Tech"),1);}
