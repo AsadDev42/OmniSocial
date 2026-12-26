@@ -8,6 +8,7 @@
     signup: { title: "Create your account", sub: "Keep your work on more than one device and add your team.", go: "Create account", ask: "Already have an account?", other: "signin", link: "Sign in" },
     forgot: { title: "Reset your password", sub: "We send a code to your email.", go: "Send code", ask: "Remember it?", other: "signin", link: "Sign in" }
   };
+  const invite = () => window.OmniTeam?.savedInvite() || null; // someone who came with an invite link goes back to it afterwards
   let mode = T[url.searchParams.get("page")] ? url.searchParams.get("page") : "", root = null, askServer = false;
   const host = () => { try { return new URL($("be-url").value || backend.url).host; } catch { return ""; } };
   const icon = p => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -16,10 +17,10 @@
   const field = (id, label, attrs, hint) => `<div class="au-field"><label for="${id}">${label}</label><input id="${id}" ${attrs}>${hint ? `<p class="au-hint" id="${id}-h">${hint}</p>` : ""}</div>`;
 
   function paint() {
-    const t = T[mode], known = !askServer && host(), keep = $("au-mail")?.value ?? backend.email ?? "", name = $("au-name")?.value ?? myName();
+    const t = T[mode], known = !askServer && host(), keep = $("au-mail")?.value ?? (invite()?.email || backend.email || ""), name = $("au-name")?.value ?? myName(), typedUrl = $("au-url")?.value;
     document.title = t.title + " | OmniSocial";
     root.innerHTML = `<div class="au-main"><a class="au-logo" href="website/" aria-label="OmniSocial home"><img class="mark-light" src="brand/omnisocial.svg" width="131" height="26" alt=""><img class="mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt=""></a>
-      <form class="au-form" novalidate><h1 id="au-title" tabindex="-1">${t.title}</h1><p class="au-sub">${t.sub}</p>
+      <form class="au-form" novalidate><h1 id="au-title" tabindex="-1">${t.title}</h1><p class="au-sub"></p>
       ${mode === "signup" ? field("au-name", "Your name", 'autocomplete="name" maxlength="80"') : ""}
       ${field("au-mail", "Email", 'type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required')}
       ${mode === "forgot" ? "" : `<div class="au-field"><span class="au-top"><label for="au-pass">Password</label>${mode === "signin" ? '<button type="button" class="au-text" data-au="forgot">Forgot password?</button>' : ""}</span>
@@ -34,9 +35,10 @@
       ${mode === "forgot" ? "" : `<div class="au-or"><span>or</span></div><button type="button" class="ghost au-wide" data-au="skip">Use it without an account</button><p class="au-hint au-mid">Your work then stays in this browser.</p>`}
       </form></div>
       <aside class="au-side" aria-hidden="true"><h2>Every post, every platform, one calendar</h2><ul>${logos.map(l => `<li><svg class="au-${l}" width="26" height="26"><use href="website/platform-icons.svg#${l}"/></svg></li>`).join("")}</ul><div class="au-shot"><img src="website/screens/hero.webp" width="2160" height="1290" alt=""></div></aside>`;
+    root.querySelector(".au-sub").textContent = invite() && mode !== "forgot" ? "Then you join " + (invite().team || "the team") + "." : t.sub;
     $("au-mail").value = keep;
     if ($("au-name")) $("au-name").value = name;
-    if (known) root.querySelector(".au-server b").textContent = known; else $("au-url").value = $("be-url").value || backend.url || "";
+    if (known) root.querySelector(".au-server b").textContent = known; else $("au-url").value = typedUrl || $("be-url").value || backend.url || "";
   }
   function fail(text, input) {
     root.querySelector(".au-err").textContent = text;
@@ -50,6 +52,7 @@
     paint(); $("au-title").focus({ preventScroll: true }); root.scrollTop = 0;
   }
   function leave(to) {
+    to = to || (invite() ? "team" : "");
     const at = new URL(location.href); at.searchParams.delete("page"); at.hash = to || "";
     root.remove(); root = null; mode = "";
     document.documentElement.classList.remove("has-auth");
@@ -84,6 +87,7 @@
     root = document.createElement("div"); root.id = "auth-page"; root.setAttribute("role", "main");
     [...document.body.children].forEach(e => { if (!/^(SCRIPT|DIALOG)$/.test(e.tagName) && e.id !== "toast" && !e.inert) { e.inert = true; e.dataset.auOff = ""; } });
     document.documentElement.classList.add("has-auth");
+    if (invite()?.be) $("be-url").value = invite().be;
     document.body.prepend(root); paint();
     root.addEventListener("submit", submit);
     root.addEventListener("click", e => {

@@ -1433,7 +1433,8 @@ function applyInviteHash(){
   openSection("team");
   const wsEl=document.getElementById("team-accept-ws"),tokEl=document.getElementById("team-accept-token");
   if(wsEl)wsEl.value=ws;if(tokEl)tokEl.value=token;
-  try{sessionStorage.setItem("sm-team-invite",JSON.stringify({ws,token,be:be||""}));}catch(e){}
+  const more={};for(const k of ["team","by","role","email"])more[k]=String(q.get(k)||"").replace(/\s+/g," ").trim().slice(0,k==="email"?120:60);
+  try{sessionStorage.setItem("sm-team-invite",JSON.stringify({ws,token,be:be||"",...more}));}catch(e){}
   if(be){const beEl=document.getElementById("be-url");
     /* Cycle 24 (638): invite wala backend chup chaap nahi lagta,
        khali field ho tab bhi server ka naam saaf dikhta hai */
@@ -2862,7 +2863,7 @@ function postDialog({title,body,okLabel,id,onOk,wire}){
   const err=dlg.querySelector(".field-error");
   dlg.addEventListener("close",()=>{dlg.remove();
     const back=from&&from!==document.body&&from.getClientRects().length?from:[...document.querySelectorAll('[data-fkey="post-more-'+id+'"]')].find(x=>x.getClientRects().length);if(back)back.focus({preventScroll:true});});
-  dlg.addEventListener("click",e=>{if(e.target===dlg||e.target.closest("[data-close]"))dlg.close();});
+  dlg.addEventListener("click",e=>{if(e.target===dlg&&!dlg.dataset.typed||e.target.closest("[data-close]"))dlg.close();});
   dlg.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();err.textContent="";
     const ok=dlg.querySelector('[type="submit"]');if(!ok||ok.disabled)return;ok.disabled=true;
     try{const r=await onOk(dlg);if(typeof r==="string")err.textContent=r;else if(r!==false)dlg.close();}
@@ -5129,10 +5130,13 @@ async function createWorkspaceInner(){
     await loadTeam();await loadConnections();toast("Online team created: "+name);
   }catch(e){toast("Could not create: "+e.message);}
 }
-function inviteLinkFor(wsId,token){
+/* The part after # never reaches a web server. It tells the person which team, which role and which email, before they log in. */
+function inviteLinkFor(wsId,token,inv){
+  const about=inv?{team:teamInfo.id===+wsId?teamInfo.name:"",by:myName(),role:inv.role,email:inv.email}:{};
   return location.origin+location.pathname+"#team?invite_ws="+encodeURIComponent(wsId)
     +"&invite_token="+encodeURIComponent(token)
-    +(backend.url?"&be="+encodeURIComponent(backend.url):"");
+    +(backend.url?"&be="+encodeURIComponent(backend.url):"")
+    +Object.entries(about).map(([k,v])=>v?"&"+k+"="+encodeURIComponent(v):"").join("");
 }
 function pendingInvites(){
   try{const v=JSON.parse(localStorage.getItem("sm-pending-invites")||"[]");
@@ -5154,7 +5158,7 @@ const inviteFor=email=>pendingInvites().find(x=>String(x.workspace_id)===String(
 function copyPendingInvite(email){
   const inv=inviteFor(email);
   if(!inv)return toast("This link was made in another browser. Make a new link instead");
-  copyText(inviteLinkFor(inv.workspace_id,inv.token),"Invite link copied");
+  copyText(inviteLinkFor(inv.workspace_id,inv.token,inv),"Invite link copied");
 }
 async function inviteMember(btn){return withBusy(btn,()=>inviteMemberInner());}
 /* No email goes out: the server makes a link and the user sends it. m is a pending invite whose link is replaced. */
@@ -5179,7 +5183,9 @@ async function acceptInviteInner(){
   if(!/^\d+$/.test(wsId))return toast("Enter the team number using numbers only");
   const token=document.getElementById("team-accept-token").value.trim();
   if(!wsId||!token)return toast("Enter both the team number and token");
-  if(!backend.token){openSettings(true);return toast("Log in with the email that was invited. This page brings you back to the invite");}
+  if(!backend.token){ /* the invite waits until they are in */
+    if(window.OmniTeam?.savedInvite()?.token!==token)try{sessionStorage.setItem("sm-team-invite",JSON.stringify({ws:wsId,token,be:""}));}catch(e){}
+    document.getElementById("tm-join-dlg").close();return OmniAuth.open("signup");}
   try{const d=await beFetch("/api/workspaces/"+wsId+"/accept",{method:"POST",body:JSON.stringify({token:token})});
     workspaceId=+wsId;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}
     document.getElementById("team-accept-token").value="";document.getElementById("team-accept-ws").value="";
@@ -9894,7 +9900,10 @@ async function confirmBackendHost(what){
   let host="";try{host=new URL(backend.url).host}catch(e){toast("Invalid backend address. Start it with https://");return false;}
   let confirmed="";try{confirmed=localStorage.getItem("sm-backend-host")||""}catch(e){}
   if(confirmed===host)return true;
-  if(!(await askConfirm("Is this your own server?\n"+host+"\n"+what+" will be sent to it. Cancel if someone else gave you this address.",{okLabel:"Yes, it is mine"})))return false;
+  const inv=window.OmniTeam?.savedInvite();let invHost="";try{invHost=new URL(inv.be).host}catch(e){}
+  if(invHost===host){ /* an invited person has no server of their own */
+    if(!(await askConfirm("Do you know who invited you?\n"+what+" will be sent to "+host+".",{okLabel:"Yes, go on"})))return false;}
+  else if(!(await askConfirm("Is this your own server?\n"+host+"\n"+what+" will be sent to it. Cancel if someone else gave you this address.",{okLabel:"Yes, it is mine"})))return false;
   try{localStorage.setItem("sm-backend-host",host)}catch(e){}
   return true;
 }
@@ -10697,7 +10706,7 @@ function toggleMore(btn,id){
     if(!menu.hasAttribute("aria-label"))menu.setAttribute("aria-label",btn.getAttribute("aria-label")||"More actions");
     menu.classList.remove("opens-up","opens-end");menu.style.removeProperty("--menu-max");menu.style.top=menu.style.right="";
     menu.hidden=false;menuOnTop(menu,true);menu.querySelector("button")?.focus({preventScroll:true});return;}
-  if(menu.closest("#s-queue,#s-calendar")){closeMoreMenus();menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));return open||placeMenu(btn,menu);}
+  if(menu.closest("#s-queue,#s-calendar,.ws-dlg")){closeMoreMenus();menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));return open||placeMenu(btn,menu);}
   closeMoreMenus();
   menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));
   if(!menu.hasAttribute("aria-label"))menu.setAttribute("aria-label",btn.getAttribute("aria-label")||"More actions");

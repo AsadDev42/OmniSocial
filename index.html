@@ -447,7 +447,7 @@
   <section id="s-team" class="section">
     <div class="tm-head">
       <div><h2 class="pagetitle">My team</h2>
-      <p class="sub">A workspace holds the work of one brand or client. Your team is the people who do that work.</p></div>
+      <p class="sub">People who work on this brand.</p></div>
       <button type="button" class="btn" id="emp-add-btn" data-act="openEmployee" data-ev="click" data-args='[""]'>Add team member</button>
     </div>
     <div id="team-accept-details" class="v-soft tm-invited" hidden></div>
@@ -455,14 +455,14 @@
       <button type="button" role="tab" id="tm-tab-people" data-tm-tab="people" aria-controls="tm-people" aria-selected="true">People</button>
       <button type="button" role="tab" id="tm-tab-reviews" data-tm-tab="reviews" aria-controls="tm-reviews" aria-selected="false" tabindex="-1">Reviews</button>
       <button type="button" role="tab" id="tm-tab-activity" data-tm-tab="activity" aria-controls="tm-activity" aria-selected="false" tabindex="-1">Activity</button>
-      <button type="button" role="tab" id="tm-tab-spaces" data-tm-tab="spaces" aria-controls="tm-spaces" aria-selected="false" tabindex="-1">Workspaces</button>
+      <button type="button" role="tab" id="tm-tab-spaces" data-tm-tab="spaces" aria-controls="tm-spaces" aria-selected="false" tabindex="-1">Account groups</button>
     </div>
     <div class="tm-pane" id="tm-people" role="tabpanel" aria-labelledby="tm-tab-people">
       <h3 class="sr-only" id="local-team-anchor">People you work with</h3>
       <div class="tm-bar team-on">
         <div class="tm-bar-name"><b id="team-ws-name">Online team</b><span class="v-meta" id="team-status" role="status"></span></div>
         <select id="team-ws-select" aria-label="Choose online team" class="sel-ws" data-act="switchWorkspace" data-ev="change" data-args='["$value"]'><option value="">No team yet</option></select>
-        <button type="button" class="ghost" id="tm-invite-btn">Invite someone</button>
+        <button type="button" class="btn" id="tm-invite-btn">Invite someone</button>
         <span class="tm-menu" id="tm-bar-menu"></span>
       </div>
       <p class="sr-only" id="emp-count" role="status"></p>
@@ -493,9 +493,8 @@
     </div></dialog>
     <dialog class="ask" id="tm-join-dlg" aria-labelledby="tm-join-title"><div class="ask-pad v-form">
       <h2 class="sheet-title" id="tm-join-title">Join a team</h2>
-      <p class="hintline">The invite link fills this in. Use it only when you got a number and a code.</p>
-      <div class="field"><label class="flabel" for="team-accept-ws">Team number</label><input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required></div>
-      <div class="field"><label class="flabel" for="team-accept-token">Invite code</label><input id="team-accept-token" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>
+      <div class="field"><label class="flabel" for="team-accept-token">Invite link or code</label><input id="team-accept-token" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>
+      <div class="field"><label class="flabel" for="team-accept-ws">Team number (only for a code)</label><input id="team-accept-ws" type="number" min="1" step="1" inputmode="numeric" required></div>
       <div class="ask-actions"><button type="button" class="ghost" data-tm="close">Cancel</button><button type="button" class="btn" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join team</button></div>
     </div></dialog>
   </section>
