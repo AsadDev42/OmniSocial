@@ -5,8 +5,8 @@ same version. No user may keep running an old version.
 
 How it works:
 
-- `version.json` on GitHub Pages is the latest version (currently 119).
-- `update-check.js` carries `APP_VERSION` (currently "119") and checks
+- `version.json` on GitHub Pages is the latest version (currently 120).
+- `update-check.js` carries `APP_VERSION` (currently "120") and checks
   `version.json` fresh from the network on open, every 60 seconds, and
   when the app returns to the front. A mismatch blocks the whole app
   behind an "Update available" screen with no close button. Update now
