@@ -3188,7 +3188,7 @@ body .section:not(#s-dashboard,#s-analytics) .v-rows:has(>:is(.dragging,.is-drag
 /* Quiet button: no line until the pointer or the keyboard is on it. For rows and toolbars. */
 body .section:not(#s-dashboard,#s-analytics) :is(.v-quiet,.v-rows .acts :is(.ghost,.icon-more)):not(.btn){border-color:transparent!important;background:transparent!important;color:var(--color-text-secondary);transition:background-color 140ms var(--v-ease),color 140ms var(--v-ease)}
 body .section:not(#s-dashboard,#s-analytics) :is(.v-quiet,.v-rows .acts :is(.ghost,.icon-more)):not(.btn):is(:hover,[aria-expanded="true"]){background:var(--color-surface-raised)!important;color:var(--color-text)}
-body .section:not(#s-dashboard,#s-analytics) .v-rows .acts :is(.ghost,.icon-more){min-height:36px;padding-inline:10px;border-radius:10px}
+body .section:not(#s-dashboard,#s-analytics) .v-rows .acts :is(.ghost,.icon-more){min-height:36px;padding-inline:10px;border-radius:12px}
 body .section:not(#s-dashboard,#s-analytics) .v-rows .acts .icon-more{width:36px;padding:0}
 
 /* Page tabs: words with a line under the chosen one. Track (.seg) = another view of the same thing. Chips = filters. */
@@ -3293,7 +3293,7 @@ body .section:is(#s-inbox,#s-comments)>.pagehead .pagetitle{margin:0!important}
 body .section:is(#s-inbox,#s-comments)>.pagehead>:is(.inbox-head-actions,.cm-head-acts){display:flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;gap:4px;width:auto;min-width:0;margin:0}
 body .section:is(#s-inbox,#s-comments)>.pagehead .inbox-log-btn{flex:none;width:auto;min-height:44px;margin:0;padding:0 16px!important;border-radius:12px;font-size:14px!important;white-space:nowrap}
 .inbox-more{position:relative;display:inline-flex;flex:none}
-body .section .inbox-more .icon-more.icon-more{display:inline-grid;place-items:center;flex:none;width:44px;min-width:44px!important;height:44px;min-height:44px!important;margin:0;padding:0!important;border-color:transparent;border-radius:10px;background:none;color:var(--color-text-secondary)}
+body .section .inbox-more .icon-more.icon-more{display:inline-grid;place-items:center;flex:none;width:44px;min-width:44px!important;height:44px;min-height:44px!important;margin:0;padding:0!important;border-color:transparent;border-radius:12px;background:none;color:var(--color-text-secondary)}
 body .section .inbox-more .icon-more.icon-more:is(:hover,[aria-expanded="true"]){background:var(--color-surface-raised);color:var(--color-text)}
 .inbox-more .more-menu button{white-space:nowrap}
 .inbox-more .more-menu[hidden],.inbox-more [role="menuitem"][hidden]{display:none!important}
@@ -3561,7 +3561,7 @@ body .section:not(#s-dashboard)#s-library #media-list>.empty::before{display:non
 #s-library .lib-badges .mod-badge:not(.accent){padding:0;border:0;background:none;color:var(--color-text-secondary);font-size:12px;line-height:16px;font-weight:400}
 #s-library .lib-card-foot{padding-block-start:12px}
 #s-library .lib-card-foot .lib-acts{gap:4px}
-body .section:not(#s-dashboard)#s-library .lib-card-foot :is(.ghost,.v-quiet){min-height:36px;padding:0 12px;border-radius:10px;font-size:13px}
+body .section:not(#s-dashboard)#s-library .lib-card-foot :is(.ghost,.v-quiet){min-height:36px;padding:0 12px;border-radius:12px;font-size:13px}
 #s-library :is(#tags,#prompts,#lib-captions)>.lib-sub{margin-block:24px 0;font-size:17px;line-height:24px;font-weight:650}
 
 /* Link in bio: the phone is the picture of this tab, the list and the words serve it */
@@ -3698,7 +3698,7 @@ body .section:not(#s-dashboard)#s-library [data-libgroup="csv"] .sectitle+.sub{m
 body #s-competitors>.pagehead{align-items:flex-end;margin-block-end:16px;padding-block-end:0;border:0}
 #s-competitors [hidden]{display:none!important}
 body #s-competitors>.pagehead>.rv-acts{position:relative;display:flex;align-items:center;gap:8px;flex:none;min-width:0;margin:0}
-body #s-competitors .rv-acts :is(.btn,.ghost){margin:0;min-height:40px;border-radius:10px}
+body #s-competitors .rv-acts :is(.btn,.ghost){margin:0;min-height:40px;border-radius:12px}
 body #s-competitors .rv-acts .icon-more{width:40px;padding:0}
 #s-competitors .more-menu:not(.opens-end){inset-inline:auto 0}
 #comp-band{margin-block-end:24px}
@@ -3706,26 +3706,26 @@ body #s-competitors .rv-acts .icon-more{width:40px;padding:0}
 /* Add one */
 .rv-add{margin-block-end:24px}
 .rv-add-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.1fr) auto auto;gap:12px;align-items:end}
-#s-competitors .rv-add-row :is(input,select){width:100%;margin:0;min-height:40px;border-radius:10px;background-color:var(--color-surface)}
+#s-competitors .rv-add-row :is(input,select){width:100%;margin:0;min-height:40px;border-radius:12px;background-color:var(--color-surface)}
 #s-competitors .rv-add-row .plat-select{display:flex;width:100%}
 #s-competitors .rv-add-row .plat-select select{flex:1 1 0;min-width:0}
 .rv-add-row>.btn:has(+[hidden]){grid-column-end:span 2}
 #s-competitors .rv-add-row .flabel{display:block;margin:0 0 4px}
-body #s-competitors .rv-add-row>button{margin:0;min-height:40px;border-radius:10px}
+body #s-competitors .rv-add-row>button{margin:0;min-height:40px;border-radius:12px}
 .rv-hint{margin:8px 0 0;font-size:13px;line-height:20px;color:var(--color-text-secondary)}
 .rv-hint:empty{display:none}
 .rv-hint.bad{color:var(--color-danger)}
 #s-competitors .rv-hint .plain{display:inline;min-width:0;min-height:0;margin:0;padding:0;font:inherit;font-weight:600;color:var(--color-text);text-decoration:underline;text-underline-offset:3px}
 /* What changed, in one sentence */
 .rv-say{margin-block-end:16px}
-.rv-say p{margin:0;max-width:640px;font-size:20px;line-height:28px;font-weight:500;text-wrap:pretty}
+.rv-say p{margin:0;max-width:640px;font-size:16px;line-height:24px;font-weight:500;text-wrap:pretty}
 .rv-say b{font-weight:600}
 #s-competitors .rv-say .rv-due{display:flex;align-items:center;gap:8px;margin-block-start:8px;font-size:13px;line-height:20px;font-weight:400;color:var(--color-text-secondary)}
 .rv-due::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--color-warning)}
 .rv-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block-end:16px}
 .rv-gap{flex:1 1 auto}
 .rv-pick{display:block;min-width:0}
-#s-competitors .rv-pick :is(select,input){width:auto;max-width:200px;min-height:40px;margin:0;border-radius:10px;font-size:14px}
+#s-competitors .rv-pick :is(select,input){width:auto;max-width:200px;min-height:40px;margin:0;border-radius:12px;font-size:14px}
 .rv-chips{display:flex;flex-wrap:wrap;gap:8px}
 /* The list: one sheet, a part for each platform */
 body #s-competitors .rv-split{grid-template-columns:minmax(0,1fr) 380px;gap:24px}
@@ -3806,7 +3806,7 @@ body #s-competitors .rv-split{grid-template-columns:minmax(0,1fr) 380px;gap:24px
 .rv-stat{font-size:14px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums}
 .rv-because{font-size:14px;line-height:20px;overflow-wrap:anywhere}
 .rv-foot{position:relative;display:flex;align-items:center;gap:4px}
-body #s-competitors .rv-foot :is(.ghost,.icon-more){margin:0;min-height:36px;border-radius:10px}
+body #s-competitors .rv-foot :is(.ghost,.icon-more){margin:0;min-height:36px;border-radius:12px}
 body #s-competitors .rv-foot .icon-more{width:36px;padding:0;border-color:transparent!important;background:none}
 body #s-competitors .rv-foot .icon-more:is(:hover,[aria-expanded="true"]){background:var(--color-surface-raised)}
 /* Growth of two accounts, both from 0% */
@@ -3841,7 +3841,7 @@ body #s-competitors .rv-foot .icon-more:is(:hover,[aria-expanded="true"]){backgr
 .rv-stack .sup-ava{box-shadow:0 0 0 2px var(--color-surface)}
 .rv-topic-list .acts{position:relative;display:flex;flex:none;align-items:center;gap:4px}
 .rv-topic-list p{margin:0}
-body #s-competitors .rv-topic-list .btn{min-height:36px;padding-inline:12px;border-radius:10px}
+body #s-competitors .rv-topic-list .btn{min-height:36px;padding-inline:12px;border-radius:12px}
 .rv-gaps>section>.v-quiet{margin-block-start:8px}
 .rv-mix{padding:20px;display:grid;gap:20px}
 .rv-mix>section+section{padding-block-start:20px;border-top:1px solid var(--v-line)}
@@ -3860,7 +3860,7 @@ body #s-competitors .rv-topic-list .btn{min-height:36px;padding-inline:12px;bord
 .comp-dialog .ask-pad{display:grid;gap:16px}
 .comp-dialog .ask-pad>*{min-width:0}
 :is(.comp-dialog,.comp-ai-dialog) .field{margin:0}
-.comp-dialog :is(input:not([type=file]),textarea,select){width:100%;margin-block-end:0;border-radius:10px}
+.comp-dialog :is(input:not([type=file]),textarea,select){width:100%;margin-block-end:0;border-radius:12px}
 .comp-dialog :is(.field-error,.comp-said):empty{display:none}
 .comp-dialog :is(p,h2){margin:0}
 .comp-dialog .hintline{margin-block-start:4px}
@@ -4094,6 +4094,7 @@ dialog.is-pulled{transition:none!important}
 
 /* Pages: small title, one short line under it */
 @media(max-width:760px){
+  html[lang] #main .section:not(#s-analytics) :is(.pagetitle,#dash-title){font-weight:700}
   html[lang] #main .section :is(.pagetitle,#dash-title){font-size:20px;line-height:28px;font-weight:600;margin-block:0 2px;overflow-wrap:anywhere}
   html[lang] #main .section :is(.pagetitle,#dash-title)~.sub:not(:has(button,a,input,select)){margin-block:0 16px;font-size:14px;line-height:20px;text-wrap:pretty}
   /* These stuck to the top edge, where the bar is now */
@@ -4870,7 +4871,7 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 /* Filters */
 .cm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .cm-filters{display:contents}
-#s-comments#s-comments .cm-bar :is(input,select,.ghost){width:auto;min-height:40px;height:40px;margin:0;font-size:14px;border-radius:10px}
+#s-comments#s-comments .cm-bar :is(input,select,.ghost){width:auto;min-height:40px;height:40px;margin:0;font-size:14px;border-radius:12px}
 .cm-seg{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:12px;background:var(--color-surface-raised)}
 #s-comments#s-comments .cm-seg button{width:auto;min-height:36px;margin:0;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--color-text-secondary);font-size:14px;font-weight:500;white-space:nowrap;transition:background-color 140ms var(--v-ease),color 140ms var(--v-ease)}
 #s-comments#s-comments .cm-seg button:hover{color:var(--color-text)}
@@ -4895,7 +4896,7 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 #s-comments#s-comments #cm-read-all:disabled{display:none}
 .cm-loaded{font-size:13px;color:var(--color-text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cm-loaded:empty{display:none}
-#s-comments#s-comments :is(.icon-btn,.icon-more){display:inline-grid;place-items:center;flex:none;width:36px;min-width:0;min-height:36px;height:36px;margin:0;padding:0;border:0;border-radius:10px;background:none;color:var(--color-text-secondary);transition:background-color 140ms var(--v-ease),color 140ms var(--v-ease)}
+#s-comments#s-comments :is(.icon-btn,.icon-more){display:inline-grid;place-items:center;flex:none;width:36px;min-width:0;min-height:36px;height:36px;margin:0;padding:0;border:0;border-radius:12px;background:none;color:var(--color-text-secondary);transition:background-color 140ms var(--v-ease),color 140ms var(--v-ease)}
 #s-comments#s-comments :is(.icon-btn,.icon-more):is(:hover,[aria-expanded="true"]):not(:disabled){background:var(--color-surface-raised);color:var(--color-text)}
 #s-comments#s-comments .icon-btn:disabled{opacity:.45;background:none}
 .cm-count-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;font-size:13px;color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
@@ -4961,7 +4962,7 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 #s-comments#s-comments .cm-act:hover{background:var(--color-surface-raised);color:var(--color-text)}
 #s-comments#s-comments .cm-act[aria-pressed="true"]{color:var(--color-accent-hover)}
 .cm-acts{position:relative;display:inline-flex}
-#s-comments#s-comments .cm-acts .icon-more{width:32px;height:32px;min-height:32px;border-radius:8px}
+#s-comments#s-comments .cm-acts .icon-more{width:32px;height:32px;min-height:32px}
 .cm-acts .icon-more svg{width:18px;height:18px}
 .cm-acts .more-menu{width:max-content;min-width:200px;max-width:min(280px,calc(100vw - 48px))}
 .cm-acts .more-menu[hidden]{display:none}
@@ -5098,7 +5099,7 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 .adacc-more{display:flex;flex-wrap:wrap;grid-column:2/-1;gap:8px 16px;min-width:0;padding-block-start:8px}
 .adacc-pick{display:flex;align-items:center;gap:8px;min-width:0;margin:0;color:var(--color-text-secondary);font-size:13px;font-weight:400}
 .adacc-pick>span{flex:none}
-.adacc-pick select{width:auto;min-width:0;max-width:280px;min-height:36px;margin:0;border-radius:10px;font-size:13px;text-overflow:ellipsis}
+.adacc-pick select{width:auto;min-width:0;max-width:280px;min-height:36px;margin:0;border-radius:12px;font-size:13px;text-overflow:ellipsis}
 .adacc-setup{display:grid;gap:12px;min-width:0;margin:4px 0;padding-inline-start:20px;color:var(--color-text);font-size:13px;line-height:20px}
 .adacc-setup p{margin:0;max-width:60ch}
 .adacc-setup a{color:var(--color-accent-hover)}
@@ -5121,9 +5122,8 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 .crm-ico{flex:none}
 #s-contacts #crm-mounted .crm-head-acts{flex:none;min-inline-size:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #s-contacts #crm-mounted .crm-head-acts>*{margin:0}
-#s-contacts #crm-mounted :is(button,select,input,textarea,.ghost):not(.crm-round,.crm-chip,.crm-tick){border-radius:10px}
+#s-contacts #crm-mounted :is(button,select,input,textarea,.ghost):not(.crm-round,.crm-chip,.crm-tick){border-radius:12px}
 #s-contacts #crm-mounted button{font-family:inherit}
-#s-contacts #crm-mounted #crm-search{border-radius:10px!important}
 #s-contacts #crm-mounted .plain{min-block-size:32px;padding:0;color:var(--color-text);font-size:13px;font-weight:500;text-align:start;text-decoration:underline;text-decoration-color:var(--color-border-strong);text-decoration-thickness:1px;text-underline-offset:4px}
 #s-contacts #crm-mounted .plain:hover{text-decoration-color:currentColor}
 #s-contacts #crm-mounted :is(#crm-data-tools,#crm-more,#crm-bulk .ad-menu)>summary::after{display:none}
@@ -5203,7 +5203,6 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
 #s-contacts #crm-mounted .crm-row-line{font-size:13px;line-height:20px;color:var(--color-text-secondary);overflow-wrap:anywhere}
 #s-contacts #crm-mounted .crm-row-line i{margin-inline:6px;font-style:normal}
 #s-contacts #crm-mounted .crm-late{color:var(--color-danger);font-weight:500}
-.crm-stage{font-weight:400}
 .crm-stage[data-stage="lead"]{--v-c:var(--v-ready)}.crm-stage[data-stage="qualified"]{--v-c:var(--v-review)}.crm-stage[data-stage="proposal"]{--v-c:var(--v-draft)}.crm-stage[data-stage="customer"]{--v-c:var(--v-posted)}.crm-stage[data-stage="lost"]{--v-c:var(--v-late)}
 #s-contacts #crm-mounted .crm-row .crm-stage{flex:0 0 96px}
 #s-contacts #crm-mounted .crm-deal-value{font-size:14px;font-weight:600;color:var(--color-text);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -5397,9 +5396,9 @@ body #s-settings .st-danger .ghost.danger:hover{background:color-mix(in srgb,var
   #s-contacts #crm-mounted :is(button,a.btn,a.ghost,summary,select,input:not([type="checkbox"],.sr-file)):not(.crm-open,.crm-tick,.crm-grip){min-block-size:44px}
   #s-contacts #crm-mounted #crm-back{display:inline-flex}
   #s-contacts #crm-mounted #crm-detail{padding:0;border:0;background:none}
-  #s-contacts #crm-mounted .crm-head-acts #crm-data-tools>summary{inline-size:44px}
+  #s-contacts #crm-mounted .crm-head-acts #crm-data-tools>summary{inline-size:44px;border-color:transparent;background-color:transparent}
   /* Adding a person is one short page of its own */
-  #crm-mounted:has(>#crm-add-form:not([hidden]))>:is(.pagehead,#rw-tabs,.crm-todo,.crm-bar,.crm-chips,.crm-line,#crm-sources,#crm-workspace,#crm-pipeline-wrap){display:none!important}
+  #crm-mounted:has(>#crm-add-form:not([hidden],.phone-sheet))>:is(.pagehead,#rw-tabs,.crm-todo,.crm-bar,.crm-chips,.crm-line,#crm-sources,#crm-workspace,#crm-pipeline-wrap){display:none!important}
   #s-contacts #crm-mounted .crm-bar{display:grid;grid-template-columns:minmax(0,1fr) auto 96px;gap:8px}
   #s-contacts #crm-mounted #crm-toolbar{display:contents}
   #s-contacts #crm-mounted #crm-toolbar #crm-search{inline-size:100%;min-inline-size:0}
@@ -5563,7 +5562,7 @@ body .section:not(#s-dashboard) .chat-box.is-note textarea::placeholder{color:in
 body .section:not(#s-dashboard) .chat-ai{display:inline-flex;align-items:center;gap:8px;width:auto;padding:0 10px;font:600 13px/20px var(--font-sans,inherit);font-family:inherit}
 #wa-reply-ai-btn[aria-busy="true"] svg{animation:wa-ai-think 1.1s ease-in-out infinite}
 @keyframes wa-ai-think{50%{transform:scale(.72) rotate(18deg);opacity:.55}}
-body .section:not(#s-dashboard) .chat-tools select{flex:0 1 200px;width:auto;min-width:0;max-width:200px;height:36px;min-height:0;margin:0;border-radius:10px;font-size:13px}
+body .section:not(#s-dashboard) .chat-tools select{flex:0 1 200px;width:auto;min-width:0;max-width:200px;height:36px;min-height:0;margin:0;border-radius:12px;font-size:13px}
 .chat-split{display:inline-flex;flex:none;gap:1px}
 body .section:not(#s-dashboard) .chat-split>.chat-go{border-start-end-radius:0;border-end-end-radius:0}
 body .section:not(#s-dashboard) .chat-split>.chat-more>.chat-go{width:36px;padding:0;border-start-start-radius:0;border-end-start-radius:0}
@@ -5620,13 +5619,13 @@ body .section:not(#s-dashboard) .chat-person-phone .chat-ic{width:32px;height:32
 body .section:not(#s-dashboard) .chat-person-id .chat-btn{margin-top:8px}
 .chat-fields{display:grid;gap:8px;padding-bottom:8px}
 body .section:not(#s-dashboard) .chat-fields>:is(label,.chat-field){display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:8px;margin:0;color:var(--color-text-secondary);font-size:13px;line-height:20px;font-weight:400}
-body .section:not(#s-dashboard) .chat-fields select{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%;min-width:0;height:36px;min-height:0;margin:0;border:1px solid var(--color-border-strong);border-radius:10px;font-size:13px}
+body .section:not(#s-dashboard) .chat-fields select{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%;min-width:0;height:36px;min-height:0;margin:0;border:1px solid var(--color-border-strong);border-radius:12px;font-size:13px}
 body .section:not(#s-dashboard) .chat-fields .wa-label-edit{align-items:start}
 .wa-label-edit>span{padding-top:8px}
 .wa-label-edit>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
 .wa-label-chips{display:flex;grid-column:1/-1;flex-wrap:wrap;gap:4px}
 .wa-label-chips:empty{display:none}
-body .section:not(#s-dashboard) .wa-label-edit input{width:100%;min-width:0;height:36px;min-height:0;margin:0;padding:0 12px;border-radius:10px;font-size:13px}
+body .section:not(#s-dashboard) .wa-label-edit input{width:100%;min-width:0;height:36px;min-height:0;margin:0;padding:0 12px;border-radius:12px;font-size:13px}
 body .section:not(#s-dashboard) .chat-label{display:inline-flex;align-items:center;gap:4px;min-height:28px;margin:0;padding:0 8px;border:0;border-radius:8px;background:var(--color-surface-raised);color:var(--color-text);font:500 13px/20px var(--font-sans,inherit);font-family:inherit;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
 .chat-part{padding:12px 0;border-top:1px solid var(--color-border)}
 .chat-part-head{display:flex;align-items:center;justify-content:space-between;min-height:36px}
@@ -6016,6 +6015,10 @@ body:not(.qfilter-open) #s-queue #q-toolbar::after{display:none}
 #s-queue #q-search{order:1;flex:1 1 240px;inline-size:auto;min-block-size:44px;margin:0}
 #s-queue .qfilter-btn{order:2}
 :is(.qfilter-btn,#cal-filter-btn,#cal-share){display:inline-flex;align-items:center;gap:8px;min-block-size:44px;padding-inline:14px;font-size:14px}
+/* Filter looks the same on every page: this sign and the word */
+:is(.out-filter-btn,#cm-more,#crm-filter>summary)::before{content:"";flex:none;inline-size:16px;block-size:16px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M4 7h16M7 12h10M10 17h4'/%3E%3C/svg%3E") center/contain no-repeat}
+.out-filter-btn,#cm-more{gap:8px}
+#s-contacts #crm-mounted #crm-filter>summary::after{display:none}
 :is(.qfilter-btn,#cal-filter-btn) .n{display:grid;place-items:center;min-inline-size:20px;block-size:20px;padding-inline:4px;border-radius:6px;background:var(--color-accent);color:var(--color-on-accent);font-size:12px}
 body :is(.qfilter-btn,#cal-filter-btn)[aria-expanded="true"]{background:var(--color-surface-raised)}
 #s-queue #q-toolbar select:not(.sr-only){order:4;flex:0 1 190px;min-inline-size:0;min-block-size:44px;margin:0}
@@ -7232,7 +7235,7 @@ button.ac-open:focus-visible{outline:2px solid var(--color-accent);outline-offse
 .ac-none{color:var(--color-text-muted,var(--color-text-secondary))}
 .ac-soon,.ac-row small.ac-soon,.ac-facts small.ac-soon{color:var(--color-warning);font-weight:500}
 .ac-acts{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:4px}
-body .section:not(#s-dashboard) .ac-row :is(.ac-acts .ghost,.ac-renew){min-height:36px;padding-inline:12px;border-radius:10px;font-size:13px;font-weight:600;white-space:nowrap}
+body .section:not(#s-dashboard) .ac-row :is(.ac-acts .ghost,.ac-renew){min-height:36px;padding-inline:12px;border-radius:12px;font-size:13px;font-weight:600;white-space:nowrap}
 body .section:not(#s-dashboard) .ac-row .ac-acts .ghost{border-color:transparent;background:transparent;box-shadow:none;color:var(--color-text)}
 body .section:not(#s-dashboard) .ac-row .ac-acts .ghost:is(:hover,[aria-expanded="true"]){background:var(--color-surface-raised)}
 body .section:not(#s-dashboard) .ac-row .ac-acts .icon-more{width:36px;padding:0;color:var(--color-text-secondary)}
@@ -7395,7 +7398,7 @@ body #s-assistant.aa-talk .aa-title .pagetitle{font-size:20px;line-height:28px}
 .aa-hist-top{display:none}
 .aa-find{position:relative;display:flex;align-items:center;margin:0 0 12px}
 .aa-find svg{z-index:1;position:absolute;inset-inline-start:10px;width:16px;height:16px;color:var(--color-text-secondary);pointer-events:none}
-#s-assistant .aa-find input[type="search"],.aa-find>#aa-pick-find{width:100%;min-height:36px;margin:0;padding:0 10px 0 34px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);color:var(--color-text);font-size:13px;text-indent:0;background-image:none}
+#s-assistant .aa-find input[type="search"],.aa-find>#aa-pick-find{width:100%;min-height:36px;margin:0;padding:0 10px 0 34px;border:1px solid var(--color-border-control);border-radius:12px;background:var(--color-surface);color:var(--color-text);font-size:13px;text-indent:0;background-image:none}
 #chat-history h3{margin:16px 10px 4px;font-size:12px;line-height:16px;font-weight:600;color:var(--color-text-secondary)}
 #chat-history h3:first-child{margin-top:0}
 .aa-hist ul,.aa-sheet,.aa-rows,.aa-pick,.aa-checks{margin:0;padding:0;list-style:none}
@@ -7973,6 +7976,10 @@ span.an-cmp-a{cursor:default}
   html[lang] body .phone-sheet.phone-sheet.phone-sheet:popover-open{position:fixed!important;inset:auto 0 0!important;margin:0!important;transform:none;translate:none!important;width:100%!important;min-width:0!important;max-width:none!important;block-size:auto;max-block-size:76dvh!important;max-height:76dvh;padding:8px 8px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:16px 16px 0 0;background:var(--color-surface);color:var(--color-text);overflow-y:auto;overscroll-behavior:contain;transform-origin:bottom;box-shadow:none!important}
   html[lang] body .phone-sheet.phone-sheet:popover-open::backdrop{background:rgb(10 10 12/.44)}
   html[lang] body .phone-sheet.phone-sheet:popover-open>:is(button,a,label):not([hidden]){display:flex;align-items:center;justify-content:flex-start;min-block-size:48px;inline-size:100%;width:100%;padding-inline:16px!important;font-size:15px!important;text-align:start;white-space:normal}
+  /* Short add forms: the same sheet, above the keyboard */
+  html[lang] body :is(#crm-add-form,#comp-add).phone-sheet.phone-sheet.phone-sheet:popover-open{inset-block-end:var(--kb,0px)!important;max-block-size:min(76dvh,calc(100dvh - var(--kb,0px) - 24px))!important;padding:20px 16px calc(16px + env(safe-area-inset-bottom))}
+  #comp-add.phone-sheet .rv-link,#crm-add-form.phone-sheet .mod-form-grid{grid-column:1/-1}
+  #crm-add-form.phone-sheet>.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   html[lang] body .phone-sheet.crm-filter-list:popover-open{padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
   /* keyboard of an iPhone lies over the page: the sheet stands on top of it */
   .cx-pop{inset-block-end:var(--kb,0px);max-height:min(76dvh,calc(100dvh - var(--kb,0px) - 24px))}
@@ -7986,3 +7993,28 @@ span.an-cmp-a{cursor:default}
 /* While typing, or on a very low screen, the save bar goes back to its place under the post: it must not lie on the tools */
 html.kb-open .cx-bar{position:static}
 @media(max-height:480px){.cx-bar{position:static}}
+
+/* A tablet with touch keeps the bottom bar, so its small controls keep the height they have on a phone */
+@media(min-width:761px) and (pointer:coarse){
+  #s-comments#s-comments :is(.cm-act,.cm-view,.cm-field,.cm-ai,.cm-send .btn,.cm-dm .ghost,.cm-saved button,.cm-seg button){min-height:44px}
+  #s-comments#s-comments .cm-bar :is(input,select,.ghost){min-height:44px;height:44px}
+  #s-comments#s-comments :is(.icon-btn,.cm-acts .icon-more,.cm-acct){width:44px;height:44px;min-height:44px}
+  .cx-tools :is(.cx-tool,.cx-tool:not(.cx-help),.om-add .filepick-btn){min-width:44px;min-height:44px}
+  .cx-seg :is(label>span,button),.cx-check,.an-seg button,#an-scope,.cx-tools .cx-count,#s-composer#s-composer #pv-select{min-height:44px}
+  body #s-composer.section#s-composer .cx-when .plain{min-height:44px;min-width:44px}
+  #s-analytics#s-analytics .an-range #an-scope,#s-analytics#s-analytics :is(.an-notes,.an-post,.an-top,.panel) .plain{min-height:44px}
+  body .section#s-inbox .inbox-list-toolbar :is(#in-filter,.ghost){min-height:44px!important}
+  #s-queue .q-post .acts>:is(.btn,.ghost){min-block-size:44px!important}
+  #s-queue .q-post .acts>.icon-more{inline-size:44px}
+  #s-queue .q-post .cdm-badge{min-height:44px}
+  #s-assistant #aa-hist-toggle{width:44px;height:44px}
+  .tm-n{min-height:44px}
+  .tm-link{display:inline-flex;align-items:center;min-height:44px}
+  #s-assistant{--aa-btn:44px}
+  #s-assistant .aa-box #chat-send{width:44px;height:44px}
+  #s-assistant .plain{min-height:44px}
+  :is(.st-tab,.st-hitrow){min-height:44px}
+  #s-competitors .rv-add-row :is(input,select,button),#s-competitors .rv-pick :is(select,input),body #s-competitors :is(.rv-acts,.rv-foot) :is(.btn,.ghost){min-height:44px}
+  body .section:not(#s-dashboard,#s-analytics) :is(.v-quiet,.v-rows .acts :is(.ghost,.btn,.icon-more)){min-height:44px}
+  body .section:not(#s-dashboard) :is(.v-rows,.ac-row) .acts .icon-more,body #s-competitors :is(.rv-acts,.rv-foot) .icon-more{width:44px}
+}

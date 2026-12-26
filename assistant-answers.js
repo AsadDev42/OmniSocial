@@ -916,7 +916,7 @@
 
   /* ---------- The frame of the page: built once, so the text being typed is never lost ---------- */
   root.innerHTML = `<div class="aa-top"><button type="button" class="aa-icon" id="aa-hist-toggle" aria-controls="aa-hist" aria-expanded="false" data-aa="hist"></button>
-      <div class="aa-title"><h2 class="pagetitle">AI assistant</h2><p class="sub" id="aa-name" hidden></p></div>
+      <div class="aa-title"><h1 class="pagetitle">AI assistant</h1><p class="sub" id="aa-name" hidden></p></div>
       <button type="button" class="ghost" id="chat-new" data-aa="new">${ICON.add}<span>New chat</span></button></div>
     <div class="aa-shell" id="aa-shell">
       <div class="aa-hist" id="aa-hist" role="complementary" aria-label="Chat history">

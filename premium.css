@@ -51,6 +51,7 @@
 
 /* Titles */
 .section:not(#s-dashboard) .pagetitle{font-size:30px;line-height:36px;font-weight:650}
+.section:not(#s-dashboard,#s-analytics) .pagetitle{font-weight:700}
 .section:not(#s-dashboard) .sectitle{font-size:17px;line-height:24px;font-weight:650}
 .section:not(#s-dashboard) :is(.panel,.mod-card,.wt-card,.wa-hub-card) :is(h2,h3):not(.sectitle){font-size:16px;line-height:24px;font-weight:650}
 .section:not(#s-dashboard) .sectitle + .sub{margin-top:-8px}
@@ -165,7 +166,7 @@ dialog :is(button,a,summary):focus-visible{outline:2px solid var(--color-accent)
 :is(.section:not(#s-dashboard),.notif-panel) :is(.seg>button,.an-range>.chipbtn,.crm-view-toggle button,.wa-hub-tab,.mod-tabs button,.notif-tabs .chipbtn):hover{color:var(--color-text)}
 
 /* Analytics: the owner wants this row as it is */
-.section:not(#s-dashboard) .an-range :is(.btn,.ghost,select){min-height:36px;height:auto;border-radius:10px}
+.section:not(#s-dashboard) .an-range :is(.btn,.ghost,select){min-height:36px;height:auto;border-radius:12px}
 @media(max-width:760px){.section:not(#s-dashboard) .an-range :is(.btn,.ghost,select){min-height:44px}}
 
 /* Filter chips: the chosen one is tinted, so solid violet is left for the main action */
@@ -309,6 +310,10 @@ dialog.acc-pop .acc-pick .acc-badge{inset:auto}
   .section:not(#s-dashboard) .an-kpis2.five>:last-child{grid-column:1/-1}
   .section:not(#s-dashboard) .pagetitle{font-size:26px;line-height:32px}
   .section:not(#s-dashboard)>.pagetitle+.sub{margin-bottom:16px}
+  .section:not(#s-dashboard,#s-analytics) :is(.sectitle,.out-group>h3,.lib-sub){font-weight:600!important}
+  /* The three dots: 44 by 44, no edge, on every page */
+  body .section:not(#s-dashboard,#s-analytics) .icon-more.icon-more.icon-more{width:44px;min-width:0;min-height:44px;padding:0;border-color:transparent!important;border-radius:12px}
+  body .section:not(#s-dashboard,#s-analytics) .icon-more.icon-more:not(:hover,[aria-expanded="true"]){background-color:transparent}
   .section:not(#s-dashboard) .pagehead{gap:12px;margin-bottom:16px!important}
   .section:not(#s-dashboard) :is(#crm-mounted,#sites-mounted,#camp-mounted)>.pagehead{margin-bottom:0!important}
   /* Title left, its one button right, the line about the page below both */
