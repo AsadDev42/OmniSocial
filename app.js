@@ -451,8 +451,9 @@ const ownAccountList=(()=>{try{const v=JSON.parse(localStorage.getItem("sm-accou
   return Array.isArray(v)&&(!v.length||v.some(x=>x&&typeof x.name==="string"&&typeof x.user==="string"))&&!v.some(x=>/^@?pixel_2tech$/i.test(x?.user||""));}catch(e){return false;}})();
 if(ownAccountList||typeof window!=="undefined"&&window.OmniWorkspaces?.extra){PLATFORMS.length=0;PLATFORM_DEFS.forEach(d=>{d.who="";d.handle="";if(/Pixel2Tech|Candy/.test(d.hint||""))d.hint="";});
   TAGSETS.splice(TAGSETS.findIndex(t=>t[0]==="Pixel2Tech"),1);}
-const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post plus a design post"],["Wednesday","Before/after reel"],
- ["Thursday","Client result or testimonial"],["Friday","AI video experiment"],["Saturday","Behind the scenes"],["Sunday","Weekly recap and next-week teaser"]];
+/* The words are only grey examples in the empty fields */
+const WEEK=[["Monday","A tip"],["Tuesday","Behind the scenes"],["Wednesday","Before and after"],
+ ["Thursday","Customer story"],["Friday","A question"],["Saturday","Product or offer"],["Sunday","Weekly recap"]];
 const PROMPTS=[
  ["Write a caption","Write 3 caption options for this reel. First line states the result, body stays under 80 words, one call to action, 5 hashtags. Do not invent numbers."],
  ["Content ideas","Give me 7 reel ideas for a video editor this week, with a hook for each."],
@@ -1165,8 +1166,8 @@ function placeToast(){const open=[...document.querySelectorAll("dialog:modal,#pl
 /* The message steps aside for buttons that cannot be scrolled out from under it: a bar that sticks to the edge, the buttons of a pop-up, the last row of a page. */
 function clearToast(){
   const el=toastBox;if(!el)return;el.style.translate="";if(!el.classList.contains("show"))return;
-  if(!el.contains(document.activeElement))placeToast(); /* a dialog that opened meanwhile lies on top of it */
-  if(!el.isConnected)return;
+  /* A message from before a pop-up stays on the page behind it. It must not lie on the choices of the pop-up. */
+  if(!el.isConnected||[...document.querySelectorAll("dialog:modal")].some(d=>!d.contains(el)&&!d.contains(el.parentNode)&&!el.parentNode.closest("dialog")))return;
   const root=el.parentNode,page=root===document.body,vh=innerHeight,zoom=parseFloat(document.documentElement.style.zoom)||1;
   const box=el.getBoundingClientRect(),up=box.top>vh/2;let top=box.top,bottom=box.bottom;
   const held=(s,r)=>!up?r.top+s.scrollTop<bottom+4:r.bottom-(s.scrollHeight-s.clientHeight-s.scrollTop)>top-4; /* against the place it has moved to by then */
@@ -1179,11 +1180,11 @@ function clearToast(){
   for(let i=0;i<8;i++){
     const r=hits.find(([b,r])=>r.bottom>top-4&&r.top<bottom+4&&stays(b,r))?.[1];if(!r)break;
     const d=up?r.top-10-bottom:r.bottom+10-top;top+=d;bottom+=d;}
-  if(top!==box.top&&Math.abs(top-box.top)<vh*.4&&top>8&&bottom<vh-8)el.style.translate="0 "+Math.round((top-box.top)/zoom)+"px";
+  if(top!==box.top&&Math.abs(top-box.top)<vh*.25&&top>8&&bottom<vh-8)el.style.translate="0 "+Math.round((top-box.top)/zoom)+"px";
 }
 let toastMove=0;
 ["click","scroll","input"].forEach(t=>document.addEventListener(t,()=>{if(!toastBox||!toastBox.classList.contains("show"))return;clearTimeout(toastMove);toastMove=setTimeout(clearToast,200);},{capture:true,passive:true}));
-document.addEventListener("close",e=>{if(toastBox&&e.target.contains(toastBox)){placeToast();clearToast();}},true);
+document.addEventListener("close",e=>{if(toastBox&&e.target.matches("dialog")){if(e.target.contains(toastBox))placeToast();clearToast();}},true);
 function toast(msg,undoFn){
   const moved=placeToast(),el=toastBox;
   el.textContent=msg;el.classList.add("show");el.classList.toggle("action",!!undoFn);
@@ -1397,10 +1398,13 @@ function closeTopLayer(){
     return true;}
   const small=!dlg&&document.querySelector("#notif-panel:not([hidden]),#profile-pop:not([hidden])");
   if(small&&small.getClientRects().length){if(small.id==="notif-panel")closeNotif(true);else document.getElementById("profile-btn").click();return true;}
+  const menu=!dlg&&[...document.querySelectorAll(".more-menu:not([hidden])")].find(x=>x.getClientRects().length);
+  if(menu){closeMoreMenus(menu.parentElement.querySelector('[aria-haspopup="menu"]'));return true;}
   if(dlg){if(dlg.dispatchEvent(new Event("cancel",{cancelable:true}))&&dlg.open)dlg.close();return true;}
   if(sidePanel){closeSidePanel();return true;}
   const list=[...document.querySelectorAll(".section.active :is(.chat-back,.wa-back-to-list,#crm-back,.st-back,.camp-back,#site-all-projects)")].find(x=>x.getClientRects().length);
   if(list){list.click();return true;}
+  if(currentSection==="calendar"&&calView==="day"&&calFromMonth){calFromMonth=false;setCalView("month");return true;}
   return false;
 }
 window.addEventListener("popstate",e=>{
@@ -1487,16 +1491,16 @@ function postHTML(p,selectable,inQueue){
     ${safeUrl(p.media)?`<div class="meta mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
   </div><div class="acts">
     ${inQueue?(window.OmniTeamApproval?.button(p)||"")+(window.OmniDeliveryCheck?.button(p)||""):""}
-    ${inQueue&&can.post&&needsHandPost(p)&&!window.OmniDeliveryCheck?.isHeld(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Post now: ${tag}">Post now</button>`:""}
+    ${inQueue&&can.post&&needsHandPost(p)&&!window.OmniDeliveryCheck?.isHeld(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Post it yourself: ${tag}">Post it yourself</button>`:""}
     ${can.edit?`<button type="button" class="ghost" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Edit ${tag}">Edit</button>`:""}
     <button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for this post: ${tag}" title="More actions" data-fkey="post-more-${numId(p.id)}" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
     <div class="more-menu" role="menu" hidden>
-      ${p.status!=="posted"&&can.post?`<button type="button" role="menuitem" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post now by hand</button>`:""}
+      ${p.status!=="posted"&&can.post?`<button type="button" role="menuitem" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post it yourself</button>`:""}
       <button type="button" role="menuitem" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>Copy caption</button>
       ${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" data-post-part="${esc(m[1])}" data-post-ref="${numId(p.id)}">${esc(m[0])}</button>`).join("")}
       ${can.states.length?`<button type="button" role="menuitem" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>Change status</button>`:""}
       <button type="button" role="menuitem" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
-      <button type="button" role="menuitem" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Repeat in ${+p.recycle||14} days</button>
+      <button type="button" role="menuitem" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>${copyLabel(p)}</button>
       ${p.recycle&&can.edit?`<button type="button" role="menuitem" data-act="stopRepeat" data-ev="click" data-args='[${numId(p.id)}]'>Stop repeating</button>`:""}
       ${can.post?`<button type="button" role="menuitem" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>${hasResult(p)?"Edit results":"Add results"}</button>`:""}
       ${can.own?`<button type="button" role="menuitem" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
@@ -1547,7 +1551,7 @@ async function loadPostFaults(now){
 }
 function postFault(p){
   const f=p.server_id&&p.status!=="posted"&&postFaults.get(serverId(p.server_id));if(!f||window.OmniDeliveryCheck?.isHeld(p))return null;
-  if(f.hold)return f.hold==="paused"?{title:"Not sent",why:"Sending is paused for this account",act:"openPostAccount",label:"Open the account"}:{title:"Not sent",why:"Its time passed while sending was paused",act:"reschedulePost",label:"Reschedule"};
+  if(f.hold)return f.hold==="paused"?{title:"Not sent",why:"Posting is paused for this account",...(canPause()?{act:"pausePosting",label:"Resume posting"}:{act:"openPostAccount",label:"Open the account"})}:{title:"Not sent",why:"Its time passed while sending was paused",act:"reschedulePost",label:"Reschedule"};
   if(f.unclear)return window.OmniDeliveryCheck?null:{title:"Not confirmed",why:"It may be live already. Look at the account first",act:"openSendingStatus",label:"Check sending"};
   const why=/confirmed not published/i.test(f.text||"")?"You checked the account and the post is not there":sliceChars(String(f.text||"The platform gave no reason").replace(/^[a-z-]+-(?:required|authorized|recovered):\s*/,"").replace(/^(?:BulkPublish|Scheduler) error:\s*/,"").trim(),180);
   const step=[[/exact account|channels match|unintended/i,"editPost","Choose the account"],[/characters|shorten|too long|caption is/i,"editPost","Shorten the text"],
@@ -1577,14 +1581,35 @@ async function retryPost(id){
   catch(e){toast("Could not try again: "+e.message);}
   loadPublishQueue();loadPostFaults(true);
 }
+/* Pause posting: the server stops sending for one account until it is resumed (POST /api/connections/:id/publishing) */
+const pausable=()=>backend.token?connections.filter(c=>c.publishing_queue):[];
+const canPause=()=>["owner","admin"].includes(myRole)&&pausable().length>0;
+const pausedAccount=p=>pausable().find(c=>c.publishing_queue.paused&&basePlatform(c.platform)===p.platform&&(!p.account||sameAccount(c.handle,p.account))&&(!p.workspace_id||c.workspace_id===p.workspace_id));
+function pausePosting(){
+  if(!canPause())return toast("Connect an account that posts by itself first");
+  postDialog({id:0,title:"Pause posting",body:'<p class="sub">A paused account sends nothing until you resume it.</p><div class="q-pause"></div>',
+    wire:dlg=>{const box=dlg.querySelector(".q-pause"),err=dlg.querySelector(".field-error");
+      const draw=()=>{box.innerHTML=pausable().map(c=>{const off=c.publishing_queue.paused,name=esc(c.platform+" "+(c.handle||""));
+        return `<div class="q-pause-row">${platChip(c.platform)}<span><b>${esc(c.handle||c.platform)}</b><small>${off?"Paused":"Posting"}</small></span><button type="button" class="${off?"btn":"ghost"}" data-conn="${numId(c.id)}" aria-label="${off?"Resume":"Pause"} ${name}">${off?"Resume":"Pause"}</button></div>`;}).join("");};
+      draw();
+      box.addEventListener("click",async e=>{const b=e.target.closest("[data-conn]"),c=b&&connections.find(x=>x.id===+b.dataset.conn);if(!c||b.disabled)return;
+        b.disabled=true;err.textContent="";const paused=!c.publishing_queue.paused;
+        try{const d=await beFetch("/api/connections/"+c.id+"/publishing",{method:"POST",body:JSON.stringify({workspace_id:c.workspace_id,paused,revision:c.publishing_queue.revision})});Object.assign(c,d.connection);}
+        catch(x){err.textContent=x.message;b.disabled=false;return;}
+        draw();box.querySelector('[data-conn="'+c.id+'"]')?.focus();await loadAuto();refreshPostViews();void loadPostFaults(true);});}});
+}
 /* In plain words: who sends this post, the app or the user */
 function sendWords(p){
   if(p.status==="posted")return null;
+  if(pausedAccount(p))return {auto:true,text:"Posting is paused"};
   if(!goesOutByItself(p))return {auto:false,text:"You post this by hand"};
   if(p.status!=="ready")return {auto:true,text:"Goes out by itself once it is Ready"};
   const w=p.server_id&&autoWaits.get(p.server_id);if(w)return {auto:true,text:"Being sent. "+(w.reason||"It goes on by itself.")};
   return isOverduePost(p)?{auto:true,late:true,text:"Should have gone out by itself"}:{auto:true,text:"Goes out by itself"};}
-const sendHTML=p=>{const w=sendWords(p);return w?`<span class="q-send${w.late?" is-late":""}">${w.auto?Q_ICON.auto:Q_ICON.hand}${w.text}</span>`:"";};
+/* When every open post goes out by hand, the line under the title says it once and the cards stay quiet. all: say it anyway. */
+let handOnly=false;
+const readHandOnly=()=>{const open=posts.filter(p=>p.status!=="posted");handOnly=!!open.length&&!open.some(p=>pausedAccount(p)||goesOutByItself(p));};
+const sendHTML=(p,all)=>{const w=sendWords(p);return w&&(all||w.auto||!handOnly)?`<span class="q-send${w.late?" is-late":""}">${w.auto?Q_ICON.auto:Q_ICON.hand}${w.text}</span>`:"";};
 const stateHTML=p=>`<span class="q-state is-${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span>`;
 const postResults=p=>typeof resultWords==="function"?(hasResult(p)?resultWords(p).replace(/^./,c=>c.toUpperCase())+(resultSource(p)?". "+resultSource(p):""):""):p.result_reach||p.result_saves||p.result_clicks?["reach","saves","clicks"].map(k=>k[0].toUpperCase()+k.slice(1)+" "+Number(p["result_"+k]||0).toLocaleString("en")).join(", "):"";
 /* What the server lets this person do with a post. An older server does not say p.access, then only the role counts. */
@@ -1603,15 +1628,17 @@ function queuePostHTML(p,inDay,fixed){
   const text=effectiveVariant(p),shown=charCount(text)>300?sliceChars(text,300)+"…":text,type={reel:"Reel",story:"Story",carousel:"Carousel",video:"Video"}[p.post_type],place=placeOf(p.timezone),tag=esc(p.platform+" post"+(text.trim()?": "+sliceChars(text.trim().replace(/\s+/g," "),40):"")); /* tells the rows apart for a screen reader */
   const badges=OmniPostParts.badges(p),live=badges.includes("cdm-live-link")?"":safeUrl(p.live_url),results=postResults(p);
   /* the two steps this post needs now; everything else is in the menu */
-  let steps=posted?(results?[]:["results"]):fault?["fix"]:held?[]:stuck?["edit"]:late&&send.late?["sending","time"]:needsHandPost(p)?["post","time"]:!locked&&(late||!p.date)?["time","edit"]:["edit"];
-  const can=postRights(p),may={edit:can.edit,time:can.edit,fix:can.edit,post:can.post,results:can.post};steps=steps.filter(k=>may[k]!==false);
+  let steps=posted?(results?[]:["results"]):fault?["fix"]:held?[]:stuck?["edit"]:late&&p.status==="review"&&!more?["approve",team?"edit":"time"]:late&&send.late?["sending","time"]:needsHandPost(p)?[need?"media":"post",team?"edit":"time"]:!locked&&(late||!p.date)?["time","edit"]:["edit"];
+  const can=postRights(p),may={edit:can.edit,time:can.edit,fix:can.edit,media:can.edit,post:can.post,results:can.post,approve:can.states.includes("ready")},look=!can.edit&&!can.post&&!can.own;steps=steps.filter(k=>may[k]!==false);
   if(more)steps=steps.slice(0,1); /* never more than two buttons on a row */
-  const lead=!!fault||steps.includes("post")||/class="btn"/.test(more);
-  const btn={edit:["editPost","Edit"],post:["postNow","Post now"],time:["reschedulePost",p.date?"Reschedule":"Set a date"],results:["editPostResult","Add results"],sending:["openSendingStatus","Check sending"],fix:fault&&[fault.act,fault.label]};
+  const main=["post","fix","media","approve"],lead=!!fault||steps.some(k=>main.includes(k))||/class="btn"/.test(more);if(look)fixed=true;
+  const btn={edit:["editPost","Edit"],post:["postNow","Post it yourself"],media:["editPost",addWords(need)],approve:["approvePost","Approve"],time:["reschedulePost",p.date?"Reschedule":"Set a date"],results:["editPostResult","Add results"],sending:["openSendingStatus","Check sending"],fix:fault&&[fault.act,fault.label]};
   const item=(label,act,cls)=>`<button type="button" role="menuitem"${cls?` class="${cls}"`:""} data-act="${act}" data-ev="click" data-args='[${id}]'>${label}</button>`;
-  const step=(dir,label)=>`<button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${id},${dir}]'>${label}</button>`;
+  /* the second half of the menu: it opens with More */
+  const rest=(label,act,args)=>`<button type="button" role="menuitem" class="is-rest" hidden data-act="${act}" data-ev="click" data-args='[${args||id}]'>${label}</button>`;
+  const swap=(document.getElementById("q-sort")||{}).value==="date"?["Swap with post above","Swap with post below"]:["Move up","Move down"];
   return `<div class="item q-post${late?" is-late":""}${lead?" is-hand-late":""}${selectedPosts.has(p.id)?" selected":""}${fixed?" no-drag":""}" data-post-id="${id}">
-    <input type="checkbox" class="pick" aria-label="Select ${tag}" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${id},"$checked"]'>
+    ${look?"<span></span>":`<input type="checkbox" class="pick" aria-label="Select ${tag}" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${id},"$checked"]'>`}
     <span class="draghandle" role="button" tabindex="0" title="Drag to move" aria-label="Move ${tag}. Use the up and down arrow keys" data-fkey="post-drag-${id}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
     ${postShot(p,"l",true)}
     <div class="main">
@@ -1619,18 +1646,26 @@ function queuePostHTML(p,inDay,fixed){
       <div class="text" data-act="${can.edit||posted?"openQueuePost":"postDetails"}" data-ev="click" data-args='[${id}]'><span>${esc(shown)}</span></div>
       <div class="q-foot">${note?`<div class="q-note">${note}</div>`:""}${faultHTML(p,fault)}${late&&!fault&&!stuck?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${fault||stuck?"":sendHTML(p)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}${p.assignee&&memberName(p.assignee)?`<span title="Assigned to ${esc(memberName(p.assignee))}">${Q_ICON.user}<span class="sr-only">Assigned to </span>${esc(memberName(p.assignee))}</span>`:""}${team?`<span>Team: ${esc(p.workspace_name||("workspace "+team))}</span>`:""}${p.recycle?`<span>${Q_ICON.repeat}Repeats ${esc(repeatWords(p))}</span>`:""}${results?`<span>${esc(results)}</span>`:""}${live?`<a href="${esc(live)}" target="_blank" rel="noopener noreferrer">Open the live post</a>`:""}${badges}</div>
     </div>
-    <div class="acts q-btns">${more}${steps.map(k=>`<button type="button" class="${k==="post"||k==="fix"?"btn":"ghost"} q-${k}" data-act="${btn[k][0]}" data-ev="click" data-args='[${id}]' aria-label="${btn[k][1]}, ${tag}">${btn[k][1]}</button>`).join("")}</div>
+    <div class="acts q-btns">${more}${steps.map(k=>`<button type="button" class="${main.includes(k)?"btn":"ghost"} q-${k}" data-act="${btn[k][0]}" data-ev="click" data-args='[${id}]' aria-label="${btn[k][1]}, ${tag}">${btn[k][1]}</button>`).join("")}</div>
     <div class="acts q-menu"><button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ${tag}" title="More actions" data-fkey="post-more-${id}" data-act="toggleMore" data-ev="click" data-args='["$this",${id}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
       <div class="more-menu" role="menu" aria-label="More actions" hidden>
-        ${can.edit?item("Edit","editPost",steps.includes("edit")?"on-phone":""):""}${item("View details","postDetails")}
-        ${p.status==="review"&&p.review_decision_version&&!more&&window.OmniTeamApproval?item("Review","reviewPost"):""}${posted?"":(!can.post?"":(steps.includes("post")||stuck?"":item("Post now by hand","postNow"))+item("Mark as posted","markPosted"))+(steps.includes("time")||team||held?"":item(p.date?"Reschedule":"Set a date","reschedulePost"))}
-        ${item("Copy caption","copyPost","sep")}${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" data-post-part="${esc(m[1])}" data-post-ref="${id}">${esc(m[0])}</button>`).join("")}${can.own?item("Share with client","sharePostLink"):""}
-        ${can.states.length?item("Change status","cycleStatus","sep"):""}${item("Duplicate","dupPost")}${item("Repeat in "+(+p.recycle||14)+" days","recyclePost")}${p.recycle&&can.edit?item("Stop repeating","stopRepeat"):""}${posted&&can.post?item(results?"Edit results":"Add results","editPostResult",results?"":"on-phone"):""}
-        ${fixed?"":step(-1,"Move up").replace("<button","<button class=\"sep\"")+step(1,"Move down")}
-        ${can.own?item("Delete","delPost","danger"):""}
+        ${look?item("View details","postDetails")+item("Copy caption","copyPost"):`${can.edit?item("Edit","editPost",steps.includes("edit")?"on-phone":""):""}${posted?item("View details","postDetails"):""}
+        ${p.status==="review"&&p.review_decision_version&&!more&&window.OmniTeamApproval?item("Review","reviewPost"):""}${posted?"":(!can.post||steps.includes("post")||stuck?"":item("Post it yourself","postNow"))+(steps.includes("time")||team||held?"":item(p.date?"Reschedule":"Set a date","reschedulePost"))}
+        ${can.states.length?item("Change status","cycleStatus"):""}${posted&&can.post?item(results?"Edit results":"Add results","editPostResult",results?"":"on-phone"):""}
+        ${item("Duplicate","dupPost","sep")}${can.own?item("Share with client","sharePostLink"):""}
+        <button type="button" role="menuitem" class="q-menu-all" aria-expanded="false" data-act="showMenuRest" data-ev="click" data-args='["$this"]'>More</button>
+        ${posted?"":rest("View details","postDetails")}${posted||!can.post?"":rest("Mark as posted","markPosted")}${rest("Copy caption","copyPost")}${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" class="is-rest" hidden data-post-part="${esc(m[1])}" data-post-ref="${id}">${esc(m[0])}</button>`).join("")}
+        ${rest(copyLabel(p),"recyclePost")}${p.recycle&&can.edit?rest("Stop repeating","stopRepeat"):""}${fixed?"":rest(swap[0],"movePost",id+",-1")+rest(swap[1],"movePost",id+",1")}
+        ${can.own?item("Delete","delPost","danger"):""}`}
       </div></div>
   </div>`;
 }
+const addWords=need=>need==="a video"?"Add video":"Add photo or video";
+/* One copy on one later day, so the label names that day */
+const copyLabel=p=>{const {date,ended}=nextRepeat(p,+p.recycle||14);return date&&!ended?"Copy for "+repeatDay(date):"Copy for a later day";};
+function approvePost(id){return setPostStatus(id,"ready",{approve:true});}
+/* Brings a post that moved to another day into view */
+function showPostCard(id){const el=document.querySelector('.section.active :is(.item,.cal-post)[data-post-id="'+id+'"]');if(el)el.scrollIntoView({block:"center",behavior:calmMotion()?"instant":"smooth"});}
 /* Pressing the caption opens the post: a posted one to read, any other to edit. Marking text with the mouse does nothing. */
 function openQueuePost(id){if(String(window.getSelection()))return;const p=posts.find(x=>x.id===id);if(p)p.status==="posted"?postDetails(id):editPost(id);}
 /* Everything about one post, without leaving the page */
@@ -1642,11 +1677,11 @@ function postDetails(id){
   postDialog({id,title:"Post details",
     body:`${OmniPostParts.media(p)||(link?`<div class="om-thumbs"><span class="om-box"><img src="${esc(link)}" alt=""></span></div>`:"")}
       <p class="pd-line">${platChip(p.platform)}<b>${esc(whenShort(p))}</b><span>${esc(p.platform)}${p.account?", "+esc(p.account):""}</span></p>
-      <div class="q-foot">${note?`<div class="q-note">${note}</div>`:""}${faultHTML(p,postFault(p))}${isOverduePost(p)&&!stuck?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${stuck?"":sendHTML(p)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}</div>
+      <div class="q-foot">${note?`<div class="q-note">${note}</div>`:""}${faultHTML(p,postFault(p))}${isOverduePost(p)&&!stuck?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${stuck?"":sendHTML(p,true)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}</div>
       <p class="pd-text">${esc(effectiveVariant(p))}</p><button type="button" class="plain pd-copy" data-pd="copyPost">Copy caption</button>
       ${rows.length?`<dl class="pd-list">${rows.map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join("")}</dl>`:""}
       ${p.history&&p.history.length?`<details class="pd-hist"><summary>History (${p.history.length})</summary><ul>${p.history.slice().reverse().map(h=>`<li><time>${esc(validDate(h.at)?dayShort(h.at):h.at)}</time><span>${esc(h.what)}</span></li>`).join("")}</ul></details>`:""}
-      <div class="pd-acts">${canDragCalendarPost(p)?`<button type="button" class="ghost" data-pd="reschedulePost">${p.date?"Reschedule":"Set a date"}</button>`:p.status==="posted"&&can.post?'<button type="button" class="ghost" data-pd="editPostResult">Results and link</button>':""}${can.edit?`<button type="button" class="${can.post&&(hand||more)?"ghost":"btn"}" data-pd="editPost">Edit</button>`:""}${more}${hand&&can.post?'<button type="button" class="btn" data-pd="postNow">Post now</button>':""}</div>`,
+      <div class="pd-acts">${canDragCalendarPost(p)?`<button type="button" class="ghost" data-pd="reschedulePost">${p.date?"Reschedule":"Set a date"}</button>`:p.status==="posted"&&can.post?'<button type="button" class="ghost" data-pd="editPostResult">Results and link</button>':""}${can.edit?`<button type="button" class="${can.post&&(hand&&!need||more)?"ghost":"btn"}" data-pd="editPost">${hand&&need?addWords(need):"Edit"}</button>`:""}${more}${!need&&hand&&can.post?'<button type="button" class="btn" data-pd="postNow">Post it yourself</button>':""}</div>`,
     wire:dlg=>{dlg.querySelector(".ask-actions").append(...dlg.querySelector(".pd-acts").children);
       dlg.addEventListener("click",e=>{if(e.target.closest("[data-post-part]"))return dlg.close();const b=e.target.closest("[data-pd]");if(!b)return;
       if(b.dataset.pd==="copyPost")return copyInDialog(dlg,effectiveVariant(p),'[data-pd="copyPost"]');
@@ -1684,7 +1719,7 @@ function reschedulePost(id){reschedulePosts([id]);}
 function reschedulePosts(ids){
   const all=ids.map(id=>posts.find(p=>p.id===id)).filter(Boolean),can=all.filter(canDragCalendarPost).sort((a,b)=>postDueMs(a)-postDueMs(b)||0);
   if(!can.length)return toast(all.some(isHeldPost)?"Check first if this post went out. Then you can give it a new time":all.some(p=>p.workspace_id)?"Change a team post date in Edit so it goes through the approval flow":"A posted post keeps its date");
-  const passed="This time has passed. Pick a later one",stays=p=>p.status==="ready"?"":". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished";
+  const passed="This time has passed. Pick a later one";
   if(all.length===1){
     const p=can[0],free=nextQueueSlot(p),own=ownBestTime(q=>sameTarget(p,q)),same=validTime(p.time)?p.time:own?own.time:BEST[p.platform]||"19:00",next={date:addDaysISO(todayInTz(p.timezone),1),time:same};
     const pick=(s,label)=>s?`<button type="button" class="ghost" data-day="${s.date}" data-time="${s.time}">${label}<small>${esc(dayShort(s.date)+" "+clockText(s.time))}</small></button>`:"";
@@ -1699,7 +1734,7 @@ function reschedulePosts(ids){
         if(!validTime(time)){dlg.querySelector("#rs-time").focus();return "Pick a time";}
         if(postDueMs({date,time,timezone:cur.timezone})<=Date.now()){dlg.querySelector("#rs-time").focus();return passed;}
         if(date===cur.date&&time===cur.time)return true;
-        return giveTimes(new Map([[cur,{date,time}]]),()=>cur.platform+" is now "+whenText(cur)+stays(cur));}});}
+        const ok=giveTimes(new Map([[cur,{date,time}]]),()=>"Moved to "+whenText(cur));if(ok)setTimeout(()=>showPostCard(p.id),80);return ok;}});}
   const skipped=all.length-can.length,tomorrow=addDaysISO(karachiDate(),1);
   postDialog({id:0,title:"Reschedule "+plural(can.length,"post","posts"),okLabel:"Save",
     body:`<fieldset class="q-how"><legend class="sr-only">How to move them</legend>
@@ -2056,7 +2091,10 @@ function paintQueueHead(filters,teams){
   btn.setAttribute("aria-expanded",String(document.body.classList.contains("qfilter-open")));
   document.getElementById("q-workspace").hidden=!teams;
   const late=posts.filter(needsYou).length,now=Date.now(),next=posts.filter(p=>p.status!=="posted"&&p.date).map(p=>[postDueMs(p),p]).filter(x=>x[0]>now).sort((a,b)=>a[0]-b[0])[0];
-  line.textContent=!posts.length?"Posts wait here until their time":(late?plural(late,"post needs","posts need")+" you. ":"")+(next?"Next: "+next[1].platform+", "+whenText(next[1]).replace(/^To/,"to"):late?"":"Nothing is planned");
+  const off=pausable().filter(c=>c.publishing_queue.paused).length,byDay=((document.getElementById("q-sort")||{}).value||"date")==="date"; /* by date, the heading Needs you has the number already */
+  const say=[late&&!byDay?plural(late,"post needs","posts need")+" you":"",next?"Next: "+next[1].platform+", "+whenText(next[1]).replace(/^To/,"to"):late?"":"Nothing is planned",off?"Posting is paused for "+plural(off,"account","accounts"):handOnly?"You post these by hand":""].filter(Boolean).join(". ");
+  line.textContent=!posts.length?"Posts wait here until their time":say;
+  if(posts.length&&(off?canPause():handOnly))line.insertAdjacentHTML("beforeend",off?' <button type="button" class="plain" data-act="pausePosting" data-ev="click">Resume</button>':' <button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["accounts"]\'>Connect accounts</button>');
 }
 let lastVisiblePostIds=new Set();
 function pruneSelection(){
@@ -2074,7 +2112,7 @@ function renderBulkBar(){
     const hidden=alive.filter(id=>!shown.has(id)).length,all=n>0&&[...shown].every(id=>selectedPosts.has(id));
     const act=(name,label,arg)=>`<button type="button" class="ghost small" data-act="${name}" data-ev="click"${arg?` data-args='["${arg}"]'`:""}>${label}</button>`;
     bar.classList.toggle("show",n>0);
-    if(bar.id==="bulkbar"){bar.innerHTML=n?`<span class="n">${plural(n,"post selected","posts selected")}${hidden?", "+hidden+" not shown here":""}</span>${hidden?act("pruneSelection","Remove hidden from selection"):all?"":act("selectAllShown","Select all shown")}
+    if(bar.id==="bulkbar"){bar.innerHTML=n?`<span class="n">${plural(n,"post selected","posts selected")}${hidden?", "+hidden+" not shown here":""}</span>${hidden?act("pruneSelection","Remove hidden from selection"):all?"":act("selectAllShown","Select all")}
       <span class="acts">${act("bulkStatus","Mark ready","ready")}${act("bulkReschedule","Reschedule")}<button type="button" class="ghost small danger" data-act="bulkDelete" data-ev="click">Delete</button>${
         kebabMenu("More actions for the selected posts",[["Send to client","sendToClient",'["selected"]'],["Copy captions","bulkCopy","[]"],["Mark in review","bulkStatus",'["review"]'],["Mark draft","bulkStatus",'["draft"]'],["Mark posted","bulkStatus",'["posted"]'],...(members&&members.length?[["Assign to a person","bulkAssign","[]"]]:[])])}</span>
       <button type="button" class="ghost small icon-more" data-act="clearSelect" data-ev="click" aria-label="Clear selection" title="Clear selection"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`:"";return;}
@@ -2090,6 +2128,7 @@ function selectAllShown(){shownPostIds().forEach(id=>selectedPosts.add(id));refr
 let queueShowLimit=200,queueShowSig=""; /* Cycle 33 (829) */
 function showMorePosts(){queueShowLimit+=200;renderPosts();}
 function renderPosts(){
+  readHandOnly();
   const q=searchFold((document.getElementById("q-search").value||"").trim()); /* Cycle 26 (682) */
   const qAccount=q.replace(/^@+/,""); /* Cycle 23 (615) + Cycle 24 (640): sirf @ likhne par saari posts nahi atin */
   const f=document.getElementById("q-filter").value||"";
@@ -2150,7 +2189,7 @@ function renderPosts(){
     shownList.forEach(p=>{
       const key=groupKey(p),day=key!=="past"&&key!=="posted"&&key!=="none"; /* Cycle 19 (518) */
       if(key!==lastKey){lastKey=key;const n=inGroup[key],name=day?(/^To/.test(dayLabel(p.date,p.timezone,true))?dayLabel(p.date,p.timezone,true):dayShort(p.date)):key==="past"?"Needs you":key==="posted"?"Posted":"No date yet";
-        html+=`<div class="daygroup${key==="past"?" is-late":""}" data-day="${day?esc(p.date):""}"><b>${esc(name)}</b>${day&&/^To/.test(name)?`<span>${esc(dayShort(p.date))}</span>`:""}<span class="n">${plural(n,"post","posts")}</span>${key==="past"&&movable>1?`<button type="button" class="plain" data-act="rescheduleOverdue" data-ev="click">Reschedule ${movable===n?"all":movable}</button>`:""}</div>`;}
+        html+=`<div class="daygroup${key==="past"?" is-late":""}" data-day="${day?esc(p.date):""}"><b>${esc(name)}</b>${day&&/^To/.test(name)?`<span>${esc(dayShort(p.date))}</span>`:""}${n>1?`<span class="n">${plural(n,"post","posts")}</span>`:""}${key==="past"&&movable>1?`<button type="button" class="plain" data-act="rescheduleOverdue" data-ev="click">Reschedule ${movable===n?"all":movable}</button>`:""}</div>`;}
       html+=postHTML(p,true,day?"day":key);
     });
     document.getElementById("posts").innerHTML=html+moreHtml;
@@ -2867,7 +2906,7 @@ function fillEditor(p){
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   if(posts.length>=5000)return toast("The queue is at the 5,000-post limit. Delete some old posts first"); /* Cycle 35 (872) */
-  addPostCopy(clonePost(p),"Copy created as a draft");}
+  addPostCopy(Object.assign(clonePost(p),{date:"",time:""}),"Copy added as a draft without a date");} /* same account, day and minute would be the same post twice */
 function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment?"\n\nFirst comment: "+p.comment:"")+(OmniPostParts.optText(p)?"\n\nSet in "+p.platform+":\n"+OmniPostParts.optText(p):""),"Caption copied");}
 /* One small form in its own dialog. onOk(dialog) may return an error text to show, or false to stay open. Focus goes back to the post's menu button. */
 function postDialog({title,body,okLabel,id,onOk,wire}){
@@ -3008,18 +3047,25 @@ function postNow(id){
   const at=POST_AT[p.platform]||safeUrl(profileUrl({name:p.platform,user:p.account||"",url:""})),ahead=p.date&&postDueMs(p)>Date.now();
   const mediaStep=[files.length?(saver?`<button type="button" class="ghost" data-now-files>Download ${plural(files.length,"file","files")}</button>`:`<button type="button" class="ghost" data-now-edit>Open the post to get its ${plural(files.length,"file","files")}</button>`):"",
     /^data:image\//.test(media)?`<a class="ghost" href="${esc(media)}" download="post-${numId(p.id)}">Download photo</a>`:safeUrl(media)?`<a class="ghost" href="${esc(safeUrl(media))}" target="_blank" rel="noopener noreferrer">Open media</a>`:""].join("");
-  postDialog({id,title:"Post now",okLabel:"Mark as posted",
-    body:postLine(p)+`<p class="sub">${goesOutByItself(p)?"This account is connected, so OmniSocial sends this post by itself. Posting it by hand too can show it twice.":"You post this one yourself. OmniSocial does not send it."+(isConnectedAccount(p.platform,p.account)&&autoState(p.platform,p.account,p).step?" To change that: "+autoState(p.platform,p.account,p).step:"")}</p>
+  const lack=missingMedia(p),canAdd=lack&&postRights(p).edit;
+  postDialog({id,title:"Post it yourself",okLabel:"Mark as posted",
+    body:postLine(p)+`<p class="sub">${goesOutByItself(p)?"This account is connected, so OmniSocial sends this post by itself. Posting it by hand too can show it twice.":"OmniSocial does not send this one."+(isConnectedAccount(p.platform,p.account)&&autoState(p.platform,p.account,p).step?" To change that: "+autoState(p.platform,p.account,p).step:"")}</p>
       <ol class="now-steps">
+        ${lack?`<li><span class="flabel">Add ${lack} first</span><p class="sub">${esc(p.platform)} does not take this post without it.</p>${canAdd?`<div class="row"><button type="button" class="btn" data-now-add>${addWords(lack)}</button></div>`:""}</li>`:""}
         <li><label class="flabel" for="now-caption">Copy the caption</label><textarea id="now-caption" readonly rows="4">${esc(effectiveVariant(p))}</textarea>
           <div class="row"><button type="button" class="ghost" data-now-copy>Copy caption</button>${p.comment?'<button type="button" class="ghost" data-now-comment>Copy first comment</button>':""}</div></li>
         ${mediaStep?`<li><span class="flabel">Get the media</span><div class="row">${mediaStep}</div>${files.map((f,i)=>f.alt?`<p class="sub">Alt text for photo ${i+1}: ${esc(f.alt)}</p>`:"").join("")}</li>`:""}
         ${OmniPostParts.optText(p)?`<li><span class="flabel">Set these in ${esc(p.platform)}</span><p class="now-opts">${esc(OmniPostParts.optText(p))}</p></li>`:""}
-        <li><span class="flabel">Post it</span><div class="row">${at?`<a class="ghost" href="${esc(at)}" target="_blank" rel="noopener noreferrer">Open ${esc(p.platform)}</a>`:`<span class="sub">Open ${esc(p.platform)} and paste the caption.</span>`}</div></li>
+        <li><span class="flabel">Post it</span><div class="row">${at?`<a class="ghost" data-now-go href="${esc(at)}" target="_blank" rel="noopener noreferrer">Copy and open ${esc(p.platform)}</a>`:""}<span class="sub">${at?"":"Open "+esc(p.platform)+". "}Paste the caption there.</span></div></li>
         <li><label class="flabel" for="now-link">Paste the link of the live post (optional)</label><input id="now-link" type="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(p.live_url||"")}">
           ${ahead?`<p class="hintline">This post was planned for ${esc(whenText(p))}. Marking it as posted changes its date to now.</p>`:""}</li>
       </ol>`,
     wire:dlg=>{const on=(sel,fn)=>dlg.querySelector(sel)?.addEventListener("click",fn);
+      /* The strong button is the next step: add the file, then open the platform, and only then Mark as posted */
+      const ok=dlg.querySelector('[type="submit"]'),go=dlg.querySelector("[data-now-go]"),f=dlg.querySelector("#now-link"),lead=done=>{ok.className=done?"btn":"ghost";if(go)go.className=done||canAdd?"ghost":"btn";};
+      let opened=!go&&!canAdd;const paint=()=>lead(opened||!!f.value.trim());paint();f.addEventListener("input",paint);
+      on("[data-now-go]",()=>{void copyInDialog(dlg,effectiveVariant(p),"[data-now-copy]");opened=true;setTimeout(paint,300);});
+      on("[data-now-add]",()=>{dlg.close();editPost(id);});
       on("[data-now-copy]",()=>copyInDialog(dlg,effectiveVariant(p),"[data-now-copy]"));
       on("[data-now-comment]",()=>copyInDialog(dlg,p.comment,"[data-now-comment]"));
       on("[data-now-edit]",()=>{dlg.close();editPost(id);});
@@ -3231,7 +3277,7 @@ async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(
   if(["ready","posted"].includes(next)&&charCount(effectiveVariant(p))>(LIMITS[p.platform]||70000))return fixInEdit("The caption is over the "+p.platform+" limit, so it cannot be "+label+"."); /* Cycle 29 (740) */
   if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return fixInEdit("The first comment is over the "+p.platform+" limit, so this post cannot be "+label+"."); /* Cycle 28 (722) */
   if(next==="ready"&&goesOutByItself(p)){const miss=OmniPostParts.optMissing(p.platform,OmniPostParts.optsOf(p))[0];if(miss)return fixInEdit(miss[1]);}
-  if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("Mark as Ready anyway? Its time has passed, so the post is due now.",{okLabel:"Mark as Ready"})))return; /* Cycle 25 (660) */
+  if(next==="ready"&&postDueMs(p)<=Date.now()&&!(opts.approve&&!goesOutByItself(p))&&!(await askConfirm("Mark as Ready anyway? Its time has passed, so the post is due now.",{okLabel:"Mark as Ready"})))return; /* Cycle 25 (660) */
   const ahead=next==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now())); /* Cycle 15 (399) + Cycle 27 (692) */
   if(ahead&&team)return toast("This post is scheduled for the future and cannot be marked posted yet");
   if(ahead&&!opts.now&&!(await askConfirm("Is this post already live? It was planned for "+whenText(p)+". Its date changes to now.",{okLabel:"Mark as posted"})))return;
@@ -3303,8 +3349,8 @@ function recyclePost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Th
   if(ended)return toast("This post repeats until "+repeatDay(repeatEnd(p))+". Change the last day in Edit to go on");
   if(!target)return toast("The copy date is out of range, so no copy was created");
   if(posts.some(x=>x.id!==p.id&&x.status==="draft"&&x.platform===p.platform&&x.text===p.text&&x.date===target&&sameAccount(x.account,p.account) /* Cycle 30 (756) */))
-    return toast("This copy already exists as a draft for "+target+", so it was not created again");
-  addPostCopy(Object.assign(clonePost(p),{date:target}),"Repeat copy added as a draft for "+target);}
+    return toast("There is a copy for "+repeatDay(target)+" already");
+  addPostCopy(Object.assign(clonePost(p),{date:target}),"Copy for "+repeatDay(target)+" added as a draft");}
 /* Adds a finished copy as a personal draft, with Undo */
 function addPostCopy(copy,msg){
   Object.assign(copy,{id:uid(),order:nextOrder(),status:"draft",server_id:null,workspace_id:null,workspace_name:""});
@@ -3534,6 +3580,7 @@ async function delPostNow(id){
     if(store.set("sm-posts",posts))refreshPostViews();});}
 
 /* The calendar: month, week, day and list. Each keeps its own place in time; a new view opens on the days that were on screen. */
+let calFromMonth=false,calBestFromMonth=false; /* the day or the week was opened from the small month, so the way back goes there */
 let calOffset=0,calView=["week","day","list"].includes(appPrefs().look?.cal)?appPrefs().look.cal:"month",calWeekOffset=0,calDayOffset=0,calDates=[];
 const CAL_VIEWS={month:"Month",week:"Week",day:"Day",list:"List"};
 function setCalView(v){
@@ -3543,7 +3590,7 @@ function setCalView(v){
 /* Saves only this choice. setAppPrefs keeps the choices of a person apart from those of the workspace. */
 const saveCalPrefs=patch=>typeof setAppPrefs==="function"?setAppPrefs(patch):store.set("sm-prefs",{...appPrefs(),...patch});
 /* The view is the same choice as "Calendar opens as" in Settings */
-function pickCalView(v){saveCalPrefs({look:{...(appPrefs().look||{}),cal:v==="month"?"":v}});setCalView(v);}
+function pickCalView(v){calFromMonth=calBestFromMonth=false;saveCalPrefs({look:{...(appPrefs().look||{}),cal:v==="month"?"":v}});setCalView(v);}
 function openCalDay(ds){calView="day";showCalDate(ds);renderCal();const t=document.getElementById("cal-title");if(t.getBoundingClientRect().top<0)t.scrollIntoView({block:"center",behavior:"instant"});}
 function calMove(d){
   /* Cycle 37 (907): calendar had mein rehta hai, saal 0000-9999
@@ -3555,7 +3602,7 @@ function calMove(d){
 async function calDay(ds,time){
   /* The small month grid has no room for posts: a day with posts opens in the day view */
   const calEl=document.getElementById("cal");
-  if(calEl&&calView==="month"&&calEl.clientWidth<=720&&!editId&&posts.some(p=>p.date===ds&&calVisible(p)))return openCalDay(ds);
+  if(calEl&&calView==="month"&&calEl.clientWidth<=720&&!editId&&posts.some(p=>p.date===ds&&calVisible(p))){calFromMonth=true;holdBack();return openCalDay(ds);}
   if(editId){
     if(!(await askConfirm("Write a new post for "+dayShort(ds)+"? The edit you have open is cancelled.")))return;
     cancelEdit();
@@ -3567,7 +3614,7 @@ async function calDay(ds,time){
   // Issue 60: pehle se lagi time khud nahi badalti; khali ho tab best time
   const t=document.getElementById("p-time");const usual=appPrefs().post?.time;if(time)t.value=time;else if(!t.value){if(validTime(usual))t.value=usual;else bestTime();}
   document.getElementById("p-date").value=ds;renderPreview();saveComposerDraft();
-  toast("Write a post for "+whenShort({date:ds,time:t.value}));}
+  const plan=planFor(ds);toast("Write a post for "+whenShort({date:ds,time:t.value})+(plan?". Plan: "+plan:""));}
 function openCalPost(id){postDetails(id);}
 function openQueueDay(ds){ /* Cycle 30 (758): usi din ki posts filter ho kar atin hain */
   const q=document.getElementById("q-search");if(q)q.value=ds;
@@ -3607,7 +3654,8 @@ function toggleCalBestTimes(){
   calBestTimes=!calBestTimes;
   const btn=document.getElementById("cal-best-toggle");
   if(btn)btn.setAttribute("aria-pressed",String(calBestTimes));
-  if(calBestTimes&&calView==="month"&&document.getElementById("cal").clientWidth<=720)return setCalView("week"); /* the small month has no room for them */
+  if(calBestTimes&&calView==="month"&&document.getElementById("cal").clientWidth<=720){calBestFromMonth=true;return setCalView("week");} /* the small month has no room for them */
+  if(!calBestTimes&&calBestFromMonth){calBestFromMonth=false;return setCalView("month");}
   renderCal();
 }
 function clearCalFilters(){
@@ -3726,10 +3774,10 @@ function renderCalMeta(visibleDates){
   [["cal-prev","Previous "],["cal-next","Next "]].forEach(([id,w])=>{get(id).setAttribute("aria-label",w+unit);get(id).title=w+unit;});
   const on=[val("cal-platform"),val("cal-status"),val("cal-workspace"),calBestTimes].filter(Boolean).length,fb=get("cal-filter-btn");
   fb.innerHTML=Q_ICON.filter+"<span>Filter</span>"+(on?`<b class="n">${on}</b>`:"");fb.setAttribute("aria-label",on?"Filter, "+on+" on":"Filter");
-  get("cal-workspace").hidden=!teams;
+  get("cal-workspace").hidden=!teams;get("cal-best-toggle").textContent=calBestTimes?"Hide best times":"Show best times";
   const dateSet=new Set(calDates),here=posts.filter(p=>p.date&&dateSet.has(p.date)),inView=here.filter(calVisible),count=s=>inView.filter(p=>p.status===s).length;
   const hasFilter=Boolean(val("cal-workspace")||val("cal-platform")||val("cal-status")),noDate=posts.filter(p=>!p.date&&calVisible(p)),undated=noDate.slice(0,18);
-  get("cal-summary").innerHTML=(inView.length?`<strong>${plural(inView.length,"post","posts")}</strong>`+["ready","review","draft","posted"].filter(count).map(s=>`<span class="cal-key cal-state-${s}">${count(s)} ${STATUS_LABEL[s]}</span>`).join("")
+  get("cal-summary").innerHTML=(inView.length?`<strong>${plural(inView.length,"post","posts")}</strong>`+["ready","review","draft","posted"].filter(count).map(s=>`<span class="cal-key cal-state-${s}">${count(s)} ${STATUS_LABEL[s]}</span>`).join("")+(inView.some(isOverduePost)?`<span class="cal-key is-late">${inView.filter(isOverduePost).length} Overdue</span>`:"")
       :`<span>${here.length?"No post here matches the filters":"Nothing is planned here. Press "+(calView==="day"?"an hour":"a day")+" to write a post for it"}</span>`)
     +(noDate.length?`<span>${noDate.length} without a date</span>`:"")
     +(hasFilter?'<button type="button" class="plain cal-sum-clear" data-act="clearCalFilters" data-ev="click">Clear filters</button>':"");
@@ -3754,7 +3802,7 @@ function calPostHTML(p,big){
 }
 function calCell(ds,d){
   const list=calPosts(ds),today=ds===karachiDate(),max=calView==="week"?8:3,best=calBestHintFor(ds); /* Cycle 23 (614) */
-  return `<div class="day${today?" today":""}${ds<karachiDate()?" past":""}${list.length?" has-posts":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${esc(dayShort(ds))}, ${plural(list.length,"post","posts")}. Write a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${d}</span><span class="dow">${esc(dayShort(ds).slice(0,3))}</span><span class="cal-add">${Q_ICON.plus}</span></button>${list.length?`<span class="cal-dots" aria-hidden="true">${list.slice(0,4).map(p=>`<i class="cal-state-${esc(p.status||"draft")}"></i>`).join("")}</span>`:""}${best?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(best.platform)}","${escArg(best.time)}","${escArg(best.own||"")}"]' title="${esc(best.why)}" aria-label="${esc("Good time for "+best.label+". "+best.why+". Write a post")}">${esc(best.label)}</button>`:""}${list.slice(0,max).map(p=>calPostHTML(p)).join("")}${list.length>max?`<button type="button" class="cal-more" data-act="openCalDay" data-ev="click" data-args='["${escArg(ds)}"]'>${list.length-max} more</button>`:""}</div>`;
+  return `<div class="day${today?" today":""}${ds<karachiDate()?" past":""}${list.length?" has-posts":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${esc(dayShort(ds))}, ${plural(list.length,"post","posts")}. Write a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${d}</span><span class="dow">${esc(dayShort(ds).slice(0,3))}</span><span class="cal-add">${Q_ICON.plus}</span></button>${list.length?`<span class="cal-dots" aria-hidden="true">${list.slice(0,2).map(p=>`<i class="cal-state-${esc(p.status||"draft")}${isOverduePost(p)?" is-late":""}">${platIcon(p.platform)}</i>`).join("")}${list.length>2?`<b>+${list.length-2}</b>`:""}</span>`:ds>=karachiDate()&&planFor(ds)?`<span class="cal-plan">${esc(planFor(ds))}</span>`:""}${best?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(best.platform)}","${escArg(best.time)}","${escArg(best.own||"")}"]' title="${esc(best.why)}" aria-label="${esc("Good time for "+best.label+". "+best.why+". Write a post")}">${esc(best.label)}</button>`:""}${list.slice(0,max).map(p=>calPostHTML(p)).join("")}${list.length>max?`<button type="button" class="cal-more" data-act="openCalDay" data-ev="click" data-args='["${escArg(ds)}"]'>${list.length-max} more</button>`:""}</div>`;
 }
 const calWeekStart=ds=>addDaysISO(ds,-((new Date(ds+"T12:00:00Z").getUTCDay()-weekStartDay()+7)%7));
 /* One day by the hour, with the week above it: press an hour to write a post for it, or drop a post on an hour or on another day */
@@ -3771,10 +3819,14 @@ function calDayHTML(ds){
 function calListHTML(dates){
   const days=dates.map(ds=>[ds,calPosts(ds)]).filter(x=>x[1].length);
   if(!days.length)return `<div class="empty"><b>${posts.some(p=>dates.includes(p.date))?"No post matches the filters":"Nothing planned this month"}</b> Every planned post is listed here with its picture and time.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>Write a post</button></div></div>`;
-  return days.map(([ds,list])=>{const name=dayLabel(ds,homeTz(),true),near=/^To/.test(name);
-    return `<div class="cal-agenda" data-date="${ds}"><h3>${esc(near?name:dayShort(ds))}${near?`<span>${esc(dayShort(ds))}</span>`:""}</h3><div class="cal-agenda-list">${list.map(p=>calPostHTML(p,true)).join("")}</div></div>`;}).join("");
+  const one=([ds,list])=>{const name=dayLabel(ds,homeTz(),true),near=/^To/.test(name);
+    return `<div class="cal-agenda" data-date="${ds}"><h3>${esc(near?name:dayShort(ds))}${near?`<span>${esc(dayShort(ds))}</span>`:""}</h3><div class="cal-agenda-list">${list.map(p=>calPostHTML(p,true)).join("")}</div></div>`;};
+  /* The list starts at today; what is behind it folds away */
+  const past=days.filter(x=>x[0]<karachiDate()),rest=days.slice(past.length),n=past.reduce((s,x)=>s+x[1].length,0);
+  return past.length&&rest.length?`<details class="cal-earlier"><summary>${plural(n,"earlier post","earlier posts")}</summary>${past.map(one).join("")}</details>`+rest.map(one).join(""):days.map(one).join("");
 }
 function renderCal(){
+  readHandOnly();
   ensureCalendarControls();
   const cal=document.getElementById("cal");Object.keys(CAL_VIEWS).forEach(v=>cal.classList.toggle(v,calView===v));document.getElementById("cal-best-toggle").hidden=calView==="list";
   // Cycle 7 (147): calendar bhi brand/team wise filter hota hai
@@ -3939,10 +3991,12 @@ async function printCalPlan(){
   const title=document.title,done=()=>{copy.remove();document.title=title;document.documentElement.classList.remove("an-printing");removeEventListener("afterprint",done);};
   document.title=plan.name+" "+plan.when;document.documentElement.classList.add("an-printing");addEventListener("afterprint",done);window.print();}
 /* Weekly plan: what kind of post belongs to which day. Kept with the settings, so it is in the backup. */
-const weekPlan=()=>{const own=appPrefs().weekPlan;return weekOrder(WEEK.map(([d,t],i)=>[d,typeof(own||{})[i]==="string"?own[i]:t,i]));};
-function renderWeekPlan(){document.getElementById("week").innerHTML=weekPlan().map(([d,t,i])=>`<label class="cal-week-row"><span>${esc(d)}</span><input type="text" maxlength="120" value="${esc(t)}" placeholder="No post on this day" data-act="saveWeekPlan" data-ev="change" data-args='[${i},"$value"]'></label>`).join("");}
-function saveWeekPlan(i,v){const was=appPrefs().weekPlan,own={...(was||{})};own[i]=String(v||"").trim();
-  if(saveCalPrefs({weekPlan:own}))toast("Weekly plan saved",()=>{saveCalPrefs({weekPlan:was});renderWeekPlan();});}
+const weekPlan=()=>{const own=appPrefs().weekPlan||{};return weekOrder(WEEK.map(([d,t],i)=>[d,typeof own[i]==="string"?own[i]:"",i,t]));};
+/* The plan of one day. It shows on empty days, and in the message when a post is written from the calendar. */
+const planFor=ds=>{const t=(appPrefs().weekPlan||{})[(new Date(ds+"T12:00:00Z").getUTCDay()+6)%7];return typeof t==="string"?t.trim():"";};
+function renderWeekPlan(){document.getElementById("week").innerHTML=weekPlan().map(([d,t,i,eg])=>`<label class="cal-week-row"><span>${esc(d)}</span><textarea rows="1" maxlength="120" placeholder="${esc(eg)}" data-act="saveWeekPlan" data-ev="change" data-args='[${i},"$value"]'>${esc(t)}</textarea></label>`).join("");}
+function saveWeekPlan(i,v){const was=appPrefs().weekPlan,own={...(was||{})};own[i]=String(v||"").replace(/\s+/g," ").trim();
+  if(saveCalPrefs({weekPlan:own})){renderCal();toast("Weekly plan saved",()=>{saveCalPrefs({weekPlan:was});renderWeekPlan();renderCal();});}}
 function saveNote(i){
   const el=document.getElementById("acc-note"),err=document.getElementById("acc-note-error");if(!el||!PLATFORMS[i])return;
   const text=el.value.replace(/\s+/g," ").trim(),old=notes[i],put=v=>{if(v)notes[i]=v;else delete notes[i];return store.set("sm-notes",notes);};
@@ -4972,8 +5026,8 @@ function takeRoster(rows){
 }
 async function loadWorkspaces(quiet){
   if(!backend.token){workspaces=[];renderComposerWorkspace();return workspaces;}
-  const d=await beFetch("/api/workspaces",quiet?{quietRead:true}:{});
-  workspaces=d.workspaces||[];teamInfo.people=d.assignment_members||[];
+  const d=await beFetch("/api/workspaces",quiet?{quietRead:true}:{}),had=workspaces.find(w=>w.id===workspaceId);
+  workspaces=d.workspaces||[];if(had&&!workspaces.some(w=>w.id===had.id))setTimeout(()=>toast("You no longer have access to "+teamName(had)),0);teamInfo.people=d.assignment_members||[];
   let saved=null;try{saved=+localStorage.getItem("sm-workspace-id")||null}catch(e){}
   if(!workspaces.some(w=>w.id===workspaceId))
     workspaceId=workspaces.some(w=>w.id===saved)?saved:(workspaces[0]?workspaces[0].id:null);
@@ -5096,7 +5150,7 @@ async function loadPublishQueue(){
       <span class="badge ${q.state==="published"?"posted":q.state==="failed"||q.verification_required?"due":"ready"}">${q.verification_required?"Not confirmed":label[q.state]||esc(q.state)}</span></div>
       <div class="text">${esc(sliceChars(String(q.text||""),120))}</div>
       ${q.detail?`<div class="desc">${esc(check?check.detail(q):q.detail)}</div>`:""}</div>
-      ${q.verification_required?`<div class="acts">${check?check.rowButton(q):""}</div>`:check?.canRetry(q)?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Requeue</button></div>`:q.state==="copy_paste"&&handPost(q)?`<div class="acts"><button type="button" class="ghost" data-act="postNow" data-ev="click" data-args='[${handPost(q)}]'>Post now</button></div>`:""}</div>`).join("")
+      ${q.verification_required?`<div class="acts">${check?check.rowButton(q):""}</div>`:check?.canRetry(q)?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Requeue</button></div>`:q.state==="copy_paste"&&handPost(q)?`<div class="acts"><button type="button" class="ghost" data-act="postNow" data-ev="click" data-args='[${handPost(q)}]'>Post it yourself</button></div>`:""}</div>`).join("")
       :'<div class="empty"><b>Nothing has gone out by itself yet.</b> The result of each post shows here.</div>';
   }catch(e){
     if(seq!==loadSeq.queue)return;
@@ -10669,7 +10723,7 @@ async function bulkDelete(){
   // reh jati thi aur wapis aa jati thi. Bulk mein team post nahi urti.
   const teamIds=new Set([...ids].filter(id=>{const p=posts.find(x=>x.id===id);return p&&p.workspace_id;}));
   const personalIds=new Set([...ids].filter(id=>!teamIds.has(id)));
-  if(!personalIds.size)return toast("Team posts cannot be deleted in bulk. Delete them one by one through the approval flow");
+  if(!personalIds.size)return toast("Team posts cannot be deleted in bulk. Use Delete in the menu of each post");
   const hiddenCount=[...personalIds].filter(id=>!lastVisiblePostIds.has(id)).length;
   if(!(await askConfirm("Delete "+plural(personalIds.size,"post","posts")+"?"
     +(hiddenCount?" "+hiddenCount+" of them are hidden by your filter.":"")
@@ -10701,6 +10755,8 @@ function menuOnTop(m,on){
 document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matches("details:is(.ad-menu,.site-menu,.chat-more,.chat-filter,.wa-thread-more,.more-actions)"))return;
   const m=[...d.children].find(x=>x.tagName!=="SUMMARY");if(!m||m.popover&&!m.classList.contains("phone-sheet"))return;
   menuOnTop(m,d.open&&window.innerWidth<=760);},true);
+/* On the first page there is no earlier entry: Back must close the menu, not leave the app */
+document.addEventListener("toggle",e=>{if(e.newState==="open"&&e.target.matches?.(".phone-sheet,.ws-menu"))holdBack();},true);
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||document.querySelector("dialog[open]"))return;
   const d=document.querySelector("details[open]:is(.ad-menu,.site-menu,.chat-more,.chat-filter,.wa-thread-more,.more-actions)");if(d){d.open=false;d.querySelector("summary").focus({preventScroll:true});}});
 /* A tap beside an open sheet only closes it. The browser would pass that tap on to the page below, onto any button there. */
@@ -10711,13 +10767,27 @@ document.addEventListener("click",e=>{if(!sheetTap)return;sheetTap=false;e.preve
   document.querySelectorAll(".phone-sheet:popover-open").forEach(m=>{const d=m.closest("details");if(d)d.open=false;else if(m.id!=="an-pop")closeMoreMenus(m.parentElement.querySelector('[aria-haspopup="menu"]'));});
   const w=document.querySelector(".ws-menu:popover-open .ws-x");if(w)w.click();
   if(document.querySelector(".cx-panel:popover-open"))togglePlatformDropdown(false);},true);
+/* The menu of a post says which post it belongs to. The picture and the X show only on a phone. */
+function menuHead(btn,menu){
+  const p=posts.find(x=>x.id===+btn.closest("[data-post-id]")?.dataset.postId);menu.querySelector(".q-menu-head")?.remove();
+  menu.querySelectorAll(".is-rest").forEach(b=>{b.hidden=true;});const all=menu.querySelector(".q-menu-all");if(all){all.hidden=false;all.setAttribute("aria-expanded","false");}
+  if(!p||menu.closest("#s-dashboard")&&window.innerWidth>760)return;
+  menu.insertAdjacentHTML("afterbegin",`<div class="q-menu-head">${postShot(p,"s")}<span class="q-menu-t"><b dir="auto">${esc(sliceChars(effectiveVariant(p).trim().split("\n")[0],90)||p.platform+" post")}</b><small>${esc(p.platform)}, ${esc(whenShort(p))}</small></span><button type="button" class="q-menu-x" aria-label="Close menu" data-act="closeMenuOf" data-ev="click" data-args='["$this"]'><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>`);
+}
+const menuFirst=menu=>[...menu.querySelectorAll("[role=menuitem],button:not(.q-menu-x)")].find(b=>b.getClientRects().length);
+function closeMenuOf(el){closeMoreMenus(el.closest(".more-menu").parentElement.querySelector('[aria-haspopup="menu"]'));}
+/* More inside a post menu: the other actions appear in its place */
+function showMenuRest(el){
+  const menu=el.closest(".more-menu"),rest=[...menu.querySelectorAll(".is-rest")];rest.forEach(b=>{b.hidden=false;});el.hidden=true;
+  if(window.innerWidth>760&&menu.closest("#s-queue"))placeMenu(menu.parentElement.querySelector('[aria-haspopup="menu"]'),menu);
+  rest[0]?.focus({preventScroll:window.innerWidth>760});rest[0]?.scrollIntoView({block:"nearest"});}
 function toggleMore(btn,id){
   const menu=btn.parentElement.querySelector(".more-menu");
-  const open=!menu.hidden;
+  const open=!menu.hidden;if(!open)menuHead(btn,menu);
   if(window.innerWidth<=760){closeMoreMenus();btn.setAttribute("aria-expanded",String(!open));if(open)return;
     if(!menu.hasAttribute("aria-label"))menu.setAttribute("aria-label",btn.getAttribute("aria-label")||"More actions");
     menu.classList.remove("opens-up","opens-end");menu.style.removeProperty("--menu-max");menu.style.top=menu.style.right="";
-    menu.hidden=false;menuOnTop(menu,true);menu.querySelector("button")?.focus({preventScroll:true});return;}
+    menu.hidden=false;menuOnTop(menu,true);menuFirst(menu)?.focus({preventScroll:true});return;}
   if(menu.closest("#s-queue,#s-calendar,.ws-dlg")){closeMoreMenus();menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));return open||placeMenu(btn,menu);}
   closeMoreMenus();
   menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));
@@ -10739,19 +10809,19 @@ function placeMenu(btn,menu){
     const right=document.documentElement.clientWidth-b.right,below=b.bottom+4+h<=H-8,above=b.top-4-h>=8;
     s.top=(below?b.bottom+4:above?b.top-4-h:Math.max(8,H-8-h))+"px";
     s.right=(below||above?right:right+b.width+4)+"px";}
-  const first=menu.querySelector("button");if(first)first.focus({preventScroll:true});
+  menuFirst(menu)?.focus({preventScroll:true});
 }
 ["scroll","resize"].forEach(n=>window.addEventListener(n,()=>{if(window.innerWidth>760&&document.querySelector(":is(#s-queue,#s-calendar) .more-menu:not([hidden])"))closeMoreMenus();},{passive:true}));
 document.addEventListener("click",e=>{
-  const item=e.target.closest(".more-menu [role=menuitem]");
+  const item=e.target.closest(".more-menu [role=menuitem]:not(.q-menu-all)"),open=document.querySelector(".more-menu:not([hidden])");
   if(item)closeMoreMenus(item.closest(".more-menu").parentElement.querySelector('[aria-haspopup="menu"]')); /* the choice is made: the menu closes and focus returns to its button */
-  else if(!e.target.closest(".acts"))closeMoreMenus();
+  else if(open&&!open.contains(e.target)&&!(open.parentElement.contains(e.target)&&e.target.closest('[aria-haspopup="menu"]')))closeMoreMenus(); /* anywhere but the menu and its own button */
 });
 document.addEventListener("keydown",e=>{
   const menu=document.querySelector(".more-menu:not([hidden])");
   if(!menu)return;
   const btn=menu.parentElement.querySelector('[aria-haspopup="menu"]');
-  const items=[...menu.querySelectorAll("button")];
+  const items=[...menu.querySelectorAll("button")].filter(b=>b.getClientRects().length);
   const i=items.indexOf(document.activeElement);
   if(e.key==="Escape"){e.preventDefault();closeMoreMenus(btn);}
   else if(e.key==="ArrowDown"){e.preventDefault();items[(i+1)%items.length].focus();}
@@ -11334,7 +11404,7 @@ function renderNotif(){
     +`<div class="nt-line"><span>${remindersOn()?"Alerts are on while OmniSocial is open":""}</span><button type="button" class="plain small" data-nt="go" data-go="inbox">Open Messages</button><button type="button" class="plain small" data-nt="prefs">Settings</button></div>`;
 }
 function openNotifPanel(){const panel=document.getElementById("notif-panel");if(!panel)return;
-  panel.hidden=false;notifOpenRow="";notifShown={};renderNotif();document.getElementById("notif-list").scrollTop=0;
+  panel.hidden=false;holdBack();notifOpenRow="";notifShown={};renderNotif();document.getElementById("notif-list").scrollTop=0;
   document.getElementById("notif-btn")?.setAttribute("aria-expanded","true");
   (panel.querySelector(".notif-item")||panel).focus({preventScroll:true});}
 function closeNotif(back){const panel=document.getElementById("notif-panel");if(!panel||panel.hidden)return;
@@ -11443,7 +11513,7 @@ window.addEventListener("storage",e=>{
     const ini=name?initials(name):"Me";document.getElementById("pp-ava").textContent=ini;btn.querySelector(".sup-ava").textContent=ini;
     document.getElementById("pp-status").textContent=(appPrefs().role?appPrefs().role+". ":"")+(backend&&backend.token?"Signed in as "+(backend.email||"your backend account")+(window.OmniSync?.words()?". "+OmniSync.words():""):"Not signed in");const lo=document.getElementById("pp-logout");if(lo)lo.hidden=!(backend&&backend.token);}
   function toggle(force){const open=force!==undefined?force:pop.hidden;pop.hidden=!open;btn.setAttribute("aria-expanded",String(open));
-    if(open){paint();const f=pop.querySelector("button,a");if(f)f.focus();}}
+    if(open){holdBack();paint();const f=pop.querySelector("button,a");if(f)f.focus();}}
   document.getElementById("pp-logout").addEventListener("click",()=>{toggle(false);btn.focus();backendLogout();});
   btn.addEventListener("click",e=>{e.stopPropagation();toggle();});
   pop.addEventListener("click",e=>e.stopPropagation());
@@ -12356,7 +12426,7 @@ document.getElementById("set-tz")?.addEventListener("change",e=>{
   if(src){setTzField(src,e.target.value);src.dispatchEvent(new Event("change"));}});
 /* One link for many posts, see client-approval.js */
 const sendToClient=from=>{closeMoreMenus();window.OmniClientApproval?.start(from);};
-const ACTIONS={stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
+const ACTIONS={approvePost,pausePosting,closeMenuOf,showMenuRest,stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
   openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
   writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){
