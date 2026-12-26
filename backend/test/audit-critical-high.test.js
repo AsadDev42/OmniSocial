@@ -122,7 +122,7 @@ for (const [what, fail] of [['the connection breaks', () => { throw Object.assig
 test('a server that stops while sending holds the job; it is not sent again', () => {
   const db = openDb(':memory:'), store = createJobStore(db), at = (n) => new Date(Date.parse('2026-12-25T09:00:00Z') + n * 60000).toISOString();
   db.exec("INSERT INTO users (id, email, password_hash) VALUES (1, 'a@example.invalid', 'x'); INSERT INTO workspaces (id, name, owner_id) VALUES (1, 'W', 1)");
-  store.enqueue({ workspaceId: 1, jobType: 'fixture', payload: {}, idempotencyKey: 'one', scheduledForUtc: at(0) });
+  store.enqueue({ workspaceId: 1, jobType: 'fixture', payload: {}, idempotencyKey: 'one', runAtUtc: at(0) });
   const [job] = store.claimDue({ workerId: 'w1', limit: 1, nowIso: at(1), jobTypes: ['fixture'] });
   assert.ok(store.markDispatchStarted(job.id, 'w1', { reason: 'Check it first', nowIso: at(1) }).ok);
   store.reclaimExpiredLeases(at(600));
