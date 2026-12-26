@@ -91,7 +91,7 @@
     if (v.asked) people.forEach(function (id) { delete v.asked[id]; });
     if (keep.length || v.places.length || Object.keys(v.asked || {}).length || (v.ask && v.ask.text)) put("sm-reviews", v); else ls.removeItem("sm-reviews");
   }
-  var DEMO_PLACE = "https://pixel2tech.example.com/review";
+  var DEMO_PLACE = "https://northline.alt/review";
   function clearDemo() {
     var m = get(MANIFEST, null);
     if (!m || !m.ids) return 0;
@@ -127,6 +127,96 @@
     return removed;
   }
   var NICHE = "Creative & Video Agency";
+  /* Two ads, drawn here so that no picture file is needed: a contact sheet of 12 reels, and a month with ideas in it. */
+  var poster = function (paper, ink, title, under, cells) {
+    try {
+      var cv = document.createElement("canvas"), g = cv.getContext("2d"), i, n = cells.cols * cells.rows, gap = 8, w = (480 - 72 - gap * (cells.cols - 1)) / cells.cols, h = (344 - gap * (cells.rows - 1)) / cells.rows;
+      cv.width = 480; cv.height = 600;
+      g.fillStyle = paper; g.fillRect(0, 0, 480, 600);
+      for (i = 0; i < n; i++) {
+        var x = 36 + (i % cells.cols) * (w + gap), y = 36 + Math.floor(i / cells.cols) * (h + gap);
+        g.fillStyle = cells.tones[(i * 3 + Math.floor(i / cells.cols)) % cells.tones.length]; g.fillRect(x, y, w, h);
+        if (cells.play) { g.fillStyle = "rgba(255,255,255,.9)"; g.beginPath(); g.moveTo(x + w / 2 - 7, y + h / 2 - 9); g.lineTo(x + w / 2 + 9, y + h / 2); g.lineTo(x + w / 2 - 7, y + h / 2 + 9); g.fill(); }
+      }
+      g.fillStyle = ink; g.font = "700 44px Arial, sans-serif"; g.fillText(title[0], 34, 444); g.fillText(title[1], 34, 494);
+      g.font = "400 22px Arial, sans-serif"; g.fillText(under, 36, 548);
+      return cv.toDataURL("image/jpeg", 0.82);
+    } catch (e) { return ""; }
+  };
+  var picPrice = function () { return poster("#1b1a22", "#ffffff", ["12 reels a month.", "One flat price."], "Northline Studio, 48 hour turnaround", { cols: 6, rows: 2, play: true, tones: ["#c8553d", "#e9b872", "#588b8b", "#8d6b94", "#3f5e8c", "#a3a380", "#d98c5f"] }); };
+  var picIdeas = function () { return poster("#f4ecdf", "#23202b", ["30 days of", "post ideas, free."], "Northline Studio content checklist", { cols: 6, rows: 5, play: false, tones: ["#e3d6c1", "#c8553d", "#e3d6c1", "#588b8b", "#e3d6c1", "#e9b872", "#e3d6c1"] }); };
+
+  /* The studio had other names at first. A value moves to the new name only when it is still, letter for letter, what this
+     file once wrote into one of its own records. Whatever the person typed or added stays as it is. */
+  var MOVED = {
+    "Sample Studio": "Northline Studio", "Sample Person": "Adil Rehman", "@sample.studio": "@northline.studio", "@sample.films": "@northline.films", "@sample.cafe": "@northline.cafe",
+    "@SampleStudio": "@NorthlineStudio", "@samplestudio": "@northlinestudio", "hira@samplestudio.com": "hira@northline.alt", "usman@samplestudio.com": "usman@northline.alt",
+    "Sample Studio is booking video retainers for January. Three slots left.": "Northline Studio is booking video retainers for January. Three slots left.",
+    "Follow @sample.studio for daily editing tips.": "Follow @northline.studio for daily editing tips.",
+    "Send me a sample reel and your prices.": "Send me one reel and your prices.", "Asked for a sample reel and pricing": "Asked for one reel and pricing",
+    "https://example.com/guide": "https://northline.alt/guide", "https://pixel2tech.example.com/review": DEMO_PLACE,
+    "front.desk@gulbergdental.example": "front.desk@gulbergdental.alt", "marketing@freshmart.example": "marketing@freshmart.alt", "admin@iqra.example": "admin@iqra.alt",
+    "sana@greenleaf.example": "sana@greenleaf.alt", "noor@example.com": "noor@fatima.alt",
+    "https://cal.example.com/studio": "https://cal.northline.alt/studio", "https://cal.example.com/studio?utm_source=instagram": "https://cal.northline.alt/studio?utm_source=instagram",
+    "https://studio.example.com/portfolio": "https://northline.alt/portfolio", "https://studio.example.com/pricing": "https://northline.alt/pricing",
+    "https://studio.example.com/visit": "https://northline.alt/visit", "https://studio.example.com/winter": "https://northline.alt/winter",
+    "https://go.example.com/r/book-a-call": "https://go.northline.alt/r/book-a-call", "https://go.example.com/r/weddings": "https://go.northline.alt/r/weddings",
+    "https://go.example.com/r/packages": "https://go.northline.alt/r/packages", "https://go.example.com/r/flyer": "https://go.northline.alt/r/flyer",
+    "https://drive.example.com/studio/brand-kit": "https://drive.northline.alt/brand-kit", "https://drive.example.com/studio/reel-templates": "https://drive.northline.alt/reel-templates",
+    "https://docs.example.com/studio/feedback": "https://docs.northline.alt/feedback", "leads.studio.example.com": "leads.northline.alt", "studio.example.com": "northline.alt",
+    "Book a call | https://cal.example.com/studio\nPortfolio | https://studio.example.com/portfolio": "Book a call | https://cal.northline.alt/studio\nPortfolio | https://northline.alt/portfolio"
+  };
+  /* The first set of all, only used when the list of records says that this browser still holds that one */
+  var MOVED_FIRST = {
+    "Pixel2Tech": "Northline Studio", "Asad Farooq": "Adil Rehman", "@pixel_2tech": "@northline.studio", "@asadf_creations": "@northline.films", "@candybra.store": "@northline.cafe",
+    "@Pixel2Tech": "@NorthlineStudio", "@pixel2tech": "@northlinestudio", "@asadfarooq": "@northlinestudio", "hira@pixel2tech.com": "hira@northline.alt", "usman@pixel2tech.com": "usman@northline.alt",
+    "Pixel2Tech is booking video retainers for January. Three slots left.": "Northline Studio is booking video retainers for January. Three slots left.",
+    "Follow @pixel_2tech for daily editing tips.": "Follow @northline.studio for daily editing tips.",
+    "#reels #videoediting #contentcreator #socialmediamarketing #pixel2tech": "#reels #videoediting #contentcreator #socialmediamarketing #videostudio",
+    "https://pixel2tech.com/portfolio": "https://northline.alt/portfolio", "https://pixel2tech.com/pricing": "https://northline.alt/pricing", "https://pixel2tech.com/winter": "https://northline.alt/winter",
+    "https://pixel2tech.com/visit": "https://northline.alt/visit", "leads.pixel2tech.com": "leads.northline.alt", "pixel2tech.com": "northline.alt",
+    "https://cal.example.com/pixel2tech": "https://cal.northline.alt/studio", "https://cal.example.com/pixel2tech?utm_source=instagram": "https://cal.northline.alt/studio?utm_source=instagram",
+    "https://drive.example.com/pixel2tech/brand-kit": "https://drive.northline.alt/brand-kit", "https://drive.example.com/pixel2tech/reel-templates": "https://drive.northline.alt/reel-templates",
+    "https://docs.example.com/pixel2tech/feedback": "https://docs.northline.alt/feedback",
+    "Book a call | https://cal.example.com/pixel2tech\nPortfolio | https://pixel2tech.com/portfolio": "Book a call | https://cal.northline.alt/studio\nPortfolio | https://northline.alt/portfolio"
+  };
+  function moveNames() {
+    var m = get(MANIFEST, null);
+    if (!m || !m.ids || m.names === 1) return;
+    if (/pixel_2tech/.test(String(m.ids["sm-stats"]))) Object.keys(MOVED_FIRST).forEach(function (k) { MOVED[k] = MOVED_FIRST[k]; });
+    var hit = false, saved = true;
+    var walk = function (v) {
+      if (typeof v === "string") { if (!Object.prototype.hasOwnProperty.call(MOVED, v)) return v; hit = true; return MOVED[v]; }
+      if (Array.isArray(v)) return v.map(walk);
+      if (v && typeof v === "object") Object.keys(v).forEach(function (k) { v[k] = walk(v[k]); });
+      return v;
+    };
+    eachSample(m, function (k, list, kind) {
+      var sig = m.sig && m.sig[k], swap = {}, words = {}; hit = false;
+      list.forEach(function (x) {
+        var what = kind(x), old, now;
+        if (what === "own") return;
+        old = ID[k](x);
+        walk(x);
+        if (k === "sm-campaigns") (Array.isArray(x.ads) ? x.ads : []).forEach(function (a) {
+          var draw = a && /^data:image\/jpeg/.test(a.src || "") && (a.id === "ad-price" && a.fileName === "flat-price.jpg" ? picPrice : a.id === "ad-checklist" && a.fileName === "checklist.jpg" ? picIdeas : null), src = draw && draw();
+          if (src) { a.src = src; hit = true; }
+        });
+        now = ID[k](x);
+        if (now !== old) swap[old] = now;
+        if (what === "sample" && sig && sig[old]) words[now] = hash(WORDS[k](x));
+      });
+      if (!hit) return;
+      if (k === "sm-reviews") { var box = get(k, null); box.items = list; list = box; }
+      if (!put(k, list)) { saved = false; return; }
+      m.ids[k] = m.ids[k].map(function (i) { return swap[i] || i; });
+      if (sig) { Object.keys(swap).forEach(function (i) { if (sig[i]) { sig[swap[i]] = sig[i]; delete sig[i]; } }); Object.keys(words).forEach(function (i) { sig[i] = words[i]; }); }
+    });
+    var rv = get("sm-reviews", null), place = rv && Array.isArray(rv.places) && rv.places.filter(function (p) { return p && p.id === "pl-demo" && MOVED[p.url]; })[0];
+    if (place) { place.url = MOVED[place.url]; saved = put("sm-reviews", rv) && saved; }
+    if (saved) m.names = 1; /* a full browser store: tried again at the next start */
+    put(MANIFEST, m);
+  }
   var NAMES = { "sm-posts": ["post", "posts"], "sm-inbox": ["message or comment", "messages and comments"], "sm-wa-local-threads": ["WhatsApp chat", "WhatsApp chats"],
     "sm-contacts": ["contact", "contacts"], "sm-outreach": ["brand", "brands"], "sm-stats": ["analytics record", "analytics records"], "sm-sites": ["site", "sites"],
     "sm-campaigns": ["campaign", "campaigns"], "sm-competitors": ["competitor", "competitors"], "sm-reviews": ["review", "reviews"], "sm-assignees": ["team member", "team members"], "sm-links": ["short link", "short links"] };
@@ -143,7 +233,7 @@
     if (other) parts.push(other + (other === 1 ? " saved item" : " saved items"));
     return { total: total, edited: edited, text: parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts.join("") };
   }
-  /* No sample data wanted: remember it, and stop the pages from showing a made-up example instead */
+  /* No starter data wanted: remember it */
   function turnOff() {
     try {
       ls.setItem(OFF, "1");
@@ -205,6 +295,8 @@
   document.addEventListener("click", function (e) { if (e.target && e.target.id === "reset-data-btn") clearing = true; }, true);
   window.addEventListener("pagehide", function () { if (clearing && !get(MANIFEST, null)) turnOff(); });
 
+  moveNames();
+
   /* A first visit starts with an empty list of accounts, never with somebody else's */
   var KNOWN = ["sm-posts", "sm-notes", "sm-connected", "sm-outreach", "sm-stats", "sm-inbox", "sm-custom", "sm-custom-accounts", "sm-account-overrides", "sm-prefs", "sm-backend", MANIFEST, OFF];
   if (ls.getItem("sm-accounts-list") === null && KNOWN.every(function (k) { return ls.getItem(k) === null; })) put("sm-accounts-list", []);
@@ -253,8 +345,8 @@
 
   /* ---- team ---- */
   var team = [
-    { id: "mhira", name: "Hira Malik", job: "Video editor", email: "hira@samplestudio.com", phone: "+92 300 5550101", role: "editor" },
-    { id: "musman", name: "Usman Tariq", job: "Social media manager", email: "usman@samplestudio.com", phone: "+92 321 5550102", role: "admin" },
+    { id: "mhira", name: "Hira Malik", job: "Video editor", email: "hira@northlinestudio.com", phone: "+92 300 5550101", role: "editor" },
+    { id: "musman", name: "Usman Tariq", job: "Social media manager", email: "usman@northlinestudio.com", phone: "+92 321 5550102", role: "admin" },
     { id: "mzara", name: "Zara Ali", job: "Client reviewer", email: "zara@brightcafe.pk", phone: "", role: "viewer" }
   ];
   seed("sm-assignees", team);
@@ -270,7 +362,7 @@
     ["YouTube", "ready", 3, "18:00", "Full breakdown: captions, pacing and sound design in one edit.", "mhira"],
     ["Instagram", "draft", 4, "17:00", "Carousel: 5 mistakes that make your reels feel slow, and the fix for each.", "mhira"],
     ["Threads", "ready", 5, "12:00", "Posting daily is easier when the queue is full on Sunday night.", "musman"],
-    ["LinkedIn Page", "ready", 6, "10:00", "Sample Studio is booking video retainers for January. Three slots left.", "musman"],
+    ["LinkedIn Page", "ready", 6, "10:00", "Northline Studio is booking video retainers for January. Three slots left.", "musman"],
     ["Pinterest", "draft", 8, "15:00", "Colour grading cheat sheet: warm skin tones in three steps.", "mhira"],
     ["Instagram", "posted", -2, "19:00", "Behind the scenes: editing a 40 minute interview into a 60 second reel.", "mhira"],
     ["LinkedIn Profile", "posted", -3, "09:00", "We moved every client approval into one inbox. Turnaround dropped from 4 days to 1.", "musman"],
@@ -285,7 +377,7 @@
   /* One posted reel answers comments with a private message, so Comment to DM has something to show */
   var DM_POST = "Behind the scenes: editing a 40 minute interview into a 60 second reel.";
   var DM_RULE = { on: true, match: "word", words: "GUIDE", message: "Hi {{username}}, here is the guide you asked for.",
-    link: "https://example.com/guide", reply: "Thanks, I'll message you the guide.\nGood choice, the guide is coming to your messages.", siteId: "" };
+    link: "https://northline.alt/guide", reply: "Thanks, I'll message you the guide.\nGood choice, the guide is coming to your messages.", siteId: "" };
   var idOf = {};
   /* What a connected platform gives for a posted post: reach (or views), likes, comments, saves, clicks. null: that platform does not give it */
   var RESULTS = { "-2": [1840, null, 164, 23, 61, 12, 38], "-3": [960, null, 58, 14, null, 37, 9], "-4": [410, null, 19, 3, null, 8, 4], "-6": [null, 2310, 142, 17, null, null],
@@ -306,7 +398,7 @@
       assignee: p[5], history: [] };
     if (p[1] === "posted") { Object.assign(post, resultsOf(p[2], p[0])); Object.assign(post, KIND[p[2]] || {}); }
     if (p[4] === BACK_POST) post.history = [{ at: isoDay(-2), what: "Status Draft -> In review" }, { at: isoDay(-1), what: "Sent back by Usman Tariq: Shorten the first slide and end with one clear question." }];
-    if (p[4] === DM_POST) { post.account = "@sample.studio"; post.dm = DM_RULE; }
+    if (p[4] === DM_POST) { post.account = "@northline.studio"; post.dm = DM_RULE; }
     if (p[1] === "posted") idOf[p[4]] = post.id;
     return post;
   }));
@@ -317,35 +409,35 @@
     PODCAST = "How to cut a podcast into ten Shorts in one afternoon.", PACKAGES = "New on the page: monthly content packages for restaurants and cafes.",
     INBOX = "We moved every client approval into one inbox. Turnaround dropped from 4 days to 1.";
   var I = [
-    ["Instagram", "@sample.studio", "Nadia Qureshi", "Please send the revised cover today, we are publishing tonight.", "dm", "new", 0, ""],
-    ["Instagram", "@sample.studio", "lahore.eats", "Do you work with restaurants? We need 12 reels a month.", "dm", "replied", -3, ""],
-    ["Instagram", "@sample.films", "bridal.by.mehwish", "Can you cut our wedding trailer by Friday? We can pay in advance.", "dm", "new", 0, ""],
-    ["Instagram", "@sample.cafe", "sweet.tooth.pk", "Is the cake photography package still PKR 15,000?", "dm", "read", -2, ""],
-    ["Facebook Page", "Sample Studio", "Ahsan Raza", "Thanks, the delivery was on time.", "dm", "closed", -5, ""],
-    ["Facebook Page", "Sample Studio", "Hina Farooq", "Do you edit podcasts too? Two episodes a week.", "dm", "new", -1, ""],
-    ["LinkedIn Profile", "Sample Person", "Omar Siddiqui", "Interested in a retainer for our agency. Can we talk this week?", "dm", "new", -1, ""],
-    ["LinkedIn Profile", "Sample Person", "Sana Iqbal", "Loved your post on retention. Could we feature you in our newsletter?", "dm", "read", -4, ""],
-    ["YouTube", "@SampleStudio", "Kamran Ali", "Business email for sponsorship enquiries?", "dm", "new", -2, ""],
-    ["TikTok", "@samplestudio", "creators.hub.pk", "We run a creator collective. Want to collaborate on a challenge?", "dm", "read", -3, ""],
-    ["X (Twitter)", "@samplestudio", "devika.reads", "Can I get your editing checklist as a PDF?", "dm", "new", -1, ""],
+    ["Instagram", "@northline.studio", "Nadia Qureshi", "Please send the revised cover today, we are publishing tonight.", "dm", "new", 0, ""],
+    ["Instagram", "@northline.studio", "lahore.eats", "Do you work with restaurants? We need 12 reels a month.", "dm", "replied", -3, ""],
+    ["Instagram", "@northline.films", "bridal.by.mehwish", "Can you cut our wedding trailer by Friday? We can pay in advance.", "dm", "new", 0, ""],
+    ["Instagram", "@northline.cafe", "sweet.tooth.pk", "Is the cake photography package still PKR 15,000?", "dm", "read", -2, ""],
+    ["Facebook Page", "Northline Studio", "Ahsan Raza", "Thanks, the delivery was on time.", "dm", "closed", -5, ""],
+    ["Facebook Page", "Northline Studio", "Hina Farooq", "Do you edit podcasts too? Two episodes a week.", "dm", "new", -1, ""],
+    ["LinkedIn Profile", "Adil Rehman", "Omar Siddiqui", "Interested in a retainer for our agency. Can we talk this week?", "dm", "new", -1, ""],
+    ["LinkedIn Profile", "Adil Rehman", "Sana Iqbal", "Loved your post on retention. Could we feature you in our newsletter?", "dm", "read", -4, ""],
+    ["YouTube", "@NorthlineStudio", "Kamran Ali", "Business email for sponsorship enquiries?", "dm", "new", -2, ""],
+    ["TikTok", "@northlinestudio", "creators.hub.pk", "We run a creator collective. Want to collaborate on a challenge?", "dm", "read", -3, ""],
+    ["X (Twitter)", "@northlinestudio", "devika.reads", "Can I get your editing checklist as a PDF?", "dm", "new", -1, ""],
 
     /* comments: the seventh value is hours ago */
-    ["Instagram", "@sample.studio", "brightcafe.lhr", "Loved the reel! Can you share your rates for a monthly package?", "comment", "new", 1.2, STUDIO],
-    ["Instagram", "@sample.studio", "fit.with.sana", "How long does a 60 second reel take to edit?", "comment", "new", 3, DM_POST],
-    ["Instagram", "@sample.studio", "zainab.films", "That color grade is unreal. Which LUT is this?", "comment", "replied", 27, STUDIO],
-    ["Instagram", "@sample.films", "umer.visuals", "The transition at 0:12 is so clean 🔥", "comment", "read", 49, ""],
-    ["TikTok", "@samplestudio", "daily.dua.studio", "Which app do you use for the sound effects?", "comment", "replied", 52, SOUND],
-    ["TikTok", "@samplestudio", "mariam.edits", "Part 2 please!!", "comment", "new", 20, SOUND],
-    ["TikTok", "@samplestudio", "rafay_k", "Sound design is what makes it. Great work.", "comment", "read", 74, SOUND],
-    ["YouTube", "@SampleStudio", "TechTalk Karachi", "Great breakdown. Could you do one on captions next?", "comment", "new", 22, PODCAST],
-    ["YouTube", "@SampleStudio", "Bilal Ahmed", "Timestamp 4:30 saved me hours. Thank you.", "comment", "replied", 97, PODCAST],
-    ["YouTube", "@SampleStudio", "Areeba S", "Can you share the project file?", "comment", "new", 46, PODCAST],
-    ["YouTube", "@SampleStudio", "Danish Mehmood", "Do the captions come from the same project?", "comment", "read", 110, PODCAST],
-    ["LinkedIn Profile", "Sample Person", "Taha Mirza", "One inbox cut our review time in half too.", "comment", "read", 51, INBOX],
-    ["LinkedIn Profile", "Sample Person", "Noor Fatima", "Would love to see the checklist your clients get.", "comment", "new", 25, INBOX],
-    ["Facebook Page", "Sample Studio", "Rabia Khan", "Do the packages include photos for a new menu?", "comment", "new", 5, PACKAGES],
-    ["Facebook Page", "Sample Studio", "Salman Yousuf", "Congratulations to the team!", "comment", "closed", 80, PACKAGES],
-    ["X (Twitter)", "@samplestudio", "growthwithfaiz", "Agree. Five openings tested is the minimum.", "comment", "read", 76, "Test five openings before you polish one edit"]
+    ["Instagram", "@northline.studio", "brightcafe.lhr", "Loved the reel! Can you share your rates for a monthly package?", "comment", "new", 1.2, STUDIO],
+    ["Instagram", "@northline.studio", "fit.with.sana", "How long does a 60 second reel take to edit?", "comment", "new", 3, DM_POST],
+    ["Instagram", "@northline.studio", "zainab.films", "That color grade is unreal. Which LUT is this?", "comment", "replied", 27, STUDIO],
+    ["Instagram", "@northline.films", "umer.visuals", "The transition at 0:12 is so clean 🔥", "comment", "read", 49, ""],
+    ["TikTok", "@northlinestudio", "daily.dua.studio", "Which app do you use for the sound effects?", "comment", "replied", 52, SOUND],
+    ["TikTok", "@northlinestudio", "mariam.edits", "Part 2 please!!", "comment", "new", 20, SOUND],
+    ["TikTok", "@northlinestudio", "rafay_k", "Sound design is what makes it. Great work.", "comment", "read", 74, SOUND],
+    ["YouTube", "@NorthlineStudio", "TechTalk Karachi", "Great breakdown. Could you do one on captions next?", "comment", "new", 22, PODCAST],
+    ["YouTube", "@NorthlineStudio", "Bilal Ahmed", "Timestamp 4:30 saved me hours. Thank you.", "comment", "replied", 97, PODCAST],
+    ["YouTube", "@NorthlineStudio", "Areeba S", "Can you share the project file?", "comment", "new", 46, PODCAST],
+    ["YouTube", "@NorthlineStudio", "Danish Mehmood", "Do the captions come from the same project?", "comment", "read", 110, PODCAST],
+    ["LinkedIn Profile", "Adil Rehman", "Taha Mirza", "One inbox cut our review time in half too.", "comment", "read", 51, INBOX],
+    ["LinkedIn Profile", "Adil Rehman", "Noor Fatima", "Would love to see the checklist your clients get.", "comment", "new", 25, INBOX],
+    ["Facebook Page", "Northline Studio", "Rabia Khan", "Do the packages include photos for a new menu?", "comment", "new", 5, PACKAGES],
+    ["Facebook Page", "Northline Studio", "Salman Yousuf", "Congratulations to the team!", "comment", "closed", 80, PACKAGES],
+    ["X (Twitter)", "@northlinestudio", "growthwithfaiz", "Agree. Five openings tested is the minimum.", "comment", "read", 76, "Test five openings before you polish one edit"]
   ];
   var RX = {
     "Loved the reel! Can you share your rates for a monthly package?": "like",
@@ -367,7 +459,7 @@
   var DM_COMMENTS = [["studio.noor", "GUIDE please, this is exactly what I need.", 2], ["haris.cuts", "Guide! Saving this for my next interview edit.", 23],
     ["ayesha.reels", "How many cameras did you use for this one?", 26]].map(function (c, i) {
     var t = commentAt(c[2]);
-    return { id: 7770000900001 + i, platform: "Instagram", account: "@sample.studio", sender: c[0], message: c[1], kind: "comment", reply: "", status: "new",
+    return { id: 7770000900001 + i, platform: "Instagram", account: "@northline.studio", sender: c[0], message: c[1], kind: "comment", reply: "", status: "new",
       received_at: t.received_at, at: t.at, post: DM_POST, post_id: idOf[DM_POST] };
   });
   seed("sm-inbox", I.map(function (m) {
@@ -380,8 +472,8 @@
     return x;
   }).concat(DM_COMMENTS));
   /* What the Comments page knows about the posts: their numbers, and a comment of our own */
-  seed("sm-comment-posts", [[DM_POST, "Instagram", "@sample.studio", 312, 18, 24], [STUDIO, "Instagram", "@sample.studio", 268, 9, 17], [PACKAGES, "Facebook Page", "Sample Studio", 84, 12, 6],
-    [PODCAST, "YouTube", "@SampleStudio", 141, null, 19], [SOUND, "TikTok", "@samplestudio", 530, 41, 33], [INBOX, "LinkedIn Profile", "Sample Person", 96, 7, 8]].map(function (r) {
+  seed("sm-comment-posts", [[DM_POST, "Instagram", "@northline.studio", 312, 18, 24], [STUDIO, "Instagram", "@northline.studio", 268, 9, 17], [PACKAGES, "Facebook Page", "Northline Studio", 84, 12, 6],
+    [PODCAST, "YouTube", "@NorthlineStudio", 141, null, 19], [SOUND, "TikTok", "@northlinestudio", 530, 41, 33], [INBOX, "LinkedIn Profile", "Adil Rehman", 96, 7, 8]].map(function (r) {
     return { id: "p:" + idOf[r[0]], platform: r[1], account: r[2], text: r[0], post_id: idOf[r[0]], likes: r[3], shares: r[4], total: r[5],
       own: r[0] === PACKAGES ? [{ id: nid(), text: "The full list of packages is on our website. Ask here and we answer the same day.", at: ago(90), account: r[2], sent: false }] : [] };
   }));
@@ -394,22 +486,22 @@
   };
   /* brand, account, person, days of [sent, followup, followup2, replied, closed], what was noticed, reply, the rest */
   var O = [
-    ["Kolachi Coffee Roasters", "@sample.studio", "Sara", [-24, -21, null, -20, -9], "reels are 40 seconds long and have no captions", "Looks good, let us start with three reels a week.",
+    ["Kolachi Coffee Roasters", "@northline.studio", "Sara", [-24, -21, null, -20, -9], "reels are 40 seconds long and have no captions", "Looks good, let us start with three reels a week.",
       { stage: "won", outcome: "interested", dealValue: 2400, currency: "USD", call_on: isoDay(-17), proposal_on: isoDay(-15), email: "hello@kolachicoffee.pk", phone: "+92 300 8889900", profile_url: "https://www.instagram.com/kolachicoffee/", contact_id: "c-kolachi-coffee", note: "Signed a 3 month retainer." }],
-    ["Zameen Fitness", "@sample.studio", "Hamza", [-13, -10, null, -9, null], "the feed has no video after October", "Send me a sample reel and your prices.",
+    ["Zameen Fitness", "@northline.studio", "Hamza", [-13, -10, null, -9, null], "the feed has no video after October", "Send me one reel and your prices.",
       { stage: "proposal", outcome: "interested", dealValue: 1200, currency: "USD", call_on: isoDay(-7), proposal_on: isoDay(-5), email: "team@zameenfit.pk", profile_url: "https://www.instagram.com/zameenfitness/", contact_id: "c-zameen-fitness" }],
-    ["Lahore Bridal House", "@sample.films", "", [-5, -2, null, null, null], "highlights are uploaded as one 8 minute video", "", { profile_url: "https://www.instagram.com/lahorebridalhouse/" }],
-    ["Gulberg Dental", "@sample.studio", "Dr. Amna", [-12, -9, -5, null, null], "there are no reels or Shorts on any channel", "", { email: "front.desk@gulbergdental.example", via: { sent: "email", followup: "email", followup2: "email" } }],
-    ["Bake & Co", "@sample.cafe", "Mina", [-3, null, null, null, null], "story highlights are out of date", "", { phone: "+92 321 5550142", via: { sent: "whatsapp" } }],
-    ["Fresh Mart", "@sample.studio", "", [-1, null, null, null, null], "product videos have no sound", "", { email: "marketing@freshmart.example", via: { sent: "email" } }],
-    ["Iqra Academy", "@sample.films", "", [0, null, null, null, null], "the course promo is a still picture", "", { email: "admin@iqra.example", phone: "+92 345 1112233" }],
-    ["Nova Skin Clinic", "@sample.studio", "Hira", [-6, -3, null, -1, null], "before and after pictures are cut off on phones", "Can we talk on the phone tomorrow?",
+    ["Lahore Bridal House", "@northline.films", "", [-5, -2, null, null, null], "highlights are uploaded as one 8 minute video", "", { profile_url: "https://www.instagram.com/lahorebridalhouse/" }],
+    ["Gulberg Dental", "@northline.studio", "Dr. Amna", [-12, -9, -5, null, null], "there are no reels or Shorts on any channel", "", { email: "front.desk@gulbergdental.alt", via: { sent: "email", followup: "email", followup2: "email" } }],
+    ["Bake & Co", "@northline.cafe", "Mina", [-3, null, null, null, null], "story highlights are out of date", "", { phone: "+92 321 5550142", via: { sent: "whatsapp" } }],
+    ["Fresh Mart", "@northline.studio", "", [-1, null, null, null, null], "product videos have no sound", "", { email: "marketing@freshmart.alt", via: { sent: "email" } }],
+    ["Iqra Academy", "@northline.films", "", [0, null, null, null, null], "the course promo is a still picture", "", { email: "admin@iqra.alt", phone: "+92 345 1112233" }],
+    ["Nova Skin Clinic", "@northline.studio", "Hira", [-6, -3, null, -1, null], "before and after pictures are cut off on phones", "Can we talk on the phone tomorrow?",
       { stage: "call", outcome: "interested", call_on: isoDay(1), call_time: "15:00", phone: "+92 333 5550117", profile_url: "https://www.instagram.com/novaskinclinic/" }],
-    ["Karachi Book Club", "@sample.films", "Bilal", [-4, null, null, 0, null], "event posts go up after the event", "Interesting. What would this cost for one event?", { profile_url: "https://www.facebook.com/karachibookclub" }],
-    ["Noor Jewellers", "@sample.cafe", "Zara", [-15, -12, null, -10, null], "prices are asked in every comment and nobody answers", "Busy with the wedding season, write again next month.", { outcome: "not_now", revisit: isoDay(21), next_action: "send the reply example" }],
-    ["Summit Travels", "@sample.studio", "", [-20, -17, null, -14, -12], "tour videos start with a 6 second logo", "We have an agency already.", { stage: "lost", lost_why: "Works with someone else" }],
-    ["Green Leaf Cafe", "@sample.studio", "Sana", null, "the menu link opens a blurry photo", "", { email: "sana@greenleaf.example", profile_url: "https://www.instagram.com/greenleafcafe/" }],
-    ["Urban Threads", "@sample.films", "", null, "", "", { profile_url: "https://www.tiktok.com/@urbanthreads" }]
+    ["Karachi Book Club", "@northline.films", "Bilal", [-4, null, null, 0, null], "event posts go up after the event", "Interesting. What would this cost for one event?", { profile_url: "https://www.facebook.com/karachibookclub" }],
+    ["Noor Jewellers", "@northline.cafe", "Zara", [-15, -12, null, -10, null], "prices are asked in every comment and nobody answers", "Busy with the wedding season, write again next month.", { outcome: "not_now", revisit: isoDay(21), next_action: "send the reply example" }],
+    ["Summit Travels", "@northline.studio", "", [-20, -17, null, -14, -12], "tour videos start with a 6 second logo", "We have an agency already.", { stage: "lost", lost_why: "Works with someone else" }],
+    ["Green Leaf Cafe", "@northline.studio", "Sana", null, "the menu link opens a blurry photo", "", { email: "sana@greenleaf.alt", profile_url: "https://www.instagram.com/greenleafcafe/" }],
+    ["Urban Threads", "@northline.films", "", null, "", "", { profile_url: "https://www.tiktok.com/@urbanthreads" }]
   ];
   seed("sm-outreach", O.map(function (o) {
     var order = ["sent", "followup", "followup2", "replied", "closed"], sd = {}, m = {}, status = "todo";
@@ -428,24 +520,24 @@
 
   /* ---- link in bio and library ---- */
   seed("sm-bio", [
-    { name: "Book a free 15 minute call", url: "https://cal.example.com/studio", sort: 0 },
-    { name: "Portfolio: wedding and brand films", url: "https://studio.example.com/portfolio", sort: 1 },
-    { name: "Monthly content packages", url: "https://studio.example.com/pricing", sort: 2 }
+    { name: "Book a free 15 minute call", url: "https://cal.northline.alt/studio", sort: 0 },
+    { name: "Portfolio: wedding and brand films", url: "https://northline.alt/portfolio", sort: 1 },
+    { name: "Monthly content packages", url: "https://northline.alt/pricing", sort: 2 }
   ]);
   /* short links; clicks per day, the last number is today */
   seed("sm-links", [
-    ["Booking page", "book-a-call", "https://cal.example.com/studio?utm_source=instagram", 20, [0, 1, 0, 2, 1, 3, 2, 1, 0, 4, 6, 3, 2, 5, 4, 2, 3, 7, 9, 5, 3, 4, 6, 8, 5, 7, 11, 9, 6, 4]],
-    ["Wedding portfolio", "weddings", "https://studio.example.com/portfolio", 34, [2, 1, 3, 0, 1, 2, 2, 4, 1, 0, 2, 3, 5, 2, 1, 1, 3, 2, 4, 2, 1, 0, 2, 3, 2, 5, 3, 1, 2, 1]],
-    ["Content packages", "packages", "https://studio.example.com/pricing", 12, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 0, 2, 4, 2, 1, 0, 3, 2, 1, 2]],
-    ["Studio flyer", "flyer", "https://studio.example.com/visit", 6, []]
+    ["Booking page", "book-a-call", "https://cal.northline.alt/studio?utm_source=instagram", 20, [0, 1, 0, 2, 1, 3, 2, 1, 0, 4, 6, 3, 2, 5, 4, 2, 3, 7, 9, 5, 3, 4, 6, 8, 5, 7, 11, 9, 6, 4]],
+    ["Wedding portfolio", "weddings", "https://northline.alt/portfolio", 34, [2, 1, 3, 0, 1, 2, 2, 4, 1, 0, 2, 3, 5, 2, 1, 1, 3, 2, 4, 2, 1, 0, 2, 3, 2, 5, 3, 1, 2, 1]],
+    ["Content packages", "packages", "https://northline.alt/pricing", 12, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 0, 2, 4, 2, 1, 0, 3, 2, 1, 2]],
+    ["Studio flyer", "flyer", "https://northline.alt/visit", 6, []]
   ].map(function (l, i) {
-    return { id: "demo-link-" + (i + 1), kind: "counted", name: l[0], slug: l[1], url: "https://go.example.com/r/" + l[1], target: l[2], clicks: l[4].reduce(function (a, b) { return a + b; }, 0),
+    return { id: "demo-link-" + (i + 1), kind: "counted", name: l[0], slug: l[1], url: "https://go.northline.alt/r/" + l[1], target: l[2], clicks: l[4].reduce(function (a, b) { return a + b; }, 0),
       last: l[4].length ? new Date(now - (i * 3 + 1) * 36e5).toISOString() : "", made: new Date(now - l[3] * 864e5).toISOString(), days: l[4] };
   }));
   seed("sm-media", [
-    { name: "Brand kit (logo and colours)", url: "https://drive.example.com/studio/brand-kit" },
-    { name: "Reel templates", url: "https://drive.example.com/studio/reel-templates" },
-    { name: "Client feedback tracker", url: "https://docs.example.com/studio/feedback" }
+    { name: "Brand kit (logo and colours)", url: "https://drive.northline.alt/brand-kit" },
+    { name: "Reel templates", url: "https://drive.northline.alt/reel-templates" },
+    { name: "Client feedback tracker", url: "https://docs.northline.alt/feedback" }
   ]);
   seed("sm-custom", [
     { kind: "hashtags", name: "Reels growth (mine)", content: "#reels #videoediting #contentcreator #socialmediamarketing #videostudio" },
@@ -508,10 +600,10 @@
     C("c-amina-khan", "Amina Khan", "amina@brightcafe.pk", "+92 300 1234567", "", "WhatsApp Business", "WhatsApp Inbox", "qualified", 750, ["whatsapp", "hot"], "Owner", 8, [["WhatsApp", "Asked for monthly pricing"], ["Manual", "Added to Contacts"]]),
     C("c-bilal-traders", "Bilal Traders", "", "+92 321 7654321", "@bilaltraders", "Instagram", "Manual inbox", "customer", 1800, ["inbox", "retainer"], "Usman Tariq", 30, [["WhatsApp", "Asked for the 9:16 version"], ["Manual", "Signed 2 month retainer"]]),
     C("c-kolachi-coffee", "Kolachi Coffee Roasters", "hello@kolachicoffee.pk", "+92 300 8889900", "@kolachicoffee", "Instagram", "Brand outreach", "customer", 2400, ["outreach"], "Hira Malik", 21, [["Outreach", "Replied to first message"], ["Manual", "Retainer signed"]]),
-    C("c-zameen-fitness", "Zameen Fitness", "team@zameenfit.pk", "", "@zameenfitness", "Instagram", "Brand outreach", "proposal", 1200, ["outreach", "proposal"], "Owner", 6, [["Outreach", "Asked for a sample reel and pricing"]]),
+    C("c-zameen-fitness", "Zameen Fitness", "team@zameenfit.pk", "", "@zameenfitness", "Instagram", "Brand outreach", "proposal", 1200, ["outreach", "proposal"], "Owner", 6, [["Outreach", "Asked for one reel and pricing"]]),
     C("c-nadia-qureshi", "Nadia Qureshi", "", "+92 333 2223344", "", "WhatsApp Business", "WhatsApp Inbox", "lead", null, ["wedding"], "", 1, [["WhatsApp", "Asked about wedding highlights"]]),
-    C("c-iqra-academy", "Iqra Academy", "admin@iqra.example", "+92 345 1112233", "", "Website / Funnel", "Lead Magnet Funnel", "lead", 900, ["course"], "Usman Tariq", 3, [["Funnel", "Downloaded the content checklist"]], "q1-lead-offer"),
-    C("c-noor-fatima", "Noor Fatima", "noor@example.com", "", "", "Website / Funnel", "Lead Magnet Funnel", "opted_out", null, [], "", 12, [["Manual", "Replied STOP"]], "q1-lead-offer")
+    C("c-iqra-academy", "Iqra Academy", "admin@iqra.alt", "+92 345 1112233", "", "Website / Funnel", "Lead Magnet Funnel", "lead", 900, ["course"], "Usman Tariq", 3, [["Funnel", "Downloaded the content checklist"]], "q1-lead-offer"),
+    C("c-noor-fatima", "Noor Fatima", "noor@fatima.alt", "", "", "Website / Funnel", "Lead Magnet Funnel", "opted_out", null, [], "", 12, [["Manual", "Replied STOP"]], "q1-lead-offer")
   ]);
 
   /* ---- reviews and brand: kept in objects, so they are only added when there is nothing yet ---- */
@@ -533,24 +625,7 @@
   }
 
   /* ---- campaigns ---- */
-  /* Two sample ads, drawn here so that no picture file is needed: a contact sheet of 12 reels, and a month with ideas in it. */
-  var poster = function (paper, ink, title, under, cells) {
-    try {
-      var cv = document.createElement("canvas"), g = cv.getContext("2d"), i, n = cells.cols * cells.rows, gap = 8, w = (480 - 72 - gap * (cells.cols - 1)) / cells.cols, h = (344 - gap * (cells.rows - 1)) / cells.rows;
-      cv.width = 480; cv.height = 600;
-      g.fillStyle = paper; g.fillRect(0, 0, 480, 600);
-      for (i = 0; i < n; i++) {
-        var x = 36 + (i % cells.cols) * (w + gap), y = 36 + Math.floor(i / cells.cols) * (h + gap);
-        g.fillStyle = cells.tones[(i * 3 + Math.floor(i / cells.cols)) % cells.tones.length]; g.fillRect(x, y, w, h);
-        if (cells.play) { g.fillStyle = "rgba(255,255,255,.9)"; g.beginPath(); g.moveTo(x + w / 2 - 7, y + h / 2 - 9); g.lineTo(x + w / 2 + 9, y + h / 2); g.lineTo(x + w / 2 - 7, y + h / 2 + 9); g.fill(); }
-      }
-      g.fillStyle = ink; g.font = "700 44px Arial, sans-serif"; g.fillText(title[0], 34, 444); g.fillText(title[1], 34, 494);
-      g.font = "400 22px Arial, sans-serif"; g.fillText(under, 36, 548);
-      return cv.toDataURL("image/jpeg", 0.82);
-    } catch (e) { return ""; }
-  };
-  var picPrice = poster("#1b1a22", "#ffffff", ["12 reels a month.", "One flat price."], "Sample Studio, 48 hour turnaround", { cols: 6, rows: 2, play: true, tones: ["#c8553d", "#e9b872", "#588b8b", "#8d6b94", "#3f5e8c", "#a3a380", "#d98c5f"] });
-  var picIdeas = poster("#f4ecdf", "#23202b", ["30 days of", "post ideas, free."], "Sample Studio content checklist", { cols: 6, rows: 5, play: false, tones: ["#e3d6c1", "#c8553d", "#e3d6c1", "#588b8b", "#e3d6c1", "#e9b872", "#e3d6c1"] });
+  var adPrice = picPrice(), adIdeas = picIdeas();
   var picWinter = poster("#23415e", "#ffffff", ["Winter content", "bundle"], "Eight videos, one shoot day", { cols: 4, rows: 2, play: true, tones: ["#9fc2d6", "#e8eef2", "#5b88a8", "#d7b08a", "#3c6484"] });
   var adDays = [];
   [[-10, 690, 9, 0, 590, 13, 1], [-9, 940, 13, 1, 1180, 24, 2], [-8, 980, 14, 0, 1240, 25, 1], [-7, 1010, 15, 1, 1290, 27, 3], [-6, 960, 13, 0, 1310, 26, 2], [-5, 990, 14, 1, 1260, 24, 2], [-4, 930, 12, 0, 1350, 28, 3], [-3, 970, 13, 1, 1330, 27, 2], [-2, 950, 12, 1, 1370, 28, 3], [-1, 920, 11, 0, 1390, 29, 3]].forEach(function (r, i) {
@@ -562,10 +637,10 @@
       offer: { what: "12 edited reels a month", gain: "you post three times a week without editing", pain: "Editing takes your whole evening?", price: "USD 250 a month" },
       sheet: ["meta:start", "meta:campaign", "meta:set", "meta:ad:ad-price", "meta:ad:ad-checklist", "meta:publish"], links: {},
       ads: [
-        { id: "ad-price", name: "Flat price", copy: "Flat pricing, 48 hour turnaround.", headline: "Get 12 reels edited every month", cta: "Book now", src: picPrice, kind: "image", fileName: picPrice ? "flat-price.jpg" : "", w: 1440, h: 1800 },
-        { id: "ad-checklist", name: "Free checklist", copy: "Not sure what to post? Take our 30 day checklist. It is free.", headline: "A month of post ideas", cta: "Download", src: picIdeas, kind: "image", fileName: picIdeas ? "checklist.jpg" : "", w: 1440, h: 1800 }],
+        { id: "ad-price", name: "Flat price", copy: "Flat pricing, 48 hour turnaround.", headline: "Get 12 reels edited every month", cta: "Book now", src: adPrice, kind: "image", fileName: adPrice ? "flat-price.jpg" : "", w: 1440, h: 1800 },
+        { id: "ad-checklist", name: "Free checklist", copy: "Not sure what to post? Take our 30 day checklist. It is free.", headline: "A month of post ideas", cta: "Download", src: adIdeas, kind: "image", fileName: adIdeas ? "checklist.jpg" : "", w: 1440, h: 1800 }],
       log: adDays },
-    { id: "cmp-winter-promo", name: "Winter promo (PKR)", status: "pending_approval", channel: "TikTok Ads", objective: "Website Traffic", goal: "traffic", platforms: ["tiktok"], funnelId: "", funnelName: "", destinationUrl: "https://studio.example.com/winter", currency: "PKR", dailyBudget: 3000, startDate: isoDay(5), endDate: isoDay(12), audience: "Lahore and Karachi, 18-34", headline: "Winter content bundle", copy: "", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 5),
+    { id: "cmp-winter-promo", name: "Winter promo (PKR)", status: "pending_approval", channel: "TikTok Ads", objective: "Website Traffic", goal: "traffic", platforms: ["tiktok"], funnelId: "", funnelName: "", destinationUrl: "https://northline.alt/winter", currency: "PKR", dailyBudget: 3000, startDate: isoDay(5), endDate: isoDay(12), audience: "Lahore and Karachi, 18-34", headline: "Winter content bundle", copy: "", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 5),
       ads: [{ id: "ad-1", name: "Winter bundle", copy: "Eight short videos from one shoot day. Winter price until 31 January.", headline: "Winter content bundle", cta: "Learn more", src: picWinter, kind: "image", fileName: picWinter ? "winter.jpg" : "", w: 1440, h: 1800 }] },
     { id: "cmp-brand-awareness", name: "Studio introduction", status: "draft", channel: "Multi-Channel", objective: "Brand Awareness", funnelId: "", funnelName: "", destinationUrl: "", currency: "AED", dailyBudget: 50, audience: "", headline: "Meet the studio", copy: "Short-form video for agencies.", cta: "Learn more", spend: null, clicks: null, leads: null, createdAt: ago(24 * 2) }
   ]);
@@ -577,7 +652,7 @@
     if (extra) p.ab = extra; return p;
   };
   seed("sm-sites", [
-    { id: "site-lead-funnel", name: "Lead magnet funnel", kind: "funnel", domain: "leads.studio.example.com", accent: "#6d28d9", versions: [],
+    { id: "site-lead-funnel", name: "Lead magnet funnel", kind: "funnel", domain: "leads.northline.alt", accent: "#6d28d9", versions: [],
       pages: [
         page("pg-optin", "Opt-in", "opt-in", "Free 30 day content checklist", 38, [
           blk("b1", "hero", "Free 30 day content checklist", "Plan a month of posts in ten minutes.", "Get the checklist"),
@@ -585,26 +660,26 @@
           blk("b3", "form", "Send it to me", "Share your email and handle.", "Send request")],
           { active: "A", variantB: [blk("b1b", "hero", "Stop guessing what to post", "A free 30 day calendar.", "Download now")], notes: { A: "Control", B: "Shorter headline" }, leads: { A: 21, B: 17 } }),
         page("pg-thanks", "Thank you", "thank-you", "Next steps", 0, [blk("b4", "hero", "You are on the list", "Check your inbox for the checklist.", "See recent work")])] },
-    { id: "site-studio-web", name: "Studio website", kind: "website", domain: "studio.example.com", accent: "#0ea5e9", versions: [],
+    { id: "site-studio-web", name: "Studio website", kind: "website", domain: "northline.alt", accent: "#0ea5e9", versions: [],
       pages: [page("pg-home", "Home", "home", "Short-form video for brands", 11, [
         blk("h1", "hero", "Turn viewers into booked clients", "Weekly short-form edits for brands and creators.", "Book a call"),
         blk("h2", "pricing", "Monthly retainer from $750", "12 short videos | 4 carousels | Cancel any time", "Get started"),
         blk("h3", "faq", "Questions", "How fast is delivery? Three working days for most edits.")])] },
     { id: "site-link-in-bio", name: "Link in bio", kind: "bio", domain: "", accent: "#6d28d9", versions: [],
       pages: [page("pg-bio", "Bio page", "bio", "Links and recent work", 0, [
-        { id: "bp", type: "bio-profile", heading: "Sample Studio", handle: "@sample.studio", body: "Short-form video and social content." },
-        { id: "bl", type: "bio-links", heading: "Links", body: "Book a call | https://cal.example.com/studio\nPortfolio | https://studio.example.com/portfolio" }])] }
+        { id: "bp", type: "bio-profile", heading: "Northline Studio", handle: "@northline.studio", body: "Short-form video and social content." },
+        { id: "bl", type: "bio-links", heading: "Links", body: "Book a call | https://cal.northline.alt/studio\nPortfolio | https://northline.alt/portfolio" }])] }
   ]);
 
   /* ---- analytics: 7 accounts x 8 weekly records, so trends, deltas and rankings all have history ---- */
   var A = [
-    ["Instagram", "@sample.studio", 3900, 9.5, 3.4, 0.065, 6],
-    ["Instagram", "@sample.films", 2600, 6, 2.8, 0.055, 4],
-    ["LinkedIn Profile", "Sample Person", 1700, 5, 3.1, 0.045, 3],
-    ["YouTube", "@SampleStudio", 1200, 8.5, 5.2, 0.05, 2],
-    ["TikTok", "@samplestudio", 900, 11, 6, 0.07, 5],
-    ["Facebook Page", "Sample Studio", 3100, 2.5, 1.6, 0.035, 4],
-    ["X (Twitter)", "@samplestudio", 640, 1.8, 2.2, 0.03, 7]
+    ["Instagram", "@northline.studio", 3900, 9.5, 3.4, 0.065, 6],
+    ["Instagram", "@northline.films", 2600, 6, 2.8, 0.055, 4],
+    ["LinkedIn Profile", "Adil Rehman", 1700, 5, 3.1, 0.045, 3],
+    ["YouTube", "@NorthlineStudio", 1200, 8.5, 5.2, 0.05, 2],
+    ["TikTok", "@northlinestudio", 900, 11, 6, 0.07, 5],
+    ["Facebook Page", "Northline Studio", 3100, 2.5, 1.6, 0.035, 4],
+    ["X (Twitter)", "@northlinestudio", 640, 1.8, 2.2, 0.03, 7]
   ];
   var OFFS = [-91, -63, -35, -28, -21, -14, -7, 0], rows = [];
   A.forEach(function (a, ai) {
@@ -643,7 +718,7 @@
   ]);
   seed("sm-signatures", [
     { id: "sig-cta", name: "Booking CTA", channel: "", body: "Want this for your brand? Send us a message and we will plan your first month.", createdAt: iso(200) },
-    { id: "sig-follow", name: "Follow line", channel: "Instagram", body: "Follow @sample.studio for daily editing tips.", createdAt: iso(200) }
+    { id: "sig-follow", name: "Follow line", channel: "Instagram", body: "Follow @northline.studio for daily editing tips.", createdAt: iso(200) }
   ]);
   /* Flat sample covers: one colour, the words large, and one simple shape. Lines are split with "|". */
   var cover = function (bg, ink, t, shape) {
@@ -697,7 +772,7 @@
   }
 
   try { ls.removeItem(OFF); } catch (e) {}
-  put(MANIFEST, { at: new Date(now).toISOString(), ids: ids, sig: sig, brand: demoBrand });
+  put(MANIFEST, { at: new Date(now).toISOString(), ids: ids, sig: sig, brand: demoBrand, names: 1 });
   try { ls.setItem("sm-demo-toast", "1"); } catch (e) {}
   try { if (q === "1" && history.replaceState) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
 })();
@@ -730,11 +805,11 @@
     p.textContent = on
       ? "Clears what this workspace came with: " + D.summary().text + ". What you added stays."
       : signedIn() ? "This workspace holds only your own work."
-      : "This workspace holds only your own work. You can fill it with examples and clear them again.";
+      : "This workspace holds only your own work. You can fill it with a ready studio and clear it again.";
     card.appendChild(h); card.appendChild(p);
     if (on || !signedIn()) {
       var b = document.createElement("button"); b.type = "button"; b.className = on ? "ghost" : "btn"; b.id = "starter-data-btn";
-      b.textContent = on ? "Empty this workspace" : "Fill with examples";
+      b.textContent = on ? "Empty this workspace" : "Fill this workspace";
       b.addEventListener("click", on ? remove : load);
       card.appendChild(b);
     }
@@ -751,12 +826,5 @@
       localStorage.removeItem("sm-demo-toast");
     } catch (e) {}
   }
-  document.addEventListener("DOMContentLoaded", function () {
-    /* Accounts and Analytics show an example of their own when they are empty. Not for someone who turned samples off. */
-
-    if (!D.off()) return;
-    try { accDemo = false; if (currentSection === "accounts") renderAccounts(); } catch (e) {}
-    try { anSample = false; if (currentSection === "analytics") renderStats(); } catch (e) {}
-  });
   window.addEventListener("load", function () { paint(); setTimeout(toastOnce, 900); });
 })();

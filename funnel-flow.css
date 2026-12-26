@@ -370,8 +370,6 @@ button.ff-row-open:hover b{text-decoration:underline;text-underline-offset:3px}
 }
 
 /* Accounts and Connect */
-.st.demo{color:var(--bu-violet-tx)}
-#accounts .st.demo{background:var(--bu-violet-bg)}
 .acc-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0 0 var(--space-3);padding:0;color:var(--color-accent-hover);font-weight:600}
 .acc-back::before{content:"";inline-size:8px;block-size:8px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg)}
 [dir="rtl"] .acc-back::before{transform:rotate(225deg)}

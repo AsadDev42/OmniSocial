@@ -3463,9 +3463,9 @@
           </details>
           <details id="site-practice"><summary>Practice lead count</summary>
             <form id="site-test-lead-form" novalidate>
-              <p class="hintline">Counts a sample entry for this page. Nothing is sent and no contact is saved. So far: <span id="site-lead-count">0 tests</span></p>
+              <p class="hintline">Counts a test entry for this page. Nothing is sent and no contact is saved. So far: <span id="site-lead-count">0 tests</span></p>
               <div class="mod-form-grid">
-                <div><label class="flabel" for="sl-name">Lead name (optional)</label><input id="sl-name" placeholder="Sample name"></div>
+                <div><label class="flabel" for="sl-name">Lead name (optional)</label><input id="sl-name" placeholder="Sara Khan"></div>
                 <div><label class="flabel" for="sl-email">Email</label><input id="sl-email" type="email" placeholder="sara@brand.example"></div>
                 <div><label class="flabel" for="sl-phone">WhatsApp / Phone</label><input id="sl-phone" type="tel" placeholder="+92 300 5550101"></div>
                 <div><label class="flabel" for="sl-utm-source">Where from (utm_source, optional)</label><input id="sl-utm-source" placeholder="instagram"></div>

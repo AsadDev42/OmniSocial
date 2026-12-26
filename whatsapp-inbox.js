@@ -123,7 +123,7 @@
           <div id="wa-rule-keyword-fields" hidden>
             <label for="wa-rule-keyword" class="flabel">Keyword or phrase</label>
             <input type="text" id="wa-rule-keyword" maxlength="60" autocomplete="off">
-            <label for="wa-rule-sample" class="flabel">Sample incoming message</label>
+            <label for="wa-rule-sample" class="flabel">Test message</label>
             <input type="text" id="wa-rule-sample" maxlength="200" autocomplete="off">
           </div>
           <label for="wa-rule-text" class="flabel">Reply text</label>
@@ -805,7 +805,7 @@
   const ruleContext = $("wa-rule-context");
   let ruleContextKey = "";
   const ruleConversation = () => localMode ? rows.find(row => row.id === selected) : null;
-  const browserRuleLabel = "Save to keep this rule draft after reloading. The preview uses a sample message and never sends or schedules anything.";
+  const browserRuleLabel = "Save to keep this rule draft after reloading. The preview never sends or schedules anything.";
   const workspaceRuleLabel = "Save drafts for workspace owners and admins. Preview and pause never change your companion settings.";
   const ruleScopeCurrent = view => view && view === workspaceRuleScope && liveCurrent(view.live);
   const canEditRule = () => localMode || (ruleScopeCurrent(workspaceRuleScope) && workspaceRuleScope.stamp);

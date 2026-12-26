@@ -1158,7 +1158,7 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     if (typeof toast === "function") {
-      toast("Competitor records and any saved examples exported as CSV.");
+      toast("Competitors and saved ideas exported as CSV.");
     }
   }
 
@@ -1707,7 +1707,7 @@
           hook: s.hook,
           topHookNote: s.hook,
           contentPillars: parsePillars(s.contentPillars),
-          source: "Starter benchmark (" + meta.niche + "), example only",
+          source: "Starter benchmark (" + meta.niche + ")",
           starter: true,
           checkedAt: ""
         }, ...items])) return;
@@ -1716,7 +1716,7 @@
         render();
         if (!savedPreference) return;
         (sec.querySelector("[data-sug-accept]") || $("comp-reset-sug"))?.focus();
-        toast("Example saved for inspiration. Add a real account separately to compare competitors.");
+        toast("Idea saved. Add an account to compare competitors.");
       } else if (dis) {
         meta.dismissed = [...new Set([...meta.dismissed, dis.dataset.sugDismiss])];
         saveMeta(); render();
@@ -1763,7 +1763,7 @@
 
     if (!shown.length) {
       if (showExamples) {
-        box.innerHTML = '<div class="empty"><b>Add a real competitor to build your playbook.</b> Starter examples aren’t observed competitor activity. You can still turn them into draft ideas below.</div>';
+        box.innerHTML = '<div class="empty"><b>Add a real competitor to build your playbook.</b> You can turn the ideas below into drafts.</div>';
       } else if (items.length === 0) {
         const activeList = [...signals.activePlatforms];
         const wsSummary = signals.totalPosts > 0 || signals.savedAccountsCount > 0
@@ -1885,7 +1885,7 @@
     const shown = pf ? items.filter(x => x.platform === pf) : items;
     const observed = shown.filter(c => !isStarter(c));
     const examples = shown.length - observed.length;
-    $("comp-count").textContent = observed.length + " tracked" + (examples ? " · " + pluralWord(examples, "example", "examples") : "");
+    $("comp-count").textContent = observed.length + " tracked" + (examples ? " · " + pluralWord(examples, "idea", "ideas") : "");
     const exportBtn = $("comp-export-csv");
     if (exportBtn) {
       exportBtn.disabled = shown.length === 0;

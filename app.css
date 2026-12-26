@@ -3036,8 +3036,6 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 #accounts .acc-note .note-input:focus{background-color:var(--color-surface)}
 @media(max-width:560px){.acc-t b{white-space:normal;overflow-wrap:anywhere}}
 
-.ad-sample{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border:1px dashed color-mix(in srgb,var(--color-accent) 55%,transparent);border-radius:12px;background:color-mix(in srgb,var(--color-accent) 7%,transparent);font-size:13px;color:var(--color-text-secondary)}
-.ad-sample b{color:var(--color-text)}
 .ad-kpis-start{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
 .ad-start{gap:8px}
 .ad-start>b{font-size:16px;font-weight:600}
@@ -3157,8 +3155,6 @@ dialog.acc-pop{width:min(720px,calc(100vw - 32px));max-height:min(90vh,860px);bo
 .acc-pick>span:not(.sup) b{display:block;white-space:normal;overflow:visible}
 .acc-pick>span:not(.sup) small{display:block}
 .acc-pick .acc-badge{grid-area:bd;position:static;justify-self:start;margin-top:4px}
-#acc-demo[hidden]{display:none}
-#acc-demo{margin:0 0 12px}
 
 /* ===== Command palette: grouped, icons, one search field, key hints ===== */
 dialog.cmd#cmd{width:min(640px,calc(100vw - 24px));max-height:min(72vh,640px);overflow:hidden;border-radius:18px}

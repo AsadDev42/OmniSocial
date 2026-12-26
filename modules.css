@@ -426,7 +426,6 @@
 }
 .account-editor-fields :is(input,select){inline-size:100%}
 .account-editor .sectitle,.account-editor p{margin:0}
-#qa-clear-samples:not([hidden]){margin-block-end:var(--space-3)}
 
 /* Platform catalog is separate from real accounts and uses the same add editor. */
 #s-accounts .account-platforms{
@@ -1978,7 +1977,6 @@
 .an-note{margin:12px 0 0;font-size:13px;line-height:1.5;color:var(--color-text-muted)}
 .an-main,.an-two{display:grid;gap:16px;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);align-items:stretch}
 .an-two{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media (min-width:761px){.an-ad .ad-sample{flex-wrap:nowrap}.an-ad .ad-sample>span{flex:1 1 auto;min-width:0}.an-ad .ad-sample>button{flex:none}}
 /* What changed */
 .an-sum-h{display:flex;gap:16px;justify-content:space-between;align-items:flex-start}
 .an-sum-t{margin:0;font-size:18px;line-height:1.45;font-weight:500;color:var(--color-text);text-wrap:pretty}
@@ -2402,7 +2400,6 @@ h2.as-flash,h3.as-flash{border-radius:var(--radius-sm)}
 
 /* Accounts: the user's own mark never looks like a real connection */
 :is(#accounts,#acc-pop,#connect-list) .st.mark{background:color-mix(in srgb,var(--color-accent) 14%,transparent);color:var(--color-text)}
-#accounts .st.demo,#acc-pop .st.demo{background:transparent;border:1px dashed var(--color-border-strong);color:var(--color-text-secondary)}
 .acc-now{margin:0;padding-inline-start:18px;display:grid;gap:var(--space-2);font-size:14px;line-height:1.5}
 .acc-now.add{color:var(--color-text-secondary)}
 .acc-more>summary{min-block-size:44px;display:flex;align-items:center;cursor:pointer;color:var(--color-accent-hover);font-size:14px}
@@ -7164,7 +7161,6 @@ dialog.acc-pop .acc-pop-b>p{margin:0;font-size:14px;line-height:22px}
   .ac-top-acts .btn{grid-column:1/-1}
   body .section:not(#s-dashboard) .ac-top-acts .ghost{padding-inline:8px;font-size:13px}
   .ac-note{flex-wrap:wrap}
-  #acc-demo button{margin-inline-start:-17px}
   .ac-plats .v-tabs{gap:20px}
   .ac-more{margin-inline-start:8px}
   .ac-more .more-menu{max-height:min(320px,42vh)}
@@ -7745,7 +7741,6 @@ body #s-assistant .aa-rows>.aa-row.v-row{gap:8px;padding:0 12px 0 0;--v-inset:16
   #o-sort#o-sort{min-width:160px}
   #s-composer#s-composer #pv-select{max-width:160px}
 }
-/* Sample data: a thin line under the top bar, on every page, until it is removed (demo-data.js) */
 /* The bar with Save stays above the navigation at the bottom, which is there up to 899px */
 @media(max-width:899px){.cx-bar{bottom:calc(76px + env(safe-area-inset-bottom))}}
 @media(max-width:760px){.cx-for{padding-inline-end:16px}.cx-arr{display:none}.cx-faces{gap:0}}

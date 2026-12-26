@@ -281,7 +281,7 @@
   const TONES = [["Friendly", "Friendly and plain, like a helpful shop owner"], ["Professional", "Professional and calm, with full sentences"], ["Warm", "Warm and personal, like writing to a friend"], ["Short", "Short and direct, one idea in a sentence"]];
   let picked = 0;
   const FRAME = `<p class="sub bd-lead">Set it once. New sites, client reports, review links, AI texts and the logo on your photos use it. <span class="bd-saved" id="bd-saved" role="status"></span></p>
-    <div class="bd-sample" id="bd-sample" role="group" aria-label="Sample of your brand">
+    <div class="bd-sample" id="bd-sample" role="group" aria-label="Preview of your brand">
       <figure><div class="bd-s-post"><span class="bd-s-logo"></span><b dir="auto">What we made this week</b><i dir="auto">Swipe to see it</i></div><figcaption>A post picture</figcaption></figure>
       <div class="bd-s-side"><figure><div class="bd-s-page"><span class="bd-s-top"><span class="bd-s-logo"></span><em dir="auto"></em></span><b dir="auto">Made for busy people</b><i dir="auto">A short line about what you do.</i><strong>Book a call</strong></div><figcaption>The top of a page</figcaption></figure>
       <figure><div class="bd-s-paper"><span class="bd-s-logo"></span><span><b dir="auto"></b><i>Social media report, last 30 days</i></span></div><figcaption>The top of a report</figcaption></figure></div></div>

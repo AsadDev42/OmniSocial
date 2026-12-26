@@ -1,34 +1,13 @@
-const PLATFORMS=[
- {name:"Instagram — Asad",user:"@asadf_creations",url:"https://www.instagram.com/asadf_creations/",color:"#e1306c"},
- {name:"Instagram — Pixel2Tech",user:"@pixel_2tech",url:"https://www.instagram.com/pixel_2tech/",color:"#e1306c"},
- {name:"Instagram — Candy",user:"@candybra.store",url:"https://www.instagram.com/candybra.store/",color:"#e1306c"},
- {name:"Instagram — Iconic",user:"@icon.1q",url:"https://www.instagram.com/icon.1q/",color:"#e1306c"},
- {name:"LinkedIn Profile",user:"Asad Farooq",url:"https://www.linkedin.com/",color:"#0a66c2"},
- {name:"Facebook Page",user:"Candy Page",url:"https://www.facebook.com/",color:"#1877f2"},
- {name:"YouTube",user:"Channel",url:"https://www.youtube.com/",color:"#ff0000"},
- {name:"TikTok",user:"Account",url:"https://www.tiktok.com/",color:"#69c9d0"},
- {name:"X (Twitter)",user:"Account",url:"https://x.com/",color:"#e7e9ea"},
- {name:"Threads",user:"Account",url:"https://www.threads.net/",color:"#aaaaaa"},
- {name:"Facebook Group",user:"Group to add",url:"https://www.facebook.com/groups/",color:"#1877f2"},
- {name:"LinkedIn Page",user:"Pixel2Tech page",url:"https://www.linkedin.com/",color:"#0a66c2"},
- {name:"Pinterest",user:"Account to add",url:"https://www.pinterest.com/",color:"#e60023"},
- {name:"Snapchat",user:"Account to add",url:"https://www.snapchat.com/",color:"#f7e600"},
- {name:"WhatsApp Business",user:"Pixel2Tech",url:"https://business.whatsapp.com/",color:"#25d366"},
- {name:"Telegram Channel",user:"Channel to add",url:"https://telegram.org/",color:"#229ed9"},
- {name:"Discord",user:"Server to add",url:"https://discord.com/",color:"#5865f2"},
- {name:"Reddit",user:"Account to add",url:"https://www.reddit.com/",color:"#ff4500"},
- {name:"Google Business Profile",user:"Pixel2Tech",url:"https://business.google.com/",color:"#4285f4"},
- {name:"Bluesky",user:"Account to add",url:"https://bsky.app/",color:"#0085ff"},
- {name:"Mastodon",user:"Account to add",url:"https://mastodon.social/",color:"#6364ff"},
- {name:"Tumblr",user:"Blog to add",url:"https://www.tumblr.com/",color:"#36465d"}];
+/* The accounts of this workspace. They come from what the person saved, never from the code. */
+const PLATFORMS=[];
 const PLATFORM_DEFS=[
  {
   "name": "Instagram",
   "limit": 2200,
   "best": "19:30",
   "bestLabel": "7–9 PM",
-  "who": "@pixel_2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#e1306c",
   "hint": "Reels, posts and DMs",
   "mcp": "OmniSocial native connection"
@@ -38,10 +17,10 @@ const PLATFORM_DEFS=[
   "limit": 63206,
   "best": "14:00",
   "bestLabel": "1–3 PM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#1877f2",
-  "hint": "Candy Page or Pixel2Tech page",
+  "hint": "",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -49,8 +28,8 @@ const PLATFORM_DEFS=[
   "limit": 63206,
   "best": "19:00",
   "bestLabel": "7–9 PM",
-  "who": "Group name",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#1877f2",
   "hint": "Group admin access needed",
   "mcp": "OmniSocial native connection"
@@ -60,8 +39,8 @@ const PLATFORM_DEFS=[
   "limit": 3000,
   "best": "10:00",
   "bestLabel": "Tue–Thu, 9–11 AM",
-  "who": "Asad Farooq",
-  "handle": "Asad Farooq",
+  "who": "",
+  "handle": "",
   "color": "#0a66c2",
   "hint": "Your personal profile",
   "mcp": "OmniSocial native connection"
@@ -71,8 +50,8 @@ const PLATFORM_DEFS=[
   "limit": 3000,
   "best": "10:00",
   "bestLabel": "Tue–Thu, 9–11 AM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#0a66c2",
   "hint": "Company page, separate from profile",
   "mcp": "OmniSocial native connection"
@@ -82,8 +61,8 @@ const PLATFORM_DEFS=[
   "limit": 5000,
   "best": "18:30",
   "bestLabel": "6–8 PM",
-  "who": "@Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#ff0000",
   "hint": "Your channel",
   "mcp": "OmniSocial native connection"
@@ -93,8 +72,8 @@ const PLATFORM_DEFS=[
   "limit": 2200,
   "best": "20:00",
   "bestLabel": "7–10 PM",
-  "who": "@pixel2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#69c9d0",
   "hint": "Your account",
   "mcp": "OmniSocial native connection"
@@ -104,8 +83,8 @@ const PLATFORM_DEFS=[
   "limit": 280,
   "best": "13:00",
   "bestLabel": "12–2 PM",
-  "who": "@asadfarooq",
-  "handle": "Asad Farooq",
+  "who": "",
+  "handle": "",
   "color": "#e7e9ea",
   "hint": "Your account",
   "mcp": "OmniSocial native connection"
@@ -115,8 +94,8 @@ const PLATFORM_DEFS=[
   "limit": 500,
   "best": "09:00",
   "bestLabel": "8–10 AM",
-  "who": "@asadf_creations",
-  "handle": "Asad Farooq",
+  "who": "",
+  "handle": "",
   "color": "#aaaaaa",
   "hint": "Your account",
   "mcp": "OmniSocial native connection"
@@ -126,8 +105,8 @@ const PLATFORM_DEFS=[
   "limit": 500,
   "best": "21:00",
   "bestLabel": "8–11 PM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#e60023",
   "hint": "Business account + board",
   "mcp": "OmniSocial native connection"
@@ -137,8 +116,8 @@ const PLATFORM_DEFS=[
   "limit": 250,
   "best": "19:00",
   "bestLabel": "7–10 PM",
-  "who": "pixel2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#f7e600",
   "hint": "Public profile",
   "mcp": "OmniSocial native connection"
@@ -148,8 +127,8 @@ const PLATFORM_DEFS=[
   "limit": 4096,
   "best": "11:00",
   "bestLabel": "10 AM–12 PM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#25d366",
   "hint": "Messages and templates, opt-in first",
   "mcp": "OmniSocial native connection"
@@ -159,8 +138,8 @@ const PLATFORM_DEFS=[
   "limit": 4096,
   "best": "20:00",
   "bestLabel": "7–10 PM",
-  "who": "@pixel2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#229ed9",
   "hint": "Bot token + channel ID",
   "mcp": "OmniSocial native connection"
@@ -170,8 +149,8 @@ const PLATFORM_DEFS=[
   "limit": 2000,
   "best": "20:00",
   "bestLabel": "7–10 PM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#5865f2",
   "hint": "Add bot, pick a channel",
   "mcp": "OmniSocial native connection"
@@ -181,8 +160,8 @@ const PLATFORM_DEFS=[
   "limit": 40000,
   "best": "21:00",
   "bestLabel": "8–11 PM",
-  "who": "u/pixel2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#ff4500",
   "hint": "Check subreddit rules first",
   "mcp": "OmniSocial native connection"
@@ -192,8 +171,8 @@ const PLATFORM_DEFS=[
   "limit": 1500,
   "best": "10:00",
   "bestLabel": "9–11 AM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#4285f4",
   "hint": "Business location needed",
   "mcp": "OmniSocial native connection"
@@ -203,8 +182,8 @@ const PLATFORM_DEFS=[
   "limit": 300,
   "best": "13:00",
   "bestLabel": "12–2 PM",
-  "who": "@pixel2tech.bsky.social",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#0085ff",
   "hint": "Handle + app password",
   "mcp": "OmniSocial native connection"
@@ -214,8 +193,8 @@ const PLATFORM_DEFS=[
   "limit": 500,
   "best": "13:00",
   "bestLabel": "12–2 PM",
-  "who": "@pixel2tech@mastodon.social",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#6364ff",
   "hint": "Limit depends on instance",
   "mcp": "OmniSocial native connection"
@@ -225,8 +204,8 @@ const PLATFORM_DEFS=[
   "limit": 4096,
   "best": "20:00",
   "bestLabel": "7–10 PM",
-  "who": "pixel2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#36465d",
   "hint": "Your blog",
   "mcp": "OmniSocial native connection"
@@ -236,8 +215,8 @@ const PLATFORM_DEFS=[
   "limit": 70000,
   "best": "10:00",
   "bestLabel": "9–11 AM",
-  "who": "blog.example.com",
-  "handle": "WordPress",
+  "who": "",
+  "handle": "",
   "color": "#21759b",
   "hint": "Connect directly at $0/mo via WordPress REST API v2 and Application Passwords.",
   "mcp": "Direct API ($0)"
@@ -247,8 +226,8 @@ const PLATFORM_DEFS=[
   "limit": 70000,
   "best": "14:00",
   "bestLabel": "Tue–Thu, 1–4 PM",
-  "who": "@pixel2tech",
-  "handle": "Dev.to",
+  "who": "",
+  "handle": "",
   "color": "#0a0a0a",
   "hint": "Connect directly at $0/mo with a free Forem / Dev.to API key.",
   "mcp": "Direct API ($0)"
@@ -258,8 +237,8 @@ const PLATFORM_DEFS=[
   "limit": 70000,
   "best": "14:00",
   "bestLabel": "Tue–Thu, 1–4 PM",
-  "who": "pixel2tech.hashnode.dev",
-  "handle": "Hashnode",
+  "who": "",
+  "handle": "",
   "color": "#2962ff",
   "hint": "Publish manually, or connect via GraphQL with Hashnode Pro on your publication, a personal access token and the publication ID.",
   "mcp": "Direct API (Pro required)"
@@ -269,8 +248,8 @@ const PLATFORM_DEFS=[
   "limit": 70000,
   "best": "09:30",
   "bestLabel": "Tue–Thu, 9–11 AM",
-  "who": "newsletter",
-  "handle": "Listmonk",
+  "who": "",
+  "handle": "",
   "color": "#0055d4",
   "hint": "Connect directly at $0/mo to your self-hosted Listmonk instance (creates campaign drafts safely).",
   "mcp": "Direct API ($0)"
@@ -280,8 +259,8 @@ const PLATFORM_DEFS=[
   "limit": 40000,
   "best": "10:00",
   "bestLabel": "Mon–Fri, 9–11 AM",
-  "who": "team-updates",
-  "handle": "Slack",
+  "who": "",
+  "handle": "",
   "color": "#4a154b",
   "hint": "Connect directly at $0/mo using a Slack Incoming Webhook URL.",
   "mcp": "Direct API ($0)"
@@ -291,8 +270,8 @@ const PLATFORM_DEFS=[
   "limit": 50000,
   "best": "18:00",
   "bestLabel": "5–9 PM",
-  "who": "@pixel2tech@lemmy.world",
-  "handle": "Lemmy",
+  "who": "",
+  "handle": "",
   "color": "#00bc8c",
   "hint": "Connect directly at $0/mo via Lemmy Federated API v3 with your instance URL and JWT.",
   "mcp": "Direct API ($0)"
@@ -302,8 +281,8 @@ const PLATFORM_DEFS=[
   "limit": 70000,
   "best": "10:00",
   "bestLabel": "Tue–Thu, 9–11 AM",
-  "who": "@pixel2tech",
-  "handle": "Medium",
+  "who": "",
+  "handle": "",
   "color": "#12100e",
   "hint": "Medium discontinued self-serve integration tokens for new accounts. Plan in Markdown and publish manually or via RSS import.",
   "mcp": "Manual only"
@@ -313,8 +292,8 @@ const PLATFORM_DEFS=[
   "limit": 100000,
   "best": "14:00",
   "bestLabel": "12–4 PM",
-  "who": "npub1...",
-  "handle": "Nostr",
+  "who": "",
+  "handle": "",
   "color": "#8e30eb",
   "hint": "Connect directly at $0/mo via NIP-01 Nostr relays with an encrypted nsec private key.",
   "mcp": "Direct API ($0)"
@@ -324,8 +303,8 @@ const PLATFORM_DEFS=[
   "limit": 2200,
   "best": "19:30",
   "bestLabel": "7–9 PM",
-  "who": "@pixel_2tech",
-  "handle": "Instagram Standalone",
+  "who": "",
+  "handle": "",
   "color": "#c13584",
   "hint": "Direct Instagram Login OAuth2 without a Facebook Page.",
   "mcp": "Native OAuth2"
@@ -335,8 +314,8 @@ const PLATFORM_DEFS=[
   "limit": 2200,
   "best": "20:00",
   "bestLabel": "7–10 PM",
-  "who": "@pixel2tech",
-  "handle": "TikTok Business",
+  "who": "",
+  "handle": "",
   "color": "#fe2c55",
   "hint": "TikTok Business API v1.3 with music search, audio mix, and location POI.",
   "mcp": "Native OAuth2"
@@ -346,8 +325,8 @@ const PLATFORM_DEFS=[
   "limit": 800,
   "best": "15:00",
   "bestLabel": "2–5 PM",
-  "who": "@pixel2tech",
-  "handle": "Farcaster",
+  "who": "",
+  "handle": "",
   "color": "#8a63d2",
   "hint": "Decentralized Farcaster casts and channels via Neynar signer.",
   "mcp": "Web3 Signer"
@@ -357,8 +336,8 @@ const PLATFORM_DEFS=[
   "limit": 40000,
   "best": "11:00",
   "bestLabel": "Tue–Thu, 10 AM–1 PM",
-  "who": "pixel2tech",
-  "handle": "Dribbble",
+  "who": "",
+  "handle": "",
   "color": "#ea4c89",
   "hint": "Design shots (400×300 or 800×600 image required) via Dribbble OAuth2.",
   "mcp": "Native OAuth2"
@@ -368,8 +347,8 @@ const PLATFORM_DEFS=[
   "limit": 500,
   "best": "20:00",
   "bestLabel": "7–11 PM",
-  "who": "pixel2tech",
-  "handle": "Twitch",
+  "who": "",
+  "handle": "",
   "color": "#9146ff",
   "hint": "Live chat messages and colored announcements via Twitch Helix OAuth2.",
   "mcp": "Native OAuth2"
@@ -379,8 +358,8 @@ const PLATFORM_DEFS=[
   "limit": 500,
   "best": "20:00",
   "bestLabel": "7–11 PM",
-  "who": "pixel2tech",
-  "handle": "Kick",
+  "who": "",
+  "handle": "",
   "color": "#53fc18",
   "hint": "Live-stream chat updates via Kick OAuth2 PKCE.",
   "mcp": "Native OAuth2"
@@ -390,8 +369,8 @@ const PLATFORM_DEFS=[
   "limit": 50000,
   "best": "14:00",
   "bestLabel": "1–4 PM",
-  "who": "pixel2tech",
-  "handle": "Whop",
+  "who": "",
+  "handle": "",
   "color": "#fa4616",
   "hint": "Community forum posts and Markdown threads via Whop OAuth2.",
   "mcp": "Native OAuth2"
@@ -401,8 +380,8 @@ const PLATFORM_DEFS=[
   "limit": 2048,
   "best": "19:00",
   "bestLabel": "6–9 PM",
-  "who": "pixel2tech",
-  "handle": "VK",
+  "who": "",
+  "handle": "",
   "color": "#0077ff",
   "hint": "Wall posts, photos, and comment threads via VK ID OAuth2 PKCE.",
   "mcp": "Native OAuth2"
@@ -412,8 +391,8 @@ const PLATFORM_DEFS=[
   "limit": 63206,
   "best": "18:00",
   "bestLabel": "5–8 PM",
-  "who": "pixel2tech",
-  "handle": "MeWe",
+  "who": "",
+  "handle": "",
   "color": "#007ee5",
   "hint": "Timeline and group updates via MeWe OAuth2.",
   "mcp": "Native OAuth2"
@@ -423,8 +402,8 @@ const PLATFORM_DEFS=[
   "limit": 300,
   "best": "14:00",
   "bestLabel": "12–4 PM",
-  "who": "agent",
-  "handle": "Moltbook",
+  "who": "",
+  "handle": "",
   "color": "#e03e36",
   "hint": "Agent-native submolt posts via Moltbook claim flow.",
   "mcp": "Agent Claim"
@@ -443,14 +422,8 @@ const TEMPLATES=[
 const TAGSETS=[
  ["Video editing","#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
  ["Design","#graphicdesign #designer #figma #branding #uiux #designinspiration"],
- ["Pixel2Tech","#pixel2tech #digitalagency #webdesign #seo #socialmediamarketing"],
  ["AI video","#aivideo #higgsfield #veo3 #midjourney #aicreator #genai"],
  ["Freelance","#freelancer #remotework #videoeditorforhire #contentcreator"]];
-/* The accounts, names and hashtags above belong to the first installation. Another client, or a person with a list of accounts of their own, starts without them. */
-const ownAccountList=(()=>{try{const v=JSON.parse(localStorage.getItem("sm-accounts-list"));
-  return Array.isArray(v)&&(!v.length||v.some(x=>x&&typeof x.name==="string"&&typeof x.user==="string"))&&!v.some(x=>/^@?pixel_2tech$/i.test(x?.user||""));}catch(e){return false;}})();
-if(ownAccountList||typeof window!=="undefined"&&window.OmniWorkspaces?.extra){PLATFORMS.length=0;PLATFORM_DEFS.forEach(d=>{d.who="";d.handle="";if(/Pixel2Tech|Candy/.test(d.hint||""))d.hint="";});
-  TAGSETS.splice(TAGSETS.findIndex(t=>t[0]==="Pixel2Tech"),1);}
 const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post plus a design post"],["Wednesday","Before/after reel"],
  ["Thursday","Client result or testimonial"],["Friday","AI video experiment"],["Saturday","Behind the scenes"],["Sunday","Weekly recap and next-week teaser"]];
 const PROMPTS=[
@@ -718,19 +691,6 @@ try{if(localStorage.getItem("sm-save-marker")==="1"){
     const t=localStorage.getItem(k+"-tmp");if(t!==null)localStorage.setItem(k,t);});
   localStorage.removeItem("sm-save-marker");}}catch(e){}
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
-/* Demo mode (?demo=1): sirf khali data par [DEMO] posts/chats, save nahi hotay */
-try{if(new URLSearchParams(location.search).get("demo")==="1"&&!posts.length){
-const _d=new Date(),_iso=n=>{const x=new Date(_d);x.setDate(x.getDate()+n);return x.toISOString().slice(0,10);};
-posts=[["Instagram","ready",0,"19:00","[DEMO] Stop scrolling. This reel explains the hook in 3 seconds."],
-["LinkedIn Profile","review",1,"09:00","[DEMO] What 5 years of editing taught me about retention."],
-["Facebook Page","draft",2,"13:00","[DEMO] Before vs after: the same clip, trimmed from 40 seconds to 25."],
-["YouTube","ready",3,"18:00","[DEMO] Full breakdown: captions, pacing and sound design."]]
-.map((p,i)=>({id:"demo-"+i,order:i+1,platform:p[0],account:"",date:_iso(p[2]),time:p[3],status:p[1],text:p[4],media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",variants:{},post_type:"post",timezone:"Asia/Karachi",history:[]}));
-if(!inbox.length)inbox=[["Instagram","demo_brand","[DEMO] Loved the reel. Can you share your rates?","comment"],
-["Facebook Page","demo_client","[DEMO] Please send the revised cover today.","dm"],
-["WhatsApp","demo_lead","[DEMO] Assalamualaikum, I need a monthly content package.","dm"]]
-.map((m,i)=>({id:"demo-in-"+i,platform:m[0],account:"",sender:m[1],message:m[2],kind:m[3],reply:"",status:"new",received_at:_iso(0)}));
-}}catch(e){}
 let editId=null,toastTimer=null,preEditDraft=null;
 const selectedPosts=new Set();
 let showAllPlatforms=false;
@@ -3991,19 +3951,11 @@ function openAccAdd(){
 }
 const accRow=(p,i)=>({p,i,plat:basePlatform(p.name),ph:isPlaceholderHandle(p.user)});
 const accReal=r=>{const st=typeof connStatus==="function"?connStatus({platform:r.plat,handle:r.p.user}):(isConnectedAccount(r.plat,r.p.user)?"connected":"disconnected");return st==="pending"?"disconnected":st;};
-/* Demo view: until a real account is connected, 10 platforms show as connected so the page can be judged. Nothing is saved. */
-let accDemo=null;
-const accDemoSet=()=>{const seen=new Set(),ids=new Set();PLATFORMS.forEach((p,i)=>{const b=basePlatform(p.name);if(ids.size<10&&!seen.has(b)){seen.add(b);ids.add(i);}});return ids;};
-const accDemoOn=()=>PLATFORMS.length>0&&(accDemo===null?!!window.OmniDemoData?.active():accDemo)&&!(backend.token&&(connLoad!=="ok"||connections.length))&&!PLATFORMS.some((p,i)=>accReal(accRow(p,i))==="connected");
-const accState=r=>{const st=accReal(r);return st==="disconnected"&&accDemoOn()&&accDemoSet().has(r.i)?"connected":st;};
-function toggleAccDemo(){accDemo=accDemoOn()?false:true;renderAccounts();}
-/* A row that is only connected in the demo says so everywhere, so this page never disagrees with Compose or Today. */
-const accIsDemo=r=>r.st==="connected"&&accReal(r)!=="connected";
 /* "Marked as used" is the user's own note. Only the server can say Connected, after it checked with the platform. */
 const accLive=()=>!!(backend&&backend.token);
 const accMarked=r=>isConnectedAccount(r.plat,r.p.user)&&!connFor(r.plat,r.p.user)&&(!accLive()||connHow(r.plat).kind==="manual");
 const accountWord=(platform,handle)=>isConnectedAccount(platform,handle)?(connFor(platform,handle)?"connected":"marked as used"):"";
-const accSt=r=>accMarked(r)?"marked":accIsDemo({...r,st:accState(r)})?"demo":accReal(r);
+const accSt=r=>accMarked(r)?"marked":accReal(r);
 function playAccAnim(){const el=document.getElementById("acc-list");if(!el)return;el.classList.remove("acc-anim");void el.offsetWidth;el.classList.add("acc-anim");setTimeout(()=>el.classList.remove("acc-anim"),1000);}
 
 /* ---- The Accounts page: one table of the listed accounts and of what the server has connected ---- */
@@ -4013,7 +3965,7 @@ const srvDay=(s,time)=>{const d=new Date(srvTime(s));if(isNaN(d))return "";
   return d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(d.getFullYear()===new Date().getFullYear()?{}:{year:"numeric"})})+(time?", "+clockText(String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")):"");};
 /* What the last reading of the connections said: "" never asked, "loading", "ok" or "failed". */
 let connLoad="",connFail="",accPlat="",accShow="";
-const ACC_ST={connected:["posted","Connected"],reconnect_needed:["late","Needs a new login"],expired:["late","Expired"],marked:["","Marked as used"],demo:["hollow","Not connected"],disconnected:["hollow","Not connected"],loading:["hollow","Checking"],failed:["hollow","Not known"]};
+const ACC_ST={connected:["posted","Connected"],reconnect_needed:["late","Needs a new login"],expired:["late","Expired"],marked:["","Marked as used"],disconnected:["hollow","Not connected"],loading:["hollow","Checking"],failed:["hollow","Not known"]};
 const accStatus=st=>{const [c,t]=ACC_ST[st]||ACC_ST.disconnected;return `<span class="v-status ${c}">${t}</span>`;};
 const ACC_TYPE={"Facebook Page":"Page","LinkedIn Page":"Page","Facebook Group":"Group","YouTube":"Channel","Telegram Channel":"Channel","Discord":"Channel","Slack":"Channel","Twitch":"Channel","Kick":"Channel","Google Business Profile":"Place","WhatsApp Business":"Number","WordPress":"Site","Tumblr":"Blog","Hashnode":"Blog","Listmonk":"Newsletter","Instagram Standalone":"Professional","TikTok Business":"Professional"};
 /* Only a professional Instagram account can be connected, so a connected one is one. */
@@ -4048,11 +4000,11 @@ function accRows(){
   rows.forEach(r=>{
     r.c=accLive()?connFor(r.plat,r.p.user)||null:null;r.login=accLogin(r.c);r.st=accSt(r);
     if(r.c&&r.login.over)r.st="expired";
-    else if(!r.c&&accLive()&&connLoad!=="ok"&&(r.st==="disconnected"||r.st==="demo")&&!connManual(r.plat))r.st=connLoad==="failed"?"failed":"loading";
+    else if(!r.c&&accLive()&&connLoad!=="ok"&&r.st==="disconnected"&&!connManual(r.plat))r.st=connLoad==="failed"?"failed":"loading";
     r.bad=r.st==="expired"||r.st==="reconnect_needed";
     r.needs=r.ph||r.bad||!!(r.login&&r.login.renew)||!!(r.c&&r.c.sync&&r.c.sync.on&&r.c.sync.problem);
   });
-  const rank={expired:0,reconnect_needed:0,connected:1,marked:2,demo:3};
+  const rank={expired:0,reconnect_needed:0,connected:1,marked:2};
   return rows.map((r,n)=>[r,n]).sort((a,b)=>(rank[a[0].st]??4)-(rank[b[0].st]??4)||a[1]-b[1]).map(x=>x[0]);
 }
 const accMayConnect=()=>{const o=connOpts();return !o||o.can;};
@@ -4071,10 +4023,10 @@ function accSyncHtml(r,big){
 function accRowHtml(r,groups){
   const {p,i,plat,ph,st,c,extra}=r,{title,rest,sub}=accNames(r),manual=connManual(plat),mine=extra?[]:groups.filter(g=>g.accounts.includes(accGroupId(p))).map(g=>g.name),note=extra?"":String(notes[i]||"");
   const more=[sub,...mine,note].filter(Boolean).join(" · "),short=[rest||plat,...mine,note].filter(Boolean).join(" · "),who=esc(plat+" "+p.user),key=extra?"c"+numId(c.id):i;
-  const how=st==="connected"?(connAuto(c).can?"Posts go out on their own":"You post by hand"):st==="demo"?"Not connected":(st==="marked"||st==="disconnected")&&!ph?"You post by hand":"";
+  const how=st==="connected"?(connAuto(c).can?"Posts go out on their own":"You post by hand"):(st==="marked"||st==="disconnected")&&!ph?"You post by hand":"";
   const act=(label,fn,args)=>`<button type="button" class="ghost small" data-act="${fn}" data-ev="click" data-args='${args}' aria-label="${label}: ${who}">${label}</button>`;
   const quick=extra?act("Add to my list","addConnToList",`[${numId(c.id)}]`):ph?act("Add handle","editAccount",`[${i}]`)
-    :st==="disconnected"||st==="demo"?manual?act("Mark as used","markAccount",`[${i},true]`):act("Connect","connectAccount",`[${i}]`):"";
+    :st==="disconnected"?manual?act("Mark as used","markAccount",`[${i},true]`):act("Connect","connectAccount",`[${i}]`):"";
   const items=[];
   if(!extra&&profileUrl(p))items.push(["Open profile","openAccountProfile",`[${i}]`]);
   if(!extra)items.push([ph?"Add the handle":"Edit name and handle","editAccount",`[${i}]`],[note?"Edit the note":"Add a note","noteAccount",`[${i}]`],["Account groups","groupAccount",`[${i}]`],["Numbers and follower log","openAccountNumbers",`[${i}]`]);
@@ -4121,15 +4073,13 @@ function paintAccounts(){
     :plural(all.length,"account","accounts")+" on "+plural(new Set(all.map(r=>accFamily(r.plat))).size,"platform","platforms")
       +[waiting?"":on?on+" connected":"none connected yet",bad?bad+" to log in again":"",ph?ph+" without a handle":""].filter(Boolean).map((t,k)=>(k?", ":": ")+t).join("")+"."
       +(window._lastPublish?" Last post went out "+srvDay(window._lastPublish,true)+".":"");
-  const bar=document.getElementById("acc-demo");
-  if(bar){bar.hidden=!accDemoOn();bar.innerHTML=accDemoOn()?'<span><b>Example view.</b> Accounts with the word Demo are not connected, and nothing is saved.</span><button type="button" class="ghost small v-quiet" data-act="toggleAccDemo" data-ev="click">Exit demo</button>':"";}
   paintConnNotice();paintAccPlats(all);
   const show=document.getElementById("acc-show");
   if(show)show.innerHTML=[["","All"],["connected","Connected"],["attention","Needs attention"+(need?` <span class="n" data-alive="count" data-alive-key="acc-attention">${need}</span>`:"")]].map(([v,t])=>`<button type="button" class="chipbtn" aria-pressed="${accShow===v}" data-fkey="acc-show-${v}" data-act="setAccShow" data-ev="click" data-args='["${v}"]'>${t}</button>`).join("");
   const rows=all.filter(r=>{const info=PLATFORM_DEFS.find(x=>x.name===r.plat)||{};
     return (!q||searchFold([r.p.name,r.p.user,r.extra?"":notes[r.i]||"",(ACC_ST[r.st]||[])[1],accType(r),r.c?r.c.provider:"",info.hint||"",info.mcp||"",...groups.filter(g=>g.accounts.includes(accGroupId(r.p))).map(g=>g.name)].join(" ")).includes(q)) /* Cycle 18 (492) + Cycle 32 (811) */
       &&(!accPlat||accFamily(r.plat)===accPlat)&&(!kind||(ACC_KINDS[kind]||[]).includes(r.plat))
-      &&(!accShow||(accShow==="connected"?r.st==="connected"||r.st==="demo":r.needs));});
+      &&(!accShow||(accShow==="connected"?r.st==="connected":r.needs));});
   setCount("acc-count",rows.length===all.length?"":rows.length+" of "+all.length+" shown");
   const all1='<button type="button" class="ghost" data-act="clearAccFilters" data-ev="click">Show all accounts</button>';
   const none=!all.length?'<div class="empty"><b>No accounts yet</b><p>Each account you add gets its own row here, with its login and its numbers.</p><button type="button" class="ghost" data-act="openAccAdd" data-ev="click">Add handles by hand</button></div>'
@@ -4340,7 +4290,7 @@ function paintAccPop(){
       <div class="acc-pop-a"><button type="submit" class="btn">Save</button>${go("closeAccPop","","Cancel")}</div></form>`;
   }else{
     const c=r.c,live=accLive(),manual=connManual(plat),off=!c&&r.st!=="marked",url=profileUrl(p),home=accHome(p,plat),mine=accGroups().filter(g=>g.accounts.includes(accGroupId(p))).map(g=>g.name),note=String(notes[st.i]||"");
-    const facts=[["Status",accStatus(r.st)+`<small>${c?r.bad?"Posts for it wait until you renew the login":connAuto(c).can?"Posts go out on their own":["You post by hand",connAuto(c).step].filter(Boolean).join(". "):r.st==="demo"?"Connect it to post from here":r.st==="loading"||r.st==="failed"?"":"You post by hand"}</small>`],["Type",accType(r)],
+    const facts=[["Status",accStatus(r.st)+`<small>${c?r.bad?"Posts for it wait until you renew the login":connAuto(c).can?"Posts go out on their own":["You post by hand",connAuto(c).step].filter(Boolean).join(". "):r.st==="loading"||r.st==="failed"?"":"You post by hand"}</small>`],["Type",accType(r)],
       c?["Login",accLoginHtml(r)+(c.connected_at?`<small>Since ${srvDay(c.connected_at)}</small>`:"")]:null,c?["Posts and numbers",accSyncHtml(r,true)]:null,
       mine.length?["Groups",esc(mine.join(", "))]:null,note?["Note",esc(note)]:null].filter(Boolean);
     const acts=c?(accMayConnect()?go("disconnectAccount",numId(c.id),"Disconnect"):"")
@@ -7089,7 +7039,7 @@ function sparkline(series,color){
 }
 
 /* ===== Analytics dashboard: what changed, trend, posting activity, best posts, best time, client report ===== */
-let actSummary="",analyticsMetric="",anSample=null,anToday="",anGrow=true,anPlot=null;
+let actSummary="",analyticsMetric="",anToday="",anGrow=true,anPlot=null;
 let anBestBy="result_reach",anResultId=0,anRestAll=false,anByHand=false,anTopAll=false,anHeatBy="posts",anCmpSort="followers";
 const AN_METRICS=[["followers","Followers"],["reach","Reach"],["engagement","Engagement"],["posts","Posts"]];
 const AN_MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -7110,19 +7060,9 @@ const anArrow=up=>'<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="
 const anTipAttr=(t,r,f)=>`data-tip="${esc(JSON.stringify({t,r,f:f||""}))}"`; /* r: [value, label, platform, state] */
 const anChip=(p,cls)=>`<i class="an-tile ${cls||"posted"}" aria-hidden="true">${platIcon(p)||esc(String(p||"?").slice(0,1))}</i>`;
 const anCap=(p,n)=>{const t=String(effectiveVariant(p)||p.text||"").replace(/\s+/g," ").trim();return t.length>n?sliceChars(t,n-1).trim()+"…":t;};
-function anSampleStats(){
-  const t=karachiDate(),rows=[];
-  [["Instagram","@yourbrand",[2100,2180,2290,2350,2480],[5200,6100,5800,7400,7900],[310,360,340,450,480]],
-   ["LinkedIn Profile","",[860,880,905,930,960],[1400,1500,1900,1700,2100],[88,95,130,110,150]],
-   ["YouTube","",[1240,1260,1310,1390,1450],[3100,2900,3800,4200,4600],[190,170,240,300,330]]].forEach(([pl,ac,f,r,e])=>f.forEach((v,i)=>
-    rows.push({id:"sample"+pl+i,platform:pl,account:ac,date:addDaysISO(t,-(4-i)*7+1>0?0:-(4-i)*7),followers:v,reach:r[i],engagement:e[i],posts_count:3})));
-  return rows;
-}
-const anUseSample=()=>stats.length===0&&anSample!==false;
-function toggleAnalyticsSample(){anSample=!anUseSample();analyticsPlatform="";renderStats();}
 function anAllGroups(real){
   const m=new Map();
-  (!real&&anUseSample()?anSampleStats():stats).forEach(x=>{const k=x.platform+"|"+anNorm(x.account);let g=m.get(k);
+  stats.forEach(x=>{const k=x.platform+"|"+anNorm(x.account);let g=m.get(k);
     if(!g){g={key:k,raw:x.platform+"|"+(x.account||""),platform:x.platform,account:x.account||"",rows:[]};m.set(k,g);}g.rows.push(x);});
   const all=[...m.values()];all.forEach(g=>g.rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0));
   return all;
@@ -7197,19 +7137,19 @@ function anContext(real){
   const done=mine.filter(p=>p.status==="posted"&&p.date&&(!start||p.date>=start)&&p.date<=today);
   const prevDone=days?mine.filter(p=>p.status==="posted"&&p.date&&p.date>=prevFrom&&p.date<=before).length:0;
   const first=[...mine.filter(p=>p.date&&p.date<=today).map(p=>p.date),...groups.map(g=>g.rows[0].date)].sort()[0]||today;
-  return {today,now:w.now,own:!!anOwn,days,start,before,prevFrom,all,scope,groups,mine,done,prevDone,first,sample:!real&&anUseSample(),
+  return {today,now:w.now,own:!!anOwn,days,start,before,prevFrom,all,scope,groups,mine,done,prevDone,first,
     period:(start?anDay(start):anDay(first))+" to "+anDay(today,true),
     fol:anChange(groups,"followers",today,before),reach:anChange(groups,"reach",today,before),eng:anChange(groups,"engagement",today,before),rate:anRate(groups,today,before),
     dm:anDmAsks(scope,all,start,today),dmPrev:days?anDmAsks(scope,all,prevFrom,before):null};
 }
-/* What changed, in one sentence. Demo numbers never enter it. */
+/* What changed, in one sentence. */
 function anSentence(c){
   const n=c.done.length,you=[];
   if(n||c.prevDone)you.push("published "+plural(n,"post","posts")+(c.days?" ("+c.prevDone+" in the "+c.days+" days before)":""));
-  if(!c.sample&&c.fol.diff!==null)you.push(c.fol.diff?(c.fol.diff>0?"gained ":"lost ")+fmtNum(Math.abs(c.fol.diff))+(Math.abs(c.fol.diff)===1?" follower":" followers"):"kept the same number of followers");
-  const r=c.reach,reach=!c.sample&&r.diff!==null?(r.diff?"weekly reach went "+(r.diff>0?"up":"down")+" by "+(r.pct===null?fmtNum(Math.abs(r.diff)):r.pct+"%"):"weekly reach stayed the same"):"";
+  if(!c.quiet&&c.fol.diff!==null)you.push(c.fol.diff?(c.fol.diff>0?"gained ":"lost ")+fmtNum(Math.abs(c.fol.diff))+(Math.abs(c.fol.diff)===1?" follower":" followers"):"kept the same number of followers");
+  const r=c.reach,reach=!c.quiet&&r.diff!==null?(r.diff?"weekly reach went "+(r.diff>0?"up":"down")+" by "+(r.pct===null?fmtNum(Math.abs(r.diff)):r.pct+"%"):"weekly reach stayed the same"):"";
   const when=c.own?(c.start===c.today?"On ":"From ")+anSpan(c.start,c.today):c.days?"In the last "+c.days+" days":"Since "+anDay(c.first);
-  let s=you.length?when+" you "+you.join(reach?", ":" and ")+(reach?(you.length>1?",":"")+" and your "+reach:""):reach?when+" your "+reach:!c.sample&&c.fol.logged?when+" you logged your first account numbers":c.own?"Nothing was published or logged "+(c.start===c.today?"on ":"from ")+anSpan(c.start,c.today):c.days?"Nothing was published or logged in the last "+c.days+" days":"Nothing is published or logged yet";
+  let s=you.length?when+" you "+you.join(reach?", ":" and ")+(reach?(you.length>1?",":"")+" and your "+reach:""):reach?when+" your "+reach:!c.quiet&&c.fol.logged?when+" you logged your first account numbers":c.own?"Nothing was published or logged "+(c.start===c.today?"on ":"from ")+anSpan(c.start,c.today):c.days?"Nothing was published or logged in the last "+c.days+" days":"Nothing is published or logged yet";
   return (c.scope?c.scope.label+": "+s.charAt(0).toLowerCase()+s.slice(1):s)+".";
 }
 function anDelta(diff,pct,word,unit){
@@ -7457,7 +7397,7 @@ function anPlatformRows(c,scoped){
     if(reach.now===null&&name){const v=pair(now,was,"views");if(v.now!==null)reach={...v,views:true};}
     const at=now.map(p=>(p.result_info||{}).at||"").sort().pop(),typed=now.some(p=>(p.result_reach||p.result_saves||p.result_clicks&&!linkClicks(p))&&!(p.result_info||{}).at),byLinks=now.some(linkClicks),rec=gs.map(g=>anAsOf(g,c.today)).filter(Boolean).sort((a,b)=>a.date<b.date?1:-1)[0],fol=anChange(gs,"followers",c.today,c.before);
     return {name,ps:now.length+was.length,posts:{now:now.length,diff:c.days?now.length-was.length:null},reach,likes:pair(now,was,"likes"),comments:pair(now,was,"comments"),fol:{now:fol.cur,diff:c.days?fol.diff:null},
-      from:[at?"Posts loaded "+anStamp(at):typed?"Posts typed in":now.length&&!byLinks?"No numbers of posts yet":"",byLinks?"Clicks counted by your links":"",rec?(c.sample?"Demo followers":(rec.source==="api"?"Followers loaded ":!rec.source||rec.source==="manual"?"Followers typed in ":"Followers imported ")+anDay(rec.date)):"No followers logged"].filter(Boolean)};};
+      from:[at?"Posts loaded "+anStamp(at):typed?"Posts typed in":now.length&&!byLinks?"No numbers of posts yet":"",byLinks?"Clicks counted by your links":"",rec?((rec.source==="api"?"Followers loaded ":!rec.source||rec.source==="manual"?"Followers typed in ":"Followers imported ")+anDay(rec.date)):"No followers logged"].filter(Boolean)};};
   const rows=[...new Set([...groups.map(g=>g.platform),...posted.map(p=>p.platform)])].map(n=>make(n,posted.filter(p=>p.platform===n),groups.filter(g=>g.platform===n))).filter(r=>r.ps||r.fol.now!==null);
   rows.sort((a,b)=>b.posts.now-a.posts.now||(b.fol.now||0)-(a.fol.now||0));
   if(!scoped&&rows.length>1)rows.unshift({...make("",posted,groups),from:[]});
@@ -7566,7 +7506,7 @@ function anNotes(c){
   const end=c.today;c={...c,today:c.now}; /* these notes are about now, also while older dates are on show */
   const out=[],lateList=c.mine.filter(p=>(p.status==="ready"||p.status==="review")&&p.date&&anState(p)==="late").sort((a,b)=>a.date<b.date?-1:1);
   if(lateList.length)out.push(["warn",plural(lateList.length,"post is","posts are")+" past "+(lateList.length===1?"its":"their")+" time and not marked Posted.","day",lateList[0].date,"Open "+anDay(lateList[0].date)]);
-  if(!c.sample){const old=c.groups.filter(g=>anGap(g.rows[g.rows.length-1].date,c.today)>7);
+  {const old=c.groups.filter(g=>anGap(g.rows[g.rows.length-1].date,c.today)>7);
     if(old.length)out.push(["warn",(old.length===1?(old[0].account||old[0].platform)+" was":old.length+" accounts were")+" last logged more than a week ago.","log",old[0].raw,"Log numbers"]);
     const lead=c.days?c.groups.map(g=>({g,x:anChange([g],"followers",end,c.before).diff})).filter(r=>r.x>0).sort((a,b)=>b.x-a.x)[0]:null;
     if(lead&&c.groups.length>1)out.push(["up",lead.g.platform+(lead.g.account?" "+lead.g.account:"")+" grew most, +"+fmtNum(lead.x)+" followers."]);}
@@ -7584,7 +7524,7 @@ function renderAnalyticsDash(){
   const box=document.getElementById("an-dash")||anBuild(sec),width=box.clientWidth,c=anContext();anTipHide();
   const picked=analyticsPlatform;anPaintScope(c.all);anPaintPops(c);if(analyticsPlatform!==picked)return renderAnalyticsDash();
   const {days,groups,scope,done}=c,hasStats=groups.length>0,anyStats=c.all.length>0;
-  actSummary=c.mine.some(p=>p.date)?anSentence({...c,sample:true}):"";
+  actSummary=c.mine.some(p=>p.date)?anSentence({...c,quiet:true}):"";
   const cmp=document.getElementById("an-compare"),real=stats.length>0;if(cmp){cmp.hidden=!real;cmp.previousElementSibling.hidden=!real;}
   const act=document.activeElement,fkey=act&&box.contains(act)?act.dataset.fkey:"";
   if(!anyStats&&!posts.length){
@@ -7597,7 +7537,7 @@ function renderAnalyticsDash(){
   const num=(label,field,x)=>{const s=anSeries(groups,field,c.start,c.today).map(p=>p.v),vals=s.length?s:[];
     return card(field,label,x.cur===null?"Not logged":anBig(x.cur),x.cur===null?flat("Log it to see it here"):x.diff===null?flat(x.logged?"First record, nothing to compare yet":"No new record in this period"):anDelta(x.diff,x.pct,ago(x)),anMini(vals),
       anTipAttr(label,x.cur===null?[]:[[fmtNum(x.cur),"latest record of "+plural(groups.length,"account","accounts")],...(vals.length>1?[[fmtNum(Math.max(...vals)),"highest"],[fmtNum(Math.round(Math.min(...vals))),"lowest"]]:[])],(field==="followers"?"":"Numbers of the last 7 days before each record. ")+(days?"Compared with the last record up to "+anDay(c.before)+". ":"")+(x.late&&days?plural(x.late,"account is","accounts are")+" compared with a first record inside this period.":"")));};
-  const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">'+(backend.token&&connections.some(x=>x.status==="connected")?"Followers and reach come in by themselves for connected accounts whose platform gives them. Log the others once a week.":(backend.token?"Connect":"Sign in and connect")+" an account, and OmniSocial reads the numbers its platform gives. Or log them once a week.")+' This page then draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Preview with sample numbers</button></span></div>';
+  const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">'+(backend.token&&connections.some(x=>x.status==="connected")?"Followers and reach come in by themselves for connected accounts whose platform gives them. Log the others once a week.":(backend.token?"Connect":"Sign in and connect")+" an account, and OmniSocial reads the numbers its platform gives. Or log them once a week.")+' This page then draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button></span></div>';
   const diffPosts=done.length-c.prevDone,postKpi=card("posts","Posts published",fmtNum(done.length),days?anDelta(diffPosts,null,"vs the "+days+" days before"):flat("Since "+anDay(c.first)),"",anTipAttr("Posts published",[[fmtNum(done.length),"marked Posted"],...(days?[[fmtNum(c.prevDone),"in the "+days+" days before"]]:[])],"Counted from the OmniSocial queue."+(days?" Compared with "+anSpan(c.prevFrom,c.before)+".":"")));
   const dmKpi=c.dm===null?"":`<div class="an-kpi" tabindex="0" role="group" aria-label="Comment to DM requests" ${anTipAttr("Comment to DM requests",[[fmtNum(c.dm),c.dm===1?"person asked for the message":"people asked for the message"]],"From the comments saved in OmniSocial. Each person counts once per post.")}><span class="an-kl">Comment to DM requests</span><b class="an-kv">${fmtNum(c.dm)}</b>${days?anDelta(c.dm-c.dmPrev,null,"vs the "+days+" days before"):flat("All saved comments")}</div>`;
   const rate=c.rate,kpis=`<div class="an-kpis2${dmKpi&&anyStats?" five":""}">`+(anyStats?num("Followers","followers",c.fol)+num("Weekly reach","reach",c.reach)+
@@ -7621,11 +7561,10 @@ function renderAnalyticsDash(){
   /* ---- Accounts ---- */
   const ranked=c.all.filter(g=>anAsOf(g,c.today)).map(g=>{const end=anAsOf(g,c.today);return {g,end,ch:anChange([g],"followers",c.today,c.before)};}).sort((a,b)=>b.end.followers-a.end.followers),maxF=Math.max(1,...ranked.map(r=>r.end.followers));
   const accs=`<section class="panel an-accs"><h3 class="ad-ct">Accounts</h3><p class="ad-cs">${anyStats?"Followers, and the change "+(days?"in "+days+" days":"since the first record"):"No account numbers yet"}</p>${anyStats?ranked.slice(0,6).map(({g,end,ch})=>{const on=!!scope&&(scope.parts||groups.length===1)&&groups.includes(g),rr=anAsOf(g,c.today,"reach");return `<button type="button" class="an-acc" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(g.raw)}"]' data-fkey="an-acc-${esc(g.key)}" ${anTipAttr((g.account?g.account+", ":"")+g.platform,[[fmtNum(end.followers),"followers"],...(rr?[[fmtNum(rr.reach),"weekly reach"],[Math.round(rr.engagement/rr.reach*1000)/10+"%","engagement rate"]]:[])],"Last logged "+anDay(end.date)+". Press to see only this account.")}>${anChip(g.platform,"pl")}<span class="an-acc-n">${esc(g.account||g.platform)}${g.account?`<small>${esc(g.platform)}</small>`:""}</span><span class="an-acc-v"><b>${anBig(end.followers)}</b>${ch.diff?`<small class="an-delta ${ch.diff>0?"up":"down"}">${ch.diff>0?"+":"-"}${anBig(Math.abs(ch.diff))}</small>`:`<small class="an-delta">${ch.diff===0?"No change":ch.logged?"First record":"No new record"}</small>`}</span><span class="an-bar"><i class="posted" data-dyn="width:${end.followers/maxF*100}%"></i></span></button>`;}).join("")+(ranked.length>6?`<p class="an-note">6 largest of ${ranked.length}. All of them are under Compare accounts.</p>`:"")+(ranked.length?"":'<p class="an-note">No numbers were logged up to these dates.</p>'):'<p class="an-note">Log followers for an account to see it here.</p><div class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div>'}${backend.token?anRead.accounts.filter(a=>a.step).slice(0,2).map(a=>`<div class="an-grp"><p>${esc(a.reason)}</p><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect the account</button></div>`).join(""):""}</section>`;
-  const sample=c.sample?'<div class="ad-sample"><span><b>Demo numbers.</b> These are not yours. Add your own and they replace this preview.</span><button type="button" class="btn small" data-act="openLog" data-ev="click">Log my numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Exit preview</button></div>':"";
   const icon={up:anArrow(true),warn:"!",info:""},notes=anNotes(c),clear=scope?`<button type="button" class="ghost small" data-act="clearAnalyticsPlatform" data-ev="click">Show all accounts</button>`:"";
   const sum=`<section class="panel an-sum"><div class="an-sum-h"><p class="an-sum-t" role="status">${esc(anSentence(c))}</p>${clear}</div>${notes.length?`<ul class="an-notes">${notes.map(([t,s,a,v,l])=>`<li class="${t}"><i aria-hidden="true">${icon[t]}</i><span>${esc(s)}</span>${a?`<button type="button" class="plain" data-an="${a==="log"?"logpick":a}" data-v="${esc(v)}" data-n="1">${esc(l)}</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
   box.classList.toggle("an-grow",anGrow);anGrow=false;
-  box.innerHTML=anWhen(c)+sample+sum+kpis+'<div class="an-main">'+main+accs+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.top(c):"")+anActivity(c,width)+'<div class="an-two">'+anBestPosts(c)+anRhythm(c)+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.bottom(c):"")+anPlatforms(c);
+  box.innerHTML=anWhen(c)+sum+kpis+'<div class="an-main">'+main+accs+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.top(c):"")+anActivity(c,width)+'<div class="an-two">'+anBestPosts(c)+anRhythm(c)+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.bottom(c):"")+anPlatforms(c);
   anPaintLine();
   if(fkey)[...box.querySelectorAll("[data-fkey]")].find(e=>e.dataset.fkey===fkey)?.focus({preventScroll:true});
 }
@@ -8995,7 +8934,7 @@ function renderLibList(id,types,empty){
   const ready=(LIB_EXAMPLES[LIB_TYPES[types[0]].kind]||[]).map((_,n)=>{const ref=LIB_TYPES[types[0]].kind+":"+n;return[libItem(ref),ref];}).filter(([x])=>hit(x));
   box.innerHTML=(own.length?own.slice(0,200).map(([x,i])=>libCard(x,i)).join(""):q?"":`<div class="empty">${libFolder?"<b>Nothing of this kind in this folder.</b> Choose All folders to see the rest.":empty}</div>`)
     +(own.length>200?`<div class="empty">Showing the first 200 of ${own.length}. Use the search to find the others.</div>`:"") /* Cycle 34 (853) */
-    +(ready.length?`<h3 class="lib-sub">Examples to start from</h3>`+ready.map(([x,ref])=>libCard(x,ref)).join(""):"");
+    +(ready.length?`<h3 class="lib-sub">Ready to use</h3>`+ready.map(([x,ref])=>libCard(x,ref)).join(""):"");
   return own.length+ready.length;
 }
 function renderCustomItems(){
@@ -9142,7 +9081,7 @@ function exampleCSV(kind){
     ["","","Facebook Page","","draft","آج کی نئی ویڈیو دیکھیں، اور اپنی رائے بتائیں۔","","","post"]]
    :[["brand","from_account","date","status","website_issue","note","reply","next_action"],
     ["Green Leaf Cafe","",today,"sent","Slow home page, no menu","Asked for a \"quick look\"","","Follow up on Friday"],
-    ["نور بیکری","",today,"sent","","","","Send two sample reels"]]);
+    ["نور بیکری","",today,"sent","","","","Send two reels"]]);
   toast("Example file saved to your downloads");
 }
 function parseCSV(text){
@@ -10468,11 +10407,11 @@ async function checkWhatsApp(){
     const live=d.mode==="live",checks=d.checks||{};
     const warnings=Array.isArray(d.configWarnings)?d.configWarnings.filter(w=>typeof w==="string").slice(0,3):[];
     paintWaStatus(
-      live?"Service is ready. Meta Cloud API settings are present; the number and message delivery are not verified.":"Service is ready in test mode. No live WhatsApp messages are sent.",
-      [["Mode",live?"Cloud API configured":"Test mode"],
+      live?"Service is ready. Meta Cloud API settings are present; the number and message delivery are not verified.":"Live sending is not set up. No WhatsApp messages are sent.",
+      [["Mode",live?"Cloud API configured":"Not live yet"],
        ["Database",({ok:"OK",memory:"In-memory only; restarting clears data",error:"Error"})[checks.database]||"Unknown"],
-       ["AI assistant",({fixture:"Sample replies only",live:"Live assistant configured",off:"Off"})[checks.aiMode]||"Unknown"],
-       ["Store",checks.storeBackend==="fixture"?"Sample products only":(["http","shopify","woocommerce","live"].includes(checks.storeBackend)?"Store configured; availability not checked":"Unknown")],
+       ["AI assistant",({fixture:"Not set up",live:"Live assistant configured",off:"Off"})[checks.aiMode]||"Unknown"],
+       ["Store",checks.storeBackend==="fixture"?"Not connected":(["http","shopify","woocommerce","live"].includes(checks.storeBackend)?"Store configured; availability not checked":"Unknown")],
        ["Reply approval","Check the reply approval settings in the companion dashboard."]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])),"reachable");
   }catch(e){
     if(seq!==waCheckSeq)return;
@@ -11719,7 +11658,7 @@ function renderCompetitors(){
   preserveFocus(()=>{
     add.hidden=some&&!ui.adding;document.getElementById("comp-add-close").hidden=!some;
     document.getElementById("comp-acts").innerHTML=some?`${ui.adding?"":compAct("focusCompetitorForm","[]","Add competitor","ghost",' data-fkey="comp-add-open"')}${ui.tab==="posts"?compAct("openCompForm",'["idea",0]',"Save a post","btn"):ui.tab==="numbers"?compAct("openCompForm",'["all",0]',"Log numbers",ui.adding?"ghost":"btn"):""}
-      ${kebabMenu("More for Competitors",[["Add several at once","openCompetitorAI","[]"],["Export numbers (CSV)","exportCompetitors",'["numbers"]'],["Export saved posts (CSV)","exportCompetitors",'["posts"]'],...(samples?[["Remove sample competitors","clearCompSamples","[]",1]]:[])])}`:"";
+      ${kebabMenu("More for Competitors",[["Add several at once","openCompetitorAI","[]"],["Export numbers (CSV)","exportCompetitors",'["numbers"]'],["Export saved posts (CSV)","exportCompetitors",'["posts"]'],...(samples?[["Remove the starting list","clearCompStart","[]",1]]:[])])}`:"";
     band.hidden=!some;band.innerHTML=some?tab("numbers","Compare")+tab("posts","Posts that work",saved)+tab("gaps","Ideas for you"):"";
     top.hidden=ui.tab!=="numbers";mixed.hidden=ui.tab!=="posts";gaps.hidden=ui.tab!=="gaps";
     top.innerHTML=some?compNumbersHTML():compStartHTML();if(some)compPaintList();
@@ -11734,8 +11673,8 @@ document.getElementById("comp-band")?.addEventListener("keydown",e=>{
   if(to!==undefined){e.preventDefault();showCompTab(list[to],true);}});
 function setCompUi(k,v){if(!Object.hasOwn(compUi,k))return;compUi[k]=k==="days"?+v:k==="who"?numId(v)||"":v;if(k==="q")return compPaintList();renderCompetitors();}
 /* The sample accounts go, everything the user added or changed stays */
-function clearCompSamples(){const before=competitors.slice(),n=before.filter(compIsSample).length;if(!n)return;competitors=before.filter(c=>!compIsSample(c));
-  if(!saveCompetitors()){competitors=before;return;}renderCompetitors();toast(plural(n,"sample competitor","sample competitors")+" removed",()=>{competitors=[...before,...competitors.filter(c=>!before.includes(c))];saveCompetitors();renderCompetitors();});}
+function clearCompStart(){const before=competitors.slice(),n=before.filter(compIsSample).length;if(!n)return;competitors=before.filter(c=>!compIsSample(c));
+  if(!saveCompetitors()){competitors=before;return;}renderCompetitors();toast(plural(n,"competitor","competitors")+" removed",()=>{competitors=[...before,...competitors.filter(c=>!before.includes(c))];saveCompetitors();renderCompetitors();});}
 function clearCompFilters(){Object.assign(compUi,{plat:"",topic:"",q:"",fmt:"",who:"",ptopic:""});renderCompetitors();}
 
 /* ---- Compare ---- */
@@ -11766,10 +11705,10 @@ function compNumbersHTML(){
     ${competitors.length>1?compSelect("sort","Sort by",[["followers","Most followers"],["growth","Fastest growth"],["old","Oldest numbers"],["name","Name"],["added","Newest first"]]):""}</div>
   <div class="v-split rv-split"><div class="v-sheet rv-list" id="comp-list"></div>${compWide.matches?'<div class="v-side v-sheet rv-side" id="comp-detail" role="region" aria-label="The chosen competitor"></div>':""}</div>`;
 }
-function compRow(c,max,from,ids,all){
-  const last=compLast(c),g=compChange(c.log,from),sample=!all&&ids.has(String(c.id)),days=last?daysSince(last.date):0,old=!ids.has(String(c.id))&&compRemindDays()>0&&last&&days>compRemindDays(),id=numId(c.id);
+function compRow(c,max,from,ids){
+  const last=compLast(c),g=compChange(c.log,from),days=last?daysSince(last.date):0,old=!ids.has(String(c.id))&&compRemindDays()>0&&last&&days>compRemindDays(),id=numId(c.id);
   return `<li><button type="button" class="rv-row" id="comp-${id}" data-fkey="comp-row-${id}" data-act="openCompetitor" data-ev="click" data-args='[${id}]'${compWide.matches?` aria-pressed="${compUi.sel===c.id}"`:' aria-haspopup="dialog"'}>
-    ${compFace(c)}<span class="rv-who"><b>${esc(c.name)}</b><span>${esc(compUnder(c))}${sample?" · Sample":""}${old?` · ${days} days old`:""}</span></span>
+    ${compFace(c)}<span class="rv-who"><b>${esc(c.name)}</b><span>${esc(compUnder(c))}${old?` · ${days} days old`:""}</span></span>
     ${last?`<span class="rv-bar" aria-hidden="true"><i data-dyn="width:${Math.max(1.5,last.followers/max*100)}%"></i></span><span class="rv-n"><b>${anBig(last.followers)}</b><span class="sr-only"> followers</span></span>${compGrow(g)}`:'<span class="rv-none">No numbers yet</span>'}</button></li>`;
 }
 const compGrow=g=>!g||g.pct===null?'<span class="rv-grow"><span class="sr-only">no change to show yet</span></span>':`<span class="rv-grow">${compPct(g.pct)}</span>`;
@@ -11781,13 +11720,13 @@ function compOwnRow(side,own,max,from,platform){
 }
 function compPaintList(){
   const box=document.getElementById("comp-list");if(!box)return;
-  const list=compShown(),from=compFrom(),ids=compSampleIds(),all=competitors.every(c=>ids.has(String(c.id))),groups=new Map();
+  const list=compShown(),from=compFrom(),ids=compSampleIds(),groups=new Map();
   list.forEach(c=>{const s=compSide(c.platform);if(!groups.has(s))groups.set(s,[]);groups.get(s).push(c);});
   /* By size or by name, the platform with the most competitors stands first. Other orders start with their first row. */
   const parts=[...groups];if(/^(followers|name)$/.test(compUi.sort))parts.sort((a,b)=>b[1].length-a[1].length);
   if(list.length&&!list.some(c=>c.id===compUi.sel))compUi.sel=parts[0][1][0].id;
   box.innerHTML=list.length?parts.map(([side,rows],i)=>{
-    const own=compOwn(side),mine=own?own.rows[own.rows.length-1].followers:0,max=Math.max(1,mine,...rows.map(c=>compLast(c)?.followers||0)),html=rows.map(c=>({n:compLast(c)?.followers??-1,h:compRow(c,max,from,ids,all)}));
+    const own=compOwn(side),mine=own?own.rows[own.rows.length-1].followers:0,max=Math.max(1,mine,...rows.map(c=>compLast(c)?.followers||0)),html=rows.map(c=>({n:compLast(c)?.followers??-1,h:compRow(c,max,from,ids)}));
     /* In the list by size, the own account stands at its place between the others */
     let at=html.length;if(own&&compUi.sort==="followers"){at=html.findIndex(x=>x.n<mine);if(at<0)at=html.length;}
     html.splice(at,0,{h:compOwnRow(side,own,max,from,rows[0].platform)});
@@ -11852,15 +11791,15 @@ function compBoardHTML(){
   const ui=compUi,all=competitors.flatMap(c=>c.ideas.map(x=>({c,x}))).sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||"")||b.x.id-a.x.id);
   if(!all.length)return `<div class="empty"><b>No posts saved yet</b> Save a competitor post that does well, then make your own version.<div class="emptyact">${compAct("openCompForm",'["idea",0]',"Save the first post","ghost")}</div></div>`;
   const fmts=COMP_FORMATS.filter(f=>all.some(({x})=>x.format===f)),who=competitors.filter(c=>c.ideas.length),topics=[...new Map(all.flatMap(({x})=>x.topics).map(t=>[normSearch(t),t]))].sort((a,b)=>a[1].localeCompare(b[1]));
-  const shown=all.filter(({c,x})=>(!ui.fmt||x.format===ui.fmt)&&(!ui.who||c.id===ui.who)&&compHasTopic(x.topics,ui.ptopic)),ids=competitors.every(compIsSample)?new Set():compSampleIds();
+  const shown=all.filter(({c,x})=>(!ui.fmt||x.format===ui.fmt)&&(!ui.who||c.id===ui.who)&&compHasTopic(x.topics,ui.ptopic));
   const chip=(v,l)=>`<button type="button" class="chipbtn" aria-pressed="${ui.fmt===v}" data-act="setCompUi" data-ev="click" data-args='["fmt","${v}"]' data-fkey="comp-fmt-${v}">${l}</button>`;
   return `<div class="rv-tools">${fmts.length>1?`<div class="rv-chips" role="group" aria-label="Format">${chip("","All")}${fmts.map(f=>chip(f,f)).join("")}</div>`:""}<span class="rv-gap"></span>${who.length>1?compSelect("who","Competitor",[["","All competitors"],...who.map(c=>[c.id,c.name])]):""}${topics.length?compSelect("ptopic","Topic",[["","All topics"],...topics]):""}</div>
-    ${shown.length?`<div class="v-tiles rv-board">${shown.map(({c,x})=>compPost(c,x,ids.has(String(c.id)))).join("")}</div>`:`<div class="empty"><b>No saved post fits</b> Choose another format, competitor or topic.<div class="emptyact">${compAct("clearCompFilters","[]","Show all")}</div></div>`}`;
+    ${shown.length?`<div class="v-tiles rv-board">${shown.map(({c,x})=>compPost(c,x)).join("")}</div>`:`<div class="empty"><b>No saved post fits</b> Choose another format, competitor or topic.<div class="emptyact">${compAct("clearCompFilters","[]","Show all")}</div></div>`}`;
 }
-function compPost(c,x,sample){
+function compPost(c,x){
   const a=`[${numId(c.id)},${numId(x.id)}]`,short=esc(sliceChars(x.text,60)),mark=`<span class="rv-mark">${platIcon(c.platform)}${x.date?esc(compDay(x.date)):esc(compSide(c.platform))}</span>`;
   return `<article class="v-tile rv-post">${compShot(c,x,mark)}
-    <div class="rv-post-b">${x.thumbSrc?`<h3 class="v-title">${esc(x.text)}</h3>`:""}<p class="v-meta">${esc(c.name)}, ${COMP_ONE[x.format]}${sample?", sample":""}</p>${x.stat?`<p class="rv-stat">${esc(x.stat)}</p>`:""}${x.why?`<p class="rv-because">${esc(x.why)}</p>`:""}</div>
+    <div class="rv-post-b">${x.thumbSrc?`<h3 class="v-title">${esc(x.text)}</h3>`:""}<p class="v-meta">${esc(c.name)}, ${COMP_ONE[x.format]}</p>${x.stat?`<p class="rv-stat">${esc(x.stat)}</p>`:""}${x.why?`<p class="rv-because">${esc(x.why)}</p>`:""}</div>
     <div class="acts rv-foot">${compAct("planLike",a,"Make my version","ghost",` aria-label="Make my version: ${short}"`)}${kebabMenu("More for the post: "+sliceChars(x.text,60),[["Save the idea to Library","compToLibrary",a],...(x.url?[["Open their post","openCompPost",a]]:[]),["Edit","openCompForm",`["idea",${numId(c.id)},"",${numId(x.id)}]`],["Remove","delCompIdea",a,1]])}</div>
     ${x.used?`<p class="v-status posted">Draft made on ${esc(compDay(x.used))}</p>`:""}</article>`;
 }
@@ -12352,9 +12291,9 @@ document.getElementById("set-tz")?.addEventListener("change",e=>{
   if(src){setTzField(src,e.target.value);src.dispatchEvent(new Event("change"));}});
 /* One link for many posts, see client-approval.js */
 const sendToClient=from=>{closeMoreMenus();window.OmniClientApproval?.start(from);};
-const ACTIONS={stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,toggleAnalyticsSample,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
+const ACTIONS={stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
   openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
-  writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
+  writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompStart,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -12534,8 +12473,6 @@ async function applyTryIt(){
           if(seenAcc.has(k))return false;seenAcc.add(k);return true;});
       if(cleanList.length||!savedList.length)PLATFORMS.splice(0,PLATFORMS.length,...cleanList); /* a damaged list never removes the accounts, an emptied one does */
     }}catch(e){}
-  /* The first installation had its list only in the code. Saved once, it also reaches the other devices of its owner. */
-  if(window.OmniDemoData&&!OmniDemoData.active()&&PLATFORMS.length&&localStorage.getItem("sm-accounts-list")===null)queueMicrotask(()=>persistAccounts());
   const persistAccounts=()=>store.set("sm-accounts-list",
     PLATFORMS.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"})));
   /* Saves the name, handle and note of one account. Returns what is wrong, or nothing when it is saved. */

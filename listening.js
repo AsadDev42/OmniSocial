@@ -78,7 +78,7 @@
     status.textContent = rows.length ? [
       hits.length + " matches in " + rows.length + " comments.",
       totals.Positive + " positive, " + totals.Negative + " negative, " + totals.Unclear + " unclear.",
-      (spike ? "Mention spike in this sample. " : "") + "Dated matches in the last 7 UTC days: " + recent + " vs " + previous + " in the prior 7.",
+      (spike ? "Mention spike. " : "") + "Dated matches in the last 7 UTC days: " + recent + " vs " + previous + " in the prior 7.",
       shown.length + " match the tone filter."
     ].join(" ") : "No comments in this source yet.";
     for (const row of shown.slice(0, limit)) {

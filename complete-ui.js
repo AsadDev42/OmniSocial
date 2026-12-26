@@ -238,7 +238,7 @@
         var sel=el("select","oc-input"); sel.innerHTML=d.templates.map(function(t){return "<option>"+t.id+"</option>";}).join("");
         var prev=el("button","oc-btn ghost","Pehle dekho");
         var out=el("div","oc-list");
-        prev.onclick=function(){ api("/api/complete/email/preview",{method:"POST",body:JSON.stringify({template:sel.value,data:{name:"Asad",platform:"Instagram"}})})
+        prev.onclick=function(){ api("/api/complete/email/preview",{method:"POST",body:JSON.stringify({template:sel.value,data:{name:"Sara",platform:"Instagram"}})})
           .then(function(r){ out.innerHTML=""; if(r.ok) card(out,r.subject,r.text); }); };
         var test=el("button","oc-btn","Test email bhejo");
         test.onclick=function(){ api("/api/complete/email/test",{method:"POST",body:JSON.stringify({to:to.value,template:sel.value})})

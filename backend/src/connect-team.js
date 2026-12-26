@@ -1085,7 +1085,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
     // kabhi milti hi nahi thi, publish hamesha copy-paste rehta tha
     if (/:\/\//.test(handle) || /\.(com|net|org|io|social)\//i.test(handle)
         || /^@?www\./i.test(handle.trim())) { // Cycle 36 (887)
-      return res.status(400).json({ error: 'Enter only the username as the handle, not a full profile link. For example @pixel_2tech' });
+      return res.status(400).json({ error: 'Enter only the username as the handle, not a full profile link. For example @yourbrand' });
     }
     // Cycle 26 (672): '?', '#' ya beech wala '/' handle nahi hai,
     // profile link aur publish milan dono toot jatay thay.
@@ -1096,7 +1096,7 @@ function registerConnectTeam(app, db, { requireAuth, key, fetchImpl, lookupImpl,
         || (handle.includes('/') && !/^u\/[^/]+$/i.test(handle))
         || ((handle.replace(/^@+/, '').match(/@/g) || []).length > 1)
         || (!/\s/.test(handle) && /[;&=%()\[\]*!~^,]/.test(handle))) { // Cycle 36 (887)
-      return res.status(400).json({ error: 'Enter only the username as the handle; a handle containing ?, # or / is not allowed. For example @pixel_2tech' });
+      return res.status(400).json({ error: 'Enter only the username as the handle; a handle containing ?, # or / is not allowed. For example @yourbrand' });
     }
     const state = crypto.randomBytes(24).toString('base64url');
     // Cycle 14 (377): '@handle' aur 'handle' aik hi connection hai,

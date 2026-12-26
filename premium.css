@@ -240,7 +240,6 @@ dialog.acc-pop .acc-pick .acc-badge{inset:auto}
 .section:not(#s-dashboard) .wa-companion .row>.btn{margin-top:12px}
 
 /* Accounts */
-.section:not(#s-dashboard) .ad-sample{border:1px solid color-mix(in srgb,var(--color-accent) 24%,var(--color-border))}
 #s-accounts #accounts .conn-group{padding:12px 0 0;border:0;background:none;font-size:14px;color:var(--color-text)}
 
 /* Contacts: wide boards scroll inside the page, never past its edge */
