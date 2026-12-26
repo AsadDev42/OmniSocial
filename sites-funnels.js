@@ -3308,7 +3308,6 @@
         <div class="pagehead site-head">
           <div>
             <h1 class="pagetitle">Sites & Funnels</h1>
-            <p class="sub" id="site-head-line"></p>
           </div>
           <details id="site-new-project">
             <summary class="btn">New project</summary>
@@ -4435,8 +4434,6 @@
     $("site-empty").hidden = !none;
     showHome(home);
     $("site-project-bar").hidden = $("site-views").hidden = home || none;
-    $("site-head-line").textContent = home && !none ? "Pages that turn visitors into leads" : "";
-    $("site-head-line").hidden = !home || none;
     $("site-new-project").querySelector("summary").className = home && !none ? "btn" : "ghost";
     if (home) {
       showView(view);

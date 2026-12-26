@@ -1735,6 +1735,9 @@ dialog[open]{animation:popIn .28s var(--spring)}
 .ai-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .ai-answer{margin-top:12px;color:var(--color-text-secondary);line-height:1.6;max-width:68ch}
 .ai-answer:empty{margin:0}
+.ai-answer .ai-row{display:block;width:100%;min-height:44px;padding:8px 0;border:0;border-top:1px solid var(--color-border);background:none;color:var(--color-text);font:inherit;text-align:start;cursor:pointer}
+.ai-answer .ai-row:first-of-type{margin-top:8px}
+.ai-answer .ai-row:hover{color:var(--color-accent)}
 @media(max-width:760px){
   .topbar{grid-template-columns:1fr auto;gap:10px}
   .topbar-left{display:none}
@@ -2616,29 +2619,20 @@ button.ghost,a.ghost{position:relative;overflow:hidden;transition:transform .11s
 button.ghost:not(:disabled):hover,a.ghost:hover{background:var(--bu-violet-bg,#ede9fe);border-color:var(--vz-violet,#6938dc)} /* Border fill */
 button.ghost:not(:disabled):active{transform:scale(.97)}
 .iconbtn{transition:transform .15s var(--spring,ease),background-color .15s ease,color .15s ease}
-.iconbtn:hover svg{animation:iconBounce .45s var(--spring,ease)} /* Icon bounce */
 .iconbtn:active{transform:scale(.92)}
-@keyframes iconBounce{0%{transform:translateY(0)}40%{transform:translateY(-3px)}100%{transform:translateY(0)}}
 .notif-btn{position:relative}
-.notif-btn .dot,.notif-badge{animation:notifPulse 2s ease-in-out infinite} /* Notification dot pulse */
-@keyframes notifPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 input[type="checkbox"],input[type="radio"]{accent-color:var(--vz-violet,#6938dc);width:20px;height:20px;cursor:pointer;transition:transform .15s var(--spring,ease)}
-input[type="checkbox"]:checked,input[type="radio"]:checked{animation:checkPop .3s var(--spring,ease)}
-@keyframes checkPop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 input[type="range"]{accent-color:var(--vz-violet,#6938dc);cursor:pointer} /* Slider */
 .danger-text:hover,.more-menu button.danger:hover{background:color-mix(in srgb,var(--color-danger,#dc2626) 12%,transparent)} /* Delete tint */
 button[aria-busy="true"],.btn.loading{pointer-events:none;opacity:.85}
 button[aria-busy="true"]::after,.btn.loading::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:spin .7s linear infinite;vertical-align:-2px} /* Loading */
 @keyframes spin{to{transform:rotate(360deg)}}
 .refreshing svg{animation:spin .8s linear infinite} /* Refresh spin */
-#toast.show{animation:toastPop .35s var(--spring,ease)}
-@keyframes toastPop{0%{transform:translate(-50%,8px) scale(.96)}100%{transform:translate(-50%,0) scale(1)}}
-@media(max-width:760px){#toast.show{animation:none}}
 .themebtn svg{transition:transform .4s var(--spring,ease)} /* Theme toggle */
 .themebtn:hover svg{transform:rotate(40deg) scale(1.1)}
 .chipbtn{transition:transform .11s var(--spring,ease),background-color .15s ease,color .15s ease}
 .chipbtn:active{transform:scale(.95)} /* Segmented press */
-@media(prefers-reduced-motion:reduce){.iconbtn:hover svg,.notif-btn .dot,.notif-badge,input[type="checkbox"]:checked,input[type="radio"]:checked,#toast.show{animation:none!important}:is(button,a).btn:hover,button.ghost:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){:is(button,a).btn:hover,button.ghost:hover{transform:none}}
 
 /* Dropdown lists. Chromium 135+ lets the list that opens from a <select> be styled, so it matches the
    rest of the app instead of the operating system's blue highlight. Other browsers keep their native list. */
@@ -2721,7 +2715,6 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 @keyframes countBump{0%{transform:scale(1)}35%{transform:scale(1.35)}100%{transform:scale(1)}}
 .plat-pill{transition:transform .12s var(--spring,ease),background-color .15s ease,border-color .15s ease}
 .plat-pill:active{transform:scale(.95)}
-.plat-pill.pop{animation:checkPop .32s var(--spring,ease)}
 [data-theme="dark"] .live-next{background:rgb(var(--ac-rgb,139 92 246)/.18);color:var(--ac-200,#ddd6fe)}
 
 .live-next{border-radius:16px;line-height:1.35}
@@ -2820,7 +2813,6 @@ nav button .count.bump{animation:countBump .55s var(--spring,ease)}
 
 /* Tick animation only on the row that was just toggled, never on every re-render */
 .platform-row input[type="checkbox"]:checked{animation:none}
-.platform-row.pop input[type="checkbox"]:checked{animation:checkPop .24s var(--spring,ease)}
 
 /* Restored small tools */
 .comp-ai-dialog{width:min(560px,94vw)}

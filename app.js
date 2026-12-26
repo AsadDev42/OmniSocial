@@ -1565,6 +1565,7 @@ function pausePosting(){
         catch(x){err.textContent=x.message;b.disabled=false;return;}
         draw();box.querySelector('[data-conn="'+c.id+'"]')?.focus();await loadAuto();refreshPostViews();void loadPostFaults(true);});}});
 }
+const pauseAccount=()=>{closeAccPop();pausePosting();};
 /* In plain words: who sends this post, the app or the user */
 function sendWords(p){
   if(p.status==="posted")return null;
@@ -4114,7 +4115,7 @@ function accRowHtml(r,groups){
   const items=[];
   if(!extra&&profileUrl(p))items.push(["Open profile","openAccountProfile",`[${i}]`]);
   if(!extra)items.push([ph?"Add the handle":"Edit name and handle","editAccount",`[${i}]`],[note?"Edit the note":"Add a note","noteAccount",`[${i}]`],["Account groups","groupAccount",`[${i}]`],["Numbers and follower log","openAccountNumbers",`[${i}]`]);
-  if(c&&accMayConnect()){if(!r.login.renew)items.push(["Renew the login","renewAccount",`[${numId(c.id)}]`]);items.push(["Disconnect","disconnectAccount",`[${numId(c.id)}]`]);}
+  if(c&&accMayConnect()){if(!r.login.renew)items.push(["Renew the login","renewAccount",`[${numId(c.id)}]`]);if(canPause()&&c.publishing_queue)items.push([c.publishing_queue.paused?"Resume posting":"Pause posting","pauseAccount","[]"]);items.push(["Disconnect","disconnectAccount",`[${numId(c.id)}]`]);}
   if(!extra)items.push(["Remove from list","removeAccount",`[${i}]`,true]);
   const id=`${ph&&!c?`<span class="ac-mark">${platChip(plat)}</span>`:faceChip(title,plat)}<span class="ac-t"><b>${esc(title)}</b><span class="ac-l" title="${esc(more)}">${esc(more)}</span><span class="ac-s">${accStatus(st)}${short?`<span>${esc(short)}</span>`:""}</span></span>`; /* .ac-s is the second line on a phone */
   return `<div class="ac-row" role="row" id="acc-row-${key}">
@@ -4154,6 +4155,7 @@ function paintAccounts(){
     :plural(all.length,"account","accounts")+" on "+plural(new Set(all.map(r=>accFamily(r.plat))).size,"platform","platforms")
       +(!on&&!bad&&!waiting?". You post by hand":"")+[waiting||!on?"":on+" connected",bad?bad+" to log in again":"",ph?ph+" without a handle":""].filter(Boolean).map((t,k)=>(k?", ":": ")+t).join("")+"."
       +(window._lastPublish?" Last post went out "+srvDay(window._lastPublish,true)+".":"");
+  const more=document.getElementById("acc-more");if(more&&!more.childElementCount)more.innerHTML=kebabMenu("Client invites",[["Invite a client to connect","openInvite","[]"],["Manage invite links","openInvites","[]"]]);
   const page=document.getElementById("s-accounts");
   if(page){page.classList.toggle("ac-empty",!all.length);page.classList.toggle("ac-few",all.length<6&&!accShow&&!q);} /* filters appear when there is something to filter */
   paintConnNotice();paintAccPlats(all);
@@ -4374,10 +4376,10 @@ function paintAccPop(){
       <div class="acc-pop-a"><button type="submit" class="btn">Save</button>${go("closeAccPop","","Cancel")}</div></form>`;
   }else{
     const c=r.c,live=accLive(),manual=connManual(plat),off=!c&&r.st!=="marked",url=profileUrl(p),home=accHome(p,plat),mine=accGroups().filter(g=>g.accounts.includes(accGroupId(p))).map(g=>g.name),note=String(notes[st.i]||"");
-    const facts=[["Status",accStatus(r.st)+`<small>${c?r.bad?"Posts for it wait until you renew the login":connAuto(c).can?"Posts go out on their own":["You post by hand",connAuto(c).step].filter(Boolean).join(". "):r.st==="loading"||r.st==="failed"||manual?"":"Connect it and posts go out by themselves"}</small>`],["Type",accType(r)],
+    const facts=[["Status",accStatus(r.st)+`<small>${c?r.bad?"Posts for it wait until you renew the login":c.publishing_queue?.paused?"Posting is paused":connAuto(c).can?"Posts go out on their own":["You post by hand",connAuto(c).step].filter(Boolean).join(". "):r.st==="loading"||r.st==="failed"||manual?"":"Connect it and posts go out by themselves"}</small>`],["Type",accType(r)],
       c?["Login",accLoginHtml(r)+(c.connected_at?`<small>Since ${srvDay(c.connected_at)}</small>`:"")]:null,c?["Posts and numbers",accSyncHtml(r,true)]:null,
       mine.length?["Groups",esc(mine.join(", "))]:null,note?["Note",esc(note)]:null].filter(Boolean);
-    const acts=c?(accMayConnect()?go("disconnectAccount",numId(c.id),"Disconnect"):"")
+    const acts=c?(accMayConnect()?(canPause()&&c.publishing_queue?go("pauseAccount","",c.publishing_queue.paused?"Resume posting":"Pause posting"):"")+go("disconnectAccount",numId(c.id),"Disconnect"):"")
       :r.ph?go("editAccount",st.i,"Add the real handle","btn")
       :manual?"":go("popConnect",st.i,"Connect","btn");
     h=head(title,sub||plat)+
@@ -5008,7 +5010,7 @@ async function loadWorkspaces(quiet){
   if(cur)myRole=cur.role;
   const sel=document.getElementById("team-ws-select");
   if(sel){
-    sel.innerHTML=workspaces.map(w=>`<option value="${serverId(w.id)}">${esc(w.name)} (${esc(w.role)})</option>`).join("");
+    sel.innerHTML=workspaces.map(w=>`<option value="${serverId(w.id)}">${esc(teamName(w))}, ${esc(w.role)}</option>`).join("");
     if(workspaceId)sel.value=String(workspaceId);
   }
   renderComposerWorkspace();
@@ -6552,7 +6554,7 @@ function renderInboxRail(kind){
   const btn=(name,label,icon)=>{const c=cnt(name),on=inboxPlat[kind]===name;
     return `<button type="button" class="inbox-chip${on?" on":""}${c.n?"":" idle"}" aria-pressed="${on}" data-act="setInboxPlatform" data-ev="click" data-args='${esc(JSON.stringify([name,kind]))}'>`
       +`<span class="inbox-chip-ico" aria-hidden="true">${icon}</span><span class="inbox-chip-name">${esc(label)}</span>`
-      +(c.fresh?`<span class="inbox-chip-n new" data-alive="count" data-alive-key="${kind}-new-${esc(name||"all")}" title="${c.fresh} unread">${c.fresh}</span>`:"")+`</button>`;};
+      +(c.n?`<span class="inbox-chip-n${c.fresh?" new":""}" data-alive="count" data-alive-key="${kind}-n-${esc(name||"all")}">${c.n}</span>${c.fresh?`<i class="inbox-chip-dot" title="${c.fresh} unread"></i><span class="sr-only">, ${c.fresh} unread</span>`:""}`:"")+`</button>`;};
   const allIcon='<svg class="plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>';
   rail.innerHTML=btn("","All",allIcon)+inboxRailPlatforms(kind).map(n=>btn(n,n,platChip(n))).join("");
 }
@@ -10969,20 +10971,19 @@ function renderOnboard(){
   // saath bhi khula rehta hai aur sach likha ata hai.
   const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
   const localMark=!backend.token&&connectedAccountCount()>0;
-  const mine=notSample("sm-posts",posts); /* sample posts are not your first post */
+  const mine=posts; /* the same posts as the lists and numbers below */
   const steps=[
     {done:realConnected||localMark,title:"Connect an account",sub:localMark?"You post there by hand. Log in to post from here.":"Approve on the platform screen. Password stays out.",btn:"Connect",go:"connect"},
     {done:mine.length>0,title:"Write your first post",sub:"Caption, platform, account. Preview checks the limit.",btn:"Write a post",go:"composer"},
     {done:mine.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Pick a time, mark Ready. Due today shows first.",btn:mine.length?"Open queue":"Write a post",go:mine.length?"queue":"composer"}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
-  if(dismissed){box.innerHTML='<p class="hintline">Getting-started steps are hidden. '
-    +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show again</button></p>';return;}
+  if(dismissed){box.innerHTML="";return;} /* Settings, Appearance brings them back */
   box.innerHTML=`<div class="onboard"><h2>Three steps to a working queue</h2>
     <ol>${steps.map((x,i)=>`<li class="${x.done?"done":""}"><span class="stepnum" aria-hidden="true">${x.done?"✓":i+1}</span><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
       ${x.done?'<span class="done-mark">Done</span>':`<button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>`}</li>`).join("")}</ol>
     <div class="row mt4"><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div></div>`;
 }
-function skipOnboard(){try{localStorage.setItem("sm-onboard-done","1")}catch(e){}renderOnboard();}
+function skipOnboard(){try{localStorage.setItem("sm-onboard-done","1")}catch(e){}renderOnboard();toast("Steps hidden",reopenOnboard);}
 function reopenOnboard(){try{localStorage.removeItem("sm-onboard-done")}catch(e){}renderOnboard();}
 
 // Composer platform chips: aam platform pehle, baqi "Saaray" ke peeche
@@ -11627,7 +11628,10 @@ window.addEventListener("storage",e=>{
 function aiAnswer(q){return window.OmniAnswers?window.OmniAnswers.plain(q):"The answers did not load. Refresh the page and ask again.";}
 function askAI(q){
   const out=document.getElementById("ai-answer");if(!out)return;
-  out.textContent=aiAnswer(q);
+  const r=window.OmniAnswers?.answer(q,null),rows=(r?.rows||[]).filter(x=>x.go).slice(0,5);
+  if(!rows.length){out.textContent=aiAnswer(q);return;}
+  out.textContent=r.text;
+  rows.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="ai-row";b.textContent=x.t;b.addEventListener("click",()=>OmniAnswers.open(x.go));out.append(b);});
 }
 document.getElementById("ai-ask")?.addEventListener("click",()=>askAI(document.getElementById("ai-input")?.value));
 document.getElementById("ai-input")?.addEventListener("keydown",e=>{if(e.key==="Enter")askAI(e.target.value);});
@@ -11885,7 +11889,7 @@ function renderCompetitors(){
   preserveFocus(()=>{
     const sheet=some&&!!ui.adding&&innerWidth<=760&&currentSection==="competitors";if(!sheet)menuOnTop(add,false);add.hidden=some&&!ui.adding;if(sheet&&!add.matches(":popover-open"))menuOnTop(add,true);document.getElementById("comp-add-close").hidden=!some;
     document.getElementById("comp-acts").innerHTML=some?`${ui.adding?"":compAct("focusCompetitorForm","[]","Add competitor","ghost",' data-fkey="comp-add-open"')}${ui.tab==="posts"?compAct("openCompForm",'["idea",0]',"Save a post","btn"):ui.tab==="numbers"?compAct("openCompForm",'["all",0]',"Log numbers",ui.adding?"ghost":"btn"):""}
-      ${kebabMenu("More for Competitors",[["Add several at once","openCompetitorAI","[]"],["Export numbers (CSV)","exportCompetitors",'["numbers"]'],["Export saved posts (CSV)","exportCompetitors",'["posts"]'],...(samples?[["Remove the starting list","clearCompStart","[]",1]]:[])])}`:"";
+      ${kebabMenu("More for Competitors",[...(ui.adding?[]:[["Add competitor","focusCompetitorForm","[]"]]),["Add several at once","openCompetitorAI","[]"],["Export numbers (CSV)","exportCompetitors",'["numbers"]'],["Export saved posts (CSV)","exportCompetitors",'["posts"]'],...(samples?[["Remove the starting list","clearCompStart","[]",1]]:[])])}`:"";
     band.hidden=!some;band.innerHTML=some?tab("numbers","Compare")+tab("posts","Posts that work",saved)+tab("gaps","Ideas for you"):"";
     top.hidden=ui.tab!=="numbers";mixed.hidden=ui.tab!=="posts";gaps.hidden=ui.tab!=="gaps";
     top.innerHTML=some?compNumbersHTML():compStartHTML();if(some)compPaintList();
@@ -12519,7 +12523,7 @@ document.getElementById("set-tz")?.addEventListener("change",e=>{
   if(src){setTzField(src,e.target.value);src.dispatchEvent(new Event("change"));}});
 /* One link for many posts, see client-approval.js */
 const sendToClient=from=>{closeMoreMenus();window.OmniClientApproval?.start(from);};
-const ACTIONS={openMediaLink,clearCompStart,exportInbox,noteInbox,reactInbox,markReplySent,readLiveChat,olderLiveChat,loadConnectedInbox,askLibPrompt,editMediaLink,approvePost,pausePosting,closeMenuOf,showMenuRest,stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
+const ACTIONS={pauseAccount,openMediaLink,clearCompStart,exportInbox,noteInbox,reactInbox,markReplySent,readLiveChat,olderLiveChat,loadConnectedInbox,askLibPrompt,editMediaLink,approvePost,pausePosting,closeMenuOf,showMenuRest,stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
   openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,startOutreachPicks,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
   writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){

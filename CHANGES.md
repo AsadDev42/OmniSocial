@@ -2,6 +2,16 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 27 — GSD v121 Write a post, Accounts, Settings, and the website
+
+- **Write a post**: a photo can be cropped (Original, 4:5, 1:1, 1.91:1, 9:16) and the whole photo comes back. One platform card at a time on a phone. A saved post offers View and Undo.
+- **Accounts and Sign in**: the form comes first. `SERVER_URL` in `app.js` is the one place for the server address; it is empty now, so the forms still ask for it.
+- **Settings and Library**: the second half of the audit list.
+- **Every section and control in one picture each**: 4,180 pictures looked at, 217 remarks, 158 put in (app and website).
+- **Website**: arrows on every list box, a plan table with names that stay, readable films on phones, "Recommended" in place of "Most popular", links high enough for a thumb.
+- **Open**: the server address, films with old labels, sharing into the app from a phone, one form style for adding things, and loading only the page in use.
+- **Not tested**: a real phone, and real posts, messages, comments, emails, WhatsApp and live numbers.
+
 ## Dec 27 — GSD v120 Phone menus and the first audit fixes
 
 - **How it was found**: 30 audits, then a second round that tried to disprove each finding. 529 findings, 505 real, 24 dropped. This version holds more than half of the fixes: 263 seen working, 16 changed but not seen on the page. The rest is not done yet.
