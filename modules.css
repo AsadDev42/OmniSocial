@@ -4098,6 +4098,8 @@ dialog.is-pulled{transition:none!important}
   html[lang] #s-dashboard .onboard li .step{flex:1 1 0;min-inline-size:0}
   html[lang] #s-dashboard .onboard li.done .step b::before{content:none}
   html[lang] #s-dashboard .onboard .row{position:absolute;inset:0 4px auto auto;margin:0}
+  @media (max-width:359px){html[lang] #s-dashboard .onboard h2{padding-inline-end:96px}}
+  html[lang] #s-dashboard #dash-stats>[data-stat]{cursor:pointer}
 
   html[lang] #s-dashboard #dash-stats{display:flex!important;flex-wrap:nowrap!important;gap:0;margin:0 0 24px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
   html[lang] #s-dashboard #dash-stats>div{flex:0 0 104px;min-inline-size:0;padding:12px;border:0!important;border-inline-start:1px solid var(--color-border)!important;border-radius:0;background:none;box-shadow:none}
