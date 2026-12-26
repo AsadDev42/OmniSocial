@@ -702,7 +702,7 @@
   try { if (q === "1" && history.replaceState) history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
 })();
 
-/* Say once that this is sample data, and keep a card in Settings that removes or loads it */
+/* A card in Settings that empties the workspace or fills it again. The pages themselves carry no label (owner, 26 Dec). */
 (function () {
   "use strict";
   var D = window.OmniDemoData;
@@ -711,8 +711,8 @@
   function load() { D.restore(); location.search = "?demo=1"; }
   function remove() {
     var s = D.summary();
-    var msg = "Remove the sample data? What you added" + (s.edited ? " or rewrote" : "") + " stays.";
-    askConfirm(msg, { okLabel: "Remove sample data" }).then(function (yes) {
+    var msg = "Empty this workspace? What you added" + (s.edited ? " or rewrote" : "") + " stays.";
+    askConfirm(msg, { okLabel: "Empty it" }).then(function (yes) {
       if (!yes) return;
       D.clear();
       try { sessionStorage.setItem("sm-demo-removed", "1"); } catch (e) {}
@@ -725,45 +725,35 @@
     if (!sec || document.getElementById("starter-data-card")) return;
     var card = document.createElement("div");
     card.className = "panel"; card.id = "starter-data-card";
-    var h = document.createElement("h3"); h.textContent = "Sample data";
+    var h = document.createElement("h3"); h.textContent = "Start fresh";
     var p = document.createElement("p"); p.className = "hintline";
     p.textContent = on
-      ? "This workspace shows sample data so no page opens empty: " + D.summary().text + ". What you added yourself stays."
-      : signedIn() ? "Sample data is off while you are connected to a server, so it never mixes with your team's work."
-      : "Sample data is off. Load it to see every page filled in. You can remove it again.";
+      ? "Clears what this workspace came with: " + D.summary().text + ". What you added stays."
+      : signedIn() ? "This workspace holds only your own work."
+      : "This workspace holds only your own work. You can fill it with examples and clear them again.";
     card.appendChild(h); card.appendChild(p);
     if (on || !signedIn()) {
       var b = document.createElement("button"); b.type = "button"; b.className = on ? "ghost" : "btn"; b.id = "starter-data-btn";
-      b.textContent = on ? "Remove sample data" : "Load sample data";
+      b.textContent = on ? "Empty this workspace" : "Fill with examples";
       b.addEventListener("click", on ? remove : load);
       card.appendChild(b);
     }
     sec.appendChild(card);
-  }
-  /* A line on every page for as long as the samples are here, so nobody takes them for real numbers */
-  function bar() {
-    var main = document.getElementById("main"), top = main && main.querySelector(".topbar");
-    if (!top || !D.active() || !D.summary().total || document.getElementById("demo-bar")) return;
-    var line = document.createElement("div"), say = document.createElement("span"), b = document.createElement("button");
-    line.id = "demo-bar"; line.className = "demo-bar"; line.setAttribute("role", "note");
-    say.textContent = "Sample data. These people and numbers are not real.";
-    b.type = "button"; b.className = "plain"; b.textContent = "Remove"; b.setAttribute("aria-label", "Remove sample data"); b.addEventListener("click", remove);
-    line.appendChild(say); line.appendChild(b); top.insertAdjacentElement("afterend", line);
   }
   function toastOnce() {
     if (typeof window.toast !== "function") return;
     try {
       if (sessionStorage.getItem("sm-demo-removed") === "1") {
         sessionStorage.removeItem("sm-demo-removed");
-        window.toast("Sample data removed. The app is yours now.", load);
+        window.toast("Workspace emptied. It is yours now.", load);
         return;
       }
-      localStorage.removeItem("sm-demo-toast"); /* the line under the top bar says it */
+      localStorage.removeItem("sm-demo-toast");
     } catch (e) {}
   }
   document.addEventListener("DOMContentLoaded", function () {
     /* Accounts and Analytics show an example of their own when they are empty. Not for someone who turned samples off. */
-    bar(); /* before the first picture of the page, so nothing jumps down */
+
     if (!D.off()) return;
     try { accDemo = false; if (currentSection === "accounts") renderAccounts(); } catch (e) {}
     try { anSample = false; if (currentSection === "analytics") renderStats(); } catch (e) {}

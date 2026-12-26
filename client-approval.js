@@ -74,8 +74,8 @@
     if (new Set(list.map(placeKey)).size > 1) return "One link can hold posts of one team only. Make a second link for the others.";
     if (!name.value.trim() || charCount(name.value.trim()) > 80) { name.focus(); return "Give the link a name of up to 80 characters."; }
     if (pass.value && (pass.value.length < 4 || pass.value.length > 100)) { pass.focus(); return "Use at least 4 characters for the password, or leave it empty."; }
-    if (!notSample("sm-posts", list).length) return "These are sample posts. Write your own posts first, then send them to a client.";
-    if (notSample("sm-posts", list).length < list.length) return "Some of these are sample posts. They stay on this device, so leave them out.";
+    if (!notSample("sm-posts", list).length) return "Write your own posts first, then send them to a client.";
+    if (notSample("sm-posts", list).length < list.length) return "Choose only posts you wrote. The others stay on this device.";
     try {
       say("Getting the posts ready on your server");
       const up = await toServer(list);

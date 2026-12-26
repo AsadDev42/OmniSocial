@@ -223,6 +223,7 @@
   const mergeRows = (old, next) => { const by = new Map(old.map(x => [x.id, x])); return next.map(n => { const o = by.get(n.id); if (!o) return n; Object.keys(o).forEach(k => { if (!(k in n)) delete o[k]; }); return Object.assign(o, n); }); };
   /* posts, outreach, inbox and the other lists below are the top-level variables of app.js */
   function resync() {
+    if (typeof sanitizePosts !== "function") return; // the page is still starting and reads the new values itself
     try {
       if (localStorage.getItem("sm-save-marker") === "1") { syncTimer = setTimeout(resync, 200); return; } // the other tab is in the middle of saving
       const g = (k, d) => json(localStorage.getItem(k), d);
@@ -452,7 +453,7 @@
   const initials = name => { const w = name.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean); return ((w.length > 1 ? first(w[0]) + first(w[1]) : first(w[0] || name)) || "W").toUpperCase(); };
   const tile = x => `<span class="ws-tile" data-color="${x.color}" aria-hidden="true">${h(initials(x.name))}</span>`;
   const svg = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const IC = { pick: svg('<path d="m8 10 4-4 4 4M8 14l4 4 4-4"/>'), check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'), list: svg('<path d="M4 6h16M4 12h16M4 18h10"/>'), up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>') };
+  const IC = { x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), pick: svg('<path d="m8 10 4-4 4 4M8 14l4 4 4-4"/>'), check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'), list: svg('<path d="M4 6h16M4 12h16M4 18h10"/>'), up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>') };
   const amount = n => n < 1024 ? "under 1 KB" : n < 1048576 ? Math.round(n / 1024).toLocaleString("en") + " KB" : (n / 1048576).toFixed(1) + " MB";
   const contents = i => count(i.posts, "post", "posts") + ", " + count(i.contacts, "contact", "contacts");
   const section = () => { const s = $(".section.active"); return s ? s.id.slice(2) : ""; };
@@ -495,6 +496,10 @@
     if (!box.firstChild) box.innerHTML = '<button type="button" id="ws-open" class="ws-open" aria-haspopup="dialog" aria-expanded="false"></button>';
     const b = $("#ws-open"); b.title = x.name; b.setAttribute("aria-label", "Workspace: " + x.name + ". Switch workspace");
     b.innerHTML = tile(x) + `<span class="ws-open-text"><span class="ws-name">${h(x.name)}</span>${x.handle ? `<small>${h(x.handle)}</small>` : ""}</span>` + IC.pick;
+    /* The same switch at the top of the phone's More sheet, where people look for it */
+    const more = $("#more-list"); if (!more) return;
+    let r = $("#ws-more"); if (!r) { r = document.createElement("button"); r.type = "button"; r.id = "ws-more"; r.className = "ws-row ws-more"; r.setAttribute("aria-haspopup", "dialog"); more.before(r); }
+    r.innerHTML = tile(x) + `<span class="ws-row-text"><span class="ws-name">${h(x.name)}</span><small>Switch workspace</small></span>` + IC.pick;
   }
   function menuRows(q) {
     const all = open(), found = all.filter(x => !q || (x.name + " " + x.handle).normalize("NFKC").toLowerCase().includes(q));
@@ -510,12 +515,18 @@
         const all = [...m.querySelectorAll("button,input")], end = e.shiftKey ? all[0] : all[all.length - 1];
         if (e.key === "Tab" && document.activeElement === end) { e.preventDefault(); closeMenu(true); }
       }); }
-    m.innerHTML = `${open().length > 7 ? '<input type="search" id="ws-find" class="ws-find" autocomplete="off" placeholder="Find a workspace" aria-label="Find a workspace">' : ""}
+    m.innerHTML = `<div class="ws-menu-t"><b>Switch workspace</b><button type="button" class="ws-x" data-ws-act="menu-close" aria-label="Close">${IC.x}</button></div>${open().length > 7 ? '<input type="search" id="ws-find" class="ws-find" autocomplete="off" placeholder="Find a workspace" aria-label="Find a workspace">' : ""}
       <div class="ws-rows" id="ws-rows">${menuRows("")}</div>
       <div class="ws-foot">${isolated ? `<button type="button" class="ws-row" data-ws-act="new">${IC.plus}<span>New workspace</span></button>` : '<p class="ws-none">This browser does not allow separate workspaces, so only the first one is open.</p>'}
       <button type="button" class="ws-row" data-ws-act="manage">${IC.list}<span>Manage workspaces</span></button></div>`;
-    m.hidden = false; placeMenu(); $("#ws-open")?.setAttribute("aria-expanded", "true");
+    m.hidden = false; onTop(m, innerWidth <= 760); placeMenu(); $("#ws-open")?.setAttribute("aria-expanded", "true");
     ($("#ws-find") || $('[aria-current="true"]', m) || $("button", m)).focus({ preventScroll: true });
+  }
+  /* A sheet from the bottom on a phone, above every bar */
+  function onTop(m, on) {
+    if (!m.showPopover) return;
+    if (on) { m.popover = "manual"; if (!m.matches(":popover-open")) m.showPopover(); }
+    else if (m.popover) { if (m.matches(":popover-open")) m.hidePopover(); m.removeAttribute("popover"); }
   }
   function placeMenu() {
     const m = $("#ws-menu"); if (!m || m.hidden || !menuFrom) return;
@@ -525,7 +536,7 @@
     m.style.setProperty("--ws-max", Math.max(200, up ? r.top - 18 : below) + "px");
     m.style.setProperty("--ws-y", (up ? "auto" : r.bottom + 6 + "px")); m.style.setProperty("--ws-b", up ? innerHeight - r.top + 6 + "px" : "auto");
   }
-  function closeMenu(back) { const m = $("#ws-menu"); if (!m || m.hidden) return; m.hidden = true; $("#ws-open")?.setAttribute("aria-expanded", "false"); if (back) menuFrom?.focus({ preventScroll: true }); }
+  function closeMenu(back) { const m = $("#ws-menu"); if (!m || m.hidden) return; onTop(m, false); m.hidden = true; $("#ws-open")?.setAttribute("aria-expanded", "false"); if (back) menuFrom?.focus({ preventScroll: true }); }
 
   /* ---------- dialogs ---------- */
   function dialog(id, title, body) {
@@ -711,6 +722,7 @@
   /* ---------- clicks and keys ---------- */
   async function act(name, b) {
     const id = b.dataset.wsFor || b.closest("[data-ws-id]")?.dataset.wsId || "", again = a => openManage(`[data-ws-id="${id}"] [data-ws-act="${a}"]`);
+    if (name === "menu-close") return closeMenu(true);
     if (name === "close") return b.closest("dialog").close();
     if (name === "menu") return openMenu(b);
     if (name === "new") { $("#ws-manage")?.close(); return openNew(); }
@@ -734,7 +746,8 @@
   }
   function onClick(e) {
     const t = e.target instanceof Element ? e.target : null; if (!t) return;
-    const m = $("#ws-menu"), hit = t.closest("#ws-open"); if (hit) return m && !m.hidden ? closeMenu(true) : openMenu(hit);
+    const m = $("#ws-menu"), hit = t.closest("#ws-open,#ws-more"); if (hit) { if (hit.id === "ws-more") $("#more-sheet").close(); return m && !m.hidden ? closeMenu(true) : openMenu($("#ws-open")); }
+    if (t === m && m.matches(":popover-open") && e.clientY < m.getBoundingClientRect().top) return closeMenu(true);
     const b = t.closest("[data-ws-act]"), to = t.closest("[data-ws-go]"), other = t.closest("[data-ws-to]"), visit = t.closest("[data-ws-visit]");
     if (to) return go(to.dataset.wsGo); if (other) return reopen(other.dataset.wsTo);
     if (visit) { visit.closest("dialog").close(); return openSection(visit.dataset.wsVisit); }

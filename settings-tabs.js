@@ -27,7 +27,7 @@
     { id: "connections", label: "Connections", desc: "Accounts, WhatsApp, AI apps", icon: '<path d="M9 15 15 9"/><path d="M11 6l2-2a4 4 0 0 1 6 6l-2 2M13 18l-2 2a4 4 0 0 1-6-6l2-2"/>' },
     { id: "login", label: "Server login", desc: "Optional, for online teams", icon: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>' },
     { id: "backup", group: "App", label: "Backup", desc: "Save your work or bring it back", icon: '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
-    { id: "data", label: "Privacy and data", desc: "What is saved, sample data, clearing it", icon: '<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/>' },
+    { id: "data", label: "Privacy and data", desc: "What is saved and clearing it", icon: '<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/>' },
     { id: "plan", label: "Plan", desc: "What you have today", icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>' },
     { id: "help", label: "Help and version", desc: "Guides, contact, installing the app, what is new", icon: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>' }
   ];

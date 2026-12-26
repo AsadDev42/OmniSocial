@@ -4013,7 +4013,7 @@ const srvDay=(s,time)=>{const d=new Date(srvTime(s));if(isNaN(d))return "";
   return d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(d.getFullYear()===new Date().getFullYear()?{}:{year:"numeric"})})+(time?", "+clockText(String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")):"");};
 /* What the last reading of the connections said: "" never asked, "loading", "ok" or "failed". */
 let connLoad="",connFail="",accPlat="",accShow="";
-const ACC_ST={connected:["posted","Connected"],reconnect_needed:["late","Needs a new login"],expired:["late","Expired"],marked:["","Marked as used"],demo:["hollow","Demo"],disconnected:["hollow","Not connected"],loading:["hollow","Checking"],failed:["hollow","Not known"]};
+const ACC_ST={connected:["posted","Connected"],reconnect_needed:["late","Needs a new login"],expired:["late","Expired"],marked:["","Marked as used"],demo:["hollow","Not connected"],disconnected:["hollow","Not connected"],loading:["hollow","Checking"],failed:["hollow","Not known"]};
 const accStatus=st=>{const [c,t]=ACC_ST[st]||ACC_ST.disconnected;return `<span class="v-status ${c}">${t}</span>`;};
 const ACC_TYPE={"Facebook Page":"Page","LinkedIn Page":"Page","Facebook Group":"Group","YouTube":"Channel","Telegram Channel":"Channel","Discord":"Channel","Slack":"Channel","Twitch":"Channel","Kick":"Channel","Google Business Profile":"Place","WhatsApp Business":"Number","WordPress":"Site","Tumblr":"Blog","Hashnode":"Blog","Listmonk":"Newsletter","Instagram Standalone":"Professional","TikTok Business":"Professional"};
 /* Only a professional Instagram account can be connected, so a connected one is one. */
@@ -4340,7 +4340,7 @@ function paintAccPop(){
       <div class="acc-pop-a"><button type="submit" class="btn">Save</button>${go("closeAccPop","","Cancel")}</div></form>`;
   }else{
     const c=r.c,live=accLive(),manual=connManual(plat),off=!c&&r.st!=="marked",url=profileUrl(p),home=accHome(p,plat),mine=accGroups().filter(g=>g.accounts.includes(accGroupId(p))).map(g=>g.name),note=String(notes[st.i]||"");
-    const facts=[["Status",accStatus(r.st)+`<small>${c?r.bad?"Posts for it wait until you renew the login":connAuto(c).can?"Posts go out on their own":["You post by hand",connAuto(c).step].filter(Boolean).join(". "):r.st==="demo"?"The Demo label is only an example. This account is not connected.":r.st==="loading"||r.st==="failed"?"":"You post by hand"}</small>`],["Type",accType(r)],
+    const facts=[["Status",accStatus(r.st)+`<small>${c?r.bad?"Posts for it wait until you renew the login":connAuto(c).can?"Posts go out on their own":["You post by hand",connAuto(c).step].filter(Boolean).join(". "):r.st==="demo"?"Connect it to post from here":r.st==="loading"||r.st==="failed"?"":"You post by hand"}</small>`],["Type",accType(r)],
       c?["Login",accLoginHtml(r)+(c.connected_at?`<small>Since ${srvDay(c.connected_at)}</small>`:"")]:null,c?["Posts and numbers",accSyncHtml(r,true)]:null,
       mine.length?["Groups",esc(mine.join(", "))]:null,note?["Note",esc(note)]:null].filter(Boolean);
     const acts=c?(accMayConnect()?go("disconnectAccount",numId(c.id),"Disconnect"):"")
@@ -10687,13 +10687,37 @@ async function bulkDelete(){
     posts.push(...removedPosts.filter(x=>!have.has(x.id)));
     if(store.set("sm-posts",posts))refreshPostViews();});}
 function closeMoreMenus(focusBtn){
-  document.querySelectorAll(".more-menu").forEach(m=>m.hidden=true);
+  document.querySelectorAll(".more-menu").forEach(m=>{menuOnTop(m,false);m.hidden=true;});
   document.querySelectorAll('[aria-haspopup="menu"]').forEach(b=>b.setAttribute("aria-expanded","false"));
   if(focusBtn)focusBtn.focus({preventScroll:true});
 }
+/* On a phone every menu is a sheet in the browser's top layer: no bar, card or section edge can cover or cut it */
+function menuOnTop(m,on){
+  if(!m.showPopover)return;
+  if(on){m.popover="manual";m.classList.add("phone-sheet");if(!m.matches(":popover-open"))m.showPopover();}
+  else if(m.classList.contains("phone-sheet")){if(m.matches(":popover-open"))m.hidePopover();m.removeAttribute("popover");m.classList.remove("phone-sheet");}
+}
+/* The menus made with <details> follow the same rule */
+document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matches("details:is(.ad-menu,.site-menu,.chat-more,.chat-filter,.wa-thread-more,.more-actions)"))return;
+  const m=[...d.children].find(x=>x.tagName!=="SUMMARY");if(!m||m.popover&&!m.classList.contains("phone-sheet"))return;
+  menuOnTop(m,d.open&&window.innerWidth<=760);},true);
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||document.querySelector("dialog[open]"))return;
+  const d=document.querySelector("details[open]:is(.ad-menu,.site-menu,.chat-more,.chat-filter,.wa-thread-more,.more-actions)");if(d){d.open=false;d.querySelector("summary").focus({preventScroll:true});}});
+/* A tap beside an open sheet only closes it. The browser would pass that tap on to the page below, onto any button there. */
+let sheetTap=false;
+document.addEventListener("pointerdown",e=>{const m=window.innerWidth<=760&&[...document.querySelectorAll(".phone-sheet:popover-open,.ws-menu:popover-open,.cx-pop:popover-open,.cx-panel:popover-open")].at(-1);
+  sheetTap=!!m&&!m.contains(e.target)&&!(e.target.closest&&e.target.closest("dialog[open],#toast"));},true);
+document.addEventListener("click",e=>{if(!sheetTap)return;sheetTap=false;e.preventDefault();e.stopPropagation();
+  document.querySelectorAll(".phone-sheet:popover-open").forEach(m=>{const d=m.closest("details");if(d)d.open=false;else closeMoreMenus(m.parentElement.querySelector('[aria-haspopup="menu"]'));});
+  const w=document.querySelector(".ws-menu:popover-open .ws-x");if(w)w.click();
+  if(document.querySelector(".cx-panel:popover-open"))togglePlatformDropdown(false);},true);
 function toggleMore(btn,id){
   const menu=btn.parentElement.querySelector(".more-menu");
   const open=!menu.hidden;
+  if(window.innerWidth<=760){closeMoreMenus();btn.setAttribute("aria-expanded",String(!open));if(open)return;
+    if(!menu.hasAttribute("aria-label"))menu.setAttribute("aria-label",btn.getAttribute("aria-label")||"More actions");
+    menu.classList.remove("opens-up","opens-end");menu.style.removeProperty("--menu-max");menu.style.top=menu.style.right="";
+    menu.hidden=false;menuOnTop(menu,true);menu.querySelector("button")?.focus({preventScroll:true});return;}
   if(menu.closest("#s-queue,#s-calendar")){closeMoreMenus();menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));return open||placeMenu(btn,menu);}
   closeMoreMenus();
   menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));
@@ -11735,7 +11759,7 @@ function compDueText(due){const n=compRemindDays();
   return due.length>1?due.length+" of "+competitors.length+" have no numbers from the last "+n+" days.":due[0].log.length?`The last numbers of ${due[0].name} are from ${compDay(compLast(due[0]).date)}.`:`${due[0].name} has no numbers yet.`;}
 function compNumbersHTML(){
   const ui=compUi,plats=compPlatforms(),topics=compAllTopics(),due=compDueList();
-  return `<div class="rv-say"><p>${compHeadline(compShown())}</p>${due.length?`<p class="rv-due">${esc(compDueText(due))}</p>`:competitors.every(compIsSample)?'<p class="rv-due sample">These are sample accounts. Add your own to replace them.</p>':""}</div>
+  return `<div class="rv-say"><p>${compHeadline(compShown())}</p>${due.length?`<p class="rv-due">${esc(compDueText(due))}</p>`:""}</div>
   <div class="rv-tools"><div class="seg" role="group" aria-label="Period">${[[30,"30 days"],[90,"90 days"],[0,"All"]].map(([d,l])=>`<button type="button" class="chipbtn" aria-pressed="${ui.days===d}" data-act="setCompUi" data-ev="click" data-args='["days",${d}]' data-fkey="comp-days-${d}">${l}</button>`).join("")}</div><span class="rv-gap"></span>
     ${competitors.length>7||ui.q?`<label class="rv-pick rv-find"><span class="sr-only">Search competitors</span><input type="search" value="${esc(ui.q)}" placeholder="Search" data-act="setCompUi" data-ev="input" data-args='["q","$value"]' data-fkey="comp-q"></label>`:""}
     ${plats.length>1?compSelect("plat","Platform",[["","All platforms"],...plats.map(([p,n])=>[p,p+" ("+n+")"])]):""}${topics.length&&competitors.length>7?compSelect("topic","Topic",[["","All topics"],...topics]):""}

@@ -3668,7 +3668,6 @@ body #s-competitors .rv-add-row>button{margin:0;min-height:40px;border-radius:10
 .rv-say b{font-weight:600}
 #s-competitors .rv-say .rv-due{display:flex;align-items:center;gap:8px;margin-block-start:8px;font-size:13px;line-height:20px;font-weight:400;color:var(--color-text-secondary)}
 .rv-due::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--color-warning)}
-.rv-due.sample::before{display:none}
 .rv-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block-end:16px}
 .rv-gap{flex:1 1 auto}
 .rv-pick{display:block;min-width:0}
@@ -6653,7 +6652,7 @@ body .cx-rail>.cx-tabs{scrollbar-width:none!important}
 #s-composer#s-composer .cx-split .more-actions{position:static}
 #s-composer#s-composer .cx-split .more-actions>summary{width:44px;height:100%;min-height:44px;margin-inline-start:1px;padding:0;display:grid;place-items:center;border:0;background:var(--button-primary-bg,var(--color-accent));color:var(--button-primary-text,var(--color-on-accent));border-start-start-radius:0;border-end-start-radius:0;list-style:none}
 #s-composer#s-composer .cx-split .more-actions>summary:hover{background:var(--button-primary-bg-hover,var(--color-accent-hover))}
-#s-composer#s-composer .cx-split .more-actions-menu{inset:auto 0 calc(100% + 8px) auto!important;width:240px;padding:6px;gap:0}
+@media(min-width:761px){#s-composer#s-composer .cx-split .more-actions-menu{inset:auto 0 calc(100% + 8px) auto!important;width:240px;padding:6px;gap:0}}
 #s-composer#s-composer .cx-split .more-actions-menu .ghost{justify-content:flex-start;min-height:44px;padding:0 12px;border:0;background:none;font-weight:500}
 #s-composer#s-composer .cx-split .more-actions-menu .ghost:hover{background:var(--color-surface-raised)}
 #ws-chip{flex:none}
@@ -7747,10 +7746,6 @@ body #s-assistant .aa-rows>.aa-row.v-row{gap:8px;padding:0 12px 0 0;--v-inset:16
   #s-composer#s-composer #pv-select{max-width:160px}
 }
 /* Sample data: a thin line under the top bar, on every page, until it is removed (demo-data.js) */
-.demo-bar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 var(--space-2);margin-block-end:var(--space-3);padding:var(--space-1) var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-sm,8px);color:var(--color-text-muted);font-size:13px;line-height:1.45;text-align:center}
-.demo-bar button{min-block-size:32px;font-size:13px}
-@media(max-width:899px){.demo-bar button{min-block-size:44px}}
-@media print{.demo-bar{display:none}}
 /* The bar with Save stays above the navigation at the bottom, which is there up to 899px */
 @media(max-width:899px){.cx-bar{bottom:calc(76px + env(safe-area-inset-bottom))}}
 @media(max-width:760px){.cx-for{padding-inline-end:16px}.cx-arr{display:none}.cx-faces{gap:0}}
@@ -7795,3 +7790,23 @@ body #s-inbox .chat-sub .chat-for{padding-inline:0!important}
 .an-kinds-t th,.an-riv-t th{white-space:normal}
 span.an-cmp-a{cursor:default}
 @media(max-width:480px){.an-goal-f{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Phone: menus and the writing tools (v120) ----------
+   Every "more" menu is one sheet from the bottom, in the top layer, so no bar can cover it. */
+@media(max-width:760px){
+  html[lang] body .phone-sheet.phone-sheet.phone-sheet:popover-open{position:fixed!important;inset:auto 0 0!important;margin:0!important;transform:none;translate:none!important;width:100%!important;min-width:0!important;max-width:none!important;block-size:auto;max-block-size:76dvh!important;max-height:76dvh;padding:8px 8px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:16px 16px 0 0;background:var(--color-surface);color:var(--color-text);overflow-y:auto;overscroll-behavior:contain;transform-origin:bottom;box-shadow:none!important}
+  html[lang] body .phone-sheet.phone-sheet:popover-open::backdrop{background:rgb(10 10 12/.44)}
+  html[lang] body .phone-sheet.phone-sheet:popover-open>:is(button,a,label):not([hidden]){display:flex;align-items:center;justify-content:flex-start;min-block-size:48px;inline-size:100%;width:100%;padding-inline:16px!important;font-size:15px!important;text-align:start;white-space:normal}
+  html[lang] body .phone-sheet.crm-filter-list:popover-open{padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  /* keyboard of an iPhone lies over the page: the sheet stands on top of it */
+  .cx-pop{inset-block-end:var(--kb,0px);max-height:min(76dvh,calc(100dvh - var(--kb,0px) - 24px))}
+  /* one row of tools; the count has its own line */
+  .cx-tools{flex-wrap:wrap;justify-content:space-between;padding:4px 8px}
+  .cx-tools .cx-gap{display:none}
+  .cx-tools :is(.cx-tool,.cx-tool:not(.cx-help),.om-add .filepick-btn){min-width:40px;min-height:44px;padding:0}
+  .cx-tools .om-add .filepick-btn{font-size:0;gap:0}
+  .cx-tools .cx-count{flex:1 0 100%;min-height:28px;justify-content:flex-end}
+}
+/* While typing, or on a very low screen, the save bar goes back to its place under the post: it must not lie on the tools */
+html.kb-open .cx-bar{position:static}
+@media(max-height:480px){.cx-bar{position:static}}

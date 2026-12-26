@@ -3070,7 +3070,7 @@
     clearSamples.type = "button";
     clearSamples.id = "qa-clear-samples";
     clearSamples.className = "plain";
-    clearSamples.textContent = "Remove sample accounts";
+    clearSamples.textContent = "Remove unused accounts";
     sampleNote.after(clearSamples);
     const syncSamples = () => { clearSamples.hidden = sampleNote.hidden; };
     syncSamples();
@@ -3177,12 +3177,12 @@
       const kept = PLATFORMS.filter(p => !isUnconnectedStarterAccount(p));
       if (kept.length === before) {
         syncSamples();
-        return notify("No sample accounts left to remove");
+        return notify("No unused accounts left");
       }
       try {
-        if (!writeBrowserAccountList(kept)) return notify("The account list changed. Reload before removing samples.");
+        if (!writeBrowserAccountList(kept)) return notify("The account list changed. Reload and try again.");
       } catch {
-        return notify("Could not remove sample accounts. Nothing changed.");
+        return notify("Could not remove the accounts. Nothing changed.");
       }
       PLATFORMS.splice(0, PLATFORMS.length, ...kept);
       if (typeof renderAccounts === "function") renderAccounts();

@@ -1765,7 +1765,7 @@
             if (testable(b)) { trialCount++; if (!wasTested(b)) trials.push(at(`${name}: no test entry sent yet`, `[data-form-test="${i}"]`, "Send a test", b)); }
           }
         }
-        if (isSample(b)) sample.push(at(`${name}: ${label} still has sample text`, Array.isArray(b.items) || !b.type.startsWith("bio") ? `[data-item="${i}:0"]` : field("body"), "Edit text", b));
+        if (isSample(b)) sample.push(at(`${name}: ${label} still has template text`, Array.isArray(b.items) || !b.type.startsWith("bio") ? `[data-item="${i}:0"]` : field("body"), "Edit text", b));
         if (b.type === "whatsapp" && !chatLink(b.phone, "")) links.push(at(`${name}: the WhatsApp button has no working number`, field("phone"), "Add number", b));
         if (b.type === "video" && !videoOf(b.url)) links.push(at(`${name}: the video needs a YouTube or Vimeo link`, field("url"), "Add link", b));
         if (b.type === "booking" && !/^https?:/.test(safeExternalUrl(b.url))) links.push(at(`${name}: the booking button needs the link of your calendar`, field("url"), "Add link", b));
@@ -1802,7 +1802,7 @@
     const checks = [{ id: "forms", label: "Lead form", done: noForm && !codePages ? toChat ? "Not needed, people write to you in WhatsApp" : "Not needed on a bio page" : codePages && !formCount ? "Pages with your own code aren’t checked" : "Every form knows where to send leads", problems: forms }];
     if (trialCount) checks.push({ id: "trial", label: "Form tested", done: "Entries from the form arrive", problems: trials });
     checks.push({ id: "links", label: funnel ? "Steps connect" : "Buttons and links", done: funnel ? "Every step leads somewhere" : "Every button leads somewhere", problems: links });
-    checks.push({ id: "sample", label: "Your own words", done: "No sample prices, quotes or links left", problems: sample });
+    checks.push({ id: "sample", label: "Your own words", done: "No template prices, quotes or links left", problems: sample });
     checks.push({ id: "photos", label: "Pictures", done: "Pictures are in place and described", problems: photos });
     if (collects) checks.push({ id: "privacy", label: "Privacy page", done: "Linked at the bottom of every page", problems: safeExternalUrl(proj.look?.privacy) || proj.pages.some(p => isLegal(p) && /privacy/i.test(p.slug + " " + p.title)) ? []
       : [{ text: "People leave their details here, so tell them what you do with them", fix: "Make one", view: "privacy" }] });
